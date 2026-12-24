@@ -44,8 +44,8 @@ const KEPT_KEYS = ['chipAddPlaceholder', 'chipRemoveLabel', 'chipCountLabel'] as
 
 /**
  * EVERY caller of the shared control, enumerated so "opt-in" is a fact rather than an intention. The
- * component has six-plus call sites and its defaults must not move; only the eligibility form may pass the
- * new trigger summary. Adding a caller means adding it here and deciding, deliberately, which side it is on.
+ * component has six-plus call sites and its defaults must not move; only SUMMARY_ON_TRIGGER may pass the
+ * trigger summary. Adding a caller means adding it here and deciding, deliberately, which side it is on.
  */
 const CHIP_CALLERS = [
   'app/performance/new-cycle-form.tsx',
@@ -59,7 +59,16 @@ const CHIP_CALLERS = [
   'components/leave/eligibility-rule-form.tsx',
   'components/leave/generate-form.tsx',
   'components/leave/adjustment-form.tsx',
+  // 864b2f2d — the criteria controls of Leave Adjustments, one of them at a time from its group.
+  'components/criteria-filter.tsx',
 ] as const;
+
+/**
+ * Who puts the summary on the control. 864b2f2d adds two: the filters and the leave types of Add Adjustment, a form that must
+ * hold still while it is filled in. Tags under a control push down whatever is below it with every tick; a summary on it
+ * does not. The names chosen are listed in one place of a fixed height instead.
+ */
+const SUMMARY_ON_TRIGGER: readonly string[] = [FORM, 'components/leave/adjustment-form.tsx', 'components/criteria-filter.tsx'];
 
 describe('74d00fd2 · eligibility pickers get Select all / Deselect all / search / a count on the control', () => {
   const form = stripComments(read(FORM));
@@ -84,13 +93,12 @@ describe('74d00fd2 · eligibility pickers get Select all / Deselect all / search
     expect(form).not.toMatch(/countLabelFor=/);
   });
 
-  it('only the eligibility form opts into the trigger summary — no other caller changes', () => {
+  it('only the callers named above opt into the trigger summary — no other caller changes', () => {
     for (const caller of CHIP_CALLERS) {
       const src = stripComments(read(caller));
       const passes = /triggerSummaryFor=/.test(src);
-      expect(passes, `${caller} ${caller === FORM ? 'must' : 'must NOT'} pass triggerSummaryFor`).toBe(
-        caller === FORM,
-      );
+      const opted = SUMMARY_ON_TRIGGER.includes(caller);
+      expect(passes, `${caller} ${opted ? 'must' : 'must NOT'} pass triggerSummaryFor`).toBe(opted);
     }
   });
 

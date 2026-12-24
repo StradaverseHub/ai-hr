@@ -306,6 +306,7 @@ describe('r288 §C · all four call sites reach for the ONE rule', () => {
    */
   const adjAction = read('app/admin/leave/adjustments/actions.ts');
   const adjForm = read('components/leave/adjustment-form.tsx');
+  const picker = read('components/employee-picker.tsx');
   const noticeAction = read('app/admin/notice-board/actions.ts');
   const noticeForm = read('components/notice/notice-form.tsx');
 
@@ -328,10 +329,15 @@ describe('r288 §C · all four call sites reach for the ONE rule', () => {
     expect(adjAction).not.toContain('.split(/[\\s,]+/)');
   });
 
-  it("the Adjustments live count merges the SAME two fields through the SAME function", () => {
-    expect(adjForm).toContain("import { mergeEmploymentSelection, resolveEmploymentSelection } from '@/lib/employment-selection'");
-    expect(adjForm).toMatch(MERGES_BOTH_FIELDS);
-    expect(adjForm).not.toContain('.split(/[\\s,]+/)');
+  // 864b2f2d: the page holds no list of employees any more, so it asks the server to read the pasted text. The server read is
+  // the same function over the same population, which test/employee-pick.test.ts compares with the save's answer.
+  it('the Adjustments page asks the server to read the pasted list, through the SAME function', () => {
+    expect(adjForm).toContain('const pick = useEmployeePick(actions.readPasted);');
+    expect(read('app/admin/leave-config/adjustments/new/page.tsx')).toContain('readPasted: readPastedEmployeesAction,');
+    expect(read('app/admin/leave-config/employee-picker-actions.ts')).toContain('resolvePastedEmployees(');
+    const reader = read('core/employee-selection.ts');
+    expect(reader).toContain('resolveEmploymentSelection([], raw, known)');
+    for (const src of [adjForm, picker, reader]) expect(src).not.toContain('.split(/[\\s,]+/)');
   });
 
   it('the Notice Board write path merges both fields through mergeEmploymentSelection', () => {
@@ -344,7 +350,7 @@ describe('r288 §C · all four call sites reach for the ONE rule', () => {
     // The MultiSelectPopover form contract is `name` → one hidden input per selected id. A rename here is
     // silent: the control still looks right and the run simply covers nobody.
     for (const [label, src] of [
-      ['adjustment-form', adjForm],
+      ['employee-picker, on Leave Adjustments', picker],
       ['notice-form', noticeForm],
     ] as const) {
       expect(src, `${label} posts the picked ids`).toContain('name="employmentIds"');
@@ -352,11 +358,13 @@ describe('r288 §C · all four call sites reach for the ONE rule', () => {
     }
   });
 
-  it('no third or fourth picker was written — r287s house control is reused on both screens', () => {
-    for (const [label, src] of [
-      ['adjustment-form', adjForm],
-      ['notice-form', noticeForm],
-    ] as const) {
+  it('no picker is written per screen: Leave Adjustments mounts the shared one, Notice Board r287s house control', () => {
+    // 864b2f2d: a tenant of thousands of people cannot be a list in the browser, so Adjustments moved to the picker the server
+    // searches. Its search rule is `matchesEmployeeSearch` said in SQL (test/employee-pick.test.ts compares the two).
+    expect(adjForm).toContain("from '@/components/employee-picker'");
+    expect(adjForm).toContain('<EmployeePicker pick={pick}');
+    expect(adjForm).not.toMatch(/MultiSelectPopover|function\s+\w*(?:MultiSelect|Picker)\w*\s*\(/);
+    for (const [label, src] of [['notice-form', noticeForm]] as const) {
       expect(src, `${label} must mount the shared popover`).toMatch(
         /import \{ MultiSelectPopover \} from '@\/components\/ui\/multi-select-popover'/,
       );
@@ -381,11 +389,10 @@ describe('r288 §C · all four call sites reach for the ONE rule', () => {
    * RSC payload as `{id, name, employeeCode}` and zero MISSING_MESSAGE / IntlError — and this keeps that
    * wiring from being deleted afterwards.
    */
-  it('both server pages read the employment list and hand it over as PLAIN DATA', () => {
-    const adjPage = read('app/admin/leave-config/adjustments/page.tsx');
-    expect(adjPage).toContain('listEmployees');
-    expect(adjPage).toContain('employees={employments.map(');
-    expect(adjPage).toContain('employeeCode: e.employeeCode');
+  it('Notice Board reads the employment list and hands it over as PLAIN DATA; Leave Adjustments reads none', () => {
+    const adjPage = read('app/admin/leave-config/adjustments/new/page.tsx');
+    expect(adjPage, '864b2f2d: the server answers a search, a page at a time').not.toContain('listEmploy');
+    expect(adjPage).toContain('searchEmployees: searchEmployeePicksAction,');
     expect(adjPage.includes("'use client'"), 'the page must stay a server component').toBe(false);
 
     // Notice Board reads it ONCE in the shared vocabulary module, because two pages mount the same form and
@@ -467,7 +474,7 @@ describe('r288 §D · the help strings that were lying are gone, in all six loca
       'components/notice/notice-form.tsx',
       'app/admin/notice-board/new/page.tsx',
       'app/admin/notice-board/[id]/page.tsx',
-      'app/admin/leave-config/adjustments/page.tsx',
+      'app/admin/leave-config/adjustments/new/page.tsx',
     ]) {
       const src = read(rel);
       for (const [key] of RETIRED) expect(src, `${rel} still uses ${key}`).not.toContain(`'${key}'`);
@@ -481,18 +488,12 @@ describe('r288 §D · the help strings that were lying are gone, in all six loca
 
       const leave = (m.admin as Record<string, Record<string, string>>).leave;
       const notices = m.notices as Record<string, string>;
-      for (const k of [
-        'adjustmentsEmployeePicker',
-        'adjustmentsEmployeeNoneChosen',
-        'adjustmentsEmployeeSearchPlaceholder',
-        'adjustmentsEmployeeNoMatch',
-        'adjustmentsEmployeeNonePicked',
-        'adjustmentsPasteAlternative',
-        'adjustmentsPasteAlternativeHelp',
-        'adjustmentsPasteUnmatched',
-        'adjustmentsMatchedUnknown',
-      ]) {
-        expect(leave[k], `${loc}.admin.leave.${k}`).toBeTruthy();
+      expect(leave.adjustmentsMatchedUnknown, `${loc}.admin.leave.adjustmentsMatchedUnknown`).toBeTruthy();
+      // 864b2f2d: Leave Adjustments' own picker words went with its picker; the shared one carries them.
+      expect(Object.keys(leave).filter((k) => /^adjustments(Employee|Paste)/.test(k)), loc).toEqual([]);
+      const pickerWords = (m.components as Record<string, Record<string, string>>).employeePicker;
+      for (const k of ['search', 'searchPlaceholder', 'noMatch', 'nobodySelected', 'remove', 'paste', 'pasteHelp', 'pasteUnmatched']) {
+        expect(pickerWords[k], `${loc}.components.employeePicker.${k}`).toBeTruthy();
       }
       for (const k of [
         'fEmployeePicker',
@@ -516,7 +517,7 @@ describe('r288 §D · the help strings that were lying are gone, in all six loca
       expect(notices.fEmployeeNoMatch, `${loc} fEmployeeNoMatch`).toContain('{query}');
       expect(notices.fEmployeeSelectedCount, `${loc} fEmployeeSelectedCount`).toContain('{count}');
       expect(notices.fEmployeeRemove, `${loc} fEmployeeRemove`).toContain('{name}');
-      expect(leave.adjustmentsEmployeeNoMatch, `${loc} adjustmentsEmployeeNoMatch`).toContain('{query}');
+      expect(pickerWords.noMatch, `${loc} employeePicker.noMatch`).toContain('{query}');
     }
   });
 

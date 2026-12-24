@@ -25,8 +25,8 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
-import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
-import { LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF, leavePack } from '../packs/leave';
+import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_MAP } from '../components/leave-config-map';
+import { LEAVE_ADMIN_DESTINATIONS, LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF, leavePack } from '../packs/leave';
 import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
 import { IMPORT_FILE_MESSAGE_KEYS } from '../lib/import-file';
 import {
@@ -89,12 +89,13 @@ describe('the three registries agree about the new row', () => {
   });
 
   it('the older importer is RENAMED, not moved: same id, same route, new label only', () => {
-    const balanceTab = LEAVE_CONFIG_MAP.flatMap((g) => g.items).find((i) => i.id === 'importLeaveData')!;
-    expect(balanceTab.href).toBe('/admin/leave-config/import');
+    expect(LEAVE_BALANCE_IMPORT_HREF).toBe('/admin/leave-config/import');
     expect(SCREENS.find((s) => s.screenKey === 'leaveConfig')!.routes).toContain('/admin/leave-config/import');
     expect(en.admin.leaveConfigMap.item.importLeaveData).toBe('Leave Balance Import');
-    // …and it is still a TAB of Leave Adjustments, not a row of its own.
-    expect(LEAVE_CONFIG_MAP.find((g) => g.id === 'adjustments')!.items.map((i) => i.id)).toContain('importLeaveData');
+    // …and it still belongs to Leave Adjustments, not to a row of its own: 864b2f2d made its tab a button there.
+    expect(LEAVE_CONFIG_MAP.flatMap((g) => g.items).map((i) => i.id as string)).not.toContain('importLeaveData');
+    const adjustments = LEAVE_ADMIN_DESTINATIONS.children.find((c) => c.labelKey === 'leaveAdjustments')!;
+    expect(adjustments.ownedSubpaths).toContain(LEAVE_BALANCE_IMPORT_HREF);
   });
 });
 

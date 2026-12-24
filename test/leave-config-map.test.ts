@@ -17,7 +17,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORDS_HREF, type LeaveConfigScreenId } from '../components/leave-config-map';
+import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORDS_HREF, type LeaveConfigScreenId } from '../components/leave-config-map';
 import { SCREENS } from '../lib/permissions';
 import { editSharedGroupHref, newSharedGroupHref } from '../app/admin/leave-config/shared-groups/navigation';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
@@ -111,6 +111,11 @@ describe('a6fe37fc — the leave configuration map', () => {
         'the defect a6fe37fc exists to fix. The sub-screens named here are the only exceptions.',
     ).toEqual([
       '/admin/leave-config/settings',
+      // 864b2f2d — Add Adjustment, View History and Leave Balance Import: buttons at the top of Leave Adjustments, which is
+      // on the menu. The import was that row's second tab.
+      '/admin/leave-config/adjustments/new',
+      '/admin/leave-config/adjustments/history',
+      LEAVE_BALANCE_IMPORT_HREF,
       '/admin/leave-config/history-import',
       LEAVE_CONFIG_RECORDS_HREF,
       // 0fad018e — Create and Edit Shared Leave Group: pages of their own, opened from the group list, which is on the menu.
@@ -122,9 +127,11 @@ describe('a6fe37fc — the leave configuration map', () => {
     expect(readFileSync(new URL('../components/leave-shared-group-config.tsx', import.meta.url), 'utf8')).toContain('<Link href={editSharedGroupHref(group.id)}');
     // 623cd002 — bf-import left this list: Import Carry Forward is a map group (and a Settings card) again.
     expect(LEAVE_CONFIG_RECORDS_HREF).toBe('/admin/leave-config/records');
-    expect(readFileSync(new URL('../app/admin/leave-config/adjustments/page.tsx', import.meta.url), 'utf8')).toContain(
-      '<Link href={LEAVE_CONFIG_RECORDS_HREF}',
-    );
+    // 864b2f2d — the landing page and its history are one screen (list-screen.tsx), which carries the four ways on.
+    const adjustmentsScreen = readFileSync(new URL('../app/admin/leave-config/adjustments/list-screen.tsx', import.meta.url), 'utf8');
+    for (const link of ['LEAVE_CONFIG_RECORDS_HREF', 'LEAVE_BALANCE_IMPORT_HREF', 'ADJUSTMENTS_HISTORY_HREF', 'ADJUSTMENTS_NEW_HREF']) {
+      expect(adjustmentsScreen, link).toContain(`<Link href={${link}}`);
+    }
     // Non-vacuity, asserted on the module that is actually live: the whole new module is registered.
     expect(leaveConfig.routes.length).toBeGreaterThan(5);
     expect(leaveConfig.routes.every((r) => r.startsWith('/admin/leave-config/'))).toBe(true);
@@ -231,7 +238,8 @@ describe('a6fe37fc — the leave configuration map', () => {
     expect(byGroup.balanceHealth).toEqual<LeaveConfigScreenId[]>(['balanceHealth']);
     // 50d9b809 — one screen, so no tab row is drawn for it; the page carries only the Back to Leave Settings link.
     expect(byGroup.sharedGroups).toEqual<LeaveConfigScreenId[]>(['sharedGroups']);
-    expect(byGroup.adjustments).toEqual<LeaveConfigScreenId[]>(['adjustments', 'importLeaveData']);
+    // 864b2f2d — one screen, so no tab row is drawn for it: the balance import is a button at its top.
+    expect(byGroup.adjustments).toEqual<LeaveConfigScreenId[]>(['adjustments']);
     // 3f15ffdb (r362) — one screen, so no tab row is drawn for it (the Balance Health / earned-accrual
     // / Special Setting shape). A SECOND TAB of `adjustments` would have been the wrong shape.
     expect(byGroup.leaveDataImport).toEqual<LeaveConfigScreenId[]>(['leaveDataImport']);

@@ -386,50 +386,6 @@ export async function reverseLeaveAdjustmentBatch(
 }
 
 /**
- * The recent batches, for the screen's "what did I just do" list. Read-only.
- *
- * The plan's requirement is that a bulk grant "needs a way to see what it did afterwards ... so a mistake
- * can be found and reversed as a unit rather than employee by employee". This is that list, and it reads
- * the BATCH rather than re-deriving it from the ledger — the whole reason the table exists.
- */
-export async function listLeaveAdjustmentBatches(
-  ctx: SessionContext,
-  opts: { limit?: number } = {},
-): Promise<
-  {
-    id: string;
-    days: number;
-    effectiveOn: string;
-    reason: string;
-    targetMode: string;
-    targetedCount: number;
-    writtenCount: number;
-    createdAt: Date;
-    reversedAt: Date | null;
-  }[]
-> {
-  const limit = Math.min(Math.max(opts.limit ?? 20, 1), 100);
-  return withTenant(ctx, async (tx) => {
-    const rows = await tx
-      .select({
-        id: leaveAdjustmentBatch.id,
-        days: leaveAdjustmentBatch.days,
-        effectiveOn: leaveAdjustmentBatch.effectiveOn,
-        reason: leaveAdjustmentBatch.reason,
-        targetMode: leaveAdjustmentBatch.targetMode,
-        targetedCount: leaveAdjustmentBatch.targetedCount,
-        writtenCount: leaveAdjustmentBatch.writtenCount,
-        createdAt: leaveAdjustmentBatch.createdAt,
-        reversedAt: leaveAdjustmentBatch.reversedAt,
-      })
-      .from(leaveAdjustmentBatch)
-      .orderBy(sql`${leaveAdjustmentBatch.createdAt} desc`)
-      .limit(limit);
-    return rows.map((r) => ({ ...r, days: Number(r.days) }));
-  });
-}
-
-/**
  * How many employments a set of criteria currently resolves to — the count a screen MUST show before it
  * lets anyone press the button. `resolveAdjustmentTargets` deliberately does not second-guess an empty
  * criteria object, so this is the thing that stops "no restrictions" becoming an accidental whole-company

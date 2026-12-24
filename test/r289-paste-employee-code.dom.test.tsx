@@ -1,12 +1,16 @@
 /**
- * r289 — THE PASTE BOX, RENDERED AND TYPED INTO, ON ALL THREE SCREENS.
+ * r289 — THE PASTE BOX, RENDERED AND TYPED INTO, ON GENERATE ENTITLEMENT AND NOTICE BOARD.
+ *
+ * 864b2f2d: Leave Adjustments has the shared employee picker now, whose paste box the SERVER reads. What it asks, names
+ * and posts is in test/employee-picker.dom.test.tsx and test/leave-adjustment-step-flow.dom.test.tsx; that every
+ * spelling reaches the same person, in test/employee-pick.test.ts.
  *
  * ── WHY THIS FILE IS A RENDER AND NOT A SOURCE SCAN ───────────────────────────────────────────────────
  * `test/r289-paste-employee-code.test.ts` pins the RULE and the write paths. What it cannot see is whether
  * an operator typing `EMP-0008` into the box gets Irwin — the component has to hand its own `employees`
  * prop to the resolver, and a component that forgot to would keep every other assertion in this round
  * green. The probe is therefore the component's OWN OUTPUT: the payload it sends to the preview action,
- * which is the number the screen shows and, on two of the three screens, the population the submit posts.
+ * which is the number the screen shows and, on Generate Entitlement, the population the submit posts.
  *
  * ── AND WHY THE SENTENCE IS READ OFF THE SCREEN ───────────────────────────────────────────────────────
  * "Name anything that did not match" is the half of this round a jsdom guard can actually judge. It is read
@@ -22,7 +26,6 @@ import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '../messages/en.json';
 import { GenerateForm } from '../components/leave/generate-form';
-import { AdjustmentForm } from '../components/leave/adjustment-form';
 import { NoticeForm, type NoticeFormLabels } from '../components/notice/notice-form';
 import type { CriteriaSection } from '../core/org-criteria-form';
 import type { LeaveGenerationResult } from '../core/leave-generation';
@@ -82,27 +85,6 @@ const mountGenerate = () =>
         previewAction={genPreview}
         years={[2025, 2026]}
         defaultYear={2026}
-        leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave' }]}
-        criteriaSections={criteriaSections}
-        employees={employees}
-      />
-    </NextIntlClientProvider>,
-  );
-
-// ── Leave Adjustments ────────────────────────────────────────────────────────────────────────────────
-type AdjArg = Parameters<Parameters<typeof AdjustmentForm>[0]['previewAction']>[0];
-let adjPayloads: AdjArg[] = [];
-const adjPreview = vi.fn(async (p: AdjArg) => {
-  adjPayloads.push(p);
-  return { employees: p.employmentIds.length, targeted: p.employmentIds.length, willWrite: 0, issues: [] };
-});
-const mountAdjustments = () =>
-  render(
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <AdjustmentForm
-        action={() => {}}
-        previewAction={adjPreview}
-        today="2026-08-05"
         leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave' }]}
         criteriaSections={criteriaSections}
         employees={employees}
@@ -200,17 +182,11 @@ const pasteField = (): HTMLElement => pasteBox().closest('label') as HTMLElement
 beforeEach(() => {
   window.localStorage.clear();
   genPreview.mockClear();
-  adjPreview.mockClear();
   genPayloads = [];
-  adjPayloads = [];
 });
 
 const openGenerate = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-  await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
-};
-const openAdjustments = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(screen.getByRole('button', { name: L.adjustmentsStepWho }));
   await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
 };
 const openNotice = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -270,36 +246,6 @@ describe('r289 §E · GENERATE ENTITLEMENT — the box takes the Employee ID you
     // AND NOT DROPPED. The typo is still in the restriction, so it resolves to nobody rather than making
     // a two-person run look like a successful one-person run.
     await waitFor(() => expect(genPayloads.at(-1)?.employmentIds).toEqual([IRWIN, 'NOPE-1']));
-  });
-});
-
-// ═══════════════════════════════════════════════════════════════════════════════════════════════════════
-describe('r289 §F · LEAVE ADJUSTMENTS — the same box, the same rule', () => {
-  it('pasting EMP-0008 counts IRWIN; a bad token is named and still counted against nobody', async () => {
-    const user = userEvent.setup();
-    mountAdjustments();
-    await openAdjustments(user);
-    await user.type(pasteBox(), 'emp0008');
-    await waitFor(() => expect(adjPayloads.at(-1)?.employmentIds).toEqual([IRWIN]));
-
-    await user.type(pasteBox(), ' NOPE-1');
-    const text = () => pasteField().textContent ?? '';
-    await waitFor(() => expect(text()).toContain(L.adjustmentsPasteUnmatched.replace('{list}', 'NOPE-1')));
-    expect(text()).not.toContain('adjustmentsPasteUnmatched');
-    expect(text()).not.toContain('{list}');
-    await waitFor(() => expect(adjPayloads.at(-1)?.employmentIds).toEqual([IRWIN, 'NOPE-1']));
-  });
-
-  it('the picker and the paste box name the SAME person, so choosing both is one person', async () => {
-    const user = userEvent.setup();
-    mountAdjustments();
-    await openAdjustments(user);
-    await user.click(screen.getByRole('button', { name: L.adjustmentsEmployeePicker }));
-    await user.click(screen.getByRole('checkbox', { name: 'Irwin Tan · EMP-0008' }));
-    await user.type(pasteBox(), 'EMP-0008');
-    // De-duplication AFTER resolution is the only ordering that works here: the other order counts Irwin
-    // twice and every count computed downstream still reads 1, because the engine de-duplicates again.
-    await waitFor(() => expect(adjPayloads.at(-1)?.employmentIds).toEqual([IRWIN]));
   });
 });
 

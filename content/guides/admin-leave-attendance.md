@@ -29,7 +29,16 @@ The Earning Method is Monthly Accrual, Daily Accrual or Yearly Accrual. Monthly 
 
 Employees apply from [Leave Request](/leave). Review the deduction preview, duration and any unpaid portion before submission. Half-day or hourly choices depend on the selected type and rules. Approval, rejection, withdrawal and cancellation are separate states. Cancelling an approved request may require approval and can cover selected dates; use the action offered by that record.
 
-Use [Adjustments](/admin/leave-config/adjustments) for an authorized balance correction with a reason. Do not invent a leave request to correct an opening balance. [Replacement credit](/admin/leave-config/leave-credit) and employees' replacement-leave requests follow their own eligibility and approval rules; working extra hours is not automatically a credited balance.
+Use [Leave Adjustments](/admin/leave-config/adjustments) for an authorized balance correction with a reason. Do not invent a leave request to correct an opening balance. The page lists the adjustments of the last 12 months: narrow them by company, leave type, adjustment type, date or employee. View Details shows one adjustment and each employee's balance before and after it. Reverse takes an adjustment back for every employee it changed. It is refused when the adjustment also covers employees outside your access; an administrator of every company can reverse it. [View History](/admin/leave-config/adjustments/history) has every adjustment, older ones included.
+
+[Add Adjustment](/admin/leave-config/adjustments/new) has four steps:
+
+1. Leave type. Choose one or more; each is adjusted by the same number of days.
+2. Employee Selection. By Criteria covers everyone who matches the filters on the effective date, and with no filter it covers every employee. Pick Individually takes the people you search for or paste by Employee ID. View Employees lists who is covered before you go on.
+3. Adjustment Details. Choose Add leave or Deduct leave, the number of days in halves, the effective date and the reason. Employees see the reason on their leave record.
+4. Review & Process. Check each employee's previous balance, the adjustment and the new balance. A balance frozen for encashment is skipped. Nothing changes until you choose Apply adjustment.
+
+[Replacement credit](/admin/leave-config/leave-credit) and employees' replacement-leave requests follow their own eligibility and approval rules; working extra hours is not automatically a credited balance.
 
 [Replacement Credit Configuration](/admin/leave-config/leave-credit/rules) decides how long a credit lasts. Under Credit Expiry, choose a number of days, a number of months, or a fixed calendar date such as 31 December. Days and months are counted from the Expiry Date Basis. A fixed date is the next such date on or after that basis, so a credit granted just before it may last only a day, and one whose basis date is the date itself expires that same day. For 29 February, a year without that date uses 28 February. With Overtime Date or Submitted Date, an approval that comes after the date gives no credit, because the credit would already have expired. The expiry date is set when a credit is granted. A later change of these settings applies to new credits only. To see why a credit expires on its date, open Details beside it on [Replacement credit](/admin/leave-config/leave-credit).
 

@@ -91,11 +91,11 @@ vi.mock('next-intl/server', async () => {
       }),
   };
 });
-// The page → client-island contract: record the leave types the Adjustments page offers, render nothing.
+// The page → client-island contract: record the leave types the Add Adjustment page offers, render only the note it is handed.
 vi.mock('../components/leave/adjustment-form', () => ({
-  AdjustmentForm: (p: { leaveTypes: { value: string; label: string }[] }) => {
+  AdjustmentForm: (p: { leaveTypes: { value: string; label: string }[]; leaveTypeNote?: ReactNode }) => {
     recorded.adjustmentFormLeaveTypes.push(p.leaveTypes);
-    return null;
+    return p.leaveTypeNote ?? null;
   },
 }));
 
@@ -113,7 +113,7 @@ import {
 import { createEntitlementTemplate } from '../core/entitlement-template';
 import { leaveTypeConfigHealth, type HealthLeaveType, type HealthTemplate } from '../lib/leave-config-health';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import AdjustmentsPage from '../app/admin/leave-config/adjustments/page';
+import NewAdjustmentPage from '../app/admin/leave-config/adjustments/new/page';
 import BalanceHealthPage from '../app/admin/leave-config/balance-health/page';
 
 const root = path.resolve(__dirname, '..');
@@ -339,11 +339,11 @@ const toMarkup = (tree: ReactNode) =>
     createElement(NextIntlClientProvider, { locale: 'en', timeZone: 'Asia/Kuala_Lumpur', messages: en, children: tree as never }),
   ).replace(/<script[\s\S]*?<\/script>/g, '');
 
-describe('D3 · the Adjustments screen, rendered: the picker and the pointer follow the module', () => {
+describe('D3 · the Add Adjustment screen, rendered: the picker and the pointer follow the module', () => {
   it('module OFF — Replacement Leave is offered and no pointer to Leave Credit is drawn (main@60a40452)', async () => {
     const rl = await insertReplacementType();
     ADMIN = await ctxWithToil(false);
-    const html = toMarkup(await settle(await AdjustmentsPage({ searchParams: Promise.resolve({}) })));
+    const html = toMarkup(await settle(await NewAdjustmentPage()));
     expect(recorded.adjustmentFormLeaveTypes).toHaveLength(1);
     const offered = recorded.adjustmentFormLeaveTypes[0].map((o) => o.value);
     expect(offered).toContain(rl);
@@ -355,7 +355,7 @@ describe('D3 · the Adjustments screen, rendered: the picker and the pointer fol
   it('module ON — Replacement Leave leaves the picker and the pointer links to Leave Credit', async () => {
     const rl = await insertReplacementType();
     ADMIN = await ctxWithToil(true);
-    const html = toMarkup(await settle(await AdjustmentsPage({ searchParams: Promise.resolve({}) })));
+    const html = toMarkup(await settle(await NewAdjustmentPage()));
     expect(recorded.adjustmentFormLeaveTypes).toHaveLength(1);
     const offered = recorded.adjustmentFormLeaveTypes[0].map((o) => o.value);
     expect(offered).not.toContain(rl);

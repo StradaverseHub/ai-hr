@@ -1,5 +1,6 @@
 'use server';
 
+import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import type { SessionContext } from '@/db/client';
 import {
@@ -10,11 +11,23 @@ import {
 } from '@/core/leave-adjustment';
 import { orgCriteriaFromFields } from '@/core/org-criteria';
 import { listEmployeePickOptions } from '@/core/read';
+import { inAppHref, type ActionNavigation } from '@/lib/action-navigation';
 import { mergeEmploymentSelection } from '@/lib/employment-selection';
-import { ADJUSTMENTS, fail, okToast } from '@/app/admin/_redirects';
+import { ADJUSTMENTS_HISTORY_HREF, ADJUSTMENTS_HREF } from '@/lib/leave-adjustment-list';
+import { publicErrorMessage } from '@/lib/public-error';
+import {
+  listAdjustmentAudience,
+  readLeaveAdjustmentDetails,
+  reviewAdjustmentBalances,
+  type AdjustmentAudience,
+  type AdjustmentEmployeePage,
+  type AdjustmentReviewPage,
+  type LeaveAdjustmentDetailsPage,
+} from '@/packs/leave/service';
 
 /**
- * 491c499f — the Leave Adjustments screen's writes; 18103ba4 added the read the step flow needs.
+ * 491c499f — the Leave Adjustments screen's writes; 18103ba4 added the read the step flow needs, and 864b2f2d the reads
+ * of the details drawer, View Employees and the review.
  *
  * Every one goes through `requireAdmin()` rather than a bare session: this screen moves days on and off
  * employee balances in bulk, and the route registration in lib/permissions.ts is what makes that guard
@@ -83,25 +96,18 @@ function signedDays(fd: FormData): number {
   return fd.get('adjustmentType') === 'deduct' ? -amount : amount;
 }
 
-/**
- * ⚠️ THE SUCCESS REDIRECT SITS OUTSIDE THE try/catch, AND THAT IS THE WHOLE POINT.
- *
- * `redirect()` works by THROWING a `NEXT_REDIRECT` control-flow error. 491c499f called `okToast` from
- * inside the try, so every SUCCESSFUL adjustment threw NEXT_REDIRECT, was caught by the `catch (e)` meant
- * for service errors, and came back through `fail()` — landing the operator on
- * `?error=NEXT_REDIRECT` with a red banner over a batch that had in fact been written perfectly. Found by
- * rendering the flow and pressing the button; it passes tsc, the suite and the route's 200 without a murmur.
- *
- * The rest of this repo already knows the rule and says so at four other action files (the settings
- * actions under app/admin/settings, and app/admin/pay-components/actions.ts): "redirect ALWAYS outside
- * try/catch so NEXT_REDIRECT isn't caught". This screen simply never got the memo.
- */
-export async function applyLeaveAdjustmentAction(formData: FormData) {
+/** An address with the feedback its page shows (lib/action-navigation.ts). */
+const withFeedback = (href: string, key: 'toast' | 'error', message: string): ActionNavigation =>
+  ({ navigate: `${href}${href.includes('?') ? '&' : '?'}${key}=${encodeURIComponent(message)}` });
+
+/** 864b2f2d — a refusal is answered, not redirected, so the page keeps everything HR entered; an adjustment made opens the
+ *  list. The toast carries both counts, because they differ whenever a frozen encashment snapshot was skipped. */
+export async function applyLeaveAdjustmentAction(formData: FormData): Promise<ActionNavigation | { refused: string }> {
   const s = await requireAdmin();
   const targetMode = formData.get('targetMode') === 'individual' ? 'individual' : 'criteria';
-  let res: Awaited<ReturnType<typeof applyLeaveAdjustmentBatch>>;
+  const t = await getTranslations('admin.leaveAdjustments');
   try {
-    res = await applyLeaveAdjustmentBatch(s, {
+    const res = await applyLeaveAdjustmentBatch(s, {
       leaveTypeIds: formData.getAll('leaveTypeIds').map(String).filter(Boolean),
       days: signedDays(formData),
       effectiveOn: String(formData.get('effectiveOn') ?? ''),
@@ -110,12 +116,10 @@ export async function applyLeaveAdjustmentAction(formData: FormData) {
       criteria: targetMode === 'criteria' ? criteriaFrom(formData) : undefined,
       employmentIds: targetMode === 'individual' ? await idsFrom(s, formData) : undefined,
     });
+    return withFeedback(ADJUSTMENTS_HREF, 'toast', t('appliedToast', { written: res.written, targeted: res.targeted }));
   } catch (e) {
-    fail(ADJUSTMENTS, e);
+    return { refused: publicErrorMessage(e) };
   }
-  // The toast carries the two counts, because targeted and written differ whenever a frozen encashment
-  // snapshot was skipped — and a silent difference is exactly what makes a bulk write untrustworthy.
-  okToast(ADJUSTMENTS, `Adjusted ${res.written} of ${res.targeted}`);
 }
 
 /**
@@ -128,14 +132,19 @@ export async function applyLeaveAdjustmentAction(formData: FormData) {
  * `orgCriteriaFromFields` the form post goes through, rather than trusted as-is. A count computed from a
  * differently-parsed criteria object than the one the write will use is worse than no count at all.
  */
-export async function previewLeaveAdjustmentAction(p: {
-  leaveTypeIds: string[];
+export async function previewLeaveAdjustmentAction(p: AudienceInput & { leaveTypeIds: string[] }) {
+  const s = await requireAdmin();
+  return previewLeaveAdjustmentBatch(s, { leaveTypeIds: p.leaveTypeIds ?? [], ...audienceOf(p) });
+}
+
+/** Who the page is asking about, as the browser holds it. */
+type AudienceInput = {
   effectiveOn: string;
   targetMode: 'criteria' | 'individual';
   criteria: Record<string, string[] | string>;
   employmentIds: string[];
-}) {
-  const s = await requireAdmin();
+};
+function audienceOf(p: AudienceInput): AdjustmentAudience {
   const raw = p.criteria ?? {};
   const criteria = orgCriteriaFromFields(
     (name) => {
@@ -147,23 +156,55 @@ export async function previewLeaveAdjustmentAction(p: {
       return Array.isArray(v) ? (v[0] ?? null) : v == null ? null : String(v);
     },
   );
-  return previewLeaveAdjustmentBatch(s, {
-    leaveTypeIds: p.leaveTypeIds ?? [],
-    effectiveOn: p.effectiveOn ?? '',
+  return {
+    effectiveOn: String(p.effectiveOn ?? ''),
     targetMode: p.targetMode === 'individual' ? 'individual' : 'criteria',
     criteria,
-    employmentIds: p.employmentIds ?? [],
-  });
+    employmentIds: Array.isArray(p.employmentIds) ? p.employmentIds.map(String) : [],
+  };
 }
 
-/** Same NEXT_REDIRECT discipline as the apply above — it had the identical defect. */
-export async function reverseLeaveAdjustmentAction(formData: FormData) {
-  const s = await requireAdmin();
-  let res: Awaited<ReturnType<typeof reverseLeaveAdjustmentBatch>>;
+type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
+async function answer<T>(read: () => Promise<T>): Promise<Answer<T>> {
   try {
-    res = await reverseLeaveAdjustmentBatch(s, { batchId: String(formData.get('batchId') ?? '') });
+    return { ok: true, value: await read() };
   } catch (e) {
-    fail(ADJUSTMENTS, e);
+    return { ok: false, error: publicErrorMessage(e) };
   }
-  okToast(ADJUSTMENTS, `Reversed ${res.reversed}`);
+}
+
+/** 864b2f2d — View Employees: a page of the people the adjustment would reach. */
+export async function listAdjustmentAudienceAction(p: AudienceInput & { search: string; after: unknown }): Promise<Answer<AdjustmentEmployeePage>> {
+  const s = await requireAdmin();
+  return answer(() => listAdjustmentAudience(s, { ...audienceOf(p), search: p.search, after: p.after }));
+}
+
+/** 864b2f2d — Review & Process: a page of balances before and after. `days` is signed. */
+export async function getAdjustmentReviewAction(
+  p: AudienceInput & { leaveTypeIds: string[]; days: number; search: string; after: unknown },
+): Promise<Answer<AdjustmentReviewPage>> {
+  const s = await requireAdmin();
+  return answer(() => reviewAdjustmentBalances(s, {
+    ...audienceOf(p), leaveTypeIds: (p.leaveTypeIds ?? []).map(String), days: Number(p.days), search: p.search, after: p.after,
+  }));
+}
+
+/** 864b2f2d — the details drawer: one adjustment and a page of its employees. */
+export async function readLeaveAdjustmentDetailsAction(p: { id: string; search: string; after: string | null }): Promise<Answer<LeaveAdjustmentDetailsPage>> {
+  const s = await requireAdmin();
+  return answer(() => readLeaveAdjustmentDetails(s, p ?? {}));
+}
+
+/** Returns to the list it was pressed on, filters and page kept (`returnTo`, only ever one of this module's lists). */
+export async function reverseLeaveAdjustmentAction(formData: FormData): Promise<ActionNavigation> {
+  const s = await requireAdmin();
+  const asked = inAppHref(formData.get('returnTo')) ?? '';
+  const back = [ADJUSTMENTS_HREF, ADJUSTMENTS_HISTORY_HREF].includes(asked.split('?')[0]) ? asked : ADJUSTMENTS_HREF;
+  const t = await getTranslations('admin.leaveAdjustments');
+  try {
+    const res = await reverseLeaveAdjustmentBatch(s, { batchId: String(formData.get('batchId') ?? '') });
+    return withFeedback(back, 'toast', t('reversedToast', { count: res.reversed }));
+  } catch (e) {
+    return withFeedback(back, 'error', publicErrorMessage(e));
+  }
 }

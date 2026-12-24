@@ -61,6 +61,25 @@ export * from '../../core/leave-override';
 // 491c499f — the bulk Leave Adjustments writer (batch apply + reversal + the set resolver). Consumed
 // through this facade like every other leave service, never by reaching into core/ directly.
 export * from '../../core/leave-adjustment';
+// 864b2f2d — what was adjusted, and what would be: the reads behind the Leave Adjustments list, its details drawer and the
+// Add Adjustment page. Classified in packs/leave/tools.ts.
+export {
+  listAdjustmentAudience,
+  listLeaveAdjustmentsPage,
+  readLeaveAdjustmentDetails,
+  reviewAdjustmentBalances,
+  type AdjustmentAudience,
+  type AdjustmentEmployee,
+  type AdjustmentEmployeePage,
+  type AdjustmentReviewCursor,
+  type AdjustmentReviewLine,
+  type AdjustmentReviewPage,
+  type LeaveAdjustmentDetails,
+  type LeaveAdjustmentDetailsPage,
+  type LeaveAdjustmentLine,
+  type LeaveAdjustmentListPage,
+  type LeaveAdjustmentRow,
+} from '../../core/leave-adjustment-reads';
 export * from '../../core/toil';
 // 296fc027 — the replacement-leave request eligibility resolver (the as-of `assignment` join that
 // core/leave-org-criteria.ts documents as DEFERRED). In BOTH BOUNDARIES and ALWAYS_ALLOWED in
@@ -111,6 +130,15 @@ export * from '../../core/benefit-scheme';
 // documented to only ever shrink.
 export * from '../../core/entitlement-template';
 export * from '../../core/entitlement-archive';
+// 864b2f2d / ae9af453 — picking employees one by one, a page at a time: the search and the reading of a pasted list. Named,
+// not `export *`: the module's SQL builders stay inside the pack. Both are classified in packs/leave/tools.ts.
+export {
+  resolvePastedEmployees,
+  searchEmployeePicks,
+  type EmployeePick,
+  type EmployeePickPage,
+  type PastedEmployees,
+} from '../../core/employee-selection';
 // 16282297 — entitlement tables own their selection: the selection write, the overlap check and the selection panel's
 // reads. Same registration discipline (BOUNDARIES + ALWAYS_ALLOWED in test/leave-pack-drift.test.ts, no allowlist entry).
 // Named, not `export *`: the module's transaction variants and SQL builders stay inside the pack, and each function

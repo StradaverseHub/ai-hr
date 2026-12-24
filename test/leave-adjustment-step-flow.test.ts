@@ -1,7 +1,7 @@
 /**
  * 18103ba4 — the Leave Adjustments step flow's STRUCTURAL contracts.
  *
- * The rendered behaviour (step switching, the persisted key's remap, every step staying mounted) is pinned
+ * The rendered behaviour (step switching, what stops Next, every step staying mounted) is pinned
  * by test/leave-adjustment-step-flow.dom.test.tsx, which renders the real component. This file pins the
  * three things a render cannot see:
  *
@@ -15,8 +15,10 @@
  *     anywhere in the schema. The plan says so and refuses to invent columns for them inside a UI item; a
  *     later well-meaning edit that adds a picker for one would produce a control that matches nobody.
  *
- *  C. THE REUSE CONTRACT. components/leave-sub-step-bar.tsx exists so secondary flows share one nested step
- *     bar rather than each growing their own. This screen is the same shape and must use it.
+ *  C. THE REUSE CONTRACT. The step bar, the criteria filter and the employee picker are shared pieces, so this
+ *     screen and Generate Entitlement cannot grow apart. 864b2f2d (owner-approved plan) UPDATED THIS ON PURPOSE:
+ *     the flow is a page of its own, so it uses the full-page bar (components/ui/step-progress.tsx) instead of
+ *     the nested one in components/leave-sub-step-bar.tsx, and a new visit starts at step 1.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -142,18 +144,18 @@ describe('18103ba4 · B. the three fields the schema does not hold stay out', ()
 });
 
 describe('18103ba4 · C. the step bar is REUSED, not reinvented', () => {
-  it('renders the shared SubStepBar', () => {
-    expect(formSrc).toMatch(/import \{ SubStepBar \} from '@\/components\/leave-sub-step-bar'/);
-    expect(formSrc).toContain('<SubStepBar');
-    expect(formSrc).toContain("const STEP_KEYS = ['types', 'employees', 'details', 'review'] as const");
+  it('renders the shared full-page bar, criteria filter and employee picker', () => {
+    expect(formSrc).toMatch(/import \{ StepProgress[^}]*\} from '@\/components\/ui\/step-progress'/);
+    expect(formSrc).toContain('<StepProgress');
+    expect(formSrc).toContain('<CriteriaFilter');
+    expect(formSrc).toContain('<EmployeePicker');
+    expect(formSrc).not.toContain('SubStepBar');
+    expect(formSrc).toContain("const STEPS = ['types', 'employees', 'details', 'review'] as const");
   });
 
-  it('the persisted key has a remap table, and it is not empty', () => {
-    // An unmapped stored key is invisible — per-browser state no render on a server can see. The mechanism
-    // has to be present BEFORE a step is ever retired, and 'review' is already a real entry (see the DOM
-    // test, which proves where a browser holding it actually lands).
-    expect(formSrc).toContain('const STEP_REMAP: Record<string, StepKey> = { review:');
-    expect(formSrc).toContain("const STORAGE_KEY = 'leaveAdjustmentFlow'");
+  it('nothing about a visit is kept in the browser, and what an older visit left there is removed', () => {
+    expect(formSrc).not.toMatch(/Storage\.setItem|Storage\.getItem/);
+    expect(formSrc).toContain("window.localStorage.removeItem('leaveAdjustmentFlow')");
   });
 });
 
@@ -185,15 +187,12 @@ describe('18103ba4 · the new copy exists in all six catalogues', () => {
       'adjustmentsTypeAdd',
       'adjustmentsTypeDeduct',
       'adjustmentsSelectionMethod',
-      'adjustmentsMatched',
-      'adjustmentsMatchedCount',
       'adjustmentsMatchedPending',
       'adjustmentsNext',
       'adjustmentsBack',
       'adjustmentsSearchPlaceholder',
       'adjustmentsSelectAll',
       'adjustmentsDeselectAll',
-      'adjustmentsReviewRecords',
       'adjustmentsReviewNothing',
       'adjustmentsIssuesTitle',
       'adjustmentsIssuesNone',
@@ -201,7 +200,6 @@ describe('18103ba4 · the new copy exists in all six catalogues', () => {
       'adjustmentsIssueInactive',
       'adjustmentsIssueNotEligible',
       'adjustmentsIssueFrozen',
-      'adjustmentsRemarksNote',
     ];
     const critKeys = [
       'sectionCompany',

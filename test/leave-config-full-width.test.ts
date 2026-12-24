@@ -73,6 +73,10 @@ const TAB_CONTENT_COMPONENTS = [
   'app/admin/leave-config/types/leave-type-tabs.tsx',
   'app/admin/leave-config/types/leave-type-sub-forms.tsx',
   'app/admin/leave/import/leave-ledger-import.tsx',
+  // 864b2f2d — what the Leave Adjustments pages draw.
+  'app/admin/leave-config/adjustments/list-screen.tsx',
+  'components/leave/adjustment-list.tsx',
+  'components/leave/adjustment-form.tsx',
   'app/admin/leave-approval/editor.tsx',
   'app/admin/leave-approval/rule-builder.tsx',
   // 706d34e8 — workflow-matrix.tsx is DELETED with the per-rule Approval Workflows list it rendered, so
@@ -121,6 +125,9 @@ describe('leave configuration — no page-level width caps', () => {
         'app/admin/leave-config/approval-chains/page.tsx',
         'app/admin/leave-config/generate/page.tsx',
         'app/admin/leave-config/adjustments/page.tsx',
+        // 864b2f2d — its two sub-screens. The landing page and the history are drawn by list-screen.tsx, listed below.
+        'app/admin/leave-config/adjustments/new/page.tsx',
+        'app/admin/leave-config/adjustments/history/page.tsx',
         'app/admin/leave-config/import/page.tsx',
         // 7f69bd71 — the Reset records sub-screen, and the two record tab addresses that are redirect
         // stubs now (kept covered: a width cap can never reappear in a stub, so it costs nothing).

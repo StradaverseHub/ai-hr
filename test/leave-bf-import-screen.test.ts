@@ -32,7 +32,7 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
-import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
+import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_MAP } from '../components/leave-config-map';
 import { LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF, leavePack } from '../packs/leave';
 import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
 import { IMPORT_FILE_MESSAGE_KEYS } from '../lib/import-file';
@@ -193,8 +193,7 @@ describe('db55d08a — the three registries agree about the new row', () => {
   it('neither sibling importer was touched: same ids, same routes, same labels', () => {
     // The plan promises the existing screens are not changed at all. Pinned, because "I only added a row"
     // is exactly the claim that turns out to have moved something.
-    const balanceTab = LEAVE_CONFIG_MAP.flatMap((g) => g.items).find((i) => i.id === 'importLeaveData')!;
-    expect(balanceTab.href).toBe('/admin/leave-config/import');
+    expect(LEAVE_BALANCE_IMPORT_HREF).toBe('/admin/leave-config/import');
     expect(en.admin.leaveConfigMap.item.importLeaveData).toBe('Leave Balance Import');
     const record = LEAVE_CONFIG_MAP.flatMap((g) => g.items).find((i) => i.id === 'leaveDataImport')!;
     expect(record.href).toBe('/admin/leave-config/data-import');

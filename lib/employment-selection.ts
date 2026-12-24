@@ -218,6 +218,26 @@ function repairRuns(tokens: readonly string[], resolved: readonly (string | null
 }
 
 /**
+ * 864b2f2d / ae9af453 — every key a pasted block can match on: each reference as typed, and each join of up to
+ * `MAX_REJOIN` neighbours that `repairRuns` would try. A server read narrowed to the employments that answer to one of
+ * these resolves the block exactly as the whole list would, because `lookup` never looks at any other row
+ * (core/employee-selection.ts `resolvePastedEmployees`; the two are compared in test/employee-pick.test.ts).
+ */
+export function pastedReferenceKeys(raw: string | null | undefined): { ids: string[]; codes: string[]; folded: string[] } {
+  const tokens = parsePastedEmploymentIds(raw);
+  const references = new Set<string>();
+  for (let i = 0; i < tokens.length; i++) {
+    for (let len = 1; len <= MAX_REJOIN && i + len <= tokens.length; len++) references.add(tokens.slice(i, i + len).join(''));
+  }
+  const all = [...references];
+  return {
+    ids: all.filter((r) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(r)),
+    codes: [...new Set(all.map((r) => r.toLowerCase()))],
+    folded: [...new Set(all.map(foldEmployeeCode).filter(Boolean))],
+  };
+}
+
+/**
  * The picked ids and the pasted references as ONE list, de-duplicated, first occurrence wins — plus the
  * tokens nothing recognised.
  *

@@ -551,6 +551,15 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   names:['leaveResubmissionFactsTx','leaveStartDateRefusalTx']},
  {reason:'Pure rule of Edit & Resubmit (board c507f512 stage 2) over facts its caller already holds: it reads nothing by itself.',
   names:['leaveResubmissionRefusal']},
+ {reason:'Reads behind the employee picker of Leave Adjustments and Generate Entitlement (boards 864b2f2d and ae9af453): a page of the '
+  +'employees an administrator can choose, and who a pasted list of Employee IDs names. They serve a screen a person fills in, and '
+  +'the people tools already find an employee. Classified by the 864b2f2d build (23 December 2026).',
+  names:['resolvePastedEmployees','searchEmployeePicks']},
+ {reason:'Reads behind the Leave Adjustments list, its details drawer and the Add Adjustment page (board 864b2f2d): the adjustments an '
+  +'HR administrator may see, one adjustment with each employee\'s balance before and after, and the same for one not yet applied. '
+  +'They answer a page at a time for a screen a person works in. A contract for any of them is the owner\'s decision, not the '
+  +'build\'s. Classified by the 864b2f2d build (23 December 2026).',
+  names:['listAdjustmentAudience','listLeaveAdjustmentsPage','readLeaveAdjustmentDetails','reviewAdjustmentBalances']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});
