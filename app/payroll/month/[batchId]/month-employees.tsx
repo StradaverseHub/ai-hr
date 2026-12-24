@@ -62,7 +62,7 @@ export function MonthEmployees({rows,revert,companyId,period}:{rows:MonthEmploye
  }
  const field='min-h-11 w-full rounded-lg border px-3 py-2 text-sm';
  return <div className="space-y-3" data-payroll-month-employees>
-  <div className="overflow-x-auto"><table className="w-full">
+  <div className="relative overflow-x-auto"><table className="w-full">
    <thead><tr>
     {revert&&<th className={`${TH} w-10`}><span className="sr-only">{t('colSelect')}</span></th>}
     <th className={TH}>{g('colEmployeeCode')}</th><th className={TH}>{g('colEmployee')}</th><th className={TH}>{t('colSource')}</th>

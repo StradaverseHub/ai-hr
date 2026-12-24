@@ -37,7 +37,7 @@ export default async function PayrollHistoryImportGroupPage({params,searchParams
   <section className="space-y-3 rounded-xl border p-5" aria-labelledby="history-group-imports">
    <h2 id="history-group-imports" className="font-semibold">{t('importsHeading')}</h2>
    <p className="text-sm text-muted-foreground">{t('importsHelp')}</p>
-   <div className="overflow-x-auto"><table className="w-full" data-history-group-imports>
+   <div className="relative overflow-x-auto"><table className="w-full" data-history-group-imports>
     <thead><tr><th className={TH}>{t('colImportedAt')}</th><th className={TH}>{t('colImportedBy')}</th><th className={TH}>{t('colFile')}</th><th className={`${TH} text-right`}>{tl('colEmployees')}</th><th className={TH}>{tl('colStatus')}</th><th className={TH}><span className="sr-only">{t('openLog')}</span></th></tr></thead>
     <tbody className="divide-y">{group.runs.map(run=><tr key={run.batchId} data-history-group-run={run.batchId}>
      <td className={TD}>{importedOn(run.importedAt)}</td>

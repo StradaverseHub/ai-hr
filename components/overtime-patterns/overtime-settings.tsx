@@ -48,7 +48,7 @@ export function OvertimeSettingsTable({value,onChange,payItems,companyIds,disabl
   const columns=['from','to','rounding','roundTo','unit','payItem','remark'] as const;
   return <section aria-labelledby="ot-settings-title" className="space-y-3 rounded-xl border border-border p-4">
     <div><h3 id="ot-settings-title" className="font-semibold">{t('title')}</h3><p className="text-sm text-muted-foreground">{t('help')}</p></div>
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[960px] text-left text-sm">
         <thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{columns.map(key=><th key={key} scope="col" className="px-2 py-2 font-medium">{t(`columns.${key}`)}</th>)}<th scope="col" className="px-2 py-2"><span className="sr-only">{t('columns.remove')}</span></th></tr></thead>
         <tbody>{value.rows.map((row,index)=>{const options=optionsFor(row),saved=row.earningItemId&&!options.some(item=>item.id===row.earningItemId),notice=rowNotice(row);return <Fragment key={index}><tr className={notice?'':'border-b border-border/60'}>
