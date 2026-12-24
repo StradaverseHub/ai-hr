@@ -58,7 +58,7 @@ const str = (v: FormDataEntryValue | null) => String(v ?? '').trim();
  * Add form (components/leave/leave-credit-add-dialog.tsx, deleted with them). The kernel functions they called
  * (`previewLeaveCredit`, `grantLeaveCredit`) stay: the suite drives them directly.
  *
- * 3f49a779 — the actions below feed HR's page, `./new`. A date is read in two parts: `leaveCreditGrantDayAction` (day type and
+ * 3f49a779 — the actions below feed HR's page, `./new`. A date is read in two parts: `readReplacementCreditDayAction` (day type and
  * shift, without attendance), which the row cannot do without, and `leaveCreditGrantDayFactsAction` (attendance and recorded
  * overtime) with the claim review, which it can: a REJECTED call there means "could not be loaded" and stops nothing on the
  * page. So a refusal must be RETURNED, never thrown: `refusedRead` below. The save decides again on its own reads.
@@ -97,7 +97,7 @@ export async function leaveCreditGrantClaimReviewAction(workedDate:string,claimS
 }
 
 /** One date's day type and shift, whether it already holds a credit, and the approved overtime plan. No attendance is read. */
-export async function leaveCreditGrantDayAction(workedDate: string, employmentId: string): Promise<LeaveCreditGrantDayView> {
+export async function readReplacementCreditDayAction(workedDate: string, employmentId: string): Promise<LeaveCreditGrantDayView> {
   const s = await requireAdmin();
   const day = await leaveCreditGrantDay(s, { employmentId: String(employmentId ?? ''), workedDate: String(workedDate ?? '') });
   return {
@@ -113,7 +113,7 @@ export async function leaveCreditGrantDayAction(workedDate: string, employmentId
 }
 
 /** View Attendance Records: one day's clock records, read when HR opens that date. A failed read is a rejected call. */
-export async function leaveCreditAttendanceRecordsAction(workedDate: string, employmentId: string): Promise<AttendanceRecordsView> {
+export async function readReplacementCreditAttendanceAction(workedDate: string, employmentId: string): Promise<AttendanceRecordsView> {
   const s = await requireAdmin();
   const day = await leaveCreditAttendanceRecords(s, { employmentId: String(employmentId ?? ''), workedDate: String(workedDate ?? '') });
   return {

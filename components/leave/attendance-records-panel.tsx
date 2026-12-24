@@ -41,7 +41,7 @@ export function AttendanceRecordsPanel({
   employee: AttendanceRecordsView['employee'] | null;
   recordsAction: RecordsAction;
 }) {
-  const t = useTranslations('admin.leaveCredit.page.records');
+  const t = useTranslations('admin.leaveCredit.page');
   // The date stays on the panel while it slides out.
   const [shown, setShown] = useState(showing);
   if (showing !== null && showing !== shown) setShown(showing);
@@ -53,7 +53,7 @@ export function AttendanceRecordsPanel({
       onOpenChange={(open) => {
         if (!open) onShow(null);
       }}
-      title={t('title')}
+      title={t('records.title')}
       description={
         employee && (
           <span data-testid="attendance-records-employee">
@@ -65,7 +65,7 @@ export function AttendanceRecordsPanel({
       footer={
         row && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>{t('reference')}</span>
+            <span>{t('records.reference')}</span>
             <a
               href={`/attendance/individual/${row.workedDate}?emp=${employmentId}`}
               target="_blank"
@@ -73,7 +73,7 @@ export function AttendanceRecordsPanel({
               className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 lg:min-h-6"
               data-testid="attendance-records-open-day"
             >
-              {t('openDay')}
+              {t('records.openDay')}
             </a>
           </div>
         )
@@ -98,7 +98,7 @@ function Records({
   employmentId: string;
   recordsAction: RecordsAction;
 }) {
-  const t = useTranslations('admin.leaveCredit.page.records');
+  const t = useTranslations('admin.leaveCredit.page');
   const tr = useTranslations('replacementRequest');
   const locale = useLocale();
   const { answers, askAgain } = useAnswers([row.workedDate], useCallback((date: string) => recordsAction(date, employmentId), [recordsAction, employmentId]));
@@ -110,8 +110,8 @@ function Records({
     `${new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))} ${formatDmy(date)}`;
   /** What the form already knows about a date, so the dates that need a look can be told apart before they are opened. */
   const known = (other: GrantRowView) => {
-    if (other.attendance === 'unavailable') return t('notLoaded');
-    if (other.concern === 'noClockIn' || other.concern === 'noClockOut') return t(other.concern);
+    if (other.attendance === 'unavailable') return t('records.notLoaded');
+    if (other.concern === 'noClockIn' || other.concern === 'noClockOut') return t(`records.${other.concern}`);
     return other.dayType === '' ? '' : tr(DAY_KIND[other.dayType]);
   };
   // A date entered twice is one date here.
@@ -120,7 +120,7 @@ function Records({
   return (
     <div className="space-y-5 text-sm">
       <section aria-labelledby="attendance-records-dates">
-        <h3 id="attendance-records-dates" className="mb-2 text-xs font-medium text-muted-foreground">{t('dates')}</h3>
+        <h3 id="attendance-records-dates" className="mb-2 text-xs font-medium text-muted-foreground">{t('records.dates')}</h3>
         <ul className="flex flex-wrap gap-2">
           {dates.map((other) => {
             const selected = other.workedDate === row.workedDate;
@@ -134,7 +134,7 @@ function Records({
                   data-testid="attendance-records-date"
                 >
                   <span className="block font-medium text-foreground">{dayName(other.workedDate)}</span>
-                  <span className="block min-h-4 text-xs text-muted-foreground">{[known(other), selected && t('showing')].filter(Boolean).join(' · ')}</span>
+                  <span className="block min-h-4 text-xs text-muted-foreground">{[known(other), selected && t('records.showing')].filter(Boolean).join(' · ')}</span>
                 </button>
               </li>
             );
@@ -146,11 +146,11 @@ function Records({
         <h3 id="attendance-records-day" ref={heading} tabIndex={-1} className="text-base font-semibold text-foreground">{dayName(row.workedDate)}</h3>
         <div aria-live="polite" className="min-h-14" data-testid="attendance-records-state">
           {!answer || answer.asking ? (
-            <p className="content-center rounded-md border border-border bg-muted/40 px-3 py-4 text-muted-foreground">{t('loading')}</p>
+            <p className="content-center rounded-md border border-border bg-muted/40 px-3 py-4 text-muted-foreground">{t('records.loading')}</p>
           ) : answer.failed ? (
             <div className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-3" data-testid="attendance-records-failed">
               <p className="font-medium text-foreground">
-                {t('failed')}{' '}
+                {t('records.failed')}{' '}
                 <button type="button" {...retryFocus} onClick={() => askAgain([row.workedDate])} className="inline-flex min-h-11 items-center underline underline-offset-2 lg:min-h-6" data-testid="attendance-records-retry">
                   {tr('table.dayTypeRetry')}
                 </button>
@@ -158,7 +158,7 @@ function Records({
               {/* Only where it is true: a date the server refused is not saved by this. */}
               {row.attendance !== 'refused' && (
                 <p className="text-muted-foreground">
-                  <strong className="font-medium text-foreground">{t('stillAdd')}</strong> {t('failedBody')}
+                  <strong className="font-medium text-foreground">{t('records.stillAdd')}</strong> {t('records.failedBody')}
                 </p>
               )}
             </div>
@@ -174,14 +174,14 @@ function Records({
 
 /** What to look at on this day, in words: the same check and the same sentences as under the date on the page. */
 function DayState({ day, row }: { day: AttendanceRecordsView; row: GrantRowView }) {
-  const t = useTranslations('admin.leaveCredit.page.records');
+  const t = useTranslations('admin.leaveCredit.page');
   const concern = attendanceConcern(day, { start: row.claimStart, end: row.claimEnd });
   if (concern === 'noRecords' && day.records.length === 0)
-    return <p className="rounded-md border border-border bg-muted/40 px-3 py-4 text-foreground" data-testid="attendance-records-none">{t('none')}</p>;
+    return <p className="rounded-md border border-border bg-muted/40 px-3 py-4 text-foreground" data-testid="attendance-records-none">{t('records.none')}</p>;
   return (
     <p className={cn('rounded-md border px-3 py-4', concern ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100' : 'border-border bg-muted/40 text-foreground')}>
       <ClockedText concern={concern} clocked={day} end={row.claimEnd} shiftEnd={row.dayType === 'workday' ? day.shiftEnd : null} />
-      {concern && row.attendance !== 'refused' && <> {t('stillAdd')}</>}
+      {concern && row.attendance !== 'refused' && <> {t('records.stillAdd')}</>}
     </p>
   );
 }

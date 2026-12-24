@@ -3025,7 +3025,7 @@ export async function leaveCreditAttendanceRecords(
   return withTenant(ctx, async (tx) => {
     await assertAdminForEmploymentTx(tx, p.employmentId, "read this employee's attendance for a Replacement Credit");
     const [employee] = await tx
-      .select({ name: person.fullName, code: employment.employeeCode, companyName: company.name })
+      .select({ name: person.fullName, code: employment.employeeCode, companyName: company.legalName })
       .from(employment)
       .innerJoin(person, eq(person.id, employment.personId))
       .innerJoin(company, eq(company.id, employment.companyId))

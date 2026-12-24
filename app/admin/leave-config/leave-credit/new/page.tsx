@@ -10,11 +10,11 @@ import { REPLACEMENT_CREDIT_HREF } from '@/lib/leave-credit-grant';
 import { getScopeIds } from '@/lib/scope';
 import {
   grantLeaveCreditRowsAction,
-  leaveCreditAttendanceRecordsAction,
   leaveCreditGrantClaimReviewAction,
   leaveCreditGrantContextAction,
-  leaveCreditGrantDayAction,
   leaveCreditGrantDayFactsAction,
+  readReplacementCreditAttendanceAction,
+  readReplacementCreditDayAction,
 } from '../actions';
 
 /**
@@ -63,10 +63,10 @@ export default async function AddReplacementCreditPage() {
         actions={{
           save: grantLeaveCreditRowsAction,
           context: leaveCreditGrantContextAction,
-          day: leaveCreditGrantDayAction,
+          day: readReplacementCreditDayAction,
           dayFacts: leaveCreditGrantDayFactsAction,
           claimReview: leaveCreditGrantClaimReviewAction,
-          records: leaveCreditAttendanceRecordsAction,
+          records: readReplacementCreditAttendanceAction,
         }}
       />
     </div>
