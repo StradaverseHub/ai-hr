@@ -73,7 +73,7 @@ export default async function TransactionSubmissionConfigurationsPage({ searchPa
 
   return (
     <div className={pageWideCls}>
-      <PageHeader title={t('settings.title')} description={t('settings.description')} back={back} actions={<Link className={btnPrimary} href={`${BASE}?config=new`}>{t('settings.create')}</Link>} />
+      <PageHeader title={t('settings.title')} description={<span className="block max-w-2xl">{t('settings.description')}</span>} back={back} actions={<Link className={btnPrimary} href={`${BASE}?config=new`}>{t('settings.create')}</Link>} />
       <Card className="space-y-3 p-4">
         {!configs.length ? <p className="text-sm text-muted-foreground">{t('settings.empty')}</p> : (
           <div className={tableWrapCls}>

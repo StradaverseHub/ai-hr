@@ -85,8 +85,8 @@ describe('aa66fa72 (a): the database rule is the shared employee filters', () =>
         // Moved in the period: one row ends, the next begins, and a corrected row that no longer counts.
         ? [{ ...place, validTo: '2026-12-10' }, { ...place, departmentId: departments[c === 1 ? 2 : 1], employmentType: TYPES[(i + 1) % 4], costCenterId: undefined, validFrom: '2026-12-11' },
           { ...place, positionId: positions[c === 1 ? 2 : 0], employmentType: 'intern', supersededAt: new Date('2026-01-01T00:00:00Z') }]
-        // Two rows at once: fields read together must hold on ONE of them.
-        : i % 8 === 6 ? [place, { departmentId: departments[c === 1 ? 2 : 0], employmentType: TYPES[(i + 2) % 4], locationId: locations[c === 1 ? 2 : 1], validFrom: hiredOn }]
+        // Moved before the period: the fields of the row that ended count for nothing, nor do they mix with the present one's.
+        : i % 8 === 6 ? [{ departmentId: departments[c === 1 ? 2 : 0], employmentType: TYPES[(i + 2) % 4], locationId: locations[c === 1 ? 2 : 1], validFrom: hiredOn, validTo: '2026-06-01' }, { ...place, validFrom: '2026-06-01' }]
         // Nobody recorded where this one works.
         : i % 16 === 9 ? [] : [place];
       population.push((await hire({ companyId: companies[c], ...(i % 3 ? { gradeId: grades[i % grades.length] } : {}), ...org, ...situation, hiredOn, places })).id);
@@ -125,7 +125,7 @@ describe('aa66fa72 (a): the database rule is the shared employee filters', () =>
     }
   });
 
-  it('agrees on several values of one field and on fields together, including the fields that must hold on one assignment row', async () => {
+  it('agrees on several values of one field and on fields together, which must hold on the same day', async () => {
     const fields = Object.keys(values), cases: { label: string; criteria: Record<string, unknown> }[] = [];
     for (const field of fields.filter(isList)) cases.push({ label: `all of ${field}`, criteria: { [field]: values[field] } }, { label: `two of ${field}`, criteria: { [field]: values[field].slice(0, 2) } });
     for (let i = 0; i < fields.length; i++) for (const step of [1, 4, 7]) {

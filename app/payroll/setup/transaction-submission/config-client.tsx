@@ -39,7 +39,7 @@ const OFFERS = 50;
 function Chosen({ items, onRemove, empty, tall = false }: { items: { id: string; text: string }[]; onRemove?: (id: string) => void; empty: string; tall?: boolean }) {
   const t = useTranslations('payroll.transactionSubmission');
   return (
-    <ul className={`flex flex-wrap content-start gap-2 overflow-y-auto text-sm ${tall ? 'h-24' : 'h-16'}`} data-chosen>
+    <ul className={`flex flex-wrap content-start gap-2 overflow-y-auto text-sm ${tall ? 'h-28' : 'h-16'}`} data-chosen>
       {!items.length && <li className="text-muted-foreground">{empty}</li>}
       {items.map((i) => (
         <li key={i.id} className="inline-flex h-7 max-w-full items-center gap-1 rounded-md bg-primary/10 pl-2.5 pr-1 text-primary">
@@ -208,7 +208,7 @@ export function ConfigEditor({ config, companies, payItems, fields, moreFields }
       {readOnly && <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-config-read-only>{t('settings.readOnly', { count: config.outsideCompanies })}</p>}
       <fieldset className="min-w-0 space-y-4" disabled={pending || readOnly}>
         <Part part="information" title={t('settings.partInformation')}>
-          <div className="grid gap-x-4 gap-y-3 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-3">
             <label className="space-y-1.5"><span className={caption}>{t('settings.name')} *</span>
               <input className={inputCls} value={name} maxLength={120} required onChange={(e) => setName(e.target.value)} /></label>
             <div className="min-w-0 space-y-1.5" data-config-companies>
@@ -232,19 +232,19 @@ export function ConfigEditor({ config, companies, payItems, fields, moreFields }
         </Part>
 
         <Part part="eligibility" title={t('settings.partEligibility')} help={t('settings.partEligibilityHelp')}>
-          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             {fields.map(control)}
             <div className="flex items-end pb-2">
               <button type="button" className="text-sm text-primary underline underline-offset-4 hover:no-underline" aria-expanded={more} onClick={() => setMore(!more)}>
                 {t(more ? 'settings.fewerFields' : 'settings.moreFields')}{!more && moreInUse > 0 ? ` (${tc('chosen', { count: moreInUse })})` : ''}</button>
             </div>
           </div>
-          {more && <div className="grid gap-x-4 gap-y-3 border-t border-border pt-3 sm:grid-cols-2 lg:grid-cols-3" data-more-fields>{moreFields.map(control)}</div>}
+          {more && <div className="grid grid-cols-1 gap-x-4 gap-y-3 border-t border-border pt-3 sm:grid-cols-2 lg:grid-cols-3" data-more-fields>{moreFields.map(control)}</div>}
           <p className="text-xs text-muted-foreground">{t('settings.eligibilityWhen')}</p>
           <MatchBar companyIds={companyIds} criteria={criteria} />
         </Part>
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Part part="pay-items" title={t('settings.partPayItems')}>
             {!readOnly && <PickBox name="pay-items" placeholder={t('settings.payItemsSearch')} none={t('settings.noPayItemFound')} find={findPayItems} chosen={items.map((i) => i.id)} onPick={(p) => setItems((cur) => [...cur, p])} />}
             <Chosen tall items={items.map((i) => (offered.has(i.id) ? i : { id: i.id, text: `${i.text} (${t('settings.notOffered')})` }))} empty={t('settings.none')} onRemove={readOnly ? undefined : (id) => setItems((cur) => cur.filter((i) => i.id !== id))} />

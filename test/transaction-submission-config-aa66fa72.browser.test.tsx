@@ -265,6 +265,7 @@ describe('the list of configurations', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Transaction Submission Settings');
     const create = screen.getByRole('link', { name: 'Create Configuration' });
     expect(create.getAttribute('href')).toBe('/payroll/setup/transaction-submission?config=new');
+    if (width === 'desktop') expect(create.getBoundingClientRect().left, 'the button stands at the right of the title').toBeGreaterThan(main.getBoundingClientRect().left + 800);
     expect([...main.querySelectorAll('thead th')].map((h) => h.textContent)).toEqual(['Configuration', 'Companies', 'Master Employees', 'Employees covered', 'Pay Items', 'Cut-off Day', 'Status', 'Action']);
     // As it reads on the screen, line by line; the styles write their badges in capitals or not, which says nothing here.
     const cells = (id: string) => [...one(`[data-config-id="${id}"]`).children].map((c) => (c as HTMLElement).innerText.replace(/\s*\n+\s*/g, ' | ').trim().toLowerCase());

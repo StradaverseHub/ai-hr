@@ -138,7 +138,7 @@ export function NewSubmissionForm({ configs, companies: named, companyId: firstC
   const { choices, loading } = usePeriodChoices(companyId, payPeriod, firstChoices);
   const cycleId = cycleShown(choices, picked);
   return (
-    <ActionNavigateForm action={createSubmissionAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" data-new-submission>
+    <ActionNavigateForm action={createSubmissionAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5" data-new-submission>
       <div className="space-y-1 text-sm">
         <label className="block space-y-1">
           <span>{t('configuration')}</span>
@@ -195,7 +195,7 @@ export function HeaderEditor({ id, version, company, companyId, configs, configI
   const cycleId = cycleShown(choices, picked);
   const changed = configId !== (savedConfig ?? '') || payPeriod !== savedPeriod || (cycleId || REGULAR_PAYROLL) !== (savedCycle ?? REGULAR_PAYROLL) || description !== (savedDescription ?? '');
   return (
-    <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" disabled={pending || importing} data-header-editor>
+    <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5" disabled={pending || importing} data-header-editor>
       <label className="space-y-1 text-sm"><span>{t('configuration')}</span>
         <select className={inputCls} required value={configId} onChange={(e) => setConfigId(e.target.value)} data-header-config>
           {!savedConfig && <option value="">{t('choose')}</option>}
@@ -263,7 +263,7 @@ function RowForm({ id, version, configId, companyId, payPeriod, payItems, line, 
     redrawPageKeepingFrame(router);
   });
   return (
-    <fieldset id="row-editor" className="grid scroll-mt-24 gap-3 rounded-md border border-border p-3 md:grid-cols-3" disabled={pending} data-row-editor={line ? 'edit' : 'add'}>
+    <fieldset id="row-editor" className="grid grid-cols-1 scroll-mt-24 gap-3 rounded-md border border-border p-3 md:grid-cols-3" disabled={pending} data-row-editor={line ? 'edit' : 'add'}>
       <legend className="px-1 text-sm font-medium">{line ? t('editRowTitle', { row: line.lineNo }) : t('addLine')}</legend>
       <label className="space-y-1 text-sm md:col-span-3">
         <span>{t('employee')}</span>

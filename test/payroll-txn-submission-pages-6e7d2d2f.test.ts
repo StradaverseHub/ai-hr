@@ -185,7 +185,8 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     expect(headings(queue)).toEqual(['Reference', COMPANY_WORD, 'Payroll month', 'Payroll cycle', 'Submitted by', 'Submitted', 'Employees', 'Rows', 'Keyed total', 'Status']);
     const [row] = bodyRows(queue);
     expect(row.slice(1, 5)).toEqual([nameA, PERIOD, 'Regular payroll', clerk.name]);
-    expect(row.slice(6)).toEqual(['1', '1', '1,234.50', 'Submitted']);
+    // Sent on the 20th; its configuration accepts what comes after the 15th and marks it.
+    expect(row.slice(6)).toEqual(['1', '1', '1,234.50', 'Submitted Late']);
     const before = await open(adminA, `${REVIEW}/${id}`);
     expect(text(before)).toContain('Start review');
     expect(before).not.toContain('data-row-editor');
@@ -348,7 +349,10 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     for (const hidden of [x.reference, clerk.name, 'data-submission-id', `href="${MINE}?create=1"`]) expect(list, hidden).not.toContain(hidden);
     for (const href of [`${MINE}/${x.id}`, `${REVIEW}/${x.id}`]) await expect(open(master, href), href).rejects.toThrow('NEXT_NOT_FOUND');
     // Not a submitter, not HR: the review list and settings hold nothing for them.
-    expect((await follow(master, REVIEW)).at).toBe(MINE);
+    const review = await follow(master, REVIEW);
+    expect(review.at).toBe(REVIEW);
+    expect(text(review.html)).toContain(text(messages.payroll.transactionSubmission.noReviewAccess));
+    expect(review.html).not.toContain(x.reference);
     expect(text(await open(master, SETTINGS))).toContain('Only payroll administrators change these settings.');
   });
 
