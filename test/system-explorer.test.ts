@@ -248,6 +248,8 @@ describe('deec1691 — what it withholds', () => {
     expect(SECRET_TABLES.size).toBeGreaterThan(0);
   });
 
+  // One lookup per table of the schema, each its own transaction: 10 to 12 seconds on a normal Actions runner, and past
+  // the 30-second default on a slow one (run 51375832592). The time allowed is not what this test asserts.
   it('names no withheld table in the listing, in any edge, or as a lookup', async () => {
     const s = await entitledAdmin(await seedBase());
     const { tables, withheldTables } = await listSchemaTables(s);
@@ -272,7 +274,7 @@ describe('deec1691 — what it withholds', () => {
         expect(SECRET_TABLES.has(e.toTable), `${e.constraint} names ${e.toTable}`).toBe(false);
       }
     }
-  });
+  }, 180_000);
 
   it('reads only pg_catalog — no business table, no row count, no owner connection', () => {
     // The safety argument in the header is "it cannot leak another tenant's data because it never

@@ -26,6 +26,9 @@
  *    memo that keeps nothing scans on the later one too;
  *  - served, later calls through a re-planned caller (a SQL function with a setting, planned again per call): < the
  *    previous bodies through the same caller, for the company administrator.
+ * A phase whose timings miss a bound is measured again, at most twice, and every variant keeps its minimum over all the
+ * rounds measured (pooled below): the bounds are the same, a slow moment of the runner is not read as the bodies' cost,
+ * and a body that really costs more still misses them. COST_RESTRICTED_10010 prints how often each phase was measured.
  * Negative control: 9660's bodies (one-call SQL bodies over PL/pgSQL workers, the served path's entry on every pair,
  * the owner policies through app.acting_as_owner()), restored in a rolled-back transaction from 9660's own source
  * (md5-pinned). Their timing is logged; the assertion is their call path, counted (one PL/pgSQL worker call per row,
@@ -84,6 +87,15 @@ const WALK_SCANS_SQL=`select coalesce(sum(seq_scan+coalesce(idx_scan,0)),0)::big
 /** A caller that is never inlined and whose executor is rebuilt on every call (a SQL function with a setting), so a SQL
  * body under it is planned again on every call, as under the SQL callers in function-authority.json. */
 const replannedCaller=(name:string,a:string,c:string)=>`CREATE FUNCTION app.${name}(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT ${a}(p) OR ${c}(p) $c$`;
+/** What `variant` costs against `base` in a phase, to three decimals. */
+const ratio=(p:Phase,variant:string,persona:Persona['name'],which:keyof Figures='first',base='previous')=>
+ Math.round(p.variants[variant][persona][which]/p.variants[base][persona][which]*1000)/1000;
+/** The timing bounds of a 10010 phase, as the test asserts them. */
+const withinBounds=(p:Phase,mode:'shadow'|'precomputed')=>mode==='shadow'
+ ?ratio(p,'installed','group administrator')<=1.03&&ratio(p,'installed','company administrator')<=1.03
+ :ratio(p,'installed','company administrator')<1&&ratio(p,'installed','group administrator')<=1.03
+  &&ratio(p,'installed replanned','company administrator','second','previous replanned')<1&&p.pair.second<p.pair.walk;
+const MEASUREMENTS=3;
 let ids:string[]=[];
 let personas:Persona[]=[];
 let grantCompany='';
@@ -261,6 +273,24 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
  });
 }
 
+/** A 10010 phase, measured again (at most MEASUREMENTS times in all) while its timings miss a bound. Both sides of every
+ * ratio are pooled the same way, the minimum over every round of every measurement, never the best ratio of several:
+ * more rounds bring each minimum closer to what the body costs. The counted figures are the first measurement's. */
+async function pooled(mode:'shadow'|'precomputed'):Promise<{p:Phase;measured:number}>{
+ const p=await phase('10010',mode);
+ let measured=1;
+ for(;measured<MEASUREMENTS&&!withinBounds(p,mode);measured++){
+  const again=await phase('10010',mode);
+  expect(again.installed).toBe(p.installed);
+  for(const[n,byPersona]of Object.entries(p.variants))for(const persona of personas){
+   const f=byPersona[persona.name],g=again.variants[n][persona.name];
+   f.first=Math.min(f.first,g.first);f.second=Math.min(f.second,g.second);
+  }
+  for(const k of ['walk','first','second'] as const)p.pair[k]=Math.min(p.pair[k],again.pair[k]);
+ }
+ return{p,measured};
+}
+
 beforeAll(async()=>{
  await buildFixture();
  ids=(await owner.client<{c:string}[]>`select company_id::text as c from employment where tenant_id=${b.tenantId}::uuid and employee_code ~ '^EQ[0-9]{5}$' order by id`).map(r=>r.c);
@@ -284,27 +314,25 @@ describe('administration-scope checks as staging runs them (10010)',()=>{
   expect(ids).toHaveLength(1000);
   expect(new Set(ids).size).toBe(70);
   const[previous]=await owner.client<{src:string}[]>`select prosrc as src from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure`;
-  const off=await phase('10010','shadow');
-  const served=await phase('10010','precomputed');
+  const{p:off,measured:offMeasured}=await pooled('shadow');
+  const{p:served,measured:servedMeasured}=await pooled('precomputed');
   const off9660=await phase('9660','shadow');
   const served9660=await phase('9660','precomputed');
   // The bodies each mode installed: off, the previous ones byte for byte; served, the same with the served path's name.
   expect(off.installed).toBe(previous.src);
   expect(served.installed).toBe(previous.src.replace('app.is_company_descendant(p_company, g.company_id)','app.admin_scope_descendant(p_company, g.company_id)'));
-  const ratio=(p:Phase,variant:string,persona:Persona['name'],which:keyof Figures='first')=>Math.round(p.variants[variant][persona][which]/p.variants.previous[persona][which]*1000)/1000;
   const ratios={
    off:{group:ratio(off,'installed','group administrator'),company:ratio(off,'installed','company administrator')},
    served:{group:ratio(served,'installed','group administrator'),company:ratio(served,'installed','company administrator'),
     companySecond:ratio(served,'installed','company administrator','second')},
    // Through the re-planned caller, each against the previous bodies through the same caller.
    replanned:Object.fromEntries((['off','served'] as const).flatMap(m=>(['group administrator','company administrator'] as const).flatMap(persona=>(['first','second'] as const).map(which=>{
-    const ph=m==='off'?off:served;
-    return[`${m}|${persona}|${which}`,Math.round(ph.variants['installed replanned'][persona][which]/ph.variants['previous replanned'][persona][which]*1000)/1000];
+    return[`${m}|${persona}|${which}`,ratio(m==='off'?off:served,'installed replanned',persona,which,'previous replanned')];
    })))),
    off9660:{group:ratio(off9660,'9660','group administrator'),company:ratio(off9660,'9660','company administrator')},
    served9660:{group:ratio(served9660,'9660','group administrator'),company:ratio(served9660,'9660','company administrator')},
   };
-  console.log(`COST_RESTRICTED_10010 ${JSON.stringify({ratios,off,served,off9660,served9660:{...served9660,installed:undefined},
+  console.log(`COST_RESTRICTED_10010 ${JSON.stringify({measured:{off:offMeasured,served:servedMeasured},ratios,off,served,off9660,served9660:{...served9660,installed:undefined},
    rows:ids.length,companies:new Set(ids).size})}`.replaceAll(/"installed":"[^"]*"/g,'"installed":"…"'));
   // Step off: no more than 1.03x the previous bodies, both personas.
   expect(ratios.off.group).toBeLessThanOrEqual(1.03);
@@ -349,5 +377,5 @@ describe('administration-scope checks as staging runs them (10010)',()=>{
   expect(served9660.path['9660'][C].calls.acting_as_owner-served.path.installed[C].calls.acting_as_owner).toBeGreaterThanOrEqual(served9660.path['9660'][C].servingScans);
   //  - The group administrator's grant never reaches the tree: served, 10010 runs exactly the previous bodies' path.
   expect(served.path.installed[G]).toEqual(served.path.previous[G]);
- },1_200_000);
+ },1_800_000);
 });

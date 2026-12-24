@@ -334,6 +334,8 @@ describe('the people the HR Admin role is for', () => {
 describe('the to-do lists of an HR Admin of named companies', () => {
   const KINDS: readonly Case[] = ['rejects leave that needs only the Direct Superior', 'approves a leave cancellation that needs only the Direct Superior', 'rejects a Leave Credit request',
     'rejects an attendance correction without a workflow', 'rejects a claim', 'rejects a resignation', 'gives the HR decision of a probation review', 'rejects a profile change'];
+  // Sixteen requests, each prepared through its own services: about 8 seconds on a normal Actions runner, and past the
+  // 30-second default on a slow one (run 51375832592). The time allowed is not what this test asserts.
   it('offer two waiting requests of every kind without a question about any one of them', async () => {
     const hr = await f.hire('Fictional HR'), waiting: (string | undefined)[] = [];
     await hrAdminOf(hr, f.b.companyId);
@@ -349,7 +351,7 @@ describe('the to-do lists of an HR Admin of named companies', () => {
     expect(result.map((task) => task.id)).toEqual(expect.arrayContaining(waiting));
     expect(statements.filter((row) => row.sql.includes('employment_admin_maps')).length, 'the lists do ask about the role').toBeGreaterThan(0);
     expect(statements.filter((row) => row.sql.includes('can_admin_employment')).length, 'questions about one request').toBe(0);
-  });
+  }, 180_000);
 });
 
 describe('the lists with HR buttons on the Approvals page and the calendar', () => {
