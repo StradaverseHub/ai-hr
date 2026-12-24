@@ -1,3 +1,18 @@
+# Who may delete a row (administrator DELETE rules), 24 December 2026
+
+Reserve `10650_delete_admin_rules`, journal index `14050`, timestamp `1795495010650`, SQL SHA-256
+`5637f324ac3bba35bb7edb1d4433f76cad0809d76c3b694c444b3ef560456759`. PROVISIONAL: the number was given by the release
+coordinator on 24 December 2026. Built on main `5ea22007fe`, whose journal ends at `10630_hiring_default_template` (index
+`14030`). 10640 (PR 705) and 10660 (API Builder) belong to other branches, so the gap is deliberate: 10640 must reach an
+installation before or together with this one, since a lower number arriving after a higher one is applied would be silently
+skipped. It needs neither. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+One restrictive DELETE rule for `ai_hr_app` on each of 65 set-up, employee and payroll tables (ADR
+`docs/adr/2026-12-24-delete-admin-rules.md`). No table, column, index, grant, function or data change. Each statement takes a
+short ACCESS EXCLUSIVE lock without reading a row; `lock_timeout` is 5 seconds. The previous release keeps working on it.
+Source reservation only; it carries no deployment authority.
+
 # 10610 and 10620 released for renumbering, 24 December 2026
 
 10630_hiring_default_template ships in batch 33 WITHOUT 10610 (board cc6006e7 stage 2, PR 691) and 10620 (board 9f7e15ef stage 2,
