@@ -281,10 +281,13 @@ describe('r343 · ONE input table, separate dated review notices, and four poste
     // step the screen, the employee submit, the approval and HR's grant now share — so the money rule is pinned
     // at BOTH ends of the contract: the screen hands it `floored`, and the shared function drops the shift end
     // and the clock-out unless the day is an ordinary working day.
-    expect(src, 'the money rule: the screen hands the floor decision to the shared step').toContain('ordinaryWorkingDay: floored,');
+    // cc6006e7 stage 2 — UPDATED AGAIN. The day TYPE is handed over now, because it also chooses the conversion table, and the
+    // shared step takes the floor from it: there is no second flag that could disagree with the table that is read.
+    expect(src, 'the money rule: the screen hands the day type to the shared step').toContain('dayType: r.dayType,');
     const lib = read('lib/extended-hours.ts');
-    expect(lib, 'NULL shift end on the three non-working types').toContain('shiftEnd: p.ordinaryWorkingDay ? p.shiftEnd : null');
-    expect(lib).toContain('actualClockOut: p.ordinaryWorkingDay ? p.actualClockOut : null');
+    expect(lib, 'only an ordinary working day has a floor').toContain("const ordinaryWorkingDay = p.dayType === 'workday';");
+    expect(lib, 'NULL shift end on the three non-working types').toContain('shiftEnd: ordinaryWorkingDay ? p.shiftEnd : null');
+    expect(lib).toContain('actualClockOut: ordinaryWorkingDay ? p.actualClockOut : null');
     expect(src, 'recorded effective shift identity is display-only').toContain('view?.shiftCode');
     expect(src, 'a settled business refusal must also disable the input window').toContain('const windowLive = wantsWindow && !ordinaryUnavailable && !factRefusals[r.workedDate];');
     expect(src).toContain('claimsTimeWindow');
@@ -880,6 +883,8 @@ describe('r343 · the translated keys are translated, and the English ones are n
   const SURFACE = [
     'components/leave/leave-credit-request-table.tsx',
     'components/leave/replacement-leave-request-dialog.tsx',
+    // cc6006e7 stage 2 — the rule under the total is its own component now that a company may have a table for each kind of day.
+    'components/leave/credit-rule-note.tsx',
   ];
   const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
   const CAT = Object.fromEntries(
@@ -955,6 +960,7 @@ describe('r343 · the translated keys are translated, and the English ones are n
       'table.detailHours',
       'table.noAttendanceRecord',
       'table.companyRule',
+      'table.companyRuleTables',
       'table.duplicateDate',
       'table.reasonRequired',
       'table.reasonPlaceholder',

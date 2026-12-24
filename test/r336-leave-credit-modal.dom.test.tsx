@@ -60,6 +60,7 @@ import zh from '../messages/zh.json';
 import { ReplacementLeaveRequestDialog } from '../components/leave/replacement-leave-request-dialog';
 import type { LeaveCreditDayFacts } from '../components/leave/leave-credit-request-table';
 import { attendanceClaimWindow } from '../lib/extended-hours';
+import { twoStepRules } from './helpers/credit-rules';
 
 const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -71,12 +72,7 @@ const copy = (locale: Locale) =>
 /** next-intl paints the key path when a key does not resolve. A bare key in the DOM is the defect. */
 const looksUnresolved = (text: string) => /MISSING_MESSAGE/.test(text) || /replacementRequest\./.test(text);
 
-const TIERS = {
-  extendedHalfDayMinutes: 240,
-  extendedFullDayMinutes: 480,
-  extendedBreakMinutes: 0,
-  extendedGraceMinutes: 0,
-};
+const TIERS = twoStepRules();
 
 // r365 cbfa8b0b — `shiftStart`, `actualClockIn` and `approvedOtPlan` joined LeaveCreditDayFacts for the
 // Attendance panel behind the row's View button. None of the three is an input to any figure.

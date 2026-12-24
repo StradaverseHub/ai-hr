@@ -61,18 +61,22 @@ import ReplacementCreditConfigurationPage from '../app/admin/leave-config/leave-
 import type { ReplacementCreditConfigurationProps } from '../app/admin/leave-config/leave-credit/rules/configuration';
 import { ensureReplacementLeaveTypeForSweepTx } from '../core/toil';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { conversionVersionOn } from '../lib/replacement-credit-conversion';
 import { replacementCreditDraft } from '../lib/replacement-credit-settings';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { observeStatements } from './helpers/statement-observer';
 
-type Key = 'page' | 'save' | 'inUse' | 'search' | 'saveSelection' | 'viewList' | 'history' | 'details';
+type Key = 'page' | 'save' | 'saveTables' | 'inUse' | 'search' | 'saveSelection' | 'viewList' | 'history' | 'details';
 /** The largest (transactions, statements) allowed over every persona and company below. The page reads the panel's filter
  *  lists (departments, grades, positions, business units, labels, locations), one transaction each, beside the company
  *  list, the settings and the counts. */
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
   page: { transactions: 9, statements: 21 },
   save: { transactions: 2, statements: 10 },
+  /** Stage 2: a new version of the conversion tables on top of an ordinary save. The waiting one is marked, the new one written, and the
+   *  versions read once more for the answer: three statements, whatever the number of rows, tables or companies. */
+  saveTables: { transactions: 2, statements: 13 },
   inUse: { transactions: 1, statements: 10 },
   search: { transactions: 1, statements: 5 },
   saveSelection: { transactions: 1, statements: 11 },
@@ -179,6 +183,8 @@ const ok = <T,>(r: { ok: true; value: T } | { ok: false; error: string }): T => 
 };
 const page = async (companyId: string) => (await ReplacementCreditConfigurationPage({ searchParams: Promise.resolve({ company: companyId }) })) as ReactElement<ReplacementCreditConfigurationProps>;
 
+/** The tables that apply today, as the page works them out. */
+const today = (props: ReplacementCreditConfigurationProps) => conversionVersionOn(props.conversion.versions, props.conversion.today).tables;
 const everyone = [{ kind: 'clear' }, { kind: 'addFiltered', filter: { criteria: {} } }];
 const saving = (companyId: string, version: string, ops: unknown) => saveReplacementRequestSelectionAction({ companyId, version, mode: 'named', ops });
 
@@ -203,7 +209,8 @@ describe('Replacement Credit Configuration at group scale (71 companies, 5,000 e
       async (companyId) => {
         await owner.db.update(schema.toilPolicy).set({ expiryDays: 90 });
         const { props } = await page(companyId);
-        return { version: props.version, settings: { ...replacementCreditDraft(props.settings), expiryDays: '45' } };
+        // As the page sends it: the tables too, as they are today and with no start date.
+        return { version: props.version, settings: { ...replacementCreditDraft(props.settings), expiryDays: '45' }, conversion: { startsOn: null, tables: today(props) } };
       },
       (companyId, held) => saveReplacementCreditSettingsAction({ companyId, ...held }),
       async (value, companyId) => {
@@ -212,6 +219,26 @@ describe('Replacement Credit Configuration at group scale (71 companies, 5,000 e
       },
     );
     await owner.db.update(schema.toilPolicy).set({ expiryDays: 90 });
+    const later = new Date(Date.parse(`${TODAY}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+    const live = async () => (await owner.db.select({ companyId: schema.toilPolicy.companyId, startsOn: schema.toilConversionVersion.validFrom, holiday: schema.toilConversionVersion.holiday })
+      .from(schema.toilConversionVersion).innerJoin(schema.toilPolicy, eq(schema.toilPolicy.id, schema.toilConversionVersion.policyId)).where(sql`${schema.toilConversionVersion.withdrawnAt} is null and ${schema.toilConversionVersion.validFrom} is not null`));
+    await everywhere(
+      'saveTables', 'a changed table in place of a waiting one',
+      async (companyId) => {
+        await owner.db.delete(schema.toilConversionVersion).where(sql`${schema.toilConversionVersion.validFrom} is not null`);
+        const first = (await page(companyId)).props;
+        const rest_day = [{ from: 60, days: 0.25 }];
+        const waiting = await saveReplacementCreditSettingsAction({ companyId, version: first.version, settings: replacementCreditDraft(first.settings), conversion: { startsOn: later, tables: { ...today(first), rest_day } } });
+        expect(waiting).toMatchObject({ ok: true });
+        const { props } = await page(companyId);
+        return { version: props.version, settings: replacementCreditDraft(props.settings), conversion: { startsOn: later, tables: { ...today(props), holiday: rest_day } } };
+      },
+      (companyId, held) => saveReplacementCreditSettingsAction({ companyId, ...held }),
+      async (value, companyId) => {
+        expect(value).toMatchObject({ ok: true });
+        expect(await live()).toEqual([{ companyId, startsOn: later, holiday: [{ from: 60, days: 0.25 }] }]);
+      },
+    );
     for (const inUse of [false, true])
       await everywhere(
         'inUse', inUse ? 'start' : 'stop',

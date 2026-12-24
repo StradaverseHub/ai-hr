@@ -736,14 +736,14 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
     );
   });
 
-  it('the banking-risk warning of a save still reaches the administrator who saved', () => {
-    // ⚠️ THE PROPERTY, THROUGH FOUR SCREENS: the Phase-B #14 premium-equivalent BANKING-RISK warning was produced on every
-    // qualifying save for months and silently dropped, because the screen it landed on never read its parameter. The save
-    // answers with a value since cc6006e7, so there is no address to lose it on: the action returns the warning and the
-    // page shows it over the bar until it is closed.
-    expect(read('app/admin/leave-config/leave-credit/rules/actions.ts')).toContain('warning: saved.premiumEquivalentWarning ?? null');
-    expect(read(CONFIGURATION)).toContain('setWarning(res.warning);');
-    expect(read(CONFIGURATION)).toContain('data-testid="replacement-credit-note"');
+  it('the premium basis is gone from the page together with the banking-risk warning it needed', () => {
+    // ⚠️ CHANGED ON PURPOSE by cc6006e7 plan point 8. The Phase-B #14 warning said that a premium-multiplied credit may not match
+    // the statutory amount. No credit is multiplied any more (every one is read from a conversion table), so the choice left the
+    // page and the warning went with it, from the save and from the grant. A warning kept without its cause would be wrong.
+    for (const file of ['app/admin/leave-config/leave-credit/rules/actions.ts', CONFIGURATION, 'core/toil.ts', 'app/roster/actions.ts', 'components/toil-elect-button.tsx'])
+      expect(read(file), file).not.toMatch(/premiumEquivalentWarning/);
+    expect(read(CONFIGURATION)).not.toContain('accrualBasis');
+    expect(read(CONFIGURATION), 'a refusal is still shown over the bar').toContain('data-testid="replacement-credit-note"');
     // The old screen is a stub now — it reads no params at all, which is why the constant HAD to move.
     expect(OLD.replacement).not.toContain('const { error, warning, saved, company } = await searchParams;');
     expect(OLD.replacement).toContain('redirect(');

@@ -9,11 +9,14 @@
  * The journey: HR saves a change in each of the four sections (the database is read after each), sees a refusal beside its
  * box, chooses who may ask with the panel, reads the list and the change history, stops and starts the company; an employee
  * outside the choice has no button on My Leave and one inside it has; one credit's details open on HR > Replacement Credit.
+ *
+ * Stage 2, the conversion tables: typing, a problem, copying, removing a row and adding the first new one move nothing at all, on a
+ * desktop and at phone width; a longer table moves only what is below it, by whole rows.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { eq } from 'drizzle-orm';
-import { chromium, type Browser, type Page } from 'playwright';
+import { eq, isNotNull, sql } from 'drizzle-orm';
+import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import * as s from '../db/schema';
 import { setCompensation } from '../core/comp';
@@ -21,6 +24,7 @@ import { hireEmployee } from '../core/org';
 import { setRestDay } from '../core/roster';
 import { grantLeaveCreditRows, setToilPolicy } from '../core/toil';
 import { LOCALE_COOKIE } from '../i18n/config';
+import { todayInKualaLumpur } from '../lib/hr-date';
 import en from '../messages/en.json';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule } from './harness';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
@@ -43,8 +47,9 @@ type Watched = Window & { __rects: (root: string) => Rects; __watch?: { base: Re
 /**
  * Installed in every page. `__rects` is where everything HR can see or press is: each section, its heading, summary and
  * body, every box, the bar and its buttons, the company list. Left, top, width, height in the window. A text whose own words
- * are what changed (the panel's count) is held to where it starts, not to how long it is. The refusal note is left out: it
- * lies over the page and comes and goes by design.
+ * are what changed (the panel's count, a table's badge) is held to the edge it stands at, not to how long it is. The refusal
+ * note is left out: it lies over the page and comes and goes by design. What is inside a conversion table is counted per table,
+ * so a new row in one does not rename what is in the next.
  */
 function installRects() {
   (window as unknown as Watched).__rects = (root) => {
@@ -53,9 +58,11 @@ function installRects() {
     for (const el of document.querySelectorAll<HTMLElement>(`${root} :is([data-testid], input, select, button, th, legend, label, h2)`)) {
       const r = el.getBoundingClientRect();
       if ((r.width === 0 && r.height === 0) || el.closest('[data-testid="replacement-credit-note"]')) continue;
-      const base = el.dataset.testid ?? `${el.tagName.toLowerCase()}:${el.getAttribute('name') ?? el.getAttribute('aria-labelledby') ?? el.id ?? ''}`;
+      const table = el.closest<HTMLElement>('[data-testid^="conversion-table-"]');
+      const own = el.dataset.testid ?? `${el.tagName.toLowerCase()}:${el.getAttribute('name') ?? el.getAttribute('aria-labelledby') ?? (table ? el.getAttribute('aria-label') : null) ?? el.id ?? ''}`;
+      const base = table && table !== el ? `${table.dataset.testid}/${own}` : own;
       seen[base] = (seen[base] ?? 0) + 1;
-      out[`${base}#${seen[base]}`] = base === 'selection-count' ? [r.left, r.top, 0, 0] : [r.left, r.top, r.width, r.height];
+      out[`${base}#${seen[base]}`] = base === 'selection-count' ? [r.left, r.top, 0, 0] : own === 'conversion-badge' ? [r.right, r.top, 0, r.height] : [r.left, r.top, r.width, r.height];
     }
     return out;
   };
@@ -103,6 +110,70 @@ async function movement(page: Page, act: () => Promise<unknown>, root = PAGE): P
   });
   const end = moved(before, after);
   return [...end, ...Object.entries(during).filter(([key]) => !end.some((m) => m.startsWith(`${key} `))).map(([key, by]) => `${key} by ${by.toFixed(1)} and back`)];
+}
+
+type Still = (label: string, act: () => Promise<unknown>) => Promise<void>;
+/** One row of a conversion table, in pixels (h-13). */
+const ROW = 52;
+/**
+ * Everything HR can do in a conversion table, on the Rest Day table and the Off Day one that copies it. Leaves both at 6 hours for 0.75
+ * day and 8 hours for a day.
+ */
+async function tablesHoldStill(page: Page, still: Still, bar: Locator, note: (label: string, moved: string[]) => void, at = '') {
+  const table = page.getByTestId('conversion-table-rest_day');
+  const row = (n: number, part: 'hours' | 'minutes' | 'days') => table.locator(`[name="conversion-rest_day-${part}"]`).nth(n - 1);
+  const say = (testId: string) => table.getByTestId(testId).innerText();
+  const status = page.getByTestId('replacement-credit-status');
+  await table.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  expect([await say('conversion-badge'), await table.getByTestId('conversion-row').count()]).toEqual([words.tableSame, 2]);
+  await still(`${at}tables: a problem`, () => row(1, 'hours').fill('99'));
+  expect([await say('conversion-badge'), await say('conversion-note')]).toEqual(['1 problem', 'Enter a start from 0h 01m to 24h 00m.']);
+  expect(await status.innerText()).toBe('Fix 1 problem before saving: Rest Day.');
+  expect(await bar.getByRole('button', { name: words.save, exact: true }).isDisabled()).toBe(true);
+  await still(`${at}tables: two rows that start together`, () => row(1, 'hours').fill('8'));
+  expect(await say('conversion-note')).toBe('Two rows start at 8h 00m. Change or remove one.');
+  await still(`${at}tables: a start`, () => row(1, 'hours').fill('6'));
+  await still(`${at}tables: a credit`, () => row(1, 'days').fill('0.75'));
+  expect([await say('conversion-badge'), await say('conversion-note')]).toEqual([words.tableChanged, 'Today: 4h 00m = 0.50, 8h 00m = 1.00']);
+  expect(await table.getByTestId('conversion-up-to').allInnerTexts()).toEqual(['less than 8h 00m', words.tableOpen]);
+
+  /** The new or the removed row's own cells, and nothing else. */
+  const itsOwnRow = (n: number, moved: string[]) => moved.filter((m) => !new RegExp(`^conversion-table-rest_day/(conversion-row|conversion-up-to|input:conversion-rest_day-(hours|minutes|days))#${n} (came|went)$|^conversion-table-rest_day/button:Rest Day: remove row ${n}#1 (came|went)$`).test(m));
+  const add = table.getByRole('button', { name: words.tableAdd, exact: true });
+  const remove = (n: number) => table.getByRole('button', { name: `Rest Day: remove row ${n}`, exact: true });
+  /** A button behind the Save bar cannot be pressed, and the test driver would scroll the page to reach it: brought clear of the bar
+   *  first, as a person does, so what is counted is what the page does. */
+  const clear = async (button: Locator) => {
+    await button.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    return button;
+  };
+  const press = async (button: Locator) => {
+    await clear(button);
+    return movement(page, () => button.click());
+  };
+  const first = await press(add);
+  expect(await row(3, 'hours').inputValue()).toBe('9');
+  expect(first.length, 'the new row is seen').toBeGreaterThan(0);
+  note(`${at}tables: the first new row`, itsOwnRow(3, first));
+
+  // A fourth row: the table is longer now. What is above, beside the row and the Save bar stay; what is below goes down one whole row.
+  await clear(add);
+  const before = await positions(page);
+  const second = itsOwnRow(4, await movement(page, () => add.click()));
+  const after = await positions(page);
+  const down = Object.keys(before).filter((k) => after[k] && Math.abs(after[k][1] - before[k][1]) > 0.5);
+  expect(down.length, 'something is below the table').toBeGreaterThan(0);
+  note(`${at}tables: a longer table, by whole rows`, down.filter((k) => Math.abs(after[k][1] - before[k][1] - ROW) > 0.5));
+  const rows = /^conversion-table-rest_day\/(conversion-(row|up-to|badge)|th:|h2|input:|button:Rest Day)/;
+  note(`${at}tables: what stays when a table gets longer`, second.filter((m) => rows.test(m) || /^(replacement-credit-(bar|status|history-open|stop|summary-conversion)|input:conversionStartsOn|conversion-table-(workday|off_day)\/)/.test(m)));
+  note(`${at}tables: and shorter again`, itsOwnRow(4, await press(remove(4))).filter((m) => rows.test(m)));
+  note(`${at}tables: a row removed`, itsOwnRow(3, await press(remove(3))));
+  expect(await page.evaluate(() => document.activeElement?.textContent), 'the keyboard stays in the table').toBe(words.tableAdd);
+  // Copy: the other table takes the rows, and neither moves.
+  const other = page.getByTestId('conversion-table-off_day');
+  await other.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await still(`${at}tables: copied`, () => other.getByRole('combobox').selectOption('rest_day'));
+  expect(await other.locator('input').evaluateAll((all) => all.map((x) => (x as HTMLInputElement).value))).toEqual(['6', '00', '0.75', '8', '00', '1.00']);
 }
 
 it('HR sets up, stops and starts a company while the page holds still, and the choice reaches the employees', async ({ signal }) => {
@@ -197,26 +268,53 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
       expect(place.y + place.height, 'Save and Cancel are in view').toBeLessThanOrEqual(900);
     }
   }
+  const outlines = await page.locator('[data-testid^="replacement-credit-section-"]').evaluateAll((all) => all.map((el) => { const c = getComputedStyle(el); return `${c.borderTopColor} ${c.borderTopLeftRadius}`; }));
+  expect(outlines, 'the section that holds the tables is drawn like the other three').toEqual(Array(4).fill(outlines[1]));
   await shot('02-all-open');
 
   // ── Section 1: type, be refused, correct, save. ──
-  await centre('extendedHalfDayMinutes');
-  await still('type a number', () => box('extendedHalfDayMinutes').fill('300'));
-  expect(await page.getByTestId('replacement-credit-summary-conversion').innerText()).toBe('5 h = 0.5 day, 8 h = 1 day');
+  await centre('extendedBreakMinutes');
+  await still('type a number', () => box('extendedBreakMinutes').fill('60'));
+  expect(await page.getByTestId('replacement-credit-summary-conversion').innerText()).toBe('4 h = 0.5 day, 8 h = 1 day');
   expect(await status.innerText()).toBe('1 unsaved change.');
-  await still('type a number that is too low', () => box('extendedFullDayMinutes').fill('200'));
+  await still('type a number that is too high', () => box('extendedGraceMinutes').fill('2000'));
   await still('be refused', async () => {
     await bar.getByRole('button', { name: words.save, exact: true }).click();
     await page.getByTestId('replacement-credit-note').waitFor();
   });
   expect(await page.getByTestId('replacement-credit-note').innerText()).toContain(words.errorCheckBoxes);
-  expect(await page.getByTestId('replacement-credit-section-conversion').innerText()).toContain(words.limitsOrder);
-  expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name)).toBe('extendedFullDayMinutes');
-  expect((await stored()).extendedHalfDayMinutes, 'a refused save writes nothing').toBe(240);
+  expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name)).toBe('extendedGraceMinutes');
+  expect((await stored()).extendedBreakMinutes, 'a refused save writes nothing').toBe(0);
   await shot('03-refused');
-  await still('correct the box', () => box('extendedFullDayMinutes').fill('600'));
+  await still('correct the box', () => box('extendedGraceMinutes').fill('10'));
   await save('conversion');
-  expect(await stored()).toMatchObject({ extendedHalfDayMinutes: 300, extendedFullDayMinutes: 600, autoAccrueOnApproval: true, enabled: true });
+  expect(await stored()).toMatchObject({ extendedBreakMinutes: 60, extendedGraceMinutes: 10, autoAccrueOnApproval: true, enabled: true });
+
+  // ── The four conversion tables (stage 2). ──
+  await tablesHoldStill(page, still, bar, (key, m) => { movements[key] = m; });
+  await shot('03b-tables');
+  const later = new Date(Date.parse(`${todayInKualaLumpur()}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+  expect(await status.innerText()).toBe('2 unsaved changes.');
+  await centre('conversionStartsOn');
+  await still('be refused: a changed table needs a start date', async () => {
+    await bar.getByRole('button', { name: words.save, exact: true }).click();
+    await page.getByTestId('conversion-date-hint').getByText(words.conversionDateMissing, { exact: true }).waitFor();
+  });
+  expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name)).toBe('conversionStartsOn');
+  expect(await owner.db.select().from(s.toilConversionVersion), 'a refused save writes nothing').toHaveLength(1);
+  await still('the date the new rules start on', () => box('conversionStartsOn').fill(later));
+  const credits = await owner.db.select().from(s.toilAccrual);
+  await save('conversion tables');
+  const versions = await owner.db.select().from(s.toilConversionVersion).orderBy(sql`${s.toilConversionVersion.validFrom} nulls first`);
+  const steps = [{ from: 240, days: 0.5 }, { from: 480, days: 1 }];
+  const changed = [{ from: 360, days: 0.75 }, { from: 480, days: 1 }];
+  expect(versions.map((v) => [v.validFrom, v.workday, v.offDay, v.restDay, v.holiday, v.withdrawnAt])).toEqual([
+    [null, steps, steps, steps, steps, null],
+    [later, steps, changed, changed, steps, null],
+  ]);
+  expect(await owner.db.select().from(s.toilAccrual), 'the credit already held').toEqual(credits);
+  expect(await stored(), 'the minutes the first version came from').toMatchObject({ extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480 });
+  await shot('03c-tables-saved');
 
   // ── Sections 2 and 3. ──
   await centre('expiryUnit');
@@ -309,7 +407,8 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   await page.getByTestId('replacement-credit-history-open').click();
   const history = page.getByTestId('replacement-credit-history');
   await history.getByText('Aina Fictional').first().waitFor();
-  expect(await history.innerText()).toMatch(/240[\s\S]*300/);
+  // The conversion tables, before and after, beside the settings.
+  expect(await history.innerText()).toMatch(/No change waiting[\s\S]*New rules for days worked from \d{2}-[A-Z][a-z]{2}-\d{4}[\s\S]*Rest Day: 6h 00m = 0\.75, 8h 00m = 1\.00/);
   expect(await history.innerText(), 'the old and the new date, in words').toMatch(/29 February/);
   await shot('08-history');
   await page.keyboard.press('Escape');
@@ -320,7 +419,7 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   expect((await stored()).enabled, 'nothing before the confirmation').toBe(true);
   await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: words.stop, exact: true }).click();
   await page.getByTestId('replacement-credit-not-in-use').waitFor();
-  expect(await stored()).toMatchObject({ enabled: false, extendedHalfDayMinutes: 300, requestSelectionMode: 'criteria' });
+  expect(await stored()).toMatchObject({ enabled: false, extendedBreakMinutes: 60, requestSelectionMode: 'criteria' });
   expect((await owner.db.select().from(s.toilAccrual)).map((c) => c.status), 'the credit already held').toEqual(['active']);
   await shot('10-not-in-use');
   await page.getByTestId('replacement-credit-start').click();
@@ -345,9 +444,16 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   const narrow = await session(b.adminUserId, { width: 390, height: 844 });
   await open(narrow.page, url);
   await narrow.page.getByTestId('replacement-credit-section-conversion').locator('h2 > button').click();
-  const half = narrow.page.locator('form [name="extendedHalfDayMinutes"]');
-  await half.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  movements['phone width: type a number'] = await movement(narrow.page, () => half.fill('240'));
+  const breakBox = narrow.page.locator('form [name="extendedBreakMinutes"]');
+  await breakBox.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  movements['phone width: type a number'] = await movement(narrow.page, () => breakBox.fill('45'));
+  // The change of the tables is waiting; take it back first, so both widths start from today's rules.
+  await owner.db.update(s.toilConversionVersion).set({ withdrawnAt: new Date() }).where(isNotNull(s.toilConversionVersion.validFrom));
+  await open(narrow.page, url);
+  await narrow.page.getByTestId('replacement-credit-section-conversion').locator('h2 > button').click();
+  await tablesHoldStill(narrow.page, async (label, act) => { movements[label] = await movement(narrow.page, act); }, narrow.page.getByTestId('replacement-credit-bar'), (key, m) => { movements[key] = m; }, 'phone width: ');
+  checks.tables = await narrow.page.locator('[data-testid^="conversion-table-"] table').evaluateAll((all) => all.map((t) => [t.scrollWidth - t.clientWidth, Math.round(t.getBoundingClientRect().right)]));
+  await shot('12a-phone-width-tables', narrow.page);
   await narrow.page.getByTestId('replacement-credit-section-expiry').locator('h2 > button').click();
   const unit = narrow.page.locator('form [name="expiryUnit"]');
   await unit.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -365,6 +471,7 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   expect(Object.fromEntries(Object.entries(movements).filter(([, m]) => m.length)), 'nothing moved').toEqual({});
   expect(Object.keys(movements).length).toBeGreaterThan(20);
   expect(checks.overflow).toBeLessThanOrEqual(0);
+  for (const [wider, right] of checks.tables as [number, number][]) expect([wider <= 0, right <= 390], 'a table fits the phone').toEqual([true, true]);
   // A dialog hides the app frame behind it (aria-hidden). When that reaches the frame's status line before React has started
   // it, the development build reports the attribute it did not draw. That is the frame's, on every page with a dialog.
   const ofTheFrame = (m: string) => {

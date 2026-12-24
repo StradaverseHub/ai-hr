@@ -11,6 +11,7 @@ import viMessages from '../messages/vi.json';
 import {LeaveCreditRequestTable,type LeaveCreditHrMode} from '../components/leave/leave-credit-request-table';
 import {LeaveCreditClaimReviewNotice} from '../components/leave/leave-credit-claim-review';
 import {leaveCreditClaimReviewBlocks,type LeaveCreditClaimReview,type LeaveCreditClaimReviewAction} from '../lib/leave-credit-claim-review';
+import { twoStepRules } from './helpers/credit-rules';
 const facts={kind:'rest_day' as const,shiftStart:null,shiftEnd:null,actualClockIn:'09:00',actualClockOut:'19:01',measuredExtendedMinutes:0,approvedOtPlan:null,
  // 29246f3d Point 2: the window the employee's form claims. HR's form has none and types its own.
  claim:{state:'ready' as const,claimStart:'09:00',claimEnd:'19:01',startFrom:'clockIn' as const}};
@@ -18,7 +19,7 @@ const over:LeaveCreditClaimReview={basis:'formula',workedDayKind:'rest_day',stat
 const ready:LeaveCreditClaimReview={...over,status:'ready',reason:null,claimedMinutes:60,eligibleMinutes:60,creditDays:0.5};
 const hr:LeaveCreditHrMode={employmentId:'fictional-employee',help:'Fictional HR preview',submitLabel:'Grant',consentLabel:'Consent',pickEmployeeFirst:'Choose',alreadyCredited:'Already credited',overtimeNote:()=>'',blocked:false};
 function mount(action?:LeaveCreditClaimReviewAction,hrMode?:LeaveCreditHrMode){
- const view=render(<NextIntlClientProvider locale="en" messages={en}><LeaveCreditRequestTable replacementType={{id:'replacement',name:'Replacement'}} submitAction={async()=>{}} today="2026-10-16" dayFactsAction={async()=>hrMode?{...facts,claim:undefined}:facts} claimReviewAction={action} tiers={{extendedHalfDayMinutes:240,extendedFullDayMinutes:480,extendedBreakMinutes:0,extendedGraceMinutes:0}} ordinaryDayAllowed={true} hr={hrMode}/></NextIntlClientProvider>);
+ const view=render(<NextIntlClientProvider locale="en" messages={en}><LeaveCreditRequestTable replacementType={{id:'replacement',name:'Replacement'}} submitAction={async()=>{}} today="2026-10-16" dayFactsAction={async()=>hrMode?{...facts,claim:undefined}:facts} claimReviewAction={action} tiers={twoStepRules()} ordinaryDayAllowed={true} hr={hrMode}/></NextIntlClientProvider>);
  return view;
 }
 async function fill(container:HTMLElement,end='19:01'){

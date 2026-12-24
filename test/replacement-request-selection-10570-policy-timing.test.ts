@@ -18,6 +18,11 @@
  *  3. Save Selection's member insert (saveReplacementRequestSelection), after deleting the list in the same transaction;
  *  4. the gate (replacementRequestAvailability) as the employee it is about.
  *
+ * AND FOR MIGRATION 10610 (db/migrations/10610_replacement_credit_conversion.sql, stage 2): the rules of its new table
+ * toil_conversion_version, of the same shape without a delete rule. Timed on the same fixture, every company with its tables:
+ *  5. the one read of what credits are calculated with (replacementCreditRulesTx), for one company and for all 71;
+ *  6. the version a save writes and the waiting one it takes back (saveReplacementCreditSettings).
+ *
  * ACCESS CONFIGURATION, as test/entitlement-selection-10040-policy-timing.test.ts explains it: the access steps staging runs
  * are pinned before anything is timed and put back afterwards, so the numbers are those of an installation.
  */
@@ -25,22 +30,27 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { client, withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
-import { replacementRequestOverview, saveReplacementRequestSelection, searchReplacementRequestSelection } from '../core/replacement-credit-settings';
+import { replacementRequestOverview, saveReplacementCreditSettings, saveReplacementRequestSelection, searchReplacementRequestSelection } from '../core/replacement-credit-settings';
 import { replacementRequestAvailability } from '../core/replacement-request';
+import { listToilPolicies, replacementCreditRulesTx } from '../core/toil';
 import { publishWorkforceCapabilities } from '../deploy/access/publish-workforce-capabilities';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { firstConversionTables } from '../lib/replacement-credit-conversion';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { isIdentityStatement, observeStatements, type Captured } from './helpers/statement-observer';
 
 const MIGRATION = '10570_replacement_request_selection.sql';
 const MEMBER = 'toil_request_member';
+const TABLES_MIGRATION = '10610_replacement_credit_conversion.sql';
+const VERSION = 'toil_conversion_version';
 /** Ceilings per statement on the CI runner, EXPLAIN ANALYZE overhead included; buffers are of the whole statement. */
 const PLAN_LIMITS = {
   number: { executionMs: 1_000, planningMs: 500, buffers: 100_000 },
   search: { executionMs: 1_000, planningMs: 500, buffers: 100_000 },
   insert: { executionMs: 1_000, planningMs: 300, buffers: 60_000 },
   gate: { executionMs: 100, planningMs: 300, buffers: 5_000 },
+  rules: { executionMs: 100, planningMs: 300, buffers: 5_000 },
 } as const;
 const TODAY = todayInKualaLumpur();
 
@@ -76,7 +86,7 @@ beforeAll(async () => {
       await owner.db.insert(schema.toilRequestMember).values(active[companyId].slice(i, i + 1000).map((employmentId) => ({ tenantId: b.tenantId, policyId: policyIds[companyId], employmentId })));
   }
   await pinAccess();
-  await owner.client.unsafe('analyze public.toil_request_member, public.toil_policy, public.employment, public.person, public.company');
+  await owner.client.unsafe('analyze public.toil_request_member, public.toil_policy, public.toil_conversion_version, public.employment, public.person, public.company');
 }, 600_000);
 afterAll(async () => {
   try { await restoreAccess(); } finally { await closeAll(); }
@@ -160,17 +170,17 @@ function statementOf(observed: { statements: Captured[] }, match: RegExp): { ide
   expect(identity, 'its identity statement').toBeTruthy();
   return { identity: identity!, statement: observed.statements[index] };
 }
-function expectBounded(label: string, kind: keyof typeof PLAN_LIMITS, explained: Explained) {
+function expectBounded(label: string, kind: keyof typeof PLAN_LIMITS, explained: Explained, table = MEMBER) {
   expect(explained.profile, `${label} runs as the application role under row security`).toEqual({ role: 'ai_hr_app', bypass: false, rowSecurity: 'on', jit: 'off' });
   const all = nodes(explained.plan);
-  const memberNodes = all.filter((n) => n['Relation Name'] === MEMBER || (n['Index Name'] ?? '').startsWith(MEMBER));
+  const memberNodes = all.filter((n) => n['Relation Name'] === table || (n['Index Name'] ?? '').startsWith(table));
   const initPlans = all.filter((n) => /^InitPlan/.test(n['Subplan Name'] ?? ''));
   const buffers = (explained.plan['Shared Hit Blocks'] ?? 0) + (explained.plan['Shared Read Blocks'] ?? 0);
-  console.log('POLICY_TIMING_10570 ' + JSON.stringify({
+  console.log(`POLICY_TIMING_${table === MEMBER ? 10570 : 10610} ` + JSON.stringify({
     label, executionMs: Math.round(explained.executionMs * 100) / 100, planningMs: Math.round(explained.planningMs * 100) / 100, buffers,
     nodes: all.map((n) => ({ node: n['Node Type'], relation: n['Relation Name'] ?? n['Index Name'] ?? null, subplan: n['Subplan Name'] ?? null, rows: n['Actual Rows'] ?? 0, loops: n['Actual Loops'] ?? 0, filter: n.Filter ? n.Filter.slice(0, 200) : null })),
   }));
-  expect(memberNodes.length, `${label}: the plan reads or writes ${MEMBER}`).toBeGreaterThan(0);
+  expect(memberNodes.length, `${label}: the plan reads or writes ${table}`).toBeGreaterThan(0);
   for (const n of memberNodes) expect(`${n.Filter ?? ''} ${n['Index Cond'] ?? ''}`, `${label}: no authority call per member`).not.toMatch(/\bapp\.\w+\(/);
   expect(initPlans.length, `${label}: the rule's answers are InitPlans`).toBeGreaterThan(0);
   expect(Math.max(...initPlans.map((n) => n['Actual Loops'] ?? 0)), `${label}: every InitPlan runs once`).toBeLessThanOrEqual(1);
@@ -249,5 +259,66 @@ describe(`${MIGRATION}: the rules of ${MEMBER} at group scale (71 companies, 5,0
     await expect(withTenant(elsewhere, (tx) => tx.insert(schema.toilRequestMember).values({ tenantId: b.tenantId, policyId: policyIds[single], employmentId: active[largest][0] })))
       .rejects.toMatchObject({ cause: { code: '42501' } });
     expect(await owner.db.$count(schema.toilRequestMember), 'every member is still there').toBe(active[largest].length + active[single].length);
+  }, 120_000);
+});
+
+describe(`${TABLES_MIGRATION}: the rules of ${VERSION} at group scale (71 companies, 5,000 employments)`, () => {
+  const later = (days: number) => new Date(Date.parse(`${TODAY}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+  it('the table: grants without delete, row security on and not forced, three rules, and one first version for every company', async () => {
+    const [shape] = Array.from(await owner.db.execute<Record<string, unknown>>(sql`select
+      c.relrowsecurity as rls, c.relforcerowsecurity as forced,
+      has_table_privilege('ai_hr_app','public.toil_conversion_version','select') and has_table_privilege('ai_hr_app','public.toil_conversion_version','insert')
+        and has_table_privilege('ai_hr_app','public.toil_conversion_version','update') as granted,
+      has_table_privilege('ai_hr_app','public.toil_conversion_version','delete') as "mayDelete",
+      (select count(*)::int from pg_policies where schemaname='public' and tablename='toil_conversion_version') as policies
+      from pg_class c where c.oid='public.toil_conversion_version'::regclass`));
+    expect(shape).toEqual({ rls: true, forced: false, granted: true, mayDelete: false, policies: 3 });
+    expect(await owner.db.$count(schema.toilConversionVersion), 'one per company').toBe(fixture.companyIds.length);
+  });
+
+  it('what credits are calculated with: one statement for one company or for 71, for an administrator and for an employee', async () => {
+    const [{ personId }] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, active[largest][1]));
+    const own: SessionContext = { ...(await entitledCtx(b, ['employee'])), userId: await createAppUser(b.tenantId, personId, 'employee'), personId, roles: ['employee'], grants: [{ role: 'employee', companyId: largest }] };
+    const readers: [string, SessionContext, readonly string[]][] = [...personas().map(([label, ctx, companyId]): [string, SessionContext, readonly string[]] => [label, ctx, [companyId]]), ['group administrator, every company', fixture.personas.group, fixture.companyIds], ['the employee', own, [largest]]];
+    for (const [label, ctx, companyIds] of readers) {
+      const observed = await observeStatements(() => withTenant(ctx, (tx) => replacementCreditRulesTx(tx, companyIds)));
+      expect([...observed.result.values()].filter((r) => r.versions.length === 1 && r.versions[0].id !== null), label).toHaveLength(companyIds.length);
+      expect(observed.statements.filter((x) => x.sql.includes(VERSION)), `${label}: one statement`).toHaveLength(1);
+      const { identity, statement } = statementOf(observed, new RegExp(`left join "${VERSION}"`, 'i'));
+      expectBounded(`rules | ${label}`, 'rules', await explainWarm(identity, statement), VERSION);
+    }
+  }, 120_000);
+
+  it('a save writes one version and takes back the waiting one, the write rule answered once', async () => {
+    for (const [label, ctx, companyId] of personas()) {
+      const save = async (startsOn: string, from: number) => {
+        const [view] = await listToilPolicies(ctx, [companyId]);
+        return observeStatements(() => saveReplacementCreditSettings(ctx, { companyId, settings: view, expectedVersion: view.version, conversion: { startsOn, tables: { ...firstConversionTables(), rest_day: [{ from, days: 0.25 }] } } }));
+      };
+      await save(later(30), 60);
+      const observed = await save(later(60), 90);
+      const inserted = statementOf(observed, new RegExp(`insert into "${VERSION}"`, 'i'));
+      const takeBack: Captured = { sql: `update ${VERSION} set withdrawn_at = now() where policy_id = $1::uuid and valid_from is not null and withdrawn_at is null`, params: [policyIds[companyId]] };
+      expect(observed.statements.filter((x) => new RegExp(`update "${VERSION}"`, 'i').test(x.sql)), `${label}: the waiting one is taken back`).toHaveLength(1);
+      expectBounded(`version insert | ${label}`, 'insert', await explainWarm(inserted.identity, inserted.statement, takeBack), VERSION);
+      expectBounded(`version withdrawn | ${label}`, 'insert', await explainWarm(inserted.identity, takeBack), VERSION);
+      const live = await owner.db.select({ startsOn: schema.toilConversionVersion.validFrom }).from(schema.toilConversionVersion)
+        .where(sql`${schema.toilConversionVersion.policyId} = ${policyIds[companyId]}::uuid and ${schema.toilConversionVersion.withdrawnAt} is null and ${schema.toilConversionVersion.validFrom} is not null`);
+      expect(live, 'the timing was rolled back; the save stands').toEqual([{ startsOn: later(60) }]);
+      // The next administrator's save of the same company starts from its first tables again.
+      await owner.db.delete(schema.toilConversionVersion).where(sql`${schema.toilConversionVersion.validFrom} is not null`);
+    }
+  }, 300_000);
+
+  it('one tenant never reads or writes another tenant\'s tables', async () => {
+    const elsewhere = await entitledCtx(await seedBase());
+    const count = await owner.db.$count(schema.toilConversionVersion);
+    expect(await withTenant(elsewhere, (tx) => tx.select().from(schema.toilConversionVersion))).toEqual([]);
+    expect(await withTenant(elsewhere, (tx) => tx.update(schema.toilConversionVersion).set({ withdrawnAt: new Date() }).returning({ id: schema.toilConversionVersion.id }))).toEqual([]);
+    const { rest_day: steps } = firstConversionTables();
+    await expect(withTenant(elsewhere, (tx) => tx.insert(schema.toilConversionVersion).values({ tenantId: b.tenantId, policyId: policyIds[single], validFrom: later(5), workday: steps, offDay: steps, restDay: steps, holiday: steps })))
+      .rejects.toMatchObject({ cause: { code: '42501' } });
+    expect(await owner.db.$count(schema.toilConversionVersion)).toBe(count);
   }, 120_000);
 });

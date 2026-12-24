@@ -41,6 +41,7 @@ import {
   accrueToil,
   addMonths,
   closeReplacementLeaveYear,
+  grantLeaveCredit,
   listToilPolicies,
   runToilExpiry,
   setToilPolicy,
@@ -122,6 +123,15 @@ async function accrueRestDay(basic: number, over: Partial<ToilPolicyInput> = {})
   return { a, employmentId, accrualId: r.accrualId };
 }
 
+/** A credit of 2.0 days on one rest day. Since cc6006e7 a table gives at most 1.00 per date, so this is a figure HR typed. */
+async function grantTwoDays(basic: number, over: Partial<ToilPolicyInput> = {}) {
+  const { a, employmentId } = await hire(basic);
+  await setToilPolicy(a, policy(b.companyId, over));
+  await setRestDay(a, { employmentId, shiftDate: REST_DAY });
+  const r = await grantLeaveCredit(a, { employmentId, workedDate: REST_DAY, days: 2, reason: 'Stock take', today: '2026-07-06', approvedOn: APPROVED_ON });
+  return { a, employmentId, accrualId: r.accrualId };
+}
+
 async function replacementTypeId(): Promise<string> {
   const [row] = await owner.db
     .select({ id: schema.leaveType.id })
@@ -189,8 +199,8 @@ describe('RL consumption → register (step 0)', () => {
   });
 
   it('partial consumption increments days_taken and leaves the boundary accrual active', async () => {
-    // Bank 2.0 days (premium_equivalent rest_day ×2), then take 1.0 day.
-    const { employmentId, accrualId } = await accrueRestDay(5000, { accrualBasis: 'premium_equivalent' });
+    // Bank 2.0 days, then take 1.0 day.
+    const { employmentId, accrualId } = await grantTwoDays(5000);
     expect(await replacementBalance(employmentId)).toBe(2);
 
     await takeReplacement(employmentId, WORKDAY, WORKDAY); // 1.0 working-day
@@ -617,7 +627,7 @@ describe('Year-end rollover (step 4)', () => {
   });
 
   it('only sweeps the still-active remainder of a partially-taken accrual', async () => {
-    const { employmentId, accrualId } = await accrueRestDay(5000, { accrualBasis: 'premium_equivalent', onExpiry: 'convert_to_pay' }); // 2.0 days
+    const { employmentId, accrualId } = await grantTwoDays(5000, { onExpiry: 'convert_to_pay' });
     await takeReplacement(employmentId, WORKDAY, WORKDAY); // consume 1.0 ⇒ days_taken 1, active 1
     const r = await closeReplacementLeaveYear(ctx, { asOf: '2026-12-31' });
     expect(r).toMatchObject({ processed: 1, converted: 1 });

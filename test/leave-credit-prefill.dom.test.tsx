@@ -11,6 +11,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import en from '../messages/en.json';
 import { ReplacementLeaveRequestDialog } from '../components/leave/replacement-leave-request-dialog';
 import { leaveCreditPrefill, type LeaveCreditPrefill } from '../lib/leave-credit-prefill';
+import { twoStepRules } from './helpers/credit-rules';
 
 const TYPE = { id: '11111111-1111-4111-8111-111111111111', name: 'Fictional Replacement Leave' };
 const TODAY = '2026-11-03';
@@ -23,7 +24,7 @@ function mount(prefill: LeaveCreditPrefill | null, requiresFirstScheduleConsent 
     <NextIntlClientProvider locale="en" messages={en}>
       <ReplacementLeaveRequestDialog replacementType={TYPE} submitAction={vi.fn()} today={TODAY}
         claimReviewAction={async () => ({ basis: 'legacy' })} dayFactsAction={vi.fn(async () => REST_DAY)}
-        tiers={{ extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 }}
+        tiers={twoStepRules()}
         ordinaryDayAllowed={false} requiresFirstScheduleConsent={requiresFirstScheduleConsent} prefill={prefill} />
     </NextIntlClientProvider>,
   );
