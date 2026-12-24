@@ -75,9 +75,12 @@ async function pbpRole(userId:string,companyId:string,revoked=false){
 type Calls={permitted:number;casePermitted:number;rows:number};
 // Machine-speed independent: calls of the shared permission functions made by one first-page read of one row (the
 // list returns one extra row to signal a next page).
+/** Counted with the joins in the order the function writes them (join_collapse_limit 1). Left free, PostgreSQL may put the
+ *  per-employment check before the join to the employment, depending on whether autovacuum has analysed the fixture yet: the
+ *  case whose employment moved company is then checked as well, and one call more is counted for the same list. */
 async function listCalls(userId:string):Promise<Calls>{
  return owner.client.begin(async connection=>{
-  await connection`select set_config('app.tenant_id',${b.tenantId},true),set_config('app.user_id',${userId},true),set_config('jit','off',true),set_config('track_functions','all',true)`;
+  await connection`select set_config('app.tenant_id',${b.tenantId},true),set_config('app.user_id',${userId},true),set_config('jit','off',true),set_config('join_collapse_limit','1',true),set_config('track_functions','all',true)`;
   const count=async()=>Object.fromEntries((await connection<{funcname:string;calls:number}[]>`select funcname,sum(calls)::int as calls from pg_stat_xact_user_functions where schemaname='app' and funcname in('contract_shared_permitted','contract_shared_case_permitted') group by funcname`).map(row=>[row.funcname,row.calls]));
   const before=await count();
   const [page]=await connection<{page:Page}[]>`select app.contract_shared_page('',1,0) as page`;
