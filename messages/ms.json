@@ -48002,6 +48002,7 @@
     "limitItem": "Jika melebihi maksimum, tukarkan kerja lebih masa kepada",
     "limitItemChoose": "Pilih item gaji",
     "limitItemHint": "Menyenaraikan item gaji yang boleh mengira harga jam kerja lebih masa. Satu mesti dipilih sebelum anda boleh menyimpan. Item gaji dengan ID Formula menerima jumlah jam yang melebihi maksimum sekali bagi setiap pekerja.",
+    "limitItemNone": "Belum ada item gaji yang boleh menerima kerja lebih masa ini. Item gaji mesti mengira jam atau hari, atau menjadi item Kerja Lebih Masa dengan ID Formula, dan mempunyai tetapan KWSP, PERKESO dan PCB yang sama seperti kerja lebih masa.",
     "limitItemUnfit": "{item} (tidak boleh dipilih di sini)",
     "limitItemUnavailable": "Item gaji tidak tersedia",
     "limitItemStopped": "{item} tidak lagi boleh menerima kerja lebih masa melebihi maksimum bagi setiap [[legalEntity.oneLower]] di sini. Betulkan item gaji itu atau pilih yang lain. Sehingga itu, Gaji berhenti apabila pekerja melebihi maksimum.",

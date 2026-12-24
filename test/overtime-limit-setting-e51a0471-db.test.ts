@@ -97,14 +97,17 @@ describe('e51a0471 · which pay items fit',()=>{
   const ruleId=await scheduleGroup(f,'Fictional office hours'),change=(id:string,set:Partial<typeof s.payComponent.$inferInsert>)=>owner.db.update(s.payComponent).set(set).where(eq(s.payComponent.id,id));
   const item=async(code:string,set:Partial<typeof s.payComponent.$inferInsert>)=>{const id=await pricedEarning(f,{code,name:'Fictional '+code,rule:{kind:'per_hour',rate:30}});await change(id,set);return id;};
   const day200=await pricedEarning(f,{code:'DAYS',name:'Fictional by the day',rule:{kind:'per_day',rate:200}});
+  // As the Pay Items screen saves every taxed item: with the tax code that exempts nothing.
+  const taxed=await item('TAXED',{pcbRemunerationType:'additional',pcbExemptionCode:'PCB_TAXABLE'});
   const [overtime]=await owner.db.select().from(s.payComponent).where(eq(s.payComponent.id,normal));
   const refused={
    NOEPF:await item('NOEPF',{includedInEpf:!overtime.includedInEpf}),NOSOC:await item('NOSOC',{includedInSocsoEis:!overtime.includedInSocsoEis}),NOPCB:await item('NOPCB',{includedInPcb:!overtime.includedInPcb}),
+   EXEMPT:await item('EXEMPT',{pcbRemunerationType:'additional',pcbExemptionCode:'PCB_PERQUISITE'}),
    FIXED:await item('FIXED',{rule:{kind:'fixed'}}),ARCHIVED:await item('ARCHIVED',{archivedAt:new Date()}),
    ACMEONLY:await pricedEarning(f,{code:'ACMEONLY',name:'Fictional ACMEONLY',rule:{kind:'per_hour',rate:30},appliedCompanyIds:[b.companyId]}),
   };
-  const offered=(await view(ruleId)).excessPayItems.filter(row=>['OTN','OTX','DAYS',...Object.keys(refused)].includes(row.code));
-  expect(names(offered)).toEqual(['ACMEONLY (cannot be chosen)','DAYS','OTN','OTX']);
+  const offered=(await view(ruleId)).excessPayItems.filter(row=>['OTN','OTX','DAYS','TAXED',...Object.keys(refused)].includes(row.code));
+  expect(names(offered)).toEqual(['ACMEONLY (cannot be chosen)','DAYS','OTN','OTX','TAXED']);
   for(const [code,id] of Object.entries(refused)){
    const error=(await post(ruleId,{...LIMIT(),otExcessPayItem:id})).get('error');
    expect(error,code).toMatch(/^limitItemRefused /);expect(error,code).toContain(`${code} · Fictional ${code}`);
@@ -114,6 +117,8 @@ describe('e51a0471 · which pay items fit',()=>{
   expect(await stored(ruleId)).toEqual([]);
   // Without a pattern in use there is no length of a day to ask for; the item by the day is accepted.
   expect((await post(ruleId,{...LIMIT(),otExcessPayItem:day200})).get('error')).toBeNull();
+  const other=await scheduleGroup(f,'Fictional taxed group');expect((await post(other,{...LIMIT(),otExcessPayItem:taxed})).get('error')).toBeNull();
+  expect((await stored(other)).map(row=>row.policy.overtime.monthlyLimit?.excessPayItemId)).toEqual([taxed,taxed]);
   // Beta's administrator chooses for Beta alone, so an item of the other company is not a choice at all.
   expect(names((await view(ruleId,betaAdmin)).excessPayItems)).not.toContain('ACMEONLY');
  },240_000);

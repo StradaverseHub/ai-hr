@@ -54,11 +54,15 @@ export function overtimePayItemFits(item:OvertimePayItemFacts,companyIds:readonl
  * counts for. */
 export type OvertimeStatutoryTreatment={kind:string|null;isNonPayable:boolean;includedInEpf:boolean;includedInSocsoEis:boolean;includedInPcb:boolean;includedInHrdfBase:boolean};
 /** THE owner of "is this item taxed and contributed on exactly as overtime": the posting check every overtime earning item
- * has always had (core/payroll-overtime-pattern.ts), shared with the monthly limit's list and save (e51a0471). */
-export function overtimePayItemTreatmentMatches(item:OvertimeStatutoryTreatment&{epfBonus2012?:boolean|null;pcbExemptionCode?:string|null;pcbRemunerationType?:string|null},overtime:OvertimeStatutoryTreatment):boolean {
+ * has always had (core/payroll-overtime-pattern.ts), shared with the monthly limit's list and save (e51a0471).
+ *
+ * `exemptionLimits` is the country's own list of tax codes with their yearly limits. The Pay Items screen asks for a code
+ * whenever the item is taxed, so an ordinary overtime item carries one: the code whose limit is 0, which exempts nothing.
+ * It is taxed like an item without a code. A code that exempts any amount, or one the country does not know, is not. */
+export function overtimePayItemTreatmentMatches(item:OvertimeStatutoryTreatment&{epfBonus2012?:boolean|null;pcbExemptionCode?:string|null;pcbRemunerationType?:string|null},overtime:OvertimeStatutoryTreatment,exemptionLimits:Readonly<Record<string,number>>):boolean {
  return item.kind===overtime.kind&&item.isNonPayable===overtime.isNonPayable&&item.includedInEpf===overtime.includedInEpf&&item.includedInSocsoEis===overtime.includedInSocsoEis
   &&item.includedInPcb===overtime.includedInPcb&&item.includedInHrdfBase===overtime.includedInHrdfBase&&!item.epfBonus2012
-  &&!item.pcbExemptionCode&&item.pcbRemunerationType!=='optional_deduction'&&item.pcbRemunerationType!=='normal';
+  &&(!item.pcbExemptionCode||exemptionLimits[item.pcbExemptionCode]===0)&&item.pcbRemunerationType!=='optional_deduction'&&item.pcbRemunerationType!=='normal';
 }
 /** c6abbfa9 — one boolean column for a reader's existing Pay Item statement (no extra statement): the item is a Formula ID
  * item whose saved formula exists, is not deleted and was saved for the current evaluator and registry (the conditions

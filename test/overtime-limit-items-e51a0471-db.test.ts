@@ -110,6 +110,42 @@ describe('e51a0471 · when the chosen item cannot take the hours',()=>{
  },240_000);
 });
 
+describe('e51a0471 · the tax code of an overtime item',()=>{
+ const TAXED={pcbRemunerationType:'additional',pcbExemptionCode:'PCB_TAXABLE'} as const;
+ const classify=(id:string,set:Partial<typeof s.payComponent.$inferInsert>)=>owner.db.update(s.payComponent).set(set).where(eq(s.payComponent.id,id));
+ const paid=async(run:string,worker:string)=>{const slip=await payslipOf(run,worker),stored=slip.statutory as Record<string,unknown>;
+  // Every amount the payslip holds: tax, EPF, SOCSO, EIS and the levy, of the employee and of the employer.
+  return {overtime:slip.overtimePay,gross:slip.grossPay,deductions:slip.totalDeductions,net:slip.netPay,cost:slip.employerCost,
+   amounts:Object.fromEntries(Object.entries(stored).filter(([,value])=>typeof value==='number'))};};
+ it('a code that exempts nothing pays, taxes and contributes exactly as no code at all',async()=>{
+  const excess=await excessItem({kind:'per_hour',rate:25}),{run,worker}=await limited({excess,salary:9000});
+  await workAndSend(f,run,worker,[[period.on(0),360]]);
+  await generatePayslips(ctx,{batchId:run});
+  const without=await paid(run,worker);
+  // 4 x 40.00 within and 2 x 25.00 above.
+  expect(without.overtime).toBe('210.00');expect(without.amounts).toMatchObject({pcb:expect.any(Number),epfEmployee:expect.any(Number),socsoEmployee:expect.any(Number)});expect(without.amounts.pcb).toBeGreaterThan(0);
+  await resetProcessedBatch(ctx,{batchId:run,reason:REASON});
+  for(const id of [normal,excess])await classify(id,TAXED);
+  await generatePayslips(ctx,{batchId:run});expect(await paid(run,worker)).toEqual(without);
+ },240_000);
+ it('days are sent and paid without a limit too, where the item has that code',async()=>{
+  await classify(normal,TAXED);
+  const worker=await limitWorker(f,{ruleId:await limitGroup(f,{name:'Fictional open group'}),versionId:await hourPattern(f,{name:'Fictional open hours',itemId:normal}),name:'Fictional open worker'});
+  const run=await openRun(ctx,b.companyId,period.period);await workAndSend(f,run,worker,[[period.on(0),360]]);
+  await generatePayslips(ctx,{batchId:run});expect((await payslipOf(run,worker)).overtimePay).toBe('240.00');
+ },240_000);
+ it('a code that exempts part of the money, or one the country does not know, is still refused, for either item',async()=>{
+  const excess=await excessItem({kind:'per_hour',rate:25}),{run,worker}=await limited({excess});await workAndSend(f,run,worker,[[period.on(0),360]]);
+  for(const pcbExemptionCode of ['PCB_PERQUISITE','PCB_NON-TAXABLE','FICTIONAL_CODE']){
+   await classify(excess,{...TAXED,pcbExemptionCode});expect(overtimeLimitRefusalOf(await refused(run)),pcbExemptionCode).toEqual({reason:'item',item:ITEM});
+   await classify(excess,TAXED);await classify(normal,{...TAXED,pcbExemptionCode});
+   const error=await refused(run);expect(error,pcbExemptionCode).toMatchObject({name:'OvertimePayrollError',code:'mapping'});expect(overtimeLimitRefusalOf(error),'the everyday item, not the limit').toBeNull();
+   await classify(normal,TAXED);
+  }
+  await generatePayslips(ctx,{batchId:run});expect((await payslipOf(run,worker)).overtimePay).toBe('210.00');
+ },240_000);
+});
+
 describe('e51a0471 · the legal minimum covers both parts of a day',()=>{
  it('the day that crosses passes on its two parts together; a day wholly above that pays too little is refused by name',async()=>{
   const {run,worker}=await limited({excess:await excessItem({kind:'per_hour',rate:20}),hours:2,salary:3000});

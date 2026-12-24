@@ -48002,6 +48002,7 @@
     "limitItem": "Nếu vượt mức tối đa, chuyển giờ làm thêm thành",
     "limitItemChoose": "Chọn khoản mục lương",
     "limitItemHint": "Liệt kê các khoản mục lương có thể tính tiền theo giờ làm thêm. Phải chọn một khoản mục trước khi lưu. Khoản mục có Mã công thức nhận tổng số giờ vượt mức tối đa một lần cho mỗi nhân viên.",
+    "limitItemNone": "Chưa có khoản mục lương nào nhận được giờ làm thêm này. Khoản mục lương phải tính tiền theo giờ hoặc ngày, hoặc là khoản mục Làm thêm giờ có Mã công thức, và có cùng cài đặt EPF, SOCSO và PCB như làm thêm giờ.",
     "limitItemUnfit": "{item} (không thể chọn ở đây)",
     "limitItemUnavailable": "Khoản mục lương không khả dụng",
     "limitItemStopped": "{item} không còn nhận được giờ làm thêm vượt mức tối đa cho mọi [[legalEntity.oneLower]] ở đây. Hãy sửa khoản mục lương hoặc chọn khoản mục khác. Cho đến lúc đó, Bảng lương sẽ dừng khi nhân viên vượt mức tối đa.",
