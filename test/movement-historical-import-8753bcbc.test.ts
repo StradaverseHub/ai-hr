@@ -22,7 +22,7 @@ import {toCsv} from '../lib/csv';
 import en from '../messages/en.json';
 import {expectNoLeakedValue} from './helpers/leaf-values';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
-import {checkHistorical,checkOrdinary,closedPayrollFor,day,dmy,eventsOf,everythingElse,hire,historyOf,keysOf,line,outcome,recorded,resolve,rowsOf,save} from './helpers/movement-historical-fixture';
+import {checkHistorical,checkOrdinary,closedPayrollFor,day,dmy,EARLIER_HEADER,eventsOf,everythingElse,HEADER,hire,historyOf,keysOf,line,outcome,recorded,resolve,rowsOf,save} from './helpers/movement-historical-fixture';
 
 vi.hoisted(()=>{process.env.AUDIT_HASH_CHAIN_ENABLED='true';});
 let b:Base,a:SessionContext;
@@ -171,6 +171,22 @@ describe('the check and the save',()=>{
   const log=(await movementErrorLogFor(a,checked.attemptId,{problems:(key)=>english(key,key),shared:key=>english('importProblems.'+key,key)}))!;
   expect(log.lines.filter(entry=>entry.stage==='check').map(entry=>entry.row)).toEqual([3,4,5,7,8,9,10,11,12,13,14]);
   expect(log.lines.every(entry=>!!entry.problem&&!entry.problem.includes('historical_'))).toBe(true);
+ },180_000);
+
+ it('reads a file made with the earlier headings exactly as one made with the headings of today',async()=>{
+  const id=await hire(a,b,'HR001');
+  const rows=[line('HR001',day(-500),'Transfer',{'Department':'Old name'}),line('HR001',day(-400),'Promotion',{'Basic salary':'3200'}),line('HR001',day(-900),'First Hired')];
+  const today=await checkHistorical(a,rows),earlier=await checkHistorical(a,rows,'earlier.csv',EARLIER_HEADER);
+  expect(EARLIER_HEADER.filter((caption,i)=>caption!==HEADER[i])).toEqual(['Event Type']);
+  for(const checked of [today,earlier]){
+   expect(checked.preview.fileErrors).toEqual([]);
+   expect(outcome(checked.preview)).toEqual([['transfer','valid',null,[]],['promotion','valid',null,[]],['hired','excluded','hired',[]]]);
+  }
+  expect(rowsOf(earlier.preview)).toEqual(rowsOf(today.preview));
+  expect(await save(a,earlier)).toMatchObject({imported:2,failed:0,historicalRecords:true});
+  expect((await recorded(a,id)).map(row=>row.kind)).toEqual(['transfer','promotion']);
+  // The file with the headings of today names the same movements: they are on record now.
+  expect(outcome((await checkHistorical(a,rows)).preview).map(([,status,skipped])=>[status,skipped])).toEqual([['excluded','recorded'],['excluded','recorded'],['excluded','hired']]);
  },180_000);
 
  it('refuses a file of another layout, and the option together with the removal of existing movements',async()=>{

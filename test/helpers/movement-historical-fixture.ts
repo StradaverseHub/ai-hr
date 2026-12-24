@@ -20,19 +20,21 @@ export const day=(offset:number)=>new Date(Date.parse(todayInKualaLumpur()+'T00:
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 export const dmy=(iso:string)=>`${iso.slice(8,10)}-${MONTHS[Number(iso.slice(5,7))-1]}-${iso.slice(0,4)}`;
 /** The version 6 captions in the file's order, written out (not read from the module under test). */
-export const HEADER=['Employee ID','Employee Name (Optional)','Effective Date','Event Type','Company','Business Unit','Department','Position','Job Grade','Employment Type',
+export const HEADER=['Employee ID','Employee Name (Optional)','Effective Date','Movement Type','Company','Business Unit','Department','Position','Job Grade','Employment Type',
  'Division','Branch','Region','Line','Section','Team','Base','Category','Group Join Date (First Hired)','Join Date','Probation Period — Value','Probation Period — Unit',
  'Extended Probation Period — Value','Extended Probation Period — Unit','Confirmation Date','Notice Before Confirmation — Value','Notice Before Confirmation — Unit',
  'Notice After Confirmation — Value','Notice After Confirmation — Unit','Tender Resignation Date','Resignation Date','Last Working Date','Direct Superior','Basic salary','Pay Mode',
  'Payment Method','Currency','Payment Term','Rate (per day) / (per hours)','Work Location','Termination Reason','Contract End Date','Remarks'];
+/** The same row as the templates printed it before the wording of item 6d246b0b: "Event Type". */
+export const EARLIER_HEADER=HEADER.map(caption=>caption==='Movement Type'?'Event Type':caption);
 /** One movement: Employee ID, Effective Date, type and the named columns; every other cell blank. */
 export const line=(code:string,date:string,type:string,cells:Record<string,string>={})=>{
  for(const caption of Object.keys(cells))if(!HEADER.includes(caption))throw new Error('unknown caption '+caption);
- return HEADER.map(caption=>({'Employee ID':code,'Effective Date':date,'Event Type':type,...cells} as Record<string,string>)[caption]??'');
+ return HEADER.map(caption=>({'Employee ID':code,'Effective Date':date,'Movement Type':type,...cells} as Record<string,string>)[caption]??'');
 };
-export const csv=(rows:string[][])=>Buffer.from(toCsv([HEADER,...rows]));
+export const csv=(rows:string[][],header:readonly string[]=HEADER)=>Buffer.from(toCsv([[...header],...rows]));
 export type Checked={attemptId:string;previewHash:string;preview:MovementImportPreview};
-export const checkHistorical=(ctx:SessionContext,rows:string[][],name='old-system-movements.csv'):Promise<Checked>=>previewMovementUpload(ctx,{name,content:csv(rows),resolve,historicalRecords:true});
+export const checkHistorical=(ctx:SessionContext,rows:string[][],name='old-system-movements.csv',header:readonly string[]=HEADER):Promise<Checked>=>previewMovementUpload(ctx,{name,content:csv(rows,header),resolve,historicalRecords:true});
 export const checkOrdinary=(ctx:SessionContext,rows:string[][],replaceHistory=false):Promise<Checked>=>previewMovementUpload(ctx,{name:'movements.csv',content:csv(rows),resolve,...(replaceHistory?{replaceHistory:true}:{})});
 export const keysOf=(preview:MovementImportPreview)=>preview.employees.filter(e=>e.fingerprint).map(e=>e.key!);
 export const save=(ctx:SessionContext,checked:Checked,extra:Partial<Parameters<typeof confirmMovementUpload>[1]>={})=>
