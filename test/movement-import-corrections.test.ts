@@ -17,11 +17,16 @@ import {getImportAttempt} from '../core/import-history';
 import {previewImportRevertForAttempt} from '../core/import-history-handlers';
 import {revertMovementByJob} from './movement-revert-job-helper';
 import {toCsv} from '../lib/csv';
+import {buildMovementExport} from '../lib/movement-export';
+import {movementKindLabel} from '../lib/movement-kind-label';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {personnelImportLabelResolvers} from '../lib/personnel-import-labels.server';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 const day=(offset:number)=>new Date(Date.parse(todayInKualaLumpur()+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
+// Board 6d246b0b: the headings the template printed before Event became Movement, kept as they were on purpose, so every
+// test here also proves that a file made from an earlier template still imports. NEW_HEADER is what it prints now.
 const HEADER=['Company ID','Employee ID','Employee Name','Effective Date','Event Type','System Fields','Before','After','Action','Movement Event ID','Reason'];
+const NEW_HEADER=['Company ID','Employee ID','Employee Name','Effective Date','Movement Type','System Fields','Before','After','Action','Movement ID','Reason'];
 const resolve=personnelImportLabelResolvers[0];
 const file=(rows:string[][])=>Buffer.from(toCsv([HEADER,...rows]));
 describe('Movement import Update and Delete (646355e5 slice C)',()=>{
@@ -97,6 +102,23 @@ describe('Movement import Update and Delete (646355e5 slice C)',()=>{
   expect(await state(ac1)).toMatchObject({gradeId:senior,positionId:seniorExec,basicSalary:'3500.00'});
   expect((await movementHistory(a,ac1)).find(row=>row.id===replacement.id)?.reversed).toMatchObject({corrected:true,reason:'Fictional revert of the salary fix'});
   expect(await live(ac1,'promotion')).toHaveLength(1);
+ });
+
+ it('an Update row accepts the Movement ID copied from the Employment History download, under the new headings (board 6d246b0b)',async()=>{
+  await createMovementEvent(a,{employmentId:ac1,kind:'promotion',effectiveDate:day(-5),gradeId:senior,positionId:seniorExec,basicSalary:3500});
+  const t=(key:string)=>resolve('people.detail.'+key,'missing '+key);
+  const download=buildMovementExport(await movementHistory(a,ac1),{t,kindLabel:kind=>movementKindLabel(kind,null,t)});
+  const typeAt=download.columns.indexOf('Movement Type'),idAt=download.columns.indexOf('Movement ID');
+  expect(typeAt).toBe(0);expect(idAt).toBe(download.columns.length-1);
+  const line=download.rows.filter(row=>row[typeAt]==='Promotion');expect(line).toHaveLength(1);
+  const [original]=await live(ac1,'promotion');expect(line[0][idAt]).toBe(original.id);
+  const content=Buffer.from(toCsv([NEW_HEADER,['ACME','AC001','','','','basicSalary','3500','3800','Update',line[0][idAt],'Salary keyed wrong']]));
+  const checked=await previewMovementUpload(a,{name:'corrections.csv',content,resolve});
+  expect(checked.preview.fileErrors).toEqual([]);
+  expect(checked.preview.employees[0].rows[0]).toMatchObject({status:'valid',action:'update',movementId:original.id,eventType:'promotion',effectiveDate:day(-5)});
+  const result=await confirmMovementUpload(a,{attemptId:checked.attemptId,previewHash:checked.previewHash,employees:checked.preview.employees.map(e=>e.key!),acknowledgeExcluded:true,acknowledgeClosedPayroll:false,resolve});
+  expect(result).toMatchObject({imported:1,failed:0});
+  expect(await state(ac1)).toMatchObject({gradeId:senior,positionId:seniorExec,basicSalary:'3800.00'});
  });
 
  it('Delete by Movement Event ID rolls the movement back with the reason, and a revert re-records it',async()=>{

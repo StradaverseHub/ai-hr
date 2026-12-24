@@ -140,7 +140,7 @@ describe('why an Information corrected line has no Edit or Delete, and its reaso
 
 describe('the New Event refusal',()=>{
  it('names the record and links to its line in Employment History',()=>{
-  const message='An Information-Only Correction (Department, Position) dated 12-Nov-2026 starts after 02-Nov-2026. Move its Effective Date to on or before 02-Nov-2026, or check what it changed, then record this event again.';
+  const message='An Information-Only Correction (Department, Position) dated 12-Nov-2026 starts after 02-Nov-2026. Move its Effective Date to on or before 02-Nov-2026, or check what it changed, then record this movement again.';
   const {container}=wrap(<MovementRefusalText message={withMovementRecordMarker(message,record.versionId)} employmentId="fictional-subject"/>);
   expect(container.textContent).toBe(message+' '+en.people.detail.assignmentBlocked.goToRecord);
   expect(screen.getByRole('link',{name:en.people.detail.assignmentBlocked.goToRecord})).toHaveAttribute('href','/admin/personnel/fictional-subject/movement/history#movement-record-'+record.versionId);

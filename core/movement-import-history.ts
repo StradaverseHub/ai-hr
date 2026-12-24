@@ -140,8 +140,8 @@ export function movementReplaceConfirmation(plan:MovementImportPlan,selected:Mov
   if(selected.some(e=>e.hireClosedPayrollPeriods?.length)&&input.acknowledgeClosedPayroll!==true)throw new ImportHistoryError('Confirm that closed payroll stays as issued before correcting the hire.');
   return;
  }
- if(input.confirmReplace?.trim()!==MOVEMENT_REPLACE_CONFIRMATION)throw new ImportHistoryError('Type REPLACE to confirm removing the existing Movement events.');
- if(selected.some(e=>e.replaceClosedPayrollPeriods?.length)&&input.acknowledgeClosedPayroll!==true)throw new ImportHistoryError('Confirm that closed payroll stays as issued before removing these Movement events.');
+ if(input.confirmReplace?.trim()!==MOVEMENT_REPLACE_CONFIRMATION)throw new ImportHistoryError('Type REPLACE to confirm removing the existing movements.');
+ if(selected.some(e=>e.replaceClosedPayrollPeriods?.length)&&input.acknowledgeClosedPayroll!==true)throw new ImportHistoryError('Confirm that closed payroll stays as issued before removing these movements.');
 }
 /** What the commit saves: the re-read records, the reviewed fingerprints and the chosen employees' rows. The replace
  * option comes from the sealed plan alone (board 0fa3eb53 step 1), never from the request. */
@@ -288,7 +288,7 @@ async function correctionBlockersTx(tx:Tx,ctx:SessionContext,employmentId:string
   if(!left||left.reversed||left.status==='superseded')blockers.push('The movement this import corrected has been changed or rolled back since, so its original values cannot be put back without overwriting that change.');
  }else{
   const later=(await movementHistoryTx(tx,ctx,employmentId)).filter(row=>!row.reversed&&row.status!=='superseded'&&row.kind!=='hired'&&!row.historicalImport&&!importIds.has(row.id)&&row.effectiveDate>before.effectiveDate).sort((a,b)=>a.effectiveDate.localeCompare(b.effectiveDate))[0];
-  if(later)blockers.push(`A movement dated ${later.effectiveDate} now follows the deleted ${before.eventLabel} of ${before.effectiveDate}, so re-recording it would overwrite that later movement. Roll the later movement back first, or record the event again by hand.`);
+  if(later)blockers.push(`A movement dated ${later.effectiveDate} now follows the deleted ${before.eventLabel} of ${before.effectiveDate}, so re-recording it would overwrite that later movement. Roll the later movement back first, or record the movement again by hand.`);
  }
  return blockers;
 }

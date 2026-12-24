@@ -50,12 +50,12 @@ describe('the named refusal',()=>{
   expect(reportingLineBlockedMessage([reports()],'2026-11-13',t,dmy))
    .toBe('The termination date 13-Nov-2026 is before 16-Nov-2026, when employee FX0101 SAMPLE JOINER starts reporting to this employee (set when they were hired). Correct that record first, or use a termination date on or after 16-Nov-2026, then record the termination again.');
   expect(reportingLineBlockedMessage([own()],'2026-11-13',t,dmy))
-   .toBe('The termination date 13-Nov-2026 is before 18-Nov-2026, when this employee’s own Direct Superior changes (Changed Direct Superior event). Correct that record first, or use a termination date on or after 18-Nov-2026, then record the termination again.');
+   .toBe('The termination date 13-Nov-2026 is before 18-Nov-2026, when this employee’s own Direct Superior changes (Changed Direct Superior movement). Correct that record first, or use a termination date on or after 18-Nov-2026, then record the termination again.');
  });
  it('lists several records earliest first, as given, and counts the rest',()=>{
   const t=translator('en',en);
   const text=reportingLineBlockedMessage([reports(),own(),hidden],'2026-11-13',t,dmy);
-  expect(text).toBe('The termination date 13-Nov-2026 is before 3 reporting lines that start later: 16-Nov-2026, when employee FX0101 SAMPLE JOINER starts reporting to this employee (set when they were hired); 18-Nov-2026, when this employee’s own Direct Superior changes (Changed Direct Superior event); 20-Nov-2026, when an employee in a company you do not manage starts reporting to this employee. Correct those records first, or check the termination date, then record the termination again.');
+  expect(text).toBe('The termination date 13-Nov-2026 is before 3 reporting lines that start later: 16-Nov-2026, when employee FX0101 SAMPLE JOINER starts reporting to this employee (set when they were hired); 18-Nov-2026, when this employee’s own Direct Superior changes (Changed Direct Superior movement); 20-Nov-2026, when an employee in a company you do not manage starts reporting to this employee. Correct those records first, or check the termination date, then record the termination again.');
   const many=Array.from({length:REPORTING_LINE_BLOCKERS_NAMED+2},(_,i)=>reports({otherCode:`FX01${i}`}));
   expect(reportingLineBlockedMessage(many,'2026-11-13',t,dmy,40)).toContain(' and 35 more.');
   expect(reportingLineBlockedMessage([],'2026-11-13',t,dmy)).toBe('');

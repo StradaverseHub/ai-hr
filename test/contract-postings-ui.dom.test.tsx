@@ -14,7 +14,7 @@ function queue(row:ContractSharedPosting){return <ContractPostingsWorkspace page
 beforeEach(()=>{vi.clearAllMocks();actions.approve.mockResolvedValue(undefined);actions.pay.mockResolvedValue(undefined);actions.save.mockResolvedValue(null);});
 it('opens the native Personnel Movement editor and submits only the displayed posting identity/revision',async()=>{
  const row=posting();mount(queue(row));
- expect(screen.getByRole('link',{name:'Edit event'})).toHaveAttribute('href',`/admin/personnel/${row.employmentId}/movement/new?posting=${row.id}`);
+ expect(screen.getByRole('link',{name:'Edit movement'})).toHaveAttribute('href',`/admin/personnel/${row.employmentId}/movement/new?posting=${row.id}`);
  expect(screen.queryByRole('button',{name:'Confirm Payroll entry'})).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Approve posting'}));
  await waitFor(()=>expect(actions.approve).toHaveBeenCalledOnce());

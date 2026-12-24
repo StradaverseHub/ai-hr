@@ -279,7 +279,7 @@ describe('476f23ed — a custom type is a real movement', () => {
         effectiveDate: '2026-06-01',
         departmentId: b.deptB,
       }),
-    ).rejects.toThrow(/unknown movement event type/i);
+    ).rejects.toThrow(/unknown movement type/i);
   });
 
   /**

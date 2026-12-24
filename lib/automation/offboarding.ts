@@ -102,14 +102,14 @@ export function offboardingStepParamProblems(workflow:AutomationWorkflow,refs:Of
    if(!text(p.subject).trim())add('Write a notification subject.');
   }
   if(step.type==='createPosting'){
-   if(!includes(OFFBOARDING_POSTING_EVENTS,text(p.eventType)))add('Choose the Personnel posting event type.');
-   if(p.eventType==='Employment Type Change')add('Employment Type Change requires an employment type, which Offboarding posting fields do not allow. Choose another event type.');
+   if(!includes(OFFBOARDING_POSTING_EVENTS,text(p.eventType)))add('Choose the Personnel posting movement type.');
+   if(p.eventType==='Employment Type Change')add('Employment Type Change requires an employment type, which Offboarding posting fields do not allow. Choose another movement type.');
    const fields=Array.isArray(p.fields)?p.fields:[];
    if(!Array.isArray(p.fields)||fields.some(f=>typeof f!=='string'||!includes(OFFBOARDING_POSTING_FIELDS,f))||new Set(fields).size!==fields.length)add('Posting fields can only be Position, Job Grade and Basic salary.');
    if(['Transfer','Promotion','Increment','Salary Adjustment'].includes(text(p.eventType))&&!fields.length)add('Choose at least one field to update.');
    if(!['offerEff','lwd','today'].includes(text(p.dateFrom)))add('Choose the posting effective date.');
    if(!includes(OFFBOARDING_OFFER_TRIGGERS,event)&&(fields.length||p.dateFrom==='offerEff'))add('This trigger has no retention offer fields or effective date.');
-   if(p.eventType==='Termination')add('Termination is posted automatically after completed clearance. Choose another event type for a resignation workflow.');
+   if(p.eventType==='Termination')add('Termination is posted automatically after completed clearance. Choose another movement type for a resignation workflow.');
    if(refs.postingApproverGroupId!==undefined&&(!refs.postingApproverGroupId||refs.references&&!refs.references.groupExists(refs.postingApproverGroupId)))add('Choose the Personnel postings approver in Offboarding settings.');
    if('approver' in p)add('Offboarding posting approvers are set in Offboarding settings, not on this step.');
   }

@@ -520,7 +520,7 @@ export type MovementDetail = {
 
 /** Thrown when a New Event would change nothing — surfaced verbatim so remarks are never silently lost. */
 export class MovementNoChangeError extends Error {
-  constructor(message = 'This event would not change anything — there are no changes to record.') {
+  constructor(message = 'This movement would not change anything — there are no changes to record.') {
     super(message);
     this.name = 'MovementNoChangeError';
   }
@@ -537,14 +537,14 @@ export class MovementFieldRuleError extends Error {
     const what = FIELD_RULE_NAMES[v.field] ?? v.field;
     super(
       v.code === 'field_not_included'
-        ? `This event type does not change ${what}. Leave it as it is, or use another event type.`
+        ? `This movement type does not change ${what}. Leave it as it is, or use another movement type.`
         : v.code === 'field_not_editable'
-          ? `${what.charAt(0).toUpperCase()}${what.slice(1)} cannot be edited for this event type. Leave it as it is.`
+          ? `${what.charAt(0).toUpperCase()}${what.slice(1)} cannot be edited for this movement type. Leave it as it is.`
           : v.code === 'field_must_change'
-            ? `This event type requires ${what} to change. Enter the new value.`
+            ? `This movement type requires ${what} to change. Enter the new value.`
             : v.code === 'document_required'
               ? `Attach a supporting document for ${what}.`
-              : `This event type does not take a supporting document for ${what}.`,
+              : `This movement type does not take a supporting document for ${what}.`,
     );
     this.name = 'MovementFieldRuleError';
     this.code = v.code;
@@ -1285,7 +1285,7 @@ export async function movementReportFactsTx(tx: Tx, tenantId: string, employment
       // Board 8753bcbc — historical records are not facts for a report, a benefit date or a pay formula.
       sql`(${domainEvent.payload}->'historicalImport') is null`))
     .orderBy(asc(domainEvent.sequence)).limit(20001);
-  if (events.length > 20000) throw new Error('Movement report history exceeds 20000 events. Narrow the scope.');
+  if (events.length > 20000) throw new Error('Movement report history exceeds 20000 movements. Narrow the scope.');
   const compRows = await tx.select({id: compensation.id, employmentId: compensation.employmentId,
     basicSalary: compensation.basicSalary, validFrom: compensation.validFrom, validTo: compensation.validTo,
     supersededAt: compensation.supersededAt, remarks: compensation.remarks})
@@ -3099,7 +3099,7 @@ function movementDeltas(p: CreateMovementInput, cur: MovementCurrentState) {
    * confirmation date on an already-confirmed employee still changes nothing and is still refused.
    */
   if (p.kind === 'confirmation' && p.confirmationDate !== undefined && p.confirmationDate !== p.effectiveDate) {
-    throw new Error('For a Confirmation event, Confirmation Date must match Effective Date.');
+    throw new Error('For a Confirmation movement, Confirmation Date must match Effective Date.');
   }
   const dConfirmation = delta(p.kind === 'confirmation' ? p.effectiveDate : p.confirmationDate, cur.confirmationDate);
 
@@ -3732,7 +3732,7 @@ async function assertRecordOnlyWithinEmploymentTx(tx: Tx, ctx: SessionContext, p
   const { rows, events } = await projectRows(tx, ctx.tenantId, p.employmentId);
   if (rows.some(row => !row.reversed && row.effectiveDate === p.effectiveDate
     && recordedMovementKind(row, groupEventsOf(events, row)) === type)) {
-    throw new MovementNoChangeError('This event is already recorded on this Effective Date and would not change anything — there is nothing new to record.');
+    throw new MovementNoChangeError('This movement is already recorded on this Effective Date and would not change anything — there is nothing new to record.');
   }
 }
 
@@ -3862,7 +3862,7 @@ async function resignationValuesTx(tx:Tx,p:CreateMovementInput){
   const thresholds=changes.filter(change=>change.field!=='tenderResignationDate');
   const from=[p.effectiveDate,...thresholds.flatMap(change=>[change.before,change.after]).filter((date):date is string=>!!date)].sort()[0];
   // 646355e5 — an acknowledged correction owns this window (closed-payroll-correction-authority).
-  if(thresholds.length&&!hasClosedPayrollCorrectionAuthorityTx(tx,p.employmentId)&&overlapsClosedPeriod(await closedPeriodsTx(tx,p.employmentId),from,null))throw new Error('A closed payroll run relied on this movement. Reopen that payroll before correcting the event.');
+  if(thresholds.length&&!hasClosedPayrollCorrectionAuthorityTx(tx,p.employmentId)&&overlapsClosedPeriod(await closedPeriodsTx(tx,p.employmentId),from,null))throw new Error('A closed payroll run relied on this movement. Reopen that payroll before correcting the movement.');
   return {before,next,changes};
 }
 async function applyResignationMovementTx(tx:Tx,ctx:SessionContext,p:CreateMovementInput,opts?:{groupId?:string;allSecondary?:boolean}){
@@ -4269,10 +4269,10 @@ async function resolveInputTypeTx<T extends CreateMovementInput>(
   // re-point could commit between this resolution and the write that makes the type used.
   await lockMovementTypeCatalogueTx(tx, ctx.tenantId);
   const resolved = await resolveMovementEventTypeTx(tx, ctx.tenantId, p.kind);
-  if (!resolved) throw new Error('Unknown movement event type.');
+  if (!resolved) throw new Error('Unknown movement type.');
   if (!resolved.active && !opts?.allowInactive) {
     throw new Error(
-      `That movement event type has been switched off in Movement Settings, so it cannot be used to ${verb} a movement.`,
+      `That movement type has been switched off in Movement Settings, so it cannot be used to ${verb} a movement.`,
     );
   }
   return { ...p, ...normalizedMovementEmploymentPeriods(p), kind: resolved.behaviourKind, typeCode: resolved.code };
@@ -4462,7 +4462,7 @@ async function dispatchMovementEventTx(tx:Tx,ctx:SessionContext,rawInput:CreateM
     return written;
   }
   // Only comparison types take supporting documents (Field Controls are per comparison field).
-  if (p.documents?.length) throw new MovementDocumentError('This event type does not take supporting documents.');
+  if (p.documents?.length) throw new MovementDocumentError('This movement type does not take supporting documents.');
 
   const remarks = p.remarks?.trim() || null;
   const endDate = p.endDate?.trim() || null;
@@ -4586,7 +4586,7 @@ async function dispatchMovementEventTx(tx:Tx,ctx:SessionContext,rawInput:CreateM
   const result = changesMaster && !probationMovementAuthorityTx(tx, p)
     ? historySource?await withContractPostingProtectedStepTx(tx,p.employmentId,execute):await withProtectedMovementHistoryTx(tx, ctx, p.employmentId, execute, message => new MovementNotCorrectableError(message))
     : await execute();
-  if(!result)throw new Error('Unsupported movement event type.');
+  if(!result)throw new Error('Unsupported movement type.');
   const gradeBefore = needsGradeBefore
     ? {gradeId:previousGrade?.gradeId??null}
     : undefined;
@@ -4754,7 +4754,7 @@ export async function applyDueMovementsTx(
 
   const dateConflicts=movementDateConflicts(rows,events);
   const conflicting=due.find(row=>dateConflicts.has(row.id));
-  if(conflicting)throw new MovementNotCorrectableError(`Events on ${conflicting.effectiveDate} change the same details. Resolve their Effective Dates or cancel a conflicting pending event before they apply.`);
+  if(conflicting)throw new MovementNotCorrectableError(`Movements on ${conflicting.effectiveDate} change the same details. Resolve their Effective Dates or cancel a conflicting pending movement before they apply.`);
 
   let applied = 0;
   let noop = 0;
@@ -5062,7 +5062,7 @@ async function assertMovementDateOrderTx(tx:Tx,ctx:SessionContext,p:CreateMoveme
   const conflicts=conflictingMovementFields(fields,changedMovementFields(row,events));
   if(!conflicts.length)continue;
   const label=resolvedTypes.get(row.kind)?.label??row.kind;
-  throw new MovementNotCorrectableError(`The ${label} event on ${p.effectiveDate} already changes ${conflicts.map(field=>FIELD_RULE_NAMES[field]??field).join(', ')}. Edit that event, cancel the conflicting pending event, or choose a different Effective Date to resolve the order before saving. Movement Event ID ${row.id}.`);
+  throw new MovementNotCorrectableError(`The ${label} movement on ${p.effectiveDate} already changes ${conflicts.map(field=>FIELD_RULE_NAMES[field]??field).join(', ')}. Edit that movement, cancel the conflicting pending movement, or choose a different Effective Date to resolve the order before saving. Movement ID ${row.id}.`);
  }
 }
 
@@ -5142,17 +5142,17 @@ async function laterReplayPlanTx(
       correctabilityOf(r, g, true, behaviour).canReverse;
     if (!replayable) {
       throw new MovementNotCorrectableError(
-        `The later ${label} event on ${when} cannot be re-applied automatically. Roll it back first, then correct this event.`,
+        `The later ${label} movement on ${when} cannot be re-applied automatically. Roll it back first, then correct this movement.`,
       );
     }
     if (correctedDate > when) {
       throw new MovementNotCorrectableError(
-        `The corrected Effective Date ${movementDay(correctedDate)} falls after the later ${label} event on ${movementDay(when)}. Keep the date on or before ${movementDay(when)}, or roll the ${label} event back first.`,
+        `The corrected Effective Date ${movementDay(correctedDate)} falls after the later ${label} movement on ${movementDay(when)}. Keep the date on or before ${movementDay(when)}, or roll the ${label} movement back first.`,
       );
     }
     const exit = g.find(event => event.eventType === 'employment.terminated')?.payload as {terminationType?:unknown} | undefined;
     const terminationType = typeof exit?.terminationType === 'string' && ['voluntary','involuntary','retired','contract_end','death','other'].includes(exit.terminationType) ? exit.terminationType as TerminationType : undefined;
-    if(behaviour==='termination' && !terminationType) throw new MovementNotCorrectableError(`The later ${label} event on ${when} has no verified exit classification. Review it before correcting this event.`);
+    if(behaviour==='termination' && !terminationType) throw new MovementNotCorrectableError(`The later ${label} movement on ${when} has no verified exit classification. Review it before correcting this movement.`);
     steps.push({salaryReferenceId:[...g].reverse().find(event=>event.eventType==='compensation.set')?.aggregateId??(g.find(event=>event.eventType==='employment.movement.recorded')?.payload as {salaryReferenceId?:string}|undefined)?.salaryReferenceId,fields:changedMovementFields(r,events), movementId: r.id, label, effectiveDate: when, sequence: r.sequence, behaviour, input: await replayInputOfTx(tx, r, g, behaviour), terminationType });
   }
   return steps.sort((a, b) => (a.effectiveDate === b.effectiveDate ? a.sequence - b.sequence : a.effectiveDate < b.effectiveDate ? -1 : 1));
@@ -5292,7 +5292,7 @@ async function replayInputOfTx(tx: Tx, r: ProjectedRow, g: RawEvent[], behaviour
           .from(compensation)
           .where(eq(compensation.id, e.aggregateId))
           .limit(1);
-        if (!row) throw new MovementNotCorrectableError('A later salary change can no longer be read. Roll it back first, then correct this event.');
+        if (!row) throw new MovementNotCorrectableError('A later salary change can no longer be read. Roll it back first, then correct this movement.');
         input.basicSalary = Number(row.basicSalary);
         input.currency = row.currency;
         input.payMode = row.payMode;
@@ -5341,7 +5341,7 @@ async function replayOneRecordedMovementTx(tx:Tx,ctx:SessionContext,employmentId
       if (step.behaviour === 'resignation') await applyResignationMovementTx(tx, ctx, input);
       else if(step.behaviour === 'termination') {
         const plan=await planTerminationTx(tx,ctx,input,'create');
-        if(plan.terminationType!==step.terminationType) throw new MovementNotCorrectableError('The recorded exit classification no longer matches its reason. Review that exit before correcting an earlier event.');
+        if(plan.terminationType!==step.terminationType) throw new MovementNotCorrectableError('The recorded exit classification no longer matches its reason. Review that exit before correcting an earlier movement.');
         await applyTerminationTx(tx,ctx,employmentId,plan);
       }
       else if(['probationExtension','joinDateChange','groupJoinDateCorrection'].includes(step.behaviour)) {
@@ -5360,7 +5360,7 @@ async function replayOneRecordedMovementTx(tx:Tx,ctx:SessionContext,employmentId
         return;
       }
       if (e instanceof Error && !isDatabaseError(e)) {
-        throw new MovementNotCorrectableError(`The later ${step.label} event on ${step.effectiveDate} conflicts with this correction: ${e.message}`);
+        throw new MovementNotCorrectableError(`The later ${step.label} movement on ${step.effectiveDate} conflicts with this correction: ${e.message}`);
       }
       throw e;
     }
@@ -5409,7 +5409,7 @@ async function reverseLegTx(
         await reverseEmploymentPaymentMethodTx(tx,ctx,{employmentId,revisionId:p.revisionId,previousRevisionId:p.previousRevisionId??null,eventId:e.id,reason:correctionReason});
         return;
       }
-      if(await employmentPaymentMethodOnTx(tx,employmentId,p.effectiveDate)!==(p.after??null))throw new MovementNotCorrectableError('A later payment-method decision must be reviewed before this event can be changed.');
+      if(await employmentPaymentMethodOnTx(tx,employmentId,p.effectiveDate)!==(p.after??null))throw new MovementNotCorrectableError('A later payment-method decision must be reviewed before this movement can be changed.');
       await setEmploymentPaymentMethod(ctx,{employmentId,paymentMethod:p.before??null,effectiveDate:p.effectiveDate,movement:tag,reason:correctionReason},tx);
       return;
     }
@@ -5630,13 +5630,13 @@ async function reverseLegTx(
       const dates:{hiredOn?:string;extendedConfirmationDate?:string|null}={};
       for(const field of ['hiredOn','extendedConfirmationDate'] as const){
         if(!fields.includes(field))continue;
-        if(!Object.hasOwn(before,field)||!Object.hasOwn(after,field)||(cur[field]??null)!==(after[field]??null))throw new MovementNotCorrectableError('A later date correction conflicts with this event. Review the later movement first.');
+        if(!Object.hasOwn(before,field)||!Object.hasOwn(after,field)||(cur[field]??null)!==(after[field]??null))throw new MovementNotCorrectableError('A later date correction conflicts with this movement. Review the later movement first.');
         if(field==='hiredOn'){
           if(typeof before.hiredOn!=='string'||!isCalendarDate(before.hiredOn))throw new MovementNotCorrectableError('The original Group Join Date cannot be verified.');
           dates.hiredOn=before.hiredOn;
         }else dates.extendedConfirmationDate=before.extendedConfirmationDate??null;
       }
-      if(['joinDateChange','groupJoinDateCorrection'].includes(tag.type)&&fields.includes('joinDate')&&(cur.joinDate??null)!==(after.joinDate??null))throw new MovementNotCorrectableError('A later Join Date change conflicts with this event. Review it first.');
+      if(['joinDateChange','groupJoinDateCorrection'].includes(tag.type)&&fields.includes('joinDate')&&(cur.joinDate??null)!==(after.joinDate??null))throw new MovementNotCorrectableError('A later Join Date change conflicts with this movement. Review it first.');
       if (Object.keys(endRestore).length) {
         await withEndDateRestoreTx(tx, () => withExitDateAuthorityTx(tx,employmentId,()=>setEmploymentInfo(ctx, { employmentId, ...restore, ...dates, ...endRestore, movement: tag }, tx)));
       } else if (Object.keys(restore).length || Object.keys(dates).length) {
@@ -5866,7 +5866,7 @@ export async function movementReplacementPlanTx(tx: Tx, ctx: SessionContext, emp
 
 export async function reverseMovementForImportTx(tx: Tx, ctx: SessionContext, employmentId: string, movementId: string, reason: string, opts?: { acknowledgeClosedPayroll?: boolean }) {
   assertMovementAdmin(ctx, 'roll back a movement');
-  if (!reason.trim()) throw new MovementReasonRequiredError('A reason is required. Record why this movement event is being rolled back.');
+  if (!reason.trim()) throw new MovementReasonRequiredError('A reason is required. Record why this movement is being rolled back.');
   await assertMovementDeleteTx(tx,ctx,employmentId);
   await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
   // Manual Delete and whole-import reverts share the same fresh Delete permission and preservation owner.
@@ -5884,7 +5884,7 @@ async function deleteMovementInEffectiveOrderTx(tx:Tx,ctx:SessionContext,employm
 async function deleteMovementInEffectiveOrderBodyTx(tx:Tx,ctx:SessionContext,employmentId:string,movementId:string,reason:string){
  const {events,rows,statusOf,resolvedTypes}=await projectRows(tx,ctx.tenantId,employmentId);
  const row=rows.find(item=>item.id===movementId);
- if(!row)throw new MovementNotCorrectableError('Movement event not found.');
+ if(!row)throw new MovementNotCorrectableError('Movement not found.');
  await reversalGuardTx(tx,ctx,employmentId,movementId);
  const group=groupEventsOf(events,row);
  const spanEnd=Math.max(...group.map(event=>event.sequence));
@@ -6006,8 +6006,8 @@ export async function directSuperiorLineOwnersTx(tx: Tx, ctx: SessionContext, em
 async function reversalGuardTx(tx: Tx, ctx: SessionContext, employmentId: string, movementId: string) {
   const { events, rows, statusOf, resolvedTypes } = await projectRows(tx, ctx.tenantId, employmentId);
   const row = rows.find((r) => r.id === movementId);
-  if (!row) throw new Error('Movement event not found.');
-  if (row.reversed) throw new Error('This movement event has already been rolled back.');
+  if (!row) throw new Error('Movement not found.');
+  if (row.reversed) throw new Error('This movement has already been rolled back.');
   // 941c9dac — a superseded movement never took effect and never will; there is nothing to undo. The
   // service refuses it as well as the UI hiding it, so the affordance and the rule cannot drift apart
   // (the same posture as the payroll-lock guard below).
@@ -6022,7 +6022,7 @@ async function reversalGuardTx(tx: Tx, ctx: SessionContext, employmentId: string
   const c = correctabilityOf(row, group, false, behaviour);
   if (!c.canReverse) {
     throw new MovementNotCorrectableError(
-      'This event type cannot be rolled back from Employment History — use the screen that records it.',
+      'This movement type cannot be rolled back from Employment History — use the screen that records it.',
     );
   }
   // Information-only corrections are independent audited decisions. An earlier rollback must not undo them.
@@ -6154,7 +6154,7 @@ export async function reverseMovementEvent(
   assertMovementAdmin(ctx, 'roll back a movement');
   const reason = p.reason?.trim() || null;
   if (!reason) {
-    throw new MovementReasonRequiredError('A reason is required. Record why this movement event is being rolled back.');
+    throw new MovementReasonRequiredError('A reason is required. Record why this movement is being rolled back.');
   }
   return withTenant(ctx, async (tx) => {
     await assertMovementDeleteTx(tx,ctx,p.employmentId);
@@ -6221,7 +6221,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
     // is written, alongside the effective-date format, so a half-applied rollback can never commit behind a
     // missing-reason message.
     if (!reason) {
-      throw new MovementReasonRequiredError('A reason is required. Record why this movement event is being corrected.');
+      throw new MovementReasonRequiredError('A reason is required. Record why this movement is being corrected.');
     }
     const remarks = p.remarks?.trim() || null;
     const endDate = p.endDate?.trim() || null;
@@ -6232,10 +6232,10 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
     const correct = async () => {
       const { events, rows, statusOf, today, resolvedTypes } = await projectRows(tx, ctx.tenantId, p.employmentId);
       const row = rows.find((r) => r.id === p.movementId);
-      if (!row) throw new Error('Movement event not found.');
-      if (row.reversed) throw new Error('This movement event has already been rolled back.');
+      if (!row) throw new Error('Movement not found.');
+      if (row.reversed) throw new Error('This movement has already been rolled back.');
       if (row.historicalImport) throw new MovementNotCorrectableError('A historical record cannot be edited. Delete it and import the row again.');
-      if (!resolvedTypes.get(recordedMovementKind(row,groupEventsOf(events,row)))) throw new MovementNotCorrectableError('This event type cannot be edited from Employment History — use the screen that records it.');
+      if (!resolvedTypes.get(recordedMovementKind(row,groupEventsOf(events,row)))) throw new MovementNotCorrectableError('This movement type cannot be edited from Employment History — use the screen that records it.');
       const status = statusOf(row);
       // 1d58019a Step 2 — what the RECORDED movement does, from the catalogue. `row.kind` is its code, which
       // for one of the organisation's own Termination types is not the string 'termination'.
@@ -6247,10 +6247,10 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
       const sourceKind=recordedMovementKind(row,groupEventsOf(events,row));
       if((p.typeCode??p.kind)!==sourceKind){
         const destination=await resolveMovementEventTypeTx(tx,ctx.tenantId,p.typeCode??p.kind);
-        if(!destination?.active)throw new MovementNotCorrectableError('A switched-off event type cannot replace this movement. Select an active type.');
+        if(!destination?.active)throw new MovementNotCorrectableError('A switched-off movement type cannot replace this movement. Select an active type.');
       }
       if (p.documents?.length && !isComparisonKind(p.kind)) {
-        throw new MovementDocumentError('This event type does not take supporting documents.');
+        throw new MovementDocumentError('This movement type does not take supporting documents.');
       }
       // A new type/date can reach closed months the ORIGINAL movement never touched. Preserve
       // the issued baseline before the first inverse, even when the original was record-only.
@@ -6282,7 +6282,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
         const sourceGroup = groupEventsOf(events, row);
         const eligibility = correctabilityOf(row, sourceGroup, true, rowBehaviour);
         if (status === 'superseded' || !eligibility.canReverse) {
-          throw new MovementNotCorrectableError('This event cannot be replaced safely from Movement. Review its recorded history before changing the event type.');
+          throw new MovementNotCorrectableError('This movement cannot be replaced safely from Movement. Review its recorded history before changing the movement type.');
         }
         // A record-only replacement changes nothing either, so no later movement needs stepping back over.
         if (status === 'applied' && !recordOnlyAgain && (eligibility.stateChanging || !['secondment', 'actingPosition'].includes(p.kind))) {
@@ -6298,7 +6298,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
         if (!dates) throw new Error('Employment not found.');
         if (!['groupJoinDateCorrection','blacklist'].includes(p.kind) && p.effectiveDate! < dates.hiredOn) throw new MovementBeforeGroupJoinDateError(dates.hiredOn);
         const remainingExit = [dates.terminatedOn,dates.lastWorkingDate,dates.resignationDate].filter((date):date is string => !!date).sort()[0];
-        if (remainingExit && p.effectiveDate! > remainingExit && (isComparisonKind(p.kind) || ['secondment','actingPosition'].includes(p.kind))) throw new MovementNotCorrectableError('The replacement event falls after another recorded exit. Review that event first.');
+        if (remainingExit && p.effectiveDate! > remainingExit && (isComparisonKind(p.kind) || ['secondment','actingPosition'].includes(p.kind))) throw new MovementNotCorrectableError('The replacement movement falls after another recorded exit. Review that movement first.');
         const beforeSequence = Math.max(...events.map(event => event.sequence));
         const result = await dispatchMovementEventTx(tx, ctx, {
           ...rawEdit, kind:p.typeCode ?? p.kind,
@@ -6358,7 +6358,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
         const corrected={...retained,...Object.fromEntries(Object.entries(p).filter(([,value])=>value!==undefined)),
           remarks:rawEdit.remarks===undefined?row.remarks:remarks,endDate:rawEdit.endDate===undefined?row.endDate:endDate} as typeof p;
         if(rowBehaviour==='resignation'||p.kind==='resignation'){
-          if(rowBehaviour!=='resignation'||p.kind!=='resignation')throw new MovementNotCorrectableError('A correction cannot turn this movement into that event type.');
+          if(rowBehaviour!=='resignation'||p.kind!=='resignation')throw new MovementNotCorrectableError('A correction cannot turn this movement into that movement type.');
           await reverseMovementTx(tx,ctx,p.employmentId,p.movementId,reason,true,{additionalClosedPayrollPeriods:targetClosedPeriods});
           return recordResignationMovementTx(tx,ctx,corrected);
         }
@@ -6369,7 +6369,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
         // is recording a different movement, not correcting this one.
         if (rowBehaviour === 'termination' || p.kind === 'termination') {
           if (rowBehaviour !== 'termination' || p.kind !== 'termination') {
-            throw new MovementNotCorrectableError('A correction cannot turn this movement into that event type.');
+            throw new MovementNotCorrectableError('A correction cannot turn this movement into that movement type.');
           }
           await reverseMovementTx(tx, ctx, p.employmentId, p.movementId, reason, true, {additionalClosedPayrollPeriods:targetClosedPeriods});
           // Planned AFTER the rollback, so the duplicate-termination rule sees the movement being corrected
@@ -6385,7 +6385,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
           crossesConfirmation(row.kind, p.kind) ||
           crossesEntityTransfer(row.kind, p.kind)
         ) {
-          throw new MovementNotCorrectableError('A correction cannot turn this movement into that event type.');
+          throw new MovementNotCorrectableError('A correction cannot turn this movement into that movement type.');
         }
         if (p.kind === 'employmentTypeChange' && !corrected.employmentType) {
           throw new Error('Select the new employment type.');
@@ -6431,7 +6431,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
         throw new MovementNotCorrectableError(
           c.canReverse && c.stateChanging && !isLatest
             ? 'Only the most recent movement can be edited. Roll back the later movements first, then correct this one.'
-            : 'This event type cannot be edited from Employment History — use the screen that records it.',
+            : 'This movement type cannot be edited from Employment History — use the screen that records it.',
         );
       }
 
@@ -6439,7 +6439,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
       // planner and writer the New Event form uses (duplicate-exit and date rules included).
       if (rowBehaviour === 'termination' || p.kind === 'termination') {
         if (rowBehaviour !== 'termination' || p.kind !== 'termination') {
-          throw new MovementNotCorrectableError('A correction cannot turn this movement into that event type.');
+          throw new MovementNotCorrectableError('A correction cannot turn this movement into that movement type.');
         }
         const recordedReason = (group.find((e) => e.eventType === 'employment.terminated')?.payload as { terminationReasonCode?: unknown } | undefined)?.terminationReasonCode;
         await reverseMovementTx(tx, ctx, p.employmentId, p.movementId, reason, true, {additionalClosedPayrollPeriods:targetClosedPeriods});
@@ -6451,7 +6451,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
       }
 
       if(rowBehaviour==='resignation'||p.kind==='resignation'){
-        if(rowBehaviour!=='resignation'||p.kind!=='resignation')throw new MovementNotCorrectableError('A correction cannot turn this movement into that event type.');
+        if(rowBehaviour!=='resignation'||p.kind!=='resignation')throw new MovementNotCorrectableError('A correction cannot turn this movement into that movement type.');
         const original=groupEventsOf(events,row).filter(event=>event.eventType==='employment.info.updated').sort((a,b)=>b.sequence-a.sequence)[0];
         const originalAfter=(original?.payload as {after?:Record<string,unknown>})?.after;
         const submitted={...p,endDate:p.endDate===undefined?row.endDate:p.endDate,remarks:rawEdit.remarks===undefined?row.remarks:p.remarks,tenderResignationDate:p.tenderResignationDate===undefined?originalAfter?.tenderResignationDate as string|null|undefined:p.tenderResignationDate,resignationEffectiveDate:p.resignationEffectiveDate===undefined?originalAfter?.resignationDate as string|null|undefined:p.resignationEffectiveDate};
@@ -6508,7 +6508,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
         crossesConfirmation(row.kind, p.kind) ||
         crossesEntityTransfer(row.kind, p.kind)
       ) {
-        throw new MovementNotCorrectableError('A correction cannot turn this movement into that event type.');
+        throw new MovementNotCorrectableError('A correction cannot turn this movement into that movement type.');
       }
       if (p.kind === 'employmentTypeChange' && !p.employmentType) {
         throw new Error('Select the new employment type.');
@@ -6559,7 +6559,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
         if (e instanceof MovementNoChangeError) {
           throw new MovementNoChangeError(
             // Revision 2 names removal from active history Delete; the ledger remains append-only.
-            'The corrected event would leave nothing changed — use Delete to undo the movement instead.',
+            'The corrected movement would leave nothing changed — use Delete to undo the movement instead.',
           );
         }
         throw e;

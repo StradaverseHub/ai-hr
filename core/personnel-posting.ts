@@ -214,7 +214,7 @@ export function editPersonnelPosting(ctx: SessionContext, input: { id: string; r
     const posting = await personnelPostingTx(tx, input.id);
     if (!posting) throw new PersonnelPostingError('not_found', 'Posting not found.');
     const eventType=input.eventType??posting.eventType;
-    if(posting.source!=='offboarding'&&eventType!==posting.eventType)throw new PersonnelPostingError('invalid','The posting event cannot change.');
+    if(posting.source!=='offboarding'&&eventType!==posting.eventType)throw new PersonnelPostingError('invalid','The posting movement cannot change.');
     const next = values(eventType,input.values,posting.source);
     if(posting.source==='offboarding'&&eventType!==posting.eventType){const [row]=await tx.execute<{revision:number}>(sql`select app.offboarding_posting_edit_event(${input.id}::uuid,${input.revision},${eventType},${JSON.stringify(next)}::jsonb) as revision`);return {revision:row.revision};}
     const [row] = await tx.execute<{ revision: number }>(sql`select app.personnel_posting_edit(${input.id}::uuid, ${input.revision}, ${JSON.stringify(next)}::jsonb) as revision`);
@@ -237,7 +237,7 @@ export async function approvePersonnelPostingTx(tx: Tx, ctx: SessionContext, inp
   const {readContractSharedPostingTx,requestContractSharedPostingApprovalTx}=await import('../packs/contracts/service');
   const contract=await readContractSharedPostingTx(tx,input.id);
   if(contract){
-    if(input.eventType&&input.eventType!==contract.eventType)throw new PersonnelPostingError('invalid','The Contract posting event type is fixed.');
+    if(input.eventType&&input.eventType!==contract.eventType)throw new PersonnelPostingError('invalid','The Contract posting movement type is fixed.');
     return requestContractSharedPostingApprovalTx(tx,input);
   }
   input={...input};
@@ -245,7 +245,7 @@ export async function approvePersonnelPostingTx(tx: Tx, ctx: SessionContext, inp
     const before=await personnelPostingTx(tx,input.id);
     if(!before)throw new PersonnelPostingError('not_found','Posting not found.');
     if(input.eventType!==before.eventType){
-      if(before.source!=='offboarding'||!input.values)throw new PersonnelPostingError('invalid','The event type cannot change here.');
+      if(before.source!=='offboarding'||!input.values)throw new PersonnelPostingError('invalid','The movement type cannot change here.');
       const next=values(input.eventType,input.values,'offboarding');
       const [edited]=await tx.execute<{revision:number}>(sql`select app.offboarding_posting_edit_event(${input.id}::uuid,${input.revision},${input.eventType},${JSON.stringify(next)}::jsonb) as revision`);
       input.revision=edited.revision;
@@ -280,7 +280,7 @@ export async function approvePersonnelPostingTx(tx: Tx, ctx: SessionContext, inp
   },{captureGradeBefore:true});
   const recorded = (await movementRowsAfterSequenceTx(tx, ctx, employmentId, marker)).filter((row) => UUID.test(row.id));
   const movement = recorded.find((row) => row.kind === eventType) ?? recorded[0];
-  if (!movement) throw new PersonnelPostingError('invalid', 'The event could not be recorded, so the posting was not approved.');
+  if (!movement) throw new PersonnelPostingError('invalid', 'The movement could not be recorded, so the posting was not approved.');
   await guarded(() => tx.execute(sql`select app.personnel_posting_record_movement(${input.id}::uuid, ${movement.id})`));
   if(posting.source==='offboarding'){
     const {resumeResignationPostingTx}=await import('../packs/lifecycle/service');
