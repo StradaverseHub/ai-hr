@@ -138,7 +138,7 @@ async function filterFieldsFor(s: SessionContext, companyId: string, saved: Requ
     if (!field || field.kind !== 'multi') return [];
     const options = field.options ?? [];
     const offered = new Set(options.map((o) => o.value));
-    const left = (saved[name] ?? []).filter((value) => !offered.has(value)).map((value) => ({ value, label: t('noLongerListed') }));
+    const left = (saved[name] ?? []).filter((value) => !offered.has(value)).map((value) => ({ value, label: t('noLongerListed'), left: true as const }));
     return [{ name, label: name === 'employmentCategory' ? t('filterEmployeeCategory') : field.label, options: [...options, ...left] }];
   });
 }

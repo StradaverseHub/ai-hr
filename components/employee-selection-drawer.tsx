@@ -26,7 +26,8 @@ import { cn } from '@/lib/utils';
 import type { SelectionCandidate, SelectionCursor, SelectionOp, SelectionSearchResult, TableEmployee } from '@/packs/leave/service';
 
 /** One filter of the panel: a criteria axis and its choices, taken from the criteria builder's own sections. */
-export type SelectionFilterField = { name: string; label: string; options: { value: string; label: string }[] };
+/** `left`: a value a saved choice still holds although its list no longer offers it. */
+export type SelectionFilterField = { name: string; label: string; options: { value: string; label: string; left?: true }[] };
 
 export type SelectionCriteria = Record<string, string[]>;
 
