@@ -29,7 +29,8 @@ purpose for a record that only says that something happened.
    message as one that does not exist. Rehired and Contract Renewal have a process of their own and cannot be imported this way.
 5. **The same type and date is recorded once.** A row whose type and effective date are already on the employee's record, or
    earlier in the file, is skipped, so importing a file again adds nothing. A First Hired row is skipped: the hire is on record.
-   The commit decides every row again under the employee's lock.
+   The commit decides every row again under the employee's lock. A row that can no longer be recorded is reported as failed,
+   under the employee and company the user reviewed, even when the employee has since moved to another company.
 6. **The other cells are kept as written and used by nothing.** They are shown on the View page. A cell the type does not use is
    ignored, and the check says so. A blank stays blank.
 7. **Pay figures go only to the protected pay store** (`movement_history_pay_evidence`), whose row security already answers for
