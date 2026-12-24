@@ -3984,7 +3984,7 @@ export default async function EmployeePage({
         <Link href={historyHref} className={btnGhost}>
           {t('movement.detail.backToHistory')}
         </Link>
-        {movementDetailData.historicalRecord && (
+        {movementDetailData.historicalRecord && movementDetailData.row.canReverse && (
           <MovementHistoryActions onlyDelete employmentId={employmentId} row={movementDetailData.row} context={movementContext} standalone={!!movementPage}
             canCorrect={canCorrectMovement} canDelete={canDeleteMovement} reverseAction={reverseMovementEventAction}
             eventLabel={`${movementRecordLabel(movementDisplayKind(movementDetailData.row), undefined)} · ${formatDmy(movementDetailData.row.effectiveDate)}`}

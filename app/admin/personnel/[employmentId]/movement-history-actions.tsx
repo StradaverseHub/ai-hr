@@ -36,32 +36,30 @@ export function MovementHistoryActions({employmentId, row, eventLabel, canCorrec
 } & ({onlyDelete?: false; labels: MovementActionLabels} | {onlyDelete: true; labels: DeleteLabels & Partial<MovementActionLabels>})) {
   const linkClass = 'text-primary hover:underline';
   const terminal = row.status === 'reversed' || row.status === 'superseded'&&!row.orderConflict;
-  const remove = canCorrect && canDelete && !terminal && row.canReverse && <form action={reverseAction} className="inline-flex">
-    <input type="hidden" name="employmentId" value={employmentId}/>
-    <input type="hidden" name="movementId" value={row.id}/>
-    {standalone && <>
-      <input type="hidden" name="movementPage" value="history"/>
-      <input type="hidden" name="showCorrected" value={context?.showCorrected??''}/>
-      <input type="hidden" name="from" value={context?.from??''}/>
-    </>}
-    <ConfirmSubmit title={labels.deleteTitle} subtitle={eventLabel}
-      description={row.status === 'pending' ? labels.deletePendingDescription : `${labels.deleteDescription}${row.payrollLocked ? ` ${labels.closedWarning}` : ''}${row.payrollWarning ? ` ${labels.processedWarning}` : ''}`}
-      confirmLabel={labels.delete} cancelLabel={labels.keepEvent}
-      reasonField={{name:'reason',label:labels.reason,required:true}}
-      variant="ghost" confirmVariant="destructive" size="sm" className="h-auto p-0 text-sm font-normal text-destructive hover:bg-transparent hover:underline">
-      {labels.delete}
-    </ConfirmSubmit>
-  </form>;
-  if (onlyDelete) return remove || null;
   return <div className="flex flex-wrap items-center gap-3">
-    <Link href={movementPageHref(employmentId,'view',row.id,context)} className={linkClass}>{labels.view}</Link>
-    {canCorrect && !terminal && row.canEdit && <Link href={movementPageHref(employmentId,'edit',row.id,context)} className={linkClass}>{labels.edit}</Link>}
-    {canCorrect && row.kind === 'hired' && <>
+    {!onlyDelete && <Link href={movementPageHref(employmentId,'view',row.id,context)} className={linkClass}>{labels.view}</Link>}
+    {!onlyDelete && canCorrect && !terminal && row.canEdit && <Link href={movementPageHref(employmentId,'edit',row.id,context)} className={linkClass}>{labels.edit}</Link>}
+    {!onlyDelete && canCorrect && row.kind === 'hired' && <>
       <Link href={movementPageHref(employmentId,'correct-hire',undefined,context)} className={linkClass}>{labels.hireEdit}</Link>
       <details className="max-w-sm text-sm"><summary className="cursor-pointer text-primary">{labels.hireDelete}</summary><p className="mt-2 text-muted-foreground">{labels.hireRequirements}</p></details>
     </>}
-    {remove}
-    {canCorrect && !terminal && row.kind === 'rehire' && rehireRollBack && <form action={rehireRollBack.action} className="inline-flex">
+    {canCorrect && canDelete && !terminal && row.canReverse && <form action={reverseAction} className="inline-flex">
+      <input type="hidden" name="employmentId" value={employmentId}/>
+      <input type="hidden" name="movementId" value={row.id}/>
+      {standalone && <>
+        <input type="hidden" name="movementPage" value="history"/>
+        <input type="hidden" name="showCorrected" value={context?.showCorrected??''}/>
+        <input type="hidden" name="from" value={context?.from??''}/>
+      </>}
+      <ConfirmSubmit title={labels.deleteTitle} subtitle={eventLabel}
+        description={row.status === 'pending' ? labels.deletePendingDescription : `${labels.deleteDescription}${row.payrollLocked ? ` ${labels.closedWarning}` : ''}${row.payrollWarning ? ` ${labels.processedWarning}` : ''}`}
+        confirmLabel={labels.delete} cancelLabel={labels.keepEvent}
+        reasonField={{name:'reason',label:labels.reason,required:true}}
+        variant="ghost" confirmVariant="destructive" size="sm" className="h-auto p-0 text-sm font-normal text-destructive hover:bg-transparent hover:underline">
+        {labels.delete}
+      </ConfirmSubmit>
+    </form>}
+    {!onlyDelete && canCorrect && !terminal && row.kind === 'rehire' && rehireRollBack && <form action={rehireRollBack.action} className="inline-flex">
       <input type="hidden" name="employmentId" value={employmentId}/>
       {standalone && <input type="hidden" name="movementPage" value="history"/>}
       <ConfirmSubmit title={rehireRollBack.labels.title} subtitle={eventLabel} description={rehireRollBack.labels.description}
@@ -71,7 +69,7 @@ export function MovementHistoryActions({employmentId, row, eventLabel, canCorrec
         {rehireRollBack.labels.button}
       </ConfirmSubmit>
     </form>}
-    {(!canCorrect || terminal || row.kind !== 'hired' && !(row.kind === 'rehire' && rehireRollBack) && (!row.canEdit || !row.canReverse) && !(row.historicalImport && row.canReverse)) && <details className="max-w-sm text-sm">
+    {!onlyDelete && (!canCorrect || terminal || row.kind !== 'hired' && !(row.kind === 'rehire' && rehireRollBack) && (!row.canEdit || !row.canReverse) && !(row.historicalImport && row.canReverse)) && <details className="max-w-sm text-sm">
       <summary className="cursor-pointer text-muted-foreground">{labels.unavailable}</summary>
       <p className="mt-2 text-muted-foreground">{!canCorrect ? labels.viewOnly : terminal ? labels.terminal : labels.unsupported}</p>
     </details>}

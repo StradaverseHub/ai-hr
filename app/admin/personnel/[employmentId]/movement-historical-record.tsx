@@ -11,7 +11,7 @@ import type {PersonnelLabelResolver} from '../../../../lib/personnel-import-cont
 type Translator=(key:string)=>string;
 
 export function HistoricalRecordBadge({t}:{t:Translator}){
-  return <span data-testid="historical-record-badge" className="rounded border border-border bg-muted px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-muted-foreground">
+  return <span data-testid="historical-record-badge" className="whitespace-nowrap rounded border border-border bg-muted px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-muted-foreground">
     {t('movement.historicalRecord.badge')}
   </span>;
 }
