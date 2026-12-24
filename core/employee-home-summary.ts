@@ -44,7 +44,7 @@ export async function readEmployeeHomeSummary(ctx:SessionContext,employmentId:st
     ()=>!leaveOn?null:staged?nextApprovedLeavePresenceTx(tx,subjectId,today):inputs().then(value=>structuredClone(value.nextApproved)),
     ()=>window().then(pre=>originalHolidayCalendarFor(tx,{employmentId:subjectId,startDate:today,endDate:through},pre)),
     ()=>window().then(pre=>replacementHolidayCalendarProjectionsTx(tx,{employmentIds:[subjectId],startDate:today,endDate:through},pre)),
-    ()=>!(leaveOn&&configured.has('leave'))?false:staged?hasEligibleLeaveTypeForTx(tx,subjectId):inputs().then(value=>hasEligibleLeaveTypeFrom(tx,subjectId,value)),
+    ()=>!(leaveOn&&configured.has('leave'))?false:staged?hasEligibleLeaveTypeForTx(tx,subjectId,ctx):inputs().then(value=>hasEligibleLeaveTypeFrom(tx,subjectId,value,ctx)),
    ]);
   },{readSignal:signal}),
   ()=>payrollOn?(payrollRead?payrollRead.homeMetadata(ctx,subjectId):readOwnPayrollHomeMetadata(ctx,subjectId,signal)):Promise.resolve(null),

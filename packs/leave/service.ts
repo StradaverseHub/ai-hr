@@ -87,6 +87,9 @@ export * from '../../core/toil';
 // is not a BOUNDARY is simply unguarded, and silencing the guard with a pack-drift-allowlist entry would
 // grow a list documented to only ever shrink.
 export * from '../../core/replacement-eligibility';
+// b3a88b4c — "Follow RL Credit": the resolver, the audience read and the refusals. In BOTH drift lists, no allowlist entry.
+// Each function is classified in packs/leave/tools.ts (LEAVE_TOOL_INTERNAL).
+export * from '../../core/replacement-leave-link';
 // 296fc027 Step 2 — the employee request path (submit / decide / grant-on-approval). Same reasoning as
 // the line above: a BOUNDARY so it is guarded, re-exported here so outside callers reach it through the
 // facade rather than adding an entry to the audited debt allowlist.

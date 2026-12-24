@@ -40,6 +40,7 @@ import { isReplacementLeaveType } from './ess-view';
 import { leaveCreditRegisterLive } from './leave-credit-live';
 import { lockLeaveDependenciesTx, lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
 import { hiddenFromReversalTx } from './leave-reversal-scope';
+import { followingAmongTx, maySeeLeaveType, replacementLeaveAudienceForTypesTx } from './replacement-leave-link';
 
 export class LeaveAdjustmentError extends Error {
   constructor(message: string) {
@@ -348,6 +349,12 @@ export async function reverseLeaveAdjustmentBatch(
         'This adjustment includes employees you do not have access to, so nothing was reversed. Ask a group HR administrator to reverse it.',
       );
     }
+    // b3a88b4c — days that were there before Replacement Leave began to follow Replacement Credit stay, in both directions.
+    if ((await followingAmongTx(tx, ctx, [...new Set(original.map((r) => r.leaveTypeId))])).size > 0) {
+      throw new LeaveAdjustmentError(
+        'This adjustment includes Replacement Leave, which now follows Replacement Credit, so nothing was reversed. Its days change on Leave Config › Replacement Credit.',
+      );
+    }
 
     const reversedOn = requestedReversedOn && /^\d{4}-\d{2}-\d{2}$/.test(requestedReversedOn) ? requestedReversedOn : batch.effectiveOn;
     if (original.length) {
@@ -513,9 +520,11 @@ export async function previewLeaveAdjustmentBatch(
     }
 
     const types = await tx
-      .select({ id: leaveType.id, name: leaveType.name, eligibility: leaveType.eligibility })
+      .select({ id: leaveType.id, name: leaveType.name, eligibility: leaveType.eligibility, followReplacementCredit: leaveType.followReplacementCredit })
       .from(leaveType)
       .where(inArray(leaveType.id, leaveTypeIds));
+    // b3a88b4c — a type that follows Replacement Credit asks the company's assignment, not its own conditions.
+    const audience = await replacementLeaveAudienceForTypesTx(tx, ctx, types, targetIds, p.effectiveOn);
 
     // The eligibility gate, per type, as at the EFFECTIVE DATE — not today. A grant backdated to before
     // somebody's confirmation must judge them by the rules as they stood then, exactly as the target
@@ -524,7 +533,7 @@ export async function previewLeaveAdjustmentBatch(
     const { isLeaveEligible, frozenAdjustmentKeys } = await import('./leave');
     for (const t of types) {
       const ineligible = rows.filter(
-        (r) => !isLeaveEligible(t.eligibility as Parameters<typeof isLeaveEligible>[0], r, p.effectiveOn),
+        (r) => !maySeeLeaveType(audience, t, r.id, () => isLeaveEligible(t.eligibility as Parameters<typeof isLeaveEligible>[0], r, p.effectiveOn)),
       ).length;
       if (ineligible > 0) issues.push({ kind: 'not_eligible', count: ineligible, leaveTypeName: t.name });
     }

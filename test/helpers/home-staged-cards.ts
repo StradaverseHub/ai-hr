@@ -25,7 +25,7 @@ export function stagedHomeTimeOff(ctx:SessionContext,employmentId?:string,locale
   const [cards,nextApproved,eligible]=await settleReadGroup([
    ()=>myCurrentLeaveSnapshotCards(ctx,subjectId,{today,locale},tx),
    ()=>nextApprovedLeavePresenceTx(tx,subjectId,today),
-   ()=>hasEligibleLeaveTypeForTx(tx,subjectId),
+   ()=>hasEligibleLeaveTypeForTx(tx,subjectId,ctx),
   ]);
   if(cards.length>100)throw Error('Own leave catalogue exceeds its supported Home limit.');
   return {version:1,employmentId:subjectId,asOf:today,canApply:eligible,

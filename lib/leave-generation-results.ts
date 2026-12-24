@@ -63,6 +63,8 @@ export function generationLineReason(
       return { key: 'generateOutcome_no_entitlement', fix: 'entitlementTables' };
     case 'not_eligible':
       return { key: 'generateOutcome_not_eligible', fix: 'leaveTypes' };
+    case 'follows_replacement_credit':
+      return { key: 'generateOutcome_follows_replacement_credit', fix: 'leaveTypes' };
     case 'unconfigured_method':
       return { key: 'generateOutcome_unconfigured_method', fix: 'leaveTypes' };
     case 'earned_method':

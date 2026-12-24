@@ -40,7 +40,7 @@ export async function readEmployeeHomeCalendar(ctx:SessionContext,employmentId:s
    ()=>window().then(pre=>originalHolidayCalendarFor(tx,{employmentId:subjectId,startDate:from,endDate:to},pre)),
    ()=>window().then(pre=>replacementHolidayCalendarProjectionsTx(tx,{employmentIds:[subjectId],startDate:from,endDate:to},pre)),
    ()=>window().then(pre=>provenCompanyDatesTx(tx,dates.map(date=>({employmentId:subjectId,date})),pre)),
-   ()=>staged?hasEligibleLeaveTypeForTx(tx,subjectId):sharedOwnLeaveInputsTx(tx,subjectId,todayInKualaLumpur()).then(inputs=>hasEligibleLeaveTypeFrom(tx,subjectId,inputs)),
+   ()=>staged?hasEligibleLeaveTypeForTx(tx,subjectId,ctx):sharedOwnLeaveInputsTx(tx,subjectId,todayInKualaLumpur()).then(inputs=>hasEligibleLeaveTypeFrom(tx,subjectId,inputs,ctx)),
    ()=>isOwnProfileEditEmploymentTx(tx,ctx,subjectId),
    // The native team projection keeps its own authority check on the same snapshot.
    ()=>readHomeTeamCalendar(ctx,subjectId,from,to,signal,tx),

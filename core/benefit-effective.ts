@@ -211,7 +211,7 @@ export async function benefitEffectivePeriodsFor(
               .from(jobGrade)
               .where(and(eq(jobGrade.tenantId, ctx.tenantId), inArray(jobGrade.id, gradeIds)))
           : Promise.resolve([] as { id: string; name: string }[]),
-        currentIndex >= 0 ? employeeAssignmentOverviewTx(tx, { tenantId: ctx.tenantId, employmentId, asOf }) : Promise.resolve(null),
+        currentIndex >= 0 ? employeeAssignmentOverviewTx(tx, ctx, { employmentId, asOf }) : Promise.resolve(null),
         // Stage 2 — the tables recorded as each past period ended (core/benefit-period-snapshot.ts). One read of this
         // employment's live rows; the leave type's name is read now, as Employee Assignment reads it.
         periods.length > 1
