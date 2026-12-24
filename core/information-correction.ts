@@ -275,7 +275,7 @@ const liveSpan=(v:{validFrom:string;validTo:string|null})=>v.validTo===null||v.v
 const coversDay=(v:{validFrom:string;validTo:string|null},day:string)=>v.validFrom<=day&&(v.validTo===null||v.validTo>day);
 /** Board 4604dccc — a later movement whose recorded Before value this correction contradicts, in the screen's words. */
 export function informationConflictMessage(c:InformationConflict){
- return `${caption(c.field)}: the later ${c.label??c.kind} on ${c.date} records a change from a different value. Correct that movement first, or choose an Effective Date after ${c.date}. (Movement Event ID ${c.movementId})`;
+ return `${caption(c.field)}: the later ${c.label??c.kind} on ${c.date} records a change from a different value. Correct that movement first, or choose an Effective Date after ${c.date}. (Movement ID ${c.movementId})`;
 }
 function closedPayrollMessage(periods:readonly string[]){
  return `Payroll for ${periods.join(', ')} is already closed in the corrected period. Confirm that closed payroll, payslips and statutory submissions stay as issued, then save the correction again.`;
@@ -647,8 +647,8 @@ const DEPENDENT_DATE_FIELDS={joinDate:'Join Date',confirmationDate:'Confirmation
 function dependentMessage({start,groupJoinDate,record:r}:WithdrawalDependent){
  const lead=`Deleting this correction puts back the Group Join Date ${groupJoinDate} and starts the employee's history on ${start}.`;
  switch(r.kind){
-  case 'movement':return `${lead} The ${r.label??r.code} on ${r.date} is before that date. Roll back or re-date that event first.`;
-  case 'correction':return `${lead} The Information corrected event dated ${r.date} depends on this correction. Delete or edit that correction first.`;
+  case 'movement':return `${lead} The ${r.label??r.code} on ${r.date} is before that date. Roll back or re-date that movement first.`;
+  case 'correction':return `${lead} The Information corrected movement dated ${r.date} depends on this correction. Delete or edit that correction first.`;
   case 'salary':return `${lead} A salary record starts on ${r.date}, before that date. Change that salary record first.`;
   case 'payroll':return `${lead} Payroll for ${r.periods.join(', ')} is closed for a month before that date and stays as issued, so this correction cannot be deleted. Correct the Group Join Date with a new correction instead.`;
   case 'date':return `${lead} The ${DEPENDENT_DATE_FIELDS[r.field as keyof typeof DEPENDENT_DATE_FIELDS]??r.field} ${r.date} is before the Group Join Date. Correct that date first.`;

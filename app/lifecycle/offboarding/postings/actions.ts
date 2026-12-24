@@ -41,7 +41,7 @@ export async function saveOffboardingPostingAction(_previous:string|null,data:Fo
    if(data.get('changeSalary')==='on')values.basicSalary=text(data,'basicSalary');
   }
   if(text(data,'remarks'))values.remarks=text(data,'remarks');
-  const eventType=text(data,'eventType')||posting.eventType;if(!isPersonnelPostingEvent(eventType))throw new Error('Choose an available event type.');
+  const eventType=text(data,'eventType')||posting.eventType;if(!isPersonnelPostingEvent(eventType))throw new Error('Choose an available movement type.');
   if(text(data,'intent')==='approve')await approvePersonnelPosting(ctx,{id,revision,values,eventType});
   else if(text(data,'intent')==='save')await editPersonnelPosting(ctx,{id,revision,values,eventType});else throw new Error('Choose how to save this posting.');
   revalidatePath('/admin/personnel/'+posting.employmentId);

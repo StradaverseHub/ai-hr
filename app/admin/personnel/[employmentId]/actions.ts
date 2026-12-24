@@ -457,7 +457,7 @@ function parseMovementForm(formData: FormData, mode: 'create' | 'edit' = 'create
   // an allowlist of the built-in kinds. It is a shape check only; core/movement.ts resolves the code
   // against the tenant's catalogue inside the transaction and refuses anything unknown or switched off.
   // That keeps ONE authority for what a type means, which is the whole point of the catalogue.
-  if (!kindRaw) throw new Error('Select an event type.');
+  if (!kindRaw) throw new Error('Select a movement type.');
   /** absent → undefined (untouched); present-but-blank → null (explicit clear). */
   const optional = (name: string): string | null | undefined => {
     const v = formData.get(name);

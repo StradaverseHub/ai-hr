@@ -99,7 +99,7 @@ export async function assertTerminationReasonOfferedForTypeTx(
   const offered = await typeTerminationReasonCodesTx(tx, tenantId, typeCode);
   if (offered && !offered.includes(reasonCode)) {
     throw new TerminationReasonError(
-      'That termination reason is not offered for this event type. Choose one of the reasons ticked for it in Movement Settings.',
+      'That termination reason is not offered for this movement type. Choose one of the reasons ticked for it in Movement Settings.',
     );
   }
 }
@@ -214,7 +214,7 @@ export async function writeMovementTypeControlsTx(
     fieldRules?: readonly MovementFieldRule[] | null;
   },
 ): Promise<void> {
-  assertAdmin(ctx, 'change movement event types');
+  assertAdmin(ctx, 'change movement types');
   const isTermination = p.behaviour === 'termination';
   const isComparison = isComparisonKind(p.behaviour);
 
@@ -224,7 +224,7 @@ export async function writeMovementTypeControlsTx(
   if (p.reasonCodes !== undefined) {
     const submitted = [...new Set(p.reasonCodes ?? [])].sort();
     if (submitted.length && !isTermination) {
-      throw new MovementTypeControlError('Termination reasons can only be chosen for a Termination event type.');
+      throw new MovementTypeControlError('Termination reasons can only be chosen for a Termination movement type.');
     }
     for (const code of submitted) {
       // Resolves under the shared reason-catalogue lock, so a concurrent delete of this code cannot interleave.
@@ -260,13 +260,13 @@ export async function writeMovementTypeControlsTx(
   if (p.fieldRules !== undefined) {
     const submitted = p.fieldRules ?? [];
     if (submitted.length && !isComparison) {
-      throw new MovementTypeControlError('Field Controls apply only to event types that change employment details.');
+      throw new MovementTypeControlError('Field Controls apply only to movement types that change employment details.');
     }
     const allowed = new Set<string>(movementRuleFieldsFor(p.behaviour));
     const seen = new Set<string>();
     for (const r of submitted) {
       if (!isMovementRuleField(r.field) || !allowed.has(r.field) || seen.has(r.field) || !isMovementDocumentMode(r.document)) {
-        throw new MovementTypeControlError('One of the Field Controls is not valid for this event type.');
+        throw new MovementTypeControlError('One of the Field Controls is not valid for this movement type.');
       }
       seen.add(r.field);
     }

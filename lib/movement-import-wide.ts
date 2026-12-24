@@ -22,6 +22,7 @@ import {movementRecordLimits} from './movement-type-csv';
 import {personnelImportOptionLookup} from './personnel-import-lookup';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
 import {EARLIER_BUSINESS_GROUP_NAMES,ORGANISATION_NAME_DEFAULTS} from './organisation-names';
+import {EARLIER_MOVEMENT_CAPTIONS} from './movement-earlier-captions';
 
 export const MOVEMENT_WIDE_VERSION=6;
 /** The columns in template order: [key, English caption]. The key is the New Event form field where there is one. */
@@ -29,7 +30,7 @@ export const MOVEMENT_WIDE_COLUMNS=[
  ['employeeId','Employee ID'],
  ['employeeName','Employee Name (Optional)'],
  ['effectiveDate','Effective Date'],
- ['eventType','Event Type'],
+ ['eventType','Movement Type'],
  ['companyId','Company'],
  ['businessUnitId',ORGANISATION_NAME_DEFAULTS.en['businessGroup.one']],
  ['departmentId','Department'],
@@ -76,7 +77,8 @@ export type MovementWideColumn=(typeof MOVEMENT_WIDE_COLUMNS)[number][0];
 export const MOVEMENT_WIDE_KEYS:readonly MovementWideColumn[]=MOVEMENT_WIDE_COLUMNS.map(([key])=>key);
 /** Other spellings accepted on upload, in addition to the caption in every shipped language. */
 // Board 3c752416: Business Unit was the caption (in every language) before the level became the Business Group.
-const ALIASES:Partial<Record<MovementWideColumn,string[]>>={employmentType:['Employement Type'],companyId:['Company'],businessUnitId:['Business Unit',...EARLIER_BUSINESS_GROUP_NAMES],employeeName:['Employee Name'],rateAmount:['Rate','Rate (per day)','Rate (per hours)','Rate (per hour)'],
+// Board 6d246b0b: Event Type was the caption (in every language) before it became Movement Type.
+const ALIASES:Partial<Record<MovementWideColumn,string[]>>={employmentType:['Employement Type'],eventType:[...EARLIER_MOVEMENT_CAPTIONS.eventType],companyId:['Company'],businessUnitId:['Business Unit',...EARLIER_BUSINESS_GROUP_NAMES],employeeName:['Employee Name'],rateAmount:['Rate','Rate (per day)','Rate (per hours)','Rate (per hour)'],
  // Board 3d0e6c77 review — the captions printed before the sample's own were adopted, still accepted.
  basicSalary:['Basic Salary'],probationValue:['Probation Period'],probationUnit:['Probation Period Unit'],extendedProbationValue:['Extended Probation Period'],
  extendedProbationUnit:['Extended Probation Period Unit'],noticeBeforeConfirmationValue:['Notice Before Confirmation'],noticeBeforeConfirmationUnit:['Notice Before Confirmation Unit'],

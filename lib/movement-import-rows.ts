@@ -16,6 +16,7 @@ import {movementRecordLimits} from './movement-type-csv';
 import {personnelImportOptionLookup} from './personnel-import-lookup';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
 import {EARLIER_BUSINESS_GROUP_NAMES,ORGANISATION_NAME_DEFAULTS} from './organisation-names';
+import {EARLIER_MOVEMENT_CAPTIONS,EARLIER_MOVEMENT_HIRED_ENTRIES} from './movement-earlier-captions';
 export const MOVEMENT_SHEET='Movements';
 /** 646355e5 slice C — template version 4 appends Action, Movement Event ID and Reason to the eight version 3
  * columns. Appending keeps every version 3 column at its position; a version 3 file (or 8-column CSV) is read
@@ -31,7 +32,7 @@ export const MOVEMENT_COLUMNS_V5=['employeeId','employeeName','effectiveDate','e
 export type MovementTemplateVersion=3|4|5;
 export const movementColumnsFor=(version:MovementTemplateVersion):readonly MovementColumn[]=>version===3?MOVEMENT_COLUMNS_V3:version===5?MOVEMENT_COLUMNS_V5:MOVEMENT_COLUMNS;
 export type MovementColumn=typeof MOVEMENT_COLUMNS[number];
-const CAPTIONS:Record<MovementColumn,string>={companyId:'Company ID',employeeId:'Employee ID',employeeName:'Employee Name',effectiveDate:'Effective Date',eventType:'Event Type',systemField:'System Fields',before:'Before',after:'After',action:'Action',movementId:'Movement Event ID',reason:'Reason'};
+const CAPTIONS:Record<MovementColumn,string>={companyId:'Company ID',employeeId:'Employee ID',employeeName:'Employee Name',effectiveDate:'Effective Date',eventType:'Movement Type',systemField:'System Fields',before:'Before',after:'After',action:'Action',movementId:'Movement ID',reason:'Reason'};
 /** Version 5 captions After as "New value": there is no Before beside it. */
 export const movementColumnCaption=(column:MovementColumn,resolve:PersonnelLabelResolver,version:MovementTemplateVersion=4)=>version===5&&column==='after'?resolve('people.import.movement.sheet.col.newValue','New value'):resolve('people.import.movement.sheet.col.'+column,CAPTIONS[column]);
 export const movementColumnCaptions=(resolve:PersonnelLabelResolver,version:MovementTemplateVersion=4)=>movementColumnsFor(version).map(column=>movementColumnCaption(column,resolve,version));
@@ -67,14 +68,18 @@ const key=(value:string)=>value.trim().toLowerCase();
 /** Board 3c752416: the level's earlier names (any language) and its names now (any language), as header keys. */
 const EARLIER_BUSINESS_GROUP_KEYS=new Set(EARLIER_BUSINESS_GROUP_NAMES.map(key));
 const BUSINESS_GROUP_KEYS=new Set([...EARLIER_BUSINESS_GROUP_KEYS,...Object.values(ORGANISATION_NAME_DEFAULTS).flatMap(names=>[key(names['businessGroup.one']),key(names['businessGroup.other'])])]);
+/** Board 6d246b0b: whether a header cell is a caption an earlier template printed for this column (any language). */
+const isEarlierCaption=(column:MovementColumn,cell:string)=>(column==='eventType'||column==='movementId')&&EARLIER_MOVEMENT_CAPTIONS[column].some(caption=>key(caption)===cell);
+const EARLIER_HIRED_KEYS:ReadonlySet<string>=new Set(EARLIER_MOVEMENT_HIRED_ENTRIES.map(key));
 /** The header's template version: the eight version 3 captions, all eleven (version 4), or the seven version 5
  * captions; null otherwise. */
 export function movementHeaderVersion(header:string[],resolvers:PersonnelLabelResolver[]):MovementTemplateVersion|null{
  const cells=header.map(value=>key(value??''));while(cells.length&&!cells[cells.length-1])cells.pop();
- for(const version of [4,3,5] as const){const columns=movementColumnsFor(version);if(cells.length===columns.length&&columns.every((column,index)=>resolvers.some(resolve=>key(movementColumnCaption(column,resolve,version))===cells[index])))return version;}
+ for(const version of [4,3,5] as const){const columns=movementColumnsFor(version);if(cells.length===columns.length&&columns.every((column,index)=>resolvers.some(resolve=>key(movementColumnCaption(column,resolve,version))===cells[index])||isEarlierCaption(column,cells[index])))return version;}
  return null;
 }
-/** Header row check. Captions in any shipped language are accepted; the per-type layouts are refused. */
+/** Header row check. Captions in any shipped language are accepted, and the captions printed before board 6d246b0b;
+ * the per-type layouts are refused. */
 export function movementHeaderIssue(header:string[],resolvers:PersonnelLabelResolver[]):string|null{
  const cells=header.map(value=>key(value??''));while(cells.length&&!cells[cells.length-1])cells.pop();
  if(movementHeaderVersion(header,resolvers))return null;
@@ -93,8 +98,8 @@ const UUID_EXACT=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 export const MOVEMENT_HIRED_TYPE='hired';
 export const movementHiredTypeLabel=(resolve:PersonnelLabelResolver)=>resolve('people.detail.movement.eventType.hired','Hired');
 /** The version 5 drop-down entry for Hired: it says the row needs the "Remove all existing Movement events" tick box. */
-export const movementHiredListLabel=(resolve:PersonnelLabelResolver)=>resolve('people.import.movement.sheet.hiredListLabel','Hired (only with Remove all existing Movement events)');
-function isHiredType(raw:string,resolvers:PersonnelLabelResolver[]){const value=key(raw);return ['hired','hire','new hired','first hired'].includes(value)||resolvers.some(resolve=>key(movementHiredTypeLabel(resolve))===value||key(movementHiredListLabel(resolve))===value);}
+export const movementHiredListLabel=(resolve:PersonnelLabelResolver)=>resolve('people.import.movement.sheet.hiredListLabel','Hired (only with Remove all existing movements)');
+function isHiredType(raw:string,resolvers:PersonnelLabelResolver[]){const value=key(raw);return ['hired','hire','new hired','first hired'].includes(value)||EARLIER_HIRED_KEYS.has(value)||resolvers.some(resolve=>key(movementHiredTypeLabel(resolve))===value||key(movementHiredListLabel(resolve))===value);}
 /** Board 0fa3eb53 step 1 — the System Fields a Hired row may name: the hire facts Correct hire details corrects
  * (organisation fields, the hire information, Basic Salary, Payment Method and the type's end date), under the captions
  * the Movement template already uses. Any other System Field on a Hired row is refused by name
