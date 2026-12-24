@@ -71,7 +71,7 @@ const counted = (list: Employee[], d: Draft | undefined) => list.map((e) => ({ .
 const entryOf = (p: { configId: string; companyId: string; payPeriod: string }) => {
   const d = drafts.get(place(p));
   return { choices: { cycles: [], regular: 'open', offersRegular: false }, payItems: p.configId === 'cfg-sales' ? PAY_ITEMS : PAY_ITEMS.slice(0, 1), cycle: 'regular', returned: null,
-    employees: counted(p.configId === 'cfg-sales' ? PEOPLE : STORE.slice(0, 51), d), draft: d ? { ...stateOf(d, null), attachments: d.files, importing: false } : null };
+    employees: counted(p.configId === 'cfg-sales' ? PEOPLE : STORE.slice(0, 51), d), draft: d ? { ...stateOf(d, null), attachments: [...d.files], importing: false } : null };
 };
 const lookup = async (p: { kind: string; configId: string; companyId: string; payPeriod: string; term?: string; after?: string | null; id: string; employmentId: string }) => {
   if (p.kind === 'entry') return soon({ ok: true, entry: entryOf(p) });
@@ -398,6 +398,7 @@ describe('entering transactions', () => {
     await userEvent.upload(page.elementLocator(pick), new File(['%PDF-1.4'], 'fictional-timesheet.pdf', { type: 'application/pdf' }));
     await vi.waitFor(() => expect(one('[data-entry-files]').textContent).toContain('fictional-timesheet.pdf'));
     await says('[data-submission-message]', T.attached);
+    expect(one('[data-entry-files]').textContent!.split('fictional-timesheet.pdf'), 'listed once').toHaveLength(2);
     await watch.still('a file attached');
     watch.stop();
   });
