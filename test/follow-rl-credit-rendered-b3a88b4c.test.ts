@@ -192,7 +192,9 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   expect(cards.ben.text.length).toBeGreaterThan(50);
   for (const who of ['ada', 'cho']) expect(cards[who].card, who).toContain(en.leave.myLeave.fromCredits);
   expect(cards.ada.card).toContain('0.00');
-  expect(cards.ada.card).toContain('waiting for approval is not counted yet');
+  // The app's own plural rule prints two decimals as "1.00 days" (dayPluralCategory).
+  expect(cards.ada.card).toContain('The 1.00 days waiting for approval are not counted yet');
+  for (const who of ['ada', 'cho']) expect(cards[who].card, 'nothing is missing: its days come from credits').not.toMatch(/entitlement table|No entitlement/i);
   expect(cards.cho.card).toContain('1.00');
   expect(cards.cho.card).not.toContain('waiting for approval');
   expect([await balanceOf(w.id.ada, w.rl), await balanceOf(w.id.cho, w.rl)]).toEqual([0, 1]);

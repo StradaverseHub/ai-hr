@@ -92,7 +92,7 @@ const tab = ({ replacement = setup(), check, save, view = 'policy' }: Tab = {}) 
 );
 const theBox = () => screen.getByTestId<HTMLInputElement>('follow-rl-credit-box');
 const click = async (el: HTMLElement) => { await act(async () => { fireEvent.click(el); }); };
-const markers = (root: HTMLElement) => [...root.querySelectorAll<HTMLInputElement>('form[data-tab-card] input[type="hidden"][value="1"]')].map((i) => i.name);
+const markers = (root: HTMLElement) => [...root.querySelectorAll<HTMLInputElement>('form[data-tab-card] input[type="hidden"][value="1"]')].map((i) => i.name).filter((name) => name !== 'followRlCreditValue');
 
 describe('the box on Leave Policy', () => {
   it.each(LOCALES)('%s — first card, with what it means, how many companies use it and the way there', async (locale) => {

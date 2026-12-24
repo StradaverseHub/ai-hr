@@ -152,6 +152,6 @@ describe('23e87eef: authorized All/single inquiry', () => {
   it('explicit Tx seams equal standalone canonical defaults and dated reads', async () => {
     const opts = { includeHidden: true, includeArchived: true, includeIneligible: true, asOf: '2026-10-15' };
     expect(await withTenant(ctx, tx => leaveBalancesTx(tx, ctx, mine, 'en', opts))).toEqual(await leaveBalances(ctx, mine, 'en', opts));
-    expect(await withTenant(ctx, tx => leaveEntitlementBreakdownTx(tx, mine, b.annualLeaveTypeId, opts.asOf, 'en', {}))).toEqual(await leaveEntitlementBreakdown(ctx, mine, b.annualLeaveTypeId, opts.asOf, 'en'));
+    expect(await withTenant(ctx, tx => leaveEntitlementBreakdownTx(tx, ctx, mine, b.annualLeaveTypeId, opts.asOf, 'en', {}))).toEqual(await leaveEntitlementBreakdown(ctx, mine, b.annualLeaveTypeId, opts.asOf, 'en'));
   });
 });

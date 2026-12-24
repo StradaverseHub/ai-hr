@@ -193,7 +193,7 @@ describe('20c699f8: Employee Balances', () => {
     expect(rowsHelper).toContain('leaveBalances(ctx, employmentId, locale, balanceOptions)');
     expect(rowsHelper).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions)');
     expect(rowsHelper).toContain('leaveEntitlementBreakdown(ctx, employmentId, id, asOf, locale, { derivation: true })');
-    expect(rowsHelper).toContain('leaveEntitlementBreakdownTx(opts.tx, employmentId, id, asOf, locale, { derivation: true })');
+    expect(rowsHelper).toContain('leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true })');
     expect(rowsHelper).toContain('deriveBalanceRow(');
     // ESS per-component hiding is a self-service rule; HR sees the figure.
     expect(rowsHelper).toContain('essView: {}');

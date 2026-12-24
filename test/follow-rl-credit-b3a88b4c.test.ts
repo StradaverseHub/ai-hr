@@ -27,6 +27,7 @@ import { myLeaveDashboard } from '../core/my-leave';
 import {
   eligibleLeaveTypeIdsFor,
   employeeAssignmentOverviewFor,
+  leaveEntitlementBreakdown,
   leaveBalanceInquiryMembership,
   leaveBalances,
   listEligibleLeaveTypesFor,
@@ -37,6 +38,7 @@ import { decideReplacementLeaveRequest, submitReplacementLeaveRequest } from '..
 import { setRestDay } from '../core/roster';
 import { reverseLeaveCredit, runToilExpiry, setToilPolicy } from '../core/toil';
 import { closeAll, entitledCtx, migrateTestDb, owner, setModule } from './harness';
+import { explainLeaveSummary } from '../lib/leave-summary-explain';
 import { FRAME, TODAY, balanceOf, buildWorld, credit, credits, follow, ownConditions, toilInput, worked, type Who, type World } from './helpers/follow-rl-credit';
 import { addDays } from './helpers/leave-booking-frame';
 import { observeStatements } from './helpers/statement-observer';
@@ -61,7 +63,7 @@ async function places(who: Who): Promise<Record<string, boolean>> {
     'HR balances': cards(await leaveBalances(ctx, employmentId)),
     'own balances': cards(await leaveBalances(self, employmentId, 'en')),
     'Home balances': home.balances.some((x) => x.id === rl),
-    'My Leave': cards((await myLeaveDashboard(self, employmentId)).cards),
+    'My Leave': cards((await myLeaveDashboard(self, employmentId, { today: TODAY })).cards),
     'Employee Assignment overview': (await employeeAssignmentOverviewFor(ctx, { employmentId, asOf: TODAY }))!.find((r) => r.leaveTypeId === rl)!.eligible,
     'balance inquiry': cards(await leaveBalanceInquiryMembership(ctx, [employmentId], TODAY, 'en')),
   };
@@ -201,6 +203,19 @@ describe('the box is ticked', () => {
     await owner.db.insert(schema.leaveLedger).values({ tenantId: w.b.tenantId, employmentId: w.id.eve, leaveTypeId: w.rl, entryType: 'accrual', days: '2', effectiveOn: '2026-01-01' } as never);
     expect(await whoHas()).toEqual(['ada', 'eve']);
     expect(await balanceOf(w.id.eve, w.rl)).toBe(2);
+  });
+
+  it('no screen calls an entitlement table missing; unticked, it is said as before', async () => {
+    await credit(w, 'ada');
+    const said = async () => {
+      const card = (await myLeaveDashboard(w.self.ada, w.id.ada, { today: TODAY })).cards.find((c) => c.leaveTypeId === w.rl)!;
+      const hr = (await leaveEntitlementBreakdown(w.ctx, w.id.ada, w.rl, TODAY, 'en', { derivation: true }))!;
+      return [card.fromCredits === true, card.entitlementStatus, card.hasEntitlement, hr.entitlementStatus, explainLeaveSummary(hr, { available: hr.totalAvailable }).eligible.map((s) => s.key)];
+    };
+    expect(await said()).toEqual([true, 'from_credits', false, 'from_credits', ['eligibleFromCredits']]);
+    await ownConditions(w, null);
+    await follow(w, false);
+    expect(await said()).toEqual([false, 'no_entitlement_table', false, 'no_entitlement_table', ['eligibleNoTable']]);
   });
 
   it('unticked, or the add-on switched off: the type\'s own conditions are back, unchanged', async () => {

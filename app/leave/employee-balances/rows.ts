@@ -268,7 +268,7 @@ export async function employeeBalanceRows(
   const selectedBalances = opts.requestedTypeIds ? balances.filter(b => opts.requestedTypeIds!.includes(b.leaveTypeId)) : balances;
   const storyIds = [...new Set(selectedBalances.flatMap(b => [b.leaveTypeId, balanceStoryTypeId(b)]))];
   const breakdowns = await Promise.all(
-    storyIds.map((id) => opts.tx ? leaveEntitlementBreakdownTx(opts.tx, employmentId, id, asOf, locale, { derivation: true }) : leaveEntitlementBreakdown(ctx, employmentId, id, asOf, locale, { derivation: true })),
+    storyIds.map((id) => opts.tx ? leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true }) : leaveEntitlementBreakdown(ctx, employmentId, id, asOf, locale, { derivation: true })),
   );
   const byType = new Map(breakdowns.filter((x) => x != null).map((x) => [x!.leaveTypeId, x!]));
 

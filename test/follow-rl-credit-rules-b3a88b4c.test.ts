@@ -90,9 +90,9 @@ describe('ticking the box', () => {
     expect((await refusal(() => updateLeaveType(w.ctx, { id: annual, name, followReplacementCredit: true }))).reason).toBe('not_replacement_leave');
     expect((await stored(annual)).followReplacementCredit).toBe(false);
 
-    await owner.db.update(schema.leaveType).set({ yearCycleOverride: 'event' }).where(eq(schema.leaveType.id, w.rl));
+    await owner.db.update(schema.leaveType).set({ yearCycleOverride: 'event', eventDaysPerEvent: '1' }).where(eq(schema.leaveType.id, w.rl));
     expect((await refusal(() => follow(w))).reason).toBe('leave_cycle');
-    await owner.db.update(schema.leaveType).set({ yearCycleOverride: null, balanceSourceTypeId: annual }).where(eq(schema.leaveType.id, w.rl));
+    await owner.db.update(schema.leaveType).set({ yearCycleOverride: null, eventDaysPerEvent: null, balanceSourceTypeId: annual }).where(eq(schema.leaveType.id, w.rl));
     expect((await refusal(() => follow(w))).reason).toBe('balance_source');
     await owner.db.update(schema.leaveType).set({ balanceSourceTypeId: null }).where(eq(schema.leaveType.id, w.rl));
     const [borrower] = await owner.db.insert(schema.leaveType).values({ tenantId: w.b.tenantId, code: 'BORROWER', name: 'Fictional Borrower', paid: true, balanceSourceTypeId: w.rl }).returning({ id: schema.leaveType.id });
@@ -139,7 +139,7 @@ describe('while the box is ticked, only an approved credit gives or takes days',
     ] as const) expect((await refusal(run)).reason, what).toBe('days_from_credits_only');
     expect((await stored(w.rl)).defaultEntitlementTemplateLineageId).toBeNull();
     const annual = await table('Fictional Annual Table', `${YEAR}-01-01`, w.b.annualLeaveTypeId);
-    await updateEntitlementTemplate(w.ctx, { lineageId: annual.lineageId, name: 'Fictional Annual Table, renamed' });
+    await updateEntitlementTemplate(w.ctx, { lineageId: annual.lineageId, name: 'Fictional Annual Table, renamed', validFrom: addDays(TODAY, 1) });
   });
 
   it('a year opening and a recalculation write no Replacement Leave row and take nothing from an earned credit; other types open', async () => {

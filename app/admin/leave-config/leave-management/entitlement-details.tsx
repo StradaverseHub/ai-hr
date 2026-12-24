@@ -252,7 +252,7 @@ export async function EntitlementDetails({
   const status = row.entitlementStatus;
   const eligibility = row.entitlementFromPool != null
     ? tMe('leaveBalanceTable.statusPooledEntitlement', { pool: row.entitlementFromPool })
-    : status === 'no_eligibility_match' || status === 'no_entitlement_table' ? tMe(`leaveBalanceTable.${ENTITLEMENT_STATUS_LABEL_KEY[status]}`)
+    : status === 'no_eligibility_match' || status === 'no_entitlement_table' || status === 'from_credits' ? tMe(`leaveBalanceTable.${ENTITLEMENT_STATUS_LABEL_KEY[status]}`)
     : via === 'scheme' && dv?.entitlement.schemeName ? t('eligibleScheme', { scheme: dv.entitlement.schemeName })
     : t('eligible');
 

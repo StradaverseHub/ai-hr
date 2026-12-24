@@ -451,7 +451,7 @@ async function buildMyLeaveDashboard(
       const apply = isCurrentCycle ? (applyByType.get(b.leaveTypeId) ?? null) : null;
       const view = b.essView as Record<string, boolean>;
       const shows = (k: string) => view[k] !== false;
-      const hasEntitlement = bd != null && bd.entitlementStatus !== 'no_entitlement_table';
+      const hasEntitlement = bd != null && bd.entitlementStatus !== 'no_entitlement_table' && bd.entitlementStatus !== 'from_credits';
       const takenOnly =
         !b.fromCredits && bd != null && !hasEntitlement && bd.eligibleDays === 0 && bd.totalEntitlement <= 0;
       // Gated on Available AND Taken, as deriveBalanceRow gates the grid's Balance: the two together would

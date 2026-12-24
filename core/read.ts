@@ -216,7 +216,7 @@ import { payslipReleaseAt } from './payroll-policy-config';
 import { evaluateAllowancesForPeriod } from './attendance-allowance';
 import { visibleLabelIdsCondition, labelCompanyIdsSql } from './system-labels';
 import { resolveEssView, type ResolvedEssView } from './ess-view';
-import { followingLeaveTypeIdsTx, maySeeLeaveType, replacementLeaveAudienceForTypesTx, replacementLeaveAudienceTx, sharedReplacementLeaveAudience, type ReplacementLeaveAudience, type ReplacementLeaveAudienceReader } from './replacement-leave-link';
+import { followingLeaveTypeIdsTx, followsReplacementCredit, maySeeLeaveType, replacementLeaveAudienceForTypesTx, replacementLeaveAudienceTx, sharedReplacementLeaveAudience, type ReplacementLeaveAudience, type ReplacementLeaveAudienceReader } from './replacement-leave-link';
 // 00307068: `resolveLeaveFormula` (the fixed nine-key resolver) is no longer imported here — every call site
 // in this file now resolves BY LEAVE TYPE CODE. The function itself is unchanged and still exported for the
 // pack facade and its own tests.
@@ -5413,7 +5413,7 @@ export function leaveEntitlementBreakdown(
    *  the HR mounts ask; see `LeaveEntitlementBreakdown.derivation`. */
   opts: { derivation?: boolean } = {}, existingTx?: Tx,
 ): Promise<LeaveEntitlementBreakdown | null> {
-  return withReadTx(ctx, existingTx, (tx) => leaveEntitlementBreakdownTx(tx, employmentId, leaveTypeId, asOf, locale, opts));
+  return withReadTx(ctx, existingTx, (tx) => leaveEntitlementBreakdownTx(tx, ctx, employmentId, leaveTypeId, asOf, locale, opts));
 }
 
 /**
@@ -5427,6 +5427,7 @@ export function leaveEntitlementBreakdown(
  */
 const breakdownTypeColumns = () => ({
   id: leaveType.id, name: leaveType.name, code: leaveType.code, role: leaveType.role, i18n: leaveType.i18n, yearCycleOverride: leaveType.yearCycleOverride,
+  followReplacementCredit: leaveType.followReplacementCredit,
   // 845903a3 (r313) — the ENTITLEMENT rounding trio. a76bbe93 moved it into `leaveTypeRuleColumns`: it now
   // rounds the days credited for leave given up front, so the granting engines and the projection kernel
   // must read it identically, and this read gets it from the same map.
@@ -5462,6 +5463,7 @@ type BreakdownPreloaded = {
 
 export async function leaveEntitlementBreakdownTx(
   tx: Tx,
+  ctx: SessionContext,
   employmentId: string,
   leaveTypeId: string,
   asOf: string,
@@ -5820,6 +5822,7 @@ export async function leaveEntitlementBreakdownTx(
       earnedMethodNotAnnualLeave: earned && !isEarnedAccrualType(type),
       entitlementDays: policy?.days ?? 0,
       hasAccrualRowInCycle,
+      followsReplacementCredit: followsReplacementCredit(type, ctx),
     });
 
     /**
@@ -6171,7 +6174,7 @@ export function leaveEntitlementBreakdowns(
     }
     return Promise.all(
       items.map((i) =>
-        leaveEntitlementBreakdownTx(tx, employmentId, i.leaveTypeId, i.asOf, locale, {}, {
+        leaveEntitlementBreakdownTx(tx, ctx, employmentId, i.leaveTypeId, i.asOf, locale, {}, {
           type: typeById.get(i.leaveTypeId),
           emp,
           templates: resolverByAsOf.get(i.asOf)!,

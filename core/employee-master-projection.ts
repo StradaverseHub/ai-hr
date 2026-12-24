@@ -353,7 +353,7 @@ export async function employeeMasterSubjectsTx(tx:Tx,ctx:SessionContext,spec:Emp
       const balances=await leaveBalancesTx(tx,ctx,employment.id,undefined,{includeHidden:true,includeArchived:true,includeIneligible:true,asOf:spec.asAt,replacementAudience});
       const balanceRows:Row[]=[],explanations:Row[]=[];
       for(const balance of balances){
-        const breakdown=await leaveEntitlementBreakdownTx(tx,employment.id,balance.leaveTypeId,spec.asAt,undefined,{derivation:needed.has('leaveFormula')});
+        const breakdown=await leaveEntitlementBreakdownTx(tx,ctx,employment.id,balance.leaveTypeId,spec.asAt,undefined,{derivation:needed.has('leaveFormula')});
         if(!breakdown)continue;
         const raw=breakdown as unknown as Row;
         balanceRows.push({...raw,id:balance.leaveTypeId,leaveTypeName:breakdown.leaveType,asOf:spec.asAt,entitlement:breakdown.eligibleDays,earnedToDate:breakdown.currentYearEntitlement,roundedEarnedToDate:breakdown.currentYearEntitlementRounded,taken:breakdown.takenThisCycle,broughtForwardForfeited:breakdown.forfeitedThisCycle,expiryDate:breakdown.carryForwardExpiryDate,total:raw.totalEntitlement,availableBalance:raw.totalAvailable,entitlementTable:raw.entitlementTemplateName,sharedBalanceSource:object(object(balance).sharedBalance).sourceLeaveTypeName});

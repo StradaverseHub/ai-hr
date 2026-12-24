@@ -39,7 +39,7 @@ export async function readOwnProfileFacts(ctx:SessionContext,employmentId:string
   payrollOn?listEmploymentPayComponents(ctx,employmentId):[],payrollOn?listCp38(ctx,{employmentId}):[],attendanceOn?shiftArrangementHistory(ctx,employmentId):[],
   leaveOn?withTenant(ctx,async tx=>{
    const balances=await leaveBalancesTx(tx,ctx,employmentId,undefined,{asOf:today});
-   const breakdowns=await Promise.all(balances.map(row=>leaveEntitlementBreakdownTx(tx,employmentId,row.leaveTypeId,today,undefined,{})));
+   const breakdowns=await Promise.all(balances.map(row=>leaveEntitlementBreakdownTx(tx,ctx,employmentId,row.leaveTypeId,today,undefined,{})));
    return {balances,breakdowns,scheme:await ownBenefitSchemeViewTx(tx,ctx,employmentId,today)};
   }):null,
   leaveOn?leaveRequestsFor(ctx,employmentId):[],

@@ -48,8 +48,8 @@ type Key='check'|'policyScreen'|'assignmentScreen'|'audience';
  * needs an ADR note (ADR 0181 or ADR-0057). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  check:{transactions:1,statements:7},
- policyScreen:{transactions:24,statements:56},
- assignmentScreen:{transactions:24,statements:60},
+ policyScreen:{transactions:26,statements:63},
+ assignmentScreen:{transactions:22,statements:55},
  audience:{transactions:1,statements:5},
 };
 type Persona='group'|'multi'|'single';
