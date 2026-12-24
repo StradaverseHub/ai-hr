@@ -148,7 +148,8 @@ describe('D5 · HR’s Add Replacement Credit', () => {
     const { container, review } = mount(facts('workday', '08:52:00', '20:05:00'), { hr: true });
     setDate(container, DATE);
     await waitFor(() => expect(screen.getByTestId('leave-credit-recorded-start')).toBeTruthy());
-    for (const recorded of ['08:52', '18:00']) expect(screen.getByTestId('leave-credit-recorded-start')).toHaveTextContent(recorded);
+    // The shift end joins once the row has taken the date's kind of day, one render after the times.
+    await waitFor(() => { for (const recorded of ['08:52', '18:00']) expect(screen.getByTestId('leave-credit-recorded-start')).toHaveTextContent(recorded); });
     expect(screen.getByTestId('leave-credit-recorded-end')).toHaveTextContent('20:05');
     const inputs = [cell('start'), cell('end')] as HTMLInputElement[];
     expect(inputs.map((input) => [input.type, input.disabled, input.value])).toEqual([['time', false, ''], ['time', false, '']]);
