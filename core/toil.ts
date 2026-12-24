@@ -124,20 +124,28 @@ async function overtimeBoundTx(tx: Tx, ctx: SessionContext, p: { employmentId: s
 async function attendanceUnreadableTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; date: string }): Promise<boolean> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId + ':' + p.employmentId},0))`);
   if (await overtimeBoundTx(tx, ctx, p)) return false;
-  try {
-    // Every column the grant's own readers take from the row: a row that reads here reads there.
-    await tx.transaction((probe) =>
+  // The driver never releases the savepoint it opens for a nested transaction. Released around it here, or everything the grant
+  // writes next would belong to a sub-transaction, and a reviewed credit accepts only an event of its own transaction
+  // (core/assistant-actions/hr-prepared-sources.ts, `currentEvent`).
+  await tx.execute(sql`savepoint attendance_row_probe`);
+  const unreadable = await tx
+    .transaction((probe) =>
+      // Every column the grant's own readers take from the row: a row that reads here reads there.
       probe
         .select({ calcTrace: attendance.calcTrace, dayType: attendance.dayType, checkInAt: attendance.checkInAt, checkOutAt: attendance.checkOutAt, otMinutes: attendance.otMinutes })
         .from(attendance)
         .where(and(eq(attendance.employmentId, p.employmentId), eq(attendance.attendanceDate, p.date)))
         .limit(1),
+    )
+    .then(
+      () => false,
+      (error: unknown) => {
+        if (isStorageReadFailure(error)) return true;
+        throw error;
+      },
     );
-    return false;
-  } catch (error) {
-    if (isStorageReadFailure(error)) return true;
-    throw error;
-  }
+  await tx.execute(sql`release savepoint attendance_row_probe`);
+  return unreadable;
 }
 
 function formulaAfterShiftMinutes(formula:Extract<Awaited<ReturnType<typeof provenToilDurationTx>>,{kind:'formula'}>):number {

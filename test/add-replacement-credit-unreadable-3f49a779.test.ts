@@ -12,9 +12,9 @@
  * Fictional people, places and dates.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
-import type { SessionContext } from '../db/client';
+import { withTenant, type SessionContext } from '../db/client';
 
 const session = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('../lib/session', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/session')>()), getSession: session.get }));
@@ -34,7 +34,7 @@ import { hireEmployee } from '../core/org';
 import { createBatch, prefillOvertimeFromAttendance } from '../core/payroll';
 import { replacementCreditDetails } from '../core/replacement-credit-details';
 import { assignDefaultShift, createShift, setRestDay } from '../core/roster';
-import { grantLeaveCreditRows, leaveCreditAttendanceRecords, leaveCreditGrantDay, setToilPolicy, ToilSweepForbiddenError, type ToilPolicyInput } from '../core/toil';
+import { grantLeaveCreditRows, grantLeaveCreditRowsTx, leaveCreditAttendanceRecords, leaveCreditGrantDay, setToilPolicy, ToilSweepForbiddenError, type ToilPolicyInput } from '../core/toil';
 import { pgSqlState } from '../lib/db-error';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
@@ -201,6 +201,16 @@ describe('attendance cannot be read', () => {
     const e = await hire();
     await breakAttendance([REST_DAY], state, message);
     expect(await grantLeaveCreditRowsAction(form(e.employmentId, [DAYS[0]]))).toMatchObject({ navigate: expect.stringContaining(`unchecked=${REST_DAY}`) });
+  });
+
+  it('leaves the save one transaction: a reviewed credit accepts only an event written by its own', async () => {
+    const e = await hire();
+    await breakAttendance([REST_DAY]);
+    const own = await withTenant(ctx, async (tx) => {
+      await grantLeaveCreditRowsTx(tx, ctx, { employmentId: e.employmentId, reason: 'x', today: TODAY, rows: [DAYS[0], DAYS[1]].map((d) => ({ workedDate: d.date, dayType: d.dayType, claimStart: d.start, claimEnd: d.end })) });
+      return tx.execute<{ own: boolean }>(sql`select xmin = pg_current_xact_id()::xid as own from public.domain_event where subject_employment_id = ${e.employmentId}::uuid and event_type = 'toil.accrued'`);
+    });
+    expect([...own].map((row) => row.own)).toEqual([true, true]);
   });
 
   it('⚠️ payroll not started: the credit is added, and payroll then leaves that day’s overtime out', async () => {
