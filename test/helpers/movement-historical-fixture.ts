@@ -61,9 +61,9 @@ export async function closedPayrollFor(b:Base,employmentId:string,period:string)
  }
  await owner.db.insert(s.payslip).values({tenantId:b.tenantId,batchId:batchId!,employmentId,basicSalary:'3000.00',grossPay:'3000.00',statutory:{},totalDeductions:'0.00',netPay:'3000.00',employerCost:'3000.00'});
 }
-/** What an import writes for itself: the ledger, the attempt, its jobs and the pay store. The ledger puts one row per
+/** What an import writes for itself: the ledger, the attempt, its jobs (and the worker's sign of life) and the pay store. The ledger puts one row per
  * event of any kind on the notification dispatcher's queue; that no notification follows is its own test. */
-const IMPORT_OWN=/^(?:public\.(?:domain_event|notification_event_processing|import_attempt|import_attempt_item|import_attempt_event|bulk_job|bulk_job_step|audit_chain[a-z_]*)|app\.(?:movement_history_pay_evidence|bulk_job_seal|bulk_job_step_seal))$/;
+const IMPORT_OWN=/^(?:public\.(?:domain_event|notification_event_processing|import_attempt|import_attempt_item|import_attempt_event|bulk_job|bulk_job_step|bulk_job_worker|audit_chain[a-z_]*)|app\.(?:movement_history_pay_evidence|bulk_job_seal|bulk_job_step_seal))$/;
 /** EVERY other table of the database as a row count and a digest of its rows. Compared before and after, it proves that a
  * historical record changed no employment, assignment, pay, reporting line, leave, payroll, letter, notification or
  * anything else, including a table nobody thought of. The two connections' own bookkeeping is not in a table. */

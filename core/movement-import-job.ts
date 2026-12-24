@@ -7,7 +7,7 @@ import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {isAdmin} from '../lib/authz-model';
 import {BULK_JOB_ALREADY_RUNNING,BulkJobError,bulkJobTx,bulkJobWorkerStatusTx,enqueueBulkJobTx,isBulkJobId,listBulkJobsTx,type BulkJobRow} from './bulk-job';
 import {importSourceName,recordImportFailure} from './import-history';
-import {chosenMovementEmployees,confirmableMovementAttemptTx,movementCheckMode,movementReplaceConfirmation,type MovementConfirmInput,type MovementUploadResult} from './movement-import-history';
+import {chosenMovementEmployees,confirmableMovementAttemptTx,movementCheckJobName,movementCheckMode,movementReplaceConfirmation,type MovementConfirmInput,type MovementUploadResult} from './movement-import-history';
 import type {BulkJobState} from '../lib/bulk-job';
 import {MOVEMENT_CHECK_ALREADY_RUNNING,MOVEMENT_IMPORT_ALREADY_RUNNING,type MovementCheckJobProgress,type MovementCheckJobResult,type MovementCheckJobState,type MovementImportJobProgress,type MovementImportJobResult,type MovementImportJobState} from '../lib/movement-import-job';
 
@@ -92,7 +92,8 @@ export type MovementCheckJobInput={name:string;locale:string;operationKey?:strin
  /** Board 0fa3eb53 step 1 — "Remove all existing Movement events before import". Present only when ticked (the key is
   *  left out otherwise, so the stored input of an ordinary check is unchanged); the worker validates it strictly. */
  replaceHistory?:boolean;
- /** Board 8753bcbc — "Historical records only". Present only when chosen, exactly as replaceHistory; never both. */
+ /** Board 8753bcbc — "Historical records only". Present only when chosen, exactly as replaceHistory; never both. `name`
+  *  then has an ending no earlier worker accepts (movementCheckJobName), so none checks the file as an ordinary import. */
  historicalRecords?:boolean};
 const checkState:Record<BulkJobState,MovementCheckJobState>={queued:'queued',preparing:'reading',running:'checking',finalizing:'finishing',discarding:'finishing',completed:'completed',failed:'failed',cancelled:'cancelled'};
 export function movementCheckJobProgress(row:BulkJobRow,worker:'running'|'unavailable'='running'):MovementCheckJobProgress{
@@ -120,7 +121,7 @@ export async function startMovementCheckJob(ctx:SessionContext,input:{name:strin
    // The file's own name, as the synchronous check read and recorded it (format detection, attempt name).
    let mode:ReturnType<typeof movementCheckMode>;
    try{mode=movementCheckMode(input);}catch{throw new MovementImportJobError('invalid_selection');}
-   const jobInput:MovementCheckJobInput={name:input.name.slice(0,1000),locale:input.locale,...(operationKey?{operationKey}:{}),...(mode.replaceHistory?{replaceHistory:true}:{}),...(mode.historicalRecords?{historicalRecords:true}:{})};
+   const jobInput:MovementCheckJobInput={name:movementCheckJobName(input.name.slice(0,1000),mode.historicalRecords),locale:input.locale,...(operationKey?{operationKey}:{}),...(mode.replaceHistory?{replaceHistory:true}:{}),...(mode.historicalRecords?{historicalRecords:true}:{})};
    const {row,existing}=await enqueueBulkJobTx(tx,ctx,{kind:MOVEMENT_CHECK_KIND,operationKey,source:{name,content:input.content},input:jobInput});
    return{job:await checkProgressTx(tx,row),existing};
   });

@@ -85,7 +85,7 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
    const active=jobs.find(found=>movementCheckJobActive(found.state));
    if(active){setCheck(active);return;}
    const newest=jobs[0];
-   if(newest?.state==='completed'&&newest.result&&newest.reviewOpen&&revision.current===started)showPreview(newest.result,newest.historicalRecords===true);
+   if(newest?.state==='completed'&&newest.result&&newest.reviewOpen&&revision.current===started)showPreview(newest.result);
   })();
   return()=>{alive=false;};
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,9 +96,10 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
  },[]);
  const checked=useCallback((done:MovementCheckJobProgress)=>{
   setCheck(null);
-  if(done.state==='completed'&&done.result)showPreview(done.result,done.historicalRecords===true);
+  // What the job was asked is known while it runs: a finished job keeps only its result.
+  if(done.state==='completed'&&done.result)showPreview(done.result,check?.historicalRecords===true);
   else setError(done.error??t('checkFailed'));
- },[t,showPreview]);
+ },[t,showPreview,check]);
  const finished=useCallback((done:MovementImportJobProgress)=>{
   setJob(null);
   if(done.state==='completed'&&done.result){setResult(done.result);requestAnimationFrame(()=>summary.current?.focus());}
@@ -132,8 +133,8 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
  // 646355e5 slice C — the closed months behind the chosen employees' Update and Delete rows.
  const closedPeriods=[...new Set((preview?.employees??[]).filter(e=>selected.includes(movementEmployeeKey(e))).flatMap(e=>e.rows.flatMap(r=>r.closedPayrollPeriods??[])))].sort();
  const actionLabel=(row:MovementImportRow)=>row.action&&row.action!=='create'?word('action.'+row.action,row.action)+' · ':'';
- // Board 8753bcbc — a check asked for historical records that did not do it (a worker of an earlier release) is an ordinary
- // import: it is never offered for saving from here, and the server refuses it too.
+ // Board 8753bcbc — a check asked for historical records that a worker of an earlier release took: that worker refuses the
+ // file (core/movement-import-history.ts movementCheckJobName), so nothing can be saved, and this says why.
  const historical=!!(preview?.historicalRecords||result?.historicalRecords),historicalMissed=!!preview&&!result&&askedHistorical&&!preview.historicalRecords;
  const canCommit=!!preview&&!!attempt&&!result&&!job&&!check&&!historicalMissed&&!preview.fileErrors.length&&selected.length>0&&(historical||!excludedEmployees||acknowledge);
  // Board 3d0e6c77 — the closed months a chosen employee's Hired row reaches (an ordinary import corrects the hire).
@@ -189,9 +190,9 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
   {check&&!preview&&<MovementImportJobPanel kind="check" job={check} onFinished={checked}/>}
   {job&&!result&&<MovementImportJobPanel job={job} onFinished={finished}/>}
   {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
-  {!!preview?.fileErrors.length&&<div role="alert" className="rounded-lg border border-destructive p-4"><p>{t('fileRefused')}</p><ul>{preview.fileErrors.map((issue,i)=><li key={i} className="text-sm">{issueText(issue)}</li>)}</ul></div>}
+  {!!preview?.fileErrors.length&&!historicalMissed&&<div role="alert" className="rounded-lg border border-destructive p-4"><p>{t('fileRefused')}</p><ul>{preview.fileErrors.map((issue,i)=><li key={i} className="text-sm">{issueText(issue)}</li>)}</ul></div>}
   {historicalMissed&&<p role="alert" className="text-sm text-destructive">{t('historical.notApplied')}</p>}
-  {problemLines.length>0&&!(historical&&employees.length)&&<Card className="overflow-hidden p-0"><ImportProblems lines={problemLines} fileName={file?.name} title={tl('problemsTitle')}/></Card>}
+  {problemLines.length>0&&!historicalMissed&&!(historical&&employees.length)&&<Card className="overflow-hidden p-0"><ImportProblems lines={problemLines} fileName={file?.name} title={tl('problemsTitle')}/></Card>}
   {!!employees.length&&historical&&<MovementHistoricalReview key={attempt?.attemptId??result?.attemptId} preview={preview} result={result} selected={selected} onSelect={setSelected} acknowledge={acknowledge} onAcknowledge={setAcknowledge} busy={busy} ready={canCommit} lines={problemLines} fileName={file?.name} onImport={()=>void run('apply')} onStartAgain={()=>{reset();setFile(null);if(input.current)input.current.value='';}} focusRef={summary}/>}
   {!!employees.length&&!historical&&<Card className="space-y-4 p-5"><div ref={summary} tabIndex={-1} className="outline-none"><h2 className="font-medium">{result?t('resultTitle'):t('previewTitle')}</h2><p role="status" className="text-sm">{result?t('resultCounts',{imported:result.imported,failed:result.failed,excluded:result.excluded}):t('previewCounts',{valid:preview!.valid,excluded:preview!.excluded})}</p></div>
    <p className="text-sm text-muted-foreground">{word('wholeEmployee','Each employee’s movements are imported together or not at all. Other employees still go through.')}</p>

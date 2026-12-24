@@ -57,6 +57,13 @@ export function movementCheckMode(input:{replaceHistory?:unknown;historicalRecor
  if(replaceHistory===true&&historicalRecords===true)throw new Error('invalid_selection');
  return{replaceHistory:replaceHistory===true,historicalRecords:historicalRecords===true};
 }
+/** Board 8753bcbc — a background check of historical records carries its file name with this ending. A worker of an earlier
+ * release does not know the option and would check the file as an ordinary import; it accepts only a name ending in .xlsx
+ * or .csv, so it refuses this one as a file it cannot read, and an attempt with a refused file can never be saved. */
+const HISTORICAL_CHECK_NAME=' (historical records only)';
+export const movementCheckJobName=(name:string,historicalRecords:boolean)=>historicalRecords?name+HISTORICAL_CHECK_NAME:name;
+/** The uploaded file's own name again, for a worker that knows the option and was asked for it. */
+export const movementCheckFileName=(name:string,historicalRecords:boolean)=>historicalRecords&&name.endsWith(HISTORICAL_CHECK_NAME)?name.slice(0,-HISTORICAL_CHECK_NAME.length):name;
 /** Checks an uploaded file and records it as an import attempt with the original bytes. Nothing is saved. */
 export async function previewMovementUpload(ctx:SessionContext,input:{name:string;content:Buffer;operationKey?:string;replaceHistory?:boolean;historicalRecords?:boolean}&Words):Promise<{attemptId:string;previewHash:string;preview:MovementImportPreview}>{
  const {historicalRecords}=movementCheckMode(input);
@@ -97,12 +104,6 @@ export type MovementConfirmInput={attemptId:string;previewHash:string;employees:
   *  before anything is queued or saved; never stored on the job and never a source of the option itself. */
  confirmReplace?:string};
 type HeldMovementAttempt={plan:MovementImportPlan;content:Buffer;name:string;companyIds:string[]};
-/** Board 8753bcbc — true when this attempt's check was asked for historical records but the worker that ran it did not
- * know the option, so it checked (and sealed) an ordinary import. Saving that would change employees. */
-async function historicalNotAppliedTx(tx:Tx,ctx:SessionContext,attemptId:string){
- const [row]=await tx.execute<{asked:boolean}>(sql`select exists(select 1 from bulk_job j where j.created_by=${ctx.userId??null}::uuid and j.kind='movement_check' and j.input->>'historicalRecords'='true' and j.result->>'attemptId'=${attemptId}) as asked`);
- return row?.asked===true;
-}
 /** The checks a confirmation runs under the attempt row lock: not reverted, not yet confirmed (a confirmed attempt
  * answers with its recorded counts), not already being saved, the reviewed preview, and maintain access for every
  * company in the file. Any refusal is also recorded on the attempt by the caller. */
@@ -113,7 +114,6 @@ export async function confirmableMovementAttemptTx(tx:Tx,ctx:SessionContext,atte
  if(confirmed)return{already:{attemptId:source.id,alreadyCommitted:true,employees:[],imported:Number(confirmed.detail.succeeded??0),failed:Number(confirmed.detail.failed??0),excluded:0,byEventType:[]}};
  if((await importAttemptItemsTx(tx,source.id)).length)throw new ImportHistoryError('This import is already being saved.');
  if(previewHash!==plan.previewHash||plan.issues.length||!plan.counts.valid)throw new ImportHistoryError('Correct the file and upload it again before saving.');
- if(plan.historicalRecords!==true&&await historicalNotAppliedTx(tx,ctx,source.id))throw new ImportHistoryError('This file was not checked as historical records. Check the file again before saving.');
  const[covers]=await tx.execute<{ok:boolean}>(sql`select app.import_attempt_access(${source.id}::uuid,'maintain',true) as ok`);
  if(!covers?.ok)throw new ImportHistoryError('Your permission for a company in this file has changed. Upload the file again.');
  return{plan,content:source.sourceContent,name:source.sourceName,companyIds:source.companyIds};

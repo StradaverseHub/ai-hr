@@ -13,7 +13,7 @@ import type {BulkJobRow} from './bulk-job';
 import {ImportHistoryError} from './import-history';
 import {beginMovementChunkTx,checkMovementEmployeeTx,movementCheckCounts,movementCheckRefusedEmployee,movementUncheckedEmployee,planMovementCheck,type MovementChunkReads} from './movement-import';
 import {beginHistoricalCheckTx,checkHistoricalEmployeeTx,historicalCheckRefusedEmployee,historicalPreview,historicalUncheckedEmployee,planHistoricalCheck,type HistoricalChunkReads,type HistoricalSubject} from './movement-import-historical';
-import {movementCheckMode,recordMovementPreview,sourceRecords,type MovementCheckSource} from './movement-import-history';
+import {movementCheckFileName,movementCheckMode,recordMovementPreview,sourceRecords,type MovementCheckSource} from './movement-import-history';
 import {MOVEMENT_CHECK_KIND,type MovementCheckJobInput} from './movement-import-job';
 import {movementImportResolver} from './movement-import-worker';
 import {withTenant} from '../db/client';
@@ -78,7 +78,7 @@ export const movementCheckJobHandler:BulkJobHandler<StepPayload>={
   try{({replaceHistory,historicalRecords}=movementCheckMode(input));}catch(error){return{refused:await refusalText(job,error),plan:base};}
   if(historicalRecords)base.historicalRecords=true;
   let source:MovementCheckSource;
-  try{source=await sourceRecords(ctx,input.name,fileOf(job),{resolve,...(historicalRecords?{historical:true}:{})});}catch(error){if(isTransient(error))throw error;return{refused:await refusalText(job,error),plan:base};}
+  try{source=await sourceRecords(ctx,movementCheckFileName(input.name,historicalRecords),fileOf(job),{resolve,...(historicalRecords?{historical:true}:{})});}catch(error){if(isTransient(error))throw error;return{refused:await refusalText(job,error),plan:base};}
   if(source.fileErrors.length)return{steps:[],plan:{...base,fileErrors:source.fileErrors,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash}};
   if(historicalRecords){
    let planned:Awaited<ReturnType<typeof planHistoricalCheck>>;
@@ -137,7 +137,7 @@ export const movementCheckJobHandler:BulkJobHandler<StepPayload>={
   }else preview={inputHash:'',selection:[],fileErrors:plan.fileErrors!,employees:[],excluded:0,valid:0,...(plan.historicalRecords===true?{historicalRecords:true as const}:{})};
   const source={fileErrors:plan.fileErrors??[],sourceHash:plan.sourceHash!,catalogueHash:plan.catalogueHash!};
   const started=performance.now();
-  const recorded=await recordMovementPreview(ctx,{name:input.name,content:fileOf(job),operationKey:input.operationKey??job.id,source,preview,resolve},{
+  const recorded=await recordMovementPreview(ctx,{name:movementCheckFileName(input.name,plan.historicalRecords===true),content:fileOf(job),operationKey:input.operationKey??job.id,source,preview,resolve},{
    before:async tx=>{await tx.execute(sql`select set_config('application_name','aihr-bulk:movement_check:finalize',true)`);await unit.fenceTx(tx);},
    // The marker commits with the attempt, through the sealed job update (the hook above fenced this transaction).
    after:async(tx,attempt)=>{await unit.set(tx,{planMerge:{recorded:{...attempt,preview}}});},

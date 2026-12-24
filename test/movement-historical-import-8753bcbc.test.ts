@@ -22,7 +22,7 @@ import {movementImportIssueText} from '../lib/movement-import-issues';
 import {toCsv} from '../lib/csv';
 import en from '../messages/en.json';
 import {expectNoLeakedValue} from './helpers/leaf-values';
-import {adminCtx,closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {adminCtx,closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {checkHistorical,checkOrdinary,closedPayrollFor,day,dmy,EARLIER_HEADER,eventsOf,everythingElse,HEADER,hire,historyOf,keysOf,line,outcome,rawCsv,recorded,resolve,rowsOf,save} from './helpers/movement-historical-fixture';
 
 vi.hoisted(()=>{process.env.AUDIT_HASH_CHAIN_ENABLED='true';});
@@ -91,6 +91,7 @@ describe('the check and the save',()=>{
   // Every other table of the database is as it was: no employment, pay, line, leave, payroll, letter or notification.
   expect(await everythingElse()).toEqual(before);
   // The dispatcher reads every ledger event and makes no notification of these.
+  await setModule(b.tenantId,'notifications','active');
   const all=await entitledCtx(b),dispatched=await dispatchNotifications(all,{limit:5000});
   expect(dispatched.processed).toBeGreaterThan(6);
   expect(await owner.client`select 1 from notification n join domain_event e on e.id=n.source_event_id where e.payload->'historicalImport' is not null or e.event_type like 'movement-import.%' or e.aggregate_type='import-history'`).toHaveLength(0);
@@ -303,7 +304,7 @@ describe('pay figures',()=>{
   expect(detail.before).toBeNull();
   // The employee moves to another company; its HR may see the employee, and not the first company's payroll.
   const {id:other,departmentId}=await beta();
-  await createMovementEvent(a,{employmentId:id,kind:'entityTransfer',effectiveDate:day(-10),companyId:other,departmentId,remarks:'Fictional move'});
+  await createMovementEvent(a,{employmentId:id,kind:'entityTransfer',effectiveDate:day(-10),companyId:other,departmentId,positionId:null,remarks:'Fictional move'});
   const reader={...a,grants:[{role:'hr_admin',companyId:other}]} as SessionContext;
   const seen=(await movementDetail(reader,id,row.id))!;
   expect(seen.historicalRecord).toMatchObject({pay:null,payHidden:true});

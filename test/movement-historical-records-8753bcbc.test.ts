@@ -20,7 +20,8 @@ import {getImportAttempt,listImportHistory} from '../core/import-history';
 import {previewImportRevertForAttempt} from '../core/import-history-handlers';
 import {createMovementEvent,editMovementEvent,lastAppliedPromotionOnTx,latestAppliedMovementForCorrectionDateTx,movementAutomationFactsTx,movementCurrentState,movementDetail,movementHistory,movementReportFactsTx,recordedMovementChangesTx,reverseMovementEvent} from '../core/movement';
 import {getMovementCheckJob,getMovementImportJob,startMovementCheckJob,startMovementImportJob} from '../core/movement-import-job';
-import {movementImportTemplateData} from '../core/movement-import';
+import {commitMovementImport,movementImportTemplateData,planMovementCommit} from '../core/movement-import';
+import {confirmMovementUpload,sourceRecords,type MovementImportPlan} from '../core/movement-import-history';
 import {storeHistoricalPayTx} from '../core/movement-history-pay';
 import {personnelBusinessGradeAtTx} from '../core/pay-formula-business-codes';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
@@ -179,14 +180,28 @@ describe('the background jobs',()=>{
   const older=BULK_JOB_HANDLERS.map(handler=>handler.kind==='movement_check'?olderCheck(handler):handler);
   expect(older.filter((handler,i)=>handler!==BULK_JOB_HANDLERS[i])).toHaveLength(1);
   expect(await finished(started.job.id,older as unknown as typeof BULK_JOB_HANDLERS)).toBe('completed');
-  const job=await getMovementCheckJob(a,started.job.id),checked=job.result!;
-  // It was checked as an ordinary import, the screen is told what was asked, and the save is refused both ways.
+  const checked=(await getMovementCheckJob(a,started.job.id)).result!;
+  // It takes the job's file for one it cannot read, claims no mode, and nothing of the attempt can be saved, either way.
+  expect(started.job).toMatchObject({sourceName:'old.csv',historicalRecords:true});
+  expect(checked.preview).toMatchObject({fileErrors:['invalid_file'],employees:[],valid:0});
   expect(checked.preview.historicalRecords).toBeUndefined();
-  expect(rowsOf(checked.preview)[0].status).toBe('valid');
-  expect(job.historicalRecords).toBe(true);
-  const input={attemptId:checked.attemptId,previewHash:checked.previewHash,employees:keysOf(checked.preview),acknowledgeExcluded:true};
-  await expect(startMovementImportJob(a,{...input,locale:'en'})).rejects.toThrow(/not checked as historical records/);
-  await expect(save(a,{attemptId:checked.attemptId,previewHash:checked.previewHash,preview:checked.preview})).rejects.toThrow(/not checked as historical records/);
+  const input={attemptId:checked.attemptId,previewHash:checked.previewHash,employees:[`${b.companyId}|HR001`],acknowledgeExcluded:true};
+  await expect(startMovementImportJob(a,{...input,locale:'en'})).rejects.toThrow(/Correct the file and upload it again/);
+  await expect(confirmMovementUpload(a,{...input,resolve})).rejects.toThrow(/Correct the file and upload it again/);
+  expect(await historyOf(a,id)).toEqual([]);
+ },180_000);
+
+ it('checked by this release, saved by an older one that reads the file as a normal import, nothing is saved',async()=>{
+  const id=await hire(a,b,'HR001');
+  const checked=await checkHistorical(a,[line('HR001',day(-30),'Transfer',{'Department':'Operations'})]);
+  const plan=(await getImportAttempt(a,checked.attemptId))!.plan as unknown as MovementImportPlan;
+  // What the older save does: the ordinary reading of the attempt's file, with the plan's hash and fingerprints.
+  const [stored]=await owner.client<{name:string;content:Uint8Array}[]>`select source_name as name,source_content as content from import_attempt where id=${checked.attemptId}::uuid`;
+  const source=await sourceRecords(a,stored.name,Buffer.from(stored.content),{resolve});
+  expect(source).toMatchObject({fileErrors:[],sourceHash:plan.sourceHash});
+  const input={csv:'',records:source.records,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,inputHash:plan.inputHash,fingerprints:plan.fingerprints,selection:source.records.map(record=>record.row),acknowledgeExcluded:true};
+  await expect(planMovementCommit(a,input)).rejects.toThrow('preview_changed');
+  await expect(commitMovementImport(a,input)).rejects.toThrow('preview_changed');
   expect(await historyOf(a,id)).toEqual([]);
  },180_000);
 });

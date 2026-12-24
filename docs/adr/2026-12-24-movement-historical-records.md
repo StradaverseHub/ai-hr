@@ -42,9 +42,11 @@ purpose for a record that only says that something happened.
    normal import that removes the existing movements removes historical records too.
 9. **The mode is stated by whoever did the work.** The browser sends the choice once, with the file. The check states it in its
    result and in the attempt's sealed plan, which the save follows; the save never takes it from the browser. A check worker of an
-   earlier release does not know the choice and checks an ordinary import: its result does not claim the mode, the screen does not
-   offer it for saving, and the confirmation refuses an attempt whose check job asked for the mode and whose plan lacks it. An
-   earlier apply worker reads the file as an ordinary import, whose input hash and fingerprints are not those of the plan.
+   earlier release does not know the choice and would check an ordinary import, so the job of such a check carries the file name
+   with an ending that only this release removes. Every earlier worker accepts a name ending in .xlsx or .csv only: it refuses the
+   file as one it cannot read, the attempt says so, and an attempt with a refused file can never be saved. (The job's own input
+   cannot answer this later: it is removed when the job ends.) An earlier apply worker reads the file as an ordinary import, whose
+   input hash is not the plan's, and refuses it as changed since the check.
 
 ## Readers of movement lines
 

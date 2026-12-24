@@ -105,6 +105,17 @@ describe('the check and the save',()=>{
   for(const button of screen.queryAllByRole('button',{name:/import/i}).filter(b=>/confirm|historical/i.test(b.textContent??'')))expect(button).toBeDisabled();
   expect(mocks.fetch).toHaveBeenCalledTimes(1);
  });
+ it('says why when an earlier worker took the check and refused the file',async()=>{
+  const at=new Date().toISOString(),job={id:'job-1',sourceName:'old.csv',stepsTotal:0,stepsDone:0,error:null,result:null,updatedAt:at,createdAt:at,worker:'running'};
+  mount();fireEvent.click(records());choose();
+  mocks.fetch.mockResolvedValueOnce(response({ok:true,job:{...job,state:'queued',historicalRecords:true}}))
+   .mockResolvedValueOnce(response({job:{...job,state:'completed',result:{attemptId:'attempt-1',previewHash:'hash-1',preview:{inputHash:'',selection:[],fileErrors:['invalid_file'],employees:[],excluded:0,valid:0}}}}));check();
+  expect(await screen.findByText(h.notApplied)).toBeInTheDocument();
+  // Not the wrong reason: the file is a valid one.
+  expect(screen.queryByText(m.fileRefused)).toBeNull();
+  expect(document.body.textContent).not.toContain(m.issues.invalid_file);
+  expect(screen.queryByTestId('movement-historical-review')).toBeNull();
+ });
  it.each(Object.keys(LOCALES) as (keyof typeof LOCALES)[])('has every word of the check and the result in %s',locale=>{
   const missing:string[]=[];
   for(const result of [null,historicalResult]){

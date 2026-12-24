@@ -30,7 +30,8 @@ export type MovementCheckJobProgress={id:string;sourceName:string;state:Movement
  /** Listing only, for the newest finished check: its attempt can still be confirmed (not confirmed, not reverted and no
   * confirmation started from it), so the screen shows its preview again when its creator returns. */
  reviewOpen?:boolean;
- /** Board 8753bcbc — this check was asked for historical records. The screen compares it with what the result says. */
+ /** Board 8753bcbc — this check was asked for historical records. Known while the job runs (its input is removed when it
+  * ends); the screen compares it with what the result says. */
  historicalRecords?:true};
 /** Stable code, translated on the screen, for a check refused because the same person's movement check is running. */
 export const MOVEMENT_CHECK_ALREADY_RUNNING='movement-check-already-running';
