@@ -3761,14 +3761,14 @@ async function recordOnlyMovementTx(tx: Tx, ctx: SessionContext, p: CreateMoveme
 }
 
 /** Board 8753bcbc — "the same event": the same type on the same Effective Date. */
-export const movementRecordKey = (type: string, effectiveDate: string) => `${effectiveDate}|${type}`;
-/** Board 8753bcbc — every live event of one employee as movementRecordKey values, under both the name it is shown with
+export const movementEventKey = (type: string, effectiveDate: string) => `${effectiveDate}|${type}`;
+/** Board 8753bcbc — every live event of one employee as movementEventKey values, under both the name it is shown with
  *  and the type it was recorded as (a Termination for resignation shows as Resignation). One projection answers for all
  *  the rows of a "Historical records only" import, which skips a row that is already on record. */
-export async function movementRecordKeysTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<Set<string>> {
+export async function movementEventKeysTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<Set<string>> {
   const { rows, events } = await projectRows(tx, ctx.tenantId, employmentId);
   return new Set(rows.filter(row => !row.reversed).flatMap(row =>
-    [row.kind, recordedMovementKind(row, groupEventsOf(events, row))].map(kind => movementRecordKey(kind, row.effectiveDate))));
+    [row.kind, recordedMovementKind(row, groupEventsOf(events, row))].map(kind => movementEventKey(kind, row.effectiveDate))));
 }
 
 /**
