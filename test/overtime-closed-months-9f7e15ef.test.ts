@@ -43,8 +43,11 @@ describe('who is answered',()=>{
   await resetDb();f=await outsideApproverFixture();
   const [parent]=await owner.db.insert(s.company).values({tenantId:f.b.tenantId,legalName:'Contoh Holdings Bhd'}).returning({id:s.company.id});
   await owner.db.update(s.company).set({parentCompanyId:parent.id}).where(eq(s.company.id,f.b.companyId));
-  const head=await f.hire('Fictional Head','manager'),colleague=await f.hire('Fictional Colleague'),other=await f.hire('Fictional Other Manager','manager');
-  await f.line(f.manager,head);await f.line(colleague,other);
+  const head=await f.hire('Fictional Head','manager'),colleague=await f.hire('Fictional Colleague');
+  await f.line(f.manager,head);
+  // Somebody with a report heads their own department (0121): one manager works in the employee's department, one in another.
+  const elsewhere={...f.b,deptA:f.b.deptB},inDepartment=await f.hire('Fictional Department Manager','manager'),other=await f.hire('Fictional Other Manager','manager','first',elsewhere);
+  await f.line(await f.hire('Fictional Assistant','employee','first',elsewhere),inDepartment);await f.line(colleague,other);
   people={nurul:f.nurul,manager:f.manager,head,colleague,daniel:f.daniel};
   // Everybody was paid in the closed month, each by their own company.
   for(const [companyId,paid] of [[f.b.companyId,[f.nurul,f.manager,head,colleague]],[f.secondCompanyId,[f.daniel]]] as const){
@@ -56,11 +59,11 @@ describe('who is answered',()=>{
   const left=await withRole('Fictional Former HR','hr_admin',null);
   await owner.db.update(s.appUser).set({archivedAt:new Date()}).where(eq(s.appUser.id,left.userId!));
   readers={
-   'the employee':f.nurul.ctx,'the manager':f.manager.ctx,'the manager\'s manager':head.ctx,
+   'the employee':f.nurul.ctx,'the manager':f.manager.ctx,'the manager\'s manager':head.ctx,'a manager in the employee\'s department':inDepartment.ctx,
    'HR of the employee\'s company':await withRole('Fictional HR One','hr_admin',f.b.companyId),
    'HR of its parent company':await withRole('Fictional HR Parent','hr_admin',parent.id),
    'HR of the group':f.hr,
-   'a colleague':colleague.ctx,'the manager of somebody else':other.ctx,'an employee of another company':f.daniel.ctx,
+   'a colleague':colleague.ctx,'a manager in another department':other.ctx,'an employee of another company':f.daniel.ctx,
    'HR of another company':await withRole('Fictional HR Two','hr_admin',f.secondCompanyId),
    'the manager\'s stand-in':standIn.ctx,
    'a Payroll partner of the company':await withRole('Fictional Payroll Partner','payroll_partner',f.b.companyId),
@@ -70,15 +73,15 @@ describe('who is answered',()=>{
   };
  },300_000);
 
- it('the employee, the managers above them and HR of their company read the month; nobody else reads anything',async()=>{
+ it('the employee, the managers above them or over their department and HR of their company read the month; nobody else reads anything',async()=>{
   const answered:string[]=[],refused:string[]=[];
   for(const [name,ctx] of Object.entries(readers)){
    const rows=await months(ctx,people.nurul.employmentId,DAY);
    expect([[],[MONTH]],name).toContainEqual(rows);
    (rows.length?answered:refused).push(name);
   }
-  expect(answered).toEqual(['the employee','the manager','the manager\'s manager','HR of the employee\'s company','HR of its parent company','HR of the group']);
-  expect(refused).toEqual(['a colleague','the manager of somebody else','an employee of another company','HR of another company','the manager\'s stand-in',
+  expect(answered).toEqual(['the employee','the manager','the manager\'s manager','a manager in the employee\'s department','HR of the employee\'s company','HR of its parent company','HR of the group']);
+  expect(refused).toEqual(['a colleague','a manager in another department','an employee of another company','HR of another company','the manager\'s stand-in',
    'a Payroll partner of the company','an administrator of another customer','HR whose login was closed','an employee who claims the HR role']);
  },120_000);
 
