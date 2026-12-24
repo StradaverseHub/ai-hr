@@ -601,7 +601,7 @@ describe('6e7d2d2f stage 2: what applied when it was sent', () => {
     await submitSubmission(clerk, { id: made.id, expectedVersion: await versionOf(made.id), today: TODAY });
     expect((await detail(made.id)).sentUnder).toEqual([{ round: 2, name: 'Fictional sites renamed', masters: [], payItems: ['TC_BONUS', 'TC_COMM'] }, first]);
     // Sent before 10690, when a configuration also had Master Persons: their names stay with that round.
-    await owner.client`update payroll_txn_submission_config_use set masters = ${JSON.stringify([{ id: clerk.userId, name: 'Fictional Coordinator' }])}::text::jsonb where submission_id = ${made.id}::uuid and round = 1`;
+    await owner.client`update payroll_txn_submission_config_use set masters = ${JSON.stringify([{ userId: clerk.userId, name: 'Fictional Coordinator' }])}::text::jsonb where submission_id = ${made.id}::uuid and round = 1`;
     expect((await detail(made.id)).sentUnder[1]).toEqual({ ...first, masters: ['Fictional Coordinator'] });
     expect((await detail(made.id, clerk)).sentUnder).toEqual([]);
   });

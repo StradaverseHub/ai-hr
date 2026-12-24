@@ -114,7 +114,7 @@ beforeEach(async () => {
 /** Stored as a Master Person of every configuration and submission so far, as before 10690. */
 async function wasMaster(who: SubmissionLogin): Promise<void> {
   await owner.client`insert into payroll_txn_submission_config_master (config_id, tenant_id, app_user_id) select id, tenant_id, ${who.userId}::uuid from payroll_txn_submission_config`;
-  await owner.client`update payroll_txn_submission_config_use set masters = ${JSON.stringify([{ id: who.userId, name: who.name }])}::text::jsonb`;
+  await owner.client`update payroll_txn_submission_config_use set masters = ${JSON.stringify([{ userId: who.userId, name: who.name }])}::text::jsonb`;
 }
 
 /** The clerk's submission of company A with one row, sent through the actions the screens call. */

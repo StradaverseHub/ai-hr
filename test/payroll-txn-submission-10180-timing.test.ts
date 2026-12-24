@@ -86,7 +86,8 @@ type Key='landing'|'create'|'review'|'detail'|'settings'|'oldAddress'|'createSub
  * raising one needs an ADR note. First recorded from alpha-focused-checks run 50256686134 on this branch (the maxima
  * measured there). Plan revision 2 keeps every one of them on the page that took the work over (landing: the submitter's own
  * page; review: HR's list; settings: the configurations page) and adds two keys: the submitter's page with the create form
- * open (one read more), and the two addresses that only redirect (a third, the Master Person's header, ended with aa66fa72). The settings page and
+ * open (one read more), and the two addresses that only redirect (a third, the Master Person's header, ended with
+ * aa66fa72). The settings page and
  * the edit action are recorded lower than before (run 51023299313). Stage 2 adds three keys for the three operations of
  * submissionReviewAction never measured before (a transfer already existed; it now also reads its check); the action's own
  * budget keeps covering Start review, Return, Reject and Confirm. */

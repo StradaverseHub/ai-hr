@@ -251,7 +251,7 @@ describe('aa66fa72: someone who was a Master Person', () => {
     await owner.client`insert into payroll_txn_submission_config_master (config_id, tenant_id, app_user_id) values (${made.id}::uuid, ${w.base.tenantId}::uuid, ${master.userId}::uuid)`;
     const worker = await w.employee('Fictional Worker Secret');
     const sent = await w.send(clerk, { lines: [lineOf(worker.id, comm, '87.65')] });
-    await owner.client`update payroll_txn_submission_config_use set masters = ${JSON.stringify([{ id: master.userId, name: 'Fictional Coordinator' }])}::text::jsonb`;
+    await owner.client`update payroll_txn_submission_config_use set masters = ${JSON.stringify([{ userId: master.userId, name: 'Fictional Coordinator' }])}::text::jsonb`;
     const draft = await createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY });
     await addSubmissionAttachment(clerk, { id: draft.id, fileName: 'timesheet.pdf', bytes: new TextEncoder().encode('%PDF-1.4\n% fictional\n') });
 
