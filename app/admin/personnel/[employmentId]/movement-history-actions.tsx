@@ -18,12 +18,10 @@ export type RehireRollBack = {
   labels: {button: string; title: string; description: string; reason: string; keep: string};
 };
 
-type DeleteLabels = Pick<MovementActionLabels,'delete'|'deleteTitle'|'deleteDescription'|'keepEvent'|'reason'>;
-
 /** Used by the actual history table. Every write remains a server action and the service repeats scope checks.
  *  `onlyDelete` leaves the Delete button alone: the View page of a historical record (board 8753bcbc), which can be
  *  deleted and never edited. */
-export function MovementHistoryActions({employmentId, row, eventLabel, canCorrect, canDelete = false, labels, reverseAction, context, standalone = false, rehireRollBack, onlyDelete}: {
+export function MovementHistoryActions({employmentId, row, eventLabel, canCorrect, canDelete = false, labels, reverseAction, context, standalone = false, rehireRollBack, onlyDelete = false}: {
   employmentId: string;
   context?: MovementPageContext;
   standalone?: boolean;
@@ -31,9 +29,11 @@ export function MovementHistoryActions({employmentId, row, eventLabel, canCorrec
   eventLabel: string;
   canCorrect: boolean;
   canDelete?: boolean;
+  labels: MovementActionLabels;
   reverseAction: (data: FormData) => Promise<void>;
   rehireRollBack?: RehireRollBack;
-} & ({onlyDelete?: false; labels: MovementActionLabels} | {onlyDelete: true; labels: DeleteLabels & Partial<MovementActionLabels>})) {
+  onlyDelete?: boolean;
+}) {
   const linkClass = 'text-primary hover:underline';
   const terminal = row.status === 'reversed' || row.status === 'superseded'&&!row.orderConflict;
   return <div className="flex flex-wrap items-center gap-3">

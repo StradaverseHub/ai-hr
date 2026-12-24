@@ -19,7 +19,7 @@ import { ExportDownloadLink } from '@/components/export-download-link';
 import {latestPersonnelHistory} from '@/lib/personnel-history';
 import {movementHistoryHref,movementPageHref} from '@/lib/personnel-movement-navigation';
 import {MovementActionShell} from './movement-action-shell';
-import {MovementHistoryActions} from './movement-history-actions';
+import {MovementHistoryActions,type MovementActionLabels} from './movement-history-actions';
 import {HistoricalRecordBadge,HistoricalRecordPanel} from './movement-historical-record';
 // Board eb01800b — dated records that are not career movements, listed in Employment History.
 import {MovementRecordChangeActions,MovementRecordChangeSummary,type MovementRecordChangeLabels} from './movement-record-change';
@@ -3349,6 +3349,18 @@ export default async function EmployeePage({
   };
   const movementKindLabel = (kind: string): string =>
     movementKindLabelOf(kind, movementTypeByCode.get(kind)?.label, t);
+  // The actions of one Employment History line, in its table and (board 8753bcbc) on a historical record's View page.
+  const movementActionLabels = (row: {historicalImport?: unknown; payrollClosedPeriods: string[]}): MovementActionLabels => ({
+    view:t('movement.view'), edit:t('movement.edit'), delete:t('movement.delete'),
+    deleteTitle:t('movement.deleteTitle'), deleteDescription:row.historicalImport?t('movement.historicalRecord.deleteDescription'):t('movement.deleteDescription'),
+    deletePendingDescription:t('movement.deletePendingDescription'), keepEvent:t('movement.keepEvent'),
+    reason:t('movement.correctionReasonLabel'), hireEdit:t('movement.hireCorrection.action'),
+    hireDelete:t('movement.hireDelete'), hireRequirements:t('movement.hireDeleteRequirements'),
+    unavailable:t('movement.correctionUnavailable'), unsupported:t('movement.correctionUnsupported'),
+    terminal:t('movement.correctionTerminal'), viewOnly:t('movement.correctionViewOnly'),
+    closedWarning:`${t('movement.form.closedPayrollTitle', {periods:row.payrollClosedPeriods.join(', ')})} ${t('movement.form.closedPayrollBody')}`,
+    closedAcknowledge:t('movement.form.closedPayrollAcknowledge'), processedWarning:t('movement.form.payrollWarning'),
+  });
   const movementRecordLabel = (kind: string, superiorChange: MovementHistoryRow['superiorChange']) => {
     const configured = movementTypeByCode.get(kind)?.label;
     if (kind === 'reportingLineChange' && !superiorChange && !configured) {
@@ -3679,17 +3691,7 @@ export default async function EmployeePage({
                     button: t('movement.rehire.rollBack'), title: t('movement.rehire.rollBackTitle'),
                     description: t('movement.rehire.rollBackDescription'), reason: t('movement.correctionReasonLabel'), keep: t('movement.keepEvent'),
                   }} : undefined}
-                  labels={{
-                    view:t('movement.view'), edit:t('movement.edit'), delete:t('movement.delete'),
-                    deleteTitle:t('movement.deleteTitle'), deleteDescription:m.historicalImport?t('movement.historicalRecord.deleteDescription'):t('movement.deleteDescription'),
-                    deletePendingDescription:t('movement.deletePendingDescription'), keepEvent:t('movement.keepEvent'),
-                    reason:t('movement.correctionReasonLabel'), hireEdit:t('movement.hireCorrection.action'),
-                    hireDelete:t('movement.hireDelete'), hireRequirements:t('movement.hireDeleteRequirements'),
-                    unavailable:t('movement.correctionUnavailable'), unsupported:t('movement.correctionUnsupported'),
-                    terminal:t('movement.correctionTerminal'), viewOnly:t('movement.correctionViewOnly'),
-                    closedWarning:`${t('movement.form.closedPayrollTitle', {periods:m.payrollClosedPeriods.join(', ')})} ${t('movement.form.closedPayrollBody')}`,
-                    closedAcknowledge:t('movement.form.closedPayrollAcknowledge'), processedWarning:t('movement.form.payrollWarning'),
-                  }}/>
+                  labels={movementActionLabels(m)}/>
                 {m.payrollLocked && <p className="mt-1 text-xs text-muted-foreground">{t('movement.payrollClosedBadge', {periods:m.payrollClosedPeriods.join(', ')})}</p>}
                 </>}
               </td>
@@ -3988,7 +3990,7 @@ export default async function EmployeePage({
           <MovementHistoryActions onlyDelete employmentId={employmentId} row={{...movementDetailData.row,canEdit:false,canReverse:true,payrollLocked:false,payrollWarning:false}} context={movementContext} standalone={!!movementPage}
             canCorrect={canCorrectMovement} canDelete={canDeleteMovement} reverseAction={reverseMovementEventAction}
             eventLabel={`${movementRecordLabel(movementDisplayKind(movementDetailData.row), undefined)} · ${formatDmy(movementDetailData.row.effectiveDate)}`}
-            labels={{delete:t('movement.delete'),deleteTitle:t('movement.deleteTitle'),deleteDescription:t('movement.historicalRecord.deleteDescription'),keepEvent:t('movement.keepEvent'),reason:t('movement.correctionReasonLabel')}}/>
+            labels={movementActionLabels({...movementDetailData.row,payrollClosedPeriods:[]})}/>
         )}
       </div>
     </Card>
