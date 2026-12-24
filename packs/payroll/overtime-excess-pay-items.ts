@@ -24,7 +24,8 @@ export async function overtimeExcessPayItemsTx(tx:Tx,ctx:SessionContext,p:{compa
  const companyIds=[...new Set(p.companyIds)],itemIds=[...new Set(p.itemIds)];if(!companyIds.length||!itemIds.length&&!p.offered)return [];
  const companies=await tx.select({id:company.id,country:company.country}).from(company).where(and(eq(company.tenantId,ctx.tenantId),inArray(company.id,companyIds)));
  const overtimeOf=new Map(companies.map(row=>{const pack=packFor(row.country);
-  return [row.id,pack?.payComponents.defaults.find(seed=>seed.code===pack.payComponents.backfillCodes.overtime)??null];}));
+  const seed=pack?.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime);
+  return [row.id,pack&&seed?{seed,exemptionLimits:pack.payroll.pcbExemptionCodesFor('additional')}:null];}));
  const items=await tx.select({id:payComponent.id,code:payComponent.code,name:payComponent.name,kind:payComponent.kind,isNonPayable:payComponent.isNonPayable,archivedAt:payComponent.archivedAt,
    pendingInputKind:payComponent.pendingInputKind,rule:payComponent.rule,appliedCompanyIds:payComponent.appliedCompanyIds,displayCategory:payComponent.displayCategory,
    includedInEpf:payComponent.includedInEpf,includedInSocsoEis:payComponent.includedInSocsoEis,includedInPcb:payComponent.includedInPcb,includedInHrdfBase:payComponent.includedInHrdfBase,
@@ -36,5 +37,5 @@ export async function overtimeExcessPayItemsTx(tx:Tx,ctx:SessionContext,p:{compa
  if(items.length>MAX_ITEMS)throw new Error('There are more pay items than one list can hold. Archive the ones that are no longer used.');
  return items.map(row=>{const item={...row,rule:row.rule as PayRule|null};
   return {id:item.id,code:item.code,name:item.name,pricing:overtimePayItemPricing(item),unfitCompanyIds:companyIds.filter(id=>{const overtime=overtimeOf.get(id);
-   return !overtime||!overtimePayItemFits(item,[id])||!overtimePayItemTreatmentMatches(item,overtime);})};});
+   return !overtime||!overtimePayItemFits(item,[id])||!overtimePayItemTreatmentMatches(item,overtime.seed,overtime.exemptionLimits);})};});
 }

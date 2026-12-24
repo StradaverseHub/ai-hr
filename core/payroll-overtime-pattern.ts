@@ -346,12 +346,13 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
  if(!entity)fail('permission');assertStatutory(entity.statutoryTier,'Payroll',entity.legalName);
  const pack=packFor(entity.country);if(!pack)fail('unavailable');if(entity.currency!==currency.code)fail('currency');
  const seed=pack.payComponents.defaults.find(row=>row.code===pack.payComponents.backfillCodes.overtime);if(!seed)fail('mapping');
+ const exemptionLimits=pack.payroll.pcbExemptionCodesFor('additional');
  const allLines=allocations.flatMap(row=>row.lines),ids=[...new Set(allLines.map(line=>line.mapping.earningItemId))];
  const components=ids.length?await tx.select().from(payComponent).where(and(inArray(payComponent.id,ids),eq(payComponent.tenantId,ctx.tenantId),isNull(payComponent.archivedAt),isNull(payComponent.pendingInputKind))):[];
  const byId=new Map(components.map(row=>[row.id,row]));
  const quantities:PreparedOvertimeLines['quantities']=new Map();
  for(const allocation of allocations)for(const line of allocation.lines){const item=byId.get(line.mapping.earningItemId);
-  if(!item||line.mapping.currency!==entity.currency||!overtimePayItemTreatmentMatches(item,seed))fail('mapping');
+  if(!item||line.mapping.currency!==entity.currency||!overtimePayItemTreatmentMatches(item,seed,exemptionLimits))fail('mapping');
   // 948d1662 — a quantity line needs a Pay Item that prices a quantity (hours or days) for the run's company.
   // b6acf424 — a range in the other unit is converted with the recorded version's minutes in one day.
   // c6abbfa9 — or an Overtime-category Formula ID item: it receives the range's own unit, never converted. Its formula's

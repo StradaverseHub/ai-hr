@@ -48067,6 +48067,7 @@
     "limitItem": "If exceed maximum, convert overtime into",
     "limitItemChoose": "Choose a pay item",
     "limitItemHint": "Lists the pay items that can price overtime hours. One must be chosen before you can save. A pay item with a Formula ID receives the total hours above the maximum once for each employee.",
+    "limitItemNone": "No pay item can take this overtime yet. A pay item must price hours or days, or be an Overtime item with a Formula ID, and have the same EPF, SOCSO and PCB settings as overtime.",
     "limitItemUnfit": "{item} (cannot be chosen here)",
     "limitItemUnavailable": "Pay item not available",
     "limitItemStopped": "{item} can no longer take overtime above the maximum for every [[legalEntity.oneLower]] here. Correct the pay item or choose another one. Until then, Payroll stops when an employee passes the maximum.",

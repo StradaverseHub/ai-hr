@@ -48067,6 +48067,7 @@
     "limitItem": "超过上限时，将加班转为",
     "limitItemChoose": "选择薪资项目",
     "limitItemHint": "列出可以按加班小时计价的薪资项目。必须先选择一项才能保存。使用公式 ID 的薪资项目，会按每名员工一次性接收超出上限的总小时数。",
+    "limitItemNone": "目前没有薪资项目可以接收这些加班。薪资项目必须按小时或天计价，或是带公式 ID 的加班项目，并且其 EPF、SOCSO 和 PCB 设置须与加班相同。",
     "limitItemUnfit": "{item}（此处不可选择）",
     "limitItemUnavailable": "薪资项目不可用",
     "limitItemStopped": "{item} 已无法为此处的每家[[legalEntity.oneLower]]接收超出上限的加班。请更正该薪资项目或选择其他项目。在此之前，员工超过上限时薪资处理会停止。",
