@@ -774,6 +774,14 @@
       "occurrences": 1,
       "name": "employeeIdMode",
       "reason": "Employee-code reservation mode chooser, validated by resolveEmployeeIdMode; the held Employee ID fact is separately bound. This radio is an operation choice, not an independent employee value."
+    },
+    {
+      "tag": "ChoiceSelect",
+      "context": "fields",
+      "hidden": false,
+      "occurrences": 1,
+      "name": "hiringTemplate",
+      "reason": "Board 85115f2d: the optional Hiring Default Template chooses what the new draft starts from. It is an operation choice checked again by applyHiringTemplateTx, not a value of the employee, and it is not stored as one."
     }
   ],
   "app/admin/personnel/[employmentId]/holiday-calendar-assignments.tsx": [

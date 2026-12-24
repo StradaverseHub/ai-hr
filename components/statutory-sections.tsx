@@ -17,6 +17,7 @@
  */
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { TemplateYesNoField, useLockedTemplateField, useTemplateForm } from '@/components/personnel-field';
 import { personnelInput, personnelFormLabel } from '@/lib/personnel-form-contract';
 
 const legendBoxed =
@@ -51,6 +52,7 @@ export function SocsoEisSection({
   employerBears: ReactNode;
 }) {
   const t = useTranslations('people.detail');
+  const template = useTemplateForm();
   return (
     <fieldset data-draft-section="socsoEis" className={fieldsetBoxed}>
       <legend className={legendBoxed}>{t('socsoEisCardTitle')}</legend>
@@ -58,7 +60,8 @@ export function SocsoEisSection({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('subjectToLegend')}</p>
-          <label className="flex items-center gap-2 text-sm" title={t('subjectToSkbbkHint')}>
+          {template ? <TemplateYesNoField fieldId="bank_statutory.socso_eis_and_others_statutory.subjecttoskbbk" value={subjectToSkbbk} onChange={onSubjectToSkbbk} hint={t('subjectToSkbbkHint')} />
+          : <label className="flex items-center gap-2 text-sm" title={t('subjectToSkbbkHint')}>
             <input
               {...personnelInput('bank_statutory.socso_eis_and_others_statutory.subjecttoskbbk','draft')}
               checked={subjectToSkbbk === 'yes'}
@@ -66,7 +69,7 @@ export function SocsoEisSection({
               className="size-4 rounded"
             />
             {personnelFormLabel('bank_statutory.socso_eis_and_others_statutory.subjecttoskbbk',(key,fallback)=>t.has(key.slice(14))?t(key.slice(14)):fallback)}
-          </label>
+          </label>}
         </div>
         <div className="flex flex-col gap-2">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground" title={t('employerBearsHint')}>
@@ -93,6 +96,7 @@ export function IncomeTaxSection({
   onEmployerBearsTax: (value: string) => void;
 }) {
   const t = useTranslations('people.detail');
+  const template = useTemplateForm();
   return (
     <section data-draft-section="incomeTax" className="flex flex-col gap-6 border-t border-border pt-4">
       <h3 className="text-sm font-semibold text-foreground">{t('incomeTaxPcbSection')}</h3>
@@ -107,7 +111,8 @@ export function IncomeTaxSection({
         {childRelief}
       </fieldset>
       <fieldset className="flex flex-col gap-2">
-        <label className="flex items-center gap-2 text-sm" title={t('employerBearsTaxHint')}>
+        {template ? <TemplateYesNoField fieldId="bank_statutory.income_tax_pcb.employerbearstax" value={employerBearsTax} onChange={onEmployerBearsTax} />
+        : <label className="flex items-center gap-2 text-sm" title={t('employerBearsTaxHint')}>
           <input
             {...personnelInput('bank_statutory.income_tax_pcb.employerbearstax','draft')}
             checked={employerBearsTax === 'yes'}
@@ -115,7 +120,7 @@ export function IncomeTaxSection({
             className="size-4 rounded"
           />
           {personnelFormLabel('bank_statutory.income_tax_pcb.employerbearstax',(key,fallback)=>t.has(key.slice(14))?t(key.slice(14)):fallback)}
-        </label>
+        </label>}
         <p className="text-xs text-muted-foreground">{t('employerBearsTaxHint')}</p>
       </fieldset>
     </section>
@@ -125,6 +130,8 @@ export function IncomeTaxSection({
 /** "Tax number", the record's label, controlled. */
 export function TaxNumberField({ value, onChange }: { value: string | undefined; onChange: (value: string) => void }) {
   const t = useTranslations('people.detail');
+  const locked = useLockedTemplateField('bank_statutory.income_tax_pcb.taxnumber');
+  if (locked) return locked;
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-xs font-medium text-muted-foreground">{personnelFormLabel('bank_statutory.income_tax_pcb.taxnumber',(key,fallback)=>t.has(key.slice(14))?t(key.slice(14)):fallback)}</span>

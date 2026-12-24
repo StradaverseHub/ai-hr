@@ -9,16 +9,26 @@
  *
  * Read-only → no DomainEvent, and no leave rule or figure is decided here.
  */
-import { and, desc, eq, exists, inArray, isNotNull, sql } from 'drizzle-orm';
-import { withTenant, type SessionContext } from '../db/client';
-import { employment, leaveRequest, leaveType, toilAccrual } from '../db/schema';
+import { and, desc, eq, exists, inArray, isNotNull, not, notExists, or, sql } from 'drizzle-orm';
+import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { domainEvent, employment, leaveLedger, leaveRequest, leaveType, replacementLeaveRequest, toilAccrual } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
-import { leaveResubmissionFactsTx, type LeaveResubmissionFacts } from '../packs/leave/service';
+import { automaticAdjustmentSql, leaveResubmissionFactsTx, type LeaveResubmissionFacts } from '../packs/leave/service';
+import { actorDisplayNamesTx } from './actor-display-names';
+import { isReplacementLeaveType } from './ess-view';
 import { countLeaveRequestsByStatusTx, listLeaveRequestsKeysetPageTx, listLeaveRequestsPageTx, myEmploymentIdsAll, pickName } from './read';
 import { timeInKualaLumpur, todayInKualaLumpur } from '../lib/hr-date';
 import { DEFAULT_PAGE_SIZE } from '../lib/pagination';
 import { LEAVE_HISTORY_TABS, type LeaveHistoryTab } from '../lib/my-leave-history';
-import { CREDIT_DAY_TYPES, type CreditDayType, type CreditSource, type OwnCreditGrant } from '../lib/leave-credit-history';
+import {
+  CREDIT_DAY_TYPES,
+  type CreditDayType,
+  type CreditSource,
+  type OwnCreditAdjustment,
+  type OwnCreditGrant,
+  type OwnCreditScreenFacts,
+  type OwnCreditSubmission,
+} from '../lib/leave-credit-history';
 
 /** Which path minted a credit, as the screen names it. An unknown or unrecorded path is named as nothing. */
 const SOURCE_OF_ACCRUAL: Record<string, CreditSource> = {
@@ -28,67 +38,183 @@ const SOURCE_OF_ACCRUAL: Record<string, CreditSource> = {
 };
 
 /**
- * Every replacement credit the signed-in person holds or held, over all their employments, however it was added.
+ * 2af612d5 · 6c8fb705 — THE ONE READER OF A REPLACEMENT CREDIT'S FACTS: every credit the signed-in person holds or
+ * held, however it was added, with who added it and, when HR took it back, when, why and who. Replacement Credit
+ * Request reads all of the person's employments; Leave Details narrows to the one its figures are for.
  *
- * ⚠️ WHAT IS NOT SELECTED, ON PURPOSE: `days_taken`, the ledger, the usage events and any amount. The screen this
- * feeds shows what was approved, never how much of it was used or is left (that stays in the Replacement Leave
- * balance card), so those figures never leave the database for it.
+ * ⚠️ WHAT IS NOT SELECTED, ON PURPOSE: `days_taken`, the ledger, the usage events and any amount. Replacement Credit
+ * Request shows what was approved, never how much of it was used or is left, so those figures never leave the database
+ * for it. Leave Details, which does show them, reads them itself (core/own-leave-details.ts), and names nobody, so it asks
+ * for no names (`withoutNames`).
  */
-export async function listOwnCreditGrants(ctx: SessionContext): Promise<OwnCreditGrant[]> {
+export async function ownCreditGrantsTx(tx: Tx, ctx: SessionContext, narrow: { employmentId?: string; withoutNames?: boolean } = {}): Promise<OwnCreditGrant[]> {
   const personId = ctx.personId;
   if (!personId) return [];
-  return withTenant(ctx, async (tx) => {
-    const lots = await tx
-      .select({
-        id: toilAccrual.id,
-        workedDate: toilAccrual.workedDate,
-        workedDayKind: toilAccrual.workedDayKind,
-        dayType: toilAccrual.dayType,
-        source: toilAccrual.source,
-        otMinutes: toilAccrual.otMinutes,
-        daysCredited: toilAccrual.daysCredited,
-        approvedOn: toilAccrual.approvedOn,
-        createdAt: toilAccrual.createdAt,
-        expiresOn: toilAccrual.expiresOn,
-        reversedAt: toilAccrual.reversedAt,
-        note: toilAccrual.note,
-        remarks: toilAccrual.remarks,
-      })
-      .from(toilAccrual)
-      .innerJoin(employment, eq(employment.id, toilAccrual.employmentId))
-      .where(eq(employment.personId, personId))
-      .orderBy(desc(toilAccrual.workedDate), desc(toilAccrual.id));
-    if (lots.length === 0) return [];
-    // An employee cannot read the HR actor's person row; this name-only reader checks the ownership of each lot itself.
-    const byHr = lots.filter((lot) => lot.source === 'hr_manual_grant').map((lot) => lot.id);
-    const grantedBy = new Map<string, string>();
-    if (byHr.length > 0) {
-      const names = (await tx.execute(sql`
-        select grant_event.aggregate_id as lot_id, actor.actor_name
-          from app.own_earned_credit_actors(${uuidArrayParam(byHr)}) actor
-          join domain_event grant_event on grant_event.id = actor.event_id`)) as unknown as { lot_id: string; actor_name: string | null }[];
-      for (const row of names) if (row.actor_name) grantedBy.set(row.lot_id, row.actor_name);
+  const lots = await tx
+    .select({
+      id: toilAccrual.id,
+      workedDate: toilAccrual.workedDate,
+      workedDayKind: toilAccrual.workedDayKind,
+      dayType: toilAccrual.dayType,
+      source: toilAccrual.source,
+      otMinutes: toilAccrual.otMinutes,
+      daysCredited: toilAccrual.daysCredited,
+      approvedOn: toilAccrual.approvedOn,
+      createdAt: toilAccrual.createdAt,
+      expiresOn: toilAccrual.expiresOn,
+      reversedAt: toilAccrual.reversedAt,
+      reversalReason: toilAccrual.reversalReason,
+      note: toilAccrual.note,
+      remarks: toilAccrual.remarks,
+    })
+    .from(toilAccrual)
+    .innerJoin(employment, eq(employment.id, toilAccrual.employmentId))
+    .where(and(eq(employment.personId, personId), narrow.employmentId ? eq(employment.id, narrow.employmentId) : undefined))
+    .orderBy(desc(toilAccrual.workedDate), desc(toilAccrual.id));
+  if (lots.length === 0) return [];
+  // An employee cannot read the HR actor's person row; this name-only reader checks the ownership of each lot itself.
+  const byHr = narrow.withoutNames ? [] : lots.filter((lot) => lot.source === 'hr_manual_grant').map((lot) => lot.id);
+  const grantedBy = new Map<string, string>();
+  if (byHr.length > 0) {
+    const names = (await tx.execute(sql`
+      select grant_event.aggregate_id as lot_id, actor.actor_name
+        from app.own_earned_credit_actors(${uuidArrayParam(byHr)}) actor
+        join domain_event grant_event on grant_event.id = actor.event_id`)) as unknown as { lot_id: string; actor_name: string | null }[];
+    for (const row of names) if (row.actor_name) grantedBy.set(row.lot_id, row.actor_name);
+  }
+  // Who took a credit back is on its reversal event. The ids come from the person's own lots above, never from a caller.
+  const reversedIds = narrow.withoutNames ? [] : lots.filter((lot) => lot.reversedAt).map((lot) => lot.id);
+  const reversedBy = new Map<string, string>();
+  if (reversedIds.length > 0) {
+    const events = await tx
+      .select({ lotId: domainEvent.aggregateId, actorId: domainEvent.actorId })
+      .from(domainEvent)
+      .where(and(eq(domainEvent.tenantId, ctx.tenantId), eq(domainEvent.aggregateType, 'toil-accrual'), inArray(domainEvent.aggregateId, reversedIds), eq(domainEvent.eventType, 'toil.reversed')));
+    const names = await actorDisplayNamesTx(tx, events.map((e) => e.actorId));
+    for (const e of events) {
+      const name = e.actorId ? names.get(e.actorId.toLowerCase()) : undefined;
+      if (name) reversedBy.set(e.lotId, name);
     }
-    return lots.map((lot): OwnCreditGrant => {
-      const kind = lot.workedDayKind ?? lot.dayType;
-      const granted = lot.approvedOn ?? lot.createdAt;
-      return {
-        accrualId: lot.id,
-        workedDate: lot.workedDate,
-        dayType: kind && (CREDIT_DAY_TYPES as readonly string[]).includes(kind) ? (kind as CreditDayType) : null,
-        source: (lot.source && SOURCE_OF_ACCRUAL[lot.source]) || 'other',
-        hours: lot.otMinutes > 0 ? lot.otMinutes / 60 : null,
-        approvedDays: Number(lot.daysCredited),
-        approvedOn: todayInKualaLumpur(granted),
-        approvedTime: timeInKualaLumpur(granted),
-        grantedByName: grantedBy.get(lot.id) ?? null,
-        expiresOn: lot.expiresOn,
-        reversedOn: lot.reversedAt ? todayInKualaLumpur(lot.reversedAt) : null,
-        reason: lot.note?.trim() || null,
-        remarks: lot.remarks?.trim() || null,
-      };
-    });
+  }
+  return lots.map((lot): OwnCreditGrant => {
+    const kind = lot.workedDayKind ?? lot.dayType;
+    const granted = lot.approvedOn ?? lot.createdAt;
+    return {
+      accrualId: lot.id,
+      workedDate: lot.workedDate,
+      dayType: kind && (CREDIT_DAY_TYPES as readonly string[]).includes(kind) ? (kind as CreditDayType) : null,
+      source: (lot.source && SOURCE_OF_ACCRUAL[lot.source]) || 'other',
+      hours: lot.otMinutes > 0 ? lot.otMinutes / 60 : null,
+      approvedDays: Number(lot.daysCredited),
+      approvedOn: todayInKualaLumpur(granted),
+      approvedTime: timeInKualaLumpur(granted),
+      grantedByName: grantedBy.get(lot.id) ?? null,
+      expiresOn: lot.expiresOn,
+      reversal: lot.reversedAt
+        ? { on: todayInKualaLumpur(lot.reversedAt), time: timeInKualaLumpur(lot.reversedAt), reason: lot.reversalReason?.trim() || null, byName: reversedBy.get(lot.id) ?? null }
+        : null,
+      reason: lot.note?.trim() || null,
+      remarks: lot.remarks?.trim() || null,
+    };
   });
+}
+
+/**
+ * The changes HR made by hand to the person's Replacement Leave balance with no credit behind them: Leave Adjustments
+ * before the credit register was live, and brought-forward imports. What the system wrote by itself (`sys:` reasons:
+ * carry-forward, recalculation) is not HR's adjustment, and a row a credit already points to is that credit.
+ */
+async function ownCreditAdjustmentsTx(tx: Tx, personId: string): Promise<OwnCreditAdjustment[]> {
+  const rows = await tx
+    .select({
+      id: leaveLedger.id,
+      days: leaveLedger.days,
+      effectiveOn: leaveLedger.effectiveOn,
+      createdAt: leaveLedger.createdAt,
+      reason: leaveLedger.reason,
+      code: leaveType.code,
+      role: leaveType.role,
+    })
+    .from(leaveLedger)
+    .innerJoin(employment, eq(employment.id, leaveLedger.employmentId))
+    .innerJoin(leaveType, eq(leaveType.id, leaveLedger.leaveTypeId))
+    .where(
+      and(
+        eq(employment.personId, personId),
+        eq(leaveLedger.entryType, 'adjustment'),
+        not(automaticAdjustmentSql(sql`${leaveLedger.reason}`)),
+        sql`not starts_with(coalesce(${leaveLedger.reason}, ''), 'sys:')`,
+        notExists(
+          tx.select({ one: sql`1` }).from(toilAccrual)
+            .where(and(
+              eq(toilAccrual.employmentId, leaveLedger.employmentId),
+              or(eq(toilAccrual.ledgerEntryId, leaveLedger.id), eq(toilAccrual.reversalLedgerEntryId, leaveLedger.id), eq(toilAccrual.settledLedgerEntryId, leaveLedger.id)),
+            )),
+        ),
+      ),
+    );
+  return rows
+    .filter((r) => isReplacementLeaveType(r) && Number(r.days) !== 0)
+    .map((r) => ({
+      ledgerId: r.id,
+      days: Number(r.days),
+      effectiveOn: r.effectiveOn,
+      createdOn: todayInKualaLumpur(r.createdAt),
+      createdTime: timeInKualaLumpur(r.createdAt),
+      reason: r.reason?.trim() || null,
+    }));
+}
+
+const SUBMITTED_EVENT = 'replacement-leave-request.submitted';
+const TIMES_EVENT = 'replacement-leave-request.times-from-attendance';
+
+/**
+ * What the person's approved requests asked for when they were sent. Approval reads attendance again and overwrites a
+ * line's own days, so the figure asked for survives only in the submission's events (core/replacement-request.ts). Only
+ * the day and time fields are selected out of them.
+ */
+async function ownCreditSubmissionsTx(tx: Tx, ctx: SessionContext, personId: string): Promise<OwnCreditSubmission[]> {
+  const events = await tx
+    .select({
+      requestId: replacementLeaveRequest.id,
+      type: domainEvent.eventType,
+      totalDays: sql<string | null>`${domainEvent.payload} ->> 'totalDays'`,
+      extended: sql<unknown>`${domainEvent.payload} -> 'extendedHoursDates'`,
+      dates: sql<unknown>`${domainEvent.payload} -> 'dates'`,
+    })
+    .from(replacementLeaveRequest)
+    .innerJoin(employment, eq(employment.id, replacementLeaveRequest.employmentId))
+    .innerJoin(domainEvent, and(
+      eq(domainEvent.tenantId, ctx.tenantId),
+      eq(domainEvent.aggregateType, 'replacement-leave-request'),
+      eq(domainEvent.aggregateId, replacementLeaveRequest.id),
+      inArray(domainEvent.eventType, [SUBMITTED_EVENT, TIMES_EVENT]),
+    ))
+    .where(and(eq(employment.personId, personId), eq(replacementLeaveRequest.status, 'approved')));
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => x != null && typeof x === 'object') : []);
+  const text = (v: unknown) => (typeof v === 'string' ? v : null);
+  const figure = (v: unknown) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+  const byRequest = new Map<string, OwnCreditSubmission>();
+  for (const e of events) {
+    const sent = byRequest.get(e.requestId) ?? { requestId: e.requestId, totalDays: null, extended: [], windows: [] };
+    if (e.type === SUBMITTED_EVENT) {
+      sent.totalDays = figure(e.totalDays);
+      sent.extended = list(e.extended).map((x) => ({ workedDate: String(x.workedDate ?? ''), days: figure(x.days) }));
+    } else sent.windows = list(e.dates).map((x) => ({ workedDate: String(x.workedDate ?? ''), from: text(x.claimStart), to: text(x.claimEnd) }));
+    byRequest.set(e.requestId, sent);
+  }
+  return [...byRequest.values()];
+}
+
+/** Everything Replacement Credit Request and its export join to the person's request lines, from one moment. */
+export async function ownCreditScreenFacts(ctx: SessionContext): Promise<OwnCreditScreenFacts> {
+  const personId = ctx.personId;
+  if (!personId) return { grants: [], adjustments: [], submissions: [] };
+  return withTenant(ctx, async (tx) => ({
+    grants: await ownCreditGrantsTx(tx, ctx),
+    adjustments: await ownCreditAdjustmentsTx(tx, personId),
+    submissions: await ownCreditSubmissionsTx(tx, ctx, personId),
+  }));
 }
 
 /** Applications shown at once on Leave Request; Next continues from the last one, with no limit on how far back. */

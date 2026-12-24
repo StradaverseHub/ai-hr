@@ -2,7 +2,7 @@
 
 import { useState, useRef, type ChangeEvent, type InvalidEvent, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { PersonnelField } from '@/components/personnel-field';
+import { PersonnelField, useTemplateForm } from '@/components/personnel-field';
 import { personnelInput, personnelControl, personnelFormChoices } from '@/lib/personnel-form-contract';
 import {epfUiModeFrom as uiModeFrom} from '@/lib/epf-mode-map';
 import { clientPackFor } from '@/localization/registry.client';
@@ -128,10 +128,13 @@ export function EpfElectionControlled({
   value: EpfElectionDraftValue;
   onChange: (patch: EpfElectionDraftValue) => void;
 }) {
+  // Board 85115f2d: a Hiring Default Template with no category chosen shows "Not set", never the default.
+  const unset = !!useTemplateForm() && !(value.epfMode ?? '').trim();
   const m: UiMode = ALL_UI_MODES.includes((value.epfMode ?? '') as UiMode) ? (value.epfMode as UiMode) : 'auto';
   return (
     <EpfElectionBody
       m={m}
+      unset={unset}
       onMode={(next) => onChange({ epfMode: next })}
       bind={(field) => ({
         value: {
@@ -158,8 +161,10 @@ function EpfElectionBody({
   bind,
   formMode,
   legacyPercentage = false,
+  unset = false,
 }: {
   m: UiMode;
+  unset?: boolean;
   onMode: (m: UiMode) => void;
   bind: (field: EpfBoxField) => {
     value: { defaultValue?: string | number; value?: string; onChange?: (e: ChangeEvent<HTMLInputElement>) => void };
@@ -168,6 +173,7 @@ function EpfElectionBody({
   legacyPercentage?:boolean;
 }) {
   const t = useTranslations('people.detail');
+  const template = !!useTemplateForm();
   const showEmployeeRate = m === 'manual_percentage' || m === 'voluntary_percentage' || m === 'semi_auto';
   const showEmployerRate = m === 'manual_percentage' || m === 'voluntary_percentage';
   const manualPercentage = m === 'manual_percentage';
@@ -199,7 +205,8 @@ function EpfElectionBody({
     <>
       <PersonnelField fieldId="bank_statutory.epf_contribution.epfuimode" mode={formMode}>
         {/* 9d152a92 — eight EPF categories, so under the 5-choice rule this opens with a search box. */}
-        <ChoiceSelect {...personnelControl('bank_statutory.epf_contribution.epfuimode',formMode)} value={m} onChange={(next) => { employeeRef.current?.setCustomValidity(''); employerRef.current?.setCustomValidity(''); setErrors({}); onMode(next as UiMode); }} className={inputCls}
+        <ChoiceSelect {...personnelControl('bank_statutory.epf_contribution.epfuimode',formMode)} value={unset ? '' : m} onChange={(next) => { employeeRef.current?.setCustomValidity(''); employerRef.current?.setCustomValidity(''); setErrors({}); onMode(next as UiMode); }} className={inputCls}
+          {...(template ? { blank: t('optionNotSet') } : {})}
           options={personnelFormChoices('bank_statutory.epf_contribution.epfuimode').map(choice=>({value:choice.value,label:t(choice.labelKey.slice(14))}))}
         />
       </PersonnelField>

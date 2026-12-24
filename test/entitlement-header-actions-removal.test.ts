@@ -76,6 +76,7 @@ describe('962077a8 → 5ca446db: the PageHeader carries no tool, and the way in 
     expect(inquiry!.href).toBe('/leave/employee-balances');
     // The importer button and the three tab links are gone from the header cluster…
     expect(header).not.toContain("leaveConfigScreenHref('importLeaveData')");
+    expect(header).not.toContain('LEAVE_BALANCE_IMPORT_HREF');
     expect(header).not.toContain("leaveConfigScreenHref('entitlementTables')");
     expect(header).not.toContain("leaveConfigScreenHref('entitlementArchive')");
     expect(header).not.toContain("leaveConfigScreenHref('ledgerArchive')");
@@ -88,13 +89,13 @@ describe('962077a8 → 5ca446db: the PageHeader carries no tool, and the way in 
     expect(header.includes('flex items-center gap-3')).toBe(false);
   });
 
-  it('the page carries ZERO importer links; the one way into the importer is the Leave Adjustments tab', () => {
-    expect(entitlementsPage.match(/href=\{leaveConfigScreenHref\('importLeaveData'\)\}/g) ?? []).toHaveLength(0);
+  it('the page carries ZERO importer links; the one way into the importer is the button on Leave Adjustments', () => {
+    expect(entitlementsPage).not.toContain('LEAVE_BALANCE_IMPORT_HREF');
     // …and never as a literal, which would be a second answer the menu could drift from.
     expect(entitlementsPage.match(/href="\/admin\/leave(-config)?\/import"/g) ?? []).toHaveLength(0);
-    // The one entry in the module: the third tab of the Leave Adjustments row.
-    const map = read('/components/leave-config-map.tsx');
-    expect(map.match(/id: 'importLeaveData', href: '\/admin\/leave-config\/import'/g)).toHaveLength(1);
+    // The one entry in the module (864b2f2d: a button; it was a tab of the Leave Adjustments row).
+    expect(read('/app/admin/leave-config/adjustments/list-screen.tsx').match(/href=\{LEAVE_BALANCE_IMPORT_HREF\}/g)).toHaveLength(1);
+    expect(read('/components/leave-config-map.tsx').match(/LEAVE_BALANCE_IMPORT_HREF = '\/admin\/leave-config\/import'/g)).toHaveLength(1);
   });
 });
 
@@ -119,7 +120,7 @@ describe('962077a8 → 10b59703 → r281: Run Accrual is mounted exactly once, o
     expect(accrualHeader).not.toContain('EarnedAccrualDialog');
     // Generate Entitlement keeps the wizard and the run log, in that order, with nothing between them.
     const wizardAt = generatePage.indexOf('<GenerateForm');
-    const runsAt = generatePage.indexOf("t('generateRunsTitle')");
+    const runsAt = generatePage.indexOf('<GenerateRecords');
     expect(wizardAt).toBeGreaterThan(-1);
     expect(runsAt).toBeGreaterThan(wizardAt);
     // The tab it left keeps the pointer where the button was.

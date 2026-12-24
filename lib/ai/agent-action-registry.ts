@@ -491,7 +491,7 @@ export const AGENT_ACTIONS=Object.freeze([
   outcome:'canonical_receipt_required',semantics:'hr_adjustment_written_balance_from_effective_date',humanInputs:['employmentId','subjectId','leaveTypeId','direction','days','effectiveOn','reason'],
   permission:{actor:'hr_admin',guard:'core/assistant-actions/hr-prepared-sources.ts#withHrLeaveAdjustmentSubjectTx'},subject:'other_employment',blastRadius:{max:1,unit:'leave_ledger_adjustment_one_type'},
   idempotencyKey:'review_action_id',policy:{tier:'approve',category:'approvals'},reversal:{kind:'entry_point',by:'app/admin/leave/adjustments/actions.ts#reverseLeaveAdjustmentAction'},evaluationCases:[],
-  screen:{native:'app/admin/leave-config/adjustments/page.tsx',entryPoints:['app/admin/leave/adjustments/actions.ts#applyLeaveAdjustmentAction']},review:{route:'/assistant/hr?flow=leave',handoff:'none'},
+  screen:{native:'app/admin/leave-config/adjustments/new/page.tsx',entryPoints:['app/admin/leave/adjustments/actions.ts#applyLeaveAdjustmentAction']},review:{route:'/assistant/hr?flow=leave',handoff:'none'},
   store:'generic_assigned',browserOwner:'leaveAdjustment',pauseKey:'hr_assistant'}),
  defineAgentAction({id:'employees.movement.transfer',module:'employees',owner:'personnel',service:'core/movement.ts#createMovementEventTx',contractVersion:1,
   prepare:{status:'implemented',adapter:'module_movement_transfer_review_v1',inputSchema:'HrMovementTransfer.Human',outputSchema:'HrMovementTransfer.Prepared'},

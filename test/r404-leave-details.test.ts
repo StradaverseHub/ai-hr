@@ -14,8 +14,9 @@
  *  3. VISIBILITY. Hidden, ineligible and all-zero types are absent; an archived type with days is present; the
  *     hidden borrower's days still show on the pool's Share; an ESS-hidden figure is null, never a number, and
  *     withholds the Explain panel.
- *  4. THE FILE IS THE SCREEN: the xlsx carries exactly the sixteen on-screen headings, in order, and its
- *     figures are the screen's digits.
+ *  4. THE FILE IS THE SCREEN: the xlsx carries exactly the sixteen headings, in order, and its figures are the
+ *     screen's digits. 6c8fb705 (approved plan): the screen's second column is now Leave Cycle Period, the dates of
+ *     the leave year with the entitlement year under them; the file is unchanged and keeps Entitlement Year.
  *
  * WHAT IS MOCKED, AND WHY THAT IS HONEST: the request-scoped session (`getSession`, `scopedSession`) and
  * next-intl's request-scoped catalogue, which resolves the SHIPPING messages/en.json through next-intl's own
@@ -401,7 +402,9 @@ describe('r404 · 2. SCOPE — no parameter reaches anybody else’s row', () =>
     }
     expect(data).toContain('myEmployment(session)');
     expect(data).toContain('employeeBalanceRows(session, me.employmentId, asOf, locale, { q }, { audience: \'self\' })');
-    expect(page).toContain('loadLeaveDetails(session, sp, locale)');
+    // 6c8fb705: the page's own loader, on the same reader with the same employment, date and search.
+    expect(data).toContain('employeeBalanceRows(session, me.employmentId, asOf, locale, { q }, { audience: \'self\', tx,');
+    expect(page).toContain('loadLeaveDetailsScreen(session, sp, locale)');
     expect(route).toContain('loadLeaveDetails(session,');
   });
 });
@@ -494,7 +497,9 @@ describe('r404 · 4. THE FILE IS THE SCREEN', () => {
     expect(headings, 'every heading resolves to a real string').not.toContain(undefined);
     // The page renders the same list.
     const tree = JSON.stringify(await LeaveDetailsPage({ searchParams: Promise.resolve({ asOf: AS_OF_END }) }));
-    for (const h of headings) expect(tree, `the page prints "${h}"`).toContain(JSON.stringify(h));
+    const onScreen = headings.map((h) => (h === EN.leave.inquiry.colEntitlementYear ? EN.leaveDetails.cyclePeriod : h));
+    expect(onScreen.filter((h) => !headings.includes(h)), 'one heading differs from the file').toEqual(['Leave Cycle Period']);
+    for (const h of onScreen) expect(tree, `the page prints "${h}"`).toContain(JSON.stringify(h));
     // Figures: the cell is the number formatDays prints on screen, an empty cell where the screen has "—".
     const rows = await employeeBalanceRows(w.aisyah.ctx, w.aisyah.employmentId, AS_OF_END, 'en', {}, { audience: 'self' });
     expect(grid.length - 1).toBe(rows.length);
@@ -541,7 +546,7 @@ describe('r404 · the Explain panel speaks to "you", in six languages', () => {
         expect(typeof self, `${l} leave.breakdown.explainSelf.${k}`).toBe('string');
         expect(placeholders(self), `${l} ${k} keeps its placeholders`).toEqual(placeholders(c.leave.breakdown.explain[k]));
       }
-      for (const k of ['title', 'description', 'viewOnly', 'searchLabel', 'searchPlaceholder', 'downloadExcel', 'footnote', 'noRows', 'noMatch', 'tableLabel', 'scrollHint'])
+      for (const k of ['title', 'description', 'viewOnly', 'searchLabel', 'searchPlaceholder', 'downloadExcel', 'footnote', 'noRows', 'noMatch', 'tableLabel', 'scrollHint', 'cyclePeriod', 'viewDetails', 'bookedNote'])
         expect(typeof c.leaveDetails?.[k], `${l} leaveDetails.${k}`).toBe('string');
       expect(typeof c.nav.leaveDetails, `${l} nav.leaveDetails`).toBe('string');
     }

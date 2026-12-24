@@ -1,12 +1,12 @@
-/** ADR 0181 access-rule timing for migration 10620 (db/migrations/10620_overtime_application.sql, board 9f7e15ef stage 2), on the
+/** ADR 0181 access-rule timing for migration 10640 (db/migrations/10640_overtime_application.sql, board 9f7e15ef stage 2), on the
  * fictional 71-company / 1,000-employment group fixture (buildScaleFixture) with 3 applications of 4 dates for every
  * employment (3,000 applications, 12,000 dates), one file for every application, and one ordinary request with a file for every
  * employment.
  *
- * 10620 creates a table with its own rules, one new read rule on the file table and one reader function; it changes no existing
+ * 10640 creates a table with its own rules, one new read rule on the file table and one reader function; it changes no existing
  * rule, so there is no old text to compare: the new text is timed alone with EXPLAIN ANALYZE on the statements the product
  * sends. The rules ask the tenant and the visible employments once per statement and the file rule asks the dates of that
- * one application, never a function with a column of the row. Every plan is printed as one `POLICY_TIMING_10620 {json}` line.
+ * one application, never a function with a column of the row. Every plan is printed as one `POLICY_TIMING_10640 {json}` line.
  * All names are invented. */
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -58,7 +58,7 @@ async function timed(label:string,statements:readonly Captured[],read:RegExp,cou
  const reads=(await explainStatements(statements)).filter(row=>read.test(statements[row.ordinal-1].sql));
  expect(reads.length,label+': the statements timed').toBe(count);
  for(const row of reads){
-  console.log('POLICY_TIMING_10620 '+JSON.stringify({label,executionMs:row.executionMs,planningMs:row.planningMs,hotspots:row.hotspots.slice(0,4)}));
+  console.log('POLICY_TIMING_10640 '+JSON.stringify({label,executionMs:row.executionMs,planningMs:row.planningMs,hotspots:row.hotspots.slice(0,4)}));
   expect(row.error,label).toBeUndefined();
   expect(row.executionMs!,label+': execution ms').toBeLessThanOrEqual(LIMITS.executionMs);
   expect(row.planningMs!,label+': planning ms').toBeLessThanOrEqual(LIMITS.planningMs);
@@ -96,7 +96,7 @@ async function withAndWithout(statements:readonly Captured[],read:RegExp){
  return{with:median(ms.with),without:median(ms.without)};
 }
 
-describe('10620: the overtime application rules at group scale',()=>{
+describe('10640: the overtime application rules at group scale',()=>{
  it('the application rows of everybody a reader sees',async()=>{
   for(const persona of ['group','multi','single'] as const){
    const ctx:SessionContext={...fixture.personas[persona]};
@@ -120,7 +120,7 @@ describe('10620: the overtime application rules at group scale',()=>{
    const files=run.statements.filter(statement=>/attendance_correction_attachment/.test(statement.sql));
    expect(files,'one read, by the request itself').toHaveLength(1);
    const ms=await withAndWithout(run.statements,/attendance_correction_attachment/);
-   console.log('POLICY_TIMING_10620_ORDINARY '+JSON.stringify({persona,...ms}));
+   console.log('POLICY_TIMING_10640_ORDINARY '+JSON.stringify({persona,...ms}));
    // Both are a few milliseconds; the allowance is for the clock, not for another way of reading.
    expect(ms.with,persona+': with the new rule').toBeLessThanOrEqual(ms.without*1.5+2);
    await timed('ordinary file '+persona,run.statements,/attendance_correction_attachment/,1);

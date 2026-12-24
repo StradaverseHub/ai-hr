@@ -10,6 +10,21 @@ Use [Organization](/admin/organization) and [Personnel](/admin/personnel) to mai
 For **Bank & Statutory**, upload the current CSV or Excel template and follow its background progress. This section accepts up to 250,000 rows and 128 MiB; other import sections retain their own limits. You can refresh and return to the same import while it validates. The same file cannot start another active import in the tenant. Review the validation results and affected employees before confirming any saves. Processing may retain rows already saved if later rows fail; review Import History and resolve the reported rows before retrying. A stopped or unavailable worker requires administrator attention, rather than repeated uploads.
 5. Record reporting lines so the intended supervisor can see their team and receive the workflows that use that relationship.
 
+## Fill in new employees from a template
+
+A Hiring Default Template holds the details that are the same for a group of hires, such as employment type, department, working hours, pay items and statutory choices. HR picks it when creating an employee, and the draft opens already filled in.
+
+1. Open [Hiring defaults](/admin/settings/hiring-defaults) and set **Hiring Default Templates** to On. Only an administrator for all companies can change the switch. It is Off to begin with.
+2. Choose [Create Default Template](/admin/settings/hiring-defaults/templates/new). Give it a name, and choose whether it is for one company or for all companies. This cannot be changed after the template is saved. Only an administrator for all companies can create or change a template for all companies.
+3. Fill in only what should be the same for these hires. A field you leave empty is not filled in on the employee. Grey fields belong to one person, such as the IC number, date of birth, bank account number, tax number, phone and family, so a template cannot hold them. A template for all companies also leaves out what belongs to one company: business group, department, position, job grade, direct superior, cost centre, payroll policy and pay items.
+4. Save. HR now sees **Hiring Default Template** under Company when creating an employee, on the page and in the pop-up. It is optional; with "No template" nothing changes from before.
+
+What HR types always wins over the template. The draft names the template that filled it in, and every field can still be changed or cleared. If something in the template is no longer available, such as an archived department, the draft is still created. That field stays empty and is listed at the top of the draft. The list on Hiring defaults shows such a template as **Needs attention**.
+
+After the draft is created, nothing links it back. Editing or deleting a template never changes an employee or a draft, and saving a draft never changes the template. **Deactivate** hides a template from HR and can be undone. **Delete** removes it for good; employees created with it keep all their information. When the switch is Off, employees are created as before and the saved templates are kept. Imports do not use templates.
+
+A template can hold a salary. Everyone who can manage the templates of that company can see it, and every company's HR administrators can see a template for all companies, so leave the salary out of those.
+
 ## Export an organisation report
 
 On [Organization](/admin/organization), apply the search, Status and Statutory filters you want with **Apply filter**, then select **Export report**. The window states the filters it will use and how many companies match across all pages. Changing a filter afterwards needs **Apply filter** again before exporting.

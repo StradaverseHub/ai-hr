@@ -1,7 +1,7 @@
 # Self Overtime: several dates in one application (board 9f7e15ef, stage 2)
 
 Date: 23 December 2026. Status: built on branch `claude/self-overtime-range-9f7e15ef` for review. Not merged, installed or
-accepted. One migration, `10620_overtime_application` (PROVISIONAL number). The approved plan on board item 9f7e15ef, points 6
+accepted. One migration, `10640_overtime_application` (PROVISIONAL number). The approved plan on board item 9f7e15ef, points 6
 to 11, is the requirement. Stage 3 (Overtime Pay or Replacement Leave) waits for the owner and is not built. This record
 grants no deployment authority.
 
@@ -18,7 +18,7 @@ and date. Nothing about that may change.
 
 1. **Each date stays its own record; a header holds them together.** `overtime_application` has one row per application
    (employment, first and last date, reason, remark, sender, on behalf or not). `attendance_correction` gains a nullable
-   `overtime_application_id`. NULL means "an application of its own": every row before 10620 and every row the phone, the
+   `overtime_application_id`. NULL means "an application of its own": every row before 10640 and every row the phone, the
    assistant, the auto pre-planned job and the previous web version write. There is no backfill. The foreign key carries the
    tenant and the employment. The header is inserted with its dates and never changed: no UPDATE or DELETE grant.
 2. **One evaluator for the table and for Submit.** `packs/attendance/overtime-application.ts` reads the facts of every date in

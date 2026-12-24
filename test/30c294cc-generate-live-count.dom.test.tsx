@@ -1,341 +1,247 @@
 /**
- * 30c294cc — Generate Entitlement step ②: the Live count panel, Clear all filters, "N in use" on each filter
- * section, the picked count, and the stale-response sequence guard. Screen only: every figure checked here
- * comes from the ONE dry run the screen already asks for (`previewAction`), and nothing posted changes.
+ * 30c294cc, ae9af453 — Generate Entitlement step 2: how many employees the run covers, the filters, and what the rehearsal is
+ * asked. Every figure here comes from the ONE dry run the screen asks for (`previewAction`).
  *
- * Pinned (the approved plan's test list):
- *   · a late OLDER preview answer does not overwrite a newer one; the summary and numbers come from the same request;
- *   · panel figures equal step ③'s tiles for the same answer (matched = Selected; new = status 'granted');
- *   · 0 matches shows 0 and the pane's existing "nobody selected" copy;
- *   · no leave type chosen: the panel says the number covers every configured type (see the PR: the engine
- *     reads an empty choice as "all types", so the plan's "choose leave types" prompt would contradict step ①);
- *   · Clear all filters empties every criteria field, keeps year and leave types, and triggers ONE preview;
- *   · section "in use" counts follow the fields, including a value inside a closed section;
- *   · Pick individually: the picked count; Select all shown, Clear and the paste box unchanged;
- *   · the posted form after Clear all filters is the hand-written field list (no new field, same order).
+ * REWRITTEN FOR ae9af453. The Live count panel of 30c294cc is now the Employee count card, with four figures that add up
+ * (matched, new entitlement, already granted, to review); the filters in use are tags above the groups; and the warning that
+ * the run covers EVERY employee is worked out from the filters the form holds. Its rules are the ones 30c294cc pinned: a late
+ * OLDER answer never replaces a newer one, the figures equal step 3's, 0 is 0, and Clear All Filters asks once and keeps the
+ * year and the leave types.
  *
  * Fictional data only.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { NextIntlClientProvider } from 'next-intl';
-import messages from '../messages/en.json';
-import { GenerateForm } from '../components/leave/generate-form';
-import type { CriteriaSection } from '../core/org-criteria-form';
-import type { LeaveGenerationEmployee, LeaveGenerationResult } from '../core/leave-generation';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { GenerationQuestion } from '../components/leave/generate-validation';
+import type { LeaveGenerationResult } from '../core/leave-generation';
+import {
+  FILTER, G, L, answerOf, box, choose, employeeCount, figures, generateButton, hidden, mixed, mountGenerate, openStep, pasteBox, person,
+  pickMethod, posted, section, settled, stubServer, type StubServer,
+} from './helpers/generate-form';
 
-const L = messages.admin.leave as unknown as Record<string, string>;
-
-const leaveTypes = [
-  { value: 'lt-annual', label: 'Annual Leave' },
-  { value: 'lt-sick', label: 'Sick Leave' },
-];
-
-const employees = [
-  { id: 'emp-1', name: 'Irwin Tan', employeeCode: 'EMP-0008' },
-  { id: 'emp-2', name: 'Nadia Rahim', employeeCode: 'EMP-0011' },
-  { id: 'emp-3', name: 'Daniel Lee', employeeCode: 'EMP-0005' },
-];
-
-const criteriaSections: CriteriaSection[] = [
-  {
-    key: 'company',
-    title: 'Company Information',
-    fields: [
-      { name: 'companyIds', label: 'Company', kind: 'multi', options: [{ value: 'c1', label: 'Fictional Sdn Bhd' }] },
-      {
-        name: 'departmentIds',
-        label: 'Department',
-        kind: 'multi',
-        options: [
-          { value: 'd1', label: 'Finance' },
-          { value: 'd2', label: 'Warehouse' },
-        ],
-      },
-    ],
-  },
-  {
-    key: 'service',
-    title: 'Service Information',
-    fields: [
-      { name: 'hiredFrom', label: 'Hired on or after', kind: 'date' },
-      { name: 'minYearsOfService', label: 'Years of service — at least', kind: 'number' },
-    ],
-  },
-];
-
-const person = (n: number, status: LeaveGenerationEmployee['status']): LeaveGenerationEmployee => ({
-  employmentId: `e-${n}`,
-  name: `Employee ${n}`,
-  employeeCode: `EMP-9${String(n).padStart(3, '0')}`,
-  status,
-  days: status === 'granted' ? 12 : 0,
-  notIncluded: status === 'not_included' ? { reason: 'joined_after_year', hiredOn: '2027-02-01', terminatedOn: null } : null,
-});
-
-/** A rehearsal over `people`, with the service's own counters consistent with the list. */
-const answerOf = (people: LeaveGenerationEmployee[]): LeaveGenerationResult => {
-  const passed = people.filter((e) => e.status === 'granted' || e.status === 'already_granted').length;
-  const failed = people.filter((e) => e.status === 'not_granted').length;
-  const notIncluded = people.filter((e) => e.status === 'not_included').length;
-  return {
-    year: 2026,
-    employeesSelected: people.length,
-    employeesReached: passed + failed,
-    employeesPassed: passed,
-    employeesFailed: failed,
-    granted: people.filter((e) => e.status === 'granted').length,
-    skipped: 0,
-    forfeits: 0,
-    lines: [],
-    decidedBy: [],
-    accrual: null,
-    employees: people,
-    employeesNotIncluded: notIncluded,
-  };
-};
-
-/** Four people, one of each verdict: matched 4, new entitlement 1, the other 3 named at step ③. */
-const mixed = answerOf([person(1, 'granted'), person(2, 'already_granted'), person(3, 'not_granted'), person(4, 'not_included')]);
-
-type Payload = Parameters<Parameters<typeof GenerateForm>[0]['previewAction']>[0];
-let payloads: Payload[] = [];
-let answer: LeaveGenerationResult = mixed;
-const preview = vi.fn(async (p: Payload) => {
-  payloads.push(p);
-  return answer;
-});
-const action = vi.fn(async (_data: FormData) => {});
-
-function mount() {
-  return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <GenerateForm
-        action={action}
-        previewAction={preview}
-        years={[2025, 2026, 2027]}
-        defaultYear={2026}
-        leaveTypes={leaveTypes}
-        criteriaSections={criteriaSections}
-        employees={employees}
-      />
-    </NextIntlClientProvider>,
-  );
-}
-
+let server: StubServer;
 beforeEach(() => {
   window.localStorage.clear();
-  preview.mockClear();
-  action.mockClear();
-  payloads = [];
-  answer = mixed;
+  server = stubServer();
 });
 
-const panel = () => screen.getByRole('region', { name: L.generateLiveTitle });
-const primary = () => within(panel()).getByTestId('generate-live-primary').textContent;
-const newCount = () => within(panel()).getByTestId('generate-live-new').textContent;
-const summaryLines = () => [...panel().querySelectorAll('[data-testid="generate-live-summary"] > li')].map((li) => li.textContent);
-const inUse = (key: string) => screen.getByTestId(`generate-section-in-use-${key}`).textContent;
-const rightPane = () => screen.getByRole('complementary', { name: /Selected employees/ });
-const lastPayload = () => payloads[payloads.length - 1];
-
-async function pickDepartment(user: ReturnType<typeof userEvent.setup>, label: string) {
-  const picker = screen.getByRole('button', { name: 'Department' });
-  await user.click(picker);
-  await user.click(screen.getByRole('checkbox', { name: label }));
-  await user.click(picker);
+/** The step 2 of a fresh page, with its first rehearsal answered. */
+async function openWho() {
+  const view = mountGenerate(server);
+  await openStep(view.user, 'employees');
+  await settled();
+  return view;
 }
+const card = () => screen.getByTestId('generate-employee-count');
+const matchedList = () => screen.getByTestId('generate-matched');
+const tags = () => within(screen.getByTestId('criteria-filter')).queryAllByRole('listitem').map((li) => li.textContent);
+/** Said while no filter is in use. It keeps its place when it is not, hidden from everybody. */
+const everyoneWarning = () => screen.getByTestId('criteria-everyone').getAttribute('aria-hidden') !== 'true';
+const groupCount = (key: string) => screen.getByTestId('criteria-filter').querySelector(`[data-criteria-group="${key}"] h3 button > span`)?.textContent;
 
-async function pickLeaveType(user: ReturnType<typeof userEvent.setup>, label: string) {
-  const picker = screen.getByRole('button', { name: L.adjustmentsStepTypes });
-  await user.click(picker);
-  await user.click(screen.getByRole('checkbox', { name: label }));
-  await user.click(picker);
-}
+describe('ae9af453 · the four figures', () => {
+  it('add up, and are the ones of step 3', async () => {
+    const { user } = await openWho();
+    // Independent of the component: 10 employees, 4 granted, 3 already granted, 2 not granted, 1 not included.
+    expect(employeeCount()).toEqual({ matched: '10', granted: '4', already: '3', review: '3' });
+    expect(4 + 3 + 3).toBe(mixed.employees.length);
+    expect(card().textContent).toContain('employees matched');
+    expect(card().textContent).toContain('Already granted for 2026');
 
-describe('30c294cc · the Live count panel', () => {
-  it('shows matched and new-entitlement figures equal to step ③’s tiles, and names the rest', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-    await waitFor(() => expect(primary()).toBe('4'));
-    expect(within(panel()).getByText(L.generateLiveMatched)).toBeTruthy();
-    expect(newCount()).toBe('1');
-    // The expected values are independent of the component: one 'granted' person of four.
-    expect(within(panel()).getByTestId('generate-live-other').textContent).toBe(
-      '3 others are named at Validation & Preview, with the reason.',
-    );
-    expect(within(panel()).getByText(L.generateLiveNote)).toBeTruthy();
-
-    await user.click(screen.getByRole('button', { name: L.generateStepValidate }));
-    const tiles = container.querySelector('form > section:nth-of-type(3) [data-testid="generate-validation-tiles"]')!;
-    const selectedTile = [...tiles.querySelectorAll(':scope > div')].find((d) => d.querySelector('dt')?.textContent === L.generateValidationSelected);
-    expect(selectedTile?.querySelector('dd')?.textContent).toBe(primary());
-    expect(mixed.employees.filter((e) => e.status === 'granted')).toHaveLength(Number(newCount()));
+    await openStep(user, 'validate');
+    expect(figures(screen.getByTestId('generate-cards'))).toEqual({ all: '10', granted: '7', not_granted: '2', not_included: '1' });
   });
 
-  it('0 matches shows 0 and the pane’s existing “nobody selected” copy', async () => {
-    answer = answerOf([]);
-    const user = userEvent.setup();
-    mount();
-    await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-    await waitFor(() => expect(primary()).toBe('0'));
-    expect(newCount()).toBe('0');
-    expect(within(panel()).queryByTestId('generate-live-other')).toBeNull();
-    expect(within(rightPane()).getByText(L.generateSelectedNone)).toBeTruthy();
+  it('0 employees reads 0, and the list says that nobody matches', async () => {
+    server.answerWith(answerOf([]));
+    await openWho();
+    expect(employeeCount()).toEqual({ matched: '0', granted: '0', already: '0', review: '0' });
+    expect(within(matchedList()).getByText(G.matched.nobody)).toBeTruthy();
   });
 
-  it('no leave type chosen: the panel says the number covers every configured type; choosing one removes that line', async () => {
-    const user = userEvent.setup();
-    mount();
-    await waitFor(() => expect(primary()).toBe('4'));
-    expect(within(panel()).getByTestId('generate-live-all-types').textContent).toBe(L.generateLiveAllTypes);
-
-    await pickLeaveType(user, 'Annual Leave');
-    await waitFor(() => expect(lastPayload()?.leaveTypeIds).toEqual(['lt-annual']));
-    await waitFor(() => expect(within(panel()).queryByTestId('generate-live-all-types')).toBeNull());
+  it('while a new answer is worked out the last figures stay, and the card says so', async () => {
+    const { user } = await openWho();
+    let release: (result: LeaveGenerationResult) => void = () => {};
+    server.answerWith(() => new Promise<LeaveGenerationResult>((resolve) => { release = resolve; }));
+    await choose(user, 'Department', 'Finance');
+    expect(card().getAttribute('aria-busy')).toBe('true');
+    expect(within(card()).getByText(L.adjustmentsMatchedPending)).toBeTruthy();
+    expect(employeeCount().matched).toBe('10');
+    await waitFor(() => expect(server.last().criteria).toEqual({ departmentIds: ['d1'] }));
+    release(answerOf([person(1, 'granted')]));
+    await settled();
+    expect(employeeCount()).toEqual({ matched: '1', granted: '1', already: '0', review: '0' });
+    expect(within(card()).queryByText(L.adjustmentsMatchedPending)).toBeNull();
   });
 
-  it('a failed preview says so in the panel and shows no figure', async () => {
-    preview.mockRejectedValueOnce(new Error('boom'));
-    mount();
-    await waitFor(() => expect(within(panel()).getByText(L.generateMatchedUnknown)).toBeTruthy());
-    expect(primary()).toBe('—');
-    expect(newCount()).toBe('—');
-    expect(within(panel()).queryByText(L.adjustmentsMatchedPending)).toBeNull();
+  it('r287: a rehearsal that FAILS says so and shows no figure; Try again asks again', async () => {
+    server.preview.mockRejectedValueOnce(new Error('invalid input syntax for type uuid'));
+    const { user } = await openWho();
+    expect(within(card()).getByText(L.generateMatchedUnknown)).toBeTruthy();
+    expect(within(card()).queryByText(L.adjustmentsMatchedPending), 'a failure is not still working it out').toBeNull();
+    expect(employeeCount()).toEqual({ matched: '—', granted: '—', already: '—', review: '—' });
+    expect(within(matchedList()).queryAllByRole('listitem')).toHaveLength(0);
+
+    await user.click(within(card()).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(employeeCount().matched).toBe('10'));
   });
+});
 
-  it('filters in use counts FILTERS, not values, and the summary lists each with its values', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await waitFor(() => expect(within(panel()).getByTestId('generate-live-filters').textContent).toBe('No filters in use'));
-    expect(summaryLines()).toEqual([]);
+describe('ae9af453 · matched employees', () => {
+  it('lists exactly the employees the rehearsal found, with Employee ID and position, 25 at a time, and finds the last one', async () => {
+    server.answerWith(answerOf(Array.from({ length: 60 }, (_, i) => person(i + 1, 'granted', { name: `Fictional ${String(i + 1).padStart(2, '0')}` }))));
+    const { user } = await openWho();
+    const list = within(matchedList());
+    const names = () => list.queryAllByRole('listitem').map((li) => li.textContent);
+    expect(list.getByRole('heading', { name: 'Matched employees (60)' })).toBeTruthy();
+    expect(names()).toHaveLength(25);
+    expect(names()[0]).toBe('Fictional 01EMP-9001 · Technician');
+    expect(list.getByText('1 to 25 of 60')).toBeTruthy();
+    // The filters decide the list, so nobody can be removed from it here.
+    expect(list.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(list.getAllByRole('button').map((b) => b.textContent)).toEqual(['Previous', 'Next']);
 
-    await pickDepartment(user, 'Finance');
-    await pickDepartment(user, 'Warehouse');
-    fireEvent.change(container.querySelector('input[name="hiredFrom"]')!, { target: { value: '2020-01-01' } });
-    await waitFor(() => expect(lastPayload()?.criteria).toEqual({ departmentIds: ['d1', 'd2'], hiredFrom: '2020-01-01' }));
-    // Two departments ticked are ONE filter (D2).
-    await waitFor(() => expect(within(panel()).getByTestId('generate-live-filters').textContent).toBe('2 filters in use'));
-    expect(summaryLines()).toEqual(['Department: Finance, Warehouse', 'Hired on or after: 01-Jan-2020']);
+    await user.click(list.getByRole('button', { name: 'Next' }));
+    await user.click(list.getByRole('button', { name: 'Next' }));
+    expect(list.getByText('51 to 60 of 60')).toBeTruthy();
+    expect(names()).toHaveLength(10);
+
+    await user.type(list.getByRole('searchbox', { name: G.search }), 'emp9037');
+    expect(names()).toEqual(['Fictional 37EMP-9037 · Technician']);
+    await user.type(list.getByRole('searchbox', { name: G.search }), 'x');
+    expect(names()).toEqual(['No employee matches “emp9037x”.']);
   });
 });
 
 describe('30c294cc · the sequence guard', () => {
-  it('a late OLDER answer does not overwrite a newer one; summary and numbers stay from the newer request', async () => {
-    const waiting: { p: Payload; resolve: (r: LeaveGenerationResult) => void }[] = [];
-    preview.mockImplementation(
-      (p: Payload) =>
-        new Promise<LeaveGenerationResult>((resolve) => {
-          payloads.push(p);
-          waiting.push({ p, resolve });
-        }),
-    );
-    try {
-      const user = userEvent.setup();
-      const { container } = mount();
-      await waitFor(() => expect(waiting).toHaveLength(1)); // the mount request: no filters
+  it('a late OLDER answer does not overwrite a newer one', async () => {
+    const waiting: { question: GenerationQuestion; resolve: (r: LeaveGenerationResult) => void }[] = [];
+    server.answerWith((question) => new Promise<LeaveGenerationResult>((resolve) => { waiting.push({ question, resolve }); }));
+    const { user } = mountGenerate(server);
+    await openStep(user, 'employees');
+    await waitFor(() => expect(waiting).toHaveLength(1)); // no filter
+    await choose(user, 'Department', 'Finance');
+    await waitFor(() => expect(waiting).toHaveLength(2));
+    expect(waiting[1].question.criteria).toEqual({ departmentIds: ['d1'] });
 
-      await pickDepartment(user, 'Finance');
-      await waitFor(() => expect(waiting).toHaveLength(2)); // the newer request: Department = Finance
-      expect(waiting[1].p.criteria).toEqual({ departmentIds: ['d1'] });
+    // The NEWER answer arrives first, then the OLDER, slower one, which must be dropped whole.
+    waiting[1].resolve(answerOf([person(1, 'granted'), person(2, 'granted')]));
+    await settled();
+    waiting[0].resolve(answerOf([1, 2, 3, 4, 5].map((n) => person(n, 'granted'))));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(employeeCount()).toEqual({ matched: '2', granted: '2', already: '0', review: '0' });
 
-      // The NEWER answer arrives first, then the OLDER, slower one. The older one must be dropped whole:
-      // without the guard it is applied last and the panel would read 5 beside "Department: Finance".
-      waiting[1].resolve(answerOf([person(1, 'granted'), person(2, 'granted')]));
-      await new Promise((r) => setTimeout(r, 50));
-      waiting[0].resolve(answerOf([person(1, 'granted'), person(2, 'granted'), person(3, 'granted'), person(4, 'granted'), person(5, 'granted')]));
-      await waitFor(() => expect(within(panel()).queryByText(L.adjustmentsMatchedPending)).toBeNull());
-      await new Promise((r) => setTimeout(r, 50));
-      expect(primary()).toBe('2');
-      expect(newCount()).toBe('2');
-      expect(summaryLines()).toEqual(['Department: Finance']);
-
-      // Step ③ shows the same request: its summary names Finance and its tile counts 2.
-      await user.click(screen.getByRole('button', { name: L.generateStepValidate }));
-      const tiles = container.querySelector('form > section:nth-of-type(3) [data-testid="generate-validation-tiles"]')!;
-      expect(tiles.querySelector(':scope > div dd')?.textContent).toBe('2');
-      expect(container.querySelector('form > section:nth-of-type(3)')!.textContent).toContain('Department: Finance');
-    } finally {
-      preview.mockReset();
-      preview.mockImplementation(async (p: Payload) => {
-        payloads.push(p);
-        return answer;
-      });
-    }
+    await openStep(user, 'validate');
+    expect(figures(screen.getByTestId('generate-cards')).all).toBe('2');
+    expect(section('validate').textContent).toContain('Department: Finance');
   });
 });
 
-describe('30c294cc · Clear all filters and the section headings', () => {
-  it('section headings count fields with a value, including one inside a closed section', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await waitFor(() => expect(preview).toHaveBeenCalled());
-    expect(inUse('company')).toBe('none in use');
-    expect(inUse('service')).toBe('none in use');
-    // The service section starts CLOSED (only the first section opens).
-    expect((container.querySelectorAll('details')[1] as HTMLDetailsElement).open).toBe(false);
+describe('ae9af453 · "this run covers EVERY employee" follows the filters the form holds', () => {
+  it('is there with no filter, goes with the first one, and is back when the last one is removed by its tag', async () => {
+    const { user } = await openWho();
+    expect(everyoneWarning()).toBe(true);
+    expect(screen.getByTestId('criteria-everyone').textContent).toBe(L.generateEveryoneWarning);
 
-    await pickDepartment(user, 'Finance');
-    await pickDepartment(user, 'Warehouse');
-    await waitFor(() => expect(inUse('company')).toBe('1 in use'));
-    fireEvent.change(container.querySelector('input[name="hiredFrom"]')!, { target: { value: '2020-01-01' } });
-    fireEvent.change(container.querySelector('input[name="minYearsOfService"]')!, { target: { value: '3' } });
-    await waitFor(() => expect(inUse('service')).toBe('2 in use'));
-    expect(inUse('company')).toBe('1 in use');
+    await choose(user, 'Department', 'Finance', 'Warehouse');
+    expect(everyoneWarning()).toBe(false);
+    expect(tags()).toEqual(['Department: Finance', 'Department: Warehouse']);
+
+    await user.click(screen.getByRole('button', { name: 'Remove Department: Finance' }));
+    expect(everyoneWarning()).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Remove Department: Warehouse' }));
+    expect(everyoneWarning(), 'this is the case the old screen got wrong').toBe(true);
+    expect(hidden('departmentIds')).toEqual([]);
+    await settled();
+    expect(server.last().criteria).toEqual({});
   });
 
-  it('empties every criteria field, keeps year and leave types, and triggers exactly one preview', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
+  it('typing in the search box of a filter, or in Find a filter, is not a filter', async () => {
+    const { user } = await openWho();
+    const before = server.preview.mock.calls.length;
+    await user.click(screen.getByRole('button', { name: 'Department' }));
+    await user.type(screen.getByRole('searchbox', { name: FILTER.search }), 'fin');
+    expect(everyoneWarning()).toBe(true);
+    await user.keyboard('{Escape}');
+    await user.type(screen.getByRole('searchbox', { name: FILTER.find }), 'hired');
+    expect(everyoneWarning()).toBe(true);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(server.preview.mock.calls.length, 'and asks no rehearsal').toBe(before);
+  });
+
+  it('a date typed and removed again brings it back', async () => {
+    await openWho();
+    fireEvent.change(box('hiredFrom'), { target: { value: '2020-01-01' } });
+    expect(everyoneWarning()).toBe(false);
+    expect(tags()).toEqual(['Hired on or after: 01 Jan 2020']);
+    fireEvent.change(box('hiredFrom'), { target: { value: '' } });
+    expect(everyoneWarning()).toBe(true);
+  });
+
+  it('the filters survive a change to Pick individually and back, with the warning still right', async () => {
+    const { user } = await openWho();
+    await choose(user, 'Department', 'Finance');
+    fireEvent.change(box('minYearsOfService'), { target: { value: '3' } });
+    await settled();
+    await pickMethod(user, 'individual');
+    expect(screen.queryByRole('button', { name: 'Department' }), 'the filters are put away').toBeNull();
+    await settled();
+    expect(server.last()).toMatchObject({ targetMode: 'individual', criteria: {}, employmentIds: [] });
+
+    await pickMethod(user, 'criteria');
+    expect(tags()).toEqual(['Department: Finance', 'Years of service, at least: 3']);
+    expect(hidden('departmentIds')).toEqual(['d1']);
+    expect(box('minYearsOfService').value).toBe('3');
+    expect(everyoneWarning()).toBe(false);
+    await settled();
+    expect(server.last()).toMatchObject({ targetMode: 'criteria', criteria: { departmentIds: ['d1'], minYearsOfService: '3' }, employmentIds: [] });
+  });
+});
+
+describe('30c294cc · Clear All Filters and the group headings', () => {
+  it('a group heading counts what is chosen in it, whether or not the group is open', async () => {
+    const { user } = await openWho();
+    expect(groupCount('company')).toBe(FILTER.noneChosen);
+    expect(groupCount('service')).toBe(FILTER.noneChosen);
+    // The service group starts CLOSED (only the first one opens).
+    expect(screen.getByRole('button', { name: /Service Information/ }).getAttribute('aria-expanded')).toBe('false');
+    await choose(user, 'Department', 'Finance', 'Warehouse');
+    expect(groupCount('company')).toBe('1 chosen');
+    fireEvent.change(box('hiredFrom'), { target: { value: '2020-01-01' } });
+    fireEvent.change(box('minYearsOfService'), { target: { value: '3' } });
+    expect(groupCount('service')).toBe('2 chosen');
+  });
+
+  it('empties every filter, keeps the year and the leave types, and asks exactly one rehearsal', async () => {
+    const { user } = mountGenerate(server);
     await user.selectOptions(screen.getByRole('combobox'), '2025');
-    await pickLeaveType(user, 'Annual Leave');
-    await pickDepartment(user, 'Finance');
-    fireEvent.change(container.querySelector('input[name="hiredFrom"]')!, { target: { value: '2020-01-01' } });
-    fireEvent.change(container.querySelector('input[name="minYearsOfService"]')!, { target: { value: '3' } });
-    await waitFor(() =>
-      expect(lastPayload()?.criteria).toEqual({ departmentIds: ['d1'], hiredFrom: '2020-01-01', minYearsOfService: '3' }),
-    );
-    await new Promise((r) => setTimeout(r, 400));
-    const before = preview.mock.calls.length;
+    await choose(user, G.types.label, 'Annual Leave');
+    await openStep(user, 'employees');
+    await choose(user, 'Department', 'Finance');
+    fireEvent.change(box('hiredFrom'), { target: { value: '2020-01-01' } });
+    fireEvent.change(box('minYearsOfService'), { target: { value: '3' } });
+    await settled();
+    expect(server.last().criteria).toEqual({ departmentIds: ['d1'], hiredFrom: '2020-01-01', minYearsOfService: '3' });
+    const before = server.preview.mock.calls.length;
 
     await user.click(screen.getByRole('button', { name: L.generateClearAllFilters }));
-    await waitFor(() => expect(preview.mock.calls.length).toBe(before + 1));
-    expect(lastPayload()).toMatchObject({ year: 2025, leaveTypeIds: ['lt-annual'], targetMode: 'criteria', criteria: {} });
-    // Exactly one: nothing else fires once the debounce has settled.
+    await settled();
+    expect(server.last()).toEqual({ year: 2025, leaveTypeIds: ['lt-annual'], targetMode: 'criteria', criteria: {}, employmentIds: [] });
     await new Promise((r) => setTimeout(r, 400));
-    expect(preview.mock.calls.length).toBe(before + 1);
+    expect(server.preview.mock.calls.length).toBe(before + 1);
 
-    expect(container.querySelectorAll('input[type="hidden"][name="departmentIds"]')).toHaveLength(0);
-    expect((container.querySelector('input[name="hiredFrom"]') as HTMLInputElement).value).toBe('');
-    expect((container.querySelector('input[name="minYearsOfService"]') as HTMLInputElement).value).toBe('');
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('2025');
-    expect([...container.querySelectorAll('input[type="hidden"][name="leaveTypeIds"]')].map((el) => (el as HTMLInputElement).value)).toEqual([
-      'lt-annual',
-    ]);
-    await waitFor(() => expect(inUse('company')).toBe('none in use'));
-    expect(inUse('service')).toBe('none in use');
-    expect(screen.getByText(L.generateEveryoneWarning)).toBeTruthy();
-  });
+    expect(tags()).toEqual([]);
+    expect(everyoneWarning()).toBe(true);
+    expect(box('hiredFrom').value).toBe('');
+    expect(box('minYearsOfService').value).toBe('');
+    expect(hidden('leaveTypeIds')).toEqual(['lt-annual']);
 
-  it('the posted form after Clear all filters is exactly the hand-written field list', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await pickLeaveType(user, 'Sick Leave');
-    await pickDepartment(user, 'Finance');
-    fireEvent.change(container.querySelector('input[name="hiredFrom"]')!, { target: { value: '2020-01-01' } });
-    await user.click(screen.getByRole('button', { name: L.generateClearAllFilters }));
-    await waitFor(() => expect(lastPayload()?.criteria).toEqual({}));
-
-    await user.click(screen.getByRole('button', { name: L.generateStepProcess }));
-    const generate = await screen.findByRole('button', { name: L.generateButton });
-    fireEvent.submit(generate.closest('form')!);
-    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    const data = action.mock.calls[0][0];
-    expect([...data.entries()].map(([k, v]) => [k, String(v)])).toEqual([
-      ['year', '2026'],
-      ['leaveTypeIds', 'lt-sick'],
+    await openStep(user, 'process');
+    await user.click(generateButton()!);
+    await waitFor(() => expect(server.action).toHaveBeenCalledTimes(1));
+    expect(posted(server.action.mock.calls[0][0])).toEqual([
+      ['year', '2025'],
+      ['leaveTypeIds', 'lt-annual'],
       ['targetMode', 'criteria'],
       ['targetModeRadio', 'on'],
       ['hiredFrom', ''],
@@ -344,29 +250,27 @@ describe('30c294cc · Clear all filters and the section headings', () => {
   });
 });
 
-describe('30c294cc · Pick individually', () => {
-  it('the panel shows how many are picked; Select all shown, Clear and the paste box are unchanged', async () => {
-    const user = userEvent.setup();
-    const { container } = mount();
-    await user.click(screen.getByRole('button', { name: L.generateStepWho }));
-    await user.click(screen.getByRole('radio', { name: L.adjustmentsByIndividual }));
-    expect(within(panel()).getByText(L.generateLivePicked)).toBeTruthy();
-    expect(primary()).toBe('0');
-    // No filters in Pick individually, so no filter summary either.
-    expect(within(panel()).queryByTestId('generate-live-filters')).toBeNull();
+describe('ae9af453 · Pick individually', () => {
+  it('the card counts the employees chosen, picked and pasted, once the rehearsal of them has answered', async () => {
+    server.answerWith((question) => answerOf(question.employmentIds.map((id, i) => person(i, 'granted', { employmentId: id }))));
+    const { user } = await openWho();
+    await pickMethod(user, 'individual');
+    await settled();
+    expect(employeeCount().matched).toBe('0');
+    expect(card().textContent).toContain('employees selected');
+    expect(screen.queryByTestId('generate-matched'), 'the picker lists who is selected').toBeNull();
 
-    await user.click(screen.getByRole('checkbox', { name: 'Nadia Rahim · EMP-0011' }));
-    expect(primary()).toBe('1');
-    await user.type(container.querySelector('textarea[name="employmentIdsRaw"]')!, 'EMP-0008');
-    expect(primary()).toBe('2');
-    await waitFor(() => expect(lastPayload()?.employmentIds).toEqual(['emp-2', 'emp-1']));
+    await user.click(await screen.findByRole('checkbox', { name: /Nadia Rahim/ }));
+    await user.type(pasteBox(), 'EMP-0008');
+    await waitFor(() => expect(employeeCount().matched).toBe('2'), { timeout: 5000 });
+  });
 
-    await user.type(screen.getByPlaceholderText(L.generateEmployeeSearchPlaceholder), 'Lee');
-    await user.click(screen.getByRole('button', { name: L.generateSelectAllShown }));
-    expect(primary()).toBe('3');
-    await user.click(screen.getByRole('button', { name: L.generateClearPicked }));
-    // Clear empties the ticks only; the pasted employee is still picked, as before this change.
-    expect(primary()).toBe('1');
-    expect((container.querySelector('textarea[name="employmentIdsRaw"]') as HTMLTextAreaElement).value).toBe('EMP-0008');
+  it('the count of one method is never shown under the other', async () => {
+    const { user } = await openWho();
+    expect(employeeCount().matched).toBe('10');
+    const never = vi.fn(() => new Promise<LeaveGenerationResult>(() => {}));
+    server.answerWith(never);
+    await pickMethod(user, 'individual');
+    expect(employeeCount().matched, '10 matched the filters; nobody has been picked').toBe('—');
   });
 });

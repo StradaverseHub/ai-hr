@@ -4930,7 +4930,7 @@ export const attendanceAttentionReview = pgTable('attendance_attention_review', 
 }, t => [uniqueIndex('attendance_attention_review_observation').on(t.tenantId,t.attendanceId,t.reviewerUserId,t.fingerprint)]);
 
 /**
- * 9f7e15ef stage 2 (migration 10620): one Self Overtime application of up to 14 dates. Inserted together with its dates in one
+ * 9f7e15ef stage 2 (migration 10640): one Self Overtime application of up to 14 dates. Inserted together with its dates in one
  * transaction and never changed. Each date is its own `attendanceCorrection` row, with its own workflow and decision; this row
  * only says they were sent together. Read by whoever can see the employment. A screen for an approver outside the reporting
  * line must be built from the dates that approver can read, never from `fromDate`/`toDate` here.
@@ -5049,8 +5049,8 @@ export const attendanceCorrection = pgTable(
      *  application before 10460). Written at insert by core/attendance.ts fileAutoPreplannedOvertimeTx only, never from a
      *  request's input. No writer changes it later (0592's guard refuses it on participant routing). Screens read it as the plan's Source. */
     autoPreplannedShiftId: uuid('auto_preplanned_shift_id'),
-    /** 9f7e15ef stage 2 (10620): the application of several dates this date was sent in. NULL = an application of its own (every
-     *  row before 10620, and every row the phone, the assistant and the auto pre-planned job write). Written at insert by
+    /** 9f7e15ef stage 2 (10640): the application of several dates this date was sent in. NULL = an application of its own (every
+     *  row before 10640, and every row the phone, the assistant and the auto pre-planned job write). Written at insert by
      *  core/attendance.ts submitOvertimeDatesTx only; no form or API can post it. */
     overtimeApplicationId: uuid('overtime_application_id'),
   },
@@ -5118,7 +5118,7 @@ export const attendanceCorrectionAttachment = pgTable(
     sizeBytes: integer('size_bytes').notNull(),
     uploadedByUserId: uuid('uploaded_by_user_id'),
     createdAt: createdAt(),
-    /** 9f7e15ef stage 2 (10620): set on the one file of an application of several dates. The file hangs on the application's first
+    /** 9f7e15ef stage 2 (10640): set on the one file of an application of several dates. The file hangs on the application's first
      *  date and is opened from any of its dates by whoever can read one of them. */
     overtimeApplicationId: uuid('overtime_application_id'),
   },
@@ -10846,6 +10846,72 @@ export const employeeDraft = pgTable(
       // Raw column name in the predicate, matching every other partial index in this file: the builder
       // qualifies a `${t.col}` reference, which is not what a CREATE INDEX ... WHERE clause accepts.
       .where(sql`reserved_employee_code is not null`),
+  ],
+);
+
+/**
+ * hiring_default_template = the employee information HR prepares once for a kind of hire (board 85115f2d, migration 10630).
+ * company_id NULL = for all companies. `data` holds only what the template sets, in the draft's own shape, cleaned by
+ * lib/hiring-template-schema.ts on save and again on use: a value that belongs to one person is never kept.
+ * Its rows are read and written through core/hiring-templates.ts only. Row security: an administrator of the company; any
+ * administrator reads an all-companies template and only a group administrator writes one; never an agent.
+ */
+export const hiringDefaultTemplate = pgTable(
+  'hiring_default_template',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    companyId: uuid('company_id'),
+    name: text('name').notNull(),
+    data: jsonb('data').notNull().default({}),
+    active: boolean('active').notNull().default(true),
+    /** Goes up by one on every save; a save that names an older one is refused. */
+    version: integer('version').notNull().default(1),
+    createdByUserId: uuid('created_by_user_id'),
+    createdAt: createdAt(),
+    updatedByUserId: uuid('updated_by_user_id'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique('hiring_default_template_id_tenant_uq').on(t.id, t.tenantId),
+    // NULLS NOT DISTINCT in the database: two all-companies templates cannot share a name either.
+    uniqueIndex('hiring_default_template_name_uq').on(t.tenantId, t.companyId, sql`lower(${t.name})`),
+    foreignKey({ name: 'hiring_default_template_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
+    foreignKey({ name: 'hiring_default_template_created_by_fk', columns: [t.createdByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    foreignKey({ name: 'hiring_default_template_updated_by_fk', columns: [t.updatedByUserId, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    check('hiring_default_template_name_check', sql`char_length(${t.name}) between 1 and 120 and ${t.name} = btrim(${t.name})`),
+    check('hiring_default_template_data_check', sql`jsonb_typeof(${t.data}) = 'object' and octet_length(${t.data}::text) <= 65536`),
+    check('hiring_default_template_version_check', sql`${t.version} >= 1`),
+  ],
+);
+
+/**
+ * employee_draft_hiring_template = the Hiring Default Template a draft was filled in from (board 85115f2d, migration 10630).
+ * Written once, by Create; the application can neither change nor delete a row. It says where the values came from and never
+ * links the draft to the template: a later change to the template never reaches the draft. No row = no template. Kept apart
+ * from employee_draft, whose exact columns the assistant's discard custody (0859) checks.
+ */
+export const employeeDraftHiringTemplate = pgTable(
+  'employee_draft_hiring_template',
+  {
+    draftId: uuid('draft_id').primaryKey().references(() => employeeDraft.id, { onDelete: 'cascade' }),
+    tenantId: tenantId(),
+    /** Emptied when the template is deleted. */
+    hiringTemplateId: uuid('hiring_template_id'),
+    /** Its name on the day of Create, kept when the template is renamed or deleted. */
+    templateName: text('template_name').notNull(),
+    /** Field ids the template set but this company can no longer use. The form names each one while it is still empty. */
+    unfilled: text('unfilled').array().notNull().default(sql`'{}'::text[]`),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      // ON DELETE SET NULL (hiring_template_id) in the database: the tenant column stays (Drizzle cannot name the column).
+      name: 'employee_draft_hiring_template_template_fk',
+      columns: [t.hiringTemplateId, t.tenantId],
+      foreignColumns: [hiringDefaultTemplate.id, hiringDefaultTemplate.tenantId],
+    }).onDelete('set null'),
+    index('employee_draft_hiring_template_template_idx').on(t.hiringTemplateId, t.tenantId).where(sql`hiring_template_id is not null`),
   ],
 );
 

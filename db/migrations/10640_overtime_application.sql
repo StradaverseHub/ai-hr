@@ -1,4 +1,4 @@
--- 10620: one overtime application for several dates (board 9f7e15ef, stage 2).
+-- 10640: one overtime application for several dates (board 9f7e15ef, stage 2).
 --
 -- An employee may ask for overtime on up to 14 dates at once. Every date stays its own attendance_correction row with its own
 -- workflow, decision and history, exactly as a single date is today. This migration adds what holds those rows together:

@@ -204,6 +204,7 @@ describe('r287 §C · both callers go through the one rule', () => {
   const action = read('app/admin/actions.ts');
   const form = read('components/leave/generate-form.tsx');
   const panes = read('components/leave/generate-employee-panes.tsx');
+  const picker = read('components/employee-picker.tsx');
 
   it('the write path merges both fields through mergeEmploymentSelection', () => {
     expect(action).toContain("import { mergeEmploymentSelection } from '@/lib/employment-selection'");
@@ -215,31 +216,29 @@ describe('r287 §C · both callers go through the one rule', () => {
   });
 
   /**
-   * r289 REFLOWED THIS CALL and added a third argument — the population a pasted Employee ID resolves
-   * against. The assertion is therefore a whitespace-tolerant regex rather than a one-line substring, and
-   * it is STRICTER than what it replaces: it pins the two field reads AND that a population is passed. A
-   * preview that quietly went back to two arguments would stop resolving Employee IDs while
-   * `openLeaveYearAction` went on resolving them — the exact disagreement this section exists to prevent.
+   * ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: the page holds no list of employees, so what is pasted is read by the
+   * server (core/employee-selection.ts), through the same function against the same population. The rehearsal asks about the
+   * ids the picker holds: the ticked ones, then what the server read. That it is one list with the save's is proven by
+   * test/employee-pick.test.ts, and that the screen rehearses exactly it, by test/9e2b2778-two-pane.dom.test.tsx.
    */
-  it('the live preview merges the SAME two fields through the SAME function', () => {
-    expect(form).toMatch(/import \{ mergeEmploymentSelection, resolveEmploymentSelection \} from '@\/lib\/employment-selection'/);
-    expect(form).toMatch(
-      /mergeEmploymentSelection\(\s*fd\.getAll\('employmentIds'\)\.map\(String\),\s*String\(fd\.get\('employmentIdsRaw'\) \?\? ''\),\s*(?:await )?[\w.]+(?:\(\w*\))?,?\s*\)/,
-    );
+  it('the rehearsal asks about the shared picker’s one list, whose pasted half is read by the SAME function', () => {
+    expect(form).toContain('const pick = useEmployeePick(ask.pasted);');
+    expect(form).toContain("const usedIds = mode === 'individual' ? pick.ids : NOBODY;");
+    expect(form).not.toContain('employment-selection');
+    expect(read('core/employee-selection.ts')).toContain('resolveEmploymentSelection([], raw, known)');
   });
 
   it('the picker posts under the field the action reads', () => {
-    // The picker's form contract is `name` → one hidden input per selected id (the MultiSelectPopover
-    // contract, kept by 9e2b2778 revision 2's tick-box list in components/leave/generate-employee-panes.tsx).
-    // A rename here is silent: the control still looks right and the run simply covers nobody.
-    expect(panes).toContain('<input key={id} type="hidden" name="employmentIds" value={id} />');
-    expect(form).toContain('name="employmentIdsRaw"');
-    expect(form).toContain('<EmployeeChecklist employees={employees} picked={picked} onChange={applyPicked} />');
+    // The picker's form contract is `name` → one hidden input per selected id. A rename here is silent: the control still
+    // looks right and the run simply covers nobody.
+    expect(picker).toContain('name="employmentIds"');
+    expect(picker).toContain('name="employmentIdsRaw"');
+    expect(form).toContain("<EmployeePicker pick={pick} search={ask.search} active={mode === 'individual'} />");
   });
 
   it('no second multi-select was written, and the search rule is the house one', () => {
     // 9e2b2778 revision 2 (owner-approved plan): Pick individually is a searchable tick-box list with the chosen
-    // employees on the right, replacing the popover and its chip row on THIS screen only.
+    // employees on the right, replacing the popover and its chip row. Since ae9af453 it is the shared picker.
     for (const src of [form, panes]) expect(src).not.toMatch(/function\s+\w*MultiSelect\w*\s*\(/);
     // The search rule is the house one, not a second substring filter written in the panes.
     expect(panes).toContain("import { matchesEmployeeSearch } from '@/lib/employee-search'");
@@ -247,19 +246,16 @@ describe('r287 §C · both callers go through the one rule', () => {
   });
 
   /**
-   * The SERVER PAGE half. Same reason as above and no more of an excuse: rendering an async server
-   * component needs a request, a session and a database, and the thing at risk is one wiring line. It was
-   * verified for real once — a dev-server render of `/admin/leave-config/generate` returned 200 with the
-   * eight seeded employments present in the RSC payload as `{id, name, employeeCode}` and zero
-   * MISSING_MESSAGE / IntlError — and this keeps that wiring from being deleted afterwards.
+   * The SERVER PAGE half. Same reason as above: the thing at risk is one wiring line. ae9af453 — UPDATED ON PURPOSE: the page
+   * reads no employee at all, and hands over the two server actions that search them and read a pasted list. What each may
+   * answer to whom is in test/employee-pick.test.ts.
    */
-  it('the server page reads the employment list and hands it over as PLAIN DATA', () => {
+  it('the server page reads no list of employees, and hands over the two actions that search them', () => {
     const page = read('app/admin/leave-config/generate/page.tsx');
-    expect(page).toContain('listEmployees');
-    expect(page).toContain('employees={employments.map(');
-    // No function may cross this boundary (test/server-client-boundary.test.ts pins the class); the three
-    // fields are exactly the serialisable row the client composes its strings from.
-    expect(page).toContain('employeeCode: e.employeeCode');
+    expect(page).toContain("import { readPastedEmployeesAction, searchEmployeePicksAction } from '../employee-picker-actions';");
+    expect(page).toContain('searchEmployees={searchEmployeePicksAction}');
+    expect(page).toContain('readPasted={readPastedEmployeesAction}');
+    expect(page).not.toMatch(/listEmployees|listEmployeePickOptions/);
     expect(page.includes("'use client'"), 'the page must stay a server component').toBe(false);
   });
 });

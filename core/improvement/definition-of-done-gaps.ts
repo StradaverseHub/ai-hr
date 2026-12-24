@@ -69,6 +69,10 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // own. It ships with its guide link (admin-leave-attendance); the groups themselves stay answered through the list page above
  // it (shared_leave_groups), and a semantic read of the form would be a new AI guidance purpose.
  'page:/admin/leave-config/shared-groups/new',
+ // 85115f2d (owner's standing "List like siblings", applied 23 Dec 2026): the page that creates a Hiring Default Template ships
+ // with its guide link (admin-people-org), like Hiring Defaults above it; a semantic read of a template would be a new AI
+ // guidance purpose, and a template may hold a salary, so it waits here with the other /new pages.
+ 'page:/admin/settings/hiring-defaults/templates/new',
  // 6bffcfc9 (owner exception, 1 Dec 2026, "List like siblings"): the Borang A and BBCD Detail Listings ship with their guide
  // links; their semantic reads would be a new AI guidance purpose, so they wait beside the Borang A and BBCD previews.
  'page:/payroll/borang-a/listing','page:/payroll/borang-bbcd/listing',
@@ -102,6 +106,10 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // new approval workflow template page ships with its guide link (admin-leave-attendance), beside its parent above and the
  // sibling /new pages; its semantic read would be a new AI guidance purpose, outside this change.
  'page:/admin/leave-config/approval-chains/new',
+ // 864b2f2d (owner's standing "List like siblings", applied 23 Dec 2026): Add Adjustment and View History became pages of
+ // their own under Leave Adjustments, listed above. Both ship with their guide links (admin-leave-attendance); a semantic
+ // read of either would be a new AI guidance purpose.
+ 'page:/admin/leave-config/adjustments/history','page:/admin/leave-config/adjustments/new',
  // 50d9b809 (Shared Leave Groups card): the admin leave guide now links Leave Settings, so its guide gap closed and the
  // hub moved here from 'semantic,guide,corpus'. The new Shared Leave Groups page ships with no gap: its guide link, its
  // semantic entry (core/semantic-model/entities-leave-settings.ts) and its corpus turn (test/explainer-corpus.ts).

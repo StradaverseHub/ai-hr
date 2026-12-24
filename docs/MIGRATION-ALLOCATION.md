@@ -1,12 +1,12 @@
-# Self Overtime: several dates in one application (board 9f7e15ef, stage 2), 23 December 2026
+# Self Overtime: several dates in one application (board 9f7e15ef, stage 2), 24 December 2026
 
-Reserve `10620_overtime_application`, journal index `14020`, timestamp `1795495010620`, SQL SHA-256
-`c465b723ef749f6624297025772c494372be19526e20ff6c8ee128fa64034ac8`. PROVISIONAL: the number was given by the release
-coordinator. This branch's journal ended at `10590_replacement_credit_fixed_expiry` (index `13990`). The gap is deliberate:
-10610 (index `14010`) is reserved for `10610_replacement_credit_conversion` on another branch that is not merged yet. 10610 MUST
-BE INSTALLED FIRST if it ships at all, since a lower number arriving after a higher one is applied would be silently skipped;
-otherwise it must be renumbered. Neither migration needs the other. Admission must recheck both installations' watermarks, ordered
-applied hashes and every competing reservation. Applies as the restricted owner.
+Reserve `10640_overtime_application`, journal index `14040`, timestamp `1795495010640`, SQL SHA-256
+`ccfece6e6c10e2591958a3093ac027e128e27a6b89718d797fc2c89da82c4d5c`. PROVISIONAL: the number was given by the release
+coordinator. It was 10620 (index `14020`), withdrawn when 10630 was put in batch 33 ahead of it (see the next section); only the
+number in the file's comment changed. Built on batch 33, whose journal ends at `10630_hiring_default_template` (index `14030`).
+It needs neither 10630 nor the Replacement Credit conversion of board cc6006e7 (PR 691), which is not in this branch and takes a
+later number. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+Applies as the restricted owner.
 
 New table `overtime_application` (one row per application, SELECT and INSERT only, row security enabled) and a nullable
 `overtime_application_id` on `attendance_correction` and `attendance_correction_attachment`, NULL on every existing row and never
@@ -15,6 +15,34 @@ filled in, each with a composite foreign key that carries the tenant and the emp
 read-only function, `app.overtime_closed_pay_months(uuid, date, date)`. No existing policy, trigger, grant, function, index or
 row is changed. The previous web version ignores all of it. Decisions and rollback:
 docs/adr/2026-12-23-overtime-application-several-dates.md. Source reservation only; it carries no deployment authority.
+
+# 10610 and 10620 released for renumbering, 24 December 2026
+
+10630_hiring_default_template ships in batch 33 WITHOUT 10610 (board cc6006e7 stage 2, PR 691) and 10620 (board 9f7e15ef stage 2,
+PR 694): the owner took PRs 691, 694, 696 and 697 out of the batch ("Take them out"), because a production package is captured from
+the build running on staging and 10610 waits for an employment-law review before production. Once 10630 is applied, a lower number
+would be silently skipped, so 10610 and 10620 are withdrawn: both changes MUST take new numbers above 10630 before they ship. Never
+install a migration numbered 10600, 10610 or 10620 after 10630. This record carries no deployment authority.
+
+# Hiring Default Templates (board 85115f2d), 23 December 2026
+
+Reserve `10630_hiring_default_template`, journal index `14030`, timestamp `1795495010630`, SQL SHA-256
+`d6481323d4b36f066a70960c27989eed2efe1e08f17f0700a47a31cb6dc84475`. PROVISIONAL: allocated by the release
+coordinator on 23 December 2026. Built on batch 32, whose journal ends at `10590_replacement_credit_fixed_expiry` (index
+`13990`). 10600 and 10610 ARE RESERVED ELSEWHERE for work that is not in this branch: 10630 must never be installed before them
+if they ship, because a lower number arriving after a higher one is applied would be silently skipped. It needs none of them.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+A new table, `hiring_default_template`: the employee information HR administrators prepare for a kind of hire, for one company
+or (`company_id` NULL) for all companies. ENABLE and FORCE row security, four rules, grants to `ai_hr_app` and none to PUBLIC, one
+unique index (a name once per company or among the all-companies templates, ignoring capital letters) and a validated
+company/tenant key. A second new table, `employee_draft_hiring_template`: one row for a draft that a template filled in, with the
+template (ON DELETE SET NULL on that column only), its name on that day and the fields it could not fill in. ENABLE and FORCE row
+security, a read and an insert rule, SELECT and INSERT to `ai_hr_app` and none to PUBLIC, one partial index; it goes with its
+draft. `employee_draft` itself gains nothing: 0859's discard custody compares its exact columns. The setting
+`people.hiring_templates_enabled` is a catalogue row written by `scripts/seed-catalogs.ts`, not by this migration. No backfill
+and no data script. This record carries no deployment authority.
 
 # Replacement Credit Configuration: a fixed calendar expiry date (board cc6006e7, plan revision 3, stage 3), 23 December 2026
 

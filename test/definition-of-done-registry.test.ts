@@ -105,7 +105,14 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Board cc6006e7 stage 3 closes one guide gap: admin-leave-attendance links page:/admin/leave-config/leave-credit/rules:
 // 379/368/236/4/362.
 // Combined in batch32 with cc6006e7 stage 3 (one more guide gap closed): 380/369/233/4/363.
-const CEILING={entries:380,semantic:369,guide:233,readiness:4,corpus:363} as const;
+// Board 864b2f2d (owner's standing "List like siblings", applied 23 Dec 2026): +2 entries, page:/admin/leave-config/adjustments/new
+// and page:/admin/leave-config/adjustments/history (semantic, corpus; their guide gaps are closed by admin-leave-attendance),
+// beside Leave Adjustments, whose form and older rows they carry: 382/371/233/4/365.
+// Board 85115f2d (owner's standing "List like siblings", applied 23 Dec 2026): +1 entry,
+// page:/admin/settings/hiring-defaults/templates/new (semantic, corpus; its guide gap is closed by admin-people-org):
+// 381/370/233/4/364.
+// Combined in batch 33 (24 Dec 2026): both boards' entries kept, +3 on batch 32: 383/372/233/4/366.
+const CEILING={entries:383,semantic:372,guide:233,readiness:4,corpus:366} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

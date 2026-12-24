@@ -199,7 +199,8 @@ describe('/admin/toil redirects to Leave Credit', () => {
 
 describe('Leave Adjustments points Replacement Leave at Leave Credit', () => {
   it('the picker leaves the replacement type out, and a note links to Leave Credit', () => {
-    const src = read('app/admin/leave-config/adjustments/page.tsx');
+    // 864b2f2d — the picker is on Add Adjustment, a page of its own; the note is drawn beside it by the form.
+    const src = read('app/admin/leave-config/adjustments/new/page.tsx');
     // 3fb1a611 fix pass (D3) — UPDATED, NOT LOOSENED: both halves now apply only while the tenant has Leave
     // Credit (the page's quiet read of `toil`); without it the picker and the page are main's. Rendered on
     // both arms in test/r299-leave-credit-deploy-day.test.ts.
@@ -219,8 +220,8 @@ describe('My Leave — the Leave Credit request and the Apply form', () => {
     // request". The icon stays; the value lost its "+" in all six locales (pinned there by
     // test/r389-leave-credit-history.test.ts). The NAME this case is about — "Leave Credit request" — is
     // unchanged.
-    // c507f512 — the button is on Replacement Credit Request and reads "Credit Request"; the form's title is unchanged.
-    expect(en.replacementRequest.trigger).toBe('Credit Request');
+    // c507f512 — the button is on Replacement Credit Request and reads "Apply Credit" (2af612d5); the form's title is unchanged.
+    expect(en.replacementRequest.trigger).toBe('Apply Credit');
     expect(en.replacementRequest.title).toBe('Replacement Credit request');
     const dialog = read('components/leave/replacement-leave-request-dialog.tsx');
     const table = read('components/leave/leave-credit-request-table.tsx');

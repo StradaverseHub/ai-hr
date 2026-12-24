@@ -114,7 +114,7 @@ async function renderPersonnelPage(sp: PersonnelSearchParams) {
     query, page: pq, isAdmin: (access.s.roles ?? []).some((r) => r === 'hr_admin' || r === 'super_admin'),
     overviewInput: (scopeIds) => ({ companyIds: scopeIds, ...query.filters, limit: pq.limit, offset: pq.offset }),
   }) });
-  const { session, scopeIds, maintainIds, canCreate, overview, privateCriteria, companies, departments, idConfigs, photoIds, rehiredAs } = data;
+  const { session, scopeIds, maintainIds, canCreate, overview, privateCriteria, companies, departments, idConfigs, hiringTemplates, photoIds, rehiredAs } = data;
   const isAdmin = (session.roles ?? []).some((r) => r === 'hr_admin' || r === 'super_admin');
   const { rows: drafts, count: draftCardCount } = data.drafts;
   const savedColumns = data.savedColumns;
@@ -322,6 +322,7 @@ async function renderPersonnelPage(sp: PersonnelSearchParams) {
                 triggerLabel={t('createNewEmployee')}
                 companies={companies.filter(c=>maintainIds.has(c.id)).map((c) => ({ id: c.id, label: c.name }))}
                 employeeIdRules={employeeIdRules}
+                templates={hiringTemplates && { today, rows: hiringTemplates }}
               />
             )}
             <ResponsiveActions>

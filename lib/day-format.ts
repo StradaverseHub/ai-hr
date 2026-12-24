@@ -104,6 +104,16 @@ export function formatDays(value: unknown, opts: FormatDaysOptions = {}): string
 }
 
 /**
+ * A day figure that adds or takes away, with its sign: 1 → "+1.00", -0.5 → "−0.50" (the true minus sign, U+2212), 0 → "0.00".
+ * For the screen only. A file that other tools read gets the plain signed number, which is {@link formatDays}.
+ */
+export function formatSignedDays(value: unknown, opts: FormatDaysOptions = {}): string {
+  const n = finiteDays(value);
+  if (n == null || n === 0) return formatDays(value, opts);
+  return `${n > 0 ? '+' : '−'}${formatDays(Math.abs(n), opts)}`;
+}
+
+/**
  * Render a day figure as the VALUE OF AN INPUT: same digits as {@link formatDays}, but "no figure" is the
  * empty string rather than an em dash.
  *

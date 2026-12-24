@@ -82,6 +82,9 @@ const BOUNDARIES = [
   // ALWAYS_ALLOWED alone would have silenced the failure and left this module unguarded, which is the
   // drift D9 exists to stop. It is re-exported from packs/leave/service like every other pack module.
   'core/leave-adjustment',
+  // 864b2f2d — the reads beside it (the list, one adjustment's details, the review). BOTH lists, no allowlist entry, for the
+  // same reason; outside callers reach them through packs/leave/service.
+  'core/leave-adjustment-reads',
   'core/toil',
   // 296fc027 — the replacement-leave eligibility resolver. In BOTH lists for the reason the notes above
   // give: as a BOUNDARY it is guarded like its siblings, so a future file importing it directly is caught;
@@ -184,6 +187,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-bf-import.ts', // db55d08a (r369) — see the BOUNDARIES note above
   'core/leave-override.ts', // 56910869 — see the BOUNDARIES note above
   'core/leave-adjustment.ts', // 491c499f — see the BOUNDARIES note above
+  'core/leave-adjustment-reads.ts', // 864b2f2d — see the BOUNDARIES note above
   'core/toil.ts',
   'core/replacement-eligibility.ts', // 296fc027 — see the BOUNDARIES note above
   'core/employee-selection.ts', // cc6006e7 — see the BOUNDARIES note above

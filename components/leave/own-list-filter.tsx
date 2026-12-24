@@ -16,8 +16,8 @@ import { DateField } from '@/components/ui/date-field';
 
 export type OwnListFilterField =
   | { kind: 'date'; name: string; label: string; value: string | null }
-  /** `''` is the choice the list opens on, so it never appears in the address. */
-  | { kind: 'select'; name: string; label: string; value: string; options: { value: string; label: string }[] };
+  /** `''` is the choice the list opens on, so it never appears in the address. `narrow` is for short choices. */
+  | { kind: 'select'; name: string; label: string; value: string; options: { value: string; label: string }[]; narrow?: boolean };
 
 /** What a filter form puts in the address: every field that has a value, in form order, and nothing that is empty. */
 export function filterFormQuery(entries: Iterable<[string, FormDataEntryValue]>): string {
@@ -63,7 +63,7 @@ export function OwnListFilter({
     >
       {hidden.map(([name, value], i) => <input key={`${name}-${i}`} type="hidden" name={name} value={value} />)}
       {fields.map((f) => (
-        <label key={f.name} className="block w-full sm:w-52">
+        <label key={f.name} className={`block w-full ${f.kind === 'select' && f.narrow ? 'sm:w-40' : 'sm:w-52'}`}>
           <span className="mb-1 block text-xs font-medium text-muted-foreground">{f.label}</span>
           {f.kind === 'date' ? (
             <DateField name={f.name} label={f.label} defaultValue={f.value} className={inputCls} />

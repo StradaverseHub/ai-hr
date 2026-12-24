@@ -441,7 +441,13 @@ describe('§3d group 4 — EPF Number + EPF Citizenship is one component, not tw
     expect(read(EPF_FIELDS)).toContain("personnelFormChoices('bank_statutory.epf_contribution.epfcitizenship').map");
     expect(personnelFormChoices('bank_statutory.epf_contribution.epfcitizenship').map(option => option.value)).toEqual([...schema.epfCitizenshipEnum.enumValues]);
     expect(read('db/schema.ts')).toContain("epfCitizenship: epfCitizenshipEnum('epf_citizenship').notNull().default('citizen')");
-    expect(read(EPF_FIELDS)).not.toContain('<option value="">');
+    // 85115f2d: a Hiring Default Template may leave the citizenship open ("Not set"). That is the only blank choice, and it
+    // is drawn on the template form alone; the wizard and the Personnel page still offer the three members and no more.
+    const epf = read(EPF_FIELDS);
+    expect(epf).toContain('const template = !!useTemplateForm();');
+    const blanks = epf.split('<option value="">').slice(0, -1);
+    expect(blanks).toHaveLength(1);
+    expect(blanks[0].endsWith('{template && ')).toBe(true);
   });
 
   it('the wizard s duplicate EPF labels are gone from all six catalogs', () => {

@@ -40,7 +40,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORD_LABEL_ID, leaveConfigScreenHref } from '../components/leave-config-map';
+import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORD_LABEL_ID, leaveConfigScreenHref } from '../components/leave-config-map';
 // 7f69bd71 — `LEAVE_CONFIG_RECORDS_HREF` is asserted by NAME in the adjustments page source below, not
 // imported: the case pins that the page resolves the address through the map's constant.
 import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
@@ -74,8 +74,10 @@ const SCREENS_BUILT = {
     route: '/admin/leave-config/generate',
     mapId: 'generateEntitlement',
   },
+  // 864b2f2d — the landing page is drawn by list-screen.tsx, which View History draws too; making an adjustment is a page of
+  // its own (`newAdjustment`), and the balance import is a sub-screen. The last two have no map mount: see `SUB_SCREENS`.
   adjustments: {
-    file: 'app/admin/leave-config/adjustments/page.tsx',
+    file: 'app/admin/leave-config/adjustments/list-screen.tsx',
     route: '/admin/leave-config/adjustments',
     mapId: 'adjustments',
   },
@@ -83,6 +85,11 @@ const SCREENS_BUILT = {
     file: 'app/admin/leave-config/import/page.tsx',
     route: '/admin/leave-config/import',
     mapId: 'importLeaveData',
+  },
+  newAdjustment: {
+    file: 'app/admin/leave-config/adjustments/new/page.tsx',
+    route: '/admin/leave-config/adjustments/new',
+    mapId: 'adjustments',
   },
   // 7f69bd71 — the two records are SUB-TABS of the Reset records sub-screen now, each a server component
   // mounted by ONE guarded page (`RECORDS_PAGE`). `file` is the component that carries the function
@@ -151,6 +158,8 @@ const src = Object.fromEntries(KEYS.map((k) => [k, read(SCREENS_BUILT[k].file)])
 /** 7f69bd71 — the sub-screen page that guards and mounts the two record components. */
 const RECORDS_PAGE = 'app/admin/leave-config/records/page.tsx';
 const RECORD_KEYS = ['recordsEntitlement', 'recordsBalances'] as const;
+/** 864b2f2d — pages opened by a button on Leave Adjustments: their own heading and a back link to it, no map mount. */
+const SUB_SCREENS: readonly string[] = ['import', 'newAdjustment'];
 const isRecord = (k: ScreenKey): k is (typeof RECORD_KEYS)[number] => (RECORD_KEYS as readonly string[]).includes(k);
 
 /**
@@ -267,7 +276,8 @@ describe('a6fe37fc R3 · the seven routes are registered, and the menu stays whe
     // function-access.test.ts finds a page by grepping for the guard call; a page that reaches the
     // registry without one fails the no-stale-routes direction instead.
     // 7f69bd71 — a record COMPONENT carries no guard: the sub-screen page that mounts it does, once.
-    expect(isRecord(k) ? read(RECORDS_PAGE) : src[k]).toContain('requireAdmin()');
+    const guarded = isRecord(k) ? RECORDS_PAGE : k === 'adjustments' ? 'app/admin/leave-config/adjustments/page.tsx' : SCREENS_BUILT[k].file;
+    expect(read(guarded)).toContain('requireAdmin()');
     if (isRecord(k)) expect(src[k]).not.toContain('requireAdmin()');
   });
 
@@ -280,12 +290,16 @@ describe('a6fe37fc R3 · the seven routes are registered, and the menu stays whe
     // 7f69bd71 — ONE destination is deliberately OFF the menu: the Reset records sub-screen, reached
     // from the foot of Adjust balances. A menu entry for it would put the records back where the
     // reporter said they did not belong; the link is what makes it reachable, so the link is asserted.
+    // 864b2f2d — and a second: the balance import, a button at the top of the same screen (the records link moved to its
+    // View History page, which the same file draws).
     const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items).map((i) => i.href);
-    expect(hrefs).not.toContain(OFF_MENU_SUB_SCREEN);
+    const offMenu = [OFF_MENU_SUB_SCREEN, LEAVE_BALANCE_IMPORT_HREF];
+    for (const href of offMenu) expect(hrefs).not.toContain(href);
     expect(src.adjustments).toContain('<Link href={LEAVE_CONFIG_RECORDS_HREF}');
+    expect(src.adjustments).toContain('<Link href={LEAVE_BALANCE_IMPORT_HREF}');
     for (const [name, { to, cutOver }] of Object.entries(CUTOVER)) {
       if (cutOver) {
-        if (to !== OFF_MENU_SUB_SCREEN) expect(hrefs, `${name} is cut over, so the menu must name ${to}`).toContain(to);
+        if (!offMenu.includes(to)) expect(hrefs, `${name} is cut over, so the menu must name ${to}`).toContain(to);
         expect(hrefs, `${name} is cut over, so ${OLD_ROUTE[name]} must be off the menu`).not.toContain(
           OLD_ROUTE[name],
         );
@@ -339,6 +353,11 @@ describe('a6fe37fc R3 · the seven routes are registered, and the menu stays whe
       expect(Object.values(LEAVE_CONFIG_RECORD_LABEL_ID)).toContain(SCREENS_BUILT[k].mapId);
       return;
     }
+    if (SUB_SCREENS.includes(k)) {
+      expect(src[k]).not.toContain('<LeaveConfigMap');
+      expect(src[k]).toContain(`back={{ href: ${k === 'import' ? "leaveConfigScreenHref('adjustments')" : 'ADJUSTMENTS_HREF'}, label: tNav('leaveAdjustments') }}`);
+      return;
+    }
     // a32e894e revision 4 — the leave type's own screen draws the map in its header, on this page's three tabs.
     if (k === 'leaveTypesScreen') {
       expect(src[k]).toContain('<LeaveTypeScreenHeader');
@@ -359,7 +378,7 @@ const MOUNTS: [string, ScreenKey, string][] = [
   // 9fc1a7ab — moved to Employee Assignment with its four GET parameters (the old address redirects there).
   ['F49 employee eligibility explain panel (r212)', 'employeeAssignment', '<EligibilityExplainPanel s={s} data={data}'],
   ['F41 the five-step generate wizard', 'generate', '<GenerateForm'],
-  ['F42 the four-step adjustment flow', 'adjustments', '<AdjustmentForm'],
+  ['F42 the four-step adjustment flow', 'newAdjustment', '<AdjustmentForm'],
   ['F44 the ledger importer', 'import', '<LeaveLedgerImport />'],
   // r281 (a73d1e14) — the half-day card is on the Special Setting row now; the mount follows the editor.
   ['F4/F26 the half-day company picker', 'specialSetting', '<HalfDayCompanyPicker'],
@@ -398,7 +417,7 @@ describe('a6fe37fc R3 · a flow that is not changing is MOUNTED, not re-implemen
   it('the shared criteria BUILDER is called, so Generate and Adjustments cannot offer different axes', () => {
     // 93249794 extracted `buildOrgCriteriaSections` precisely so two screens asking the identical
     // question could not drift. A page that built its own section list would be that drift.
-    for (const k of ['generate', 'adjustments'] as const) {
+    for (const k of ['generate', 'newAdjustment'] as const) {
       expect(src[k]).toContain('buildOrgCriteriaSections(');
       expect(src[k]).not.toContain('ORG_CRITERIA_FIELDS');
     }
@@ -455,30 +474,36 @@ describe('a6fe37fc R3 · a flow that is not changing is MOUNTED, not re-implemen
 
 describe('a6fe37fc R3 · nothing the six unchanged screens do was dropped in the move', () => {
   it('F43 the recent adjustment batches, and reversing one as a UNIT', () => {
-    expect(src.adjustments).toContain('reverseLeaveAdjustmentAction');
-    expect(src.adjustments).toContain('name="batchId"');
-    // TARGETED and WRITTEN shown separately: they differ whenever a frozen encashment snapshot was
-    // skipped, and a silent difference is what makes a bulk write untrustworthy.
-    expect(src.adjustments).toContain('written: batch.writtenCount');
-    expect(src.adjustments).toContain('targeted: batch.targetedCount');
+    // 864b2f2d — the rows and the panel are components/leave/adjustment-{list,details}.tsx; the screen hands them the action.
+    expect(src.adjustments).toContain('reverse={reverseLeaveAdjustmentAction}');
+    const row = read('components/leave/adjustment-list.tsx');
+    const details = read('components/leave/adjustment-details.tsx');
+    expect(row).toContain('name="batchId"');
+    // TARGETED and WRITTEN differ whenever a frozen encashment snapshot was skipped, and a silent difference is what makes a
+    // bulk write untrustworthy: the panel says how many were left unchanged and shows each of them.
+    expect(details).toContain("details?.skipped ? t('details.skippedNote', { count: details.skipped })");
+    expect(read('core/leave-adjustment-reads.ts')).toContain('b.targeted - b.written');
     // …and it still asks first: reversal writes compensating rows and a second attempt is refused.
-    expect(src.adjustments).toContain('<ConfirmSubmit');
+    expect(row).toContain('<ConfirmSubmit');
   });
 
   it('F50 the generation-run log and its per-run CSV — the row IA §3.2 never had', () => {
     // 93249794's request: "Allow HR to download the processing log". F41 named only the wizard, so a
     // table-keyed guard could not have seen this whole Card go. Now it can.
-    expect(src.generate).toContain('listLeaveGenerationRuns(');
-    expect(src.generate).toContain("t('generateRunsTitle')");
-    // The five stored counts, not recomputed: recomputing would answer a question about last March with
+    // ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: every run, ten at a time, in a table of its own component.
+    expect(src.generate).toContain('listLeaveGenerationRunsPage(s, at)');
+    expect(src.generate).toContain('<GenerateRecords');
+    const records = read('components/leave/generate-records.tsx');
+    expect(records).toContain("t('generateRunsTitle')");
+    // The six stored counts, not recomputed: recomputing would answer a question about last March with
     // this morning's configuration.
-    for (const field of ['employeesSelected', 'employeesPassed', 'employeesFailed', 'granted', 'forfeits']) {
-      expect(src.generate).toContain(`run.${field}`);
+    for (const field of ['employeesSelected', 'employeesPassed', 'employeesFailed', 'employeesNotIncluded', 'granted', 'forfeits']) {
+      expect(records).toContain(`{run.${field}}`);
     }
     // A plain link, not a POST a refresh can repeat — and still pointed at the OLD /export handler,
     // which moves with the screen in Round 5 (IA §3.2). Pointing at one that does not exist yet would
     // ship a download button that 404s.
-    expect(src.generate).toContain('href={`/admin/leave/generate/export?run=${run.id}`}');
+    expect(records).toContain('href={`/admin/leave/generate/export?run=${run.id}`}');
   });
 
   it('F49 the eligibility explain panel keeps its four addressable GET parameters', () => {
@@ -802,7 +827,7 @@ describe('a6fe37fc R3 · every cross-screen link in the preview module points wh
     // record · Import), so a back-link would be a second navigation direction beside the tab row — the
     // exact two-answers defect this describe exists to stop. Inverted rather than deleted: each page
     // must read its header through the row helper and carry no back-link, literal or resolved.
-    for (const k of ['entitlementTables', 'import'] as const) {
+    for (const k of ['entitlementTables'] as const) {
       expect(src[k], `${SCREENS_BUILT[k].file} still links back to the leave type screen`).not.toContain(
         "leaveConfigScreenHref('leaveTypes')",
       );
@@ -814,6 +839,10 @@ describe('a6fe37fc R3 · every cross-screen link in the preview module points wh
     // 7f69bd71 — the two records LEFT this loop: they are sub-tabs of the Reset records sub-screen, which
     // is a page under the Leave Adjustments row and therefore DOES carry a back link — to Leave
     // Adjustments, never to the leave type screen — and reads its own heading, not the row helper's.
+    // 864b2f2d — and so did the balance import: a sub-screen opened by the Import button, with its own heading.
+    expect(src.import).not.toContain("leaveConfigScreenHref('leaveTypes')");
+    expect(src.import).toContain("title={await leaveConfigScreenTitle('importLeaveData')}");
+    expect(src.import).not.toContain('leaveConfigPageHeader(');
     for (const k of RECORD_KEYS) {
       expect(src[k]).not.toContain("leaveConfigScreenHref('leaveTypes')");
       expect(src[k]).not.toContain('back={{');
@@ -871,7 +900,8 @@ describe('a6fe37fc R5 · a function is live on exactly ONE screen, and the cutov
     // 3fb1a611 (r299), cc6006e7 — the replacement policy arrived at Replacement Credit Configuration.
     replacement: CONFIGURATION,
     generate: 'app/admin/leave-config/generate/page.tsx',
-    adjustments: 'app/admin/leave-config/adjustments/page.tsx',
+    // 864b2f2d — the four steps are a page of their own, opened by Add Adjustment on the list.
+    adjustments: 'app/admin/leave-config/adjustments/new/page.tsx',
     import: 'app/admin/leave-config/import/page.tsx',
     // 7f69bd71 — the two records live in the components the Reset records sub-screen mounts.
     archive: 'components/leave/reset-record-configuration.tsx',

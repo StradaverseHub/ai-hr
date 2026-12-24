@@ -1,8 +1,14 @@
 'use server';
 
 import { requireAdmin } from '@/lib/authz';
-import { previewLeaveGeneration, type LeaveGenerationResult } from '@/packs/leave/service';
+import {
+  leaveGenerationRunResults,
+  previewLeaveGeneration,
+  type LeaveGenerationResult,
+  type LeaveGenerationRunResults,
+} from '@/packs/leave/service';
 import { orgCriteriaFromFields } from '@/core/org-criteria';
+import { publicErrorMessage } from '@/lib/public-error';
 
 /**
  * 93249794 — Step ③'s live matched count and Step ④'s validation, in ONE call.
@@ -50,4 +56,19 @@ export async function previewLeaveGenerationAction(p: {
     criteria,
     employmentIds: p.employmentIds ?? [],
   });
+}
+
+/**
+ * ae9af453 — VIEW RESULTS of one past run, read when its panel opens: the run's facts and the employees it did not grant, from
+ * the stored log. `value` is null for a run that does not exist, or that belongs to another tenant.
+ */
+export async function readGenerationRunAction(input: {
+  runId: string;
+}): Promise<{ ok: true; value: LeaveGenerationRunResults | null } | { ok: false; error: string }> {
+  const s = await requireAdmin();
+  try {
+    return { ok: true, value: await leaveGenerationRunResults(s, { runId: String(input?.runId ?? '') }) };
+  } catch (e) {
+    return { ok: false, error: publicErrorMessage(e) };
+  }
 }

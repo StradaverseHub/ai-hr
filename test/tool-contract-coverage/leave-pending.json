@@ -220,7 +220,6 @@
  "listEntitlementTemplates",
  "listGradeGroups",
  "listGradesForGroups",
- "listLeaveAdjustmentBatches",
  "listLeaveApprovalRules",
  "listLeaveBfImportRuns",
  "listLeaveCreditMovements",

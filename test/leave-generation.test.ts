@@ -457,7 +457,8 @@ describe('93249794 · D. no second entitlement definition, no second criteria en
     // is the one that matters: two screens, ONE section list, so they cannot select different people
     // from the same words.
     for (const page of [
-      'app/admin/leave-config/adjustments/page.tsx',
+      // 864b2f2d — the adjustment's steps are a page of their own.
+      'app/admin/leave-config/adjustments/new/page.tsx',
       'app/admin/leave-config/generate/page.tsx',
     ]) {
       expect(read(page), `${page} must call the shared builder`).toContain('buildOrgCriteriaSections');
@@ -547,9 +548,8 @@ describe('93249794 · E. every computed message key resolves in all six locales'
       generateMatched: ['count'],
       generateReviewTypeCount: ['count'],
       generateDecidedByLine: ['rule', 'template', 'also'],
+      // ae9af453 — the run line is a table row now, a number to a column, so it has no sentence to fill in.
       generateRunsHeading: ['year'],
-      // 9e2b2778 (revision 2) — the run line in step ③'s words: not granted and not included replace "failed".
-      generateRunsLine: ['selected', 'passed', 'notGranted', 'notIncluded', 'granted', 'forfeits'],
       // 9e2b2778 — step ③'s summary: one criterion per line, and the "more" count after ten named people.
       generateReviewCriterion: ['label', 'values'],
       generateReviewMore: ['count'],
@@ -572,7 +572,8 @@ describe('93249794 · E. every computed message key resolves in all six locales'
       'generateFlowAria', 'generateStepTypes', 'generateStepWho',
       'generateStepValidate', 'generateStepProcess', 'generateAllTypesNote',
       'generateAsAtNote', 'generateEveryoneWarning', 'generateValidationHelp', 'generateValidationSelected',
-      'generateValidationPassed', 'generateValidationFailed', 'generateIssuesNone', 'generateIssuesEmployee',
+      // ae9af453 — 'generateValidationPassed' and 'generateValidationFailed' left with the tiles that said them.
+      'generateIssuesNone', 'generateIssuesEmployee',
       'generateIssuesType', 'generateIssuesReason', 'generateDecidedByTitle', 'generateDecidedByNote',
       'generateReviewAllTypes', 'generateProcessNote', 'generateNothingToProcess', 'generateRunsTitle',
       'generateRunsNone', 'generateRunsDownload',

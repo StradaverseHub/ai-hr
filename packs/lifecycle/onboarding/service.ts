@@ -825,7 +825,8 @@ async function saveConfig(ctx: SessionContext, revision: number, input: M.Config
         if (old.v9ChecklistRevision) next.v9ChecklistRevision = old.v9ChecklistRevision;
         if (!isDeepStrictEqual(old.v9CaseFields, next.v9CaseFields)) M.fail('Manage the case form in the V9 workspace.');
         jsonSize(next);
-        if (JSON.stringify(old.access) !== JSON.stringify(next.access) && !actor.master)
+        // Values, not text: PostgreSQL jsonb returns object keys in its own order, so text differs with access unchanged.
+        if (!isDeepStrictEqual(old.access, next.access) && !actor.master)
             M.fail('Only the Master Admin changes module access.', 'forbidden');
         if (!actor.module && !actor.master)
             M.fail('You cannot edit onboarding settings.', 'forbidden');

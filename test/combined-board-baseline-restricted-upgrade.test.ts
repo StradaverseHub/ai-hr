@@ -363,8 +363,10 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13980,version:'7',when:1795495010580,tag:'10580_leave_resubmission',breakpoints:true},
  // 23 Dec 2026 (board cc6006e7 stage 3, 10590, PROVISIONAL) — toil_expiry_unit gains 'fixed_date'; toil_policy gains expiry_fixed_month and expiry_fixed_day and toil_accrual gains expiry_rule (all NULL on every existing row, one CHECK each); one owner-only insert trigger function. No company/tenant key, no policy, no backfill.
  {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
- // 23 Dec 2026 (board 9f7e15ef stage 2, 10620, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months. 10610 belongs to another branch.
- {idx:14020,version:'7',when:1795495010620,tag:'10620_overtime_application',breakpoints:true},
+ // 23 Dec 2026 (board 85115f2d, 10630, PROVISIONAL) — hiring_default_template: Hiring Default Templates per company or for all companies (forced row security, grants, a validated company/tenant key), and employee_draft_hiring_template, one row for a draft that a template filled in (its rows follow the draft). employee_draft itself gets no column. No backfill.
+ {idx:14030,version:'7',when:1795495010630,tag:'10630_hiring_default_template',breakpoints:true},
+ // 23 Dec 2026 (board 9f7e15ef stage 2, 10640, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months.
+ {idx:14040,version:'7',when:1795495010640,tag:'10640_overtime_application',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -490,6 +492,11 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // row are approved; the frozen runtime seeds without the module, and a missing tenant_module row is disabled.
     "  // Board 773bab8f: each customer's own HR administrators answer their users' support tickets; switched on per customer, not billed.\n  { code: 'support_tickets', name: 'Support Tickets', category: 'platform', description: 'Users raise support tickets with attachments; the customer\\'s own HR administrators answer, assign, resolve and close them under one Ticket ID.', dependsOn: ['employees'], billable: false, isCore: false, parentModule: null, packBacked: true, sortOrder: 270 },\n",
     "  support_tickets: 'SUPPORT_TICKETS_ENABLED', // Board 773bab8f: reserved and never set; a missing tenant_module row is disabled.\n",
+    // Board 85115f2d (owner decision, 24 December 2026, "Yes"): the Hiring Default Templates switch is an approved additive leaf.
+    // Only its SETTING_CATALOG entry with its comment line and its LEGACY_SETTING_ENV_GATES row are approved; the frozen runtime
+    // seeds without the setting, and an absent row reads off.
+    "  // Board 85115f2d: Hiring Default Templates on People > Settings > Hiring Defaults; off until a group administrator switches it on.\n  { key: 'people.hiring_templates_enabled', moduleCode: 'employees', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: null, customerVisible: true, description: 'Let HR prepare hiring default templates and choose one when creating a new employee. Off keeps saved templates and leaves employee creation unchanged.', sortOrder: 11 },\n",
+    "  'people.hiring_templates_enabled': null, // Board 85115f2d: never a deployment flag; an absent row reads off.\n",
    ],
   };
   // Board 0cb383b6 (owner decision, 17 December 2026, "Approve exceptions"): ONE approved line REPLACEMENT in the catalogue

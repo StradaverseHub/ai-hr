@@ -40,6 +40,7 @@ const INDEX_PAGE = 'app/admin/settings/hiring-defaults/page.tsx';
 const DETAIL_PAGE = 'app/admin/settings/hiring-defaults/[companyId]/page.tsx';
 const ACTIONS = 'app/admin/settings/hiring-defaults/actions.ts';
 const OLD_PAGE = 'app/admin/personnel/settings/page.tsx';
+const TEMPLATES = 'app/admin/settings/hiring-defaults/templates/';
 
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 const msgs = (loc: string) => JSON.parse(read(`messages/${loc}.json`)) as Record<string, any>;
@@ -157,6 +158,45 @@ describe('7b5f18c3 · Hiring Defaults lives in System Settings', () => {
     for (const f of [INDEX_PAGE, DETAIL_PAGE, ACTIONS]) {
       expect(read(f), `${f} must not reach past the service`).not.toContain("from '@/db/schema'");
       expect(read(f), `${f} must not open its own transaction`).not.toContain('withTenant');
+    }
+  });
+
+  // Board 85115f2d — Hiring Default Templates live on the same page.
+  it('the template pages belong to the same screen, behind the same guard, and go through the service', () => {
+    const screen = SCREENS.find((s) => s.screenKey === 'hiringDefaults')!;
+    for (const [route, file] of [
+      ['/admin/settings/hiring-defaults/templates/new', TEMPLATES + 'new/page.tsx'],
+      ['/admin/settings/hiring-defaults/templates/[id]', TEMPLATES + '[id]/page.tsx'],
+      ['/admin/settings/hiring-defaults/templates/[id]/edit', TEMPLATES + '[id]/edit/page.tsx'],
+    ]) {
+      expect(screen.routes, route).toContain(route);
+      expect(SCREENS.filter((s) => s.routes.includes(route)), route).toHaveLength(1);
+      expect(read(file), file).toContain('scopedAdmin()');
+    }
+    for (const f of ['actions.ts', 'catalogs.ts', 'form-page.tsx', 'templates-card.tsx']) {
+      expect(read(TEMPLATES + f), `${f} must not reach past the service`).not.toContain("from '@/db/schema'");
+      expect(read(TEMPLATES + f), `${f} must not open its own transaction`).not.toContain('withTenant');
+    }
+    // A save answers and the browser moves; nothing in these actions redraws or redirects on the server.
+    expect(read(TEMPLATES + 'actions.ts')).not.toMatch(/revalidatePath\(|redirect\(/);
+  });
+
+  it('the words of the switch, the list, the form and Create New Employee are there in all six locales, and translated', () => {
+    const flat = (value: unknown, at: string): [string, string][] => typeof value === 'string' ? [[at, value]]
+      : Object.entries(value as Record<string, unknown>).flatMap(([key, next]) => flat(next, `${at}.${key}`));
+    const words = (loc: string) => {
+      const m = msgs(loc);
+      return new Map([...flat(m.hiringDefaults.templates, 'templates'), ...flat(m.hiringDefaults.templateForm, 'templateForm'), ...flat(m.people.wizard.template, 'wizard')]);
+    };
+    const en = words('en');
+    expect(en.size).toBeGreaterThan(70);
+    for (const loc of LOCALES.filter((l) => l !== 'en')) {
+      const there = words(loc);
+      expect([...there.keys()].sort(), loc).toEqual([...en.keys()].sort());
+      expect([...en].filter(([key, text]) => there.get(key) === text).map(([key]) => key), `${loc}: still in English`).toEqual([]);
+      // Whatever a sentence is given to show (a name, a date, a number) is shown in every language.
+      const given = (text: string) => [...new Set([...text.matchAll(/\{(\w+)/g)].map((m) => m[1]).filter((name) => !['one', 'other'].includes(name)))].sort();
+      for (const [key, text] of en) if (!/plural/.test(text)) expect(given(there.get(key)!), `${loc} ${key}`).toEqual(given(text));
     }
   });
 

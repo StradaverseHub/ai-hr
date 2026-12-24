@@ -33,7 +33,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
 import { navigationPlacement } from '../lib/navigation-workspaces';
-import { LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORDS_HREF } from '../components/leave-config-map';
+import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORDS_HREF } from '../components/leave-config-map';
 import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -420,8 +420,7 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
    * direction; and the label key retires WITH the row instead of lingering as an untranslatable orphan.
    */
   it('10b59703 — a row OWNS the tabs of its group, so it stays lit on them, and owns nothing else', () => {
-    // The two screens that hang off no row of their own (Entitlement tables, Import leave data) are tabs
-    // of Entitlements and Leave Adjustments. `ownedSubpaths` is highlighting only (packs/registry.ts),
+    // A screen that hangs off no row of its own (Entitlement tables) is a tab of its row. `ownedSubpaths` is highlighting only (packs/registry.ts),
     // and the two lists — the nav's and the map's — must not drift: a tab the row does not own goes dark
     // on arrival, and a path the row owns that is not its tab lights the wrong row.
     //
@@ -430,6 +429,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // read-only records that used to be tabs. Leave Adjustments owns it so the row stays lit on it — and
     // on the two `records/*` redirect stubs on the way through, which `isNavRowActive` prefix-matches.
     // Entitlements owns NO records path any more: the Configuration record lights Leave Adjustments now.
+    //
+    // 864b2f2d — and a second: Leave Balance Import, which was that row's tab and is a button at its top now.
     //
     // 5ca446db (r269) — the loop runs over LEAVE_CONFIG_MAP, so the sixth row (Employee Leave Inquiry) is
     // skipped by construction: it has no map group, deliberately, because its destination is not a Leave
@@ -442,7 +443,7 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // instead: its group has no tabs and its row owns no sub-screen, so the loop asserts an empty
     // `ownedSubpaths` for it — which is the right answer and is derived, not written down here.
     const SUB_SCREENS: Record<string, string[]> = {
-      leaveAdjustments: [LEAVE_CONFIG_RECORDS_HREF],
+      leaveAdjustments: [LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_RECORDS_HREF],
       // 623cd002 — bf-import is Import Carry Forward's own row again.
       leaveDataImport: ['/admin/leave-config/history-import'],
     };

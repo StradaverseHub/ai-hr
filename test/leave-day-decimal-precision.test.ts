@@ -318,6 +318,8 @@ describe('4a1abc4a · ONE formatter, and it stays one', () => {
     // beside it must agree digit for digit, and it now renders on two screens instead of one.
     '/app/admin/leave/entitlements/templates/entitlement-tables-block.tsx',
     '/components/leave/adjustment-form.tsx',
+    // 864b2f2d — each employee's previous balance, the change and the new balance.
+    '/components/leave/adjustment-balances.tsx',
     '/app/leave/employee-records/page.tsx',
     '/app/leave/employee-records/export/route.ts',
     '/app/approvals/leave-date-breakdown.tsx',
