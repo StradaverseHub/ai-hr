@@ -48,16 +48,18 @@ export function useRefusal() {
   };
 }
 
-/** Until when a configuration takes a new submission for a payroll month. It keeps its place when there is nothing to say. */
+/** Until when a configuration takes a new submission for a payroll month: a line of its own under the fields, which keeps its
+ *  place when there is nothing to say. */
 function SubmitBy({ config, payPeriod, today }: { config: ConfigChoice | undefined; payPeriod: string; today: string }) {
   const t = useTranslations('payroll.transactionSubmission');
   const cutoffOn = submissionCutoffDate(payPeriod, config?.cutoffDay ?? null);
-  const late = isLateSubmission(today, cutoffOn);
-  if (!config || !cutoffOn) return <p className="min-h-8 text-xs text-muted-foreground" />;
-  if (!late) return <p className="min-h-8 text-xs text-muted-foreground" data-submit-by={cutoffOn}>{t('submitBy', { date: formatDmy(cutoffOn) })}</p>;
+  const place = 'min-h-8 text-xs sm:col-span-2 sm:min-h-4 lg:col-span-5';
+  if (!config || !cutoffOn) return <p className={place} />;
+  const date = formatDmy(cutoffOn);
+  if (!isLateSubmission(today, cutoffOn)) return <p className={`${place} text-muted-foreground`} data-submit-by={cutoffOn}>{t('submitBy', { date })}</p>;
   return config.afterCutoff === 'refuse'
-    ? <p role="alert" className="min-h-8 text-xs text-destructive" data-submit-by={cutoffOn} data-cutoff-passed>{t('submitByPassed', { date: formatDmy(cutoffOn) })}</p>
-    : <p className="min-h-8 text-xs text-muted-foreground" data-submit-by={cutoffOn}>{t('submitByLate', { date: formatDmy(cutoffOn) })}</p>;
+    ? <p role="alert" className={`${place} text-destructive`} data-submit-by={cutoffOn} data-cutoff-passed>{t('submitByPassed', { date })}</p>
+    : <p className={`${place} text-muted-foreground`} data-submit-by={cutoffOn}>{t('submitByLate', { date })}</p>;
 }
 /** A first submission for that month would be refused today. */
 const takesNoMore = (config: ConfigChoice | undefined, payPeriod: string, today: string): boolean =>
@@ -149,7 +151,6 @@ export function NewSubmissionForm({ configs, companies: named, companyId: firstC
             : <input className={inputCls} value={config?.name ?? ''} readOnly disabled />}
         </label>
         {configs.length === 1 && <input type="hidden" name="configId" value={configId} />}
-        <SubmitBy config={config} payPeriod={payPeriod} today={today} />
       </div>
       <label className="space-y-1 text-sm">
         <span>{t('company')}</span>
@@ -166,6 +167,7 @@ export function NewSubmissionForm({ configs, companies: named, companyId: firstC
         <span>{t('descriptionLabel')}</span>
         <input name="description" className={inputCls} maxLength={500} />
       </label>
+      <SubmitBy config={config} payPeriod={payPeriod} today={today} />
       <div className="sm:col-span-2 lg:col-span-5"><Button type="submit" disabled={loading || !canUse(choices, cycleId) || takesNoMore(config, payPeriod, today)}>{t('createDraft')}</Button></div>
     </ActionNavigateForm>
   );
@@ -194,20 +196,18 @@ export function HeaderEditor({ id, version, company, companyId, configs, configI
   const changed = configId !== (savedConfig ?? '') || payPeriod !== savedPeriod || (cycleId || REGULAR_PAYROLL) !== (savedCycle ?? REGULAR_PAYROLL) || description !== (savedDescription ?? '');
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" disabled={pending || importing} data-header-editor>
-      <div className="space-y-1 text-sm">
-        <label className="block space-y-1"><span>{t('configuration')}</span>
-          <select className={inputCls} required value={configId} onChange={(e) => setConfigId(e.target.value)} data-header-config>
-            {!savedConfig && <option value="">{t('choose')}</option>}
-            {configs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select></label>
-        {today && <SubmitBy config={configs.find((c) => c.id === configId)} payPeriod={payPeriod} today={today} />}
-      </div>
+      <label className="space-y-1 text-sm"><span>{t('configuration')}</span>
+        <select className={inputCls} required value={configId} onChange={(e) => setConfigId(e.target.value)} data-header-config>
+          {!savedConfig && <option value="">{t('choose')}</option>}
+          {configs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select></label>
       <label className="space-y-1 text-sm"><span>{t('company')}</span><input className={inputCls} value={company} readOnly disabled /></label>
       <label className="space-y-1 text-sm"><span>{t('payMonth')}</span>
         <input type="month" className={inputCls} required value={payPeriod} onChange={(e) => setPayPeriod(e.target.value)} /></label>
       <CycleField choices={choices} loading={loading} value={cycleId} onChange={setPicked} />
       <label className="space-y-1 text-sm"><span>{t('descriptionLabel')}</span>
         <input className={inputCls} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      {today && <SubmitBy config={configs.find((c) => c.id === configId)} payPeriod={payPeriod} today={today} />}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-5">
         <Button type="button" variant="outline" disabled={!changed || !configId || loading || !canUse(choices, cycleId)} onClick={() => start(async () => {
           const r = await submissionEditAction({ op: 'header', id, expectedVersion: version, configId, payPeriod, payrollCycleId: cycleId || null, description });

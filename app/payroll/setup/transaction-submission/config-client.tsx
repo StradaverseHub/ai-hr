@@ -128,8 +128,8 @@ function MatchBar({ companyIds, criteria }: { companyIds: string[]; criteria: Cr
   const known = !error && companyIds.length > 0 && found;
   return (
     <div className="rounded-md border border-border bg-accent/40" data-match-bar aria-busy={counting}>
-      <p role="status" className="flex min-h-11 flex-wrap items-center gap-x-3 px-3 py-2 text-sm">
-        <strong className={`font-semibold ${counting ? 'text-muted-foreground' : ''}`} data-match-count={known && !counting ? found.count : undefined}>
+      <p role="status" className="flex flex-col items-start gap-x-3 gap-y-1 px-3 py-2 text-sm sm:flex-row sm:items-center">
+        <strong className={`min-h-10 font-semibold sm:min-h-0 ${counting ? 'text-muted-foreground' : ''}`} data-match-count={known && !counting ? found.count : undefined}>
           {error ? t(`error.${error}` as never) : !companyIds.length ? t('settings.matchNoCompany') : known ? t('settings.matchCount', { count: found.count }) : t('settings.matchCounting')}</strong>
         <button type="button" className="text-primary underline underline-offset-4 hover:no-underline disabled:text-muted-foreground disabled:no-underline" disabled={!known || !found.count} aria-expanded={listed}
           onClick={() => setListed(!listed)}>{t(listed ? 'settings.matchHide' : 'settings.matchSee')}</button>
@@ -170,6 +170,8 @@ export function ConfigEditor({ config, companies, payItems, fields, moreFields }
   const refusal = useRefusal();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
+  const shown = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (message) shown.current?.scrollIntoView?.({ block: 'nearest' }); }, [message]);
   const [name, setName] = useState(config?.name ?? '');
   const [description, setDescription] = useState(config?.description ?? '');
   const [active, setActive] = useState(config?.active ?? true);
@@ -263,17 +265,18 @@ export function ConfigEditor({ config, companies, payItems, fields, moreFields }
         </div>
       </fieldset>
 
-      {message && <p role="alert" className="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive">{message}</p>}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Why it was not saved stands beside the buttons (under them on a phone), so nothing moves when it comes or goes. */}
+      <div className="flex flex-wrap items-start gap-2">
         {config && !readOnly && (
-          <>
+          <span className="flex min-h-9 flex-wrap items-center gap-2">
             <Button type="button" variant="outline" disabled={pending || config.used} data-config-delete onClick={() => {
               if (!window.confirm(t('settings.deleteConfirm', { name: config.name }))) return;
               start(async () => finish(await submissionSettingsAction({ op: 'deleteConfig', id: config.id, expectedVersion: config.version })));
             }}>{t('settings.delete')}</Button>
             {config.used && <span className="text-xs text-muted-foreground">{t('settings.usedHint')}</span>}
-          </>
+          </span>
         )}
+        {message && <p ref={shown} role="alert" className="order-last basis-full py-2 text-sm text-destructive sm:order-none sm:min-w-0 sm:flex-1 sm:basis-64">{message}</p>}
         <span className="ml-auto flex flex-wrap gap-2">
           <Button type="button" variant="outline" disabled={pending} onClick={() => router.push(BASE)}>{t(readOnly ? 'settings.close' : 'cancel')}</Button>
           {!readOnly && <Button type="button" disabled={pending} data-config-save onClick={save}>{t('settings.save')}</Button>}

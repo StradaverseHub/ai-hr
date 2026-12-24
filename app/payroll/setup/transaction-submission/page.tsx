@@ -145,7 +145,9 @@ async function Covered({ config, fields }: { config: SubmissionConfigSummary; fi
   const t = await getTranslations('payroll.transactionSubmission');
   if (isEveryoneCriteria(config.criteria)) return <>{t('settings.everyone', { count: config.companies + config.outsideCompanies })}</>;
   const kind = new Map(fields.map((f) => [f.name, f.kind]));
-  const axes = summariseOrgCriteria(config.criteria, [{ fields }]);
+  // In the order of the shared filters, not the order the database keeps the fields in.
+  const at = new Map(fields.map((f, i) => [f.name, i]));
+  const axes = summariseOrgCriteria(config.criteria, [{ fields }]).sort((a, b) => (at.get(a.axis) ?? 0) - (at.get(b.axis) ?? 0));
   const named = axes.flatMap((a) => (a.scalar === null ? a.values : [`${a.label} ${kind.get(a.axis) === 'date' ? formatDmy(a.scalar) : a.scalar}`]));
   const left = Math.max(0, named.length - VALUES_NAMED) + axes.reduce((n, a) => n + a.unresolved, 0);
   return <>{named.slice(0, VALUES_NAMED).join(', ')}{left > 0 && ` ${t('settings.namesMore', { count: left })}`}</>;
