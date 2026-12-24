@@ -166,16 +166,16 @@ describe('9e2b2778 r2 · the per-employee rows', () => {
       line({ employmentId: 'e2', employeeName: 'Bala', leaveTypeId: 'lt-a', leaveTypeName: 'Annual Leave', outcome: 'no_entitlement', days: 0, noEntitlementDetail: 'prorated_to_zero' }),
     ],
     employees: [
-      { employmentId: 'e1', name: 'Aina', employeeCode: 'EMP-1', status: 'granted', days: 12, notIncluded: null },
-      { employmentId: 'e2', name: 'Bala', employeeCode: null, status: 'not_granted', days: 0, notIncluded: null },
-      { employmentId: 'e3', name: 'Chen', employeeCode: null, status: 'not_included', days: 0, notIncluded: { reason: 'joined_after_year', hiredOn: '2026-02-01', terminatedOn: null } },
+      { employmentId: 'e1', name: 'Aina', employeeCode: 'EMP-1', position: 'Technician', status: 'granted', days: 12, notIncluded: null },
+      { employmentId: 'e2', name: 'Bala', employeeCode: null, position: null, status: 'not_granted', days: 0, notIncluded: null },
+      { employmentId: 'e3', name: 'Chen', employeeCode: null, position: null, status: 'not_included', days: 0, notIncluded: { reason: 'joined_after_year', hiredOn: '2026-02-01', terminatedOn: null } },
     ],
   };
 
   it('an employee passing on one type and not eligible on another is ONE row, granted, with the other reason under them', () => {
     const rows = previewResultRows(res);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatchObject({ employmentId: 'e1', status: 'granted', days: 12 });
+    expect(rows[0]).toMatchObject({ employmentId: 'e1', position: 'Technician', status: 'granted', days: 12 });
     expect(rows[0].reasons.map((r) => [r.leaveTypeName, r.reason.key])).toEqual([['Maternity Leave', 'generateOutcome_not_eligible']]);
     expect(rows[1].reasons.map((r) => [r.leaveTypeName, r.reason.key])).toEqual([
       ['Annual Leave', 'generateReason_prorated_to_zero'],
@@ -215,6 +215,8 @@ describe('9e2b2778 r2 · the per-employee rows', () => {
         employmentId: 'e2',
         name: 'Bala',
         employeeCode: null,
+        // The log holds no position (ae9af453).
+        position: null,
         status: 'not_granted',
         days: null,
         notIncluded: null,
@@ -235,38 +237,22 @@ describe('9e2b2778 r2 · the per-employee rows', () => {
 
 describe('9e2b2778 r2 · the copy and the wiring', () => {
   it('every new key exists in every locale with its placeholders, and is translated', () => {
+    // ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: the picker's words are the shared picker's, the filter chips became
+    // cards and the run line a table; their words are in admin.leaveGenerate (test/ae9af453-generate-screen.test.ts).
     const contracts: Record<string, string[]> = {
-      generateChooseTitle: [],
-      generateSelectAllShown: [],
       generateClearPicked: [],
-      generatePickerShowing: ['shown', 'total'],
-      generateSelectedTitle: ['count'],
-      generateSelectedTitlePending: [],
-      generateSelectedSearchPlaceholder: [],
-      generateSelectedClearAll: [],
-      generateSelectedNone: [],
-      generateSelectedByCriteria: [],
-      generateSelectedFromPaste: [],
       generateValidationNotGranted: [],
       generateValidationNotIncluded: [],
       generateResultsTitle: [],
       generateResultsFilterAria: [],
-      generateResultsFilter_all: ['count'],
-      generateResultsFilter_granted: ['count'],
-      generateResultsFilter_not_granted: ['count'],
-      generateResultsFilter_not_included: ['count'],
       generateResultsNone: [],
-      generateResultsMore: ['shown', 'total'],
-      generateResultStatus_granted: ['days'],
       generateResultStatus_granted_plain: [],
       generateResultStatus_already_granted: [],
       generateResultStatus_not_granted: [],
       generateResultStatus_not_included: [],
       generateResultFix: [],
       generateProcessNotGranted: ['count'],
-      generateRunsLine: ['selected', 'passed', 'notGranted', 'notIncluded', 'granted', 'forfeits'],
       generateRunsViewResults: [],
-      generateRunsHideResults: [],
       generateRunsResultsTitle: [],
       generateRunsResultsLogged: [],
       generateRunsResultsNone: [],
@@ -289,13 +275,18 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
   });
 
   it('the page reads a run’s results only behind its own admin guard, through the pack service', () => {
+    // ae9af453 — UPDATED ON PURPOSE: the page reads a page of runs, and a run's results are read by an action when they are
+    // opened. Both guard first; the service refuses anybody else itself (test/ae9af453-generate-records.test.ts).
     const page = read('app/admin/leave-config/generate/page.tsx');
-    expect(page).toContain("import { leaveGenerationRunResults, listLeaveGenerationRuns } from '@/packs/leave/service';");
+    expect(page).toContain("import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage } from '@/packs/leave/service';");
     const guard = page.indexOf('const s = await requireAdmin();');
-    const readAt = page.indexOf('await leaveGenerationRunResults(s, { runId: resultsRunId })');
     expect(guard).toBeGreaterThan(0);
-    expect(readAt).toBeGreaterThan(guard);
+    expect(page.indexOf('listLeaveGenerationRunsPage(s, at)')).toBeGreaterThan(guard);
     expect(page).not.toContain("'use client'");
+    const actions = read('app/admin/leave/generate/actions.ts');
+    const action = actions.slice(actions.indexOf('export async function readGenerationRunAction'));
+    expect(action.indexOf('const s = await requireAdmin();')).toBeGreaterThan(0);
+    expect(action.indexOf('leaveGenerationRunResults(s,')).toBeGreaterThan(action.indexOf('const s = await requireAdmin();'));
   });
 
   it('the history read is one bounded statement per run view, tenant-filtered, with no loop of queries', () => {

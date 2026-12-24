@@ -110,15 +110,41 @@ export function notIncludedReason(
   return 'not_reached';
 }
 
-/** The per-employee list's filter chips, in the order they are shown. */
-export const GENERATION_RESULT_FILTERS = ['all', 'granted', 'not_granted', 'not_included'] as const;
-export type GenerationResultFilter = (typeof GENERATION_RESULT_FILTERS)[number];
+/** The address of the screen, and the query parameters of its Recent Generation Records (ae9af453): the run whose results are
+ *  open, and the page of records. The page's own names, so they never mix with `job` and `error`. */
+export const GENERATE_HREF = '/admin/leave-config/generate';
+export const GENERATION_RUN_PARAM = 'results';
+export const GENERATION_RUNS_PARAMS = { page: 'runsPage', after: 'runsAfter', before: 'runsBefore' } as const;
 
-/** Which statuses a filter chip shows. 'granted' covers "will be granted" and "already granted" alike. */
+/** The cards above the per-employee results, in the order they are shown. */
+export const GENERATION_RESULT_FILTERS = ['all', 'granted', 'not_granted', 'not_included'] as const;
+/** What the list shows: one card, or ('to_review', ae9af453) the two that need reading together. */
+export type GenerationResultFilter = (typeof GENERATION_RESULT_FILTERS)[number] | 'to_review';
+
+/** Which statuses a filter shows. 'granted' covers "will be granted" and "already granted" alike. */
 export function generationStatusInFilter(status: LeaveGenerationEmployee['status'], f: GenerationResultFilter): boolean {
   if (f === 'all') return true;
   if (f === 'granted') return status === 'granted' || status === 'already_granted';
+  if (f === 'to_review') return status === 'not_granted' || status === 'not_included';
   return status === f;
+}
+
+/**
+ * ae9af453 — THE FIGURES OF ONE REHEARSAL, counted from its employees in one pass, so they always add up: matched = will get
+ * new entitlement + already granted + to review, and to review = not granted + not included.
+ */
+export type GenerationFigures = { matched: number; granted: number; alreadyGranted: number; notGranted: number; notIncluded: number; toReview: number };
+export function generationFigures(employees: readonly Pick<LeaveGenerationEmployee, 'status'>[]): GenerationFigures {
+  const n = { granted: 0, already_granted: 0, not_granted: 0, not_included: 0 };
+  for (const e of employees) n[e.status] += 1;
+  return {
+    matched: employees.length,
+    granted: n.granted,
+    alreadyGranted: n.already_granted,
+    notGranted: n.not_granted,
+    notIncluded: n.not_included,
+    toReview: n.not_granted + n.not_included,
+  };
 }
 
 /** Not granted and not included first (they are what needs reading), then the rest; by name within each. */
@@ -132,6 +158,8 @@ export type GenerationResultRow = {
   employmentId: string;
   name: string;
   employeeCode: string | null;
+  /** Today's position; null in the run history, whose log does not hold it. */
+  position: string | null;
   status: LeaveGenerationEmployee['status'];
   /** Days the run grants this employee (status 'granted'); null where there is no figure (the run history). */
   days: number | null;
@@ -179,6 +207,7 @@ export function previewResultRows(res: Pick<LeaveGenerationResult, 'employees' |
     employmentId: e.employmentId,
     name: e.name,
     employeeCode: e.employeeCode,
+    position: e.position,
     status: e.status,
     days: e.status === 'granted' ? e.days : null,
     notIncluded: e.notIncluded,
@@ -205,6 +234,7 @@ export function runResultRows(res: Pick<LeaveGenerationRunResults, 'employees'>)
     employmentId: e.employmentId,
     name: e.name,
     employeeCode: e.employeeCode,
+    position: null,
     status: 'not_granted',
     days: null,
     notIncluded: null,

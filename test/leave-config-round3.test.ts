@@ -490,17 +490,20 @@ describe('a6fe37fc R3 · nothing the six unchanged screens do was dropped in the
   it('F50 the generation-run log and its per-run CSV — the row IA §3.2 never had', () => {
     // 93249794's request: "Allow HR to download the processing log". F41 named only the wizard, so a
     // table-keyed guard could not have seen this whole Card go. Now it can.
-    expect(src.generate).toContain('listLeaveGenerationRuns(');
-    expect(src.generate).toContain("t('generateRunsTitle')");
-    // The five stored counts, not recomputed: recomputing would answer a question about last March with
+    // ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: every run, ten at a time, in a table of its own component.
+    expect(src.generate).toContain('listLeaveGenerationRunsPage(s, at)');
+    expect(src.generate).toContain('<GenerateRecords');
+    const records = read('components/leave/generate-records.tsx');
+    expect(records).toContain("t('generateRunsTitle')");
+    // The six stored counts, not recomputed: recomputing would answer a question about last March with
     // this morning's configuration.
-    for (const field of ['employeesSelected', 'employeesPassed', 'employeesFailed', 'granted', 'forfeits']) {
-      expect(src.generate).toContain(`run.${field}`);
+    for (const field of ['employeesSelected', 'employeesPassed', 'employeesFailed', 'employeesNotIncluded', 'granted', 'forfeits']) {
+      expect(records).toContain(`{run.${field}}`);
     }
     // A plain link, not a POST a refresh can repeat — and still pointed at the OLD /export handler,
     // which moves with the screen in Round 5 (IA §3.2). Pointing at one that does not exist yet would
     // ship a download button that 404s.
-    expect(src.generate).toContain('href={`/admin/leave/generate/export?run=${run.id}`}');
+    expect(records).toContain('href={`/admin/leave/generate/export?run=${run.id}`}');
   });
 
   it('F49 the eligibility explain panel keeps its four addressable GET parameters', () => {

@@ -1,12 +1,14 @@
 /**
  * a4c7243d stage 3 — the Generate Entitlement results list, rendered with the engine's per-line figures.
  *
- * Pinned: the reporter's columns in one table per employee inside the ONE results list; each value printed as
- * the engine gave it; the reason sits in the table's last column (said once, not again beneath it); warnings
- * show; a leave type with no figures keeps its reason line; the run history (no figures) shows no table.
+ * Pinned: the reporter's 14 columns in one table per employee, opened from that employee's line (ae9af453: "Show
+ * details"); each value printed as the engine gave it; the reason sits in the table's last column (said once, not
+ * again beneath it); warnings show; a leave type with no figures keeps its reason line; the run history (no
+ * figures) shows no table of figures.
  */
 import { describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '../messages/en.json';
 import { GenerateResultsList } from '../components/leave/generate-results-list';
@@ -38,6 +40,7 @@ const rows: GenerationResultRow[] = [
     employmentId: 'e1',
     name: 'Aina',
     employeeCode: 'EMP-1',
+    position: 'Technician',
     status: 'granted',
     days: 14,
     notIncluded: null,
@@ -71,7 +74,7 @@ const rows: GenerationResultRow[] = [
       },
     ],
   },
-  { employmentId: 'e2', name: 'Bala', employeeCode: null, status: 'not_granted', days: null, notIncluded: null, reasons: [
+  { employmentId: 'e2', name: 'Bala', employeeCode: null, position: null, status: 'not_granted', days: null, notIncluded: null, reasons: [
     { leaveTypeId: 'lt-s', leaveTypeName: 'Study Leave', reason: { key: 'generateOutcome_no_entitlement', fix: 'entitlementTables' } },
   ] },
 ];
@@ -79,16 +82,41 @@ const rows: GenerationResultRow[] = [
 const mount = (r: GenerationResultRow[]) =>
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <GenerateResultsList rows={r} year={2026} ariaLabel="Results" />
+      <GenerateResultsList rows={r} year={2026} title="Results" size={25} newDays />
     </NextIntlClientProvider>,
   );
+const line = (id: string) => screen.getByRole('table', { name: 'Results' }).querySelector<HTMLElement>(`tr[data-employee="${id}"]`)!;
+const details = (id: string) => screen.getByRole('table', { name: 'Results' }).querySelector<HTMLElement>(`tr[data-details="${id}"]`);
+const figureTable = () => screen.queryByRole('table', { name: L.generateFiguresAria.replace('{name}', 'Aina') });
 
 describe('a4c7243d stage 3 · the results list shows the engine figures', () => {
-  it('prints every column, the values as given, the reason once and the warnings', () => {
+  it('one line for each employee; the figures are one click away and go with another', async () => {
+    const user = userEvent.setup();
     mount(rows);
-    const list = screen.getByRole('list', { name: 'Results' });
-    expect(within(list).getAllByRole('listitem').filter((li) => li.parentElement === list)).toHaveLength(2);
-    const table = screen.getByRole('table', { name: L.generateFiguresAria.replace('{name}', 'Aina') });
+    expect(screen.getByRole('table', { name: 'Results' }).querySelectorAll('tr[data-employee]')).toHaveLength(2);
+    expect(line('e1').textContent).toContain('EMP-1 · Technician');
+    // One reason fits on the line, with its link; the other is counted, and is in the details.
+    expect(line('e1').textContent).toContain(`Maternity Leave: ${L.generateOutcome_not_eligible}`);
+    expect(line('e1').textContent).toContain('+1 more');
+    expect(line('e1').textContent).toContain('1 warning');
+    expect(figureTable()).toBeNull();
+
+    const show = screen.getByRole('button', { name: 'Show details: Aina' });
+    expect(show.getAttribute('aria-expanded')).toBe('false');
+    await user.click(show);
+    expect(figureTable()).toBeTruthy();
+    const hide = screen.getByRole('button', { name: 'Hide details: Aina' });
+    expect(hide.getAttribute('aria-expanded')).toBe('true');
+    expect(document.getElementById(hide.getAttribute('aria-controls')!)).toBe(details('e1'));
+    await user.click(hide);
+    expect(figureTable()).toBeNull();
+  });
+
+  it('prints every column, the values as given, the reason once and the warnings', async () => {
+    const user = userEvent.setup();
+    mount(rows);
+    await user.click(screen.getByRole('button', { name: 'Show details: Aina' }));
+    const table = figureTable()!;
     const headers = within(table).getAllByRole('columnheader').map((h) => h.textContent);
     expect(headers).toEqual([
       L.generateIssuesType,
@@ -120,16 +148,20 @@ describe('a4c7243d stage 3 · the results list shows the engine figures', () => 
     ]);
     expect(cells('Earned Leave').slice(2, 9)).toEqual(['10 years onwards', '14.00', '365', '4.99', '50%, up to 4.00', '10.00', '30.00']);
     // The Study reason is in the table, so it is not repeated as a line; Maternity (no figures) keeps its line.
-    const aina = within(list).getAllByRole('listitem').find((li) => li.textContent?.startsWith('Aina'))!;
-    expect(aina.textContent!.split(L.generateReason_no_band)).toHaveLength(2);
-    expect(aina.textContent).toContain(`Maternity Leave: ${L.generateOutcome_not_eligible}`);
-    // Wide table: it scrolls sideways like the sibling tables.
+    expect(details('e1')!.textContent!.split(L.generateReason_no_band)).toHaveLength(2);
+    expect(details('e1')!.textContent).toContain(`Maternity Leave: ${L.generateOutcome_not_eligible}`);
+    // Wide table: it scrolls sideways like the sibling tables, by keyboard too, and the leave type stays in view.
     expect(table.parentElement!.className).toContain('overflow-x-auto');
+    expect(table.parentElement!.tabIndex).toBe(0);
+    for (const th of table.querySelectorAll('tr > th:first-child')) expect(th.className).toMatch(/\bsticky left-0\b/);
   });
 
-  it('a row without figures (the run history) shows its reasons and no table', () => {
+  it('a row without figures (the run history) shows its reasons and no table of figures', async () => {
+    const user = userEvent.setup();
     mount([rows[1]]);
-    expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.getByRole('list', { name: 'Results' }).textContent).toContain(`Study Leave: ${L.generateOutcome_no_entitlement}`);
+    expect(line('e2').textContent).toContain(`Study Leave: ${L.generateOutcome_no_entitlement}`);
+    await user.click(screen.getByRole('button', { name: 'Show details: Bala' }));
+    expect(details('e2')!.textContent).toContain(`Study Leave: ${L.generateOutcome_no_entitlement}`);
+    expect(details('e2')!.querySelector('table')).toBeNull();
   });
 });

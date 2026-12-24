@@ -548,9 +548,8 @@ describe('93249794 · E. every computed message key resolves in all six locales'
       generateMatched: ['count'],
       generateReviewTypeCount: ['count'],
       generateDecidedByLine: ['rule', 'template', 'also'],
+      // ae9af453 — the run line is a table row now, a number to a column, so it has no sentence to fill in.
       generateRunsHeading: ['year'],
-      // 9e2b2778 (revision 2) — the run line in step ③'s words: not granted and not included replace "failed".
-      generateRunsLine: ['selected', 'passed', 'notGranted', 'notIncluded', 'granted', 'forfeits'],
       // 9e2b2778 — step ③'s summary: one criterion per line, and the "more" count after ten named people.
       generateReviewCriterion: ['label', 'values'],
       generateReviewMore: ['count'],
@@ -573,7 +572,8 @@ describe('93249794 · E. every computed message key resolves in all six locales'
       'generateFlowAria', 'generateStepTypes', 'generateStepWho',
       'generateStepValidate', 'generateStepProcess', 'generateAllTypesNote',
       'generateAsAtNote', 'generateEveryoneWarning', 'generateValidationHelp', 'generateValidationSelected',
-      'generateValidationPassed', 'generateValidationFailed', 'generateIssuesNone', 'generateIssuesEmployee',
+      // ae9af453 — 'generateValidationPassed' and 'generateValidationFailed' left with the tiles that said them.
+      'generateIssuesNone', 'generateIssuesEmployee',
       'generateIssuesType', 'generateIssuesReason', 'generateDecidedByTitle', 'generateDecidedByNote',
       'generateReviewAllTypes', 'generateProcessNote', 'generateNothingToProcess', 'generateRunsTitle',
       'generateRunsNone', 'generateRunsDownload',

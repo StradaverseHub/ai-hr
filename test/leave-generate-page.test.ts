@@ -125,12 +125,14 @@ describe('4b0e76ae · the Generate Entitlement page is REACHABLE', () => {
     }
   });
 
-  it('the flow re-uses admin.leave.yearLabel rather than minting a second year label', () => {
-    // yearLabel sits inside the span an earlier revision named for deletion; it is KEPT for exactly this.
-    // 93249794: the year select moved from the page into the step-1 section of the client form.
-    expect(read(GENERATE_FORM)).toContain("t('yearLabel')");
+  it('the year is called one thing on this screen: on the step, in the choices and in the records', () => {
+    // ae9af453 (owner-approved plan) — UPDATED ON PURPOSE: "Leave year", as its pictures say, in place of admin.leave.yearLabel
+    // ("Year"). One key, so the three places cannot come to differ.
+    for (const rel of [GENERATE_FORM, 'components/leave/generate-validation.tsx', 'components/leave/generate-records.tsx']) {
+      expect(read(rel), rel).toContain("tGenerate('year')");
+    }
     for (const loc of LOCALES) {
-      expect(typeof msgs(loc)?.admin?.leave?.yearLabel, `${loc} admin.leave.yearLabel`).toBe('string');
+      expect(String(msgs(loc)?.admin?.leaveGenerate?.year ?? '').trim(), `${loc} admin.leaveGenerate.year`).not.toBe('');
     }
   });
 
@@ -148,8 +150,8 @@ describe('4b0e76ae · the Generate Entitlement page is REACHABLE', () => {
     expect(page.includes('={t}'), 'no translator may cross the boundary').toBe(false);
     const form = read(GENERATE_FORM);
     expect(form.startsWith("'use client'")).toBe(true);
-    expect(form).toMatch(/<form\b[^>]*ref=\{formRef\}[^>]*action=\{action\}/);
-    // The client form translates for ITSELF (one namespace, so the i18n guard's check C can see it).
+    expect(form).toMatch(/<form\b[^>]*\baction=\{action\}/);
+    // The client form translates for ITSELF.
     expect(form).toContain("useTranslations('admin.leave')");
   });
 });
