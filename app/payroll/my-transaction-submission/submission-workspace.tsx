@@ -381,8 +381,9 @@ export function SubmissionWorkspace({ scope, target, employees: firstEmployees, 
             <Button ref={addButton} type="button" variant="outline" disabled={!chosen || !canAdd || pending} data-add-row onClick={() => { if (!mayLeave()) return; open(newRow()); setNote(null); setFocusNext(scope.payItems.length === 1 ? 'value' : 'item'); }}>{t('addNew')}</Button>
           </div>
           <div className={`${tableWrapCls} h-52 overflow-y-auto`} data-entry-rows aria-busy={reading}>
-            <table className="w-full min-w-[46rem] table-fixed text-sm">
-              <colgroup><col /><col className="w-28" /><col className="w-24" /><col className="w-20" /><col className="w-28" /><col className="w-40" /><col className="w-32" /></colgroup>
+            {/* Close columns of a fixed width: beside the employees all of them are in sight, and no row that is added widens one. */}
+            <table className="w-full min-w-[40rem] table-fixed text-sm [&_th]:px-2! [&_td]:px-2!" data-wrap-headings>
+              <colgroup><col /><col className="w-[5.75rem]" /><col className="w-[4.75rem]" /><col className="w-[4.25rem]" /><col className="w-[5.75rem]" /><col className="w-[6rem]" /><col className="w-[6.25rem]" /></colgroup>
               <thead className={`${theadCls} sticky top-0 z-[1] bg-muted`}>
                 <tr>
                   <th className="px-2 py-2">{t('payItem')}</th><th className="px-2 py-2">{t('effectiveDate')}</th><th className="px-2 py-2">{t('inputType')}</th><th className="px-2 py-2 text-right">{t('quantity')}</th>
@@ -398,7 +399,7 @@ export function SubmissionWorkspace({ scope, target, employees: firstEmployees, 
                     <td className="px-2 py-1.5 text-right tabular-nums">{l.quantity ?? '—'}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{l.amount == null ? t('pricedByPayItemShort') : money(l.amount)}</td>
                     <td className="break-words px-2 py-1.5">{l.remarks ?? '—'}</td>
-                    <td className="whitespace-nowrap px-2 py-1.5">
+                    <td className="px-2 py-1.5">
                       <button type="button" className={link} disabled={pending} aria-label={t('editRowTitle', { row: l.lineNo })} data-entry-edit onClick={() => { if (!mayLeave()) return; open(opened(l)); setNote(null); setFocusNext('value'); }}>{t('editRow')}</button>{' · '}
                       <button type="button" className={link} disabled={pending} aria-label={t('removeRowLabel', { row: l.lineNo })} data-entry-remove onClick={() => void remove(l)}>{t('removeRow')}</button>
                     </td>
@@ -415,7 +416,7 @@ export function SubmissionWorkspace({ scope, target, employees: firstEmployees, 
             <p className="text-sm font-medium">{form?.lineId ? t('editRowTitle', { row: form.lineNo ?? 0 }) : t('newRowTitle')}</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <div className="flex min-w-0 flex-col gap-1.5">
-                <label htmlFor={`${ids}-item`}>{fieldLabel(t('payItem'), true)}</label>
+                <label htmlFor={`${ids}-item`} className="flex">{fieldLabel(t('payItem'), true)}</label>
                 <Combobox controlled id={`${ids}-item`} data-entry-item="" value={form?.componentId ?? ''} onValueChange={changeItem} disabled={!form} clearable={false} placeholder={t('choose')} searchPlaceholder={t('settings.payItemsSearch')}
                   noResultsLabel={t('settings.noPayItemFound')} legacySuffix="" options={scope.payItems.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
               </div>

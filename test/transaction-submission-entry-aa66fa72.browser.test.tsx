@@ -107,10 +107,11 @@ afterEach(async () => {
 
 const enter = async (theme: string, width: Width, search: Record<string, string> = {}) => mount(theme, width, await resolved(await MyPage({ searchParams: Promise.resolve(search) })));
 const ENTRY = '[data-enter-transactions]';
-/** Everything that stands on the entry page, but the rows of a table and what opens over it (the list of a drop-down). */
+/** Everything that stands on the entry page, but the rows of the table, the files listed last and what opens over it (the list of
+ *  a drop-down). */
 const PARTS = ['[data-entry-header]', '[data-entry-header] label', '[data-entry-status]', '[data-employee-panel]', '[data-employee-list]', '[data-employee]', '[data-employee-count]', '[data-row-panel]', '[data-chosen-employee]',
   '[data-entry-rows]', '[data-row-editor]', '[data-row-editor] label', '[data-row-message]', '[data-submission-total]', '[data-pick-file]', '[data-submission-answer]', '[data-submission-foot] dl', 'select',
-  'input:not([type="file"], [data-enter-owner] *)', 'button:not([data-entry-edit], [data-entry-remove])'].join(', ');
+  'input:not([type="file"], [data-enter-owner] *)', 'button:not([data-entry-edit], [data-entry-remove], [data-entry-files] *)'].join(', ');
 const field = <E extends HTMLElement = HTMLInputElement>(name: string) => one<E>(`[data-entry-${name}]`);
 const fill = (name: string, value: string) => page.elementLocator(field(name)).fill(value);
 const says = (selector: string, words: string) => vi.waitFor(() => expect(one(selector).textContent).toContain(words), { timeout: 5000 });
@@ -251,8 +252,13 @@ describe('entering transactions', () => {
     expect(labels('[data-row-editor]')).toEqual(['Pay Item', 'Effective date', 'Input type', 'Quantity', 'Amount (RM)', 'Remark']);
     expect([...main.querySelectorAll('[data-entry-rows] th')].map((x) => x.textContent)).toEqual(['Pay Item', 'Effective date', 'Input type', 'Quantity', 'Amount (RM)', 'Remark', 'Action']);
     expect([...main.querySelectorAll('[data-row-editor] button')].slice(-3).map((x) => x.textContent)).toEqual(['Cancel', 'Save & add another', 'Save']);
+    // The Pay Item can be read: its column is not squeezed by the others.
+    expect(one('[data-entry-rows] th').getBoundingClientRect().width).toBeGreaterThanOrEqual(112);
     if (width === 'desktop') {
       expect(tops('[data-entry-header] select, [data-entry-header] input'), 'the four choices in one line').toBe(1);
+      expect(tops('[data-entry-item], [data-entry-date], [data-entry-unit]'), 'three fields in one line').toBe(1);
+      const table = one('[data-entry-rows]');
+      expect(table.scrollWidth, 'every column in sight').toBeLessThanOrEqual(table.clientWidth);
       expect(at('[data-employee-panel]').top).toBe(at('[data-row-panel]').top);
       expect(at('[data-employee-panel]').right).toBeLessThan(at('[data-row-panel]').left);
       expect(at('[data-employee-panel]').width).toBeLessThan(at('[data-row-panel]').width / 2);
