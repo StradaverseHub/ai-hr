@@ -14,7 +14,11 @@
 --  4. app.overtime_closed_pay_months(): which closed pay months an employment has a payslip in around some dates, with the
 --     cut-off settings that place a date in a pay month. The form warns that payroll for a past date is closed; an employee
 --     and a manager cannot read those settings themselves. Read only: it takes no lock (the 0602 reader locks the runs),
---     returns no amount and no run identity, and answers only for an employment the caller can already see.
+--     returns no amount and no run identity, and answers only for an employment the caller can already see: one in a company
+--     they administer (app.employment_admin_maps, 7760) or one they are related to (app.access_visible_employment_ids, 7240),
+--     each set read once, as in 10420. A payslip a later import replaced does not count (app.payroll_history_effective_ids,
+--     one call for the closed payslips around the dates). No access function runs per employment or per payslip (the access
+--     primitive sweep, docs/adr/2026-12-14-access-primitive-sweep.md, Part 3.1).
 --
 -- Access. The application is read and inserted by whoever can see the employment, the same rule as its dates; the caller can
 -- only name themselves as the sender. An approver outside the reporting line reads the dates that are theirs to decide and
@@ -95,19 +99,30 @@ CREATE POLICY overtime_application_attachment_read ON public.attendance_correcti
 CREATE FUNCTION app.overtime_closed_pay_months(p_employment uuid, p_from date, p_to date)
 RETURNS TABLE (pay_period text, policy_config jsonb, cut_off_day integer, overtime_cut_off_day integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT DISTINCT b.pay_period::text,
+ WITH subject AS MATERIALIZED (
+  SELECT e.id,e.tenant_id,e.company_id,e.payroll_policy_id FROM public.employment e
+  WHERE e.id=p_employment AND e.tenant_id=app.current_tenant_id() AND app.principal_snapshot_current()
+ ), administered AS MATERIALIZED (
+  SELECT app.employment_admin_maps(true)->'a' AS part WHERE EXISTS(SELECT 1 FROM subject)
+ ), visible AS MATERIALIZED (
+  SELECT s.id,s.tenant_id,s.payroll_policy_id FROM subject s CROSS JOIN administered a
+  WHERE coalesce((a.part ? 'all') OR (a.part->'ids') ? s.company_id::text,false)
+   OR s.id=ANY((SELECT app.access_visible_employment_ids())::uuid[])
+ ), slip AS MATERIALIZED (
+  SELECT ps.id,b.pay_period,b.company_id,v.tenant_id,v.payroll_policy_id FROM visible v
+  JOIN public.payslip ps ON ps.employment_id=v.id AND ps.tenant_id=v.tenant_id
+  JOIN public.payroll_batch b ON b.id=ps.batch_id AND b.tenant_id=v.tenant_id AND b.status='closed'
+  WHERE b.pay_period>=to_char(p_from-interval '1 month','YYYY-MM') AND b.pay_period<=to_char(p_to+interval '2 months','YYYY-MM')
+ ), effective AS MATERIALIZED (
+  SELECT x.id FROM app.payroll_history_effective_ids(ARRAY(SELECT s.id FROM slip s)) AS x(id)
+ )
+ SELECT DISTINCT s.pay_period::text,
   CASE WHEN policy.status='active' THEN jsonb_build_object('cutOff',policy.config->'cutOff','frequency',policy.config->'frequency') END,
   cfg.cut_off_day, cfg.overtime_cut_off_day
- FROM public.employment e
- JOIN public.payslip ps ON ps.employment_id=e.id AND ps.tenant_id=e.tenant_id
- JOIN public.payroll_batch b ON b.id=ps.batch_id AND b.tenant_id=e.tenant_id AND b.status='closed'
- LEFT JOIN public.company_payroll_config cfg ON cfg.company_id=b.company_id AND cfg.tenant_id=e.tenant_id
- LEFT JOIN public.payroll_policy assigned ON assigned.id=e.payroll_policy_id AND assigned.tenant_id=e.tenant_id AND assigned.company_id=b.company_id
- LEFT JOIN public.payroll_policy policy ON policy.id=coalesce(assigned.id,cfg.default_payroll_policy_id) AND policy.tenant_id=e.tenant_id AND policy.company_id=b.company_id
- WHERE e.id=p_employment AND e.tenant_id=app.current_tenant_id()
-  AND app.principal_snapshot_current() AND app.can_see_employment(p_employment)
-  AND b.pay_period>=to_char(p_from-interval '1 month','YYYY-MM') AND b.pay_period<=to_char(p_to+interval '2 months','YYYY-MM')
-  AND app.payroll_history_effective(ps.id);
+ FROM slip s JOIN effective x ON x.id=s.id
+ LEFT JOIN public.company_payroll_config cfg ON cfg.company_id=s.company_id AND cfg.tenant_id=s.tenant_id
+ LEFT JOIN public.payroll_policy assigned ON assigned.id=s.payroll_policy_id AND assigned.tenant_id=s.tenant_id AND assigned.company_id=s.company_id
+ LEFT JOIN public.payroll_policy policy ON policy.id=coalesce(assigned.id,cfg.default_payroll_policy_id) AND policy.tenant_id=s.tenant_id AND policy.company_id=s.company_id;
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.overtime_closed_pay_months(uuid,date,date) FROM PUBLIC;

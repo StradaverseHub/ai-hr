@@ -1,7 +1,7 @@
 /** ADR 0181 access-rule timing for migration 10640 (db/migrations/10640_overtime_application.sql, board 9f7e15ef stage 2), on the
  * fictional 71-company / 1,000-employment group fixture (buildScaleFixture) with 3 applications of 4 dates for every
  * employment (3,000 applications, 12,000 dates), one file for every application, and one ordinary request with a file for every
- * employment.
+ * employment. Every employment has a payslip in four closed months.
  *
  * 10640 creates a table with its own rules, one new read rule on the file table and one reader function; it changes no existing
  * rule, so there is no old text to compare: the new text is timed alone with EXPLAIN ANALYZE on the statements the product
@@ -18,7 +18,7 @@ import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from '
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,isIdentityStatement,observeStatements,type Captured} from './helpers/statement-observer';
 
-const LIMITS={executionMs:400,planningMs:400},APPLICATIONS=3,DATES=4;
+const LIMITS={executionMs:400,planningMs:400},APPLICATIONS=3,DATES=4,CLOSED=['2027-02','2027-03','2027-04','2027-05'];
 let b:Base,other:Base,fixture:ScaleFixture,sample:{application:string;correction:string;employment:string},ordinary:string;
 
 beforeAll(async()=>{
@@ -42,8 +42,17 @@ beforeAll(async()=>{
   await tx`insert into attendance_correction_attachment(tenant_id,attendance_correction_id,employment_id,content,file_name,mime_type,size_bytes)
    select c.tenant_id,c.id,c.employment_id,convert_to('fictional','UTF8'),'ordinary.pdf','application/pdf',9
    from attendance_correction c where c.tenant_id=${b.tenantId}::uuid and c.overtime_application_id is null and c.attendance_date='2026-02-01'`;
+  // Everybody was paid in four closed months around the dates the closed months are asked for.
+  await tx`insert into pay_period(tenant_id,company_id,period,status)
+   select ${b.tenantId}::uuid,c.id,m,'closed' from company c cross join unnest(${CLOSED}::text[]) m where c.tenant_id=${b.tenantId}::uuid`;
+  await tx`insert into payroll_batch(tenant_id,company_id,pay_period_id,pay_period,batch_date,status)
+   select p.tenant_id,p.company_id,p.id,p.period,(p.period||'-25')::date,'closed' from pay_period p where p.tenant_id=${b.tenantId}::uuid and p.period=any(${CLOSED}::text[])`;
+  await tx`insert into payslip(tenant_id,batch_id,employment_id,basic_salary,gross_pay,statutory,total_deductions,net_pay,employer_cost)
+   select r.tenant_id,r.id,e.id,6000,6400,'{}'::jsonb,900,5500,7100 from payroll_batch r join employment e on e.company_id=r.company_id and e.tenant_id=r.tenant_id
+   where r.tenant_id=${b.tenantId}::uuid and r.pay_period=any(${CLOSED}::text[])`;
  });
- await owner.db.execute(sql`analyze public.overtime_application, public.attendance_correction, public.attendance_correction_attachment`);
+ await owner.db.execute(sql`analyze public.overtime_application, public.attendance_correction, public.attendance_correction_attachment,
+  public.pay_period, public.payroll_batch, public.payslip`);
  const [row]=await owner.db.execute<{application:string;correction:string;employment:string}>(sql`select a.id application,c.id correction,a.employment_id employment
   from overtime_application a join attendance_correction c on c.overtime_application_id=a.id and c.attendance_date=a.to_date
   join employment e on e.id=a.employment_id where e.company_id=${fixture.singleCompanyId}::uuid order by a.id limit 1`);
@@ -133,10 +142,11 @@ describe('10640: the overtime application rules at group scale',()=>{
   await timed('files of 25 requests',run.statements,/attendance_correction_attachment/);
  },300_000);
  it('the closed pay months of one employment, and none for an employment the reader cannot see',async()=>{
-  const dates=Array.from({length:14},(_,i)=>`2026-03-${String(i+1).padStart(2,'0')}`);
+  const dates=Array.from({length:14},(_,i)=>`2027-03-${String(i+1).padStart(2,'0')}`);
   for(const [label,ctx,employment] of [['single',fixture.personas.single,sample.employment],['group',fixture.personas.group,sample.employment],['stranger',adminCtx(other),sample.employment]] as const){
    const run=await observeStatements(()=>withTenant({...ctx},tx=>closedOvertimeDatesTx(tx,employment,dates)));
-   expect([...run.result],label).toEqual([]);
+   // Every date lies in a closed month of that employment, so the readers who see it get them all.
+   expect([...run.result].sort(),label).toEqual(label==='stranger'?[]:dates);
    await timed('closed months '+label,run.statements,/overtime_closed_pay_months/);
   }
  },300_000);

@@ -43,6 +43,9 @@ and date. Nothing about that may change.
 6. **Warnings do not refuse.** A plan that ends after the next date's shift or plan has started, a past date whose payroll is
    closed, and the monthly total above the overtime limit are shown and may still be sent, as a single application may today.
    The monthly figure adds up the ticked dates of each month.
+   Whether payroll is closed comes from `app.overtime_closed_pay_months`, because an employee and a manager cannot read
+   payslips or cut-off settings. It answers only for an employment the caller can already see, asks that and which payslips
+   an import replaced as sets, once per call (ADR 2026-12-14, Part 3.1), and returns no run and no amount.
 7. **The supporting file is stored once**, in the existing file table, on the application's first date and with the
    application's id. A new SELECT policy lets whoever can read one date of the application open it. It opens from each date
    the reader may see and from no other, also not from the date it was sent with, and every list says so for each date. It
