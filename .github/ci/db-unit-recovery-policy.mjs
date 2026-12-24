@@ -6,7 +6,7 @@ import {hash,requiredEvidence} from './manifest.mjs';
 import {verifyUnitReport} from './verify-shards.mjs';
 import {validatePostgresEvidence} from './postgres-evidence.mjs';
 import {REPOSITORY,REPOSITORY_ID,WORKFLOW_ID} from './release-policy.mjs';
-export const DB_UNIT_RECOVERY_POLICY='aihr-db-unit-recovery/v1';
+export const DB_UNIT_RECOVERY_POLICY='aihr-db-unit-recovery/v2';
 export const DB_UNIT_RECOVERY_KIND='AUTHENTICATED_OWNER_APPROVED_DB_UNIT_RECOVERY';
 export const DB_UNIT_RECOVERY_EXCEPTION='OWNER_APPROVED_DB_UNIT_RECOVERY_NOT_A_FULL_GATE_PASS';
 // Owner's own words to the session, 23 November 2026, approving ONE original gate. Review 2026-11-24: they are bound only
@@ -101,16 +101,22 @@ function passingCases(result,files){
  }
  assert(id(count)&&result.numTotalTests===count&&result.numPassedTests===count,'Focused assertion totals differ');return found;
 }
-/** Original failed DB process: every file must be enumerated and none may have passed (no partial-process inference). */
+/** Original failed DB process: every file must be enumerated and at least one must have failed. v2 (owner, 24 December 2026)
+ * admits a partly passing unit. Nothing is inferred from its passing files: the focused run must still rerun and pass every
+ * file of the unit with the same assertions. The certificate names the files that failed and passed originally. */
 function originalFailedCases(unit,report){
- const cases=new Map();
+ const cases=new Map(),failedFiles=[],passedFiles=[];
  for(const batch of report.batches??[])for(const file of batch.result?.testResults??[]){
   const path=rel(report.cwd,file.name);assert(unit.files.includes(path)&&!cases.has(path),'Foreign/duplicate original failed-unit file');
-  assert(file.status!=='passed','v1 recovers only DB units whose every file failed; a partially passing unit needs a full gate');
+  assert(['passed','failed'].includes(file.status),'Original file has no final status: '+path);
   assert(file.assertionResults?.length>0&&file.assertionResults.every(a=>typeof a.fullName==='string'&&a.fullName.length>0),'Original case inventory unavailable');
+  if(file.status==='passed')assert(file.assertionResults.every(a=>a.status==='passed'),'Original file is marked passed but holds a failed or skipped case: '+path);
+  (file.status==='passed'?passedFiles:failedFiles).push(path);
   cases.set(path,file.assertionResults.map(a=>a.fullName).sort());
  }
- assert(cases.size===unit.files.length,'Original failed process did not enumerate every file');return cases;
+ assert(cases.size===unit.files.length,'Original failed process did not enumerate every file');
+ assert(failedFiles.length>0,'No original file failed; a unit that failed outside its files needs a full gate');
+ return {cases,failedFiles:failedFiles.sort(),passedFiles:passedFiles.sort()};
 }
 /** All metadata and archives must first be authenticated by the API/byte adapter. */
 export function verifyDbUnitRecovery({plan,assessment,run,jobs,reports,focused,classifierHash,verificationController,verificationDiagnostic,history,ownerDecision}){
@@ -123,7 +129,7 @@ export function verifyDbUnitRecovery({plan,assessment,run,jobs,reports,focused,c
  assert(history?.kind==='AUTHENTICATED_COMPLETE_DB_UNIT_RECOVERY_HISTORY'&&history.sourceRunId===run.id,'Complete branch history required');
  const required=requiredEvidence(plan),failed=new Set(assessment.rerun.map(x=>x.id));
  assert(failed.size>0&&failed.size===assessment.rerun.length&&assessment.reusable.length+failed.size===plan.units.length,'Incomplete source coverage assessment');
- for(const u of plan.units.filter(u=>failed.has(u.id)))assert(u.kind==='db'&&u.pdfTools===false,'v1 recovers failed DB units without PDF tooling only');
+ for(const u of plan.units.filter(u=>failed.has(u.id)))assert(u.kind==='db'&&u.pdfTools===false,'Only failed DB units without PDF tooling can be recovered');
  for(const j of jobs){
   const unit=plan.units.find(u=>unitJob(u)===j.name);
   if(j.name==='runner-diagnostics'){assert(j.conclusion==='skipped','Runner diagnostics executed');continue;}
@@ -163,9 +169,9 @@ export function verifyDbUnitRecovery({plan,assessment,run,jobs,reports,focused,c
    assert(source?.reportHash===hash(report),'Retained report changed');tests+=result.tests;units.push({id:unit.id,kind:'retained',files:result.files,tests:result.tests,reportHash:hash(report),source:source.source});continue;
   }
   assert(report.sha===plan.sha&&report.fingerprint===plan.fingerprint&&report.exitCode!==0,'Failed original unit identity differs');same(report.files,unit.files,'Original failed coverage differs');
-  const originals=originalFailedCases(unit,report);let count=0;const files=[];
+  const {cases:originals,failedFiles,passedFiles}=originalFailedCases(unit,report);let count=0;const files=[];
   for(const path of unit.files){const replacement=replacements.get(path);assert(replacement,'Failed DB unit lacks focused recovery: '+path);same(replacement.cases,originals.get(path),'Recovery dropped/changed assertions');count+=replacement.tests;files.push({path,...replacement});}
-  tests+=count;units.push({id:unit.id,kind:'db-unit-recovery',originalReportHash:hash(report),originalExitCode:report.exitCode,tests:count,files});
+  tests+=count;units.push({id:unit.id,kind:'db-unit-recovery',originalReportHash:hash(report),originalExitCode:report.exitCode,originalFailedFiles:failedFiles,originalPassedFiles:passedFiles,tests:count,files});
  }
  assert(replacements.size===plan.units.filter(u=>failed.has(u.id)).reduce((n,u)=>n+u.files.length,0),'Recovery coverage is incomplete or excessive');
  return {kind:DB_UNIT_RECOVERY_KIND,recoveryPolicy:DB_UNIT_RECOVERY_POLICY,exception:DB_UNIT_RECOVERY_EXCEPTION,fullGatePass:false,ownerDecision,policyVersion:plan.policyVersion,sha:plan.sha,controller:plan.controller,verificationController,verificationDiagnostic,baseline:plan.migrationBase,runId:run.id,sourceFingerprint:plan.fingerprint,originalConclusion:run.conclusion,originalFailureObservations:assessment.observations,originalJobConclusions:jobs.filter(j=>j.conclusion!=='success').map(j=>({id:j.id,name:j.name,conclusion:j.conclusion})),focusedSources:focusedSources.sort((a,b)=>a.runId-b.runId),history,units,suiteFiles:plan.suite.length,browserFiles:plan.units.filter(u=>u.kind==='browser').reduce((n,u)=>n+u.files.length,0),tests};

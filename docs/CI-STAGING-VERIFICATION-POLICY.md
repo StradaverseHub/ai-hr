@@ -90,7 +90,7 @@ node --import tsx /ABSOLUTE/CONTROLLER/.github/ci/operator-release.mjs resume-ar
 
 The route grants no acceptance, alpha, board or production authority. Policy or controller repairs need a fresh whole run on the final controller commit, so dispatch the next release gate from the main that contains this route.
 
-### Owner-approved DB-unit recovery — `aihr-db-unit-recovery/v1`
+### Owner-approved DB-unit recovery — `aihr-db-unit-recovery/v2`
 
 **Owner decision, 23 November 2026** (the owner's own words; since the 24 November review they are bound only to gate `45191515984` and candidate `9336682460ff8bad3c6b745d7cf8029c2b7e918f`, as `ownerDecision` with provenance `OWNER_WORDS_BOUND_IN_REVIEWED_SOURCE_FOR_ONE_GATE`):
 
@@ -111,10 +111,12 @@ node --import tsx /ABSOLUTE/CONTROLLER/.github/ci/operator-release.mjs verify-db
 
 **Owner approval per gate (review, 24 November 2026).** The 23 November words approved one gate. For any other gate, the options must also carry `"ownerApproval":{"date":"YYYY-MM-DD","quotes":["the owner's own words for this gate"]}`. The certificate binds it verbatim with the gate's run ID and candidate, labelled `OPERATOR_RECORDED_OWNER_APPROVAL_NOT_AUTHENTICATED`: it records the operator's testimony and is not authenticated by the controller. The 23 November words cannot be bound to another gate. The options must be exactly `focusedRunIds`, `candidateBranch` and the optional `ownerApproval`; any other key (for example `reuse` or `evidenceDirectory`) refuses. Whether this route should instead rest on a standing owner decision is an open owner question.
 
+**Version 2 (owner, 24 December 2026).** Five full gates in a row had failed, each on different unsteady tests in units that otherwise passed, and v1 refused every unit with a passing file. The proposal was to accept a unit where only some files failed, if the whole unit passes when rerun on exactly the same code, with the original failure kept on record and the owner still approving each use. The owner answered "Approve both". Those words approve this rule and one more full gate. They do not approve using the route for any gate.
+
 **Admission.** The route admits only the following:
 
 - The original run is a completed, failed first attempt. Every job succeeded, except failed DB units without PDF tooling, the dependent `verify` (which must stay failed) and a skipped `runner-diagnostics`.
-- Every file in each failed DB unit failed in the original process. A partly passing unit refuses.
+- The original process of each failed DB unit enumerated every file, and at least one file failed. Since v2 the other files may have passed. Nothing is taken from those passes: the focused run must rerun and pass every file of the unit. The certificate lists `originalFailedFiles` and `originalPassedFiles`. A unit that failed without a failed file refuses.
 - Each focused run is a successful first-attempt `alpha-focused-checks.yml` run titled `Focused only · <candidate branch>`. It was dispatched with `--ref main|alpha`, so its `head_sha` is the original gate's controller, not the candidate. It started after the original finished. It produced one homogeneous DB packet (`focused.json` plus `db.vitest.json`, with the Postgres diagnostics validated as in the repair route). `db-unit-recovery-extract.py` extracts only that pair. The bounded screenshots, heap samples and logs from the visual tests stay in the digest-authenticated ZIP and are never parsed. That packet reruns exactly the files of one failed unit, on the same candidate SHA, controller, runtime and classifier.
 - The replacement assertions equal the original assertion inventory.
 - Every other unit's original report is retained unchanged and re-verified.
@@ -131,7 +133,7 @@ Earlier gates that overlapped the original are recorded as `overlapping`. Any ot
 
 **Controller.** Since the 24 November review, the verification controller must be the original gate's exact controller commit (the policy and the grant both check it). The earlier rule let it differ by a path allowlist that included `operator-release.mjs`, `ci-install-grant.mjs` and the workflow with unconstrained content. It also needs a successful controller-only diagnostic (`AIHR_RECOVERY_CONTROLLER_RUN_ID`). The route therefore works only for gates whose controller already contains it.
 
-**Result.** The result is labelled `recoveryPolicy: aihr-db-unit-recovery/v1`, `exception: OWNER_APPROVED_DB_UNIT_RECOVERY_NOT_A_FULL_GATE_PASS`, `fullGatePass: false` and `resultKind: OWNER_APPROVED_DB_UNIT_RECOVERY_EXCEPTION`. `createInstallGrant` accepts it only through `validateDbUnitGrantEvidence`; a certificate relabelled to any other policy refuses. The no-DB route (`aihr-focused-recovery/v1`) formerly assumed that the controller equals the candidate and so refused focused runs dispatched with `--ref main`; since the 24 November review it binds them separately (`focusedRecoveryIdentity`) and also requires the focused run to be on the original gate's controller branch.
+**Result.** The result is labelled `recoveryPolicy: aihr-db-unit-recovery/v2`, `exception: OWNER_APPROVED_DB_UNIT_RECOVERY_NOT_A_FULL_GATE_PASS`, `fullGatePass: false` and `resultKind: OWNER_APPROVED_DB_UNIT_RECOVERY_EXCEPTION`. `createInstallGrant` accepts it only through `validateDbUnitGrantEvidence`; a certificate relabelled to any other policy refuses. The no-DB route (`aihr-focused-recovery/v1`) formerly assumed that the controller equals the candidate and so refused focused runs dispatched with `--ref main`; since the 24 November review it binds them separately (`focusedRecoveryIdentity`) and also requires the focused run to be on the original gate's controller branch.
 
 The independent review of this route and of the build-capacity route is in [release recovery routes review](reviews/release-recovery-routes-review-2026-11-24.md).
 

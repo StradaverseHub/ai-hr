@@ -62,7 +62,9 @@ for(const [name,mutate] of [
  ['other failed no-DB unit',f=>f.jobs.find(j=>j.name.startsWith('test (nodb')).conclusion='failure'],['passing verifier relabelled',f=>f.jobs.find(j=>j.name==='verify').conclusion='success'],
  ['relabelled original success',f=>f.run.conclusion='success'],['original rerun',f=>f.run.run_attempt=2],['wrong fingerprint',f=>f.assessment.fingerprint='x'],
  ['controller is not the original gate controller',f=>f.plan.controller=f.plan.sha],['changed retained report',f=>f.reports.find(r=>r.exitCode===0).cwd='/changed'],
- ['partially passing original unit',f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults[0].status='passed'],
+ ['original unit without a failed file',f=>{const x=f.reports.find(r=>r.exitCode===1).batches[0].result.testResults[0];x.status='passed';x.assertionResults[0].status='passed';}],
+ ['original file marked passed over a failed case',f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults[0].status='passed'],
+ ['original file without a final status',f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults[0].status='pending'],
  ['failed case inventory missing',f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults=[]],
  ['PDF tooling unit',f=>f.plan.units.find(u=>u.kind==='db').pdfTools=true],
  ['missing verifier diagnostic',f=>f.verificationDiagnostic=null],['other verifier',f=>f.verificationDiagnostic.controller='d'.repeat(40)],
@@ -73,6 +75,29 @@ for(const [name,mutate] of [
  ['missing owner decision',f=>f.ownerDecision=undefined],
  ['verifier differs from the original gate controller',f=>{f.verificationController='e'.repeat(40);f.verificationDiagnostic.controller='e'.repeat(40);}],
 ])test('DB-unit recovery refuses '+name,()=>{const f=input();mutate(f);assert.throws(()=>verifyDbUnitRecovery(f));});
+/** Owner, 24 December 2026: one failed file and one passing file in the original unit; both are rerun. */
+const second='test/second-db.test.ts';
+function partial(){
+ const one=input(),old=one.plan.units.find(u=>u.kind==='db'),files=[...old.files,second].sort(),id='db-'+hash(files).slice(0,16);
+ // A unit's identity is the hash of its files: carry the new one through the plan, jobs, reports and assessment.
+ const f=JSON.parse(JSON.stringify(one).replaceAll(old.id,id)),unit=f.plan.units.find(u=>u.id===id),failed=f.reports.find(r=>r.id===id),r=f.focused[0].report,result=f.focused[0].result;
+ f.plan.suite=[...f.plan.suite,second].sort();unit.files=files;failed.files=unit.files;r.files=unit.files;r.groups={NODB:[],DB:unit.files};r.batches[0].files=unit.files;r.manifestHash=hash(JSON.stringify(unit.files));
+ failed.batches[0].result.testResults.push({name:failed.cwd+'/'+second,status:'passed',assertionResults:[{status:'passed',fullName:'second case'}]});
+ result.testResults.push({name:'/home/runner/work/ai-hr/ai-hr/source/'+second,status:'passed',assertionResults:[{status:'passed',fullName:'second case'}]});
+ result.numTotalTests=result.numPassedTests=r.batches[0].assertions=2;return f;
+}
+test('A partly passing original unit is recovered only by rerunning every file, and the certificate names both groups',()=>{
+ const f=partial(),before=structuredClone(f.reports),c=verifyDbUnitRecovery(f),unit=c.units.find(u=>u.kind==='db-unit-recovery');
+ assert.deepEqual(f.reports,before);assert.deepEqual(unit.originalPassedFiles,[second]);assert.equal(unit.originalFailedFiles.length,1);assert.notEqual(unit.originalFailedFiles[0],second);
+ assert.equal(unit.tests,2);assert.deepEqual(unit.files.map(x=>x.path).sort(),f.plan.units.find(u=>u.id===unit.id).files);assert.equal(c.fullGatePass,false);assert.equal(c.originalConclusion,'failure');
+});
+for(const [name,reason,mutate] of [
+ ['a rerun of the failed file alone',/exactly the failed files/,f=>{const r=f.focused[0].report;r.files=r.files.filter(x=>x!==second);r.groups.DB=r.files;r.batches[0].files=r.files;r.batches[0].assertions=1;r.manifestHash=hash(JSON.stringify(r.files));const x=f.focused[0].result;x.testResults=x.testResults.slice(0,1);x.numTotalTests=x.numPassedTests=1;}],
+ ['a rerun result without the passing file',/file count differs/,f=>{const x=f.focused[0].result;x.testResults.pop();x.numTotalTests=x.numPassedTests=f.focused[0].report.batches[0].assertions=1;}],
+ ['a passing file that fails on the rerun',/duplicate or failing focused file/,f=>{const x=f.focused[0].result.testResults[1];x.status='failed';x.assertionResults[0].status='failed';}],
+ ['a passing file whose cases changed',/dropped\/changed assertions/,f=>f.focused[0].result.testResults[1].assertionResults[0].fullName='other case'],
+ ['a passing file missing from the original process',/did not enumerate every file/,f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults.pop()],
+])test('Partly passing DB unit refuses '+name,()=>{const f=partial();mutate(f);assert.throws(()=>verifyDbUnitRecovery(f),reason);});
 function metadata(){const f=input(),a=f.focused[0];return {run:a.run,jobs:a.jobs,artifacts:[a.artifact],expected:{runId:a.run.id,controller:f.plan.controller,controllerBranch:'main',workflowId:999,candidateBranch:branch,after:time(5)},now};}
 test('Focused metadata accepts a run dispatched with --ref main on the original gate controller',()=>assert.equal(validateDbFocusedMetadata(metadata()).name,'selected-tests'));
 for(const [name,mutate] of [
@@ -128,7 +153,7 @@ test('A distinct DB-unit certificate grants the original successful build withou
  }
  assert.throws(()=>createInstallGrant({...g,evidence:e,run:{...run,conclusion:'success'},producer}));
  // Review 2026-11-24: a DB-unit certificate cannot reach another policy's grant validator, nor an unknown one.
- for(const policy of [RECOVERY_POLICY,BROWSER_RECOVERY_POLICY,REPAIR_RECOVERY_POLICY,BUILD_RECOVERY_POLICY,'aihr-db-unit-recovery/v2',undefined]){
+ for(const policy of [RECOVERY_POLICY,BROWSER_RECOVERY_POLICY,REPAIR_RECOVERY_POLICY,BUILD_RECOVERY_POLICY,'aihr-db-unit-recovery/v1','aihr-db-unit-recovery/v3',undefined]){
   const relabelled=structuredClone(e);relabelled.recovery.recoveryPolicy=policy;relabelled.fingerprint=hash(relabelled.recovery);
   for(const conclusion of ['failure','success'])assert.throws(()=>createInstallGrant({...g,evidence:relabelled,run:{...run,conclusion},producer}),undefined,String(policy));
  }
