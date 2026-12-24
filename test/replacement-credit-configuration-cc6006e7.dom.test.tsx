@@ -387,7 +387,8 @@ describe('Employee Request Permission', () => {
     ['older filters and people', { source: 'earlier', mode: 'criteria', criteria: { departmentIds: [OPS] }, namedCount: 2, filtersAndNamed: true }, 'Everyone matching: Operations, and 2 employees by name', /these filters and also 2 employees by name; 18 employees may ask now/],
     ['older people only', { source: 'earlier', mode: 'named', criteria: {}, namedCount: 3 }, 'Only the employees ticked (3)', null],
     ['older company list without this company', { source: 'earlier', mode: 'criteria', criteria: {}, otherCompanyOnly: true }, 'Nobody in this company', /names other companies only/],
-    ['a department that left the list', { source: 'saved', mode: 'criteria', criteria: { departmentIds: ['gone'] } }, 'Everyone matching: No longer listed', null],
+    ['a department that left the list', { source: 'saved', mode: 'criteria', criteria: { departmentIds: ['gone'] } }, 'Everyone matching: 1 entry no longer listed', null],
+    ['entries that left the list beside one that did not', { source: 'saved', mode: 'criteria', criteria: { departmentIds: ['gone', OPS, 'old'], gradeIds: ['a', 'b', 'c'] } }, 'Everyone matching: Operations, 2 entries no longer listed; 3 entries no longer listed', null],
   ] as const)('%s, in words, with a note only where the panel cannot hold the older choice', async (_name, selection, text, note) => {
     render(tree({ requests: { ...REQUESTS, selection: { ...REQUESTS.selection, ...selection } as unknown as Requests['selection'] } }));
     expect(choice()).toBe(text);
@@ -396,6 +397,14 @@ describe('Employee Request Permission', () => {
     if (note) expect(shown!.textContent).toMatch(note);
     else expect(shown).toBeNull();
     expect(actions.saveReplacementRequestSelectionAction).not.toHaveBeenCalled();
+  });
+
+  it('says once how many entries are no longer listed, although the page offers each of them in the panel', () => {
+    // As the page sends them: every value the saved choice holds has an option, the ones that left their list included.
+    const gone = Array.from({ length: 54 }, (_, n) => `gone-${n}`);
+    const filterFields = FIELDS.map((f) => (f.name === 'departmentIds' ? { ...f, options: [...f.options, ...gone.map((value) => ({ value, label: words.noLongerListed, left: true as const }))] } : f));
+    render(tree({ filterFields, requests: { ...REQUESTS, selection: { ...REQUESTS.selection, criteria: { departmentIds: [OPS, ...gone] } } } }));
+    expect(choice()).toBe('Everyone matching: Operations, 54 entries no longer listed');
   });
 
   it('the panel has the eleven filters and no Company, opens on the saved filters, and saves them for later joiners', async () => {

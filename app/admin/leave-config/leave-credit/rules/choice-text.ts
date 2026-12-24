@@ -10,12 +10,14 @@ import { REQUEST_SELECTION_AXES, type RequestSelectionCriteria } from '@/lib/rep
 export function useChoiceText(filterFields: SelectionFilterField[]) {
   const t = useTranslations('admin.replacementCreditConfig');
   return useMemo(() => {
-    const labels = new Map(filterFields.map((f) => [f.name, new Map(f.options.map((o) => [o.value, o.label]))]));
-    /** "Operations, Engineering; Full-time". A value that left its list is still said to be there. */
+    const labels = new Map(filterFields.map((f) => [f.name, new Map(f.options.filter((o) => !o.left).map((o) => [o.value, o.label]))]));
+    /** "Operations, Engineering, 2 no longer listed; Full-time". Values that left their list are still said to be there, once. */
     const values = (criteria: RequestSelectionCriteria) =>
       REQUEST_SELECTION_AXES.flatMap((axis) => {
-        const chosen = criteria[axis] ?? [];
-        return chosen.length ? [chosen.map((v) => labels.get(axis)?.get(v) ?? t('noLongerListed')).join(', ')] : [];
+        const chosen = [...new Set(criteria[axis] ?? [])];
+        const names = chosen.flatMap((v) => labels.get(axis)?.get(v) ?? []);
+        const left = chosen.length - names.length;
+        return chosen.length ? [[...names, ...(left ? [t('noLongerListedCount', { count: left })] : [])].join(', ')] : [];
       }).join('; ');
     const matching = (criteria: RequestSelectionCriteria) => {
       const list = values(criteria);

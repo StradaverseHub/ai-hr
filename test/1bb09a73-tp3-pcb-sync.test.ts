@@ -572,6 +572,14 @@ describe('1bb09a73 · the screens say what is now true, in all six locales', () 
     // FALSE for Section C, and a statutory screen may not print an assurance it cannot stand behind.
     expect((messages.en as unknown as { taxRelief: { tp3: { stageNote: string } } }).taxRelief.tp3.stageNote)
       .not.toMatch(/Nothing on this screen changes/i);
+    // Nor may the introduction above the banner, or the form's entry under Statutory Forms, in any language.
+    for (const [l, m] of Object.entries(messages) as [string, unknown][]) {
+      const { taxRelief, payroll } = m as { taxRelief: { tp3: { intro: string } }; payroll: { statutoryForms: { desc_tp3: string } } };
+      expect(taxRelief.tp3.intro, `${l} intro`).toBeTruthy();
+      expect(taxRelief.tp3.intro, `${l} intro`).not.toMatch(/Stage 1|changes no tax|Peringkat 1|第一阶段|நிலை 1|ขั้นที่ 1|Giai đoạn 1/);
+      expect(payroll.statutoryForms.desc_tp3, `${l} desc_tp3`).toContain('TP3');
+      expect(payroll.statutoryForms.desc_tp3, `${l} desc_tp3`).not.toMatch(/nothing on it changes|tiada apa-apa mengubah|不会改变每月扣税|மாதாந்திர வரிப் பிடித்தமும் மாறாது|ไม่มีสิ่งใดเปลี่ยนแปลง|không có gì làm thay đổi/);
+    }
   });
 
   it('the blocker is rendered as a blocker on both surfaces, and counted where it is enforced', () => {
