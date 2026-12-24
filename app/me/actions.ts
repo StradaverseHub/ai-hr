@@ -68,6 +68,8 @@ import {
   checkOut,
   requestAttendanceCorrection,
   requestAttendanceCorrectionOnBehalf,
+  submitOvertimeApplication,
+  withdrawOvertimeApplication,
   ATTENDANCE_ATTACHMENT_MAX_BYTES,
   ATTENDANCE_ATTACHMENT_MIME_TYPES,
   GeolocationRequiredError,
@@ -104,7 +106,9 @@ import { LeaveReasonNotListedError, LeaveReasonUnavailableError } from '@/packs/
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 import type { SessionContext } from '@/db/client';
 import { timeInKualaLumpur, todayInKualaLumpur } from '@/lib/hr-date';
-import { requestsClientNavigation } from '@/lib/action-navigation';
+import { requestsClientNavigation, type ActionNavigation } from '@/lib/action-navigation';
+import { formatDmy } from '@/lib/date-display';
+import { parseOvertimeApplicationDates, type OvertimeApplicationRefusal } from '@/lib/overtime-application';
 import { selfOvertimeReturnQuery } from '@/lib/self-overtime-window';
 import {
   createGoal,
@@ -779,6 +783,10 @@ async function localizeOvertimeRequestError(e: unknown): Promise<string> {
 // reason category. Both optional at every layer, so an hours-only submission — the shape that has always
 // worked — is byte-identical. `otHours` is still accepted and still authoritative; when the window is
 // supplied the form posts the derived figure in it, so there is exactly ONE number the engine reads.
+//
+// 9f7e15ef, stage 2 — the form on screen posts the ticked dates as one field (`dates`) and goes through
+// submitOvertimeForDates below. Every other post, from a page without JavaScript or an older open page, is the
+// single request it always was.
 export async function myRequestOvertime(formData: FormData) {
   // 96a54ed2 Request On Behalf — see myRequestCorrection.
   const onBehalfOf = onBehalfParam(formData);
@@ -796,6 +804,9 @@ export async function myRequestOvertime(formData: FormData) {
   const remark = String(formData.get('remark') || '').trim();
   const file = formData.get('attachment');
   const hasFile = file instanceof File && file.size > 0;
+  const dateTo = String(formData.get('dateTo') ?? '').trim() || date;
+  if (formData.has('dates') || dateTo !== date)
+    return submitOvertimeForDates(formData, s, { employmentId, onBehalfOf, from: date, to: dateTo, reason, remark, file: hasFile ? file : null });
   const postedMinutes = String(formData.get('otMinutes') ?? '').trim();
   const derivedMinutes = plannedStart || plannedEnd ? plannedOvertimeMinutes(plannedStart, plannedEnd) : null;
   let requestedOtMinutes: number | null = null;
@@ -863,6 +874,67 @@ export async function myRequestOvertime(formData: FormData) {
     : `${PLAN_OT_PAGE}?${back}${back ? '&' : ''}toast=Overtime+plan+submitted`;
   if (requestsClientNavigation(formData)) return { navigate: next, refreshShellApprovals: true };
   redirect(next);
+}
+
+/**
+ * 9f7e15ef, stage 2 — sends the ticked dates of one application, all or none (packs/attendance/overtime-application.ts checks
+ * every one again under the locks). A refusal carries the range as it stands now, so the table on screen shows which date
+ * changed. A range posted without `dates` comes from a page that is not running yet: it is refused, because filing its
+ * first date alone would look like the whole range was sent.
+ */
+async function submitOvertimeForDates(formData: FormData, s: SessionContext, p: {
+  employmentId: string; onBehalfOf: string | null; from: string; to: string; reason: string; remark: string; file: File | null;
+}): Promise<{ error: string; dates?: OvertimeApplicationRefusal } | ActionNavigation> {
+  const t = await getTranslations('me'), inPlace = requestsClientNavigation(formData);
+  const behalf = p.onBehalfOf ? `&onBehalfOf=${p.onBehalfOf}` : '';
+  const range = `date=${encodeURIComponent(p.from)}${p.to === p.from ? '' : `&dateTo=${encodeURIComponent(p.to)}`}${behalf}`;
+  const refuse = (error: string, dates?: OvertimeApplicationRefusal) => {
+    if (inPlace) return { error, dates };
+    redirect(`${PLAN_OT_PAGE}/apply?${range}&error=${encodeURIComponent(error)}`);
+  };
+  const dates = parseOvertimeApplicationDates(formData.get('dates'));
+  if (!dates) return refuse(t('otRangeInvalid'));
+  const untimed = dates.find((row) => plannedOvertimeMinutes(row.start, row.end) === null);
+  if (untimed) return refuse(t('otRangeTimesNeeded', { date: formatDmy(untimed.date) }));
+  try {
+    if (p.file) assertAttendanceAttachmentAcceptable(p.file);
+    const result = await submitOvertimeApplication(s, {
+      employmentId: p.employmentId,
+      onBehalf: p.onBehalfOf !== null,
+      from: p.from,
+      to: p.to,
+      dates,
+      reason: p.reason,
+      remark: p.remark || null,
+      workflowFingerprint: String(formData.get('workflowFingerprint') ?? '') || undefined,
+      attachment: p.file ? { fileName: p.file.name, mimeType: p.file.type || 'application/octet-stream', content: Buffer.from(await p.file.arrayBuffer()) } : null,
+    });
+    if (result.state === 'refused')
+      return refuse(t('otRangeRefused', { count: result.changed.length, dates: result.changed.map(formatDmy).join(', ') }), { changed: result.changed, rows: result.rows });
+  } catch (e) {
+    return refuse(await localizeOvertimeRequestError(e));
+  }
+  const toast = encodeURIComponent(dates.length === 1 ? 'Overtime plan submitted' : t('otRangeSubmitted', { count: dates.length }));
+  const back = p.onBehalfOf ? '' : selfOvertimeReturnQuery(String(formData.get('returnQuery') ?? ''), dates[0].date, todayInKualaLumpur(), dates[dates.length - 1].date);
+  const next = p.onBehalfOf ? `${PLAN_OT_PAGE}/apply?${range}&toast=${toast}` : `${PLAN_OT_PAGE}?${back}${back ? '&' : ''}toast=${toast}`;
+  if (inPlace) return { navigate: next, refreshShellApprovals: true };
+  redirect(next);
+}
+
+/** 9f7e15ef — withdraws every date of one application that can still be withdrawn, and says how many could not. The service
+ *  finds the dates and lets only the employee withdraw them. */
+export async function myWithdrawOvertimeApplication(formData: FormData): Promise<ActionNavigation> {
+  const { s } = await resolveMe();
+  const t = await getTranslations('me');
+  const back = selfOvertimeReturnQuery(String(formData.get('returnQuery') ?? ''), '', todayInKualaLumpur());
+  const answer = (feedback: 'toast' | 'error', text: string) => ({ navigate: `${PLAN_OT_PAGE}?${back}${back ? '&' : ''}${feedback}=${encodeURIComponent(text)}`, refreshShellApprovals: true });
+  try {
+    const { withdrawn, kept } = await withdrawOvertimeApplication(s, { applicationId: String(formData.get('applicationId')) });
+    return answer('toast', [t('otRangeWithdrawn', { count: withdrawn }), kept > 0 ? t('otRangeWithdrawKept', { count: kept }) : ''].filter(Boolean).join(' '));
+  } catch (e) {
+    if (e instanceof OvertimePlanWithdrawNotAllowedError) return answer('error', t('otRangeWithdrawNone'));
+    return answer('error', publicErrorMessage(e));
+  }
 }
 
 /** 1e9145d4 — withdraw an overtime plan. The service enforces subject-only and the allowed states (pending,

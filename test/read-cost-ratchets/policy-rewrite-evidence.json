@@ -57,5 +57,6 @@
  "10470_shift_ot_window_retirement.sql": "test/shift-ot-window-retirement-10470-timing.test.ts",
  "10500_ai_own_teams.sql": "test/own-teams-10500-timing.test.ts",
  "10520_joiner_case_company_scope.sql": "test/joiner-case-company-scope-10520-timing.test.ts",
- "10540_leave_type_delete_rule.sql": "test/leave-type-delete-10540-timing.test.ts"
+ "10540_leave_type_delete_rule.sql": "test/leave-type-delete-10540-timing.test.ts",
+ "10640_overtime_application.sql": "test/overtime-application-10640-timing.test.ts"
 }

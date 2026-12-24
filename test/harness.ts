@@ -174,6 +174,8 @@ const ALL_TABLES = [
   // cd72cebb (10460) — a shift's Auto Pre-Planned Overtime revisions, listed explicitly.
   'shift_auto_overtime',
   'shift_auto_overtime_run',
+  // 9f7e15ef (10640) — one overtime application of several dates, listed explicitly.
+  'overtime_application',
   // cd72cebb (10470) — the check before a shift's overtime windows end, listed explicitly.
   'shift_ot_window_comparison', 'shift_ot_window_comparison_company', 'shift_ot_window_comparison_line',
   'shift_ot_window_comparison_acceptance', 'shift_ot_window_comparison_company_acceptance',

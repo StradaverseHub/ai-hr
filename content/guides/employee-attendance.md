@@ -37,6 +37,10 @@ The list opens on the last three months and this month. Change From and To and c
 
 To apply, choose Apply overtime, choose Apply on a row whose last application was rejected or withdrawn, or pick a date on Calendar. The form opens on the same page. Set the date, start time and end time; the hours are worked out for you. Under them the form shows that date's shift, the actual clocking, the overtime recorded and anything already filed. Fill in the reason, then choose Submit, or Cancel to go back without saving. After you submit, you return to the list you came from. If your Schedule Group limits how far back you can apply, the row says Too late to apply once that date has passed.
 
+To apply for several dates at once, set Apply From Date and Apply To Date; one application covers up to 14 dates. A table then shows every date with its shift, the day type, the planned time and a check, before anything is sent. Working days you can apply for are ticked. Rest days, off days, public holidays and days of full-day leave are shown but not ticked; tick one only if you will work that day. A date that already has an overtime application, an open Replacement Credit request or a credit, or that is past the limit, cannot be ticked, and the table says why. Start Time follows the end of each date's own shift; choose Edit on a date to change its times. An end time earlier than the start time means the next day.
+
+Submit sends only the ticked dates, all of them or none: if one of them changed in the meantime, nothing is saved and the table shows which date changed. Each date becomes its own overtime record, so your approver can approve some dates and reject others. On Applications you can withdraw one date, or choose Withdraw all dates for the dates of the application that can still be withdrawn.
+
 A plan is not a clock event or a guarantee of payroll payment. Use [Travel](/attendance/travel) for the available travel workflow.
 
 ## Troubleshooting

@@ -576,6 +576,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
  // 23 Dec 2026 (board 85115f2d, 10630, PROVISIONAL) — hiring_default_template: Hiring Default Templates per company or for all companies (forced row security, grants, a validated company/tenant key), and employee_draft_hiring_template, one row for a draft that a template filled in (its rows follow the draft). employee_draft itself gets no column. No backfill.
  {idx:14030,version:'7',when:1795495010630,tag:'10630_hiring_default_template',breakpoints:true},
+ // 23 Dec 2026 (board 9f7e15ef stage 2, 10640, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months.
+ {idx:14040,version:'7',when:1795495010640,tag:'10640_overtime_application',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2443,6 +2445,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10590 (board cc6006e7 stage 3): refuses a credit under a fixed calendar expiry date that does not name its rule, which is
    // how the earlier web version is stopped. A trigger function; no grant.
    {fn:'app.guard_toil_accrual_expiry_rule()',app:false},
+   // 10640 (board 9f7e15ef stage 2): the closed pay months around some dates for one employment the caller can see, with the
+   // cut-off settings and never an amount (PUBLIC revoked, ai_hr_app executes; it checks the tenant and the caller itself).
+   {fn:'app.overtime_closed_pay_months(uuid,date,date)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3839,6 +3844,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10630 (board 85115f2d): Hiring Default Templates, kept, changed and deleted by an administrator.
    'hiring_default_template':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
    'employee_draft_hiring_template':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10640 (board 9f7e15ef stage 2): one Self Overtime application of several dates; inserted and read, never changed or deleted.
+   'overtime_application':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -4334,6 +4341,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // The line beside a draft: seen where its draft is, written once for a template of the draft's company or of all.
    {table:"employee_draft_hiring_template",name:"employee_draft_hiring_template_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.employee_draft d WHERE d.id = employee_draft_hiring_template.draft_id AND d.tenant_id = employee_draft_hiring_template.tenant_id)",check:null},
    {table:"employee_draft_hiring_template",name:"employee_draft_hiring_template_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND EXISTS (SELECT 1 FROM public.employee_draft d JOIN public.hiring_default_template t ON t.tenant_id = d.tenant_id AND (t.company_id IS NULL OR t.company_id = d.company_id) WHERE d.id = employee_draft_hiring_template.draft_id AND d.tenant_id = employee_draft_hiring_template.tenant_id AND t.id = employee_draft_hiring_template.hiring_template_id)"},
+   // 10640 (board 9f7e15ef stage 2): an application is read and sent by whoever can see the employment, the sender naming only
+   // themselves; its one file is read by whoever can read at least one of its dates.
+   {table:"overtime_application",name:"overtime_application_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
+   {table:"overtime_application",name:"overtime_application_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[]) AND submitted_by_user_id = (SELECT app.current_user_id())"},
+   {table:"attendance_correction_attachment",name:"overtime_application_attachment_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND overtime_application_id IS NOT NULL AND (SELECT true FROM public.attendance_correction c WHERE c.overtime_application_id = attendance_correction_attachment.overtime_application_id AND c.tenant_id = attendance_correction_attachment.tenant_id LIMIT 1)",check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

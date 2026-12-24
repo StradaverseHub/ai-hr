@@ -4929,6 +4929,38 @@ export const attendanceAttentionReview = pgTable('attendance_attention_review', 
   createdAt: timestamp('created_at', {withTimezone:true}).notNull().defaultNow(),
 }, t => [uniqueIndex('attendance_attention_review_observation').on(t.tenantId,t.attendanceId,t.reviewerUserId,t.fingerprint)]);
 
+/**
+ * 9f7e15ef stage 2 (migration 10640): one Self Overtime application of up to 14 dates. Inserted together with its dates in one
+ * transaction and never changed. Each date is its own `attendanceCorrection` row, with its own workflow and decision; this row
+ * only says they were sent together. Read by whoever can see the employment. A screen for an approver outside the reporting
+ * line must be built from the dates that approver can read, never from `fromDate`/`toDate` here.
+ */
+export const overtimeApplication = pgTable(
+  'overtime_application',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    employmentId: uuid('employment_id').notNull(),
+    fromDate: date('from_date').notNull(),
+    toDate: date('to_date').notNull(),
+    reason: text('reason').notNull(),
+    remark: text('remark'),
+    submittedByUserId: uuid('submitted_by_user_id').notNull(),
+    onBehalf: boolean('on_behalf').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'overtime_application_employment_fk',
+      columns: [t.employmentId, t.tenantId],
+      foreignColumns: [employment.id, employment.tenantId],
+    }).onDelete('cascade'),
+    unique('overtime_application_subject_uq').on(t.id, t.tenantId, t.employmentId),
+    index('overtime_application_employment_idx').on(t.tenantId, t.employmentId),
+    check('overtime_application_dates_ck', sql`to_date >= from_date and to_date - from_date < 14`),
+  ],
+);
+
 export const attendanceCorrection = pgTable(
   'attendance_correction',
   {
@@ -5017,8 +5049,18 @@ export const attendanceCorrection = pgTable(
      *  application before 10460). Written at insert by core/attendance.ts fileAutoPreplannedOvertimeTx only, never from a
      *  request's input. No writer changes it later (0592's guard refuses it on participant routing). Screens read it as the plan's Source. */
     autoPreplannedShiftId: uuid('auto_preplanned_shift_id'),
+    /** 9f7e15ef stage 2 (10640): the application of several dates this date was sent in. NULL = an application of its own (every
+     *  row before 10640, and every row the phone, the assistant and the auto pre-planned job write). Written at insert by
+     *  core/attendance.ts submitOvertimeDatesTx only; no form or API can post it. */
+    overtimeApplicationId: uuid('overtime_application_id'),
   },
   (t) => [
+    foreignKey({
+      name: 'attendance_correction_overtime_application_fk',
+      columns: [t.overtimeApplicationId, t.tenantId, t.employmentId],
+      foreignColumns: [overtimeApplication.id, overtimeApplication.tenantId, overtimeApplication.employmentId],
+    }),
+    index('attendance_correction_overtime_application_idx').on(t.overtimeApplicationId).where(sql`overtime_application_id is not null`),
     index('attendance_correction_employment_idx').on(t.employmentId, t.attendanceDate),
     // cd72cebb (10460): one auto pre-planned plan per employee and date unless it was cancelled. Auto rows only: a plan or
     // correction filed by a person is never constrained by it.
@@ -5076,8 +5118,19 @@ export const attendanceCorrectionAttachment = pgTable(
     sizeBytes: integer('size_bytes').notNull(),
     uploadedByUserId: uuid('uploaded_by_user_id'),
     createdAt: createdAt(),
+    /** 9f7e15ef stage 2 (10640): set on the one file of an application of several dates. The file hangs on the application's first
+     *  date and is opened from any of its dates by whoever can read one of them. */
+    overtimeApplicationId: uuid('overtime_application_id'),
   },
-  (t) => [index('attendance_correction_attachment_request_idx').on(t.attendanceCorrectionId)],
+  (t) => [
+    index('attendance_correction_attachment_request_idx').on(t.attendanceCorrectionId),
+    foreignKey({
+      name: 'attendance_correction_attachment_application_fk',
+      columns: [t.overtimeApplicationId, t.tenantId, t.employmentId],
+      foreignColumns: [overtimeApplication.id, overtimeApplication.tenantId, overtimeApplication.employmentId],
+    }),
+    index('attendance_correction_attachment_application_idx').on(t.overtimeApplicationId).where(sql`overtime_application_id is not null`),
+  ],
 );
 
 // ADR-0069 Attendance Request Management — Travel Request. An approved date-range record marking that an

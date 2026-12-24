@@ -1,3 +1,21 @@
+# Self Overtime: several dates in one application (board 9f7e15ef, stage 2), 24 December 2026
+
+Reserve `10640_overtime_application`, journal index `14040`, timestamp `1795495010640`, SQL SHA-256
+`ccfece6e6c10e2591958a3093ac027e128e27a6b89718d797fc2c89da82c4d5c`. PROVISIONAL: the number was given by the release
+coordinator. It was 10620 (index `14020`), withdrawn when 10630 was put in batch 33 ahead of it (see the next section); only the
+number in the file's comment changed. Built on batch 33, whose journal ends at `10630_hiring_default_template` (index `14030`).
+It needs neither 10630 nor the Replacement Credit conversion of board cc6006e7 (PR 691), which is not in this branch and takes a
+later number. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+Applies as the restricted owner.
+
+New table `overtime_application` (one row per application, SELECT and INSERT only, row security enabled) and a nullable
+`overtime_application_id` on `attendance_correction` and `attendance_correction_attachment`, NULL on every existing row and never
+filled in, each with a composite foreign key that carries the tenant and the employment. One new SELECT policy on
+`attendance_correction_attachment`: the one file of an application is readable by whoever can read one of its dates. One
+read-only function, `app.overtime_closed_pay_months(uuid, date, date)`. No existing policy, trigger, grant, function, index or
+row is changed. The previous web version ignores all of it. Decisions and rollback:
+docs/adr/2026-12-23-overtime-application-several-dates.md. Source reservation only; it carries no deployment authority.
+
 # 10610 and 10620 released for renumbering, 24 December 2026
 
 10630_hiring_default_template ships in batch 33 WITHOUT 10610 (board cc6006e7 stage 2, PR 691) and 10620 (board 9f7e15ef stage 2,

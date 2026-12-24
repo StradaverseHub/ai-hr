@@ -98,6 +98,7 @@ import {
   BulkRowCheckbox,
 } from './bulk-selection';
 import { isOvertimeCorrection, type BulkRow, type BulkCategory } from '@/lib/approvals-bulk';
+import { OvertimeApplicationCard, overtimeApplicationGroups } from './overtime-application-card';
 // fef49b9a — the SHARED paid/unpaid derivation. The manager's list and the employee's own history must
 // not each do their own subtraction; that is how two screens come to disagree about one request.
 import { leaveDisplaySplit } from '@/lib/leave-split';
@@ -471,6 +472,8 @@ export default async function ApprovalsPage({
   // ROW-level filter of its already-sorted rows. Its SectionHeader count reads the filtered array so the
   // heading always equals the panel badge.
   const visibleCorrections = sortedCorrections.filter(rowFilter);
+  // 9f7e15ef — the dates of one overtime application are one card; every other request keeps its own row.
+  const { applications: overtimeApplications, others: correctionRows } = overtimeApplicationGroups(visibleCorrections);
 
   // The header total = the sum of the VISIBLE sections' counts (the current view's pending workload). On
   // the unfiltered view this equals allPending — header, All badge and All Pending card are one number.
@@ -1122,7 +1125,11 @@ export default async function ApprovalsPage({
         <SectionHeader title={t('attendanceCorrections')} count={visibleCorrections.length} />
         {visibleCorrections.length === 0 ? (
           <p className="px-4 py-5 text-center text-sm text-muted-foreground">{t('noPendingCorrections')}</p>
-        ) : (
+        ) : (<>
+          {overtimeApplications.map((rows) => (
+            <OvertimeApplicationCard key={rows[0].overtimeApplicationId} rows={rows} dayTypes={otDayTypes} decidable={(c) => !mine(c.personId) && c.canDecide !== false} own={mine(rows[0].personId)} />
+          ))}
+          {correctionRows.length > 0 && (
           <div className="overflow-x-auto" data-approvals-table-scroll="">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -1139,7 +1146,7 @@ export default async function ApprovalsPage({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {visibleCorrections.map((c) => (
+              {correctionRows.map((c) => (
                 <tr key={c.id} id={approvalRowDomId(c.id)} tabIndex={-1} className="scroll-mt-24">
                   <td className="px-4 py-2.5">{!mine(c.personId) && <BulkRowCheckbox id={c.id} type="attendance" />}</td>
                   <td className="px-4 py-2.5">
@@ -1209,7 +1216,8 @@ export default async function ApprovalsPage({
             </tbody>
           </table>
           </div>
-        )}
+          )}
+        </>)}
       </Card>
       )}
 

@@ -34,6 +34,10 @@ type Ctx = {
   selecting: boolean;
   clearAll: () => void;
   selectedRows: BulkRow[];
+  /** Ticks or unticks exactly these rows (one overtime application, 9f7e15ef). */
+  setKeys: (keys: string[], on: boolean) => void;
+  sort?: string;
+  category?: string;
 };
 
 const BulkCtx = createContext<Ctx | null>(null);
@@ -93,6 +97,15 @@ export function BulkSelectionProvider({
         else next.add(key);
         return next;
       });
+    const setKeys = (keys: string[], on: boolean) =>
+      setSelected(prev => {
+        const next = new Set(prev);
+        for (const key of keys) {
+          if (on) next.add(key);
+          else next.delete(key);
+        }
+        return next;
+      });
     const claimsUnloaded = claimsOutsidePage && allClaims === undefined;
     const selectAll = (type: BulkDecideType | undefined, on: boolean) => {
       if (selecting) return;
@@ -140,14 +153,14 @@ export function BulkSelectionProvider({
         }
       }
     }
-    return { rows: availableRows, selected, toggle, selectAll, clearAll, selectedRows, claimsUnloaded, selecting };
-  }, [availableRows, validKeys, selected, allClaims, claimsOutsidePage, claimSelectionScope, selecting]);
+    return { rows: availableRows, selected, toggle, selectAll, clearAll, selectedRows, claimsUnloaded, selecting, setKeys, sort, category };
+  }, [availableRows, validKeys, selected, allClaims, claimsOutsidePage, claimSelectionScope, selecting, sort, category]);
 
   return (
     <BulkCtx.Provider value={value}>
       {selectionError && <p role="alert" className="mb-2 text-sm text-destructive">{t('bulkSelectionUnavailable')}</p>}
       {children}
-      <BulkActionBar sort={sort} category={category} />
+      <BulkActionBar />
     </BulkCtx.Provider>
   );
 }
@@ -190,6 +203,51 @@ export function BulkRowCheckbox({ id, type }: { id: string; type: BulkDecideType
   const key = bulkRowKey({ type, id });
   return (
     <TriCheckbox checked={selected.has(key)} disabled={selecting} onChange={() => toggle(key)} ariaLabel={t('bulkSelectRow')} />
+  );
+}
+
+/** The actionable rows of one group, and which of them are ticked. */
+function useBulkGroup(type: BulkDecideType, ids: readonly string[]) {
+  const bulk = useBulk();
+  const own = new Set(ids.map((id) => bulkRowKey({ type, id })));
+  const rows = bulk.rows.filter((row) => own.has(bulkRowKey(row)));
+  return { ...bulk, rows, ticked: rows.filter((row) => bulk.selected.has(bulkRowKey(row))) };
+}
+
+/** 9f7e15ef — ticks every date of one overtime application that the reader can decide. */
+export function BulkGroupSelectAll({ type, ids, label }: { type: BulkDecideType; ids: readonly string[]; label: string }) {
+  const { rows, ticked, selecting, setKeys } = useBulkGroup(type, ids);
+  if (rows.length === 0) return null;
+  const allOn = ticked.length === rows.length;
+  return (
+    <TriCheckbox
+      checked={allOn}
+      indeterminate={ticked.length > 0}
+      disabled={selecting}
+      onChange={() => setKeys(rows.map(bulkRowKey), !allOn)}
+      ariaLabel={label}
+    />
+  );
+}
+
+/** 9f7e15ef — approves or rejects the ticked dates of one application from its own card: the same dialog, action and
+ *  per-request check as the bar at the foot of the page, for these rows only. Always shown, so ticking moves nothing. */
+export function BulkGroupActions({ type, ids }: { type: BulkDecideType; ids: readonly string[] }) {
+  const { rows, ticked, selecting, setKeys } = useBulkGroup(type, ids);
+  const t = useTranslations('approvals');
+  const [decision, setDecision] = useState<'approved' | 'rejected' | null>(null);
+  if (rows.length === 0) return null;
+  const none = ticked.length === 0;
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <Button type="button" size="sm" variant="outline" disabled={none || selecting} onClick={() => setDecision('rejected')}>
+        {t('bulkRejectSelected')}
+      </Button>
+      <Button type="button" size="sm" className="tabular-nums" disabled={none || selecting} onClick={() => setDecision('approved')}>
+        {`${t('bulkApproveSelected')} (${ticked.length})`}
+      </Button>
+      <BulkDecisionDialog rows={ticked} decision={decision} onClose={() => setDecision(null)} onSent={() => setKeys(rows.map(bulkRowKey), false)} />
+    </div>
   );
 }
 
@@ -245,27 +303,12 @@ const CATEGORY_LABEL_KEY: Record<BulkCategory, string> = {
 };
 
 /** Sticky bar + confirmation dialog. Rendered once by the provider; returns null when nothing is selected. */
-function BulkActionBar({ sort, category }: { sort?: string; category?: string }) {
+function BulkActionBar() {
   const { selectedRows, clearAll, selecting } = useBulk();
   const t = useTranslations('approvals');
   const [decision, setDecision] = useState<'approved' | 'rejected' | null>(null);
-  const [reason, setReason] = useState('');
 
   const count = selectedRows.length;
-  const breakdown = useMemo(() => computeBulkBreakdown(selectedRows), [selectedRows]);
-  // Snapshot the exact items to POST at the moment the dialog opens — read from current selection.
-  const items = useMemo(
-    () => selectedRows.map((r) => ({ type: r.type, id: r.id, ...(r.expectedStageIndex != null ? {expectedStageIndex:r.expectedStageIndex} : {}), ...(r.expectedParticipantSlot ? {expectedParticipantSlot:r.expectedParticipantSlot} : {}), ...(r.recommendationRecordId ? { recommendationRecordId: r.recommendationRecordId } : {}) })),
-    [selectedRows],
-  );
-
-  const closeDialog = () => {
-    setDecision(null);
-    setReason('');
-  };
-  const rejecting = decision === 'rejected';
-  const missingReason = rejecting && !reason.trim();
-
   if (count === 0) return null;
 
   return (
@@ -293,7 +336,39 @@ function BulkActionBar({ sort, category }: { sort?: string; category?: string })
           </div>
         </div>
       </div>
+      <BulkDecisionDialog rows={selectedRows} decision={decision} onClose={() => setDecision(null)} onSent={clearAll} />
+    </>
+  );
+}
 
+/** What is about to be decided, the reason for a rejection, and the one POST for these rows. */
+function BulkDecisionDialog({ rows: selectedRows, decision, onClose, onSent }: {
+  rows: BulkRow[];
+  decision: 'approved' | 'rejected' | null;
+  onClose: () => void;
+  /** Takes the sent rows out of the selection. */
+  onSent: () => void;
+}) {
+  const { sort, category } = useBulk();
+  const t = useTranslations('approvals');
+  const [reason, setReason] = useState('');
+
+  const count = selectedRows.length;
+  const breakdown = useMemo(() => computeBulkBreakdown(selectedRows), [selectedRows]);
+  // Snapshot the exact items to POST at the moment the dialog opens — read from current selection.
+  const items = useMemo(
+    () => selectedRows.map((r) => ({ type: r.type, id: r.id, ...(r.expectedStageIndex != null ? {expectedStageIndex:r.expectedStageIndex} : {}), ...(r.expectedParticipantSlot ? {expectedParticipantSlot:r.expectedParticipantSlot} : {}), ...(r.recommendationRecordId ? { recommendationRecordId: r.recommendationRecordId } : {}) })),
+    [selectedRows],
+  );
+
+  const closeDialog = () => {
+    onClose();
+    setReason('');
+  };
+  const rejecting = decision === 'rejected';
+  const missingReason = rejecting && !reason.trim();
+
+  return (
       <Dialog.Root open={decision !== null} onOpenChange={(next) => (!next ? closeDialog() : void 0)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
@@ -340,7 +415,7 @@ function BulkActionBar({ sort, category }: { sort?: string; category?: string })
               <ActionNavigateForm
                 action={bulkDecideAction}
                 onSubmit={() => {
-                  clearAll();
+                  onSent();
                   closeDialog();
                 }}
               >
@@ -357,6 +432,5 @@ function BulkActionBar({ sort, category }: { sort?: string; category?: string })
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    </>
   );
 }
