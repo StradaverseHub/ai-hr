@@ -123,6 +123,9 @@ export type MyLeaveCard = {
   /** No entitlement table, nothing granted, carried or adjusted in the cycle — e.g. Unpaid Leave: the card
    *  shows how much has been taken and nothing else. */
   takenOnly: boolean;
+  /** b3a88b4c — Replacement Leave that follows Replacement Credit: its days come only from approved credits, so its card
+   *  shows the balance even at 0.00 and says so. Absent on every other card. */
+  fromCredits?: true;
   entitlementStatus: EntitlementStatus;
   sharedBalance: SharedLeaveBalanceInfo | null;
   essView: Record<string, boolean>;
@@ -450,7 +453,7 @@ async function buildMyLeaveDashboard(
       const shows = (k: string) => view[k] !== false;
       const hasEntitlement = bd != null && bd.entitlementStatus !== 'no_entitlement_table';
       const takenOnly =
-        bd != null && !hasEntitlement && bd.eligibleDays === 0 && bd.totalEntitlement <= 0;
+        !b.fromCredits && bd != null && !hasEntitlement && bd.eligibleDays === 0 && bd.totalEntitlement <= 0;
       // Gated on Available AND Taken, as deriveBalanceRow gates the grid's Balance: the two together would
       // otherwise let a hidden figure be recovered by subtraction.
       const balanceShown = bd != null && !takenOnly && shows('available') && shows('taken');
@@ -485,6 +488,7 @@ async function buildMyLeaveDashboard(
         expiringSoon: apply && shows('available') ? apply.expiringSoon : null,
         hasEntitlement,
         takenOnly,
+        ...(b.fromCredits ? { fromCredits: true as const } : {}),
         entitlementStatus: bd ? bd.entitlementStatus : 'not_configured',
         sharedBalance: b.sharedBalance ?? null,
         essView: view,

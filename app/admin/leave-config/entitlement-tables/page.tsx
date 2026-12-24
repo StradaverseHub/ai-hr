@@ -8,7 +8,7 @@ import { requireAdmin } from '@/lib/authz';
 // cannot disagree about whether a filter is in force.
 import { resolveViewLeaveTypeId } from '@/lib/entitlement-tables-scope';
 import { Card, ErrorBanner, Field, PageHeader, inputCls } from '@/components/ui';
-import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
+import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import {
   EntitlementTablesBlock,

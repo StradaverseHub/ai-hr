@@ -4548,6 +4548,8 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
         // than a null, because the question "how many days moved" always has an answer for such a type.
         share: 0,
         pendingShare: 0,
+        // b3a88b4c — set in the final pass on a Replacement Leave type that follows Replacement Credit, and on no other.
+        fromCredits: undefined as true | undefined,
       };
     });
     // Types with pending requests but no ledger entries yet (e.g. non-accrued sick leave)
@@ -4574,6 +4576,7 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
         sharedBalance: null as SharedLeaveBalanceInfo | null,
         share: 0,
         pendingShare: 0,
+        fromCredits: undefined as true | undefined,
       });
       seen.add(p.leaveTypeId);
     }
@@ -4619,7 +4622,7 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
       // plain words rather than letting them discover it: the fix is to fill the profiles in, not to
       // soften the gate.
       if (!maySeeLeaveType(audience, lt, employmentId, () => isProfileEligible(lt.eligibility as LeaveEligibility | null, emp, 'exclude'))) continue;
-      out.push({ leaveTypeId: lt.id, leaveType: lt.name, accrued: 0, taken: 0, pending: 0, balance: 0, available: 0, essView: resolveEssView(null) as ResolvedEssView, color: null as string | null, icon: null as string | null, code: null as string | null, role: null as string | null, placement: 'secondary' as EssPlacement, sharedBalance: null as SharedLeaveBalanceInfo | null, share: 0, pendingShare: 0 });
+      out.push({ leaveTypeId: lt.id, leaveType: lt.name, accrued: 0, taken: 0, pending: 0, balance: 0, available: 0, essView: resolveEssView(null) as ResolvedEssView, color: null as string | null, icon: null as string | null, code: null as string | null, role: null as string | null, placement: 'secondary' as EssPlacement, sharedBalance: null as SharedLeaveBalanceInfo | null, share: 0, pendingShare: 0, fromCredits: undefined as true | undefined });
     }
     // R37 (2F-2): resolve every leave-type name to the viewer's locale (active types come from `types`;
     // archived types with old ledger entries fall back to their stored English name).
@@ -4641,6 +4644,7 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
     for (const r of out) {
       r.leaveType = localName.get(r.leaveTypeId) ?? r.leaveType;
       r.essView = essViewByType.get(r.leaveTypeId) ?? r.essView;
+      if (following.has(r.leaveTypeId)) r.fromCredits = true;
       const v = visualByType.get(r.leaveTypeId);
       if (v) {
         r.color = v.color;

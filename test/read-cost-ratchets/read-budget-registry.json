@@ -340,5 +340,6 @@
  "app/admin/actions.ts#deleteLeaveTypeAction": "test/a32e894e-leave-type-screens-read-budget.test.ts",
  "app/admin/leave-config/types/page.tsx": "test/a32e894e-leave-type-screens-read-budget.test.ts",
  "app/admin/leave-config/types/leave-type-check-actions.ts#checkLeaveTypeDeleteAction": "test/a32e894e-leave-type-screens-read-budget.test.ts",
- "app/admin/leave-config/types/leave-type-check-actions.ts#checkLeaveTypeInactiveAction": "test/a32e894e-leave-type-screens-read-budget.test.ts"
+ "app/admin/leave-config/types/leave-type-check-actions.ts#checkLeaveTypeInactiveAction": "test/a32e894e-leave-type-screens-read-budget.test.ts",
+ "app/admin/leave-config/types/leave-type-check-actions.ts#checkFollowReplacementCreditAction": "test/follow-rl-credit-read-budget-b3a88b4c.test.ts"
 }
