@@ -72,6 +72,8 @@ import type { SessionContext } from '../db/client';
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const TABLE_TSX = 'components/leave/leave-credit-request-table.tsx';
+/** 3f49a779 — HR's page draws the same rows, worked out by the same component, in a layout of its own. */
+const HR_ROWS_TSX = 'components/leave/leave-credit-grant-rows.tsx';
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // (1) THE PURE HALF — the vocabulary, the per-row conditional and the adjudication, with no roster at all.
@@ -217,6 +219,8 @@ describe('r343 · ONE input table, separate dated review notices, and four poste
     // was ['workedDate', 'dayType', 'days', 'claimStart', 'claimEnd'] before r358
     for (const name of ['workedDate', 'dayType', 'claimStart', 'claimEnd']) {
       expect(src, name).toContain(`type="hidden" name="${name}"`);
+      // 3f49a779 — and so does HR's own layout of the same rows.
+      expect(read(HR_ROWS_TSX), name).toContain(`type="hidden" name="${name}"`);
     }
   });
 
@@ -227,10 +231,13 @@ describe('r343 · ONE input table, separate dated review notices, and four poste
     const named = [...src.matchAll(/name="([a-zA-Z]+)"/g)].map((m) => m[1]);
     expect([...new Set(named)].sort()).toEqual(
       // r358 — `days` left this set with the dropdown that posted it.
-      // r406 — `employmentId` joined it: HR mode's picked employee, a hidden input rendered ONLY in HR mode
-      // (`{hr && …}`) and never disabled. The employee's mount posts no such field (pinned by render in
-      // test/r299-leave-credit-dialogs.dom.test.tsx).
-      ['claimEnd', 'claimStart', 'dayType', 'employmentId', 'firstScheduleConsent', 'leaveTypeId', 'reason', 'workedDate'].sort(),
+      // r406 had `employmentId` here, rendered only in HR mode. 3f49a779 — it left with HR's layout, so the employee's form cannot
+      // post it at all.
+      ['claimEnd', 'claimStart', 'dayType', 'firstScheduleConsent', 'leaveTypeId', 'reason', 'workedDate'].sort(),
+    );
+    // HR's layout posts the same fields, the picked employee, and the credit it showed (compared by the save, never credited).
+    expect([...new Set([...read(HR_ROWS_TSX).matchAll(/name="([a-zA-Z]+)"/g)].map((m) => m[1]))].sort()).toEqual(
+      ['claimEnd', 'claimStart', 'dayType', 'employmentId', 'firstScheduleConsent', 'leaveTypeId', 'reason', 'shownDays', 'workedDate'].sort(),
     );
   });
 
@@ -246,13 +253,18 @@ describe('r343 · ONE input table, separate dated review notices, and four poste
    * `type="hidden"` case. COUNTING is what closes both directions at once.
    */
   it('each of the four row fields is posted EXACTLY ONCE, and that one occurrence is the hidden input', () => {
-    const src = read(TABLE_TSX);
     // was ['workedDate', 'dayType', 'days', 'claimStart', 'claimEnd'] before r358
-    for (const name of ['workedDate', 'dayType', 'claimStart', 'claimEnd']) {
-      const all = (src.match(new RegExp(`name="${name}"`, 'g')) ?? []).length;
-      const hidden = (src.match(new RegExp(`type="hidden" name="${name}"`, 'g')) ?? []).length;
-      expect(all, `${name}: one posted occurrence, not ${all} — two would post two values per row`).toBe(1);
-      expect(hidden, `${name}: its one occurrence must be the hidden input`).toBe(1);
+    for (const [file, names] of [
+      [TABLE_TSX, ['workedDate', 'dayType', 'claimStart', 'claimEnd']],
+      [HR_ROWS_TSX, ['workedDate', 'dayType', 'claimStart', 'claimEnd', 'shownDays']],
+    ] as const) {
+      const src = read(file);
+      for (const name of names) {
+        const all = (src.match(new RegExp(`name="${name}"`, 'g')) ?? []).length;
+        const hidden = (src.match(new RegExp(`type="hidden" name="${name}"`, 'g')) ?? []).length;
+        expect(all, `${file} ${name}: one posted occurrence, not ${all} — two would post two values per row`).toBe(1);
+        expect(hidden, `${file} ${name}: its one occurrence must be the hidden input`).toBe(1);
+      }
     }
   });
 
@@ -261,11 +273,12 @@ describe('r343 · ONE input table, separate dated review notices, and four poste
     // Three states, one per cell group: the Days cell is live when the row DECLARES days; the claimed-window
     // cells are live only when the row wants a window AND the company can credit one (`windowLive`) — the
     // fix-pass split, because the Ordinary Day option is now offered to companies that cannot credit it.
-    expect(src).toContain('disabled={!windowLive}');
+    // 3f49a779 — typed times are HR's alone (29246f3d), and HR's rows are drawn by HR_ROWS_TSX.
+    expect(read(HR_ROWS_TSX)).toContain('disabled={closed || !row.windowLive}');
+    expect(src).toContain('const windowLive = !earnsNothing && !factRefusals[r.workedDate];');
     // r358 — `declaresDays` is gone with the days dropdown. What the chosen day type still drives is the
     // window's liveness and the two reference cells, so those are what this pins now.
     expect(src).not.toContain('declaresDays');
-    expect(src).toContain('disabled={!windowLive}');
     /**
      * ⚠️ r365 cbfa8b0b — THIS READ `expect(src).toContain('flooredByScheduledShiftEnd(chosen)')`, and
      * `chosen` was the ROW's copy of the predicate, which existed to decide two cells the row no longer
@@ -307,9 +320,9 @@ describe('r343 · ONE input table, separate dated review notices, and four poste
    * test/r343-leave-credit-table.dom.test.tsx; the vocabulary is pinned set-equal to `toil_worked_day_kind`
    * above, which is what still catches a fifth roster kind.
    */
-  it('the Day Type is not a control at all — no select, no option, no change handler on that cell', () => {
+  it.each([TABLE_TSX, HR_ROWS_TSX])('the Day Type is not a control at all — no select, no option, no change handler on that cell: %s', (file) => {
     const src = read(TABLE_TSX);
-    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+    const code = read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
     expect(code, 'a <select> anywhere in this form is the dropdown coming back').not.toMatch(/<select/);
     expect(code, 'and an <option> is the same thing arriving in pieces').not.toMatch(/<option/);
     // The two writers r353 needed for a hand-made choice. Both are gone; a `chooseDayType` here again means
@@ -317,8 +330,8 @@ describe('r343 · ONE input table, separate dated review notices, and four poste
     expect(code).not.toContain('chooseDayType');
     expect(code).not.toContain('touchedDayType');
     // The cell and its caption, by testid, so the reporter's two halves are findable by test not by position.
-    expect(src).toContain('data-testid="leave-credit-day-type"');
-    expect(src).toContain('data-testid="leave-credit-day-type-source"');
+    expect(read(file)).toContain('data-testid="leave-credit-day-type"');
+    expect(read(file)).toContain('data-testid="leave-credit-day-type-source"');
     // What the extended-hours switch DOES decide, stated once: whether an Ordinary Day row earns anything.
     // r358 — the switch and the ladder came apart: `extendedHoursTiers == null` meant both "no ladder"
     // and "an ordinary day earns nothing", and every day type needs the ladder now.
@@ -344,6 +357,7 @@ describe('r343 · ONE input table, separate dated review notices, and four poste
       'onChange={(e) => changeWorkedDate(r.key, e.target.value)}',
     );
     expect(src).not.toContain("patch(r.key, 'workedDate'");
+    expect(src, 'HR’s date input goes through it too').toContain('onDate={changeWorkedDate}');
   });
 
   it('the screen composes its day-type labels from the dayKind keys that already exist in all six locales', () => {
@@ -460,8 +474,8 @@ describe('r343 · the employee has ONE Leave Credit surface, and it is the singl
     const mounts = files.filter((f) => read(f).includes('<LeaveCreditRequestTable'));
     // r406 (952129bb) — UPDATED, NOT LOOSENED: HR's + Add Leave Credit now mounts the SAME component (that is
     // the item: one form, one calculation). This read `toEqual([DIALOG_TSX])`. Still exactly the two shells,
-    // still no page-level copy, and still one defining file below.
-    expect(mounts.sort()).toEqual([DIALOG_TSX, 'components/leave/leave-credit-grant-dialog.tsx'].sort());
+    // still no page-level copy, and still one defining file below. 3f49a779 — HR's shell is the page's form, no longer a pop-up.
+    expect(mounts.sort()).toEqual([DIALOG_TSX, 'components/leave/leave-credit-grant-form.tsx'].sort());
     // Exactly one file in the product defines this form.
     const defining = files.filter((f) => read(f).includes('export function LeaveCreditRequestTable'));
     expect(defining).toEqual(['components/leave/leave-credit-request-table.tsx']);
@@ -707,10 +721,15 @@ describe('r365 · the Attendance column, the shared panel, and what was retired 
    */
   it('the dot is the SAME condition the amber bar was: assessExtendedClaim, plus the day facts hasClockOut', () => {
     const code = stripped(TABLE);
-    expect(code).toContain('const attendanceAlert =');
-    expect(code, 'the condition is unchanged, character for character').toContain(
-      "windowLive && d?.view != null && (!d.hasClockOut || d.exceedsClockOut)",
-    );
+    // 3f49a779 — UPDATED, NOT LOOSENED: the warning is HR's alone since 29246f3d, so it left this file for the pure
+    // `attendanceConcern`, which the line under each date and the View Attendance Records panel both read. This pinned
+    // `const attendanceAlert =` and its condition here; a missing clock-in is told apart now (test/leave-credit-grant.test.ts).
+    expect(code).not.toContain('attendanceAlert');
+    expect(code).toContain('attendanceConcern(clocked, { start: r.claimStart, end: r.claimEnd })');
+    expect(read('components/leave/attendance-records-panel.tsx')).toContain('attendanceConcern(day, { start: row.claimStart, end: row.claimEnd })');
+    const concern = stripped('lib/leave-credit-grant.ts');
+    expect(concern, 'the shared assessment, not a comparison of its own').toContain('assessExtendedClaim({ claimStart: entered.start, claimEnd: entered.end');
+    expect(concern).not.toMatch(/clockOut\s*[<>]/);
     // ⚠️ r364's reading, which is what makes the dot truthful on the three non-working day types.
     expect(code, 'hasClockOut comes off the day FACTS, never off the assessment').toContain('hasClockOut: view.actualClockOut != null');
     expect(code, 'no second comparison of the two times').not.toMatch(/claimEnd\s*>\s*clockOut/);
@@ -731,14 +750,17 @@ describe('r365 · the Attendance column, the shared panel, and what was retired 
     const operands = [...stmt.matchAll(/([A-Za-z_$][\w$]*)\s*(?:\.length\s*>\s*0|<=\s*0)/g)].map((m) => m[1]).sort();
     // r406 — `alreadyCreditedRows` joined, behind `hr != null &&`: HR mode only, and it is a register fact
     // (an unreversed credit on the date), not attendance. On the employee's mount it is always [].
+    // 3f49a779 — and `undatedRows`, HR mode only as well: times typed on a row with no date, which the save would drop in silence.
     expect(operands).toEqual(
-      ['alreadyCreditedRows', 'belowThresholdRows', 'duplicateDates', 'incompleteRows', 'mismatchRows', 'ordinaryUnavailableRows', 'totalCredit', 'unresolvedClaimRows'].sort(),
+      ['alreadyCreditedRows', 'belowThresholdRows', 'duplicateDates', 'incompleteRows', 'mismatchRows', 'ordinaryUnavailableRows', 'totalCredit', 'undatedRows', 'unresolvedClaimRows'].sort(),
     );
     // The additional refusal is the duration owner's exact subject/date/window review, not the
     // historical Attendance details panel. Pending/unavailable/refused formula results cannot submit.
-    expect(code).toContain('const unresolvedClaimRows=rows.filter(row=>row.workedDate&&leaveCreditClaimReviewBlocks(claimReviewForRow(row)))');
+    // 3f49a779 — HR's rows also wait while attendance is being read, because a refusal may still come. A read that FAILED is
+    // not waited for: test/add-replacement-credit-page-3f49a779.dom.test.tsx.
+    expect(code).toContain("const unresolvedClaimRows=rows.filter(row=>row.workedDate&&(leaveCreditClaimReviewBlocks(claimReviewForRow(row))||(hr!=null&&grant.attendanceOf(row)==='checking')))");
     expect(stmt).toContain('unresolvedClaimRows.length>0');
-    expect(stmt).toContain('(hr != null && (subjectMissing || hr.blocked || alreadyCreditedRows.length > 0))');
+    expect(stmt).toContain('(hr != null && (subjectMissing || hr.refusal !== null || alreadyCreditedRows.length > 0 || undatedRows.length > 0))');
     for (const name of ['attendance', 'Attendance', 'hasClockOut', 'exceedsClockOut', 'actualClock', 'approvedOtPlan'])
       expect(stmt, `${name} must not reach the submit gate`).not.toContain(name);
   });
@@ -881,6 +903,8 @@ describe('r343 · the translated keys are translated, and the English ones are n
     'components/leave/leave-credit-request-table.tsx',
     'components/leave/replacement-leave-request-dialog.tsx',
   ];
+  /** 3f49a779 — HR's page, which reads this namespace as `tr`. Its own words are admin.leaveCredit.page. */
+  const HR_SURFACE = [HR_ROWS_TSX, 'components/leave/attendance-records-panel.tsx', 'components/leave/leave-credit-grant-form.tsx'];
   const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
   const CAT = Object.fromEntries(
     LOCALES.map((l) => [l, JSON.parse(read(`messages/${l}.json`)).replacementRequest as Record<string, unknown>]),
@@ -900,6 +924,7 @@ describe('r343 · the translated keys are translated, and the English ones are n
       const headings=code.match(/\{\[([^\]]+)\]\.map\(\(key\)/)?.[1];
       if(headings)for(const m of headings.matchAll(/'([^']+)'/g))out.add(m[1]);
     }
+    for (const f of HR_SURFACE) for (const m of read(f).matchAll(/\btr\('([^']+)'/g)) out.add(m[1]);
     return [...out].sort();
   };
 
@@ -960,7 +985,6 @@ describe('r343 · the translated keys are translated, and the English ones are n
       'table.reasonPlaceholder',
       'table.completeRows',
       'table.attendanceClockIn',
-      'table.attendanceReferenceOnly',
       // 29246f3d Point 2 — where the read-only times come from, and why a date cannot be claimed yet.
       'table.attendanceIsClaimed',
       'table.fromAttendance',
@@ -968,8 +992,12 @@ describe('r343 · the translated keys are translated, and the English ones are n
       'table.noShiftEnd',
       'table.attendanceOtPlan',
       'table.attendanceOtPlanApproved',
-      'table.dotReasonNoRecord',
-      'table.dotReasonPastClockOut',
+      // 3f49a779 — three keys left this list with HR's rows (attendanceReferenceOnly, dotReasonNoRecord, dotReasonPastClockOut):
+      // HR's page has sentences of its own. Retired, not deleted: they stay in all six catalogues.
+      'table.windowNotClaimed',
+      'removeRow',
+      'sectionB.extendedStart',
+      'sectionB.extendedEnd',
     ])
       expect(shouldBeTranslated, `${k} must be rendered by this surface AND translated`).toContain(k);
     for (const k of shouldBeTranslated) {

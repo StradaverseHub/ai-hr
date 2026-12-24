@@ -31,6 +31,7 @@ const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[^\n]*?\/\/[^\n]*$/gm, '');
 
 const CREDITS = 'app/admin/leave-config/leave-credit/page.tsx';
+const ADD = 'app/admin/leave-config/leave-credit/new/page.tsx';
 const RULES = 'app/admin/leave-config/leave-credit/rules/page.tsx';
 const CONFIGURATION = 'app/admin/leave-config/leave-credit/rules/configuration.tsx';
 const COMPANY_RULES = 'app/admin/leave-config/company-rules/page.tsx';
@@ -147,13 +148,25 @@ describe('The pages gate on the module — with the wind-down exception on Credi
     expect(src).toMatch(/\{!showCredits \? \(\s*<Card className="p-4" data-testid="leave-credit-module-off">/);
     // + Add Leave Credit is offered only with the module (the service refuses without it regardless).
     // r406 (952129bb) — UPDATED, NOT LOOSENED: the Add dialog is now the employee's Leave Credit form plus an
-    // Employee picker (components/leave/leave-credit-grant-dialog.tsx). This read `<LeaveCreditAddDialog`; the
+    // Employee picker. This read `<LeaveCreditAddDialog`; the
     // property — offered only with the module — is the same.
-    expect(src).toMatch(/actions=\{\s*moduleOn \? \(\s*<LeaveCreditGrantDialog/);
+    // 3f49a779 — UPDATED, NOT LOOSENED: that pop-up is a page now, so the button is a link to it, still only with the module.
+    expect(src).toMatch(/actions=\{\s*moduleOn \? \(\s*<Link href=\{ADD_REPLACEMENT_CREDIT_HREF\}/);
+    expect(src.match(/ADD_REPLACEMENT_CREDIT_HREF\}/g), 'one way in').toHaveLength(1);
     expect(src).not.toContain('LeaveCreditAddDialog');
     // The sweeps are on this tab, NOT behind the module.
     expect(src).toContain('<form action={runToilExpiryAction}>');
     expect(src).toContain('<form action={closeReplacementLeaveYearAction}>');
+  });
+
+  it('Add Replacement Credit: without the module, the same notice before anything is read, and no form', () => {
+    const src = read(ADD);
+    const gate = src.indexOf("if (!isModuleEnabledOrFalse(s, 'toil'))");
+    expect(src.indexOf('await requireAdmin()')).toBeGreaterThan(-1);
+    expect(gate).toBeGreaterThan(src.indexOf('await requireAdmin()'));
+    expect(src.indexOf('data-testid="leave-credit-module-off"')).toBeGreaterThan(gate);
+    for (const later of ['listCompanies(s)', 'listEmployees(s, visibleIds)', '<LeaveCreditGrantForm']) expect(src.indexOf(later), later).toBeGreaterThan(src.indexOf('data-testid="leave-credit-module-off"'));
+    expect(REGISTERED_ROUTES.has('/admin/leave-config/leave-credit/new')).toBe(true);
   });
 
   it('Rules: the policy form only with the module', () => {
