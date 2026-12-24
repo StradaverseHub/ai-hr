@@ -2,7 +2,7 @@
  * Board 8753bcbc — the Movement import's question "What are you importing?", the check and result of historical records,
  * and the Employment History actions of one. The words are checked in all six languages. Fictional data only.
  */
-import {fireEvent,render,screen,waitFor,within} from '@testing-library/react';
+import {fireEvent,render,screen,within} from '@testing-library/react';
 import {NextIntlClientProvider,createTranslator} from 'next-intl';
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import en from '../messages/en.json';
@@ -55,12 +55,18 @@ describe('the question',()=>{
  });
 });
 
+/** Opens the rows of every employee that is folded. */
+const openAll=()=>{for(const button of document.querySelectorAll('[data-testid="movement-historical-employee"] button[aria-expanded="false"]'))fireEvent.click(button);};
+
 describe('the check and the save',()=>{
  async function checked(){mount();fireEvent.click(records());choose();mocks.fetch.mockResolvedValueOnce(response({ok:true,attemptId:'attempt-1',previewHash:'hash-1',preview:historicalPreview}));check();return screen.findByTestId('movement-historical-review');}
  const stateOf=(row:number)=>document.querySelector(`[data-row="${row}"]`)?.getAttribute('data-state');
  it('explains every row, lets HR leave an employee out, and never offers a row that cannot be recorded',async()=>{
   const review=await checked();
-  expect(within(review).getByRole('status')).toHaveTextContent(/^6will be recorded2already on record, skipped2cannot be recorded$|6.*will be recorded.*2.*already on record.*2.*cannot be recorded/);
+  expect([...within(review).getByRole('status').querySelectorAll('dt')].map(term=>[term.textContent,term.nextElementSibling!.textContent])).toEqual([[h.readyCount,'6'],[h.onRecordCount,'2'],[h.refusedCount,'2']]);
+  // The first employee and everyone with a row that cannot be recorded are open; the others open on request.
+  expect(stateOf(8)).toBeUndefined();expect(within(review).getAllByRole('button',{name:h.hideRows})).toHaveLength(2);
+  openAll();
   expect([2,3,4,5,6,7,8,9,10,11].map(stateOf)).toEqual(['onRecord','ready','ready','ready','refused','onRecord','ready','ready','ready','refused']);
   const cell=(row:number)=>document.querySelector(`[data-row="${row}"]`)!.textContent!;
   expect(cell(2)).toContain(h.skipped.hired);expect(cell(3)).toContain(h.confirmationKept);expect(cell(4)).toContain('Basic salary is not in the file. It stays blank.');
@@ -83,7 +89,7 @@ describe('the check and the save',()=>{
  it('saves by the checked attempt and chosen employees only, without repeating the choice, and shows the result',async()=>{
   await checked();fireEvent.click(screen.getByRole('checkbox',{name:/^I confirm/}));
   mocks.fetch.mockResolvedValueOnce(response({ok:true,result:historicalResult}));fireEvent.click(screen.getByRole('button',{name:'Import 6 historical records'}));
-  await screen.findByRole('heading',{name:m.resultTitle});
+  await screen.findByRole('heading',{name:m.resultTitle});openAll();
   expect([...body(1).keys()].sort()).toEqual(['acknowledgeExcluded','attemptId','employees','operation','operationKey','previewHash']);
   expect(JSON.parse(String(body(1).get('employees')))).toEqual(['company-a|FX-0101','company-a|FX-0102']);
   expect([2,3,6,11].map(stateOf)).toEqual(['onRecord','recorded','refused','refused']);
@@ -103,7 +109,7 @@ describe('the check and the save',()=>{
   const missing:string[]=[];
   for(const result of [null,historicalResult]){
    const {unmount}=render(<NextIntlClientProvider locale={locale} messages={LOCALES[locale] as never} onError={error=>void missing.push(error.message)}><MovementHistoricalReview preview={historicalPreview} result={result} selected={['company-a|FX-0101']} onSelect={()=>{}} acknowledge={false} onAcknowledge={()=>{}} busy={false} ready lines={[]} onImport={()=>{}} onStartAgain={()=>{}} focusRef={{current:null}}/></NextIntlClientProvider>);
-   expect(document.querySelectorAll('[data-row]')).toHaveLength(10);
+   openAll();expect(document.querySelectorAll('[data-row]')).toHaveLength(10);
    expect(document.body.textContent).not.toMatch(/people\.import|historical_[a-z]+|\{[a-z]+\}/i);unmount();
   }
   expect(missing).toEqual([]);

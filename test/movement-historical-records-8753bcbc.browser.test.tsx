@@ -74,6 +74,7 @@ describe.each(WIDTHS)('historical records at %i px',width=>{
   await act(async()=>{fireEvent.click(button);});
   const review=await waitFor(()=>screen.getByTestId('movement-historical-review'));
   fits(main,'the check');
+  for(const button of review.querySelectorAll('[data-testid="movement-historical-employee"] button[aria-expanded="false"]'))fireEvent.click(button);
   expect(review.querySelectorAll('[data-row]').length).toBe(10);
   // The rows' table scrolls inside its own frame on a phone; the badges and the buttons do not break apart.
   for(const cell of review.querySelectorAll<HTMLElement>('[data-row] > td:nth-child(4) > *'))expect(cell.getClientRects().length).toBe(1);
