@@ -165,11 +165,11 @@ describe('attendance cannot be read', () => {
     // The page: the day is read without attendance; the attendance, its review and its records are failed calls, not refusals.
     expect(readable.kind).toBe(day.dayType);
     expect(await readReplacementCreditDayAction(day.date, e.employmentId)).toEqual(readable);
-    for (const failed of [
-      leaveCreditGrantDayFactsAction(day.date, e.employmentId),
-      leaveCreditGrantClaimReviewAction(day.date, '', '', e.employmentId),
-      readReplacementCreditAttendanceAction(day.date, e.employmentId),
-    ]) expect(pgSqlState(await refusal(failed))).toBe('58030');
+    for (const read of [
+      () => leaveCreditGrantDayFactsAction(day.date, e.employmentId),
+      () => leaveCreditGrantClaimReviewAction(day.date, '', '', e.employmentId),
+      () => readReplacementCreditAttendanceAction(day.date, e.employmentId),
+    ]) expect(pgSqlState(await refusal(read()))).toBe('58030');
     // The save.
     expect(await grantLeaveCreditRowsAction(form(e.employmentId, [day]))).toEqual({
       navigate: `/admin/leave-config/leave-credit?${new URLSearchParams({ granted: String(day.days), unchecked: day.date })}`,

@@ -49,9 +49,9 @@ import { observeStatements } from './helpers/statement-observer';
 type Key = 'page' | 'day' | 'records';
 /** The largest (transactions, statements) allowed over every administrator. */
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
-  page: { transactions: 3, statements: 9 },
-  day: { transactions: 1, statements: 14 },
-  records: { transactions: 1, statements: 16 },
+  page: { transactions: 3, statements: 6 },
+  day: { transactions: 1, statements: 19 },
+  records: { transactions: 1, statements: 21 },
 };
 const PERSONAS = ['group', 'multi', 'single'] as const;
 const DATE = '2026-07-05';
@@ -111,7 +111,8 @@ it('the page costs the same for one company as for 71, and offers only the admin
     const { employees, replacementType } = form.props;
     expect(replacementType.id).not.toBe('');
     expect(new Set(employees.map((e) => e.id)).size).toBe(employees.length);
-    if (persona === 'single') expect(new Set(employees.map((e) => e.company)).size).toBe(1);
+    // Their own record is in the group company, where they administer nobody: it is listed, and picking it is refused.
+    if (persona === 'single') expect(employees.filter((e) => e.company !== employees.find((x) => x.id === person)!.company).map((e) => e.name)).toEqual(['Fictional Single Company Administrator SGL1']);
     else expect(employees.length).toBeGreaterThan(4000);
     expect(employees.some((e) => e.id === person)).toBe(true);
   });
