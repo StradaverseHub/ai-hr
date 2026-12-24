@@ -23,7 +23,7 @@ import {
   payrollTxnSubmissionTransferJobHandler, saveSubmissionConfig, startSubmissionCheck, startSubmissionTransfer, submissionsOfTxns, submitSubmission, updateSubmissionLine,
 } from '../packs/payroll/service';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
-import { PERIOD, TODAY, check, checkIdOf, codeOf, giveSubmissionAccess, lineOf, runTransfer, sqlStateOf, statusOf, submissionWorld, transfer, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
+import { PERIOD, TODAY, accessInput, check, checkIdOf, codeOf, giveSubmissionAccess, lineOf, runTransfer, sqlStateOf, statusOf, submissionWorld, transfer, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
 
 let w: SubmissionWorld;
 let comm: string, configId: string;
@@ -75,12 +75,20 @@ beforeEach(async () => {
   configId = (await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], name: 'Fictional sites' })).id;
 });
 
+/** The clerk's one configuration saved again with something changed. A submission belongs to one configuration (aa66fa72), so
+ *  the Pay Items of one submission are all in it. */
+const saveConfig = async (over: Partial<Parameters<typeof accessInput>[0]>) => {
+  const [{ version }] = await owner.client<{ version: number }[]>`select version from payroll_txn_submission_config where id = ${configId}::uuid`;
+  await saveSubmissionConfig(w.admin, { ...accessInput({ appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], name: 'Fictional sites', ...over }), id: configId, expectedVersion: version });
+};
+const permit = (...items: string[]) => saveConfig({ componentIds: [comm, ...items] });
+
 describe('6e7d2d2f stage 2: the check says what Individual Transaction would', () => {
   it('gives, for every way a row stops being valid, the reason the writer itself gives, and writes nothing', async () => {
     const companyB = await w.company('Fictional Beta Sdn Bhd');
     const archived = await w.payItem('TC_ARCH'), limited = await w.payItem('TC_LIMIT'), priced = await w.payItem('TC_HOURLY');
     const moved = await w.employee('Fictional Worker Moved'), excluded = await w.employee('Fictional Worker Excluded'), outside = await w.employee('Fictional Worker Outside');
-    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [archived, limited, priced] });
+    await permit(archived, limited, priced);
     const rows = [
       { name: 'valid', employee: worker.id, item: comm, reason: null },
       { name: 'left', employee: leaver.id, item: comm, reason: 'afterLastDay' },
@@ -128,7 +136,7 @@ describe('6e7d2d2f stage 2: the check says what Individual Transaction would', (
   it('shows the price of a row its Pay Item prices, to HR and never to the submitter', async () => {
     const hourly = await w.payItem('TC_HOURLY');
     await owner.db.update(schema.payComponent).set({ rule: { kind: 'per_hour', rate: 10 } }).where(eq(schema.payComponent.id, hourly));
-    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [hourly] });
+    await permit(hourly);
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, hourly, null, { unit: 'hours', quantity: '3' })] });
     await w.confirm(hr, id);
     await check(hr, id);
@@ -387,7 +395,7 @@ describe('6e7d2d2f stage 2: the amount that is written', () => {
   it('refuses a row priced above what can be written, and still answers for the others', async () => {
     const hourly = await w.payItem('TC_HOURLY');
     await perHour(hourly, 10);
-    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [hourly] });
+    await permit(hourly);
     // 2,000,000,000 hours at RM10.00 are RM20,000,000,000.00, above 9,999,999,999.99.
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, hourly, null, { unit: 'hours', quantity: '2000000000' }), lineOf(worker.id, comm, '10.00')] });
     await w.confirm(hr, id);
@@ -413,7 +421,7 @@ describe('6e7d2d2f stage 2: the amount that is written', () => {
 
   it('checks and transfers a deduction for the payroll cycle it was sent for', async () => {
     const deduction = await w.payItem('TC_DEDUCT', 'deduction'), bonus = await w.cycle('Fictional Bonus', 'bonus');
-    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [deduction] });
+    await permit(deduction);
     const { id } = await w.send(clerk, { payrollCycleId: bonus, lines: [lineOf(worker.id, deduction, '40.00')] });
     await w.confirm(hr, id);
     await check(hr, id);
@@ -499,7 +507,8 @@ describe('6e7d2d2f stage 2: after confirming', () => {
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
     await act(hr, id, 'start');
     await act(hr, id, 'return', 'Fictional: wrong month');
-    await saveSubmissionConfig(w.admin, { id: configId, expectedVersion: 1, name: 'Fictional sites', description: null, active: true, masterIds: [], submitters: [], componentIds: [comm] });
+    const colleague = await w.login('Fictional Clerk Who Follows');
+    await saveConfig({ appUserId: colleague.userId });
     expect(await codeOf(submitSubmission(clerk, { id, expectedVersion: await versionOf(id), today: TODAY }))).toBe('forbidden');
     for (const decision of ['start', 'confirm', 'return'] as const) expect(await codeOf(act(hr, id, decision, 'Fictional'))).toBe('notEditable');
     expect(await codeOf(act(hr, id, 'reject'))).toBe('reasonRequired');
@@ -579,24 +588,21 @@ describe('6e7d2d2f stage 2: after confirming', () => {
 });
 
 describe('6e7d2d2f stage 2: what applied when it was sent', () => {
-  it('keeps the configuration, Master Persons and Pay Items of each round, whatever is changed later', async () => {
-    const master = await w.login('Fictional Coordinator'), later = await w.login('Fictional Later Coordinator');
-    const save = async (name: string, masterIds: string[], componentIds: string[]) => {
-      const [{ version }] = await owner.client<{ version: number }[]>`select version from payroll_txn_submission_config where id = ${configId}::uuid`;
-      await saveSubmissionConfig(w.admin, { id: configId, expectedVersion: version, name, description: null, active: true, masterIds, submitters: [{ appUserId: clerk.userId, companyIds: [w.companyA] }], componentIds });
-    };
+  it('keeps the configuration and Pay Items of each round, whatever is changed later, and who watched an earlier round', async () => {
     const bonus = await w.payItem('TC_BONUS');
-    await save('Fictional sites', [master.userId], [comm]);
     const made = await createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY });
     await addSubmissionLine(clerk, { id: made.id, expectedVersion: await versionOf(made.id), line: lineOf(worker.id, comm, '10.00') });
     await submitSubmission(clerk, { id: made.id, expectedVersion: await versionOf(made.id), today: TODAY });
     await w.confirm(hr, made.id);
     await act(hr, made.id, 'return', 'Fictional');
-    await save('Fictional sites renamed', [later.userId], [comm, bonus]);
-    const first = { round: 1, name: 'Fictional sites', masters: ['Fictional Coordinator'], payItems: ['TC_COMM'] };
+    await saveConfig({ name: 'Fictional sites renamed', componentIds: [comm, bonus] });
+    const first = { round: 1, name: 'Fictional sites', masters: [] as string[], payItems: ['TC_COMM'] };
     expect((await detail(made.id)).sentUnder).toEqual([first]);
     await submitSubmission(clerk, { id: made.id, expectedVersion: await versionOf(made.id), today: TODAY });
-    expect((await detail(made.id)).sentUnder).toEqual([{ round: 2, name: 'Fictional sites renamed', masters: ['Fictional Later Coordinator'], payItems: ['TC_BONUS', 'TC_COMM'] }, first]);
+    expect((await detail(made.id)).sentUnder).toEqual([{ round: 2, name: 'Fictional sites renamed', masters: [], payItems: ['TC_BONUS', 'TC_COMM'] }, first]);
+    // Sent before 10690, when a configuration also had Master Persons: their names stay with that round.
+    await owner.client`update payroll_txn_submission_config_use set masters = ${JSON.stringify([{ id: clerk.userId, name: 'Fictional Coordinator' }])}::text::jsonb where submission_id = ${made.id}::uuid and round = 1`;
+    expect((await detail(made.id)).sentUnder[1]).toEqual({ ...first, masters: ['Fictional Coordinator'] });
     expect((await detail(made.id, clerk)).sentUnder).toEqual([]);
   });
 });

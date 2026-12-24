@@ -210,7 +210,7 @@ CREATE FUNCTION app.payroll_txn_criteria_employments(p_rules jsonb, p_first date
      e.blacklisted_at, e.resignation_date, e.last_working_date, e.final_confirmation_date, e.confirmation_date, e.probation_end_date, e.provisional_end_on
    FROM place s JOIN rule r ON r.id = s.id
    JOIN public.employment e ON e.company_id = s.company_id AND e.tenant_id = app.current_tenant_id()
-   WHERE (p_ids IS NULL OR e.id IN (SELECT unnest(p_ids)))
+   WHERE (p_ids IS NULL OR e.id IN (SELECT unnest(p_ids))) AND e.voided_at IS NULL
      AND (e.import_pending_attempt_id IS NULL OR app.import_marker_released(e.import_pending_attempt_id))
      AND (cardinality(r.grades) = 0 OR e.grade_id::text = ANY (r.grades))
      AND (cardinality(r.divisions) = 0 OR e.org_division = ANY (r.divisions))

@@ -1,7 +1,7 @@
 # Payroll Transaction Submission: one configuration (board aa66fa72, stage 1), 24 December 2026
 
 Reserve `10690_payroll_txn_submission_one_config`, journal index `14090`, timestamp `1795495010690`, SQL SHA-256
-`0fe414ed0329e14860365396f30d51b0ce7cc5dba1371432049a821d4207929c`. PROVISIONAL: allocated by the release
+`8891b58a9e7a4f767edeaf67d544a4303b7ce1719a38d195088a17148d801032`. PROVISIONAL: allocated by the release
 coordinator on 24 December 2026. Built on main `fe5946c459`, whose journal ends at `10630_hiring_default_template` (index
 `14030`). 10640, 10650, 10660, 10670 AND 10680 ARE RESERVED ELSEWHERE for work that is not in this branch: 10690 must never be
 installed before them if they ship, because a lower number arriving after a higher one is applied would be silently skipped. It
