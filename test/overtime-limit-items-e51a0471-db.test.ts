@@ -118,15 +118,23 @@ describe('e51a0471 · the tax code of an overtime item',()=>{
   return {overtime:slip.overtimePay,gross:slip.grossPay,deductions:slip.totalDeductions,net:slip.netPay,cost:slip.employerCost,
    amounts:Object.fromEntries(Object.entries(stored).filter(([,value])=>typeof value==='number'))};};
  it('a code that exempts nothing pays, taxes and contributes exactly as no code at all',async()=>{
-  const excess=await excessItem({kind:'per_hour',rate:25}),{run,worker}=await limited({excess,salary:9000});
-  await workAndSend(f,run,worker,[[period.on(0),360]]);
+  // Two employees with the same salary and the same hours in one run: the items of the one have no code, those of the other have it.
+  // A day is bound to the everyday item as it was when the day was recorded, so the code is there before the pattern is.
+  const worker=async(name:string,itemId:string,excess:string)=>{
+   const id=await limitWorker(f,{ruleId:await limitGroup(f,{name:name+' group',limit:limitOf(4,excess)}),versionId:await hourPattern(f,{name:name+' hours',itemId}),name});
+   await owner.db.update(s.compensation).set({basicSalary:'9000.00'}).where(eq(s.compensation.employmentId,id));return id;};
+  const codedNormal=await pricedEarning(f,{code:'OTNT',name:'Fictional Taxed Overtime',rule:{kind:'per_hour',rate:40}}),codedExcess=await pricedEarning(f,{code:'OTXT',name:'Fictional Taxed Excess',rule:{kind:'per_hour',rate:25}});
+  for(const id of [codedNormal,codedExcess])await classify(id,TAXED);
+  const plain=await worker('Fictional plain',normal,await excessItem({kind:'per_hour',rate:25})),coded=await worker('Fictional coded',codedNormal,codedExcess);
+  const run=await openRun(ctx,b.companyId,period.period);
+  for(const id of [plain,coded])await workAndSend(f,run,id,[[period.on(0),360]]);
   await generatePayslips(ctx,{batchId:run});
-  const without=await paid(run,worker);
-  // 4 x 40.00 within and 2 x 25.00 above.
+  // 4 x 40.00 within and 2 x 25.00 above, each on its own items.
+  expect(overtimeItems((await payslipOf(run,plain)).statutory)).toMatchObject({OTN:{amount:'160.00'},OTX:{amount:'50.00'}});
+  expect(overtimeItems((await payslipOf(run,coded)).statutory)).toMatchObject({OTNT:{amount:'160.00'},OTXT:{amount:'50.00'}});
+  const without=await paid(run,plain);
   expect(without.overtime).toBe('210.00');expect(without.amounts).toMatchObject({pcb:expect.any(Number),epfEmployee:expect.any(Number),socsoEmployee:expect.any(Number)});expect(without.amounts.pcb).toBeGreaterThan(0);
-  await resetProcessedBatch(ctx,{batchId:run,reason:REASON});
-  for(const id of [normal,excess])await classify(id,TAXED);
-  await generatePayslips(ctx,{batchId:run});expect(await paid(run,worker)).toEqual(without);
+  expect(await paid(run,coded)).toEqual(without);
  },240_000);
  it('days are sent and paid without a limit too, where the item has that code',async()=>{
   await classify(normal,TAXED);
@@ -134,15 +142,22 @@ describe('e51a0471 · the tax code of an overtime item',()=>{
   const run=await openRun(ctx,b.companyId,period.period);await workAndSend(f,run,worker,[[period.on(0),360]]);
   await generatePayslips(ctx,{batchId:run});expect((await payslipOf(run,worker)).overtimePay).toBe('240.00');
  },240_000);
- it('a code that exempts part of the money, or one the country does not know, is still refused, for either item',async()=>{
+ const EXEMPTING=['PCB_PERQUISITE','PCB_NON-TAXABLE','FICTIONAL_CODE'];
+ it('a code that exempts part of the money, or one the country does not know, is still refused for the hours above',async()=>{
   const excess=await excessItem({kind:'per_hour',rate:25}),{run,worker}=await limited({excess});await workAndSend(f,run,worker,[[period.on(0),360]]);
-  for(const pcbExemptionCode of ['PCB_PERQUISITE','PCB_NON-TAXABLE','FICTIONAL_CODE']){
-   await classify(excess,{...TAXED,pcbExemptionCode});expect(overtimeLimitRefusalOf(await refused(run)),pcbExemptionCode).toEqual({reason:'item',item:ITEM});
-   await classify(excess,TAXED);await classify(normal,{...TAXED,pcbExemptionCode});
-   const error=await refused(run);expect(error,pcbExemptionCode).toMatchObject({name:'OvertimePayrollError',code:'mapping'});expect(overtimeLimitRefusalOf(error),'the everyday item, not the limit').toBeNull();
-   await classify(normal,TAXED);
-  }
+  for(const pcbExemptionCode of EXEMPTING){await classify(excess,{...TAXED,pcbExemptionCode});expect(overtimeLimitRefusalOf(await refused(run)),pcbExemptionCode).toEqual({reason:'item',item:ITEM});}
+  await classify(excess,TAXED);
   await generatePayslips(ctx,{batchId:run});expect((await payslipOf(run,worker)).overtimePay).toBe('210.00');
+ },240_000);
+ it('such a code is refused for the everyday item too, when its day is sent to Payroll',async()=>{
+  const {run,worker}=await limited({excess:await excessItem({kind:'per_hour',rate:25})});
+  // One day for each code, recorded while the item has that code; the last day has the plain taxable code and is accepted.
+  for(const [index,pcbExemptionCode] of EXEMPTING.entries()){
+   await classify(normal,{...TAXED,pcbExemptionCode});await overtimeDay(f,worker,period.on(index),360);
+   const error=await sendDays(ctx,run,worker,[period.on(index)]).then(()=>null,(e:unknown)=>e);
+   expect(error,pcbExemptionCode).toMatchObject({name:'OvertimePayrollError',code:'mapping'});expect(overtimeLimitRefusalOf(error),'the everyday item, not the limit').toBeNull();
+  }
+  await classify(normal,TAXED);await overtimeDay(f,worker,period.on(3),360);await sendDays(ctx,run,worker,[period.on(3)]);
  },240_000);
 });
 
