@@ -9,15 +9,19 @@
  * HOW IT IS MEASURED. <main> must be exactly as wide as what it holds, with a hidden heading that does lie beyond its right edge
  * (otherwise there would be nothing to hold). Then the wrapper loses its `relative` and the same measurement must see the page
  * slide: without the fix this test fails. test/table-wrapper-holds-hidden-labels.test.ts reads every other screen's source.
+ *
+ * ONE SCREEN SLID FOR ANOTHER REASON. The entitlement table cards (Leave Policy, Assignment, a new leave type's set-up) had no
+ * wrapper at all: the five columns made the card, and with it the page, wider than the phone. Measured the same way.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
+import { createEntitlementTemplate } from '../core/entitlement-template';
 import * as s from '../db/schema';
 import { LOCALE_COOKIE } from '../i18n/config';
-import { closeAll, migrateTestDb, owner, resetDb, seedBase, setModule } from './harness';
+import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, setModule } from './harness';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
@@ -59,6 +63,10 @@ it('only the table scrolls sideways on a phone, never the page', async ({ signal
   await resetDb();
   const b = await seedBase();
   for (const module of ['recruitment', 'performance', 'toil', 'attendance']) await setModule(b.tenantId, module, 'active');
+  await createEntitlementTemplate(adminCtx(b), {
+    leaveTypeId: b.annualLeaveTypeId, name: 'Annual Leave, Executive', validFrom: '2026-01-01',
+    serviceBands: [{ fromYears: 0, toYears: 2, days: 12 }, { fromYears: 2, toYears: null, days: 18 }],
+  });
   await owner.db.update(s.appUser).set({ onboardedAt: new Date() }).where(eq(s.appUser.id, b.adminUserId));
 
   const origin = 'http://127.0.0.1:3198';
@@ -102,5 +110,35 @@ it('only the table scrolls sideways on a phone, never the page', async ({ signal
     expect(without[0], `${path}: without the fix it slides`).toBeGreaterThan(40);
     await page.close();
   }
+
+  const page = await context.newPage();
+  page.setDefaultTimeout(90_000);
+  const path = '/admin/leave-config/assignment';
+  expect((await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), path).toBe(200);
+  const tiers = page.locator('main table[data-testid^="entitlement-tiers-"]');
+  await tiers.first().waitFor();
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(500);
+  const fixed = await sideways(page);
+  await tiers.first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(evidence, 'phone-width-entitlement-cards.png') });
+  const card = await tiers.first().evaluate((table) => {
+    const w = table.parentElement!;
+    w.scrollLeft = w.scrollWidth;
+    const reached = table.getBoundingClientRect().right <= w.getBoundingClientRect().right + 1;
+    w.scrollLeft = 0;
+    return { wider: w.scrollWidth - w.clientWidth, reached };
+  });
+  await tiers.evaluateAll((tables) => tables.forEach((table) => {
+    table.parentElement!.style.overflow = 'visible';
+    table.closest<HTMLElement>('section')!.style.minWidth = 'auto';
+  }));
+  const without = await sideways(page);
+  checks['entitlement-cards'] = { path, fixed, without, card };
+  writeFileSync(join(evidence, 'phone-width-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks }, null, 2));
+  expect(fixed, `${path}: the page does not slide sideways`).toEqual([0, 0]);
+  expect(card.wider, `${path}: the table scrolls inside its card`).toBeGreaterThan(0);
+  expect(card.reached, `${path}: its last column can be reached`).toBe(true);
+  expect(without[0], `${path}: without the fix it slides`).toBeGreaterThan(40);
   await preview.stop();
 }, 600_000);
