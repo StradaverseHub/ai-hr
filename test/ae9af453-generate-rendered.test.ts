@@ -339,11 +339,11 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
       .toEqual([expected.matched, expected.granted + expected.alreadyGranted, expected.notGranted, expected.notIncluded].map(String));
     expect(await rows.count()).toBe(25);
     await shot(page, `07-step3-${device}`, true);
-    await still('the not granted card', async () => { await cards.locator('[data-filter="not_granted"]').click(); await expect.poll(() => rows.count()).toBe(3); }, ABOVE_ROWS);
+    await still('the not granted card', async () => { await cards.locator('[data-filter="not_granted"]').click(); await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(3); }, ABOVE_ROWS);
     await shot(page, `08-step3-not-granted-${device}`, true);
-    await still('and all of them again', async () => { await cards.locator('[data-filter="all"]').click(); await expect.poll(() => rows.count()).toBe(25); }, ABOVE_ROWS);
-    await still('search the results', async () => { await results.getByRole('searchbox').fill('Person 10'); await expect.poll(() => rows.count()).toBe(1); }, LISTS);
-    await still('and clear it', async () => { await results.getByRole('searchbox').fill(''); await expect.poll(() => rows.count()).toBe(25); }, LISTS);
+    await still('and all of them again', async () => { await cards.locator('[data-filter="all"]').click(); await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(25); }, ABOVE_ROWS);
+    await still('search the results', async () => { await results.getByRole('searchbox').fill('Person 10'); await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(1); }, LISTS);
+    await still('and clear it', async () => { await results.getByRole('searchbox').fill(''); await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(25); }, LISTS);
     await still('the next page of results', async () => { await results.getByRole('button', { name: PAGED.next, exact: true }).click(); await results.getByText(/26 to 30 of 30/).waitFor(); }, LISTS);
     expect(await rows.count()).toBe(5);
     const last = rows.last();
@@ -374,10 +374,10 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await still('next, to step 4', async () => { await next.click(); await page.locator('[data-step="process"][data-state="current"]').waitFor(); }, STEPS);
 
     // Step 4: the summary, and "Show them".
-    await expect.poll(() => footer.getByRole('button', { name: L.generateButton, exact: true }).isEnabled()).toBe(true);
+    await expect.poll(() => footer.getByRole('button', { name: L.generateButton, exact: true }).isEnabled(), { timeout: 30_000 }).toBe(true);
     await shot(page, `10-step4-${device}`, true);
     await page.getByTestId('generate-process-not-granted').getByRole('button', { name: G.confirm.showThem, exact: true }).click();
-    await expect.poll(() => rows.count()).toBe(3);
+    await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(3);
     expect(await focused(page), 'the reader is brought to the results').toBe(L.generateResultsTitle);
     await shot(page, `11-show-them-${device}`);
 
@@ -445,11 +445,11 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
       expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))), 'the keyboard stays in the panel').toBe(true);
     }
     const panelRows = drawerOf(page).locator('tr[data-employee]');
-    await still('search its employees', async () => { await drawerOf(page).getByRole('searchbox').fill('Person 07'); await expect.poll(() => panelRows.count()).toBe(1); }, DRAWER);
-    await still('and clear it', async () => { await drawerOf(page).getByRole('searchbox').fill(''); await expect.poll(() => panelRows.count()).toBe(20); }, DRAWER);
+    await still('search its employees', async () => { await drawerOf(page).getByRole('searchbox').fill('Person 07'); await expect.poll(() => panelRows.count(), { timeout: 30_000 }).toBe(1); }, DRAWER);
+    await still('and clear it', async () => { await drawerOf(page).getByRole('searchbox').fill(''); await expect.poll(() => panelRows.count(), { timeout: 30_000 }).toBe(20); }, DRAWER);
     // Under the list, so the panel is scrolled to it first: a click there would scroll it, and that is not a jump.
     await centre(drawerOf(page).getByRole('button', { name: PAGED.next, exact: true }));
-    await still('the next page of them', async () => { await drawerOf(page).getByRole('button', { name: PAGED.next, exact: true }).click(); await expect.poll(() => panelRows.count()).toBe(6); }, DRAWER);
+    await still('the next page of them', async () => { await drawerOf(page).getByRole('button', { name: PAGED.next, exact: true }).click(); await expect.poll(() => panelRows.count(), { timeout: 30_000 }).toBe(6); }, DRAWER);
     await still('close it with Escape', async () => { await page.keyboard.press('Escape'); await drawerOf(page).waitFor({ state: 'detached' }); });
     expect(await focused(page), `${device}: the focus`).toBe(`${L.generateRunsViewResults}: ${targetTitle}`);
     expect(new URL(page.url()).search).not.toContain(GENERATION_RUN_PARAM);

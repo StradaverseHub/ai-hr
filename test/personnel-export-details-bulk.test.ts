@@ -56,6 +56,13 @@ import {restoreWorkforceCapabilityCatalogue,seedPersonnelScaleFixture,type Perso
 type Details={fields:PersonnelFieldDescriptor[];cells:Map<string,MasterCell[]>};
 type Rows=readonly {employmentId:string;companyId:string}[];
 
+/** The oracle reads per row, which is what the set-wise reader replaced: a 1,000-row slice takes 20-30 s, so on a slow
+ * runner it met the report's own 30 s limit (gate 51522811286) although no user reaches this reader any more. The clock
+ * stands still for the oracle's read only. The set-wise reader under test always runs against the real clock and limit. */
+async function untimed<T>(read:()=>Promise<T>):Promise<T>{
+ const now=Date.now(),clock=vi.spyOn(Date,'now').mockReturnValue(now);
+ try{return await read();}finally{clock.mockRestore();}
+}
 /** The pre-change reader, verbatim (core/personnel-list-export-details.ts at e25edc568): the oracle. */
 async function oracleDetails(ctx:SessionContext,rows:Rows,today:string,existingTx:Tx):Promise<Details>{
  const DETAILS_BATCH_SIZE=1000,MAX_DETAIL_CELLS=500_000,detailTabs=new Set(['Profile','Employment','Bank & Statutory','Payroll']);
@@ -79,7 +86,7 @@ async function oracleDetails(ctx:SessionContext,rows:Rows,today:string,existingT
   };
   for(let offset=0;offset<rows.length;offset+=DETAILS_BATCH_SIZE){
    const employmentIds=rows.slice(offset,offset+DETAILS_BATCH_SIZE).map(row=>row.employmentId);
-   const subjects=await employeeMasterSubjectsTx(tx,current,spec,fields,catalogue,{employmentIds});
+   const subjects=await untimed(()=>employeeMasterSubjectsTx(tx,current,spec,fields,catalogue,{employmentIds}));
    const projection=runEmployeeMasterProjection(spec,fields,subjects,today);
    for(const row of projection.sections[0]?.rows??[])cells.set(row.subjectId,row.cells);
   }

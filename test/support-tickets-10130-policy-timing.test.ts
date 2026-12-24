@@ -96,8 +96,19 @@ async function explainRolledBack(identity:Captured,statement:Captured):Promise<E
  }).catch(error=>{if(error!==ROLLBACK)throw error;});
  return out!;
 }
-/** A rolled-back warm-up, then the measured run: the first run in a session also pays catalog and plan-cache misses. */
-async function explainWarm(identity:Captured,statement:Captured){await explainRolledBack(identity,statement);return explainRolledBack(identity,statement);}
+const buffersOf=(explained:Explained)=>(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
+const MEASURED_RUNS=3;
+/** A rolled-back warm-up, then always three measured runs, and the one with the middle buffer count is judged: the first run
+ * in a session also pays catalog and plan-cache misses, and so does any single run right after another session's DDL or
+ * ANALYZE empties those caches (gate 51522811286: one read of 4,566 buffers among reads of 1,150-1,331, same plan). A rule
+ * that really reads more does so in every run. No run is repeated or dropped because of its result; the limits are unchanged. */
+async function explainWarm(identity:Captured,statement:Captured){
+ await explainRolledBack(identity,statement);
+ const runs:Explained[]=[];
+ for(let run=0;run<MEASURED_RUNS;run++)runs.push(await explainRolledBack(identity,statement));
+ console.log('POLICY_TIMING_10130_RUNS '+JSON.stringify(runs.map(buffersOf)));
+ return runs.sort((x,y)=>buffersOf(x)-buffersOf(y))[(MEASURED_RUNS-1)/2]!;
+}
 function statementOf(observed:{statements:Captured[]},match:RegExp):{identity:Captured;statement:Captured}{
  const index=observed.statements.findIndex(s=>match.test(s.sql));
  expect(index,`a statement matching ${match}`).toBeGreaterThan(0);
@@ -110,7 +121,7 @@ function expectBounded(label:string,table:Table,explained:Explained){
  const all=nodes(explained.plan);
  const tableNodes=all.filter(n=>n['Relation Name']===table);
  const initPlans=all.filter(n=>/^InitPlan/.test(n['Subplan Name']??''));
- const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
+ const buffers=buffersOf(explained);
  console.log('POLICY_TIMING_10130 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
   nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,filter:n.Filter?n.Filter.slice(0,240):null}))}));
  expect(tableNodes.length,`${label}: the plan reads ${table}`).toBeGreaterThan(0);

@@ -334,13 +334,19 @@ describe('the people the HR Admin role is for', () => {
 describe('the to-do lists of an HR Admin of named companies', () => {
   const KINDS: readonly Case[] = ['rejects leave that needs only the Direct Superior', 'approves a leave cancellation that needs only the Direct Superior', 'rejects a Leave Credit request',
     'rejects an attendance correction without a workflow', 'rejects a claim', 'rejects a resignation', 'gives the HR decision of a probation review', 'rejects a profile change'];
-  it('offer two waiting requests of every kind without a question about any one of them', async () => {
-    const hr = await f.hire('Fictional HR'), waiting: (string | undefined)[] = [];
+  // Each request is prepared through its own services, so each has its own setup step (they run in order); the test below
+  // times only the read it is about.
+  let hr: Person;
+  const waiting: (string | undefined)[] = [];
+  beforeAll(async () => {
+    hr = await f.hire('Fictional HR');
     await hrAdminOf(hr, f.b.companyId);
-    for (const name of [...KINDS, ...KINDS]) {
-      const prepared: Prepared = await CASES[name](await stranger());
-      waiting.push(prepared.task);
-    }
+  });
+  for (const name of [...KINDS, ...KINDS]) beforeAll(async () => {
+    const prepared: Prepared = await CASES[name](await stranger());
+    waiting.push(prepared.task);
+  });
+  it('offer two waiting requests of every kind without a question about any one of them', async () => {
     expect(waiting).toHaveLength(16);
     expect(waiting).not.toContain(undefined);
     const { ctx } = await signIn(hr);

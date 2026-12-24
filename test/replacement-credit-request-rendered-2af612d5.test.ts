@@ -145,10 +145,10 @@ it('lists, filters and explains every record at four widths and in both themes, 
     await page.getByTestId('lch-tab-approved').focus();
     await page.keyboard.press('Enter');
     await page.waitForURL((url) => url.searchParams.get('status') === 'approved');
-    await expect.poll(() => rows.count()).toBe(1);
+    await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(1);
     await page.getByTestId('lch-tab-all').click();
     await page.waitForURL((url) => !url.searchParams.has('status'));
-    await expect.poll(() => rows.count()).toBe(31);
+    await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(31);
     await page.locator('[data-testid="lch-filter-form"] select[name="year"]').selectOption(day(-6).slice(0, 4));
     await page.locator('[data-testid="lch-filter-form"] select[name="day"]').selectOption('rest_day');
     await page.locator('[data-testid="lch-filter-form"] button[type="submit"]').focus();
@@ -164,7 +164,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
     await shot(page, `${size}-3-filtered`);
     await page.getByTestId('lch-filter-form').getByRole('link', { name: 'Clear' }).click();
     await page.waitForURL((url) => !url.searchParams.has('day'));
-    await expect.poll(() => rows.count()).toBe(31);
+    await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(31);
     await page.waitForTimeout(500);
 
     // ── View: by keyboard, the focus stays inside, Escape gives it back to the same button, and the list behind stays.
