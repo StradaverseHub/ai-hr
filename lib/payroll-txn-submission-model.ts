@@ -2,8 +2,8 @@
  * Board 6e7d2d2f (stage 1) — Payroll > Transaction Submission: the dependency-free rules shared by the screens, the
  * Excel template and the service (core/payroll-txn-submission.ts). No database, no React.
  *
- * A submission is one company, one payroll month and one payroll cycle, keyed by a submitter a payroll administrator named
- * in a configuration (core/payroll-txn-submission-config.ts). The company's payroll administrators review it; none acts on
+ * A submission is one company, one payroll month and one payroll cycle under one configuration, keyed by a Master Employee of
+ * it (core/payroll-txn-submission-config.ts). The company's payroll administrators review it; none acts on
  * their own submission or on one with their own pay, and only confirmed rows are transferred into Individual Transaction
  * (source 'submission', one row per line).
  */
@@ -16,7 +16,7 @@ export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 export const isSubmissionStatus = (v: unknown): v is SubmissionStatus => SUBMISSION_STATUSES.includes(v as SubmissionStatus);
 
 /** Who may move a submission from one status to another. Mirrored by the database guard (app.payroll_txn_submission_guard,
- *  migrations 10180 to 10490), which refuses any other change whatever the screen sent. Back to the submitter after
+ *  migrations 10180 to 10690), which refuses any other change whatever the screen sent. Back to the submitter after
  *  confirming only while no row has been transferred and no transfer runs (the guard asks both). A returned one can be
  *  rejected by HR: when its submitter has left, it is keyed again by someone else. */
 export type SubmissionActor = 'submitter' | 'reviewer';
@@ -74,14 +74,17 @@ export function payPeriodEnd(payPeriod: string): string {
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 }
 
-/** Owner, 19 Dec 2026 (Q3): a company's optional monthly cut-off day. The cut-off date of a payroll month is that day of
- *  the month (the month's last day when the month is shorter). Null without a cut-off day. */
+/** What a configuration does with a new submission after its monthly cut-off day (plan aa66fa72, D1): 'refuse' it, or accept it
+ *  and mark it 'late'. One HR returned is accepted and marked late either way (D2). */
+export const AFTER_CUTOFF = ['refuse', 'late'] as const;
+export type AfterCutoff = (typeof AFTER_CUTOFF)[number];
+/** A configuration's optional monthly cut-off day. The cut-off date of a payroll month is that day of the month (the month's last day when the month is shorter). Null without a cut-off day. */
 export function submissionCutoffDate(payPeriod: string, cutoffDay: number | null): string | null {
   if (cutoffDay == null || !Number.isInteger(cutoffDay) || cutoffDay < 1 || cutoffDay > 31 || !PAY_PERIOD_RE.test(payPeriod)) return null;
   const last = Number(payPeriodEnd(payPeriod).slice(8, 10));
   return `${payPeriod}-${String(Math.min(cutoffDay, last)).padStart(2, '0')}`;
 }
-/** Sent after the cut-off date (today is the HR date, lib/hr-date.ts todayInKualaLumpur): accepted, marked late. */
+/** Sent after the cut-off date: the cut-off day itself is in time (today is the HR date, lib/hr-date.ts todayInKualaLumpur). */
 export function isLateSubmission(today: string, cutoffOn: string | null): boolean {
   return cutoffOn != null && isIsoDate(today) && today > cutoffOn;
 }
@@ -127,7 +130,8 @@ export type SubmissionLineInput = {
 };
 
 export type LineProblem =
-  | 'employee' | 'employeeNotEmployed' | 'payItem' | 'date' | 'unit' | 'quantity' | 'amount' | 'amountNotAllowed'
+  // 'employee': nobody has that Employee ID, or it names two. 'notEligible': not one of the configuration's employees.
+  | 'employee' | 'notEligible' | 'employeeNotEmployed' | 'payItem' | 'date' | 'unit' | 'quantity' | 'amount' | 'amountNotAllowed'
   | 'remarks' | 'duplicate' | 'self';
 
 /** Why Individual Transaction refused a row, as stored on it (core/payroll-txn-submission-transfer.ts transferErrorCode)

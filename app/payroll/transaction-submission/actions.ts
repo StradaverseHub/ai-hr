@@ -16,39 +16,41 @@ import {
   removeSubmissionLines,
   removeSubmissionReviewer,
   saveSubmissionConfig,
-  saveSubmissionCutoff,
   saveSubmissionHeader,
   searchSubmissionPeople,
   searchSubmitterEmployees,
   setSubmissionConfigActive,
   startSubmissionCheck,
   startSubmissionTransfer,
+  submissionEligibility,
   submissionPeriodChoices,
   submitSubmission,
   updateSubmissionLine,
   withdrawSubmission,
+  type BlockedRow,
   type ConfigPerson,
+  type EligibleEmployee,
   type ImportRowError,
   type LineDraft,
   type SubmissionPeriodChoices,
   type SubmitterEmployee,
 } from '@/packs/payroll/service';
 import type { ActionNavigation } from '@/lib/action-navigation';
-import type { LineProblem } from '@/lib/payroll-txn-submission-model';
+import type { AfterCutoff, LineProblem } from '@/lib/payroll-txn-submission-model';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 
 /**
  * Board 6e7d2d2f — the server actions of Payroll > My Payroll Transaction Submission, Payroll > Transaction Submission (HR
  * review) and Payroll > Settings > Transaction Submission Settings. Every write and lookup goes through its ONE owner
  * (core/payroll-txn-submission.ts and core/payroll-txn-submission-config.ts, through the payroll pack), which re-checks
- * the caller's own access itself: the (company, Pay Item) pairs of a submitter, payroll administration of the company for
- * a reviewer, and of every company in a configuration. Row security and the status guard (10180, 10480) refuse again.
+ * the caller's own access itself: the one configuration of a submission for its submitter, payroll administration of the
+ * company for a reviewer, and of every company in a configuration. Row security and the status guard (10690) refuse again.
  * The Payroll module must be on. VALUE-RETURNING (ADR 0181 decision 4): no revalidatePath, refresh or redirect; the
  * islands redraw the page below the frame themselves. A refusal answers with a stable code the screen translates.
  */
 export type SubmissionActionResult =
   | { ok: true; version?: number; navigate?: string; added?: number; errors?: ImportRowError[]; jobId?: string; duplicates?: number; late?: boolean }
-  | { ok: false; code: string; problems?: LineProblem[]; columns?: string[] };
+  | { ok: false; code: string; problems?: LineProblem[]; columns?: string[]; rows?: BlockedRow[]; cutoffOn?: string };
 
 /** A submitter's own page, and the settings page (payroll administrators). */
 const MINE = '/payroll/my-transaction-submission';
@@ -60,17 +62,18 @@ async function payrollSession() {
 }
 
 function refused(e: unknown): SubmissionActionResult {
-  if (e instanceof SubmissionError) return { ok: false, code: e.code, problems: e.detail?.problems, columns: e.detail?.columns ?? (e.detail?.header ? [e.detail.header] : undefined) };
+  if (e instanceof SubmissionError) return { ok: false, code: e.code, problems: e.detail?.problems, rows: e.detail?.rows, cutoffOn: e.detail?.cutoffOn,
+    columns: e.detail?.columns ?? (e.detail?.header ? [e.detail.header] : undefined) };
   console.error('transaction submission action failed', e);
   return { ok: false, code: 'unexpected' };
 }
 
-/** Create submission (a form): one company the caller may submit for, one payroll month and one payroll cycle. Opens it. */
+/** Create submission (a form): one of the caller's configurations, a company of it, a payroll month and a payroll cycle. Opens it. */
 export async function createSubmissionAction(formData: FormData): Promise<ActionNavigation> {
   const s = await payrollSession();
   if (!s) return { navigate: `${MINE}?error=module` };
   try {
-    const { id } = await createSubmission(s, { companyId: formData.get('companyId'), payPeriod: formData.get('payPeriod'),
+    const { id } = await createSubmission(s, { configId: formData.get('configId'), companyId: formData.get('companyId'), payPeriod: formData.get('payPeriod'),
       payrollCycleId: formData.get('payrollCycleId'), description: formData.get('description'), today: todayInKualaLumpur() });
     return { navigate: `${MINE}/${id}` };
   } catch (e) {
@@ -79,17 +82,19 @@ export async function createSubmissionAction(formData: FormData): Promise<Action
   }
 }
 
-/** The pickers: the submitter's employee search, the payroll cycles of a company and month with whether each still takes
- *  transactions, and the settings page's search for people to name in a configuration. */
-export async function submissionLookupAction(input: { kind: 'employees'; companyId: string; payPeriod: string; term: string }
-  | { kind: 'periods'; companyId: string; payPeriod: string } | { kind: 'people'; term: string }):
-  Promise<{ ok: true; employees?: SubmitterEmployee[]; periods?: SubmissionPeriodChoices | null; people?: ConfigPerson[] } | { ok: false; code: string }> {
+/** The pickers: the submitter's employee search in one configuration, the payroll cycles of a company and month with whether
+ *  each still takes transactions, and on the settings page the search for people to name and who matches the chosen fields. */
+export async function submissionLookupAction(input: { kind: 'employees'; configId: string; companyId: string; payPeriod: string; term: string }
+  | { kind: 'periods'; companyId: string; payPeriod: string } | { kind: 'people'; term: string } | { kind: 'eligible'; companyIds: string[]; criteria: unknown }):
+  Promise<{ ok: true; employees?: SubmitterEmployee[]; periods?: SubmissionPeriodChoices | null; people?: ConfigPerson[]; eligible?: { count: number; employees: EligibleEmployee[] } }
+    | { ok: false; code: string }> {
   const s = await payrollSession();
   if (!s) return { ok: false, code: 'module' };
   try {
     if (input.kind === 'employees') return { ok: true, employees: await searchSubmitterEmployees(s, input) };
     if (input.kind === 'periods') return { ok: true, periods: await submissionPeriodChoices(s, input) };
     if (input.kind === 'people') return { ok: true, people: await searchSubmissionPeople(s, String(input.term ?? '')) };
+    if (input.kind === 'eligible' && Array.isArray(input.companyIds)) return { ok: true, eligible: await submissionEligibility(s, { companyIds: input.companyIds, criteria: input.criteria, today: todayInKualaLumpur() }) };
     return { ok: false, code: 'invalid' };
   } catch (e) {
     const r = refused(e);
@@ -97,13 +102,14 @@ export async function submissionLookupAction(input: { kind: 'employees'; company
   }
 }
 
-/** The submitter's edits to a draft or returned submission (its rows, month, cycle and description), and Submit / Withdraw. */
+/** The submitter's edits to a draft or returned submission (its rows, configuration, month, cycle and description), and Submit /
+ *  Withdraw. */
 export async function submissionEditAction(input:
   | { op: 'addLine'; id: string; expectedVersion: number; line: LineDraft }
   | { op: 'updateLine'; id: string; expectedVersion: number; lineId: string; line: LineDraft }
   | { op: 'removeLines'; id: string; expectedVersion: number; lineIds: string[] }
   | { op: 'import'; id: string; expectedVersion: number; csvText: string }
-  | { op: 'header'; id: string; expectedVersion: number; payPeriod: string; payrollCycleId: string | null; description: string }
+  | { op: 'header'; id: string; expectedVersion: number; configId?: string; payPeriod: string; payrollCycleId: string | null; description: string }
   | { op: 'submit' | 'withdraw'; id: string; expectedVersion: number }
   | { op: 'removeAttachment'; id: string; attachmentId: string }): Promise<SubmissionActionResult> {
   const s = await payrollSession();
@@ -164,22 +170,20 @@ export async function submissionReviewAction(input: { op: 'start' | 'return' | '
 }
 
 /** Settings: configurations (payroll administrators of every company in one), and per company who is told about its
- *  submissions and its monthly cut-off day. */
+ *  submissions. */
 export async function submissionSettingsAction(input:
-  | { op: 'saveConfig'; id?: string; expectedVersion?: number; name: string; description: string; active: boolean; masterIds: string[];
-      submitters: { appUserId: string; companyIds: string[] }[]; componentIds: string[] }
+  | { op: 'saveConfig'; id?: string; expectedVersion?: number; name: string; description?: string; active: boolean; masterEmployeeIds: string[]; companyIds: string[];
+      criteria: Record<string, string[] | string>; componentIds: string[]; cutoffDay: string | number | null; afterCutoff: AfterCutoff }
   | { op: 'setConfigActive'; id: string; expectedVersion: number; active: boolean }
   | { op: 'deleteConfig'; id: string; expectedVersion: number }
   | { op: 'addReviewer'; companyId: string; appUserId: string }
-  | { op: 'removeReviewer'; reviewerId: string }
-  | { op: 'cutoff'; companyId: string; cutoffDay: number | null }): Promise<SubmissionActionResult> {
+  | { op: 'removeReviewer'; reviewerId: string }): Promise<SubmissionActionResult> {
   const s = await payrollSession();
   if (!s) return { ok: false, code: 'module' };
   try {
     switch (input.op) {
       case 'saveConfig': {
-        if (!Array.isArray(input.masterIds) || !Array.isArray(input.submitters) || !Array.isArray(input.componentIds)
-          || input.submitters.some((x) => !Array.isArray(x?.companyIds))) return { ok: false, code: 'invalid' };
+        if (!Array.isArray(input.masterEmployeeIds) || !Array.isArray(input.companyIds) || !Array.isArray(input.componentIds)) return { ok: false, code: 'invalid' };
         const saved = await saveSubmissionConfig(s, { ...input, active: input.active === true });
         return { ok: true, version: saved.version, navigate: SETTINGS };
       }
@@ -187,7 +191,6 @@ export async function submissionSettingsAction(input:
       case 'deleteConfig': await deleteSubmissionConfig(s, input); return { ok: true, navigate: SETTINGS };
       case 'addReviewer': await addSubmissionReviewer(s, input); return { ok: true };
       case 'removeReviewer': await removeSubmissionReviewer(s, input); return { ok: true };
-      case 'cutoff': await saveSubmissionCutoff(s, input); return { ok: true };
       default: return { ok: false, code: 'invalid' };
     }
   } catch (e) {

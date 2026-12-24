@@ -1,25 +1,27 @@
 /**
  * Board 6e7d2d2f — Payroll > Transaction Submission. The ONE owner of every write to the submission tables (migrations
- * 10180, 10210, 10480 and 10490): submissions and their rows, attachments, the status machine, the start of the check
+ * 10180, 10210, 10480, 10490 and 10690): submissions and their rows, attachments, the status machine, the start of the check
  * before transfer and of the transfer itself, and closing the rows that will not be transferred. Who
  * may submit what is owned by core/payroll-txn-submission-config.ts (named configurations). The transfer itself is the
  * bulk-job kind in core/payroll-txn-submission-transfer.ts, which writes each row through Individual Transaction's own writer.
  *
- * AUTHORITY. Every command re-checks on the server, in its own transaction. A submitter: ticked for the company in an
- * active configuration, and every Pay Item permitted for that company by a configuration that ticks them for it (pairs,
- * app.payroll_txn_submit_items; never company list with Pay Item list). A reviewer: administers payroll for the company
- * (owner, 22 Dec 2026), did not send the submission and has no pay of their own in it (by person, not by employment). Row
- * security and the status guard trigger refuse the same things again if a check here is ever bypassed. A stale screen is
- * refused by the submission's version (expectedVersion).
+ * ONE CONFIGURATION (board aa66fa72, plan revision 1). A submission belongs to one configuration, chosen by its submitter. Its
+ * companies, employees, Pay Items and cut-off day all come from that one: two configurations never add up. Which employees
+ * is decided by app.payroll_txn_config_employees alone (the database twin of orgCriteriaPredicate, for the payroll month),
+ * when an employee is searched for, when a row is saved or imported and again when the submission is sent.
+ *
+ * AUTHORITY. Every command re-checks on the server, in its own transaction. A submitter: a Master Employee of the
+ * submission's active configuration, for its company. A reviewer: administers payroll for the company (owner, 22 Dec 2026), did not send the submission and has no
+ * pay of their own in it (by person, not by employment). Row security and the status guard trigger refuse the
+ * same things again if a check here is ever bypassed. A stale screen is refused by the submission's version (expectedVersion).
  *
  * PAYROLL MONTH AND CYCLE. Both are chosen on the submission and reach Individual Transaction. Whether that month and
  * cycle still takes transactions is asked at create, submit, confirm and transfer with the rule the Individual
  * Transaction writer itself uses (lib/payroll-collecting-run.ts); the writer decides again for each row.
  *
  * READS are authorize-first and bounded: one statement per concern, keyset pages with capped counts for the lists, the
- * submitter's employee lookup through app.payroll_txn_submitter_employees (Employee ID, name and whether employed in
- * the month — nothing from pay). No per-row or per-company loop. A Master Person reads header columns only, through
- * app.payroll_txn_master_submissions.
+ * submitter's employee lookup through app.payroll_txn_config_employees (Employee ID, name and whether employed in the
+ * month — nothing from pay). No per-row or per-company loop.
  *
  * EVENTS carry references and counts only, never an amount (ADR-0030 Layer 0).
  */
@@ -36,7 +38,7 @@ import {
   ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_FILES, ATTACHMENT_TYPES, PAY_PERIOD_RE, REGULAR_PAYROLL, SUBMISSION_DESCRIPTION_MAX, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES,
   SUBMISSION_IMPORT_JOB_MAX_ROWS, SUBMISSION_IMPORT_MAX_CSV_BYTES, SUBMISSION_IMPORT_MAX_ROWS, SUBMISSION_LINES_PAGE, SUBMISSION_MAX_LINES,
   SUBMISSION_REASON_MAX, attachmentType, canTransition, importedDate, importedMonth, importedRows, importedUnit, isEditableBySubmitter, isIsoDate,
-  isLateSubmission, isSubmissionStatus, isoInstant as iso, isTransferable, lineSignature, lineValueProblems, normaliseLine, parseDecimal, safeFileName,
+  type AfterCutoff, isLateSubmission, isSubmissionStatus, isoInstant as iso, isTransferable, lineSignature, lineValueProblems, normaliseLine, parseDecimal, safeFileName,
   submissionCutoffDate, submissionReference, type ImportHeaderProblem, type ImportedRow, type LineProblem, type PayItemEntry, type SubmissionLineInput,
   type SubmissionStatus, type TransferProblem,
 } from '../lib/payroll-txn-submission-model';
@@ -56,13 +58,20 @@ export type SubmissionErrorCode =
   | 'reasonRequired' | 'transferRunning' | 'attachment' | 'attachmentCount' | 'import' | 'payItemNotOffered' | 'jobUnavailable' | 'importRunning'
   // The payroll month and cycle: it takes no more transactions; none was chosen; the one chosen is not in use.
   | 'periodClosed' | 'cycleRequired' | 'cycle'
+  // The submission's configuration: none is chosen (or the one it had no longer gives access), or its cut-off day has passed
+  // and it accepts no new submission after it.
+  | 'configRequired' | 'cutoffPassed'
   // Check before transfer: none for the submission as it stands; one is running; it found rows with a problem and the
   // valid ones were not chosen knowingly; it found no valid row. And a submission with a transferred row is not returned.
   | 'checkFirst' | 'checkChanged' | 'checkRunning' | 'checkInvalid' | 'checkNoneValid' | 'alreadyTransferred'
   // Settings (core/payroll-txn-submission-config.ts).
-  | 'configNameRequired' | 'configName' | 'configPerson' | 'configCompanies' | 'configOtherCompany' | 'configUsed' | 'recipient';
+  | 'configNameRequired' | 'configName' | 'configPerson' | 'configPeople' | 'configCompanies' | 'configOtherCompany' | 'configUsed' | 'configCriteria' | 'configCutoff' | 'configTooLarge' | 'recipient';
+/** A saved row that keeps the submission from being sent, named as it was entered. */
+export type BlockedRow = { lineNo: number; employeeCode: string | null; employeeName: string; problems: LineProblem[] };
+/** Named rows in one refusal: enough to act on. The rest show again after these are corrected. */
+export const BLOCKED_ROWS_NAMED = 20;
 export class SubmissionError extends Error {
-  constructor(readonly code: SubmissionErrorCode, readonly detail?: { problems?: LineProblem[]; header?: ImportHeaderProblem; columns?: string[] }) {
+  constructor(readonly code: SubmissionErrorCode, readonly detail?: { problems?: LineProblem[]; header?: ImportHeaderProblem; columns?: string[]; rows?: BlockedRow[]; cutoffOn?: string }) {
     super(`Transaction submission refused: ${code}`);
     this.name = 'SubmissionError';
   }
@@ -92,12 +101,12 @@ export function payItemEntry(item: Pick<PayItemRow, 'kind' | 'rule' | 'archived'
 export type OfferedPayItem = { id: string; code: string; name: string; entry: PayItemEntry };
 const appliesTo = (item: Pick<PayItemRow, 'companyIds'>, companyId: string) => item.companyIds == null || item.companyIds.includes(companyId);
 
-/** The Pay Items the caller may submit for the company and that can still be offered, keyed by id. The permission is the
- *  database's own set of (company, Pay Item) pairs for the login (app.payroll_txn_submit_items). */
-async function permittedPayItemsTx(tx: Tx, s: SessionContext, companyId: string): Promise<Map<string, OfferedPayItem & { kind: string }>> {
+/** The Pay Items of one of the caller's own configurations that can still be offered for a company of it, keyed by id. The
+ *  permission is the database's own answer for the login (app.payroll_txn_config_items). */
+async function permittedPayItemsTx(tx: Tx, s: SessionContext, configId: string, companyId: string): Promise<Map<string, OfferedPayItem & { kind: string }>> {
   const rows = await tx.execute<PayItemRow>(sql`select p.id, p.code, p.name, p.kind::text as kind, p.rule, p.archived_at is not null as archived,
       p.applied_company_ids as "companyIds"
-    from app.payroll_txn_submit_items(${companyId}::uuid) permitted join pay_component p on p.id = permitted.component_id and p.tenant_id = ${s.tenantId}::uuid
+    from app.payroll_txn_config_items(${configId}::uuid, ${companyId}::uuid) permitted join pay_component p on p.id = permitted.component_id and p.tenant_id = ${s.tenantId}::uuid
     order by p.code, p.id limit 500`);
   const out = new Map<string, OfferedPayItem & { kind: string }>();
   for (const r of rows) {
@@ -108,27 +117,37 @@ async function permittedPayItemsTx(tx: Tx, s: SessionContext, companyId: string)
 }
 
 // ── The caller's access ─────────────────────────────────────────────────────────────────────────────────────────────
-export type SubmissionAccess = { submitCompanies: { id: string; name: string }[]; reviewCompanyIds: string[];
-  /** A Master Person of a configuration: follows the submissions sent under it (listMasterSubmissions). */
-  coordinates: boolean;
-  /** Payroll > My Payroll Transaction Submission has something for the caller: the two above or submissions of their own. */
+/** One of the caller's own active configurations, as a Master Employee may know it: never its eligibility fields, only
+ *  whether it has any (`limited`). */
+export type SubmitConfig = { id: string; name: string; cutoffDay: number | null; afterCutoff: AfterCutoff; limited: boolean };
+export type SubmissionAccess = { submitCompanies: { id: string; name: string }[]; configs: (SubmitConfig & { companyIds: string[] })[]; reviewCompanyIds: string[];
+  /** Payroll > My Payroll Transaction Submission has something for the caller: a configuration, or submissions of their own. */
   myPage: boolean };
-/** The companies the caller may submit for, those they review, and whether they coordinate. One statement. */
+type SubmitConfigRow = { id: string; name: string; cutoffDay: number | null; afterCutoff: string; limited: boolean };
+const submitConfigOf = (c: SubmitConfigRow): SubmitConfig => ({ id: c.id, name: c.name, cutoffDay: c.cutoffDay == null ? null : Number(c.cutoffDay),
+  afterCutoff: c.afterCutoff === 'refuse' ? 'refuse' : 'late', limited: c.limited === true });
+/** The caller's configurations that give them one company (jsonb array, by name). */
+const submitConfigsSql = (companyId: ReturnType<typeof sql>) => sql`(select jsonb_agg(jsonb_build_object('id', sc.config_id, 'name', sc.name, 'cutoffDay', sc.cutoff_day,
+    'afterCutoff', sc.after_cutoff, 'limited', sc.limited) order by lower(sc.name), sc.config_id) from app.payroll_txn_submit_configs() sc where sc.company_id = ${companyId})`;
+/** The configurations the caller may submit under with their companies, and the companies they review. One statement. */
 export async function submissionAccess(s: SessionContext): Promise<SubmissionAccess> {
-  if (!s.userId) return { submitCompanies: [], reviewCompanyIds: [], coordinates: false, myPage: false };
+  if (!s.userId) return { submitCompanies: [], configs: [], reviewCompanyIds: [], myPage: false };
   return withTenant(s, async (tx) => {
-    const [r] = await tx.execute<{ submit: { id: string; name: string }[] | null; review: string[]; coordinates: boolean; my_page: boolean }>(sql`
+    const [r] = await tx.execute<{ submit: { id: string; name: string }[] | null; configs: (SubmitConfigRow & { companyIds: string[] })[] | null; review: string[]; my_page: boolean }>(sql`
       select (select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name) order by c.legal_name, c.id)
           from company c where c.id = any ((select app.payroll_txn_submit_company_ids())::uuid[])) as submit,
-        (select app.payroll_txn_review_company_ids()) as review, app.payroll_txn_coordinates() as coordinates, app.payroll_txn_my_page_available() as my_page`);
-    return { submitCompanies: r?.submit ?? [], reviewCompanyIds: (r?.review ?? []).map(String), coordinates: r?.coordinates === true, myPage: r?.my_page === true };
+        (select jsonb_agg(to_jsonb(g) order by lower(g.name), g.id) from (select sc.config_id as id, sc.name, sc.cutoff_day as "cutoffDay", sc.after_cutoff as "afterCutoff", sc.limited,
+          array_agg(sc.company_id) as "companyIds" from app.payroll_txn_submit_configs() sc group by sc.config_id, sc.name, sc.cutoff_day, sc.after_cutoff, sc.limited) g) as configs,
+        (select app.payroll_txn_review_company_ids()) as review, app.payroll_txn_my_page_available() as my_page`);
+    return { submitCompanies: r?.submit ?? [], configs: (r?.configs ?? []).map((c) => ({ ...submitConfigOf(c), companyIds: c.companyIds.map(String) })),
+      reviewCompanyIds: (r?.review ?? []).map(String), myPage: r?.my_page === true };
   }, { readOnlySnapshot: true });
 }
 
-/** The Pay Items the caller may key on a company (empty without access to it). */
-export async function submitterPayItems(s: SessionContext, companyId: string): Promise<OfferedPayItem[]> {
-  if (!isId(companyId) || !s.userId) return [];
-  return withTenant(s, async (tx) => [...(await permittedPayItemsTx(tx, s, companyId)).values()].map(({ kind: _k, ...r }) => r), { readOnlySnapshot: true });
+/** The Pay Items the caller may key under one of their configurations, on a company of it (empty without access to it). */
+export async function submitterPayItems(s: SessionContext, p: { configId: string; companyId: string }): Promise<OfferedPayItem[]> {
+  if (!isId(p.configId) || !isId(p.companyId) || !s.userId) return [];
+  return withTenant(s, async (tx) => [...(await permittedPayItemsTx(tx, s, p.configId, p.companyId)).values()].map(({ kind: _k, ...r }) => r), { readOnlySnapshot: true });
 }
 
 // ── Payroll month and cycle ─────────────────────────────────────────────────────────────────────────────────────────
@@ -185,31 +204,20 @@ export async function submissionPeriodChoices(s: SessionContext, p: { companyId:
 export type SubmitterEmployee = { employmentId: string; employeeCode: string | null; name: string; employedInPeriod: boolean };
 /** A looked-up employment with the period facts the shared Employee ID resolver chooses by (never sent to a screen). */
 type EmployeeCandidate = SubmitterEmployee & { facts: EmployeeCodePeriodFacts };
-/** The submitter's employee search for one company and month (at most 30). */
-export async function searchSubmitterEmployees(s: SessionContext, p: { companyId: string; payPeriod: string; term: string }): Promise<SubmitterEmployee[]> {
-  if (!isId(p.companyId) || !PAY_PERIOD_RE.test(p.payPeriod)) return [];
-  const rows = await withTenant(s, (tx) => lookupEmployeesTx(tx, { companyId: p.companyId, payPeriod: p.payPeriod, term: p.term }), { readOnlySnapshot: true });
+/** The submitter's employee search for one configuration, company and month: its employees only (at most 30). */
+export async function searchSubmitterEmployees(s: SessionContext, p: { configId: string; companyId: string; payPeriod: string; term: string }): Promise<SubmitterEmployee[]> {
+  if (!isId(p.configId) || !isId(p.companyId) || !PAY_PERIOD_RE.test(p.payPeriod)) return [];
+  const rows = await withTenant(s, (tx) => lookupEmployeesTx(tx, { configId: p.configId, companyId: p.companyId, payPeriod: p.payPeriod, term: p.term }), { readOnlySnapshot: true });
   return rows.map(({ facts: _f, ...e }) => e);
 }
-/** The definer answers at most LOOKUP_CHUNK codes or ids per call (10180); a larger set (a submission of up to
- *  SUBMISSION_MAX_LINES rows) is read in chunks of that size: at most ten statements, never one per row. */
-const LOOKUP_CHUNK = 2000;
-async function lookupEmployeesTx(tx: Tx, p: { companyId: string; payPeriod: string; term?: string; codes?: string[]; ids?: string[] }): Promise<EmployeeCandidate[]> {
-  const many = p.codes ?? p.ids;
-  if (many && many.length > LOOKUP_CHUNK) {
-    const out: EmployeeCandidate[] = [];
-    for (let i = 0; i < many.length; i += LOOKUP_CHUNK) {
-      const part = many.slice(i, i + LOOKUP_CHUNK);
-      out.push(...await lookupEmployeesTx(tx, { companyId: p.companyId, payPeriod: p.payPeriod, ...(p.codes ? { codes: part } : { ids: part }) }));
-    }
-    return out;
-  }
+/** The one question "which employees" (app.payroll_txn_config_employees), by search term, Employee IDs or employment ids: one
+ *  statement whatever their number. An employee who is not in the configuration is not answered. */
+async function lookupEmployeesTx(tx: Tx, p: { configId: string; companyId: string; payPeriod: string } & ({ term: string } | { codes: string[] } | { ids: string[] })): Promise<EmployeeCandidate[]> {
   const rows = await tx.execute<{ employment_id: string; employee_code: string | null; display_name: string; employed_in_period: boolean;
     person_id: string | null; period_end: string | null; period_order: string | null; period_start: string | null }>(sql`
     select employment_id, employee_code, display_name, employed_in_period, person_id, period_end, period_order, period_start
-    from app.payroll_txn_submitter_employees(${p.companyId}::uuid, ${p.payPeriod},
-      ${p.term ?? null}, ${p.codes ? sql`array(select jsonb_array_elements_text(${textArray(p.codes)}))` : sql`null::text[]`},
-      ${p.ids ? uuidArray(p.ids) : sql`null::uuid[]`}, ${p.codes || p.ids ? 2000 : 30})`);
+    from app.payroll_txn_config_employees(${p.configId}::uuid, ${p.companyId}::uuid, ${p.payPeriod}, ${'term' in p ? p.term : null}::text,
+      ${'codes' in p ? sql`array(select jsonb_array_elements_text(${textArray(p.codes)}))` : sql`null::text[]`}, ${'ids' in p ? uuidArray(p.ids) : sql`null::uuid[]`}, null::uuid, 30)`);
   return rows.map((r) => ({ employmentId: r.employment_id, employeeCode: r.employee_code, name: r.display_name, employedInPeriod: r.employed_in_period,
     facts: { id: r.employment_id, personId: r.person_id, end: r.period_end, order: r.period_order, start: r.period_start } }));
 }
@@ -308,40 +316,6 @@ export async function reviewFilters(s: SessionContext): Promise<ReviewFilters> {
   }, { readOnlySnapshot: true });
 }
 
-/** What a Master Person reads of a submission sent under a configuration they coordinate: exactly these header columns. */
-export type MasterSubmissionRow = { id: string; reference: string; submittedBy: string; companyId: string; company: string; payPeriod: string; cycle: string | null;
-  status: SubmissionStatus; submittedAt: string | null; rows: number };
-const masterRowOf = (r: Record<string, unknown>): MasterSubmissionRow => ({ id: String(r.id), reference: String(r.reference), submittedBy: String(r.submitter_name ?? '—'),
-  companyId: String(r.company_id), company: String(r.company_name), payPeriod: String(r.pay_period), cycle: (r.cycle_name as string | null) ?? null,
-  status: r.status as SubmissionStatus, submittedAt: iso(r.submitted_at), rows: Number(r.row_count ?? 0) });
-const masterSql = (p: { id?: string | null; companyId?: string | null; payPeriod?: string | null; q?: string | null; statuses?: SubmissionStatus[]; cursor?: string | null; backwards?: boolean; limit: number }) =>
-  sql`select * from app.payroll_txn_master_submissions(${p.id ?? null}::uuid, ${p.companyId ?? null}::uuid, ${p.payPeriod ?? null}, ${p.q || null},
-    ${p.statuses?.length ? `{${p.statuses.join(',')}}` : null}::text[], ${p.cursor ?? null}::uuid, ${p.backwards === true}, ${p.limit})`;
-/** A keyset page of the submissions sent under the configurations the caller coordinates (app.payroll_txn_master_submissions,
- *  a definer returning named header columns: no amount, employee, description, reason or file). */
-export async function listMasterSubmissions(s: SessionContext, p: { payPeriod?: string | null; q?: string | null; statuses?: SubmissionStatus[] | null;
-  page: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'size'> }): Promise<{ rows: MasterSubmissionRow[] } & KeysetRead> {
-  const filter = { payPeriod: p.payPeriod && PAY_PERIOD_RE.test(p.payPeriod) ? p.payPeriod : null, q: (p.q ?? '').trim().slice(0, 60), statuses: (p.statuses ?? []).filter(isSubmissionStatus) };
-  return withTenant(s, async (tx) => {
-    const read = async (cursor: Pick<KeysetPageQuery, 'after' | 'before' | 'last'>) => Array.from(await tx.execute<Record<string, unknown>>(masterSql({ ...filter,
-      cursor: cursor.after ?? cursor.before ?? null, backwards: cursor.before !== undefined || cursor.last === true, limit: keysetReadLimit(p.page) })));
-    const cursor = { after: p.page.after, before: p.page.before, last: p.page.last };
-    let fetched = await read(cursor);
-    let anchorFound = true;
-    if (fetched.length === 0 && (p.page.after || p.page.before)) { anchorFound = false; fetched = await read({ last: false }); }
-    const page = keysetSlice(fetched, { ...(anchorFound ? cursor : { last: false }), limit: p.page.limit }, anchorFound);
-    return { rows: page.rows.map(masterRowOf), total: cappedTotal(Number(fetched[0]?.matched ?? 0), listCountCap(p.page.size)), hasPrev: page.hasPrev, hasNext: page.hasNext, anchorFound };
-  }, { readOnlySnapshot: true });
-}
-/** One such submission, or null when the caller does not coordinate a configuration it was sent under. */
-export async function masterSubmission(s: SessionContext, id: string): Promise<MasterSubmissionRow | null> {
-  if (!isId(id) || !s.userId) return null;
-  return withTenant(s, async (tx) => {
-    const [r] = await tx.execute<Record<string, unknown>>(masterSql({ id, limit: 1 }));
-    return r ? masterRowOf(r) : null;
-  }, { readOnlySnapshot: true });
-}
-
 export type SubmissionLineRow = {
   id: string; lineNo: number; employmentId: string; employeeCode: string | null; employeeName: string; componentId: string; payItemCode: string;
   payItemName: string; txnDate: string; unit: TxnUnit | null; quantity: string | null; amount: string | null; remarks: string | null;
@@ -361,7 +335,8 @@ export type SubmissionCheck = { /** Which check it is: a transfer names the one 
   valid: { rows: number; employees: number; total: string }; invalid: { rows: number; total: string }; problems: { problem: TransferProblem; rows: number }[];
   /** Rows for which the month already holds an Individual Transaction of the same employee, Pay Item and amount. */
   same: number };
-/** A configuration as it was when the submission was sent (10480, payroll_txn_submission_config_use). */
+/** A configuration as it was when the submission was sent (payroll_txn_submission_config_use). Before 10690 there could be
+ *  several per round, each with the Master Persons it had then: kept as history. */
 export type SubmissionSentUnder = { round: number; name: string; masters: string[]; payItems: string[] };
 export type SubmissionImportJob = { id: string; state: string; stepsTotal: number; stepsDone: number; counters: Record<string, number>; error: string | null;
   errors: ImportRowError[]; errorsTotal: number; running: boolean };
@@ -382,8 +357,14 @@ export type SubmissionDetail = {
   periodState: PayrollPeriodState | 'cycleEnded' | null;
   /** The company's active cycles this month, for the submitter's own editor. */
   choices: SubmissionPeriodChoices | null;
-  /** Whether the submitter is still ticked for the company, and the Pay Items in it they are no longer permitted. */
+  /** Whether the submitter is still a Master Employee of its configuration for the company, and the Pay Items in it that
+   *  configuration does not permit (any more). */
   submitterHasAccess: boolean; blockedPayItems: string[];
+  /** For its submitter: its configuration, null while one must be chosen first, and the ones to choose from. */
+  config: SubmitConfig | null; configChoices: SubmitConfig[];
+  /** For its submitter while it can be changed: the last day of the configuration for its month, and the employees in it who
+   *  are not in the configuration, or not employed, in that month (at most BLOCKED_ROWS_NAMED). It is not sent with them. */
+  submitBy: string | null; blockedEmployees: { employeeCode: string | null; name: string }[];
   lines: SubmissionLineRow[];
   /** Rows are read a page at a time (SUBMISSION_LINES_PAGE) from line number `lineFrom`. */
   lineCount: number; lineFrom: number; nextLineFrom: number | null; prevLineFrom: number | null; duplicates: number;
@@ -414,13 +395,19 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
         (select y.name from app.payroll_txn_submission_cycle_names(array[x.payroll_cycle_id]) y) as cycle_name,
         case when x.submitted_by = ${me}::uuid then x.company_id = any ((select app.payroll_txn_submit_company_ids())::uuid[]) else exists (select 1
           from payroll_txn_submitter_grant g join payroll_txn_submission_config f on f.id = g.config_id and f.active
-          where g.app_user_id = x.submitted_by and g.company_id = x.company_id and g.active) end as submitter_has_access,
+          where g.app_user_id = x.submitted_by and g.company_id = x.company_id and g.active and (x.config_id is null or f.id = x.config_id)) end as submitter_has_access,
+        case when x.submitted_by = ${me}::uuid then ${submitConfigsSql(sql`x.company_id`)} end as configs,
         (select array_agg(p.code order by p.code) from (select distinct l.component_id from payroll_txn_submission_line l where l.submission_id = x.id) used
           join pay_component p on p.id = used.component_id
-          where case when x.submitted_by = ${me}::uuid then used.component_id not in (select i.component_id from app.payroll_txn_submit_items(x.company_id) i)
+          where case when x.submitted_by = ${me}::uuid then own.config_id is not null and used.component_id not in (select i.component_id from app.payroll_txn_config_items(own.config_id, x.company_id) i)
             else not exists (select 1 from payroll_txn_submitter_grant g join payroll_txn_submission_config f on f.id = g.config_id and f.active
               join payroll_txn_submission_config_pay_item i on i.config_id = f.id and i.component_id = used.component_id
-              where g.app_user_id = x.submitted_by and g.company_id = x.company_id and g.active) end) as blocked_items,
+              where g.app_user_id = x.submitted_by and g.company_id = x.company_id and g.active and (x.config_id is null or f.id = x.config_id)) end) as blocked_items,
+        case when x.submitted_by = ${me}::uuid and x.status in ('draft', 'returned') and own.config_id is not null then (select jsonb_agg(jsonb_build_object('employeeCode', o.employee_code, 'name', o.employee_name))
+          from (select l.employee_code, min(l.employee_name) as employee_name from payroll_txn_submission_line l where l.submission_id = x.id and l.employment_id not in (select e.employment_id
+              from app.payroll_txn_config_employees(own.config_id, x.company_id, x.pay_period, null, null, array(select distinct n.employment_id from payroll_txn_submission_line n where n.submission_id = x.id), null, null) e
+              where e.employed_in_period)
+            group by l.employment_id, l.employee_code order by l.employee_code, l.employment_id limit ${BLOCKED_ROWS_NAMED}) o) end as blocked_employees,
         t.n as line_total, t.dup as line_duplicates, t.done as lines_done, t.open as lines_open,
         case when ${reviewing} then (select to_jsonb(j) from app.payroll_txn_submission_jobs(x.id) j) end as jobs,
         case when ${reviewing} and x.rest_closed_at is null then ${checkSql} end as check_found,
@@ -438,12 +425,16 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
           count(*) filter (where l.duplicate_of_submission_id is not null or l.duplicate_of_txn_id is not null)::int as dup,
           count(*) filter (where l.txn_id is not null)::int as done, count(*) filter (where l.txn_id is null and l.closed_at is null)::int as open
         from payroll_txn_submission_line l where l.submission_id = x.id) t
+      left join lateral (select case when x.config_id is null then case when count(*) = 1 then (array_agg(sc.config_id))[1] end
+          else (array_agg(sc.config_id) filter (where sc.config_id = x.config_id))[1] end as config_id
+        from app.payroll_txn_submit_configs() sc where sc.company_id = x.company_id and x.submitted_by = ${me}::uuid) own on true
       where x.id = ${id}::uuid and x.tenant_id = ${s.tenantId}::uuid`);
     if (!h) return null;
     const mine = h.submitted_by === me;
     // Reviewers see what was sent: another person's draft, or one discarded before it was ever sent, is not theirs to read.
     if (!mine && (h.is_reviewer !== true || h.status === 'draft' || Number(h.round) === 0)) return null;
     const cycleId = (h.payroll_cycle_id as string | null) ?? null, period = h.period as PeriodRead;
+    const configs = ((mine ? h.configs : null) as SubmitConfigRow[] | null ?? []).map(submitConfigOf), config = ownConfig(configs, h.config_id as string | null);
     // With each row, what the latest check found, while that check is still about the submission as it stands: read once for the page.
     const lines = await tx.execute<Record<string, unknown>>(sql`with page as materialized (select l.*, p.code as pay_item_code, p.name as pay_item_name
         from payroll_txn_submission_line l join pay_component p on p.id = l.component_id
@@ -476,6 +467,8 @@ export async function getSubmission(s: SessionContext, id: string, opts: { lineF
       canReview: h.is_reviewer === true && !mine && h.own_submission === false && h.own_pay !== true,
       cycleId, cycle: (h.cycle_name as string | null) ?? null, periodState: period ? periodStateOf(period, cycleId) ?? 'cycleEnded' : null,
       choices: mine && period ? choicesOf(period) : null, submitterHasAccess: h.submitter_has_access === true, blockedPayItems: (h.blocked_items as string[] | null) ?? [],
+      config, configChoices: configs, submitBy: submissionCutoffDate(String(h.pay_period), config?.cutoffDay ?? null),
+      blockedEmployees: (h.blocked_employees as { employeeCode: string | null; name: string }[] | null) ?? [],
       lineCount: Number(tally?.n ?? 0), lineFrom, duplicates: Number(tally?.dup ?? 0),
       nextLineFrom: lines.length > SUBMISSION_LINES_PAGE ? Number(lines[SUBMISSION_LINES_PAGE].line_no) : null,
       prevLineFrom: tally?.prev == null ? null : Number(tally.prev),
@@ -577,16 +570,25 @@ export async function readSubmissionAttachment(s: SessionContext, id: string): P
 // ── Submissions: commands ───────────────────────────────────────────────────────────────────────────────────────────
 type Locked = { id: string; tenant_id: string; company_id: string; pay_period: string; payroll_cycle_id: string | null; reference: string; status: SubmissionStatus; version: number;
   round: number; submitted_by: string; transfer_job_id: string | null; rest_closed_at: Date | string | null; company?: string | null; import_job_id?: string | null;
-  /** Read with the lock (one statement): the submitter's person (Q8), the company's cut-off day (Q3), the state of the
-   *  submission's background import, with `tally` its row count and highest row number, and with `period` the company's
-   *  cycles and runs of the month. */
-  period?: PeriodRead;
-  submitter_person?: string | null; cutoff_day?: number | null; import_state?: string | null; line_count?: number; max_line_no?: number };
+  /** Read with the lock (one statement): the submitter's person (Q8), the state of the submission's background import, with
+   *  `tally` its row count and highest row number, and with `period` the company's cycles and runs of the month. */
+  period?: PeriodRead; config_id?: string | null;
+  /** The caller's own configurations for the company, and the submission's among them: null while one must be chosen. */
+  configs?: SubmitConfigRow[] | null; config?: SubmitConfig | null;
+  submitter_person?: string | null; import_state?: string | null; line_count?: number; max_line_no?: number };
+/** The configuration a submission is entered and sent under: its own while it still gives its submitter the company. One started
+ *  before submissions named theirs has the only one there is; with several, its submitter chooses. */
+const ownConfig = (configs: readonly SubmitConfig[], id: string | null | undefined): SubmitConfig | null =>
+  (id ? configs.find((c) => c.id === id) : configs.length === 1 ? configs[0] : undefined) ?? null;
+const configOf = (row: Pick<Locked, 'config'>): SubmitConfig => {
+  if (!row.config) throw new SubmissionError('configRequired');
+  return row.config;
+};
 /** Lock the submission, prove the caller's role on it and the expected version. */
 /** The facts every submitter command needs beside the submission row, as scalar subqueries of the same statement. */
 const submissionFactsSql = (tally: boolean, period: boolean) => sql`(select c.legal_name from company c where c.id = x.company_id) as company,
       (select u.person_id from app_user u where u.id = x.submitted_by) as submitter_person,
-      (select st.cutoff_day from payroll_txn_submission_setting st where st.tenant_id = x.tenant_id and st.company_id = x.company_id) as cutoff_day,
+      x.config_id, ${submitConfigsSql(sql`x.company_id`)} as configs,
       (select j.state from bulk_job j where j.id = x.import_job_id) as import_state,
       ${period ? sql`${periodSql(sql`x.company_id`, sql`x.pay_period`)} as period,` : sql``}
       ${tally ? sql`(select count(*)::int from payroll_txn_submission_line l where l.submission_id = x.id) as line_count,
@@ -612,7 +614,7 @@ async function lockTx(tx: Tx, s: SessionContext, id: unknown, expectedVersion: u
   }
   if (expectedVersion !== undefined && Number(expectedVersion) !== Number(row.version)) throw new SubmissionError('stale');
   return { ...row, version: Number(row.version), round: Number(row.round), line_count: Number(row.line_count ?? 0), max_line_no: Number(row.max_line_no ?? 0),
-    cutoff_day: row.cutoff_day == null ? null : Number(row.cutoff_day) };
+    config: role === 'submitter' ? ownConfig((row.configs ?? []).map(submitConfigOf), row.config_id) : null };
 }
 /** Whether a transfer or a check of the submission is running, whoever started it. Asked in a statement AFTER lockTx's: the
  *  locking statement itself still sees the jobs as they were before it waited for the lock. */
@@ -681,23 +683,29 @@ const cleanText = (v: unknown, max: number): string | null => {
   return t || null;
 };
 
-/** Start a draft for one company, payroll month and payroll cycle, while that payroll still takes transactions. */
-export async function createSubmission(s: SessionContext, p: { companyId: unknown; payPeriod: unknown; payrollCycleId?: unknown; description?: unknown; today: string }): Promise<{ id: string; reference: string }> {
+/** Start a draft under one of the caller's configurations, for a company of it, a payroll month and a payroll cycle, while that
+ *  payroll still takes transactions. Without a configuration it is the only one that gives the company; with several, one is chosen. */
+export async function createSubmission(s: SessionContext, p: { configId?: unknown; companyId: unknown; payPeriod: unknown; payrollCycleId?: unknown; description?: unknown; today: string }): Promise<{ id: string; reference: string }> {
   const me = userOf(s);
   if (!isId(p.companyId) || typeof p.payPeriod !== 'string' || !PAY_PERIOD_RE.test(p.payPeriod)) throw new SubmissionError('invalid');
+  const configId = p.configId == null || p.configId === '' ? null : p.configId;
+  if (configId !== null && !isId(configId)) throw new SubmissionError('invalid');
   const description = cleanText(p.description, SUBMISSION_DESCRIPTION_MAX);
   const companyId = p.companyId, payPeriod = p.payPeriod, year = Number(p.today.slice(0, 4));
   return withTenant(s, async (tx) => {
-    const [g] = await tx.execute<{ ok: boolean; period: PeriodRead }>(sql`select ${companyId}::uuid = any ((select app.payroll_txn_submit_company_ids())::uuid[]) as ok,
+    const [g] = await tx.execute<{ configs: SubmitConfigRow[] | null; period: PeriodRead }>(sql`select ${submitConfigsSql(sql`${companyId}::uuid`)} as configs,
       ${periodSql(sql`${companyId}::uuid`, sql`${payPeriod}`)} as period`);
-    if (g?.ok !== true) throw new SubmissionError('forbidden');
+    const configs = (g?.configs ?? []).map(submitConfigOf), config = ownConfig(configs, configId?.toLowerCase());
+    // A configuration of someone else, or one that does not hold the company, reads the same as none.
+    if (!configs.length || (configId && !config)) throw new SubmissionError('forbidden');
+    if (!config) throw new SubmissionError('configRequired');
     const cycleId = chosenCycle(g.period, p.payrollCycleId);
     assertPeriodOpen(g.period, cycleId);
     const [n] = await tx.execute<{ seq: number | null }>(sql`select app.payroll_txn_submission_next_seq(${year}) as seq`);
     if (!n?.seq) throw new SubmissionError('forbidden');
     const reference = submissionReference(year, Number(n.seq));
-    const [row] = await tx.execute<Locked>(sql`insert into payroll_txn_submission (tenant_id, company_id, pay_period, payroll_cycle_id, ref_year, ref_seq, reference, description, submitted_by, submitter_name)
-      values (${s.tenantId}::uuid, ${companyId}::uuid, ${payPeriod}, ${cycleId}::uuid, ${year}, ${n.seq}, ${reference}, ${description}, ${me}::uuid, ${myNameSql(me)})
+    const [row] = await tx.execute<Locked>(sql`insert into payroll_txn_submission (tenant_id, company_id, config_id, pay_period, payroll_cycle_id, ref_year, ref_seq, reference, description, submitted_by, submitter_name)
+      values (${s.tenantId}::uuid, ${companyId}::uuid, ${config.id}::uuid, ${payPeriod}, ${cycleId}::uuid, ${year}, ${n.seq}, ${reference}, ${description}, ${me}::uuid, ${myNameSql(me)})
       returning id, tenant_id, company_id, pay_period, payroll_cycle_id, reference, status, version, round, submitted_by, transfer_job_id,
         (select c.legal_name from company c where c.id = ${companyId}::uuid) as company`);
     await logTx(tx, s, row, 'created', { round: 0 });
@@ -705,9 +713,10 @@ export async function createSubmission(s: SessionContext, p: { companyId: unknow
   });
 }
 
-/** Change the payroll month, cycle and description of a draft or returned submission. Its rows stay as they are; they are
- *  checked against the new month when it is sent, and possible duplicates are marked again now. */
-export async function saveSubmissionHeader(s: SessionContext, p: { id: unknown; expectedVersion: unknown; payPeriod: unknown; payrollCycleId?: unknown; description?: unknown }):
+/** Change the configuration, payroll month, cycle and description of a draft or returned submission. Its rows stay as they are;
+ *  they are checked against the new configuration and month when it is sent, and possible duplicates are marked again now.
+ *  Without a configuration it keeps the one it has. */
+export async function saveSubmissionHeader(s: SessionContext, p: { id: unknown; expectedVersion: unknown; configId?: unknown; payPeriod: unknown; payrollCycleId?: unknown; description?: unknown }):
   Promise<{ version: number; duplicates: number }> {
   if (typeof p.payPeriod !== 'string' || !PAY_PERIOD_RE.test(p.payPeriod)) throw new SubmissionError('invalid');
   const payPeriod = p.payPeriod, description = cleanText(p.description, SUBMISSION_DESCRIPTION_MAX);
@@ -718,7 +727,10 @@ export async function saveSubmissionHeader(s: SessionContext, p: { id: unknown; 
     const [r] = await tx.execute<{ period: PeriodRead }>(sql`select ${periodSql(sql`${row.company_id}::uuid`, sql`${payPeriod}`)} as period`);
     const cycleId = chosenCycle(r?.period, p.payrollCycleId);
     assertPeriodOpen(r?.period, cycleId);
-    const version = await bumpTx(tx, row, sql`pay_period = ${payPeriod}, payroll_cycle_id = ${cycleId}::uuid, description = ${description}`);
+    const asked = p.configId == null || p.configId === '' ? null : String(p.configId).toLowerCase();
+    const config = asked ? (row.configs ?? []).map(submitConfigOf).find((c) => c.id === asked) : configOf(row);
+    if (!config) throw new SubmissionError('forbidden');
+    const version = await bumpTx(tx, row, sql`config_id = ${config.id}::uuid, pay_period = ${payPeriod}, payroll_cycle_id = ${cycleId}::uuid, description = ${description}`);
     const duplicates = await logTx(tx, s, { ...row, pay_period: payPeriod }, 'saved', { round: row.round, duplicates: true });
     return { version, duplicates };
   });
@@ -737,17 +749,18 @@ function payMonthBounds(period: string): { first: string | null; last: string | 
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return { first: `${period}-01`, last: `${period}-${String(days).padStart(2, '0')}` };
 }
-/** Validate drafted rows against the caller's grant, Pay Items, the company's employees in the month, the submitter
+/** Validate drafted rows against the submission's one configuration (its Pay Items, its employees in the month), the submitter
  *  themself (owner, 19 Dec 2026, Q8: nobody submits a row for their own person, whichever employment it names) and each
- *  other. With `against`, also against that submission's saved rows of the same employees. Set-based: one Pay Item read,
- *  one employee lookup per 2,000 rows, one read of the submitter's person and at most one of the saved rows. */
+ *  other. With `against`, also against that submission's saved rows of the same employees. Set-based: one Pay Item read, one
+ *  employee lookup by Employee ID and one by employment, and at most one read of the saved rows. */
 async function validateLinesTx(tx: Tx, s: SessionContext, row: Locked, drafts: readonly DraftLine[], against: { submissionId: string; exceptLineId?: string } | null):
   Promise<{ valid: ValidLine[]; problems: { index: number; problems: LineProblem[] }[] }> {
-  const items = await permittedPayItemsTx(tx, s, row.company_id);
+  const config = configOf(row), scope = { configId: config.id, companyId: row.company_id, payPeriod: row.pay_period };
+  const items = await permittedPayItemsTx(tx, s, config.id, row.company_id);
   const codes = [...new Set(drafts.flatMap((d) => (d.employmentId ? [] : d.employeeCode ? [d.employeeCode.trim()] : [])).filter(Boolean))];
   const ids = [...new Set(drafts.flatMap((d) => (isId(d.employmentId) ? [d.employmentId] : [])))];
-  const byCodeRows = codes.length ? await lookupEmployeesTx(tx, { companyId: row.company_id, payPeriod: row.pay_period, codes }) : [];
-  const byIdRows = ids.length ? await lookupEmployeesTx(tx, { companyId: row.company_id, payPeriod: row.pay_period, ids }) : [];
+  const byCodeRows = codes.length ? await lookupEmployeesTx(tx, { ...scope, codes }) : [];
+  const byIdRows = ids.length ? await lookupEmployeesTx(tx, { ...scope, ids }) : [];
   // The submitter's person, read with the submission's lock (lockTx): a row naming any employment of that person is refused.
   const myPerson = row.submitter_person ?? null;
   // board a1412a3d: an Employee ID may name several employment periods of one person (Rehired, Keep existing Employee
@@ -757,20 +770,26 @@ async function validateLinesTx(tx: Tx, s: SessionContext, row: Locked, drafts: r
   const periods = new EmployeeCodeIndex(byCodeRows, (e) => (e.employeeCode ?? '').trim(), (e) => e.facts);
   const month = payMonthBounds(row.pay_period);
   const byId = new Map(byIdRows.map((e) => [e.employmentId, e]));
-  const resolved = drafts.map((d) => {
-    if (d.employmentId) return isId(d.employmentId) ? byId.get(d.employmentId) : undefined;
-    const key = (d.employeeCode ?? '').trim();
-    const meant = ISO_DAY_RE.test(d.txnDate ?? '') ? periods.resolve(key, d.txnDate)
-      : chooseEmployeeCodePeriodForRange(periods.candidates(key), month.first, month.last, (e) => e.facts);
-    return meant === 'ambiguous' ? undefined : meant;
+  // Who the row names, or why nobody. A configuration with eligibility fields does not say whether someone outside it exists.
+  const unknown: LineProblem = config.limited ? 'notEligible' : 'employee';
+  const named = drafts.map((d): EmployeeCandidate | LineProblem => {
+    if (d.employmentId) return (isId(d.employmentId) ? byId.get(d.employmentId) : undefined) ?? unknown;
+    const key = (d.employeeCode ?? '').trim(), dated = ISO_DAY_RE.test(d.txnDate ?? '');
+    if (!key) return 'employee';
+    const meant = dated ? periods.resolve(key, d.txnDate) : chooseEmployeeCodePeriodForRange(periods.candidates(key), month.first, month.last, (e) => e.facts);
+    if (meant === 'ambiguous') return 'employee';
+    // Rehired, and only the later period is in the configuration: a row dated before it began means the earlier one.
+    if (meant && config.limited && dated && meant.facts.start && meant.facts.start > d.txnDate) return 'notEligible';
+    return meant ?? unknown;
   });
+  const resolved = named.map((e) => (typeof e === 'string' ? undefined : e));
   const seen = new Set(against ? await savedSignaturesTx(tx, against.submissionId, [...new Set(resolved.flatMap((e) => (e ? [e.employmentId] : [])))], against.exceptLineId) : []);
   const valid: ValidLine[] = [];
   const problems: { index: number; problems: LineProblem[] }[] = [];
   drafts.forEach((d, index) => {
     const out: LineProblem[] = [];
     const emp = resolved[index];
-    if (!emp) out.push('employee');
+    if (!emp) out.push(named[index] as LineProblem);
     else if (myPerson && emp.facts.personId === myPerson) out.push('self');
     else if (!emp.employedInPeriod) out.push('employeeNotEmployed');
     const item = isId(d.componentId) ? items.get(d.componentId) : undefined;
@@ -928,7 +947,7 @@ export function importDrafts(rows: readonly ImportedRow[], payPeriod: string, pa
 /** Validate an imported file's rows for one submission: the rows to add and the refused rows with their reasons. */
 export async function validateImportTx(tx: Tx, s: SessionContext, row: Locked, rows: readonly ImportedRow[]):
   Promise<{ accepted: ValidLine[]; errors: ImportRowError[] }> {
-  const items = await permittedPayItemsTx(tx, s, row.company_id);
+  const items = await permittedPayItemsTx(tx, s, configOf(row).id, row.company_id);
   const payItemIdOf = new Map([...items.values()].map((i) => [i.code.trim().toUpperCase(), i.id]));
   const { drafts, monthErrors, cycleErrors } = importDrafts(rows, row.pay_period, payItemIdOf, row.period?.cycles.find((c) => c.id === row.payroll_cycle_id) ?? null);
   const { valid, problems } = await validateLinesTx(tx, s, row, drafts, { submissionId: row.id });
@@ -985,10 +1004,12 @@ export async function importSubmissionLines(s: SessionContext, p: { id: unknown;
   });
 }
 
-/** Submit (or resubmit after a return): every row is checked again against the current grant, Pay Items and employees,
- *  possible duplicates are marked again, and the rows are kept as this round's version. Refused once the payroll month and
- *  cycle takes no more transactions. Sent after the company's
- *  cut-off day for the month (owner, 19 Dec 2026, Q3) it is accepted and marked late; `today` is the HR date. */
+/** Submit (or resubmit after a return): every row is checked again against the submission's configuration as it is now (its
+ *  Pay Items and its employees in the payroll month), possible duplicates are marked again, and the rows are kept as this
+ *  round's version. Refused, naming the rows, while one of them does not pass, and once the payroll month and cycle takes no
+ *  more transactions. After the configuration's cut-off day for the month (plan aa66fa72, D1 and D2) a first submission is
+ *  refused or accepted and marked late, as the configuration says; one HR returned is always accepted and marked late.
+ *  `today` is the HR date. */
 export async function submitSubmission(s: SessionContext, p: { id: unknown; expectedVersion: unknown; today: string }): Promise<{ version: number; status: SubmissionStatus; late: boolean }> {
   if (!isIsoDate(p.today)) throw new SubmissionError('invalid');
   return withTenant(s, async (tx) => {
@@ -996,17 +1017,24 @@ export async function submitSubmission(s: SessionContext, p: { id: unknown; expe
     const next: SubmissionStatus = row.status === 'returned' ? 'resubmitted' : 'submitted';
     if (!canTransition('submitter', row.status, next)) throw new SubmissionError('notEditable');
     if (importRunning(row)) throw new SubmissionError('importRunning');
+    const config = configOf(row);
+    const cutoffOn = submissionCutoffDate(row.pay_period, config.cutoffDay);
+    const late = isLateSubmission(p.today, cutoffOn);
+    if (late && config.afterCutoff === 'refuse' && next === 'submitted') throw new SubmissionError('cutoffPassed', { cutoffOn: cutoffOn! });
     // A company with a regular cycle files under one of its cycles; a draft started without (before cycles were chosen) picks one first.
     chosenCycle(row.period, row.payroll_cycle_id ?? REGULAR_PAYROLL);
     assertPeriodOpen(row.period, row.payroll_cycle_id);
-    const lines = await tx.execute<{ employment_id: string; component_id: string; txn_date: string; unit: string | null; quantity: string | null;
-      amount: string | null; remarks: string | null; source: string; import_row: number | null }>(sql`
-      select employment_id, component_id, txn_date::text as txn_date, unit, quantity::text as quantity, amount::text as amount, remarks, source, import_row
+    const lines = await tx.execute<{ line_no: number; employee_code: string | null; employee_name: string; employment_id: string; component_id: string; txn_date: string;
+      unit: string | null; quantity: string | null; amount: string | null; remarks: string | null; source: string; import_row: number | null }>(sql`
+      select line_no, employee_code, employee_name, employment_id, component_id, txn_date::text as txn_date, unit, quantity::text as quantity, amount::text as amount, remarks, source, import_row
       from payroll_txn_submission_line where submission_id = ${row.id}::uuid order by line_no limit ${SUBMISSION_MAX_LINES + 1}`);
     if (!lines.length) throw new SubmissionError('noLines');
     const { problems } = await validateLinesTx(tx, s, row, lines.map((l) => ({ employmentId: l.employment_id, componentId: l.component_id, txnDate: l.txn_date,
       unit: l.unit, quantity: l.quantity, amount: l.amount, remarks: l.remarks, source: l.source as 'manual' | 'import', importRow: l.import_row })), null);
-    if (problems.length) throw new SubmissionError('lines', { problems: [...new Set(problems.flatMap((x) => x.problems))] });
+    if (problems.length) {
+      throw new SubmissionError('lines', { problems: [...new Set(problems.flatMap((x) => x.problems))], rows: problems.slice(0, BLOCKED_ROWS_NAMED).map((x) => ({
+        lineNo: Number(lines[x.index].line_no), employeeCode: lines[x.index].employee_code, employeeName: lines[x.index].employee_name, problems: x.problems })) });
+    }
     const round = row.round + 1;
     // The round's version is built in the database from the saved rows (one statement, whatever the number of rows),
     // led by the marking of possible duplicates against what was sent since the rows were saved.
@@ -1016,10 +1044,8 @@ export async function submitSubmission(s: SessionContext, p: { id: unknown; expe
           'componentId', l.component_id, 'txnDate', l.txn_date::text, 'unit', l.unit, 'quantity', l.quantity::text, 'amount', l.amount::text, 'remarks', l.remarks)
           order by l.line_no), '[]'::jsonb), ${userOf(s)}::uuid
       from payroll_txn_submission_line l where l.submission_id = ${row.id}::uuid`);
-    const cutoffOn = submissionCutoffDate(row.pay_period, row.cutoff_day ?? null);
-    const late = isLateSubmission(p.today, cutoffOn);
-    // The status guard (10480) records which configurations it is sent under, with their name, Master Persons and Pay Items
-    // now, in this same change, and refuses to send a Pay Item none of them permits.
+    // The status guard (10690) records the configuration it is sent under, with its name and Pay Items now, in this same change,
+    // and refuses to send a Pay Item or an employee that is not in it.
     const version = await bumpTx(tx, row, sql`status = ${next}, round = ${round}, submitted_at = now(), decided_by = null, decided_at = null, decision_reason = null,
       late = ${late}, cutoff_on = ${cutoffOn}::date`);
     await logTx(tx, s, row, next, { round, counts: { rows: lines.length, employees: new Set(lines.map((l) => l.employment_id)).size, ...(late ? { late: 1 } : {}) } });
@@ -1256,8 +1282,9 @@ export async function prepareSubmissionImport(s: SessionContext, job: { id: stri
         x.round, x.submitted_by, x.transfer_job_id, x.import_job_id, ${submissionFactsSql(true, true)}
         x.company_id = any ((select app.payroll_txn_submit_company_ids())::uuid[]) as granted
       from payroll_txn_submission x where x.id = ${job.submissionId}::uuid and x.tenant_id = ${s.tenantId}::uuid`);
-    if (!row || row.submitted_by !== me || row.granted !== true || !isEditableBySubmitter(row.status) || row.import_job_id !== job.id) return { refused: 'notEditable' };
-    const { accepted, errors } = await validateImportTx(tx, s, row, parsed.rows);
+    const config = ownConfig((row?.configs ?? []).map(submitConfigOf), row?.config_id);
+    if (!row || !config || row.submitted_by !== me || row.granted !== true || !isEditableBySubmitter(row.status) || row.import_job_id !== job.id) return { refused: 'notEditable' };
+    const { accepted, errors } = await validateImportTx(tx, s, { ...row, config }, parsed.rows);
     if (Number(row.line_count ?? 0) + accepted.length > SUBMISSION_MAX_LINES) return { refused: 'tooManyLines' };
     const chunks: SubmissionImportChunk[] = [];
     for (let i = 0; i < accepted.length; i += job.chunk) {
@@ -1270,7 +1297,7 @@ export async function prepareSubmissionImport(s: SessionContext, job: { id: stri
 }
 
 /** One chunk, in the worker's transaction under the creator's session: the submission is locked, each row is checked
- *  again (grant, Pay Item, employee in the month, not the submitter, not already in the submission) and the accepted
+ *  again (the configuration's Pay Items and employees in the month, not the submitter, not already in the submission) and the accepted
  *  rows are added after the last row. A submission that left draft/returned, or whose import is another job, takes none. */
 export async function applySubmissionImportChunkTx(tx: Tx, s: SessionContext, job: { id: string; submissionId: string }, chunk: SubmissionImportChunk):
   Promise<{ added: number; refused: number }> {
@@ -1281,7 +1308,7 @@ export async function applySubmissionImportChunkTx(tx: Tx, s: SessionContext, jo
     if (e instanceof SubmissionError) return { added: 0, refused: chunk.lines.length };
     throw e;
   }
-  if (!isEditableBySubmitter(row.status) || row.import_job_id !== job.id) return { added: 0, refused: chunk.lines.length };
+  if (!isEditableBySubmitter(row.status) || row.import_job_id !== job.id || !row.config) return { added: 0, refused: chunk.lines.length };
   const { valid, problems } = await validateLinesTx(tx, s, row, chunk.lines.map((l) => ({ ...l, source: 'import' as const })), { submissionId: row.id });
   const tally = lineTally(row);
   if (tally.count + valid.length > SUBMISSION_MAX_LINES) return { added: 0, refused: chunk.lines.length };
