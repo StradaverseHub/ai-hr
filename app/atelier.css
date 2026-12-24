@@ -491,7 +491,8 @@
   :root[data-ui-theme='atelier'] main [data-ui-card]:has(> [data-ui-pager]) > * { order: 1; flex: 0 0 100%; min-width: 0; }
   :root[data-ui-theme='atelier'] main [data-ui-card]:has(> [data-ui-pager]) > :is([data-ui-card-header], [data-ui-section-header]) { order: -3; }
   :root[data-ui-theme='atelier'] main [data-ui-card]:has(> [data-ui-pager]) > form { order: -2; flex: 1 1 24rem; border-bottom: 1px solid var(--border); }
-  :root[data-ui-theme='atelier'] main [data-ui-card] > [data-ui-pager] { order: -1; flex: 1 0 auto; border-top: 0; border-bottom: 1px solid var(--border); }
+  /* It may shrink, so on a phone with a wide font it wraps inside its card and never widens the page. */
+  :root[data-ui-theme='atelier'] main [data-ui-card] > [data-ui-pager] { order: -1; flex: 1 1 auto; border-top: 0; border-bottom: 1px solid var(--border); }
 
   /* The compact pager: rows-per-page, "1–25 / 248", and one ‹ › pair joined like a segmented control. */
   :root[data-ui-theme='atelier'] .atelier-pager {

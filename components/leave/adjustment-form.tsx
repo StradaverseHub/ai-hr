@@ -243,7 +243,11 @@ export function AdjustmentForm({
   const show = (key: StepKey) => {
     setStep(key);
     setRefused(null);
-    focusOn(() => introRef.current);
+    // The new step may be shorter than the last: its first line, with the bar above it, comes out from under the pinned title.
+    setTimeout(() => {
+      introRef.current?.focus({ preventScroll: true });
+      introRef.current?.scrollIntoView?.({ block: 'nearest' });
+    }, 0);
   };
   /** Forwards only past steps with nothing missing: the first that has something is opened and says so. */
   const goTo = (target: StepKey): boolean => {
@@ -341,7 +345,7 @@ export function AdjustmentForm({
           { key: 'review', label: t('adjustmentsStepReview') },
         ]}
       />
-      <p ref={introRef} tabIndex={-1} className="text-sm outline-none">{intro[step]}</p>
+      <p ref={introRef} tabIndex={-1} className="scroll-mt-52 text-sm outline-none">{intro[step]}</p>
 
       {/* 1 Leave type */}
       <section hidden={step !== 'types'} data-adjustment-step="types">

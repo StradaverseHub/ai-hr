@@ -135,7 +135,7 @@ export function GenerateResultsList({
         <h3 id={`${id}-title`} ref={onTitle} tabIndex={-1} className="text-sm font-semibold outline-none">{title}</h3>
         <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tGenerate('search')} className="w-full sm:w-72" />
       </div>
-      <div className={cn(tableWrapCls, '@container')}>
+      <div className={cn(tableWrapCls, 'relative @container')}>
         {/* The padding of an employee's line holds in every theme, so two rows of words are never taller than ROW_HEIGHT. */}
         <table aria-labelledby={`${id}-title`} className="w-full min-w-[56rem] table-fixed text-sm [&_tr[data-employee]>td]:py-1!">
           <colgroup>
