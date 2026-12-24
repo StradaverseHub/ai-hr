@@ -108,7 +108,8 @@ export function GenerateRecords({
   return (
     <Card data-testid="generate-records">
       <SectionHeader title={t('generateRunsTitle')} />
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
+        {/* `relative`: a hidden heading is positioned, and it must stay inside the table's own scroll, not widen the page. */}
         {/* Twelve columns: narrow enough that View Results, in the last, is in view beside the menu on a 1440 px screen. Each has
             the same width on every page of records (Leave types takes what is left), and the padding holds in every theme, so a
             line of two rows of words is never taller than ROW_HEIGHT. */}
