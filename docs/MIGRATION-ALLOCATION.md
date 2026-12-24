@@ -1,3 +1,18 @@
+# Replacement Leave follows Replacement Credit (board b3a88b4c, plan revision 1), 24 December 2026
+
+Reserve `10670_leave_type_follow_replacement_credit`, journal index `14070`, timestamp `1795495010670`, SQL SHA-256
+`6a87046ec787e91d20aafc842885730b91a2d7c06a1031e42c65e590fba8f5c8`. PROVISIONAL: allocated by the release
+coordinator on 24 December 2026. Built on main `fe5946c459`, whose journal ends at `10630_hiring_default_template` (index
+`14030`). 10640, 10650 and 10660 ARE RESERVED ELSEWHERE for work that is not in this branch: 10670 must never be installed before
+them if they ship, because a lower number arriving after a higher one is applied would be silently skipped. It needs none of them.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+Additive: one column, `leave_type.follow_replacement_credit` (boolean, NOT NULL DEFAULT false), and one CHECK,
+`leave_type_follow_replacement_credit_check`: true only on a type that is Replacement Leave by its role, or by its code when it has
+no role. Every existing row reads false, so the CHECK holds at once, also for an account that holds two Replacement Leave types. No
+backfill, data script, grant, policy, function, trigger or index. This record carries no deployment authority.
+
 # 10610 and 10620 released for renumbering, 24 December 2026
 
 10630_hiring_default_template ships in batch 33 WITHOUT 10610 (board cc6006e7 stage 2, PR 691) and 10620 (board 9f7e15ef stage 2,

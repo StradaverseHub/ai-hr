@@ -1829,6 +1829,14 @@ export const leaveType = pgTable('leave_type', {
    */
   role: text('role').$type<LeaveTypeRoleValue>(),
   /**
+   * b3a88b4c (migration 10670) — "Follow RL Credit", Replacement Leave only. True, and the account has the Replacement
+   * Credit add-on: this type's days come only from approved replacement credits, and who sees it follows each company's
+   * Replacement Credit assignment instead of the eligibility above, which stays stored and unused. Never branch on the
+   * column alone: core/replacement-leave-link.ts `followsReplacementCredit` is the one resolver. NOT NULL DEFAULT false;
+   * a DB CHECK allows true only on a row that is Replacement Leave by its role, or by its code when it has no role.
+   */
+  followReplacementCredit: boolean('follow_replacement_credit').notNull().default(false),
+  /**
    * 030d6d8d (migration 10030) — the category the Leave types panel groups this type under: statutory,
    * operational, special_event or extended (lib/leave-category.ts). Set once, when the type is created from a
    * category's "+ Add New Leave"; no app path changes it afterwards (docs/adr/2026-12-17-leave-type-category.md).

@@ -9199,6 +9199,13 @@
       "when": 1795495010630,
       "tag": "10630_hiring_default_template",
       "breakpoints": true
+    },
+    {
+      "idx": 14070,
+      "version": "7",
+      "when": 1795495010670,
+      "tag": "10670_leave_type_follow_replacement_credit",
+      "breakpoints": true
     }
   ]
 }
