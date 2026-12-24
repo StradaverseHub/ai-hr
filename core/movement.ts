@@ -71,6 +71,7 @@ import {
   department,
   domainEvent,
   employment,
+  importAttempt,
   jobGrade,
   location,
   movementEventType,
@@ -481,6 +482,8 @@ export type MovementHistoricalRecord = HistoricalImportMark & {
   given: { column: MovementWideColumn; value: string }[];
   pay: { column: HistoricalPayColumn; value: string }[] | null;
   payHidden: boolean;
+  /** The imported file, when the reader may see that import (an employee reading their own record may not). */
+  fileName: string | null;
 };
 
 export type MovementDetail = {
@@ -2057,7 +2060,7 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
     const rehiredPeriod = startedByRehire(rows);
     const replaced = movementReplacementsOf(events);
     const movements: MovementHistoryRow[] = rows.map((r) => {
-      if (r.historicalImport) return historicalHistoryRow(r, r.historicalImport);
+      if (r.historicalImport) return { ...historicalHistoryRow(r, r.historicalImport), ...(r.reversed&&replaced.rows.has(r.id)?{replacedBy:replaced.rows.get(r.id)!}:{}) };
       const primaryEvent = eventsById.get(r.id);
       const g = r.groupId ? eventsByGroup.get(r.groupId) ?? [] : primaryEvent ? [primaryEvent] : [];
       const spanEnd = g.length ? Math.max(...g.map((e) => e.sequence)) : -1;
@@ -2514,10 +2517,11 @@ async function historicalDetailTx(tx: Tx, employmentId: string, row: ProjectedRo
     .innerJoin(person, eq(person.id, appUser.personId)).where(eq(appUser.id, event.actorId)).limit(1) : [];
   const keepsPay = (event?.payload as { hasPayEvidence?: unknown } | null | undefined)?.hasPayEvidence === true;
   const pay = keepsPay ? await readHistoricalPayTx(tx, employmentId, row.id) : null;
+  const [attempt] = await tx.select({ sourceName: importAttempt.sourceName }).from(importAttempt).where(eq(importAttempt.id, mark.attemptId)).limit(1);
   return {
     row: { id: row.id, kind: row.kind, effectiveDate: row.effectiveDate, entryDate: row.occurredAt ? dateOf(row.occurredAt) : null,
       status: row.reversed ? 'reversed' : 'applied', endDate: row.endDate, remarks: row.remarks, reversed: row.reversed, recordOnly: true, historicalImport: mark },
-    historicalRecord: { ...mark, given: historicalGivenOf(event?.payload), pay, payHidden: keepsPay && !pay },
+    historicalRecord: { ...mark, given: historicalGivenOf(event?.payload), pay, payHidden: keepsPay && !pay, fileName: attempt?.sourceName || null },
     actorName: actor?.name ?? null, occurredAt: row.occurredAt, before: null,
     after: { company: null, businessUnit: null, department: null, position: null, grade: null, employmentType: null, manager: null, salary: null },
     informationCorrections: [], recordedResignation: null, pendingIntent: null, flatChanges: [], hireCorrection: null,
@@ -6158,7 +6162,11 @@ export async function reverseMovementEvent(
     const run = () => deleteMovementInEffectiveOrderTx(tx,ctx,p.employmentId,p.movementId,reason);
     await lockPayrollInputsTx(tx, { employmentIds: [p.employmentId] });
     await withClosedPayrollCorrectionAuthorityTx(tx, p.employmentId, run);
-    return { employmentId: p.employmentId };
+    // Board 8753bcbc — a deleted historical record changed nothing, so the caller has no entitlement to recompute.
+    // Its id is its own event's; another movement may be named by a group instead, and is not one.
+    const [deleted] = /^[0-9a-f-]{36}$/i.test(p.movementId) ? await tx.select({ historical: sql<boolean>`(${domainEvent.payload}->'historicalImport') is not null` }).from(domainEvent)
+      .where(and(eq(domainEvent.tenantId, ctx.tenantId), eq(domainEvent.id, p.movementId))).limit(1) : [];
+    return { employmentId: p.employmentId, historicalRecord: deleted?.historical === true };
   });
 }
 

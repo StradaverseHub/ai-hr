@@ -793,7 +793,7 @@ export async function reverseMovementEventAction(formData: FormData) {
       await withdrawInformationCorrection(s, { employmentId, eventId: informationCorrectionEventId, reason: String(formData.get('reason') ?? '') });
     } else {
       const gradeBefore = { gradeId: await employmentGradeId(s, employmentId) };
-      await reverseMovementEvent(s, {
+      const { historicalRecord } = await reverseMovementEvent(s, {
         employmentId,
         movementId: String(formData.get('movementId') ?? '').trim(),
         reason: orNull(formData.get('reason')),
@@ -802,7 +802,8 @@ export async function reverseMovementEventAction(formData: FormData) {
       // A rollback moves the grade BACK, and that is a grade change worth naming. It carries no effective
       // date of its own — the reversal takes effect now — so `changeEffectiveOn` is deliberately omitted
       // and the row falls back to the posting date under the screen's one "Took effect" heading.
-      await recomputeEntitlement(s, employmentId, 'movement_recorded', { gradeBefore });
+      // Board 8753bcbc — deleting a historical record changed no grade and no entitlement: nothing is recomputed.
+      if (!historicalRecord) await recomputeEntitlement(s, employmentId, 'movement_recorded', { gradeBefore });
     }
   } catch (e) {
     redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(e instanceof InformationCorrectionError ? e.message : publicErrorMessage(e))}`));

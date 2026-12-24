@@ -169,7 +169,8 @@ export async function recordMovementConfirmation(ctx:SessionContext,input:{attem
  const invalid=plan.employees.filter(e=>historical?!!e.checked?.length:!e.valid);
  const failed=result.failed+(historical?plan.counts.invalid:invalid.reduce((n,e)=>n+e.rows.length,0));
  // Skipped at the check, or by the save because the event came on record in between.
- const skipped=historical?new Set([...plan.employees.flatMap(e=>e.skipped??[]),...result.employees.flatMap(e=>e.rows.filter(r=>r.historical?.skipped).map(r=>r.row))]).size:0;
+ const reviewed=new Set(plan.employees.flatMap(e=>e.ready??[]));
+ const skipped=historical?new Set([...plan.employees.flatMap(e=>e.skipped??[]),...result.employees.flatMap(e=>e.rows.filter(r=>r.historical?.skipped&&reviewed.has(r.row)).map(r=>r.row))]).size:0;
  try{
   await withTenant(ctx,async tx=>{
    await hooks.before?.(tx);

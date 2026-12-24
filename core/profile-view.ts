@@ -60,7 +60,8 @@ export async function readOwnProfileFacts(ctx:SessionContext,employmentId:string
   const fields=PERSONNEL_FIELDS.filter(field=>field.owner===owner&&field.ess.visibility==='visible');
   if(!fields.length)return;const record:EssReadRecord={key,tab:fields[0].tab,section:fields[0].section,values:project(owner,row)};records.push(record);return record;
  };
- for(const row of movements){const record=add('movement',row.id,{kind:row.kind,effectiveFrom:row.effectiveDate,endDate:row.endDate,status:row.status,jobTitle:row.jobTitle});if(record)record.detailId=row.id;}
+ for(const row of movements){const record=add('movement',row.id,{kind:row.kind,effectiveFrom:row.effectiveDate,endDate:row.endDate,status:row.status,jobTitle:row.jobTitle});// Board 8753bcbc — a historical record changed nothing, so there is no Before and After to open.
+  if(record&&!row.historicalImport)record.detailId=row.id;}
  for(const row of payItems)add('payItem',row.id,{componentName:row.name,amount:row.amount,currency:row.currency,validFrom:row.validFrom,validTo:row.validTo,prorate:row.prorateOverride??row.prorates});
  for(const row of cp38.filter(row=>!row.supersededAt))add('cp38',row.id,{reference:row.cp38Ref,monthlyAmount:row.amount,validFrom:row.validFrom,validTo:row.validTo,status:row.validTo&&row.validTo.slice(0,7)<today.slice(0,7)?'closed':'active'});
  for(const row of shifts)add('shiftHistory',row.id,{previousShiftCode:row.previousShiftCode,previousShiftName:row.previousShiftName,newShiftCode:row.shiftCode,newShiftName:row.shiftName,changedAt:row.changedAt});
@@ -113,6 +114,7 @@ export async function readOwnProfileMovementComparison(ctx:SessionContext,p:{emp
  if(!(await myOwnEmploymentSubjects(ctx)).some(row=>row.employmentId===p.employmentId))throw new EssProfileError('permission');
  const policy=await readProfilePresentationPolicy(ctx);ctx=policy.ctx;
  const detail=await ownMovementDetail(ctx,p.employmentId,p.movementId);if(!detail)throw new EssProfileError('unavailable');
+ if(detail.historicalRecord)return [];
  return (['before','after'] as const).flatMap(side=>{
   const snapshot=detail[side];if(!snapshot)return [];
   const comparison={companyName:snapshot.company,businessUnitName:snapshot.businessUnit,departmentName:snapshot.department,positionName:snapshot.position,gradeName:snapshot.grade,employmentType:snapshot.employmentType,...Object.fromEntries(detail.flatChanges.map(change=>[change.field,change[side]]))};

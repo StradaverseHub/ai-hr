@@ -86,9 +86,11 @@ export function historicalCheckRefusedEmployee(group:HistoricalGroup,error?:unkn
 const refusalOf=(error:unknown)=>error===undefined?'change_refused':error instanceof WorkforceAccessError?'historical_employee_unknown':movementImportRefusal(error);
 
 /** What a chunk of employees shares while its transaction holds the Access lock and the type catalogue. */
-export type HistoricalChunkReads={types:Map<string,{behaviour:string;label:string}>};
+export type HistoricalChunkReads={types:Map<string,{behaviour:string;label:string|null}>};
+/** The type's name in the recorded item's label: the one from Movement Settings, otherwise the shipped kind in words. */
+const typeName=(kind:string,label:string|null)=>label??kind.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
 async function chunkReadsTx(tx:Tx,ctx:SessionContext):Promise<HistoricalChunkReads>{
- return{types:new Map((await activeMovementEventTypeChoicesTx(tx,ctx.tenantId)).map(type=>[type.code,{behaviour:type.behaviourKind,label:type.label??type.code}]))};
+ return{types:new Map((await activeMovementEventTypeChoicesTx(tx,ctx.tenantId)).map(type=>[type.code,{behaviour:type.behaviourKind,label:type.label}]))};
 }
 /** A check's chunk: the session limits and shared locks. It writes nothing, so it never waits behind or blocks readers. */
 export async function beginHistoricalCheckTx(tx:Tx,ctx:SessionContext){await movementImportLimitsTx(tx);await lockAccessConfigurationReadTx(tx,ctx.tenantId);await lockMovementTypeCatalogueTx(tx,ctx.tenantId);return chunkReadsTx(tx,ctx);}
@@ -107,12 +109,13 @@ async function subjectFactsTx(tx:Tx,ctx:SessionContext,subject:HistoricalSubject
  return{name:row.name,companyId:row.company_id,hiredOn:row.hired_on,ended:row.ended};
 }
 type Decision={record:MovementImportRecord;row:MovementImportRow;write?:{type:string;label:string;effectiveDate:string;given:HistoricalGiven;pay:HistoricalPay}};
-/** Every row's outcome, in file order, from facts read once. The check and the commit decide with this same function. */
-function decideRows(records:readonly MovementImportRecord[],facts:SubjectFacts,onRecord:ReadonlySet<string>,types:HistoricalChunkReads['types'],payAccess:boolean,today:string):Decision[]{
+/** Every row's outcome, in file order, from facts read once. The check and the commit decide with this same function; a
+ * commit names the reviewed rows, and only those can be written (or stand for a later row with the same type and date). */
+function decideRows(records:readonly MovementImportRecord[],facts:SubjectFacts,onRecord:ReadonlySet<string>,types:HistoricalChunkReads['types'],payAccess:boolean,today:string,chosen?:readonly number[]):Decision[]{
  const taken=new Set<string>();
  return records.map((record):Decision=>{
   const refused=(error:string):Decision=>({record,row:rowOf(record,{status:'invalid',errors:[...record.errors,error]})});
-  const skipped=(why:NonNullable<MovementHistoricalRowResult['skipped']>):Decision=>({record,row:rowOf(record,{historical:{skipped:why}})});
+  const skipped=(why:NonNullable<MovementHistoricalRowResult['skipped']>,named:MovementHistoricalRowResult={}):Decision=>({record,row:rowOf(record,{historical:{skipped:why,...named}})});
   if(record.errors.length)return{record,row:rowOf(record,{status:'invalid'})};
   if(record.hired)return skipped('hired');
   const kind=record.cells.kind??'',type=types.get(kind),date=dayOf(record);
@@ -121,15 +124,17 @@ function decideRows(records:readonly MovementImportRecord[],facts:SubjectFacts,o
   if(date>today)return refused('historical_date_future');
   if(date<facts.hiredOn&&type.behaviour!=='historicalHire')return refused('historical_before_join_date:'+facts.hiredOn);
   const key=movementEventKey(kind,date);
-  if(onRecord.has(key))return skipped('recorded');
-  if(taken.has(key))return skipped('repeated');
+  const named={behaviour:type.behaviour,...(type.label?{typeLabel:type.label}:{})};
+  if(onRecord.has(key))return skipped('recorded',named);
+  if(taken.has(key))return skipped('repeated',named);
+  if(chosen&&!chosen.includes(record.row))return{record,row:rowOf(record)};
   taken.add(key);
   const sorted=sortHistoricalCells(record.historical??{},type.behaviour,payAccess);
   const given=MOVEMENT_WIDE_KEYS.flatMap(column=>{const value=(sorted.given as Partial<Record<MovementWideColumn,string>>)[column];return value===undefined?[]:[{column,value}];});
   const payKept=Object.keys(sorted.pay) as MovementWideColumn[];
   const historical:MovementHistoricalRowResult={...(given.length?{given}:{}),...(payKept.length?{payKept}:{}),...(sorted.ignored.length?{ignored:sorted.ignored}:{}),...(sorted.blank.length?{blank:sorted.blank}:{}),
-   ...(sorted.payNotUsable.length?{payNotUsable:sorted.payNotUsable}:{}),...(sorted.payWithheld?{payWithheld:true as const}:{}),...(facts.ended&&date>facts.ended?{afterExit:facts.ended}:{})};
-  return{record,row:rowOf(record,{status:'valid',historical}),write:{type:kind,label:type.label,effectiveDate:date,given:sorted.given,pay:sorted.pay}};
+   ...(sorted.payNotUsable.length?{payNotUsable:sorted.payNotUsable}:{}),...(sorted.payWithheld?{payWithheld:true as const}:{}),...(facts.ended&&date>facts.ended?{afterExit:facts.ended}:{}),...named};
+  return{record,row:rowOf(record,{status:'valid',historical}),write:{type:kind,label:typeName(kind,type.label),effectiveDate:date,given:sorted.given,pay:sorted.pay}};
  });
 }
 /** What the review is bound to: the file, the user, this employee in this company, what each type means and, when a row
@@ -183,9 +188,9 @@ export type HistoricalCommitInput={records:MovementImportRecord[];sourceHash:str
 export async function planHistoricalCommit(ctx:SessionContext,p:HistoricalCommitInput):Promise<{total:number;selection:number[];groups:HistoricalGroup[]}>{
  const planned=await planHistoricalCheck(ctx,p);
  if(planned.fileErrors.length)throw new Error(planned.fileErrors.join('; '));
- if(planned.inputHash!==p.inputHash)throw new Error('preview_changed');
- if(!p.selection.length||p.selection.some(row=>!planned.selection.includes(row)))throw new Error('select_valid_rows');
- if(p.leftOut>0&&p.acknowledgeExcluded!==true)throw new Error('confirm_excluded_rows');
+ if(planned.inputHash!==p.inputHash)throw new Error('historical_check_again');
+ if(!p.selection.length||p.selection.some(row=>!planned.selection.includes(row)))throw new Error('historical_select_rows');
+ if(p.leftOut>0&&p.acknowledgeExcluded!==true)throw new Error('historical_confirm_left_out');
  return{total:p.records.length,selection:p.selection,groups:planned.groups};
 }
 export type HistoricalCommitEmployee={group:HistoricalGroup;selection:number[];inputHash:string;fingerprint:string|undefined;attemptId:string};
@@ -218,8 +223,8 @@ export async function commitHistoricalEmployee(ctx:SessionContext,c:HistoricalCo
    await lockEmploymentStatutoryOwnerTx(tx,employmentId);await tx.select({id:employment.id}).from(employment).where(eq(employment.id,employmentId)).for('update');
    const facts=await subjectFactsTx(tx,ctx,group.subject);held.name=facts.name;
    const payAccess=await payAccessTx(tx,group,facts,reads.types);
-   if(!c.fingerprint||fingerprintOf(ctx,c.inputHash,group,facts,reads.types,payAccess)!==c.fingerprint)throw new Error('preview_stale_revalidate');
-   const decisions=decideRows(group.records.filter(record=>selection.includes(record.row)),facts,await movementEventKeysTx(tx,ctx,employmentId),reads.types,payAccess===true,todayInKualaLumpur());
+   if(!c.fingerprint||fingerprintOf(ctx,c.inputHash,group,facts,reads.types,payAccess)!==c.fingerprint)throw new Error('historical_check_again');
+   const decisions=decideRows(group.records,facts,await movementEventKeysTx(tx,ctx,employmentId),reads.types,payAccess===true,todayInKualaLumpur(),selection);
    const written:{decision:Decision;id:string}[]=[];
    // Oldest first, so the ledger order of the new records follows their dates.
    for(const decision of decisions.filter(d=>d.write).sort((a,b)=>a.write!.effectiveDate.localeCompare(b.write!.effectiveDate)||a.record.row-b.record.row)){
@@ -231,8 +236,8 @@ export async function commitHistoricalEmployee(ctx:SessionContext,c:HistoricalCo
    }
    if(written.length)await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'movement-import',aggregateId:c.attemptId,eventType:'movement-import.employee.applied',actor:actorOf(ctx),subjectEmploymentId:employmentId,
     payload:{companyId:facts.companyId,historicalRecords:true,eventCount:written.length,sourceRows:written.map(({decision})=>({key:decision.record.row,sheet:decision.record.source?.sheet??'CSV',row:decision.record.source?.row??decision.record.row})),eventTypes:[...new Set(written.map(({decision})=>decision.write!.type))]}});
-   const chosen=new Map(decisions.map(decision=>[decision.record.row,decision.write?{...decision.row,status:'imported' as const}:decision.row.status==='invalid'?{...decision.row,status:'failed' as const}:decision.row]));
-   return employeeOf(group,group.records.map(record=>chosen.get(record.row)??rowOf(record,record.hired&&!record.errors.length?{historical:{skipped:'hired'}}:{})),facts.name,c.fingerprint);
+   // A reviewed row that can no longer be recorded failed; one the check already refused was left out, with its reason.
+   return employeeOf(group,decisions.map(({record,row,write})=>write?{...row,status:'imported' as const}:row.status==='invalid'?{...row,status:selection.includes(record.row)?'failed' as const:'excluded' as const}:row),facts.name,c.fingerprint);
   }));
  }catch(error){
   if(isTransient(error))throw error;
@@ -243,7 +248,7 @@ export async function commitHistoricalEmployee(ctx:SessionContext,c:HistoricalCo
 export function historicalImportResult(attemptId:string,employees:MovementImportEmployee[]):MovementImportResult{
  const rows=employees.flatMap(employee=>employee.rows),count=(status:MovementImportRow['status'])=>rows.filter(row=>row.status===status).length;
  const imported=count('imported'),failed=count('failed');
- return{employees,imported,failed,excluded:rows.length-imported-failed,byEventType:movementCommitCounts(employees),batchId:attemptId,attemptId};
+ return{employees,imported,failed,excluded:rows.length-imported-failed,byEventType:movementCommitCounts(employees),batchId:attemptId,attemptId,historicalRecords:true};
 }
 /** The synchronous commit (the background one is core/movement-import-worker.ts, with the same parts). */
 export async function commitHistoricalImport(ctx:SessionContext,p:HistoricalCommitInput):Promise<MovementImportResult>{

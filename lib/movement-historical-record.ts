@@ -11,7 +11,7 @@
  *
  * Pure: the browser, the workbook reader, the import owner and the projection share it.
  */
-import {MOVEMENT_WIDE_KEYS,movementWideField,type MovementWideColumn} from './movement-import-wide';
+import {MOVEMENT_WIDE_DATE_COLUMNS,MOVEMENT_WIDE_KEYS,movementWideField,type MovementWideColumn} from './movement-import-wide';
 import {movementFormFields} from './movement-form-contract';
 import {movementImportDate} from './movement-import-contract';
 
@@ -90,6 +90,13 @@ export function historicalGivenOf(payload:unknown):{column:MovementWideColumn;va
  const given=payload&&typeof payload==='object'&&!Array.isArray(payload)?(payload as {given?:unknown}).given:null;
  if(!given||typeof given!=='object'||Array.isArray(given))return[];
  return MOVEMENT_WIDE_KEYS.flatMap(column=>{const value=(given as Record<string,unknown>)[column];return !isHistoricalPayColumn(column)&&typeof value==='string'&&value?[{column,value}]:[];});
+}
+/** One kept detail as the View page shows it: a real date in the screens' own format, an amount with its thousands
+ * grouped, and anything else exactly as written. */
+export function historicalValueText(column:MovementWideColumn,value:string,formatDate:(iso:string)=>string):string{
+ if(MOVEMENT_WIDE_DATE_COLUMNS.has(column)){const iso=movementImportDate(value);return iso?formatDate(iso):value;}
+ const amount=column==='basicSalary'||column==='rateAmount'?/^(\d+)(?:\.(\d{1,2}))?$/.exec(value):null;
+ return amount?`${amount[1].replace(/\B(?=(?:\d{3})+$)/g,',')}.${(amount[2]??'').padEnd(2,'0')}`:value;
 }
 /** The End date the list shows: the row's Last Working Date when it is a real date. Display only. */
 export function historicalEndDate(payload:unknown):string|null{

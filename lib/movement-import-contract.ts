@@ -61,7 +61,9 @@ export type MovementImportRow={row:number;employeeCode:string;eventType:string;e
  * details that stay blank, the pay cells that are not a plain amount, whether pay was left out (no payroll access) and
  * the recorded exit date the row falls after. */
 export type MovementHistoricalRowResult={skipped?:'hired'|'recorded'|'repeated';given?:{column:MovementWideColumn;value:string}[];payKept?:MovementWideColumn[];ignored?:MovementWideColumn[];
- blank?:MovementWideColumn[];payNotUsable?:MovementWideColumn[];payWithheld?:true;afterExit?:string};
+ blank?:MovementWideColumn[];payNotUsable?:MovementWideColumn[];payWithheld?:true;afterExit?:string;
+ /** The type's behaviour and, when the user renamed it in Movement Settings, its own name. */
+ behaviour?:string;typeLabel?:string};
 /** Board 0fa3eb53 — what a checked movement hands to payroll. `historyOnly`: a Record history row, whose pay is kept as
  * evidence and never reaches live payroll. Otherwise the Basic Salary record and/or Payment Method that apply from
  * `from`; neither present means no payroll effect. */
@@ -86,7 +88,9 @@ export type MovementImportPreview={inputHash:string;selection:number[];fileError
  /** Board 8753bcbc — present only when the check itself read the file as historical records. A check that did not (for
   *  example one read by a worker without this option) never claims it, and such an attempt cannot be saved. */
  historicalRecords?:true};
-export type MovementImportResult={employees:MovementImportEmployee[];imported:number;failed:number;excluded:number;byEventType:{eventType:string;imported:number;failed:number;excluded:number}[];batchId?:string;attemptId?:string};
+export type MovementImportResult={employees:MovementImportEmployee[];imported:number;failed:number;excluded:number;byEventType:{eventType:string;imported:number;failed:number;excluded:number}[];batchId?:string;attemptId?:string;
+ /** Board 8753bcbc — the finished import saved historical records only: counts are rows, and each row stands alone. */
+ historicalRecords?:true};
 export const movementEmployeeKey=(employee:Pick<MovementImportEmployee,'employeeCode'|'key'>)=>employee.key??employee.employeeCode;
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 export function movementImportDate(raw:string):string|null{
