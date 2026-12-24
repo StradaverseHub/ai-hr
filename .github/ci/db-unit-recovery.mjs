@@ -1,4 +1,4 @@
-/** aihr-db-unit-recovery/v1 operator adapter. Original failed run, reports and build stay immutable. */
+/** aihr-db-unit-recovery/v2 operator adapter. Original failed run, reports and build stay immutable. */
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs';
