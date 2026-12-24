@@ -1,3 +1,28 @@
+# Payroll Transaction Submission: one configuration (board aa66fa72, stage 1), 24 December 2026
+
+Reserve `10690_payroll_txn_submission_one_config`, journal index `14090`, timestamp `1795495010690`, SQL SHA-256
+`0fe414ed0329e14860365396f30d51b0ce7cc5dba1371432049a821d4207929c`. PROVISIONAL: allocated by the release
+coordinator on 24 December 2026. Built on main `fe5946c459`, whose journal ends at `10630_hiring_default_template` (index
+`14030`). 10640, 10650, 10660, 10670 AND 10680 ARE RESERVED ELSEWHERE for work that is not in this branch: 10690 must never be
+installed before them if they ship, because a lower number arriving after a higher one is applied would be silently skipped. It
+needs none of them. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner (the owner of the submission tables).
+
+`payroll_txn_submission_config` gains `criteria` (jsonb, NOT NULL, default `{}` = every employee), `cutoff_day` (1 to 31 or NULL),
+`after_cutoff` ('refuse' or 'late', NOT NULL, default 'late') and `review_notes` (what an administrator should look at after the
+conversion), with three CHECKs. `payroll_txn_submission` gains `config_id` with a validated key to its configuration and one
+partial index. Four functions are added and one trigger function; `app.payroll_txn_submission_record_use(uuid)` is dropped and
+created again with the configuration as its second argument; the submission guard, the notice recipients, the page-visibility
+question and the two Master Person functions are restated with their signatures unchanged. No policy changes.
+
+DATA: within one configuration every submitter now has every company. A configuration whose submitters differed in their
+companies is split into one configuration for each set of companies, so every login keeps exactly the same (company, Pay Item)
+pairs. Company cut-off days move to the configurations (the earliest where they differ, noted for HR), with the present behaviour
+after them ('late'). Master Persons gain nothing. A submission's configuration is filled in only where there is exactly one
+answer; an older draft with none or several stays NULL and its submitter chooses. The stored cut-off settings, Master Persons and
+used configurations stay as history. The submission guard trigger is off for the one backfill statement, inside the migration's
+transaction. This record carries no deployment authority.
+
 # 10610 and 10620 released for renumbering, 24 December 2026
 
 10630_hiring_default_template ships in batch 33 WITHOUT 10610 (board cc6006e7 stage 2, PR 691) and 10620 (board 9f7e15ef stage 2,
