@@ -857,6 +857,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:13980,when:1795495010580,tag:'10580_leave_resubmission'},
  // 23 Dec 2026 (board cc6006e7 stage 3, 10590, PROVISIONAL) — toil_expiry_unit gains 'fixed_date'; toil_policy gains expiry_fixed_month and expiry_fixed_day and toil_accrual gains expiry_rule (all NULL on every existing row, one CHECK each); one owner-only insert trigger function. No company/tenant key, no policy, no backfill.
  {idx:13990,when:1795495010590,tag:'10590_replacement_credit_fixed_expiry'},
+ // 23 Dec 2026 (board 85115f2d, 10630, PROVISIONAL) — hiring_default_template: Hiring Default Templates per company or for all companies (forced row security, grants, a validated company/tenant key), and employee_draft_hiring_template, one row for a draft that a template filled in (its rows follow the draft). employee_draft itself gets no column. No backfill.
+ {idx:14030,when:1795495010630,tag:'10630_hiring_default_template'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1016,6 +1018,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10570_replacement_request_selection':'315693d2908022419dd198233eb68803072ca541ec9381b86109373563456c62',
  '10580_leave_resubmission':'e5d575511d27cb0380b6fbb29e77ddd090cbed0e79ec150bdefd27cee2b95cf7',
  '10590_replacement_credit_fixed_expiry':'198b44a76476ce1983c38359669c5237e08ed8dbf2b6267229eaf94b01b32aa0',
+ '10630_hiring_default_template':'d6481323d4b36f066a70960c27989eed2efe1e08f17f0700a47a31cb6dc84475',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

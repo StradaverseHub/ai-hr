@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { inputCls } from './ui';
+import { useTemplateForm } from './personnel-field';
 import { PERSONNEL_PAY_MODES,PERSONNEL_PAYMENT_TERMS } from '@/lib/personnel-choice-vocabulary';
 import { personnelControl,personnelInput,personnelFormLabel,personnelFormChoices } from '@/lib/personnel-form-contract';
 
@@ -62,6 +63,8 @@ export type PayStructureFieldsProps = RequiredMarkProps &
         payMode: PayModeOption;
         paymentTerm: string;
         rateAmount: string;
+        /** Board 85115f2d, read only on a Hiring Default Template: what is stored, so an unset choice shows "Not set". */
+        stored?: { payMode?: string; paymentTerm?: string };
         /** Called with the whole patch, so a caller can clear the rate in the SAME state update that
          *  switches the mode to monthly — see the wizard's note on why that matters there and not here. */
         onChange: (patch: { payMode?: PayModeOption; paymentTerm?: string; rateAmount?: string }) => void;
@@ -88,7 +91,10 @@ export function PayStructureFields(props: PayStructureFieldsProps) {
     : 'monthly';
   /** r374 — the same asterisk `components/ui.tsx` `Field` draws, for the two labels this component owns
    *  itself. Presentation only; nothing here validates. */
-  const star = props.markRequired ? (
+  const template = !!useTemplateForm();
+  const unset = (value: string | undefined) => template && !(value ?? '').trim();
+  const stored = props.mode === 'controlled' ? props.stored : undefined;
+  const star = template ? null : props.markRequired ? (
     <span className="ml-0.5 text-destructive" aria-label={props.requiredAriaLabel}>
       *
     </span>
@@ -103,7 +109,7 @@ export function PayStructureFields(props: PayStructureFieldsProps) {
         </span>
         <select
           {...personnelControl('payroll.basic_salary_and_salary_history.paymode',mode)}
-          value={payMode}
+          value={unset(stored?.payMode) ? '' : payMode}
           onChange={(e) => {
             const next = e.target.value as PayModeOption;
             if (props.mode === 'controlled') props.onChange({ payMode: next });
@@ -113,6 +119,7 @@ export function PayStructureFields(props: PayStructureFieldsProps) {
           className={inputCls}
 
         >
+          {template && <option value="">{t('optionNotSet')}</option>}
           {personnelFormChoices('payroll.basic_salary_and_salary_history.paymode').map(({value:m,labelKey}) => (
             <option key={m} value={m}>
               {t(labelKey.slice(14))}
@@ -130,9 +137,10 @@ export function PayStructureFields(props: PayStructureFieldsProps) {
           disabled={props.disabled}
           className={inputCls}
           {...(props.mode === 'controlled'
-            ? { value: safePaymentTerm, onChange: (e) => props.onChange({ paymentTerm: e.target.value }) }
+            ? { value: unset(stored?.paymentTerm) ? '' : safePaymentTerm, onChange: (e) => props.onChange({ paymentTerm: e.target.value }) }
             : { defaultValue: safePaymentTerm })}
         >
+          {template && <option value="">{t('optionNotSet')}</option>}
           {personnelFormChoices('payroll.basic_salary_and_salary_history.paymentterm').map(({value:f,labelKey}) => (
             <option key={f} value={f}>
               {t(labelKey.slice(14))}

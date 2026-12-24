@@ -58,7 +58,7 @@ import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { inputCls } from '@/components/ui';
 import { DateField } from '@/components/ui/date-field';
-import { PersonnelField } from '@/components/personnel-field';
+import { PersonnelField, TemplateYesNoField, useTemplateForm } from '@/components/personnel-field';
 import { personnelControl,personnelInput,personnelFormChoices,personnelFormLabel,personnelPresence } from '@/lib/personnel-form-contract';
 import { fullYearsBetween } from '@/lib/hr-date';
 import { PERSONNEL_SOCSO_CATEGORIES,PERSONNEL_EIS_CATEGORIES } from '@/lib/personnel-choice-vocabulary';
@@ -111,6 +111,9 @@ export function SocsoEisFields(
   const mode=props.mode==='controlled'?'draft':'edit';
   const label=(id:string)=>personnelFormLabel(id,(key,fallback)=>key.startsWith('people.detail.')?t(key.slice(14)):fallback);
   const current = props.mode === 'form' ? props.defaults : props.value;
+  // Board 85115f2d: on a Hiring Default Template an unset category stays unset, and the "Auto: ..." lines, which are about
+  // one person's age and dates, are not shown.
+  const template = !!useTemplateForm();
 
   // The SAME default the Personnel card applies, from the company's own country pack rather than a
   // hardcoded jurisdiction. Undefined when the pack has no opinion (non-Malaysian, or a value already
@@ -129,8 +132,8 @@ export function SocsoEisFields(
   const [formEisCat, setFormEisCat] = useState(current.eisCategory ?? 'auto');
   const [formPr, setFormPr] = useState(ticked(current.socsoEisPermanentResident));
   const [formPerkeso, setFormPerkeso] = useState(current.perkesoFirstRegisteredOn ?? '');
-  const socsoCat = props.mode === 'form' ? formSocsoCat : current.socsoCategory ?? 'auto';
-  const eisCat = props.mode === 'form' ? formEisCat : current.eisCategory ?? 'auto';
+  const socsoCat = props.mode === 'form' ? formSocsoCat : current.socsoCategory || (template ? '' : 'auto');
+  const eisCat = props.mode === 'form' ? formEisCat : current.eisCategory || (template ? '' : 'auto');
   const permanentResident = props.mode === 'form' ? formPr : ticked(current.socsoEisPermanentResident);
   const perkesoDate = props.mode === 'form' ? formPerkeso : current.perkesoFirstRegisteredOn ?? '';
 
@@ -191,7 +194,10 @@ export function SocsoEisFields(
         )}
       </PersonnelField>
 
-      {prApplicable ? (
+      {prApplicable && template && props.mode === 'controlled' ? (
+        <TemplateYesNoField fieldId={PERMANENT_RESIDENT} value={typeof current.socsoEisPermanentResident === 'string' ? current.socsoEisPermanentResident : undefined}
+          onChange={(v) => props.onChange({ socsoEisPermanentResident: v })} hint={t('socsoEisPermanentResidentHint')} />
+      ) : prApplicable ? (
         <div className="flex flex-col gap-1.5">
           <label className="flex items-center gap-2 text-sm">
             {props.mode === 'form' ? (
@@ -249,8 +255,9 @@ export function SocsoEisFields(
             title={t('socsoCategoryHint')}
             className={inputCls}
             aria-label={label('bank_statutory.socso_eis_and_others_statutory.socsocategory')}
-            aria-describedby={explain && socsoCat === 'auto' ? socsoLineId : undefined}
+            aria-describedby={explain && !template && socsoCat === 'auto' ? socsoLineId : undefined}
           >
+            {template && <option value="">{t('optionNotSet')}</option>}
             {personnelFormChoices('bank_statutory.socso_eis_and_others_statutory.socsocategory').map(({value:c,labelKey}) => (
               <option key={c} value={c}>
                 {t(labelKey.slice(14))}
@@ -260,7 +267,7 @@ export function SocsoEisFields(
         )}
       </PersonnelField>
 
-      {explain && socsoCat === 'auto' ? <p id={socsoLineId} className="text-xs text-muted-foreground" data-testid="socso-auto-line">{socsoLine}</p> : null}
+      {explain && !template && socsoCat === 'auto' ? <p id={socsoLineId} className="text-xs text-muted-foreground" data-testid="socso-auto-line">{socsoLine}</p> : null}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -281,8 +288,9 @@ export function SocsoEisFields(
             title={t('eisCategoryHint')}
             className={inputCls}
             aria-label={label('bank_statutory.socso_eis_and_others_statutory.eiscategory')}
-            aria-describedby={explain && eisCat === 'auto' ? eisLineId : undefined}
+            aria-describedby={explain && !template && eisCat === 'auto' ? eisLineId : undefined}
           >
+            {template && <option value="">{t('optionNotSet')}</option>}
             {personnelFormChoices('bank_statutory.socso_eis_and_others_statutory.eiscategory').map(({value:c,labelKey}) => (
               <option key={c} value={c}>
                 {t(labelKey.slice(14))}
@@ -291,7 +299,7 @@ export function SocsoEisFields(
           </select>
         )}
       </PersonnelField>
-      {explain && eisCat === 'auto' ? <p id={eisLineId} className="text-xs text-muted-foreground" data-testid="eis-auto-line">{eisLine}</p> : null}
+      {explain && !template && eisCat === 'auto' ? <p id={eisLineId} className="text-xs text-muted-foreground" data-testid="eis-auto-line">{eisLine}</p> : null}
       </div>
     </>
   );

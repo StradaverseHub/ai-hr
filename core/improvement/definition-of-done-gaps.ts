@@ -69,6 +69,10 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // own. It ships with its guide link (admin-leave-attendance); the groups themselves stay answered through the list page above
  // it (shared_leave_groups), and a semantic read of the form would be a new AI guidance purpose.
  'page:/admin/leave-config/shared-groups/new',
+ // 85115f2d (owner's standing "List like siblings", applied 23 Dec 2026): the page that creates a Hiring Default Template ships
+ // with its guide link (admin-people-org), like Hiring Defaults above it; a semantic read of a template would be a new AI
+ // guidance purpose, and a template may hold a salary, so it waits here with the other /new pages.
+ 'page:/admin/settings/hiring-defaults/templates/new',
  // 6bffcfc9 (owner exception, 1 Dec 2026, "List like siblings"): the Borang A and BBCD Detail Listings ship with their guide
  // links; their semantic reads would be a new AI guidance purpose, so they wait beside the Borang A and BBCD previews.
  'page:/payroll/borang-a/listing','page:/payroll/borang-bbcd/listing',
