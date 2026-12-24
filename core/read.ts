@@ -2353,7 +2353,6 @@ export function listEligibleLeaveTypesFor(ctx: SessionContext, employmentId: str
 }
 /** listEligibleLeaveTypesFor's catalogue select. */
 const ELIGIBLE_LEAVE_TYPE_FIELDS = {
-          id: leaveType.id,
           ...applyMenuTypeColumns,
           name: leaveType.name,
           i18n: leaveType.i18n,
