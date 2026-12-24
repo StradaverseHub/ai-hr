@@ -3965,8 +3965,8 @@ export default async function EmployeePage({
             })}
           </dl>
         </section>
-      ) : movementDetailData.historicalRecord ? null : (
-      <MovementComparisonTable rows={movementComparisonRows} hasBefore={!!movementDetailData.before}
+      ) : (
+      !movementDetailData.historicalRecord && <MovementComparisonTable rows={movementComparisonRows} hasBefore={!!movementDetailData.before}
         labels={{field:t('movement.detail.field'),before:t('movement.detail.beforeChanges'),after:t('movement.detail.afterChanges'),initialDetails:t('movement.detail.initialDetails')}}
         // Board ba3d0460 — a Group Join Date Correction shows the corrected values; the comparison folds under them.
         corrected={(movementTypeByCode.get(movementDetailData.row.kind)?.behaviourKind ?? movementDetailData.row.kind) === 'groupJoinDateCorrection' ? {

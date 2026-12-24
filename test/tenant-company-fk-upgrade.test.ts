@@ -4555,7 +4555,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    and exists(select from public.domain_event event where event.id=event_id
     and event.tenant_id=app.current_tenant_id() and event.subject_employment_id=employment_id
     and event.actor_id=app.current_user_id() and event.payload->>'hasPayEvidence'='true'
-    and event.event_type in ('employment.history.recorded','employment.history.edited'))`;
+    and (event.event_type in ('employment.history.recorded','employment.history.edited')
+     -- 10680 (board 8753bcbc): or a historical record of the Movement import, which is record-only and names its import.
+     or (event.event_type='employment.movement.recorded' and event.payload->>'recordOnly'='true'
+      and jsonb_typeof(event.payload->'historicalImport')='object')))`;
   const sixItemPolicies=await storage.client.begin(async tx=>{
    await tx.unsafe('create policy upgrade_expected_pay_insert on app.movement_history_pay_evidence for insert to ai_hr_app with check ('+payEvidenceInsert+')');
    await tx.unsafe('create policy upgrade_expected_pay_select on app.movement_history_pay_evidence for select to ai_hr_app using ('+payEvidenceScope+')');
