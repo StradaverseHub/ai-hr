@@ -159,7 +159,9 @@ describe('aa66fa72: one open draft for a configuration, company, month and cycle
     const x = (await getSubmission(clerk, answers[0].state!.id))!;
     expect(x.lines.map((l) => l.lineNo)).toEqual([1, 2, 3]);
     expect(x.lines.map((l) => l.amount).sort()).toEqual(['10.00', '20.00', '30.00']);
-    expect(x.history.map((h) => h.action)).toEqual(['created']);
+    // Made once, then filled three times.
+    expect(x.history.at(-1)!.action).toBe('created');
+    expect(x.history.map((h) => h.action).sort()).toEqual(['created', 'imported', 'saved', 'saved']);
   });
 
   it('continues the open one for the same choices, and starts another for any other choice', async () => {
@@ -356,6 +358,7 @@ describe('aa66fa72: view-only once HR has it', () => {
     const y = (await saved(first(lineOf(worker.id, comm, '8.00')))).state!;
     expect(y.id).not.toBe(x.id);
     await submit(y.id);
+    await decideSubmission(hr, { id: y.id, expectedVersion: await versionOf(y.id), decision: 'start' });
     await decideSubmission(hr, { id: y.id, expectedVersion: await versionOf(y.id), decision: 'reject', reason: 'Fictional reason' });
     expect(await acting(clerk, async () => submissionEditAction({ op: 'addLine', id: y.id, expectedVersion: await versionOf(y.id), line: lineOf(second.id, comm, '1.00') }))).toMatchObject({ ok: false, code: 'notEditable' });
   });

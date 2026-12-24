@@ -96,7 +96,7 @@ type Key='landing'|'enter'|'review'|'detail'|'settings'|'oldAddress'|'submission
  * starts it and saves the row in one transaction. What its choices open (entryLookup) is measured for the first time. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  landing:{transactions:3,statements:7},
- enter:{transactions:4,statements:9},
+ enter:{transactions:3,statements:7},
  review:{transactions:3,statements:7},
  detail:{transactions:2,statements:8},
  settings:{transactions:4,statements:9},
@@ -246,7 +246,8 @@ async function measure<T>(key:Key,label:string,persona:Persona,work:()=>Promise<
 }
 async function timed(label:string,statements:readonly Captured[]){
  const explained=await explainStatements(statements);
- const reads=explained.filter(e=>SUBMISSION_TABLE.test(e.sql));
+ // By the whole statement: what is explained keeps only its first 300 characters.
+ const reads=explained.filter(e=>SUBMISSION_TABLE.test(statements[e.ordinal-1].sql));
  expect(reads.length,`${label} reads a submission table`).toBeGreaterThan(0);
  for(const e of reads){
   console.log('POLICY_TIMING_10180 '+JSON.stringify({migration:'10180',label,sql:e.sql.slice(0,160),executionMs:e.executionMs,planningMs:e.planningMs,hotspots:e.hotspots.slice(0,4)}));
