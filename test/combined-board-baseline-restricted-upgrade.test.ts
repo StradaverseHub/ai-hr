@@ -367,6 +367,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14030,version:'7',when:1795495010630,tag:'10630_hiring_default_template',breakpoints:true},
  // 23 Dec 2026 (board 9f7e15ef stage 2, 10640, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months.
  {idx:14040,version:'7',when:1795495010640,tag:'10640_overtime_application',breakpoints:true},
+ // 24 Dec 2026 (who may delete a row, 10650) — one restrictive DELETE rule for the application role on each of 65 set-up, employee and payroll tables. No table, column, index, grant, function or data.
+ {idx:14050,version:'7',when:1795495010650,tag:'10650_delete_admin_rules',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

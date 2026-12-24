@@ -861,6 +861,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14030,when:1795495010630,tag:'10630_hiring_default_template'},
  // 23 Dec 2026 (board 9f7e15ef stage 2, 10640, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months.
  {idx:14040,when:1795495010640,tag:'10640_overtime_application'},
+ // 24 Dec 2026 (who may delete a row, 10650) — one restrictive DELETE rule for the application role on each of 65 set-up, employee and payroll tables. No table, column, index, grant, function or data.
+ {idx:14050,when:1795495010650,tag:'10650_delete_admin_rules'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1022,6 +1024,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10590_replacement_credit_fixed_expiry':'198b44a76476ce1983c38359669c5237e08ed8dbf2b6267229eaf94b01b32aa0',
  '10630_hiring_default_template':'d6481323d4b36f066a70960c27989eed2efe1e08f17f0700a47a31cb6dc84475',
  '10640_overtime_application':'35f57cd751b6b5bd5e20c4b35d6230d00a07bfe3ef60c8a8c003924d94820f78',
+ '10650_delete_admin_rules':'5637f324ac3bba35bb7edb1d4433f76cad0809d76c3b694c444b3ef560456759',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -9206,6 +9206,13 @@
       "when": 1795495010640,
       "tag": "10640_overtime_application",
       "breakpoints": true
+    },
+    {
+      "idx": 14050,
+      "version": "7",
+      "when": 1795495010650,
+      "tag": "10650_delete_admin_rules",
+      "breakpoints": true
     }
   ]
 }

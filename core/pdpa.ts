@@ -190,6 +190,9 @@ export async function erasePersonPiiTx(tx:Tx,ctx:SessionContext,p:ErasePersonPii
     // retained tax/EPF record).
     if (p.scope === 'identity' || p.scope === 'all') {
       await tx.delete(personPhoto).where(eq(personPhoto.personId, emp.personId));
+      // Row security refuses a DELETE by removing nothing (migration 10650); an erasure never reports what is still there.
+      const [photoLeft] = await tx.select({ id: personPhoto.id }).from(personPhoto).where(eq(personPhoto.personId, emp.personId)).limit(1);
+      if (photoLeft) throw new Error('The profile photo could not be erased: an administrator of the employee’s company must do it.');
       erased.push('profilePhoto');
     }
 
@@ -226,6 +229,8 @@ export async function erasePersonPiiTx(tx:Tx,ctx:SessionContext,p:ErasePersonPii
         .delete(personEmergencyContact)
         .where(eq(personEmergencyContact.personId, emp.personId))
         .returning({ id: personEmergencyContact.id });
+      const [contactLeft] = await tx.select({ id: personEmergencyContact.id }).from(personEmergencyContact).where(eq(personEmergencyContact.personId, emp.personId)).limit(1);
+      if (contactLeft) throw new Error('The emergency contacts could not be erased: an administrator of the employee’s company must do it.');
       if (removed.length > 0) erased.push('emergencyContacts');
       const [consent] = await tx.execute(sql`select app.notification_email_revoke_contact(${p.subjectEmploymentId}::uuid) as revoked`) as unknown as {revoked:number}[];
       if (consent?.revoked) erased.push('workflowEmailConsent');
