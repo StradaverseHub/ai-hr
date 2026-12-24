@@ -382,8 +382,8 @@ export function SubmissionWorkspace({ scope, target, employees: firstEmployees, 
           </div>
           <div className={`${tableWrapCls} h-52 overflow-y-auto`} data-entry-rows aria-busy={reading}>
             {/* Close columns of a fixed width: beside the employees all of them are in sight, and no row that is added widens one. */}
-            <table className="w-full min-w-[40rem] table-fixed text-sm [&_th]:px-2! [&_td]:px-2!" data-wrap-headings>
-              <colgroup><col /><col className="w-[5.75rem]" /><col className="w-[4.75rem]" /><col className="w-[4.25rem]" /><col className="w-[5.75rem]" /><col className="w-[6rem]" /><col className="w-[6.25rem]" /></colgroup>
+            <table className="w-full min-w-[42rem] table-fixed text-[0.8125rem] [&_th]:px-2! [&_td]:px-2!" data-wrap-headings>
+              <colgroup><col /><col className="w-[6.25rem]" /><col className="w-[4.75rem]" /><col className="w-[4.25rem]" /><col className="w-[5.75rem]" /><col className="w-[6rem]" /><col className="w-[7.25rem]" /></colgroup>
               <thead className={`${theadCls} sticky top-0 z-[1] bg-muted`}>
                 <tr>
                   <th className="px-2 py-2">{t('payItem')}</th><th className="px-2 py-2">{t('effectiveDate')}</th><th className="px-2 py-2">{t('inputType')}</th><th className="px-2 py-2 text-right">{t('quantity')}</th>
@@ -394,7 +394,7 @@ export function SubmissionWorkspace({ scope, target, employees: firstEmployees, 
                 {lines.map((l) => (
                   <tr key={l.id} data-entry-line={l.id} aria-current={form?.lineId === l.id ? 'true' : undefined} className={form?.lineId === l.id ? 'bg-accent/50' : undefined}>
                     <td className="break-words px-2 py-1.5">{l.payItemName}<span className="block text-xs text-muted-foreground">{l.payItemCode}</span></td>
-                    <td className="px-2 py-1.5 tabular-nums">{formatDmy(l.txnDate)}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{formatDmy(l.txnDate)}</td>
                     <td className="px-2 py-1.5">{l.unit ? t(`unit.${l.unit}` as never) : l.amount != null ? t('unit.amount') : '—'}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{l.quantity ?? '—'}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{l.amount == null ? t('pricedByPayItemShort') : money(l.amount)}</td>
