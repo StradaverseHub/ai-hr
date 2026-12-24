@@ -54,7 +54,7 @@ const TABLES=Object.values(RULES).flat().sort();
 const WAITING=['leave_adjustment_batch','pcb_payment'];
 
 let b:Base,otherCompanyId:string,subject:{employmentId:string;personId:string},manager:{employmentId:string;personId:string};
-let batchId:string,periodId:string,employeeUserId:string;
+let batchId:string,periodId:string,assignmentId:string,employeeUserId:string;
 const ctx={} as Record<Who,SessionContext>,identity={} as Record<Who,Captured>;
 const ROLLBACK=new Error('rolled back on purpose');
 type Sql=typeof owner.client;
@@ -87,6 +87,8 @@ beforeAll(async()=>{
  periodId=period.id;
  const [batch]=await owner.db.insert(schema.payrollBatch).values({tenantId:b.tenantId,companyId:b.companyId,payPeriodId:periodId,payPeriod:'2026-01',batchDate:'2026-01-28',status:'processed',employeeCount:1} as never).returning({id:schema.payrollBatch.id});
  batchId=batch.id;
+ const [placed]=await owner.db.select({id:schema.assignment.id}).from(schema.assignment).where(eq(schema.assignment.employmentId,subject.employmentId));
+ assignmentId=placed.id;
  ctx.employee=await login(b.tenantId,subject.personId,'employee',null);employeeUserId=ctx.employee.userId!;
  ctx.manager=await login(b.tenantId,manager.personId,'manager',null);
  ctx.partner=await login(b.tenantId,null,'payroll_partner',b.companyId);
@@ -129,7 +131,7 @@ async function gaps(q:Sql):Promise<string[]>{
 describe('§1 the catalogue',()=>{
  it('one restrictive DELETE rule per table, for the application role only',async()=>{
   const installed=await owner.client<{t:string;permissive:string;cmd:string;roles:string;chk:string|null}[]>`
-   select tablename::text as t,permissive,cmd,roles::text as roles,with_check as chk from pg_policies where schemaname='public' and policyname=tablename||'_delete_admin' order by 1`;
+   select tablename::text as t,permissive,cmd,roles::text as roles,with_check as chk from pg_policies where schemaname='public' and policyname=tablename||'_delete_admin' and permissive='RESTRICTIVE' order by 1`;
   expect(TABLES).toHaveLength(65);
   expect(new Set(TABLES).size).toBe(65);
   expect([...installed].map(r=>r.t).sort()).toEqual(TABLES);
@@ -172,8 +174,8 @@ async function plant(tx:Sql,table:string,set:Record<string,string|null>):Promise
   if(value===undefined)continue;
   names.push(`"${c.name}"`);params.push(value);values.push(`$${params.length}::text::${c.type}`);
  }
- const [row]=await tx.unsafe(`insert into public.${table}(${names.join(',')}) values(${values.join(',')}) returning ctid::text as at,to_jsonb(${table}.*)->>'id' as id`,params as never[]) as unknown as {id:string|null}[];
- return row.id?`id='${row.id}'`:`tenant_id='${b.tenantId}'`;
+ const [row]=await tx.unsafe(`insert into public.${table}(${names.join(',')}) values(${values.join(',')}) returning ctid::text as at,to_jsonb(${table}.*)->>'id' as id`,params as never[]) as unknown as {at:string;id:string|null}[];
+ return row.id?`id='${row.id}'`:`ctid='${row.at}'`;
 }
 /** What a session gets for one statement: the number of rows, or the refusal. Nothing it does stays. */
 async function attempt(tx:Sql,who:Who,statement:string):Promise<string>{
@@ -187,7 +189,7 @@ async function attempt(tx:Sql,who:Who,statement:string):Promise<string>{
  return answer;
 }
 const existing=():Record<string,string>=>({person:`id='${subject.personId}'`,employment:`id='${subject.employmentId}'`,app_user:`id='${employeeUserId}'`,
- payroll_batch:`id='${batchId}'`,pay_period:`id='${periodId}'`});
+ payroll_batch:`id='${batchId}'`,assignment:`id='${assignmentId}'`,pay_period:`id='${periodId}'`});
 async function inScratch<T>(table:string,set:Record<string,string|null>,work:(tx:Sql,where:string)=>Promise<T>):Promise<T>{
  let out:T|undefined;
  await owner.client.begin(async raw=>{
@@ -289,7 +291,7 @@ describe('§4 the services',()=>{
  },60_000);
 
  it('an administrator of one company still deletes an unused leave type that another company has an approval rule for',async()=>{
-  const [type]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`FICT_${randomUUID().slice(0,6)}`,name:'Fictional Unused Leave',paid:true}).returning({id:schema.leaveType.id});
+  const [type]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`FICT_${randomUUID().slice(0,6).toUpperCase()}`,name:'Fictional Unused Leave',paid:true}).returning({id:schema.leaveType.id});
   await owner.db.insert(schema.leaveApprovalPolicy).values([b.companyId,otherCompanyId].map(companyId=>({tenantId:b.tenantId,companyId,leaveTypeId:type.id})));
   await deleteLeaveType(ctx.ownCompany,{id:type.id});
   expect(await owner.db.$count(schema.leaveType,eq(schema.leaveType.id,type.id))).toBe(0);

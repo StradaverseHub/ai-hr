@@ -40,8 +40,7 @@ beforeAll(async()=>{
  await owner.client.begin(async raw=>{
   const tx=raw as unknown as Sql;
   await tx.unsafe('set local session_replication_role=replica');
-  await tx`insert into assignment(tenant_id,employment_id,company_id,valid_from) select e.tenant_id,e.id,e.company_id,date '2024-01-01' from employment e
-   where e.tenant_id=${b.tenantId}::uuid and not exists(select 1 from assignment a where a.employment_id=e.id)`;
+  await rows(tx,'assignment',`select e.tenant_id,e.id as employment_id from employment e where e.tenant_id='${b.tenantId}' and not exists(select 1 from assignment a where a.employment_id=e.id)`);
   const [run]=await tx<{id:string}[]>`select gen_random_uuid()::text as id`;
   await rows(tx,'leave_generation_run_item',`select e.tenant_id,e.id as employment_id,'${run.id}'::uuid as run_id,'${b.annualLeaveTypeId}'::uuid as leave_type_id from employment e cross join generate_series(1,2) g where e.tenant_id='${b.tenantId}'`);
   await rows(tx,'payslip',`select e.tenant_id,e.id as employment_id,p.id as batch_id from employment e cross join lateral (select id from payroll_batch order by id limit 10) p where e.tenant_id='${b.tenantId}'`);
