@@ -1,3 +1,11 @@
+# 10610 and 10620 released for renumbering, 24 December 2026
+
+10630_hiring_default_template ships in batch 33 WITHOUT 10610 (board cc6006e7 stage 2, PR 691) and 10620 (board 9f7e15ef stage 2,
+PR 694): the owner took PRs 691, 694, 696 and 697 out of the batch ("Take them out"), because a production package is captured from
+the build running on staging and 10610 waits for an employment-law review before production. Once 10630 is applied, a lower number
+would be silently skipped, so 10610 and 10620 are withdrawn: both changes MUST take new numbers above 10630 before they ship. Never
+install a migration numbered 10600, 10610 or 10620 after 10630. This record carries no deployment authority.
+
 # Hiring Default Templates (board 85115f2d), 23 December 2026
 
 Reserve `10630_hiring_default_template`, journal index `14030`, timestamp `1795495010630`, SQL SHA-256
