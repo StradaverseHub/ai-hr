@@ -833,6 +833,8 @@ async function applyCorrectionTx(tx:Tx,ctx:SessionContext,record:MovementImportR
   throw new Error(other?.employmentId&&await movementCorrectionBaseTx(tx,ctx,other.employmentId,movementId)?'movement_id_other_employee':'movement_id_unknown');
  }
  if(base.kind==='hired')throw new Error('movement_hire_not_supported');
+ // Board 8753bcbc — a historical record is deleted in Employment History or by reverting its import, never by a row.
+ if('historicalImport'in base)throw new Error('movement_historical_not_supported');
  if(base.reversed)throw new Error('movement_already_rolled_back');
  if(base.status==='superseded')throw new Error('movement_superseded');
  const before={...await movementCurrentStateTx(tx,employmentId),...await lifecycleTx(tx,employmentId)};

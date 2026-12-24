@@ -1,6 +1,8 @@
 import { assertDirectSuperiorCandidateTx, writeDirectSuperiorTx, DirectSuperiorAlreadySavedError, DirectSuperiorUnchangedError } from './org';
 import { alignedInformationDateSql, withAlignedInformationDate } from './information-correction-date';
-import {readMovementHistoryPayTx} from './movement-history-pay';
+import {readHistoricalPayTx,readMovementHistoryPayTx,storeHistoricalPayTx} from './movement-history-pay';
+import {historicalEndDate,historicalGivenOf,historicalImportOf,type HistoricalGiven,type HistoricalImportMark,type HistoricalPay,type HistoricalPayColumn} from '../lib/movement-historical-record';
+import type {MovementWideColumn} from '../lib/movement-import-wide';
 import {movementGradeEvidence} from '../lib/movement-grade-evidence';
 import {recordBenefitPeriodSnapshotTx,replaceBenefitPeriodSnapshotsTx} from './benefit-period-snapshot';
 import {movementPayrollWindows} from '../lib/movement-payroll-windows';
@@ -364,6 +366,9 @@ export type MovementHistoryRow = {
   /** Board ba3d0460 — saved as a record only: HR recorded the event on purpose although no employment detail
    *  differed, so it wrote no assignment, pay, payment-method, reporting-line or date change. */
   recordOnly?: boolean;
+  /** Board 8753bcbc — a historical record: kept by a "Historical records only" import, it changed nothing and says
+   *  nothing about the employee's details on its date, so the placement and pay columns of its row stay empty. */
+  historicalImport?: HistoricalImportMark;
   superiorChange?: SuperiorChange;
   /** Board 8f959c7a — applied Direct Superior rows only: From and inclusive To (null = current). */
   superiorPeriod?: DirectSuperiorPeriod;
@@ -461,7 +466,7 @@ export type MovementFlatChange = { field: MovementFlatField | MovementEndDateFie
 /** The identity half of a history row (no correction affordances — the detail view never offers them). */
 export type MovementRowSummary = Pick<
   MovementHistoryRow,
-  'id' | 'kind' | 'effectiveDate' | 'entryDate' | 'status' | 'endDate' | 'remarks' | 'reversed' | 'rehiredPeriod' | 'recordOnly'
+  'id' | 'kind' | 'effectiveDate' | 'entryDate' | 'status' | 'endDate' | 'remarks' | 'reversed' | 'rehiredPeriod' | 'recordOnly' | 'historicalImport'
 >;
 
 export type MovementIntentField = 'tenderResignationDate' | 'resignationEffectiveDate' | 'company' | 'businessUnit' | 'department' | 'position' | 'location' |
@@ -470,7 +475,17 @@ export type MovementIntentField = 'tenderResignationDate' | 'resignationEffectiv
 /** Saved targets only: not an applied snapshot or an invented historical before-state. */
 export type MovementPendingIntent = { values: { field: MovementIntentField; value: string | null }[] };
 
+/** Board 8753bcbc — what a historical record kept from its file row, exactly as written. The system uses none of it.
+ *  `pay` null with `payHidden`: pay cells were kept, but the reader has no payroll access to the company. */
+export type MovementHistoricalRecord = HistoricalImportMark & {
+  given: { column: MovementWideColumn; value: string }[];
+  pay: { column: HistoricalPayColumn; value: string }[] | null;
+  payHidden: boolean;
+};
+
 export type MovementDetail = {
+  /** Board 8753bcbc — only on a historical record: the file's details take the place of a Before and After. */
+  historicalRecord?: MovementHistoricalRecord;
   /** Retained organisation facts at an actual exit, never a current assignment. */
   exitInformation?: { effectiveDate: string };
   payrollAdjustmentReview?:{periods:string[]};
@@ -641,6 +656,8 @@ type ProjectedRow = Pick<MovementHistoryRow, 'id' | 'kind' | 'effectiveDate' | '
   history?: boolean;
   /** Board ba3d0460 — a record-only event (payload.recordOnly): it changed nothing. */
   recordOnly?: boolean;
+  /** Board 8753bcbc — a historical record (payload.historicalImport): never evidence of the employee's details. */
+  historicalImport?: HistoricalImportMark;
 };
 
 /** A movement kind the tag may legitimately name (guards a tampered/unknown tag from becoming a label). */
@@ -1084,19 +1101,22 @@ async function projectRows(tx: Tx, tenantId: string, employmentId: string, today
           remarks: mv.remarks ?? null,
         });
         break;
-      case 'employment.movement.recorded':
+      case 'employment.movement.recorded': {
+        const historical = historicalImportOf(p);
         // Record-only movements (Secondment / Acting Position today). Unknown future kinds pass through
         // and render via the UI's humanized fallback label — the set is extensible without data repair.
         rows.push({
           ...base,
           kind: String(p.type ?? 'secondment'),
           effectiveDate: p.effectiveDate ?? occDate,
-          endDate: p.endDate ?? null,
+          endDate: historical ? historicalEndDate(p) : p.endDate ?? null,
           remarks: p.remarks ?? null,
-          fields:Array.isArray(p.fields)?p.fields:[],
+          fields:Array.isArray(p.fields)&&!historical?p.fields:[],
           ...(p.recordOnly===true?{recordOnly:true}:{}),
+          ...(historical?{historicalImport:historical}:{}),
         });
         break;
+      }
       case 'employment.movement.scheduled':
         // 941c9dac — a future-dated movement. This event IS the history row from the moment it is keyed;
         // it changed no state. When the sweep later applies it, every leg it writes is tagged `secondary`
@@ -1233,7 +1253,8 @@ async function projectRows(tx: Tx, tenantId: string, employmentId: string, today
 /** Latest applied row from the same projection as Personnel Movement history. */
 export async function latestAppliedMovementForCorrectionDateTx(tx: Tx, tenantId: string, employmentId: string) {
   const { rows, statusOf } = await projectRows(tx, tenantId, employmentId);
-  const row = rows.filter(candidate => candidate.sequence >= 0 && statusOf(candidate) === 'applied').at(-1);
+  // Board 8753bcbc — a historical record changed nothing, so it never dates a correction.
+  const row = rows.filter(candidate => candidate.sequence >= 0 && !candidate.historicalImport && statusOf(candidate) === 'applied').at(-1);
   return row ? { id: row.id, effectiveDate: row.effectiveDate } : null;
 }
 
@@ -1257,7 +1278,9 @@ export async function movementReportFactsTx(tx: Tx, tenantId: string, employment
     aggregateId: domainEvent.aggregateId, payload: domainEvent.payload, occurredAt: domainEvent.occurredAt,
     sequence: domainEvent.sequence, actorId: domainEvent.actorId, employmentId: domainEvent.subjectEmploymentId})
     .from(domainEvent).where(and(eq(domainEvent.tenantId, tenantId),
-      inArray(domainEvent.subjectEmploymentId, ids), inArray(domainEvent.eventType, MOVEMENT_EVENT_TYPES)))
+      inArray(domainEvent.subjectEmploymentId, ids), inArray(domainEvent.eventType, MOVEMENT_EVENT_TYPES),
+      // Board 8753bcbc — historical records are not facts for a report, a benefit date or a pay formula.
+      sql`(${domainEvent.payload}->'historicalImport') is null`))
     .orderBy(asc(domainEvent.sequence)).limit(20001);
   if (events.length > 20000) throw new Error('Movement report history exceeds 20000 events. Narrow the scope.');
   const compRows = await tx.select({id: compensation.id, employmentId: compensation.employmentId,
@@ -1532,6 +1555,9 @@ type Correctability = { canReverse: boolean; canEdit: boolean; stateChanging: bo
  *  in-place rule: an edit replays through the SAME writers, and those act on the OPEN dated row, so a
  *  state-changing movement can only be corrected while it is still the most recent one. */
 function correctabilityOf(row: ProjectedRow, group: RawEvent[], isLatest: boolean, behaviour:string|null): Correctability {
+  // Board 8753bcbc — a historical record of any type (a Termination or an Entity Transfer included) wrote nothing but
+  // itself, so it is always deleted on its own and never edited: a wrong one is deleted and imported again.
+  if (row.historicalImport) return { canReverse: !row.reversed, canEdit: false, stateChanging: false };
   const stateChanging = group.some((e) => eventChangesMovementState(e));
   if (!group.length || !behaviour) return { canReverse: false, canEdit: false, stateChanging };
   if (row.history) return { canReverse: !row.reversed, canEdit: !row.reversed && behaviour === 'entityTransfer', stateChanging };
@@ -1800,7 +1826,7 @@ export async function recordedMovementChangesTx(tx:Tx,tenantId:string,employment
   const {events,rows,statusOf,resolvedTypes}=await projectRows(tx,tenantId,employmentId);
   const out:RecordedMovementChange[]=[];
   for(const r of rows){
-    if(r.reversed||statusOf(r)!=='applied')continue;
+    if(r.reversed||r.historicalImport||statusOf(r)!=='applied')continue;
     const before:Record<string,string|null|undefined>={},after:Record<string,string|null|undefined>={},fields=new Set<string>();
     const set=(f:string,b:unknown,a:unknown,known=true)=>{fields.add(f);if(known)before[f]=(b??null) as string|null;after[f]=(a??null) as string|null;};
     for(const e of [...groupEventsOf(events,r)].sort((x,y)=>x.sequence-y.sequence)){
@@ -1850,6 +1876,8 @@ export async function movementAutomationFactsTx(tx:Tx,input:{tenantId:string;com
  const eventById=new Map(events.map(event=>[event.id,event])),applications=new Map<string,RawEvent>();
  for(const event of events){if(event.eventType!=='employment.movement.applied'||!event.payload||typeof event.payload!=='object'||Array.isArray(event.payload))continue;const scheduledId=Reflect.get(event.payload,'scheduledId');if(typeof scheduledId==='string')applications.set(scheduledId,event);}
  return rows.flatMap(row=>{
+  // Board 8753bcbc — no letter is prepared for a historical record: the promotion or confirmation happened elsewhere.
+  if(row.historicalImport)return [];
   const kind=resolvedTypes.get(row.kind)?.behaviourKind,recorded=eventById.get(row.id);
   if((kind!=='confirmation'&&kind!=='promotion')||!recorded||recorded.eventType==='employment-review.decided')return [];
   const source=row.scheduled?applications.get(row.id):recorded;
@@ -1858,7 +1886,9 @@ export async function movementAutomationFactsTx(tx:Tx,input:{tenantId:string;com
 }
 
 /** Read-side correction overlay only. Existing effective-dated payroll/report reconstruction is untouched. */
-async function personnelCorrectionViewTx(tx:Tx,tenantId:string,employmentId:string,events:RawEvent[],rows:ProjectedRow[]){
+async function personnelCorrectionViewTx(tx:Tx,tenantId:string,employmentId:string,events:RawEvent[],allRows:ProjectedRow[]){
+ // Board 8753bcbc — a correction of the employee's information never decorates a historical record.
+ const rows=allRows.filter(row=>!row.historicalImport);
  const correctionIds=events.filter(event=>event.eventType==='employment.information.corrected').map(event=>event.id);
  const dates=correctionIds.length
   ? await tx.select({id:domainEvent.id,date:alignedInformationDateSql()}).from(domainEvent)
@@ -1963,6 +1993,20 @@ export async function movementHistoryTx(tx: Tx, ctx: SessionContext, employmentI
   return (await projectMovementHistoryTx(tx,ctx,employmentId)).movements;
 }
 
+/** Board 8753bcbc — one historical record as Employment History lists it: its type, dates and remarks. Every column that
+ *  would state the employee's placement or pay on that date is empty, because the record says nothing about them. */
+function historicalHistoryRow(r: ProjectedRow, historicalImport: HistoricalImportMark): MovementHistoryRow {
+  const { canEdit, canReverse } = correctabilityOf(r, [], false, null);
+  return {
+    id: r.id, recordedAt: r.occurredAt?.toISOString() ?? null, sortSequence: r.sequence, informationCorrections: [], kind: r.kind,
+    effectiveDate: r.effectiveDate, entryDate: r.occurredAt ? dateOf(r.occurredAt) : null, status: r.reversed ? 'reversed' : 'applied',
+    endDate: r.endDate, remarks: r.remarks, reversed: r.reversed, correctionKind: r.kind, canEdit, canReverse, orderConflict: false,
+    payrollLocked: false, payrollClosedPeriods: [], payrollWarning: false,
+    company: null, division: null, department: null, jobTitle: null, basic: null, section: null, currency: null, basicAmount: null,
+    hireCorrection: null, recordedExit: null, recordedResignation: null, recordOnly: true, historicalImport,
+  };
+}
+
 async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:string,includeResignation=false,includeRecordChanges=false){
     const projection = await projectRows(tx, ctx.tenantId, employmentId);
     const { emp, events, rows, statusOf, resolvedTypes, catalogue } = projection;
@@ -2013,6 +2057,7 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
     const rehiredPeriod = startedByRehire(rows);
     const replaced = movementReplacementsOf(events);
     const movements: MovementHistoryRow[] = rows.map((r) => {
+      if (r.historicalImport) return historicalHistoryRow(r, r.historicalImport);
       const primaryEvent = eventsById.get(r.id);
       const g = r.groupId ? eventsByGroup.get(r.groupId) ?? [] : primaryEvent ? [primaryEvent] : [];
       const spanEnd = g.length ? Math.max(...g.map((e) => e.sequence)) : -1;
@@ -2462,10 +2507,28 @@ export function ownMovementDetail(ctx:SessionContext,employmentId:string,movemen
   });
 }
 
+/** Board 8753bcbc — the View of a historical record: who recorded it and the details of its file row. There is no Before
+ *  and After. Pay cells come from the protected pay store, whose row security answers for the reader. */
+async function historicalDetailTx(tx: Tx, employmentId: string, row: ProjectedRow, mark: HistoricalImportMark, event: RawEvent | undefined): Promise<MovementDetail> {
+  const [actor] = event?.actorId ? await tx.select({ name: person.fullName }).from(appUser)
+    .innerJoin(person, eq(person.id, appUser.personId)).where(eq(appUser.id, event.actorId)).limit(1) : [];
+  const keepsPay = (event?.payload as { hasPayEvidence?: unknown } | null | undefined)?.hasPayEvidence === true;
+  const pay = keepsPay ? await readHistoricalPayTx(tx, employmentId, row.id) : null;
+  return {
+    row: { id: row.id, kind: row.kind, effectiveDate: row.effectiveDate, entryDate: row.occurredAt ? dateOf(row.occurredAt) : null,
+      status: row.reversed ? 'reversed' : 'applied', endDate: row.endDate, remarks: row.remarks, reversed: row.reversed, recordOnly: true, historicalImport: mark },
+    historicalRecord: { ...mark, given: historicalGivenOf(event?.payload), pay, payHidden: keepsPay && !pay },
+    actorName: actor?.name ?? null, occurredAt: row.occurredAt, before: null,
+    after: { company: null, businessUnit: null, department: null, position: null, grade: null, employmentType: null, manager: null, salary: null },
+    informationCorrections: [], recordedResignation: null, pendingIntent: null, flatChanges: [], hireCorrection: null,
+  };
+}
+
 async function projectMovementDetailTx(tx:Tx,ctx:SessionContext,employmentId:string,movementId:string):Promise<MovementDetail|null>{
     const { emp, events, rows, statusOf, resolvedTypes } = await projectRows(tx, ctx.tenantId, employmentId);
     const row = rows.find((r) => r.id === movementId);
     if (!row) return null;
+    if (row.historicalImport) return historicalDetailTx(tx, employmentId, row, row.historicalImport, events.find((e) => e.id === row.id));
     const gradeEvents = events.filter((e) => e.eventType === 'employment.grade.changed'||isGradeInformationCorrection(e)).map(e=>e.eventType==='employment.information.corrected'?{...e,payload:{before:(e.payload as {before: {gradeId:string|null}}).before.gradeId,after:(e.payload as {after: {gradeId:string|null}}).after.gradeId}}:e);
     // b7b22514 — the company moves this employment recorded (and any that were rolled back), for the
     // as-of replay in snapshotAt.
@@ -3695,6 +3758,49 @@ async function recordOnlyMovementTx(tx: Tx, ctx: SessionContext, p: CreateMoveme
     },
   });
   return { employmentId: p.employmentId, groupId, recordOnly: true as const, changes: [] as MovementChange[] };
+}
+
+/** Board 8753bcbc — "the same event": the same type on the same Effective Date. */
+export const movementRecordKey = (type: string, effectiveDate: string) => `${effectiveDate}|${type}`;
+/** Board 8753bcbc — every live event of one employee as movementRecordKey values, under both the name it is shown with
+ *  and the type it was recorded as (a Termination for resignation shows as Resignation). One projection answers for all
+ *  the rows of a "Historical records only" import, which skips a row that is already on record. */
+export async function movementRecordKeysTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<Set<string>> {
+  const { rows, events } = await projectRows(tx, ctx.tenantId, employmentId);
+  return new Set(rows.filter(row => !row.reversed).flatMap(row =>
+    [row.kind, recordedMovementKind(row, groupEventsOf(events, row))].map(kind => movementRecordKey(kind, row.effectiveDate))));
+}
+
+/**
+ * Board 8753bcbc — keep one HISTORICAL RECORD: a single `employment.movement.recorded` event, recorded as a record only
+ * and marked with the import and file row it came from. No owner writer runs, for any event type: employment,
+ * assignment, pay, reporting line, probation, leave, payroll and letters are untouched, and no later event is replayed.
+ *
+ * `given` is the row's other details exactly as written. They are kept apart from fields, changes, before, after and
+ * input, which describe what an event changed, so no replay or report can read them as facts. Pay cells go to the
+ * protected pay store; the event says only that they exist.
+ *
+ * The import (core/movement-import-historical.ts) has resolved the type, checked the date and the employee, and holds
+ * the employee's lock.
+ */
+export async function recordHistoricalMovementTx(tx: Tx, ctx: SessionContext, p: {
+  employmentId: string; companyId: string; type: string; effectiveDate: string; given: HistoricalGiven; pay: HistoricalPay; mark: HistoricalImportMark;
+}): Promise<string> {
+  assertMovementAdmin(ctx, 'record a movement');
+  if (!isCalendarDate(p.effectiveDate) || p.effectiveDate > todayInKualaLumpur()) throw new Error('A historical record needs a past date.');
+  const { remarks, ...given } = p.given;
+  const keepsPay = Object.keys(p.pay).length > 0;
+  const id = await appendEvent(tx, {
+    tenantId: ctx.tenantId, aggregateType: 'employment', aggregateId: p.employmentId,
+    eventType: 'employment.movement.recorded', actor: actorOf(ctx), subjectEmploymentId: p.employmentId,
+    payload: {
+      type: p.type, effectiveDate: p.effectiveDate, endDate: null, remarks: remarks ?? null, recordOnly: true,
+      historicalImport: { attemptId: p.mark.attemptId, row: p.mark.row }, fields: [], changes: [], given,
+      ...(keepsPay ? { hasPayEvidence: true } : {}),
+    },
+  }, { returnId: true });
+  if (keepsPay) await storeHistoricalPayTx(tx, p.employmentId, id, p.companyId, p.pay);
+  return id;
 }
 
 // Resignation information is a lifecycle effect, not a termination or final-pay command.
@@ -5722,6 +5828,8 @@ export async function movementReplacementPlanTx(tx: Tx, ctx: SessionContext, emp
   for (const row of rows) {
     if (row.kind === 'hired' || row.reversed) continue;
     const status = statusOf(row);
+    // Board 8753bcbc — a historical record of any type is one deletable row, whatever its type would mean otherwise.
+    if (row.historicalImport) { movements.push({ id: row.id, kind: row.kind, effectiveDate: row.effectiveDate, sequence: row.sequence, pending: false }); continue; }
     if (status === 'superseded') continue;
     const group = groupEventsOf(events, row), behaviour = resolvedTypes.get(recordedMovementKind(row, group))?.behaviourKind ?? null;
     // Board 0eb763ed (owner decision in the approved plan) — a Direct Superior change made on its own (the Employment
@@ -5798,6 +5906,9 @@ export async function movementCorrectionBaseTx(tx: Tx, ctx: SessionContext, empl
   const status = statusOf(row);
   const plain: CreateMovementInput = { employmentId, kind: recordedKind, effectiveDate: row.effectiveDate, endDate: row.endDate, remarks: row.remarks };
   let input: CreateMovementInput | null = null;
+  // Board 8753bcbc — a historical record is deleted and imported again, never corrected: no values to start from.
+  if (row.historicalImport) return { id: row.id, kind: recordedKind, displayKind: row.kind, behaviour, effectiveDate: row.effectiveDate, status,
+    reversed: !!row.reversed, scheduled: false, input, recorded: plain, history: null, historicalImport: true as const };
   if (row.history) {
     const revision=await latestHistoryMovementRevisionTx(tx,employmentId,row.id);
     const p=(revision?.payload??{}) as {before?:Record<string,string|null>;after?:Record<string,string|null>;dates?:HistoryDateFacts;hasPayEvidence?:boolean};
@@ -5985,7 +6096,8 @@ async function reverseMovementTx(
   for (const e of [...group].sort((a, b) => b.sequence - a.sequence)) {
     await reverseLegTx(tx, ctx, employmentId, e, tag, hireCorrections, reason, correctedHireBefore,projectionEvents);
   }
-  if (row.kind !== 'historicalHire') {
+  // Board 8753bcbc — deleting a historical record is its reversal event and nothing else.
+  if (row.kind !== 'historicalHire' && !row.historicalImport) {
     const organisation=await employmentOrganisationTagsTx(tx,ctx,{employmentId,asOf:row.effectiveDate});
     await recordEmploymentOrganisationTagsTx(tx,ctx,{employmentId,companyId:organisation.companyId,asOf:row.effectiveDate,trigger:'movement'});
   }
@@ -6107,6 +6219,7 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
       const row = rows.find((r) => r.id === p.movementId);
       if (!row) throw new Error('Movement event not found.');
       if (row.reversed) throw new Error('This movement event has already been rolled back.');
+      if (row.historicalImport) throw new MovementNotCorrectableError('A historical record cannot be edited. Delete it and import the row again.');
       if (!resolvedTypes.get(recordedMovementKind(row,groupEventsOf(events,row)))) throw new MovementNotCorrectableError('This event type cannot be edited from Employment History — use the screen that records it.');
       const status = statusOf(row);
       // 1d58019a Step 2 — what the RECORDED movement does, from the catalogue. `row.kind` is its code, which
