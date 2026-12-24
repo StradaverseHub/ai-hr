@@ -8,7 +8,6 @@ import {
   addSubmissionLine,
   addSubmissionReviewer,
   closeRemainingLines,
-  createSubmission,
   decideSubmission,
   deleteSubmissionConfig,
   importSubmissionLines,
@@ -23,6 +22,8 @@ import {
   startSubmissionCheck,
   startSubmissionTransfer,
   submissionEligibility,
+  submissionEntry,
+  submissionEntryRows,
   submissionPeriodChoices,
   submitSubmission,
   updateSubmissionLine,
@@ -30,30 +31,36 @@ import {
   type BlockedRow,
   type ConfigPerson,
   type EligibleEmployee,
+  type EntryHeader,
+  type EntryState,
   type ImportRowError,
   type LineDraft,
-  type SubmissionPeriodChoices,
-  type SubmitterEmployee,
+  type ListedEmployee,
+  type SubmissionEntry,
 } from '@/packs/payroll/service';
-import type { ActionNavigation } from '@/lib/action-navigation';
-import type { AfterCutoff, LineProblem } from '@/lib/payroll-txn-submission-model';
+import { safeFileName, type AfterCutoff, type LineProblem, type SubmissionPeriodChoices } from '@/lib/payroll-txn-submission-model';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 
 /**
- * Board 6e7d2d2f — the server actions of Payroll > My Payroll Transaction Submission, Payroll > Transaction Submission (HR
+ * Boards 6e7d2d2f and aa66fa72 — the server actions of Payroll > Management Transaction Submission, Payroll > Transaction Submission (HR
  * review) and Payroll > Settings > Transaction Submission Settings. Every write and lookup goes through its ONE owner
  * (core/payroll-txn-submission.ts and core/payroll-txn-submission-config.ts, through the payroll pack), which re-checks
  * the caller's own access itself: the one configuration of a submission for its submitter, payroll administration of the
  * company for a reviewer, and of every company in a configuration. Row security and the status guard (10690) refuse again.
  * The Payroll module must be on. VALUE-RETURNING (ADR 0181 decision 4): no revalidatePath, refresh or redirect; the
- * islands redraw the page below the frame themselves. A refusal answers with a stable code the screen translates.
+ * islands redraw the page below the frame themselves, or show what came back. A refusal answers with a stable code the screen
+ * translates. Nothing a submitter calls here writes an Individual Transaction: only the transfer HR starts does.
  */
 export type SubmissionActionResult =
-  | { ok: true; version?: number; navigate?: string; added?: number; errors?: ImportRowError[]; jobId?: string; duplicates?: number; late?: boolean }
+  | { ok: true; version?: number; navigate?: string; added?: number; errors?: ImportRowError[]; jobId?: string; duplicates?: number; late?: boolean;
+      /** After a change of rows: the submission as the entry page shows it, and whether the change started it. */
+      state?: EntryState | null; started?: boolean;
+      /** The file that was attached, by the name it is kept under. */
+      attachment?: { id: string; fileName: string } }
   | { ok: false; code: string; problems?: LineProblem[]; columns?: string[]; rows?: BlockedRow[]; cutoffOn?: string };
 
-/** A submitter's own page, and the settings page (payroll administrators). */
-const MINE = '/payroll/my-transaction-submission';
+/** A submitter's own list, and the settings page (payroll administrators). */
+const MINE = '/payroll/my-transaction-submission?tab=submissions';
 const SETTINGS = '/payroll/setup/transaction-submission';
 
 async function payrollSession() {
@@ -68,30 +75,21 @@ function refused(e: unknown): SubmissionActionResult {
   return { ok: false, code: 'unexpected' };
 }
 
-/** Create submission (a form): one of the caller's configurations, a company of it, a payroll month and a payroll cycle. Opens it. */
-export async function createSubmissionAction(formData: FormData): Promise<ActionNavigation> {
-  const s = await payrollSession();
-  if (!s) return { navigate: `${MINE}?error=module` };
-  try {
-    const { id } = await createSubmission(s, { configId: formData.get('configId'), companyId: formData.get('companyId'), payPeriod: formData.get('payPeriod'),
-      payrollCycleId: formData.get('payrollCycleId'), description: formData.get('description'), today: todayInKualaLumpur() });
-    return { navigate: `${MINE}/${id}` };
-  } catch (e) {
-    const r = refused(e);
-    return { navigate: `${MINE}?create=1&error=${r.ok ? 'unexpected' : r.code}` };
-  }
-}
-
-/** The pickers: the submitter's employee search in one configuration, the payroll cycles of a company and month with whether
- *  each still takes transactions, and on the settings page the search for people to name and who matches the chosen fields. */
-export async function submissionLookupAction(input: { kind: 'employees'; configId: string; companyId: string; payPeriod: string; term: string }
+/** What the screens look up. For a submitter: what Enter Transactions opens with for the choices at the top of the page, a page or a
+ *  search of the configuration's employees, one employee's rows in their own submission, and the payroll cycles of a company and
+ *  month. On the settings page: people to name, and who matches the chosen fields. */
+export async function submissionLookupAction(input: { kind: 'entry'; configId: string; companyId: string; payPeriod: string; cycle: string }
+  | { kind: 'employees'; configId: string; companyId: string; payPeriod: string; term?: string; after?: string | null; submissionId?: string | null } | { kind: 'rows'; id: string; employmentId: string }
   | { kind: 'periods'; companyId: string; payPeriod: string } | { kind: 'people'; term: string } | { kind: 'eligible'; companyIds: string[]; criteria: unknown }):
-  Promise<{ ok: true; employees?: SubmitterEmployee[]; periods?: SubmissionPeriodChoices | null; people?: ConfigPerson[]; eligible?: { count: number; employees: EligibleEmployee[] } }
+  Promise<{ ok: true; entry?: SubmissionEntry; employees?: ListedEmployee[]; state?: EntryState; periods?: SubmissionPeriodChoices | null; people?: ConfigPerson[];
+      eligible?: { count: number; employees: EligibleEmployee[] } }
     | { ok: false; code: string }> {
   const s = await payrollSession();
   if (!s) return { ok: false, code: 'module' };
   try {
+    if (input.kind === 'entry') { const entry = await submissionEntry(s, input); return entry ? { ok: true, entry } : { ok: false, code: 'forbidden' }; }
     if (input.kind === 'employees') return { ok: true, employees: await searchSubmitterEmployees(s, input) };
+    if (input.kind === 'rows') { const state = await submissionEntryRows(s, input); return state ? { ok: true, state } : { ok: false, code: 'notFound' }; }
     if (input.kind === 'periods') return { ok: true, periods: await submissionPeriodChoices(s, input) };
     if (input.kind === 'people') return { ok: true, people: await searchSubmissionPeople(s, String(input.term ?? '')) };
     if (input.kind === 'eligible' && Array.isArray(input.companyIds)) return { ok: true, eligible: await submissionEligibility(s, { companyIds: input.companyIds, criteria: input.criteria, today: todayInKualaLumpur() }) };
@@ -103,12 +101,15 @@ export async function submissionLookupAction(input: { kind: 'employees'; configI
 }
 
 /** The submitter's edits to a draft or returned submission (its rows, configuration, month, cycle and description), and Submit /
- *  Withdraw. */
+ *  Withdraw. A new row and a file go into the submission named, or with `header` into the open draft for what was chosen: the
+ *  first one starts it. */
 export async function submissionEditAction(input:
   | { op: 'addLine'; id: string; expectedVersion: number; line: LineDraft }
+  | { op: 'addLine'; header: EntryHeader; line: LineDraft }
   | { op: 'updateLine'; id: string; expectedVersion: number; lineId: string; line: LineDraft }
-  | { op: 'removeLines'; id: string; expectedVersion: number; lineIds: string[] }
-  | { op: 'import'; id: string; expectedVersion: number; csvText: string }
+  | { op: 'removeLines'; id: string; expectedVersion: number; lineIds: string[]; employmentId?: string }
+  | { op: 'import'; id: string; expectedVersion: number; csvText: string; employmentId?: string }
+  | { op: 'import'; header: EntryHeader; csvText: string; employmentId?: string }
   | { op: 'header'; id: string; expectedVersion: number; configId?: string; payPeriod: string; payrollCycleId: string | null; description: string }
   | { op: 'submit' | 'withdraw'; id: string; expectedVersion: number }
   | { op: 'removeAttachment'; id: string; attachmentId: string }): Promise<SubmissionActionResult> {
@@ -116,10 +117,10 @@ export async function submissionEditAction(input:
   if (!s) return { ok: false, code: 'module' };
   try {
     switch (input.op) {
-      case 'addLine': return { ok: true, ...(await addSubmissionLine(s, input)) };
+      case 'addLine': return { ok: true, ...(await addSubmissionLine(s, 'header' in input ? { header: input.header, line: input.line, today: todayInKualaLumpur() } : input)) };
       case 'updateLine': return { ok: true, ...(await updateSubmissionLine(s, input)) };
       case 'removeLines': return { ok: true, ...(await removeSubmissionLines(s, input)) };
-      case 'import': return { ok: true, ...(await importSubmissionLines(s, input)) };
+      case 'import': return { ok: true, ...(await importSubmissionLines(s, 'header' in input ? { header: input.header, csvText: input.csvText, employmentId: input.employmentId, today: todayInKualaLumpur() } : input)) };
       case 'header': return { ok: true, ...(await saveSubmissionHeader(s, input)) };
       case 'submit': { const r = await submitSubmission(s, { ...input, today: todayInKualaLumpur() }); return { ok: true, version: r.version, late: r.late }; }
       case 'withdraw': await withdrawSubmission(s, input); return { ok: true, navigate: MINE };
@@ -138,8 +139,8 @@ export async function submissionAttachmentAction(formData: FormData): Promise<Su
   const file = formData.get('file');
   if (!(file instanceof File)) return { ok: false, code: 'attachment' };
   try {
-    await addSubmissionAttachment(s, { id: formData.get('id'), fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
-    return { ok: true };
+    const { id } = await addSubmissionAttachment(s, { id: formData.get('id'), fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+    return { ok: true, attachment: { id, fileName: safeFileName(file.name) } };
   } catch (e) {
     return refused(e);
   }

@@ -115,6 +115,7 @@ _Avoid_: Delete attendance, cancel approved leave, erase history
 **Transaction Submission**:
 A set of payroll transactions that a person outside HR sends for one company, one payroll month and one payroll cycle.
 It is not payroll: its rows reach Individual Transaction only when a payroll administrator confirms and transfers it.
+Its Master Employee enters it on the page Management Transaction Submission.
 _Avoid_: Payroll batch, import, claim, payment submission (the bank and statutory files)
 
 **Check before transfer**:

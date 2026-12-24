@@ -71,5 +71,5 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'A Transaction Submission screen function (boards 6e7d2d2f and aa66fa72): who may key payroll transactions, and what they key, is that person\'s own work on the screen, and the approved plan adds no tool for it.',names:[
   'closeRemainingLines','deleteSubmissionConfig','eligibilityCriteria','finishSubmissionCheck','reviewFilters','saveSubmissionConfig',
   'saveSubmissionHeader','searchSubmissionPeople','setSubmissionConfigActive','startSubmissionCheck','submissionCompanySettings','submissionConfig',
-  'submissionConfigChoices','submissionConfigs','submissionEligibility','submissionPeriodChoices','submissionsOfTxns','updateSubmissionLine','writeTransferOutcomeTx']},
+  'submissionConfigChoices','submissionConfigs','submissionEligibility','submissionEntry','submissionEntryRows','submissionPeriodChoices','submissionsOfTxns','updateSubmissionLine','writeTransferOutcomeTx']},
 ]);

@@ -21,14 +21,21 @@ If the app says your login is not linked to an employee, ask HR to check the exa
 | Complete reviews and goals | [My performance](/me/performance) |
 | Check onboarding tasks or request equipment | [Lifecycle](/lifecycle) |
 | Read messages and set delivery preferences | [Notifications](/me/notifications) |
-| Send payroll transactions to HR, if you were given access | [My Payroll Transaction Submission](/payroll/my-transaction-submission) |
+| Send payroll transactions to HR, if you were given access | [Management Transaction Submission](/payroll/my-transaction-submission) |
 | Read your company's approved policies | [AI Centre › Policies](/policies) |
 
 Payslips and annual tax statements are available through your personal workspace when the relevant records and permissions are available. The directory and organization chart do not grant access to other people's private payroll data.
 
 ## Send payroll transactions to HR
 
-If a payroll administrator gave you access, **Payroll > My Payroll Transaction Submission** is in your menu. Choose the configuration if you have more than one, then the company, payroll month and payroll cycle, and add rows or import them from Excel. You can use only the employees and Pay Items of that configuration, and you cannot add a row for yourself. While the submission is a draft or was returned to you, you can change its rows, configuration, month and cycle. The page shows until when you can submit; after that day a new submission may no longer be accepted. Select **Submit to HR** to send it. HR reviews it and you are told if it is returned, rejected or transferred.
+If a payroll administrator gave you access, **Payroll > Management Transaction Submission** is in your menu.
+
+1. On **Enter Transactions**, choose the configuration, company, payroll month and payroll cycle. A choice with only one answer is already made. The page shows until when you can submit; after that day a new submission may no longer be accepted.
+2. Choose an employee on the left, or search by name or Employee ID. You see only the employees of the configuration, and you cannot enter a transaction for yourself.
+3. Select **Add new transaction**, fill in the Pay Item, effective date and amount or quantity, and save. The first saved row starts a draft, and later rows for the same choices are added to it. You can also select **Import from Excel** with the template, or **Attach a file**.
+4. Select **Submit to HR** to send everything in the submission together. After that, the next saved row starts a new submission.
+
+**My Submissions** lists what you entered, with its status. Select **Continue** for a draft, or **Correct** for one HR returned: you can then change its rows, configuration, month and cycle. Once a submission is with HR you can only view it, and you are told if it is returned, rejected or transferred. You never see salaries, or what HR entered.
 
 ## Personal preferences
 

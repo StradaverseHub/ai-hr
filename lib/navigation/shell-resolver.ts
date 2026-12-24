@@ -74,7 +74,7 @@ export type ShellNavigationFacts = {
   supportDeskAccess?: boolean;
   /** 6e7d2d2f: Payroll › Transaction Submission (HR review) is offered to payroll administrators (app/layout.tsx). */
   payrollSubmissionAccess?: boolean;
-  /** 6e7d2d2f: Payroll › My Payroll Transaction Submission is offered to a login that may submit or has
+  /** 6e7d2d2f: Payroll › Management Transaction Submission is offered to a login that may submit or has
    * submissions of its own (app/layout.tsx, core/shell-navigation-access.ts). */
   myPayrollSubmissionAccess?: boolean;
   probationAccess?: {page:boolean;configure:boolean;intake?:boolean;access?:boolean};

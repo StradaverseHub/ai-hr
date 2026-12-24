@@ -8,6 +8,7 @@
  * (source 'submission', one row per line).
  */
 import { TXN_UNITS, isTxnUnit, type TxnUnit } from './payroll-transaction-units';
+import type { PayrollPeriodState } from './payroll-collecting-run';
 
 export const SUBMISSION_STATUSES = [
   'draft', 'submitted', 'in_review', 'returned', 'resubmitted', 'confirmed', 'transfer_failed', 'partly_transferred', 'transferred', 'rejected', 'withdrawn',
@@ -103,6 +104,9 @@ export const SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES = 9_000_000;
 /** Rows added per step of the background import (one transaction each). */
 export const SUBMISSION_IMPORT_JOB_CHUNK = 500;
 export const SUBMISSION_LINES_PAGE = 500;
+/** Employees of a configuration listed at a time on the entry page (plan aa66fa72), and rows of one employee shown there. */
+export const SUBMISSION_EMPLOYEES_PAGE = 50;
+export const SUBMISSION_ENTRY_ROWS = 200;
 /** Owner, 19 Dec 2026 (Q7): submissions, rows, versions and attachments are kept seven years (nightly removal). */
 export const SUBMISSION_RETENTION_YEARS = 7;
 export const SUBMISSION_DESCRIPTION_MAX = 500;
@@ -110,6 +114,30 @@ export const SUBMISSION_REMARKS_MAX = 500;
 export const SUBMISSION_REASON_MAX = 1000;
 /** What a submitter chooses for the regular payroll when the company has cycles but none for it. Stored as no cycle. */
 export const REGULAR_PAYROLL = 'regular';
+/** The payroll cycles of a company and month as its submitters choose from them, each with whether it still takes transactions. */
+export type SubmissionPeriodChoices = { cycles: { id: string; name: string; state: PayrollPeriodState }[];
+  /** The regular payroll, and whether it is a choice: the company has no active cycle for it. */
+  regular: PayrollPeriodState; offersRegular: boolean };
+/** What can be chosen: the company's cycles, led by its regular payroll when it has cycles but none for that. Empty without any
+ *  cycle: then there is only the regular payroll. */
+export const cycleOptions = (choices: SubmissionPeriodChoices | null, regular = ''): SubmissionPeriodChoices['cycles'] => (!choices?.cycles.length ? []
+  : [...(choices.offersRegular ? [{ id: REGULAR_PAYROLL, name: regular, state: choices.regular }] : []), ...choices.cycles]);
+/** The state of the cycle a form shows. */
+export const cycleState = (choices: SubmissionPeriodChoices | null, cycleId: string): PayrollPeriodState | undefined =>
+  (choices && !choices.cycles.length ? choices.regular : cycleOptions(choices).find((c) => c.id === cycleId)?.state);
+/** The cycle a form shows: the one picked while it can be chosen, else the only one there is, else none. */
+export const cycleShown = (choices: SubmissionPeriodChoices | null, picked: string): string => {
+  const options = cycleOptions(choices);
+  return options.some((c) => c.id === picked) ? picked : options.length === 1 ? options[0].id : '';
+};
+/** …as it is stored: the regular payroll where there are no cycles; null while one must still be chosen. */
+export const cycleChosen = (choices: SubmissionPeriodChoices, picked: string): string | null =>
+  (choices.cycles.length ? cycleShown(choices, picked) || null : REGULAR_PAYROLL);
+/** The badge of a status. Its submitter sees what needs them (returned) and what is finished (transferred) in a colour. */
+export const submissionTone = (status: SubmissionStatus, own: boolean): 'danger' | 'warning' | 'success' | undefined =>
+  (status === 'transfer_failed' ? 'danger' : !own ? undefined : status === 'returned' ? 'warning' : status === 'transferred' ? 'success' : undefined);
+/** How amounts of a company are headed: its own currency, ringgit by its usual sign. */
+export const currencyMark = (code: string): string => (code === 'MYR' ? 'RM' : code);
 export const SUBMISSION_AMOUNT_MAX = 9_999_999_999.99;
 export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
 export const ATTACHMENT_MAX_FILES = 10;

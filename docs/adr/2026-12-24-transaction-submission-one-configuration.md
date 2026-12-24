@@ -1,8 +1,9 @@
 # Payroll Transaction Submission: one configuration says who submits, for whom, which Pay Items and until when
 
-Date: 24 December 2026. Status: stage 1 built on branch `claude/transaction-submission-aa66fa72` for review (board aa66fa72,
-approved). Migration: `10690_payroll_txn_submission_one_config` (journal index 14090). Not installed. This record grants no
-deployment authority. The new menu name, the submitter's workspace and its employee list are stage 2.
+Date: 24 December 2026. Status: stage 1 built on branch `claude/transaction-submission-aa66fa72` and stage 2 on
+`claude/management-transaction-submission-aa66fa72`, for review (board aa66fa72, approved). Migration:
+`10690_payroll_txn_submission_one_config` (journal index 14090), stage 1; stage 2 has none. Not installed. This record grants
+no deployment authority.
 
 ## Context
 
@@ -32,6 +33,20 @@ companies of one and the Pay Items of the other together. A Master Person could 
 7. **The watch-only Master Person ends.** They are told nothing more and gain no right to submit. The stored rows and the
    names on sent submissions stay as history; the edit form names them until it is saved.
 8. **HR's review, check, transfer and closed payroll are unchanged.**
+
+Stage 2, the submitter's page (Management Transaction Submission, still at `/payroll/my-transaction-submission`):
+
+9. **It looks like Individual Transaction and shares none of its code that writes.** The entry workspace has its own service
+   calls; `test/payroll-txn-submission-entry-aa66fa72.test.ts` walks its imports and proves that no entry action adds, changes
+   or removes a row of Individual Transaction.
+10. **The first saved row starts the draft.** A row is saved for the choices at the top of the page (configuration, company,
+    month, cycle), into the caller's newest open draft for them, and only without one a draft is started. A lock per person and
+    choice makes two quick saves meet in one draft. A row that is refused starts nothing. Once a draft was sent, the next saved
+    row starts another submission. A submission that HR returned is corrected on its own page.
+11. **The employee list is a page of 50 of `app.payroll_txn_config_employees`,** in Employee ID order, or a search. It has no
+    total beyond the first page: counting everybody would evaluate the eligibility of a whole company on each opening.
+12. **What was saved comes back with the save** (rows of that employee, totals, version), so the page is not read again after
+    each row.
 
 ## Migration
 

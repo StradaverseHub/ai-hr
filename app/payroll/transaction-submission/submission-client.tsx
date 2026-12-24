@@ -5,29 +5,20 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { inAppHref, redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
-import { ATTACHMENT_ACCEPT, PAY_PERIOD_RE, REGULAR_PAYROLL, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES, isLateSubmission, submissionCutoffDate, type AfterCutoff,
-  type PayItemEntry } from '@/lib/payroll-txn-submission-model';
-import { ActionNavigateForm } from '@/components/action-navigate-form';
+import { periodAcceptsTransactions } from '@/lib/payroll-collecting-run';
+import { PAY_PERIOD_RE, REGULAR_PAYROLL, cycleOptions, cycleShown, cycleState, isLateSubmission, submissionCutoffDate, type AfterCutoff,
+  type SubmissionPeriodChoices } from '@/lib/payroll-txn-submission-model';
 import { inputCls } from '@/components/ui';
 import { Button } from '@/components/ui/button';
-import { createSubmissionAction, submissionAttachmentAction, submissionEditAction, submissionLookupAction, submissionReviewAction,
-  type SubmissionActionResult } from './actions';
+import { submissionEditAction, submissionLookupAction, submissionReviewAction, type SubmissionActionResult } from './actions';
 
 /**
- * Boards 6e7d2d2f and aa66fa72 — the islands of Payroll > My Payroll Transaction Submission (create, edit, submit) and Payroll >
- * Transaction Submission (review). They hold no figures of their own: every row is validated and stored by the server
+ * Boards 6e7d2d2f and aa66fa72 — the islands of one submission: its submitter's details, rows and withdrawal, and HR's review
+ * and transfer. Entering rows is the workspace's (my-transaction-submission/submission-workspace.tsx), which shares the
+ * refusals and the cut-off line with them. They hold no figures of their own: every row is validated and stored by the server
  * (core/payroll-txn-submission.ts), and after each change the page below the app frame is drawn again
  * (redrawPageKeepingFrame) so the table shows what the server saved.
  */
-type PayItem = { id: string; code: string; name: string; entry: PayItemEntry };
-type Employee = { employmentId: string; employeeCode: string | null; name: string; employedInPeriod: boolean };
-type PeriodState = 'open' | 'processed' | 'processing' | 'closed';
-export type PeriodChoices = { cycles: { id: string; name: string; state: PeriodState }[]; regular: PeriodState; offersRegular: boolean };
-/** A saved row as its editor opens it. */
-export type EditedLine = { id: string; lineNo: number; employmentId: string; employeeCode: string | null; employeeName: string; componentId: string; txnDate: string;
-  unit: string | null; quantity: string | null; amount: string | null; remarks: string | null };
-const accepts = (state: PeriodState | undefined) => state === 'open' || state === 'processed';
-
 /** One of the caller's configurations, as far as its submitter knows it. */
 export type ConfigChoice = { id: string; name: string; cutoffDay: number | null; afterCutoff: AfterCutoff };
 
@@ -49,11 +40,10 @@ export function useRefusal() {
 }
 
 /** Until when a configuration takes a new submission for a payroll month: a line of its own under the fields, which keeps its
- *  place when there is nothing to say. */
-function SubmitBy({ config, payPeriod, today }: { config: ConfigChoice | undefined; payPeriod: string; today: string }) {
+ *  place (`className`) when there is nothing to say. */
+export function SubmitBy({ config, payPeriod, today, className: place = 'min-h-8 text-xs sm:col-span-2 sm:min-h-4 lg:col-span-5' }: { config: ConfigChoice | undefined; payPeriod: string; today: string; className?: string }) {
   const t = useTranslations('payroll.transactionSubmission');
   const cutoffOn = submissionCutoffDate(payPeriod, config?.cutoffDay ?? null);
-  const place = 'min-h-8 text-xs sm:col-span-2 sm:min-h-4 lg:col-span-5';
   if (!config || !cutoffOn) return <p className={place} />;
   const date = formatDmy(cutoffOn);
   if (!isLateSubmission(today, cutoffOn)) return <p className={`${place} text-muted-foreground`} data-submit-by={cutoffOn}>{t('submitBy', { date })}</p>;
@@ -62,12 +52,12 @@ function SubmitBy({ config, payPeriod, today }: { config: ConfigChoice | undefin
     : <p className={`${place} text-muted-foreground`} data-submit-by={cutoffOn}>{t('submitByLate', { date })}</p>;
 }
 /** A first submission for that month would be refused today. */
-const takesNoMore = (config: ConfigChoice | undefined, payPeriod: string, today: string): boolean =>
+export const takesNoMore = (config: ConfigChoice | undefined, payPeriod: string, today: string): boolean =>
   config?.afterCutoff === 'refuse' && isLateSubmission(today, submissionCutoffDate(payPeriod, config.cutoffDay));
 
 /** The payroll cycles of a company and month, asked again when either changes. */
-function usePeriodChoices(companyId: string, payPeriod: string, initial: PeriodChoices | null) {
-  const [choices, setChoices] = useState<PeriodChoices | null>(initial);
+function usePeriodChoices(companyId: string, payPeriod: string, initial: SubmissionPeriodChoices | null) {
+  const [choices, setChoices] = useState<SubmissionPeriodChoices | null>(initial);
   const [loading, start] = useTransition();
   const shown = useRef(initial ? `${companyId}|${payPeriod}` : '');
   useEffect(() => {
@@ -84,10 +74,10 @@ function usePeriodChoices(companyId: string, payPeriod: string, initial: PeriodC
 }
 
 /** Payroll cycle, with whether that payroll still takes transactions said below it. */
-function CycleField({ choices, loading, value, onChange }: { choices: PeriodChoices | null; loading: boolean; value: string; onChange: (id: string) => void }) {
+function CycleField({ choices, loading, value, onChange }: { choices: SubmissionPeriodChoices | null; loading: boolean; value: string; onChange: (id: string) => void }) {
   const t = useTranslations('payroll.transactionSubmission');
   const options = cycleOptions(choices, t('regularPayroll'));
-  const state = stateOf(choices, value);
+  const state = cycleState(choices, value);
   return (
     <div className="space-y-1 text-sm">
       <label className="block space-y-1">
@@ -97,88 +87,24 @@ function CycleField({ choices, loading, value, onChange }: { choices: PeriodChoi
           : (
             <select name="payrollCycleId" className={inputCls} value={options.some((c) => c.id === value) ? value : ''} required disabled={loading || !choices} onChange={(e) => onChange(e.target.value)}>
               <option value="">{t('choose')}</option>
-              {options.map((c) => <option key={c.id} value={c.id}>{accepts(c.state) ? c.name : `${c.name} (${t(`period.${c.state}` as never)})`}</option>)}
+              {options.map((c) => <option key={c.id} value={c.id}>{periodAcceptsTransactions(c.state) ? c.name : `${c.name} (${t(`period.${c.state}` as never)})`}</option>)}
             </select>
           )}
       </label>
-      {state && (accepts(state)
+      {state && (periodAcceptsTransactions(state)
         ? <p className="text-xs text-muted-foreground" data-period-state={state}>{t('periodAccepts')}</p>
         : <p role="alert" className="text-xs text-destructive" data-period-state={state}>{t('error.periodClosed')}</p>)}
     </div>
   );
 }
-/** What can be chosen: the company's cycles, led by its regular payroll when it has cycles but none for that. */
-const cycleOptions = (choices: PeriodChoices | null, regular = ''): PeriodChoices['cycles'] => (!choices?.cycles.length ? []
-  : [...(choices.offersRegular ? [{ id: REGULAR_PAYROLL, name: regular, state: choices.regular }] : []), ...choices.cycles]);
-const stateOf = (choices: PeriodChoices | null, cycleId: string): PeriodState | undefined =>
-  (choices && !choices.cycles.length ? choices.regular : cycleOptions(choices).find((c) => c.id === cycleId)?.state);
-/** The cycle a form shows: the one picked while it can be chosen, else the only one there is. */
-const cycleShown = (choices: PeriodChoices | null, picked: string): string => {
-  const options = cycleOptions(choices);
-  return options.some((c) => c.id === picked) ? picked : options.length === 1 ? options[0].id : '';
-};
-const canUse = (choices: PeriodChoices | null, cycleId: string) => accepts(stateOf(choices, cycleId));
-
-/** Create submission: one configuration (chosen when the caller has several), a company of it, payroll month and payroll cycle,
- *  and what it is for. Opens the new draft. */
-export function NewSubmissionForm({ configs, companies: named, companyId: firstCompany, payPeriod: firstPeriod, today, choices: firstChoices }: {
-  configs: (ConfigChoice & { companyIds: string[] })[]; companies: { id: string; name: string }[];
-  /** The company `choices` was read for: the first one of the first configuration. */
-  companyId: string; payPeriod: string; today: string; choices: PeriodChoices | null;
-}) {
-  const t = useTranslations('payroll.transactionSubmission');
-  const [configId, setConfigId] = useState(configs[0]?.id ?? '');
-  const config = configs.find((c) => c.id === configId);
-  const companiesOf = (c: { companyIds: string[] } | undefined) => named.filter((x) => c?.companyIds.includes(x.id));
-  const companies = companiesOf(config);
-  const [pickedCompany, setCompanyId] = useState(firstCompany);
-  const companyId = companies.some((c) => c.id === pickedCompany) ? pickedCompany : companies[0]?.id ?? '';
-  const [payPeriod, setPayPeriod] = useState(firstPeriod);
-  const [picked, setPicked] = useState('');
-  const { choices, loading } = usePeriodChoices(companyId, payPeriod, firstChoices);
-  const cycleId = cycleShown(choices, picked);
-  return (
-    <ActionNavigateForm action={createSubmissionAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5" data-new-submission>
-      <div className="space-y-1 text-sm">
-        <label className="block space-y-1">
-          <span>{t('configuration')}</span>
-          {configs.length > 1
-            ? (
-              <select name="configId" className={inputCls} required value={configId} onChange={(e) => setConfigId(e.target.value)}>
-                {configs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            )
-            : <input className={inputCls} value={config?.name ?? ''} readOnly disabled />}
-        </label>
-        {configs.length === 1 && <input type="hidden" name="configId" value={configId} />}
-      </div>
-      <label className="space-y-1 text-sm">
-        <span>{t('company')}</span>
-        <select name="companyId" className={inputCls} required value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-          {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
-      <label className="space-y-1 text-sm">
-        <span>{t('payMonth')}</span>
-        <input type="month" name="payPeriod" className={inputCls} required value={payPeriod} onChange={(e) => setPayPeriod(e.target.value)} />
-      </label>
-      <CycleField choices={choices} loading={loading} value={cycleId} onChange={setPicked} />
-      <label className="space-y-1 text-sm">
-        <span>{t('descriptionLabel')}</span>
-        <input name="description" className={inputCls} maxLength={500} />
-      </label>
-      <SubmitBy config={config} payPeriod={payPeriod} today={today} />
-      <div className="sm:col-span-2 lg:col-span-5"><Button type="submit" disabled={loading || !canUse(choices, cycleId) || takesNoMore(config, payPeriod, today)}>{t('createDraft')}</Button></div>
-    </ActionNavigateForm>
-  );
-}
+const canUse = (choices: SubmissionPeriodChoices | null, cycleId: string) => { const state = cycleState(choices, cycleId); return state !== undefined && periodAcceptsTransactions(state); };
 
 /** The draft's configuration, payroll month, cycle and description. Its rows stay as they are and are checked again when it is
  *  sent. Without a configuration (it was started before submissions had one, or that one no longer gives access) one is chosen here. */
 export function HeaderEditor({ id, version, company, companyId, configs, configId: savedConfig, payPeriod: savedPeriod, cycleId: savedCycle, description: savedDescription, choices: firstChoices,
   importing, today }: {
   id: string; version: number; company: string; companyId: string; configs: ConfigChoice[]; configId: string | null; payPeriod: string; cycleId: string | null; description: string | null;
-  choices: PeriodChoices | null; importing: boolean;
+  choices: SubmissionPeriodChoices | null; importing: boolean;
   /** The HR date while it was never sent, so its cut-off day applies; null for one HR returned. */
   today: string | null;
 }) {
@@ -221,206 +147,24 @@ export function HeaderEditor({ id, version, company, companyId, configs, configI
   );
 }
 
-/** One row: the employee, the Pay Item and what it takes. Adds a row, or saves the one being edited. */
-function RowForm({ id, version, configId, companyId, payPeriod, payItems, line, doneHref, onMessage }: {
-  id: string; version: number; configId: string; companyId: string; payPeriod: string; payItems: PayItem[]; line: EditedLine | null; doneHref: string; onMessage: (m: string | null) => void;
-}) {
-  const t = useTranslations('payroll.transactionSubmission');
-  const router = useRouter();
-  const refusal = useRefusal();
-  const [pending, start] = useTransition();
-  const [term, setTerm] = useState('');
-  const saved: Employee | null = line ? { employmentId: line.employmentId, employeeCode: line.employeeCode, name: line.employeeName, employedInPeriod: true } : null;
-  const [found, setFound] = useState<Employee[]>(saved ? [saved] : []);
-  const [employee, setEmployee] = useState<Employee | null>(saved);
-  const [componentId, setComponentId] = useState(line ? (payItems.some((p) => p.id === line.componentId) ? line.componentId : '') : payItems[0]?.id ?? '');
-  const [txnDate, setTxnDate] = useState(line?.txnDate ?? `${payPeriod}-01`);
-  const [quantity, setQuantity] = useState(line?.quantity ?? '');
-  const [amount, setAmount] = useState(line?.amount ?? '');
-  const [remarks, setRemarks] = useState(line?.remarks ?? '');
-  const item = payItems.find((p) => p.id === componentId);
-  const search = () => start(async () => {
-    if (term.trim().length < 2) return;
-    const r = await submissionLookupAction({ kind: 'employees', configId, companyId, payPeriod, term });
-    setFound(r.ok ? r.employees ?? [] : []);
-    if (!r.ok) onMessage(t(`error.${r.code}` as never));
-    else if (!r.employees?.length) onMessage(t('noEmployeeFound'));
-  });
-  const save = () => start(async () => {
-    if (!employee) { onMessage(t('problem.employee')); return; }
-    if (!item) { onMessage(t('problem.payItem')); return; }
-    const values = { employmentId: employee.employmentId, componentId, txnDate,
-      unit: item.entry.mode === 'quantity' ? item.entry.unit : item.entry.mode === 'amount' && quantity ? line?.unit ?? 'qty' : null,
-      quantity: item.entry.mode === 'none' ? null : quantity || null, amount: item.entry.mode === 'amount' ? amount || null : null, remarks: remarks || null };
-    const r = line ? await submissionEditAction({ op: 'updateLine', id, expectedVersion: version, lineId: line.id, line: values })
-      : await submissionEditAction({ op: 'addLine', id, expectedVersion: version, line: values });
-    const refused = refusal(r);
-    const dup = r.ok && r.duplicates ? ` ${t('duplicatesFound', { count: r.duplicates })}` : '';
-    onMessage(refused ?? `${t(line ? 'rowSaved' : 'lineAdded')}${dup}`);
-    if (refused) return;
-    if (line) { router.replace(doneHref, { scroll: false }); return; }
-    setQuantity(''); setAmount(''); setRemarks('');
-    redrawPageKeepingFrame(router);
-  });
-  return (
-    <fieldset id="row-editor" className="grid grid-cols-1 scroll-mt-24 gap-3 rounded-md border border-border p-3 md:grid-cols-3" disabled={pending} data-row-editor={line ? 'edit' : 'add'}>
-      <legend className="px-1 text-sm font-medium">{line ? t('editRowTitle', { row: line.lineNo }) : t('addLine')}</legend>
-      <label className="space-y-1 text-sm md:col-span-3">
-        <span>{t('employee')}</span>
-        <span className="flex gap-2">
-          <input className={inputCls} value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t('employeeSearch')} maxLength={100}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }} />
-          <Button type="button" variant="outline" onClick={search}>{t('search')}</Button>
-        </span>
-        <span className="block text-xs text-muted-foreground">{t('employeeHelp')}</span>
-        {found.length > 0 && (
-          <select className={inputCls} aria-label={t('employee')} value={employee?.employmentId ?? ''} onChange={(e) => setEmployee(found.find((f) => f.employmentId === e.target.value) ?? null)}>
-            <option value="">{t('choose')}</option>
-            {found.map((f) => <option key={f.employmentId} value={f.employmentId} disabled={!f.employedInPeriod}>
-              {f.employeeCode ?? '—'} · {f.name}{f.employedInPeriod ? '' : ` (${t('problem.employeeNotEmployed')})`}</option>)}
-          </select>
-        )}
-      </label>
-      <label className="space-y-1 text-sm">
-        <span>{t('payItem')}</span>
-        <select className={inputCls} value={componentId} onChange={(e) => setComponentId(e.target.value)}>
-          {!item && <option value="">{t('choose')}</option>}
-          {payItems.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-        </select>
-      </label>
-      <label className="space-y-1 text-sm">
-        <span>{t('effectiveDate')}</span>
-        <input type="date" className={inputCls} value={txnDate} onChange={(e) => setTxnDate(e.target.value)} />
-      </label>
-      {item && item.entry.mode !== 'none' && (
-        <label className="space-y-1 text-sm">
-          <span>{item.entry.mode === 'quantity' ? t(`unit.${item.entry.unit}` as never) : t('quantityOptional')}</span>
-          <input inputMode="decimal" className={inputCls} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-        </label>
-      )}
-      {item?.entry.mode === 'amount' && (
-        <label className="space-y-1 text-sm">
-          <span>{t('amount')}</span>
-          <input inputMode="decimal" className={inputCls} value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </label>
-      )}
-      {item && item.entry.mode !== 'amount' && <p className="text-xs text-muted-foreground md:col-span-3">{t('pricedByPayItem')}</p>}
-      <label className="space-y-1 text-sm md:col-span-2">
-        <span>{t('remarks')}</span>
-        <input className={inputCls} value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={500} />
-      </label>
-      <div className="flex items-end gap-2">
-        <Button type="button" onClick={save}>{t(line ? 'saveRow' : 'add')}</Button>
-        {line && <Button type="button" variant="outline" onClick={() => router.replace(doneHref, { scroll: false })}>{t('cancel')}</Button>}
-      </div>
-    </fieldset>
-  );
-}
-
-/** The submitter's editor of a draft or returned submission: add or change a row, import the template, attach files, Submit. */
-export function SubmissionEditor({ id, version, configId, companyId, payPeriod, payItems, hasRows, canRemoveAttachments, attachments, editing = null, viewHref, canSubmit = true, importing = false, importErrors: jobErrors = [] }: {
-  id: string; version: number; configId: string; companyId: string; payPeriod: string; payItems: PayItem[]; hasRows: boolean;
-  canRemoveAttachments: boolean; attachments: { id: string; fileName: string }[];
-  /** The row being changed (?edit=), and the page's address without it. */
-  editing?: EditedLine | null; viewHref: string;
-  /** False when it cannot be sent as it stands (the payroll or its configuration takes no more, or it holds a Pay Item or an
-   *  employee the configuration does not). */
-  canSubmit?: boolean;
-  /** A background import of a large file is running (the page follows it); its refused rows once it finished. */
-  importing?: boolean; importErrors?: { rowNumber: number; employeeCode: string; payItem: string; problems: string[] }[];
-}) {
+/** Remove the ticked rows of the table of all rows, whichever employees they are for. */
+export function RemoveSelectedButton({ id, version }: { id: string; version: number }) {
   const t = useTranslations('payroll.transactionSubmission');
   const router = useRouter();
   const refusal = useRefusal();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
-  const [ownErrors, setImportErrors] = useState<{ rowNumber: number; employeeCode: string; payItem: string; problems: string[] }[] | null>(null);
-  const importErrors = ownErrors ?? jobErrors;
-  const done = (r: SubmissionActionResult, ok?: string) => {
-    const refused = refusal(r);
-    setMessage(refused ?? ok ?? null);
-    if (!refused) redrawPageKeepingFrame(router);
-    return !refused;
-  };
-  const importFile = (file: File) => start(async () => {
-    const { workbookToCsvText } = await import('@/lib/spreadsheet');
-    const csvText = await workbookToCsvText(await file.arrayBuffer());
-    if (csvText.length > SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES) { setMessage(t('error.tooManyRows')); return; }
-    const r = await submissionEditAction({ op: 'import', id, expectedVersion: version, csvText });
-    setImportErrors(r.ok ? r.errors ?? [] : []);
-    // A file of more than 2,000 rows is added in the background: the page shows its progress until it finishes.
-    done(r, r.ok ? (r.jobId ? t('importQueued') : `${t('imported', { added: r.added ?? 0, refused: r.errors?.length ?? 0 })}${r.duplicates ? ` ${t('duplicatesFound', { count: r.duplicates })}` : ''}`) : undefined);
-  });
-  const downloadErrors = () => {
-    const quote = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const csv = [[t('errorsFile.row'), t('errorsFile.employeeId'), t('errorsFile.payItem'), t('errorsFile.reason')].map(quote).join(','),
-      ...importErrors.map((e) => [String(e.rowNumber), e.employeeCode, e.payItem, e.problems.map((p) => t(`problem.${p}` as never)).join(' ')].map(quote).join(','))].join('\r\n');
-    const url = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'transaction-submission-errors.csv' });
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-  const attach = (file: File) => start(async () => {
-    const form = new FormData();
-    form.set('id', id);
-    form.set('file', file);
-    done(await submissionAttachmentAction(form), t('attached'));
-  });
-
   return (
-    <div className="space-y-4" data-submission-editor>
-      {message && <p role="status" className="whitespace-pre-line rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-editor-message>{message}</p>}
-      <RowForm key={editing?.id ?? `add-${configId}-${payPeriod}`} id={id} version={version} configId={configId} companyId={companyId} payPeriod={payPeriod} payItems={payItems} line={editing} doneHref={viewHref} onMessage={setMessage} />
-
-      <fieldset className="space-y-2 rounded-md border border-border p-3" disabled={pending || importing}>
-        <legend className="px-1 text-sm font-medium">{t('importTitle')}</legend>
-        <p className="text-sm text-muted-foreground">{t('importHelp')}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <a className="text-sm text-primary hover:underline" href={`/payroll/transaction-submission/template?config=${configId}&company=${companyId}`}>{t('downloadTemplate')}</a>
-          <input type="file" accept=".xlsx,.xls,.csv" aria-label={t('importTitle')}
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; }} />
-        </div>
-        {importErrors.length > 0 && (
-          <div className="space-y-2" data-import-errors>
-            <p className="text-sm">{t('importErrors', { count: importErrors.length })}</p>
-            <Button type="button" variant="outline" onClick={downloadErrors}>{t('downloadErrors')}</Button>
-            <ul className="max-h-48 overflow-auto text-xs">
-              {importErrors.slice(0, 50).map((e) => <li key={e.rowNumber}>{t('importErrorRow', { row: e.rowNumber, employee: e.employeeCode || '—', payItem: e.payItem || '—' })}{' '}
-                {e.problems.map((p) => t(`problem.${p}` as never)).join(' ')}</li>)}
-            </ul>
-          </div>
-        )}
-      </fieldset>
-
-      <fieldset className="space-y-2 rounded-md border border-border p-3" disabled={pending}>
-        <legend className="px-1 text-sm font-medium">{t('attachments')}</legend>
-        <input type="file" accept={ATTACHMENT_ACCEPT} aria-label={t('attachments')}
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) attach(f); e.target.value = ''; }} />
-        <p className="text-xs text-muted-foreground">{t('attachmentHelp')}</p>
-        {canRemoveAttachments && attachments.map((a) => (
-          <Button key={a.id} type="button" variant="outline" size="sm"
-            onClick={() => start(async () => { done(await submissionEditAction({ op: 'removeAttachment', id, attachmentId: a.id })); })}>
-            {t('removeFile', { name: a.fileName })}
-          </Button>
-        ))}
-      </fieldset>
-
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={pending || importing || !canSubmit} onClick={() => start(async () => { done(await submissionEditAction({ op: 'submit', id, expectedVersion: version }), t('submitted')); })}>
-          {t('submit')}
-        </Button>
-        {hasRows && (
-          <Button type="button" variant="outline" disabled={pending || importing}
-            onClick={() => start(async () => {
-              const checked = [...document.querySelectorAll<HTMLInputElement>('input[data-line-select]:checked')].map((i) => i.value);
-              if (!checked.length) { setMessage(t('selectRows')); return; }
-              done(await submissionEditAction({ op: 'removeLines', id, expectedVersion: version, lineIds: checked }));
-            })}>
-            {t('removeSelected')}
-          </Button>
-        )}
-      </div>
-    </div>
+    <span className="inline-flex flex-wrap items-center gap-3">
+      <Button type="button" variant="outline" disabled={pending} data-remove-selected onClick={() => start(async () => {
+        const checked = [...document.querySelectorAll<HTMLInputElement>('input[data-line-select]:checked')].map((i) => i.value);
+        if (!checked.length) { setMessage(t('selectRows')); return; }
+        const refused = refusal(await submissionEditAction({ op: 'removeLines', id, expectedVersion: version, lineIds: checked }));
+        setMessage(refused);
+        if (!refused) redrawPageKeepingFrame(router);
+      })}>{t('removeSelected')}</Button>
+      {message && <span role="status" className="text-sm">{message}</span>}
+    </span>
   );
 }
 

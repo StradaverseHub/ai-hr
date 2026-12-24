@@ -72,7 +72,7 @@ async function keyed<T>(
 export function viewerMenuProfile(session: SessionContext, version: Promise<string | null>): Promise<ViewerMenuProfile> {
   const lifecycleEnabled = isModuleEnabledOrFalse(session, 'lifecycle');
   const rewardsEnabled = isModuleEnabledOrFalse(session, 'rewards');
-  // 6e7d2d2f: whether My Payroll Transaction Submission has anything for the viewer, asked in the same statement. The HR
+  // 6e7d2d2f: whether Management Transaction Submission has anything for the viewer, asked in the same statement. The HR
   // review entry needs no read: it follows payroll administration (app/layout.tsx).
   const payrollSubmissionHint = isModuleEnabledOrFalse(session, 'payroll');
   return keyed('menu', session, '', version, async () => {

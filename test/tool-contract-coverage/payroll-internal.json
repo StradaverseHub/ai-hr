@@ -286,6 +286,8 @@
  "submissionConfigChoices",
  "submissionConfigs",
  "submissionEligibility",
+ "submissionEntry",
+ "submissionEntryRows",
  "submissionPeriodChoices",
  "submissionsOfTxns",
  "sumPayslipEmployerPeriodTotals",
