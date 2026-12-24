@@ -576,6 +576,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
  // 23 Dec 2026 (board cc6006e7 stage 2, 10610, PROVISIONAL) — the new toil_conversion_version table (tenant-keyed through the policy; no company key) holds each policy's conversion tables by start date, seeded once from the policy's own two minute columns; toil_accrual gains four nullable columns (NULL on every existing row, one CHECK, one tenant-keyed foreign key, one partial index); four owner-only trigger functions; the 0590 settlement guard is restated to accept two more rule names.
  {idx:14010,version:'7',when:1795495010610,tag:'10610_replacement_credit_conversion',breakpoints:true},
+ // 23 Dec 2026 (board 9f7e15ef stage 2, 10620, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months. After 10610.
+ {idx:14020,version:'7',when:1795495010620,tag:'10620_overtime_application',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2449,6 +2451,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.seed_toil_conversion_version()',app:false},
    {fn:'app.guard_toil_policy_conversion()',app:false},
    {fn:'app.guard_toil_accrual_conversion()',app:false},{fn:'app.guard_toil_accrual_version()',app:false},
+   // 10620 (board 9f7e15ef stage 2): the closed pay months around some dates for one employment the caller can see, with the
+   // cut-off settings and never an amount (PUBLIC revoked, ai_hr_app executes; it checks the tenant and the caller itself).
+   {fn:'app.overtime_closed_pay_months(uuid,date,date)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3844,6 +3849,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'toil_request_member':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
    // 10610 (board cc6006e7 stage 2): the conversion tables of a policy, by start date. Withdrawn, never deleted.
    'toil_conversion_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   // 10620 (board 9f7e15ef stage 2): one Self Overtime application of several dates; inserted and read, never changed or deleted.
+   'overtime_application':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -4334,6 +4341,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"toil_conversion_version",name:"toil_conversion_version_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id())",check:null},
    {table:"toil_conversion_version",name:"toil_conversion_version_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND policy_id = ANY (ARRAY(SELECT p.id FROM public.toil_policy p WHERE p.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))"},
    {table:"toil_conversion_version",name:"toil_conversion_version_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND policy_id = ANY (ARRAY(SELECT p.id FROM public.toil_policy p WHERE p.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))",check:"tenant_id = (SELECT app.current_tenant_id()) AND policy_id = ANY (ARRAY(SELECT p.id FROM public.toil_policy p WHERE p.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])))"},
+   // 10620 (board 9f7e15ef stage 2): an application is read and sent by whoever can see the employment, the sender naming only
+   // themselves; its one file is read by whoever can read at least one of its dates.
+   {table:"overtime_application",name:"overtime_application_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
+   {table:"overtime_application",name:"overtime_application_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[]) AND submitted_by_user_id = (SELECT app.current_user_id())"},
+   {table:"attendance_correction_attachment",name:"overtime_application_attachment_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND overtime_application_id IS NOT NULL AND (SELECT true FROM public.attendance_correction c WHERE c.overtime_application_id = attendance_correction_attachment.overtime_application_id AND c.tenant_id = attendance_correction_attachment.tenant_id LIMIT 1)",check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

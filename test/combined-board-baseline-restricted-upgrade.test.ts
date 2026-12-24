@@ -365,6 +365,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
  // 23 Dec 2026 (board cc6006e7 stage 2, 10610, PROVISIONAL) — the new toil_conversion_version table (tenant-keyed through the policy; no company key) holds each policy's conversion tables by start date, seeded once from the policy's own two minute columns; toil_accrual gains four nullable columns (NULL on every existing row, one CHECK, one tenant-keyed foreign key, one partial index); four owner-only trigger functions; the 0590 settlement guard is restated to accept two more rule names.
  {idx:14010,version:'7',when:1795495010610,tag:'10610_replacement_credit_conversion',breakpoints:true},
+ // 23 Dec 2026 (board 9f7e15ef stage 2, 10620, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months. After 10610.
+ {idx:14020,version:'7',when:1795495010620,tag:'10620_overtime_application',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

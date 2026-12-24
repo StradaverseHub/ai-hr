@@ -21,8 +21,8 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'hasRecordedAttendanceGroupPolicyTx','heldOvertimeRemediesTx','insertClockingImportLinesTx','listCoveredOvertimeDaysTx','liveClockStateTx',
   'lockAttendanceClockDependenciesTx','lockAttendanceClockPolicyConfigurationTx','lockAttendanceDayScheduleIntervalTx',
   'lockAttendanceDayScheduleReviewTx','lockAttendanceLeaveDependenciesTx','lockAttendancePolicyImportTx','lockAutoPreplannedSubjectTx',
-  'lockOvertimeDayForAttendanceWriteTx','lockOvertimePayrollBatchContextTx','lockOvertimeSourceTx','lockOvertimeSubjectForAttendanceWriteTx','markClockingImportRecalcTx',
-  'offDayOvertimeSourcesTx','offlineClockingColumnsPresentTx','openClockSessionDateTx','overtimeDayEmployersTx','overtimeMonthlyLimitRulesTx','overtimeSourceRevisionTx','ownClockTodayHomeTx','ownClockTodaySummaryTx',
+  'lockOvertimeDatesTx','lockOvertimeDayForAttendanceWriteTx','lockOvertimePayrollBatchContextTx','lockOvertimeSourceTx','lockOvertimeSubjectForAttendanceWriteTx','markClockingImportRecalcTx',
+  'offDayOvertimeSourcesTx','offlineClockingColumnsPresentTx','openClockSessionDateTx','otPlanCalendarRangeTx','overtimeDateStandingsTx','overtimeDayEmployersTx','overtimeMonthlyLimitRulesTx','overtimeSourceRevisionTx','ownClockTodayHomeTx','ownClockTodaySummaryTx',
   'ownOvertimeBackdateLimitTx','planOfflineClockTx','planWithdrawalEffectTx','postedWorkingDayOvertimeTx','prepareAttendanceCorrectionRequestTx','prepareAttendanceWorkflowSnapshotTx',
   'previewAttendanceDayScheduleTx','proposedOvertimeInputTx','rawScheduleDayFactsTx','rawScheduleDaysTx','readAttendanceDayScheduleEvidenceTx','readAttendanceFormulaResultTx',
   'readClockingEmploymentsTx','readOfflineClockSnapshotTx','readOfflineClockingPolicyTx','readOfflineClockingSettingsTx','readOvertimeCalculationTx',
@@ -33,7 +33,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'requireRegisteredDeviceTx','reserveOvertimeSettlementTx','resolveOvertimePolicyDatedToilQualificationTx','resolveOvertimeToilDurationTx',
   'resolveRuleTx','resolvedScheduleForTx','retainedAttendancePolicyPlanCancellationTx','retainedAttestedPolicyCancellationTx','rotationLookupTx',
   'scheduleGroupLookupTx','scheduleGroupOvertimeSettingTx','selectedAttendanceApproverLabelsTx','setEmploymentScheduleGroupTx',
-  'snapshotAttendanceWorkflowTx','submissionRouteForSubjectTx','weekLookupTx','withdrawUntouchedAutoPreplannedTx','workedDayKindForTx']},
+  'snapshotAttendanceWorkflowTx','submissionRouteForSubjectTx','submitOvertimeDatesTx','weekLookupTx','withdrawUntouchedAutoPreplannedTx','workedDayKindForTx']},
  {reason:'Starts the nightly Auto Pre-Planned Overtime job for a customer (cd72cebb); the nightly sweep calls it, never a person.',names:[
   'startNightlyAutoPreplannedOvertime']},
  {reason:'Builds or decodes part of a combined page read; it reads nothing by itself.',names:[
@@ -66,4 +66,6 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'withoutOtWindows','workingShiftSchedule','withAttendancePolicyPattern','attendancePolicyWithoutOwnRules']},
  {reason:'The switch-over of a company’s overtime rules: an administrator reads the check, accepts each pay difference and each group the check could not prove, and switches on the Schedule Group’s own screen, so the AI is never offered any step of it.',names:[
   'acceptOvertimeRulesDifferences','acceptOvertimeRulesGroups','overtimeRulesSwitchView','startOvertimeRulesComparison','switchOvertimeRules']},
+ {reason:'Self Overtime’s application for several dates (9f7e15ef): a person reads the table, ticks the dates and submits or withdraws on that page. The assistant prepares one date at a time through its own reviewed request.',names:[
+  'overtimeApplicationPreview','submitOvertimeApplication','withOvertimeDatesWrite','withdrawOvertimeApplication']},
 ]);

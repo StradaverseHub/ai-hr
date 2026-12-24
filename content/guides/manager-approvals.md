@@ -4,7 +4,7 @@ Open [Approvals](/approvals) for requests assigned to you and [Approval history]
 
 1. Open the item and check employee, company, dates, requested change and attachments or explanations.
 2. For leave, review deduction details, available balance, coverage and any partial-date outcome. A cancellation request concerns previously approved leave and is a separate decision.
-3. For attendance or overtime, compare the request with the roster and available attendance evidence. Approval of a plan does not record the employee's clock times.
+3. For attendance or overtime, compare the request with the roster and available attendance evidence. Approval of a plan does not record the employee's clock times. An overtime application for several dates is one card, with one notification: tick all of its dates or only some, then approve or reject the ticked ones. Every date keeps its own decision.
 4. For claims, review expense date, type, amount/mileage and receipt against the configured policy.
 5. For profile changes, review the exact fields requested. Use the authorized HR route when the item is outside your responsibility.
 6. Choose an offered decision, enter the required reason and verify the resulting status.

@@ -1,4 +1,4 @@
-import {createNotificationRegistry,EMPLOYEE_LOOP_DIGEST_EVENT,type NotificationRecipientReaders,type EventRef} from './notification-registry';
+import {createNotificationRegistry,overtimeApplicationOf,EMPLOYEE_LOOP_DIGEST_EVENT,type NotificationRecipientReaders,type EventRef} from './notification-registry';
 export {renderRewardRouted} from './notification-registry';
 import {probationNotificationRecipientsTx} from '../packs/probation/service';
 import {contractNotificationRecipientsTx} from '../packs/contracts/service';
@@ -100,6 +100,29 @@ export async function hrAdminsForCompany(tx: Tx, employmentId: string): Promise<
       ),
     );
   return [...new Set(rows.map((r) => r.employmentId))];
+}
+
+/** 9f7e15ef — one notice per overtime application and level. An escalation or an overdue reminder is written per date; this one
+ *  is left out when an earlier one of the same kind belongs to another date of the same application that still waits at the
+ *  same level, for everybody this date waits for. When that other date has been decided, or somebody is awaited on this date
+ *  only (two people must approve and each has approved another date), this date's own notice goes out. */
+async function toldForAnotherDateTx(tx: Tx, ev: EventRef): Promise<boolean> {
+  if (!ev.id) return false;
+  const [row] = await tx.execute<{ told: boolean }>(sql`select exists(select 1
+    from domain_event me
+    join attendance_correction c on c.id=me.aggregate_id and c.tenant_id=me.tenant_id and c.overtime_application_id is not null
+    left join attendance_workflow_request mine on mine.correction_id=c.id
+    join attendance_correction o on o.overtime_application_id=c.overtime_application_id and o.tenant_id=c.tenant_id and o.id<>c.id and o.status='pending'
+    left join attendance_workflow_request theirs on theirs.correction_id=o.id
+    join domain_event earlier on earlier.tenant_id=me.tenant_id and earlier.aggregate_type=me.aggregate_type and earlier.aggregate_id=o.id
+      and earlier.event_type=me.event_type and earlier.sequence<me.sequence
+      and (earlier.payload->>'toStageIndex') is not distinct from (me.payload->>'toStageIndex')
+      and (earlier.payload->>'stage') is not distinct from (me.payload->>'stage')
+      and (earlier.payload->>'chaseNumber') is not distinct from (me.payload->>'chaseNumber')
+    where me.id=${ev.id}::uuid and theirs.current_stage is not distinct from mine.current_stage
+      and not exists(select x.participant_kind,x.participant_employment_id from app.attendance_chase_outstanding(c.id) x
+        except select y.participant_kind,y.participant_employment_id from app.attendance_chase_outstanding(o.id) y)) as told`);
+  return row?.told === true;
 }
 
 /** Global Delegation (Phase 1) — the stand-in (delegate) of a delegation row, resolved off the
@@ -354,6 +377,8 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
     },
   overtimeSubmitted:async (tx, ev, payload) => {
       if (!ev.subjectEmploymentId || payload?.requestedOtMinutes == null) return [];
+      // 9f7e15ef: an application for several dates is told once, by its first date's event.
+      if ((overtimeApplicationOf(payload)?.index ?? 0) > 0) return [];
       let out = await approverEmploymentsForKind(tx, ev.subjectEmploymentId, 'direct_manager');
       out=await withApprovalDelegatesTx(tx,ev.subjectEmploymentId,'attendance','attendance.correction',out);
       if (out.length === 0) out = await hrAdminsForCompany(tx, ev.subjectEmploymentId);
@@ -424,7 +449,7 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
       // Freshness: still pending at exactly the level it was escalated to.
       const [live] = await tx.execute<{ ok: boolean; stage: AttendanceResolvedStage | null }>(sql`select true as ok,w.stages->${toStage}::integer as stage from attendance_workflow_request w join attendance_correction c on c.id=w.correction_id and c.tenant_id=w.tenant_id
         where w.id=${requestId}::uuid and w.correction_id::text=${ev.aggregateId} and w.current_stage=${toStage} and c.status='pending'`);
-      if (!live?.ok) return [];
+      if (!live?.ok || await toldForAnotherDateTx(tx, ev)) return [];
       // 3eb2a3f8: a level that runs its sources one by one is reached at its first source; only that source is told.
       const turn = live.stage && attendanceStageBySource(live.stage) ? new Set(attendanceSourceTurn(live.stage, []).activeSlots) : null;
       const next = (Array.isArray(p.nextParticipants) ? p.nextParticipants as { kind?: unknown; employmentId?: unknown; slot?: unknown }[] : [])
@@ -505,7 +530,7 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
       const rows = await tx.select({ e: payslip.employmentId }).from(payslip).where(eq(payslip.batchId, ev.aggregateId));
       return [...new Set(rows.map((r) => r.e))];
     },
-  approvalChase:source=>async(tx,ev,payload)=>{if(payload?.source!==source||typeof payload?.stage!=='string'||!ev.subjectEmploymentId)return [];return (await currentApproverEmploymentsTx(tx,source,ev.aggregateId,ev.subjectEmploymentId,payload.stage))??[];},
+  approvalChase:source=>async(tx,ev,payload)=>{if(payload?.source!==source||typeof payload?.stage!=='string'||!ev.subjectEmploymentId)return [];if(source==='attendance_correction'&&await toldForAnotherDateTx(tx,ev))return [];return (await currentApproverEmploymentsTx(tx,source,ev.aggregateId,ev.subjectEmploymentId,payload.stage))??[];},
   // The creator's own current employment, only for the bulk job's recorded notice event (migration 5011).
   bulkJobInitiator:async(tx,ev)=>{
       if(!ev.id)return [];

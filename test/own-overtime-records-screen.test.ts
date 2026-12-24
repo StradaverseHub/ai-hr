@@ -71,7 +71,9 @@ describe('the simpler Apply screen', () => {
     expect(LIST).toContain('cancelHref={placeHref}');
     expect(APPLY_PAGE).toContain('cancelHref={SELF_OVERTIME_PATH}');
     expect(APPLY).toContain('<OvertimeApplyForm action={myRequestOvertime}');
-    expect(APPLY).toContain("t('otSubmitPlan')");
+    // 9f7e15ef stage 2: the button says how many dates it sends; with one date it says what it said before.
+    expect(APPLY).toContain('<ApplySubmitButton available={route.available} />');
+    expect(flat(read('app/attendance/plan-ot/apply/apply-dates.tsx'))).toContain("oneDate ? t('otSubmitPlan')");
   });
 });
 

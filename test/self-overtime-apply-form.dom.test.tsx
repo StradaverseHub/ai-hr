@@ -16,29 +16,44 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../components/shell-approval-facts', () => ({ useShellApprovalFacts: () => ({ refresh }) }));
 vi.mock('../components/ui/toast-trigger', () => ({ useActionFeedbackToast: () => feedback }));
 
-import { ApplyDateField, ApplyDateScope, ApplyDayDetails, OvertimeApplyForm } from '../app/attendance/plan-ot/apply/apply-form';
+import { ApplyDateField, ApplyDateScope, ApplyDateToField, ApplyDayDetails, OvertimeApplyForm } from '../app/attendance/plan-ot/apply/apply-form';
+import { ApplyDatesProvider } from '../app/attendance/plan-ot/apply/apply-dates';
+import { OvertimeDatesTable } from '../app/attendance/plan-ot/apply/dates-table';
 import { PlanOtFields } from '../app/attendance/plan-ot/apply/plan-ot-fields';
-import type { AttendanceSubmissionAction } from '../components/attendance-submission-form';
+import { AttendanceSubmissionError, type AttendanceSubmissionAction } from '../components/attendance-submission-form';
 import { ACTION_NAVIGATION_FIELD } from '../lib/action-navigation';
+import type { OvertimeApplicationRow } from '../lib/overtime-application';
 
 const committed = { knownMinutes: { unit: 'minutes' as const, numerator: '0', denominator: '1' }, unknownDays: 0, formulaDays: 0, legacyDays: 0, complete: true };
 /** The day the shift ends later on, so a suggested start that follows the date can be told from one that does not. */
 const SHIFT_END: Record<string, string> = { '2027-01-04': '17:30', '2027-01-05': '18:00' };
 const PREFIX = '/attendance/plan-ot?apply=1&date=';
+/** The table's one row, as the server draws it for the date (several dates: test/overtime-application-form-9f7e15ef.dom.test.tsx). */
+const rowOf = (date: string): OvertimeApplicationRow => ({
+  date, kind: 'workday', shiftCode: 'DAY', shiftName: 'Day', shiftStart: '08:30', shiftEnd: SHIFT_END[date] ?? null, onLeave: false,
+  check: { state: 'available' }, existing: null, backdate: null, payrollClosed: false, nextShiftStart: null, nextPlanStart: null, seen: `seen ${date}`,
+});
+const months = [{ month: '2027-01', label: 'January 2027', committed, capMinutes: 6240 }];
 
 let answer: ((date: string) => void) | null = null;
 function Page({ action }: { action: AttendanceSubmissionAction }) {
   const [date, setDate] = useState('2027-01-04');
   answer = setDate;
+  const [rows, setRows] = useState(() => [rowOf(date)]);
+  if (rows[0].date !== date) setRows([rowOf(date)]);
   return (
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kuala_Lumpur">
       <OvertimeApplyForm action={action}>
-        <ApplyDateScope date={date} hrefBeforeDate={PREFIX}>
-          <PlanOtFields dateField={<ApplyDateField />} committed={committed} capMinutes={6240} plannedStartPrefill={SHIFT_END[date] ?? ''} />
-          <ApplyDayDetails><p>Shift of {date}</p></ApplyDayDetails>
-        </ApplyDateScope>
+        <ApplyDatesProvider rows={rows} months={months}>
+          <ApplyDateScope date={date} hrefBeforeDate={PREFIX}>
+            <PlanOtFields dateField={<ApplyDateField />} dateToField={<ApplyDateToField />} />
+            <OvertimeDatesTable />
+            <ApplyDayDetails><p>Shift of {date}</p></ApplyDayDetails>
+          </ApplyDateScope>
+        </ApplyDatesProvider>
         <input name="reason" aria-label="Reason" required />
         <input name="attachment" type="file" aria-label="Attachment" />
+        <div data-apply-message><AttendanceSubmissionError><p>Nothing refused</p></AttendanceSubmissionError></div>
       </OvertimeApplyForm>
     </NextIntlClientProvider>
   );
@@ -140,8 +155,10 @@ describe('submitting', () => {
     type('reason', 'Stock count');
     await act(async () => { fireEvent.submit(field('reason').form!); });
     expect(Object.fromEntries(posted[0])).toMatchObject({
-      [ACTION_NAVIGATION_FIELD]: 'client', date: '2027-01-04', plannedStart: '17:30', plannedEnd: '20:00', otMinutes: '150', reason: 'Stock count',
+      [ACTION_NAVIGATION_FIELD]: 'client', date: '2027-01-04', dateTo: '2027-01-04', plannedStart: '17:30', plannedEnd: '20:00', otMinutes: '150', reason: 'Stock count',
     });
+    // One date is an application with one date: it goes through the same check on Submit as several do.
+    expect(JSON.parse(String(posted[0].get('dates')))).toEqual([{ date: '2027-01-04', start: '17:30', end: '20:00', seen: 'seen 2027-01-04' }]);
     expect(router.push.mock.calls).toEqual([['/attendance/plan-ot?view=applications']]);
     expect(feedback.mock.calls[0][0].get('toast')).toBe('Overtime plan submitted');
     expect(refresh).toHaveBeenCalledTimes(1);

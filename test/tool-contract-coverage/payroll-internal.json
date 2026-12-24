@@ -28,6 +28,7 @@
  "cleanPayslipRelease",
  "closeRemainingLines",
  "closeReviewedPayrollBatchTx",
+ "closedOvertimeDatesTx",
  "collapseTp1ApprovedByMonth",
  "completeFullGenerationTx",
  "completePayrollProcessingTx",
