@@ -382,14 +382,16 @@ describe('System Labels authenticated Excel browser journey',()=>{
    nextChild.once('error',()=>{if(server===nextChild)serverSpawnFailed=true;});
    nextChild.once('close',()=>{if(server===nextChild)serverClosed=true;});
    server.stdout?.pipe(stream,{end:false});server.stderr?.pipe(stream,{end:false});
-   let ready=false;
-   for(let attempt=0;attempt<120;attempt++){
+   // One patient request at a time inside the same 5 minutes as before (120 tries of 2 s plus 0.5 s). The first request compiles
+   // the page; cut off every 2 s, a runner that needs longer for one answer never counted as ready (gate 51631675602).
+   let ready=false;const readyBy=performance.now()+300_000;
+   while(performance.now()<readyBy){
     if(serverSpawnFailed||server.exitCode!==null||server.signalCode!==null){
      // Let the exited child's piped output reach the log before reading its tail.
      await delay(500);
      return `exit=${server.exitCode} signal=${server.signalCode} spawnFailed=${serverSpawnFailed}: `+logTail(log,5000);
     }
-    try{await fetch(origin+'/login',{signal:AbortSignal.timeout(2000)});ready=true;break;}catch{await delay(500);}
+    try{await fetch(origin+'/login',{signal:AbortSignal.timeout(Math.max(1000,Math.min(30_000,readyBy-performance.now())))});ready=true;break;}catch{await delay(500);}
    }
    expect(ready,'Owned preview server is reachable').toBe(true);sampleCapacity?.('login-ready');
    return undefined;
