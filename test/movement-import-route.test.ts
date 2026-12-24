@@ -66,6 +66,21 @@ describe('single-template Movement transport (ac6645ec)',()=>{
   expect((await POST(request('apply',{attemptId:'attempt',previewHash:'hash',employees:'["company|E1"]',confirmReplace:'REPLACE',replaceHistory:'true'}))).status).toBe(202);
   const input=mocks.start.mock.calls.at(-1)![1];expect(input.confirmReplace).toBe('REPLACE');expect(input).not.toHaveProperty('replaceHistory');
  });
+ it('8753bcbc — "Historical records only" travels only with the check, in exact words, and never with the option to remove existing movements',async()=>{
+  const file=new File(['exact fictional bytes'],'movements.xlsx'),asked=()=>mocks.check.mock.calls.length;
+  expect((await POST(request('preview',{file,operationKey:'op',historicalRecords:'true'}))).status).toBe(202);
+  expect(mocks.check.mock.calls.at(-1)![1]).toMatchObject({historicalRecords:true});expect(mocks.check.mock.calls.at(-1)![1]).not.toHaveProperty('replaceHistory');
+  expect((await POST(request('preview',{file,operationKey:'op2',historicalRecords:'false'}))).status).toBe(202);
+  expect(mocks.check.mock.calls.at(-1)![1]).not.toHaveProperty('historicalRecords');
+  const before=asked();
+  for(const wrong of [{historicalRecords:'yes'},{historicalRecords:'TRUE'},{historicalRecords:''},{historicalRecords:'true',replaceHistory:'true'}] as Record<string,string>[]){
+   const refused=await POST(request('preview',{file,operationKey:'op3',...wrong}));expect(refused.status,JSON.stringify(wrong)).toBe(400);expect(await refused.json()).toEqual({ok:false,error:'invalid_selection'});
+  }
+  expect(asked()).toBe(before);
+  // A save that claims the mode is not listened to: the checked attempt alone says what it is.
+  expect((await POST(request('apply',{attemptId:'attempt',previewHash:'hash',employees:'["company|E1"]',historicalRecords:'true'}))).status).toBe(202);
+  expect(mocks.start.mock.calls.at(-1)![1]).not.toHaveProperty('historicalRecords');
+ });
  it('answers an attempt that was already confirmed with its recorded result, and names another running import by its code',async()=>{
   mocks.start.mockResolvedValueOnce({already:{attemptId:'attempt',alreadyCommitted:true,imported:2,failed:1,excluded:0,employees:[],byEventType:[]}});
   const response=await POST(request('apply',{attemptId:'attempt',previewHash:'hash',employees:'["company|E1"]'}));

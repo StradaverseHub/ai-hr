@@ -33,6 +33,8 @@ export const line=(code:string,date:string,type:string,cells:Record<string,strin
  return HEADER.map(caption=>({'Employee ID':code,'Effective Date':date,'Movement Type':type,...cells} as Record<string,string>)[caption]??'');
 };
 export const csv=(rows:string[][],header:readonly string[]=HEADER)=>Buffer.from(toCsv([[...header],...rows]));
+/** The same file as a spreadsheet program writes it: toCsv puts an apostrophe before a formula, and an old system does not. */
+export const rawCsv=(rows:string[][])=>Buffer.from([HEADER,...rows].map(cells=>cells.map(cell=>`"${cell.replace(/"/g,'""')}"`).join(',')).join('\r\n')+'\r\n');
 export type Checked={attemptId:string;previewHash:string;preview:MovementImportPreview};
 export const checkHistorical=(ctx:SessionContext,rows:string[][],name='old-system-movements.csv',header:readonly string[]=HEADER):Promise<Checked>=>previewMovementUpload(ctx,{name,content:csv(rows,header),resolve,historicalRecords:true});
 export const checkOrdinary=(ctx:SessionContext,rows:string[][],replaceHistory=false):Promise<Checked>=>previewMovementUpload(ctx,{name:'movements.csv',content:csv(rows),resolve,...(replaceHistory?{replaceHistory:true}:{})});
@@ -59,8 +61,9 @@ export async function closedPayrollFor(b:Base,employmentId:string,period:string)
  }
  await owner.db.insert(s.payslip).values({tenantId:b.tenantId,batchId:batchId!,employmentId,basicSalary:'3000.00',grossPay:'3000.00',statutory:{},totalDeductions:'0.00',netPay:'3000.00',employerCost:'3000.00'});
 }
-/** What an import writes for itself: the ledger, the attempt, its jobs and the pay store. */
-const IMPORT_OWN=/^(?:public\.(?:domain_event|import_attempt|import_attempt_item|import_attempt_event|bulk_job|bulk_job_step|audit_chain[a-z_]*)|app\.movement_history_pay_evidence)$/;
+/** What an import writes for itself: the ledger, the attempt, its jobs and the pay store. The ledger puts one row per
+ * event of any kind on the notification dispatcher's queue; that no notification follows is its own test. */
+const IMPORT_OWN=/^(?:public\.(?:domain_event|notification_event_processing|import_attempt|import_attempt_item|import_attempt_event|bulk_job|bulk_job_step|audit_chain[a-z_]*)|app\.movement_history_pay_evidence)$/;
 /** EVERY other table of the database as a row count and a digest of its rows. Compared before and after, it proves that a
  * historical record changed no employment, assignment, pay, reporting line, leave, payroll, letter, notification or
  * anything else, including a table nobody thought of. The two connections' own bookkeeping is not in a table. */

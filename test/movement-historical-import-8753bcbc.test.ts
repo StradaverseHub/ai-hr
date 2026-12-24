@@ -8,7 +8,8 @@ import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {eq,sql} from 'drizzle-orm';
 import * as s from '../db/schema';
 import type {SessionContext} from '../db/client';
-import {createCompany} from '../core/admin';
+import {createCompany,createDepartment} from '../core/admin';
+import {dispatchNotifications} from '../core/notifications';
 import {hireEmployee} from '../core/org';
 import {createMovementEvent,movementDetail,movementHistory,reverseMovementEvent} from '../core/movement';
 import {getImportAttempt,listImportHistory} from '../core/import-history';
@@ -21,8 +22,8 @@ import {movementImportIssueText} from '../lib/movement-import-issues';
 import {toCsv} from '../lib/csv';
 import en from '../messages/en.json';
 import {expectNoLeakedValue} from './helpers/leaf-values';
-import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
-import {checkHistorical,checkOrdinary,closedPayrollFor,day,dmy,EARLIER_HEADER,eventsOf,everythingElse,HEADER,hire,historyOf,keysOf,line,outcome,recorded,resolve,rowsOf,save} from './helpers/movement-historical-fixture';
+import {adminCtx,closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {checkHistorical,checkOrdinary,closedPayrollFor,day,dmy,EARLIER_HEADER,eventsOf,everythingElse,HEADER,hire,historyOf,keysOf,line,outcome,rawCsv,recorded,resolve,rowsOf,save} from './helpers/movement-historical-fixture';
 
 vi.hoisted(()=>{process.env.AUDIT_HASH_CHAIN_ENABLED='true';});
 let b:Base,a:SessionContext;
@@ -32,6 +33,8 @@ beforeEach(async()=>{
  await owner.db.update(s.company).set({companyLabel:'ACME',country:'MY'}).where(eq(s.company.id,b.companyId));
 });
 const english=(key:string,fallback:string)=>{const value=key.split('.').reduce<unknown>((node,part)=>(node as Record<string,unknown>|undefined)?.[part],en);return typeof value==='string'?value:fallback;};
+/** A second fictional company with a department of its own. */
+async function beta(){const {id}=await createCompany(a,{legalName:'Fictional Beta Sdn Bhd',country:'MY'});return{id:id as string,departmentId:(await createDepartment(a,{companyId:id as string,name:'Fictional Beta department'})).id as string};}
 /** Nine closed payroll months behind today. */
 const months=()=>[...new Set(Array.from({length:9},(_,i)=>day(-30*(i+1)).slice(0,7)))];
 const sheet=(code:string)=>[
@@ -87,6 +90,10 @@ describe('the check and the save',()=>{
   expect(outcome(result).map(([kind,status])=>[kind,status])).toEqual([['hired','excluded'],['probationExtension','imported'],['confirmation','imported'],['increment','imported'],['transfer','imported'],['promotion','excluded'],['promotion','imported'],['termination','imported']]);
   // Every other table of the database is as it was: no employment, pay, line, leave, payroll, letter or notification.
   expect(await everythingElse()).toEqual(before);
+  // The dispatcher reads every ledger event and makes no notification of these.
+  const all=await entitledCtx(b),dispatched=await dispatchNotifications(all,{limit:5000});
+  expect(dispatched.processed).toBeGreaterThan(6);
+  expect(await owner.client`select 1 from notification n join domain_event e on e.id=n.source_event_id where e.payload->'historicalImport' is not null or e.event_type like 'movement-import.%' or e.aggregate_type='import-history'`).toHaveLength(0);
 
   const rows=await recorded(a,one);
   expect(rows.map(row=>[row.kind,row.effectiveDate,row.recordOnly,row.canEdit,row.canReverse,row.company,row.department,row.basic,row.payrollLocked])).toEqual([
@@ -128,7 +135,7 @@ describe('the check and the save',()=>{
  it('leaves out exactly the rows of D2 and D8, says why, and keeps the others of the same employee',async()=>{
   const id=await hire(a,b,'HR001');
   await owner.db.insert(s.movementEventType).values({tenantId:b.tenantId,code:'demotion',behaviourKind:'demotion',label:null,isActive:false}).onConflictDoNothing();
-  const checked=await checkHistorical(a,[
+  const checked=await previewMovementUpload(a,{name:'old-system-movements.csv',resolve,historicalRecords:true,content:rawCsv([
    line('HR001',day(-100),'Transfer'),
    line('HR001','','Transfer'),
    line('HR001',day(1),'Transfer'),
@@ -142,7 +149,7 @@ describe('the check and the save',()=>{
    line('HR001',day(-80),'Transfer',{'Remarks':'=1+1'}),
    line('HR001',day(-70),'Transfer',{'Department':'x'.repeat(201)}),
    line('NOBODY-1',day(-60),'Transfer'),
-  ]);
+  ])});
   expect(outcome(checked.preview).map(([,status,,errors])=>[status,errors])).toEqual([
    ['valid',[]],
    ['invalid',['historical_date_invalid']],
@@ -234,7 +241,7 @@ describe('between the check and the save',()=>{
   const checked=await checkHistorical(a,[line('HR001',day(-120),'Transfer'),line('HR001',day(-110),'Promotion'),line('HR002',day(-120),'Transfer')]);
   await closedPayrollFor(b,one,day(-120).slice(0,7));
   await createMovementEvent(a,{employmentId:one,kind:'transfer',effectiveDate:day(-120),departmentId:b.deptB});
-  const other=(await createCompany(a,{legalName:'Fictional Beta Sdn Bhd',country:'MY'})).id as string;
+  const {id:other}=await beta();
   await owner.db.update(s.employment).set({companyId:other}).where(eq(s.employment.id,two));
   const result=await save(a,checked);
   expect(result).toMatchObject({imported:1});
@@ -243,6 +250,10 @@ describe('between the check and the save',()=>{
   expect((await recorded(a,one)).map(row=>row.kind)).toEqual(['promotion']);
   expect(await recorded(a,two)).toEqual([]);
   expect((await getImportAttempt(a,checked.attemptId))!.events.find(event=>event.kind==='confirmed')!.detail).toMatchObject({succeeded:1,failed:1,skipped:1,historicalRecords:true});
+  // The one who moved is on the attempt under the company of the check, and in its Error Log by row and reason.
+  expect((await getImportAttempt(a,checked.attemptId))!.items.filter(item=>item.status==='failed').map(item=>[item.companyId,item.employmentId,item.ordinal])).toEqual([[b.companyId,two,4]]);
+  const log=(await movementErrorLogFor(a,checked.attemptId,{problems:key=>english(key,key),shared:key=>english('importProblems.'+key,key)}))!;
+  expect(log.lines).toHaveLength(1);expect(JSON.stringify(log.lines)).toContain('HR002');
  },180_000);
 
  it('saves the ready rows of the chosen employees only, and asks before leaving the others out',async()=>{
@@ -290,8 +301,8 @@ describe('pay figures',()=>{
   expect(detail.historicalRecord).toMatchObject({row:2,fileName:'old-system-movements.csv',payHidden:false,pay:expect.arrayContaining([{column:'basicSalary',value:'48765.43'}])});
   expect(detail.before).toBeNull();
   // The employee moves to another company; its HR may see the employee, and not the first company's payroll.
-  const other=(await createCompany(a,{legalName:'Fictional Beta Sdn Bhd',country:'MY'})).id as string;
-  await createMovementEvent(a,{employmentId:id,kind:'entityTransfer',effectiveDate:day(-10),companyId:other,remarks:'Fictional move'});
+  const {id:other,departmentId}=await beta();
+  await createMovementEvent(a,{employmentId:id,kind:'entityTransfer',effectiveDate:day(-10),companyId:other,departmentId,remarks:'Fictional move'});
   const reader={...a,grants:[{role:'hr_admin',companyId:other}]} as SessionContext;
   const seen=(await movementDetail(reader,id,row.id))!;
   expect(seen.historicalRecord).toMatchObject({pay:null,payHidden:true});
@@ -302,8 +313,8 @@ describe('pay figures',()=>{
 describe('access',()=>{
  it('answers an Employee ID of another company exactly like an unknown one, and refuses a user who is not an HR admin',async()=>{
   await hire(a,b,'HR001');
-  const other=(await createCompany(a,{legalName:'Fictional Beta Sdn Bhd',country:'MY'})).id as string;
-  const elsewhere=(await hireEmployee(a,{person:{fullName:'Fictional Hidden Person',primaryEmail:'hidden@example.test'},companyId:other,employmentType:'full_time',hiredOn:day(-900),employeeCode:'OTHER-1'})).employmentId as string;
+  const {id:other,departmentId}=await beta();
+  const elsewhere=(await hireEmployee(a,{person:{fullName:'Fictional Hidden Person',primaryEmail:'hidden@example.test'},companyId:other,departmentId,employmentType:'full_time',hiredOn:day(-900),employeeCode:'OTHER-1'})).employmentId as string;
   const scoped={...a,grants:[{role:'hr_admin',companyId:b.companyId}]} as SessionContext;
   const checked=await checkHistorical(scoped,[line('OTHER-1',day(-100),'Transfer'),line('NOBODY-1',day(-100),'Transfer'),line('HR001',day(-100),'Transfer')]);
   const [outside,unknown,own]=rowsOf(checked.preview);

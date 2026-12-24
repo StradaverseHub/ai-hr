@@ -12,7 +12,7 @@ import {createMovementEventTx,editMovementEventTx,movementCorrectionBaseTx,movem
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {readMovementSource,movementWorkbookCatalogue} from '../lib/movement-workbook.server';
 import {movementImportIssueText} from '../lib/movement-import-issues';
-import {movementEmployeeKey,type MovementImportPreview,type MovementImportResult} from '../lib/movement-import-contract';
+import {movementEmployeeKey,type MovementImportEmployee,type MovementImportPreview,type MovementImportResult} from '../lib/movement-import-contract';
 import {movementImportFieldLabel} from '../lib/movement-import-issues';
 import {movementRecordedProblemRows,type MovementProblemRow} from '../lib/movement-import-problems';
 import {personnelImportLabelResolvers} from '../lib/personnel-import-labels.server';
@@ -158,6 +158,16 @@ export function historicalConfirmCommitInput(plan:MovementImportPlan,source:Awai
 export function movementCommitFailure(error:unknown,resolve:PersonnelLabelResolver){
  return error instanceof Error&&/^[a-z_]+$/.test(error.message)?new ImportHistoryError(movementImportIssueText(error.message,resolve)):error;
 }
+/** Board 8753bcbc — the failed rows of a historical save, by the employee and company they were REVIEWED under. The save
+ * finds each row's employee again, so someone who changed company or Employee ID since the check comes back under another
+ * key: the attempt lists only the reviewed companies, and the Error Log finds an employee by the reviewed key. */
+function reviewedFailures(plan:MovementImportPlan,result:MovementImportResult):MovementImportEmployee[]{
+ const failed=result.employees.flatMap(employee=>employee.rows.filter(row=>row.status==='failed').map(row=>({employee,row})));
+ return plan.employees.flatMap(reviewed=>{
+  const own=failed.filter(({row})=>reviewed.ready?.includes(row.row));
+  return own.length?[{employeeCode:reviewed.employeeCode,employmentId:own[0].employee.employmentId,name:reviewed.name,fingerprint:null,key:reviewed.key,companyId:reviewed.companyId,rows:own.map(({row})=>row)}]:[];
+ });
+}
 /** The confirmation, in one short transaction: one failed item per employee whose transaction failed and per
  * employee the check already refused, then the confirmed event. A second confirmation loses on the once-only index
  * and reports the import as already committed. `hooks` run first and last inside that transaction (the background
@@ -176,7 +186,7 @@ export async function recordMovementConfirmation(ctx:SessionContext,input:{attem
    await hooks.before?.(tx);
    await lockImportAttemptTx(tx,ctx,input.attemptId,'movement');
    // Employees whose transaction failed, then those the check already refused: one failed item each.
-   for(const employee of result.employees){const failedRows=employee.rows.filter(r=>r.status==='failed');if(!failedRows.length||!employee.companyId)continue;
+   for(const employee of historical?reviewedFailures(plan,result):result.employees){const failedRows=employee.rows.filter(r=>r.status==='failed');if(!failedRows.length||!employee.companyId)continue;
     await recordImportItemTx(tx,ctx,{attemptId:input.attemptId,companyId:employee.companyId,employmentId:employee.employmentId,itemKey:`failed|${movementEmployeeKey(employee)}`,label:`${employee.employeeCode}${employee.name?' · '+employee.name:''}`,ordinal:Math.min(...failedRows.map(r=>r.row)),status:'failed',errors:[describe(failedRows.flatMap(r=>r.errors))]});}
    for(const employee of invalid)if(employee.companyId)await recordImportItemTx(tx,ctx,{attemptId:input.attemptId,companyId:employee.companyId,employmentId:null,itemKey:`invalid|${employee.key}`,label:`${employee.employeeCode}${employee.name?' · '+employee.name:''}`,ordinal:Math.min(...(historical?employee.checked!.map(r=>r.row):employee.rows)),status:'failed',errors:employee.errors});
    await recordImportEventTx(tx,ctx,{attemptId:input.attemptId,kind:'confirmed',importKind:'movement',detail:{succeeded:result.imported,failed,closedPayrollProtected:true,...(historical?{historicalRecords:true,skipped}:{})}});
