@@ -50,6 +50,8 @@ const RULES:Record<keyof typeof MAY,readonly string[]>={
  groupAdministrator:['app_user'],
 };
 const TABLES=Object.values(RULES).flat().sort();
+/** Tables that had a rule of this name and kind before 10650. */
+const EARLIER=['company','compensation','leave_year_config','roster_assignment'];
 /** Tables with the gap that the owner has still to decide on. This list only shrinks. */
 const WAITING=['leave_adjustment_batch','pcb_payment'];
 
@@ -131,7 +133,7 @@ async function gaps(q:Sql):Promise<string[]>{
 describe('§1 the catalogue',()=>{
  it('one restrictive DELETE rule per table, for the application role only',async()=>{
   const installed=await owner.client<{t:string;permissive:string;cmd:string;roles:string;chk:string|null}[]>`
-   select tablename::text as t,permissive,cmd,roles::text as roles,with_check as chk from pg_policies where schemaname='public' and policyname=tablename||'_delete_admin' and permissive='RESTRICTIVE' order by 1`;
+   select tablename::text as t,permissive,cmd,roles::text as roles,with_check as chk from pg_policies where schemaname='public' and policyname=tablename||'_delete_admin' and tablename<>all(${EARLIER}::text[]) order by 1`;
   expect(TABLES).toHaveLength(65);
   expect(new Set(TABLES).size).toBe(65);
   expect([...installed].map(r=>r.t).sort()).toEqual(TABLES);
