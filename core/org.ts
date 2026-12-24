@@ -151,7 +151,7 @@ export class ReportingLineAfterTerminationError extends Error {
 }
 /** The English sentence naming the first blocking line (logs, imports and any screen that does not translate it). */
 function reportingLineBlockerSentence(b: ReportingLineBlocker, total: number): string {
-  const source = b.kind === 'hire' ? 'set when they were hired' : b.kind === 'directSuperiorChange' ? 'a Changed Direct Superior event' : 'a Direct Superior correction';
+  const source = b.kind === 'hire' ? 'set when they were hired' : b.kind === 'directSuperiorChange' ? 'a Changed Direct Superior movement' : 'a Direct Superior correction';
   const who = [b.otherCode, b.otherName].filter(Boolean).join(' ');
   const what = b.role === 'own'
     ? `this employee’s own Direct Superior change (${b.kind === 'hire' ? 'set when this employee was hired' : source})`

@@ -24,8 +24,8 @@ afterEach(()=>vi.unstubAllGlobals());
 async function confirmCheckedFile(){
  mocks.post.mockResolvedValueOnce(response({ok:true,attemptId:'attempt-1',previewHash:'hash-1',preview}));
  mount();fireEvent.change(screen.getByLabelText(en.people.import.movement.file),{target:{files:[new File(['fictional bytes'],'movements.xlsx')]}});
- fireEvent.click(screen.getByRole('button',{name:'Check file'}));await screen.findByRole('heading',{name:'Review events before importing'});
- return screen.getByRole('button',{name:'Confirm and import selected events'});
+ fireEvent.click(screen.getByRole('button',{name:'Check file'}));await screen.findByRole('heading',{name:'Review movements before importing'});
+ return screen.getByRole('button',{name:'Confirm and import selected movements'});
 }
 const checkJob=(state:MovementCheckJobProgress['state'],extra:Partial<MovementCheckJobProgress>={}):MovementCheckJobProgress=>({id:'5e2c1c52-5a3e-4c55-9d7f-0c1d2e3f4a5c',sourceName:'movements.xlsx',state,stepsTotal:1,stepsDone:state==='completed'?1:0,error:null,result:null,updatedAt:new Date().toISOString(),createdAt:new Date().toISOString(),...extra});
 describe('Movement import screen with a background check',()=>{
@@ -38,10 +38,10 @@ describe('Movement import screen with a background check',()=>{
   expect(screen.getByText('0 of 1 employees checked')).toBeInTheDocument();
   expect(screen.getByLabelText(en.people.import.movement.file)).toBeDisabled();
   const body=mocks.post.mock.calls[0][1].body as FormData;expect(body.get('operation')).toBe('preview');expect(String(body.get('operationKey'))).toMatch(/^[0-9a-f-]{36}$/);
-  expect(await screen.findByRole('heading',{name:'Review events before importing'},{timeout:5000})).toBeInTheDocument();
+  expect(await screen.findByRole('heading',{name:'Review movements before importing'},{timeout:5000})).toBeInTheDocument();
   mocks.post.mockResolvedValueOnce(response({ok:true,job:job('queued'),existing:false},202));
   mocks.job.mockResolvedValue(response({job:job('completed',{result,imported:1})}));
-  fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected events'}));
+  fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected movements'}));
   expect(await screen.findByRole('heading',{name:'Import result'},{timeout:5000})).toBeInTheDocument();
   const apply=mocks.post.mock.calls[1][1].body as FormData;expect(apply.get('attemptId')).toBe('attempt-1');expect(apply.get('previewHash')).toBe('hash-1');
  },15_000);
@@ -58,11 +58,11 @@ describe('Movement import screen with a background check',()=>{
  it('shows a check that finished while its creator was away, from its recorded result, and confirms it',async()=>{
   mocks.checks.mockResolvedValue(response({jobs:[checkJob('completed',{result:{attemptId:'attempt-7',previewHash:'hash-7',preview},reviewOpen:true})]}));
   mount();
-  expect(await screen.findByRole('heading',{name:'Review events before importing'})).toBeInTheDocument();
+  expect(await screen.findByRole('heading',{name:'Review movements before importing'})).toBeInTheDocument();
   expect(mocks.post).not.toHaveBeenCalled();
   mocks.post.mockResolvedValueOnce(response({ok:true,job:job('queued'),existing:false},202));
   mocks.job.mockResolvedValue(response({job:job('completed',{result,imported:1})}));
-  fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected events'}));
+  fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected movements'}));
   expect(await screen.findByRole('heading',{name:'Import result'},{timeout:5000})).toBeInTheDocument();
   const apply=mocks.post.mock.calls[0][1].body as FormData;expect(apply.get('attemptId')).toBe('attempt-7');expect(apply.get('previewHash')).toBe('hash-7');
  },15_000);
@@ -70,7 +70,7 @@ describe('Movement import screen with a background check',()=>{
   mocks.checks.mockResolvedValue(response({jobs:[checkJob('completed',{result:{attemptId:'attempt-7',previewHash:'hash-7',preview},reviewOpen:false})]}));
   mount();
   await new Promise(r=>setTimeout(r,50));
-  expect(screen.queryByRole('heading',{name:'Review events before importing'})).toBeNull();
+  expect(screen.queryByRole('heading',{name:'Review movements before importing'})).toBeNull();
  });
  it('rejoins a running check after navigation',async()=>{
   mocks.checks.mockResolvedValue(response({jobs:[checkJob('checking',{stepsTotal:4,stepsDone:1})]}));
@@ -88,7 +88,7 @@ describe('Movement import screen with a background confirmation',()=>{
   fireEvent.click(save);
   expect(await screen.findByText(en.people.import.movementJob.importing)).toBeInTheDocument();
   expect(screen.getByText('0 of 1 employees processed')).toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'Confirm and import selected events'})).toBeDisabled();
+  expect(screen.getByRole('button',{name:'Confirm and import selected movements'})).toBeDisabled();
   const body=mocks.post.mock.calls[1][1].body as FormData;expect(body.get('operation')).toBe('apply');expect(String(body.get('operationKey'))).toMatch(/^[0-9a-f-]{36}$/);
   expect(await screen.findByRole('heading',{name:'Import result'},{timeout:5000})).toBeInTheDocument();
   expect(screen.getByRole('link',{name:'View this import in Import History'})).toHaveAttribute('href','/admin/personnel/import/history/attempt-1');
@@ -99,7 +99,7 @@ describe('Movement import screen with a background confirmation',()=>{
   fireEvent.click(save);expect(await screen.findByText(en.people.import.movementJob.otherRunning)).toBeInTheDocument();
   mocks.post.mockResolvedValueOnce(response({ok:true,job:job('queued'),existing:false},202));
   mocks.job.mockResolvedValue(response({job:job('failed',{error:'Your permission for a company in this file has changed. Upload the file again.'})}));
-  fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected events'}));
+  fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected movements'}));
   expect(await screen.findByText('Your permission for a company in this file has changed. Upload the file again.')).toBeInTheDocument();
  });
  it('rejoins a running import after navigation',async()=>{

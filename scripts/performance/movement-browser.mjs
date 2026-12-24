@@ -23,7 +23,7 @@ export async function exerciseMovement({base,page,actor,subject,fixture,db,repor
   save();
  }
  try{
-  const newEvent=history.getByRole('link',{name:'New Event',exact:true});
+  const newEvent=history.getByRole('link',{name:'New Movement',exact:true});
   await measure('history',async()=>{
    const response=await page.goto(base+path+'?tab=careerMovement',{waitUntil:'domcontentloaded',timeout});
    assert.equal(response?.status(),200,'Movement history navigation failed');
@@ -56,7 +56,7 @@ export async function exerciseMovement({base,page,actor,subject,fixture,db,repor
    }
    try {
     await measure('save',async()=>{
-     await form.getByRole('button',{name:'Save Event',exact:true}).click({timeout});
+     await form.getByRole('button',{name:'Save Movement',exact:true}).click({timeout});
      evidence.steps.save.submitted=true;
      save();
      await page.waitForURL(url=>url.pathname===path+'/movement/history',{timeout});

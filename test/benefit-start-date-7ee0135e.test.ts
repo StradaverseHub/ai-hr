@@ -289,7 +289,7 @@ describe('7ee0135e r2 · refusals are the service\'s, whatever is posted', () =>
     const promotion = (await liveMovement(id)).id;
     await createMovementEvent(ctx, { employmentId: id, kind: 'salaryAdjustment', effectiveDate: '2026-02-01', basicSalary: 4700 });
     expect((await card(id))!.every((r) => r.startDateLock !== null)).toBe(true);
-    await expectRefused(id, { movementId: promotion }, 'A later Employment History event exists. Correct it in Employment History.');
+    await expectRefused(id, { movementId: promotion }, 'A later Employment History movement exists. Correct it in Employment History.');
   });
 
   it('an older row\'s event, the first row and a page that went stale', async () => {
@@ -297,7 +297,7 @@ describe('7ee0135e r2 · refusals are the service\'s, whatever is posted', () =>
     const promotion = (await liveMovement(id)).id;
     const hired = (await movementHistory(ctx, id)).find((r) => r.kind === 'hired')!.id;
     await createMovementEvent(ctx, { employmentId: id, kind: 'demotion', effectiveDate: '2026-02-01', gradeId: jg1 });
-    await expectRefused(id, { movementId: promotion, date: '2026-01-15' }, 'A later Employment History event exists. Correct it in Employment History.');
+    await expectRefused(id, { movementId: promotion, date: '2026-01-15' }, 'A later Employment History movement exists. Correct it in Employment History.');
     const changed = 'This Job Grade period has changed since the page was opened. Close this box, reload the page and try again.';
     for (const movementId of [hired, randomUUID(), 'not-an-id', '']) await expectRefused(id, { movementId, date: '2026-01-15' }, changed);
     // The page still open from before a correction names the event that correction replaced.
@@ -402,7 +402,7 @@ describe('7ee0135e r2 · what else the event changed, and where it goes when the
   // Employment History's own rule (salaryStartAfterClosedPayrollTx): a corrected salary never starts before the end of the
   // last closed payroll month. The other details have no such rule and always start on the corrected date. The pop-up
   // tells HR exactly that, so each case also checks its sentence against the records, day by day.
-  const SENTENCE = 'This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.';
+  const SENTENCE = 'This movement also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.';
   const on = (rows: unknown[][], day: string) => rows.find(([, from, to]) => String(from) <= day && (to === null || day < String(to)))?.[0];
   const days = (from: string, to: string) => { const all: string[] = []; for (let day = from; day <= to; day = addCalendarDays(day, 1)) all.push(day); return all; };
   it.each([

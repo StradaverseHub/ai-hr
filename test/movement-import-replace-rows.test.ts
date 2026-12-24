@@ -51,7 +51,7 @@ describe('Hired rows in the New events file',()=>{
  it('accepts the drop-down label that names the tick-box condition',()=>{
   const {records}=movementRowsToRecords([v5(2,['E2003','','15-Feb-2024',movementHiredListLabel(resolve),'','',''])],types,[resolve]);
   expect(records.map(r=>({hired:r.hired,errors:r.errors}))).toEqual([{hired:true,errors:[]}]);
-  expect(movementHiredListLabel(resolve)).toBe('Hired (only with Remove all existing Movement events)');
+  expect(movementHiredListLabel(resolve)).toBe('Hired (only with Remove all existing movements)');
  });
 
  it('lists Hired first on the New events Reference, with the hire facts, and not on the Correct existing events one (Join Date without a value list)',()=>{

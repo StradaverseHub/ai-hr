@@ -152,9 +152,9 @@ describe('7ee0135e r2 · the words, in every language', () => {
   });
   it('what else the event changed: only the salary is held back by closed payroll months', () => {
     expect([en['alsoChanged.salary'], en['alsoChanged.otherDetails'], en['alsoChanged.both']]).toEqual([
-      'This event also changed the salary. The salary change moves to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.',
-      'This event also changed other details, such as the department or superior. Those changes move to the new date too.',
-      'This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.',
+      'This movement also changed the salary. The salary change moves to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.',
+      'This movement also changed other details, such as the department or superior. Those changes move to the new date too.',
+      'This movement also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.',
     ]);
     // In every language the two sentences about salary end with the same closed-payroll clause, and the other one has none.
     for (const locale of ['en', 'ms', 'zh', 'ta', 'th', 'vi']) {
@@ -173,7 +173,7 @@ describe('7ee0135e r2 · the words, in every language', () => {
     expect(en.gradeLockedNote).toBe('Changes through Profile › Movement');
     expect(en.preview).toBe('After saving: {grade} starts {start}, and the {previous} row ends {end}.');
     expect(en['startLocked.firstPeriod']).toBe('Group Join Date. Change it through Group Join Date Correction in Employment History.');
-    expect(en['startLocked.laterEvent']).toBe('A later Employment History event exists. Correct it in Employment History.');
+    expect(en['startLocked.laterEvent']).toBe('A later Employment History movement exists. Correct it in Employment History.');
     expect(en.footer).toBe('End Date is blank until a new Job Grade starts; the earlier row then ends the day before. Nothing on this card changes a Job Grade.');
   });
 });
