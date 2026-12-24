@@ -2,12 +2,14 @@
  * 3fb1a611 (r299) · THE LEAVE CREDIT DIALOGS, RENDERED — what HR and the employee actually read before they
  * press the button. A curl of the page cannot see these (Radix portals render on open, client-side), so they
  * are opened here, in every locale, and checked for resolved copy and for the warnings the plan promises:
- *   · + Add Leave Credit tells HR the day kind, refuses an ordinary working day, says overtime on the date
+ *   · Add Replacement Credit (a page since 3f49a779) tells HR the day kind, refuses an ordinary working day, says overtime on the date
  *     will not also be paid, pre-fills the expiry from the rule, and asks for the First Schedule agreement;
  *   · Reverse asks for a reason and says overtime becomes payable again;
  *   · the employee's Leave Credit request names the kind of each date worked and states the rule (r360: as a
  *     read-only cell with its provenance again, after r343 made it a chosen value the roster corrected).
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -19,9 +21,12 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
-import { LeaveCreditGrantDialog, type LeaveCreditGrantContextView } from '../components/leave/leave-credit-grant-dialog';
+import type { LeaveCreditGrantContextView } from '../components/leave/leave-credit-grant-form';
 import { LeaveCreditReverseDialog } from '../components/leave/leave-credit-reverse-dialog';
 import { ReplacementLeaveRequestDialog } from '../components/leave/replacement-leave-request-dialog';
+import { EMPLOYEES, REST_DATE, at, dateInput, dayFacts, enterDate, mountGrantPage, openEmployees, pickEmployee, submitButton } from './helpers/replacement-credit-grant';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => '/admin/leave-config/leave-credit/new', useSearchParams: () => new URLSearchParams() }));
 
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -31,6 +36,9 @@ const lc = (loc: Locale) => (CATALOGUES[loc] as unknown as { admin: { leaveCredi
 const lcAdd = (loc: Locale) => lc(loc).add as Record<string, string>;
 
 /**
+ * 3f49a779 — THE GRANT DIALOG THE NOTE BELOW NAMES IS A PAGE NOW (app/admin/leave-config/leave-credit/new). Every check these
+ * cases made of the dialog is made of the page's form instead; the rows, the picker and the wording are the same components.
+ *
  * ⚠️ r406 952129bb — THE ADD DIALOG THESE CASES DROVE IS GONE, AND WHAT IT PINNED IS RE-PINNED ON ITS
  * REPLACEMENT. components/leave/leave-credit-add-dialog.tsx (one date, typed days, typed expiry) was
  * replaced by components/leave/leave-credit-grant-dialog.tsx: the employee's Leave Credit table in HR mode
@@ -54,143 +62,100 @@ const CONTEXT: LeaveCreditGrantContextView = {
   allowFirstSchedule: true,
   ownRecord: false,
 };
-const restDayFacts = (overtimeMinutes: number) => async () => ({
-  kind: 'rest_day' as const,
-  shiftStart: null,
-  shiftEnd: null,
-  actualClockIn: '08:00:00',
-  actualClockOut: '17:00:00',
-  measuredExtendedMinutes: 0,
-  approvedOtPlan: null,
-  overtimeMinutes,
-  alreadyCredited: false,
-});
+const renderGrant = (locale: Locale, context: LeaveCreditGrantContextView, overtimeMinutes = 480) =>
+  mountGrantPage({ locale, context, facts: dayFacts('rest_day', '08:00:00', '17:00:00', { overtimeMinutes }) });
 
-function renderGrant(locale: Locale, context: LeaveCreditGrantContextView, overtimeMinutes = 480) {
-  const contextAction = vi.fn(async () => context);
-  const dayFactsAction = vi.fn(restDayFacts(overtimeMinutes));
-  const utils = render(
-    <NextIntlClientProvider locale={locale} messages={CATALOGUES[locale]}>
-      <LeaveCreditGrantDialog
-        employees={[{ id: 'emp-1', label: 'EMP-0001 — Aisyah Rahman' }]}
-        today="2026-09-17"
-        replacementType={{ id: 'rl', name: 'Replacement Leave' }}
-        submitAction={vi.fn()}
-        contextAction={contextAction}
-        claimReviewAction={async()=>({basis:'legacy'})}
-        dayFactsAction={dayFactsAction}
-      />
-    </NextIntlClientProvider>,
-  );
-  return { ...utils, contextAction, dayFactsAction };
-}
-
-async function openAndPick(dateInput = '2026-08-09', locale: Locale = 'en') {
-  fireEvent.click(screen.getByTestId('leave-credit-add'));
-  const trigger = await waitFor(() => {
-    const el = screen.getByRole('dialog').querySelector('button[aria-haspopup="listbox"]');
-    if (!el) throw new Error('combobox trigger not rendered');
-    return el as HTMLButtonElement;
-  });
-  fireEvent.click(trigger);
-  // The combobox commits on mousedown (so it beats its own outside-click close), not on click.
-  fireEvent.mouseDown(await screen.findByRole('option', { name: 'EMP-0001 — Aisyah Rahman' }));
-  // The rows open once the employee's context has arrived (the table remounts for the picked employee).
-  const date = await waitFor(() => {
-    const el = screen.getAllByLabelText(CATALOGUES[locale].replacementRequest.workedDate)[0] as HTMLInputElement;
-    if (el.disabled) throw new Error('rows still closed');
-    return el;
-  });
-  await act(async () => {
-    fireEvent.change(date, { target: { value: dateInput } });
-  });
+async function pickAndDate() {
+  await pickEmployee();
+  await enterDate(REST_DATE);
 }
 
 /** Read actual dialog controls, not merely a translated helper paragraph. */
-function assertSharedControlCopy(locale: Locale, dialog: HTMLElement, hr: boolean) {
+function assertSharedControlCopy(locale: Locale, form: HTMLElement, hr: boolean) {
   const copy = CATALOGUES[locale].replacementRequest;
-  expect(within(dialog).getByRole('columnheader', {name:copy.workedDate})).toBeVisible();
+  expect(within(form).getByRole('columnheader', {name:copy.workedDate})).toBeVisible();
   expect(screen.getByTestId('leave-credit-leave-type')).toHaveTextContent(`${copy.leaveType}: Replacement Leave`);
   expect(screen.getByTestId('leave-credit-add-row')).toHaveTextContent(copy.addRow);
-  expect(dialog.querySelector('textarea[name="reason"]')?.closest('label')).toHaveTextContent(copy.reason);
-  expect(screen.getByTestId('leave-credit-total')).toHaveTextContent(copy.totalDays.replace('{days}','0.00'));
-  expect(within(dialog).getAllByRole('button',{name:hr?lcAdd(locale).cancel:copy.cancel})).toHaveLength(2);
+  if(hr)expect(form.querySelector('textarea[name="reason"]')).toHaveAccessibleName(lcAdd(locale).reason);
+  else expect(form.querySelector('textarea[name="reason"]')?.closest('label')).toHaveTextContent(copy.reason);
+  expect(screen.getByTestId('leave-credit-total')).toHaveTextContent(hr?/\b0\.00\b/:copy.totalDays.replace('{days}','0.00'));
+  // The dialog also has its own ×; the page has the one Cancel, and a link back to the list above it.
+  expect(within(form).getAllByRole('button',{name:hr?lcAdd(locale).cancel:copy.cancel})).toHaveLength(hr?1:2);
   if(locale!=='en')for(const key of ['workedDate','leaveType','addRow','reason','totalDays','cancel','removeRow','firstScheduleConsent'] as const)
     expect(copy[key],`${locale}: ${key} must not be English`).not.toBe(CATALOGUES.en.replacementRequest[key]);
 }
 
-describe('+ Add Leave Credit — the employee’s form, plus an Employee picker', () => {
+describe('Add Replacement Credit — the employee’s form, plus an Employee picker', () => {
   it('before an employee is picked the rows are closed and the button says why', () => {
     renderGrant('en', CONTEXT);
-    fireEvent.click(screen.getByTestId('leave-credit-add'));
-    const dialog = screen.getByRole('dialog');
+    const page = screen.getByTestId('leave-credit-grant-form');
     expect(screen.getByTestId('leave-credit-employee-picker')).toBeTruthy();
-    expect((screen.getAllByLabelText(en.replacementRequest.workedDate)[0] as HTMLInputElement).disabled).toBe(true);
+    expect(dateInput().disabled).toBe(true);
     expect((screen.getByTestId('leave-credit-add-row') as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
-    expect(dialog.textContent).toContain(en.admin.leaveCredit.add.pickEmployeeFirst);
+    expect(submitButton().disabled).toBe(true);
+    expect(page.textContent).toContain(en.admin.leaveCredit.add.pickEmployeeFirst);
+    expect(submitButton()).toHaveAccessibleDescription(en.admin.leaveCredit.add.pickEmployeeFirst);
     // HR's labels, not the employee's: "Add credit", never "Send to manager".
-    expect(screen.getByTestId('leave-credit-submit').textContent).toBe(en.admin.leaveCredit.add.submit);
-    expect(dialog.textContent).not.toContain(en.replacementRequest.submit);
-    expect(dialog.textContent).toContain(en.admin.leaveCredit.add.descriptionRows);
+    expect(submitButton().textContent).toBe(en.admin.leaveCredit.add.submit);
+    expect(page.textContent).not.toContain(en.replacementRequest.submit);
     expect(screen.getByTestId('leave-credit-helper').textContent).toBe(en.admin.leaveCredit.add.help);
+    // `add.descriptionRows` is the page's own description, above this form.
+    expect(fs.readFileSync(path.resolve(__dirname, '../app/admin/leave-config/leave-credit/new/page.tsx'), 'utf8')).toContain("t('add.descriptionRows')");
   });
 
   for (const locale of LOCALES) {
     it(`[${locale}] after the pick: the day kind from the roster, the per-row overtime warning, HR's consent label`, async () => {
-      const { contextAction, dayFactsAction } = renderGrant(locale, CONTEXT);
-      await openAndPick(undefined,locale);
-      expect(contextAction).toHaveBeenCalledWith('emp-1');
-      await waitFor(() => expect(dayFactsAction).toHaveBeenCalledWith('2026-08-09', 'emp-1'));
-      const dialog = screen.getByRole('dialog');
-      await waitFor(()=>assertSharedControlCopy(locale,dialog,true));
+      const { context, day, dayFacts: facts, container } = renderGrant(locale, CONTEXT);
+      await pickAndDate();
+      expect(context).toHaveBeenCalledWith('emp-1');
+      await waitFor(() => expect(facts).toHaveBeenCalledWith(REST_DATE, 'emp-1'));
+      expect(day).toHaveBeenCalledWith(REST_DATE, 'emp-1');
+      const page = screen.getByTestId('leave-credit-grant-form');
+      assertSharedControlCopy(locale,page,true);
       const copy = CATALOGUES[locale] as unknown as { replacementRequest: { dayKind: Record<string, string> } };
-      await waitFor(() =>
-        expect((screen.getAllByTestId('leave-credit-day-type')[0].querySelector('span')?.textContent ?? '').trim()).toBe(
-          copy.replacementRequest.dayKind.restDay,
-        ),
-      );
+      await waitFor(() => expect(at('leave-credit-day-type-label').textContent).toBe(copy.replacementRequest.dayKind.restDay));
       // ⚠️ MONEY: the overtime warning, with the hours, on the row.
-      expect(screen.getByTestId('leave-credit-row-overtime').textContent).toBe(lcAdd(locale).overtime.replace('{hours}', '8'));
-      expect(dialog.textContent).toContain(lcAdd(locale).firstScheduleConsentLabel);
-      expect((dialog.querySelector('input[name="firstScheduleConsent"]') as HTMLInputElement).required).toBe(true);
+      expect((await screen.findByTestId('leave-credit-row-overtime')).textContent).toBe(lcAdd(locale).overtime.replace('{hours}', '8'));
+      expect(page.textContent).toContain(lcAdd(locale).firstScheduleConsentLabel);
+      expect((page.querySelector('input[name="firstScheduleConsent"]') as HTMLInputElement).required).toBe(true);
       // The picked employee is POSTED, once.
-      const posted = dialog.querySelectorAll('input[name="employmentId"]');
+      const posted = page.querySelectorAll('input[name="employmentId"]');
       expect(posted).toHaveLength(1);
       expect((posted[0] as HTMLInputElement).value).toBe('emp-1');
       // The removed fields are really gone.
-      for (const gone of ['days', 'expiresOn', 'remarks']) expect(dialog.querySelector(`[name="${gone}"]`), gone).toBeNull();
-      expect(unresolved(dialog.textContent ?? ''), `${locale}: ${(dialog.textContent ?? '').slice(0, 200)}`).toBe(false);
+      for (const gone of ['days', 'expiresOn', 'remarks']) expect(page.querySelector(`[name="${gone}"]`), gone).toBeNull();
+      expect(unresolved(container.textContent ?? ''), `${locale}: ${(container.textContent ?? '').slice(0, 200)}`).toBe(false);
     });
   }
 
   it('no overtime on the date ⇒ no overtime sentence (the warning is not boilerplate)', async () => {
     renderGrant('en', CONTEXT, 0);
-    await openAndPick();
-    await waitFor(() => expect(screen.getAllByTestId('leave-credit-day-type-source')).toHaveLength(1));
+    await pickAndDate();
+    await waitFor(() => expect(screen.getByTestId('leave-credit-attendance')).toHaveAttribute('data-state', 'known'));
+    expect(screen.getAllByTestId('leave-credit-day-type-source')).toHaveLength(1);
     expect(screen.queryByTestId('leave-credit-row-overtime')).toBeNull();
   });
 
   it('a First-Schedule employee whose company does not allow it is blocked, not asked', async () => {
     renderGrant('en', { ...CONTEXT, allowFirstSchedule: false });
-    await openAndPick();
+    await pickAndDate();
     await waitFor(() => expect(screen.getByTestId('leave-credit-grant-refusal').textContent).toBe(en.admin.leaveCredit.add.firstScheduleBlocked));
     expect(document.querySelector('input[name="firstScheduleConsent"]')).toBeNull();
-    expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
+    expect(submitButton().disabled).toBe(true);
   });
 
   it('cc6006e7: an employee with no salary on record is blocked, and HR is told what to add', async () => {
     renderGrant('en', { ...CONTEXT, firstSchedule: false, salaryMissing: true });
-    await openAndPick();
+    await pickAndDate();
     await waitFor(() => expect(screen.getByTestId('leave-credit-grant-refusal').textContent).toBe('No current salary on record. Add it, then try again.'));
-    expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
+    expect(submitButton().disabled).toBe(true);
   });
 
   it('HR’s own record is refused on the form, before the save refuses it', async () => {
     renderGrant('en', { ...CONTEXT, firstSchedule: false, ownRecord: true });
-    await openAndPick();
+    await pickAndDate();
     await waitFor(() => expect(screen.getByTestId('leave-credit-grant-refusal').textContent).toBe(en.admin.leaveCredit.add.ownRecord));
-    expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
+    expect(submitButton().disabled).toBe(true);
   });
 });
 
@@ -330,22 +295,17 @@ describe('The employee’s Leave Credit request', () => {
   }
 });
 
-describe('9d152a92 — Escape in the open Employee search closes the list, not the dialog', () => {
-  it('the first Escape closes the list and keeps the dialog; the next Escape closes the dialog', async () => {
-    renderGrant('en', CONTEXT);
-    fireEvent.click(screen.getByTestId('leave-credit-add'));
-    const dialog = screen.getByRole('dialog');
-    const trigger = await waitFor(() => {
-      const el = dialog.querySelector('button[aria-haspopup="listbox"]');
-      if (!el) throw new Error('combobox trigger not rendered');
-      return el as HTMLButtonElement;
-    });
-    fireEvent.click(trigger);
+describe('9d152a92 — Escape in the open Employee search closes the list, not the page', () => {
+  it('closes the list, and what is typed stays', async () => {
+    const { save } = renderGrant('en', CONTEXT);
+    await pickAndDate();
+    const trigger = await openEmployees();
     fireEvent.keyDown(screen.getByRole('combobox', { expanded: true }), { key: 'Escape' });
     expect(screen.queryByRole('listbox'), 'the Employee list closes').toBeNull();
-    expect(screen.getByRole('dialog'), 'the Add Leave Credit dialog stays open').toBe(dialog);
     fireEvent.keyDown(trigger, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog'), 'with the list closed, Escape closes the dialog').toBeNull());
+    expect(screen.queryByRole('alertdialog'), 'and with it closed, Escape leaves nothing').toBeNull();
+    expect(dateInput().value).toBe(REST_DATE);
+    expect(screen.getByTestId('leave-credit-company')).toHaveTextContent(EMPLOYEES[0].company);
+    expect(save).not.toHaveBeenCalled();
   });
 });
-

@@ -76,7 +76,8 @@ import th from '../messages/th.json';
 import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
-import { LeaveCreditRequestTable, type LeaveCreditDayFacts, type LeaveCreditHrMode } from '../components/leave/leave-credit-request-table';
+import { LeaveCreditRequestTable, type LeaveCreditDayFacts } from '../components/leave/leave-credit-request-table';
+import { enterDate, enterTimes, mountGrantRows } from './helpers/replacement-credit-grant';
 import { attendanceClaimWindow } from '../lib/extended-hours';
 // r364 c36e1ae6 — the dash is asserted, so it is read from where the component reads it: a literal '—'
 // here would pass if the component started printing a hyphen-minus.
@@ -123,17 +124,11 @@ const CLOCKED_OUT_EARLY: LeaveCreditDayFacts = { kind: 'workday', shiftStart: '0
 const sent = (facts: LeaveCreditDayFacts | null) => facts && { ...facts, claim: attendanceClaimWindow(facts) };
 /** A day whose clocks are these two, for the cases that used to type them. */
 const clocked = (facts: LeaveCreditDayFacts, actualClockIn: string | null, actualClockOut: string | null) => ({ ...facts, actualClockIn, actualClockOut });
-const HR: LeaveCreditHrMode = {
-  employmentId: 'emp-1', help: 'Fixture help', submitLabel: 'Fixture add', consentLabel: 'Fixture consent', pickEmployeeFirst: 'Fixture pick',
-  alreadyCredited: 'Fixture credited', overtimeNote: () => 'Fixture overtime', blocked: false,
-};
 
 function mount(
   locale: Locale,
   opts: {
     facts?: LeaveCreditDayFacts | null;
-    /** HR's Add Replacement Credit, whose two times are typed. */
-    hr?: boolean;
     reason?: string;
     tiers?: typeof TIERS | null;
     /** r360 — the whole action, for the cases that need it to REJECT (the reported defect) or answer per date. */
@@ -149,9 +144,8 @@ function mount(
         claimReviewAction={async()=>({basis:'legacy'})}
         dayFactsAction={vitestVi.fn(async (workedDate: string) => {
           const facts = opts.action ? await opts.action(workedDate) : opts.facts === undefined ? REST_DAY : opts.facts;
-          return opts.hr ? facts : sent(facts);
+          return sent(facts);
         })}
-        hr={opts.hr ? HR : undefined}
         // r358 — opts.tiers === null used to mean "extended hours off"; it is the SWITCH now, and
         // the ladder is always present because every day type uses it.
         tiers={TIERS}
@@ -186,14 +180,14 @@ const dayTypeSource = (n = 0) => screen.getAllByTestId('leave-credit-day-type-so
 /** The replacement for `user.selectOptions(dayTypeSelect(locale), kind)`: the ROSTER fills it, so we WAIT. */
 const awaitDayType = (locale: Locale, kind: Kind, n = 0) =>
   waitFor(() => expect(dayTypeText(n)).toBe(dayKindLabel(locale, kind)));
+/** HR's layout names the label by itself (3f49a779). */
+const awaitHrDayType = (kind: Kind) => waitFor(() => expect(screen.getByTestId('leave-credit-day-type-label').textContent).toBe(dayKindLabel('en', kind)));
 const dateInput = (locale: Locale) => screen.getAllByLabelText(copy(locale).workedDate)[0] as HTMLInputElement;
 /** r365 — the row's one Attendance control, and what it opens. */
 const viewButton = (n = 0) => screen.getAllByTestId('leave-credit-attendance-view')[n] as HTMLButtonElement;
 const attendanceDot = () => screen.queryByTestId('leave-credit-attendance-dot');
 const attendancePanel = () => screen.queryByTestId('leave-credit-attendance-panel');
 const panelLine = (id: string) => screen.getByTestId(`leave-credit-attendance-${id}`).textContent ?? '';
-const startInput = (locale: Locale) => screen.getAllByLabelText(copy(locale).sectionB.extendedStart)[0] as HTMLInputElement;
-const endInput = (locale: Locale) => screen.getAllByLabelText(copy(locale).sectionB.extendedEnd)[0] as HTMLInputElement;
 /** 29246f3d Point 2 — the employee's two time cells: the time, without the caption under it. */
 const timeText = (which: 'start' | 'end', n = 0) => screen.getAllByTestId(`leave-credit-claim-${which}`)[n].querySelector('span')?.textContent;
 const noTimeInput = () => document.querySelectorAll('input[type="time"]').length === 0;
@@ -702,12 +696,12 @@ describe('r378 · inline attendance details replace the View popup without chang
   it.each([
     ['rest_day',REST_DAY],['rest_day',REST_DAY_NO_CLOCK_OUT],['rest_day',REST_DAY_ROSTERED_SHIFT],['off_day',OFF_DAY],['holiday',HOLIDAY],
   ] as const)('%s — HR types the same eight-hour claim and one-day credit regardless of shift end or clock-out',async(kind,facts)=>{
-    const user=userEvent.setup();mount('en',{facts,hr:true});
-    await user.type(dateInput('en'),'2026-09-16');await awaitDayType('en',kind);
-    await user.type(startInput('en'),'09:00');await user.type(endInput('en'),'17:00');
+    mountGrantRows({facts});
+    await enterDate('2026-09-16');await awaitHrDayType(kind);
+    await enterTimes('09:00','17:00');
     await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('8h'));
     expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('1.00');
-    expect(screen.getByTestId('leave-credit-submit')).not.toBeDisabled();
+    await waitFor(()=>expect(screen.getByTestId('leave-credit-submit')).not.toBeDisabled());
   });
 
   it('a rest day that carries a rostered shift end is not floored by it on the employee’s form either',async()=>{
@@ -719,13 +713,13 @@ describe('r378 · inline attendance details replace the View popup without chang
   });
 
   it('HR’s ordinary claims retain the shift-end floor; past-clock-out warning does not cap the declared window',async()=>{
-    const user=userEvent.setup();mount('en',{facts:CLOCKED_OUT_EARLY,hr:true});
-    await user.type(dateInput('en'),'2026-09-16');await awaitDayType('en','workday');
-    await user.type(startInput('en'),'09:00');await user.type(endInput('en'),'22:00');
+    mountGrantRows({facts:CLOCKED_OUT_EARLY});
+    await enterDate('2026-09-16');await awaitHrDayType('workday');
+    await enterTimes('09:00','22:00');
     await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('4h'));
     expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('0.50');
-    await user.click(screen.getByTestId('leave-credit-details-toggle'));
-    expect(screen.getByTestId('leave-credit-attendance-alert')).toHaveTextContent('20:00');
+    // 3f49a779 — UPDATED: the warning stands under the date; it was behind a View button.
+    await waitFor(()=>expect(screen.getByTestId('leave-credit-attendance-alert')).toHaveTextContent('20:00'));
     expect(screen.getByTestId('leave-credit-submit')).not.toBeDisabled();
   });
 
@@ -1121,17 +1115,16 @@ describe('r362 · the night-shift note, and the credit it must not change', () =
    * since 29246f3d Point 2: it is the one that types.
    */
   it('a reversed 14:00 → 09:00 is not refused — it is EXPLAINED, and the figure follows the explanation', async () => {
-    const user = userEvent.setup();
-    mount('en', { facts: REST_DAY, hr: true });
-    await user.type(dateInput('en'), '2026-09-13');
-    await awaitDayType('en', 'rest_day');
-    await user.type(startInput('en'), '14:00');
-    await user.type(endInput('en'), '09:00');
-    await waitFor(() => expect(note()).not.toBeNull());
+    mountGrantRows({ facts: REST_DAY });
+    await enterDate('2026-09-13');
+    await awaitHrDayType('rest_day');
+    await enterTimes('14:00', '09:00');
+    await waitFor(() => expect(screen.queryByTestId('leave-credit-crosses-midnight')).not.toBeNull());
+    expect(screen.getByTestId('leave-credit-crosses-midnight').textContent).toBe(en.replacementRequest.table.crossesMidnight);
     // 14:00 → 09:00 the next morning is nineteen hours, and the tier ladder still caps the day at 1.0.
     expect(minutes()).toBe('19h');
-    expect(rowCredit()).toBe(en.replacementRequest.totalDays.replace('{days}', '1.00'));
-    expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled, 'explained, not blocked').toBe(false);
+    expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('1.00');
+    await waitFor(() => expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled, 'explained, not blocked').toBe(false));
   });
 
   it.each(LOCALES)('%s — the note resolves in this locale, with no MISSING_MESSAGE', async (locale) => {

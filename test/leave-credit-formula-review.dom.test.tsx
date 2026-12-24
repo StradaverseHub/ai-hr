@@ -8,35 +8,46 @@ import zh from '../messages/zh.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import viMessages from '../messages/vi.json';
-import {LeaveCreditRequestTable,type LeaveCreditHrMode} from '../components/leave/leave-credit-request-table';
+import {LeaveCreditRequestTable} from '../components/leave/leave-credit-request-table';
 import {LeaveCreditClaimReviewNotice} from '../components/leave/leave-credit-claim-review';
 import {leaveCreditClaimReviewBlocks,type LeaveCreditClaimReview,type LeaveCreditClaimReviewAction} from '../lib/leave-credit-claim-review';
+import {HR_EMPLOYMENT_ID,REST_DATE,TIERS,at,dayFacts,enterDate,enterTimes,mountGrantRows,submitButton} from './helpers/replacement-credit-grant';
 const facts={kind:'rest_day' as const,shiftStart:null,shiftEnd:null,actualClockIn:'09:00',actualClockOut:'19:01',measuredExtendedMinutes:0,approvedOtPlan:null,
- // 29246f3d Point 2: the window the employee's form claims. HR's form has none and types its own.
+ // 29246f3d Point 2: the window the employee's form claims. HR's form has none and types its own (mountGrantRows).
  claim:{state:'ready' as const,claimStart:'09:00',claimEnd:'19:01',startFrom:'clockIn' as const}};
 const over:LeaveCreditClaimReview={basis:'formula',workedDayKind:'rest_day',status:'refused',reason:'exceedsBound',claimedMinutes:601,boundMinutes:60,eligibleMinutes:null,creditDays:null,calculationId:'recorded-calculation',sourceRevision:3};
 const ready:LeaveCreditClaimReview={...over,status:'ready',reason:null,claimedMinutes:60,eligibleMinutes:60,creditDays:0.5};
-const hr:LeaveCreditHrMode={employmentId:'fictional-employee',help:'Fictional HR preview',submitLabel:'Grant',consentLabel:'Consent',pickEmployeeFirst:'Choose',alreadyCredited:'Already credited',overtimeNote:()=>'',blocked:false};
-function mount(action?:LeaveCreditClaimReviewAction,hrMode?:LeaveCreditHrMode){
- const view=render(<NextIntlClientProvider locale="en" messages={en}><LeaveCreditRequestTable replacementType={{id:'replacement',name:'Replacement'}} submitAction={async()=>{}} today="2026-10-16" dayFactsAction={async()=>hrMode?{...facts,claim:undefined}:facts} claimReviewAction={action} tiers={{extendedHalfDayMinutes:240,extendedFullDayMinutes:480,extendedBreakMinutes:0,extendedGraceMinutes:0}} ordinaryDayAllowed={true} hr={hrMode}/></NextIntlClientProvider>);
+/** HR's own layout of the same table, with a rest day clocked 09:00 to 19:01 and those times typed. */
+async function mountHr(review?:LeaveCreditClaimReviewAction,end='19:01'){
+ const view=mountGrantRows({facts:dayFacts('rest_day','09:00:00','19:01:00'),review});
+ await enterDate(REST_DATE);await enterTimes('09:00',end);
  return view;
 }
-async function fill(container:HTMLElement,end='19:01'){
+function mount(action?:LeaveCreditClaimReviewAction){
+ const view=render(<NextIntlClientProvider locale="en" messages={en}><LeaveCreditRequestTable replacementType={{id:'replacement',name:'Replacement'}} submitAction={async()=>{}} today="2026-10-16" dayFactsAction={async()=>facts} claimReviewAction={action} tiers={{extendedHalfDayMinutes:240,extendedFullDayMinutes:480,extendedBreakMinutes:0,extendedGraceMinutes:0}} ordinaryDayAllowed={true}/></NextIntlClientProvider>);
+ return view;
+}
+async function fill(container:HTMLElement){
  fireEvent.change(container.querySelector('input[type="date"]')!,{target:{value:'2026-10-16'}});
  await waitFor(()=>expect(screen.getByTestId('leave-credit-row')).toHaveTextContent(en.replacementRequest.dayKind.restDay));
- // The employee's form has no time input since 29246f3d Point 2; HR's keeps its two.
- const times=container.querySelectorAll('input[type="time"]');if(times.length){fireEvent.change(times[0],{target:{value:'09:00'}});fireEvent.change(times[1],{target:{value:end}});}
  fireEvent.change(container.querySelector('textarea')!,{target:{value:'Fictional reviewed work'}});
 }
 afterEach(cleanup);
 describe('formula bound never silently becomes a legacy promise',()=>{
- it.each([false,true])('refuses601 versus60 in the actual shared table, HR=%s',async isHr=>{
-  const action=vi.fn<LeaveCreditClaimReviewAction>().mockResolvedValue(over),{container}=mount(action,isHr?hr:undefined);await fill(container);
+ it('refuses601 versus60 in the actual shared table',async()=>{
+  const action=vi.fn<LeaveCreditClaimReviewAction>().mockResolvedValue(over),{container}=mount(action);await fill(container);
   await waitFor(()=>expect(screen.getByText(en.replacementRequest.formulaReview.errors.exceedsBound)).toBeVisible());
   expect(screen.getByTestId('leave-credit-total')).toHaveTextContent(en.replacementRequest.formulaReview.creditUnavailable);
   expect(screen.getByTestId('leave-credit-row-credit')).not.toHaveTextContent('1.0');expect(screen.getByTestId('leave-credit-submit')).toBeDisabled();
   // The employee's browser has no times to send: the server reads them from attendance for the date.
-  expect(action).toHaveBeenCalledWith('2026-10-16',isHr?'09:00':'',isHr?'19:01':'',isHr?hr.employmentId:undefined);
+  expect(action).toHaveBeenCalledWith('2026-10-16','','',undefined);
+ });
+ it('refuses601 versus60 on HR’s page too, for the times typed',async()=>{
+  const {claimReview}=await mountHr(async()=>over);
+  await waitFor(()=>expect(claimReview).toHaveBeenCalledWith(REST_DATE,'09:00','19:01',HR_EMPLOYMENT_ID));
+  await waitFor(()=>expect(screen.getByText(en.replacementRequest.formulaReview.errors.exceedsBound)).toBeVisible());
+  // No figure is promised: the row has none and the total counts none.
+  expect(at('leave-credit-row-credit')).not.toHaveTextContent('1.0');expect(at('leave-credit-total')).toHaveTextContent('0.00');expect(submitButton()).toBeDisabled();
  });
  it('keeps the dated refusal and calculation reference outside the horizontal input table',async()=>{
   const calculationId='a-long-recorded-calculation-identity-without-spaces-to-wrap-on-a-narrow-screen';
@@ -59,18 +70,25 @@ describe('formula bound never silently becomes a legacy promise',()=>{
   await waitFor(()=>expect(screen.getByText(en.replacementRequest.formulaReview.errors.unavailable)).toBeVisible());
   expect(screen.getByTestId('leave-credit-submit')).toBeDisabled();expect(screen.getByTestId('leave-credit-total')).toHaveTextContent(en.replacementRequest.formulaReview.creditUnavailable);expect(screen.queryByText('private driver detail')).toBeNull();
  });
+ it('HR’s page refuses to add when no review can be asked for, and never shows a driver message',async()=>{
+  // 3f49a779 · a review that FAILS no longer blocks HR (test/add-replacement-credit-page-3f49a779.dom.test.tsx); one that ANSWERS
+  // "unavailable" still does.
+  await mountHr(async()=>({basis:'unavailable',reason:'unavailable'}));
+  await waitFor(()=>expect(screen.getByText(en.replacementRequest.formulaReview.errors.unavailable)).toBeVisible());
+  expect(submitButton()).toBeDisabled();expect(at('leave-credit-row-credit')).toHaveTextContent('—');
+ });
  it('discards a late response for a different claim window',async()=>{
   let resolveOld!:(review:LeaveCreditClaimReview)=>void;
   const old=new Promise<LeaveCreditClaimReview>(resolve=>{resolveOld=resolve;});
-  const action=vi.fn<LeaveCreditClaimReviewAction>().mockImplementation(async(_date,_start,end)=>end==='19:01'?old:ready);
+  const action=vi.fn<LeaveCreditClaimReviewAction>().mockImplementation(async(_date,_start,end)=>end==='19:01'?old:end==='10:00'?ready:{...ready,eligibleMinutes:null,creditDays:null,status:'refused',reason:null});
   // HR's form: the one whose window can change under a date.
-  const {container}=mount(action,hr);await fill(container);await waitFor(()=>expect(action).toHaveBeenCalledWith('2026-10-16','09:00','19:01',hr.employmentId));
-  fireEvent.change(container.querySelectorAll('input[type="time"]')[1],{target:{value:'10:00'}});
+  const {claimReview}=await mountHr(action);await waitFor(()=>expect(claimReview).toHaveBeenCalledWith(REST_DATE,'09:00','19:01',HR_EMPLOYMENT_ID));
+  await enterTimes('09:00','10:00');
   // A newer context replaces queued work but must not start a second active proof.
-  expect(action).not.toHaveBeenCalledWith('2026-10-16','09:00','10:00',hr.employmentId);
-  expect(screen.getByTestId('leave-credit-submit')).toBeDisabled();resolveOld(over);
+  expect(claimReview).not.toHaveBeenCalledWith(REST_DATE,'09:00','10:00',HR_EMPLOYMENT_ID);
+  expect(submitButton()).toBeDisabled();resolveOld(over);
   await waitFor(()=>expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('0.5'));
-  expect(action).toHaveBeenCalledWith('2026-10-16','09:00','10:00',hr.employmentId);
+  expect(claimReview).toHaveBeenCalledWith(REST_DATE,'09:00','10:00',HR_EMPLOYMENT_ID);
   await waitFor(()=>expect(screen.queryByText(en.replacementRequest.formulaReview.errors.exceedsBound)).toBeNull());expect(screen.getByTestId('leave-credit-submit')).not.toBeDisabled();
  });
  it('refuses a formula review whose recorded day classification differs from the visible day facts',async()=>{
