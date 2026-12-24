@@ -292,11 +292,25 @@ it('shows, scrolls and explains every balance at four widths and in all three th
     expect.soft(await panel.locator('[data-record]').count()).toBe(50);
     expect.soft(await panel.innerText()).toMatch(/Showing 50 of 60/);
     const body = panel.locator('[data-drawer-body]');
-    await long.getByTestId('leave-details-more').scrollIntoViewIfNeeded();
+    const more = long.getByTestId('leave-details-more');
+    await more.scrollIntoViewIfNeeded();
     const at = await body.evaluate((el) => el.scrollTop);
     expect.soft(at).toBeGreaterThan(100);
-    await long.getByTestId('leave-details-more').click();
-    await expect.poll(() => panel.locator('[data-record]').count()).toBe(60);
+    // The records come from the server. The answer is held here, so that the wait itself is seen however fast the server is:
+    // the link says it is working, and the list keeps its records and its place. Then it is let go, and waited for as an
+    // answer: within a fixed second this failed whenever the server needed 925 ms (run 51504026342).
+    const longer = (address: string) => new URL(address).searchParams.get('show') === '100';
+    let letGo = () => {};
+    const held = new Promise<void>((done) => { letGo = done; });
+    await long.route((url) => longer(url.href), async (route) => { await held; await route.continue(); });
+    const answer = long.waitForResponse((response) => longer(response.url()));
+    await more.click();
+    await more.locator('[aria-busy="true"]').waitFor();
+    expect.soft(await panel.locator('[data-record]').count(), 'the records stay while more are on their way').toBe(50);
+    expect.soft(await body.evaluate((el) => el.scrollTop), 'and so does the place in them').toBe(at);
+    letGo();
+    expect.soft((await answer).status()).toBe(200);
+    await expect.poll(() => panel.locator('[data-record]').count(), { timeout: 30_000 }).toBe(60);
     expect.soft(await body.evaluate((el) => el.scrollTop), 'the list stays where it was').toBe(at);
     expect.soft(await panel.getByTestId('leave-details-more').count()).toBe(0);
     await long.keyboard.press('Escape');
