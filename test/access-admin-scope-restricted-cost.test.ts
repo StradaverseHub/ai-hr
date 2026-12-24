@@ -11,7 +11,8 @@
  * Measured like the staging window of 17 December 2026: the employment read rule's two administration checks
  * (app.is_admin_for(company) OR app.can_admin_payroll_for(company)) over the tenant's employment rows (the 7210
  * fixture: 1,000 employments over 70 companies in a three-level tree), EXPLAIN ANALYZE, variants alternating in
- * rotating order, 13 rounds with the first dropped, the minimum kept; the memo emptied before each variant's first
+ * rotating order, 7 rounds a measurement with the first dropped, the minimum kept; the memo emptied before each
+ * variant's first
  * statement, then a second statement (the memo as the first left it). Personas: the group administrator (hr_admin,
  * group-wide) and a company administrator with two leaf-company grants (as staging's largest tenant has). Per pair:
  * app.is_company_descendant against app.admin_scope_descendant over the same rows for one grant company.
@@ -26,6 +27,11 @@
  *    memo that keeps nothing scans on the later one too;
  *  - served, later calls through a re-planned caller (a SQL function with a setting, planned again per call): < the
  *    previous bodies through the same caller, for the company administrator.
+ * Each 10010 phase is measured MEASUREMENTS times, always, whatever the timings are, and every variant keeps its minimum
+ * over all the rounds (pooled below); the bounds are asserted once, on the pooled figures. Nothing stops early on a pass or
+ * measures again on a miss. The variants' order goes on from one measurement to the next: every variant takes every
+ * position, in both directions, so none always follows the same one. COST_RESTRICTED_10010 also prints each
+ * measurement's own ratios.
  * Negative control: 9660's bodies (one-call SQL bodies over PL/pgSQL workers, the served path's entry on every pair,
  * the owner policies through app.acting_as_owner()), restored in a rolled-back transaction from 9660's own source
  * (md5-pinned). Their timing is logged; the assertion is their call path, counted (one PL/pgSQL worker call per row,
@@ -39,7 +45,9 @@ import {owner} from './harness';
 import {b,buildFixture,level2,teardownFixture} from './access-effective-company-fixture';
 
 const STEP='admin_scope_memo';
-const ROUNDS=13;
+/** Rounds a measurement, the first dropped: three measurements keep 18, in three separate stretches of the run (the test
+ * kept 12 in one stretch until 24 December 2026). */
+const ROUNDS=7;
 const HEX=[...'0123456789abcdef'].flatMap(a=>[...'0123456789abcdef'].map(c=>a+c));
 const CLEAR_MEMO_SQL=`select ${HEX.map(h=>`set_config('app.admin_scope_memo_${h}','',true)`).join(',')}`;
 const OWNER_QUAL="pg_catalog.pg_has_role(CURRENT_USER,(SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='public.app_user'::pg_catalog.regclass),'USAGE')";
@@ -84,6 +92,11 @@ const WALK_SCANS_SQL=`select coalesce(sum(seq_scan+coalesce(idx_scan,0)),0)::big
 /** A caller that is never inlined and whose executor is rebuilt on every call (a SQL function with a setting), so a SQL
  * body under it is planned again on every call, as under the SQL callers in function-authority.json. */
 const replannedCaller=(name:string,a:string,c:string)=>`CREATE FUNCTION app.${name}(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT ${a}(p) OR ${c}(p) $c$`;
+/** What `variant` costs against `base` in a phase, to three decimals. */
+const ratio=(p:Phase,variant:string,persona:Persona['name'],which:keyof Figures='first',base='previous')=>
+ Math.round(p.variants[variant][persona][which]/p.variants[base][persona][which]*1000)/1000;
+/** How often each 10010 phase is measured. Fixed: never a function of what was measured. */
+const MEASUREMENTS=3;
 let ids:string[]=[];
 let personas:Persona[]=[];
 let grantCompany='';
@@ -94,7 +107,7 @@ const OVERFLOW_IDS=[1,2,3,4,5].map(n=>`ab000000-0000-4000-8000-${String(n).padSt
 
 /** One rolled-back transaction: the step's mode (and the tenant's trust when served), 10010 as installed or 9660's
  * bodies and policies restored, the restricted owner, then every measurement as ai_hr_app. */
-async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<Phase>{
+async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed',measurement=0):Promise<Phase>{
  return rolledBack(async tx=>{
   await tx`set local jit=off`;
   await tx`select app.payroll_read_access_set_mode(${STEP},${mode})`;
@@ -151,7 +164,10 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
    const t:Record<string,{first:number[];second:number[]}>=Object.fromEntries(names.map(n=>[n,{first:[],second:[]}]));
    const rows=`{${Array.from({length:p.repeat},()=>ids.join(',')).join(',')}}`;
    for(let r=0;r<ROUNDS;r++){
-    for(const n of [...names.slice(r%names.length),...names.slice(0,r%names.length)]){
+    // The order rotates by one each round, and turns round after each full rotation, counted across the measurements.
+    const k=measurement*(ROUNDS-1)+r,at=k%names.length,order=[...names.slice(at),...names.slice(0,at)];
+    if(Math.floor(k/names.length)%2===1)order.reverse();
+    for(const n of order){
      const{expr}=variants[n];
      await tx.unsafe(CLEAR_MEMO_SQL);
      const first=await time(expr,[rows]);
@@ -261,6 +277,24 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
  });
 }
 
+/** A 10010 phase, measured MEASUREMENTS times and pooled: each figure is its minimum over every round of every
+ * measurement, for both sides of every ratio, never the best ratio of several. The counted figures are the first's. */
+async function pooled(mode:'shadow'|'precomputed'):Promise<{p:Phase;each:{group:number;company:number}[]}>{
+ const measured:Phase[]=[];
+ for(let m=0;m<MEASUREMENTS;m++)measured.push(await phase('10010',mode,m));
+ const each=measured.map(p=>({group:ratio(p,'installed','group administrator'),company:ratio(p,'installed','company administrator')}));
+ const[p,...others]=measured;
+ for(const other of others){
+  expect(other.installed).toBe(p.installed);
+  for(const[n,byPersona]of Object.entries(p.variants))for(const persona of personas){
+   const f=byPersona[persona.name],g=other.variants[n][persona.name];
+   f.first=Math.min(f.first,g.first);f.second=Math.min(f.second,g.second);
+  }
+  for(const k of ['walk','first','second'] as const)p.pair[k]=Math.min(p.pair[k],other.pair[k]);
+ }
+ return{p,each};
+}
+
 beforeAll(async()=>{
  await buildFixture();
  ids=(await owner.client<{c:string}[]>`select company_id::text as c from employment where tenant_id=${b.tenantId}::uuid and employee_code ~ '^EQ[0-9]{5}$' order by id`).map(r=>r.c);
@@ -284,27 +318,25 @@ describe('administration-scope checks as staging runs them (10010)',()=>{
   expect(ids).toHaveLength(1000);
   expect(new Set(ids).size).toBe(70);
   const[previous]=await owner.client<{src:string}[]>`select prosrc as src from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure`;
-  const off=await phase('10010','shadow');
-  const served=await phase('10010','precomputed');
+  const{p:off,each:offEach}=await pooled('shadow');
+  const{p:served,each:servedEach}=await pooled('precomputed');
   const off9660=await phase('9660','shadow');
   const served9660=await phase('9660','precomputed');
   // The bodies each mode installed: off, the previous ones byte for byte; served, the same with the served path's name.
   expect(off.installed).toBe(previous.src);
   expect(served.installed).toBe(previous.src.replace('app.is_company_descendant(p_company, g.company_id)','app.admin_scope_descendant(p_company, g.company_id)'));
-  const ratio=(p:Phase,variant:string,persona:Persona['name'],which:keyof Figures='first')=>Math.round(p.variants[variant][persona][which]/p.variants.previous[persona][which]*1000)/1000;
   const ratios={
    off:{group:ratio(off,'installed','group administrator'),company:ratio(off,'installed','company administrator')},
    served:{group:ratio(served,'installed','group administrator'),company:ratio(served,'installed','company administrator'),
     companySecond:ratio(served,'installed','company administrator','second')},
    // Through the re-planned caller, each against the previous bodies through the same caller.
    replanned:Object.fromEntries((['off','served'] as const).flatMap(m=>(['group administrator','company administrator'] as const).flatMap(persona=>(['first','second'] as const).map(which=>{
-    const ph=m==='off'?off:served;
-    return[`${m}|${persona}|${which}`,Math.round(ph.variants['installed replanned'][persona][which]/ph.variants['previous replanned'][persona][which]*1000)/1000];
+    return[`${m}|${persona}|${which}`,ratio(m==='off'?off:served,'installed replanned',persona,which,'previous replanned')];
    })))),
    off9660:{group:ratio(off9660,'9660','group administrator'),company:ratio(off9660,'9660','company administrator')},
    served9660:{group:ratio(served9660,'9660','group administrator'),company:ratio(served9660,'9660','company administrator')},
   };
-  console.log(`COST_RESTRICTED_10010 ${JSON.stringify({ratios,off,served,off9660,served9660:{...served9660,installed:undefined},
+  console.log(`COST_RESTRICTED_10010 ${JSON.stringify({ratios,each:{off:offEach,served:servedEach},off,served,off9660,served9660:{...served9660,installed:undefined},
    rows:ids.length,companies:new Set(ids).size})}`.replaceAll(/"installed":"[^"]*"/g,'"installed":"…"'));
   // Step off: no more than 1.03x the previous bodies, both personas.
   expect(ratios.off.group).toBeLessThanOrEqual(1.03);
