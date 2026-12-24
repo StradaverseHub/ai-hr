@@ -4496,7 +4496,7 @@
       "leaveYearNotOpen": "假期年度 {year} 尚未开放申请。请联系人力资源部。",
       "applyNotAllowed": "员工无法申请 {typeName}。请联系人力资源部。",
       "typeNotOffered": "此假期类型已不再提供。",
-      "replacementNotAssigned": "您不能申请{typeName}，因为您不在所属[[legalEntity.oneLower]]的替假额度名单上，也没有持有天数。如有疑问，请咨询人力资源部。",
+      "replacementNotAssigned": "此处不能使用替假。该员工不在所属[[legalEntity.oneLower]]的替假额度名单上，也没有持有天数。",
       "applyOnBehalfNotAllowed": "您没有代其他员工申请休假的权限。",
       "duplicateApplication": "所选日期已存在一份请假申请。不允许在同一日期提交多份请假申请。",
       "marriageLeaveAlreadyPending": "您已有一份待审批的{typeName}申请。",

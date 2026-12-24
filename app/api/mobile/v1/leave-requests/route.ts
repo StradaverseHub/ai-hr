@@ -29,6 +29,9 @@ export const POST = mobileRoute(LeaveResult,async(s,req)=>{
   }catch(e){
     if(e instanceof leave.LeaveTypeNotOfferedError)return {outcome:'refused' as const,code:'leave_refused' as const,
       message:(await mobileTranslator(mobileLocale(req),'leave.errors'))('typeNotOffered')??e.message};
+    // b3a88b4c — said in the employee's language, and before the class it extends.
+    if(e instanceof leave.ReplacementLeaveNotAssignedError)return {outcome:'refused' as const,code:'leave_refused' as const,
+      message:(await mobileTranslator(mobileLocale(req),'leave.errors'))('replacementNotAssigned')??e.message};
     // Only explicit domain error constructors may send a message. Never database/driver/Error.message.
     const domain=Object.entries(leave).some(([name,value])=>/^(Leave|InsufficientLeave|NegativeLeave|CombinedLeave|UnpaidConsent|DuplicateLeave|MarriageLeave|HourlyLeave|MissingReject).*Error$/.test(name)&&typeof value==='function'&&e instanceof (value as typeof Error));
     if(domain||e instanceof MobileLeaveReplayConflict||e instanceof MobileLeaveAbandoned)return {outcome:'refused' as const,code:'leave_refused' as const,message:publicErrorMessage(e)};

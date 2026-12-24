@@ -4496,7 +4496,7 @@
       "editNotAllowed": "This leave can no longer be edited.",
       "applyNotAllowed": "Employees cannot apply for {typeName}. Please contact HR.",
       "typeNotOffered": "This leave type is no longer offered.",
-      "replacementNotAssigned": "You cannot apply for {typeName} because you are not on your [[legalEntity.oneLower]]’s Replacement Credit list and hold no days. Ask HR if you think you should be.",
+      "replacementNotAssigned": "Replacement Leave cannot be used here. The employee is not on the [[legalEntity.oneLower]]’s Replacement Credit list and holds no days of it.",
       "applyOnBehalfNotAllowed": "You do not have permission to apply for leave on behalf of another employee.",
       "duplicateApplication": "A leave application already exists for the selected date. Multiple leave applications on the same date are not allowed.",
       "marriageLeaveAlreadyPending": "You already have a {typeName} request pending approval.",
