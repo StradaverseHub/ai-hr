@@ -17,7 +17,7 @@ function texts(locale: Locale): Map<string, string> {
     ...(['myPayrollTransactionSubmission', 'payrollTransactionSubmission'] as const).map((k): [string, string] => [`nav.${k}`, all.nav[k] as string]),
     ...['Transfer', 'Import', 'Check'].flatMap((k) => leaves(all.bulkJobs.notification[`payrollTxnSubmission${k}`] as Dict, `bulkJobs.notification.payrollTxnSubmission${k}.`))]);
 }
-const found = (text: string, what: RegExp) => [...text.matchAll(what)].map((m) => m.slice(1).join(' ')).sort();
+const found = (text: string, what: RegExp) => [...text.matchAll(what)].map((m) => m.slice(1).filter(Boolean).join(' ')).sort();
 /** What a text is filled with: the values and how each is used, the tags around a link, and the organisation's own words. */
 const filledWith = (text: string) => ({ values: [...new Set(found(text, /\{([A-Za-z]+)(?:\}|, (plural),)/g))].sort(), tags: found(text, /<(\/?\w+)>/g), names: found(text, /\[\[([\w.]+)\]\]/g) });
 /** The words of a text alone. */
@@ -38,7 +38,7 @@ describe('the texts of Management Transaction Submission', () => {
     expect(locales).toHaveLength(6);
     expect(english.size).toBeGreaterThan(420);
     expect(filledWith(english.get('payroll.transactionSubmission.draftOpen')!)).toEqual({ values: ['reference'], tags: ['/link', 'link'], names: [] });
-    expect(filledWith(english.get('payroll.transactionSubmission.submissionTotal')!).values).toEqual(['employees plural', 'rows plural', 'total ']);
+    expect(filledWith(english.get('payroll.transactionSubmission.submissionTotal')!).values).toEqual(['employees plural', 'rows plural', 'total']);
   });
 
   it.each(others)('%s: the same keys, filled with the same values', (locale) => {
@@ -63,7 +63,7 @@ describe('the texts of Management Transaction Submission', () => {
     for (const [key, text] of english) {
       const { values } = filledWith(text), counted = values.filter((v) => v.endsWith(' plural')).map((v) => v.split(' ')[0]);
       for (const n of [1, 3]) {
-        const shown = t.markup(key, { ...Object.fromEntries(values.map((v) => [v.trim().split(' ')[0], 'X'])), ...Object.fromEntries(counted.map((v) => [v, n])), link: (chunks: string) => chunks });
+        const shown = t.markup(key, { ...Object.fromEntries(values.map((v) => [v.split(' ')[0], 'X'])), ...Object.fromEntries(counted.map((v) => [v, n])), link: (chunks: string) => chunks });
         if (!shown || /[{}#]|\[\[|\]\]/.test(shown) || shown === key) failed.push(`${key}: ${shown}`);
       }
     }

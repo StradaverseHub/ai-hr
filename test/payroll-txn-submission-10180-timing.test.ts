@@ -352,8 +352,8 @@ describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
   const first=await measure('firstRow','starts a draft','submitter',()=>submissionEditAction({op:'addLine',header:{...place,payrollCycleId:null},line:rowOf('24.00')}));
   expect(first.result).toMatchObject({ok:true,started:true,state:{rows:1,employees:1,total:'24.00'}});
   const draftId=(first.result as {state:{id:string}}).state.id;
-  const second=await measure('firstRow','continues the draft','submitter',()=>submissionEditAction({op:'addLine',header:{...place,payrollCycleId:null},line:rowOf('24.50')}));
-  expect(second.result).toMatchObject({ok:true,started:false,state:{id:draftId,rows:2,total:'48.50'}});
+  const again=await measure('firstRow','continues the draft','submitter',()=>submissionEditAction({op:'addLine',header:{...place,payrollCycleId:null},line:rowOf('24.50')}));
+  expect(again.result).toMatchObject({ok:true,started:false,state:{id:draftId,rows:2,total:'48.50'}});
   await measure('entryLookup','an open draft','submitter',()=>submissionLookupAction({kind:'entry',...place,cycle:''}));
   const rows=await measure('submissionLookupAction','rows of one employee','submitter',()=>submissionLookupAction({kind:'rows',id:draftId,employmentId:employees[0].employmentId}));
   expect(rows.result).toMatchObject({ok:true,state:{id:draftId,lineCount:2,lines:[{amount:'24.00'},{amount:'24.50'}]}});
