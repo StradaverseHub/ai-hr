@@ -25,7 +25,7 @@
  * none of them.
  */
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
-import type { SessionContext, Tx } from '../db/client';
+import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { entitlementTemplate, leaveType, toilPolicy } from '../db/schema';
 import { isModuleEnabled, resolveEntitlementsTx } from './entitlements';
@@ -193,6 +193,16 @@ export function maySeeLeaveType(
   ownRule: () => boolean,
 ): boolean {
   return audience?.typeIds.has(type.id) ? audience.has(type.id, employmentId) : ownRule();
+}
+
+/** True when the account's Replacement Leave follows Replacement Credit and no company uses Replacement Credit: nobody can
+ *  get a day of it. The one thing Leave Balance Health asks of a following type. Reads nothing when no type follows. */
+export async function followingWithoutCompany(ctx: SessionContext, types: readonly FollowingFact[]): Promise<boolean> {
+  if (!types.some((type) => followsReplacementCredit(type, ctx))) return false;
+  return withTenant(ctx, async (tx) => {
+    const [used] = await tx.select({ companyId: toilPolicy.companyId }).from(toilPolicy).where(eq(toilPolicy.enabled, true)).limit(1);
+    return !used;
+  });
 }
 
 // ── 3 · What the switch refuses ──────────────────────────────────────────────────────────────────────────────────────

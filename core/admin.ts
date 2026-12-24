@@ -153,6 +153,9 @@ import { applyLeavePayrollEffectsTx, lockPayrollForLeavePaidSettingTx } from '..
 // 9fc1a7ab — Review & Activate's blocking checks (the activation guard below) and the duplicate's table copy.
 import { LeavePolicyActivationError, leavePolicyBlockingFindings } from './leave-policy-review';
 import { copyEntitlementTablesTx } from './entitlement-template';
+import { leaveCreditRegisterLive } from './leave-credit-live';
+import { ReplacementLeaveLinkError, followBlockingTablesTx, followingAmongTx, followsReplacementCredit } from './replacement-leave-link';
+import { findReplacementLeaveTypeIdTx } from './toil';
 
 /** The three holiday-calendar KINDS (ADR-0067). 'standard' = official gazette only (no resolver branch);
  *  'extended' = gazette ∪ company ad-hoc; 'custom' = company ad-hoc only (national NOT auto-added). */
@@ -3712,6 +3715,55 @@ function validateEventQuotaInput(p: {
   };
 }
 
+/**
+ * b3a88b4c · "FOLLOW RL CREDIT" — what a save may not do, asked under the leave configuration lock the entitlement table
+ * writers also take. `undefined` in `p` means this save does not touch that setting.
+ *   · Ticking it: only on the type approved credits are added to, on an account with Replacement Credit, while no entitlement
+ *     table gives the type days now or later (the refusal names them; none is removed for HR), and while its balance is its
+ *     own and counted by leave year.
+ *   · While it is in force: the type cannot move to a cycle or a balance that contradicts it, and no other type may take its
+ *     balance from it. Unticking is always allowed.
+ */
+async function assertFollowReplacementCreditTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: {
+    id: string;
+    before: { name: string; yearCycleOverride: string | null; balanceSourceTypeId: string | null; followReplacementCredit: boolean };
+    follow: boolean | undefined;
+    cycle: string | null | undefined;
+    balanceSourceTypeId: string | null | undefined;
+  },
+): Promise<void> {
+  const { before } = p;
+  if (p.balanceSourceTypeId != null && (await followingAmongTx(tx, ctx, [p.balanceSourceTypeId])).size > 0) {
+    throw new ReplacementLeaveLinkError('balance_source', `Replacement Leave follows Replacement Credit, so ${before.name} cannot take its days from it.`);
+  }
+  const ticking = p.follow === true && !before.followReplacementCredit;
+  if (ticking) {
+    if ((await findReplacementLeaveTypeIdTx(tx, ctx.tenantId)) !== p.id) {
+      throw new ReplacementLeaveLinkError('not_replacement_leave', `${before.name} is not the leave type approved Replacement Credits are added to.`);
+    }
+    if (!leaveCreditRegisterLive(ctx)) {
+      throw new ReplacementLeaveLinkError('module_off', 'Replacement Credit is not switched on for this account.');
+    }
+    const tables = await followBlockingTablesTx(tx, p.id, todayInKualaLumpur());
+    if (tables.length > 0) {
+      throw new ReplacementLeaveLinkError('entitlement_table', `End ${tables.map((t) => `“${t.name}”`).join(', ')} first. ${tables.length === 1 ? 'It still gives' : 'They still give'} ${before.name} days that no credit stands behind.`, tables);
+    }
+    const [borrower] = await tx.select({ name: leaveType.name }).from(leaveType).where(eq(leaveType.balanceSourceTypeId, p.id)).limit(1);
+    if (borrower) {
+      throw new ReplacementLeaveLinkError('balance_source', `${borrower.name} takes its days from ${before.name}. Give it its own balance first.`);
+    }
+  } else if (p.follow === false || !followsReplacementCredit(before, ctx)) return;
+  if ((p.cycle !== undefined ? p.cycle : before.yearCycleOverride) === EVENT_CYCLE_OVERRIDE) {
+    throw new ReplacementLeaveLinkError('leave_cycle', `${before.name} follows Replacement Credit, so it cannot use Event / Lifetime Quota.`);
+  }
+  if ((p.balanceSourceTypeId !== undefined ? p.balanceSourceTypeId : before.balanceSourceTypeId) != null) {
+    throw new ReplacementLeaveLinkError('balance_source', `${before.name} follows Replacement Credit, so it keeps its own balance.`);
+  }
+}
+
 export async function updateLeaveType(
   ctx: SessionContext,
   p: {
@@ -3918,6 +3970,10 @@ export async function updateLeaveType(
      *  untouched); the identity form posts the `aiSensitivity=1` marker beside the checkbox. Recorded in this
      *  service's `leave-type.updated` event; like every edit of the type, it moves the type's rule version. */
     aiSensitive?: boolean;
+    /** b3a88b4c (migration 10670) — "Follow RL Credit", Replacement Leave only. OWN tri-state (undefined ⇒ column
+     *  untouched); its card posts `followRlCredit=1`. Every refusal is in `assertFollowReplacementCreditTx`; recorded in
+     *  this service's `leave-type.updated` event. */
+    followReplacementCredit?: boolean;
   },
   /** 3ac01b97 — the tab's one Save runs every changed card in ONE transaction; it hands that transaction in. */
   existingTx?: Tx,
@@ -4412,6 +4468,8 @@ export async function updateLeaveType(
         cancelNoticeDays: leaveType.cancelNoticeDays,
         cancelAutoApprove: leaveType.cancelAutoApprove,
         cancelNotify: leaveType.cancelNotify,
+        // b3a88b4c: "Follow RL Credit", for its checks and the audit diff.
+        followReplacementCredit: leaveType.followReplacementCredit,
       })
       .from(leaveType)
       .where(eq(leaveType.id, p.id))
@@ -4506,6 +4564,16 @@ export async function updateLeaveType(
         }
       }
     }
+    // b3a88b4c — "Follow RL Credit", judged on the row as it will be after this save, like the event cycle above.
+    if (before) {
+      await assertFollowReplacementCreditTx(tx, ctx, {
+        id: p.id,
+        before,
+        follow: p.followReplacementCredit,
+        cycle: touchYearCycle ? (p.yearCycleOverride ?? null) : undefined,
+        balanceSourceTypeId: touchBalanceSource ? (p.balanceSourceTypeId ?? null) : undefined,
+      });
+    }
     // Name uniqueness on rename (feedback 097de541): only when the name actually changes (case-insensitive),
     // so an unrelated sub-form save that re-posts the current name — and any legacy duplicate that predates
     // this rule — never trips the guard. Excludes self and archived types (mirrors createLeaveType + the
@@ -4568,6 +4636,11 @@ export async function updateLeaveType(
       if (dupeCode) throw new DuplicateError('Leave Type Code already exists. Please enter a unique code.');
       codeSet = { code: normalizedNewCode };
       codeChanged = true;
+    }
+    // b3a88b4c — a type that follows Replacement Credit stays the Replacement Leave type (migration 10670's CHECK).
+    if (before && (p.followReplacementCredit ?? before.followReplacementCredit)
+      && !leaveTypeIs({ role: roleSet.role !== undefined ? roleSet.role : before.role, code: codeSet.code ?? before.code }, 'replacement')) {
+      throw new ReplacementLeaveLinkError('not_replacement_leave', `${before.name} follows Replacement Credit, so it must stay the Replacement Leave type. Untick “Follow RL Credit” first.`);
     }
     // Custom validation messages: read-then-patch-then-write on the SHARED JSONB column. Start from what is
     // already stored, apply the caller's touched keys: a value that is empty or all-whitespace after trim is
@@ -4654,6 +4727,8 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues(roleSet);
     // r301 (83511d3b): the Cancel Approved Leave card — empty unless that card saved.
     mergeLeaveTypeUpdateValues(cancelApprovedSet);
+    // b3a88b4c: "Follow RL Credit" — empty unless its card saved.
+    mergeLeaveTypeUpdateValues((p.followReplacementCredit !== undefined ? { followReplacementCredit: p.followReplacementCredit } : {}));
     await leaveTypeUpdate
       .set(leaveTypeUpdateValues)
       .where(eq(leaveType.id, p.id))
@@ -4771,6 +4846,7 @@ export async function updateLeaveType(
                 cancelNotify: before?.cancelNotify ?? null,
               }
             : {}),
+          ...(p.followReplacementCredit !== undefined ? { followReplacementCredit: before?.followReplacementCredit ?? null } : {}),
         },
         after: {
           name,
@@ -4848,6 +4924,7 @@ export async function updateLeaveType(
                 cancelNotify: p.cancelNotify ?? before?.cancelNotify ?? null,
               }
             : {}),
+          ...(p.followReplacementCredit !== undefined ? { followReplacementCredit: p.followReplacementCredit } : {}),
         },
         ...(reason ? { reason } : {}),
       },
@@ -5380,6 +5457,8 @@ export async function duplicateLeaveType(
       carryByTableFromYear: _carryFromYear,
       carryByTableConfirmedAt: _carryConfirmedAt,
       carryByTableConfirmedBy: _carryConfirmedBy,
+      // b3a88b4c — "Follow RL Credit" belongs to the account's one Replacement Leave type, which a copy never is.
+      followReplacementCredit: _followReplacementCredit,
       ...settingColumns
     } = getTableColumns(leaveType);
     const [source] = await tx

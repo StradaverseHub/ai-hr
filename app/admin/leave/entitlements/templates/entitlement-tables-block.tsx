@@ -18,6 +18,7 @@ import {
   checkEntitlementTableOverlap,
   eligibilityRuleCountsByTemplate,
   entitlementDeleteBlocks,
+  followingWithoutCompany,
   isDeletableLineage,
   listEligibilityRules,
   listEntitlementTemplates,
@@ -314,12 +315,14 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
     .map((g) => ({ id: g.id, name: g.displayLabel }));
 
   const leaveCreditLive = isModuleEnabledOrFalse(s, 'toil');
+  const noCompanyUsesReplacementCredit = await followingWithoutCompany(s, leaveTypes);
 
   return {
     // The health input fields come from the one projection the Assistant's setup readiness also uses
     // (core/leave-config-health-input.ts, which carries the 76ffdcf2 / r299 notes on why each is required).
     leaveTypes: leaveTypes.map((x) => ({
       ...healthLeaveType(x, leaveCreditLive),
+      noCompanyUsesReplacementCredit,
       // 16282297 — measured for the listed (not archived) types only; an archived type is not measured.
       employeesInSeveralTables: x.archivedAt ? undefined : (overlap.conflictCountByType.get(x.id) ?? 0),
       eligibility: (x.eligibility ?? null) as LeaveTypeEligibility | null,

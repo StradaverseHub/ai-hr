@@ -39,6 +39,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import type { ServiceBand } from './leave-compute';
 import { orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
+import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 // cc6006e7: the panel's vocabulary, input checks, search and counts are shared with the replacement credit requests' "who
 // may ask" (core/employee-selection.ts). This module keeps what is an entitlement table's own; its exports are unchanged.
 import {
@@ -406,6 +407,8 @@ export async function saveEntitlementTableSelection(
       .where(eq(entitlementTemplate.lineageId, p.templateLineageId))
       .orderBy(desc(entitlementTemplate.validFrom));
     if (versions.length === 0) throw new EntitlementSelectionError('table_missing', 'That entitlement table no longer exists.');
+    // b3a88b4c — nobody is put on a table of a type whose days come from Replacement Credit only.
+    await assertDaysNotFromCreditsOnlyTx(tx, ctx, [versions[0].leaveTypeId]);
     const current =
       versions.find((v) => v.validFrom <= today && (v.validTo == null || v.validTo > today)) ??
       versions.find((v) => v.validFrom > today) ??

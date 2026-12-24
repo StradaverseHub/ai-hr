@@ -22,7 +22,7 @@ import {EA_S60D_MINIMUM_HOLIDAYS,loadedHolidayCount} from '../holidays';
 import {healthLeaveType} from '../leave-config-health-input';
 import {leaveConfigHealthAll,type LeaveConfigFinding} from '../../lib/leave-config-health';
 import {todayInKualaLumpur} from '../../lib/hr-date';
-import {listEligibilityRules,listEntitlementTemplates} from '../../packs/leave/service';
+import {followingWithoutCompany,listEligibilityRules,listEntitlementTemplates} from '../../packs/leave/service';
 import {listAttendanceRules} from '../../packs/attendance/service';
 import {onboardingContext} from '../../packs/lifecycle/service';
 
@@ -42,7 +42,8 @@ export function holidayYears(today:string):number[]{const year=Number(today.slic
 async function leaveReadiness(ctx:SessionContext,companyId:string,today:string):Promise<LeaveReadiness>{
  const [types,templates,rules,grades]=await Promise.all([listLeaveTypes(ctx,{includeArchived:true}),listEntitlementTemplates(ctx),listEligibilityRules(ctx),listJobGrades(ctx,{includeArchived:true})]);
  const leaveCreditLive=isModuleEnabled(ctx,'toil');
- const health=leaveConfigHealthAll({leaveTypes:types.map(type=>healthLeaveType(type,leaveCreditLive)),templates,rules,
+ const noCompanyUsesReplacementCredit=await followingWithoutCompany(ctx,types);
+ const health=leaveConfigHealthAll({leaveTypes:types.map(type=>({...healthLeaveType(type,leaveCreditLive),noCompanyUsesReplacementCredit})),templates,rules,
   grades:grades.filter(grade=>grade.archivedAt==null).map(grade=>({id:grade.id,name:grade.name})),today});
  const publicHolidays=await withTenant(ctx,async tx=>{
   const [row]=await tx.select({country:schema.company.country}).from(schema.company).where(eq(schema.company.id,companyId)).limit(1);
