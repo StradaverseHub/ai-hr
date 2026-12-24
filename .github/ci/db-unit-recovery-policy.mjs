@@ -118,6 +118,14 @@ function originalFailedCases(unit,report){
  assert(failedFiles.length>0,'No original file failed; a unit that failed outside its files needs a full gate');
  return {cases,failedFiles:failedFiles.sort(),passedFiles:passedFiles.sort()};
 }
+/** v2 recovers failed test cases only. A database or runner fault (OOM kill, lost evidence, telemetry or process error,
+ * unhealthy host) can be a real regression in the source, so it needs its cause fixed and a full gate. */
+function originalRanSoundly(report,execution){
+ assert(!report.error&&!report.databaseTelemetryError,'Original failed unit reports a process or database evidence error, not only failed cases');
+ assert(report.healthBefore?.ok===true&&report.healthAfter?.ok===true,'Original failed unit ran on an unhealthy runner');
+ assert(report.batches?.length===1,'Original failed unit must be one complete batch');
+ validatePostgresEvidence(report.databaseTerminalEvidence,execution);validatePostgresEvidence(report.batches[0].databaseEvidence,execution);
+}
 /** All metadata and archives must first be authenticated by the API/byte adapter. */
 export function verifyDbUnitRecovery({plan,assessment,run,jobs,reports,focused,classifierHash,verificationController,verificationDiagnostic,history,ownerDecision}){
  assert(sha(verificationController)&&verificationDiagnostic?.controller===verificationController&&id(verificationDiagnostic.runId),'Hosted verifier controller diagnostic required');
@@ -169,6 +177,7 @@ export function verifyDbUnitRecovery({plan,assessment,run,jobs,reports,focused,c
    assert(source?.reportHash===hash(report),'Retained report changed');tests+=result.tests;units.push({id:unit.id,kind:'retained',files:result.files,tests:result.tests,reportHash:hash(report),source:source.source});continue;
   }
   assert(report.sha===plan.sha&&report.fingerprint===plan.fingerprint&&report.exitCode!==0,'Failed original unit identity differs');same(report.files,unit.files,'Original failed coverage differs');
+  originalRanSoundly(report,plan.execution);
   const {cases:originals,failedFiles,passedFiles}=originalFailedCases(unit,report);let count=0;const files=[];
   for(const path of unit.files){const replacement=replacements.get(path);assert(replacement,'Failed DB unit lacks focused recovery: '+path);same(replacement.cases,originals.get(path),'Recovery dropped/changed assertions');count+=replacement.tests;files.push({path,...replacement});}
   tests+=count;units.push({id:unit.id,kind:'db-unit-recovery',originalReportHash:hash(report),originalExitCode:report.exitCode,originalFailedFiles:failedFiles,originalPassedFiles:passedFiles,tests:count,files});

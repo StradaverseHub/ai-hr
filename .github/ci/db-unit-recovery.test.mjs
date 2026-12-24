@@ -21,7 +21,7 @@ const branch='claude/combined-board';
 function input(){
  const f=fixture(),plan=f.expectedPlan,unit=plan.units.find(u=>u.kind==='db');
  for(const r of f.reports)for(const b of r.batches)for(const file of b.result.testResults)for(const a of file.assertionResults)a.fullName='original behavioral case: '+file.name;
- const failed=f.reports.find(r=>r.id===unit.id);failed.exitCode=1;failed.batches[0].exitCode=1;failed.batches[0].result.success=false;failed.batches[0].result.testResults[0].status='failed';failed.batches[0].result.testResults[0].assertionResults[0].status='failed';
+ const failed=f.reports.find(r=>r.id===unit.id);failed.exitCode=1;failed.healthBefore={ok:true};failed.healthAfter={ok:true};failed.batches[0].exitCode=1;failed.batches[0].result.success=false;failed.batches[0].result.testResults[0].status='failed';failed.batches[0].result.testResults[0].assertionResults[0].status='failed';
  f.jobs.find(j=>j.name===`test (${unit.id})`).conclusion='failure';
  f.run.display_title=`Alpha CI · ${branch}`;
  const assessment={...assessResumeCoverage({expectedPlan:plan,expected:f.expected,reports:f.reports}),sourceRun:{id:f.run.id},observations:[{id:unit.id,conclusion:'failure'}]};
@@ -63,7 +63,6 @@ for(const [name,mutate] of [
  ['relabelled original success',f=>f.run.conclusion='success'],['original rerun',f=>f.run.run_attempt=2],['wrong fingerprint',f=>f.assessment.fingerprint='x'],
  ['controller is not the original gate controller',f=>f.plan.controller=f.plan.sha],['changed retained report',f=>f.reports.find(r=>r.exitCode===0).cwd='/changed'],
  ['original unit without a failed file',f=>{const x=f.reports.find(r=>r.exitCode===1).batches[0].result.testResults[0];x.status='passed';x.assertionResults[0].status='passed';}],
- ['original file marked passed over a failed case',f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults[0].status='passed'],
  ['original file without a final status',f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults[0].status='pending'],
  ['failed case inventory missing',f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults=[]],
  ['PDF tooling unit',f=>f.plan.units.find(u=>u.kind==='db').pdfTools=true],
@@ -96,6 +95,15 @@ for(const [name,reason,mutate] of [
  ['a rerun result without the passing file',/file count differs/,f=>{const x=f.focused[0].result;x.testResults.pop();x.numTotalTests=x.numPassedTests=f.focused[0].report.batches[0].assertions=1;}],
  ['a passing file that fails on the rerun',/duplicate or failing focused file/,f=>{const x=f.focused[0].result.testResults[1];x.status='failed';x.assertionResults[0].status='failed';}],
  ['a passing file whose cases changed',/dropped\/changed assertions/,f=>f.focused[0].result.testResults[1].assertionResults[0].fullName='other case'],
+ ['an original file marked passed over a failed case',/marked passed but holds/,f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults[1].assertionResults[0].status='failed'],
+ ['an original file marked passed over an unfinished case',/marked passed but holds/,f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults[1].assertionResults[0].status='pending'],
+ ['an original process error',/process or database evidence error/,f=>f.reports.find(r=>r.exitCode===1).error='Missing, unhealthy or mismatched PostgreSQL resource evidence'],
+ ['an original database telemetry error',/process or database evidence error/,f=>f.reports.find(r=>r.exitCode===1).databaseTelemetryError='x'],
+ ['an original PostgreSQL OOM kill',/PostgreSQL resource evidence/,f=>f.reports.find(r=>r.exitCode===1).databaseTerminalEvidence.memoryEvents.oom_kill=1],
+ ['an original batch OOM kill',/PostgreSQL resource evidence/,f=>f.reports.find(r=>r.exitCode===1).batches[0].databaseEvidence.memoryEvents.oom_kill=1],
+ ['missing original batch evidence',/PostgreSQL resource evidence/,f=>delete f.reports.find(r=>r.exitCode===1).batches[0].databaseEvidence],
+ ['an unhealthy original runner',/unhealthy runner/,f=>f.reports.find(r=>r.exitCode===1).healthAfter.ok=false],
+ ['two original batches',/one complete batch/,f=>{const b=f.reports.find(r=>r.exitCode===1).batches;b.push(structuredClone(b[0]));}],
  ['a passing file missing from the original process',/did not enumerate every file/,f=>f.reports.find(r=>r.exitCode===1).batches[0].result.testResults.pop()],
 ])test('Partly passing DB unit refuses '+name,()=>{const f=partial();mutate(f);assert.throws(()=>verifyDbUnitRecovery(f),reason);});
 function metadata(){const f=input(),a=f.focused[0];return {run:a.run,jobs:a.jobs,artifacts:[a.artifact],expected:{runId:a.run.id,controller:f.plan.controller,controllerBranch:'main',workflowId:999,candidateBranch:branch,after:time(5)},now};}

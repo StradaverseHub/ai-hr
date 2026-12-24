@@ -117,6 +117,7 @@ node --import tsx /ABSOLUTE/CONTROLLER/.github/ci/operator-release.mjs verify-db
 
 - The original run is a completed, failed first attempt. Every job succeeded, except failed DB units without PDF tooling, the dependent `verify` (which must stay failed) and a skipped `runner-diagnostics`.
 - The original process of each failed DB unit enumerated every file, and at least one file failed. Since v2 the other files may have passed. Nothing is taken from those passes: the focused run must rerun and pass every file of the unit. The certificate lists `originalFailedFiles` and `originalPassedFiles`. A unit that failed without a failed file refuses.
+- The original process ran soundly: no process or telemetry error, a healthy runner, one complete batch, and valid PostgreSQL evidence for both the batch and the unit. An OOM-killed or missing database refuses, because it can be a real regression.
 - Each focused run is a successful first-attempt `alpha-focused-checks.yml` run titled `Focused only · <candidate branch>`. It was dispatched with `--ref main|alpha`, so its `head_sha` is the original gate's controller, not the candidate. It started after the original finished. It produced one homogeneous DB packet (`focused.json` plus `db.vitest.json`, with the Postgres diagnostics validated as in the repair route). `db-unit-recovery-extract.py` extracts only that pair. The bounded screenshots, heap samples and logs from the visual tests stay in the digest-authenticated ZIP and are never parsed. That packet reruns exactly the files of one failed unit, on the same candidate SHA, controller, runtime and classifier.
 - The replacement assertions equal the original assertion inventory.
 - Every other unit's original report is retained unchanged and re-verified.
@@ -130,6 +131,8 @@ node --import tsx /ABSOLUTE/CONTROLLER/.github/ci/operator-release.mjs verify-db
 The history reads the `alpha-staging.yml`, focused-checks and browser-tooling (`Tooling transport only`) workflows, plus every active run.
 
 Earlier gates that overlapped the original are recorded as `overlapping`. Any other run refuses: pending, failed, successful but unaccounted, or on a different source or controller.
+
+**What the history does not see.** Runs are matched by title. Runs of the same source under another branch name, clock sweeps, and gates that ended before the original started are not in the certificate. When asking for approval, the release owner states every known rerun and earlier gate of that source. Dispatch one focused run per unit, one at a time, and declare each: any other focused run on the branch after the gate refuses the recovery.
 
 **Controller.** Since the 24 November review, the verification controller must be the original gate's exact controller commit (the policy and the grant both check it). The earlier rule let it differ by a path allowlist that included `operator-release.mjs`, `ci-install-grant.mjs` and the workflow with unconstrained content. It also needs a successful controller-only diagnostic (`AIHR_RECOVERY_CONTROLLER_RUN_ID`). The route therefore works only for gates whose controller already contains it.
 
