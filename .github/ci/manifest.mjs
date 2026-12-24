@@ -18,8 +18,12 @@ export const NODB_BATCH_FILES=256;
  *   47480427871) and passed alone (47471060363). Its quiet unit keeps every assertion and budget unchanged.
  * - payroll-read-policy-timing compares old and new rule text by execution time. Beside one set of 23 neighbours it ran
  *   9-22% over its limit in three of four full gates (47519061229, 47532842108, 47536169592) and passed alone on the same
- *   SHA (focused 47521529533). Alone it keeps every ratio unchanged. */
-export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts','test/audit-filter-anchors-cost.test.ts','test/payroll-read-policy-timing.test.ts']);
+ *   SHA (focused 47521529533). Alone it keeps every ratio unchanged.
+ * - onehr-release-two-step and recruitment-agencies each keep up to ten pooled connections of about 100 MB until the file
+ *   ends: 1,054 MB and 780 MB of anonymous memory, measured alone (focused 51520414436, 51520419382). Side by side they
+ *   passed the 2 GiB cap and PostgreSQL was OOM-killed (gate 51511851175); the same unit passed on a rerun of the same SHA
+ *   (focused 51517222936), so it depends on overlap. Alone they keep the same cap. */
+export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts','test/audit-filter-anchors-cost.test.ts','test/payroll-read-policy-timing.test.ts','test/onehr-release-two-step.test.ts','test/recruitment-agencies.test.ts']);
 export const BROWSER_ENGINES=['chromium','firefox','webkit'];
 export const hash=value=>createHash('sha256').update(typeof value==='string'?value:JSON.stringify(value)).digest('hex');
 function inventory(files,pattern){
