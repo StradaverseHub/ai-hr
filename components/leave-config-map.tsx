@@ -614,7 +614,8 @@ export async function LeaveConfigMap({
   return (
     <>{back}<nav aria-label={t('label')} data-testid="leave-config-tabs" className={ofLeaveType ? 'border-b border-border lg:shrink-0' : undefined}>
       <ol className={ofLeaveType ? 'flex flex-wrap items-center gap-x-6' : 'flex flex-wrap items-center gap-1.5'}>
-        {group.items.filter((it) => it.id === current || !without?.some((id) => id === it.id)).map((it, i) => (
+        {group.items.map((it, i) => (
+          it.id !== current && without?.some((id) => id === it.id) ? null :
           <li key={it.id} className={ofLeaveType ? '-mb-px' : 'flex items-center gap-1.5'}>
             {i > 0 && !ofLeaveType ? <span aria-hidden className="hidden h-px w-3 bg-border sm:block" /> : null}
             {it.id === current ? (
