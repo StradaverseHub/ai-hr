@@ -79,10 +79,10 @@ describe('07fa93d7 · the 2027 figures', () => {
   });
 
   it('names its own year and version, passes the same validation, and shares every body that has no tax year', () => {
-    expect(MY_STATUTORY_2027.version).toBe('2027.1');
+    expect(MY_STATUTORY_2027.version).toBe('2027.2');
     expect(pcb.taxYear).toBe(2027);
     expect(validateStatutoryRuleset(MY_STATUTORY_2027)).toEqual([]);
-    for (const body of ['epf', 'socso', 'eis', 'ot', 'hrdf', 'contribCeiling', 'pcbExemptions'] as const)
+    for (const body of ['epf', 'socso', 'eis', 'ot', 'hrdf', 'contribCeiling'] as const)
       expect(MY_STATUTORY_2027[body], body).toBe(DEFAULT_MY_STATUTORY[body]);
   });
 
@@ -111,14 +111,14 @@ describe('07fa93d7 · the date decides the year', () => {
     ['', 2026], ['not a date', 2026],
   ])('%s → %i', (date, year) => {
     expect(myTaxYearSetAt(date).taxYear).toBe(year);
-    expect(myStatutoryVersionAt(date)).toBe(year === 2027 ? '2027.1' : '2026.11');
+    expect(myStatutoryVersionAt(date)).toBe(year === 2027 ? '2027.2' : '2026.11');
   });
 
   it('gives the shared kernel each year its own figures', () => {
     expect(myTaxYearSetOf(2026).ruleset).toBe(DEFAULT_MY_STATUTORY);
     expect(myTaxYearSetOf(2027).ruleset).toBe(MY_STATUTORY_2027);
     expect(myTaxYearFigures('2026-12')).toMatchObject({ taxYear: 2026, version: '2026.11', epfReliefCap: 4_000, taxReliefCategoryCaps: { individual: 9_000, spouse: 4_000 } });
-    expect(myTaxYearFigures('2027-01')).toMatchObject({ taxYear: 2027, version: '2027.1', epfReliefCap: 4_000, taxReliefCategoryCaps: { individual: 12_000, spouse: 4_000 } });
+    expect(myTaxYearFigures('2027-01')).toMatchObject({ taxYear: 2027, version: '2027.2', epfReliefCap: 4_000, taxReliefCategoryCaps: { individual: 12_000, spouse: 4_000 } });
   });
 
   it('a figure a stored body omits falls back to the built-in of the body’s own year', () => {

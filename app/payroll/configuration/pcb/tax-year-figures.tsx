@@ -93,7 +93,8 @@ export function PcbTaxYearFigures({
         <VersionBadge version={version.version} source={version.source} label={t(`src_${version.source}`)} />
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      {/* `grid-cols-1` is minmax(0,1fr): without it the phone column grows to the tax table and the whole page slides. */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <Card className="p-4">
           <div className="flex items-start justify-between gap-2">
             <h2 className="text-sm font-semibold">{t('pcbReliefsFor', { year })}</h2>
@@ -136,7 +137,7 @@ export function PcbTaxYearFigures({
             {allPending && <Pending label={t('pendingSignOff')} />}
           </div>
           <div className="mt-2 overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm" data-wrap-headings="">
               <thead>
                 <tr>
                   <th className={`${TH} pr-3 text-left`}>{t('pcbUpToCol')}</th>

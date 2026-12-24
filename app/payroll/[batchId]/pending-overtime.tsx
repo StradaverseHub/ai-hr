@@ -2,21 +2,34 @@
 
 import Link from 'next/link';
 import {useTranslations} from 'next-intl';
-import type {PendingOvertimeCashEvidence,PendingOvertimeReview} from '@/packs/payroll/service';
+import type {PendingBatchMoney,PendingOvertimeCashEvidence,PendingOvertimeReview} from '@/packs/payroll/service';
+import {OvertimeLimitSplitDetails} from '@/components/overtime-limit-split';
+import {overtimeLimitRefusalText} from '@/lib/overtime-monthly-limit';
 import {overtimeMoneyText} from '@/components/overtime-patterns/calculation-result';
 
 /** A known refusal must never be rendered as an empty, basic-salary-only run. */
 export function PendingMoneyStatus({hasLines,review}:{hasLines:boolean;review?:PendingOvertimeReview}) {
   const t=useTranslations('payroll.batch.pendingMoney');
   const ot=useTranslations('overtimePatterns');
+  const limitText=useTranslations('payroll.overtimeLimit.refusal');
   if(review?.status==='unavailable') return <div role="alert" className="mx-4 my-3 space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-500/10">
     <p className="font-medium">{t('formulaUnavailable')}</p>
-    <p>{ot(`errors.${review.code}`)}</p>
+    <p>{review.limit?overtimeLimitRefusalText(review.limit,limitText):ot(`errors.${review.code}`)}</p>
     <p className="text-xs">{t('formulaReviewHint')}</p>
     <Link href="/admin/attendance/settings/overtime-patterns" className="text-primary underline">{ot('title')}</Link>
   </div>;
   if(!hasLines) return <p className="px-4 py-4 text-sm text-muted-foreground">{t('empty')}</p>;
   return review?.status==='available'&&review.lineCount>0?<p className="px-4 pt-3 text-xs text-muted-foreground">{t('formulaRecordedHint')}</p>:null;
+}
+
+/** e51a0471 — the employees whose working-day overtime passes the monthly limit, each with the split Payroll will post. */
+export function PendingOvertimeLimits({rows}:{rows:NonNullable<PendingBatchMoney['overtimeLimits']>}) {
+  const t=useTranslations('payroll.overtimeLimit');
+  return <section className="rounded-lg border border-border px-3 py-2.5">
+    <h3 className="text-sm font-medium">{t('draftTitle')}</h3>
+    <p className="mb-1 text-xs text-muted-foreground">{t('draftHint')}</p>
+    {rows.map(row=><OvertimeLimitSplitDetails key={row.employmentId} label={[row.employeeCode,row.employeeName].filter(Boolean).join(' ')} limit={row.limit}/>)}
+  </section>;
 }
 
 export function PendingOvertimeCashAmount({evidence}:{evidence:PendingOvertimeCashEvidence}) {

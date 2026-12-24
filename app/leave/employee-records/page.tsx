@@ -22,9 +22,12 @@ import { durationLabel } from '@/lib/leave-duration';
 // 4a1abc4a: this screen printed the raw day count ("3") beside Employee Balances' "3.00" — the reported
 // drift, between two tabs of the same Leave Inquiry nav. One formatter for both.
 import { formatDays } from '@/lib/day-format';
+import { LeaveResubmissionLine } from '@/components/leave/resubmission-line';
+import { requestRefOf } from '@/lib/leave-credit-history';
 // fef49b9a — the shared paid/unpaid derivation (see lib/leave-split.ts on why it is not four subtractions).
 import { leaveDisplaySplit } from '@/lib/leave-split';
 import { canAdminCancelLeave, LEAVE_STATUS_PILL, LEAVE_STATUS_PILL_DEFAULT } from '@/lib/leave-status';
+import { recordsLeaveTypeOptions } from '@/lib/leave-type-options';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { Pager, type PagerHrefOver } from '@/components/pager';
 import { keysetPageState, parseKeysetPageQuery } from '@/lib/pagination';
@@ -125,7 +128,8 @@ export default async function EmployeeLeaveRecordPage({
   const panelDefaultOpen = !selected || (panelCookies.get(`${PANEL_COOKIE}-selected`)?.value === selected.employmentId && panelCookies.get(PANEL_COOKIE)?.value === '1');
 
   const { typeIds, statuses, q, from, to, sort, dir, pq, dateMode } = query;
-  const leaveTypes=await listLeaveTypes(session,{locale});
+  // a32e894e — inactive types included: their past leave stays on record, so HR can still filter by them.
+  const leaveTypes=await listLeaveTypes(session,{locale,includeArchived:true});
   const { rows, ...read } = result;
   const total = read.total.count;
   const pgState = keysetPageState(keyset, read, rows.map((r) => r.id));
@@ -191,7 +195,7 @@ export default async function EmployeeLeaveRecordPage({
       name: 'type',
       label: tInq('colLeaveCode'),
       ariaLabel: tInq('colLeaveCode'),
-      options: leaveTypes.map((lt) => ({ value: lt.id, label: lt.code ? `${lt.code} · ${lt.name}` : lt.name })),
+      options: recordsLeaveTypeOptions(leaveTypes, (name) => tInq('inactiveTypeOption', { name })),
       removeAriaLabel: t('filters.removeFilter', { label: tInq('colLeaveCode') }),
     },
     {
@@ -275,7 +279,7 @@ export default async function EmployeeLeaveRecordPage({
   const day = (v: Date | string | null) => (v ? todayInKualaLumpur(new Date(v)) : '—');
   // fef49b9a — the tenant's own name for unpaid leave, resolved once for the page. Undefined when the
   // tenant has no UNPAID type, in which case leaveDisplaySplit uses the translated fallback label.
-  const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID')?.name;
+  const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID' && lt.archivedAt == null)?.name;
 
 
   return (
@@ -482,6 +486,8 @@ export default async function EmployeeLeaveRecordPage({
                       <td className="whitespace-nowrap px-2 py-2 font-mono text-xs text-muted-foreground">{r.employeeCode ?? '—'}</td>
                       <td className="whitespace-nowrap px-2 py-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground/70">
                         #{r.id.slice(0, 8)}
+                        {/* c507f512: the application this one was sent again from. */}
+                        {r.resubmittedFromId && <LeaveResubmissionLine reference={requestRefOf(r.resubmittedFromId)} />}
                       </td>
                       <td className="px-2 py-2 font-medium">{r.employee}</td>
                       <td className="px-2 py-2">{r.company}</td>

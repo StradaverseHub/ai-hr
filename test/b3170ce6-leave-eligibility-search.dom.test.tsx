@@ -65,8 +65,8 @@ const CATALOGUE = {
 
 function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   return {
-    id: 'lt-study', name: 'Study Leave', code: 'STUDY_LEAVE', description: null, paid: true, archived: false,
-    inUse: false, cascadeApprovalRules: [], cascadeBalanceSourceOf: [], eligibility: null, durations: null,
+    id: 'lt-study', name: 'Study Leave', code: 'STUDY_LEAVE', description: null, paid: true,
+    eligibility: null, durations: null,
     requiresDocument: false, mandatoryAfterDays: null, allowedMimeTypes: null, maxDocBytes: 10 * 1024 * 1024,
     employeeRemarkRequired: false, hrRemarkRequired: false, backdatingLimitDays: null, maxDaysPerLeaveYear: null,
     maxDaysPeriod: null, maxConsecutiveDays: null, maxConsecutiveUnit: null, minAdvanceDays: null,
@@ -94,8 +94,6 @@ function mount(loc: Locale, data: LeaveTypeTabsData) {
         balanceSourceOptions={[]}
         openTab="eligibility"
         updateTypeAction={noop}
-        archiveTypeAction={noop}
-        deleteTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={savedNothing}
       />

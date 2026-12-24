@@ -22,6 +22,7 @@ import zh from '../messages/zh.json';
 import { LeaveCreditGrantDialog, type LeaveCreditGrantContextView } from '../components/leave/leave-credit-grant-dialog';
 import { LeaveCreditReverseDialog } from '../components/leave/leave-credit-reverse-dialog';
 import { ReplacementLeaveRequestDialog } from '../components/leave/replacement-leave-request-dialog';
+import { twoStepRules } from './helpers/credit-rules';
 
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -45,7 +46,7 @@ const lcAdd = (loc: Locale) => lc(loc).add as Record<string, string>;
  *     (test/r406-hr-leave-credit-rows.test.ts pins the parity against the database);
  *   · "a First-Schedule employee whose company does not allow it is blocked, not asked" — kept, below.
  */
-const TIERS = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
+const TIERS = twoStepRules();
 const CONTEXT: LeaveCreditGrantContextView = {
   tiers: TIERS,
   ordinaryDayAllowed: true,
@@ -179,6 +180,13 @@ describe('+ Add Leave Credit — the employee’s form, plus an Employee picker'
     expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('cc6006e7: an employee with no salary on record is blocked, and HR is told what to add', async () => {
+    renderGrant('en', { ...CONTEXT, firstSchedule: false, salaryMissing: true });
+    await openAndPick();
+    await waitFor(() => expect(screen.getByTestId('leave-credit-grant-refusal').textContent).toBe('No current salary on record. Add it, then try again.'));
+    expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('HR’s own record is refused on the form, before the save refuses it', async () => {
     renderGrant('en', { ...CONTEXT, firstSchedule: false, ownRecord: true });
     await openAndPick();
@@ -256,7 +264,7 @@ describe('The employee’s Leave Credit request', () => {
             // r358 — `extendedHoursTiers={null}` used to mean BOTH "no tier ladder" and "an ordinary
             // day earns nothing here". Those are two facts now: the ladder applies to every day type,
             // and the switch governs the ordinary one alone.
-            tiers={{ extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 }}
+            tiers={twoStepRules()}
             ordinaryDayAllowed={false}
           />
         </NextIntlClientProvider>,

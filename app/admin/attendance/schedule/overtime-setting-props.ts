@@ -23,6 +23,7 @@ export async function scheduleOvertimeSettingProps(s: SessionContext, ruleId: st
       scheduled: view.scheduled,
       withoutPattern: view.withoutPattern,
       used: view.used,
+      excessPayItems: view.excessPayItems,
     } : null,
     own: ruleId === null ? [] : view.own.map(({ companies, ...rest }) => ({ ...rest,
       companies: companies.map(company => ({ ...company, href: overtimeSwitchHref(ruleId, company.id) })) })),

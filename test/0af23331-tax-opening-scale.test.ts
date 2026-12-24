@@ -51,7 +51,7 @@ it('reads 1,000 openings across 70 companies in one ordered statement with exact
  expect([...rows.keys()]).toEqual(ids);
  const expected={form:0,projection:0,none:0,declared:0};
  for(let n=1;n<=N;n++){if(hasForm(n))expected.form++;else if(hasProjection(n))expected.projection++;else{expected.none++;if(declaredYes(n))expected.declared++;}}
- const resolved=[...rows.values()].map(row=>({n:nOf.get(row.id)!,result:resolveTaxOpeningRow(row)}));
+ const resolved=[...rows.values()].map(row=>({n:nOf.get(row.id)!,result:resolveTaxOpeningRow(row,YEAR)}));
  const actual={form:0,projection:0,none:0,declared:0};
  for(const {n,result} of resolved){
   expect(result.state).toBe('resolved');if(result.state!=='resolved')continue;
@@ -79,6 +79,6 @@ it('reads 1,000 openings across 70 companies in one ordered statement with exact
  const foreignIds=fixture.filter(row=>row.companyId!==b.companyId).map(row=>row.id);
  expect(foreignIds).toHaveLength(N-oneCompany.length);
  // Hidden by row security or visible without authority: either way no TP3 figure, answer or projection is returned.
- for(const id of foreignIds){const row=narrowed.get(id);if(row)expect(row).toMatchObject({access:false,tp3Id:null,tp3Payload:null,projection:false,declared:null});expect(resolveTaxOpeningRow(row).state).toBe('access_insufficient');}
+ for(const id of foreignIds){const row=narrowed.get(id);if(row)expect(row).toMatchObject({access:false,tp3Id:null,tp3Payload:null,projection:false,declared:null});expect(resolveTaxOpeningRow(row,YEAR).state).toBe('access_insufficient');}
  for(const id of oneCompany.filter(id=>narrowed.has(id)))expect(narrowed.get(id)).toEqual(rows.get(id));
 },180000);

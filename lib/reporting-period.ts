@@ -12,7 +12,7 @@
  * applied (no figure is shown for a range that was not valid). An unknown `?period=` is refused too: a malformed
  * address never silently widens to another window.
  *
- * Plan OT (app/attendance/plan-ot/page.tsx) keeps its own page-local presets; it may adopt this later.
+ * Self Overtime (app/attendance/plan-ot/page.tsx) has its own range rules, in lib/self-overtime-window.ts.
  */
 import { formatCalendarDayLong } from './hr-date';
 import { inquiryDate } from './leave-inquiry-query';

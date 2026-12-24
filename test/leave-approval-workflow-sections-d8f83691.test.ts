@@ -430,9 +430,10 @@ describe('d8f83691 — Who approves it on the leave type', () => {
       expect(text).not.toMatch(/escalat/i);
       return text;
     };
-    const typesPage = async () => {
+    // Without a leave type the address is the list (a32e894e); the read-out is on the leave type's own screen.
+    const typePage = async () => {
       state.session = admin;
-      return JSON.stringify(await serverTreeSnapshot(createElement(LeaveConfigTypesPage, { searchParams: Promise.resolve({}) })));
+      return JSON.stringify(await serverTreeSnapshot(createElement(LeaveConfigTypesPage, { searchParams: Promise.resolve({ leaveType: b.annualLeaveTypeId }) })));
     };
 
     const nothingAssigned = await readout();
@@ -447,11 +448,13 @@ describe('d8f83691 — Who approves it on the leave type', () => {
     expect(assigned).toContain('Change this on Approval chain');
     expect(assigned).not.toContain('Open the approval templates');
 
-    const before = await typesPage();
+    const before = await typePage();
     expect(before, 'non-vacuous: the leave type page draws the read-out').toContain('leave-type-approval-chain');
+    expect(before, 'the priority rules are not there yet').not.toContain('"type":"RulesEditor"');
     expect(before).not.toMatch(/escalat/i);
     expect(await convertLeaveApprovalRules(admin, { apply: true })).toMatchObject({ applied: true });
-    const after = await typesPage();
+    const after = await typePage();
+    expect(after, 'non-vacuous: the same screen, now with the priority rules').toContain('"type":"RulesEditor"');
     expect(after, 'after the conversion the priority rules replace it').not.toContain('leave-type-approval-chain');
     expect(after).not.toMatch(/escalat/i);
     await expectEscalationStillStored();

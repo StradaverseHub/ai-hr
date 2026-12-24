@@ -18,7 +18,9 @@ const ROOT = process.cwd();
 // redirects has nothing to show a skeleton for.
 const EXEMPT = [/^app\/login(\/|$)/, /^app\/invite(\/|$)/, /^app\/reset-password(\/|$)/, /^app\/mobile-preview(\/|$)/, /^app\/admin\/locations(\/|$)/, /^app\/admin\/attendance\/settings\/formula-builder(?:\/(?:new|\[id\]))?$/,
  // Board ab2ec873: plain redirects that read nothing; a loading boundary would turn their 307 into an in-page redirect.
- /^app\/rewards\/reviews$/, /^app\/rewards\/promotions$/, /^app\/admin\/rewards\/review-setup$/];
+ /^app\/rewards\/reviews$/, /^app\/rewards\/promotions$/, /^app\/admin\/rewards\/review-setup$/,
+ // Board c507f512: the two retired own-leave addresses, plain redirects too.
+ /^app\/leave\/history$/, /^app\/leave\/credit-details$/];
 
 function pageDirs(dir: string): string[] {
   const out: string[] = [];
@@ -65,7 +67,7 @@ describe('r394 · every page folder has a loading boundary', () => {
   it('finds the app\'s pages (the sweep is not empty)', () => {
     expect(dirs.length).toBeGreaterThan(200);
     expect(dirs).toContain('app/leave');
-    expect(dirs).toContain('app/leave/history');
+    expect(dirs).toContain('app/leave/credit');
   });
 
   it('each non-exempt page folder re-exports the shared RouteLoading shell', () => {

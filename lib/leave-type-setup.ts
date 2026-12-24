@@ -3,7 +3,7 @@
  *
  * It is drawn by the leave type screen itself (`/admin/leave-config/types`), not by a route of its own, when the
  * address names a type to set up: `?setup=<id>&step=basic|tables|review`. So it needs no new permission, menu row or
- * map entry: it is the screen where "+ Add New Leave" was pressed, behind the same guard.
+ * map entry: it is the screen where "+ Add Leave" was pressed, behind the same guard.
  *
  * The step lives in the address, never in browser storage, so Back, Next, a reload and a shared link all open the
  * same step, and leaving part-way keeps whatever was saved: each step saves through the leave type's own writers

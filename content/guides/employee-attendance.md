@@ -31,9 +31,11 @@ Use the withdrawal/cancellation action offered for a pending record instead of s
 - The actual overtime clocked and the payable overtime attendance recorded for payroll, in hours and minutes. Before approval, or before a planned day is worked, payable overtime reads "Not final yet". The money amount appears only on your payslip.
 - The status: Counted automatically (no application was needed), Pending Approval, Planned (not worked yet), Approved, Rejected or Withdrawn, with who the application is with, the rejection reason, and Withdraw where it is still allowed.
 
-Use the status buttons and the date window to narrow the list. Applications lists every application you have filed, including rejected and withdrawn ones, and Calendar shows the month.
+The This month card at the top shows the overtime you planned, the overtime approved, what you actually clocked, and how much of the monthly limit is used.
 
-To apply, choose Apply overtime, or Apply on a row whose last application was rejected or withdrawn. The application screen shows the chosen date first: the shift, any plan, the actual clocking and the overtime recorded. Fill in the start and end time and the reason, then choose Submit, or Cancel to go back without saving. Use Change date to pick another date from the calendar. If your Schedule Group limits how far back you can apply, the row says Too late to apply once that date has passed.
+The list opens on the last three months and this month. Change From and To and choose Filter to see other dates, or use the This month and Last month shortcuts. When you have applications dated after the To date, a line above the list says how many; choose Show them to include them. Use the status buttons to narrow the list further. Applications lists every application you have filed, including rejected and withdrawn ones, and Calendar shows the month.
+
+To apply, choose Apply overtime, choose Apply on a row whose last application was rejected or withdrawn, or pick a date on Calendar. The form opens on the same page. Set the date, start time and end time; the hours are worked out for you. Under them the form shows that date's shift, the actual clocking, the overtime recorded and anything already filed. Fill in the reason, then choose Submit, or Cancel to go back without saving. After you submit, you return to the list you came from. If your Schedule Group limits how far back you can apply, the row says Too late to apply once that date has passed.
 
 A plan is not a clock event or a guarantee of payroll payment. Use [Travel](/attendance/travel) for the available travel workflow.
 

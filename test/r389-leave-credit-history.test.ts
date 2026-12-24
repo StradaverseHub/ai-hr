@@ -1,5 +1,8 @@
 /**
- * r389 · MY LEAVE — Leave Request, Leave History, Leave Credit History (a6a4aa5f, ba039150, bc3e203d).
+ * r389 · c507f512 · MY LEAVE — Leave Request and Replacement Credit Request (a6a4aa5f, ba039150, bc3e203d).
+ * c507f512 made one screen of Replacement Credit Status and Replacement Credit Details: the requests, and the credits
+ * nobody requested, without any used or available figure. 2af612d5 gave a request its requested days and every HR
+ * adjustment its own row, with no approval status. Parts 4, 5, 6 and 8 below pin that screen.
  *
  * WHAT THIS FILE DEFENDS, in the order the risk sits:
  *
@@ -14,12 +17,15 @@
  *  3. EVERY CREDIT STATUS, AS STORED, kernel-driven: available, used (consumed, given back, consumed again),
  *     expired, paid out, reversed — plus pending, rejected and cancelled requests. Usage is Σ toil.consumed −
  *     Σ toil.restored, each application named by its dates and leave type; settlement in days, never money.
- *  4. THE LIST CONTRACT shared by the screen and the file: filters, Clear, newest-first, tab counts over the
- *     filtered set, Credit Status → Approved, the days-left hint at 30 and not 31 (derived from the clock),
- *     and the export holding exactly the screen's filtered rows.
- *  5. THE MENU AND THE MESSAGES: the new row is gated on `toil`; "Leave Overview" reads "Leave Request" in all
+ *  4. THE LIST CONTRACT shared by the screen and the file: one row per date worked of a request and one per HR
+ *     adjustment, filters with both days included, Clear, newest first, counts under the filters that ignore the tab,
+ *     nothing about how much of a credit was used or is left, and the export holding exactly the screen's filtered rows.
+ *  5. THE MENU AND THE MESSAGES: the credit row is gated on `toil`; "Leave Overview" reads "Leave Request" in all
  *     six locales and the mobile preview's twin says the same; the retired link key and the "+"-free trigger.
- *  6. THE SUBMIT LANDS ON MY LEAVE, on success and on error.
+ *  6. THE SUBMIT STAYS ON THE SCREEN, on success and on error.
+ *  8. REQUESTED AND ADJUSTED: the days asked for survive an approval that re-reads attendance; a reversal is its own
+ *     row with its reason and the name of who did it; older hand-made adjustments are listed and the system's are not;
+ *     and none of it reaches anybody but the person whose record it is.
  *
  * Dates derive from `todayInKualaLumpur()` (CLAUDE.md §8); expiry instants are noon in Kuala Lumpur so no
  * assertion sits on a midnight.
@@ -54,12 +60,13 @@ import { randomUUID } from 'node:crypto';
 import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
 import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { correctClocks, recordWorkedHours } from './helpers/replacement-credit-claims';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setRestDay } from '../core/roster';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { adminCancelLeave, decideLeave, requestLeave } from '../core/leave';
-import { listEarnedLeaveCredits, listOwnEarnedLeaveCredits, reverseLeaveCredit, runToilExpiry, setToilPolicy } from '../core/toil';
+import { grantLeaveCredit, listEarnedLeaveCredits, listOwnEarnedLeaveCredits, reverseLeaveCredit, runToilExpiry, setToilPolicy } from '../core/toil';
 import {
   cancelOwnReplacementLeaveRequest,
   decideReplacementLeaveRequest,
@@ -69,21 +76,21 @@ import {
   submitReplacementLeaveRequest,
 } from '../core/replacement-request';
 import { listOwnLeaveCreditHistory } from '../core/leave-credit-history';
+import { ownCreditGrantsTx, ownCreditScreenFacts } from '../core/own-leave-screens';
 import {
   APPROVAL_TABS,
   CREDIT_STATUS_OF_ACCRUAL,
-  LEAVE_CREDIT_STATUSES,
-  applyCreditHistoryFilters,
-  creditHistoryParams,
-  creditHistoryYearOptions,
-  creditHistoryYears,
-  dmy,
-  expiryHintDays,
-  parseCreditHistoryQuery,
-  tabAfterApply,
-  type CreditHistoryFilters,
-  type CreditHistoryLine,
+  applyCreditRequestFilters,
+  creditRequestParams,
+  creditRequestRows,
+  creditRequestYears,
+  parseCreditRequestQuery,
+  type CreditRequestFilters,
+  type CreditRequestRow,
 } from '../lib/leave-credit-history';
+import { formatDmy } from '../lib/date-display';
+import { csvSafeCell } from '../lib/csv';
+import { formatDays } from '../lib/day-format';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveBookingFrame } from './helpers/leave-booking-frame';
 import { eventHrDay } from './helpers/database-hr-day';
@@ -109,10 +116,11 @@ const noonKL = (iso: string) => new Date(`${iso}T04:00:00Z`);
  * (test/helpers/leave-booking-frame.ts). Credits, expiry and every other date stay on the real day, TODAY.
  */
 const { applyOn: APPLY_ON, monday: BOOKED_MONDAY } = leaveBookingFrame({ today: TODAY, leadDays: 14, lastOffset: 7 });
-/** Every filter off, Year included (`year: null` is All years — NOT the screen's default, see CY). */
-const NO_FILTERS: CreditHistoryFilters = { tab: 'all', creditStatus: null, dayType: null, year: null, from: null, to: null };
-/** The current year on the Kuala Lumpur clock: the Year filter's default (the reporter's "Default: current year"). */
-const CY = Number(TODAY.slice(0, 4));
+/** Every filter off, which is how the screen opens. */
+const NO_FILTERS: CreditRequestFilters = { status: 'all', dayType: null, year: null, from: null, to: null };
+/** The rows of the screen, its panel and its export: the page's own two reads and its own join. */
+const screenRows = async (ctx: SessionContext) => creditRequestRows(await listOwnLeaveCreditHistory(ctx), await ownCreditScreenFacts(ctx));
+const ownGrants = async (ctx: SessionContext) => (await ownCreditScreenFacts(ctx)).grants;
 
 let b: Base;
 let admin: SessionContext;
@@ -166,6 +174,7 @@ async function managed(name: string, mgrName: string) {
 /** A rest-day claim through the request layer, one line per date. */
 async function claim(ctx: SessionContext, employmentId: string, dates: string[], submittedOn = TODAY, base: Base = b) {
   for (const shiftDate of dates) await setRestDay(adminCtx(base), { employmentId, shiftDate });
+  await recordWorkedHours(adminCtx(base), employmentId, dates.map((workedDate) => ({ workedDate, days: 1 })));
   const { requestId } = await submitReplacementLeaveRequest(ctx, {
     employmentId,
     unit: 'day',
@@ -280,10 +289,19 @@ describe('r389 · Leave Credit History lists the signed-in person’s own reques
     expect((await listOwnLeaveCreditHistory(chenCtx)).map((l) => l.requestId)).toEqual([r4]);
     expect((await listOwnLeaveCreditHistory(dinaCtx)).every((l) => ![r1, r2, r3, r4, r6].includes(l.requestId))).toBe(true);
 
-    // Newest date worked first, and the tab counts are the filtered rows, by approval status.
-    const { rows, counts } = applyCreditHistoryFilters(mine, NO_FILTERS);
-    expect(rows.map((l) => l.workedDate)).toEqual([d(-20), d(-38), d(-40)]);
+    // The screen is those requests and nothing else, newest first, counted by status.
+    const { rows, counts } = applyCreditRequestFilters(await screenRows(empCtx), NO_FILTERS);
+    expect(rows.map((r) => [r.requestId, r.workedDate])).toEqual([[r2, d(-20)], [r1, d(-38)], [r1, d(-40)]]);
     expect(counts).toEqual({ all: 3, pending: 1, approved: 2, rejected: 0, cancelled: 0 });
+    // The credits are the person's own too: the manager and the HR administrator can read the approved ones through
+    // RLS, and neither screen lists them.
+    const lotsSeenBy = (ctx: SessionContext) => withTenant(ctx, (tx) => tx.select({ id: schema.toilAccrual.id }).from(schema.toilAccrual));
+    expect((await lotsSeenBy(mgrCtx)).length).toBe(2);
+    expect((await lotsSeenBy(hanaCtx)).length).toBe(2);
+    expect(await ownGrants(empCtx)).toHaveLength(2);
+    expect(await ownGrants(mgrCtx)).toEqual([]);
+    expect(await ownGrants(hanaCtx)).toEqual([]);
+    expect((await screenRows(hanaCtx)).map((r) => r.requestId)).toEqual([r6]);
     // Approved lines carry their credit; the pending line has none (expiry and status read "—" on screen).
     expect(mine.filter((l) => l.requestId === r1).every((l) => l.credit?.status === 'available')).toBe(true);
     expect(mine.find((l) => l.requestId === r2)!.credit).toBeNull();
@@ -320,9 +338,20 @@ describe('r389 · Leave Credit History lists the signed-in person’s own reques
     const mine = await listOwnLeaveCreditHistory(empCtx);
     expect(new Set(mine.map((l) => l.requestId))).toEqual(new Set([now, oldReq.id]));
     expect(mine.find((l) => l.requestId === oldReq.id)).toMatchObject({ workedDate: '2023-03-01', approvalStatus: 'rejected', dayType: 'rest_day', credit: null });
-    // The Year filter offers the earlier employment's year too, so it can be found.
-    expect(creditHistoryYears(mine)).toContain(2023);
-    expect(creditHistoryYearOptions(mine, CY)).toEqual(expect.arrayContaining([CY, 2023]));
+    // The screen opens on every date, so the earlier employment's request is in it without choosing a year.
+    const { filters } = parseCreditRequestQuery({});
+    expect(applyCreditRequestFilters(await screenRows(empCtx), filters).rows.map((r) => r.workedDate)).toEqual([d(-11), '2023-03-01']);
+    expect(creditRequestYears(await screenRows(empCtx), TODAY, null)).toContain('2023');
+    // A credit of the earlier employment as well, and never somebody else's.
+    const lot = (employmentId: string, workedDate: string) => ({ tenantId: b.tenantId, employmentId, workedDate, otMinutes: 0, daysCredited: '1.00', accrualBasis: 'hours_worked' as const, dayType: 'rest_day' as const, source: 'roster' as const, expiresOn: '2023-12-31' });
+    await owner.db.insert(schema.toilAccrual).values([lot(old.id, '2023-04-02'), lot(otherOld.id, '2023-04-09')]);
+    expect((await ownGrants(empCtx)).map((g) => g.workedDate)).toEqual([d(-11), '2023-04-02']);
+    // Leave Details asks for one employment: the same reader, narrowed, and still never another person's.
+    const narrowed = (ctx: SessionContext, employmentId: string) => withTenant(ctx, async (tx) => (await ownCreditGrantsTx(tx, ctx, { employmentId })).map((g) => g.workedDate));
+    expect(await narrowed(empCtx, old.id)).toEqual(['2023-04-02']);
+    expect(await narrowed(empCtx, emp.employmentId)).toEqual([d(-11)]);
+    expect(await narrowed(empCtx, otherOld.id)).toEqual([]);
+    expect(await narrowed(mgrCtx, emp.employmentId)).toEqual([]);
   });
 });
 
@@ -399,9 +428,9 @@ describe('r389 · Cancel withdraws the employee’s own PENDING request, once, a
       f.set('back', back);
       return f;
     };
-    const ok = new URL(await redirectOf(() => cancelLeaveCreditRequestAction(form(rP, 'tab=pending&size=20'))), 'http://x');
+    const ok = new URL(await redirectOf(() => cancelLeaveCreditRequestAction(form(rP, 'status=pending&size=20'))), 'http://x');
     expect(ok.pathname).toBe('/leave/credit');
-    expect(ok.searchParams.get('tab')).toBe('pending');
+    expect(ok.searchParams.get('status')).toBe('pending');
     expect(ok.searchParams.get('size')).toBe('20');
     expect(ok.searchParams.get('toast')).toBe(en.leaveCreditHistory.cancelledToast);
     expect(revalidateMock.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['/leave/credit', '/leave', '/approvals']));
@@ -483,7 +512,7 @@ describe('r389 · every credit status, read as the system stored it', () => {
     expect(Object.keys(CREDIT_STATUS_OF_ACCRUAL).sort()).toEqual([...schema.toilAccrualStatusEnum.enumValues].sort());
     const raw = await owner.db.select({ status: schema.toilAccrual.status }).from(schema.toilAccrual).where(eq(schema.toilAccrual.employmentId, w.E));
     expect(new Set(raw.map((r) => r.status))).toEqual(new Set(schema.toilAccrualStatusEnum.enumValues));
-    expect(new Set(lines.flatMap((l) => (l.credit ? [l.credit.status] : [])))).toEqual(new Set(LEAVE_CREDIT_STATUSES));
+    expect(new Set(lines.flatMap((l) => (l.credit ? [l.credit.status] : [])))).toEqual(new Set(Object.values(CREDIT_STATUS_OF_ACCRUAL)));
 
     // USED: Σ consumed (2 days, two applications) − Σ restored (1 day, the cancelled one) = 1 day, and only
     // the application that still holds it is listed, by its dates and leave type.
@@ -509,13 +538,9 @@ describe('r389 · every credit status, read as the system stored it', () => {
     // REVERSED by HR, on the day it was reversed.
     expect(by(w.rRev).credit).toMatchObject({ status: 'reversed', remaining: 0, reversedOn: TODAY });
 
-    // AVAILABLE, and the days-left hint at 30 but not at 31 — from the stored expiry and today's clock.
+    // AVAILABLE, with the stored expiry.
     expect(by(w.r30).credit).toMatchObject({ status: 'available', expiresOn: d(30), used: 0, remaining: 1 });
     expect(by(w.r31).credit).toMatchObject({ status: 'available', expiresOn: d(31) });
-    expect(expiryHintDays(by(w.r30), TODAY)).toBe(30);
-    expect(expiryHintDays(by(w.r31), TODAY)).toBeNull();
-    // …and never on a credit that is not Available, however close its date.
-    expect(expiryHintDays(by(w.rExp), TODAY)).toBeNull();
 
     // PENDING / REJECTED / CANCELLED: no credit, so expiry and credit status are "—".
     expect(by(w.rPend)).toMatchObject({ approvalStatus: 'pending', credit: null, decidedOn: null });
@@ -523,114 +548,158 @@ describe('r389 · every credit status, read as the system stored it', () => {
     // A withdrawal is dated by its cancellation event's occurred_at (PostgreSQL's now()), read back from PostgreSQL.
     expect(by(w.rCan)).toMatchObject({ approvalStatus: 'cancelled', credit: null, decidedOn: await eventHrDay(w.rCan, 'replacement-leave-request.cancelled') });
 
-    // The attendance snapshot is the stored one: a rest-day claim has no shift end or clock-out to store.
-    expect(by(w.rPend)).toMatchObject({ shiftEnd: null, actualClockOut: null });
+    // The attendance snapshot is the stored one: a rest-day claim has no shift end to store. 29246f3d Point 2 — it does
+    // store the clock-out its window was read from (null here before, when the window was typed).
+    expect(by(w.rPend)).toMatchObject({ shiftEnd: null, actualClockOut: '16:00:00' });
   });
 
-  it('filters, Clear, newest first, tab counts over the filtered set, Credit Status → Approved', async () => {
+  it('a request once, an adjustment with its source and no approval status, a reversal as its own row, and no used or available figure', async () => {
     const w = await statusesWorld();
-    // One line re-kinded to an off day, so the Day Type filter has two kinds to tell apart.
-    await owner.db
-      .update(schema.replacementLeaveRequestDate)
-      .set({ workedDayKind: 'off_day' })
-      .where(eq(schema.replacementLeaveRequestDate.requestId, w.rPend));
-    const lines = await listOwnLeaveCreditHistory(w.empCtx);
-    expect(lines, 'nine requests, one date each').toHaveLength(9);
-    const ids = (rows: CreditHistoryLine[]) => new Set(rows.map((l) => l.requestId));
-    const run = (f: Partial<CreditHistoryFilters>) => applyCreditHistoryFilters(lines, { ...NO_FILTERS, ...f });
-
-    // Every tab's count equals the rows that tab shows, for every filter combination tried below.
-    const countsAgree = (f: Partial<CreditHistoryFilters>) => {
-      const { counts } = run(f);
-      for (const tab of APPROVAL_TABS) expect(run({ ...f, tab }).rows.length, `${JSON.stringify(f)} ${tab}`).toBe(counts[tab]);
-      expect(counts.pending + counts.approved + counts.rejected + counts.cancelled).toBe(counts.all);
-    };
-
-    // Newest date worked first.
-    const all = run({}).rows;
-    expect(all.map((l) => l.workedDate)).toEqual([...all.map((l) => l.workedDate)].sort().reverse());
-    expect(run({}).counts).toEqual({ all: 9, pending: 1, approved: 6, rejected: 1, cancelled: 1 });
-    countsAgree({});
-
-    // Credit Status narrows to approved lines with that credit status — and the form sends the Approved tab.
-    expect(ids(run({ creditStatus: 'available' }).rows)).toEqual(new Set([w.r30, w.r31]));
-    expect(run({ creditStatus: 'available' }).counts).toEqual({ all: 2, pending: 0, approved: 2, rejected: 0, cancelled: 0 });
-    for (const s of LEAVE_CREDIT_STATUSES) {
-      expect(run({ creditStatus: s }).rows.length, s).toBe(1 + (s === 'available' ? 1 : 0));
-      countsAgree({ creditStatus: s });
-    }
-    expect(tabAfterApply('pending', 'used')).toBe('approved');
-    expect(tabAfterApply('rejected', '')).toBe('rejected');
-    expect(tabAfterApply('all', null)).toBe('all');
-
-    // Day Type.
-    expect(ids(run({ dayType: 'off_day' }).rows)).toEqual(new Set([w.rPend]));
-    expect(run({ dayType: 'rest_day' }).rows).toHaveLength(8);
-    countsAgree({ dayType: 'off_day' });
-
-    // Year: every year offered holds only its own dates, and the years together hold everything.
-    const years = creditHistoryYears(lines);
-    expect(years.length).toBeGreaterThan(0);
-    expect(years.reduce((n, y) => n + run({ year: y }).rows.length, 0)).toBe(9);
-    for (const y of years) expect(run({ year: y }).rows.every((l) => l.workedDate.startsWith(`${y}-`))).toBe(true);
-
-    // Date Worked From / To, inclusive at both ends.
-    expect(ids(run({ from: d(-66), to: d(-50) }).rows)).toEqual(new Set([w.r31, w.r30, w.rUsed]));
-    countsAgree({ from: d(-66), to: d(-50) });
-    expect(run({ from: d(-4), to: d(-1) }).rows).toHaveLength(0);
-
-    // Clear is the bare address, which is the DEFAULTS: every filter off except the Year, which is the
-    // current year (r389 — the reporter's "Default: current year"). `year=all` is every year.
-    expect(parseCreditHistoryQuery({}, CY).filters).toEqual({ ...NO_FILTERS, year: CY });
-    expect(parseCreditHistoryQuery({ year: 'all' }, CY).filters.year).toBeNull();
-    expect(parseCreditHistoryQuery({ year: String(CY - 1) }, CY).filters.year).toBe(CY - 1);
-    // …so by default the list is the current year's dates and no other.
-    const byDefault = run(parseCreditHistoryQuery({}, CY).filters).rows;
-    expect(byDefault.every((l) => l.workedDate.startsWith(`${CY}-`))).toBe(true);
-    expect(byDefault.length).toBe(lines.filter((l) => l.workedDate.startsWith(`${CY}-`)).length);
-    // The address round-trips: the default year is left out, All is written as `all`, another year by number.
-    expect(creditHistoryParams({ filters: { ...NO_FILTERS, year: CY } }, {}, CY).toString()).toBe('');
-    expect(creditHistoryParams({ filters: NO_FILTERS }, {}, CY).toString()).toBe('year=all');
-    expect(creditHistoryParams({ filters: { ...NO_FILTERS, year: CY - 1 } }, {}, CY).toString()).toBe(`year=${CY - 1}`);
-    for (const f of [{ ...NO_FILTERS, year: CY }, NO_FILTERS, { ...NO_FILTERS, year: CY - 3, tab: 'approved' as const, creditStatus: 'used' as const }])
-      expect(parseCreditHistoryQuery(Object.fromEntries(creditHistoryParams({ filters: f }, {}, CY)), CY).filters).toEqual(f);
-    // The Year options always include the current year (it is the default) as well as every year with a date.
-    expect(creditHistoryYearOptions([], CY)).toEqual([CY]);
-    // A hand-edited address narrows to nothing it could not have produced (an unreadable year is the default).
-    expect(parseCreditHistoryQuery({ tab: 'deleted', credit: 'stolen', day: 'sunday', year: 'x', from: '2026-1-1', size: '7', page: '-2' }, CY)).toEqual({
-      filters: { ...NO_FILTERS, year: CY },
-      page: 0,
-      size: 10,
+    const E = w.E;
+    // Four more credits with no request behind them: HR's by hand, one from the roster, one from attendance, and a
+    // legacy one that does not say how it came.
+    const hr = await hire('Hana Grants');
+    const hrCtx = { ...(await ctxFor(hr, 'hr_admin')), grants: [{ role: 'hr_admin' as const, companyId: b.companyId }] };
+    await setRestDay(adminCtx(b), { employmentId: E, shiftDate: d(-31) });
+    const byHr = await grantLeaveCredit(hrCtx, { employmentId: E, workedDate: d(-31), days: 0.5, reason: 'Stocktake on a rest day', expiresOn: d(60), today: TODAY });
+    const lot = (workedDate: string, source: 'roster' | 'auto_approval' | null, daysCredited = '1.00') => ({
+      tenantId: b.tenantId, employmentId: E, workedDate, otMinutes: 480, daysCredited, accrualBasis: 'hours_worked' as const,
+      dayType: 'rest_day' as const, source, approvedOn: noonKL(addDays(workedDate, 1)), expiresOn: d(45),
     });
-    expect(parseCreditHistoryQuery({ size: '50', page: '2', tab: 'approved', credit: 'paid_out' }, CY)).toMatchObject({ size: 50, page: 2, filters: { tab: 'approved', creditStatus: 'paid_out' } });
+    const [roster, attendance, legacy] = await owner.db.insert(schema.toilAccrual)
+      .values([lot(d(-32), 'roster', '0.37'), lot(d(-33), 'auto_approval', '1.25'), lot(d(-34), null, '2.00')]).returning({ id: schema.toilAccrual.id });
+
+    const rows = await screenRows(w.empCtx);
+    // Nine requests, four credits without one, and the reversal of one approved request. The six approved requests have
+    // a credit each, listed once.
+    expect(await ownGrants(w.empCtx)).toHaveLength(10);
+    expect(rows).toHaveLength(14);
+    expect(new Set(rows.map((r) => r.rowId)).size).toBe(14);
+    const of = (id: string) => rows.filter((r) => r.requestId === id);
+    for (const id of [w.rUsed, w.rExp, w.rPaid, w.rRev, w.r30, w.r31, w.rPend, w.rRej, w.rCan]) expect(of(id), id).toHaveLength(1);
+
+    // Approved: the decision's day, the CREDIT's days and its expiry, beside the days asked for.
+    expect(of(w.r30)[0]).toMatchObject({ kind: 'request', source: 'request', status: 'approved', date: d(-61), requestedDays: 1, actedOn: d(-60), creditedDays: 1, expiresOn: d(30), reversedOn: null });
+    // Not approved: nothing credited, whatever the request asked for.
+    for (const [id, status] of [[w.rPend, 'pending'], [w.rRej, 'rejected'], [w.rCan, 'cancelled']] as const)
+      expect(of(id)[0]).toMatchObject({ status, date: TODAY, requestedDays: 1, creditedDays: null, expiresOn: null });
+    // Used up, expired and paid out credits are Approved like any other, and nothing on the row says which.
+    for (const id of [w.rUsed, w.rExp, w.rPaid]) expect(of(id)[0]).toMatchObject({ status: 'approved', creditedDays: 1, reversedOn: null });
+    // Reversed by HR after approval: still Approved with its amount, and the reversal is a row of its own.
+    expect(of(w.rRev)[0]).toMatchObject({ status: 'approved', creditedDays: 1, reversedOn: TODAY });
+    const deductions = rows.filter((r) => r.kind === 'deduction');
+    expect(deductions).toEqual([expect.objectContaining({
+      rowId: `${await accrualOf(w.rRev)}:reversal`, source: 'hr', status: null, requestId: null, date: TODAY, workedDate: d(-10), dayType: 'rest_day',
+      requestedDays: null, creditedDays: -1, expiresOn: null, reason: 'Entered twice', reverses: { days: 1, on: TODAY },
+    })]);
+
+    const lotRow = (id: string) => rows.find((r) => r.rowId === id)!;
+    expect(lotRow(byHr.accrualId)).toMatchObject({ kind: 'credit', status: null, requestId: null, requestRef: null, source: 'hr', requestedDays: null, creditedDays: 0.5, expiresOn: d(60), reason: 'Stocktake on a rest day', actedByName: 'Hana Grants' });
+    expect(lotRow(roster.id)).toMatchObject({ kind: 'credit', status: null, source: 'roster', date: d(-31), creditedDays: 0.37, expiresOn: d(45), actedByName: null });
+    expect(lotRow(attendance.id)).toMatchObject({ source: 'attendance', date: d(-32), creditedDays: 1.25 });
+    expect(lotRow(legacy.id)).toMatchObject({ source: 'other', status: null, creditedDays: 2 });
+
+    // All is the requests and the adjustments; each status counts requests only.
+    expect(applyCreditRequestFilters(rows, NO_FILTERS).counts).toEqual({ all: 14, pending: 1, approved: 6, rejected: 1, cancelled: 1 });
+
+    // Approved for fewer days than were asked: the credit's days are what the row credits.
+    await owner.db.update(schema.toilAccrual).set({ daysCredited: '0.50' }).where(eq(schema.toilAccrual.id, await accrualOf(w.r31)));
+    expect((await screenRows(w.empCtx)).find((r) => r.requestId === w.r31)!).toMatchObject({ requestedDays: 1, creditedDays: 0.5 });
+
+    // NOTHING ABOUT USE. The history the Assistant answers from does hold it (the credit used by an application is the
+    // proof there was something to leave out); the rows that reach the browser have no such field at any depth.
+    expect(JSON.stringify(await listOwnLeaveCreditHistory(w.empCtx))).toMatch(/"used":1/);
+    const sent = JSON.stringify(rows);
+    for (const never of ['used', 'remaining', 'usage', 'taken', 'available', 'settled', 'paid_out', 'expired', 'amount', w.L1, w.L2]) expect(sent.toLowerCase(), never).not.toContain(never);
   });
 
-  it('the export holds exactly the screen’s filtered rows, for the session’s own person, and no money', async () => {
+  it('filters: both days included, From after To lists nothing, counts follow the dates and ignore the status', async () => {
     const w = await statusesWorld();
-    const lines = await listOwnLeaveCreditHistory(w.empCtx);
+    // The requests alone: what adjustments do to the counts is the test above and test/credit-request-rows-c507f512.test.ts.
+    const all = (await screenRows(w.empCtx)).filter((r) => r.kind === 'request');
+    expect(all, 'nine requests, one date each').toHaveLength(9);
+    const ids = (rows: CreditRequestRow[]) => new Set(rows.map((r) => r.requestId));
+    const run = (f: Partial<CreditRequestFilters>) => applyCreditRequestFilters(all, { ...NO_FILTERS, ...f });
+
+    // Newest request first, whichever filter is on.
+    expect(run({}).rows.map((r) => r.date)).toEqual(all.map((r) => r.date).sort().reverse());
+    expect(run({ from: d(-66) }).rows.map((r) => r.date)).toEqual(run({ from: d(-66) }).rows.map((r) => r.date).sort().reverse());
+    expect(run({}).counts).toEqual({ all: 9, pending: 1, approved: 6, rejected: 1, cancelled: 1 });
+
+    // Every status shows as many rows as its number, with and without dates, and the numbers do not move with it.
+    for (const dates of [{}, { from: d(-66), to: d(-50) }, { from: d(-7) }, { to: d(-60) }]) {
+      const { counts } = run(dates);
+      expect(counts.pending + counts.approved + counts.rejected + counts.cancelled).toBe(counts.all);
+      for (const status of APPROVAL_TABS) {
+        expect(run({ ...dates, status }).rows.length, `${JSON.stringify(dates)} ${status}`).toBe(counts[status]);
+        expect(run({ ...dates, status }).counts).toEqual(counts);
+      }
+    }
+
+    // First and last day included; a one-day range; a status inside the dates.
+    expect(ids(run({ from: d(-66), to: d(-50) }).rows)).toEqual(new Set([w.r31, w.r30, w.rUsed]));
+    expect(ids(run({ from: d(-65), to: d(-65) }).rows)).toEqual(new Set([w.r30]));
+    expect(ids(run({ from: d(-7), to: d(-5), status: 'rejected' }).rows)).toEqual(new Set([w.rRej]));
+    expect(run({ from: d(-4), to: d(-1) }).rows).toHaveLength(0);
+    expect(run({ from: d(-50), to: d(-66) })).toEqual({ rows: [], counts: { all: 0, pending: 0, approved: 0, rejected: 0, cancelled: 0 } });
+
+    // The bare address is every status and every date, and an address round-trips.
+    expect(parseCreditRequestQuery({}).filters).toEqual(NO_FILTERS);
+    expect(creditRequestParams({ filters: NO_FILTERS }).toString()).toBe('');
+    for (const f of [NO_FILTERS, { ...NO_FILTERS, status: 'approved' as const, from: d(-66) }, { status: 'pending' as const, dayType: 'off_day' as const, year: '2025', from: d(-9), to: d(-1) }])
+      expect(parseCreditRequestQuery(Object.fromEntries(creditRequestParams({ filters: f }))).filters).toEqual(f);
+  });
+
+  it('the export holds exactly the screen’s filtered rows and columns, for the session’s own person, and no used or money figure', async () => {
+    const w = await statusesWorld();
+    await owner.db.insert(schema.toilAccrual).values({
+      tenantId: b.tenantId, employmentId: w.E, workedDate: d(-32), otMinutes: 480, daysCredited: '0.37', accrualBasis: 'hours_worked', dayType: 'rest_day',
+      source: 'roster', approvedOn: noonKL(d(-31)), expiresOn: d(45),
+    });
+    const all = await screenRows(w.empCtx);
     const csvRows = async (qs: string, expectRows: boolean) => {
       const res = await exportGET(new Request(`http://localhost/leave/credit/export?format=csv&${qs}`));
-      // An empty view is answered with a sentence, not an empty file (the default year can be empty early
-      // in January, when every fixture date falls in the year before — the clock decides, not the test).
+      // An empty view is answered with a sentence, not an empty file.
       expect(res.status, qs).toBe(expectRows ? 200 : 404);
-      const text = (await res.text()).replace(/^﻿/, '');
+      const text = (await res.text()).replace(/^\uFEFF/, '');
       const [head, ...body] = text.trim().split(/\r?\n/);
       return { head, body, text };
     };
     sessionHolder.s = w.empCtx;
-    const QUERIES = ['', 'year=all', 'year=all&tab=approved', 'year=all&credit=available&tab=approved', `year=all&from=${d(-66)}&to=${d(-50)}`, 'year=all&tab=pending', `year=${CY - 1}`, 'tab=approved'];
+    const QUERIES = ['', 'status=approved', 'status=pending', `from=${d(-66)}&to=${d(-50)}`, `from=${d(-50)}&to=${d(-66)}`, `status=approved&to=${d(-60)}`, 'tab=cancelled', `year=${d(-32).slice(0, 4)}`, 'day=rest_day', 'day=holiday'];
+    let compared = 0;
     for (const qs of QUERIES) {
-      const screen = applyCreditHistoryFilters(lines, parseCreditHistoryQuery(Object.fromEntries(new URLSearchParams(qs)), CY).filters).rows;
+      const screen = applyCreditRequestFilters(all, parseCreditRequestQuery(Object.fromEntries(new URLSearchParams(qs))).filters).rows;
       const { head, body, text } = await csvRows(qs, screen.length > 0);
       if (screen.length === 0) continue;
-      expect(head).toBe('Date Worked,Day Type,Extended Hours,Credit Days,Expiry Date,Applied On,Approval Status,Credit Status');
-      expect(body.map((r) => r.split(',')[0]), qs).toEqual(screen.map((l) => dmy(l.workedDate)));
-      expect(text).not.toMatch(/RM\s?\d|amountOwed/);
+      compared += 1;
+      expect(head).toBe('Date,Date Worked,Day Type,Requested (days),Credited / Deducted (days),Expiry Date,Approval Status,Source,Reversed by HR on');
+      expect(body.map((r) => r.split(',')), qs).toEqual(screen.map((r) => [
+        formatDmy(r.date),
+        r.workedDate ? formatDmy(r.workedDate) : '',
+        'Rest day',
+        r.requestedDays == null ? '' : formatDays(r.requestedDays),
+        r.creditedDays == null ? '' : csvSafeCell(formatDays(r.creditedDays)),
+        r.expiresOn ? formatDmy(r.expiresOn) : '',
+        r.status ? { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled' }[r.status] : '',
+        { request: 'Employee Request', hr: 'HR Adjustment', roster: 'Roster', attendance: 'Attendance', other: '' }[r.source],
+        r.reversedOn ? formatDmy(r.reversedOn) : '',
+      ]));
+      // No figure about use is anywhere in the file.
+      expect(text).not.toMatch(/RM\s?\d|amountOwed|\bused\b|remaining|available/i);
     }
-    // Non-vacuity: the all-years queries above did export rows.
-    expect((await csvRows('year=all', true)).body).toHaveLength(9);
+    expect(compared, 'non-vacuity: most of the queries above did export rows').toBeGreaterThanOrEqual(8);
+    const whole = await csvRows('', true);
+    expect(whole.body).toHaveLength(11);
+    // The deduction keeps its minus sign, and the credit it took back names the day. In the Excel file, the one the screen
+    // downloads, it is a number a spreadsheet can add up; in a CSV file every export here puts a quote before a leading minus.
+    expect(whole.body.filter((r) => r.includes(",'-1.00,"))).toHaveLength(1);
+    const excel = await (await exportGET(new Request('http://localhost/leave/credit/export'))).text();
+    expect(excel.match(/x:num="-1\.00">-1\.00</g)).toHaveLength(1);
+    expect(whole.body.filter((r) => r.endsWith(`,${formatDmy(TODAY)}`))).toHaveLength(1);
+    expect((await csvRows('status=approved', true)).body.some((r) => r.includes('-1.00'))).toBe(false);
     // Paging is not a filter: a later page of the screen still exports the whole filtered list.
-    expect((await csvRows('year=all&size=10&page=1', true)).body).toHaveLength(9);
+    expect((await csvRows('size=10&page=1', true)).body).toHaveLength(11);
 
     // Another person's session exports their own (none), never this employee's.
     sessionHolder.s = w.mgrCtx;
@@ -643,15 +712,13 @@ describe('r389 · every credit status, read as the system stored it', () => {
 // (5) THE MENU AND THE MESSAGES
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('r389 · the My Leave menu, the renamed row, the retired link and the single plus sign', () => {
-  it('the menu reads Leave Request, Leave History, Leave Credit History, and only the third is toil-gated', () => {
+  it('the menu reads Leave Request, Replacement Credit Request, Leave Details, and only the second is toil-gated', () => {
     const self = leavePack.navNodes!.find((n) => n.group === 'main')!;
     expect(self.children.map((c) => [c.href, c.labelKey])).toEqual([
       ['/leave', 'leaveOverview'],
-      ['/leave/history', 'leaveHistory'],
       ['/leave/credit', 'leaveCreditHistory'],
-      ['/leave/credit-details', 'leaveCreditDetails'],
-      // r404 (42e55e2b) — UPDATED, NOT LOOSENED: Leave Details is the fourth row; it is core leave and not
-      // toil-gated, which the sidebar assertions below still prove (only leaveCreditHistory is named there).
+      // r404 (42e55e2b) — Leave Details is core leave and not toil-gated, which the sidebar assertions below still
+      // prove (only leaveCreditHistory is named there).
       ['/leave/details', 'leaveDetails'],
     ]);
     const sidebar = codeOnly(read('lib/navigation/shell-inventory.ts'));
@@ -675,8 +742,8 @@ describe('r389 · the My Leave menu, the renamed row, the retired link and the s
       // Vietnamese avoids repeating the Request leave button's wording.
       if (l === 'vi') expect(m.nav.leaveOverview).not.toBe(m.leave.requestLeave);
     }
-    // The page heading is the section's name and did not move.
-    expect(cat('en').leave.myAbsenceTitle).toBe('My Leave');
+    // c507f512 — the page's own title follows the menu now.
+    for (const l of LOCALES) expect(cat(l).leave.myAbsenceTitle, l).toBe(cat(l).nav.leaveOverview);
   });
 
   it('the trigger draws ONE plus: the icon stays, and no locale’s label starts with "+"', () => {
@@ -688,6 +755,9 @@ describe('r389 · the My Leave menu, the renamed row, the retired link and the s
       expect(trigger.trim().startsWith('+'), `${l}: "${trigger}"`).toBe(false);
       expect(trigger.length, l).toBeGreaterThan(3);
     }
+    // 2af612d5 — the button reads Apply Credit; the form it opens keeps its own title.
+    expect(cat('en').replacementRequest.trigger).toBe('Apply Credit');
+    expect(cat('en').replacementRequest.title).toBe('Replacement Credit request');
   });
 
   it('the old list’s four headings are retired in place in all six, and nothing renders them', () => {
@@ -699,17 +769,15 @@ describe('r389 · the My Leave menu, the renamed row, the retired link and the s
       for (const k of ['myRequests', 'noRequests', 'statusHeading', 'submittedOn']) expect(codeOnly(read(f)), `${f} renders ${k}`).not.toContain(`'table.${k}'`);
   });
 
-  it('every leaveCreditHistory key exists in six locales, and all but the pure format string are translated', () => {
+  it('every leaveCreditHistory key exists in six locales, and all are translated', () => {
     const flat = (o: Record<string, unknown>, p = ''): [string, string][] =>
       Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? flat(v as Record<string, unknown>, `${p}${k}.`) : [[`${p}${k}`, String(v)] as [string, string]]));
     const en = new Map(flat(cat('en').leaveCreditHistory));
-    expect(en.size).toBeGreaterThan(50);
-    // The one value that is the same in every language, by construction: three placeholders and two dots.
-    const FORMAT_ONLY = new Set(['drawer.usageLine']);
+    expect(en.size).toBeGreaterThan(45);
     for (const l of LOCALES.slice(1)) {
       const other = new Map(flat(cat(l).leaveCreditHistory));
       expect([...other.keys()].sort(), l).toEqual([...en.keys()].sort());
-      for (const [k, v] of en) if (!FORMAT_ONLY.has(k)) expect(other.get(k), `${l}:${k} is still English`).not.toBe(v);
+      for (const [k, v] of en) expect(other.get(k), `${l}:${k} is still English`).not.toBe(v);
     }
     // And every key the page, the island and the export render exists (a MISSING_MESSAGE passes tsc).
     const used = new Set<string>();
@@ -725,10 +793,10 @@ describe('r389 · the My Leave menu, the renamed row, the retired link and the s
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
-// (6) THE SUBMIT LANDS ON MY LEAVE
+// (6) THE SUBMIT STAYS ON THE SCREEN
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
-describe('r389 · a Leave Credit request submitted from the dialog returns to My Leave', () => {
-  it('on success with the confirmation, and on error with the reason — never to /leave/credit', async () => {
+describe('c507f512 · a request sent from the form returns to Replacement Credit Request, where it is listed', () => {
+  it('on success with the confirmation and the new row, and on error with the reason', async () => {
     await setToilPolicy(
       admin,
       POLICY(b.companyId, { extendedHoursEnabled: true, extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 }),
@@ -737,6 +805,7 @@ describe('r389 · a Leave Credit request submitted from the dialog returns to My
     const empCtx = await ctxFor(emp, 'employee');
     const worked = d(-2);
     await setRestDay(adminCtx(b), { employmentId: emp.employmentId, shiftDate: worked });
+    await recordWorkedHours(adminCtx(b), emp.employmentId, [{ workedDate: worked, days: 1 }]);
     sessionHolder.s = empCtx;
     const en = cat('en');
     const form = (reason: string) => {
@@ -750,19 +819,113 @@ describe('r389 · a Leave Credit request submitted from the dialog returns to My
     };
 
     const ok = new URL(await redirectOf(() => submitLeaveCreditRequestAction(form('Covered the stocktake'))), 'http://x');
-    expect(ok.pathname).toBe('/leave');
+    expect(ok.pathname).toBe('/leave/credit');
     expect(ok.searchParams.get('toast')).toBe(en.replacementRequest.submittedToast);
     expect(revalidateMock.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['/leave', '/leave/credit']));
-    expect((await listOwnLeaveCreditHistory(empCtx)).map((l) => l.workedDate)).toEqual([worked]);
+    // The address it lands on shows the new request: no status or date is chosen, so nothing can hide it.
+    const landed = parseCreditRequestQuery(Object.fromEntries(ok.searchParams)).filters;
+    expect(applyCreditRequestFilters(await screenRows(empCtx), landed).rows.map((r) => [r.workedDate, r.status])).toEqual([[worked, 'pending']]);
 
     const bad = new URL(await redirectOf(() => submitLeaveCreditRequestAction(form('   '))), 'http://x');
-    expect(bad.pathname).toBe('/leave');
+    expect(bad.pathname).toBe('/leave/credit');
     expect(bad.searchParams.get('error')).toBe(en.replacementRequest.table.reasonRequired);
 
-    // The source agrees: no redirect in the action file names /leave/credit as a landing.
-    const actions = codeOnly(read('app/leave/credit/actions.ts'));
-    expect(actions).toContain("const SUBMIT_LANDING = '/leave';");
-    expect(actions).not.toMatch(/redirect\(`\$\{HISTORY\}\?(toast|error)/);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// (8) REQUESTED AND ADJUSTED (2af612d5)
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────
+describe('2af612d5 · the days asked for, HR’s adjustments, and whose they are', () => {
+  const rowOf = async (ctx: SessionContext, workedDate: string) => (await screenRows(ctx)).find((r) => r.workedDate === workedDate && r.kind === 'request')!;
+
+  it('Requested stays what was asked when approval reads attendance again, and is a dash when nothing recorded it', async () => {
+    const { emp, empCtx, mgrCtx } = await managed('Aisyah Asked', 'Mahmud Rereads');
+    const both = await claim(empCtx, emp.employmentId, [d(-20)]);
+    const two = await claim(empCtx, emp.employmentId, [d(-22), d(-23)]);
+    expect((await rowOf(empCtx, d(-20))).requestedDays).toBe(1);
+    // The clocking is corrected before the approval, so approval finds half a day where a whole one was asked.
+    await correctClocks(emp.employmentId, d(-20), { out: '12:00:00' });
+    await correctClocks(emp.employmentId, d(-22), { out: '12:00:00' });
+    await decideReplacementLeaveRequest(mgrCtx, { requestId: both, decision: 'approved' });
+    await decideReplacementLeaveRequest(mgrCtx, { requestId: two, decision: 'approved' });
+
+    // NON-VACUITY: the stored line really was overwritten with the smaller figure.
+    const [stored] = await owner.db.select({ days: schema.replacementLeaveRequestDate.days }).from(schema.replacementLeaveRequestDate).where(eq(schema.replacementLeaveRequestDate.requestId, both));
+    expect(Number(stored.days)).toBe(0.5);
+    expect(await rowOf(empCtx, d(-20))).toMatchObject({ status: 'approved', requestedDays: 1, creditedDays: 0.5 });
+    // Two dates and only their total was recorded: which date asked for what is not known once one of them moved.
+    expect(await rowOf(empCtx, d(-22))).toMatchObject({ requestedDays: null, creditedDays: 0.5 });
+    expect(await rowOf(empCtx, d(-23))).toMatchObject({ requestedDays: null, creditedDays: 1 });
+
+    // An approved request nothing recorded (its events never existed): a dash, not the approved figure.
+    const [bare] = await owner.db.insert(schema.replacementLeaveRequest)
+      .values({ tenantId: b.tenantId, employmentId: emp.employmentId, unit: 'day', totalDays: '0.37', submittedOn: d(-29), status: 'approved', decidedAt: noonKL(d(-28)) }).returning({ id: schema.replacementLeaveRequest.id });
+    await owner.db.insert(schema.replacementLeaveRequestDate).values({ tenantId: b.tenantId, requestId: bare.id, subjectEmploymentId: emp.employmentId, workedDate: d(-30), days: '0.37', eligibleMinutes: 178, workedDayKind: 'rest_day' });
+    expect((await rowOf(empCtx, d(-30))).requestedDays).toBeNull();
+  });
+
+  it('a reversal names who took the credit back and why, to the person whose credit it was and to nobody else', async () => {
+    const { emp, empCtx, mgrCtx } = await managed('Aisyah Reversed', 'Mahmud Sees');
+    const hana = await hire('Hana Reverses');
+    const hanaCtx = { ...(await ctxFor(hana, 'hr_admin')), grants: [{ role: 'hr_admin' as const, companyId: b.companyId }] };
+    await setRestDay(adminCtx(b), { employmentId: emp.employmentId, shiftDate: d(-31) });
+    const granted = await grantLeaveCredit(hanaCtx, { employmentId: emp.employmentId, workedDate: d(-31), days: 1, reason: 'Stocktake', expiresOn: d(60), today: TODAY });
+    await reverseLeaveCredit(hanaCtx, { accrualId: granted.accrualId, reason: 'Entered for the wrong date', today: TODAY });
+
+    const rows = await screenRows(empCtx);
+    // One day, so the deduction stands above the credit it took back.
+    expect(rows.map((r) => [r.rowId, r.kind, r.creditedDays, r.reversedOn])).toEqual([[`${granted.accrualId}:reversal`, 'deduction', -1, null], [granted.accrualId, 'credit', 1, TODAY]]);
+    expect(rows[0]).toMatchObject({ reason: 'Entered for the wrong date', actedByName: 'Hana Reverses', actedOn: TODAY, workedDate: d(-31), dayType: 'rest_day', reverses: { days: 1, on: TODAY } });
+    expect(rows[1]).toMatchObject({ reason: 'Stocktake', actedByName: 'Hana Reverses' });
+
+    // The manager and the HR administrator can read the credit and its events, and their own screens hold none of it.
+    for (const ctx of [mgrCtx, hanaCtx]) {
+      expect((await withTenant(ctx, (tx) => tx.select({ id: schema.toilAccrual.id }).from(schema.toilAccrual).where(eq(schema.toilAccrual.id, granted.accrualId)))).length).toBe(1);
+      expect(await ownCreditScreenFacts(ctx)).toEqual({ grants: [], adjustments: [], submissions: [] });
+    }
+    // Another company, another tenant, and a login with no person.
+    const b2 = await seedBase();
+    await setModule(b2.tenantId, 'toil', 'active');
+    const dina = await hire('Dina Other Tenant', b2);
+    const dinaCtx = await ctxFor(dina, 'employee', b2, (await entitledCtx(b2)).entitlements);
+    expect(await ownCreditScreenFacts(dinaCtx)).toEqual({ grants: [], adjustments: [], submissions: [] });
+    expect(await ownCreditScreenFacts({ ...empCtx, personId: undefined })).toEqual({ grants: [], adjustments: [], submissions: [] });
+
+    // Whoever reversed it has no person any more: the row stays, without a name.
+    await owner.db.update(schema.appUser).set({ personId: null }).where(eq(schema.appUser.id, hanaCtx.userId!));
+    expect((await screenRows(empCtx))[0]).toMatchObject({ kind: 'deduction', actedByName: null, reason: 'Entered for the wrong date' });
+  });
+
+  it('HR’s older hand-made adjustments are listed with their sign; the system’s own, another type’s and a credit’s own rows are not', async () => {
+    const { emp, empCtx, mgrCtx } = await managed('Aisyah Older', 'Mahmud Older');
+    const hana = await hire('Hana Older');
+    const hanaCtx = await ctxFor(hana, 'hr_admin');
+    // A credit, so the replacement type and a real pair of ledger rows (the credit's and its reversal's) exist.
+    const rq = await claim(empCtx, emp.employmentId, [d(-10)]);
+    await decideReplacementLeaveRequest(mgrCtx, { requestId: rq, decision: 'approved' });
+    await reverseLeaveCredit(admin, { accrualId: await accrualOf(rq), reason: 'Entered twice', today: TODAY });
+    const RL = await replacementTypeId();
+    const entry = (over: Partial<typeof schema.leaveLedger.$inferInsert>) => ({ tenantId: b.tenantId, employmentId: emp.employmentId, leaveTypeId: RL, entryType: 'adjustment' as const, days: '1.00', effectiveOn: '2025-02-01', ...over });
+    const [plus, minus] = await owner.db.insert(schema.leaveLedger).values([
+      entry({ days: '2.00', reason: 'Opening credit' }), entry({ days: '-0.37', effectiveOn: '2025-02-03', reason: 'Counted twice' }),
+      // Not HR's hand, not this leave type, not an adjustment, nothing at all.
+      entry({ days: '-1.00', reason: 'sys:carry_forward_expiry' }), entry({ days: '1.00', reason: 'sys:policy_recalc:x' }), entry({ days: '1.00', reason: 'sys:something_new' }),
+      entry({ leaveTypeId: b.annualLeaveTypeId, reason: 'Annual, not replacement' }), entry({ entryType: 'accrual', days: '1.00' }), entry({ days: '0.00', reason: 'Nothing' }),
+      // Somebody else's, whom the HR administrator and the manager may read.
+      entry({ employmentId: hana.employmentId, reason: 'Hana’s own' }),
+    ]).returning({ id: schema.leaveLedger.id });
+
+    const old = (await screenRows(empCtx)).filter((r) => r.workedDate == null);
+    expect(old.map((r) => [r.rowId, r.kind, r.creditedDays, r.date, r.reason, r.source, r.status])).toEqual([
+      [minus.id, 'deduction', -0.37, '2025-02-03', 'Counted twice', 'hr', null], [plus.id, 'credit', 2, '2025-02-01', 'Opening credit', 'hr', null],
+    ]);
+    expect(await ownCreditScreenFacts(mgrCtx)).toMatchObject({ adjustments: [] });
+    expect((await ownCreditScreenFacts(hanaCtx)).adjustments.map((a) => a.reason)).toEqual(['Hana’s own']);
+    // Listed in All, and not once a year, a day type or a date is chosen.
+    const rows = await screenRows(empCtx);
+    expect(applyCreditRequestFilters(rows, NO_FILTERS).rows).toHaveLength(4);
+    for (const f of [{ year: '2025' }, { dayType: 'rest_day' as const }, { from: '2025-01-01' }]) expect(applyCreditRequestFilters(rows, { ...NO_FILTERS, ...f }).rows.filter((r) => r.workedDate == null), JSON.stringify(f)).toEqual([]);
   });
 });
 

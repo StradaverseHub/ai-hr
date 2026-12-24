@@ -20,6 +20,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { listLeaveRequestsPage, myEmploymentIdsAll } from '../core/read';
+import { ownLeaveView } from '../lib/own-leave-list';
 import type { SessionContext } from '../db/client';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
@@ -217,23 +218,29 @@ describe('5f2e20fb · only the history box is affected (source shape)', () => {
     // The item is explicit: balances, entitlement breakdowns and the secondary groups are untouched. They
     // are all resolved ABOVE the history read on this page, so the slice is the assertion.
     // UPDATED BY r397: the page's reads moved, unchanged, into app/leave/my-leave-data.ts; the dashboard read is
-    // pinned there, and the history filter reaches the page only through loadOwnUpcomingLeave's carrier.
+    // pinned there. UPDATED BY c507f512: the list is on the same page as the balances again, so what matters is that
+    // the loader of the balances never sees the filter at all.
     const overview = read('app/leave/my-leave-data.ts');
     const balanceRead = overview.match(/const dashboardP =[^;]+;/)?.[0];
     expect(balanceRead, 'dashboard read exists').toBeTruthy();
     for (const key of ['hFrom', 'hTo', 'hType']) expect(balanceRead).not.toContain(key);
-    expect(overview).toContain('loadOwnUpcomingLeave({ session, me, sp })');
-    expect(read('app/leave/history/page.tsx')).toContain('loadOwnLeaveHistory({session, me, sp, locale, leaveTypes, eligibleTypeIds:');
+    expect(overview).toContain('loadOwnUpcomingLeave({ session, me })');
+    expect(overview).toContain('sp: { leaveYear?: string };');
+    expect(overview.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')).not.toMatch(/\bh(?:From|To|Type|Status|Tab)\b/);
     // The leave YEAR the dashboard owns is untouched by the history filter, and rides along as a hidden input
     // so applying a filter cannot reset it. UPDATED BY r302 (6c9802c9): this was the as-at date, which went
-    // with the My balances card; the Year selector replaced it, and the carrier moved with it.
-    expect(page).toContain("['leaveYear', sp.leaveYear]");
-    expect(page).not.toContain("['asOf', sp.asOf]");
+    // with the My balances card; the Year selector replaced it, and the carrier moved with it. UPDATED BY c507f512:
+    // the page hands its own state to the list, whose form and links all carry it.
+    expect(read('app/leave/page.tsx')).toContain("const pageState = (['employmentId', 'leaveYear',");
+    expect(read('app/leave/page.tsx')).toContain('keep={pageState}');
+    expect(page).toContain('...keep]);');
+    expect(page).toMatch(/hidden=\{\[[^\n]*\.\.\.keep\]\}/);
   });
 
-  it('the tick-list options come from the UNFILTERED read, or they vanish on first use', () => {
-    expect(page).toContain('new Map(historyAll.rows.map((r) => [r.leaveTypeId, r.leaveType]))');
-    expect(page).not.toContain('new Map(historyShown.rows.map(');
+  it('the leave types to choose from ignore the filter, or they vanish on first use', () => {
+    // UPDATED BY c507f512: they are read beside the page of 20 as every type this person ever applied for (behaviour in
+    // test/own-leave-applications-c507f512.test.ts), no longer collected from a second list of 200 rows.
+    expect(page).toContain('...list.leaveTypes.map((lt) => ({ value: lt.id, label: lt.name })),');
   });
 });
 
@@ -259,22 +266,21 @@ describe('a hand-edited filter in the URL degrades to no filter, never to a 500'
     ).rejects.toThrow();
   });
 
-  it('the page shape-checks all three before they reach the read', () => {
-    const page = read('components/leave/own-leave-history.tsx');
-    // Each raw param is consumed exactly once, and that use is guarded.
-    expect(page).toMatch(/const hTypeIds = hArr\(sp\.hType\)\.filter\(\(v\) => UUID\.test\(v\)\)/);
-    expect(page).toMatch(/const hFrom = sp\.hFrom && ISO_DATE\.test\(sp\.hFrom\) \? sp\.hFrom : undefined/);
-    expect(page).toMatch(/const hTo = sp\.hTo && ISO_DATE\.test\(sp\.hTo\) \? sp\.hTo : undefined/);
-    // And no path OUTSIDE those three lines touches the raw param — an unguarded second read would
-    // reopen the hole while every assertion above still passed. Checked by deleting the guard lines and
-    // looking at what is left, so the guards' own (repeated, in a ternary) reads do not count themselves.
-    const withoutGuards = page
-      .split('\n')
-      .filter((l) => !/const (hTypeIds|hFrom|hTo) =/.test(l))
-      .join('\n');
-    for (const raw of ['sp.hFrom', 'sp.hTo', 'sp.hType']) {
-      expect(withoutGuards.includes(raw), `${raw} is read outside the guard`).toBe(false);
+  it('the page shape-checks every value before it reaches the read (c507f512: lib/own-leave-list.ts)', () => {
+    const id = '0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d';
+    // A value that is not a day, or names a day that does not exist, and an id that is not one, are no filter.
+    for (const bad of ['x', '2026-1-1', '2026-02-30', '2026-13-01', '0000-01-01', "2026-01-01'--", '']) {
+      expect(ownLeaveView({ hFrom: bad, hTo: bad }), bad).toMatchObject({ from: undefined, to: undefined });
     }
+    expect(ownLeaveView({ hType: 'x', hAfter: 'x', hBefore: `${id}0`, request: 'x' })).toMatchObject({ leaveTypeIds: [], after: undefined, before: undefined, openId: undefined });
+    // A good one passes, and a repeated or joined leave type keeps every id.
+    expect(ownLeaveView({ hFrom: '2026-02-28', hTo: '2028-02-29' })).toMatchObject({ from: '2026-02-28', to: '2028-02-29' });
+    expect(ownLeaveView({ hType: [id, 'x'] }).leaveTypeIds).toEqual([id]);
+    // And nothing else reads the raw values: the loader hands the read the checked view alone.
+    const loader = read('components/leave/own-leave-history.tsx');
+    expect(loader).toContain('const view = ownLeaveView(sp);');
+    expect(loader).not.toMatch(/\bsp\.h[A-Z]/);
+    expect(read('app/leave/page.tsx')).not.toMatch(/\bsp\.h[A-Z]/);
   });
 });
 

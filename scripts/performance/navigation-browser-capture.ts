@@ -512,9 +512,10 @@ export function writeDevelopmentRenderedRouteUnion(outputDirectory:string,baseli
  // AI-native P1-4 added /control-tower/teams to both HR pools (system-route-manifest.mjs aiAdminRoutes): two rendered-only
  // rows, one more distinct address. Group HR's primary page now retires 77 documents and Company HR's 74, each its plan's
  // own row count (installNativePrimaryFailureObserver).
- assert.deepEqual(counts,{total:197,usable:17,scopedDenials:1,renderedOnly:179});
+ // Board c507f512 took /leave/history and /leave/credit-details out of the employee pool; both only redirect now.
+ assert.deepEqual(counts,{total:195,usable:17,scopedDenials:1,renderedOnly:177});
  const urls=new Set(plan.map(row=>row.requested)).size;
- assert.equal(urls,96,'Full development requested address census differs');
+ assert.equal(urls,94,'Full development requested address census differs');
  const ordered=plan.map(expected=>rows.find(row=>row.actorIndex===expected.actorIndex&&row.requested===expected.requested)!);
  assert(ordered.every(Boolean),'Full development role route evidence missing');
 

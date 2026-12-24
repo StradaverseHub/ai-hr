@@ -219,7 +219,7 @@ async function employeeTx(tx:Tx,ctx:SessionContext,selection:TaxBasisSelection,w
   else if(opening.state==='conflict')hold={code:'saved_evidence_conflict',reason:opening.reason,status:'blocked'};
   else if(hasSavedYearUsage)hold={code:'saved_evidence_conflict',reason:savedSourceUnbound,status:'skipped'};
   else{
-   const resolved=resolveTaxOpeningRow((cache.openings??await readTaxOpeningRowsTx(tx,ctx,selection.year,[who.id])).get(who.id));
+   const resolved=resolveTaxOpeningRow((cache.openings??await readTaxOpeningRowsTx(tx,ctx,selection.year,[who.id])).get(who.id),selection.year);
    if(resolved.state==='access_insufficient')hold={code:'access_insufficient',reason:accessHeld,status:'skipped'};
    else if(resolved.state==='unreadable')fail(resolved.reason);
    else openingInfo=resolved.opening;

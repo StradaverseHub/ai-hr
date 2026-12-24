@@ -125,7 +125,6 @@ import {
   serviceYearsAt,
   // 6e9a126e RELEASE TWO — the entitlement TEMPLATE overlay, for the balance breakdown's past-date read.
   policyForDatedReader,
-  countedDatesForSpan,
   countedDatesForSpans,
   // r301 (83511d3b) — Cancel Approved Leave: the leave type's rule and THE button predicate, so the Team Leave
   // Tracker (plannedAbsences) and /leave (employeeCancelOffers) offer exactly what the service accepts.
@@ -163,10 +162,6 @@ import {
 // name the shape without importing a module that drags in db/client.
 import { holdsNothingOfItsOwn, isPoolBorrower, type SharedLeaveBalanceInfo } from '../lib/shared-leave-balance';
 import type { EmployeePickOption } from '../lib/employment-selection';
-// 1ae7f3ab + 4fdb69b2 — the ONE declaration of what references a leave type. listLeaveTypes' inUse
-// predicate is generated from it, and so is deleteLeaveType's guard; two hand-written lists are what
-// drifted into the bug both items describe.
-import { leaveTypeInUseSqlText } from './leave-type-refs';
 // 23ad620e — "the" emergency contact is now the highest-priority row of the per-person register.
 import { primaryEmergencyContactRow } from './emergency-contacts';
 // ADR-0082 §6 C4 — the per-employment holiday resolver behind `holidayDatesForEmployment` below.
@@ -2068,31 +2063,8 @@ export function listLeaveTypes(
         eligibility: leaveType.eligibility,
         durations: leaveType.durations,
         archivedAt: leaveType.archivedAt,
-        // 1ae7f3ab + 4fdb69b2 — GENERATED, not hand-written, from core/leave-type-refs.ts. This predicate
-        // and deleteLeaveType's guard are the pair that had drifted (three tables here, five there, twelve
-        // in the database), which is the job-grade hazard documented at listJobGrades below happening again
-        // to leave types. Both sides now read historyReferrers(), so they cannot span different table sets;
-        // test/leave-type-referrers.test.ts fails if they ever do, and fails again if a new table starts
-        // referencing leave_type without a declared disposition.
-        //
-        // NOTE THE MEANING CHANGED with the cascade (4fdb69b2): inUse is now "this type has HISTORY", not
-        // "anything points at it". Configuration is cascaded by the delete, so a type carrying only
-        // policies and approval rules is deletable and correctly shows Delete.
-        inUse: sql<boolean>`${sql.raw(leaveTypeInUseSqlText('leave_type.id'))}`,
-        // 4fdb69b2 — WHAT THE CASCADE WILL TAKE, BY NAME. The reporter asked not to clear the references
-        // by hand; they did not ask not to be told. The confirmation names these rather than counting
-        // them, because one of them changes the behaviour of a DIFFERENT leave type that is NOT being
-        // deleted: any type drawing its balance from this one loses that source. Naming "Caregiver Leave"
-        // is the difference between an informed press and a surprise.
-        //
-        // Projected here rather than fetched per type on open: the panel renders every type already, and a
-        // confirmation that has to wait on a round trip is a confirmation people click through.
-        cascadeApprovalRules: sql<string[]>`coalesce((
-          select array_agg(coalesce(lap.rule_name, 'Approval rule') order by lap.rule_name nulls last)
-          from leave_approval_policy lap where lap.leave_type_id = leave_type.id), '{}')`,
-        cascadeBalanceSourceOf: sql<string[]>`coalesce((
-          select array_agg(o.name order by o.name)
-          from leave_type o where o.balance_source_type_id = leave_type.id), '{}')`,
+        // a32e894e revision 4 — whether a leave type may be deleted is asked of the server for ONE type, when its Delete
+        // is pressed (core/leave-type-delete.ts), so this list no longer carries `inUse` and what a delete would take.
       })
       .from(leaveType)
       .where(opts.includeArchived ? undefined : isNull(leaveType.archivedAt));
@@ -2132,6 +2104,46 @@ export function listLeaveTypes(
  */
 export function listLeaveTypeCategories(ctx: SessionContext): Promise<{ id: string; category: LeaveCategory }[]> {
   return withTenant(ctx, async (tx) => tx.select({ id: leaveType.id, category: leaveType.category }).from(leaveType));
+}
+
+/** What the header of a leave type's screen shows and its Duplicate asks about (a32e894e revision 4). */
+export type LeaveTypeScreenIdentity = {
+  id: string;
+  name: string;
+  code: string;
+  archivedAt: Date | null;
+  color: string | null;
+  icon: string | null;
+  accrualMethod: string | null;
+  /** The leave type this one takes its balance from, by name; null when it has its own balance. */
+  balanceSourceName: string | null;
+};
+
+/**
+ * a32e894e revision 4 — ONE leave type for its own screen: the header on all five tabs, the browser title, and whether
+ * the address names a leave type at all (null when it does not, and the page is then the list). One statement, asked
+ * before the screen's own reads; row security scopes it to the tenant.
+ */
+export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: string }): Promise<LeaveTypeScreenIdentity | null> {
+  return withTenant(ctx, async (tx) => {
+    const source = alias(leaveType, 'balance_source');
+    const [row] = await tx
+      .select({
+        id: leaveType.id,
+        name: leaveType.name,
+        code: leaveType.code,
+        archivedAt: leaveType.archivedAt,
+        color: leaveType.color,
+        icon: leaveType.icon,
+        accrualMethod: leaveType.accrualMethod,
+        balanceSourceName: source.name,
+      })
+      .from(leaveType)
+      .leftJoin(source, eq(source.id, leaveType.balanceSourceTypeId))
+      .where(eq(leaveType.id, p.leaveTypeId))
+      .limit(1);
+    return row ?? null;
+  });
 }
 
 /**
@@ -2587,6 +2599,9 @@ const leaveRequestSelection = {
   // 60c7dca0 (migration 10140): who filed it on the employee's behalf (Request on Behalf); NULL when the employee did.
   // Shown to approvers beside the request ("Submitted on behalf by …"). Same correlated shape as decidedByName.
   submittedByName: sql<string | null>`(select p.full_name from employment se join person p on p.id = se.person_id where se.id = leave_request.submitted_by_employment_id)`,
+  // c507f512 (migration 10580) — the rejected or cancelled application this one was resubmitted from; NULL otherwise.
+  // The id only: how the earlier one ended is read separately, under the reader's own access (leaveResubmissionNotes).
+  resubmittedFromId: leaveRequest.resubmittedFromId,
   // Employee Leave Record (feedback 953be4b0): WHEN the request reached its final decision — the
   // "Final Approval Date" column. Stamped alongside decided_by, so a row that has a decider has a date;
   // NULL while pending. In the SHARED projection so the flat and paginated reads agree.
@@ -2623,9 +2638,14 @@ const leaveRequestSelection = {
  *  counted dates (calendar or roster/inclusion aware, the SAME frame requestLeaveCancellation validates against)
  *  so the Leave page offers exactly the cancellable candidates — not a Mon–Fri heuristic. Only resolved for
  *  approved full-day rows that are either a plain request (parentGroupId null) or a cancellation-split
- *  survivor; others get []. Runs bounded to the passed page of rows (≤ page size). */
+ *  survivor; others get []. Runs bounded to the passed page of rows (≤ page size).
+ *
+ *  c507f512 — ONE resolution per EMPLOYMENT on the page, not one per row: the schedule and the holidays are read once
+ *  over the rows' own union range (countedDatesForSpans, as the planned-absences read does), each row keeping its own
+ *  type's counting rule. A page of one person's applications therefore costs the same for 1 approved row as for 20. */
 async function resolveLeaveWorkingDates<
   T extends {
+    id: string;
     status: string;
     durationType: string;
     parentGroupId: string | null;
@@ -2637,18 +2657,27 @@ async function resolveLeaveWorkingDates<
     endDate: string;
   },
 >(tx: Tx, rows: T[]): Promise<(T & { workingDates: string[] })[]> {
-  return Promise.all(
-    rows.map(async (r) => {
-      const eligibleShape =
-        r.status === 'approved' &&
-        r.durationType === 'full_day' &&
-        (r.parentGroupId == null || r.isCancellationSplit);
-      const workingDates = eligibleShape
-        ? await countedDatesForSpan(tx, r.employmentId, r.startDate, r.endDate, r.leaveCounting, r.leaveDayTypeInclusion)
-        : [];
-      return { ...r, workingDates };
+  const byEmployment = new Map<string, T[]>();
+  for (const r of rows) {
+    const eligibleShape =
+      r.status === 'approved' &&
+      r.durationType === 'full_day' &&
+      (r.parentGroupId == null || r.isCancellationSplit);
+    if (!eligibleShape) continue;
+    const group = byEmployment.get(r.employmentId);
+    if (group) group.push(r);
+    else byEmployment.set(r.employmentId, [r]);
+  }
+  const resolved = new Map<string, string[]>();
+  await Promise.all(
+    [...byEmployment].map(async ([employmentId, group]) => {
+      const dates = await countedDatesForSpans(tx, employmentId, group.map((r) => ({
+        key: r.id, start: r.startDate, end: r.endDate, counting: r.leaveCounting, dayTypeInclusion: r.leaveDayTypeInclusion,
+      })));
+      for (const [id, days] of dates) resolved.set(id, days);
     }),
   );
+  return rows.map((r) => ({ ...r, workingDates: resolved.get(r.id) ?? [] }));
 }
 
 /** Every leave request in scope (RLS additionally trims to what the viewer may see:
@@ -2807,21 +2836,24 @@ function leaveRequestPageWhere(p: LeaveRequestPageFilter) {
  * per tab — four transactions, each a row read plus a count (and a working-day resolution for that row) —
  * on every navigation to the page. `statuses` in `p` still narrows; a status with no rows is absent (0).
  */
-export function countLeaveRequestsByStatus(ctx: SessionContext, p: Omit<LeaveRequestPageFilter, 'limit' | 'offset' | 'sort' | 'dir'>): Promise<Record<string, number>> {
-  return withTenant(ctx, async (tx) => {
-    const { where, currentAssignment } = leaveRequestPageWhere({ ...p, limit: 0, offset: 0 });
-    const rows = await tx
-      .select({ status: leaveRequest.status, count: sql<number>`count(distinct ${leaveRequest.id})::int` })
-      .from(leaveRequest)
-      .innerJoin(employment, eq(employment.id, leaveRequest.employmentId))
-      .innerJoin(person, eq(person.id, employment.personId))
-      .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
-      .leftJoin(assignment, currentAssignment)
-      .leftJoin(department, eq(department.id, assignment.departmentId))
-      .where(where)
-      .groupBy(leaveRequest.status);
-    return Object.fromEntries(rows.map((r) => [r.status, Number(r.count)]));
-  });
+export function countLeaveRequestsByStatus(ctx: SessionContext, p: LeaveRequestCountFilter): Promise<Record<string, number>> {
+  return withTenant(ctx, (tx) => countLeaveRequestsByStatusTx(tx, p));
+}
+type LeaveRequestCountFilter = Omit<LeaveRequestPageFilter, 'limit' | 'offset' | 'sort' | 'dir'>;
+/** The same count inside the caller's transaction. */
+export async function countLeaveRequestsByStatusTx(tx: Tx, p: LeaveRequestCountFilter): Promise<Record<string, number>> {
+  const { where, currentAssignment } = leaveRequestPageWhere({ ...p, limit: 0, offset: 0 });
+  const rows = await tx
+    .select({ status: leaveRequest.status, count: sql<number>`count(distinct ${leaveRequest.id})::int` })
+    .from(leaveRequest)
+    .innerJoin(employment, eq(employment.id, leaveRequest.employmentId))
+    .innerJoin(person, eq(person.id, employment.personId))
+    .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
+    .leftJoin(assignment, currentAssignment)
+    .leftJoin(department, eq(department.id, assignment.departmentId))
+    .where(where)
+    .groupBy(leaveRequest.status);
+  return Object.fromEntries(rows.map((r) => [r.status, Number(r.count)]));
 }
 
 export type LeaveRequestPageOptions = {

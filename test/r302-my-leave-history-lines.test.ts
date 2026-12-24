@@ -24,7 +24,6 @@ import {
   approverLine,
   cancellationLines,
   pendingApprovalLine,
-  resolveHistoryTab,
   type ApprovalTrailFull,
   type HistoryLineDeps,
 } from '../lib/my-leave-history';
@@ -198,15 +197,5 @@ describe('every line formats in every locale (no MISSING_MESSAGE, no FORMATTING_
     expect(errors, errors.join('\n')).toEqual([]);
     for (const l of lines) if (l != null) expect(l, 'no raw key path printed').not.toMatch(/^leave\.|myLeave\./);
     expect(lines.filter((l) => l != null).length).toBeGreaterThan(20);
-  });
-});
-
-describe('the tab a visit opens on', () => {
-  it('an explicit valid tab wins; otherwise Pending when anything is pending, else the first with records', () => {
-    const counts = { pending: 0, approved: 3, rejected: 1, cancelled: 0 };
-    expect(resolveHistoryTab('rejected', counts)).toBe('rejected');
-    expect(resolveHistoryTab(undefined, counts)).toBe('approved');
-    expect(resolveHistoryTab('bogus', { ...counts, pending: 2 })).toBe('pending');
-    expect(resolveHistoryTab(undefined, { pending: 0, approved: 0, rejected: 0, cancelled: 0 })).toBe('pending');
   });
 });

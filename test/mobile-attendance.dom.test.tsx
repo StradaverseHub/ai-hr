@@ -381,6 +381,25 @@ describe('replacement leave', () => {
     expect(body).toEqual({ requestId: expect.stringMatching(/-bbbb-/), rows: [{ workedDate: '2026-07-04', dayType: 'rest_day', claimStart: '09:00', claimEnd: '17:00' }], reason: 'Covered the stock take', firstScheduleConsent: true });
   });
 
+  // cc6006e7 stage 2: a company whose rule is more than one half-day and one full-day figure sends its tables, newest first.
+  const table = (startsOn: string | null, rest_day: { fromMinutes: number; days: number }[]) => ({ startsOn, workday: [{ fromMinutes: 1, days: 0.99 }], off_day: [], rest_day, holiday: [] });
+  const CHANGED = [table('2026-07-10', [{ fromMinutes: 60, days: 0.9 }]), table('2026-07-01', [{ fromMinutes: 180, days: 0.3 }, { fromMinutes: 420, days: 0.8 }]), table(null, [{ fromMinutes: 240, days: 0.5 }])];
+  it.each([
+    { name: 'its own tables: the rows for this kind of day, from the version of the date', over: { tiers: null, tables: CHANGED }, says: 'attRlTable attRlTableRow attHoursMinutes 3|0|0.3, attRlTableRow attHoursMinutes 7|0|0.8' },
+    { name: 'a kind of day that earns nothing', over: { tiers: null, tables: [table(null, [])] }, says: 'attRlTableNone' },
+    { name: 'two figures', over: { tables: [table(null, [{ fromMinutes: 240, days: 0.5 }, { fromMinutes: 480, days: 1 }])] }, says: null },
+    { name: 'a server before the tables', over: {}, says: null },
+  ])('the rule said for $name', async ({ over, says }) => {
+    const f = fixture();
+    f.get.mockImplementation(async (path: string) => (path === 'v2/attendance/replacement-leave' ? offer(over) : facts(null)));
+    const { container } = render(<f.ReplacementLeaveScreen />);
+    fireEvent.click(await screen.findByRole('button', { name: 'attWorkedDate' }));
+    await screen.findByText('attDayType: attRestDay');
+    expect(container.textContent!.includes('attRlTiers'), 'the two figures').toBe(says === null);
+    if (says) await screen.findByText(says);
+    else expect(container.textContent).not.toContain('attRlTable');
+  });
+
   it('a window the kernel refuses cannot be sent', async () => {
     const f = fixture();
     f.get.mockImplementation(async (path: string, params: Record<string, unknown>) =>

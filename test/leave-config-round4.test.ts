@@ -172,7 +172,7 @@ describe('a6fe37fc R4 · the route is registered, and it is registered on the RI
     expect(page).not.toContain('<LeaveConfigPreviewNote');
     // ⚠️ STATED RATHER THAN GLOSSED: `app/admin/leave-approval/actions.ts` keeps its own private
     // `PAGE = '/admin/leave/approval'` literal. The migration order's Round 5 names the redirect
-    // constants it moves (app/admin/_redirects.ts's five, and app/admin/actions.ts's LEAVE_REPLACEMENT)
+    // constants it moves (app/admin/_redirects.ts's five, and app/admin/actions.ts's own at the time)
     // and this one is not among them, so it was left alone deliberately. A save still ARRIVES here: the
     // old address is a stub that forwards the query string, so the ?toast= / ?error= reaches this screen
     // through one extra hop. Asserted so the hop is a known, written-down cost rather than a discovery.
@@ -434,10 +434,10 @@ describe('a6fe37fc R4 · tab 5 answers its own title, read-only (IA §2.2)', () 
   it('the tab renders the read-out, and the page supplies it', () => {
     const tab5 = tabs.slice(tabs.indexOf("{drawn('approvers') && ("));
     expect(tab5).toContain('{approvalReadoutSection}');
-    // a32e894e Stage 1 — Basic Information draws Who approves it on first paint, so the page resolves each type's
+    // a32e894e Stage 1 — Basic Information draws Who approves it on first paint, so the page resolves the leave type's
     // read-out itself (from the ONE read) and hands the finished node down, never an async element inside a prop.
     expect(typesPage).toContain('await LeaveTypeApprovalReadout({ data: approvalReadout, leaveTypeId: lt.id })');
-    expect(typesPage).toContain('readout={approvalReadoutNodes.get(lt.id) ?? null}');
+    expect(typesPage).toContain('readout={approvalReadoutNode}');
   });
 
   it('the per-date approval setting is STILL there, with its marker and its field', () => {

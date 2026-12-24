@@ -393,7 +393,7 @@ describe('summaryAction is bound end to end', () => {
   it('app/leave/page.tsx binds the server action next to previewAction', () => {
     expect(page.includes('summaryAction={leaveApplySummaryAction}')).toBe(true);
     expect(page.includes('previewAction={previewLeaveDeductionAction}')).toBe(true);
-    expect(page.includes('leaveApplySummaryAction,')).toBe(true);
+    expect(page).toMatch(/import \{[^}]*\bleaveApplySummaryAction\b[^}]*\} from '\.\/actions';/);
   });
 });
 
@@ -480,9 +480,11 @@ describe('5570c6a2: no document-required badge in the employee leave-type dropdo
    */
   it('…and the Replacement Leave dialog has no option list at all to put a badge in', () => {
     expect(page.indexOf('const replacementLeaveTypeOptions =')).toBe(-1);
-    const at = page.indexOf('const replacementLeaveType = ');
+    // c507f512 — the dialog is on Replacement Credit Request now, and so is the type it is given.
+    const creditPage = read('app/leave/credit/page.tsx');
+    const at = creditPage.indexOf('const replacementType = ');
     expect(at, 'the page resolves ONE replacement type for that dialog').toBeGreaterThan(-1);
-    const block = page.slice(at, page.indexOf(';', at));
+    const block = creditPage.slice(at, creditPage.indexOf(';', at));
     expect(block).toContain('pickReplacementLeaveType(leaveTypes)');
     /*
      * ⚠️ r343 — THE FORM MOVED OUT OF THE DIALOG, SO THIS READS BOTH FILES. The dialog is now a shell
@@ -523,8 +525,8 @@ describe('5570c6a2: no document-required badge in the employee leave-type dropdo
     // ever taking a request's own type out of its own editor. Pinning `types={leaveTypes.map(` would have
     // pinned the unfiltered catalogue, which is the thing this round removed.
     const history = read('components/leave/own-leave-history.tsx');
-    const entriesStart = history.indexOf('const historyEntries:');
-    const entriesEnd = history.indexOf('const historyTypeOptions', entriesStart);
+    const entriesStart = history.indexOf('const entryOf');
+    const entriesEnd = history.indexOf('const entries = ', entriesStart);
     expect(entriesStart, 'the owned History entries builder exists').toBeGreaterThan(-1);
     expect(entriesEnd, 'the entries builder has a nonempty boundary').toBeGreaterThan(entriesStart);
     const entries = history.slice(entriesStart, entriesEnd);

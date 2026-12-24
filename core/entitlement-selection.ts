@@ -38,46 +38,50 @@ import { entitlementEditMode } from '../lib/entitlement-edit-mode';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import type { ServiceBand } from './leave-compute';
-import { orgCriteriaFromFields, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
+import { orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
+// cc6006e7: the panel's vocabulary, input checks, search and counts are shared with the replacement credit requests' "who
+// may ask" (core/employee-selection.ts). This module keeps what is an entitlement table's own; its exports are unchanged.
+import {
+  EmployeeSelectionError as EntitlementSelectionError,
+  IN_WORKFORCE_SCOPE,
+  SELECTION_UUID as UUID,
+  activeOn,
+  cleanSelectionCriteria,
+  cleanSelectionCursor as cleanCursor,
+  cleanSelectionFilter as cleanFilter,
+  cleanSelectionOps,
+  listSelectedEmployeesTx,
+  searchEmployeeSelectionTx,
+  selectionTickedCondition,
+  type SelectionInput,
+  type SelectionMode,
+  type SelectionOp,
+  type SelectionSearchResult,
+  type TableEmployee,
+} from './employee-selection';
+
+export {
+  EmployeeSelectionError as EntitlementSelectionError,
+  SELECTION_IDS_PER_OP_MAX,
+  SELECTION_MATCH_CAP,
+  SELECTION_OPS_MAX,
+  SELECTION_PAGE,
+  cleanSelectionCriteria,
+  cleanSelectionOps,
+  type SelectionCandidate,
+  type SelectionCursor,
+  type SelectionFilter,
+  type SelectionInput,
+  type SelectionMode,
+  type SelectionOp,
+  type SelectionSearchResult,
+  type TableEmployee,
+} from './employee-selection';
 
 // ── Vocabulary ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type SelectionMode = 'criteria' | 'named';
-
-/** What the panel filters by: the criteria vocabulary itself (the same axes a criteria table stores, so "Select all
- *  filtered" and "Everyone matching these filters" can never mean two things) plus a name / employee ID search. */
-export type SelectionFilter = { search?: string; criteria?: OrgCriteria };
-
-/**
- * One pending change in the panel, applied IN ORDER over the table's saved named employees. The panel never holds the
- * selected set; it holds these, and the server turns them into SQL for the ticks, the count and the save.
- */
-export type SelectionOp =
-  | { kind: 'add' | 'remove'; employmentIds: string[] }
-  | { kind: 'addFiltered' | 'removeFiltered'; filter: SelectionFilter }
-  | { kind: 'clear' };
-
-export type SelectionInput = { mode: 'criteria'; criteria: OrgCriteria } | { mode: 'named'; ops: SelectionOp[] };
-
-export const SELECTION_PAGE = 50;
-export const SELECTION_OPS_MAX = 40;
-export const SELECTION_IDS_PER_OP_MAX = 500;
-/** The panel's "N matching" stops counting here and reads "10,000+". */
-export const SELECTION_MATCH_CAP = 10_000;
 /** How many overlapping employees one report names; the count is always exact. */
 export const OVERLAP_LIST_LIMIT = 50;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export class EntitlementSelectionError extends Error {
-  constructor(
-    readonly code: 'invalid' | 'table_missing' | 'empty_named' | 'out_of_scope' | 'code_taken',
-    message: string,
-  ) {
-    super(message);
-    this.name = 'EntitlementSelectionError';
-  }
-}
 
 export type OverlapTable = { lineageId: string; name: string };
 export type OverlapConflict = {
@@ -111,78 +115,7 @@ export class OverlappingEntitlementSelectionError extends Error {
   }
 }
 
-// ── Input hygiene ──────────────────────────────────────────────────────────────────────────────────────────────────
-
-/** A criteria object from untrusted JSON, read through the vocabulary's own reader so only known axes survive. */
-export function cleanSelectionCriteria(raw: unknown): OrgCriteria {
-  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const all = (name: string): string[] => {
-    const v = o[name];
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 500) : [];
-  };
-  const one = (name: string): string | null => {
-    const v = o[name];
-    return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null;
-  };
-  return orgCriteriaFromFields(all, one);
-}
-
-function cleanFilter(raw: unknown): SelectionFilter {
-  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const search = typeof o.search === 'string' ? o.search.trim().slice(0, 100) : '';
-  return { search, criteria: cleanSelectionCriteria(o.criteria) };
-}
-
-function cleanIds(raw: unknown): string[] {
-  if (!Array.isArray(raw)) throw new EntitlementSelectionError('invalid', 'Choose valid employees.');
-  if (raw.length > SELECTION_IDS_PER_OP_MAX) throw new EntitlementSelectionError('invalid', 'Too many employees in one change.');
-  const ids = raw.filter((x): x is string => typeof x === 'string' && UUID.test(x));
-  if (ids.length !== raw.length) throw new EntitlementSelectionError('invalid', 'Choose valid employees.');
-  return [...new Set(ids)];
-}
-
-/** The panel's pending changes from untrusted JSON. Bounded so one request cannot build an unbounded statement. */
-export function cleanSelectionOps(raw: unknown): SelectionOp[] {
-  if (!Array.isArray(raw)) return [];
-  if (raw.length > SELECTION_OPS_MAX) {
-    throw new EntitlementSelectionError('invalid', 'Too many changes at once. Save the selection, then continue.');
-  }
-  return raw.map((op): SelectionOp => {
-    const o = op && typeof op === 'object' ? (op as Record<string, unknown>) : {};
-    switch (o.kind) {
-      case 'add':
-      case 'remove':
-        return { kind: o.kind, employmentIds: cleanIds(o.employmentIds) };
-      case 'addFiltered':
-      case 'removeFiltered':
-        return { kind: o.kind, filter: cleanFilter(o.filter) };
-      case 'clear':
-        return { kind: 'clear' };
-      default:
-        throw new EntitlementSelectionError('invalid', 'That change to the selection is not recognised.');
-    }
-  });
-}
-
-// ── SQL building blocks (every one over the UNALIASED table `employment`, as `orgCriteriaPredicate` is) ───────────────
-
-/** The companies whose staff this session may view on the directory, once per statement (7210's set reader). */
-const IN_WORKFORCE_SCOPE = sql`employment.company_id = any((select app.access_workforce_companies('workforce.view'))::uuid[])`;
-
-/** Active on `asOf`, by the criteria resolver's own answer to an empty criteria object. */
-const activeOn = (asOf: string): SQL => orgCriteriaPredicate({ criteria: {}, asOf });
-
-function searchCondition(search: string | undefined): SQL {
-  const q = (search ?? '').trim();
-  if (!q) return sql`true`;
-  const pattern = '%' + q.replace(/[\\%_]/g, '\\$&') + '%';
-  return sql`(employment.employee_code ilike ${pattern} or exists (
-    select 1 from person sp where sp.id = employment.person_id and sp.full_name ilike ${pattern}))`;
-}
-
-function filterCondition(filter: SelectionFilter, asOf: string): SQL {
-  return sql`(${orgCriteriaPredicate({ criteria: filter.criteria ?? {}, asOf })} and ${searchCondition(filter.search)})`;
-}
+// ── The table's own condition (over the UNALIASED table `employment`, as every one of the engine's is) ───────────────
 
 /** The table's SAVED named employees: members of its open named rule version(s). */
 function savedMembersCondition(templateLineageId: string): SQL {
@@ -195,21 +128,7 @@ function savedMembersCondition(templateLineageId: string): SQL {
 
 /** Ticked, after the panel's pending changes: the saved members, then each op in order. Pure SQL, no id list. */
 export function selectedCondition(templateLineageId: string, ops: readonly SelectionOp[], asOf: string): SQL {
-  let expr: SQL = savedMembersCondition(templateLineageId);
-  for (const op of ops) {
-    if (op.kind === 'clear') {
-      expr = sql`false`;
-      continue;
-    }
-    const hit =
-      'employmentIds' in op
-        ? op.employmentIds.length
-          ? sql`employment.id = any(${uuidArrayParam(op.employmentIds)})`
-          : sql`false`
-        : filterCondition(op.filter, asOf);
-    expr = op.kind === 'add' || op.kind === 'addFiltered' ? sql`((${expr}) or ${hit})` : sql`((${expr}) and not ${hit})`;
-  }
-  return expr;
+  return selectionTickedCondition(savedMembersCondition(templateLineageId), ops, asOf);
 }
 
 // ── The overlap check ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -639,33 +558,6 @@ export async function saveEntitlementTableSelection(
 
 // ── The panel's reads ──────────────────────────────────────────────────────────────────────────────────────────────
 
-export type SelectionCursor = { name: string; id: string };
-export type SelectionCandidate = {
-  employmentId: string;
-  name: string;
-  employeeCode: string | null;
-  company: string;
-  selected: boolean;
-};
-export type SelectionSearchResult = {
-  rows: SelectionCandidate[];
-  more: boolean;
-  /** Employees matching the panel's filters, counted up to `SELECTION_MATCH_CAP`. */
-  matching: number;
-  matchingCapped: boolean;
-  /** Ticked after the pending changes, exact. */
-  selected: number;
-};
-
-function cleanCursor(raw: unknown): SelectionCursor | null {
-  if (raw == null) return null;
-  const o = raw as Record<string, unknown>;
-  if (typeof o.name !== 'string' || o.name.length > 500 || typeof o.id !== 'string' || !UUID.test(o.id)) {
-    throw new EntitlementSelectionError('invalid', 'Choose valid search criteria.');
-  }
-  return { name: o.name, id: o.id };
-}
-
 /**
  * ONE PAGE OF THE SELECTION PANEL: employees in the administrator's companies, active today, matching the panel's
  * filters, each with its tick (the saved members with the pending changes applied, in SQL), plus the matching and
@@ -680,43 +572,17 @@ export async function searchEntitlementSelection(
   const ops = cleanSelectionOps(p.ops);
   const after = cleanCursor(p.after);
   const today = p.today ?? todayInKualaLumpur();
-  const selected = selectedCondition(p.templateLineageId, ops, today);
-  return withTenant(ctx, async (tx) => {
-    const rows = Array.from(
-      await tx.execute<{ id: string; name: string; code: string | null; company: string; selected: boolean }>(sql`
-        select employment.id, rp.full_name as name, employment.employee_code as code, rc.legal_name as company,
-               (${selected}) as selected
-          from employment join person rp on rp.id = employment.person_id join company rc on rc.id = employment.company_id
-         where ${IN_WORKFORCE_SCOPE} and ${activeOn(today)} and ${filterCondition(filter, today)}
-           ${after ? sql`and (rp.full_name, employment.id) > (${after.name}::text, ${after.id}::uuid)` : sql``}
-         order by rp.full_name, employment.id
-         limit ${SELECTION_PAGE + 1}`),
-    );
-    const [counts] = Array.from(
-      await tx.execute<{ matching: number; selected: number }>(sql`select
-        (select count(*)::int from (select 1 from employment
-           where ${IN_WORKFORCE_SCOPE} and ${activeOn(today)} and ${filterCondition(filter, today)}
-           limit ${SELECTION_MATCH_CAP + 1}) mc) as matching,
-        (select count(*)::int from employment where ${IN_WORKFORCE_SCOPE} and ${activeOn(today)} and ${selected}) as selected`),
-    );
-    const matching = Number(counts?.matching ?? 0);
-    return {
-      rows: rows.slice(0, SELECTION_PAGE).map((r) => ({
-        employmentId: r.id,
-        name: r.name,
-        employeeCode: r.code,
-        company: r.company,
-        selected: r.selected === true,
-      })),
-      more: rows.length > SELECTION_PAGE,
-      matching: Math.min(matching, SELECTION_MATCH_CAP),
-      matchingCapped: matching > SELECTION_MATCH_CAP,
-      selected: Number(counts?.selected ?? 0),
-    };
-  });
+  return withTenant(ctx, (tx) =>
+    searchEmployeeSelectionTx(tx, {
+      population: IN_WORKFORCE_SCOPE,
+      saved: savedMembersCondition(p.templateLineageId),
+      filter,
+      ops,
+      after,
+      asOf: today,
+    }),
+  );
 }
-
-export type TableEmployee = { employmentId: string; name: string; employeeCode: string | null; company: string };
 
 /**
  * "VIEW LIST": the employees a table's selection holds today, a keyset page at a time. Two statements: the table's
@@ -754,19 +620,7 @@ export async function listEntitlementTableEmployees(
       }),
       sql` or `,
     );
-    const rows = Array.from(
-      await tx.execute<{ id: string; name: string; code: string | null; company: string }>(sql`
-        select employment.id, lp.full_name as name, employment.employee_code as code, lc.legal_name as company
-          from employment join person lp on lp.id = employment.person_id join company lc on lc.id = employment.company_id
-         where ${IN_WORKFORCE_SCOPE} and (${anyRule})
-           ${after ? sql`and (lp.full_name, employment.id) > (${after.name}::text, ${after.id}::uuid)` : sql``}
-         order by lp.full_name, employment.id
-         limit ${SELECTION_PAGE + 1}`),
-    );
-    return {
-      rows: rows.slice(0, SELECTION_PAGE).map((r) => ({ employmentId: r.id, name: r.name, employeeCode: r.code, company: r.company })),
-      more: rows.length > SELECTION_PAGE,
-    };
+    return listSelectedEmployeesTx(tx, { condition: sql`${IN_WORKFORCE_SCOPE} and (${anyRule})`, after });
   });
 }
 
@@ -818,19 +672,10 @@ export async function listLeaveTypeUncoveredEmployees(
           sql` or `,
         )
       : sql`false`;
-    const rows = Array.from(
-      await tx.execute<{ id: string; name: string; code: string | null; company: string }>(sql`
-        select employment.id, up.full_name as name, employment.employee_code as code, uc.legal_name as company
-          from employment join person up on up.id = employment.person_id join company uc on uc.id = employment.company_id
-         where ${IN_WORKFORCE_SCOPE} and ${activeOn(today)} and not (${covered})
-           ${after ? sql`and (up.full_name, employment.id) > (${after.name}::text, ${after.id}::uuid)` : sql``}
-         order by up.full_name, employment.id
-         limit ${SELECTION_PAGE + 1}`),
-    );
-    return {
-      rows: rows.slice(0, SELECTION_PAGE).map((r) => ({ employmentId: r.id, name: r.name, employeeCode: r.code, company: r.company })),
-      more: rows.length > SELECTION_PAGE,
-    };
+    return listSelectedEmployeesTx(tx, {
+      condition: sql`${IN_WORKFORCE_SCOPE} and ${activeOn(today)} and not (${covered})`,
+      after,
+    });
   });
 }
 

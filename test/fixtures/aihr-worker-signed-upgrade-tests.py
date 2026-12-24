@@ -41,6 +41,12 @@ SSH_KEYGEN = Path('/usr/bin/ssh-keygen')
 NEW = 'a' * 40
 OLD = 'b' * 40
 BUILD = 'fictionalBuild1'
+
+
+def flags(argv):
+    """Managed arguments are '--name=value' words (a build ID may start with '-')."""
+    assert all(a.startswith('--') and '=' in a for a in argv), argv
+    return dict(a.split('=', 1) for a in argv)
 OLD_BUILD = 'fictionalBuild0'
 INSTALL = '6d0118ef-0000-4000-8000-000000000001'
 MACHINE = '0123456789abcdef0123456789abcdef'
@@ -259,7 +265,7 @@ class SignedUpgradeTests(unittest.TestCase):
         prior_unit = hashlib.sha256(self.host.unit.read_bytes()).hexdigest()
         summary, out = self.host.run()
         self.assertEqual([call[0] for call in self.host.calls], ['drain', 'activate'])
-        drain = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        drain = flags(self.host.calls[0][1:])
         self.assertEqual(drain['--source'], NEW)
         self.assertEqual(drain['--previous-web-source'], NEW)
         self.assertEqual(drain['--previous-worker-source'], OLD)
@@ -521,7 +527,7 @@ class SignedUpgradeTests(unittest.TestCase):
         def upgrade(argv, fmt_module, base, ci=None):
             self.host.calls.append(list(argv))
             seen.append(base)
-            arguments = dict(zip(argv[1::2], argv[2::2]))
+            arguments = flags(argv[1:])
             base.deployment_state(arguments['--source'], arguments['--build-id'])
             if argv[0] == 'drain':
                 (base.ROOT / 'upgrades' / NEW).mkdir()
@@ -544,7 +550,7 @@ class SignedUpgradeTests(unittest.TestCase):
         self.resume()
         summary, out, seen = self.run_resume()
         self.assertEqual([call[0] for call in self.host.calls], ['drain', 'activate'])
-        drain = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        drain = flags(self.host.calls[0][1:])
         self.assertEqual((drain['--source'], drain['--build-id'], drain['--previous-web-source'], drain['--previous-web-build']),
                          (NEW, BUILD, NEW, BUILD))
         self.assertEqual(drain['--previous-worker-source'], OLD)
@@ -663,7 +669,7 @@ class SignedUpgradeTests(unittest.TestCase):
         (operation / 'drained.json').write_text('{}')
         summary, _, seen = self.run_resume()
         self.assertEqual([call[0] for call in self.host.calls], ['activate'])
-        activate = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        activate = flags(self.host.calls[0][1:])
         self.assertEqual((activate['--previous-worker-source'], summary['previousWebSource']), (OLD, 'c' * 40))
         self.assertTrue(isinstance(seen[0], signed.ResumeWeb))
 
@@ -769,7 +775,7 @@ class SignedUpgradeTests(unittest.TestCase):
         self.resume(last_ok=(third, third_build))
         summary, _, seen = self.run_resume()
         self.assertEqual([call[0] for call in self.host.calls], ['drain', 'activate'])
-        drain = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        drain = flags(self.host.calls[0][1:])
         self.assertEqual((drain['--source'], drain['--previous-web-source'], drain['--previous-worker-source']), (NEW, NEW, OLD))
         self.assertEqual((summary['webState'], summary['previousWebSource']), ('resume-after-activation', third))
         self.assertTrue(all(isinstance(base, signed.ResumeWeb) for base in seen))
@@ -963,6 +969,23 @@ try:
 except ValueError as error:
     print(json.dumps({'argv0':sys.argv[0],'admitted':False,'error':str(error)}))
 """
+
+
+class DashBuildIdTests(unittest.TestCase):
+    def test_build_id_starting_with_dash_survives_argparse(self):
+        # Staging batch30 (23 Dec 2026): build -zYal3feMhD_6BwlPiWqC was read as an option, so upgrade refused.
+        import argparse
+        names = ('previous-web-source', 'previous-web-build', 'previous-worker-source', 'source', 'build-id', 'archive',
+                 'archive-sha256', 'lock-sha256', 'package-sha256', 'unit-sha256', 'worker-env-sha256')
+        identity = {name: 'v-' + name for name in names}
+        identity['previous-web-build'] = identity['build-id'] = '-zFictionalDash_Build1'
+        argv = signed.managed_arguments(identity, 'drain')
+        parser = argparse.ArgumentParser()
+        parser.add_argument('phase')
+        for name in names:
+            parser.add_argument('--' + name)
+        parsed = parser.parse_args(argv)
+        self.assertEqual((parsed.phase, parsed.build_id, parsed.previous_web_build), ('drain', '-zFictionalDash_Build1', '-zFictionalDash_Build1'))
 
 
 class DescriptorExecutionTests(unittest.TestCase):

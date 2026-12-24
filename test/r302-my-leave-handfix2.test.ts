@@ -91,12 +91,12 @@ const deps: HistoryLineDeps = {
 // r378 relocates the unchanged row projection into the dedicated owned History loader.
 const ownHistoryEntries = () => {
   const source = readFileSync(path.resolve(__dirname, '../components/leave/own-leave-history.tsx'), 'utf8');
-  const start = source.indexOf('const historyEntries:');
-  const end = source.indexOf('const historyTypeOptions', start);
+  const start = source.indexOf('const entryOf');
+  const end = source.indexOf('const entries = ', start);
   expect(start, 'the owned History entries builder exists').toBeGreaterThan(-1);
   expect(end, 'the entries builder has a nonempty boundary').toBeGreaterThan(start);
   const entries = source.slice(start, end);
-  expect(entries).toContain('selfHistory.map((r) =>');
+  expect(source).toContain('const entries = list.rows.map(entryOf);');
   return entries;
 };
 
@@ -150,7 +150,7 @@ describe('1 · a given-back day reads Cancelled on every row of the application'
 
     // The owned History builder's exact per-date expression, with all lineage assertions retained.
     const page = ownHistoryEntries();
-    expect(page).toContain('const dateRows = applicationOutcome ? applicationDateOutcomeRows(applicationOutcome) : (requestDateBreakdowns.get(r.id) ?? []);');
+    expect(page).toContain('const dateRows = applicationOutcome ? applicationDateOutcomeRows(applicationOutcome) : (dateBreakdowns.get(r.id) ?? []);');
     const shown = (id: string) => {
       const o = trails.get(id)?.perDateOutcome ?? null;
       return (o ? applicationDateOutcomeRows(o) : (breakdowns.get(id) ?? [])).map((d) => `${d.leaveDate}:${d.status}`);

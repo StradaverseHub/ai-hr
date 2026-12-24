@@ -57,10 +57,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'STUDY_LEAVE',
     description: 'For approved professional exams (fictional).',
     paid: true,
-    archived: false,
-    inUse: true,
-    cascadeApprovalRules: [],
-    cascadeBalanceSourceOf: [],
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -120,8 +116,6 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
         balanceSourceOptions={[]}
         openTab={openTab}
         updateTypeAction={noop}
-        archiveTypeAction={noop}
-        deleteTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={saveTab}
       />
@@ -400,18 +394,13 @@ describe('73cbffa1 · guards kept', () => {
   });
 
   // a32e894e Stage 1 — no Archive button: Delete on every type (with records it archives, keeping history).
-  it('Delete is a sibling form in the section header, never inside the identity form, with or without records', () => {
-    const inUse = mount('en', typeData());
-    const form = identityForm(inUse.view.container);
-    expect(screen.queryByRole('button', { name: L('en').archive })).toBeNull();
-    const delInUse = screen.getByRole('button', { name: L('en').delete });
-    expect(form.contains(delInUse)).toBe(false);
-    expect(delInUse.closest('[data-ui-card-header]')).not.toBeNull();
-    cleanup();
-    const unused = mount('en', typeData({ inUse: false }));
-    const form2 = identityForm(unused.view.container);
-    const del = screen.getByRole('button', { name: L('en').delete });
-    expect(form2.contains(del)).toBe(false);
-    expect(del.closest('[data-ui-card-header]')).not.toBeNull();
+  it('a32e894e revision 4 — Delete, Duplicate and the status are in the screen\'s header, not on this tab', () => {
+    const { view } = mount('en', typeData());
+    expect(identityForm(view.container)).toBeTruthy();
+    for (const name of [L('en').delete, L('en').archive, en.admin.leaveConfigTypes.duplicate.button]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    }
+    expect(screen.queryByTestId('leave-type-status')).toBeNull();
   });
 });

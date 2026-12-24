@@ -17,10 +17,11 @@ export function Tp3PersonalSelect({defaultValue,...props}:Omit<SelectHTMLAttribu
  }}/>;
 }
 
-export function Tp3PersonalDeclaration({defaultChecked,className}:{defaultChecked:boolean;className?:string}) {
+/** A yes/no tick: the declaration, and the confirmation that Section D was entered again on this year's form. */
+export function Tp3PersonalTick({name,defaultChecked,className}:{name:string;defaultChecked:boolean;className?:string}) {
  const [checked,setChecked]=useState(defaultChecked);
  const input=useRef<HTMLInputElement>(null);
- return <input ref={input} type="checkbox" name="declarationAccepted" value="yes" className={className}
+ return <input ref={input} type="checkbox" name={name} value="yes" className={className}
   checked={checked} onChange={event=>{
    setChecked(event.target.checked);
    // React's form reset restores checkboxes from the native default; keep it in sync with the tick.

@@ -44,6 +44,7 @@ vi.mock('next-intl/server', async () => {
 import * as schema from '../db/schema';
 import { client, type SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
+import { setCompensation } from '../core/comp';
 import { decideLeave, requestLeave } from '../core/leave';
 import { myEmployment } from '../core/read';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -214,6 +215,8 @@ beforeAll(async () => {
 
   // ── Rich: every kind of row ──────────────────────────────────────────────────────────────────────
   const rich = await hire('Rich Employee', `${YEAR - 3}-01-15`);
+  // cc6006e7: with no salary on record a Replacement Credit is held and the request is not offered.
+  await setCompensation(adminCtx(b), { employmentId: rich.employmentId, basicSalary: 8000, monthlyAllowance: 0, effectiveFrom: `${YEAR - 3}-01-15` });
   emps.rich = { ...rich, ctx: await employeeCtx(rich.personId) };
   const r = rich.employmentId;
   await ledger(r, types.annual, 'accrual', 12, `${YEAR - 1}-01-01`);
@@ -276,7 +279,7 @@ const CASES: Case[] = [
   { name: 'rich · current leave year written out', emp: 'rich', sp: { leaveYear: String(YEAR) }, locale: 'en' },
   { name: 'rich · malformed leave year', emp: 'rich', sp: { leaveYear: '20x6' }, locale: 'en' },
   { name: 'rich · a year with no rows', emp: 'rich', sp: { leaveYear: String(YEAR - 9) }, locale: 'en' },
-  { name: 'rich · apply deep link with a history tab', emp: 'rich', sp: { apply: '1', hTab: 'approved', hType: [types.annual ?? ''] }, locale: 'en' },
+  { name: 'rich · apply deep link with a filtered history', emp: 'rich', sp: { apply: '1', hStatus: 'approved', hType: [types.annual ?? ''] }, locale: 'en' },
   { name: 'rich · Malay', emp: 'rich', sp: {}, locale: 'ms' },
   { name: 'rehired · two employments', emp: 'rehired', sp: {}, locale: 'en' },
   { name: 'rehired · earlier leave year', emp: 'rehired', sp: { leaveYear: String(YEAR - 1) }, locale: 'en' },
@@ -288,8 +291,9 @@ async function inputs(c: Case) {
   const me = await myEmployment(e.ctx);
   expect(me, `${c.name}: the employee resolves`).not.toBeNull();
   // `hType` is filled in after the catalogue exists.
-  const sp = { ...c.sp, ...(c.sp.hType ? { hType: [types.annual] } : {}) };
-  return { session: e.ctx, scopeIds: [b.companyId], me: me!, sp, locale: c.locale, today: TODAY };
+  const sp: Case['sp'] = { ...c.sp, ...(c.sp.hType ? { hType: [types.annual] } : {}) };
+  // The page hands over its whole address; the loader reads the leave year from it.
+  return { session: e.ctx, scopeIds: [b.companyId], me: me!, sp: sp as { leaveYear?: string }, locale: c.locale, today: TODAY };
 }
 
 describe('r397 · the My Leave loader returns exactly what the sequential reads returned', () => {
@@ -305,8 +309,6 @@ describe('r397 · the My Leave loader returns exactly what the sequential reads 
         expect(before.replacementLedger, 'a Replacement Leave card ⇒ its ledger was read').not.toBeNull();
         expect(before.replacementRequests.some((q) => q.status === 'pending')).toBe(true);
         expect(before.sharedGroupBalances.length).toBe(1);
-        expect(before.replacementRequest.allowed).toBe(true);
-        expect(before.leaveCreditOffer).not.toBeNull();
         expect(before.upcoming.length).toBeGreaterThanOrEqual(3);
       }
     }, 60_000);
@@ -363,18 +365,20 @@ describe('r397 · statement budget for one My Leave load', () => {
   //  · CALENDAR YEARS. Working-day counting resolves the approved request's dates against the holiday calendar, read
   //    per calendar year the dates span (core/calendar-window-inputs.ts: a company/holiday-group row and the holiday
   //    rows per year, three statements for this fixture's one company and calendar period). A request across
-  //    31 December (on 17 December) spans one extra year, once per calendar pass: one pass after, two before.
+  //    31 December (on 17 December) spans one extra year, once per calendar pass, and Upcoming Leave is the one pass.
   const approved = { start: addDays(TODAY, 14), end: addDays(TODAY, 15) };
   const extraYears = Number(approved.end.slice(0, 4)) - Number(approved.start.slice(0, 4));
   const approvedAfterYear = approved.start > `${YEAR}-12-31`;
   const STATEMENTS_PER_TX = 2, STATEMENTS_PER_EXTRA_YEAR = 3;
+  const BEFORE_TX = 34, AFTER_TX = 16;
   it.each([
-    // The reference path uses the current readers. Hosted parity measured 40 fewer
-    // statements in both reference variants with identical data and transactions.
-    {counting:'calendar_days',laterRows:false,beforeStatements:223,afterStatements:130,calendarReads:0},
-    {counting:'working_days',laterRows:false,beforeStatements:241,afterStatements:139,calendarReads:2},
-    {counting:'calendar_days',laterRows:true,beforeStatements:223,afterStatements:130,calendarReads:0},
-    {counting:'working_days',laterRows:true,beforeStatements:241,afterStatements:139,calendarReads:2},
+    // The reference path uses the current readers. c507f512 took the replacement-request questions and the history of
+    // applications off both sides (the list streams beside this load, with its own budget in
+    // test/my-leave-request-read-budget-c507f512.test.ts), so both numbers fell.
+    {counting:'calendar_days',laterRows:false,beforeStatements:191,afterStatements:118,calendarReads:0},
+    {counting:'working_days',laterRows:false,beforeStatements:200,afterStatements:127,calendarReads:1},
+    {counting:'calendar_days',laterRows:true,beforeStatements:191,afterStatements:118,calendarReads:0},
+    {counting:'working_days',laterRows:true,beforeStatements:200,afterStatements:127,calendarReads:1},
   ] as const)('$counting, rows after the leave year added: $laterRows — exact statement and transaction budgets retain batched calendar context', async budget => {
     const [original]=await owner.db.select({counting:schema.leaveType.counting}).from(schema.leaveType).where(eq(schema.leaveType.id,types.annual));
     await owner.db.update(schema.leaveType).set({counting:budget.counting}).where(eq(schema.leaveType.id,types.annual));
@@ -404,15 +408,15 @@ describe('r397 · statement budget for one My Leave load', () => {
     const txCount = (xs: string[]) => xs.filter((x) => x.startsWith("select set_config('app.tenant_id'")).length;
     // The rich fixture retains its ten dashboard cards, group, replacement ledger and Upcoming rows.
     // Calendar-day requests need no schedule/holiday lookup for cancellable dates. Working-day
-    // requests use one canonical calendar read per historical/Upcoming pass (two before, one after).
+    // requests use one canonical calendar read for the Upcoming pass.
     // The new dated assignment contributes exactly one period read to each calendar resolution.
     // Keep both paths exact, with unchanged transaction counts and deep-equal returned data.
     const replacementReads = (xs: string[]) => xs.filter(statement => /from "replacement_holiday"(?:\s|$)/.test(statement)).length;
-    expect(replacementReads(before.statements), 'history and Upcoming each resolve the canonical employee calendar').toBe(budget.calendarReads);
-    expect(replacementReads(after.statements), 'Upcoming resolves the canonical employee calendar once').toBe(budget.calendarReads/2);
+    expect(replacementReads(before.statements), 'Upcoming resolves the canonical employee calendar once').toBe(budget.calendarReads);
+    expect(replacementReads(after.statements), 'Upcoming resolves the canonical employee calendar once').toBe(budget.calendarReads);
     const datedReads=(xs:string[])=>xs.filter(statement=>/from \"employment_holiday_calendar\"(?:\s|$)/.test(statement)).length;
     expect(datedReads(before.statements)).toBe(budget.calendarReads);
-    expect(datedReads(after.statements)).toBe(budget.calendarReads/2);
+    expect(datedReads(after.statements)).toBe(budget.calendarReads);
     // Which cards itemise rows after the leave year, and what, from the fixture's own rows.
     const annualLater = budget.laterRows || approvedAfterYear
       ? { span: 'next', granted: budget.laterRows ? 1 : 0, booked: approvedAfterYear ? approvedDays : 0, itemised: true }
@@ -427,13 +431,16 @@ describe('r397 · statement budget for one My Leave load', () => {
     for (const card of cards) expect(card.balanceIncludesLater, `${card.code}: rows after the leave year`).toEqual(expectedLater[card.code ?? ''] ?? null);
     expect(cards.filter((card) => card.balanceIncludesLater != null)).toHaveLength(laterCards);
     const calendarYears = budget.counting === 'working_days' ? extraYears * STATEMENTS_PER_EXTRA_YEAR : 0;
-    // Reference: one transaction per itemising card, and each calendar pass (two) pays for the extra years.
-    expect(txCount(before.statements)).toBe(46 + laterCards);
-    expect(before.statements.length).toBe(budget.beforeStatements + STATEMENTS_PER_TX * laterCards + 2 * calendarYears);
-    // Product: ONE transaction for every itemising card, however many; one calendar pass.
+    // Reference: one transaction per itemising card. Product: ONE transaction for every itemising card, however many.
+    // Both make one calendar pass, which pays for the extra years. One assertion, so a change shows all four numbers.
     const laterRead = laterCards > 0 ? 1 : 0;
-    expect(txCount(after.statements), 'transactions').toBe(18 + laterRead);
-    expect(after.statements.length, 'statements').toBe(budget.afterStatements + STATEMENTS_PER_TX * laterRead + calendarYears);
+    expect({
+      reference: { transactions: txCount(before.statements), statements: before.statements.length },
+      product: { transactions: txCount(after.statements), statements: after.statements.length },
+    }).toEqual({
+      reference: { transactions: BEFORE_TX + laterCards, statements: budget.beforeStatements + STATEMENTS_PER_TX * laterCards + calendarYears },
+      product: { transactions: AFTER_TX + laterRead, statements: budget.afterStatements + STATEMENTS_PER_TX * laterRead + calendarYears },
+    });
     } finally {
       await owner.db.update(schema.leaveType).set({counting:original.counting}).where(eq(schema.leaveType.id,types.annual));
       if (added.length > 0) await owner.db.delete(schema.leaveLedger).where(inArray(schema.leaveLedger.id, added.map((row) => row.id)));

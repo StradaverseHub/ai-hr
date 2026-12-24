@@ -349,6 +349,22 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13910,version:'7',when:1795495010510,tag:'10510_ai_own_team_saved_asks',breakpoints:true},
  // 23 Dec 2026 (AI-native P3-5 follow-up, 10520) — joiner cases follow each person's companies: ten policies and five functions restated, two policies dropped, two functions added. No table or data.
  {idx:13920,version:'7',when:1795495010520,tag:'10520_joiner_case_company_scope',breakpoints:true},
+ // 23 Dec 2026 (board 0fad018e, 10530) — leave_shared_group.description, nullable text: what a shared leave group is for. NULL on every existing group. No policy, grant, index or data.
+ {idx:13930,version:'7',when:1795495010530,tag:'10530_leave_shared_group_description',breakpoints:true},
+ // 23 Dec 2026 (board a32e894e, the delete rule of a leave type, 10540) — two administrator-only answers (functions), a restrictive DELETE rule on leave_type, and a DELETE rule, grant and deferred guard on leave_approval_rule. No table, column, index, data or company/tenant key.
+ {idx:13940,version:'7',when:1795495010540,tag:'10540_leave_type_delete_rule',breakpoints:true},
+ // 23 Dec 2026 (board cc6006e7 protection fix, 10550, PROVISIONAL) — one definer reader, app.first_schedule_standing: whether the overtime law protects an employee, in one word and never an amount. No table, policy, index, data or company/tenant key.
+ {idx:13950,version:'7',when:1795495010550,tag:'10550_replacement_credit_protection_check',breakpoints:true},
+ // 23 Dec 2026 (board 07fa93d7 stage 2, 10560) — app.my_tp3_save_draft restated: an employee's own TP3 draft names the form of its assessment year (tp3-2026 up to that year). No table, policy, grant, trigger or data.
+ {idx:13960,version:'7',when:1795495010560,tag:'10560_my_tp3_form_by_year',breakpoints:true},
+ // 23 Dec 2026 (board cc6006e7 stage 1, 10570, PROVISIONAL) — toil_policy gains request_selection_mode and request_criteria (NULL on every existing row, a CHECK and a unique (id, tenant_id) index) and the new toil_request_member table holds a policy's ticked employees (tenant-keyed through the policy and employment). No company key, no backfill.
+ {idx:13970,version:'7',when:1795495010570,tag:'10570_replacement_request_selection',breakpoints:true},
+ // 23 Dec 2026 (board c507f512 stage 2, 10580, PROVISIONAL) — leave_request.resubmitted_from_id (NULL on every existing row): the rejected or cancelled application a resubmission was made from. A unique index on the row's own (tenant, employment, id) key, a composite self key on it, a partial unique index (one resubmission per application), one trigger that keeps the link, and app.leave_requests_waiting_outside with one more returned field (dropped and created again).
+ {idx:13980,version:'7',when:1795495010580,tag:'10580_leave_resubmission',breakpoints:true},
+ // 23 Dec 2026 (board cc6006e7 stage 3, 10590, PROVISIONAL) — toil_expiry_unit gains 'fixed_date'; toil_policy gains expiry_fixed_month and expiry_fixed_day and toil_accrual gains expiry_rule (all NULL on every existing row, one CHECK each); one owner-only insert trigger function. No company/tenant key, no policy, no backfill.
+ {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
+ // 23 Dec 2026 (board cc6006e7 stage 2, 10610, PROVISIONAL) — the new toil_conversion_version table (tenant-keyed through the policy; no company key) holds each policy's conversion tables by start date, seeded once from the policy's own two minute columns; toil_accrual gains four nullable columns (NULL on every existing row, one CHECK, one tenant-keyed foreign key, one partial index); four owner-only trigger functions; the 0590 settlement guard is restated to accept two more rule names.
+ {idx:14010,version:'7',when:1795495010610,tag:'10610_replacement_credit_conversion',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

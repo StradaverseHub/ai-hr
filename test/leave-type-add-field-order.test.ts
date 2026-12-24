@@ -5,7 +5,7 @@
  * absent `leaveUnit` as 'day', the column default, so every new type starts in days exactly as the select's
  * default did. The cases below that ordered Leave Unit before Paid now pin its ABSENCE and keep Paid last.
  *
- * Reported defect: in the create-leave-type row (app/admin/leave-config/types/page.tsx) the Paid tick-box sat
+ * Reported defect: in the create-leave-type row (app/admin/leave-config/types/leave-type-list-screen.tsx) the Paid tick-box sat
  * wedged between the Status and Leave Unit dropdowns, and it was the only control in the row without the small
  * grey caption above it (it used a bare inline <label>).
  *
@@ -27,7 +27,7 @@ import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/page.tsx'), 'utf8');
+const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-list-screen.tsx'), 'utf8');
 
 /** Isolate the create-leave-type <form> (keyed by its action). The page contains other forms (and the string
  *  "leaveUnit" appears elsewhere, e.g. as a LeaveTypePanel prop), so a whole-file indexOf would pass whether

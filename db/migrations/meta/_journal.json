@@ -9143,6 +9143,62 @@
       "when": 1795495010520,
       "tag": "10520_joiner_case_company_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 13930,
+      "version": "7",
+      "when": 1795495010530,
+      "tag": "10530_leave_shared_group_description",
+      "breakpoints": true
+    },
+    {
+      "idx": 13940,
+      "version": "7",
+      "when": 1795495010540,
+      "tag": "10540_leave_type_delete_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 13950,
+      "version": "7",
+      "when": 1795495010550,
+      "tag": "10550_replacement_credit_protection_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 13960,
+      "version": "7",
+      "when": 1795495010560,
+      "tag": "10560_my_tp3_form_by_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 13970,
+      "version": "7",
+      "when": 1795495010570,
+      "tag": "10570_replacement_request_selection",
+      "breakpoints": true
+    },
+    {
+      "idx": 13980,
+      "version": "7",
+      "when": 1795495010580,
+      "tag": "10580_leave_resubmission",
+      "breakpoints": true
+    },
+    {
+      "idx": 13990,
+      "version": "7",
+      "when": 1795495010590,
+      "tag": "10590_replacement_credit_fixed_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 14010,
+      "version": "7",
+      "when": 1795495010610,
+      "tag": "10610_replacement_credit_conversion",
+      "breakpoints": true
     }
   ]
 }

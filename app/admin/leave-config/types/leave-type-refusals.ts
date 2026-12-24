@@ -1,0 +1,47 @@
+/**
+ * a32e894e revision 4 — WHY A LEAVE TYPE WAS NOT DELETED, OR NOT MADE ACTIVE OR INACTIVE, in the reader's language.
+ *
+ * One place turns the services' refusals into the short reason the screens show, so the Delete dialog (which asks first,
+ * `leaveTypeDeleteCheck`) and the delete itself (which asks again under the lock, core/admin.ts) say the same sentence.
+ * A delete shows ONE reason, the first of the verdict's: the services put what can never be cleared first.
+ * A refusal no screen expects keeps `publicErrorMessage`, which never shows a database error's own text.
+ *
+ * Server code only (both actions files import it).
+ */
+import { getTranslations } from 'next-intl/server';
+import {
+  LeaveTypeDeleteBlockedError,
+  LeaveTypeGoneError,
+  LeaveTypeJustUsedError,
+  LeaveTypeReplacementInUseError,
+  type LeaveTypeDeleteVerdict,
+} from '@/core/leave-type-delete';
+import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
+import { LeavePolicyActivationError } from '@/core/leave-policy-review';
+import { publicErrorMessage } from '@/lib/public-error';
+
+/** The reason a delete is refused, or null when the verdict allows it. */
+export async function leaveTypeDeleteReason(verdict: LeaveTypeDeleteVerdict): Promise<string | null> {
+  const [first] = verdict.blockers;
+  if (!first) return null;
+  const t = await getTranslations('admin.leaveTypeList.reason');
+  // "Make it inactive instead" is no advice about a type that is inactive already.
+  if (first === 'records') return t(verdict.inactive ? 'recordsInactive' : 'records');
+  if (first === 'approvalRules') return t(verdict.inactive ? 'approvalRulesInactive' : 'approvalRules');
+  if (first === 'balanceSource') return t('balanceSource', { names: verdict.balanceTakers.join(', ') });
+  return t(first);
+}
+
+export async function leaveTypeRefusalText(e: unknown): Promise<string> {
+  const t = await getTranslations('admin.leaveTypeList.reason');
+  if (e instanceof LeaveTypeDeleteBlockedError) return (await leaveTypeDeleteReason(e.verdict)) ?? t('busy');
+  if (e instanceof LeaveTypeGoneError) return t('gone');
+  if (e instanceof LeaveTypeJustUsedError) return t('justUsed');
+  if (e instanceof LeaveTypeReplacementInUseError) return t('replacementInUse');
+  if (e instanceof LeaveDependencyUnavailable) return t('busy');
+  if (e instanceof LeavePolicyActivationError) {
+    const review = await getTranslations('admin.leaveConfigTypes.review.checkText');
+    return t('notReady', { checks: e.findings.map((f) => review(f.code, { count: f.count ?? 0 })).join(' ') });
+  }
+  return publicErrorMessage(e);
+}

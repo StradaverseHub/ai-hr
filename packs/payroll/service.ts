@@ -61,7 +61,7 @@ export * from '../../core/cp38';
 export * from '../../core/ea-override';
 export * from '../../core/tax-relief';
 // df35d60d — LHDN TP3, the PREVIOUS-employment record. Beside tax-relief on purpose: its Section D is
-// the SAME relief schedule `tax-relief` exposes as TP1_ITEMS, read for a different employer.
+// the SAME relief schedule `tax-relief` exposes for that year's TP1, read for a different employer.
 export * from '../../core/tp3';
 export * from '../../core/loans';
 export * from '../../core/loans-compute';
@@ -109,6 +109,8 @@ export {tryLockPayrollHistoryReadTx} from '../../core/payroll-history-lock';
 export {payFormulaPermittedDraftFieldsTx} from '../../core/pay-formula-personnel';
 
 export {previewIndividualTxnInput,priceIndividualTxnInputTx} from './individual-calculation';
+// Board e51a0471 — the one owner of which Pay Items may take the overtime above a Schedule Group's monthly maximum.
+export {overtimeExcessPayItemsTx,type OvertimeExcessPayItem} from './overtime-excess-pay-items';
 export { payComponentCompanyChoices, PayComponentCompanyError } from '../../core/pay-component-company';
 
 export {payrollHistoryMaintenanceRecords,payrollHistoryMaintenanceRecord} from '../../core/payroll-history-maintenance-read';

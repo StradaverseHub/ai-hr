@@ -2017,7 +2017,10 @@ export async function deletePayComponent(ctx: SessionContext, id: string) {
       .from(payrollBatchComponent)
       .where(eq(payrollBatchComponent.componentId, id));
     const [formulaHistory]=await tx.execute<{n:number}>(sql`select count(*)::int as n from pay_formula_event where tenant_id=${ctx.tenantId}::uuid and component_id=${id}::uuid`);
-    const refs = (rec?.n ?? 0) + (bat?.n ?? 0) + (formulaHistory?.n??0);
+    // e51a0471 — an Overtime Setting pays the hours above its monthly limit under this item. The setting keeps only the id, so a
+    // deleted item would leave every later payroll of that Schedule Group refusing without a name to show.
+    const [limits]=await tx.execute<{n:number}>(sql`select count(*)::int as n from attendance_group_policy_revision where tenant_id=${ctx.tenantId}::uuid and policy#>>'{overtime,monthlyLimit,excessPayItemId}'=${id.toLowerCase()}`);
+    const refs = (rec?.n ?? 0) + (bat?.n ?? 0) + (formulaHistory?.n??0) + (limits?.n??0);
     if (refs > 0) throw new PayComponentInUseError(refs);
     await tx.delete(payComponent).where(eq(payComponent.id, id));
     await appendEvent(tx, {

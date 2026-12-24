@@ -91,7 +91,7 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
 
   it('the Annual Leave NAMES come from the tenant’s own rows, active only, in name order', () => {
     expect(page).toContain('const activeAnnualLeave = types');
-    expect(page).toContain('.filter((lt) => !lt.archivedAt && isEarnedAccrualType(lt))');
+    expect(page).toContain('.filter((x) => !x.archivedAt && isEarnedAccrualType(x))');
     expect(page).toContain('.sort((a, b) => a.name.localeCompare(b.name));');
     // …and each panel is told the OTHER ones, never its own.
     expect(page).toContain('otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),');

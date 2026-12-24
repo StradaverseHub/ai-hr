@@ -23,6 +23,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { adminCtx, closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { correctClocks } from './helpers/replacement-credit-claims';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { checkIn, checkOut, requestAttendanceCorrection } from '../core/attendance';
@@ -49,6 +50,7 @@ import { LeaveCreditDayTypeMismatchError, submitLeaveCreditRequest, type LeaveCr
 import { decideReplacementLeaveRequest, ReplacementRequestDisabledError } from '../core/replacement-request';
 import { withTenant, type SessionContext } from '../db/client';
 import { lockLeaveDependenciesTx } from '../packs/leave/service';
+import { firstConversionTables } from '../lib/replacement-credit-conversion';
 
 let b: Base;
 let ctx: SessionContext;
@@ -154,8 +156,22 @@ const accruals = (employmentId: string) =>
     .where(eq(schema.toilAccrual.employmentId, employmentId))
     .orderBy(asc(schema.toilAccrual.workedDate));
 
+/**
+ * 29246f3d Point 2 — HR types the window; the employee's is what attendance shows. So the two paths meet on the same rows
+ * only where the employee clocked those rows: the start is the clock-in on a non-working day, and the 14:00 shift end on
+ * the working one, whose 12:00 is therefore not a clock.
+ */
+async function clockedAs(employmentId: string, rows: LeaveCreditRowInput[]) {
+  for (const row of rows)
+    await correctClocks(employmentId, row.workedDate, {
+      ...(row.dayType === 'workday' ? {} : { in: `${row.claimStart}:00` }),
+      out: `${row.claimEnd}:00`,
+    });
+}
+
 /** Employee path end to end: submit the single-table request, then a line manager (here: admin) approves. */
 async function employeeApproved(employmentId: string, rows = ROWS) {
+  await clockedAs(employmentId, rows);
   const { requestId } = await submitLeaveCreditRequest(ctx, { employmentId, rows, reason: 'Covered the stock take', today: TODAY });
   await decideReplacementLeaveRequest(ctx, { requestId, decision: 'approved', decidedAt: APPROVED });
   return accruals(employmentId);
@@ -216,11 +232,14 @@ describe('r406 · parity — a day worked earns the same credit whoever enters i
   });
 
   it('a company that MOVES its half-day threshold moves both paths together', async () => {
-    // Half a day now needs five hours: the rest day's four-hour window earns nothing on EITHER path.
-    await setToilPolicy(adminCtx(b), policy({ extendedHalfDayMinutes: 300 }));
+    // Half a day now needs five hours: the rest day's four-hour window earns nothing on EITHER path. cc6006e7 stage 2: the
+    // lengths change with the conversion tables, from a start date, here saved on the first day of the worked month.
+    const from = `${PERIOD}-01`;
+    await setToilPolicy(adminCtx(b), policy({ today: from, conversion: { startsOn: from, tables: firstConversionTables(300, 480) } }));
     const viaEmployee = await hire('Asks For It');
     const viaHr = await hire('HR Enters It');
     const rest = [ROWS[0]];
+    await clockedAs(viaEmployee.employmentId, rest);
     const e = await refusal(submitLeaveCreditRequest(ctx, { employmentId: viaEmployee.employmentId, rows: rest, reason: 'x', today: TODAY }));
     const h = await refusal(grantLeaveCreditRows(ctx, { employmentId: viaHr.employmentId, rows: rest, reason: 'x', today: TODAY }));
     expect(e).toBeInstanceOf(ToilExtendedHoursBelowThresholdError);

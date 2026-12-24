@@ -60,7 +60,7 @@ describe('r387 retained one-off noncash exemption assessment',()=>{
   const issued=await slip(first.batchId),initial=issued.statutory as any;
   const saved=readPcbExemptions(initial.pcbExemptions);expect(saved).not.toBeNull();
   for(const [code,amount] of [['PCB_PERQUISITE',100],['PCB_CHILD_CARE',150]] as const){
-   expect(saved!.rows.find(r=>r.code===code)).toMatchObject({annualLimit:pack.payroll.pcbExemptionTables.pcb[code],accumulated:0,thisMonth:amount,reused:false});
+   expect(saved!.rows.find(r=>r.code===code)).toMatchObject({annualLimit:pack.payroll.taxYearFigures(period).pcbExemptionTables.pcb[code],accumulated:0,thisMonth:amount,reused:false});
    expect(initial.exemptionUsed[code]).toBe(amount);
   }
   expect(initial.pcbNonCash.ownedEaEntries.filter((x:any)=>x.source==='one_off')).toHaveLength(2);
@@ -78,7 +78,7 @@ describe('r387 retained one-off noncash exemption assessment',()=>{
    expect(st.pcbNonCash.eaEntries.filter((x:any)=>x.source==='one_off')).toHaveLength(2);
    expect(st.pcbNonCash.ownedEaEntries).toEqual([]);
    for(const [code,amount] of [['PCB_PERQUISITE',100],['PCB_CHILD_CARE',150]] as const){
-    expect(evidence!.rows.find(r=>r.code===code),`retained ${code} is visible in selected cumulative working`).toMatchObject({annualLimit:pack.payroll.pcbExemptionTables.pcb[code],accumulated:amount,thisMonth:amount,reused:true});
+    expect(evidence!.rows.find(r=>r.code===code),`retained ${code} is visible in selected cumulative working`).toMatchObject({annualLimit:pack.payroll.taxYearFigures(period).pcbExemptionTables.pcb[code],accumulated:amount,thisMonth:amount,reused:true});
     expect(st.exemptionUsed?.[code]??0).toBe(0);
    }
   }
@@ -91,7 +91,7 @@ describe('r387 retained one-off noncash exemption assessment',()=>{
   await setEmploymentPayComponent(ctx,{employmentId:employee.employmentId,componentId:car.id,amount:40,effectiveFrom:`${year}-01-01`});
   const first=await createBatch(ctx,{companyId:base.companyId,payPeriod:period});await generatePayslips(ctx,{batchId:first.batchId});
   const issued=await slip(first.batchId),saved=readPcbExemptions((issued.statutory as any).pcbExemptions);expect(saved).not.toBeNull();
-  const oldCap=saved!.rows.find(r=>r.code===code)!.annualLimit;expect(oldCap).toBe(pack.payroll.pcbExemptionTables.pcb[code]);
+  const oldCap=saved!.rows.find(r=>r.code===code)!.annualLimit;expect(oldCap).toBe(pack.payroll.taxYearFigures(period).pcbExemptionTables.pcb[code]);
   const rules=JSON.parse(JSON.stringify(myTaxYearSetAt(period).ruleset));const newCap=Number(oldCap)/2;
   rules.pcbExemptions.pcb[code]=newCap;
   await saveStatutoryRulesetMY(ctx,{effectiveFrom:`${period}-15`,version:'r387-cap-conflict',data:rules});

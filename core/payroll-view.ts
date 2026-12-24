@@ -40,6 +40,7 @@ import type {ImportActor} from '../lib/import-reference';
  */
 import { randomUUID } from 'node:crypto';
 import {runTaxSkippedSql, taxHeldRowsTx, type TaxHeldEmployeeRow} from './payroll-tax-holds';
+import {overtimeLimitRefusalOf, type OvertimeLimitRefusal, type OvertimeMonthlyLimitEvidence} from '../lib/overtime-monthly-limit';
 import {readPayrollOvertimePatternCashTx, OvertimePayrollError, type OvertimePayrollErrorCode} from './payroll-overtime-pattern';
 import {OvertimeOwnerError} from '../packs/attendance/service';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, lte, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
@@ -2856,7 +2857,7 @@ export type PendingOvertimeCashEvidence = {
 };
 export type PendingOvertimeReview =
   | {status: 'available'; lineCount: number}
-  | {status: 'unavailable'; code: OvertimePayrollErrorCode | OvertimeOwnerError['code']};
+  | {status: 'unavailable'; code: OvertimePayrollErrorCode | OvertimeOwnerError['code']; /** e51a0471 — a refusal about the monthly overtime limit, with the pay item it names. */ limit?: OvertimeLimitRefusal};
 
 export type PendingMoneyLine = {
   employmentId: string;
@@ -2891,6 +2892,8 @@ export type PendingBatchMoney = {
    */
   inertRows: number;
   formulaOvertimeReview?: PendingOvertimeReview;
+  /** e51a0471 — employees with overtime above their Schedule Group's monthly limit, and how it was split. Absent when nobody has. */
+  overtimeLimits?: {employmentId: string; employeeName: string; employeeCode: string | null; limit: OvertimeMonthlyLimitEvidence}[];
 };
 
 /** The nine doors that can carry a line, in the order the card renders them. */
@@ -2994,6 +2997,7 @@ export function pendingBatchMoneyTx(tx: Tx, ctx: SessionContext, p: { batchId: s
     // The existing financial consumer verifies source freshness, approval, mapping and exact evidence.
     // Expected refusal is visible, never disguised as an empty/basic-only run. Unexpected SQL/errors escape.
     let formulaOvertimeReview: PendingOvertimeReview;
+    let overtimeLimits: PendingBatchMoney['overtimeLimits'];
     try {
       const cash = await readPayrollOvertimePatternCashTx(tx, ctx, p);
       const ids = [...cash.byEmployment.keys()].filter(id=>!selected||selected.has(id));
@@ -3012,9 +3016,15 @@ export function pendingBatchMoneyTx(tx: Tx, ctx: SessionContext, p: { batchId: s
       });
       lines.push(...formulaLines);
       formulaOvertimeReview = {status: 'available', lineCount: formulaLines.length};
+      const above = [...cash.monthlyLimits ?? []].flatMap(([employmentId, limit]) => {
+        const who = byId.get(employmentId);
+        return who && limit.above.numerator !== '0' ? [{...who, limit}] : [];
+      });
+      if (above.length) overtimeLimits = above.sort((a, b) => a.employeeName.localeCompare(b.employeeName));
     } catch (error) {
       if (!(error instanceof OvertimePayrollError) && !(error instanceof OvertimeOwnerError)) throw error;
-      formulaOvertimeReview = {status: 'unavailable', code: error.code};
+      const limit = overtimeLimitRefusalOf(error);
+      formulaOvertimeReview = {status: 'unavailable', code: error.code, ...(limit ? {limit} : {})};
     }
 
     // ── payroll_input: six doors on one row (7-12). Deductions are pushed NEGATIVE. ──
@@ -3198,6 +3208,7 @@ export function pendingBatchMoneyTx(tx: Tx, ctx: SessionContext, p: { batchId: s
       deductions: round2(lines.filter((l) => l.amount < 0).reduce((n, l) => n + l.amount, 0)),
       inertRows,
       formulaOvertimeReview,
+      ...(overtimeLimits ? {overtimeLimits} : {}),
     };
   })();
 }

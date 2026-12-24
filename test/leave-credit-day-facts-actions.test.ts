@@ -12,7 +12,7 @@ import {leaveCreditDayFactsAction} from '../app/leave/credit/actions';
 import {leaveCreditGrantDayFactsAction} from '../app/admin/leave-config/leave-credit/actions';
 import {todayInKualaLumpur} from '../lib/hr-date';
 const ctx={tenantId:'fictional-tenant',userId:'fictional-hr'},date=todayInKualaLumpur();
-const facts={kind:'rest_day',scheduleName:null,shiftCode:null,shiftName:null,attendanceRecordPresent:true,shiftStart:null,shiftEnd:null,actualClockIn:'09:00',actualClockOut:'19:01',measuredExtendedMinutes:0,approvedOtPlan:null,overtimeMinutes:300,alreadyCredited:false};
+const facts={kind:'rest_day',scheduleName:null,shiftCode:null,shiftName:null,attendanceRecordPresent:true,shiftStart:null,shiftEnd:null,actualClockIn:'09:00',actualClockOut:'19:01',measuredExtendedMinutes:0,approvedOtPlan:null,claim:{state:'ready',claimStart:'09:00',claimEnd:'19:01',startFrom:'clockIn'},overtimeMinutes:300,alreadyCredited:false};
 beforeEach(()=>{vi.clearAllMocks();m.session.mockResolvedValue(ctx);m.admin.mockResolvedValue(ctx);m.me.mockResolvedValue({employmentId:'server-owned-employment'});m.selfFacts.mockResolvedValue(facts);m.hrFacts.mockResolvedValue(facts);});
 describe('one typed known-refusal projection across self and scoped HR actions',()=>{
  it.each(['cashConflict','stale','fractional','unavailable'] as const)('returns finite %s without private owner message from both actions',async reason=>{
@@ -33,6 +33,9 @@ describe('one typed known-refusal projection across self and scoped HR actions',
   expect(await leaveCreditDayFactsAction('invalid')).toBeNull();expect(m.selfFacts).not.toHaveBeenCalled();
   expect(await leaveCreditGrantDayFactsAction(date)).toBeNull();expect(m.hrFacts).not.toHaveBeenCalled();
   m.me.mockResolvedValue(null);expect(await leaveCreditDayFactsAction(date)).toBeNull();m.me.mockResolvedValue({employmentId:'server-owned-employment'});
-  const self=await leaveCreditDayFactsAction(date),hr=await leaveCreditGrantDayFactsAction(date,'picked');expect(self).toMatchObject({kind:'rest_day',approvedOtPlan:null});expect(self).not.toHaveProperty('overtimeMinutes');expect(hr).toMatchObject({overtimeMinutes:300,alreadyCredited:false});
+  const self=await leaveCreditDayFactsAction(date),hr=await leaveCreditGrantDayFactsAction(date,'picked');expect(self).toMatchObject({kind:'rest_day',approvedOtPlan:null});expect(self).not.toHaveProperty('overtimeMinutes');
+  // 29246f3d Point 2: the employee's form is sent the window attendance shows. HR's form types its own and is sent none.
+  expect(self).toMatchObject({claim:facts.claim});expect(hr).not.toHaveProperty('claim');
+  expect(hr).toMatchObject({overtimeMinutes:300,alreadyCredited:false});
  });
 });

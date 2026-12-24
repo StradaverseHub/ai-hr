@@ -34,10 +34,13 @@ import { createHash } from 'node:crypto';
  * backfill, every existing employee's relief stops silently. If you are reading this because relief went
  * missing, check the backfill first.
  *
- * As of 7ad37961 the declaration is the FULL official form: seventeen numbered deduction items (C1–C17)
+ * As of 7ad37961 the declaration is the FULL official form: the numbered deduction items (2026: C1–C17, 2027: C1–C16)
  * with their lettered sub-lines, the Section D rebate lines, the Section E employee declaration and the
- * Section F employer consent. The item structure and every annual limit come from the COUNTRY PACK
- * (`payroll.taxReliefCatalogue`), never from this file and never from a message catalogue.
+ * Section F employer consent. The item structure and every annual limit come from the COUNTRY PACK, by assessment year
+ * (`payroll.taxYearFigures(year).taxReliefCatalogue`), never from this file and never from a message catalogue.
+ *
+ * ⚠️ ONE FORM PER ASSESSMENT YEAR (07fa93d7). A new declaration uses its own year's form; a stored one keeps the form it
+ * names and is read with that form's catalogue only. `tp1CatalogueFor` and `tp1CatalogueOf` are the two ways to get one.
  *
  * As of a2f1fa24 the declaration was captured as an eight-key per-category breakdown (individual, spouse,
  * children, parent, medical/insurance, lifestyle, education, other + a remarks note). THOSE ROWS ARE
@@ -72,7 +75,7 @@ import { decodeJsonFieldRows, jsonFieldsSql, jsonRowsSql } from '../db/json-fiel
 // Safe to bind because every consumer outside the payroll route trees takes only the PURE exports, which
 // never open a transaction and are therefore untouched: `TP1_COUNTABLE_COLUMNS` + `tp1CountForYear`
 // (core/payroll.ts — itself payroll-bound — and localization/my/reports.ts's EA dataset, which
-// dynamic-imports them and runs its own query), and `TP1_FORM_CODE` / `TP1_ITEMS` / `TP1_REBATES`
+// dynamic-imports them and runs its own query), and `tp1CatalogueFor` / `tp1CatalogueOf`
 // (components/tp1-declaration-form.tsx, lib/tp1-form-input.ts). See core/module-gate.ts.
 import { withPayrollSnapshotTenant, withPayrollTenant as withTenant } from './module-gate';
 import { actorOf, appendEvent, subjectEmploymentForPerson } from '../db/events';
@@ -86,14 +89,15 @@ import {
   person,
   tp1Relief,
   TP1_CATEGORY_KEYS,
-  isTp1Categories2026,
+  isTp1FormCategories,
   type Tp1CategoryKey,
   type Tp1Categories,
-  type Tp1Categories2026,
+  type Tp1FormCategories,
   type Tp1LegacyCategories,
   type Tp1ItemAmounts,
 } from '../db/schema';
 import { countryPacks } from '../localization/registry';
+import type { Tp1Catalogue } from '../localization/country-pack';
 
 export class TaxReliefError extends Error {
   constructor(message: string) {
@@ -104,6 +108,15 @@ export class TaxReliefError extends Error {
 
 export class Tp1ChangedError extends TaxReliefError {
   constructor(){super('This TP1 changed while you were editing. Reload the declaration before saving.');this.name='Tp1ChangedError';}
+}
+
+/** 07fa93d7 — the amounts were keyed on another assessment year's form: a page left open over a year change, or a posted
+ *  marker that does not belong to the posted year. Refused, because the same item code can be another relief. */
+export class Tp1OtherFormError extends TaxReliefError {
+  constructor(readonly assessmentYear: number) {
+    super(`These amounts were entered on the Form TP1 of another assessment year. Reload the page and enter them on the ${assessmentYear} form.`);
+    this.name = 'Tp1OtherFormError';
+  }
 }
 
 /**
@@ -137,7 +150,7 @@ export type Tp1LimitBreach = {
   code: Tp1LimitBreachCode;
   /** The form's OWN name for the offending box — "C5", "C1(c)". Never translated: it is printed. */
   label: string;
-  /** The catalogue item code (`c1`…`c17`, `d1`) the box belongs to. */
+  /** The catalogue item code (`c1`, `c2`, …, `d1`) the box belongs to. */
   item: string;
   /** The lettered sub-line code, or null for an item's single box. */
   sub: string | null;
@@ -183,9 +196,10 @@ const sourcedCategoryCaps = (assessmentYear: number): Partial<Record<Tp1Category
 );
 
 /**
- * The FULL TP1 catalogue — C1–C17 with their lettered sub-lines, the annual limit the agency's own form
- * prints against each, and the Section D rebate lines (7ad37961, ADR-0081). Supplied by the pack, exactly
- * like the caps above: MY ships LHDN TP1 (1/2026) from `localization/my/statutory-tables`.
+ * The FULL TP1 catalogue OF ONE ASSESSMENT YEAR — its numbered items with their lettered sub-lines, the annual limit the
+ * agency's own form prints against each, and the Section D rebate lines (7ad37961, ADR-0081; by year since 07fa93d7).
+ * Supplied by the pack, exactly like the caps above: MY ships LHDN TP1 (1/2026) and (1/2027) from
+ * `localization/my/statutory-tables`.
  *
  * TYPED STRUCTURALLY OFF THE PACK CONTRACT, never by importing the MY module — a core/ file that names a
  * pack implementation is the R55 mistake ADR-0080 rung 5a undid, and re-making it here would put a
@@ -195,8 +209,12 @@ const sourcedCategoryCaps = (assessmentYear: number): Partial<Record<Tp1Category
  * declaration is PERSON-level with no acting company, so there is no company whose pack could be
  * selected. With MY as the only registered pack this is byte-identical to "the MY catalogue"; a second
  * jurisdiction makes per-person pack resolution a real question, and it is a later slice either way.
+ *
+ * `items` — these, and only these, roll up into `tp1_amount`. `rebates` (Section D) are captured, stored and printed, and
+ * deliberately NOT summed into it: a rebate reduces the TAX, not the chargeable income the PCB kernel projects from.
+ * Rolling them into the relief total would silently move every affected employee's monthly MTD.
  */
-type Tp1Catalogue = ReturnType<typeof countryPacks>[number]['payroll']['taxReliefCatalogue'];
+export type { Tp1Catalogue };
 export type Tp1CatalogueItem = Tp1Catalogue['items'][number];
 
 function mergeByCode(lists: readonly (readonly Tp1CatalogueItem[])[]): readonly Tp1CatalogueItem[] {
@@ -205,21 +223,25 @@ function mergeByCode(lists: readonly (readonly Tp1CatalogueItem[])[]): readonly 
   return [...byCode.values()];
 }
 
-/** The numbered DEDUCTION items (C1–C17) — these, and only these, roll up into `tp1_amount`. */
-export const TP1_ITEMS: readonly Tp1CatalogueItem[] = mergeByCode(
-  countryPacks().map((p) => p.payroll.taxReliefCatalogue.items),
-);
-/**
- * Section D REBATE lines. Captured, stored and printed — and deliberately NOT summed into `tp1_amount`:
- * a rebate reduces the TAX, not the chargeable income the PCB kernel projects from. Rolling them into the
- * relief total would silently move every affected employee's monthly MTD, which is the one thing this
- * whole item promised not to do.
- */
-export const TP1_REBATES: readonly Tp1CatalogueItem[] = mergeByCode(
-  countryPacks().map((p) => p.payroll.taxReliefCatalogue.rebates),
-);
-/** The agency's own revision string for the form these items came from (printed on the generated PDF). */
-export const TP1_FORM_CODE: string = countryPacks()[0]?.payroll.taxReliefCatalogue.formCode ?? 'TP1';
+const tp1Catalogues = new Map<string, Tp1Catalogue>();
+/** The Form TP1 of an assessment year: what a new declaration for that year is entered, checked and printed with. */
+export function tp1CatalogueFor(assessmentYear: number): Tp1Catalogue {
+  const all = countryPacks().map((p) => p.payroll.taxYearFigures(String(assessmentYear)).taxReliefCatalogue);
+  let merged = tp1Catalogues.get(all[0].form);
+  if (!merged) {
+    merged = { ...all[0], items: mergeByCode(all.map((c) => c.items)), rebates: mergeByCode(all.map((c) => c.rebates)) };
+    tp1Catalogues.set(merged.form, merged);
+  }
+  return merged;
+}
+
+/** The form a STORED payload was entered on, whatever its assessment year: what it is shown and printed with. Null for a
+ *  legacy payload (eight keys, or no breakdown) and for a form this build does not know. */
+export function tp1CatalogueOf(categories: Tp1Categories | null | undefined): Tp1Catalogue | null {
+  if (!isTp1FormCategories(categories)) return null;
+  const catalogue = tp1CatalogueFor(Number(categories.form.slice(4)));
+  return catalogue.form === categories.form ? catalogue : null;
+}
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -310,9 +332,9 @@ function validateCategories(raw: Partial<Record<string, unknown>>, assessmentYea
 }
 
 /**
- * Normalise + validate a TP1 (1/2026) CATALOGUE payload (7ad37961, ADR-0081): C1–C17 with their lettered
- * sub-lines, plus the Section D rebate lines. Returns the cleaned payload and the server-computed
- * `tp1Amount` roll-up.
+ * Normalise + validate a CATALOGUE payload (7ad37961, ADR-0081) on its assessment year's own form: the numbered
+ * items with their lettered sub-lines, plus the Section D rebate lines. Returns the cleaned payload and the
+ * server-computed `tp1Amount` roll-up.
  *
  * ── WHAT IS CAPPED HERE, AND WHAT IS NOT ─────────────────────────────────────────────────────────────
  * This function checks THIS CLAIM ON ITS OWN: every amount non-negative and 2-dp, every sub-line against
@@ -329,10 +351,12 @@ function validateCategories(raw: Partial<Record<string, unknown>>, assessmentYea
  * total is. `tp1Amount` stays the single number the PCB kernel consumes, so the monthly MTD arithmetic is
  * byte-identical to what it was before this catalogue existed.
  */
-function validateCatalogueCategories(raw: Partial<Record<string, unknown>>): {
-  categories: Tp1Categories2026;
+function validateCatalogueCategories(raw: Partial<Record<string, unknown>>, assessmentYear: number): {
+  categories: Tp1FormCategories;
   amount: number;
 } {
+  const catalogue = tp1CatalogueFor(assessmentYear);
+  if (raw.form !== catalogue.form) throw new Tp1OtherFormError(assessmentYear);
   const rawItems = (raw.items ?? {}) as Record<string, { amount?: unknown; subItems?: Record<string, unknown> }>;
   const rawRebates = (raw.rebates ?? {}) as Record<string, { amount?: unknown; subItems?: Record<string, unknown> }>;
 
@@ -363,7 +387,7 @@ function validateCatalogueCategories(raw: Partial<Record<string, unknown>>): {
       } else {
         amount = validateAmount(entry.amount, def.code.toUpperCase());
       }
-      // The group ANNUAL LIMIT column. `perSubLimit` items (C16) have none — the form gives each of their
+      // The group ANNUAL LIMIT column. The `perSubLimit` item (home loan) has none — the form gives each of their
       // bands its own limit AND its own Current/Accumulated row, so they are two claims, not a group.
       if (def.limit != null && !def.perSubLimit && amount > def.limit) {
         const label = def.code.toUpperCase();
@@ -388,11 +412,11 @@ function validateCatalogueCategories(raw: Partial<Record<string, unknown>>): {
     return { out, total };
   };
 
-  const items = readGroup(TP1_ITEMS, rawItems);
-  // Rebates are validated and stored — and their total is DISCARDED, on purpose. See TP1_REBATES.
-  const rebates = readGroup(TP1_REBATES, rawRebates);
+  const items = readGroup(catalogue.items, rawItems);
+  // Rebates are validated and stored — and their total is DISCARDED, on purpose. See the catalogue's note above.
+  const rebates = readGroup(catalogue.rebates, rawRebates);
 
-  const categories: Tp1Categories2026 = { form: 'tp1-2026', items: items.out, rebates: rebates.out };
+  const categories: Tp1FormCategories = { form: catalogue.form, items: items.out, rebates: rebates.out };
   const remarks = readRemarks(raw.remarks);
   if (remarks != null) categories.remarks = remarks;
 
@@ -501,11 +525,13 @@ export function tp1EffectiveFromMonth(r: {
  *
  * ── `total` AND `items`/`subItems` ARE NOT THE SAME MONEY, ON PURPOSE ────────────────────────────────
  * `total` is every counted ringgit — the authoritative `tp1_amount` roll-up, which is what payroll takes.
- * `items`/`subItems` are the C1–C17 attribution, and a legacy eight-key or scalar-only row HAS NONE:
- * there is no honest way to split "medicalInsurance" across C4, C11 and C13, and inventing one would
- * produce a refusal citing a number nobody entered. So that money counts in `total` and appears in
- * `sources` flagged `attributed: false` — it is never silently dropped, and the screen prints it under
- * "already counted for this year" so the remaining figure is not a number HR has to trust blindly.
+ * `items`/`subItems` are the attribution to the numbered lines of the ASSESSMENT YEAR'S OWN form, and a legacy
+ * eight-key or scalar-only row HAS NONE: there is no honest way to split "medicalInsurance" across C4, C11 and C13, and
+ * inventing one would produce a refusal citing a number nobody entered. A row entered on ANOTHER year's form has none
+ * either (07fa93d7): its `c8` is not this form's `c8`, so adding the two would hold childcare against the SSPN limit.
+ * So that money counts in `total` and appears in `sources` flagged `attributed: false` — it is never silently dropped,
+ * and the screen prints it under "already counted for this year" so the remaining figure is not a number HR has to trust
+ * blindly.
  *
  * ── `sources` IS THE PROVENANCE, NOT A DEBUG AID ────────────────────────────────────────────────────
  * One entry per COUNTED declaration, month order, carrying its deduction month, its Section F approved
@@ -527,7 +553,7 @@ export type Tp1CountedSource = {
 };
 
 export type Tp1Accumulated = {
-  /** Per item code (c1…c17, d1) — the sum of that item's `amount` across the counted rows. */
+  /** Per item code of the assessment year's form — the sum of that item's `amount` across the counted rows. */
   items: Record<string, number>;
   /** Per item code, then per lettered sub-line code. */
   subItems: Record<string, Record<string, number>>;
@@ -536,7 +562,7 @@ export type Tp1Accumulated = {
 export type Tp1Counted = Tp1Accumulated & {
   /** Every counted ringgit — attributed or not. THE figure `prefillTp1FromSelfRelief` feeds. */
   total: number;
-  /** The part of `total` that carries no C1–C17 attribution (legacy eight-key and scalar-only rows). */
+  /** The part of `total` with no attribution to this year's items (legacy rows, and rows on another year's form). */
   unattributedTotal: number;
   /** Where `total` came from, one entry per counted declaration, in effective-from then month order. */
   sources: Tp1CountedSource[];
@@ -544,6 +570,8 @@ export type Tp1Counted = Tp1Accumulated & {
 
 export type Tp1CountableRow = {
   id: string;
+  /** The declaration's own year: which form its item codes have to be on to be attributed. */
+  assessmentYear: number;
   deductionMonth: number | null;
   approvedMonth: number | null;
   createdAt: Date;
@@ -605,7 +633,7 @@ export function tp1CountForYear(
   const out: Tp1Counted = { items: {}, subItems: {}, total: 0, unattributedTotal: 0, sources: [] };
   for (const row of counted) {
     const amount = round2(Number(row.tp1Amount ?? 0));
-    const cat = isTp1Categories2026(row.categories) ? row.categories : null;
+    const cat = isTp1FormCategories(row.categories) && row.categories.form === tp1CatalogueFor(row.assessmentYear).form ? row.categories : null;
     const attributed = cat != null;
     out.total = round2(out.total + amount);
     if (!attributed) out.unattributedTotal = round2(out.unattributedTotal + amount);
@@ -617,7 +645,7 @@ export function tp1CountForYear(
       amount,
       attributed,
     });
-    if (!cat) continue; // legacy row — its money is in `total`; see the note above
+    if (!cat) continue; // a legacy row, or one on another year's form — its money is in `total`; see the note above
     for (const source of [cat.items ?? {}, cat.rebates ?? {}]) {
       for (const [code, entry] of Object.entries(source)) {
         out.items[code] = round2((out.items[code] ?? 0) + Number(entry?.amount ?? 0));
@@ -654,7 +682,8 @@ export function tp1CountForYear(
  *
  * ── WHAT IT DOES NOT DO ────────────────────────────────────────────────────────────────────────────
  * It does not apply a limit: the paper form prints no annual limit against either D1 line and
- * MY_TP1_2026_REBATES records both as `limit: null` under ADR-0008 (no unsourced statutory number).
+ * the catalogue records both as `limit: null` under ADR-0008 (no unsourced statutory number).
+ * It reads the rebates of whatever form the row is on: D1(a) and D1(b) are the same two lines on every one so far.
  * It does not read `amount` when sub-lines are present — the form posts D1 as sub-lines only
  * (`tp1_rebates_d1_sub_a` / `_b`), and summing both would double the claim.
  */
@@ -664,7 +693,7 @@ export function tp1RebateInForce(approvedRows: readonly Tp1CountableRow[], throu
   const inForce = approvedRows.filter((r) => tp1EffectiveFromMonth(r) <= m);
   let total = 0;
   for (const row of collapseTp1ApprovedByMonth(inForce)) {
-    const cat = isTp1Categories2026(row.categories) ? row.categories : null;
+    const cat = isTp1FormCategories(row.categories) ? row.categories : null;
     if (!cat) continue; // a legacy row carries no attributed rebate; its money is Section C only
     for (const entry of Object.values(cat.rebates ?? {})) {
       const subs = Object.values(entry?.subItems ?? {});
@@ -685,7 +714,7 @@ export function tp1RebateInForce(approvedRows: readonly Tp1CountableRow[], throu
  * check and its bands are caught by the sub-line pass below, which is the same pass that catches an
  * ordinary item's "(Limited RM…)" sub-line — one rule, not two.
  */
-function assertWithinRemaining(categories: Tp1Categories2026, prior: Tp1Accumulated): void {
+function assertWithinRemaining(categories: Tp1FormCategories, catalogue: Tp1Catalogue, prior: Tp1Accumulated): void {
   const check = (
     where: { item: string; sub: string | null },
     limit: number | null,
@@ -719,7 +748,7 @@ function assertWithinRemaining(categories: Tp1Categories2026, prior: Tp1Accumula
         `so at most RM ${remaining.toFixed(2)} can be claimed now.`,
     );
   };
-  for (const def of [...TP1_ITEMS, ...TP1_REBATES]) {
+  for (const def of [...catalogue.items, ...catalogue.rebates]) {
     const entry = (categories.items[def.code] ?? categories.rebates?.[def.code]) as Tp1ItemAmounts | undefined;
     if (!entry) continue;
     if (!def.perSubLimit) {
@@ -738,7 +767,8 @@ function assertWithinRemaining(categories: Tp1Categories2026, prior: Tp1Accumula
 
 /**
  * Resolve the write input into a validated year, roll-up amount, and (optional) categories.
- * - When `categories` carries `form: 'tp1-2026'`, the CATALOGUE path runs (C1–C17 + Section D).
+ * - When `categories` carries a `form`, the CATALOGUE path runs, on the assessment year's own form. A payload marked
+ *   with another year's form is refused (`Tp1OtherFormError`), never read as if it were this year's.
  * - When `categories` is the legacy eight-key object, the legacy path runs UNCHANGED. Rows written
  *   before 7ad37961 keep being readable, editable and payroll-feeding exactly as they were — this is the
  *   branch that makes that true, and it is why `TP1_CATEGORY_KEYS` is still exported from db/schema.
@@ -749,8 +779,8 @@ function resolveInput(p: Tp1WriteInput): { year: number; amount: number; categor
   const year = validateYear(p.assessmentYear);
   if (p.categories) {
     const { categories, amount } =
-      (p.categories as { form?: string }).form === 'tp1-2026'
-        ? validateCatalogueCategories(p.categories)
+      p.categories.form != null
+        ? validateCatalogueCategories(p.categories, year)
         : validateCategories(p.categories, year);
     return { year, amount, categories };
   }
@@ -765,7 +795,7 @@ export type Tp1WriteInput = {
   assessmentYear: number;
   /** Scalar total — accepted for legacy/API callers when no `categories` breakdown is provided. */
   tp1Amount?: number;
-  /** Structured breakdown: the 2026 catalogue payload (a2f1fa24 legacy shape still accepted). */
+  /** Structured breakdown: the assessment year's catalogue payload (a2f1fa24 legacy shape still accepted). */
   categories?: Partial<Record<string, unknown>>;
   /** The official form's DEDUCTION MONTH (1–12). Absent ⇒ a whole-year declaration, as before. */
   deductionMonth?: number | string | null;
@@ -1081,6 +1111,7 @@ function readAccumulated(
  */
 export const TP1_COUNTABLE_COLUMNS = {
   id: tp1Relief.id,
+  assessmentYear: tp1Relief.assessmentYear,
   deductionMonth: tp1Relief.deductionMonth,
   approvedMonth: tp1Relief.approvedMonth,
   createdAt: tp1Relief.createdAt,
@@ -1146,7 +1177,7 @@ export type Tp1Reconciliation = {
   months: Tp1MonthReconciliation[];
   /** Every counted declaration for the year, whatever month it becomes effective. */
   sources: Tp1CountedSource[];
-  /** The part of the year's money that carries no C1–C17 attribution. */
+  /** The part of the year's money with no attribution to the year's own items. */
   unattributedTotal: number;
   /** True when no later-dated declaration changes what an earlier month is owed. This is the release
    *  gate the plan promised, and it CAN fail: reordering the collapse and the narrowing in
@@ -1548,7 +1579,7 @@ async function saveTp1DraftForPersonId(
   // PDPA Layer-0: list the changed FIELD names only — never the cleartext amounts.
   const fields = categories ? ['tp1Amount', 'categories'] : ['tp1Amount'];
   if (deductionMonth != null) fields.push('deductionMonth');
-  const isCatalogue = isTp1Categories2026(categories);
+  const isCatalogue = isTp1FormCategories(categories);
   return withTenant(ctx, async (tx) => {
     if(ownOnly)await assertMyTp1OwnerTx(tx,personId);
     await checkTp1RevisionTx(tx,ctx,personId,year,deductionMonth,p.expectedRevision);
@@ -1567,13 +1598,13 @@ async function saveTp1DraftForPersonId(
     // is a guard for the reader, not for the ledger. It refuses rather than clamps: silently rewriting
     // somebody's statutory figure at save time is the thing this item was raised to stop.
     if (isCatalogue) {
-      assertWithinRemaining(categories, await accumulatedInTx(tx, personId, year, deductionMonth));
+      assertWithinRemaining(categories, tp1CatalogueFor(year), await accumulatedInTx(tx, personId, year, deductionMonth));
     }
     // THE OPEN DRAFT IS NOW PER (YEAR, MONTH), not per year. With a deduction month on the record, one
     // draft per year would make keying February overwrite the January draft — a data-loss bug that no
     // type check can see. A month-less save keeps the old behaviour and reuses the month-less draft.
     const [draft] = await tx
-      .select({ id: tp1Relief.id })
+      .select({ id: tp1Relief.id, categories: tp1Relief.categories })
       .from(tp1Relief)
       .where(
         and(
@@ -1594,8 +1625,11 @@ async function saveTp1DraftForPersonId(
       )
       .orderBy(desc(tp1Relief.createdAt),desc(tp1Relief.id))
       .limit(1);
+    // 07fa93d7 — a draft on ANOTHER year's form is not overwritten: a new draft starts beside it and becomes the current
+    // one, and the old one stays readable as an earlier version, exactly as it was entered.
+    const sameForm = !isCatalogue || !isTp1FormCategories(draft?.categories) || draft.categories.form === categories.form;
     let id: string;
-    if (draft) {
+    if (draft && sameForm) {
       await tx
         .update(tp1Relief)
         .set({ tp1Amount: amount.toFixed(2), categories, deductionMonth })
@@ -1660,10 +1694,10 @@ async function submitTp1ForPersonId(
   if (deductionMonth != null) fields.push('deductionMonth');
   // Section E. The declaration is what makes a submission a DECLARATION — the paper form carries the
   // s.113(1)(b) acknowledgement above the signature, and submitting without it would file an unsigned
-  // statutory form. The 2026 catalogue shape requires it; a legacy scalar/eight-key caller (the API path
+  // statutory form. The catalogue shape requires it; a legacy scalar/eight-key caller (the API path
   // and every pre-7ad37961 test fixture) submits as it always did, because demanding a tick from a
   // caller that has no form to tick it on would break the shape this round promised to keep working.
-  const isCatalogue = isTp1Categories2026(categories);
+  const isCatalogue = isTp1FormCategories(categories);
   if (isCatalogue && p.declarationAccepted !== true) {
     throw new TaxReliefError('Tick the employee declaration (Section E) before submitting this TP1.');
   }
@@ -1675,7 +1709,7 @@ async function submitTp1ForPersonId(
       // THE SAME FUNCTION THE SCREEN CALLS, with the month this row is about to be written against — so
       // a correction to an already-approved month is measured against the REST of the year and not
       // against the figure it is replacing, and so the strip and this refusal can never disagree.
-      assertWithinRemaining(categories, await accumulatedInTx(tx, personId, year, deductionMonth));
+      assertWithinRemaining(categories, tp1CatalogueFor(year), await accumulatedInTx(tx, personId, year, deductionMonth));
     }
     const [row] = await tx
       .insert(tp1Relief)

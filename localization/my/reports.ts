@@ -3113,7 +3113,7 @@ export const MY_STATUTORY_LINKS: StatutoryFormLink[] = [
    * carries the year chip to match what you land on. It is unchanged from the planned descriptor.
    *
    * `fidelity: 'agency-layout'`, never 'official'. lib/tp1-pdf.ts draws the form from scratch to LHDN's
-   * own wording, numbering (Sections A–F, C1–C17, D1), legal references and column order — which is what
+   * own wording, numbering (Sections A–F, C1–C17 for 2026, C1–C16 for 2027, D1), legal references and column order — which is what
    * this value means. The specimen it was checked against is the reporter's attachment, whose PDF
    * Producer is Microsoft Word 2019 rather than an agency press, and it is not in `public/forms/`, which
    * holds only the agency artwork named in `MY_OFFICIAL_ARTWORK` (no TP1).

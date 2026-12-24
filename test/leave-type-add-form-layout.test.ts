@@ -3,7 +3,7 @@
  *
  * History: 750732c3 widened Description to 3 of the 6 equal sm+ columns; a9c5870a healed the resulting orphan
  * second row with an explicit one-row lg grid-template. 8cc268c4 then moved the form off the page entirely —
- * it now renders ONLY inside the workspace's "Add Leave Type" pop-up (components/leave-type-workspace.tsx),
+ * it now renders ONLY inside the list's "Add Leave" pop-up (app/admin/leave-config/types/leave-type-list.tsx),
  * so the page-row concerns (six sm columns, the one-row lg template, the right-pinned Add button) are
  * superseded by a modal-width layout:
  *   - mobile: grid-cols-1 stacks everything full-width, unchanged
@@ -23,7 +23,7 @@ import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/page.tsx'), 'utf8');
+const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-list-screen.tsx'), 'utf8');
 
 /** Isolate the create-leave-type <form> with an ANCHORED slice (keyed by its action). The page contains other
  *  forms — an unanchored lastIndexOf('<form') would grab the later setCompanyLeaveCycleAction form — so the

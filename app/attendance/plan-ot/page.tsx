@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -21,6 +22,16 @@ import { Pager } from '@/components/pager';
 import { AttendanceWorkflowProgress } from '@/components/attendance-workflow-progress';
 import { attendanceStageLevelNumber } from '@/lib/attendance-workflow';
 import { pageHref, pageState, parsePageQuery } from '@/lib/pagination';
+import {
+  SELF_OVERTIME_PATH as LIST_PATH,
+  dayAfterSelfOvertimeRange,
+  resolveSelfOvertimeRange,
+  selfOvertimeRangeParams,
+} from '@/lib/self-overtime-window';
+import { OvertimeApplyPanel } from './apply/apply-panel';
+import { LaterApplications } from './later-applications';
+import { OvertimeMonthCard, overtimeMonthFigures } from './month-card';
+import { RangeShortcuts } from './range-shortcuts';
 import { OtPlanCalendar, type OtCalendarCell, type OtCalendarPlanStatus } from '@/components/ot-plan-calendar';
 import { addMonths, isMonthParam, monthRange } from '@/lib/roster-month';
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -67,9 +78,8 @@ import { OvertimeRecordsView } from './overtime-records-view';
  *  · ⚠️ THE COUNTS DO NOT COME FROM THE ROWS. The list is paged; counting the fetched page would make a
  *    chip say 25 over a set of 300. `myOvertimePlanCounts` is a second GROUP BY that also yields the
  *    pager's total and the summary hours, so the screen is two queries rather than one plus a lie.
- *  · A DATE WINDOW THAT IS OPEN AT THE TOP by default. "Last 3 months" closed at today would hide next
- *    week's plan — and filing before the day is what this screen is FOR. Hence "and upcoming", and hence
- *    the summary line says which window it is talking about.
+ *  · A DATE WINDOW, named by the summary line. It was open at the top by default ("Last 3 months and upcoming")
+ *    because filing before the day is what this screen is FOR; 9f7e15ef below closed it and says what lies after it.
  *  · "GOES TO" ONLY WHILE PENDING. It printed the employee's CURRENT administrative manager on every row,
  *    including rejected and withdrawn ones: a statement that the request is still with that person when it
  *    was decided weeks ago, and possibly not even the right name. Same decision, same reasoning, already
@@ -93,6 +103,17 @@ import { OvertimeRecordsView } from './overtime-records-view';
  * planned or applied for, with the actual clocking and the payable figure attendance recorded. The application list
  * below is UNCHANGED and is the "Applications" view (`?view=applications`), so no history is removed; its reads run
  * only on that view. The calendar view is unchanged. The date window is shared by Records and Applications.
+ *
+ * ── 9f7e15ef (Stage 1) — TWO DATES, THIS MONTH ON TOP, AND APPLYING ON THE SAME PAGE ─────────────────
+ *  · From and To are always on screen, filled with the default range: the first day of the month three months back, to
+ *    the last day of this month (lib/self-overtime-window.ts owns every date rule). The preset buttons are gone; "This
+ *    month" and "Last month" stay as shortcuts that fill the two dates (./range-shortcuts.tsx).
+ *  · That range ends with the month, so applications dated after it are counted and offered (./later-applications.tsx)
+ *    rather than hidden. It is one more use of the same count read, made only when To is today or later.
+ *  · The This month card moved here from the Apply screen (./month-card.tsx).
+ *  · `?apply=1` opens the application form in the place of the list (./apply/apply-panel.tsx) and carries the view and
+ *    the filters, so Cancel and an accepted application come back to where the employee was. The list's reads do not
+ *    run there. /attendance/plan-ot/apply stays for on-behalf requests, chat cards and bookmarks.
  */
 export default async function SelfOvertimePage({
   searchParams,
@@ -104,7 +125,7 @@ export default async function SelfOvertimePage({
     month?: string;
     /** pending | approved | rejected | cancelled (absent = All). */
     status?: string;
-    /** Only ever 'custom': the other three windows ARE their from/to pair in the address. */
+    /** Only ever 'custom', which says an empty From or To was left empty on purpose. */
     preset?: string;
     from?: string;
     to?: string;
@@ -118,6 +139,9 @@ export default async function SelfOvertimePage({
     before?: string;
     last?: string;
     count?: string;
+    /** 9f7e15ef — '1' opens the application form here, for `date` (tomorrow when absent). */
+    apply?: string;
+    date?: string;
   }>;
 }) {
   const t = await getTranslations('me');
@@ -157,17 +181,64 @@ export default async function SelfOvertimePage({
     ? (sp.status as RequestStatus)
     : null;
   const q = (sp.q ?? '').trim();
-  const windows = datePresetWindows(today);
-  const askedFrom = isIsoDate(sp.from) ? sp.from : undefined;
-  const askedTo = isIsoDate(sp.to) ? sp.to : undefined;
-  const preset = activePreset(sp.preset, askedFrom, askedTo, windows);
-  const dateWindow = preset === 'custom' ? { from: askedFrom, to: askedTo } : windows[preset];
+  const { range: dateWindow, isDefault: isDefaultWindow } = resolveSelfOvertimeRange(sp, today);
   const sortKey: OvertimePlanSort = SORTS.includes(sp.sort as never) ? (sp.sort as OvertimePlanSort) : 'date';
   const sortDir: 'asc' | 'desc' = sp.dir === 'asc' ? 'asc' : 'desc';
   const pq = parsePageQuery(sp);
   const filter = { from: dateWindow.from, to: dateWindow.to, q: q || undefined };
 
-  const [plans, lines, calendar, monthPlans, counts] = await Promise.all([
+  // ── Addresses. Everything rides in the URL, so a copied link opens the view its sender was reading ──
+  // The window params alone, shared by Records and Applications so switching view keeps the period. The default
+  // window is the one thing NOT written into the address: pinning "three months back" to a literal date would
+  // freeze a bookmark's window on the day it was made, and this screen's default is deliberately relative to today.
+  const windowParams: Record<string, string | undefined> = selfOvertimeRangeParams(dateWindow, isDefaultWindow);
+  const viewParams: Record<string, string | undefined> = {
+    view: isRecords ? undefined : 'applications',
+    // Records has its own status set (OWN_OVERTIME_RECORD_STATUSES); the service whitelists it again.
+    status: isRecords ? (OWN_OVERTIME_RECORD_STATUSES.includes(sp.status as never) ? sp.status : undefined) : (statusFilter ?? undefined),
+    ...windowParams,
+    q: q || undefined,
+    sort: sortKey === 'date' && sortDir === 'desc' ? undefined : sortKey,
+    dir: sortKey === 'date' && sortDir === 'desc' ? undefined : sortDir,
+    size: sp.size,
+  };
+  // What the application form is opened over, and comes back to.
+  const placeParams = isCalendar ? { view: 'calendar', month } : viewParams;
+  const applyHref = pageHref(LIST_PATH, { ...placeParams, apply: 1 });
+  const header = (actions?: ReactNode) => (
+    <PageHeader
+      title={t('planOtTitle')}
+      description={
+        <>
+          <span>{[me.name, me.employeeCode, me.position, me.company].filter(Boolean).join(' · ')}</span>
+          <span className="mt-0.5 block">{t('maSectionOvertimeHelp')}</span>
+        </>
+      }
+      actions={actions}
+    />
+  );
+
+  if (sp.apply === '1') {
+    const placeHref = pageHref(LIST_PATH, placeParams);
+    return (
+      <div className={pageWideCls}>
+        {header()}
+        <ErrorBanner message={sp.error} />
+        <OvertimeApplyPanel
+          session={s}
+          employmentId={me.employmentId}
+          today={today}
+          asked={{ date: sp.date }}
+          hrefBeforeDate={`${applyHref}&date=`}
+          cancelHref={placeHref}
+          returnQuery={placeHref.split('?')[1] ?? ''}
+        />
+      </div>
+    );
+  }
+
+  const dayAfterWindow = isCalendar ? null : dayAfterSelfOvertimeRange(dateWindow, today);
+  const [plans, lines, calendar, monthPlans, counts, figures, laterCounts] = await Promise.all([
     // The application list's two reads run only on the Applications view (d1ac7134); Records has its own read.
     isApplications
       ? myOvertimePlans(s, me.employmentId, {
@@ -189,6 +260,9 @@ export default async function SelfOvertimePage({
     // ⚠️ The SAME `filter` the rows were read with, minus the status — that is what makes every chip's
     // number describe the same set the list underneath is a page of.
     isApplications ? myOvertimePlanCounts(s, me.employmentId, filter) : Promise.resolve([]),
+    overtimeMonthFigures(s, me.employmentId, today),
+    // What lies after To, whatever its status: one count, and only when To is today or later.
+    dayAfterWindow ? myOvertimePlanCounts(s, me.employmentId, { from: dayAfterWindow }) : Promise.resolve([]),
   ]);
   // Who the plan goes to. Resolved from the administrative reporting line — the edge assertCanDecide routes
   // the decision along — falling back to HR rather than blank, because "nobody" is never the answer.
@@ -206,48 +280,18 @@ export default async function SelfOvertimePage({
   const approvedMinutes = byStatus.get('approved')?.approvedMinutes ?? 0;
   const state = pageState(pq, total, plans.length);
 
-  // ── Addresses. Everything rides in the URL, so a copied link opens the view its sender was reading ──
-  // The window params alone, shared by Records and Applications so switching view keeps the period.
-  const windowParams: Record<string, string | undefined> = {
-    preset: preset === 'custom' ? 'custom' : undefined,
-    from: preset === 'recent' ? undefined : dateWindow.from,
-    to: preset === 'recent' ? undefined : dateWindow.to,
-  };
-  const viewParams: Record<string, string | undefined> = {
-    view: isRecords ? undefined : 'applications',
-    // Records has its own status set (OWN_OVERTIME_RECORD_STATUSES); the service whitelists it again.
-    status: isRecords ? (OWN_OVERTIME_RECORD_STATUSES.includes(sp.status as never) ? sp.status : undefined) : (statusFilter ?? undefined),
-    preset: preset === 'custom' ? 'custom' : undefined,
-    // The default window is the one thing NOT written into the address: pinning "three months back" to a
-    // literal date would freeze a bookmark's window on the day it was made, and this screen's default is
-    // deliberately relative to today.
-    from: preset === 'recent' ? undefined : dateWindow.from,
-    to: preset === 'recent' ? undefined : dateWindow.to,
-    q: q || undefined,
-    sort: sortKey === 'date' && sortDir === 'desc' ? undefined : sortKey,
-    dir: sortKey === 'date' && sortDir === 'desc' ? undefined : sortDir,
-    size: sp.size,
-  };
   const hrefFor = (over: Record<string, string | number | undefined>) => pageHref(LIST_PATH, viewParams, over);
   // A page step is the one thing a filter change must NOT keep: page 4 of the old filter is nowhere in
   // the new one. `page` is absent from viewParams, so every link below already drops it.
-  const presetHref = (p: DatePreset) =>
-    hrefFor(
-      p === 'custom'
-        ? { preset: 'custom', from: dateWindow.from, to: dateWindow.to }
-        : { preset: undefined, from: p === 'recent' ? undefined : windows[p].from, to: p === 'recent' ? undefined : windows[p].to },
-    );
   const sortHref = (key: OvertimePlanSort) =>
     hrefFor({ sort: key, dir: sortKey === key && sortDir === 'desc' ? 'asc' : 'desc' });
   // The filter panel is a plain GET form carrying only its OWN fields, so every other param the screen
   // reads has to ride along as a hidden input — otherwise applying a search would silently reset the
-  // chip, the window and the sort. Same treatment as the history filter on app/leave.
-  const formHidden: [string, string][] = Object.entries({
-    ...viewParams,
-    q: undefined,
-    ...(preset === 'custom' ? { from: undefined, to: undefined } : {}),
-  }).flatMap(([k, v]) => (v ? [[k, v] as [string, string]] : []));
-  const filtered = statusFilter != null || q !== '' || preset !== 'recent' || sortKey !== 'date' || sortDir !== 'desc';
+  // chip and the sort. Same treatment as the history filter on app/leave. `custom` always rides along:
+  // it is what keeps an emptied date an open end instead of a return to the default range.
+  const formHidden: [string, string][] = Object.entries({ ...viewParams, q: undefined, from: undefined, to: undefined, preset: 'custom' })
+    .flatMap(([k, v]) => (v ? [[k, v] as [string, string]] : []));
+  const filtered = statusFilter != null || q !== '' || !isDefaultWindow || sortKey !== 'date' || sortDir !== 'desc';
 
   // ⚠️ EVERY EMPTY STATE NAMES THE PERIOD, and the old one did not. `otNoPlans` read "You have not filed
   // any overtime plans yet" — which the default window makes false the moment an employee's only plan is
@@ -260,9 +304,9 @@ export default async function SelfOvertimePage({
   };
   const emptyMessage = statusFilter ? EMPTY[statusFilter] : t('otEmptyAll');
   const windowCaption = dateWindow.to
-    ? t('otWindowRange', { from: dateWindow.from ?? '—', to: dateWindow.to })
+    ? t('otWindowRange', { from: dateWindow.from ? formatDmy(dateWindow.from) : '—', to: formatDmy(dateWindow.to) })
     : dateWindow.from
-      ? t('otWindowFrom', { from: dateWindow.from })
+      ? t('otWindowFrom', { from: formatDmy(dateWindow.from) })
       : '';
 
   // One dot per date, the most live plan on it — the same precedence the Apply screen uses.
@@ -302,22 +346,15 @@ export default async function SelfOvertimePage({
 
   return (
     <div className={pageWideCls}>
-      <PageHeader
-        title={t('planOtTitle')}
-        description={
-          <>
-            <span>{[me.name, me.employeeCode, me.position, me.company].filter(Boolean).join(' · ')}</span>
-            <span className="mt-0.5 block">{t('maSectionOvertimeHelp')}</span>
-          </>
-        }
-        actions={
-          <Button asChild size="sm">
-            <Link href="/attendance/plan-ot/apply">{t('maApplyOvertime')}</Link>
-          </Button>
-        }
-      />
+      {header(
+        <Button asChild size="sm">
+          <Link href={applyHref}>{t('maApplyOvertime')}</Link>
+        </Button>,
+      )}
 
       <ErrorBanner message={sp.error} />
+
+      <OvertimeMonthCard figures={figures} today={today} />
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
@@ -346,7 +383,8 @@ export default async function SelfOvertimePage({
               // picker, so no date is filled in and every one of them is equally clickable.
               selected=""
               today={today}
-              dayHrefBase="/attendance/plan-ot/apply"
+              dayHrefBase={LIST_PATH}
+              dayHrefSuffix={`&apply=1&view=calendar&month=${month}`}
               prevHref={`/attendance/plan-ot?view=calendar&month=${addMonths(month, -1)}`}
               nextHref={`/attendance/plan-ot?view=calendar&month=${addMonths(month, 1)}`}
               compact
@@ -355,6 +393,45 @@ export default async function SelfOvertimePage({
           </div>
         ) : (
           <>
+            <form method="get" action={LIST_PATH} className="flex flex-wrap items-end gap-3 border-b border-border px-4 py-3">
+              {formHidden.map(([k, v]) => (
+                <input key={k} type="hidden" name={k} value={v} />
+              ))}
+              {/* 9f7e15ef — From and To are always here and keep their width, whatever range is on screen. */}
+              <label className="flex w-40 flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                {t('fromLabel')}
+                <input key={dateWindow.from ?? ''} type="date" name="from" defaultValue={dateWindow.from ?? ''} className={inputCls} />
+              </label>
+              <label className="flex w-40 flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                {t('toLabel')}
+                <input key={dateWindow.to ?? ''} type="date" name="to" defaultValue={dateWindow.to ?? ''} className={inputCls} />
+              </label>
+              {/* Search reads the application's reason, so it belongs to the Applications view only. */}
+              {isApplications && <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                {t('otSearchLabel')}
+                <input name="q" defaultValue={q} placeholder={t('otSearchPlaceholder')} className={inputCls} />
+              </label>}
+              <Button type="submit" size="sm" variant="outline">
+                {t('otFilterApply')}
+              </Button>
+              <RangeShortcuts
+                today={today}
+                range={dateWindow}
+                hrefFor={(to) => hrefFor({ preset: undefined, ...to })}
+              />
+              {filtered && (
+                <Link href={isApplications ? `${LIST_PATH}?view=applications` : LIST_PATH} className="pb-2 text-xs font-medium text-primary underline-offset-2 hover:underline">
+                  {t('otResetFilters')}
+                </Link>
+              )}
+            </form>
+            {/* The status, the search and the page are left out of "Show them": each could hide what it promises. */}
+            <LaterApplications
+              to={dateWindow.to}
+              counts={laterCounts}
+              hrefTo={(latest) => hrefFor({ status: undefined, q: undefined, ...selfOvertimeRangeParams({ from: dateWindow.from, to: latest }, false) })}
+            />
+
             {/* THE CHIPS. Derived from the ONE tuple, never restated — and labelled through
                 statusLabel(…, true), which is what turns the stored `cancelled` into "Withdrawn". */}
             {isApplications && <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
@@ -377,58 +454,6 @@ export default async function SelfOvertimePage({
                 );
               })}
             </div>}
-
-            <form method="get" action={LIST_PATH} className="flex flex-wrap items-end gap-3 border-b border-border px-4 py-3">
-              {formHidden.map(([k, v]) => (
-                <input key={k} type="hidden" name={k} value={v} />
-              ))}
-              <div className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  {t('otDateFilterLabel')}
-                </span>
-                <span className="inline-flex overflow-hidden rounded-md border border-border">
-                  {DATE_PRESETS.map((p) => (
-                    <Link
-                      key={p}
-                      href={presetHref(p)}
-                      aria-current={preset === p ? 'page' : undefined}
-                      className={`px-3 py-1 text-sm ${
-                        preset === p ? 'bg-primary/10 font-medium text-primary' : 'text-foreground hover:bg-muted'
-                      }`}
-                    >
-                      {t(PRESET_KEY[p])}
-                    </Link>
-                  ))}
-                </span>
-              </div>
-              {/* ONE control per view: a From/To pair sitting inert beside a chosen month preset is a
-                  control that does nothing, which is worse than a control that is absent. */}
-              {preset === 'custom' && (
-                <>
-                  <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {t('fromLabel')}
-                    <input type="date" name="from" defaultValue={askedFrom ?? ''} className={inputCls} />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {t('toLabel')}
-                    <input type="date" name="to" defaultValue={askedTo ?? ''} className={inputCls} />
-                  </label>
-                </>
-              )}
-              {/* Search reads the application's reason, so it belongs to the Applications view only. */}
-              {isApplications && <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                {t('otSearchLabel')}
-                <input name="q" defaultValue={q} placeholder={t('otSearchPlaceholder')} className={inputCls} />
-              </label>}
-              {(isApplications || preset === 'custom') && <Button type="submit" size="sm" variant="outline">
-                {t('otFilterApply')}
-              </Button>}
-              {filtered && (
-                <Link href={isApplications ? `${LIST_PATH}?view=applications` : LIST_PATH} className="pb-1.5 text-xs font-medium text-primary underline-offset-2 hover:underline">
-                  {t('otResetFilters')}
-                </Link>
-              )}
-            </form>
 
             {isRecords && (
               <OvertimeRecordsView
@@ -611,70 +636,8 @@ export default async function SelfOvertimePage({
   );
 }
 
-/** This screen's own address, in one place, so the form, the links and the pager cannot disagree. */
-const LIST_PATH = '/attendance/plan-ot';
-
 /** The chip row: All, then the four stored statuses — derived from the ONE tuple, never restated. */
 const STATUS_FILTERS = [null, ...REQUEST_STATUSES] as const;
 
 /** …and the sort whitelist is the service's own list, so the address bar cannot name a column. */
 const SORTS: readonly OvertimePlanSort[] = ['date', 'hours', 'submitted'];
-
-const DATE_PRESETS = ['recent', 'thisMonth', 'lastMonth', 'custom'] as const;
-type DatePreset = (typeof DATE_PRESETS)[number];
-
-const PRESET_KEY: Record<DatePreset, string> = {
-  recent: 'otPresetRecent',
-  thisMonth: 'otPresetThisMonth',
-  lastMonth: 'otPresetLastMonth',
-  custom: 'otPresetCustom',
-};
-
-/** yyyy-mm-dd, the only date shape this screen accepts off the address bar. */
-const isIsoDate = (v: string | undefined): v is string => v != null && /^\d{4}-\d{2}-\d{2}$/.test(v);
-
-/**
- * The three computed windows, resolved against the tenant's calendar day.
- *
- * ⚠️ `recent` HAS NO UPPER BOUND, AND THAT IS THE POINT. Overtime is filed BEFORE the day, so a closed
- * three-month window would hide the very plan an employee opens this screen to watch. The caption says
- * "and upcoming" for the same reason: a preset labelled "Last 3 months" that shows next month's plan is a
- * caption asserting something untrue.
- */
-function datePresetWindows(today: string): Record<'recent' | 'thisMonth' | 'lastMonth', { from?: string; to?: string }> {
-  const [y, m, d] = today.split('-').map(Number);
-  // Three months back on the same day of the month, clamped to that month's length so 31 May does not
-  // roll forward into March.
-  const start = new Date(Date.UTC(y, m - 4, 1));
-  const lastDayThere = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
-  start.setUTCDate(Math.min(d, lastDayThere));
-  const monthPair = (back: number) => ({
-    from: new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10),
-    to: new Date(Date.UTC(y, m - back, 0)).toISOString().slice(0, 10),
-  });
-  return {
-    recent: { from: start.toISOString().slice(0, 10), to: undefined },
-    thisMonth: monthPair(0),
-    lastMonth: monthPair(1),
-  };
-}
-
-/**
- * Which preset the address is describing.
- *
- * The two month presets ARE their from/to pair in the URL, so a copied link reproduces the window it was
- * copied from. `recent` is the bare address (see viewParams for why it is not written out), and anything
- * else — including an explicit `?preset=custom` with the boxes still empty — is Custom.
- */
-function activePreset(
-  raw: string | undefined,
-  from: string | undefined,
-  to: string | undefined,
-  windows: ReturnType<typeof datePresetWindows>,
-): DatePreset {
-  if (raw === 'custom') return 'custom';
-  if (from == null && to == null) return 'recent';
-  const match = (['thisMonth', 'lastMonth'] as const).find((k) => windows[k].from === from && windows[k].to === to);
-  if (match) return match;
-  return from === windows.recent.from && to == null ? 'recent' : 'custom';
-}

@@ -44,7 +44,8 @@ import {leaveCreditClaimReviewTx} from './toil';
  * if that is ever wanted it is a different ticket with a different answer for what a partial approval of
  * a multi-date request would even mean.
  */
-import { and, desc, eq, inArray, isNull, ne,sql,type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, ne,sql,type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { decodeJsonFieldRows, jsonFieldsSql, jsonRowsSql } from '../db/json-fields';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
@@ -55,34 +56,35 @@ import {withDelegatedRequestEffectTx} from './delegated-request-effect';
 import { actorOf, appendEvent } from '../db/events';
 import { assertCanDecide,assertAssignedWorkPrincipalTx,administersCompanySql,decisionEmploymentAuthorityTx,decisionEmploymentAuthoritySql,type TaskCallerSql } from './approvals';
 import {
+  attendance,
   company,
-  compensation,domainEvent,
+  domainEvent,
   employment,
   person,
   replacementLeaveRequest,
   replacementLeaveRequestDate,
   toilAccrual,
-  toilPolicy,
   LEGACY_CLAIM_SOURCE_TYPE,
   type ReplacementClaimSourceType,
   type ReplacementLeaveRequestStatus,
   type ReplacementLeaveRequestUnit,
   type ToilWorkedDayKind,
 } from '../db/schema';
-import { packFor } from '../localization/registry';
-import { assertModuleEnabled, isModuleEnabled } from './entitlements';
-import { isReplacementRequestEligibleTx } from './replacement-eligibility';
+import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
+import { assertModuleEnabled, isModuleEnabled, ModuleNotEnabledError } from './entitlements';
+import { mayAskForReplacementCreditTx } from './replacement-eligibility';
 import {
   leaveCreditClaimReview,
   accrueExtendedWorkdayToilTx,
   accrueSelfDeclaredToilTx,
   extendedHoursDayForEmploymentTx,
-  extendedHoursPolicyForCompanyTx,
   grantEachOrRefuseExpired,
   LeaveCreditSectionMismatchError,
+  replacementCreditRulesTx,
   resolveWorkedDayKindTx,
   ToilAlreadyAccruedError,
   ToilExtendedHoursBelowThresholdError,
+  ToilNotEligibleError,
   ToilOrdinaryWorkingDayError,
 } from './toil';
 // r336 cbfa8b0b — DIRECTION 1 of the double-claim check, from the ONE module that also serves direction 2
@@ -98,7 +100,10 @@ import {
 // header for why that mattered enough to move the type out. Same arrangement as lib/entitlement-status.ts.
 import type {LeaveCreditClaimReview} from '../lib/leave-credit-claim-review';
 import type { ReplacementUnavailableReason } from '../lib/replacement-availability';
-import { leaveCreditWindowCredit, type ExtendedHoursTiers } from '../lib/extended-hours';
+import { attendanceClaimWindow, eligibleExtendedMinutes, leaveCreditWindowCredit, type AttendanceClaim, type ExtendedHoursTiers } from '../lib/extended-hours';
+import { conversionVersionOn, creditFigures, creditShortfall, type ReplacementCreditResult, type ReplacementCreditRules } from '../lib/replacement-credit-conversion';
+import { datedCreditShortfall } from '../lib/toil-dated-credit';
+import { formatDmy } from '../lib/date-display';
 
 const STD_DAY_MINUTES = 480; // 8h — the same standard-day convention core/toil.ts and payroll use
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -129,22 +134,17 @@ export class ReplacementRequestNotPendingError extends Error {
 }
 
 /**
- * One worked-date row as the employee typed it. `days` for a Day request; `fromTime`/`toTime` for Hour.
+ * One worked date an employee asks for.
  *
- * ── r336 cbfa8b0b · `sourceType` IS WHICH SECTION OF THE SCREEN THE ROW CAME FROM ───────────────────────
- * The Leave Credit request is one modal holding two different claims, and they are not two flavours of one
- * thing — they are validated against opposite facts (Section A requires a NON-working day, Section B
- * requires a working day) and produce the credit by opposite routes (A is declared, B is derived from
- * measured minutes and can never be typed).
+ * ── r336 cbfa8b0b · `sourceType` IS THE CREDITING ROUTE ─────────────────────────────────────────────────
+ * A rest day, off day or public holiday ('non_working_day') and extended hours on an ordinary working day
+ * ('extended_hours') are validated against opposite facts. ABSENT MEANS NON-WORKING DAY: every row written before r336
+ * omits it. `LEGACY_CLAIM_SOURCE_TYPE` names that mapping once so no reader re-decides it.
  *
- * ABSENT MEANS SECTION A, and that is a compatibility decision with teeth: every row already in production
- * and every existing caller of this function omits it, and all of them are non-working-day claims, because
- * Section B did not exist. `LEGACY_CLAIM_SOURCE_TYPE` names that mapping once so no reader re-decides it.
- *
- * On a Section B row `fromTime`/`toTime` are the CLAIMED EXTENDED WINDOW — the "Extended start" and
- * "Extended end" the employee types — and `days` is ignored on input entirely. The credit for such a row is
- * derived server-side from the attendance record through r334's tier ladder; a client that posted a days
- * figure would be posting a number nothing reads.
+ * ── 29246f3d Point 2 · THE DATE IS THE WHOLE CLAIM ──────────────────────────────────────────────────────
+ * The times and the credit are read from attendance (`attendanceLineTx`). `days`, `fromTime` and `toTime` are still
+ * accepted, because older screens, the phone app and the Assistant's review content carry them, and NOTHING READS THEM.
+ * The read-only form is not the control; this is.
  */
 export type ReplacementRequestLineInput = {
   workedDate: string;
@@ -153,51 +153,6 @@ export type ReplacementRequestLineInput = {
   toTime?: string;
   sourceType?: ReplacementClaimSourceType;
 };
-
-/**
- * Minutes between two HH:MM(:SS) times on the same day. Refuses a non-positive span rather than silently
- * producing zero hours — an employee who typed 17:00 to 08:00 made a mistake and should be told, not given
- * a credit of nothing.
- */
-export function minutesBetween(fromTime: string, toTime: string): number {
-  const parse = (t: string) => {
-    const [h, m] = t.split(':').map(Number);
-    if (!Number.isFinite(h) || !Number.isFinite(m)) return NaN;
-    return h * 60 + m;
-  };
-  const a = parse(fromTime);
-  const b = parse(toTime);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) throw new ReplacementRequestInvalidError('Enter a valid from and to time.');
-  const mins = b - a;
-  if (mins <= 0) throw new ReplacementRequestInvalidError('The "to" time must be later than the "from" time.');
-  return mins;
-}
-
-/**
- * The totals shown at the bottom of the worked-date table. Pure, and exported so the same arithmetic backs
- * the form preview, the stored totals and the tests — three places that would otherwise drift.
- *
- * The DAYS figure is what actually gets banked. For an Hour request it is the claimed hours over the
- * standard 8-hour day, which is the same conversion `accrueToilTx` applies to measured overtime minutes.
- */
-export function totalsFor(
-  unit: ReplacementLeaveRequestUnit,
-  lines: ReplacementRequestLineInput[],
-): { totalDays: number; totalHours: number; perLine: { workedDate: string; days: number; minutes: number }[] } {
-  const perLine = lines.map((l) => {
-    if (unit === 'hour') {
-      const minutes = minutesBetween(l.fromTime ?? '', l.toTime ?? '');
-      return { workedDate: l.workedDate, days: round2(minutes / STD_DAY_MINUTES), minutes };
-    }
-    const days = Number(l.days ?? 0);
-    if (!Number.isFinite(days) || days <= 0)
-      throw new ReplacementRequestInvalidError('Enter a number of days greater than zero for every worked date.');
-    return { workedDate: l.workedDate, days: round2(days), minutes: Math.round(days * STD_DAY_MINUTES) };
-  });
-  const totalDays = round2(perLine.reduce((s, l) => s + l.days, 0));
-  const totalHours = round2(perLine.reduce((s, l) => s + l.minutes, 0) / 60);
-  return { totalDays, totalHours, perLine };
-}
 
 /**
  * What the employee's My Leave surface needs to decide whether to render the request button at all.
@@ -258,16 +213,15 @@ export async function replacementRequestAvailability(
     // guess the reporter was already making by hand.
     if (!policy || !policy.enabled) return { allowed: false, reason: 'not_enabled' as const };
     if (!policy.employeeRequestEnabled) return { allowed: false, reason: 'employee_requests_off' as const };
-    const eligible = await isReplacementRequestEligibleTx(tx, {
-      employmentId,
-      asOf,
-      eligibility: policy.requestEligibility,
-    });
+    const eligible = await mayAskForReplacementCreditTx(tx, { employmentId, asOf, choice: policy });
     if (!eligible) return { allowed: false, reason: 'not_eligible' as const };
     // The statutory floor decides whether the form shows a consent box — and, when the company has not
     // switched the override on, whether the button appears at all. Asking here rather than letting the
     // employee fill in a form that submit would refuse.
-    const firstSchedule = await isFirstScheduleTx(tx, { employmentId, country: resolved.country, asOf });
+    const standing = await firstScheduleStandingTx(tx, { employmentId, country: resolved.country, asOf });
+    // cc6006e7 — no salary on record: submit would refuse, so the button is not offered and HR is told why.
+    if (standing === 'unknown') return { allowed: false, reason: 'hr_check_needed' as const };
+    const firstSchedule = standing === 'protected';
     // r219 — its OWN reason, not `not_eligible`. `assertFirstScheduleSubmissionAllowedTx` below already
     // throws a distinct message for this at submit time; the availability read was the half that flattened
     // it, so a screen explaining the absence would have sent an administrator to the criteria list.
@@ -278,29 +232,7 @@ export async function replacementRequestAvailability(
   return existingTx?read(existingTx):withTenant(ctx,read);
 }
 
-/**
- * Is this employee within the First Schedule (s.2 wages at or below the pack's overtime wage ceiling)?
- *
- * The same comparison `bankToilCreditTx` makes at accrual time. Shared by the availability read and the
- * submit-time gate so the button, the consent checkbox and the refusal cannot disagree about who is
- * protected — the ACCRUAL-time check remains the binding one.
- */
-async function isFirstScheduleTx(
-  tx: Tx,
-  p: { employmentId: string; country: string | null; asOf: string },
-): Promise<boolean> {
-  const [comp] = await tx
-    .select({ basic: compensation.basicSalary, allowance: compensation.monthlyAllowance })
-    .from(compensation)
-    .where(and(eq(compensation.employmentId, p.employmentId), isNull(compensation.validTo), isNull(compensation.supersededAt)))
-    .limit(1);
-  const wages = comp ? round2(Number(comp.basic) + Number(comp.allowance ?? 0)) : null;
-  const pack = packFor(p.country);
-  const ceiling = pack ? (await pack.payroll.loadRuleset(tx, { asOf: p.asOf })).ot.wageCeiling : 4000;
-  return wages != null && wages <= ceiling;
-}
-
-/** The employee's company policy, or null when the employment cannot be resolved. */
+/** The employee's company policy and what its credits are calculated with, or null when the employment cannot be resolved. */
 async function resolvePolicyForTx(tx: Tx, employmentId: string) {
   const [emp] = await tx
     .select({ companyId: employment.companyId, country: company.country })
@@ -309,8 +241,8 @@ async function resolvePolicyForTx(tx: Tx, employmentId: string) {
     .where(eq(employment.id, employmentId))
     .limit(1);
   if (!emp) return null;
-  const [policy] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, emp.companyId)).limit(1);
-  return { companyId: emp.companyId, country: emp.country, policy: policy ?? null };
+  const { row, ...rules } = (await replacementCreditRulesTx(tx, [emp.companyId])).get(emp.companyId)!;
+  return { companyId: emp.companyId, country: emp.country, policy: row, rules };
 }
 
 /**
@@ -338,10 +270,9 @@ export function workedDayKindForEmployment(ctx: SessionContext, employmentId: st
  * employee picks — is added HERE rather than inside the shared kernel read, where it would have cost a
  * query per row on every submission to answer a question no kernel path asks.
  *
- * Nothing this returns is an input to any figure. `shiftStart`, `actualClockIn` and `approvedOtPlan` are
- * what the row's Attendance panel prints; the credit is still derived from `shiftEnd` and
- * `actualClockOut` through `assessExtendedClaim`, with NULL passed for both on the three non-working day
- * types. Read-only and RLS-scoped, and NOT the control: submission and approval re-resolve all of it.
+ * Nothing this returns is an input to any figure the server keeps. `shiftStart`, `actualClockIn` and `approvedOtPlan`
+ * are what the row's Attendance panel prints, and `claim` is what an employee's two time cells print. Read-only and
+ * RLS-scoped, and NOT the control: submission and approval re-resolve all of it.
  */
 export type LeaveCreditExtendedDayView = {
   kind: ToilWorkedDayKind;
@@ -356,6 +287,9 @@ export type LeaveCreditExtendedDayView = {
   actualClockIn: string | null;
   actualClockOut: string | null;
   measuredExtendedMinutes: number;
+  /** 29246f3d Point 2 · the window an employee's claim on this date covers, read from attendance (or why it has none).
+   *  The form's two time cells print it. Submission and approval read it again for themselves. */
+  claim: AttendanceClaim;
   /**
    * The APPROVED overtime already on this date, or null. It pre-explains the refusal
    * `assertNoOvertimeClaimForDatesTx` hands this employee at submit; see core/credit-ot-overlap.ts for
@@ -371,7 +305,7 @@ export function extendedHoursDayForEmployment(
 ): Promise<LeaveCreditExtendedDayView> {
   return withTenant(ctx, async (tx) => {
     const day = await extendedHoursDayForEmploymentTx(tx, employmentId, date,ctx);
-    return { ...day, approvedOtPlan: await approvedOvertimeForDateTx(tx, employmentId, date) };
+    return { ...day, claim: attendanceClaimWindow(day), approvedOtPlan: await approvedOvertimeForDateTx(tx, employmentId, date) };
   });
 }
 
@@ -383,9 +317,8 @@ export function extendedHoursDayForEmployment(
  * refuses an extended-hours line for the same company regardless — the hidden section is the courtesy and
  * the refusal is the control, the same arrangement the employee-request switch already uses.
  *
- * The TIERS come back with it because the form has to show the employee the credit their window earns as
- * they type it, and a form that used r334's defaults while the company had moved a threshold would promise
- * a credit the approval refuses.
+ * The company's tables come back with it because the form has to show the employee the credit their window earns,
+ * and a form that used the defaults while the company had changed a table would promise a credit the approval refuses.
  */
 export function extendedHoursOfferForEmployment(
   ctx: SessionContext,
@@ -394,23 +327,15 @@ export function extendedHoursOfferForEmployment(
   return withTenant(ctx, async (tx) => {
     const resolved = await resolvePolicyForTx(tx, employmentId);
     if (!resolved) return null;
-    const policy = await extendedHoursPolicyForCompanyTx(tx, resolved.companyId);
-    if (!policy.extendedHoursEnabled) return null;
-    return {
-      extendedHalfDayMinutes: policy.extendedHalfDayMinutes,
-      extendedFullDayMinutes: policy.extendedFullDayMinutes,
-      extendedBreakMinutes: policy.extendedBreakMinutes,
-      extendedGraceMinutes: policy.extendedGraceMinutes,
-    };
+    return resolved.rules.extendedHoursEnabled ? creditFigures(resolved.rules) : null;
   });
 }
 
-/** What the Leave Credit table needs to draw itself: the ladder, and whether an ordinary day may claim. */
+/** What the Leave Credit table needs to draw itself: the conversion tables, and whether an ordinary day may claim. */
 export type LeaveCreditOffer = {
   /**
-   * The tier ladder. ALWAYS PRESENT since r358, for every day type — "4 hours … 0.5 day, 8 hours … 1.0
-   * day, regardless of the Day Type". The company's own thresholds, so a company that moved them moves
-   * the figure the employee is shown and the figure the approval banks together.
+   * Break, grace and every version of the company's conversion tables. ALWAYS PRESENT since r358, for every day type. The
+   * version of the worked date gives the figure the employee is shown and the figure the approval banks.
    */
   tiers: ExtendedHoursTiers;
   /**
@@ -436,18 +361,175 @@ export function leaveCreditOfferForEmployment(ctx: SessionContext, employmentId:
   const read=async(tx:Tx)=>{
     const resolved = await resolvePolicyForTx(tx, employmentId);
     if (!resolved) return null;
-    const policy = await extendedHoursPolicyForCompanyTx(tx, resolved.companyId);
-    return {
-      tiers: {
-        extendedHalfDayMinutes: policy.extendedHalfDayMinutes,
-        extendedFullDayMinutes: policy.extendedFullDayMinutes,
-        extendedBreakMinutes: policy.extendedBreakMinutes,
-        extendedGraceMinutes: policy.extendedGraceMinutes,
-      },
-      ordinaryDayAllowed: policy.extendedHoursEnabled,
-    };
+    return { tiers: creditFigures(resolved.rules), ordinaryDayAllowed: resolved.rules.extendedHoursEnabled };
   };
   return existingTx?read(existingTx):withTenant(ctx,read);
+}
+
+/** The day's facts an employee's line is read from (core/toil.ts → the attendance pack, or the recorded formula). */
+type AttendanceLineDay = Awaited<ReturnType<typeof extendedHoursDayForEmploymentTx>>;
+type AttendanceLine = {
+  claimStart: string;
+  claimEnd: string;
+  days: number;
+  minutes: number;
+  shiftEnd: string | null;
+  actualClockOut: string | null;
+  review: LeaveCreditClaimReview;
+};
+
+/** Owner decision D4 (22 December 2026): no clocking, no claim, until an attendance correction is approved. */
+function attendanceTimesRefusal(lines: { workedDate: string; claim: AttendanceClaim }[]): ReplacementRequestInvalidError | null {
+  const named = (state: AttendanceClaim['state']) =>
+    lines.filter((l) => l.claim.state === state).map((l) => formatDmy(l.workedDate)).join(', ');
+  const noClocking = named('noClocking');
+  if (noClocking)
+    return new ReplacementRequestInvalidError(
+      `No clock-in or clock-out is on record for ${noClocking}. Ask for an attendance correction first, then claim it.`,
+    );
+  const noShiftEnd = named('noShiftEnd');
+  if (noShiftEnd)
+    return new ReplacementRequestInvalidError(
+      `No shift end is on record for ${noShiftEnd}, so the extra hours cannot be counted. Ask HR to add the credit.`,
+    );
+  return null;
+}
+
+/**
+ * 29246f3d Point 2 · ONE EMPLOYEE LINE, FROM ATTENDANCE: its window, its counted minutes and its credit. Submission,
+ * approval and the approver's queue all call this, so they cannot answer differently for the same attendance. The window
+ * is `attendanceClaimWindow`'s and the credit is the rule that was already there; nothing the client posted reaches here.
+ */
+async function attendanceLineTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: {
+    employmentId: string;
+    workedDate: string;
+    unit: ReplacementLeaveRequestUnit;
+    /** Extended hours on an ordinary working day, rather than a rest day, off day or public holiday. */
+    extended: boolean;
+    day: AttendanceLineDay;
+    tiers: ExtendedHoursTiers;
+  },
+): Promise<AttendanceLine> {
+  const claim = attendanceClaimWindow(p.day);
+  if (claim.state !== 'ready') throw attendanceTimesRefusal([{ workedDate: p.workedDate, claim }]);
+  const { claimStart, claimEnd } = claim;
+  const review = await leaveCreditClaimReviewTx(tx, ctx, {
+    employmentId: p.employmentId, workedDate: p.workedDate, claimStart, claimEnd, timesFrom: 'attendance',
+  });
+  const line = (days: number, minutes: number): AttendanceLine => ({
+    claimStart, claimEnd, days, minutes, review, shiftEnd: p.extended ? p.day.shiftEnd : null, actualClockOut: p.day.actualClockOut,
+  });
+  const dayType = p.extended ? 'workday' as const : p.day.kind;
+  const belowThreshold = (countedMinutes: number) =>
+    new ToilExtendedHoursBelowThresholdError([creditShortfall(p.tiers, { workedDate: p.workedDate, dayType, countedMinutes })]);
+  if (review.basis === 'unavailable')
+    throw new ReplacementRequestInvalidError('Review the current dated Replacement Credit eligibility before submitting.');
+  // An Hour request keeps its own rule, the hours over a standard day, now on the hours attendance shows. A date whose
+  // parts are credited separately has no single proportion, so it takes the reviewed credit below whatever the unit.
+  if (p.unit === 'hour' && !p.day.mixedClasses) {
+    const worked = eligibleExtendedMinutes({ claimStart, claimEnd, shiftEnd: null, actualClockOut: null });
+    const minutes = review.basis === 'formula' ? Math.min(worked, review.boundMinutes) : worked;
+    if (minutes <= 0) throw belowThreshold(0);
+    return line(round2(minutes / STD_DAY_MINUTES), minutes);
+  }
+  if (review.basis === 'formula') {
+    if (review.status === 'ready' && review.creditDays !== null && review.eligibleMinutes !== null)
+      return line(review.creditDays, review.eligibleMinutes);
+    if (review.reason === 'belowThreshold')
+      throw review.datedParts ? new ToilExtendedHoursBelowThresholdError(datedCreditShortfall(review.datedParts, p.tiers)) : belowThreshold(review.eligibleMinutes ?? 0);
+    throw new ReplacementRequestInvalidError('Review the current dated Replacement Credit eligibility before submitting.');
+  }
+  // r406 — the one window → days step the screen, HR's grant and the approval share.
+  const { countedMinutes, days } = leaveCreditWindowCredit({
+    workedDate: p.workedDate, dayType, claimStart, claimEnd, shiftEnd: p.day.shiftEnd, actualClockOut: p.day.actualClockOut, tiers: p.tiers,
+  });
+  if (days <= 0) throw belowThreshold(countedMinutes);
+  return line(days, countedMinutes);
+}
+
+/** The columns one attendance line is stored in: at submission, and again with what the approval banked. */
+const storedAttendanceLine = (l: Pick<AttendanceLine, 'claimStart' | 'claimEnd' | 'days' | 'minutes' | 'shiftEnd' | 'actualClockOut'>) => ({
+  days: l.days.toFixed(2),
+  hours: round2(l.minutes / 60).toFixed(2),
+  fromTime: l.claimStart,
+  toTime: l.claimEnd,
+  shiftEnd: l.shiftEnd,
+  actualClockOut: l.actualClockOut,
+  eligibleMinutes: l.minutes,
+});
+type AttendanceStoredLine = ReturnType<typeof storedAttendanceLine> & {
+  tenantId: string;
+  subjectEmploymentId: string;
+  workedDate: string;
+  sourceType: ReplacementClaimSourceType | null;
+  workedDayKind: ToilWorkedDayKind;
+};
+
+/**
+ * 29246f3d Point 2 · WHICH RULE A PENDING REQUEST WAS SENT UNDER. A request sent before the change carries times its
+ * employee typed and keeps them until it is decided. Every request sent after it appends this event in the transaction
+ * that writes the request, so the two are told apart by what was recorded and never by comparing a date with a release.
+ * An event because the request's own columns have nowhere to say it, and `replacement-leave-request.submitted` allows no
+ * extra key (migration 0622). Read as an identity that can see the employment, which is what may read the event.
+ */
+const TIMES_FROM_ATTENDANCE_EVENT = 'replacement-leave-request.times-from-attendance';
+async function timesFromAttendanceTx(tx: Tx, ctx: SessionContext, requestId: string): Promise<boolean> {
+  const [marker] = await tx.select({ id: domainEvent.id }).from(domainEvent)
+    .where(and(eq(domainEvent.tenantId, ctx.tenantId), eq(domainEvent.aggregateType, 'replacement-leave-request'),
+      eq(domainEvent.aggregateId, requestId), eq(domainEvent.eventType, TIMES_FROM_ATTENDANCE_EVENT)))
+    .limit(1);
+  return marker !== undefined;
+}
+
+/**
+ * cc6006e7 stage 2 · THE CREDIT OF A TYPED WINDOW UNDER A LATER VERSION OF THE TABLES, or null when the stored figures stand.
+ *
+ * A request sent before 29246f3d Point 2 carries the days its web version worked out with the company's first tables. While
+ * the first version applies to a worked date those days are the right rule's and are granted as they were stored, as
+ * before. That web version knows no other version, so when it runs beside this one or comes back, a line it stores for a
+ * date under a later version has the wrong rule's days: the typed window is read through the table instead. The approval
+ * and the approver's list both ask this. A request in hours keeps its own rule.
+ */
+async function typedLineCreditTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { employmentId: string; unit: ReplacementLeaveRequestUnit; workedDate: string; fromTime: string | null; toTime: string | null; rules: ReplacementCreditRules },
+): Promise<ReplacementCreditResult | null> {
+  if (p.unit !== 'day' || !p.fromTime || !p.toTime || conversionVersionOn(p.rules.versions, p.workedDate).startsOn === null) return null;
+  const day = await extendedHoursDayForEmploymentTx(tx, p.employmentId, p.workedDate, ctx);
+  return leaveCreditWindowCredit({
+    workedDate: p.workedDate, dayType: day.kind, claimStart: p.fromTime, claimEnd: p.toTime,
+    shiftEnd: day.shiftEnd, actualClockOut: day.actualClockOut, tiers: p.rules,
+  });
+}
+
+/** Every line of one attendance-timed request, read again for its approval. A date that no longer has both clocks, or
+ *  whose day kind has moved, refuses the whole request, as every other approval check does. */
+async function attendanceLinesForApprovalTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { employmentId: string; unit: ReplacementLeaveRequestUnit; lines: (typeof replacementLeaveRequestDate.$inferSelect)[]; rules: ReplacementCreditRules },
+): Promise<Map<string, AttendanceLine>> {
+  const days: { line: (typeof p.lines)[number]; extended: boolean; day: AttendanceLineDay }[] = [];
+  for (const line of p.lines) {
+    const extended = line.sourceType === 'extended_hours';
+    const day = await extendedHoursDayForEmploymentTx(tx, p.employmentId, line.workedDate, ctx);
+    // A date whose parts are credited separately keeps its own rule whatever its label (decide, below).
+    if (!day.mixedClasses && extended !== (day.kind === 'workday')) {
+      if (extended) throw new LeaveCreditSectionMismatchError('B', [line.workedDate]);
+      throw new ToilOrdinaryWorkingDayError([line.workedDate]);
+    }
+    days.push({ line, extended, day });
+  }
+  const refusal = attendanceTimesRefusal(days.map(({ line, day }) => ({ workedDate: line.workedDate, claim: attendanceClaimWindow(day) })));
+  if (refusal) throw refusal;
+  const read = new Map<string, AttendanceLine>();
+  for (const { line, extended, day } of days)
+    read.set(line.id, await attendanceLineTx(tx, ctx, { employmentId: p.employmentId, workedDate: line.workedDate, unit: p.unit, extended, day, tiers: p.rules }));
+  return read;
 }
 
 export type SubmitReplacementRequestResult = { requestId: string; totalDays: number; totalHours: number };
@@ -482,69 +564,11 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
     seen.add(l.workedDate);
   }
 
-  // ── r336 cbfa8b0b · THE TWO SECTIONS, SPLIT BEFORE ANYTHING IS TOTALLED ────────────────────────────────
-  // A row's section decides which facts it is validated against and how its credit is produced, so nothing
-  // downstream may treat the list as homogeneous. An untagged row is Section A, which is what every row
-  // written before this round is (migration 0487's header).
-  const sectionOf = (l: ReplacementRequestLineInput): ReplacementClaimSourceType => l.sourceType ?? LEGACY_CLAIM_SOURCE_TYPE;
-  const aAll = p.lines.filter((l) => sectionOf(l) === 'non_working_day');
-  const bLines = p.lines.filter((l) => sectionOf(l) === 'extended_hours');
-  // ── r358 70294f7a · A NON-WORKING DAY IS CLAIMED AS A WINDOW NOW, AND BOTH SHAPES REACH THIS FUNCTION ──
-  //
-  // The owner's answer: "Whether the employee works on a Normal Working Day, Rest Day, Off Day, or Public
-  // Holiday, the Leave Credit calculation rule is the same. 4 hours of eligible work = 0.5 day. 8 hours of
-  // eligible work = 1.0 day … regardless of the Day Type." So the Leave Credit form no longer offers the
-  // "1 or 0.5" dropdown on those three types; it posts the same start and end it posts for a working day.
-  //
-  // THE DECLARED SHAPE IS NOT REMOVED, because this function has callers the form does not own: the
-  // HR-side paths and every row written before this round, all of which carry `days` and no window. A line
-  // is read as declared or as a window by WHAT IT CARRIES, never by a flag, so neither caller has to be
-  // taught about the other.
-  //
-  // ⚠️ TIMES ALONE DO NOT MAKE A WINDOW LINE, AND THE SUITE CAUGHT ME ASSUMING THEY DID. An HOUR-unit
-  // Section A claim has carried `fromTime`/`toTime` since long before this round — the header of
-  // `ReplacementClaimLineView` says so in as many words ("not inferable anyway, because an Hour-unit
-  // Section A claim also carries times"). Reading those as r358 windows refused three existing
-  // behaviours outright. A window line is a DAY-unit line with times and no declared figure; everything
-  // else is the shape this function already had.
-  const isWindow = (l: ReplacementRequestLineInput) =>
-    p.unit === 'day' && l.days == null && l.fromTime != null && l.toTime != null;
-  const aWindowLines = aAll.filter(isWindow);
-  const aLines = aAll.filter((l) => !isWindow(l));
-
-  // "Unit is always Day and is derived, not selectable" — r333's precedent for the leave TYPE, applied to
-  // the unit. Enforced HERE rather than only by the form, because an Hour-unit request carrying a Section B
-  // row would have two different answers for what that row credits: the claimed hours over a standard day,
-  // and the tier the minutes actually earn. There is no honest total to put at the bottom of that form.
-  if (bLines.length > 0 && p.unit !== 'day')
+  // r336 — a row's section decides which facts it is validated against. An untagged row is a non-working day.
+  const extendedLine = (l: ReplacementRequestLineInput) => (l.sourceType ?? LEGACY_CLAIM_SOURCE_TYPE) === 'extended_hours';
+  // An Hour request credits a proportion of the day and an extended-hours row a tier, so one request cannot hold both.
+  if (p.unit !== 'day' && p.lines.some(extendedLine))
     throw new ReplacementRequestInvalidError('Extended ordinary-day work is always credited in days.');
-  for (const l of bLines) {
-    if (!l.fromTime || !l.toTime)
-      throw new ReplacementRequestInvalidError('Enter the extended start and end time for every date in Extended ordinary-day work.');
-  }
-  // A Section A row the NEW screen tagged is a whole non-working day or half of one, which is what the
-  // approved plan specifies and what the form offers. Deliberately NOT applied to an UNTAGGED row: that is
-  // the pre-r336 contract (any figure above zero), it is what production rows carry, and tightening it here
-  // would refuse a claim the HR-side paths still create. A tagged row can only come from this round's form.
-  // ⚠️ r358 — REVERSED FOR A WINDOW LINE, AND THE OLD CLAIM IS QUOTED BECAUSE IT WAS THE RULE. This read
-  // `l.sourceType === 'non_working_day' && l.days !== 1 && l.days !== 0.5` over EVERY line, under the
-  // comment "A Section A row the NEW screen tagged is a whole non-working day or half of one, which is
-  // what the approved plan specifies and what the form offers." The owner replaced the choice with the
-  // arithmetic, so the form offers no such figure any more. It still holds for a DECLARED line — the
-  // HR-side callers that post `days` — which is why the test moved onto `aLines` rather than being dropped.
-  for (const l of aLines) {
-    if (l.sourceType === 'non_working_day' && l.days !== 1 && l.days !== 0.5)
-      throw new ReplacementRequestInvalidError('A rest day, off day or public holiday earns either 1 day or 0.5 day.');
-  }
-  // `isWindow` already requires the day unit, so this cannot fire from the form; it is here for a caller
-  // that builds lines by hand, and it says which of the two shapes it thinks it is sending.
-  if (aWindowLines.length > 0 && p.unit !== 'day')
-    throw new ReplacementRequestInvalidError('A claimed window is always credited in days.');
-
-  // Throws on a bad row (zero days, reversed times) before anything is written. Section B rows are absent
-  // from this call on purpose: their credit is not a figure the employee typed, so there is nothing here to
-  // validate — it is derived inside the transaction below, from the attendance record.
-  const aTotals = totalsFor(p.unit, aLines);
 
     await lockAccessConfigurationWriteTx(tx,ctx.tenantId);
     await lockLeaveDependencyReadConfigurationTx(tx,ctx.tenantId);
@@ -561,11 +585,7 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
     if (!policy.employeeRequestEnabled) throw new ReplacementRequestDisabledError();
 
     // Control 3 — eligibility, as of the SUBMISSION date.
-    const eligible = await isReplacementRequestEligibleTx(tx, {
-      employmentId: p.employmentId,
-      asOf: p.today,
-      eligibility: policy.requestEligibility,
-    });
+    const eligible = await mayAskForReplacementCreditTx(tx, { employmentId: p.employmentId, asOf: p.today, choice: policy });
     if (!eligible) throw new ReplacementRequestNotEligibleError();
 
     // Control 4 (submit-time half) — the First Schedule gate, so the employee finds out NOW rather than
@@ -580,124 +600,26 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
       consentPending: p.firstScheduleConsentPending === true,
     });
 
-    // ── r336 · SECTION B, DERIVED — never read off the form ─────────────────────────────────────────────
-    // The employee types a window; everything else on the row is a fact the system already owns. The same
-    // four gates run again at approval (`accrueExtendedWorkdayToilTx`), which is the binding moment; this
-    // half exists so the employee is told at submit rather than after a manager has approved nothing.
-    type DerivedB = {
-      workedDate: string;
-      claimStart: string;
-      claimEnd: string;
-      days: number;
-      eligibleMinutes: number;
-      shiftEnd: string | null;
-      actualClockOut: string | null;
-    };
-    const bDerived: DerivedB[] = [];
-    /**
-     * r358 — THE SAME DERIVATION FOR A NON-WORKING DAY, THROUGH THE SAME TWO FUNCTIONS.
-     *
-     * `eligibleExtendedMinutes` and `extendedHoursCreditDays` are the ladder the owner described
-     * ("4 hours … 0.5 day, 8 hours … 1.0 day"), and running a second copy of it here is what the whole of
-     * lib/extended-hours.ts exists to prevent. r406 — both are now reached through ONE wrapper,
-     * `leaveCreditWindowCredit`, which also owns the floor decision; HR's `grantLeaveCreditRows` calls it too.
-     *
-     * ⚠️ `shiftEnd: null` AND `actualClockOut: null` ARE THE RULE, NOT MISSING DATA. On these three day
-     * types the employee was never scheduled to be there, so there is nothing for the window to be "after"
-     * — the whole of it is the claim, which is exactly what was asked for: "Extended End – Extended Start
-     * = Eligible Hours". `flooredByScheduledShiftEnd` in lib/leave-credit-day-type.ts is where that is
-     * stated, and its header explains why this is decided by the day type rather than left to whether the
-     * roster happens to hold a shift: a roster CAN carry one on a rest day, and the floor would then
-     * silently eat the first hours of the claim.
-     *
-     * NO `extendedHoursEnabled` GATE. That switch decides whether an ORDINARY working day can earn a
-     * credit at all — which is what its name says and, after this round, all it governs. Gating a rest-day
-     * claim on it is what made the approved rule unbuildable as written and is why the item was parked.
-     * The thresholds still come from the company's own policy, so a company that moved them moves both.
-     */
-    type DerivedA = { workedDate: string; claimStart: string; claimEnd: string; days: number; eligibleMinutes: number };
-    const aDerived: DerivedA[] = [];
-    if (aWindowLines.length > 0) {
-      const tiers = await extendedHoursPolicyForCompanyTx(tx, resolved.companyId);
-      for (const l of aWindowLines) {
-        const review=await leaveCreditClaimReviewTx(tx,ctx,{employmentId:p.employmentId,workedDate:l.workedDate,claimStart:l.fromTime!,claimEnd:l.toTime!});
-        if(review.basis==='formula'&&review.datedClassScope){
-          if(review.status!=='ready'||review.creditDays===null||review.eligibleMinutes===null)throw new ReplacementRequestInvalidError('Review the current dated Replacement Credit eligibility before submitting.');
-          aDerived.push({workedDate:l.workedDate,claimStart:l.fromTime!,claimEnd:l.toTime!,days:review.creditDays,eligibleMinutes:review.eligibleMinutes});continue;
-        }
+    const tiers = resolved.rules;
+    if (p.lines.some(extendedLine) && !tiers.extendedHoursEnabled)
+      throw new ReplacementRequestDisabledError('Extended hours on an ordinary working day are not switched on for this company.');
 
-        // r406 — through `leaveCreditWindowCredit`, the one window → days step HR's grant shares. A Section A
-        // line is a non-working day by definition (a working day is refused below), so no floor applies.
-        const { countedMinutes, days } = leaveCreditWindowCredit({
-          ordinaryWorkingDay: false,
-          claimStart: l.fromTime!,
-          claimEnd: l.toTime!,
-          shiftEnd: null,
-          actualClockOut: null,
-          tiers,
-        });
-        if (days <= 0)
-          throw new ToilExtendedHoursBelowThresholdError(l.workedDate, countedMinutes, tiers.extendedHalfDayMinutes);
-        aDerived.push({
-          workedDate: l.workedDate,
-          claimStart: l.fromTime!,
-          claimEnd: l.toTime!,
-          days,
-          eligibleMinutes: countedMinutes,
-        });
-      }
-    }
-    if (bLines.length > 0) {
-      const extended = await extendedHoursPolicyForCompanyTx(tx, resolved.companyId);
-      if (!extended.extendedHoursEnabled)
-        throw new ReplacementRequestDisabledError('Extended hours on an ordinary working day are not switched on for this company.');
-      for (const l of bLines) {
-        const review=await leaveCreditClaimReviewTx(tx,ctx,{employmentId:p.employmentId,workedDate:l.workedDate,claimStart:l.fromTime!,claimEnd:l.toTime!});
-        if(review.basis==='formula'&&review.datedClassScope){
-          if(review.status!=='ready'||review.creditDays===null||review.eligibleMinutes===null)throw new ReplacementRequestInvalidError('Review the current dated Replacement Credit eligibility before submitting.');
-          bDerived.push({workedDate:l.workedDate,claimStart:l.fromTime!,claimEnd:l.toTime!,days:review.creditDays,eligibleMinutes:review.eligibleMinutes,shiftEnd:null,actualClockOut:null});continue;
-        }
-
-        const day = await extendedHoursDayForEmploymentTx(tx, p.employmentId, l.workedDate,ctx);
-        // A rest day, off day or public holiday belongs in Section A, and the message says which.
-        if (day.kind !== 'workday') throw new LeaveCreditSectionMismatchError('B', [l.workedDate]);
-        // r353 cbfa8b0b — NO CAP OF ITS OWN, and that is checked rather than assumed: the shared function
-        // is the whole of the arithmetic now that the owner has reversed the measured cap and the clock-out
-        // clip, so anything this file added on top would make the submit screen and the approval disagree
-        // about the same window. The two stored times below are the approver's reference, not a ceiling.
-        // r406 — the shared window → days step; `day.kind === 'workday'` was just asserted, so floored.
-        const { countedMinutes, days } = leaveCreditWindowCredit({
-          ordinaryWorkingDay: true,
-          claimStart: l.fromTime!,
-          claimEnd: l.toTime!,
-          shiftEnd: day.shiftEnd,
-          actualClockOut: day.actualClockOut,
-          tiers: extended,
-        });
-        if (days <= 0)
-          throw new ToilExtendedHoursBelowThresholdError(l.workedDate, countedMinutes, extended.extendedHalfDayMinutes);
-        bDerived.push({
-          workedDate: l.workedDate,
-          claimStart: l.fromTime!,
-          claimEnd: l.toTime!,
-          days,
-          eligibleMinutes: countedMinutes,
-          shiftEnd: day.shiftEnd,
-          actualClockOut: day.actualClockOut,
-        });
-      }
-    }
-
-    // The grand total the employee saw: both sections summed, in days. `totalHours` stays the same
-    // convention it has always had (minutes over 60) so the stored pair cannot disagree with itself.
-    const bMinutes = bDerived.reduce((s, b) => s + b.eligibleMinutes, 0);
-    // r358 — three terms now: declared Section A lines, DERIVED Section A windows, and Section B.
-    const aWindowMinutes = aDerived.reduce((s, a) => s + a.eligibleMinutes, 0);
-    const totalDays = round2(
-      aTotals.totalDays + aDerived.reduce((s, a) => s + a.days, 0) + bDerived.reduce((s, b) => s + b.days, 0),
-    );
-    const totalHours = round2(aTotals.totalHours + (aWindowMinutes + bMinutes) / 60);
-    if (totalDays <= 0) throw new ReplacementRequestInvalidError('The total must be greater than zero.');
+    // The day's own facts, for every line: the roster's day kind, the scheduled shift end and the two clocks. The same
+    // read runs again at approval, which is the binding moment; this half tells the employee now rather than after a
+    // manager has approved nothing.
+    const days = new Map<string, AttendanceLineDay>();
+    for (const l of p.lines)
+      days.set(l.workedDate, await extendedHoursDayForEmploymentTx(tx, p.employmentId, l.workedDate,ctx));
+    // 3fb1a611 (r299) — a date in the wrong section is refused naming every offending date. A row the screen tagged gets
+    // the sentence that says which kind of day it is; an untagged row keeps r299's message.
+    const kindOf = (l: ReplacementRequestLineInput) => days.get(l.workedDate)!.kind;
+    const datesWhere = (test: (l: ReplacementRequestLineInput) => boolean) => p.lines.filter(test).map((l) => l.workedDate);
+    const notWorkingDays = datesWhere((l) => extendedLine(l) && kindOf(l) !== 'workday');
+    if (notWorkingDays.length > 0) throw new LeaveCreditSectionMismatchError('B', notWorkingDays);
+    const taggedWorkingDays = datesWhere((l) => !extendedLine(l) && l.sourceType != null && kindOf(l) === 'workday');
+    if (taggedWorkingDays.length > 0) throw new LeaveCreditSectionMismatchError('A', taggedWorkingDays);
+    const untaggedWorkingDays = datesWhere((l) => l.sourceType == null && kindOf(l) === 'workday');
+    if (untaggedWorkingDays.length > 0) throw new ToilOrdinaryWorkingDayError(untaggedWorkingDays);
 
     // The double-bank guard, applied EARLY as a courtesy. `toil_accrual`'s unique index is the real one and
     // it is re-checked at approval — a manager could bank one of these dates off the roster in between —
@@ -720,34 +642,6 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
       );
     }
 
-    // 3fb1a611 (r299) — ONLY A REST DAY, OFF DAY OR PUBLIC HOLIDAY EARNS A LEAVE CREDIT. Until this round the
-    // request path accepted any date: the roster and auto paths refused an ordinary working day, this one did
-    // not. Checked per line, through the same schedule the attendance engine uses, and every offending date is
-    // named at once. This is the courtesy half — the binding check runs again at approval, inside
-    // accrueSelfDeclaredToilTx, because a roster can change in between.
-    //
-    // r336 — SECTION A ONLY, and the kinds are KEPT. Section B's dates are ordinary working days by
-    // definition and were checked against the opposite fact above; running this loop over them would refuse
-    // every extended-hours claim ever made. The resolved kind is stored on each Section A line so an
-    // approver reads the day the employee was shown rather than re-deriving it against a moved roster.
-    const aKinds = new Map<string, ToilWorkedDayKind>();
-    const taggedWorkingDays: string[] = [];
-    const untaggedWorkingDays: string[] = [];
-    // r358 — BOTH SHAPES. A window-claimed rest day still has to be resolved and still has to be refused
-    // if the roster calls it a working day: that check is not about how the credit is worked out, and
-    // leaving the new shape out of it would have let an ordinary day in through the non-working route
-    // with no attendance behind it. The stored `workedDayKind` comes from the same map.
-    for (const l of [...aLines, ...aWindowLines]) {
-      const kind = await resolveWorkedDayKindTx(tx, p.employmentId, l.workedDate,ctx);
-      aKinds.set(l.workedDate, kind);
-      if (kind === 'workday') (l.sourceType ? taggedWorkingDays : untaggedWorkingDays).push(l.workedDate);
-    }
-    // A row the new screen tagged gets the screen's own sentence, which tells the employee WHICH SECTION the
-    // date belongs in — the only useful thing to say inside a modal that holds both. An untagged row keeps
-    // r299's message verbatim, because nothing about the callers that send untagged rows has changed.
-    if (taggedWorkingDays.length > 0) throw new LeaveCreditSectionMismatchError('A', taggedWorkingDays);
-    if (untaggedWorkingDays.length > 0) throw new ToilOrdinaryWorkingDayError(untaggedWorkingDays);
-
     // ── r336 · DIRECTION 1 OF THE DOUBLE-CLAIM CHECK ────────────────────────────────────────────────────
     // The same worked day is cash XOR time in lieu (ADR-0033). An overtime claim already open for one of
     // these dates refuses the credit; rejecting or cancelling it releases the block. The mirror question —
@@ -755,70 +649,33 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
     // SAME predicate, which is the only reason the two can never disagree about what "open" means.
     await assertNoOvertimeClaimForDatesTx(tx, p.employmentId, dates);
 
-    const aPerLine = new Map(aTotals.perLine.map((l) => [l.workedDate, l]));
-    const aDerivedByDate = new Map(aDerived.map((a) => [a.workedDate, a]));
-    const bByDate = new Map(bDerived.map((b) => [b.workedDate, b]));
-    const storedLines = p.lines.map((l) => {
-        const base = { tenantId: ctx.tenantId, subjectEmploymentId: p.employmentId, workedDate: l.workedDate };
-        const b = bByDate.get(l.workedDate);
-        if (sectionOf(l) === 'extended_hours' && b) {
-          return {
-            ...base,
-            days: b.days.toFixed(2),
-            // The claimed window IS `from_time`/`to_time` — the columns 0381 already added for a time
-            // claim. A second pair named claim_start/claim_end would have been the same two facts twice.
-            fromTime: b.claimStart,
-            toTime: b.claimEnd,
-            hours: round2(b.eligibleMinutes / 60).toFixed(2),
-            sourceType: 'extended_hours' as const,
-            workedDayKind: 'workday' as const,
-            shiftEnd: b.shiftEnd,
-            actualClockOut: b.actualClockOut,
-            eligibleMinutes: b.eligibleMinutes,
-          };
-        }
-        // r358 — a non-working day claimed as a WINDOW stores the window, the eligible minutes and the
-        // derived credit, exactly as a Section B line does. The approver was asked for this by name:
-        // "The employee's submitted Extended Start and Extended End should be shown to the manager for
-        // verification." `workedDayKind` still comes from the roster below, so the row says WHICH kind of
-        // non-working day it was as well as what was claimed on it.
-        const aw = aDerivedByDate.get(l.workedDate);
-        if (aw) {
-          return {
-            ...base,
-            days: aw.days.toFixed(2),
-            fromTime: aw.claimStart,
-            toTime: aw.claimEnd,
-            hours: round2(aw.eligibleMinutes / 60).toFixed(2),
-            sourceType: l.sourceType ?? null,
-            workedDayKind: aKinds.get(l.workedDate) ?? null,
-            // No scheduled shift and no attendance row to compare against — see the derivation above.
-            shiftEnd: null,
-            actualClockOut: null,
-            eligibleMinutes: aw.eligibleMinutes,
-          };
-        }
-        const a = aPerLine.get(l.workedDate);
-        return {
-          ...base,
-          days: (a?.days ?? 0).toFixed(2),
-          fromTime: p.unit === 'hour' ? (l.fromTime ?? null) : null,
-          toTime: p.unit === 'hour' ? (l.toTime ?? null) : null,
-          hours: p.unit === 'hour' ? round2((a?.minutes ?? 0) / 60).toFixed(2) : null,
-          // NULL for an untagged legacy row, on purpose: the column's documented meaning is "written before
-          // r336 ⇒ Section A", and writing a value onto a caller that never said one would erase that.
-          sourceType: l.sourceType ?? null,
-          workedDayKind: aKinds.get(l.workedDate) ?? null,
-          shiftEnd: null,
-          actualClockOut: null,
-          eligibleMinutes: null,
-        };
+    // 29246f3d Point 2 — every line's times and credit, from attendance. A date with nothing to read is refused for
+    // the whole request, naming all of them (D4).
+    const refusal = attendanceTimesRefusal([...days].map(([workedDate, day]) => ({ workedDate, claim: attendanceClaimWindow(day) })));
+    if (refusal) throw refusal;
+    const storedLines: AttendanceStoredLine[] = [];
+    for (const l of p.lines) {
+      const day = days.get(l.workedDate)!;
+      const line = await attendanceLineTx(tx, ctx, { employmentId: p.employmentId, workedDate: l.workedDate, unit: p.unit, extended: extendedLine(l), day, tiers });
+      storedLines.push({
+        tenantId: ctx.tenantId,
+        subjectEmploymentId: p.employmentId,
+        workedDate: l.workedDate,
+        ...storedAttendanceLine(line),
+        // NULL for an untagged row, on purpose: the column's documented meaning is "written before r336".
+        sourceType: l.sourceType ?? null,
+        workedDayKind: day.kind,
       });
+    }
 
- return {ctx,p,resolved,totalDays,totalHours,dates,aLines,bDerived,storedLines};
+    const totalDays = round2(storedLines.reduce((sum, l) => sum + Number(l.days), 0));
+    const totalHours = round2(storedLines.reduce((sum, l) => sum + l.eligibleMinutes, 0) / 60);
+    if (totalDays <= 0) throw new ReplacementRequestInvalidError('The total must be greater than zero.');
+
+ return {ctx,p,resolved,totalDays,totalHours,dates,storedLines};
 }
 async function writePreparedReplacementLeaveRequestTx(tx:Tx,prepared:Awaited<ReturnType<typeof prepareReplacementLeaveRequestTx>>,returnEvent=false){
- const {ctx,p,totalDays,totalHours,dates,aLines,bDerived,storedLines}=prepared;
+ const {ctx,p,totalDays,totalHours,dates,storedLines}=prepared;
  // AI v2 W2: a preparation awaiting the person's own First Schedule agreement is never written as a request.
  if(p.firstScheduleConsentPending!==undefined)throw new ReplacementRequestInvalidError('Your agreement is needed before this request can be submitted.');
     const [header] = await tx
@@ -854,10 +711,23 @@ async function writePreparedReplacementLeaveRequestTx(tx:Tx,prepared:Awaited<Ret
         submittedOn: p.today,
         // r336 — the two sections named on the audit event, so a reader of the log can tell an
         // extended-hours claim from a rest-day one without joining back to the lines.
-        nonWorkingDayDates: aLines.map((l) => l.workedDate),
-        extendedHoursDates: bDerived.map((b) => ({ workedDate: b.workedDate, eligibleMinutes: b.eligibleMinutes, days: b.days })),
+        // `nonWorkingDayDates` names DECLARED days, the lines with no counted minutes, and nothing is declared any
+        // more. These seven keys are exact: migration 0622 compares them with the lines.
+        nonWorkingDayDates: [] as string[],
+        extendedHoursDates: storedLines.filter((l) => l.sourceType === 'extended_hours')
+          .map((l) => ({ workedDate: l.workedDate, eligibleMinutes: l.eligibleMinutes, days: Number(l.days) })),
       },
     },{returnId:returnEvent});
+    // 29246f3d Point 2 — how the approval knows that this request's times are attendance's and not typed.
+    await appendEvent(tx, {
+      tenantId: ctx.tenantId,
+      aggregateType: 'replacement-leave-request',
+      aggregateId: header.id,
+      eventType: TIMES_FROM_ATTENDANCE_EVENT,
+      actor: actorOf(ctx),
+      subjectEmploymentId: p.employmentId,
+      payload: { dates: storedLines.map((l) => ({ workedDate: l.workedDate, claimStart: l.fromTime, claimEnd: l.toTime })) },
+    });
 
  return {requestId:header.id,totalDays,totalHours,submittedEventId};
 }
@@ -894,7 +764,7 @@ async function reviewedReplacementPreparationTx(tx:Tx,ctx:SessionContext,input:S
  union all select 'roster',id::text,xmin::text from public.roster_assignment where employment_id=${input.employmentId}::uuid and tenant_id=${ctx.tenantId}::uuid and shift_date=any(${dateArray})
  union all select 'shift_arrangement',id::text,xmin::text from public.employment_shift_arrangement where employment_id=${input.employmentId}::uuid and tenant_id=${ctx.tenantId}::uuid
  ) evidence order by kind,id limit 4097`);if(versions.length>4096)throw new ReplacementRequestInvalidError('The reviewed source is unavailable.');
- const dateEvidence=[];for(const line of prepared.p.lines){dateEvidence.push({date:line.workedDate,day:await extendedHoursDayForEmploymentTx(tx,prepared.p.employmentId,line.workedDate,ctx),credit:await leaveCreditClaimReviewTx(tx,ctx,{employmentId:prepared.p.employmentId,workedDate:line.workedDate,claimStart:line.fromTime,claimEnd:line.toTime})});}
+ const dateEvidence=[];for(const line of prepared.storedLines){dateEvidence.push({date:line.workedDate,day:await extendedHoursDayForEmploymentTx(tx,prepared.p.employmentId,line.workedDate,ctx),credit:await leaveCreditClaimReviewTx(tx,ctx,{employmentId:prepared.p.employmentId,workedDate:line.workedDate,claimStart:line.fromTime,claimEnd:line.toTime,timesFrom:'attendance'})});}
  const review={employmentId:prepared.p.employmentId,leaveTypeId:prepared.p.leaveTypeId??null,unit:prepared.p.unit,totalDays:prepared.totalDays,totalHours:prepared.totalHours,reason:prepared.p.reason?.trim()||null,submittedOn:prepared.p.today,firstScheduleConsent:prepared.p.firstScheduleConsent===true,lines:prepared.storedLines.map(({tenantId,subjectEmploymentId,...line})=>{void tenantId;void subjectEmploymentId;return line;})};
  const reviewedDigest=createHash('sha256').update(JSON.stringify(['replacement-request-review:v1',{tenantId:ctx.tenantId,userId:ctx.userId,personId:ctx.personId},prepared.p,prepared.resolved,review,versions,dateEvidence])).digest('hex');return {prepared,review,reviewedDigest};
 }
@@ -940,8 +810,9 @@ async function assertFirstScheduleSubmissionAllowedTx(
 ): Promise<void> {
   // AI v2 W2: a pending agreement and a given one are exclusive; anything else is a malformed input.
   if (p.consentPending && p.consent) throw new ReplacementRequestInvalidError('The agreement is either given or still to be asked for.');
-  const eligible = await isFirstScheduleTx(tx, p);
-  if (!eligible) return; // above the ceiling: overtime comp is contractual, no statutory floor to protect
+  const standing = await firstScheduleStandingTx(tx, p);
+  if (standing === 'above_ceiling') return; // overtime comp is contractual, no statutory floor to protect
+  if (standing === 'unknown') throw new ReplacementRequestNotEligibleError(await creditHeldReasonTx(tx, p.employmentId));
   if (!p.allowFirstScheduleEligible) {
     throw new ReplacementRequestNotEligibleError(
       'Statutory overtime pay applies to you (within the First Schedule), so replacement leave is not permitted under your company’s current policy.',
@@ -1064,9 +935,25 @@ export async function decideReplacementLeaveRequestTx(
     let expiresOn: string | undefined;
     // 29246f3d stage 2 (owner decision D2): a date whose credit had already expired on approval refuses the whole
     // request, and the sentence names every expired date; the request is approved as a unit or not at all.
+    //
+    // 29246f3d Point 2 — ATTENDANCE IS READ AGAIN NOW, for every line of a request whose times came from it: what is
+    // banked is what attendance shows at this moment, so a correction approved since the request was sent counts and one
+    // approved after this does not. A request sent before the change has no marker, `live` is null, and its typed times
+    // are used exactly as before.
+    const resolved = await resolvePolicyForTx(tx, req.employmentId);
+    if (!resolved) throw new ReplacementRequestInvalidError('No employment on record for this request.');
+    const rules = resolved.rules;
+    const live = (await timesFromAttendanceTx(tx, ctx, p.requestId))
+      ? await attendanceLinesForApprovalTx(tx, ctx, { employmentId: req.employmentId, unit: req.unit, lines, rules })
+      : null;
     await grantEachOrRefuseExpired(lines, async (line) => {
-      const days = Number(line.days ?? 0);
-      const minutes = line.hours != null ? Math.round(Number(line.hours) * 60) : Math.round(days * STD_DAY_MINUTES);
+      const read = live?.get(line.id);
+      const typed = live || line.sourceType === 'extended_hours' ? null
+        : await typedLineCreditTx(tx, ctx, { employmentId: req.employmentId, unit: req.unit, workedDate: line.workedDate, fromTime: line.fromTime, toTime: line.toTime, rules });
+      const days = read?.days ?? Number(line.days ?? 0);
+      const minutes = read?.minutes ?? typed?.countedMinutes ?? (line.hours != null ? Math.round(Number(line.hours) * 60) : Math.round(days * STD_DAY_MINUTES));
+      const claimStart = read?.claimStart ?? line.fromTime ?? undefined;
+      const claimEnd = read?.claimEnd ?? line.toTime ?? undefined;
       // ── r336 cbfa8b0b · THE LINE'S SECTION CHOOSES ITS EXECUTOR ────────────────────────────────────────
       // Section B is not a variant of the self-declared path: it requires the OPPOSITE day fact (an
       // ordinary working day, which `accrueSelfDeclaredToilTx` refuses outright and must keep refusing),
@@ -1084,8 +971,7 @@ export async function decideReplacementLeaveRequestTx(
       // approval back — a request is approved as a unit, and a half-granted one would leave the employee
       // unable to tell what they had been given.
       const extendedLine = line.sourceType === 'extended_hours';
-      const review=await leaveCreditClaimReviewTx(tx,ctx,{employmentId:req.employmentId,workedDate:line.workedDate,
-        claimStart:line.fromTime??undefined,claimEnd:line.toTime??undefined});
+      const review=read?.review??await leaveCreditClaimReviewTx(tx,ctx,{employmentId:req.employmentId,workedDate:line.workedDate,claimStart,claimEnd});
       // Mixed classes retain their own dated credit rules regardless of the form's
       // source-date section label. The bank re-reads the whole source and window.
       const datedLine=review.basis==='formula'&&review.datedClassScope!==undefined;
@@ -1093,8 +979,8 @@ export async function decideReplacementLeaveRequestTx(
         ? await accrueExtendedWorkdayToilTx(tx, ctx, {
             employmentId: req.employmentId,
             workedDate: line.workedDate,
-            claimStart: line.fromTime ?? '',
-            claimEnd: line.toTime ?? '',
+            claimStart: claimStart ?? '',
+            claimEnd: claimEnd ?? '',
             approvedOn: decidedAt,
             requestedOn: req.submittedOn,
             firstScheduleConsent: req.firstScheduleConsent === true,
@@ -1107,8 +993,9 @@ export async function decideReplacementLeaveRequestTx(
         (await accrueSelfDeclaredToilTx(tx, ctx, {
           employmentId: req.employmentId,
           workedDate: line.workedDate,
-          declaredDays: days,
-          declaredMinutes: minutes,
+          // cc6006e7 stage 2: a window is read through the table of the day. A request in hours, and the stored days of a request
+          // sent before its times came from attendance, are taken as they were made.
+          credit: typed || (read && req.unit === 'day') ? { countedMinutes: minutes } : { declaredDays: days, declaredMinutes: minutes },
           // THE ANCHOR. Not the submission date, not the date worked — the moment of this decision.
           approvedOn: decidedAt,
           // The employee's own request date, so the register can show both without guessing either.
@@ -1122,8 +1009,11 @@ export async function decideReplacementLeaveRequestTx(
           // submission. The approval re-reads the attendance row, so a clock-out corrected in between
           // moves the eligible minutes and therefore the credit; writing the re-derived figures back is
           // what stops the line telling an approver one number while the ledger holds another. A
-          // Section A line has nothing to re-derive and is untouched, byte-identical to before.
-          banked
+          // Section A line of a request sent before 29246f3d Point 2 has nothing to re-derive and is untouched; every
+          // line whose times came from attendance is written back with the window and the credit just banked.
+          read
+            ? { accrualId: res.accrualId, ...storedAttendanceLine({ ...read, days: res.daysCredited, minutes: banked?.eligibleMinutes ?? minutes }) }
+            : banked
             ? {
                 accrualId: banked.accrualId,
                 days: banked.daysCredited.toFixed(2),
@@ -1132,6 +1022,8 @@ export async function decideReplacementLeaveRequestTx(
                 shiftEnd: banked.shiftEnd,
                 actualClockOut: banked.actualClockOut,
               }
+            : typed
+            ? { accrualId: res.accrualId, days: res.daysCredited.toFixed(2), hours: round2(minutes / 60).toFixed(2), eligibleMinutes: minutes }
             : { accrualId: res.accrualId },
         )
         .where(eq(replacementLeaveRequestDate.id, line.id));
@@ -1372,6 +1264,7 @@ function pendingReplacementHeads(tx: Tx, opts: { companyIds?: string[];requestId
         personId: sql<string>`approval_subject.person_id`,
         employee: sql<string>`approval_subject.employee`,
         employeeCode: sql<string|null>`approval_subject.employee_code`, // Employee ID left-of-name (feedback 38668d9b)
+        companyId: sql<string>`approval_subject.company_id`,
         unit: replacementLeaveRequest.unit,
         totalDays: replacementLeaveRequest.totalDays,
         totalHours: replacementLeaveRequest.totalHours,
@@ -1451,6 +1344,8 @@ export async function listPendingReplacementLeaveRequests(
   ctx: SessionContext,
   opts: { companyIds?: string[];requestId?:string } = {},
 ): Promise<PendingReplacementRequestRow[]> {
+  /** The lines whose attendance may have changed since the request was sent, or cannot be read by this reader directly. */
+  const movedLines = new Set<ReplacementClaimLineView>();
   const pending=await withTenant(ctx, async (tx) => {
     const heads = await pendingReplacementHeads(tx, opts);
     if (heads.length === 0) return [];
@@ -1460,13 +1355,55 @@ export async function listPendingReplacementLeaveRequests(
       .where(inArray(replacementLeaveRequestDate.requestId, heads.map((h) => h.id)))
       .orderBy(replacementLeaveRequestDate.workedDate).limit(5001);
     if(lines.length>5000)throw new ReplacementRequestInvalidError('Narrow the pending Replacement Credit review.');
+    // 29246f3d Point 2 — the lines whose stored window may not be what attendance shows to this reader now, in one
+    // statement. The loop below reads each of them again, so one too many costs a read and one too few shows the approver
+    // a credit the approval will not grant. A line typed before the change can be selected too; the loop asks each
+    // request which rule it was sent under, and a typed one keeps its times.
+    //
+    // The condition states what proves a window UNCHANGED, and anything else is selected, a cleared clock included. The
+    // clock-out is the end. The start is the clock-in; on a working day it can be the shift end instead, and then the
+    // clock-in must still be within the twelve hours up to that end, with the clock-out after the end or past midnight.
+    // A later clock-in, or one from the next morning, starts the window itself (`attendanceClaimWindow`). A night shift
+    // ends earlier in the day than it starts, so a clock-in at its start is outside those hours and is read again too.
+    const clock = (column: AnyPgColumn) => sql`date_trunc('minute', ${column}::interval)`;
+    const from = clock(replacementLeaveRequestDate.fromTime), to = clock(replacementLeaveRequestDate.toTime);
+    const shiftEnd = clock(replacementLeaveRequestDate.shiftEnd), clockIn = clock(attendance.checkInAt);
+    const moved = await tx
+      .select({ id: replacementLeaveRequestDate.id })
+      .from(replacementLeaveRequestDate)
+      .leftJoin(attendance, and(eq(attendance.tenantId, replacementLeaveRequestDate.tenantId),
+        eq(attendance.employmentId, replacementLeaveRequestDate.subjectEmploymentId),
+        eq(attendance.attendanceDate, replacementLeaveRequestDate.workedDate)))
+      .where(and(
+        inArray(replacementLeaveRequestDate.requestId, heads.map((h) => h.id)),
+        isNotNull(replacementLeaveRequestDate.actualClockOut),
+        sql`(${to} = ${clock(attendance.checkOutAt)} and (${from} = ${clockIn}
+          or ${replacementLeaveRequestDate.sourceType} = 'extended_hours' and ${from} = ${shiftEnd}
+            and ${clockIn} between ${shiftEnd} - interval '12 hours' and ${shiftEnd}
+            and (${to} > ${shiftEnd} or ${to} < ${clockIn}))) is not true`,
+      ));
+    const movedIds = new Set(moved.map((l) => l.id));
+    // cc6006e7 stage 2 — and the lines whose stored days are not what the company's tables give the stored window now: the
+    // tables of every company in the list, read once, and the calculation in memory. A line whose credit was limited by the
+    // recorded overtime can be named here as well, which costs the loop one read and changes nothing.
+    const rulesOf = await replacementCreditRulesTx(tx, heads.map((h) => h.companyId));
+    const headOf = new Map(heads.map((h) => [h.id, h]));
+    const convertedAnew = (l: (typeof lines)[number]) => {
+      const head = headOf.get(l.requestId)!;
+      return head.unit === 'day' && l.fromTime !== null && l.toTime !== null && leaveCreditWindowCredit({
+        workedDate: l.workedDate, dayType: l.sourceType === 'extended_hours' ? 'workday' : (l.workedDayKind ?? 'rest_day'),
+        claimStart: l.fromTime, claimEnd: l.toTime, shiftEnd: l.shiftEnd, actualClockOut: l.actualClockOut, tiers: rulesOf.get(head.companyId)!,
+      }).days !== Number(l.days ?? 0);
+    };
     const byRequest = new Map<string, ReplacementClaimLineView[]>();
     for (const l of lines) {
       const arr = byRequest.get(l.requestId) ?? [];
-      arr.push(claimLineView(l));
+      const view = claimLineView(l);
+      if (movedIds.has(l.id) || convertedAnew(l)) movedLines.add(view);
+      arr.push(view);
       byRequest.set(l.requestId, arr);
     }
-    return heads.map((h) => ({
+    return heads.map(({ companyId: _companyId, ...h }) => ({
       ...h,
       totalDays: Number(h.totalDays),
       totalHours: Number(h.totalHours),
@@ -1479,18 +1416,76 @@ export async function listPendingReplacementLeaveRequests(
   const exactReviews=new Map<string,LeaveCreditClaimReview>(),legacyDays=new Set<string>();
   // Explicit concurrency bound = 1. No Promise.all or queued per-line pool transactions.
   // Cache only owner-proven results; the adapter's legacy early exit never evaluates a formula.
-  for(const request of pending)for(const line of request.dates){
+  for(const request of pending){
+    const shown=JSON.stringify(request.dates.map(line=>[line.days,line.hours]));
+    for(const line of request.dates){
     const dayKey=JSON.stringify([request.employmentId,line.workedDate]);
-    const key=JSON.stringify([request.employmentId,line.workedDate,line.fromTime,line.toTime]);
-    let review=exactReviews.get(key);
+    const key=JSON.stringify([request.id,line.workedDate,line.fromTime,line.toTime]);
+    const moved=movedLines.has(line);
+    let review=moved?undefined:exactReviews.get(key);
     if(!review){
-      review=legacyDays.has(dayKey)?{basis:'legacy'}:await withTenant(ctx,tx=>withDelegatedRequestEffectTx(tx,ctx,{id:request.id,kind:'replacement_leave',employmentId:request.employmentId},effectTx=>leaveCreditClaimReviewTx(effectTx,ctx,{employmentId:request.employmentId,workedDate:line.workedDate,claimStart:line.fromTime??undefined,claimEnd:line.toTime??undefined})));
+      review=!moved&&legacyDays.has(dayKey)?{basis:'legacy'}:await withTenant(ctx,tx=>withDelegatedRequestEffectTx(tx,ctx,{id:request.id,kind:'replacement_leave',employmentId:request.employmentId},effectTx=>pendingLineReviewTx(effectTx,ctx,request,line,moved)));
       exactReviews.set(key,review);if(review.basis==='legacy')legacyDays.add(dayKey);
     }
     const routeMismatch=review.basis==='formula'&&((line.sourceType==='extended_hours')!==(review.workedDayKind==='workday'));
     line.claimReview=review.basis==='formula'&&(routeMismatch||line.workedDayKind!==null&&review.workedDayKind!==line.workedDayKind)?{basis:'unavailable',reason:'stale'}:review;
+    }
+    if(JSON.stringify(request.dates.map(line=>[line.days,line.hours]))!==shown){
+      request.totalDays=round2(request.dates.reduce((sum,line)=>sum+(line.days??0),0));
+      request.totalHours=round2(request.dates.reduce((sum,line)=>sum+(line.hours??0),0));
+    }
   }
   return pending;
+}
+
+/**
+ * 29246f3d Point 2 · ONE PENDING LINE AS ITS APPROVAL WOULD READ IT NOW. The stored window is reviewed as before, and a
+ * line whose attendance is unchanged needs nothing more. When attendance has changed since the request was sent, or the
+ * recorded overtime proves fewer minutes than the clocks span, an attendance-timed line is read again and its figures
+ * replaced, so the approver is not shown one credit and grants another. The same when the tables give the reviewed minutes
+ * other days than the line stored (cc6006e7 stage 2). A request sent before the change keeps the review of its typed times,
+ * and its stored days unless `typedLineCreditTx` says otherwise.
+ */
+async function pendingLineReviewTx(
+  tx: Tx,
+  ctx: SessionContext,
+  request: Pick<PendingReplacementRequestRow, 'id' | 'employmentId' | 'unit'>,
+  line: ReplacementClaimLineView,
+  moved: boolean,
+): Promise<LeaveCreditClaimReview> {
+  const stored = await leaveCreditClaimReviewTx(tx, ctx, {
+    employmentId: request.employmentId, workedDate: line.workedDate, claimStart: line.fromTime ?? undefined, claimEnd: line.toTime ?? undefined,
+  });
+  const reviewed = stored.basis === 'formula' && stored.status === 'ready' ? stored : null;
+  if (!moved && !(stored.basis === 'formula' && stored.reason === 'exceedsBound')
+    && !(reviewed && request.unit === 'day' && reviewed.creditDays !== line.days)) return stored;
+  const resolved = await resolvePolicyForTx(tx, request.employmentId);
+  if (!resolved) return { basis: 'unavailable', reason: 'unavailable' };
+  try {
+    if (!(await timesFromAttendanceTx(tx, ctx, request.id))) {
+      const typed = await typedLineCreditTx(tx, ctx, { ...line, employmentId: request.employmentId, unit: request.unit, rules: resolved.rules });
+      if (!typed) return stored;
+      const days = reviewed?.creditDays ?? typed.days, minutes = reviewed?.eligibleMinutes ?? typed.countedMinutes;
+      Object.assign(line, { days, hours: round2(minutes / 60), eligibleMinutes: minutes });
+      return days > 0 ? stored : { basis: 'unavailable', reason: 'stale' };
+    }
+    const read = await attendanceLineTx(tx, ctx, {
+      employmentId: request.employmentId, workedDate: line.workedDate, unit: request.unit, extended: line.sourceType === 'extended_hours',
+      day: await extendedHoursDayForEmploymentTx(tx, request.employmentId, line.workedDate, ctx),
+      tiers: resolved.rules,
+    });
+    Object.assign(line, {
+      days: read.days, hours: round2(read.minutes / 60), fromTime: read.claimStart, toTime: read.claimEnd,
+      shiftEnd: read.shiftEnd, actualClockOut: read.actualClockOut, eligibleMinutes: read.minutes,
+    });
+    return read.review;
+  } catch (e) {
+    // The approval would refuse the same date for the same reason. The queue says so and leaves Reject available. With the module
+    // switched off since, `stored` already says that nothing can be reviewed, and the line keeps its figures.
+    if (e instanceof ModuleNotEnabledError) return stored;
+    if (e instanceof ReplacementRequestInvalidError || e instanceof ToilNotEligibleError) return { basis: 'unavailable', reason: 'stale' };
+    throw e;
+  }
 }
 
 export type ReplacementRequestRow = {

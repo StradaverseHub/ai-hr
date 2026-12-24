@@ -1,6 +1,7 @@
 'use server';
 
 import { publicErrorMessage } from '@/lib/public-error';
+import { getTranslations } from 'next-intl/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/authz';
@@ -8,7 +9,7 @@ import { employmentSubject } from '@/core/read';
 // THROUGH THE PACK FACADE (ADR-0080 D9/D11) — a screen reaches payroll vocabulary through
 // `packs/payroll/service`, never `core/tp3` directly. test/payroll-pack-drift.test.ts fails a new
 // direct import and its allowlist only ever shrinks.
-import { deleteTp3, saveTp3 } from '@/packs/payroll/service';
+import { deleteTp3, saveTp3, Tp3Error } from '@/packs/payroll/service';
 import { readTp3FormInput } from '@/lib/tp3-form-input';
 
 /**
@@ -48,6 +49,8 @@ export async function saveTp3Action(formData: FormData) {
     ({ seed: outcome } = await saveTp3(s, {
       personId: subject.personId,
       assessmentYear: input.assessmentYear,
+      form: input.form,
+      replacesOtherForm: input.replacesOtherForm,
       deductionMonth: input.deductionMonth,
       previousEmployers: input.previousEmployers,
       sectionC: input.sectionC,
@@ -56,7 +59,11 @@ export async function saveTp3Action(formData: FormData) {
       remarks: input.remarks,
     }));
   } catch (e) {
-    back(employmentId, input.assessmentYear, `error=${encodeURIComponent(publicErrorMessage(e))}`);
+    // 07fa93d7 — the two refusals about another year's form, in the reader's language.
+    const message = e instanceof Tp3Error && (e.reason === 'otherForm' || e.reason === 'replacesOtherForm')
+      ? (await getTranslations('taxRelief.tp3'))(`${e.reason}Refusal`, e.detail)
+      : publicErrorMessage(e);
+    back(employmentId, input.assessmentYear, `error=${encodeURIComponent(message)}`);
   }
   revalidatePath('/payroll/transactions/tp3');
   // `redirect` throws, so this is the only line that runs on the success path.

@@ -1,24 +1,28 @@
 /** Existing TOIL credit arithmetic, with an explicit per-date/class partition. This
  * owns credit quantities only; the banking owner still proves source, consent,
- * statutory eligibility, duplicate settlement, permissions and closed Payroll. */
-import {extendedHoursCreditDays,type ExtendedHoursTiers} from './extended-hours';
+ * statutory eligibility, duplicate settlement, permissions and closed Payroll.
+ *
+ * cc6006e7 stage 2 (plan point 8): every part is read from the conversion table of its OWN date and day type. A roster or
+ * automatic credit on a rest day or a holiday used to be the minutes over eight hours, multiplied by the premium when the company
+ * chose that basis; that calculation is gone. Such a part now carries the rule name tableRestDay or tableHoliday, and
+ * measuredRestDay and measuredHoliday keep meaning the old calculation on the credits that were granted under it. */
+import {creditShortfall,replacementCreditFor,type ConversionDayType,type ReplacementCreditRules} from './replacement-credit-conversion';
 export const TOIL_STANDARD_DAY_MINUTES=480;
-export const TOIL_PREMIUM_MULTIPLIER={workday:1.5,rest_day:2,holiday:3} as const;
-export function toilMeasuredCreditDays(minutes:number,dayType:keyof typeof TOIL_PREMIUM_MULTIPLIER|null,basis:string):number{
- const multiplier=dayType!==null&&basis==='premium_equivalent'?TOIL_PREMIUM_MULTIPLIER[dayType]:1;
- return Math.round((minutes/TOIL_STANDARD_DAY_MINUTES)*multiplier*100)/100;
-}
 export type DatedToilCreditInput={sequence:number;date:string;dayClass:'normal'|'off'|'rest'|'publicHoliday'|'replacementHoliday';
  minutes:number;afterShiftMinutes:number|null;claimMinutes?:number};
+/** `versionId` and `fromMinutes`: the version of the tables and the step the days were read from, null on a date that earned
+ * nothing and absent on a credit granted before the tables. */
 export type DatedToilCredit={sequence:number;date:string;dayClass:DatedToilCreditInput['dayClass'];
- rule:'extendedHours'|'measuredRestDay'|'measuredHoliday'|'claimWindow';sourceMinutes:number;qualifyingMinutes:number;countedMinutes:number;days:number};
-/** Each dated class uses its existing rule. Thresholds, break/grace and caps run
+ rule:'extendedHours'|'measuredRestDay'|'measuredHoliday'|'tableRestDay'|'tableHoliday'|'claimWindow';sourceMinutes:number;qualifyingMinutes:number;countedMinutes:number;days:number;
+ versionId?:string|null;fromMinutes?:number|null};
+/** Which table a day class reads. A replacement holiday uses the Public Holiday table. */
+export const DAY_CLASS_TABLE:Record<DatedToilCreditInput['dayClass'],ConversionDayType>={normal:'workday',off:'off_day',rest:'rest_day',publicHoliday:'holiday',replacementHoliday:'holiday'};
+/** Each date reads its own day type's table, on the version of that date. Break/grace and the cap run
  * on that date alone. No aggregate threshold or invented mixed day classification. */
-export function calculateDatedToilCredit(rows:readonly DatedToilCreditInput[],policy:ExtendedHoursTiers&{
- extendedHoursEnabled:boolean;accrualBasis:string},path:'roster'|'claim'):{parts:DatedToilCredit[];days:number;countedMinutes:number}{
+export function calculateDatedToilCredit(rows:readonly DatedToilCreditInput[],policy:ReplacementCreditRules&{
+ extendedHoursEnabled:boolean},path:'roster'|'claim'):{parts:DatedToilCredit[];days:number;countedMinutes:number}{
  if(!rows.length||rows.length>3||!['roster','claim'].includes(path))throw Error('Complete dated TOIL allocation required.');
- if(!['hours_worked','premium_equivalent'].includes(policy.accrualBasis)||[policy.extendedHalfDayMinutes,policy.extendedFullDayMinutes,policy.extendedBreakMinutes,policy.extendedGraceMinutes].some(n=>!Number.isSafeInteger(n)||n<0)
-  ||policy.extendedHalfDayMinutes<1||policy.extendedFullDayMinutes<policy.extendedHalfDayMinutes
+ if([policy.extendedBreakMinutes,policy.extendedGraceMinutes].some(n=>!Number.isSafeInteger(n)||n<0)
   ||rows.reduce((n,r)=>n+r.minutes,0)>4320)throw Error('Invalid dated TOIL policy or total.');
  const dates=new Set<string>();let previous='',previousSequence=-1;const parts:DatedToilCredit[]=[];
  for(const row of rows){
@@ -33,21 +37,26 @@ export function calculateDatedToilCredit(rows:readonly DatedToilCreditInput[],po
    ||row.afterShiftMinutes<0||row.afterShiftMinutes>row.minutes))throw Error('Recorded ordinary-day post-shift qualification required.');
   if(row.claimMinutes!==undefined&&(!Number.isSafeInteger(row.claimMinutes)||row.claimMinutes<0||row.claimMinutes>row.minutes))throw Error('Invalid dated claim subset.');
   const qualifyingMinutes=ordinary?row.afterShiftMinutes!:path==='claim'?(row.claimMinutes??row.minutes):row.minutes;
-  if(path==='claim'||ordinary){
-   const credit=extendedHoursCreditDays(qualifyingMinutes,policy);
-   parts.push({sequence:row.sequence,date:row.date,dayClass:row.dayClass,rule:path==='claim'?'claimWindow':'extendedHours',
-    sourceMinutes:row.minutes,qualifyingMinutes,countedMinutes:credit.countedMinutes,days:credit.days});
-  }else{
-   // The roster election still excludes Off days. The employee/HR claim path
-   // above retains its existing all-class threshold rule.
-   if(row.dayClass==='off')throw Error('Off-day roster TOIL is unavailable under the existing credit rule.');
-   const holiday=row.dayClass==='publicHoliday'||row.dayClass==='replacementHoliday';
-   parts.push({sequence:row.sequence,date:row.date,dayClass:row.dayClass,rule:holiday?'measuredHoliday':'measuredRestDay',
-    sourceMinutes:row.minutes,qualifyingMinutes,countedMinutes:qualifyingMinutes,days:toilMeasuredCreditDays(qualifyingMinutes,holiday?'holiday':'rest_day',policy.accrualBasis)});
-  }
+  // The roster election still excludes Off days. The employee/HR claim path retains every class.
+  if(path==='roster'&&row.dayClass==='off')throw Error('Off-day roster TOIL is unavailable under the existing credit rule.');
+  const credit=replacementCreditFor({minutes:qualifyingMinutes,workedDate:row.date,dayType:DAY_CLASS_TABLE[row.dayClass]},policy);
+  parts.push({sequence:row.sequence,date:row.date,dayClass:row.dayClass,
+   rule:path==='claim'?'claimWindow':ordinary?'extendedHours':row.dayClass==='rest'?'tableRestDay':'tableHoliday',
+   sourceMinutes:row.minutes,qualifyingMinutes,countedMinutes:credit.countedMinutes,days:credit.days,versionId:credit.versionId,fromMinutes:credit.fromMinutes});
  }
  return {parts,days:Math.round(parts.reduce((n,p)=>n+p.days,0)*100)/100,countedMinutes:parts.reduce((n,p)=>n+p.countedMinutes,0)};
 }
+
+/** For a refusal: what each date counted and where its own table starts to earn. */
+export const datedCreditShortfall=(parts:readonly Pick<DatedToilCredit,'date'|'dayClass'|'countedMinutes'>[],rules:ReplacementCreditRules)=>
+ parts.map(part=>creditShortfall(rules,{workedDate:part.date,dayType:DAY_CLASS_TABLE[part.dayClass],countedMinutes:part.countedMinutes}));
+
+/** The rest days and holidays of a roster or automatic credit that earn nothing while another date of the same work does. One
+ * credit settles the whole attendance record, so those hours would be neither credited nor paid. The old proportional calculation
+ * gave every one of them something, so this arises only with the tables: the owner refuses the credit and all of it stays payable.
+ * A normal working day's minutes below its table, and every request or Add, are settled as they were before the tables. */
+export const unsettledRosterDates=<P extends Pick<DatedToilCredit,'rule'|'sourceMinutes'|'days'>>(parts:readonly P[]):P[]=>
+ parts.filter(part=>['tableRestDay','tableHoliday'].includes(part.rule)&&part.sourceMinutes>0&&part.days<=0);
 
 /** Frozen banking/expiry basis, never a caller-supplied grant or current duration capability. */
 export type DatedToilCreditEvidence={v:1;sourceDate:string;calculationId:string;sourceRevision:number;durationDigest:string;
@@ -70,7 +79,8 @@ export function remainingDatedToilCredit(evidence:DatedToilCreditEvidence,remain
    ||part.countedMinutes>part.qualifyingMinutes||part.qualifyingMinutes>part.sourceMinutes
    ||!['normal','off','rest','publicHoliday','replacementHoliday'].includes(part.dayClass)
    ||(evidence.path==='claim'?part.rule!=='claimWindow':!((part.rule==='extendedHours'&&part.dayClass==='normal')
-    ||(part.rule==='measuredRestDay'&&part.dayClass==='rest')||(part.rule==='measuredHoliday'&&['publicHoliday','replacementHoliday'].includes(part.dayClass)))))throw Error('Dated credit partition changed.');
+    ||(['measuredRestDay','tableRestDay'].includes(part.rule)&&part.dayClass==='rest')
+    ||(['measuredHoliday','tableHoliday'].includes(part.rule)&&['publicHoliday','replacementHoliday'].includes(part.dayClass)))))throw Error('Dated credit partition changed.');
   previous=part.date;sequence=part.sequence;days+=cents(part.days);sourceMinutes+=part.sourceMinutes;countedMinutes+=part.countedMinutes;
  }
  if(days!==cents(evidence.days)||sourceMinutes!==evidence.sourceMinutes||countedMinutes!==evidence.countedMinutes||sourceMinutes>4320)throw Error('Dated credit totals changed.');

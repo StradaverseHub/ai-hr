@@ -39,6 +39,7 @@ import {isTransientBulkJobError,type BulkJobDiscardUnit,type BulkJobHandler,type
 import {nextGroupSize,rememberGroupPass,splitChunkTime,type GroupPass} from './bulk-job-group-size';
 import {publicErrorMessage} from '../lib/public-error';
 import {overtimeHeldOf} from '../lib/overtime-held';
+import {overtimeLimitRefusalOf} from '../lib/overtime-monthly-limit';
 import {PayrollTaxBasisError} from '../lib/payroll-tax-basis';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {lockNativePayrollBatchPeriodTx} from './payroll-period-lock';
@@ -149,8 +150,9 @@ export async function payrollProcessingStatus(ctx:SessionContext,batchId:string)
  });
 }
 
-/** cd72cebb — the overtime days a refusal is about, kept on the plan for the run's result screen. */
-const heldPlan=(error:unknown)=>{const overtimeHeld=overtimeHeldOf(error);return overtimeHeld?{overtimeHeld}:{};};
+/** cd72cebb — the overtime days a refusal is about (e51a0471: or the monthly overtime limit's pay item), kept on the plan for the
+ * run's result screen. */
+const heldPlan=(error:unknown)=>{const overtimeHeld=overtimeHeldOf(error),overtimeLimit=overtimeLimitRefusalOf(error);return {...(overtimeHeld?{overtimeHeld}:{}),...(overtimeLimit?{overtimeLimit}:{})};};
 
 async function batchOf(tx:Tx,batchId:string){
  const [batch]=await tx.select({id:payrollBatch.id,status:payrollBatch.status,companyId:payrollBatch.companyId,processingJobId:payrollBatch.processingJobId,processingStartedAt:payrollBatch.processingStartedAt})

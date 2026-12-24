@@ -52,8 +52,8 @@ const noop = () => {};
 
 function leaveType(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   return {
-    id: 'lt-hospital', name: 'Hospitalisation Leave', code: 'HOSPITAL_FIC', description: null, paid: true, archived: false,
-    inUse: false, cascadeApprovalRules: [], cascadeBalanceSourceOf: [], eligibility: null, durations: null,
+    id: 'lt-hospital', name: 'Hospitalisation Leave', code: 'HOSPITAL_FIC', description: null, paid: true,
+    eligibility: null, durations: null,
     requiresDocument: false, mandatoryAfterDays: null, allowedMimeTypes: null, maxDocBytes: 10 * 1024 * 1024,
     employeeRemarkRequired: false, hrRemarkRequired: false, backdatingLimitDays: null, maxDaysPerLeaveYear: null,
     maxDaysPeriod: null, maxConsecutiveDays: null, maxConsecutiveUnit: null, minAdvanceDays: null, minAdvanceDayType: null,
@@ -87,8 +87,6 @@ function mountLeave(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveType
       balanceSourceOptions={[]}
       openTab="identity"
       updateTypeAction={noop}
-      archiveTypeAction={noop}
-      deleteTypeAction={noop}
       setTypeRulesAction={noop}
       saveTabAction={saveTab}
     />

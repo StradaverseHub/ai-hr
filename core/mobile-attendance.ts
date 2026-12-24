@@ -54,6 +54,7 @@ import { attendanceApplicationType, AttendanceWorkflowError } from '../lib/atten
 import { AttendanceLevelError } from '../lib/attendance-workflow-v3';
 import { AttendanceWorkflowSubmissionError } from '../lib/attendance-workflow-submission';
 import { claimCrossesMidnight } from '../lib/extended-hours';
+import { twoStepMinutes, type ConversionStep, type ConversionVersion } from '../lib/replacement-credit-conversion';
 import { plannedOvertimeMinutes } from '../lib/overtime-duration';
 import { isDatabaseError } from '../lib/db-error';
 import { HR_LOCAL_TZ, todayInKualaLumpur } from '../lib/hr-date';
@@ -380,20 +381,39 @@ export async function requestOwnOvertimePlanV2(ctx: SessionContext, employmentId
 
 // ── Replacement leave (Leave Credit) ───────────────────────────────────────────────────────────────────────
 
+/**
+ * cc6006e7 stage 2 · the company's rule as the phone shows it. An installed app knows one half-day and one full-day figure, so `tiers` is
+ * sent only while that is the whole truth: every version that can apply to a worked date up to today says the same two steps for
+ * every kind of day. Otherwise it is null and an installed app shows no rule. Its credit is the server's review either way.
+ */
+function creditRuleV2(versions: readonly ConversionVersion[], today: string): Pick<ReplacementLeaveOfferV2, 'tiers' | 'tables'> {
+  const usable = versions.filter((v) => v.startsOn === null || v.startsOn <= today);
+  const [first, ...others] = usable.map((v) => twoStepMinutes(v.tables));
+  const steps = (list: readonly ConversionStep[]) => list.map((s) => ({ fromMinutes: s.from, days: s.days }));
+  return {
+    tiers: first && others.every((o) => o?.halfDayMinutes === first.halfDayMinutes && o.fullDayMinutes === first.fullDayMinutes) ? first : null,
+    tables: usable
+      .map((v) => ({ startsOn: v.startsOn, rest_day: steps(v.tables.rest_day), off_day: steps(v.tables.off_day), holiday: steps(v.tables.holiday), workday: steps(v.tables.workday) }))
+      .sort((a, b) => (b.startsOn ?? '').localeCompare(a.startsOn ?? '')),
+  };
+}
+
 /** My Leave's own three reads: may this employee ask, which type a credit lands on, and the company's ladder. */
 export async function replacementLeaveOfferV2(ctx: SessionContext, employmentId: string | null, locale: string): Promise<ReplacementLeaveOfferV2> {
   const today = todayInKualaLumpur();
   const base = { employmentId, timeZone: HR_LOCAL_TZ, today, requiresFirstScheduleConsent: false, leaveType: null, tiers: null, ordinaryDayAllowed: false };
   if (!employmentId) return { ...base, allowed: false, reason: 'no_employment' };
   const availability = await leave.replacementRequestAvailability(ctx, employmentId, today);
-  if (!availability.allowed) return { ...base, allowed: false, reason: availability.reason ?? 'not_eligible' };
+  // cc6006e7 — installed apps read this list strictly and would reject a word they do not know, so a credit held for HR
+  // to check is sent as `not_eligible`, which the app already says without giving a reason.
+  if (!availability.allowed) return { ...base, allowed: false, reason: !availability.reason || availability.reason === 'hr_check_needed' ? 'not_eligible' : availability.reason };
   const [types, offer] = await Promise.all([listLeaveTypes(ctx, { locale, includeArchived: false }), leave.leaveCreditOfferForEmployment(ctx, employmentId)]);
   const type = pickReplacementLeaveType(types);
   if (!type) return { ...base, allowed: false, reason: 'no_leave_type' };
   return {
     ...base, allowed: true, reason: null, requiresFirstScheduleConsent: availability.requiresFirstScheduleConsent === true,
     leaveType: { id: type.id, name: type.name },
-    tiers: offer ? { halfDayMinutes: offer.tiers.extendedHalfDayMinutes, fullDayMinutes: offer.tiers.extendedFullDayMinutes } : null,
+    ...creditRuleV2(offer?.tiers.versions ?? [], today),
     ordinaryDayAllowed: offer?.ordinaryDayAllowed ?? false,
   };
 }
@@ -413,7 +433,11 @@ export async function replacementLeaveDayV2(ctx: SessionContext, employmentId: s
   let day: Awaited<ReturnType<typeof leave.extendedHoursDayForEmployment>>;
   try { day = await leave.extendedHoursDayForEmployment(ctx, employmentId, q.date); }
   catch (e) { if (leave.leaveCreditDayFactsUnavailable(e)) return { outcome: 'refused', code: 'unavailable' }; throw e; }
-  const review = q.start && q.end ? reviewOf(await leave.leaveCreditClaimReview(ctx, { employmentId, workedDate: q.date, claimStart: q.start, claimEnd: q.end }), q.start, q.end) : null;
+  // 29246f3d Point 2: the phone still sends two times, and a request no longer uses them. The credit reviewed here is the
+  // one a request would store, from the date's attendance, so the phone never shows a figure the submission will not give.
+  const window = day.claim.state === 'ready' ? { start: day.claim.claimStart, end: day.claim.claimEnd } : { start: q.start, end: q.end };
+  const review = q.start && q.end && window.start && window.end
+    ? reviewOf(await leave.leaveCreditClaimReview(ctx, { employmentId, workedDate: q.date, timesFrom: 'attendance' }), window.start, window.end) : null;
   return {
     outcome: 'found', timeZone: HR_LOCAL_TZ,
     day: {

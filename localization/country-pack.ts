@@ -70,8 +70,8 @@ import type {
   SocsoBand,
   StatutoryBody,
   StatutoryRuleset,
-  Tp1CatalogueItem,
-  Tp3MoneyLine,
+  Tp1Catalogue,
+  Tp3Catalogue,
 } from './my/statutory-tables';
 import type {
   ActiveResolution,
@@ -124,6 +124,8 @@ export type {
   StatutoryFormLink,
   StatutoryRuleset,
   StatutoryTaxYear,
+  Tp1Catalogue,
+  Tp3Catalogue,
 };
 
 /** 07fa93d7 — the built-in figures a tax agency re-issues every year, for ONE tax year (`payroll.taxYearFigures`). */
@@ -138,6 +140,27 @@ export type TaxYearFigures = {
   /** Sourced per-category caps for the TP1 optional-relief declaration: only the categories with a VERIFIED statutory
    *  number carry one; the rest are uncapped by design (ADR-0008 "no unsourced statutory number"). */
   taxReliefCategoryCaps: Readonly<Partial<Record<Tp1CategoryKey, number>>>;
+  /**
+   * The FULL TP1 deduction/rebate catalogue the declaration form is built from (item 7ad37961, ADR-0081): the agency's
+   * own numbered items, their lettered sub-lines, and the annual limit the agency's form prints against each. MY
+   * supplies LHDN TP1 (1/2026) and (1/2027). `taxReliefCategoryCaps` above stays beside it for the rows written before
+   * this catalogue existed. ADR-0008 holds on both: an item whose `limit` is null is captured and printed, never
+   * blocked.
+   */
+  taxReliefCatalogue: Tp1Catalogue;
+  /**
+   * The PREVIOUS-EMPLOYMENT form (item df35d60d; MY: LHDN TP3): the accumulated money lines of its Section C and the
+   * relief schedule of its Section D.
+   *
+   * ⚠️ `sectionD` IS THE SAME ARRAY AS `taxReliefCatalogue.items` ABOVE, BY REFERENCE. The two forms ask for one
+   * taxonomy from two employers; a jurisdiction whose previous-employment form carries a different schedule may supply a
+   * different array, but never a COPY of this one: a cap that moves in one and not the other is a wrong tax figure with
+   * nothing to report it.
+   *
+   * OPTIONAL: a jurisdiction with no previous-employment form declares nothing, and the screen, the catalog entry and the
+   * renderer are simply absent for it.
+   */
+  tp3Catalogue?: Tp3Catalogue;
 };
 
 /**
@@ -708,57 +731,14 @@ export interface CountryPack {
      * names the MY tables).
      */
     epfThirdSchedule: { partA: ContribBand[]; partE: ContribBand[] };
-    /**
-     * D6 (the corrected R55 shape): the built-in PCB exemption / optional-deduction (LP) code VOCABULARY
-     * with the oldest set's caps. The kernel's fallback for a resolved ruleset that predates the tables
-     * (`rules.pcbExemptions` absent) is the pay month's own `taxYearFigures(...).pcbExemptionTables`.
-     */
-    pcbExemptionTables: { pcb: PcbExemptionTable; lp: PcbExemptionTable };
     /** The remuneration-type vocabulary for pay-code PCB classification (D6). */
     pcbRemunerationTypes: readonly PcbRemunerationType[];
-    /** Exemption-code list valid for a remuneration type (defaults to the built-in tables). */
+    /** Exemption-code list valid for a remuneration type. Without `tables`: every built-in year's codes, for classifying
+     *  a pay item. The limit a pay month applies comes from its own `taxYearFigures(...).pcbExemptionTables`. */
     pcbExemptionCodesFor: (
       type: PcbRemunerationType,
       tables?: { pcb: PcbExemptionTable; lp: PcbExemptionTable },
     ) => PcbExemptionTable;
-    /**
-     * The FULL TP1 deduction/rebate catalogue the declaration form is built from (item 7ad37961,
-     * ADR-0081): the agency's own numbered items, their lettered sub-lines, and the annual limit the
-     * agency's form prints against each. MY supplies LHDN TP1 (1/2026).
-     *
-     * THIS IS THE GENERALISATION OF `taxYearFigures().taxReliefCategoryCaps`, NOT ITS REPLACEMENT. The old slot
-     * still exists and still carries the two legacy eight-key caps, because rows written before this
-     * catalogue existed are still read through the legacy key list (db/schema TP1_CATEGORY_KEYS) and
-     * must keep validating exactly as they did. New declarations validate against `taxReliefCatalogue`.
-     * ADR-0008 holds on both: an item whose `limit` is null is captured and printed, never blocked.
-     */
-    taxReliefCatalogue: {
-      readonly formCode: string;
-      readonly items: readonly Tp1CatalogueItem[];
-      readonly rebates: readonly Tp1CatalogueItem[];
-    };
-    /**
-     * item df35d60d — the PREVIOUS-EMPLOYMENT form (MY: LHDN TP3 (1/2026)): the accumulated money
-     * lines the agency's own Section C asks for, and the relief schedule its Section D asks for.
-     *
-     * ⚠️ `sectionD` IS THE SAME ARRAY AS `taxReliefCatalogue.items` ABOVE, BY REFERENCE, and the
-     * contract is written as two slots onto one object rather than as two lists precisely so a pack
-     * CAN satisfy it that way. The two forms ask for one taxonomy from two employers; a jurisdiction
-     * whose previous-employment form carries a different schedule may supply a different array, but it
-     * may never supply a COPY of this one — a second transcription of a statutory limit table is the
-     * competing source of truth CLAUDE.md §1 forbids, and a cap that moves in one and not the other is
-     * a wrong tax figure with nothing to report it.
-     *
-     * OPTIONAL ON THE CONTRACT: a jurisdiction with no previous-employment form declares nothing and
-     * the screen, the catalog entry and the renderer are simply absent for it.
-     */
-    tp3Catalogue?: {
-      readonly formCode: string;
-      readonly sectionC: readonly Tp3MoneyLine[];
-      readonly sectionD: readonly Tp1CatalogueItem[];
-      /** How many previous employers the printed form is RULED FOR. MY: two (A1/A2, A3/A4). */
-      readonly maxEmployers: number;
-    };
     /** Active-ruleset loader (ADR-0019): DB override or the verified default, as of a date. */
     loadRuleset: (tx: Tx, p: { asOf: string }) => Promise<StatutoryRuleset>;
     /** Same resolution + pack provenance (ADR-0020 §7) for payslip snapshotting. */

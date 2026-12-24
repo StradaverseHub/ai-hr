@@ -116,7 +116,6 @@ import {
   FileUp,
   GitBranch,
   HeartPulse,
-  History,
   Layers,
   ListChecks,
   Play,
@@ -502,16 +501,16 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
   ],
 };
 
-// r389 (a6a4aa5f, ba039150, bc3e203d) — the menu reads Leave Request, Leave History, Leave Credit History.
+// r389 (a6a4aa5f, ba039150, bc3e203d), c507f512 — the menu reads Leave Request, Replacement Credit Request, Leave
+// Details. c507f512 took out two rows: Leave Request Status (/leave/history), whose list is on Leave Request now, and
+// Replacement Credit Details (/leave/credit-details), which is part of Replacement Credit Request. Both addresses redirect.
 //   · `leaveOverview` KEEPS ITS KEY and changes its VALUE to "Leave Request" in all six locales: the key is
 //     what tests, the mobile preview's twin (mobilePreview.leave.overview) and saved role configs name, and
-//     the destination did not move. The page heading stays "My Leave" (leave.myAbsenceTitle).
-//   · `leaveCreditHistory` is the employee's own Leave Credit requests at /leave/credit — the page that used
-//     to hold a second copy of the request form plus this list, reached only from a link beside the button.
+//     the destination did not move. The page heading says the same (leave.myAbsenceTitle).
+//   · `leaveCreditHistory` is the employee's own replacement credit at /leave/credit: the request button and one row
+//     per date worked. Its value is "Replacement Credit Request".
 //     It is the paid `toil` add-on's, so components/sidebar.tsx maps it to `toil` by label key exactly as it
 //     maps Leave Config › Leave Credit; the page repeats the check itself (a hidden row is not a gate).
-//   · r392 (e6712304): `leaveHistory` likewise KEEPS ITS KEY; its VALUE (and leave.historyHeading's) is now
-//     "Leave Request Status" in six locales. Leave History Data Import (admin) is a different screen.
 /** 010fdbec: partition the existing destinations; their paths and guards remain authoritative. */
 // 50d9b809 — `leaveSharedGroups` joins the Settings cards (its page used to be a pop-up on Entitlements).
 const LEAVE_SETTINGS_KEYS = new Set([
@@ -556,11 +555,9 @@ export const LEAVE_SELF_NAV: NavNodeGroupDescriptor = {
   group: 'main', labelKey: 'myLeave', icon: CalendarDays, activeMatch: 'children',
   children: [
     {href:'/leave', labelKey:'leaveOverview', icon:CalendarDays, exactHref:true},
-    {href:'/leave/history', labelKey:'leaveHistory', icon:History, exactHref:true},
     {href:'/leave/credit', labelKey:'leaveCreditHistory', icon:CalendarClock, exactHref:true},
-    {href:'/leave/credit-details', labelKey:'leaveCreditDetails', icon:CalendarClock, exactHref:true},
     // r404 (42e55e2b) — My Leave › Leave Details: the employee's own balance for every leave type, laid out
-    // like HR's Employee Balances. Fourth, after Leave Credit History, as the plan says. NOT module-gated:
+    // like HR's Employee Balances. Last, as the plan says. NOT module-gated:
     // leave is core, and the page reads only the signed-in person's own employment (app/leave/details).
     {href:'/leave/details', labelKey:'leaveDetails', icon:ClipboardList, exactHref:true},
   ],
@@ -572,7 +569,7 @@ export const leavePack: ModulePack = {
   navLinks: LEAVE_NAV_LINKS,
   // 645e67c4 — the Administration-group contribution went from a flat row to a node (see LEAVE_ADMIN_NAV).
   // r378: the employee's own Overview and History live in LEAVE_SELF_NAV; configuration stays separate.
-  // r389: …and Leave Credit History beside them (module-gated on `toil` in the sidebar).
+  // r389: …and Replacement Credit Request beside them (module-gated on `toil` in the sidebar).
   navNodes: [LEAVE_SELF_NAV, LEAVE_ADMIN_NAV],
   // Pack-owned satellite tables (D5/D11 criterion 2 — documentation, not DDL). Audited from
   // db/schema.ts 2026-07-24. holiday / holiday_group / holiday_group_holiday stay OUTSIDE (shared
@@ -611,6 +608,8 @@ export const leavePack: ModulePack = {
     { table: 'leave_approval_policy', note: 'per-type/grade approval-chain policy (levels, escalation)' },
     { table: 'leave_approval_template', note: 'reusable approval-workflow templates + assignments' },
     { table: 'toil_policy', note: 'time-off-in-lieu policy: accrual basis, expiry action, eligibility' },
+    { table: 'toil_request_member', note: 'cc6006e7: the employees HR ticked as the only ones who may ask for a replacement credit, per company policy' },
+    { table: 'toil_conversion_version', note: 'cc6006e7: how many hours earn how much replacement credit, per company policy and start date' },
     { table: 'toil_accrual', note: 'per-employment TOIL accruals (active / taken / converted / lapsed)' },
     // 4b0e76ae — the row STAYS (test/leave-pack.test.ts and test/harness.ts both pin the table), but the
     // note was wrong on two counts and is corrected here: the records are TENANT-wide, not per-company, and

@@ -44,6 +44,7 @@ import { LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORD_LABEL_ID, leaveConfigScreenHref }
 // 7f69bd71 — `LEAVE_CONFIG_RECORDS_HREF` is asserted by NAME in the adjustments page source below, not
 // imported: the case pins that the page resolves the address through the map's constant.
 import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
+import { REPLACEMENT_CREDIT_SETTING_NAMES } from '../lib/replacement-credit-settings';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(resolve(here, '..', rel), 'utf8');
@@ -128,8 +129,8 @@ const SCREENS_BUILT = {
   // ninth: the replacement policy editor this file guards (F38) moved off Company rules onto the Rules tab,
   // and the ledger + sweeps moved onto the Credits tab, so the assertions follow them. Registering both pages
   // holds them to this file's per-screen rules — a declared route on leaveConfig, a guard in the page body, a
-  // map mount with its own id, no server action declared in the page. The form itself is the colocated
-  // `rules-tab.tsx` (RULES_TAB below), which the Rules page mounts.
+  // map mount with its own id, no server action declared in the page. cc6006e7: the settings themselves are the
+  // colocated `rules/configuration.tsx` (CONFIGURATION below), which the Rules page mounts.
   leaveCredit: {
     file: 'app/admin/leave-config/leave-credit/page.tsx',
     route: '/admin/leave-config/leave-credit',
@@ -141,8 +142,8 @@ const SCREENS_BUILT = {
     mapId: 'leaveCreditRules',
   },
 } as const;
-/** 3fb1a611 (r299) — the Rules tab of Leave Credit: where setToilPolicyAction's form lives now. */
-const RULES_TAB = 'app/admin/leave-config/leave-credit/rules-tab.tsx';
+/** cc6006e7 — the four sections of Replacement Credit Configuration, the replacement policy's one editor. */
+const CONFIGURATION = 'app/admin/leave-config/leave-credit/rules/configuration.tsx';
 
 type ScreenKey = keyof typeof SCREENS_BUILT;
 const KEYS = Object.keys(SCREENS_BUILT) as ScreenKey[];
@@ -338,6 +339,12 @@ describe('a6fe37fc R3 · the seven routes are registered, and the menu stays whe
       expect(Object.values(LEAVE_CONFIG_RECORD_LABEL_ID)).toContain(SCREENS_BUILT[k].mapId);
       return;
     }
+    // a32e894e revision 4 — the leave type's own screen draws the map in its header, on this page's three tabs.
+    if (k === 'leaveTypesScreen') {
+      expect(src[k]).toContain('<LeaveTypeScreenHeader');
+      expect(read('app/admin/leave-config/types/leave-type-screen-header.tsx')).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
+      return;
+    }
     expect(src[k]).toContain(`<LeaveConfigMap current="${SCREENS_BUILT[k].mapId}" />`);
   });
 });
@@ -359,9 +366,8 @@ const MOUNTS: [string, ScreenKey, string][] = [
   // r281 (cdd7500b) — the shared groups moved to the leave TYPE screen, at page level.
   // 50d9b809 — and then to a Shared Leave Groups page of their own under Leave Settings; mount follows.
   ['F3 the shared leave group manager', 'sharedGroups', '<LeaveSharedGroupConfig'],
-  // 3fb1a611 (r299) — the replacement policy is on Leave Credit's Rules tab now: the page mounts the tab, and
-  // the tab mounts the eligibility picker (asserted in the company-filter case below, against RULES_TAB).
-  ['F38 the replacement policy Rules tab', 'leaveCreditRules', '<LeaveCreditRulesTab'],
+  // 3fb1a611 (r299), cc6006e7 — the replacement policy is its own page, which mounts the four sections.
+  ['F38 the replacement policy', 'leaveCreditRules', '<ReplacementCreditConfiguration'],
 ];
 
 /**
@@ -376,13 +382,13 @@ const MOUNTS: [string, ScreenKey, string][] = [
 const POSTED_FROM: Record<string, string> = {
   setLeaveHalfDayFullDeductionCompaniesAction: 'app/admin/leave-config/special-setting/page.tsx',
   setLeaveEncashmentPolicyAction: 'app/admin/leave-config/company-rules/page.tsx',
-  // 3fb1a611 (r299) — off Company rules, onto Leave Credit's Rules tab.
-  setToilPolicyAction: RULES_TAB,
   // 50d9b809 — off the leave type screen, onto the Shared Leave Groups page.
-  createLeaveSharedGroupAction: 'app/admin/leave-config/shared-groups/page.tsx',
-  updateLeaveSharedGroupAction: 'app/admin/leave-config/shared-groups/page.tsx',
+  // 0fad018e — create and edit are one save, posted from the form pages; the list posts the delete. Both actions live in
+  // the page's own file (SHARED_GROUP_ACTIONS) and answer with a value instead of redirecting.
+  saveLeaveSharedGroupAction: 'app/admin/leave-config/shared-groups/form-page.tsx',
   deleteLeaveSharedGroupAction: 'app/admin/leave-config/shared-groups/page.tsx',
 };
+const SHARED_GROUP_ACTIONS = 'app/admin/leave-config/shared-groups/actions.ts';
 
 describe('a6fe37fc R3 · a flow that is not changing is MOUNTED, not re-implemented (IA §2.3)', () => {
   it.each(MOUNTS)('%s is mounted on the new page', (_fn, key, mount) => {
@@ -427,7 +433,8 @@ describe('a6fe37fc R3 · a flow that is not changing is MOUNTED, not re-implemen
     // unchanged and is Round 2's rule 2: the action already exists, its signature is untouched, and the
     // page that posts it declares none of its own.
     for (const [action, file] of Object.entries(POSTED_FROM)) {
-      expect(actionsSrc).toContain(`export async function ${action}(`);
+      const source = action.includes('SharedGroup') ? read(SHARED_GROUP_ACTIONS) : actionsSrc;
+      expect(source).toContain(`export async function ${action}(`);
       expect(read(file), `${action} is not posted from ${file}`).toContain(action);
     }
   });
@@ -535,30 +542,16 @@ const posted = (name: string): PostedField => ({
 });
 
 /**
- * 29246f3d (revision 2) — the two expiry counts. One box on screen, named by the unit in use, and a hidden input for the
- * other count: both names come from one table in the expiry field, so BOTH are still posted on every save.
- */
-const expiryCount = (name: 'expiryDays' | 'expiryMonths'): PostedField => ({
-  label: `the expiry field's ${name}`,
-  inForm: new RegExp(`name: '${name}'[\\s\\S]*name=\\{COUNT\\[unit\\]\\.name\\}[\\s\\S]*type="hidden" name=\\{COUNT\\[other\\]\\.name\\}`),
-  inAction: new RegExp(`\\.get\\('${name}'\\)`),
-});
-
-/** The eight replacement-eligibility pickers: ONE descriptor drives the form AND the action's loop. */
-const ELIGIBILITY_PICKERS: PostedField = {
-  label: 'the REPLACEMENT_ELIGIBILITY_CRITERIA pickers (name={c.key})',
-  inForm: /name=\{c\.key\}/,
-  inAction: /getAll\(c\.key\)/,
-};
-
-/**
  * Server action → the form on Company rules that posts it → every field its body READS.
  *
- * ⚠️ THESE ARE ABSOLUTE-SET FORMS, NOT TRI-STATE ONES, AND THAT IS WHY THIS TABLE EXISTS. `setToilPolicy`
- * reads `fd.get('expiryDays') ?? 90` and `fd.get('enabled') === 'on'`; `setEncashmentPolicy` reads both
+ * ⚠️ THESE ARE ABSOLUTE-SET FORMS, NOT TRI-STATE ONES, AND THAT IS WHY THIS TABLE EXISTS. `setEncashmentPolicy` reads both
  * switches by presence. There is no marker whose absence skips the branch — the branch ALWAYS runs. So a
  * field that is renamed, dropped, or drifts into a neighbouring form does not fail to save: it saves the
- * default (90 days, false, '') over whatever the company had, silently, on the next Save anyone presses.
+ * default (false, '') over whatever the company had, silently, on the next Save anyone presses.
+ *
+ * cc6006e7 — `setToilPolicyAction` LEFT THIS TABLE because it left the product. Replacement Credit Configuration sends every
+ * setting as a value from one list, and a missing one is refused instead of read as a default (`readReplacementCreditDraft`,
+ * lib/replacement-credit-settings.ts; driven in test/replacement-credit-configuration-75bdb706.test.ts).
  */
 const ACTION_FIELDS: Record<string, { mountedIn?: string[]; fields: PostedField[] }> = {
   setLeaveHalfDayFullDeductionCompaniesAction: {
@@ -569,29 +562,6 @@ const ACTION_FIELDS: Record<string, { mountedIn?: string[]; fields: PostedField[
   },
   setLeaveEncashmentPolicyAction: {
     fields: [posted('companyId'), posted('enabled'), posted('autoFreeze')],
-  },
-  setToilPolicyAction: {
-    mountedIn: ['components/replacement-eligibility-picker.tsx', 'components/leave/replacement-credit-expiry-field.tsx'],
-    fields: [
-      posted('companyId'),
-      posted('enabled'),
-      posted('accrualBasis'),
-      posted('onExpiry'),
-      // BOTH counts and the unit, every time: switching the unit and switching back must not lose the
-      // other count (migration 0380's two-column note).
-      posted('expiryUnit'),
-      expiryCount('expiryDays'),
-      expiryCount('expiryMonths'),
-      // 3fb1a611 (r299) — `posted('replacementLeaveFrom')` STOOD HERE. The Rules tab dropped the control (nothing
-      // reads the value), and that is safe ONLY because the action no longer reads it absolute-set: it passes
-      // `undefined` when the field is absent and setToilPolicy keeps the stored value. Both halves are pinned
-      // in the case 'replacementLeaveFrom is TRI-STATE now' below, so dropping the field cannot silently reset.
-      posted('allowFirstScheduleEligible'),
-      posted('autoAccrueOnApproval'),
-      posted('carryForwardAtYearEnd'),
-      posted('employeeRequestEnabled'),
-      ELIGIBILITY_PICKERS,
-    ],
   },
 };
 
@@ -641,13 +611,15 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
   });
 
   it('the shared-group manager carries its own five fields, so mounting it carries the whole editor', () => {
-    // F3's fields live inside the client component both screens mount, which is exactly the property
+    // F3's fields live inside the one client form both pages mount, which is exactly the property
     // that makes "one component, two mount points" safe. `maxDaysPerApplication` is NOT tri-state: the
     // update action reads it every time, so a form that dropped the input would clear the cap on save.
-    const group = read('components/leave-shared-group-config.tsx');
-    for (const field of ['name', 'totalLimitDays', 'maxDaysPerApplication', 'essPlacement', 'leaveTypeIds']) {
-      expect(group).toContain(`name="${field}"`);
-      expect(actionsSrc).toMatch(new RegExp(`\\.get(?:All)?\\('${field}'\\)`));
+    // 0fad018e — Create and Edit are pages now and the form builds its own FormData, so the field is what it sets; the
+    // optional description joined the five.
+    const group = read('app/admin/leave-config/shared-groups/group-form.tsx');
+    for (const field of ['name', 'description', 'totalLimitDays', 'maxDaysPerApplication', 'essPlacement', 'leaveTypeIds']) {
+      expect(group).toMatch(new RegExp(`fd\\.(?:set|append)\\('${field}',`));
+      expect(read(SHARED_GROUP_ACTIONS)).toMatch(new RegExp(`\\.get(?:All)?\\('${field}'\\)`));
     }
   });
 
@@ -668,9 +640,11 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
       // the per-type workspace, so the mount POINT — not the screen — is what changed on the way back.
       // 50d9b809 — then off Leave types to its own page under Leave Settings, where it is drawn inline
       // instead of as a pop-up. Asserted absent from every other module page below, Leave types included.
-      'listLeaveSharedGroups(': 'app/admin/leave-config/shared-groups/page.tsx',
-      // F38, from Replacement leave → Company rules → Leave Config › Leave Credit's Rules tab (3fb1a611, r299).
-      setToilPolicyAction: RULES_TAB,
+      // 0fad018e — the page reads one searched, sorted page of the groups.
+      'leaveSharedGroupsPage(': 'app/admin/leave-config/shared-groups/page.tsx',
+      // F38, from Replacement leave → Company rules → Leave Config › Leave Credit's Rules tab (3fb1a611, r299) →
+      // Replacement Credit Configuration (cc6006e7).
+      'saveReplacementCreditSettingsAction(': CONFIGURATION,
     };
     const modulePages = readdirSync(resolve(here, '..', 'app/admin/leave-config'), { withFileTypes: true })
       .filter((e) => e.isDirectory())
@@ -688,36 +662,22 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
   it('the replacement section keeps its company filter, and keeps it OUT of the global scope cookie', () => {
     // 20e759a0: nine companies stacked is 180 controls. And `getScopeIds` is GLOBAL — narrowing this page
     // by writing the company_scope cookie would silently re-scope Roster, Payroll and everything else.
-    // 3fb1a611 (r299) — RE-POINTED at the Rules tab, which carries the section now; Company rules carries
-    // none of it (the filter only ever narrowed this section).
-    const rules = read(RULES_TAB);
-    expect(rules).toContain('resolveCompanyFilter(company, visibleIds)');
-    expect(rules).toContain('<CompanyFilterSelect');
-    expect(rules).toContain('<ReplacementEligibilityPicker');
+    // 3fb1a611 (r299), cc6006e7 — RE-POINTED at Replacement Credit Configuration, which is one company at a time; Company
+    // rules carries none of it.
+    expect(src.leaveCreditRules).toContain('resolveCompanyFilter(asked, companies.map((c) => c.id))');
     expect(src.leaveCreditRules).toContain("const PAGE = '/admin/leave-config/leave-credit/rules'");
+    expect(src.leaveCreditRules).not.toContain('company_scope');
+    expect(read(CONFIGURATION)).toContain('<CompanyFilterSelect');
     expect(src.companyRules).not.toContain('<CompanyFilterSelect');
     expect(src.companyRules).not.toContain('resolveCompanyFilter(');
-    // The eligibility criterion still offers the FULL in-scope list: "who may SUBMIT" is a different
-    // question from "which company am I configuring", and narrowing it would drop companies on save.
-    expect(rules).toContain('companyIds: visible.map((c) => ({ id: c.id, name: c.name }))');
   });
 
-  it('3fb1a611 — replacementLeaveFrom is TRI-STATE now: not posted, not reset', () => {
-    // The Rules tab no longer draws "Replacement leave from" (nothing reads it). An absolute-set action would
-    // write the default over the stored value on every save; this one passes undefined when the field is
-    // absent, and setToilPolicy only writes the column when it is given one.
-    expect(read(RULES_TAB)).not.toContain('name="replacementLeaveFrom"');
-    expect(actionsSrc).toContain("replacementLeaveFrom: fd.has('replacementLeaveFrom')");
+  it('3fb1a611 — replacementLeaveFrom is TRI-STATE: not on the page, not reset', () => {
+    // Nothing reads the value, so the page does not offer it; setToilPolicy only writes the column when it is given one.
+    expect(REPLACEMENT_CREDIT_SETTING_NAMES).not.toContain('replacementLeaveFrom');
     expect(read('core/toil.ts')).toContain(
       '...(p.replacementLeaveFrom !== undefined ? { replacementLeaveFrom: p.replacementLeaveFrom } : {}),',
     );
-  });
-
-  it('the picker template crosses the boundary RAW, or next-intl throws at render', () => {
-    // `tr('pickerSelectedCount')` throws FORMATTING_ERROR — the ICU variable is supplied on the client as
-    // the selection changes. Caught by render-verify, not by tsc, the build or the suite.
-    // 3fb1a611 (r299) — re-pointed with the pickers, onto the Rules tab.
-    expect(read(RULES_TAB)).toContain("tr.raw('pickerSelectedCount')");
   });
 
   it('F4/F26 the half-day picker offers the adminOnly WRITE scope, never the page-wide company list', () => {
@@ -776,37 +736,14 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
     );
   });
 
-  it('the three save banners on Company rules are LIVE, and the banking-risk one reaches its reader', () => {
-    // ⚠️ ROUND 3 SHIPPED THIS CASE AS A DISCLOSURE — "these three banners are DORMANT until Round 5" —
-    // and told the cutover commit, in writing, that it would FAIL here and must re-point rather than
-    // delete. This is that re-point.
-    //
-    // `setToilPolicyAction` returns through the `LEAVE_REPLACEMENT` module constant, and Round 5 pointed
-    // that constant at `/admin/leave-config/company-rules` in the same commit that emptied the old
-    // Replacement leave screen. So `?error=` / `?saved=` / `?warning=` now arrive HERE, and the markup
-    // that was unreachable is the live UI.
-    //
-    // `warning=` is the Phase-B #14 premium-equivalent BANKING-RISK warning. It was produced on every
-    // qualifying save for months and silently dropped, because the screen it landed on never read the
-    // param. Building the absorbing screen to read all three a round EARLY is what stopped that
-    // happening a second time at exactly this cutover; this case is what stops it happening a third.
-    // 3fb1a611 (r299) — RE-POINTED AGAIN, with the form: the three banners live on Leave Credit's Rules tab
-    // now, and LEAVE_REPLACEMENT names that route. Company rules keeps only its own error banner (the
-    // encashment form's).
-    expect(src.leaveCreditRules).toContain('const { error, saved, warning, company } = await searchParams;');
-    expect(src.leaveCreditRules).toContain('<ErrorBanner message={error} />');
-    expect(src.leaveCreditRules).toContain("tr('savedBanner')");
-    expect(src.leaveCreditRules).toContain('{warning}');
-    expect(src.companyRules).not.toContain("tr('savedBanner')");
-    // The constant, and the helper that builds the return URL from it. Both halves are asserted because
-    // either one alone could be repointed while the other still named the old screen.
-    expect(
-      actionsSrc,
-      'LEAVE_REPLACEMENT must name Leave Credit — otherwise the banking-risk warning lands on a stub ' +
-        'and reaches the administrator only after a bounce, or not at all if the stub ever stops ' +
-        'forwarding the query string',
-    ).toContain("const LEAVE_REPLACEMENT = '/admin/leave-config/leave-credit/rules';");
-    expect(/const back = \(params: string\) =>\s+`\$\{LEAVE_REPLACEMENT\}/.test(actionsSrc)).toBe(true);
+  it('the premium basis is gone from the page together with the banking-risk warning it needed', () => {
+    // ⚠️ CHANGED ON PURPOSE by cc6006e7 plan point 8. The Phase-B #14 warning said that a premium-multiplied credit may not match
+    // the statutory amount. No credit is multiplied any more (every one is read from a conversion table), so the choice left the
+    // page and the warning went with it, from the save and from the grant. A warning kept without its cause would be wrong.
+    for (const file of ['app/admin/leave-config/leave-credit/rules/actions.ts', CONFIGURATION, 'core/toil.ts', 'app/roster/actions.ts', 'components/toil-elect-button.tsx'])
+      expect(read(file), file).not.toMatch(/premiumEquivalentWarning/);
+    expect(read(CONFIGURATION)).not.toContain('accrualBasis');
+    expect(read(CONFIGURATION), 'a refusal is still shown over the bar').toContain('data-testid="replacement-credit-note"');
     // The old screen is a stub now — it reads no params at all, which is why the constant HAD to move.
     expect(OLD.replacement).not.toContain('const { error, warning, saved, company } = await searchParams;');
     expect(OLD.replacement).toContain('redirect(');
@@ -931,8 +868,8 @@ describe('a6fe37fc R5 · a function is live on exactly ONE screen, and the cutov
     leaveTypes: 'app/admin/leave-config/company-rules/page.tsx',
     templates: 'app/admin/leave-config/entitlement-tables/page.tsx',
     payroll: 'app/admin/leave-config/company-rules/page.tsx',
-    // 3fb1a611 (r299) — the replacement policy arrived at Leave Credit's Rules tab.
-    replacement: RULES_TAB,
+    // 3fb1a611 (r299), cc6006e7 — the replacement policy arrived at Replacement Credit Configuration.
+    replacement: CONFIGURATION,
     generate: 'app/admin/leave-config/generate/page.tsx',
     adjustments: 'app/admin/leave-config/adjustments/page.tsx',
     import: 'app/admin/leave-config/import/page.tsx',
@@ -945,7 +882,7 @@ describe('a6fe37fc R5 · a function is live on exactly ONE screen, and the cutov
     ['the half-day card', 'leaveTypes', 'setLeaveHalfDayFullDeductionCompaniesAction', 'leaveTypes'],
     ['shared leave groups', 'leaveTypes', '<LeaveSharedGroupConfig', 'leaveTypes'],
     ['leave encashment', 'payroll', 'setLeaveEncashmentPolicyAction', 'payroll'],
-    ['the replacement policy', 'replacement', 'setToilPolicyAction', 'replacement'],
+    ['the replacement policy', 'replacement', 'saveReplacementCreditSettingsAction(', 'replacement'],
     ['the entitlement tables', 'templates', '<EntitlementTablesBlock', 'templates'],
     ['the explain panel', 'templates', '<EligibilityExplainPanel', 'templates'],
     ['the generate wizard', 'generate', '<GenerateForm', 'generate'],

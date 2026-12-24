@@ -13,10 +13,11 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { LeaveCreditGrantDialog, type LeaveCreditGrantContextView } from '../components/leave/leave-credit-grant-dialog';
+import { twoStepRules } from './helpers/credit-rules';
 
 const TODAY = '2026-09-17';
 const BASE: LeaveCreditGrantContextView = {
-  tiers: { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 },
+  tiers: twoStepRules(),
   ordinaryDayAllowed: true,
   policyEnabled: true,
   firstSchedule: false,

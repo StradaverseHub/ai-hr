@@ -171,14 +171,9 @@ describe('388e53c2 · My Leave means your own leave again', () => {
     ]) {
       expect(leavePage.includes(gone), `still on /leave: ${gone}`).toBe(false);
     }
-    // UPDATED BY 5f2e20fb (AGENTS rule 18). `FilterPanel` used to sit in this list, and every other name
-    // in it still belongs: what LEFT this page is the HR-admin employee LISTING, and none of it came back.
-    // But FilterPanel is a shared, page-agnostic control, not a fragment of that listing — the employee's
-    // own My Leave History now uses it for the date/leave-type filter the reporter asked for. So the name
-    // is asserted on what it is WIRED TO instead: this page's own history params, never the listing's.
-    // (`employeeFilterFields` / `employeeHiddenParams` — the listing's own wiring — are still asserted
-    // absent in the loop above, so the panel here can only be serving this page's own history.)
-    expect(read('components/leave/own-leave-history.tsx')).toContain('fields={historyFilterFields}');
+    // UPDATED BY c507f512: the employee's own list has its own filter row, so the shared panel is absent here again.
+    expect(leavePage).not.toContain('FilterPanel');
+    expect(read('components/leave/own-leave-history.tsx')).not.toContain('FilterPanel');
   });
 
   it('an HR admin and an UNLINKED viewer both get the heading and one sentence, before any read runs', () => {
@@ -284,7 +279,8 @@ describe('388e53c2 → 5ca446db · the sidebar lights exactly one row, and it is
   const TRUTH: ReadonlyArray<readonly [string, boolean, boolean, boolean]> = [
     // pathname                      My Leave   Team Leave Tracker   Employee Leave Inquiry
     ['/leave', true, false, false],
-    ['/leave/history', true, false, false],
+    // c507f512 — '/leave/history' stood here; it only redirects to '/leave' now, so no screen is drawn on it.
+    ['/leave/credit', true, false, false],
     ['/leave/tracker', false, true, false],
     ['/leave/employee-balances', false, false, true],
     ['/leave/employee-records', false, false, true],

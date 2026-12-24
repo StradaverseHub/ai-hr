@@ -14,6 +14,7 @@ import type {AttendancePolicyInterval} from '../lib/attendance-policy-intervals'
 import type {PolicyMoneyDay} from '../lib/attendance-policy-calendar';
 import type {EmployeeHomeConfiguration} from '../lib/employee-home';
 import type {ShiftWindowDay} from '../lib/shift-ot-window-retirement';
+import type { ConversionStep } from '../lib/replacement-credit-conversion';
 /**
  * Slice 0 schema — "the spine".
  *
@@ -2513,6 +2514,9 @@ export const leaveSharedGroup = pgTable(
     id: id(),
     tenantId: tenantId(),
     name: text('name').notNull(),
+    // What the group is for, in HR's own words (0fad018e, migration 10530). NULL = none. Shown on the settings pages
+    // only, never on an employee screen; at most 500 characters, enforced by the service.
+    description: text('description'),
     // The shared annual allowance: the members' usage is summed across the leave year against this.
     totalLimitDays: numeric('total_limit_days', { precision: 6, scale: 2 }).notNull(),
     // The group's PER-APPLICATION day cap — "no single application may exceed N days, whichever member type
@@ -2798,6 +2802,9 @@ export const leaveRequest = pgTable(
     /** f03e1456 (migration 10190) — the listed reason (leave_reason) the application chose. `reason` above keeps its
      *  wording as submitted. NULL for a typed reason, no reason, and every application before 10190. */
     leaveReasonId: uuid('leave_reason_id'),
+    /** c507f512 (migration 10580) — the rejected or cancelled application this one was made from with Edit & Resubmit.
+     *  Written once by core/leave.ts insertLeaveRequest; a trigger refuses a later change. NULL on every other row. */
+    resubmittedFromId: uuid('resubmitted_from_id'),
     /** 60c7dca0 (migration 10140) — who filed the application when it is not the employee (NULL: the employee filed
      *  it, and every row before 10140). Written once by core/leave.ts insertLeaveRequest. */
     submittedByUserId: uuid('submitted_by_user_id').references(() => appUser.id),
@@ -2812,6 +2819,14 @@ export const leaveRequest = pgTable(
     index('leave_request_employment_idx').on(t.employmentId),
     // Migration 10420: an employee's pending requests, for an approver who answers for them through a relationship.
     index('leave_request_pending_employment_idx').on(t.employmentId).where(sql`${t.status}='pending'`),
+    // Migration 10580: the row's own key for the link below, and the rule "an application is resubmitted once".
+    uniqueIndex('leave_request_person_key_uq').on(t.tenantId, t.employmentId, t.id),
+    uniqueIndex('leave_request_resubmitted_from_uq').on(t.resubmittedFromId).where(sql`${t.resubmittedFromId} IS NOT NULL`),
+    foreignKey({
+      name: 'leave_request_resubmitted_from_fk',
+      columns: [t.tenantId, t.employmentId, t.resubmittedFromId],
+      foreignColumns: [t.tenantId, t.employmentId, t.id],
+    }),
     foreignKey({
       name: 'leave_request_leave_reason_fk',
       columns: [t.leaveReasonId, t.tenantId],
@@ -5678,7 +5693,9 @@ export const toilAccrualStatusEnum = pgEnum('toil_accrual_status', ['active', 't
 // 296fc027 (migration 0380): the expiry PERIOD gains a unit. `days` reproduces today's behaviour exactly
 // and is the default every existing row lands on; `months` is calendar-month addition (see addMonths in
 // core/toil.ts), never 30-day arithmetic.
-export const toilExpiryUnitEnum = pgEnum('toil_expiry_unit', ['days', 'months']);
+// cc6006e7 stage 3 (migration 10590): 'fixed_date' is a day and a month (toil_policy.expiry_fixed_*), the next one on or after
+// the basis date. lib/replacement-credit-expiry.ts `resolveExpiry` is the one reader and refuses a unit it does not know.
+export const toilExpiryUnitEnum = pgEnum('toil_expiry_unit', ['days', 'months', 'fixed_date']);
 // 29246f3d stage 2 (migration 10310): the date a credit's expiry period is counted FROM. 'approval_date' is the
 // 00307068 rule and the default every existing row lands on; 'worked_date' is the day the overtime was worked;
 // 'applied_date' is the day the employee applied (requested_on, which is the worked date where nobody applied).
@@ -5738,10 +5755,15 @@ export const toilPolicy = pgTable(
     // TWO COUNTS, ONE UNIT, and no overloading of `expiryDays`. `expiryDays` keeps its exact current
     // meaning (the stored day count, authoritative when expiryUnit is 'days'), so every existing row is
     // untouched; `expiryMonths` is authoritative when the unit is 'months'. Both are always populated, so
-    // flipping the unit on the form and back is lossless. `resolveExpiry` in core/toil.ts is the single
-    // reader of the trio — nothing else may do the arithmetic.
+    // flipping the unit on the form and back is lossless. `resolveExpiry` in lib/replacement-credit-expiry.ts is
+    // the single reader of the rule — nothing else may do the arithmetic.
     expiryUnit: toilExpiryUnitEnum('expiry_unit').notNull().default('days'),
     expiryMonths: integer('expiry_months').notNull().default(3),
+    // cc6006e7 stage 3 (migration 10590): the month and the day of a 'fixed_date' rule. Set exactly when the unit is
+    // 'fixed_date', and always a real day of that month (29 February included): its CHECK refuses anything else, which
+    // also stops the earlier web version from saving 'days' over a fixed date it does not know.
+    expiryFixedMonth: integer('expiry_fixed_month'),
+    expiryFixedDay: integer('expiry_fixed_day'),
     // 29246f3d stage 2 (migration 10310): which date the period above is counted from. Default 'approval_date'
     // reproduces every existing expiry exactly. Read only when a credit is granted; never re-applied to a credit
     // already held (expires_on is frozen at grant).
@@ -5756,6 +5778,17 @@ export const toilPolicy = pgTable(
     // absent ⇒ no restriction on that criterion. NULL ⇒ everyone, which is the only safe backfill for a
     // switch that is itself off by default. Resolved by core/replacement-eligibility.ts.
     requestEligibility: jsonb('request_eligibility').$type<ReplacementRequestEligibility | null>(),
+    // cc6006e7 stage 1 (migration 10570): the choice HR saved with "Select Eligible Employees".
+    //   NULL        no new choice yet: `requestEligibility` above decides, exactly as before.
+    //   'criteria'  everyone matching `requestCriteria` on the day the request is sent (later joiners included).
+    //   'named'     the employees in `toilRequestMember` for this policy, nobody else.
+    // `requestEligibility` is kept, unread, once a mode is saved. Saved by core/replacement-credit-settings.ts; set back to
+    // NULL by core/toil.ts `setToilPolicy` only when a caller passes the older value. Answered only by
+    // core/replacement-eligibility.ts `mayAskForReplacementCreditTx`.
+    requestSelectionMode: text('request_selection_mode').$type<'criteria' | 'named' | null>(),
+    /** core/org-criteria.ts `OrgCriteria`, set only with mode 'criteria'. Typed structurally: this file imports nothing
+     *  from core/. An empty object means every employee of the company. */
+    requestCriteria: jsonb('request_criteria').$type<Record<string, unknown> | null>(),
     // ── r334 928f0454 (migration 0486) · EXTENDED HOURS ON AN ORDINARY WORKING DAY ─────────────────────
     //
     // The five settings that let work past a workday's scheduled shift end earn a Leave Credit. Until r334
@@ -5773,6 +5806,8 @@ export const toilPolicy = pgTable(
     // caller must land on the pre-r334 policy rather than on NULL arithmetic.
     /** OFF by default. When off, every workday election is refused with the pre-r334 message, byte for byte. */
     extendedHoursEnabled: boolean('extended_hours_enabled').notNull().default(false),
+    // cc6006e7 stage 2 (migration 10610): these two only make a policy's FIRST conversion version (toilConversionVersion),
+    // which the database seeds from them on insert. No calculation reads them, and the table refuses to change them after.
     /** ≥ this many counted minutes past shift end ⇒ 0.5 day. Reporter's default: 4 hours. */
     extendedHalfDayMinutes: integer('extended_half_day_minutes').notNull().default(240),
     /** ≥ this many counted minutes ⇒ 1.0 day, and that is the per-day CAP — never more. Default: 8 hours. */
@@ -5784,7 +5819,74 @@ export const toilPolicy = pgTable(
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex('toil_policy_company_uq').on(t.companyId)],
+  (t) => [
+    uniqueIndex('toil_policy_company_uq').on(t.companyId),
+    // 10570: the target of the member table's composite (policy_id, tenant_id) key.
+    uniqueIndex('toil_policy_id_tenant_uq').on(t.id, t.tenantId),
+  ],
+);
+
+/**
+ * toil_request_member = the employees HR ticked for "Only the employees ticked" (cc6006e7 stage 1, migration 10570), per
+ * company policy. A fixed list: people who join later are not in it. Read by every session of the tenant (an employee's
+ * own check runs as that employee); written only by an administrator of the policy's company (10570's policies). Both keys
+ * are composite with tenant_id, so a row can never name another tenant's policy or employment.
+ */
+export const toilRequestMember = pgTable(
+  'toil_request_member',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    policyId: uuid('policy_id').notNull(),
+    employmentId: uuid('employment_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'toil_request_member_policy_fk',
+      columns: [t.policyId, t.tenantId],
+      foreignColumns: [toilPolicy.id, toilPolicy.tenantId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'toil_request_member_employment_fk',
+      columns: [t.employmentId, t.tenantId],
+      foreignColumns: [employment.id, employment.tenantId],
+    }).onDelete('cascade'),
+    uniqueIndex('toil_request_member_uq').on(t.policyId, t.employmentId),
+    index('toil_request_member_employment_idx').on(t.tenantId, t.employmentId),
+  ],
+);
+
+/**
+ * toil_conversion_version = how many hours earn how much credit (cc6006e7 stage 2, migration 10610): one row per company
+ * policy and start date, with the four tables. `validFrom` NULL is the first version, seeded by the database from the policy's
+ * two minute columns when the policy is inserted. The WORKED date chooses the version, and only
+ * lib/replacement-credit-conversion.ts turns minutes into days from it. A row is never edited: `withdrawnAt` takes back a
+ * change that had not started. Written by core/toil.ts `setToilPolicy`; read through `replacementCreditRulesTx` there.
+ */
+export const toilConversionVersion = pgTable(
+  'toil_conversion_version',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    policyId: uuid('policy_id').notNull(),
+    validFrom: date('valid_from'),
+    workday: jsonb('workday').$type<ConversionStep[]>().notNull(),
+    offDay: jsonb('off_day').$type<ConversionStep[]>().notNull(),
+    restDay: jsonb('rest_day').$type<ConversionStep[]>().notNull(),
+    holiday: jsonb('holiday').$type<ConversionStep[]>().notNull(),
+    createdAt: createdAt(),
+    withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      name: 'toil_conversion_version_policy_fk',
+      columns: [t.policyId, t.tenantId],
+      foreignColumns: [toilPolicy.id, toilPolicy.tenantId],
+    }).onDelete('cascade'),
+    uniqueIndex('toil_conversion_version_first_uq').on(t.policyId).where(sql`${t.validFrom} is null`),
+    uniqueIndex('toil_conversion_version_start_uq').on(t.policyId, t.validFrom).where(sql`${t.withdrawnAt} is null`),
+  ],
 );
 
 /**
@@ -5843,6 +5945,11 @@ export const toilAccrual = pgTable(
     requestedOn: date('requested_on'),
     approvedOn: timestamp('approved_on', { withTimezone: true }),
     expiresOn: date('expires_on').notNull(),
+    // cc6006e7 stage 3 (migration 10590): which rule gave `expiresOn`: the company's unit when the credit was granted, or
+    // 'typed' when HR entered the date. NULL on every credit granted before it, never filled in. Written by every grant:
+    // without it the database refuses a credit under a fixed calendar date, which is how the earlier web version, that would
+    // work such a date out as days, is stopped.
+    expiryRule: text('expiry_rule').$type<ToilExpiryUnit | 'typed' | null>(),
     status: toilAccrualStatusEnum('status').notNull().default('active'),
     // 0113: the policy's carryForwardAtYearEnd copied at accrual time (mirrors expiryAction's freeze). The
     // year-end close sweep reads THIS per-accrual flag, not the live policy.
@@ -5873,6 +5980,19 @@ export const toilAccrual = pgTable(
     reversalLedgerEntryId: uuid('reversal_ledger_entry_id').references((): AnyPgColumn => leaveLedger.id),
     settledLedgerEntryId: uuid('settled_ledger_entry_id').references((): AnyPgColumn => leaveLedger.id),
     policyId: uuid('policy_id').references((): AnyPgColumn => toilPolicy.id),
+    // cc6006e7 stage 2 (migration 10610) — where the days came from. All NULL on every credit granted before it, never filled in.
+    //  • 'table'     read from a conversion table: the version, the step that matched ("from" minutes) and the minutes it was
+    //                read at, after break and grace. `otMinutes` is the same figure on a request and on HR's Add. Only on a
+    //                roster or automatic credit for one rest day or holiday is it the day's full overtime, which can be more,
+    //                because the statutory value on expiry is worked out from it.
+    //  • 'dated'     work over several dates: each date's version and step are on its part in `datedCredit`. The days can add up to
+    //                more than 1.00 (the limit is per date), and `otMinutes` is the counted minutes of all dates.
+    //  • 'declared'  the days were given (a request in hours, a typed figure), not read from a table. No limit of 1.00 applies.
+    // Written by every grant. A credit without it is refused where the earlier web version would have got it wrong.
+    conversionBasis: text('conversion_basis').$type<'table' | 'dated' | 'declared' | null>(),
+    conversionVersionId: uuid('conversion_version_id'),
+    conversionFromMinutes: integer('conversion_from_minutes'),
+    conversionMinutes: integer('conversion_minutes'),
     ledgerEntryId: uuid('ledger_entry_id').references((): AnyPgColumn => leaveLedger.id),
     takenByRequestId: uuid('taken_by_request_id').references((): AnyPgColumn => leaveRequest.id),
     createdAt: createdAt(),
@@ -5886,6 +6006,9 @@ export const toilAccrual = pgTable(
       .on(t.tenantId, t.employmentId, t.workedDate)
       .where(sql`${t.status} <> 'reversed'`),
     index('toil_accrual_expiry_idx').on(t.tenantId, t.status, t.expiresOn),
+    // No foreign key on purpose: the trigger toil_accrual_version_guard checks more (its own policy, and that it applies on the
+    // worked date), and a version goes with its policy when an unused company is deleted (core/company-refs.ts).
+    index('toil_accrual_conversion_version_idx').on(t.conversionVersionId).where(sql`${t.conversionVersionId} is not null`),
   ],
 );
 
@@ -6583,7 +6706,7 @@ export type Tp1CategoryKey = (typeof TP1_CATEGORY_KEYS)[number];
 export type Tp1LegacyCategories = Partial<Record<Tp1CategoryKey, number>> & { remarks?: string | null };
 
 /**
- * One numbered item of the LHDN TP1 (1/2026) form as stored (7ad37961, ADR-0081). `amount` is the item's
+ * One numbered item of an LHDN TP1 form as stored (7ad37961, ADR-0081). `amount` is the item's
  * CURRENT deduction figure; for an item the form gives lettered boxes to, it is the round2 sum of
  * `subItems` and the server always recomputes it — the client's own total is never trusted, at any level.
  */
@@ -6594,27 +6717,31 @@ export type Tp1ItemAmounts = {
 };
 
 /**
- * The TP1 (1/2026) payload: `items` keyed c1…c17 and `rebates` keyed d1, matching the pack catalogue
- * (localization/my/statutory-tables MY_TP1_2026). `form` is the DISCRIMINATOR — a row without it is a
- * legacy eight-key row and is read as one (core/tax-relief.ts resolveInput branches on exactly this).
+ * A TP1 form payload: `items` keyed c1, c2, … and `rebates` keyed d1, matching the catalogue of the form it names
+ * (localization/my/statutory-tables). `form` is the DISCRIMINATOR — a row without it is a legacy eight-key row and is
+ * read as one (core/tax-relief.ts resolveInput branches on exactly this).
+ *
+ * ⚠️ A CODE MEANS NOTHING WITHOUT ITS FORM (07fa93d7). LHDN renumbers the items: `c8` is childcare on 'tp1-2026' and SSPN
+ * savings on 'tp1-2027'. A stored row keeps the form it was entered on for good and is read with that form's catalogue
+ * (`tp1CatalogueOf`); its codes are never moved to another form's numbers.
  *
  * REBATES ARE NOT DEDUCTIONS and are deliberately outside the `tp1_amount` roll-up: a Section D rebate
  * reduces the tax, not the chargeable income the PCB kernel projects. Storing them here keeps the form
  * complete and printable without moving a single cent of the monthly MTD arithmetic.
  */
-export type Tp1Categories2026 = {
-  form: 'tp1-2026';
+export type Tp1FormCategories = {
+  form: `tp1-${number}`;
   items: Record<string, Tp1ItemAmounts>;
   rebates?: Record<string, Tp1ItemAmounts>;
   remarks?: string | null;
 };
 
 /** Either payload shape. Both carry `remarks`, so a reader that only wants the note need not branch. */
-export type Tp1Categories = Tp1LegacyCategories | Tp1Categories2026;
+export type Tp1Categories = Tp1LegacyCategories | Tp1FormCategories;
 
-/** Narrow a stored payload to the 2026 catalogue shape (the discriminator, in one place). */
-export function isTp1Categories2026(c: Tp1Categories | null | undefined): c is Tp1Categories2026 {
-  return !!c && (c as Tp1Categories2026).form === 'tp1-2026';
+/** Narrow a stored payload to the catalogue shape of any year's form (the discriminator, in one place). */
+export function isTp1FormCategories(c: Tp1Categories | null | undefined): c is Tp1FormCategories {
+  return !!c && /^tp1-\d{4}$/.test(String((c as Tp1FormCategories).form ?? ''));
 }
 
 /** HR's approved incentive declaration belongs to one employment, employer and effective period. */
@@ -6768,16 +6895,17 @@ export type Tp3PreviousEmployer = {
 
 /**
  * The TP3 payload. `sectionC` is keyed c1…c5 against the pack's OWN Section C lines; `sectionD` is
- * keyed c1…c17 against the SHARED relief schedule — the same keys, the same sub-item letters and the
- * same limits `tp1_relief` uses, because it is the same taxonomy read for a different employer.
+ * keyed c1, c2, … against the SHARED relief schedule — the same keys, the same sub-item letters and the
+ * same limits that year's TP1 uses, because it is the same taxonomy read for a different employer.
  *
- * `form` is the DISCRIMINATOR, following `Tp1Categories2026`: a payload without it is not this shape.
+ * `form` is the DISCRIMINATOR, following `Tp1FormCategories`: a payload without it is not this shape, and Section D's
+ * codes mean what THAT form says (07fa93d7). A stored record is never read with another year's lines.
  */
 export type Tp3Payload = {
-  form: 'tp3-2026';
+  form: `tp3-${number}`;
   /** C1–C5, with C2's five roman-numeral boxes and C4's two under `subItems`. */
   sectionC: Record<string, Tp1ItemAmounts>;
-  /** D1–D17 — keyed by the SHARED schedule's codes (c1…c17), never by the printed D-number. */
+  /** Section D — keyed by the SHARED schedule's codes (c1, c2, …), never by the printed D-number. */
   sectionD: Record<string, Tp1ItemAmounts>;
   remarks?: string | null;
 };

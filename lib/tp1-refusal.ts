@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 // THROUGH THE PACK FACADE, not `core/tax-relief` directly (ADR-0080 D9/D11), exactly as
 // lib/tp1-form-input.ts does. test/payroll-pack-drift.test.ts fails the build for a new direct import —
 // the allowlist only ever shrinks — and it caught this file on its first run.
-import { Tp1LimitError, Tp1ChangedError } from '@/packs/payroll/service';
+import { Tp1LimitError, Tp1ChangedError, Tp1OtherFormError } from '@/packs/payroll/service';
 
 /**
  * ══ A TP1 LIMIT REFUSAL, SAID IN THE READER'S LANGUAGE (r352, item 0df7dd44) ════════════════════════
@@ -19,7 +19,7 @@ import { Tp1LimitError, Tp1ChangedError } from '@/packs/payroll/service';
  * reader learns not to trust either.
  *
  * ⚠️ EVERY RINGGIT FIGURE IS INTERPOLATED, NEVER WRITTEN INTO A CATALOGUE. The annual limits are the
- * country pack's (`payroll.taxReliefCatalogue`); a statutory number restated in six message files is six
+ * country pack's (`payroll.taxYearFigures`); a statutory number restated in six message files is six
  * copies that do not move when the law does, which is the mistake the legacy "RM 9,000" help text made
  * and test/tp1-2026-form.test.ts now fails the build over.
  *
@@ -40,6 +40,7 @@ const rm = (n: number) =>
  */
 export async function tp1RefusalMessage(e: unknown): Promise<string> {
   if(e instanceof Tp1ChangedError)return (await getTranslations('taxRelief'))('changed');
+  if (e instanceof Tp1OtherFormError) return (await getTranslations('taxRelief'))('otherFormPosted', { year: String(e.assessmentYear) });
   if (!(e instanceof Tp1LimitError)) return (e as Error).message;
   const t = await getTranslations('taxRelief.limit');
   const b = e.breach;

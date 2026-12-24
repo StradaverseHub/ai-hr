@@ -54,7 +54,7 @@ import {
   deleteTp3,
   deriveAccumulatorSeed,
   saveTp3,
-  TP3_SECTION_C,
+  tp3CatalogueFor,
   tp3ExemptionOverLimits,
   Tp3Error,
 } from '../core/tp3';
@@ -249,8 +249,8 @@ async function runMonth(period: string, names: string[]) {
 
 describe('20837372 · the Section-D → ∑LP mapping', () => {
   it('sums every Section D item into lpDeclared, and touches nothing else in the seed', () => {
-    const withD = deriveAccumulatorSeed({ form: 'tp3-2026', sectionC: STORED_C, sectionD: STORED_D })!;
-    const withoutD = deriveAccumulatorSeed({ form: 'tp3-2026', sectionC: STORED_C, sectionD: {} })!;
+    const withD = deriveAccumulatorSeed({ form: 'tp3-2026', sectionC: STORED_C, sectionD: STORED_D }, YEAR)!;
+    const withoutD = deriveAccumulatorSeed({ form: 'tp3-2026', sectionC: STORED_C, sectionD: {} }, YEAR)!;
     expect(withD.lpDeclared).toBe(D_TOTAL);
     expect(withoutD.lpDeclared, 'an absent Section D declares nothing and may relieve nothing').toBe(0);
     // EVERY OTHER MEMBER IDENTICAL. A Section D that moved ∑(Y−K) or Z would be a statutory error that
@@ -265,7 +265,7 @@ describe('20837372 · the Section-D → ∑LP mapping', () => {
       // `c99` is not in the shared relief schedule. A `Object.values(sectionD)` sum would relieve 99,999
       // of a statutory deduction off the back of a key nobody validated.
       sectionD: { ...STORED_D, c99: { amount: 99999 } },
-    })!;
+    }, YEAR)!;
     expect(seed.lpDeclared).toBe(D_TOTAL);
   });
 
@@ -435,7 +435,7 @@ describe('20837372 (b)/(e) · nothing declared changes nothing', () => {
 
 describe('20837372 (c) · each C2 sub-item carries its own sourced exemption limit', () => {
   /** The sourced limits, read back off the pack rather than restated here. */
-  const c2 = () => TP3_SECTION_C.find((l) => l.code === 'c2')!;
+  const c2 = () => tp3CatalogueFor(YEAR).sectionC.find((l) => l.code === 'c2')!;
   const limitOf = (sub: string) => c2().subItems.find((s) => s.code === sub)!.exemptionLimit ?? null;
 
   it('carries a limit for exactly the three lines the specification prints one for', () => {
@@ -463,14 +463,14 @@ describe('20837372 (c) · each C2 sub-item carries its own sourced exemption lim
         sectionC: { c2: { amount: limit, subItems: { [sub]: limit } } },
         sectionD: {},
       };
-      expect(tp3ExemptionOverLimits(atLimit), `C2(${sub}) exactly AT RM${limit} is within its limit`).toEqual([]);
+      expect(tp3ExemptionOverLimits(atLimit, YEAR), `C2(${sub}) exactly AT RM${limit} is within its limit`).toEqual([]);
 
       const overBy1 = {
         form: 'tp3-2026' as const,
         sectionC: { c2: { amount: limit + 1, subItems: { [sub]: limit + 1 } } },
         sectionD: {},
       };
-      expect(tp3ExemptionOverLimits(overBy1)).toEqual([
+      expect(tp3ExemptionOverLimits(overBy1, YEAR)).toEqual([
         { code: 'c2', subCode: sub, amount: limit + 1, limit, excess: 1 },
       ]);
     }
@@ -482,7 +482,7 @@ describe('20837372 (c) · each C2 sub-item carries its own sourced exemption lim
       sectionC: { c2: { amount: 2_000_000, subItems: { iii: 1_000_000, v: 1_000_000 } } },
       sectionD: {},
     };
-    expect(tp3ExemptionOverLimits(huge), 'ADR-0008 — no printed cap means nothing to check against').toEqual([]);
+    expect(tp3ExemptionOverLimits(huge, YEAR), 'ADR-0008 — no printed cap means nothing to check against').toEqual([]);
   });
 
   it('SAVED WHOLE, BUT COUNTED TO ITS LIMIT: an over-limit C2 and an over-cap C3 reach the calculation capped', async () => {
@@ -527,7 +527,7 @@ describe('20837372 (c) · each C2 sub-item carries its own sourced exemption lim
       .from(schema.employeeTp3)
       .where(eq(schema.employeeTp3.personId, e.personId))
       .then((r) => r[0]))!;
-    expect(tp3ExemptionOverLimits(form.payload)).toEqual([
+    expect(tp3ExemptionOverLimits(form.payload, YEAR)).toEqual([
       { code: 'c2', subCode: 'ii', amount: 5000, limit: 3000, excess: 2000 },
     ]);
   });

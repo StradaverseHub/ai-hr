@@ -858,6 +858,34 @@ export class LeaveEditNotAllowedError extends Error {
   }
 }
 
+/**
+ * c507f512 Stage 2 — why an earlier application is not resubmitted. Each one is a sentence of its own on the screen:
+ *   not_available       no such application, or not one of the signed-in person's own. One answer for both, so an id
+ *                       typed by hand tells nobody whether it exists;
+ *   not_finished        it is pending or approved: only a rejected or a cancelled application is resubmitted;
+ *   already_resubmitted it already has a resubmission (`resubmittedAs`), which is where the employee continues;
+ *   partly_approved     some of its dates were approved;
+ *   apply_for_leave     Emergency Leave that was split into paid and unpaid parts, a record imported from another
+ *                       system, or a previous employment: a new application starts from Apply for Leave;
+ *   type_unavailable    no leave type is chosen, or the chosen one is not one this person may apply for (an inactive one is
+ *                       refused as in any application: LeaveTypeNotOfferedError);
+ *   type_is_split       the chosen leave type (or the type a rule converts it to) is split into several applications;
+ *   document_changed    the attachment to keep is no longer the one the form showed.
+ */
+export type LeaveResubmissionRefusal =
+  | 'not_available' | 'not_finished' | 'already_resubmitted' | 'partly_approved' | 'apply_for_leave'
+  | 'type_unavailable' | 'type_is_split' | 'document_changed';
+export class LeaveResubmissionRefusedError extends Error {
+  constructor(
+    readonly refusal: LeaveResubmissionRefusal,
+    /** The id of the application it was resubmitted as; one of the same person's own. */
+    readonly resubmittedAs?: string,
+  ) {
+    super(`This leave application cannot be resubmitted: ${refusal}.`);
+    this.name = 'LeaveResubmissionRefusedError';
+  }
+}
+
 // ── Emergency-Leave unpaid consent (Phase-B #12, ADR-0061) ─────────────────────────────────────────
 // An Emergency-Leave application whose paid balances (Annual, and Sick for illness) fall short would have
 // the remainder taken as UNPAID (no-work-no-pay). That conversion is lawful only if the employee elects it,
@@ -1274,6 +1302,31 @@ export class LeaveApplyNotAllowedError extends Error {
     this.name = 'LeaveApplyNotAllowedError';
     this.typeName = typeName;
   }
+}
+
+// Board a32e894e revision 4 (plan point 12): the leave type is INACTIVE. The apply menus already leave it out, so this is
+// the answer to a form that was open before HR switched the type off, and to a post made by hand. Thrown by requestLeave
+// for everyone, HR on behalf included, and by editLeaveRequest when an application would move INTO an inactive type.
+// Making a type inactive takes the exclusive leave configuration lock and an application holds the shared one, so an
+// application either lands before the switch (and is still decided normally) or meets this refusal.
+//
+// It extends LeaveApplyNotAllowedError so that the assistant's leave.apply contract already answers it as
+// `apply_not_allowed`, with no change to the contract. The localizer (app/me/actions.ts) asks for this class FIRST.
+export class LeaveTypeNotOfferedError extends LeaveApplyNotAllowedError {
+  constructor(typeName?: string) {
+    super(typeName);
+    this.message = 'This leave type is no longer offered.';
+    this.name = 'LeaveTypeNotOfferedError';
+  }
+}
+
+/** Whether HR has made this leave type inactive (false for one that does not exist or belongs to another tenant). The
+ *  phone's submit route asks it, so an inactive type reaches requestLeave's own refusal instead of a bad request. */
+export function isLeaveTypeInactive(ctx: SessionContext, leaveTypeId: string): Promise<boolean> {
+  return withTenant(ctx, async (tx) => {
+    const [row] = await tx.select({ archivedAt: leaveType.archivedAt }).from(leaveType).where(eq(leaveType.id, leaveTypeId)).limit(1);
+    return row?.archivedAt != null;
+  });
 }
 
 // Leave Type Employee Visibility (feedback 7b11f1c1): the closed set of leave-type codes that carry a
@@ -3400,6 +3453,8 @@ async function insertLeaveRequest(
     // ⇒ nothing extra on the payload, so every existing assertion stays green.
     overrideAudit?: LeaveOverrideAudit | null;
     resolvedApprovalChain?: Awaited<ReturnType<typeof resolveRequestApprovalChain>>;
+    /** c507f512 — the earlier application this one is a resubmission of (migration 10580); null for every other one. */
+    resubmittedFromId?: string | null;
   },
   includeSubmittedEventId = false,
 ): Promise<{ id: string; submittedEventId?: string }> {
@@ -3430,6 +3485,9 @@ async function insertLeaveRequest(
       confinementDate: v.confinementDate ?? null,
       allowanceEligible: v.allowanceEligible ?? null,
       eventDate: v.eventDate ?? null,
+      // c507f512 — written here and never again: the database refuses a second resubmission of the same application, a
+      // link to another person's or another tenant's, and any later change to the link.
+      resubmittedFromId: v.resubmittedFromId ?? null,
       // 60c7dca0 — who filed it, when that is not the employee: the caller's user, and the caller's own employment
       // (in the employee's company first), both decided inside this one INSERT. Self-service leaves both NULL.
       ...submittedBySql(ctx, v.employmentId),
@@ -3474,6 +3532,8 @@ async function insertLeaveRequest(
       // 60c7dca0 — an application filed for the employee by someone else (Request on Behalf, or any other holder of
       // leave.apply_on_behalf). Absent on the employee's own application, so that payload is unchanged.
       ...(row.submittedByUserId ? { submittedOnBehalf: true, submittedByEmploymentId: row.submittedByEmploymentId } : {}),
+      // c507f512 — a resubmission names the application it came from. Absent on every other application.
+      ...(v.resubmittedFromId ? { resubmittedFromRequestId: v.resubmittedFromId } : {}),
       // Allow Unpaid Leave (a7fab30b): stamp the paid/unpaid split so an auditor can see what the balance
       // covered AT SUBMISSION — the balance moves afterwards, so the figure cannot be recomputed later. Only
       // present when some days are unpaid ⇒ the ordinary payload is byte-identical to before.
@@ -3735,6 +3795,49 @@ export function normalizeLeaveEmployeeRemark(value: string | undefined): string 
   return value?.trim() || null;
 }
 
+/** The notice an application gives, in the leave type's own unit, with the schedule when the working-days unit read one
+ *  (see the guards at the gate in requestLeave: the calendar unit and a backdated start read nothing). */
+async function resolveNoticeGivenTx(tx: Tx, p: {
+  employmentId: string; startDate: string; today: string; minAdvance: number | null; dayType: AdvanceNoticeDayType;
+}): Promise<{ given: number; schedule: LeaveResolvedSchedule | undefined }> {
+  if (p.minAdvance == null || p.dayType !== 'working_days' || p.startDate <= p.today) {
+    return { given: noticeDaysGiven(p.today, p.startDate, p.dayType), schedule: undefined };
+  }
+  // The SAME sources the deduction engine uses — attendance_policy.working_days (Full ∪ Half) and the
+  // business-group → state → national holiday resolution — so "working day" means one thing in this product, not two.
+  const schedule = await resolveSchedule(tx, p.employmentId);
+  const roster = [...new Set([...schedule.workingDaysIso, ...schedule.halfDaysIso])];
+  const holidays = await resolveHolidaySet(tx, p.employmentId, p.today, p.startDate);
+  return { given: noticeDaysGiven(p.today, p.startDate, p.dayType, roster, holidays, schedule.rotationKindOn), schedule };
+}
+
+/**
+ * c507f512 — why a leave starting on this date would be refused today for WHEN it starts: too long ago, too little
+ * notice, or a leave year after this one; null when none of them applies. The refusals requestLeave throws, from the
+ * same helpers and in its order, for a form that opens on dates chosen some time ago. Advisory: requestLeave decides.
+ * Too little notice is not a refusal where HR's rule asks the employee to agree to Emergency Leave instead (the form
+ * asks), and none of the three binds an HR administrator, exactly as at submission.
+ */
+export async function leaveStartDateRefusalTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { employmentId: string; leaveTypeId: string; startDate: string; today: string },
+): Promise<LeaveBackdatingNotAllowedError | LeaveAdvanceNoticeRequiredError | LeaveYearNotOpenError | null> {
+  if (isAdmin(ctx)) return null;
+  const [lt] = await tx.select(leaveTypeRequestColumns).from(leaveType).where(eq(leaveType.id, p.leaveTypeId)).limit(1);
+  if (!lt || (leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null)) return null;
+  const limit = lt.backdatingLimitDays ?? null;
+  if (exceedsBackdatingLimit(p.startDate, p.today, limit)) return new LeaveBackdatingNotAllowedError(limit!, lt.name, undefined);
+  const minAdvance = lt.minAdvanceDays ?? null;
+  const dayType = resolveAdvanceNoticeDayType(lt.minAdvanceDayType);
+  const { given } = await resolveNoticeGivenTx(tx, { ...p, minAdvance, dayType });
+  const rule = resolveLeaveOverrideRule(normalizeLeaveOverrideRules(lt.overrideRules), 'advance_notice_not_met');
+  if (minAdvance != null && given < minAdvance && rule?.action !== 'convert_to_emergency')
+    return new LeaveAdvanceNoticeRequiredError(minAdvance, lt.name, undefined, dayType);
+  const year = Number(p.startDate.slice(0, 4));
+  return year > Number(p.today.slice(0, 4)) ? new LeaveYearNotOpenError(year) : null;
+}
+
 /** Server-owned precondition for the bounded own-leave submission. Never take these values from a
  * confirmation POST. This is not a lock, an authorization grant, or an action/consent receipt. */
 export type ReviewedOwnLeaveEffect = Readonly<{
@@ -3754,6 +3857,17 @@ export class LeaveReviewedEffectError extends Error {
     this.name = 'LeaveReviewedEffectError';
   }
 }
+
+/**
+ * c507f512 — set only by core/leave-resubmission.ts, which has already proved whose application it is and that it may be
+ * resubmitted. A separate argument rather than one more field of the application, so no form, tool or phone request can
+ * send it. Every rule below runs as it does for any other application; this adds a link, and the attachment to copy.
+ */
+export type LeaveResubmissionOf = Readonly<{
+  resubmittedFromId: string;
+  /** The earlier application's attachment, when the employee keeps it: its row, never its contents. */
+  keptAttachment?: Readonly<{ id: string; mimeType: string; sizeBytes: number }>;
+}>;
 
 export async function requestLeave(
   ctx: SessionContext,
@@ -3809,7 +3923,10 @@ export async function requestLeave(
   /** Additional refusal-only precondition. The enclosing command still owns concurrency control,
    * live authority/dependency checks, consent and atomic lifecycle/receipt persistence. */
   reviewedOwnLeave?: ReviewedOwnLeaveEffect,
+  resubmission?: LeaveResubmissionOf,
 ): Promise<RequestLeaveResult> {
+  // The link and the copied attachment belong to the transaction that proved the earlier application.
+  if (resubmission && !existingTx) throw new LeaveDependencyUnavailable();
   p = { ...p,
     overrideConsent: Array.isArray(p.overrideConsent) ? p.overrideConsent.slice() : p.overrideConsent,
     ...(p.document ? { document: { ...p.document } } : {}) };
@@ -3843,7 +3960,7 @@ export async function requestLeave(
     // duplicate and borrowing checks, so both courses share the Access lock and wait for short holders.
     await lockAccessConfigurationTx(tx, ctx.tenantId);
     await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, []);
-    if (p.document) p = { ...p, hasDocument: true };
+    if (p.document || resubmission?.keptAttachment) p = { ...p, hasDocument: true };
     // ── On-behalf gate (5206539f) — THE FIRST THING THIS FUNCTION DOES, and deliberately ────────────────
     // Submitting leave for an employment that is not the caller's own requires `leave.apply_on_behalf`.
     //
@@ -3935,8 +4052,14 @@ export async function requestLeave(
       || lt.requiresDocument || lt.balanceSourceTypeId !== null)) {
       throw new LeaveReviewedEffectError('unsupported');
     }
+    // a32e894e — an inactive type is offered to nobody, and neither is one deleted while the form was open. Before
+    // anything is judged or written, and above the Emergency Leave split below, which writes other types' rows and would
+    // never ask about this one again.
+    if (!lt || lt.archivedAt != null) throw new LeaveTypeNotOfferedError(lt?.name);
     let overrideAudit: LeaveOverrideAudit | null = null;
     if (p.document && lt) validateLeaveDocument(lt, { mimeType: p.document.mimeType, sizeBytes: p.document.content.byteLength });
+    // c507f512 — a kept attachment is judged by today's file rules, as a new one is.
+    if (resubmission?.keptAttachment && lt) validateLeaveDocument(lt, resubmission.keptAttachment);
     // Match the existing action's first-child attachment ownership, inside this transaction.
     const attachEmergency = async (result: RequestLeaveResult) => {
       if (p.document) await addLeaveAttachmentTx(tx, ctx, { leaveRequestId: result.leaveRequestId, ...p.document });
@@ -3954,6 +4077,8 @@ export async function requestLeave(
     // advance-notice fields for EL). So: no source configured ⇒ the decomposition, byte-identical to today and
     // still the default; a source configured ⇒ EL takes the ordinary single-request path like any other type.
     if (leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null) {
+      // c507f512 — one application is resubmitted as one application, and this one would become several.
+      if (resubmission) throw new LeaveResubmissionRefusedError('type_is_split');
       return attachEmergency(await requestEmergencyLeave(tx, ctx, p));
     }
 
@@ -4037,22 +4162,11 @@ export async function requestLeave(
     // question whose answer cannot matter.
     const minAdvance = lt?.minAdvanceDays ?? null;
     const minAdvanceDayType = resolveAdvanceNoticeDayType(lt?.minAdvanceDayType);
-    let noticeSchedule: LeaveResolvedSchedule | undefined;
-    let noticeRotation: LeaveResolvedSchedule['rotationKindOn'];
-    let noticeRoster: number[] | undefined;
-    let noticeHolidays: Set<string> | undefined;
-    if (minAdvance != null && minAdvanceDayType === 'working_days' && p.startDate > today) {
-      // The SAME sources the deduction engine uses — attendance_policy.working_days (Full ∪ Half) and the
-      // business-group → state → national holiday resolution — so "working day" means one thing in this
-      // product, not two.
-      noticeSchedule = await resolveSchedule(tx, p.employmentId);
-      noticeRoster = [...new Set([...noticeSchedule.workingDaysIso,...noticeSchedule.halfDaysIso])];
-      noticeRotation = noticeSchedule.rotationKindOn;
-      noticeHolidays = await resolveHolidaySet(tx, p.employmentId, today, p.startDate);
-    }
     // Computed ONCE and reused: the gate below, the HR-override audit stamp, and the Override-rule
     // conversion payload must all quote the same figure, in the same unit.
-    const noticeGiven = noticeDaysGiven(today, p.startDate, minAdvanceDayType, noticeRoster, noticeHolidays, noticeRotation);
+    const { given: noticeGiven, schedule: noticeSchedule } = await resolveNoticeGivenTx(tx, {
+      employmentId: p.employmentId, startDate: p.startDate, today, minAdvance, dayType: minAdvanceDayType,
+    });
     const lacksNotice = minAdvance != null && noticeGiven < minAdvance;
     const advanceOverride = isAdmin(ctx) && lacksNotice;
     const consent = parseLeaveOverrideConsent(p.overrideConsent);
@@ -4160,6 +4274,7 @@ export async function requestLeave(
         // behaviour, and re-entering it here rather than around it is what keeps the converted application
         // on one deduction path.
         if (lt.balanceSourceTypeId == null) {
+          if (resubmission) throw new LeaveResubmissionRefusedError('type_is_split');
           return attachEmergency(await requestEmergencyLeave(tx, ctx, { ...p, leaveTypeId: target.id }, overrideAudit));
         }
       } else {
@@ -4626,6 +4741,7 @@ export async function requestLeave(
       maternityAllowanceEvent: maternity?.event ?? null,
       // 2e1666ba Part 3 — the event the quota was measured for; NULL for every type not on the event cycle.
       eventDate: eventQuota ? eventQuota.eventDate : null,
+      resubmittedFromId: resubmission?.resubmittedFromId ?? null,
       // Configurable backdated-leave restriction (0133): stamp the override onto the submitted event only when
       // an HR admin actually bypassed the type's limit (computed at the guard above).
       backdatingAudit: backdatedOverride
@@ -4704,6 +4820,9 @@ export async function requestLeave(
     }
 
     if (p.document) await addLeaveAttachmentTx(tx, ctx, { leaveRequestId: id, ...p.document });
+    else if (resubmission?.keptAttachment) {
+      await copyLeaveAttachmentTx(tx, ctx, { leaveRequestId: id, fromLeaveRequestId: resubmission.resubmittedFromId, attachmentId: resubmission.keptAttachment.id });
+    }
 
     // Phase-B #15 — holiday-completeness guard. A working_days request's day count depends on the gazetted
     // holidays loaded for the employee's (state, year). If fewer than the s.60D minimum of 11 are loaded,
@@ -6004,6 +6123,40 @@ async function addLeaveAttachmentTx(tx: Tx, ctx: SessionContext, p: { leaveReque
       payload: { fileName: p.fileName, sizeBytes: p.content.byteLength },
     });
     return { id: row.id };
+}
+
+/**
+ * c507f512 — copy the newest attachment of the application being resubmitted onto the new one, inside the database: its
+ * contents and its name (it can be a medical document) never pass through this process, a statement's parameters, a log
+ * or an error. The copy carries the same employment, which is what the row policy of leave_request_attachment reads, so
+ * exactly the people who can open the original can open the copy. The original row is only read.
+ */
+async function copyLeaveAttachmentTx(tx: Tx, ctx: SessionContext, p: { leaveRequestId: string; fromLeaveRequestId: string; attachmentId: string }): Promise<void> {
+  const [req] = await tx
+    .select({ employmentId: leaveRequest.employmentId, allowedMimeTypes: leaveType.allowedMimeTypes, maxDocBytes: leaveType.maxDocBytes })
+    .from(leaveRequest)
+    .innerJoin(leaveType, eq(leaveType.id, leaveRequest.leaveTypeId))
+    .where(eq(leaveRequest.id, p.leaveRequestId))
+    .limit(1);
+  const rows = req ? await tx.execute<{ mime_type: string; size_bytes: number }>(sql`
+    insert into leave_request_attachment (tenant_id, leave_request_id, employment_id, content, file_name, mime_type, size_bytes, uploaded_by_user_id)
+    select a.tenant_id, ${p.leaveRequestId}::uuid, a.employment_id, a.content, a.file_name, a.mime_type, octet_length(a.content), ${ctx.userId ?? null}::uuid
+      from leave_request_attachment a
+     where a.id = ${p.attachmentId}::uuid and a.leave_request_id = ${p.fromLeaveRequestId}::uuid and a.employment_id = ${req.employmentId}::uuid
+    returning mime_type, size_bytes`) : [];
+  const [copy] = Array.from(rows);
+  if (!req || !copy) throw new LeaveResubmissionRefusedError('document_changed');
+  // Judged by the type the application ended up with: an HR rule may have changed it since the first check.
+  validateLeaveDocument(req, { mimeType: copy.mime_type, sizeBytes: Number(copy.size_bytes) });
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'leave-request',
+    aggregateId: p.leaveRequestId,
+    eventType: 'leave-request.document.attached',
+    actor: actorOf(ctx),
+    subjectEmploymentId: req.employmentId,
+    payload: { copiedFromRequestId: p.fromLeaveRequestId, sizeBytes: Number(copy.size_bytes) },
+  });
 }
 
 /** Stream a leave request's supporting document. Runs under RLS (subject + manager + admin). */
@@ -9043,6 +9196,7 @@ async function editLeaveRequestInTransaction(
         // type with no balance source — so the edit must read the same column to ask the same question.
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
         name: leaveType.name,
+        archivedAt: leaveType.archivedAt,
         counting: leaveType.counting,
         eligibility: leaveType.eligibility,
         // Probation eligibility (d6bdbd55): merged into the eligibility object below (same as requestLeave).
@@ -9081,6 +9235,9 @@ async function editLeaveRequestInTransaction(
       .where(eq(leaveType.id, p.leaveTypeId))
       .limit(1);
     if (!lt) throw new Error('leave type not found');
+    // a32e894e — a waiting application may keep its own type after HR makes that type inactive (it is still decided
+    // normally), but it cannot be moved into one that is no longer offered.
+    if (lt.archivedAt != null && p.leaveTypeId !== req.leaveTypeId) throw new LeaveTypeNotOfferedError(lt.name);
     // EMERGENCY decomposes into coupled child rows — never edited in place (v1).
     // 3fb1a611 (r299) — REPLACEMENT is no longer refused here. Only a PENDING leave reaches this function, and a
     // pending Replacement Leave has consumed nothing (the register is consumed at final approval), so editing it

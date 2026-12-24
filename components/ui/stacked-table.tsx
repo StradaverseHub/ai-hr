@@ -57,11 +57,21 @@ export function StackedHead({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function StackedTh({ children, className }: { children?: React.ReactNode; className?: string }) {
+export function StackedTh({
+  children,
+  className,
+  ariaSort,
+}: {
+  children?: React.ReactNode;
+  className?: string;
+  /** On a table that can be sorted: how this column is sorted now. Omitted elsewhere. */
+  ariaSort?: 'ascending' | 'descending' | 'none';
+}) {
   return (
     <th
       role="columnheader"
       scope="col"
+      aria-sort={ariaSort}
       className={cn('px-3 py-2 align-bottom font-medium monolith:border-b monolith:border-ink monolith:px-0 monolith:pr-4 monolith:font-normal', className)}
     >
       {children}
@@ -117,7 +127,7 @@ export const stackedSplitWordCls = '@max-3xl:col-start-2 @max-3xl:row-start-1 @m
 export const stackedSplitNoteCls = '@max-3xl:col-span-2';
 
 const LABEL_BEFORE =
-  '@max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:font-sans @max-3xl:before:text-[13px] @max-3xl:before:font-medium @max-3xl:before:normal-case @max-3xl:before:tracking-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)] @max-3xl:before:[overflow-wrap:anywhere] ' +
+  '@max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:font-sans @max-3xl:before:text-[13px] @max-3xl:before:font-medium @max-3xl:before:normal-case @max-3xl:before:tracking-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)] @max-3xl:before:whitespace-normal @max-3xl:before:[overflow-wrap:anywhere] ' +
   'monolith:@max-3xl:before:font-mono monolith:@max-3xl:before:text-[11px] monolith:@max-3xl:before:font-normal monolith:@max-3xl:before:uppercase monolith:@max-3xl:before:tracking-[0.12em] monolith:@max-3xl:before:text-mid';
 
 const ROLE_CLS: Record<StackedCellRole | 'cell', string> = {

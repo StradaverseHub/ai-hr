@@ -496,6 +496,17 @@ describe('native replacement leave', () => {
     const replay=await post(manager,'replacementLeave',id,{requestId,decision:'approve',expected:{status:'pending'}});expect(replay.body).toEqual(answer.body);
     const credits=await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.employmentId,employee.employmentId));expect(credits).toHaveLength(1);
   });
+  it.each(['approval_date','worked_date','applied_date'] as const)('cc6006e7: approved on the phone, the credit expires on the company\'s fixed calendar date (%s)',async(expiryBasis)=>{
+    const id=await request();
+    await setCompensation(adminCtx(base),{employmentId:employee.employmentId,basicSalary:8000,monthlyAllowance:0,effectiveFrom:'2024-01-01'});
+    // The date is today's day and month: on or after each basis date and less than a year from it, so today on every basis.
+    const [expiryFixedMonth,expiryFixedDay]=TODAY.split('-').slice(1).map(Number);
+    await setToilPolicy(adminCtx(base),{companyId:base.companyId,enabled:true,accrualBasis:'hours_worked',expiryDays:90,expiryUnit:'fixed_date',expiryFixedMonth,expiryFixedDay,expiryBasis,onExpiry:'convert_to_pay',allowFirstScheduleEligible:false,autoAccrueOnApproval:false,carryForwardAtYearEnd:false,employeeRequestEnabled:true});
+    await setRestDay(adminCtx(base),{employmentId:employee.employmentId,shiftDate:WORKED});
+    expect((await decide(manager,'replacementLeave',id)).body).toEqual({outcome:'accepted',status:'approved'});
+    const credits=await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.employmentId,employee.employmentId));
+    expect(credits.map(c=>[c.expiresOn,c.expiryRule])).toEqual([[TODAY,'fixed_date']]);
+  });
   it('refuses self, unassigned and guessed requests; revoked bearer cannot decide',async()=>{
     const id=await request();
     expect((await detail(employee,'replacementLeave',id)).body.code).toBe('self_approval');

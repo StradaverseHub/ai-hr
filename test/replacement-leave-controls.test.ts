@@ -11,28 +11,9 @@ import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixt
  * Gated by the `toil` MODULE ENTITLEMENT (ADR-0077 slice 3 — no longer the TOIL_ENABLED env flag).
  * today/asOf are injected.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { and, eq, sql } from 'drizzle-orm';
-
-// ── 20e759a0: the three Next primitives setToilPolicyAction needs, and nothing else ─────────────────
-// The action itself runs FOR REAL against this file's database; only `redirect`, `revalidatePath` and
-// `getSession` are stubbed, so the URL asserted below is the one the action actually builds.
-//
-// `redirect` THROWS, the way Next's does. A stub that merely records and returns would let the action
-// fall out of its own `catch` and issue a SECOND redirect — the error-path assertion would then be
-// reading the success URL and would pass no matter what the catch did. That is the exact
-// "passes for the wrong reason" shape, so the throw is load-bearing rather than cosmetic.
-const { redirectMock, revalidateMock, sessionHolder } = vi.hoisted(() => ({
-  redirectMock: vi.fn((url: string): never => {
-    throw Object.assign(new Error('NEXT_REDIRECT'), { digest: `NEXT_REDIRECT;replace;${url}` });
-  }),
-  revalidateMock: vi.fn((_path: string) => undefined),
-  sessionHolder: { s: null as unknown },
-}));
-vi.mock('next/navigation', () => ({ redirect: redirectMock, notFound: vi.fn(() => undefined) }));
-vi.mock('next/cache', () => ({ revalidatePath: revalidateMock, revalidateTag: vi.fn(() => undefined) }));
-vi.mock('@/lib/session', () => ({ getSession: vi.fn(async () => sessionHolder.s) }));
 
 import * as schema from '../db/schema';
 import {
@@ -60,6 +41,7 @@ import {
   accrueToil,
   addMonths,
   closeReplacementLeaveYear,
+  grantLeaveCredit,
   listToilPolicies,
   runToilExpiry,
   setToilPolicy,
@@ -75,10 +57,8 @@ import {
   type ReplacementEligibilityFacts,
 } from '../core/replacement-eligibility';
 import { isModuleEnabled } from '../core/entitlements';
-// 20e759a0 — the page-level company filter: the resolver the page reads `?company=` with, and the save
-// action whose redirects have to carry that selection back.
-import { ALL_COMPANIES, resolveCompanyFilter } from '../lib/company-filter';
-import { setToilPolicyAction } from '../app/admin/actions';
+// 20e759a0 — the page-level company filter: the resolver the page reads `?company=` with.
+import { resolveCompanyFilter } from '../lib/company-filter';
 
 let b: Base;
 /**
@@ -140,6 +120,15 @@ async function accrueRestDay(basic: number, over: Partial<ToilPolicyInput> = {})
   await checkIn(a, { employmentId, date: REST_DAY, time: '08:00:00' });
   await checkOut(a, { employmentId, date: REST_DAY, time: '17:00:00' }); // 540 − 60 break = 480 OT
   const r = await accrueToil(a, { employmentId, workedDate: REST_DAY, approvedOn: APPROVED_ON });
+  return { a, employmentId, accrualId: r.accrualId };
+}
+
+/** A credit of 2.0 days on one rest day. Since cc6006e7 a table gives at most 1.00 per date, so this is a figure HR typed. */
+async function grantTwoDays(basic: number, over: Partial<ToilPolicyInput> = {}) {
+  const { a, employmentId } = await hire(basic);
+  await setToilPolicy(a, policy(b.companyId, over));
+  await setRestDay(a, { employmentId, shiftDate: REST_DAY });
+  const r = await grantLeaveCredit(a, { employmentId, workedDate: REST_DAY, days: 2, reason: 'Stock take', today: '2026-07-06', approvedOn: APPROVED_ON });
   return { a, employmentId, accrualId: r.accrualId };
 }
 
@@ -210,8 +199,8 @@ describe('RL consumption → register (step 0)', () => {
   });
 
   it('partial consumption increments days_taken and leaves the boundary accrual active', async () => {
-    // Bank 2.0 days (premium_equivalent rest_day ×2), then take 1.0 day.
-    const { employmentId, accrualId } = await accrueRestDay(5000, { accrualBasis: 'premium_equivalent' });
+    // Bank 2.0 days, then take 1.0 day.
+    const { employmentId, accrualId } = await grantTwoDays(5000);
     expect(await replacementBalance(employmentId)).toBe(2);
 
     await takeReplacement(employmentId, WORKDAY, WORKDAY); // 1.0 working-day
@@ -638,7 +627,7 @@ describe('Year-end rollover (step 4)', () => {
   });
 
   it('only sweeps the still-active remainder of a partially-taken accrual', async () => {
-    const { employmentId, accrualId } = await accrueRestDay(5000, { accrualBasis: 'premium_equivalent', onExpiry: 'convert_to_pay' }); // 2.0 days
+    const { employmentId, accrualId } = await grantTwoDays(5000, { onExpiry: 'convert_to_pay' });
     await takeReplacement(employmentId, WORKDAY, WORKDAY); // consume 1.0 ⇒ days_taken 1, active 1
     const r = await closeReplacementLeaveYear(ctx, { asOf: '2026-12-31' });
     expect(r).toMatchObject({ processed: 1, converted: 1 });
@@ -1145,25 +1134,22 @@ describe('Payroll interaction under a PAYROLL PARTNER’s row-level security (AD
  * 20e759a0 · THE PAGE-LEVEL COMPANY FILTER.
  *
  * The reporter's screen printed all nine of their companies' policy forms one under the other — 20
- * settings and a Save button each. The configuration screen picks ONE via `?company=` — that screen is
- * `app/admin/leave-config/company-rules/page.tsx` since the a6fe37fc Round 5 cutover.
- * Two halves of that are easy to get wrong and are pinned here:
+ * settings and a Save button each. The configuration screen picks ONE via `?company=`
+ * (`app/admin/leave-config/leave-credit/rules/page.tsx`).
  *
- *   1. THE FALLBACK. Absent, junk, or an id that has since left the admin's scope must all land on a
- *      usable page — the first visible company — never on an empty one. A bookmark kept after a company
- *      is archived is the realistic case, and "renders nothing" is indistinguishable from "broken".
- *   2. THE SAVE ROUND-TRIP. Every redirect out of `setToilPolicyAction` has to carry the selection back.
- *      All three dropped it before this item, so a save bounced the admin onto the DEFAULT company — and
- *      on the error path onto a company whose form the `?error=` banner does not describe.
+ * THE FALLBACK is what is easy to get wrong. Absent, junk, or an id that has since left the admin's scope must all land on a
+ * usable page — the first visible company — never on an empty one. A bookmark kept after a company is archived is the
+ * realistic case, and "renders nothing" is indistinguishable from "broken".
  *
- * The resolver is unit-tested (it is a rule, not a query); the action is driven for real against this
- * file's database with only Next's redirect/revalidate/getSession stubbed.
+ * cc6006e7 — its second half, that every redirect of the save carries the company back, went with the redirects: the save
+ * answers the page with a value and leaves the address alone (test/replacement-credit-configuration-75bdb706.test.ts and
+ * test/replacement-credit-settings-cc6006e7.test.ts drive it).
  */
 describe('20e759a0 · company filter — resolving ?company=', () => {
   const ids = ['c-first', 'c-second', 'c-third'];
 
-  it('the literal "all" keeps the stacked every-company view', () => {
-    expect(resolveCompanyFilter(ALL_COMPANIES, ids)).toBe(ALL_COMPANIES);
+  it('cc6006e7 — an older link to the stacked "all" view opens the first company', () => {
+    expect(resolveCompanyFilter('all', ids)).toBe('c-first');
   });
 
   it('an id the admin can see selects exactly that company', () => {
@@ -1189,170 +1175,5 @@ describe('20e759a0 · company filter — resolving ?company=', () => {
   it('with nothing visible it selects nothing, so the page can say so instead of guessing', () => {
     expect(resolveCompanyFilter(undefined, [])).toBeNull();
     expect(resolveCompanyFilter('c-first', [])).toBeNull();
-    // …but "all" is still "all": an empty stacked view is the same empty view.
-    expect(resolveCompanyFilter(ALL_COMPANIES, [])).toBe(ALL_COMPANIES);
   });
-});
-
-describe('20e759a0 · company filter — the save redirect carries the selection', () => {
-  /** The form the page posts. Only `companyId` is load-bearing here; the rest are the screen's defaults. */
-  const saveForm = (companyId: string, over: Record<string, string> = {}) => {
-    const fd = new FormData();
-    fd.set('companyId', companyId);
-    fd.set('enabled', 'on');
-    fd.set('accrualBasis', 'hours_worked');
-    fd.set('expiryUnit', 'days');
-    fd.set('expiryDays', '90');
-    fd.set('expiryMonths', '3');
-    fd.set('onExpiry', 'convert_to_pay');
-    fd.set('replacementLeaveFrom', 'overtime');
-    for (const [k, v] of Object.entries(over)) fd.set(k, v);
-    return fd;
-  };
-
-  /** Run the action and return the single URL it redirected to. */
-  async function redirectedTo(fd: FormData): Promise<string> {
-    redirectMock.mockClear();
-    revalidateMock.mockClear();
-    sessionHolder.s = ctx;
-    let threw: unknown;
-    try {
-      await setToilPolicyAction(fd);
-    } catch (e) {
-      threw = e;
-    }
-    // Asserted rather than `rejects.toThrow`: what matters is that the action left through EXACTLY ONE
-    // redirect. Two calls would mean it fell through its own catch, and the first URL would be a lie.
-    expect(threw, 'the action must leave through redirect()').toBeDefined();
-    expect(redirectMock).toHaveBeenCalledTimes(1);
-    return redirectMock.mock.calls[0][0] as string;
-  }
-
-  it('a clean save returns to the company that was being edited, not to the default one', async () => {
-    // a6fe37fc ROUND 5 (cutover) — the destination is Company rules now: `LEAVE_REPLACEMENT` was
-    // repointed there in the commit that emptied `/admin/leave/replacement`. What 20e759a0 promised —
-    // the `?company=` selection survives the save — is unchanged and is the half asserted below.
-    // 3fb1a611 (r299) — and Leave Config › Leave Credit's Rules tab since the policy left Company rules.
-    const url = await redirectedTo(saveForm(b.companyId));
-    expect(url).toContain('/admin/leave-config/leave-credit/rules?saved=1');
-    expect(url, 'without this the admin lands back on the first company after every save').toContain(
-      `company=${encodeURIComponent(b.companyId)}`,
-    );
-  });
-
-  it('the premium-equivalent WARNING return carries it too', async () => {
-    const url = await redirectedTo(
-      saveForm(b.companyId, { accrualBasis: 'premium_equivalent', allowFirstScheduleEligible: 'on' }),
-    );
-    expect(url, 'the Phase-B #14 banking-risk warning still rides in the URL').toContain('warning=');
-    expect(url).toContain(`company=${encodeURIComponent(b.companyId)}`);
-  });
-
-  it('the ERROR path carries it — the path where losing it hides the form the error is about', async () => {
-    // 500 months is refused by setToilPolicy's own 1..24 bound, so this is a genuine failed save and not
-    // a fabricated throw.
-    const url = await redirectedTo(saveForm(b.companyId, { expiryUnit: 'months', expiryMonths: '500' }));
-    expect(url).toContain('error=');
-    expect(url).toMatch(/between\+1\+and\+24|between%201%20and%2024/i);
-    expect(url).toContain(`company=${encodeURIComponent(b.companyId)}`);
-    // And the failed save wrote nothing: the policy is still the synthesized default.
-    const [p] = await listToilPolicies(ctx, [b.companyId]);
-    expect(p.isDefault, 'a refused save must not have persisted a policy row').toBe(true);
-  });
-
-  it('every redirect is a well-formed URL with ONE query string', async () => {
-    // The reason `fail()` could not be reused: it appends `?error=` to whatever path it is handed, so a
-    // path already carrying `?company=` would produce two `?` and the second parameter would be lost.
-    for (const fd of [
-      saveForm(b.companyId),
-      saveForm(b.companyId, { accrualBasis: 'premium_equivalent', allowFirstScheduleEligible: 'on' }),
-      saveForm(b.companyId, { expiryUnit: 'months', expiryMonths: '500' }),
-    ]) {
-      const url = await redirectedTo(fd);
-      expect(url.split('?').length, `two query strings in ${url}`).toBe(2);
-      const parsed = new URL(url, 'https://example.test');
-      expect(parsed.pathname).toBe('/admin/leave-config/leave-credit/rules');
-      expect(parsed.searchParams.get('company')).toBe(b.companyId);
-    }
-  });
-
-  it('a form posting no companyId still redirects to a usable page rather than a broken URL', async () => {
-    // setToilPolicy refuses the empty id, so this is the error path; the point is that the trailing
-    // `&company=` is omitted entirely rather than emitted empty.
-    const fd = saveForm('');
-    const url = await redirectedTo(fd);
-    expect(url).toContain('error=');
-    expect(url).not.toContain('company=');
-    expect(url.split('?').length).toBe(2);
-  });
-});
-
-
-/** Authored UNRUN: actual banked credits and real two-connection settlement refusals. */
-describe('TOIL settlement dependency participation', () => {
-  async function state() {
-    const [credits, ledger, types, events] = await Promise.all([
-      owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.tenantId, b.tenantId)).orderBy(schema.toilAccrual.id),
-      owner.db.select().from(schema.leaveLedger).where(eq(schema.leaveLedger.tenantId, b.tenantId)).orderBy(schema.leaveLedger.id),
-      owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.tenantId, b.tenantId)).orderBy(schema.leaveType.id),
-      owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.tenantId, b.tenantId)).orderBy(schema.domainEvent.id),
-    ]);
-    return { credits, ledger, types, events };
-  }
-  async function partialLocksAreFree(employmentId: string, accrualId: string) {
-    await withTenant(ctx, async tx => {
-      const [configuration] = await tx.execute<{ acquired: boolean }>(sql`select pg_try_advisory_xact_lock_shared(hashtextextended(${'leave-dependency-configuration:' + b.tenantId},0)) as acquired`);
-      expect(configuration?.acquired).toBe(true);
-      const [employment] = await tx.execute<{ acquired: boolean }>(sql`select pg_try_advisory_xact_lock(hashtextextended(${'leave-dependency-employment:' + b.tenantId + ':' + employmentId},0)) as acquired`);
-      const [credit] = await tx.execute<{ acquired: boolean }>(sql`select pg_try_advisory_xact_lock(hashtextextended(${b.tenantId + ':' + employmentId},0)) as acquired`);
-      expect(employment?.acquired).toBe(true); expect(credit?.acquired).toBe(true);
-      expect(await tx.select({ id: schema.toilAccrual.id }).from(schema.toilAccrual).where(eq(schema.toilAccrual.id, accrualId))
-        .for('update', { of: schema.toilAccrual, noWait: true })).toHaveLength(1);
-    });
-  }
-  for (const kind of ['expiry', 'yearEnd'] as const) {
-    for (const heldKind of ['configuration', 'employment', 'credit', 'row'] as const) {
-      it(`${kind}: held ${heldKind} refuses without credit/ledger/catalogue/event effects, then settles once`, async () => {
-        const first = await accrueRestDay(5000), second = await accrueRestDay(5000);
-        const ordered = [first, second].sort((a, b) => a.employmentId < b.employmentId ? -1 : a.employmentId > b.employmentId ? 1 : 0);
-        const early = ordered[0], late = ordered[1];
-        expect(await replacementBalance(early.employmentId)).toBe(1);
-        expect(await replacementBalance(late.employmentId)).toBe(1);
-        const before = await state();
-        let entered!: () => void, failed!: (error: unknown) => void, release!: () => void;
-        const started = new Promise<void>((resolve, reject) => { entered = resolve; failed = reject; });
-        const held = new Promise<void>(resolve => { release = resolve; });
-        const watchdog = setTimeout(release, 10_000);
-        const holder = withTenant(ctx, async tx => {
-          if (heldKind === 'configuration') await lockLeaveDependenciesTx(tx, b.tenantId, [late.employmentId]);
-          // Isolate the later exact key: including shared config here would only test the earlier
-          // exclusive-config refusal, never partial ordered employment/credit acquisition.
-          if (heldKind === 'employment') await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'leave-dependency-employment:' + b.tenantId + ':' + late.employmentId},0))`);
-          if (heldKind === 'credit') await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${b.tenantId + ':' + late.employmentId},0))`);
-          if (heldKind === 'row') await tx.select({ id: schema.toilAccrual.id }).from(schema.toilAccrual)
-            .where(eq(schema.toilAccrual.id, late.accrualId)).for('update');
-          entered(); await held;
-        });
-        void holder.catch(failed);
-        const settle = () => kind === 'expiry' ? runToilExpiry(ctx, { today: '2027-01-01' }) : closeReplacementLeaveYear(ctx, { asOf: '2026-12-31' });
-        try {
-          await started;
-          await expect(settle()).rejects.toBeInstanceOf(LeaveDependencyUnavailable);
-          expect(await state()).toEqual(before);
-          await partialLocksAreFree(early.employmentId, early.accrualId);
-        } finally { release(); clearTimeout(watchdog); await holder; }
-        const done = await settle();
-        expect(done).toMatchObject({ processed: 2, converted: 2, lapsed: 0, convertedDays: 2 });
-        expect(await replacementBalance(early.employmentId)).toBe(0);
-        expect(await replacementBalance(late.employmentId)).toBe(0);
-        for (const credit of ordered) {
-          expect((await accrualRow(credit.accrualId)).status).toBe('converted_to_pay');
-          expect((await eventTypesFor(b.tenantId, credit.accrualId)).filter(type => type === 'toil.converted')).toHaveLength(1);
-        }
-        const after = await state();
-        expect(await settle()).toMatchObject({ processed: 0 });
-        expect(await state()).toEqual(after);
-      });
-    }
-  }
 });

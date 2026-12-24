@@ -73,7 +73,7 @@ export async function LeavePolicyReview({
    *  carries it as `data-leave-section`, so the workspace around this section scrolls there, and unfolds it, without
    *  reloading the page; the address still opens it from anywhere else. */
   stepPlace?: (step: LeavePolicyStep) => string | null;
-  activateAction: (fd: FormData) => Promise<void>;
+  activateAction: (fd: FormData) => Promise<unknown>;
 }) {
   const t = await getTranslations('admin.leaveConfigTypes.review');
   const tLeave = await getTranslations('admin.leave');
@@ -224,7 +224,7 @@ export async function LeavePolicyReview({
           </p>
           {data.archived ? (
             mayActivate ? (
-              <form action={activateAction} className="flex flex-wrap items-center gap-2">
+              <form action={activateAction as (fd: FormData) => Promise<void>} className="flex flex-wrap items-center gap-2">
                 <input type="hidden" name="id" value={data.id} />
                 <input type="hidden" name="archived" value="false" />
                 <input type="hidden" name="returnTo" value="policy" />

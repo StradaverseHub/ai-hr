@@ -22,7 +22,8 @@ export type ComponentOverrideRow = {
  */
 
 export const pct = (n: number): string => {
-  const v = n * 100;
+  // 0.28 * 100 is 28.000000000000004 in binary: round that away first, or a whole rate prints as "28.00%".
+  const v = Math.round(n * 1e6) / 1e4;
   return `${Number.isInteger(v) ? v : v.toFixed(2)}%`;
 };
 export const rm = (n: number): string => `RM ${n.toLocaleString('en-MY')}`;

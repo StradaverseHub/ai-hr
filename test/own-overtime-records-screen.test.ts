@@ -12,7 +12,9 @@ const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[
 const flat = (src: string) => code(src).replace(/\s+/g, ' ');
 const LIST = flat(read('app/attendance/plan-ot/page.tsx'));
 const VIEW = flat(read('app/attendance/plan-ot/overtime-records-view.tsx'));
-const APPLY = flat(read('app/attendance/plan-ot/apply/page.tsx'));
+// 9f7e15ef — one application panel, drawn by Self Overtime (?apply=1) and by /attendance/plan-ot/apply.
+const APPLY = flat(read('app/attendance/plan-ot/apply/apply-panel.tsx'));
+const APPLY_PAGE = flat(read('app/attendance/plan-ot/apply/page.tsx'));
 const READ = flat(read('packs/attendance/own-overtime-records.ts'));
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 const ME = Object.fromEntries(LOCALES.map((l) => [l, (JSON.parse(read(`messages/${l}.json`)) as {me: Record<string, string>}).me]));
@@ -54,14 +56,21 @@ describe('Overtime Records is the default view; Applications and Calendar stay',
 });
 
 describe('the simpler Apply screen', () => {
-  it('puts the calendar behind Change date, open only when no date was chosen', () => {
-    expect(APPLY).toContain('<details open={!hasDate}');
-    expect(APPLY).toContain("t('otApplyChangeDate')");
+  it('has a date field where Change date and its calendar were (9f7e15ef)', () => {
+    expect(APPLY).toContain('dateField={<ApplyDateField />}');
+    expect(APPLY).not.toContain('<details');
+    expect(APPLY).not.toContain('otApplyChangeDate');
+  });
+  it('opens from a record for its date, on the same page and over the same list', () => {
+    expect(VIEW).toContain('<Link href={pageHref(basePath, { ...params, apply: 1, date: r.date })}');
   });
   it('ends with Cancel and Submit, and submits through the unchanged action', () => {
     expect(APPLY).toContain("t('otApplyCancel')");
-    expect(APPLY).toContain('href="/attendance/plan-ot" data-apply-cancel');
-    expect(APPLY).toContain('<AttendanceSubmissionForm action={myRequestOvertime}');
+    // Cancel goes back to where the form was opened: the same view and filters, or Self Overtime from the old address.
+    expect(APPLY).toContain('<Link href={cancelHref} data-apply-cancel>');
+    expect(LIST).toContain('cancelHref={placeHref}');
+    expect(APPLY_PAGE).toContain('cancelHref={SELF_OVERTIME_PATH}');
+    expect(APPLY).toContain('<OvertimeApplyForm action={myRequestOvertime}');
     expect(APPLY).toContain("t('otSubmitPlan')");
   });
 });
@@ -83,7 +92,10 @@ describe('six catalogues and the help guide', () => {
     const guide = read('content/guides/employee-attendance.md');
     expect(guide).toContain('Overtime Records');
     expect(guide).toContain('Counted automatically');
-    expect(guide).toContain('Change date');
+    expect(guide).not.toContain('Change date');
+    expect(guide).toContain('The This month card at the top');
+    expect(guide).toContain('choose Show them to include them');
+    expect(guide).toContain('Set the date, start time and end time');
     expect(guide).not.toMatch(/RM\s?\d/);
   });
 });

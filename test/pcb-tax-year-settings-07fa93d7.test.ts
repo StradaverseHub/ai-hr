@@ -208,7 +208,7 @@ describe('the figures in every language', () => {
     const t = createTranslator({ locale, messages: messagesOf(locale), namespace: 'payroll.config', onError: (e) => { throw e; } });
     return renderToStaticMarkup(createElement(PcbTaxYearFigures, {
       current: figures(year === 2027 ? y2027 : y2026), previous: year === 2027 ? figures(y2026) : null, otherYear: year === 2027 ? 2026 : 2027,
-      version: { version: year === 2027 ? '2027.1' : '2026.11', source: 'default' }, severalVersions: false, asOf: `${year}-01-15`,
+      version: { version: year === 2027 ? '2027.2' : '2026.11', source: 'default' }, severalVersions: false, asOf: `${year}-01-15`,
       childKeys: CHILD_RELIEF_CATEGORY_KEYS, t: t as unknown as (key: string, values?: Record<string, string | number>) => string,
     }));
   };
@@ -225,5 +225,8 @@ describe('the figures in every language', () => {
     expect(html27).toContain('247,600');
     expect(html26).toContain('528,400');
     expect(html26).not.toContain('247,600');
+    // 0.28 * 100 is 28.000000000000004: a whole rate prints whole.
+    expect(html27).toContain('>28%<');
+    expect(html27 + html26).not.toContain('28.00%');
   });
 });

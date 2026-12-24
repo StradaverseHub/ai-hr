@@ -85,10 +85,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     description: null,
     paid: true,
     aiSensitive: true,
-    archived: false,
-    inUse: true,
-    cascadeApprovalRules: [],
-    cascadeBalanceSourceOf: [],
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -158,13 +154,13 @@ const rulesSection = <LeaveTypeApprovalRules leaveTypeId={LEAVE_TYPE} rules={RUL
 /** Stand-in for Review & Activate (policy-review.tsx): its links carry the place they fix as `data-leave-section`. */
 const reviewSection = (
   <div data-testid="fictional-review">
-    <a href={`/admin/leave-config/policy?openType=${LEAVE_TYPE}&openStep=carry#type-${LEAVE_TYPE}`} data-leave-section="carry">
+    <a href={`/admin/leave-config/policy?leaveType=${LEAVE_TYPE}&openStep=carry`} data-leave-section="carry">
       Fix carry (fictional)
     </a>
-    <a href={`/admin/leave-config/policy?openType=${LEAVE_TYPE}&openStep=applicationLimits#type-${LEAVE_TYPE}`} data-leave-section="applicationLimits">
+    <a href={`/admin/leave-config/policy?leaveType=${LEAVE_TYPE}&openStep=applicationLimits`} data-leave-section="applicationLimits">
       Fix limits (fictional)
     </a>
-    <a href={`/admin/leave-config/entitlement-tables#type-${LEAVE_TYPE}`}>Fix tables (fictional)</a>
+    <a href={`/admin/leave-config/entitlement-tables?leaveType=${LEAVE_TYPE}`}>Fix tables (fictional)</a>
   </div>
 );
 
@@ -197,8 +193,6 @@ function mount(
         openTab={opts.openTab}
         view={view}
         updateTypeAction={noop}
-        archiveTypeAction={noop}
-        deleteTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={opts.saveTab ?? saveSpy()}
       />

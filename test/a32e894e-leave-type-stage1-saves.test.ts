@@ -1,18 +1,17 @@
 /**
  * Board a32e894e Stage 1 (owner-approved plan) — WHAT THE NEW SCREENS' POSTS WRITE, against the real server actions.
  *
- * The rendered forms are pinned in test/leave-category-rail.dom.test.tsx, test/r281-archived-filter.dom.test.tsx and
- * test/leave-config-types-tabs.test.ts; this file sends exactly the FormData those forms now submit and asserts the
+ * The rendered forms are pinned in test/a32e894e-leave-type-list.dom.test.tsx and test/leave-config-types-tabs.test.ts; this file sends exactly the FormData those forms now submit and asserts the
  * stored result:
  *
  *  §1 Paid moved to Payroll Impact as "Unpaid leave" (its own `paidSetting` marker). Ticking it stores paid=false and
  *     payroll's unpaidDaysByEmployment then counts the type's approved days — the business rule is unchanged, only
  *     where the setting is drawn. The Basic Information save no longer posts Paid or Description, so it leaves both
  *     exactly as stored.
- *  §2 "+ Add New Leave" posts no category: the database trigger leave_type_category_fill fills it.
- *  §3 Delete on a type with records: the delete service still refuses (history is never erased) and the confirmation
- *     posts the archive action, which keeps the records; Restore is the unarchive, and the one-Annual-Leave rule still
- *     refuses a second active Annual Leave.
+ *  §2 "+ Add Leave" posts no category: the database trigger leave_type_category_fill fills it.
+ *  §3 Delete on a type with records is refused, history is never erased (revision 4: test/a32e894e-leave-type-delete-rule
+ *     .test.ts has the whole rule); the switch makes it inactive and keeps the records, and brings it back; the
+ *     one-Annual-Leave rule still refuses a second active Annual Leave.
  *
  * Module mocks mirror test/5dce39eb-leave-type-identity-save.test.ts. Fictional data only.
  */
@@ -186,7 +185,7 @@ describe('§1 a32e894e · Unpaid leave on Payroll Impact still drives payroll’
   });
 });
 
-describe('§2 a32e894e · "+ Add New Leave" asks for no category', () => {
+describe('§2 a32e894e · "+ Add Leave" asks for no category', () => {
   it('creates the type with the category the database rule gives it, and keeps it paid', async () => {
     const c = uniq('FIC');
     const to = await run(() =>
@@ -203,8 +202,8 @@ describe('§2 a32e894e · "+ Add New Leave" asks for no category', () => {
   });
 });
 
-describe('§3 a32e894e · Delete keeps history; Restore respects the one Annual Leave', () => {
-  it('a type with records cannot be deleted; the Delete confirmation archives it and its records stay', async () => {
+describe('§3 a32e894e · Delete keeps history; the switch respects the one Annual Leave', () => {
+  it('a type with records cannot be deleted; made inactive, its records stay', async () => {
     const { ctx, employmentId } = await hireEmployeeCtx();
     const lt = await leaveType(true);
     await grant(employmentId, lt, 5);
@@ -216,12 +215,12 @@ describe('§3 a32e894e · Delete keeps history; Restore respects the one Annual 
       today: '2026-06-01',
     });
     await expect(deleteLeaveType(adminCtx(b), { id: lt })).rejects.toThrow();
-    await run(() => archiveLeaveTypeAction(fd([['id', lt], ['archived', 'true']])));
+    expect(await archiveLeaveTypeAction(fd([['id', lt], ['archived', 'true']]))).toEqual({ ok: true });
     expect((await row(lt)).archivedAt).not.toBeNull();
     const [req] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.id, leaveRequestId));
     expect(req, 'the application is kept for audit and payroll').toBeTruthy();
-    // …and Restore brings it back.
-    await run(() => archiveLeaveTypeAction(fd([['id', lt], ['archived', 'false']])));
+    // …and the switch brings it back.
+    expect(await archiveLeaveTypeAction(fd([['id', lt], ['archived', 'false']]))).toEqual({ ok: true });
     expect((await row(lt)).archivedAt).toBeNull();
   });
 
@@ -231,11 +230,11 @@ describe('§3 a32e894e · Delete keeps history; Restore respects the one Annual 
     expect(await row(lt)).toBeUndefined();
   });
 
-  it('Restore of an Annual Leave is refused while another Annual Leave is active', async () => {
+  it('switching an Annual Leave back on is refused while another Annual Leave is active', async () => {
     await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
     await leaveType(true, { code: 'AL_FIC', name: '*Annual Leave (fictional)', role: 'annual' });
-    const to = await redirectOf(() => archiveLeaveTypeAction(fd([['id', b.annualLeaveTypeId], ['archived', 'false']])));
-    expect(to).toContain('error=');
+    const refused = await archiveLeaveTypeAction(fd([['id', b.annualLeaveTypeId], ['archived', 'false']]));
+    expect(refused).toMatchObject({ ok: false, error: expect.stringMatching(/\S/) });
     expect((await row(b.annualLeaveTypeId)).archivedAt).not.toBeNull();
   });
 });

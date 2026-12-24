@@ -53,6 +53,9 @@ const rawFormsSrc = read(FORMS);
 const tabsSrc = asForms(rawTabsSrc);
 const formsSrc = asForms(rawFormsSrc);
 const pageSrc = read(PAGE);
+/** a32e894e revision 4 — the list the page opens on, and the controls the list and the leave type's header share. */
+const listSrc = read('app/admin/leave-config/types/leave-type-list-screen.tsx');
+const controlsSrc = read('app/admin/leave-config/types/leave-type-controls.tsx');
 const newScreen = `${tabsSrc}\n${formsSrc}`;
 /** The screens that keep their copy of a moved setting for exactly one round. */
 /**
@@ -482,22 +485,23 @@ describe('a6fe37fc R2 · rule 2 — no new server action, no changed signature',
       // own readers and services, whose signatures are unchanged; they stay for their other callers.
       'saveLeaveTypeTabAction',
     ]) {
-      expect(pageSrc).toContain(action);
+      expect([pageSrc, listSrc, controlsSrc].join('\n')).toContain(action);
     }
     // Nothing under the new route defines a server action of its own.
-    expect(pageSrc.includes("'use server'"), 'the new page must not declare server actions').toBe(false);
+    for (const src of [pageSrc, listSrc]) expect(src.includes("'use server'"), 'the page must not declare server actions').toBe(false);
     expect(tabsSrc.includes("'use server'")).toBe(false);
   });
 });
 
-describe('a6fe37fc R2 · rule 3 — the left rail is re-created, not dropped', () => {
-  it('mounts the leave type list, the per-type tabs and the add form', () => {
-    expect(pageSrc).toContain('<LeaveTypeWorkspace');
-    expect(pageSrc).toContain('panels={Object.fromEntries(');
+describe('a6fe37fc R2 · rule 3 — every leave type stays reachable from this page', () => {
+  // a32e894e revision 4 — the rail became the list the page opens on; one leave type is a screen of its own.
+  it('mounts the leave type list with the add form, or one leave type\'s tabs', () => {
+    expect(pageSrc).toContain('<LeaveTypeListScreen');
     expect(pageSrc).toContain('<LeaveTypeTabs');
-    const addFormIdx = pageSrc.indexOf('addForm={');
+    expect(listSrc).toContain('<LeaveTypeList');
+    const addFormIdx = listSrc.indexOf('<LeaveTypeAddButton');
     expect(addFormIdx).toBeGreaterThan(-1);
-    expect(pageSrc.indexOf('action={createLeaveTypeAction}', addFormIdx)).toBeGreaterThan(addFormIdx);
+    expect(listSrc.indexOf('action={createLeaveTypeAction}', addFormIdx)).toBeGreaterThan(addFormIdx);
   });
 
   it('does not import the old panel — the file Round 5 deletes', () => {
@@ -621,7 +625,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // IA §2.3: one component, two mount points. A filtered copy for the tab would be the second
     // implementation this item exists to remove.
     expect(pageSrc).toContain('<EntitlementTablesBlock');
-    expect(pageSrc).toContain('leaveTypeId={leaveTypeId}');
+    expect(pageSrc).toContain('leaveTypeId={lt.id}');
     expect(tabsSrc).toContain('{entitlementTablesSection}');
     // 10b59703 — F12 moved OFF the leave type (it runs a calculation over employees); the tab keeps a
     // one-line pointer in the slot the button occupied, resolved through the map. IA §3.1 F12 carries the
@@ -651,8 +655,8 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // `LeaveConfigHealthNotice` beside each type's own tables — because a warning shown away from the
     // thing it is about gets ignored. So the assertion follows the property: the derivation is still
     // read here, and the card is asserted GONE, so a half-done move that leaves two copies fails.
-    expect(pageSrc).toContain('leaveConfigHealthAll(');
-    expect(pageSrc).toContain('tablesReachNobody(h)');
+    expect(listSrc).toContain('leaveConfigHealthAll(');
+    expect(listSrc).toContain('filter(tablesReachNobody)');
     expect(pageSrc, 'the full listing moved to its own page; two copies of one list drift').not.toContain(
       '<LeaveConfigHealthCard',
     );
@@ -694,16 +698,16 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
   it('F48 the negative-balance-needs-a-limit list (r126) survived, predicate and all', () => {
     // 9861b8a4's list of types set to allow a negative balance with NO floor: the permission the switch
     // unlocks is inert on them, and the half-made decision has to be visible somewhere page-level.
-    expect(pageSrc).toContain('negativeBalanceNeedsLimit');
-    expect(pageSrc).toContain("t('negativeBalanceNeedsLimitTitle')");
-    expect(pageSrc).toContain("t('negativeBalanceNeedsLimitHelp')");
+    // a32e894e revision 4 — it is on the list, where every leave type is in view.
+    expect(listSrc).toContain("t('negativeBalanceNeedsLimitTitle')");
+    expect(listSrc).toContain("t('negativeBalanceNeedsLimitHelp')");
     // The PREDICATE, not just the card: a list built on a different rule is a different list.
-    expect(pageSrc).toContain('lt.allowNegativeBalance === true && lt.maxNegativeBalance == null && !lt.archivedAt');
+    expect(listSrc).toContain('type.allowNegativeBalance === true && type.maxNegativeBalance == null && !type.archivedAt');
     // Rendered only when non-empty — a permanent empty banner is furniture, and furniture stops being read.
-    expect(pageSrc).toContain('negativeBalanceNeedsLimit.length > 0 &&');
+    expect(listSrc).toContain('negativeBalanceNeedsLimit.length > 0 &&');
   });
 
-  it('F6 the identity form is ALWAYS shown (73cbffa1), saved by the tab bar (3ac01b97), with Archive/Delete outside', () => {
+  it('F6 the identity form is ALWAYS shown (73cbffa1), saved by the tab bar (3ac01b97), with no Archive/Delete beside it', () => {
     // r258 restored a Rename toggle and this case pinned it "so the toggle cannot be dropped a second time
     // without saying so". 73cbffa1 is that explicit decision (owner-approved plan): the fields are always
     // shown, and the toggle's safety moved to a Save / Discard pair that is disabled until something
@@ -743,25 +747,26 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     );
     expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name'];");
     expect(rawTabsSrc).toContain("const UNPAID_CONFIRM_FIELDS = ['unpaid'];");
-    // Archive / Unarchive / Delete are SIBLING forms in the card header, never nested in the identity form.
-    expect(identityForm).not.toContain('archiveTypeAction');
-    expect(identityForm).not.toContain('deleteTypeAction');
+    // a32e894e revision 4 — the Status switch, Duplicate and Delete are in the screen's header, on every tab; no form of
+    // this tab carries them.
+    expect(tabsSrc).not.toContain('archiveTypeAction');
+    expect(tabsSrc).not.toContain('deleteTypeAction');
     // 69d66f90 — the title carries the section's unsaved / failed dots.
     const header = tabsSrc.slice(tabsSrc.indexOf("{tTabs('tab.identity')}\n                <SectionMarker section=\"identity\" />"));
     expect(header.length).toBeGreaterThan(1000);
-    const headerEnd = header.indexOf('</CardHeader>');
-    expect(header.slice(0, headerEnd)).toContain('<form action={archiveTypeAction}>');
-    expect(header.slice(0, headerEnd)).toContain('<form action={deleteTypeAction}>');
+    expect(header.slice(0, header.indexOf('</CardHeader>'))).not.toContain('<form');
   });
 
   it('the sibling navigation and the tour anchor came across with the screen', () => {
     // Without the map this screen cannot reach any other leave-config screen at all; `current="leaveTypes"`
     // because it IS that screen — the map names screens, not addresses.
-    expect(pageSrc).toContain('<LeaveConfigMap current="leaveTypes" />');
+    // a32e894e revision 4 — the header of the leave type's screen draws the map; the list has the way back to Leave Settings.
+    expect(read('app/admin/leave-config/types/leave-type-screen-header.tsx')).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
+    expect(listSrc).toContain("LeaveSettingsBackLink({ current: 'leaveTypes' })");
     // lib/module-tours.json → leave · config anchors on this attribute, and carrying the anchor from
     // Round 2 is what made the cutover's repoint a ONE-LINE change to that file rather than a re-scripted
     // tour. A tour step whose route no longer resolves to a screen is a tour that opens on a redirect.
-    expect(pageSrc).toContain('data-tour="leave-config"');
+    expect(listSrc).toContain('data-tour="leave-config"');
     const tours = JSON.parse(read('lib/module-tours.json')) as Record<
       string,
       { id: string; steps: { id: string; route: string; target: string | null }[] }
@@ -844,8 +849,8 @@ describe('5dce39eb → 808b50ea · tab 1 — no Reason, no Leave Unit, and no Mo
   });
 
   it('the Add Leave Type dialog has no Leave Unit field, so the column default (day) applies', () => {
-    const marker = pageSrc.indexOf('action={createLeaveTypeAction}');
-    const form = pageSrc.slice(pageSrc.lastIndexOf('<form', marker), pageSrc.indexOf('</form>', marker));
+    const marker = listSrc.indexOf('action={createLeaveTypeAction}');
+    const form = listSrc.slice(listSrc.lastIndexOf('<form', marker), listSrc.indexOf('</form>', marker));
     expect(form).not.toContain('name="leaveUnit"');
     expect(actionsSrc).toContain("leaveUnit: formData.get('leaveUnit') === 'hour' ? 'hour' : 'day'");
   });
@@ -946,9 +951,9 @@ describe('3ac01b97 · one Save per tab', () => {
       expect(body).not.toContain('type="submit"');
       expect(body).not.toContain('<ConfirmSubmit');
     }
-    // Every <form> left on the screen is a non-save action: Archive / Unarchive / Delete in the tab 1 header.
+    // a32e894e revision 4 — no other <form> is left on the tabs: Status, Duplicate and Delete are in the screen's header.
     const plainForms = [...rawTabsSrc.matchAll(/<form action=\{(\w+)\}/g), ...rawFormsSrc.matchAll(/<form action=\{(\w+)\}/g)].map((m) => m[1]);
-    expect([...new Set(plainForms)].sort()).toEqual(['archiveTypeAction', 'deleteTypeAction']);
+    expect(plainForms).toEqual([]);
   });
 
   it('tab 4 says the tab saves together, in every locale', () => {

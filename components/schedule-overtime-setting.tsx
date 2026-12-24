@@ -8,7 +8,10 @@
  * 94b2edd0 — the calculation rules, the pattern per day type, Applies to and Start date are gone: rules live in each
  * Overtime Pattern, and a save starts tomorrow for every company of the administrator that uses the group, leaving a change
  * that is already scheduled as it is. ScheduleOvertimeOwnSettings shows what a company that is not switched over still
- * holds: its values as saved, never editable, with a link to the check that switches it over. */
+ * holds: its values as saved, never editable, with a link to the check that switches it over.
+ *
+ * e51a0471 — Limitation of Overtime Work. Its hours and pay item keep their place while the box is unticked, disabled and so
+ * not posted: ticking the box moves nothing on the page. */
 import {useState} from 'react';
 import Link from 'next/link';
 import {useTranslations} from 'next-intl';
@@ -16,7 +19,7 @@ import {inputCls} from '@/components/ui';
 import {ATTENDANCE_POLICY_DAY_CLASSES,type AttendancePolicyDayClass} from '@/lib/attendance-group-policy';
 import {formatDmy} from '@/lib/date-display';
 import type {OvertimePatternCalculationRules} from '@/lib/overtime-pattern-calculation-rules';
-import {SCHEDULE_OVERTIME_AUTO_METHODS,SCHEDULE_OVERTIME_BACKDATE_MAX_DAYS,SCHEDULE_OVERTIME_DAY_MAX_MINUTES,scheduleOvertimeCanSave,type ScheduleOvertimeSetting} from '@/lib/schedule-overtime-setting';
+import {SCHEDULE_OVERTIME_AUTO_METHODS,SCHEDULE_OVERTIME_BACKDATE_MAX_DAYS,SCHEDULE_OVERTIME_DAY_MAX_MINUTES,SCHEDULE_OVERTIME_LIMIT_DEFAULT_HOURS,SCHEDULE_OVERTIME_LIMIT_MAX_HOURS,scheduleOvertimeCanSave,scheduleOvertimeLimitHours,type ScheduleOvertimeSetting} from '@/lib/schedule-overtime-setting';
 
 const PATTERNS='/admin/attendance/settings/overtime-patterns';
 type Named={id:string;name:string};
@@ -35,6 +38,8 @@ export type ScheduleOvertimeSettingIslandProps={
  withoutPattern:Named[];
  /** A company uses the group: Auto is then refused while `withoutPattern` names one. While nobody does, they are left out. */
  used:boolean;
+ /** The Pay Items for the overtime above the monthly maximum. One that does not fit is listed and cannot be chosen. */
+ excessPayItems:{id:string;code:string;name:string;fits:boolean}[];
 };
 export type ScheduleOvertimeOwnSettingProps={setting:ScheduleOvertimeSetting;rules:OvertimePatternCalculationRules;
  patternNames:Record<AttendancePolicyDayClass,string|null>;companies:(Named&{effectiveFrom:string;href:string})[]};
@@ -114,6 +119,8 @@ export function ScheduleOvertimeSettingFields(props:ScheduleOvertimeSettingIslan
    </div>
   </section>
 
+  <MonthlyLimit limit={initial.monthlyLimit} items={props.excessPayItems} editing={editing}/>
+
   <section className={CARD} aria-label={t('backdateTitle')} data-ot-section="backdate">
    <div><h4 className="text-sm font-semibold">{t('backdateTitle')}</h4><p className="text-xs text-muted-foreground">{t('backdateIntro')}</p></div>
    {check('backdateControl','otBackdateControl',t('backdateControl'),t('backdateControlHint'))}
@@ -126,6 +133,39 @@ export function ScheduleOvertimeSettingFields(props:ScheduleOvertimeSettingIslan
   </section>
   <p className="border-l-2 border-border pl-3 text-sm">{t('payrollNote')}</p>
  </div>;
+}
+
+/** The maximum of working-day overtime in one cut-off period, and the pay item that takes the hours above it. */
+function MonthlyLimit({limit,items,editing}:{limit:ScheduleOvertimeSetting['monthlyLimit'];items:ScheduleOvertimeSettingIslandProps['excessPayItems'];editing:boolean}){
+ const t=useTranslations('scheduleOvertimeSetting');
+ const [on,setOn]=useState(!!limit);
+ const [hours,setHours]=useState(limit?scheduleOvertimeLimitHours(limit.maximumMinutes):SCHEDULE_OVERTIME_LIMIT_DEFAULT_HOURS);
+ const [item,setItem]=useState(limit?.excessPayItemId??'');
+ const saved=items.find(row=>row.id===limit?.excessPayItemId),name=(row:{code:string;name:string})=>`${row.code} · ${row.name}`;
+ return <section className={CARD} aria-label={t('limitTitle')} data-ot-section="monthlyLimit">
+  <h4 className="text-sm font-semibold">{t('limitTitle')}</h4>
+  <label className="flex items-start gap-2 text-sm">
+   {editing?<input type="checkbox" name="otMonthlyLimit" checked={on} onChange={event=>setOn(event.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-primary"/>:<span className="min-w-8 font-medium">{limit?t('on'):t('off')}</span>}
+   <span><span className="font-medium">{t('limitEnable')}</span><span className="block text-xs text-muted-foreground">{t('limitEnableHint')}</span></span>
+  </label>
+  {(editing||limit)&&<div className="space-y-3 pl-6">
+   <div className="text-sm"><p className="flex flex-wrap items-center gap-x-2 gap-y-1">{t.rich('limitHours',{hours:()=>editing
+     ?<input key="hours" type="number" name="otMonthlyLimitHours" aria-label={t('limitHoursLabel')} required min={0.01} max={SCHEDULE_OVERTIME_LIMIT_MAX_HOURS} step={0.01} inputMode="decimal" value={hours} disabled={!on}
+       onChange={event=>setHours(event.target.value)} className={inputCls+' w-28 disabled:opacity-60'} style={{width:'7rem'}}/>
+     :<strong key="hours" className="tabular-nums">{hours}</strong>})}</p>
+    <span className="block text-xs text-muted-foreground">{t('limitHoursHint')}</span></div>
+   <label className="block text-sm"><span className="font-medium">{t('limitItem')}</span>
+    {editing?<select name="otExcessPayItem" required value={item} disabled={!on} onChange={event=>setItem(event.target.value)} className={inputCls+' disabled:opacity-60'}>
+      <option value="">{t('limitItemChoose')}</option>
+      {items.map(row=><option key={row.id} value={row.id} disabled={!row.fits}>{row.fits?name(row):t('limitItemUnfit',{item:name(row)})}</option>)}</select>
+     :<span className="block">{saved?name(saved):t('limitItemUnavailable')}</span>}
+    <span className="block text-xs text-muted-foreground">{t('limitItemHint')}</span></label>
+   {limit&&!saved?.fits&&<p className={NOTE} role="note" data-ot-setting="limitItemUnfit">{t('limitItemStopped',{item:saved?name(saved):t('limitItemUnavailable')})}</p>}
+   {/* Shown whichever method is chosen: the form holds still when the method changes. */}
+   <p className="text-xs text-muted-foreground" data-ot-setting="limitManual">{t('limitManual')}</p>
+   <p className="border-l-2 border-border pl-3 text-sm">{t('limitStarts')}</p>
+  </div>}
+ </section>;
 }
 
 /** Companies that are not switched over: the setting as saved, once per distinct setting, and the way to switch each over. */

@@ -57,6 +57,12 @@
  * really about stays pinned, at the layer that can still be handed a tampered post, in
  * test/r343-leave-credit-single-table.test.ts ("a row typed 'Rest Day' on a date the roster calls an OFF day
  * is REFUSED", plus its vacuity control).
+ *
+ * ── 29246f3d POINT 2 · THE TWO TIMES STOPPED BEING CONTROLS ON THE EMPLOYEE'S FORM ──────────────────────
+ * Owner decision D4, 22 December 2026: an employee's times are read from attendance, and HR's Add Replacement Credit
+ * keeps typed ones. So a case below that typed a window either sets the CLOCKS instead (the employee's form), or, where
+ * it is about how a TYPED window is read, mounts HR's form, which is this same component. The expected minutes and
+ * credits did not change. test/replacement-credit-attendance-times-29246f3d.dom.test.tsx holds what is new.
  */
 import { describe, expect, it, vi as vitestVi } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
@@ -70,10 +76,12 @@ import th from '../messages/th.json';
 import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
-import { LeaveCreditRequestTable, type LeaveCreditDayFacts } from '../components/leave/leave-credit-request-table';
+import { LeaveCreditRequestTable, type LeaveCreditDayFacts, type LeaveCreditHrMode } from '../components/leave/leave-credit-request-table';
+import { attendanceClaimWindow } from '../lib/extended-hours';
 // r364 c36e1ae6 — the dash is asserted, so it is read from where the component reads it: a literal '—'
 // here would pass if the component started printing a hyphen-minus.
 import { DAY_DASH } from '../lib/day-format';
+import { twoStepRules } from './helpers/credit-rules';
 
 const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
 type Locale = keyof typeof CATALOGUES;
@@ -85,7 +93,7 @@ const looksUnresolved = (text: string) => /MISSING_MESSAGE/.test(text) || /repla
 
 // r365 cbfa8b0b — `shiftStart`, `actualClockIn` and `approvedOtPlan` joined LeaveCreditDayFacts for the
 // Attendance panel behind the row's View button. None of the three is an input to any figure.
-const TIERS = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
+const TIERS = twoStepRules();
 
 /** A working day with eight hours measured past an 18:00 shift end. */
 const WORKING_DAY: LeaveCreditDayFacts = { kind: 'workday', shiftStart: '09:00:00', shiftEnd: '18:00:00', actualClockIn: '08:52:00', actualClockOut: '02:00:00', measuredExtendedMinutes: 480, approvedOtPlan: null };
@@ -112,10 +120,21 @@ const NO_ATTENDANCE: LeaveCreditDayFacts = { kind: 'workday', shiftStart: '09:00
 /** r353 · clocked out at 20:00 — a claim to 22:00 runs PAST it and must credit anyway, with a warning. */
 const CLOCKED_OUT_EARLY: LeaveCreditDayFacts = { kind: 'workday', shiftStart: '09:00:00', shiftEnd: '18:00:00', actualClockIn: '08:52:00', actualClockOut: '20:00:00', measuredExtendedMinutes: 0, approvedOtPlan: null };
 
+/** 29246f3d Point 2 — the employee's day facts carry the window attendance shows, from the function the server uses. */
+const sent = (facts: LeaveCreditDayFacts | null) => facts && { ...facts, claim: attendanceClaimWindow(facts) };
+/** A day whose clocks are these two, for the cases that used to type them. */
+const clocked = (facts: LeaveCreditDayFacts, actualClockIn: string | null, actualClockOut: string | null) => ({ ...facts, actualClockIn, actualClockOut });
+const HR: LeaveCreditHrMode = {
+  employmentId: 'emp-1', help: 'Fixture help', submitLabel: 'Fixture add', consentLabel: 'Fixture consent', pickEmployeeFirst: 'Fixture pick',
+  alreadyCredited: 'Fixture credited', overtimeNote: () => 'Fixture overtime', blocked: false,
+};
+
 function mount(
   locale: Locale,
   opts: {
     facts?: LeaveCreditDayFacts | null;
+    /** HR's Add Replacement Credit, whose two times are typed. */
+    hr?: boolean;
     reason?: string;
     tiers?: typeof TIERS | null;
     /** r360 — the whole action, for the cases that need it to REJECT (the reported defect) or answer per date. */
@@ -129,7 +148,11 @@ function mount(
         submitAction={() => {}}
         today="2026-09-24"
         claimReviewAction={async()=>({basis:'legacy'})}
-        dayFactsAction={vitestVi.fn(opts.action ?? (async () => (opts.facts === undefined ? REST_DAY : opts.facts)))}
+        dayFactsAction={vitestVi.fn(async (workedDate: string) => {
+          const facts = opts.action ? await opts.action(workedDate) : opts.facts === undefined ? REST_DAY : opts.facts;
+          return opts.hr ? facts : sent(facts);
+        })}
+        hr={opts.hr ? HR : undefined}
         // r358 — opts.tiers === null used to mean "extended hours off"; it is the SWITCH now, and
         // the ladder is always present because every day type uses it.
         tiers={TIERS}
@@ -172,6 +195,9 @@ const attendancePanel = () => screen.queryByTestId('leave-credit-attendance-pane
 const panelLine = (id: string) => screen.getByTestId(`leave-credit-attendance-${id}`).textContent ?? '';
 const startInput = (locale: Locale) => screen.getAllByLabelText(copy(locale).sectionB.extendedStart)[0] as HTMLInputElement;
 const endInput = (locale: Locale) => screen.getAllByLabelText(copy(locale).sectionB.extendedEnd)[0] as HTMLInputElement;
+/** 29246f3d Point 2 — the employee's two time cells: the time, without the caption under it. */
+const timeText = (which: 'start' | 'end', n = 0) => screen.getAllByTestId(`leave-credit-claim-${which}`)[n].querySelector('span')?.textContent;
+const noTimeInput = () => document.querySelectorAll('input[type="time"]').length === 0;
 
 describe('r343 · the single table renders in all six locales, with no unresolved key', () => {
   /**
@@ -342,8 +368,10 @@ describe('r343 · the per-row conditional, as disabled cells on ONE row', () => 
     // r360 — was `await user.selectOptions(dayTypeSelect('en'), 'workday')`. WORKING_DAY's `kind` is what
     // makes this an ordinary-day row now; there is nothing to select.
     await awaitDayType('en', 'workday');
-    expect(startInput('en').disabled).toBe(false);
-    expect(endInput('en').disabled).toBe(false);
+    // 29246f3d Point 2 — was "both time inputs are live". The window is the shift end to the clock-out, as text.
+    expect(timeText('start')).toBe('18:00');
+    expect(timeText('end')).toBe('02:00');
+    expect(noTimeInput(), 'and nothing to type it into').toBe(true);
     expect(screen.queryAllByTestId('leave-credit-days')).toHaveLength(0);
   });
 
@@ -358,14 +386,18 @@ describe('r343 · the per-row conditional, as disabled cells on ONE row', () => 
    *
    * The Days select is gone entirely, so there is nothing left to assert about it — which is why the
    * case below also pins its ABSENCE rather than only the times being live.
+   *
+   * ⚠️ AND NARROWED BY THE SAME OWNER ON 22 DECEMBER 2026 (29246f3d D4): the employee no longer enters the period,
+   * attendance holds it. A rest day still claims a WINDOW and still not a declared figure.
    */
   it('a Rest Day row takes the claimed WINDOW, like every other day type', async () => {
     const user = userEvent.setup();
     mount('en', { facts: REST_DAY });
     await user.type(dateInput('en'), '2026-09-13');
     await awaitDayType('en', 'rest_day'); // r360 — was selectOptions(…, 'rest_day'); REST_DAY's kind is the row.
-    expect(startInput('en').disabled, 'the employee types the start').toBe(false);
-    expect(endInput('en').disabled, 'and the end').toBe(false);
+    expect(timeText('start'), 'the clock-in').toBe('08:00');
+    expect(timeText('end'), 'and the clock-out').toBe('17:00');
+    expect(noTimeInput()).toBe(true);
     expect(screen.queryAllByTestId('leave-credit-days'), 'the 1-or-0.5 picker is gone').toHaveLength(0);
   });
 
@@ -387,10 +419,8 @@ describe('r343 · the per-row conditional, as disabled cells on ONE row', () => 
     mount('en', { facts: REST_DAY, tiers: null }); // tiers: null ⇒ ordinaryDayAllowed false
     await user.type(dateInput('en'), '2026-09-13');
     await awaitDayType('en', 'rest_day'); // r360 — was selectOptions(…, 'rest_day').
-    expect(startInput('en').disabled, 'the switch does not reach a rest day').toBe(false);
-    expect(endInput('en').disabled).toBe(false);
-    await user.type(startInput('en'), '09:00');
-    await user.type(endInput('en'), '17:00');
+    expect(timeText('start'), 'the switch does not reach a rest day').toBe('08:00');
+    expect(timeText('end')).toBe('17:00');
     await waitFor(() => expect(screen.getAllByTestId('leave-credit-row-credit')[0].textContent).toMatch(/1/));
     expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(false);
   });
@@ -401,7 +431,7 @@ describe('r343 · the per-row conditional, as disabled cells on ONE row', () => 
     mount('en', { facts: WORKING_DAY, tiers: null });
     await user.type(dateInput('en'), '2026-09-16');
     await awaitDayType('en', 'workday'); // r360 — was selectOptions(…, 'workday').
-    expect(startInput('en').disabled, 'an ordinary day IS gated by the switch').toBe(true);
+    await waitFor(() => expect(timeText('start'), 'an ordinary day IS gated by the switch').toBe(DAY_DASH));
     expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -410,27 +440,26 @@ describe('r343 · the per-row conditional, as disabled cells on ONE row', () => 
     // and four hours is the half-day tier. On an ordinary day the same window would be floored at the
     // scheduled shift end; on a rest day the employee was never scheduled, so there is nothing to floor.
     const user = userEvent.setup();
-    mount('en', { facts: REST_DAY });
+    mount('en', { facts: clocked(REST_DAY, '18:00:00', '22:00:00') });
     await user.type(dateInput('en'), '2026-09-13');
-    // r360 — the wait is LOAD-BEARING and not decoration: the two time cells are disabled until a day type is
-    // known, and `user.type` into a disabled input silently does nothing, so a missing wait here would read as
-    // "the rest day earned no credit" rather than as a broken test.
     await awaitDayType('en', 'rest_day');
-    await user.type(startInput('en'), '18:00');
-    await user.type(endInput('en'), '22:00');
-    expect(screen.getAllByTestId('leave-credit-eligible-minutes')[0].textContent).toContain('4h');
+    await waitFor(() => expect(screen.getAllByTestId('leave-credit-eligible-minutes')[0].textContent).toContain('4h'));
     expect(screen.getAllByTestId('leave-credit-row-credit')[0].textContent).toMatch(/0\.5/);
   });
 
-  it('the derived cells are not inputs: the employee cannot type an eligible-minutes figure or a credit', () => {
+  it('the derived cells are not inputs: the employee cannot type a time, an eligible-minutes figure or a credit', async () => {
+    const user = userEvent.setup();
     mount('en', { facts: WORKING_DAY });
+    await user.type(dateInput('en'), '2026-09-16');
+    await awaitDayType('en', 'workday');
     // r360 — `leave-credit-day-type` JOINED THIS LIST. It was a `<select>` when the list was written, so it
     // was the one cell in the row that had to be excluded; it is now the same kind of thing as the others.
     // ⚠️ r365 cbfa8b0b — `leave-credit-shift-end` and `leave-credit-clock-out` LEFT this list, because the
     // two cells left the row. They are not merely unasserted: the case below
     // ("eight columns, not nine") asserts both testids are absent from the table altogether, which is the
     // stronger claim and the one that fails if either cell comes back.
-    for (const id of ['leave-credit-day-type', 'leave-credit-eligible-minutes', 'leave-credit-row-credit']) {
+    // 29246f3d Point 2 — the two time cells joined it.
+    for (const id of ['leave-credit-day-type', 'leave-credit-claim-start', 'leave-credit-claim-end', 'leave-credit-eligible-minutes', 'leave-credit-row-credit']) {
       const cell = screen.getAllByTestId(id)[0];
       expect(within(cell).queryByRole('textbox'), id).toBeNull();
       expect(cell.querySelector('input'), id).toBeNull();
@@ -482,9 +511,9 @@ describe('r343 · the per-row conditional, as disabled cells on ONE row', () => 
     // sections, and it says precisely what is true of a company that cannot credit an ordinary day.
     expect(said.textContent).toBe(en.replacementRequest.workingDayRefused);
     expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
-    // And the two claimed-window cells are dead rather than merely empty — there is nothing to claim.
-    expect(startInput('en').disabled).toBe(true);
-    expect(endInput('en').disabled).toBe(true);
+    // And the two claimed-window cells claim nothing, although attendance has both times.
+    expect(timeText('start')).toBe(DAY_DASH);
+    expect(timeText('end')).toBe(DAY_DASH);
   });
 });
 
@@ -550,19 +579,15 @@ describe('r343 · the roster adjudicates — and after r360 the screen cannot be
     mount('en', { facts: OFF_DAY });
     await user.type(dateInput('en'), '2026-09-12');
     await awaitDayType('en', 'off_day'); // r360 — was selectOptions(…, 'off_day').
-    await user.type(startInput('en'), '09:00');
-    await user.type(endInput('en'), '17:00');
-    await waitFor(() => expect(screen.queryByTestId('leave-credit-roster-mismatch')).toBeNull());
-    expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(false);
+    await waitFor(() => expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryByTestId('leave-credit-roster-mismatch')).toBeNull();
   });
 
   it('an Ordinary Day row under the half-day threshold SAYS SO rather than silently showing nothing', async () => {
     const user = userEvent.setup();
-    mount('en', { facts: { ...WORKING_DAY, measuredExtendedMinutes: 120 } });
+    mount('en', { facts: { ...CLOCKED_OUT_EARLY, measuredExtendedMinutes: 120 } });
     await user.type(dateInput('en'), '2026-09-16');
     await awaitDayType('en', 'workday'); // r360 — was selectOptions(…, 'workday').
-    await user.type(startInput('en'), '18:00');
-    await user.type(endInput('en'), '20:00');
     const msg = await waitFor(() => screen.getByTestId('leave-credit-below-threshold'));
     expect(msg.textContent).toBe(en.replacementRequest.sectionB.belowThreshold.replace('{minutes}', '240'));
     expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
@@ -577,7 +602,7 @@ describe('r343 · the roster adjudicates — and after r360 the screen cannot be
           submitAction={() => {}}
           today="2026-09-24"
           claimReviewAction={async()=>({basis:'legacy'})}
-        dayFactsAction={vitestVi.fn(async (d: string) => (d === '2026-09-16' ? WORKING_DAY : REST_DAY))}
+        dayFactsAction={vitestVi.fn(async (d: string) => sent(d === '2026-09-16' ? WORKING_DAY : REST_DAY))}
           tiers={TIERS}
           ordinaryDayAllowed
         />
@@ -585,20 +610,16 @@ describe('r343 · the roster adjudicates — and after r360 the screen cannot be
     );
     await user.type(dateInput('en'), '2026-09-13');
     await awaitDayType('en', 'rest_day'); // r360 — was selectOptions(…, 'rest_day').
-    // r358 — eight hours on the rest day, which is the full-day tier. It used to inherit 1.00 from the
-    // Days picker's default; the credit is derived from the window now, on this day type as on the other
-    // three, so the window has to be typed.
-    await user.type(startInput('en'), '09:00');
-    await user.type(endInput('en'), '17:00');
+    // r358 — nine hours on the rest day, which is the full-day tier. It used to inherit 1.00 from the
+    // Days picker's default; the credit is derived from the window now, on this day type as on the other three.
     await user.click(screen.getByRole('button', { name: en.replacementRequest.addRow }));
     const dates = screen.getAllByLabelText(en.replacementRequest.workedDate);
     await user.type(dates[1], '2026-09-16');
     // r360 — was `selectOptions(getAllByLabelText(sectionA.dayType)[1], 'workday')`. The SECOND row's cell
     // fills from its own date, which is what makes this two day types in one table rather than two of one.
     await awaitDayType('en', 'workday', 1);
-    await user.type(screen.getAllByLabelText(en.replacementRequest.sectionB.extendedStart)[1], '18:00');
-    await user.type(screen.getAllByLabelText(en.replacementRequest.sectionB.extendedEnd)[1], '02:00');
-    // 1 day for eight hours on the rest day + 1 day for eight hours past the shift end on the working
+    expect([timeText('start', 1), timeText('end', 1)]).toEqual(['18:00', '02:00']);
+    // 1 day for nine hours on the rest day + 1 day for eight hours past the shift end on the working
     // day. One ladder, two day types — which is the whole of what r358 changed.
     await waitFor(() => expect(screen.getByTestId('leave-credit-total').textContent).toBe('2.00 day(s)'));
   });
@@ -656,7 +677,7 @@ describe('r378 · inline attendance details replace the View popup without chang
     await awaitDayType(locale, 'workday');
     await user.click(screen.getByTestId('leave-credit-details-toggle'));
     const panel=screen.getByTestId('leave-credit-attendance-panel');
-    for(const text of ['2026-09-16','Fixture schedule','FX · Fixture shift','08:52','02:00','8h',copy(locale).table.attendanceReferenceOnly]) expect(panel).toHaveTextContent(text);
+    for(const text of ['2026-09-16','Fixture schedule','FX · Fixture shift','08:52','02:00','8h',copy(locale).table.attendanceIsClaimed]) expect(panel).toHaveTextContent(text);
     expect(looksUnresolved(panel.textContent??'')).toBe(false);
   });
 
@@ -665,11 +686,12 @@ describe('r378 · inline attendance details replace the View popup without chang
     const facts={...NO_ATTENDANCE,attendanceRecordPresent:false};
     const rendered=mount('en',{facts});
     await user.type(dateInput('en'),'2026-09-16');await awaitDayType('en','workday');
-    await user.type(startInput('en'),'18:00');await user.type(endInput('en'),'22:00');
     await user.click(screen.getByTestId('leave-credit-details-toggle'));
     expect(screen.getByTestId('leave-credit-attendance-no-record')).toHaveTextContent(en.replacementRequest.table.noAttendanceRecord);
-    expect(screen.getByTestId('leave-credit-submit')).not.toBeDisabled();
-    expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('4h');
+    // 29246f3d D4 — was "a typed 18:00 to 22:00 still counts 4h and can be sent". It cannot be claimed until corrected.
+    expect(screen.getByTestId('leave-credit-attendance-refusal')).toHaveTextContent(en.replacementRequest.table.noClocking);
+    expect(screen.getByTestId('leave-credit-submit')).toBeDisabled();
+    expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent(DAY_DASH);
     rendered.unmount();
     mount('en',{facts:{...facts,attendanceRecordPresent:true}});
     await user.type(dateInput('en'),'2026-09-16');await awaitDayType('en','workday');
@@ -680,8 +702,8 @@ describe('r378 · inline attendance details replace the View popup without chang
 
   it.each([
     ['rest_day',REST_DAY],['rest_day',REST_DAY_NO_CLOCK_OUT],['rest_day',REST_DAY_ROSTERED_SHIFT],['off_day',OFF_DAY],['holiday',HOLIDAY],
-  ] as const)('%s — same eight-hour claim and one-day credit regardless of shift end or clock-out',async(kind,facts)=>{
-    const user=userEvent.setup();mount('en',{facts});
+  ] as const)('%s — HR types the same eight-hour claim and one-day credit regardless of shift end or clock-out',async(kind,facts)=>{
+    const user=userEvent.setup();mount('en',{facts,hr:true});
     await user.type(dateInput('en'),'2026-09-16');await awaitDayType('en',kind);
     await user.type(startInput('en'),'09:00');await user.type(endInput('en'),'17:00');
     await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('8h'));
@@ -689,8 +711,16 @@ describe('r378 · inline attendance details replace the View popup without chang
     expect(screen.getByTestId('leave-credit-submit')).not.toBeDisabled();
   });
 
-  it('ordinary claims retain the shift-end floor; past-clock-out warning does not cap the declared window',async()=>{
-    const user=userEvent.setup();mount('en',{facts:CLOCKED_OUT_EARLY});
+  it('a rest day that carries a rostered shift end is not floored by it on the employee’s form either',async()=>{
+    const user=userEvent.setup();mount('en',{facts:REST_DAY_ROSTERED_SHIFT});
+    await user.type(dateInput('en'),'2026-09-16');await awaitDayType('en','rest_day');
+    await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('9h'));
+    expect([timeText('start'),timeText('end')]).toEqual(['08:00','17:00']);
+    expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('1.00');
+  });
+
+  it('HR’s ordinary claims retain the shift-end floor; past-clock-out warning does not cap the declared window',async()=>{
+    const user=userEvent.setup();mount('en',{facts:CLOCKED_OUT_EARLY,hr:true});
     await user.type(dateInput('en'),'2026-09-16');await awaitDayType('en','workday');
     await user.type(startInput('en'),'09:00');await user.type(endInput('en'),'22:00');
     await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('4h'));
@@ -705,8 +735,7 @@ describe('r378 · inline attendance details replace the View popup without chang
     mount('en', {action:async(date) => ({...REST_DAY, scheduleName:date, shiftCode:'FX',shiftName:'Fixture shift',attendanceRecordPresent:true})});
     await user.type(dateInput('en'), '2026-09-16');
     await awaitDayType('en','rest_day');
-    await user.type(startInput('en'),'09:00');
-    await user.type(endInput('en'),'17:00');
+    await waitFor(() => expect(screen.getByTestId('leave-credit-submit')).not.toBeDisabled());
     await user.click(screen.getByTestId('leave-credit-details-toggle'));
     expect(screen.getByTestId('leave-credit-attendance-panel')).toHaveTextContent('2026-09-16');
     fireEvent.change(dateInput('en'), {target:{value:'2026-09-17'}});
@@ -723,7 +752,7 @@ describe('r378 · inline attendance details replace the View popup without chang
   it('approved overtime remains visible, and a blank free-text reason blocks an otherwise valid row',async()=>{
     const user=userEvent.setup();mount('en',{reason:'',facts:{...REST_DAY,approvedOtPlan:{start:'19:00:00',end:'21:00:00',minutes:120}}});
     await user.type(dateInput('en'),'2026-09-16');await awaitDayType('en','rest_day');
-    await user.type(startInput('en'),'09:00');await user.type(endInput('en'),'17:00');
+    await waitFor(()=>expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('1.00'));
     await user.click(screen.getByTestId('leave-credit-details-toggle'));
     expect(screen.getByTestId('leave-credit-attendance-ot-plan')).toHaveTextContent('19:00 – 21:00');
     expect(screen.getByTestId('leave-credit-submit')).toBeDisabled();
@@ -804,9 +833,8 @@ describe('r353 · the Day Type fills in from the roster when the date is picked'
     const row = screen.getByTestId('leave-credit-row');
     expect(row.querySelectorAll('select'), 'no select anywhere in the row').toHaveLength(0);
     expect([...row.querySelectorAll('input')].filter((i) => i.type !== 'hidden').map((i) => i.getAttribute('aria-label'))).toEqual([
+      // 29246f3d Point 2 — the two times left this list: the date is all an employee enters on a row.
       en.replacementRequest.workedDate,
-      en.replacementRequest.sectionB.extendedStart,
-      en.replacementRequest.sectionB.extendedEnd,
     ]);
     // The old case's own mechanism, attempted and refused by the absence of the control it needed.
     expect(screen.queryAllByLabelText(en.replacementRequest.sectionA.dayType), 'the Day Type label addresses no control').toHaveLength(0);
@@ -1040,11 +1068,9 @@ describe('r362 · the night-shift note, and the credit it must not change', () =
 
   it('22:00 → 02:00 on a rest day: the note appears AND the row is still 240 minutes / 0.5 day', async () => {
     const user = userEvent.setup();
-    mount('en', { facts: REST_DAY });
+    mount('en', { facts: clocked(REST_DAY, '22:00:00', '02:00:00') });
     await user.type(dateInput('en'), '2026-09-13');
     await awaitDayType('en', 'rest_day');
-    await user.type(startInput('en'), '22:00');
-    await user.type(endInput('en'), '02:00');
     // THE SENTENCE.
     await waitFor(() => expect(note()).not.toBeNull());
     expect(note()!.textContent?.trim()).toBe(en.replacementRequest.table.crossesMidnight);
@@ -1062,11 +1088,9 @@ describe('r362 · the night-shift note, and the credit it must not change', () =
 
   it('09:00 → 14:00 is an ordinary same-day window: no note, and the credit is untouched', async () => {
     const user = userEvent.setup();
-    mount('en', { facts: REST_DAY });
+    mount('en', { facts: clocked(REST_DAY, '09:00:00', '14:00:00') });
     await user.type(dateInput('en'), '2026-09-13');
     await awaitDayType('en', 'rest_day');
-    await user.type(startInput('en'), '09:00');
-    await user.type(endInput('en'), '14:00');
     await waitFor(() => expect(minutes()).toBe('5h'));
     expect(note(), 'a forward window does not cross midnight').toBeNull();
     expect(rowCredit()).toBe(en.replacementRequest.totalDays.replace('{days}', '0.50'));
@@ -1080,11 +1104,11 @@ describe('r362 · the night-shift note, and the credit it must not change', () =
    */
   it('18:00 → 18:00 is a zero-length window, not a night shift: no note, no credit, submit blocked', async () => {
     const user = userEvent.setup();
-    mount('en', { facts: WORKING_DAY });
+    // 29246f3d Point 2 — the window an employee who left AT the shift end has. (Leaving before it is the same window:
+    // test/replacement-credit-attendance-times-29246f3d.dom.test.tsx.)
+    mount('en', { facts: clocked(WORKING_DAY, '08:52:00', '18:00:00') });
     await user.type(dateInput('en'), '2026-09-16');
     await awaitDayType('en', 'workday');
-    await user.type(startInput('en'), '18:00');
-    await user.type(endInput('en'), '18:00');
     await waitFor(() => expect(minutes()).toBe('0m'));
     expect(note(), 'end === start is zero minutes, not twenty-four hours').toBeNull();
     expect(rowCredit()).toBe(en.replacementRequest.totalDays.replace('{days}', '0.00'));
@@ -1094,11 +1118,12 @@ describe('r362 · the night-shift note, and the credit it must not change', () =
 
   /**
    * THE REVERSAL THE REPORTER'S RULE WAS REALLY AIMING AT, made visible instead of refused: someone who
-   * meant 09:00–14:00 and typed it backwards sees the row say how it was read, the moment they type it.
+   * meant 09:00–14:00 and typed it backwards sees the row say how it was read, the moment they type it. HR's form only,
+   * since 29246f3d Point 2: it is the one that types.
    */
   it('a reversed 14:00 → 09:00 is not refused — it is EXPLAINED, and the figure follows the explanation', async () => {
     const user = userEvent.setup();
-    mount('en', { facts: REST_DAY });
+    mount('en', { facts: REST_DAY, hr: true });
     await user.type(dateInput('en'), '2026-09-13');
     await awaitDayType('en', 'rest_day');
     await user.type(startInput('en'), '14:00');
@@ -1112,11 +1137,9 @@ describe('r362 · the night-shift note, and the credit it must not change', () =
 
   it.each(LOCALES)('%s — the note resolves in this locale, with no MISSING_MESSAGE', async (locale) => {
     const user = userEvent.setup();
-    mount(locale, { facts: REST_DAY });
+    mount(locale, { facts: clocked(REST_DAY, '22:00:00', '02:00:00') });
     await user.type(dateInput(locale), '2026-09-13');
     await awaitDayType(locale, 'rest_day');
-    await user.type(startInput(locale), '22:00');
-    await user.type(endInput(locale), '02:00');
     await waitFor(() => expect(note()).not.toBeNull());
     expect(note()!.textContent?.trim()).toBe(copy(locale).table.crossesMidnight);
     expect(looksUnresolved(note()!.textContent ?? '')).toBe(false);
