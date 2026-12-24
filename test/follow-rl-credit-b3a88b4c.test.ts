@@ -180,11 +180,11 @@ describe('the box is ticked', () => {
     await checkOut(w.ctx, { employmentId: w.id.ada, date: day, time: '17:00:00' });
     const asked = await submitReplacementLeaveRequest(w.self.ada, { employmentId: w.id.ada, unit: 'day', lines: [{ workedDate: day, days: 1 }], today: TODAY });
     expect(await balanceOf(w.id.ada, w.rl)).toBe(0);
-    const waiting = (await myLeaveDashboard(w.self.ada, w.id.ada)).cards.find((c) => c.leaveTypeId === w.rl)!;
+    const waiting = (await myLeaveDashboard(w.self.ada, w.id.ada, { today: TODAY })).cards.find((c) => c.leaveTypeId === w.rl)!;
     expect(waiting, 'the card shows 0.00, not "no entitlement"').toMatchObject({ fromCredits: true, takenOnly: false, balance: 0, canApplyFor: 0 });
     await decideReplacementLeaveRequest(w.ctx, { requestId: asked.requestId, decision: 'approved' });
     expect(await balanceOf(w.id.ada, w.rl)).toBe(1);
-    expect((await myLeaveDashboard(w.self.ada, w.id.ada)).cards.find((c) => c.leaveTypeId === w.rl)).toMatchObject({ balance: 1, canApplyFor: 1 });
+    expect((await myLeaveDashboard(w.self.ada, w.id.ada, { today: TODAY })).cards.find((c) => c.leaveTypeId === w.rl)).toMatchObject({ balance: 1, canApplyFor: 1 });
 
     // Cho is not selected: the one credit is what keeps the type, and once it is reversed or has expired it is gone.
     await credit(w, 'cho');
