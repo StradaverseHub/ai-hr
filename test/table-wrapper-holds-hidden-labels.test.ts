@@ -19,9 +19,6 @@ const ROOTS = ['app', 'components', 'packs'];
 const POSITIONED = new Set(['relative', 'absolute', 'fixed', 'sticky']);
 const SCROLLS = /^(?:[\w@/[\]=-]+:)*overflow(?:-x)?-(?:auto|scroll)$/;
 
-/** Fixed by pull request 706, which was open when this test was written. Delete this list once that change is in main. */
-const FIXED_IN_706 = ['components/leave/adjustment-list.tsx', 'components/leave/generate-records.tsx'];
-
 type Element = ts.JsxElement | ts.JsxSelfClosingElement;
 const isElement = (node: ts.Node): node is Element => ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node);
 const tagOf = (el: Element) => (ts.isJsxElement(el) ? el.openingElement : el);
@@ -73,7 +70,7 @@ describe('a table wrapper holds the hidden labels inside it', () => {
     const files = ROOTS.flatMap((root) => readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx')).map((f) => join(root, f)));
     const sources = files.map((f) => [f, readFileSync(f, 'utf8')] as const).filter(([, source]) => /overflow(?:-x)?-(?:auto|scroll)/.test(source) && source.includes('sr-only'));
     expect(sources.length, 'the screens were read').toBeGreaterThan(50);
-    expect(sources.filter(([f]) => !FIXED_IN_706.includes(f)).flatMap(([f, source]) => lettingLabelsOut(f, source)), 'add `relative` to the className of each wrapper').toEqual([]);
+    expect(sources.flatMap(([f, source]) => lettingLabelsOut(f, source)), 'add `relative` to the className of each wrapper').toEqual([]);
   });
 
   it('sees the mistake, and only the mistake', () => {
