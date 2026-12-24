@@ -6,8 +6,11 @@
  * What it proves, besides the recorded ceilings (BUDGETS, first measured on CI; they only go down):
  *  - the history costs the same reads for one application as for sixty: 20 rows a page, each fact read once as a set;
  *  - a line manager with forty reports who hold 200 applications pays no more than an employee with none;
+ *  - 2af612d5: the credit screen costs the same for 5 records as for 250 (requests, credits HR added and took back,
+ *    older adjustments), names of who acted included;
  *  - no page writes or takes the exclusive access lock.
  * Each measurement is printed as `LEAVE_REQUEST_BUDGET {json}`. All names are invented. */
+import { randomUUID } from 'node:crypto';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -51,14 +54,19 @@ import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, se
 
 /** Ceilings for one whole page, its streamed list included. Measured on CI on 23 December 2026: Leave Request 21
  *  transactions and 78 statements with sixty applications (19 and 74 with one), Replacement Credit Request 6 and 14. The
- *  room above that is one more holiday-calendar year, which a leave period across 31 December reads. */
+ *  room above that is one more holiday-calendar year, which a leave period across 31 December reads.
+ *  2af612d5 raised Replacement Credit Request on purpose, from 17 to 23 statements in the same 6 transactions: the screen now
+ *  also lists the credits and changes that did not come from a request. Measured: 16 when there are none, 23 when HR added
+ *  credits and took some back (who added them, who took them back, and the days first asked for are each one read of a
+ *  whole set), and the same 23 for 5 records as for 250. */
 const BUDGETS = {
   leave: { transactions: 22, statements: 84 },
-  credit: { transactions: 7, statements: 17 },
+  credit: { transactions: 7, statements: 23 },
 };
 
 let b: Base;
-let one: SessionContext, many: SessionContext, manager: SessionContext;
+let one: SessionContext, many: SessionContext, manager: SessionContext, fewCredits: SessionContext, manyCredits: SessionContext;
+let creditHolders: string[] = [];
 let reports: string[] = [];
 const measured: Record<string, { transactions: number; statements: number }> = {};
 const page = { leave: LeavePage as unknown as Page, credit: CreditPage as unknown as Page, history: HistoryPage as unknown as Page, details: CreditDetailsPage as unknown as Page };
@@ -83,11 +91,13 @@ beforeAll(async () => {
   const { entitlements } = await entitledCtx(b);
   const fixture = await buildScaleFixture(b, { events: 100 });
   const people = await owner.db.select({ id: schema.employment.id, personId: schema.employment.personId }).from(schema.employment)
-    .where(inArray(schema.employment.id, fixture.activeEmploymentIds.slice(200, 243)));
+    .where(inArray(schema.employment.id, fixture.activeEmploymentIds.slice(200, 245)));
   const login = async (p: (typeof people)[number], role: 'employee' | 'manager'): Promise<SessionContext> =>
     ({ tenantId: b.tenantId, userId: await createAppUser(b.tenantId, p.personId, role), personId: p.personId, roles: [role], entitlements });
-  const [first, second, boss, ...rest] = people;
+  const [first, second, boss, creditFew, creditMany, ...rest] = people;
   [one, many, manager] = [await login(first, 'employee'), await login(second, 'employee'), await login(boss, 'manager')];
+  [fewCredits, manyCredits] = [await login(creditFew, 'employee'), await login(creditMany, 'employee')];
+  creditHolders = [creditFew.id, creditMany.id];
   reports = rest.map((r) => r.id);
   for (const subordinateEmploymentId of reports)
     await setReportingLine(await entitledCtx(b), { subordinateEmploymentId, managerEmploymentId: boss.id, lineType: 'administrative', validFrom: '2024-01-01' });
@@ -101,6 +111,44 @@ beforeAll(async () => {
   const rows = [...applications(first.id, 1), ...applications(second.id, 60), ...applications(boss.id, 1), ...reports.flatMap((id) => applications(id, 5))];
   for (let i = 0; i < rows.length; i += 100) await owner.db.insert(schema.leaveRequest).values(rows.slice(i, i + 100));
 }, 300_000);
+
+/** `n` of each kind of record the credit screen lists, five rows per n: an approved request, a pending one, a credit HR
+ *  added and took back (two rows), and an older adjustment. Written as stored; how each comes about is not this file's subject. */
+async function creditRecords(employmentId: string, n: number, leaveTypeId: string, hrUserId: string) {
+  const day = (k: number) => new Date(Date.UTC(2025, 0, 1 + k)).toISOString().slice(0, 10);
+  const lot = (workedDate: string, source: 'employee_request' | 'hr_manual_grant') => ({ id: randomUUID(), tenantId: b.tenantId, employmentId, workedDate, otMinutes: 480, daysCredited: '1.00', accrualBasis: 'hours_worked' as const,
+    dayType: 'rest_day' as const, source, approvedOn: new Date(`${workedDate}T04:00:00Z`), expiresOn: '2027-12-31' });
+  const each = Array.from({ length: n }, (_, i) => i);
+  const asked = each.map((i) => lot(day(i * 3), 'employee_request'));
+  const takenBack = each.map((i) => ({ ...lot(day(i * 3 + 1), 'hr_manual_grant'), status: 'reversed' as const, reversedAt: new Date('2026-01-05T04:00:00Z'), reversalReason: 'Fictional wrong date' }));
+  await owner.db.insert(schema.toilAccrual).values(asked);
+  await owner.db.insert(schema.toilAccrual).values(takenBack);
+  const request = (status: 'approved' | 'pending') => ({ id: randomUUID(), tenantId: b.tenantId, employmentId, unit: 'day' as const, totalDays: '1.00', submittedOn: '2026-01-02', status });
+  const approved = each.map(() => request('approved')), pending = each.map(() => request('pending'));
+  await owner.db.insert(schema.replacementLeaveRequest).values([...approved, ...pending]);
+  const line = (requestId: string, workedDate: string, accrualId: string | null) => ({ tenantId: b.tenantId, requestId, subjectEmploymentId: employmentId, workedDate, days: '1.00', eligibleMinutes: 480, workedDayKind: 'rest_day' as const, accrualId });
+  await owner.db.insert(schema.replacementLeaveRequestDate).values([...approved.map((r, i) => line(r.id, asked[i].workedDate, asked[i].id)), ...pending.map((r, i) => line(r.id, day(i * 3 + 2), null))]);
+  const event = (aggregateType: string, aggregateId: string, eventType: string, payload: Record<string, unknown>, actorId: string | null) => ({ tenantId: b.tenantId, aggregateType, aggregateId, eventType, payload, actorType: 'user' as const, actorId, subjectEmploymentId: employmentId });
+  await owner.db.insert(schema.domainEvent).values([
+    ...approved.map((r) => event('replacement-leave-request', r.id, 'replacement-leave-request.submitted', { totalDays: 1 }, null)),
+    ...takenBack.map((l) => event('toil-accrual', l.id, 'toil.reversed', { reason: 'Fictional wrong date' }, hrUserId)),
+  ]);
+  await owner.db.insert(schema.leaveLedger).values(each.map((i) => ({ tenantId: b.tenantId, employmentId, leaveTypeId, entryType: 'adjustment' as const, days: i % 2 ? '-1.00' : '1.00', effectiveOn: day(i), reason: 'Fictional correction' })));
+}
+/** The rows the page handed its table, from the rendered tree (a number there is its text). */
+function tableRows(html: string): Record<string, string | null>[] {
+  const found: Record<string, string | null>[][] = [];
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== 'object') return;
+    const { rows } = node as { rows?: unknown };
+    if (Array.isArray(rows) && rows.some((r) => r?.rowId)) found.push(rows as Record<string, string | null>[]);
+    Object.values(node).forEach(walk);
+  };
+  walk(JSON.parse(html));
+  return found[0] ?? [];
+}
+
 afterAll(async () => { console.log('LEAVE_REQUEST_BUDGET_SUMMARY ' + JSON.stringify(measured)); await closeAll(); });
 
 describe('Leave Request with its application history', () => {
@@ -134,6 +182,33 @@ describe('Replacement Credit Request', () => {
       expect(m.transactions).toBeLessThanOrEqual(BUDGETS.credit.transactions);
       expect(m.statements).toBeLessThanOrEqual(BUDGETS.credit.statements);
     }
+  });
+});
+
+describe('Replacement Credit Request, by how much it lists', () => {
+  beforeAll(async () => {
+    const [replacement] = await owner.db.insert(schema.leaveType).values({ tenantId: b.tenantId, code: 'REPLACEMENT', name: 'Replacement Leave', paid: true, counting: 'working_days' }).returning({ id: schema.leaveType.id });
+    const [boss] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, reports[0]));
+    const hrUserId = await createAppUser(b.tenantId, boss.personId, 'hr_admin');
+    await creditRecords(creditHolders[0], 1, replacement.id, hrUserId);
+    await creditRecords(creditHolders[1], 50, replacement.id, hrUserId);
+  });
+
+  it('five records and two hundred and fifty cost the same reads, within the budget', async () => {
+    const few = await measure('credit, 5 rows', 'credit', fewCredits, { size: '50' });
+    const full = await measure('credit, 250 rows', 'credit', manyCredits, { size: '50' });
+    // Every kind was there to be read: the requests with the days asked for, the reversal with its name, the older one.
+    expect(tableRows(few.html).map((r) => [r.kind, r.source, r.status, r.requestedDays, r.creditedDays]).sort()).toEqual([
+      ['credit', 'hr', null, null, '1'], ['credit', 'hr', null, null, '1'], ['deduction', 'hr', null, null, '-1'], ['request', 'request', 'approved', '1', '1'], ['request', 'request', 'pending', '1', null],
+    ]);
+    const first = tableRows(full.html);
+    expect(first).toHaveLength(50);
+    expect(new Set(first.map((r) => r.kind)), 'the fifty reversals are the newest').toEqual(new Set(['deduction']));
+    expect(first.every((r) => !!r.actedByName && r.reason === 'Fictional wrong date')).toBe(true);
+    expect(tableRows((await measure('credit, 250 rows, approved', 'credit', manyCredits, { size: '50', status: 'approved' })).html)).toHaveLength(50);
+    expect({ transactions: full.transactions, statements: full.statements }).toEqual({ transactions: few.transactions, statements: few.statements });
+    expect(full.transactions).toBeLessThanOrEqual(BUDGETS.credit.transactions);
+    expect(full.statements).toBeLessThanOrEqual(BUDGETS.credit.statements);
   });
 });
 

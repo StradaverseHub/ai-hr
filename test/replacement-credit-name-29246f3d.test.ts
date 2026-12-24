@@ -48,7 +48,6 @@ const RENAMED: Record<string, readonly string[]> = {
     'replacementRequest.formulaReview.errors.ordinaryDisabled', 'replacementRequest.title', 'replacementRequest.submittedToast',
     'leaveCreditHistory.title', 'leaveCreditHistory.description', 'leaveCreditHistory.viewAria', 'leaveCreditHistory.cancelTitle',
     'leaveCreditHistory.cancelledToast', 'leaveCreditHistory.cancelNotPending', 'leaveCreditHistory.empty', 'leaveCreditHistory.emptyFiltered',
-    'leaveCreditHistory.drawer.kicker',
     'assistant.workspace.specialistFindings.credit_recorded_not_new_eligibility', 'assistant.workspace.jobs.module_toil',
     'assistant.workspace.decisionActions.toil.consequence', 'assistant.workspace.nativeOutcomes.action_toil_credit_grant',
     'assistant.workspace.hrActions.creditFlow', 'assistant.workspace.hrActions.credit.title', 'assistant.workspace.hrActions.credit.description',
@@ -121,7 +120,7 @@ describe('29246f3d — Replacement Credit in every catalogue', () => {
     expect(en['leaveCreditHistory.title']).toBe('Replacement Credit Request');
     expect(en['nav.leaveCreditDetails']).toBeUndefined();
     expect(en['admin.leaveCredit.addButton']).toBe('+ Add Replacement Credit');
-    expect(en['replacementRequest.trigger']).toBe('Credit Request');
+    expect(en['replacementRequest.trigger']).toBe('Apply Credit'); // 2af612d5
     expect(en['replacementRequest.title']).toBe('Replacement Credit request');
     // Mid-sentence lower case stays lower case.
     expect(en['leaveCreditHistory.empty']).toBe('You have no replacement credit records yet.');

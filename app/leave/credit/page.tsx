@@ -11,36 +11,42 @@ import { leaveCreditPrefill } from '@/lib/leave-credit-prefill';
 import { listLeaveTypes } from '@/core/read';
 import { pickReplacementLeaveType } from '@/core/ess-view';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
-import { listOwnCreditGrants } from '@/core/own-leave-screens';
+import { ownCreditScreenFacts } from '@/core/own-leave-screens';
 import { leaveCreditOfferForEmployment, listOwnLeaveCreditHistory, replacementRequestAvailability } from '@/packs/leave/service';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import { Card, ErrorBanner, PageHeader, btnGhost, pagerPageNumCls, pagerPageNumCurrentCls, pagerStepCls, pagerStepMutedCls } from '@/components/ui';
 import { ReplacementAvailabilityNotice } from '@/components/leave/replacement-availability-notice';
 import { ReplacementLeaveRequestDialog } from '@/components/leave/replacement-leave-request-dialog';
-import { CreditRequestTable } from '@/components/leave/leave-credit-history';
+import { CreditFilterPanel, CreditRequestTable } from '@/components/leave/leave-credit-history';
 import { OwnListFilter } from '@/components/leave/own-list-filter';
 import {
   APPROVAL_TABS,
+  CREDIT_DAY_TYPES,
   CREDIT_REQUEST_PAGE_SIZES,
+  DAY_TYPE_LABEL_KEY,
   applyCreditRequestFilters,
   creditDatesReversed,
   creditRequestParams,
   creditRequestRows,
+  creditRequestYears,
   isCreditRequestFiltered,
   parseCreditRequestQuery,
 } from '@/lib/leave-credit-history';
 import { cancelLeaveCreditRequestAction, leaveCreditClaimReviewAction, leaveCreditDayFactsAction, submitLeaveCreditRequestAction } from './actions';
 
 /**
- * c507f512 · LEAVE › MINE › REPLACEMENT CREDIT REQUEST (`/leave/credit`).
+ * c507f512 · 2af612d5 · LEAVE › MINE › REPLACEMENT CREDIT REQUEST (`/leave/credit`).
  *
- * One screen for everything about being credited for a day worked: the Credit Request button, and one row per date
- * worked with what was asked, what was approved and where it stands. It replaces three places: the button on My Leave,
- * Replacement Credit Status (this address, r389 bc3e203d) and Replacement Credit Details (/leave/credit-details, which
- * now redirects here).
+ * One screen for everything about being credited for a day worked: the Apply Credit button, one row per date worked of
+ * each request with what was asked and what was credited, and one row for every credit HR added or took back. The tabs
+ * count and list requests by approval status; an adjustment has no approval status, so it is under All only.
+ *
+ * It replaces three places: the button on My Leave, Replacement Credit Status (this address, r389 bc3e203d) and
+ * Replacement Credit Details (/leave/credit-details, which now redirects here).
  *
  * ── WHOSE ROWS ───────────────────────────────────────────────────────────────────────────────────────────
  * Both reads resolve the signed-in PERSON's employments themselves; nothing on the address can name another employee.
+ * The name and code under the title are the page's own employment, the one the shell resolves.
  * Joining, filtering, counting, sorting and paging are lib/leave-credit-history.ts, shared with the export, so the
  * file always holds what the screen shows.
  *
@@ -60,7 +66,9 @@ export default async function ReplacementCreditRequestPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { s: session } = await scopedSession();
-  const [t, tLeave, tPage, locale, sp] = await Promise.all([getTranslations('leaveCreditHistory'), getTranslations('leave'), getTranslations('pagination'), getLocale(), searchParams]);
+  const [t, tLeave, tRequest, tPage, locale, sp] = await Promise.all([
+    getTranslations('leaveCreditHistory'), getTranslations('leave'), getTranslations('replacementRequest'), getTranslations('pagination'), getLocale(), searchParams,
+  ]);
   const today = todayInKualaLumpur();
   const error = typeof sp.error === 'string' ? sp.error : undefined;
 
@@ -79,9 +87,9 @@ export default async function ReplacementCreditRequestPage({
 
   const ess = !isAdmin(session);
   const addOnOn = isModuleEnabledOrFalse(session, 'toil');
-  const [lines, grants, leaveTypes, request] = await Promise.all([
+  const [lines, facts, leaveTypes, request] = await Promise.all([
     listOwnLeaveCreditHistory(session),
-    listOwnCreditGrants(session),
+    ownCreditScreenFacts(session),
     ess ? listLeaveTypes(session, { locale, includeArchived: false }) : [],
     ess && addOnOn
       ? replacementRequestAvailability(session, me.employmentId, today).then(async (availability) => ({
@@ -95,7 +103,7 @@ export default async function ReplacementCreditRequestPage({
   const notice = !addOnOn ? REPLACEMENT_ADD_ON_OFF : request && replacementType ? request.availability : null;
 
   const q = parseCreditRequestQuery(sp);
-  const all = creditRequestRows(lines, grants);
+  const all = creditRequestRows(lines, facts);
   const datesReversed = creditDatesReversed(q.filters);
   const { rows, counts } = applyCreditRequestFilters(all, q.filters);
 
@@ -126,7 +134,15 @@ export default async function ReplacementCreditRequestPage({
     <div className="w-full min-w-0 space-y-4">
       <PageHeader
         title={t('title')}
-        description={t('description')}
+        description={
+          <>
+            {t('description')}
+            <span className="mt-1 block" data-testid="lch-employee">
+              <span className="font-semibold text-foreground">{me.name}</span>
+              {me.employeeCode && <> · {me.employeeCode}</>}
+            </span>
+          </>
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {rows.length > 0 && (
@@ -160,28 +176,61 @@ export default async function ReplacementCreditRequestPage({
       {error && <ErrorBanner message={error} />}
 
       <Card className="space-y-3 p-4">
-        <OwnListFilter
-          action="/leave/credit"
-          fields={[
-            { kind: 'date', name: 'from', label: t('filters.from'), value: q.filters.from },
-            { kind: 'date', name: 'to', label: t('filters.to'), value: q.filters.to },
-            {
-              kind: 'select',
-              name: 'status',
-              label: t('filters.status'),
-              value: q.filters.status === 'all' ? '' : q.filters.status,
-              options: APPROVAL_TABS.map((tab) => ({
-                value: tab === 'all' ? '' : tab,
-                label: `${tab === 'all' ? t('filters.all') : tLeave(`status.${tab}`)} (${counts[tab]})`,
-              })),
-            },
-          ]}
-          hidden={chosenSize ? [['size', String(chosenSize)]] : []}
-          clearHref={chosenSize ? `/leave/credit?size=${chosenSize}` : '/leave/credit'}
-          applyLabel={t('filters.apply')}
-          clearLabel={t('filters.clear')}
-          testId="lch-filter-form"
-        />
+        {/* The tab is part of the address, like the filters: choosing one keeps them and starts at the first page. */}
+        <nav aria-label={t('col.status')} className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1" data-testid="lch-tabs">
+          {APPROVAL_TABS.map((tab) => {
+            const on = tab === q.filters.status;
+            return (
+              <Link
+                key={tab}
+                href={href({ status: tab, page: 0 })}
+                scroll={false}
+                // Without this, colour alone would say which tab is open.
+                aria-current={on ? 'true' : undefined}
+                data-testid={`lch-tab-${tab}`}
+                className={`inline-flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-sm font-medium transition-colors ${
+                  on ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:bg-muted'
+                }`}
+              >
+                {tab === 'all' ? t('filters.all') : tLeave(`status.${tab}`)}
+                <span className="min-w-6 rounded-full bg-muted px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-foreground">{counts[tab]}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        <CreditFilterPanel active={[q.filters.dayType, q.filters.year, q.filters.from, q.filters.to].filter((v) => v != null).length}>
+          <OwnListFilter
+            action="/leave/credit"
+            fields={[
+              {
+                kind: 'select',
+                name: 'day',
+                label: t('col.dayType'),
+                value: q.filters.dayType ?? '',
+                options: [{ value: '', label: t('filters.all') }, ...CREDIT_DAY_TYPES.map((d) => ({ value: d, label: tRequest(DAY_TYPE_LABEL_KEY[d]) }))],
+                narrow: true,
+              },
+              {
+                kind: 'select',
+                name: 'year',
+                label: t('filters.year'),
+                value: q.filters.year ?? '',
+                options: [{ value: '', label: t('filters.all') }, ...creditRequestYears(all, today, q.filters.year).map((y) => ({ value: y, label: y }))],
+                narrow: true,
+              },
+              { kind: 'date', name: 'from', label: t('filters.from'), value: q.filters.from },
+              { kind: 'date', name: 'to', label: t('filters.to'), value: q.filters.to },
+            ]}
+            hidden={[
+              ...(q.filters.status !== 'all' ? [['status', q.filters.status] as [string, string]] : []),
+              ...(chosenSize ? [['size', String(chosenSize)] as [string, string]] : []),
+            ]}
+            clearHref={chosenSize ? `/leave/credit?size=${chosenSize}` : '/leave/credit'}
+            applyLabel={t('filters.apply')}
+            clearLabel={t('filters.clear')}
+            testId="lch-filter-form"
+          />
+        </CreditFilterPanel>
         {datesReversed && (
           <p role="alert" className="text-sm text-red-700 dark:text-red-400" data-testid="lch-dates-reversed">
             {t('filters.datesReversed')}
@@ -233,12 +282,14 @@ export default async function ReplacementCreditRequestPage({
         ) : (
           <CreditRequestTable
             rows={pageRows}
+            employee={{ name: me.name, code: me.employeeCode }}
             requestDates={requestDates}
             cancelAction={cancelLeaveCreditRequestAction}
             back={creditRequestParams(view).toString()}
           />
         )}
       </Card>
+      <p className="text-xs text-muted-foreground" data-testid="lch-footnote">{t('footnote')}</p>
     </div>
   );
 }

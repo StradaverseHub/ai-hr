@@ -109,7 +109,8 @@ describe('r355 · the details screen and its route are gone, and nothing points 
     // page or a second function-access label.
     const credit = read('app/leave/credit/page.tsx');
     expect(credit).toContain('await scopedSession()');
-    expect(credit).toContain('listOwnCreditGrants(session)');
+    // 2af612d5 — one reader for the credits, HR's adjustments and what each request had asked for.
+    expect(credit).toContain('ownCreditScreenFacts(session)');
     // Unchanged from 76dbcaa1: the point of riding an existing column was that a second one would repeat
     // this label. Removing the sub-route must not have minted one on the way out.
     expect((perms.match(/labelKey: 'nav.myAbsence'/g) ?? []).length, 'one My Absence column').toBe(1);
