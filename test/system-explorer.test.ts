@@ -248,7 +248,7 @@ describe('deec1691 — what it withholds', () => {
     expect(SECRET_TABLES.size).toBeGreaterThan(0);
   });
 
-  it('names no withheld table in the listing, in any edge, or as a lookup', async () => {
+  it('names no withheld table in the listing, or as a lookup', async () => {
     const s = await entitledAdmin(await seedBase());
     const { tables, withheldTables } = await listSchemaTables(s);
 
@@ -262,10 +262,18 @@ describe('deec1691 — what it withholds', () => {
     for (const name of SECRET_TABLES) {
       expect(await describeTableRelationships(s, name), `${name} must answer like an unknown name`).toBeNull();
     }
+  });
 
-    // …and no edge on any listed table may name one either. Walked over every table rather than a
-    // sample: a single unfiltered edge is all it takes.
-    for (const row of tables) {
+  // …and no edge on any listed table may name one either. Walked over every table rather than a sample: a single
+  // unfiltered edge is all it takes. One lookup (its own transaction) per table of the schema, so the walk is dealt into
+  // parts, each a short test: the parts are the listing's rows by position modulo EDGE_PARTS, so every row is in exactly one.
+  const EDGE_PARTS = 8;
+  it.each(Array.from({ length: EDGE_PARTS }, (_, part) => part))('names no withheld table in any edge (part %i of the listing)', async (part) => {
+    const s = await entitledAdmin(await seedBase());
+    const { tables } = await listSchemaTables(s);
+    const rows = tables.filter((_, i) => i % EDGE_PARTS === part);
+    expect(rows.length, 'the part has tables to walk').toBeGreaterThan(0);
+    for (const row of rows) {
       const detail = await describeTableRelationships(s, row.table);
       for (const e of [...detail!.references, ...detail!.referencedBy]) {
         expect(SECRET_TABLES.has(e.fromTable), `${e.constraint} names ${e.fromTable}`).toBe(false);
