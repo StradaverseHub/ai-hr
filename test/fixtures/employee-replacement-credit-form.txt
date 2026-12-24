@@ -1,0 +1,976 @@
+=== nothing entered
+<div>
+<form action="javascript:throw new Error('A React form was unexpectedly submitted. If you called form.submit() manually, consider using form.requestSubmit() instead. If you\'re trying to use event.stopPropagation() in a submit event handler, consider also calling event.preventDefault().')" class="flex min-h-0 max-h-[90vh] flex-col" data-testid="leave-credit-request-form">
+<div class="shrink-0 border-b border-border p-4">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-helper">Choose each date worked. The times come from your attendance record. If they are wrong, ask for an attendance correction first. Check the duration review below; recorded formula limits apply where shown. Nothing is credited until your manager approves.</p>
+<input type="hidden" value="lt-1" name="leaveTypeId">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-leave-type">Leave type: Replacement Leave</p>
+</div>
+<div class="min-h-0 min-w-0 space-y-4 overflow-y-auto p-4" data-testid="leave-credit-scroll-body">
+<div class="ui-table-wrap overflow-x-auto rounded-md border border-border min-w-0 max-w-full">
+<table class="w-full min-w-[52rem] text-sm" data-testid="leave-credit-table">
+<thead class="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+<tr>
+<th class="px-3 py-2 font-medium">Date worked</th>
+<th class="px-3 py-2 font-medium">Day type</th>
+<th class="px-3 py-2 font-medium">Start Time</th>
+<th class="px-3 py-2 font-medium">End Time</th>
+<th class="px-3 py-2 font-medium">Eligible Hours</th>
+<th class="px-3 py-2 font-medium">Credit (from Replacement Credit rules)</th>
+<th class="px-3 py-2 font-medium">
+</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border">
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="" name="workedDate">
+<input type="hidden" value="" name="dayType">
+<input type="hidden" value="" name="claimStart">
+<input type="hidden" value="" name="claimEnd">
+<input max="2026-09-24" aria-label="Date worked" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="">
+</td>
+<td class="px-3 py-2">
+<div class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 flex items-center bg-muted text-xs text-muted-foreground gap-2" data-testid="leave-credit-day-type">
+<span>
+</span>
+</div>
+</td>
+<td class="px-3 py-2">
+</td>
+<td class="px-3 py-2">
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">—</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">—</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="Remove this date" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]" disabled="">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" disabled="" aria-expanded="false" class="min-h-11 text-xs font-medium text-primary underline">
+<span aria-hidden="true">▸ </span>View day-by-day details</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="min-w-0 max-w-full space-y-3" data-testid="leave-credit-claim-reviews">
+</div>
+<button type="button" data-testid="leave-credit-add-row" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px] border border-dashed border-primary bg-transparent text-primary">+ Add date</button>
+<label class="flex flex-col gap-1.5">
+<span class="text-xs font-medium text-muted-foreground">Reason<span class="ml-0.5 text-destructive">*</span>
+</span>
+<textarea name="reason" required="" rows="3" placeholder="e.g. Month-end payroll closing" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+</textarea>
+</label>
+</div>
+<div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border p-4">
+<div class="min-w-0 max-w-xl space-y-1.5">
+<div class="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+<span class="font-medium text-foreground" data-testid="leave-credit-total-label">Total credit (from Replacement Credit rules)</span>
+<span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">0.00 day(s)</span>
+</div>
+<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4h = 0.5 day, 8h = 1 day, at most 1 day per date; break 30m and grace 15m are taken off first.</p>
+</div>
+<div class="flex items-start gap-2">
+<span tabindex="0" title="Add a reason to continue." class="inline-flex flex-col gap-1">
+<button class="ui-control inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition duration-150 ease-snappy hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50" data-testid="leave-credit-submit" disabled="" aria-busy="false">Send to manager</button>
+<span class="text-xs text-muted-foreground">Add a reason to continue.</span>
+</span>
+</div>
+</div>
+</form>
+</div>
+=== four dates, one past midnight, one without a clock-out, one too short
+<div>
+<form action="javascript:throw new Error('A React form was unexpectedly submitted. If you called form.submit() manually, consider using form.requestSubmit() instead. If you\'re trying to use event.stopPropagation() in a submit event handler, consider also calling event.preventDefault().')" class="flex min-h-0 max-h-[90vh] flex-col" data-testid="leave-credit-request-form">
+<div class="shrink-0 border-b border-border p-4">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-helper">Choose each date worked. The times come from your attendance record. If they are wrong, ask for an attendance correction first. Check the duration review below; recorded formula limits apply where shown. Nothing is credited until your manager approves.</p>
+<input type="hidden" value="lt-1" name="leaveTypeId">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-leave-type">Leave type: Replacement Leave</p>
+</div>
+<div class="min-h-0 min-w-0 space-y-4 overflow-y-auto p-4" data-testid="leave-credit-scroll-body">
+<div class="ui-table-wrap overflow-x-auto rounded-md border border-border min-w-0 max-w-full">
+<table class="w-full min-w-[52rem] text-sm" data-testid="leave-credit-table">
+<thead class="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+<tr>
+<th class="px-3 py-2 font-medium">Date worked</th>
+<th class="px-3 py-2 font-medium">Day type</th>
+<th class="px-3 py-2 font-medium">Start Time</th>
+<th class="px-3 py-2 font-medium">End Time</th>
+<th class="px-3 py-2 font-medium">Eligible Hours</th>
+<th class="px-3 py-2 font-medium">Credit (from Replacement Credit rules)</th>
+<th class="px-3 py-2 font-medium">
+</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border">
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="2026-08-09" name="workedDate">
+<input type="hidden" value="rest_day" name="dayType">
+<input type="hidden" value="08:00" name="claimStart">
+<input type="hidden" value="17:00" name="claimEnd">
+<input max="2026-09-24" aria-label="Date worked" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="2026-08-09">
+</td>
+<td class="px-3 py-2">
+<div class="inline-flex flex-col items-start gap-1 rounded-lg bg-primary/10 px-2 py-1.5 text-xs text-primary" data-testid="leave-credit-day-type">
+<span class="rounded px-2 py-1 leading-tight bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200">Rest day</span>
+<span class="text-[11px] leading-tight" data-testid="leave-credit-day-type-source">From your roster</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-start">
+<span class="text-sm tabular-nums">08:00</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">From your attendance record</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-end">
+<span class="text-sm tabular-nums">17:00</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">From your attendance record</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">8h15m</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">1.00 day(s)</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="Remove this date" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" aria-expanded="false" class="min-h-11 text-xs font-medium text-primary underline">
+<span aria-hidden="true">▸ </span>View day-by-day details</button>
+</td>
+</tr>
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="2026-08-05" name="workedDate">
+<input type="hidden" value="workday" name="dayType">
+<input type="hidden" value="18:00" name="claimStart">
+<input type="hidden" value="02:00" name="claimEnd">
+<input max="2026-09-24" aria-label="Date worked" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="2026-08-05">
+</td>
+<td class="px-3 py-2">
+<div class="inline-flex flex-col items-start gap-1 rounded-lg bg-primary/10 px-2 py-1.5 text-xs text-primary" data-testid="leave-credit-day-type">
+<span class="rounded px-2 py-1 leading-tight bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200">Working day</span>
+<span class="text-[11px] leading-tight" data-testid="leave-credit-day-type-source">From your roster</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-start">
+<span class="text-sm tabular-nums">18:00</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">Scheduled shift end</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-end">
+<span class="text-sm tabular-nums">02:00</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">From your attendance record</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">7h15m</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">0.50 day(s)</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="Remove this date" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" aria-expanded="false" class="min-h-11 text-xs font-medium text-primary underline">
+<span aria-hidden="true">▸ </span>View day-by-day details</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 pb-2">
+<p class="text-[11px] text-muted-foreground" data-testid="leave-credit-crosses-midnight">This window reads as ending the next morning.</p>
+</td>
+</tr>
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="2026-08-08" name="workedDate">
+<input type="hidden" value="off_day" name="dayType">
+<input type="hidden" value="" name="claimStart">
+<input type="hidden" value="" name="claimEnd">
+<input max="2026-09-24" aria-label="Date worked" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="2026-08-08">
+</td>
+<td class="px-3 py-2">
+<div class="inline-flex flex-col items-start gap-1 rounded-lg bg-primary/10 px-2 py-1.5 text-xs text-primary" data-testid="leave-credit-day-type">
+<span class="rounded px-2 py-1 leading-tight bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200">Off day</span>
+<span class="text-[11px] leading-tight" data-testid="leave-credit-day-type-source">From your roster</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-start">
+<span class="text-sm tabular-nums">08:00</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">From your attendance record</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-end">
+<span class="text-sm tabular-nums">—</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">—</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">—</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="Remove this date" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" aria-expanded="false" class="min-h-11 text-xs font-medium text-primary underline">
+<span aria-hidden="true">▸ </span>View day-by-day details</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 pb-2 text-xs font-medium text-destructive" data-testid="leave-credit-attendance-refusal">No clock-in or clock-out is on record for this date. Ask for an attendance correction first, then claim it.</td>
+</tr>
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="2026-08-31" name="workedDate">
+<input type="hidden" value="holiday" name="dayType">
+<input type="hidden" value="08:58" name="claimStart">
+<input type="hidden" value="10:00" name="claimEnd">
+<input max="2026-09-24" aria-label="Date worked" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="2026-08-31">
+</td>
+<td class="px-3 py-2">
+<div class="inline-flex flex-col items-start gap-1 rounded-lg bg-primary/10 px-2 py-1.5 text-xs text-primary" data-testid="leave-credit-day-type">
+<span class="rounded px-2 py-1 leading-tight bg-green-100 text-green-800 dark:bg-green-500/20 dark:text-green-200">Public holiday</span>
+<span class="text-[11px] leading-tight" data-testid="leave-credit-day-type-source">From the public holiday calendar</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-start">
+<span class="text-sm tabular-nums">08:58</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">From your attendance record</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-end">
+<span class="text-sm tabular-nums">10:00</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">From your attendance record</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">17m</div>
+<p class="text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="leave-credit-below-threshold">Under 240 minutes. Not eligible for credit.</p>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">0.00 day(s)</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="Remove this date" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" aria-expanded="false" class="min-h-11 text-xs font-medium text-primary underline">
+<span aria-hidden="true">▸ </span>View day-by-day details</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="min-w-0 max-w-full space-y-3" data-testid="leave-credit-claim-reviews">
+</div>
+<button type="button" data-testid="leave-credit-add-row" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px] border border-dashed border-primary bg-transparent text-primary">+ Add date</button>
+<label class="flex flex-col gap-1.5">
+<span class="text-xs font-medium text-muted-foreground">Reason<span class="ml-0.5 text-destructive">*</span>
+</span>
+<textarea name="reason" required="" rows="3" placeholder="e.g. Month-end payroll closing" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">Fictional stock take</textarea>
+</label>
+</div>
+<div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border p-4">
+<div class="min-w-0 max-w-xl space-y-1.5">
+<div class="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+<span class="font-medium text-foreground" data-testid="leave-credit-total-label">Total credit (from Replacement Credit rules)</span>
+<span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">1.50 day(s)</span>
+</div>
+<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4h = 0.5 day, 8h = 1 day, at most 1 day per date; break 30m and grace 15m are taken off first.</p>
+</div>
+<div class="flex items-start gap-2">
+<span tabindex="0" title="Complete the eligible rows to continue." class="inline-flex flex-col gap-1">
+<button class="ui-control inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition duration-150 ease-snappy hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50" data-testid="leave-credit-submit" disabled="" aria-busy="false">Send to manager</button>
+<span class="text-xs text-muted-foreground">Complete the eligible rows to continue.</span>
+</span>
+</div>
+</div>
+</form>
+</div>
+=== the attendance of a date, opened
+<div>
+<form action="javascript:throw new Error('A React form was unexpectedly submitted. If you called form.submit() manually, consider using form.requestSubmit() instead. If you\'re trying to use event.stopPropagation() in a submit event handler, consider also calling event.preventDefault().')" class="flex min-h-0 max-h-[90vh] flex-col" data-testid="leave-credit-request-form">
+<div class="shrink-0 border-b border-border p-4">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-helper">Choose each date worked. The times come from your attendance record. If they are wrong, ask for an attendance correction first. Check the duration review below; recorded formula limits apply where shown. Nothing is credited until your manager approves.</p>
+<input type="hidden" value="lt-1" name="leaveTypeId">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-leave-type">Leave type: Replacement Leave</p>
+</div>
+<div class="min-h-0 min-w-0 space-y-4 overflow-y-auto p-4" data-testid="leave-credit-scroll-body">
+<div class="ui-table-wrap overflow-x-auto rounded-md border border-border min-w-0 max-w-full">
+<table class="w-full min-w-[52rem] text-sm" data-testid="leave-credit-table">
+<thead class="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+<tr>
+<th class="px-3 py-2 font-medium">Date worked</th>
+<th class="px-3 py-2 font-medium">Day type</th>
+<th class="px-3 py-2 font-medium">Start Time</th>
+<th class="px-3 py-2 font-medium">End Time</th>
+<th class="px-3 py-2 font-medium">Eligible Hours</th>
+<th class="px-3 py-2 font-medium">Credit (from Replacement Credit rules)</th>
+<th class="px-3 py-2 font-medium">
+</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border">
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="2026-08-05" name="workedDate">
+<input type="hidden" value="workday" name="dayType">
+<input type="hidden" value="18:00" name="claimStart">
+<input type="hidden" value="02:00" name="claimEnd">
+<input max="2026-09-24" aria-label="Date worked" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="2026-08-05">
+</td>
+<td class="px-3 py-2">
+<div class="inline-flex flex-col items-start gap-1 rounded-lg bg-primary/10 px-2 py-1.5 text-xs text-primary" data-testid="leave-credit-day-type">
+<span class="rounded px-2 py-1 leading-tight bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200">Working day</span>
+<span class="text-[11px] leading-tight" data-testid="leave-credit-day-type-source">From your roster</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-start">
+<span class="text-sm tabular-nums">18:00</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">Scheduled shift end</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-end">
+<span class="text-sm tabular-nums">02:00</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">From your attendance record</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">7h15m</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">0.50 day(s)</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="Remove this date" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]" disabled="">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" aria-expanded="true" class="min-h-11 text-xs font-medium text-primary underline">
+<span aria-hidden="true">▾ </span>View day-by-day details</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="bg-muted/30 px-3 py-2">
+<div data-testid="leave-credit-attendance-panel" class="max-w-[calc(90vw-4rem)] space-y-2 py-2 sm:max-w-none">
+<table class="w-full text-xs">
+<thead>
+<tr>
+<th class="px-2 py-1 text-left font-medium">Date worked</th>
+<th class="px-2 py-1 text-left font-medium">Day</th>
+<th class="px-2 py-1 text-left font-medium">Schedule</th>
+<th class="px-2 py-1 text-left font-medium">Shift</th>
+<th class="px-2 py-1 text-left font-medium">Actual clock-in</th>
+<th class="px-2 py-1 text-left font-medium">Actual clock-out</th>
+<th class="px-2 py-1 text-left font-medium">Hours after shift</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="px-2 py-1">2026-08-05</td>
+<td class="px-2 py-1">Wed</td>
+<td class="px-2 py-1">—</td>
+<td class="px-2 py-1">D1 · Day</td>
+<td class="px-2 py-1">08:52</td>
+<td class="px-2 py-1">02:00</td>
+<td class="px-2 py-1">8h</td>
+</tr>
+</tbody>
+</table>
+<p class="whitespace-normal text-xs text-muted-foreground" data-testid="leave-credit-attendance-footnote">Start and End Time are taken from this record, and read again when your manager approves. Recorded formula duration limits still apply.</p>
+</div>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 pb-2">
+<p class="text-[11px] text-muted-foreground" data-testid="leave-credit-crosses-midnight">This window reads as ending the next morning.</p>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="min-w-0 max-w-full space-y-3" data-testid="leave-credit-claim-reviews">
+</div>
+<button type="button" data-testid="leave-credit-add-row" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px] border border-dashed border-primary bg-transparent text-primary">+ Add date</button>
+<label class="flex flex-col gap-1.5">
+<span class="text-xs font-medium text-muted-foreground">Reason<span class="ml-0.5 text-destructive">*</span>
+</span>
+<textarea name="reason" required="" rows="3" placeholder="e.g. Month-end payroll closing" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+</textarea>
+</label>
+</div>
+<div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border p-4">
+<div class="min-w-0 max-w-xl space-y-1.5">
+<div class="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+<span class="font-medium text-foreground" data-testid="leave-credit-total-label">Total credit (from Replacement Credit rules)</span>
+<span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">0.50 day(s)</span>
+</div>
+<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4h = 0.5 day, 8h = 1 day, at most 1 day per date; break 30m and grace 15m are taken off first.</p>
+</div>
+<div class="flex items-start gap-2">
+<span tabindex="0" title="Add a reason to continue." class="inline-flex flex-col gap-1">
+<button class="ui-control inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition duration-150 ease-snappy hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50" data-testid="leave-credit-submit" disabled="" aria-busy="false">Send to manager</button>
+<span class="text-xs text-muted-foreground">Add a reason to continue.</span>
+</span>
+</div>
+</div>
+</form>
+</div>
+=== refused, not found, failed
+<div>
+<form action="javascript:throw new Error('A React form was unexpectedly submitted. If you called form.submit() manually, consider using form.requestSubmit() instead. If you\'re trying to use event.stopPropagation() in a submit event handler, consider also calling event.preventDefault().')" class="flex min-h-0 max-h-[90vh] flex-col" data-testid="leave-credit-request-form">
+<div class="shrink-0 border-b border-border p-4">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-helper">Choose each date worked. The times come from your attendance record. If they are wrong, ask for an attendance correction first. Check the duration review below; recorded formula limits apply where shown. Nothing is credited until your manager approves.</p>
+<input type="hidden" value="lt-1" name="leaveTypeId">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-leave-type">Leave type: Replacement Leave</p>
+</div>
+<div class="min-h-0 min-w-0 space-y-4 overflow-y-auto p-4" data-testid="leave-credit-scroll-body">
+<div class="ui-table-wrap overflow-x-auto rounded-md border border-border min-w-0 max-w-full">
+<table class="w-full min-w-[52rem] text-sm" data-testid="leave-credit-table">
+<thead class="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+<tr>
+<th class="px-3 py-2 font-medium">Date worked</th>
+<th class="px-3 py-2 font-medium">Day type</th>
+<th class="px-3 py-2 font-medium">Start Time</th>
+<th class="px-3 py-2 font-medium">End Time</th>
+<th class="px-3 py-2 font-medium">Eligible Hours</th>
+<th class="px-3 py-2 font-medium">Credit (from Replacement Credit rules)</th>
+<th class="px-3 py-2 font-medium">
+</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border">
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="2026-08-06" name="workedDate">
+<input type="hidden" value="" name="dayType">
+<input type="hidden" value="" name="claimStart">
+<input type="hidden" value="" name="claimEnd">
+<input max="2026-09-24" aria-label="Date worked" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="2026-08-06">
+</td>
+<td class="px-3 py-2">
+<div class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 flex items-center bg-muted text-xs text-muted-foreground gap-2" data-testid="leave-credit-day-type">
+<span>—</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-start">
+<span class="text-sm tabular-nums">—</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-end">
+<span class="text-sm tabular-nums">—</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">—</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">—</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="Remove this date" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" aria-expanded="false" class="min-h-11 text-xs font-medium text-primary underline" disabled="">
+<span aria-hidden="true">▸ </span>View day-by-day details</button>
+</td>
+</tr>
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="2026-08-07" name="workedDate">
+<input type="hidden" value="" name="dayType">
+<input type="hidden" value="" name="claimStart">
+<input type="hidden" value="" name="claimEnd">
+<input max="2026-09-24" aria-label="Date worked" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="2026-08-07">
+</td>
+<td class="px-3 py-2">
+<div class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 flex items-center bg-muted text-xs text-muted-foreground gap-2" data-testid="leave-credit-day-type">
+<span>Not found - pick the date again</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-start">
+<span class="text-sm tabular-nums">—</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-end">
+<span class="text-sm tabular-nums">—</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">—</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">—</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="Remove this date" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" aria-expanded="false" class="min-h-11 text-xs font-medium text-primary underline">
+<span aria-hidden="true">▸ </span>View day-by-day details</button>
+</td>
+</tr>
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="2026-08-04" name="workedDate">
+<input type="hidden" value="" name="dayType">
+<input type="hidden" value="" name="claimStart">
+<input type="hidden" value="" name="claimEnd">
+<input max="2026-09-24" aria-label="Date worked" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="2026-08-04">
+</td>
+<td class="px-3 py-2">
+<div class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 flex items-center bg-muted text-xs text-muted-foreground gap-2" data-testid="leave-credit-day-type">
+<span>Could not look this date up</span>
+<button type="button" class="underline underline-offset-2 hover:no-underline" data-testid="leave-credit-day-type-retry">Try again</button>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-start">
+<span class="text-sm tabular-nums">—</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-end">
+<span class="text-sm tabular-nums">—</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">—</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">—</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="Remove this date" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" aria-expanded="false" class="min-h-11 text-xs font-medium text-primary underline">
+<span aria-hidden="true">▸ </span>View day-by-day details</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="min-w-0 max-w-full space-y-3" data-testid="leave-credit-claim-reviews">
+<section aria-label="Date worked: 2026-08-06" class="min-w-0 max-w-full whitespace-normal rounded-md border border-border p-3 text-xs [overflow-wrap:anywhere]">
+<p class="mb-1 font-medium">Date worked: 2026-08-06</p>
+<p class="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]" role="alert">This day is reserved for cash. Review its unfinalized Payroll contribution.</p>
+</section>
+</div>
+<button type="button" data-testid="leave-credit-add-row" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px] border border-dashed border-primary bg-transparent text-primary">+ Add date</button>
+<label class="flex flex-col gap-1.5">
+<span class="text-xs font-medium text-muted-foreground">Reason<span class="ml-0.5 text-destructive">*</span>
+</span>
+<textarea name="reason" required="" rows="3" placeholder="e.g. Month-end payroll closing" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+</textarea>
+</label>
+</div>
+<div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border p-4">
+<div class="min-w-0 max-w-xl space-y-1.5">
+<div class="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+<span class="font-medium text-foreground" data-testid="leave-credit-total-label">Total credit (from Replacement Credit rules)</span>
+<span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">Credit unavailable</span>
+</div>
+<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4h = 0.5 day, 8h = 1 day, at most 1 day per date; break 30m and grace 15m are taken off first.</p>
+</div>
+<div class="flex items-start gap-2">
+<span tabindex="0" title="Add a reason to continue." class="inline-flex flex-col gap-1">
+<button class="ui-control inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition duration-150 ease-snappy hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50" data-testid="leave-credit-submit" disabled="" aria-busy="false">Send to manager</button>
+<span class="text-xs text-muted-foreground">Add a reason to continue.</span>
+</span>
+</div>
+</div>
+</form>
+</div>
+=== calculated overtime, the agreement, in Tamil
+<div>
+<form action="javascript:throw new Error('A React form was unexpectedly submitted. If you called form.submit() manually, consider using form.requestSubmit() instead. If you\'re trying to use event.stopPropagation() in a submit event handler, consider also calling event.preventDefault().')" class="flex min-h-0 max-h-[90vh] flex-col" data-testid="leave-credit-request-form">
+<div class="shrink-0 border-b border-border p-4">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-helper">வேலை செய்த ஒவ்வொரு தேதியையும் தேர்ந்தெடுக்கவும். நேரங்கள் உங்கள் வருகைப் பதிவிலிருந்து எடுக்கப்படும்; தவறாக இருந்தால் முதலில் வருகைத் திருத்தம் கோரவும். கீழுள்ள நேர மதிப்பாய்வைச் சரிபார்க்கவும்; காட்டப்படும் சூத்திர வரம்புகள் பொருந்தும். மேலாளர் ஒப்புதல் அளிக்கும் வரை வரவு சேராது.</p>
+<input type="hidden" value="lt-1" name="leaveTypeId">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-leave-type">விடுப்பு வகை: Replacement Leave</p>
+</div>
+<div class="min-h-0 min-w-0 space-y-4 overflow-y-auto p-4" data-testid="leave-credit-scroll-body">
+<div class="ui-table-wrap overflow-x-auto rounded-md border border-border min-w-0 max-w-full">
+<table class="w-full min-w-[52rem] text-sm" data-testid="leave-credit-table">
+<thead class="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+<tr>
+<th class="px-3 py-2 font-medium">வேலை செய்த தேதி</th>
+<th class="px-3 py-2 font-medium">நாள் வகை</th>
+<th class="px-3 py-2 font-medium">தொடக்க நேரம்</th>
+<th class="px-3 py-2 font-medium">முடிவு நேரம்</th>
+<th class="px-3 py-2 font-medium">தகுதியான மணிநேரங்கள்</th>
+<th class="px-3 py-2 font-medium">வரவு (மாற்று வரவு விதிகளிலிருந்து)</th>
+<th class="px-3 py-2 font-medium">
+</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border">
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="2026-08-09" name="workedDate">
+<input type="hidden" value="rest_day" name="dayType">
+<input type="hidden" value="08:00" name="claimStart">
+<input type="hidden" value="17:00" name="claimEnd">
+<input max="2026-09-24" aria-label="வேலை செய்த தேதி" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="2026-08-09">
+</td>
+<td class="px-3 py-2">
+<div class="inline-flex flex-col items-start gap-1 rounded-lg bg-primary/10 px-2 py-1.5 text-xs text-primary" data-testid="leave-credit-day-type">
+<span class="rounded px-2 py-1 leading-tight bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200">ஓய்வு நாள்</span>
+<span class="text-[11px] leading-tight" data-testid="leave-credit-day-type-source">உங்கள் ரோஸ்டரிலிருந்து</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-start">
+<span class="text-sm tabular-nums">08:00</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">உங்கள் வருகைப் பதிவிலிருந்து</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-end">
+<span class="text-sm tabular-nums">17:00</span>
+<span class="block text-[11px] leading-tight text-muted-foreground">உங்கள் வருகைப் பதிவிலிருந்து</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">5h</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">0.50 நாட்கள்</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="இந்த தேதியை அகற்று" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]" disabled="">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" aria-expanded="false" class="min-h-11 text-xs font-medium text-primary underline">
+<span aria-hidden="true">▸ </span>நாள் வாரியான விவரங்களைக் காண்க</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="min-w-0 max-w-full space-y-3" data-testid="leave-credit-claim-reviews">
+<section aria-label="வேலை செய்த தேதி: 2026-08-09" class="min-w-0 max-w-full whitespace-normal rounded-md border border-border p-3 text-xs [overflow-wrap:anywhere]">
+<p class="mb-1 font-medium">வேலை செய்த தேதி: 2026-08-09</p>
+<div class="min-w-0 max-w-full space-y-1 whitespace-normal text-xs [overflow-wrap:anywhere]" role="status">
+<p>பதிவான சூத்திர வரம்பு: 300 நிமிடங்கள் · உள்ளிட்ட கோரிக்கை: 540 நிமிடங்கள்</p>
+<p>மதிப்பாய்வு செய்த காலம்: 300 நிமிடங்கள்</p>
+<p>நேர அளவின் அடிப்படையிலான அடுக்கு மதிப்பீடு: 0.50 நாட்கள்</p>
+<p class="break-all text-muted-foreground">கணக்கீடு  · திருத்தம் </p>
+<p class="text-muted-foreground">நேர அளவும் அடுக்கும் மட்டுமே மதிப்பாய்வு செய்யப்பட்டுள்ளன. ஒப்புதலும் அனைத்து மாற்று வரவுச் சரிபார்ப்புகளும் தொடர்ந்து பொருந்தும்.</p>
+</div>
+</section>
+</div>
+<button type="button" data-testid="leave-credit-add-row" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px] border border-dashed border-primary bg-transparent text-primary">+ தேதியைச் சேர்</button>
+<label class="flex flex-col gap-1.5">
+<span class="text-xs font-medium text-muted-foreground">காரணம்<span class="ml-0.5 text-destructive">*</span>
+</span>
+<textarea name="reason" required="" rows="3" placeholder="எ.கா. மாத இறுதி ஊதிய முடிப்பு" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+</textarea>
+</label>
+<label class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-700 dark:bg-amber-950/40">
+<input required="" class="mt-0.5 h-4 w-4" type="checkbox" name="firstScheduleConsent">
+<span class="text-foreground">சட்டப்பூர்வ கூடுதல் நேர ஊதியம் பொதுவாக எனக்குப் பொருந்தும். இந்த நாட்களுக்கான சட்டப்பூர்வ கூடுதல் நேரப் பண ஊதியத்திற்குப் பதிலாக மாற்று விடுப்பைச் சேமிக்க ஒப்புக்கொள்கிறேன். பயன்படுத்தப்படாத வரவு காலாவதியாகும்போது இழக்கப்படாமல் பணமாக வழங்கப்படும்.</span>
+</label>
+</div>
+<div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border p-4">
+<div class="min-w-0 max-w-xl space-y-1.5">
+<div class="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+<span class="font-medium text-foreground" data-testid="leave-credit-total-label">மொத்த வரவு (மாற்று வரவு விதிகளிலிருந்து)</span>
+<span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">0.50 நாட்கள்</span>
+</div>
+<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4h = 0.5 நாள், 8h = 1 நாள், ஒரு தேதிக்கு அதிகபட்சம் 1 நாள்; இடைவேளை 30m, சலுகை நேரம் 15m முதலில் கழிக்கப்படும்.</p>
+</div>
+<div class="flex items-start gap-2">
+<span tabindex="0" title="தொடர காரணத்தைச் சேர்க்கவும்." class="inline-flex flex-col gap-1">
+<button class="ui-control inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition duration-150 ease-snappy hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50" data-testid="leave-credit-submit" disabled="" aria-busy="false">மேலாளருக்கு அனுப்பு</button>
+<span class="text-xs text-muted-foreground">தொடர காரணத்தைச் சேர்க்கவும்.</span>
+</span>
+</div>
+</div>
+</form>
+</div>
+=== a working day at a company that credits none
+<div>
+<form action="javascript:throw new Error('A React form was unexpectedly submitted. If you called form.submit() manually, consider using form.requestSubmit() instead. If you\'re trying to use event.stopPropagation() in a submit event handler, consider also calling event.preventDefault().')" class="space-y-4" data-testid="leave-credit-request-form">
+<div class="space-y-2">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-helper">Choose each date worked. The times come from your attendance record. If they are wrong, ask for an attendance correction first. Check the duration review below; recorded formula limits apply where shown. Nothing is credited until your manager approves.</p>
+<input type="hidden" value="lt-1" name="leaveTypeId">
+<p class="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-leave-type">Leave type: Replacement Leave</p>
+</div>
+<div class="min-w-0 space-y-4" data-testid="leave-credit-scroll-body">
+<div class="ui-table-wrap overflow-x-auto rounded-md border border-border min-w-0 max-w-full">
+<table class="w-full min-w-[52rem] text-sm" data-testid="leave-credit-table">
+<thead class="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+<tr>
+<th class="px-3 py-2 font-medium">Date worked</th>
+<th class="px-3 py-2 font-medium">Day type</th>
+<th class="px-3 py-2 font-medium">Start Time</th>
+<th class="px-3 py-2 font-medium">End Time</th>
+<th class="px-3 py-2 font-medium">Eligible Hours</th>
+<th class="px-3 py-2 font-medium">Credit (from Replacement Credit rules)</th>
+<th class="px-3 py-2 font-medium">
+</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-border">
+<tr data-testid="leave-credit-row">
+<td class="px-3 py-2">
+<input type="hidden" value="2026-08-05" name="workedDate">
+<input type="hidden" value="workday" name="dayType">
+<input type="hidden" value="18:00" name="claimStart">
+<input type="hidden" value="02:00" name="claimEnd">
+<input max="2026-09-24" aria-label="Date worked" class="ui-field flex h-9 min-w-0 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20" type="date" value="2026-08-05">
+</td>
+<td class="px-3 py-2">
+<div class="inline-flex flex-col items-start gap-1 rounded-lg bg-primary/10 px-2 py-1.5 text-xs text-primary" data-testid="leave-credit-day-type">
+<span class="rounded px-2 py-1 leading-tight bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200">Working day</span>
+<span class="text-[11px] leading-tight" data-testid="leave-credit-day-type-source">From your roster</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-start">
+<span class="text-sm tabular-nums">—</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="space-y-1 py-2" data-testid="leave-credit-claim-end">
+<span class="text-sm tabular-nums">—</span>
+</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">—</div>
+</td>
+<td class="px-3 py-2">
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">—</div>
+</td>
+<td class="px-3 py-2">
+<button type="button" aria-label="Remove this date" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 bg-secondary text-secondary-foreground hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px]" disabled="">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash2 lucide-trash-2 size-4" aria-hidden="true">
+<path d="M10 11v6">
+</path>
+<path d="M14 11v6">
+</path>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6">
+</path>
+<path d="M3 6h18">
+</path>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+</path>
+</svg>
+</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 py-1">
+<button data-testid="leave-credit-details-toggle" type="button" aria-expanded="false" class="min-h-11 text-xs font-medium text-primary underline">
+<span aria-hidden="true">▸ </span>View day-by-day details</button>
+</td>
+</tr>
+<tr>
+<td colspan="7" class="px-3 pb-2 text-[11px] font-medium text-destructive">
+<span data-testid="leave-credit-ordinary-earns-nothing">An ordinary working day cannot earn a credit.</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="min-w-0 max-w-full space-y-3" data-testid="leave-credit-claim-reviews">
+</div>
+<button type="button" data-testid="leave-credit-add-row" class="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition duration-150 ease-snappy active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 monolith:active:scale-100 monolith:focus-visible:ring-0 monolith:focus-visible:ring-offset-0 hover:bg-secondary/80 monolith:rounded-full monolith:border monolith:font-semibold monolith:border-ink monolith:bg-transparent monolith:text-ink monolith:hover:bg-pressed h-8 rounded-md px-3 text-xs monolith:h-9 monolith:px-4 monolith:text-[13px] border border-dashed border-primary bg-transparent text-primary">+ Add date</button>
+<label class="flex flex-col gap-1.5">
+<span class="text-xs font-medium text-muted-foreground">Reason<span class="ml-0.5 text-destructive">*</span>
+</span>
+<textarea name="reason" required="" rows="3" placeholder="e.g. Month-end payroll closing" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+</textarea>
+</label>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="min-w-0 max-w-xl space-y-1.5">
+<div class="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+<span class="font-medium text-foreground" data-testid="leave-credit-total-label">Total credit (from Replacement Credit rules)</span>
+<span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">0.00 day(s)</span>
+</div>
+</div>
+<div class="flex items-start gap-2">
+<span tabindex="0" title="Add a reason to continue." class="inline-flex flex-col gap-1">
+<button class="ui-control inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition duration-150 ease-snappy hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50" data-testid="leave-credit-submit" disabled="" aria-busy="false">Send to manager</button>
+<span class="text-xs text-muted-foreground">Add a reason to continue.</span>
+</span>
+</div>
+</div>
+</form>
+</div>
