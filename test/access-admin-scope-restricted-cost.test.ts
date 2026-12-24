@@ -11,7 +11,8 @@
  * Measured like the staging window of 17 December 2026: the employment read rule's two administration checks
  * (app.is_admin_for(company) OR app.can_admin_payroll_for(company)) over the tenant's employment rows (the 7210
  * fixture: 1,000 employments over 70 companies in a three-level tree), EXPLAIN ANALYZE, variants alternating in
- * rotating order, 13 rounds a measurement with the first dropped, the minimum kept; the memo emptied before each variant's first
+ * rotating order, 7 rounds a measurement with the first dropped, the minimum kept; the memo emptied before each
+ * variant's first
  * statement, then a second statement (the memo as the first left it). Personas: the group administrator (hr_admin,
  * group-wide) and a company administrator with two leaf-company grants (as staging's largest tenant has). Per pair:
  * app.is_company_descendant against app.admin_scope_descendant over the same rows for one grant company.
@@ -44,7 +45,9 @@ import {owner} from './harness';
 import {b,buildFixture,level2,teardownFixture} from './access-effective-company-fixture';
 
 const STEP='admin_scope_memo';
-const ROUNDS=13;
+/** Rounds a measurement, the first dropped: three measurements keep 18, in three separate stretches of the run (the test
+ * kept 12 in one stretch until 24 December 2026). */
+const ROUNDS=7;
 const HEX=[...'0123456789abcdef'].flatMap(a=>[...'0123456789abcdef'].map(c=>a+c));
 const CLEAR_MEMO_SQL=`select ${HEX.map(h=>`set_config('app.admin_scope_memo_${h}','',true)`).join(',')}`;
 const OWNER_QUAL="pg_catalog.pg_has_role(CURRENT_USER,(SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='public.app_user'::pg_catalog.regclass),'USAGE')";
