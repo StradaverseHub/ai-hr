@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useAddressDrawer } from '@/components/leave/address-drawer';
 import { Drawer } from '@/components/ui/drawer';
 import { OVERVIEW_FILTERS, detailsButtonId, overviewRowVisible, type OverviewFilter, type OverviewFilterFacts } from '@/lib/leave-entitlement-overview';
 import { announceWorkspaceView, WorkspaceViewLink } from './workspace-client';
@@ -126,22 +127,8 @@ export function EntitlementDrawer({
   const t = useTranslations('admin.leaveManagement.details');
   const labels = { close: t('close'), previous: t('previous'), next: t('next'), picker: t('picker'), figures: t('figuresLabel') };
   const router = useRouter();
-  // Closing is shown at once (the exit animation), before the address without `?type=` arrives from the server.
-  const [closing, setClosing] = useState(false);
-  const [lastOpenKey, setLastOpenKey] = useState(open ? typeId : null);
-  const openKey = open ? typeId : null;
-  if (openKey !== lastOpenKey) {
-    setLastOpenKey(openKey);
-    setClosing(false);
-  }
-  const shownOpen = open && !closing;
-  // The exit animation keeps showing what the drawer held (and focus returns to ITS row), not an empty panel.
-  const current = { typeId, title, context, figures, children };
-  const [kept, setKept] = useState(open ? current : null);
-  if (open && (kept === null || kept.typeId !== typeId || kept.title !== title || kept.context !== context || kept.figures !== figures || kept.children !== children)) {
-    setKept(current);
-  }
-  const body = open ? current : kept;
+  // Closing is shown at once, and the exit animation keeps showing what the drawer held (and focus returns to ITS row).
+  const { open: shownOpen, body, startClosing } = useAddressDrawer(open ? typeId : null, { typeId, title, context, figures, children });
   const returnId = body?.typeId ?? null;
 
   const index = typeId ? options.findIndex((o) => o.id === typeId) : -1;
@@ -149,7 +136,7 @@ export function EntitlementDrawer({
   const next = index >= 0 && index < options.length - 1 ? options[index + 1] : null;
   const viewKey = (id: string) => `${viewYear}|${id}`;
   const close = () => {
-    setClosing(true);
+    startClosing();
     announceWorkspaceView(`${viewYear}|`, 'details');
     router.push(closeHref, { scroll: false });
   };
