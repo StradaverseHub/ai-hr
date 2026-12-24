@@ -55,6 +55,9 @@ import {handlesPrivateCases,listHandledPrivateCases,listOwnPrivateCases} from '.
 import {myTaskSummary} from '../core/approvals-inbox';
 import {masterReportCatalogue} from '../core/employee-master-access';
 import {getPerformanceHome} from '../packs/performance/onehr/performance-home-service';
+import {intakeForSession} from '../packs/performance/onehr/core-intake-store';
+import {adminKpiList} from '../packs/performance/onehr/core-read-service';
+import {coreViewsRuntime,readOrRefusal} from '../packs/performance/onehr/core-views-runtime';
 import {performanceWorkspace} from '../packs/performance/onehr/service';
 import {attendanceOnBehalfSubject,canActOnBehalf} from '../core/attendance-on-behalf';
 import {attendanceMonthSummaryKeysetPage,listAttendanceCorrections} from '../core/attendance';
@@ -372,6 +375,16 @@ const SCREEN_PROBES:Record<string,Probe>={
  performanceHome:async f=>{await probe('performanceHome','getPerformanceHome',f.foreign,()=>getPerformanceHome(A.ctx,f.scope));},
  onehrAssignments:async f=>{await probe('onehrAssignments','performanceWorkspace',f.foreign,()=>performanceWorkspace(A.ctx));},
  performanceTabs:async f=>{await probe('performanceTabs','performanceWorkspace',f.foreign,()=>performanceWorkspace(A.ctx));},
+ performanceCore:async f=>{
+  for(const reach of ['reports','department','calibration_group','unit','business_group','tenant'] as const)
+   for(const basis of ['leader','admin'] as const)
+    await probe('performanceCore',`intakeForSession ${reach} ${basis}`,f.foreign,()=>withTenant(A.ctx,async tx=>(await intakeForSession(tx,A.ctx)).peopleInReach(A.employmentId,reach,basis)));
+  await own('performanceCore','intakeForSession self',f.foreign,[A.employmentId],()=>withTenant(A.ctx,async tx=>(await intakeForSession(tx,A.ctx)).peopleInReach(A.employmentId,'self','leader')));
+ },
+ performanceCoreKpiList:async f=>{
+  const result=await probe('performanceCoreKpiList','adminKpiList',f.foreign,()=>withTenant(A.ctx,async tx=>{const rt=await coreViewsRuntime(tx,A.ctx);return (await readOrRefusal(rt,r=>adminKpiList(r.store,r.viewer,r.options)));}));
+  expect(result.value).toEqual({refused:'The KPI list is for Group People admins.'});
+ },
  attendanceRequestOnBehalf:async f=>{
   await probe('attendanceRequestOnBehalf','canActOnBehalf(request)',f.foreign,()=>canActOnBehalf(A.ctx,'request'));
   await probe('attendanceRequestOnBehalf','attendanceOnBehalfSubject(request, colleague)',f.foreign,()=>attendanceOnBehalfSubject(A.ctx,'request',B.employmentId));
