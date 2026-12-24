@@ -23,6 +23,7 @@ import { submitLeaveCreditRequest, type LeaveCreditRowInput } from '../core/leav
 import { replacementLeaveOfferV2 } from '../core/mobile-attendance';
 import { hireEmployee } from '../core/org';
 import { createBatch, generatePayslips, prefillOvertimeFromAttendance } from '../core/payroll';
+import { replacementLeaveLedger } from '../core/read';
 import { replacementCreditDetails } from '../core/replacement-credit-details';
 import { decideReplacementLeaveRequest, leaveCreditOfferForEmployment, listPendingReplacementLeaveRequests, submitReplacementLeaveRequest } from '../core/replacement-request';
 import { assignDefaultShift, createShift, setRestDay } from '../core/roster';
@@ -212,6 +213,17 @@ describe('changed on purpose (plan point 8): the roster and automatic credits re
     expect([await measured(short.employmentId, date), await measured(long.employmentId, date)]).toEqual([{ minutes: 180, dayType }, { minutes: 600, dayType }]);
     expect(await credits(short.employmentId)).toEqual([]);
     expect((await credits(long.employmentId)).map((c) => [c.daysCredited, c.otMinutes, c.source, c.conversionFromMinutes, c.conversionMinutes])).toEqual([['1.00', 600, 'auto_approval', 480, 600]]);
+  }, 120_000);
+
+  it.each(['rest_day', 'holiday'] as const)('the Leave Request card shows the hours a %s credit was read from, and the credit keeps the whole overtime for a payment', async (dayType) => {
+    await setToilPolicy(ctx, policy({ extendedBreakMinutes: 30, extendedGraceMinutes: 15 }));
+    await createHoliday(ctx, { country: 'MY', companyId: b.companyId, holidayDate: DATE.holiday, name: 'Fictional Holiday' });
+    const e = await hire('Ten Hours', { onShift: false });
+    await clocked(e.employmentId, DATE[dayType], 8 * 60, 660);
+    await accrueToil(ctx, { employmentId: e.employmentId, workedDate: DATE[dayType], approvedOn: APPROVED });
+    // 10 hours worked, less 30 minutes of break and 15 of grace, are 9 h 15 min on the table.
+    expect(await creditOn(e.employmentId, DATE[dayType])).toMatchObject({ source: 'roster', otMinutes: 600, conversionMinutes: 555 });
+    expect((await replacementLeaveLedger(ctx, e.employmentId)).rows.map((r) => [r.workedDate, r.otMinutes])).toEqual([[DATE[dayType], 555]]);
   }, 120_000);
 });
 
@@ -483,6 +495,7 @@ describe('a version is kept as it was used', () => {
     const sent = await submitReplacementLeaveRequest(ctx, { employmentId: e.employmentId, unit: 'hour', lines: [{ workedDate: EARLIER, fromTime: '06:00', toTime: '11:30' }], today: TODAY });
     await approve(sent.requestId);
     expect((await credits(e.employmentId)).map((c) => [c.conversionBasis, c.conversionVersionId, c.conversionMinutes])).toEqual([['declared', null, null]]);
+    expect((await replacementLeaveLedger(ctx, e.employmentId)).rows.map((r) => r.otMinutes), 'the Leave Request card shows the hours asked for').toEqual([330]);
   }, 60_000);
 });
 
