@@ -24,30 +24,52 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/authz';
+import { ModuleNotEnabledError } from '@/core/entitlements';
+import { pgSqlState } from '@/lib/db-error';
+import {
+  REPLACEMENT_CREDIT_HREF as PAGE,
+  shownDaysFrom,
+  type AttendanceRecordsView,
+  type LeaveCreditGrantAnswer,
+  type LeaveCreditGrantDayView,
+} from '@/lib/leave-credit-grant';
 import {
   grantLeaveCreditRows,
   leaveCreditDayFactsUnavailable,
   isLeaveCreditDayType,
   replacementCreditDetails,
   leaveCreditGrantContext,
+  leaveCreditAttendanceRecords,
+  leaveCreditGrantDay,
   leaveCreditGrantDayFacts,
   leaveCreditGrantClaimReview,
+  LeaveCreditShownDaysChangedError,
   reverseLeaveCredit,
+  type GrantLeaveCreditRowInput,
   type LeaveCreditGrantContext,
-  type LeaveCreditRowInput,
   type ReplacementCreditDetails,
 } from '@/packs/leave/service';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 
-const PAGE = '/admin/leave-config/leave-credit';
 const str = (v: FormDataEntryValue | null) => String(v ?? '').trim();
 
 /**
  * r406 952129bb — `previewLeaveCreditAction` and `grantLeaveCreditAction` STOOD HERE: the one-date, typed-days
- * Add form (components/leave/leave-credit-add-dialog.tsx, deleted with them). + Add Leave Credit is now the
- * employee's own Leave Credit form plus an Employee picker, and the three actions below feed it. The kernel
- * functions they called (`previewLeaveCredit`, `grantLeaveCredit`) stay: the suite drives them directly.
+ * Add form (components/leave/leave-credit-add-dialog.tsx, deleted with them). The kernel functions they called
+ * (`previewLeaveCredit`, `grantLeaveCredit`) stay: the suite drives them directly.
+ *
+ * 3f49a779 — the actions below feed HR's page, `./new`. A date is read in two parts: `leaveCreditGrantDayAction` (day type and
+ * shift, without attendance), which the row cannot do without, and `leaveCreditGrantDayFactsAction` (attendance and recorded
+ * overtime) with the claim review, which it can: a REJECTED call there means "could not be loaded" and stops nothing on the
+ * page. So a refusal must be RETURNED, never thrown: `refusedRead` below. The save decides again on its own reads.
  */
+
+/** A read that was refused rather than one that failed: the known overtime refusals, the module being off, no permission. */
+function refusedRead(error: unknown): LeaveCreditDayFactsUnavailable | null {
+  const refusal = leaveCreditDayFactsUnavailable(error);
+  if (refusal) return refusal;
+  return error instanceof ModuleNotEnabledError || pgSqlState(error) === '42501' ? { state: 'unavailable', reason: 'unavailable' } : null;
+}
 
 /** After HR picks the employee: that employee's company tiers, switches and statutory floor. Best-effort. */
 export async function leaveCreditGrantContextAction(employmentId: string): Promise<LeaveCreditGrantContext | null> {
@@ -70,7 +92,43 @@ export async function leaveCreditGrantContextAction(employmentId: string): Promi
 export async function leaveCreditGrantClaimReviewAction(workedDate:string,claimStart:string,claimEnd:string,employmentId?:string) {
   const session=await requireAdmin();
   if(!employmentId)return {basis:'unavailable' as const,reason:'unavailable' as const};
-  return leaveCreditGrantClaimReview(session,{employmentId,workedDate,claimStart,claimEnd});
+  try{return await leaveCreditGrantClaimReview(session,{employmentId,workedDate,claimStart,claimEnd});}
+  catch(error){const refusal=refusedRead(error);if(refusal)return {basis:'unavailable' as const,reason:refusal.reason};throw error;}
+}
+
+/** One date's day type and shift, whether it already holds a credit, and the approved overtime plan. No attendance is read. */
+export async function leaveCreditGrantDayAction(workedDate: string, employmentId: string): Promise<LeaveCreditGrantDayView> {
+  const s = await requireAdmin();
+  const day = await leaveCreditGrantDay(s, { employmentId: String(employmentId ?? ''), workedDate: String(workedDate ?? '') });
+  return {
+    kind: day.kind,
+    scheduleName: day.scheduleName,
+    shiftCode: day.shiftCode,
+    shiftName: day.shiftName,
+    shiftStart: day.shiftStart,
+    shiftEnd: day.shiftEnd,
+    approvedOtPlan: day.approvedOtPlan,
+    alreadyCredited: day.alreadyCredited,
+  };
+}
+
+/** View Attendance Records: one day's clock records, read when HR opens that date. A failed read is a rejected call. */
+export async function leaveCreditAttendanceRecordsAction(workedDate: string, employmentId: string): Promise<AttendanceRecordsView> {
+  const s = await requireAdmin();
+  const day = await leaveCreditAttendanceRecords(s, { employmentId: String(employmentId ?? ''), workedDate: String(workedDate ?? '') });
+  return {
+    employee: { name: day.employee.name, code: day.employee.code, companyName: day.employee.companyName },
+    recordPresent: day.recordPresent,
+    clockIn: day.clockIn,
+    clockOut: day.clockOut,
+    records: day.records.map((record) => ({ at: record.at, direction: record.direction, place: record.place, nextDay: record.nextDay })),
+    kind: day.schedule.kind,
+    shiftCode: day.schedule.shiftCode,
+    shiftName: day.schedule.shiftName,
+    shiftStart: day.schedule.shiftStart,
+    shiftEnd: day.schedule.shiftEnd,
+    approvedOtPlan: day.approvedOtPlan,
+  };
 }
 
 export async function leaveCreditGrantDayFactsAction(workedDate: string, employmentId?: string) {
@@ -78,7 +136,7 @@ export async function leaveCreditGrantDayFactsAction(workedDate: string, employm
   if (!employmentId || !/^\d{4}-\d{2}-\d{2}$/.test(workedDate)) return null;
   let day:Awaited<ReturnType<typeof leaveCreditGrantDayFacts>>;
   try{day=await leaveCreditGrantDayFacts(s, { employmentId, workedDate });}
-  catch(error){const refusal:LeaveCreditDayFactsUnavailable|null=leaveCreditDayFactsUnavailable(error);if(refusal)return refusal;throw error;}
+  catch(error){const refusal=refusedRead(error);if(refusal)return refusal;throw error;}
   return {
     kind: day.kind,
     scheduleName: day.scheduleName,
@@ -97,25 +155,29 @@ export async function leaveCreditGrantDayFactsAction(workedDate: string, employm
 }
 
 /**
- * + Add Leave Credit — the rows of the employee's form, granted DIRECTLY (`grantLeaveCreditRows`). The four
- * row lists are zipped BY INDEX, exactly as `submitLeaveCreditRequestAction` does, for that action's reason:
- * the table posts them from hidden inputs present on every row. The consent is read as the checkbox's default
- * value, `'on'` — the employee form's checkbox, now this form's too.
+ * Add credit — the rows of HR's page, granted DIRECTLY (`grantLeaveCreditRows`). The five row lists are zipped BY
+ * INDEX, exactly as `submitLeaveCreditRequestAction` does, for that action's reason: the page posts them from
+ * hidden inputs present on every row. The consent is read as the checkbox's default value, `'on'`.
+ *
+ * 3f49a779 — it ANSWERS instead of redirecting, so a refusal keeps HR on the page with everything typed, and the page opens
+ * the list by itself after a save. `shownDays` is the credit the page showed: the service compares it and never credits it.
  */
-export async function grantLeaveCreditRowsAction(formData: FormData) {
+export async function grantLeaveCreditRowsAction(formData: FormData): Promise<LeaveCreditGrantAnswer> {
   const s = await requireAdmin();
   const dates = formData.getAll('workedDate').map(String);
   const dayTypes = formData.getAll('dayType').map(String);
   const starts = formData.getAll('claimStart').map(String);
   const ends = formData.getAll('claimEnd').map(String);
-  const rows: LeaveCreditRowInput[] = dates
+  const shown = formData.getAll('shownDays');
+  const rows: GrantLeaveCreditRowInput[] = dates
     .map((workedDate, i) => {
       const raw = (dayTypes[i] ?? '').trim();
       return {
         workedDate: workedDate.trim(),
-        dayType: (isLeaveCreditDayType(raw) ? raw : '') as LeaveCreditRowInput['dayType'],
+        dayType: (isLeaveCreditDayType(raw) ? raw : '') as GrantLeaveCreditRowInput['dayType'],
         claimStart: (starts[i] ?? '').trim() || undefined,
         claimEnd: (ends[i] ?? '').trim() || undefined,
+        shownDays: shownDaysFrom(shown[i]),
       };
     })
     .filter((r) => r.workedDate !== '');
@@ -129,16 +191,19 @@ export async function grantLeaveCreditRowsAction(formData: FormData) {
       today: todayInKualaLumpur(),
     });
   } catch (e) {
-    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(e))}`);
+    if (e instanceof LeaveCreditShownDaysChangedError)
+      return { figures: e.figures.map((f) => ({ workedDate: f.workedDate, claimStart: f.claimStart, claimEnd: f.claimEnd, days: f.days })) };
+    return { error: publicErrorMessage(e) };
   }
-  revalidatePath(PAGE);
   const q = new URLSearchParams({ granted: String(granted.totalDays) });
   if (granted.overtimeSuppressedMinutes > 0) {
     // ⚠️ MONEY, carried to the banner: every date whose overtime this grant suppressed, and the total.
     q.set('otDate', granted.overtimeDates.join(','));
     q.set('otMinutes', String(granted.overtimeSuppressedMinutes));
   }
-  redirect(`${PAGE}?${q.toString()}`);
+  // The dates whose attendance could not be read: nobody knows what overtime they hold, and the banner says so.
+  if (granted.attendanceUncheckedDates.length > 0) q.set('unchecked', granted.attendanceUncheckedDates.join(','));
+  return { navigate: `${PAGE}?${q.toString()}` };
 }
 
 /** cc6006e7 — one credit's details panel: its counted hours, the rule used, where it came from and the approver's remarks.

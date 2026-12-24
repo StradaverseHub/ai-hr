@@ -111,6 +111,9 @@ function Details({ credit }: { credit: ReplacementCreditDetails }) {
           <Row label={t('approverRemarks')}>{request.approverRemarks ?? t('noneWritten')}</Row>
         </>
       ) : null}
+      {credit.attendanceChecked === null ? null : (
+        <Row label={t('attendance')}>{credit.attendanceChecked ? t('attendanceChecked') : t('attendanceUnchecked')}</Row>
+      )}
       {!request || credit.hrReason ? <Row label={t('reason')}>{credit.hrReason ?? t('noneWritten')}</Row> : null}
       {!request || credit.hrRemarks ? <Row label={t('remarks')}>{credit.hrRemarks ?? t('noneWritten')}</Row> : null}
     </dl>
