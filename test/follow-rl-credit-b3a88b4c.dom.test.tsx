@@ -200,7 +200,7 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
       // Every marker of the full tab is either still posted, or belongs to a card that is gone; none is new but the box's.
       expect(posted.filter((name) => !full.includes(name))).toEqual(['followRlCredit']);
       expect(posted.length).toBeLessThan(full.length);
-      for (const name of ['carryBlockRendered', 'negativeBalance', 'balanceSource']) expect([name, full.includes(name), posted.includes(name)]).toEqual([name, true, false]);
+      for (const name of ['earningRendered', 'negativeBalance', 'balanceSource']) expect([name, full.includes(name), posted.includes(name)]).toEqual([name, true, false]);
       expect(container.querySelector('select[name="defaultTemplateLineageId"]')).toBeNull();
       expect(container.querySelectorAll('form[data-tab-card]').length).toBeLessThan(20);
       unmount();

@@ -49,7 +49,9 @@ async function positions(page: Page): Promise<Rects> {
       if (el.closest('[data-testid="tab-save-bar"]') || el.dataset.testid?.startsWith('step-marker')) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
-      const base = el.dataset.testid ?? `${el.tagName.toLowerCase()}:${el.getAttribute('name') ?? el.textContent?.slice(0, 40) ?? ''}`;
+      // By its own words: a heading also carries the small "unsaved changes" mark for its card.
+      const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('');
+      const base = el.dataset.testid ?? `${el.tagName.toLowerCase()}:${el.getAttribute('name') ?? (own || el.textContent || '').slice(0, 40)}`;
       seen[base] = (seen[base] ?? 0) + 1;
       out[`${base}#${seen[base]}`] = [r.left, r.top, r.width, r.height];
     }

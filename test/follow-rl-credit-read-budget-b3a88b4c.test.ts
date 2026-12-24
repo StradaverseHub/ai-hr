@@ -49,7 +49,7 @@ type Key='check'|'policyScreen'|'assignmentScreen'|'audience';
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  check:{transactions:1,statements:7},
  policyScreen:{transactions:26,statements:63},
- assignmentScreen:{transactions:22,statements:55},
+ assignmentScreen:{transactions:21,statements:52},
  audience:{transactions:1,statements:5},
 };
 type Persona='group'|'multi'|'single';
