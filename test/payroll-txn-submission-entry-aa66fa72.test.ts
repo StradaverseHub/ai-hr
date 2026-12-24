@@ -162,6 +162,8 @@ describe('aa66fa72: one open draft for a configuration, company, month and cycle
     // Made once, then filled three times.
     expect(x.history.at(-1)!.action).toBe('created');
     expect(x.history.map((h) => h.action).sort()).toEqual(['created', 'imported', 'saved', 'saved']);
+    // Each at a time of its own, also the two that the first save records: their order is never left to chance.
+    expect((await owner.client`select count(distinct created_at)::int as times from payroll_txn_submission_action where submission_id = ${x.id}`)[0].times).toBe(4);
   });
 
   it('continues the open one for the same choices, and starts another for any other choice', async () => {

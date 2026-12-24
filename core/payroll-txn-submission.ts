@@ -760,11 +760,13 @@ async function bumpReturningTx<T extends Record<string, unknown>>(tx: Tx, row: P
 }
 async function logTx(tx: Tx, s: SessionContext, row: Pick<Locked, 'id' | 'tenant_id' | 'company_id' | 'submitted_by' | 'pay_period' | 'reference' | 'company'>,
   action: string, p: { round: number; reason?: string | null; counts?: Record<string, number> | null; duplicates?: boolean; event?: Record<string, unknown> }): Promise<number> {
+  // The time is that of the moment, under the submission's lock, not of the transaction's start: the first saved row records
+  // two actions, and a save may have waited for another one. The history then reads in the order things happened.
   // With `duplicates`, the same statement first marks the submission's possible duplicates (duplicatesSql).
   const [logged] = await tx.execute<{ marked: number | null }>(sql`${p.duplicates ? sql`with ${duplicatesSql(row.id)} ` : sql``}insert into payroll_txn_submission_action
-      (tenant_id, submission_id, company_id, submitter_user_id, action, actor_user_id, actor_name, round, reason, counts)
+      (tenant_id, submission_id, company_id, submitter_user_id, action, actor_user_id, actor_name, round, reason, counts, created_at)
     values (${row.tenant_id}::uuid, ${row.id}::uuid, ${row.company_id}::uuid, ${row.submitted_by}::uuid, ${action}, ${userOf(s)}::uuid, ${myNameSql(userOf(s))}, ${p.round},
-      ${p.reason ?? null}, ${p.counts ? JSON.stringify(p.counts) : null}::jsonb)
+      ${p.reason ?? null}, ${p.counts ? JSON.stringify(p.counts) : null}::jsonb, clock_timestamp())
     returning ${p.duplicates ? sql`(select count(*)::int from dup_found)` : sql`null::int`} as marked`);
   // References and counts only: no amount, no employee, no reason text. The company's name (owner, 19 Dec 2026) is
   // carried for the notice, which is drawn from the event alone.
