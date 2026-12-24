@@ -103,7 +103,7 @@ describe('the check and the save',()=>{
    ['transfer',day(-150),true,false,true,null,null,null,false],
   ]);
   expect((await recorded(a,two)).map(row=>[row.kind,row.endDate,row.remarks])).toEqual([['promotion',null,'Fictional old promotion'],['termination',day(-95),null]]);
-  const [employment]=await owner.db.select({terminatedOn:s.employment.terminatedOn,status:s.employment.status}).from(s.employment).where(eq(s.employment.id,two));
+  const [employment]=await owner.db.select({terminatedOn:s.employment.terminatedOn}).from(s.employment).where(eq(s.employment.id,two));
   expect(employment.terminatedOn).toBeNull();
   // The ledger holds one event per record and one receipt per employee, and its hash chain is intact.
   expect((await eventsOf(one)).slice(eventsBefore).map(event=>event.eventType)).toEqual([...Array(4).fill('employment.movement.recorded'),'movement-import.employee.applied']);
@@ -286,9 +286,10 @@ describe('pay figures',()=>{
   expect(derived.length).toBeGreaterThan(4);
   expect(attempt.items).toHaveLength(2);
   const log=await movementErrorLogFor(a,checked.attemptId,{problems:key=>english(key,key),shared:key=>key});
-  for(const value of ['48765.43','48,765.43','48765','Zmonthlyword','Zbankword','ZCU','Ztermword','76543.21']){
-   for(const row of derived)expect(row.text).not.toContain(value);
-   expect(JSON.stringify([checked.preview,attempt.items,attempt.plan,log])).not.toContain(value);
+  // Whole figures: the same digits can stand inside a random id.
+  for(const value of [/\b48,?765\b/,/Zmonthlyword/,/Zbankword/,/ZCU/,/Ztermword/,/\b76,?543\b/]){
+   for(const row of derived)expect(row.text).not.toMatch(value);
+   expect(JSON.stringify([checked.preview,attempt.items,attempt.plan,log])).not.toMatch(value);
   }
   const stored=await owner.client<{facts:unknown;companies:string[]}[]>`select facts,company_ids::text[] as companies from app.movement_history_pay_evidence`;
   expect(stored).toHaveLength(1);

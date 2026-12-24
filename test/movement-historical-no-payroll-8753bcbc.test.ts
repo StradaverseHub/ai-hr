@@ -39,7 +39,7 @@ it('leaves the pay figures out, says so, and saves the record',async()=>{
  expect(await stored()).toBe(0);
  const [row]=await recorded(a,id);
  expect((await movementDetail(a,id,row.id))!.historicalRecord).toMatchObject({pay:null,payHidden:false});
- expect(JSON.stringify([await eventsOf(id),(await getImportAttempt(a,checked.attemptId))!.items])).not.toContain('48765');
+ expect(JSON.stringify([await eventsOf(id),(await getImportAttempt(a,checked.attemptId))!.items])).not.toMatch(/\b48,?765\b/);
 },120_000);
 
 it('asks again at the save: access lost after the check saves nothing for that employee',async()=>{

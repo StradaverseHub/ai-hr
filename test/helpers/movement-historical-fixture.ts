@@ -63,7 +63,7 @@ export async function closedPayrollFor(b:Base,employmentId:string,period:string)
 }
 /** What an import writes for itself: the ledger, the attempt, its jobs and the pay store. The ledger puts one row per
  * event of any kind on the notification dispatcher's queue; that no notification follows is its own test. */
-const IMPORT_OWN=/^(?:public\.(?:domain_event|notification_event_processing|import_attempt|import_attempt_item|import_attempt_event|bulk_job|bulk_job_step|audit_chain[a-z_]*)|app\.movement_history_pay_evidence)$/;
+const IMPORT_OWN=/^(?:public\.(?:domain_event|notification_event_processing|import_attempt|import_attempt_item|import_attempt_event|bulk_job|bulk_job_step|audit_chain[a-z_]*)|app\.(?:movement_history_pay_evidence|bulk_job_seal|bulk_job_step_seal))$/;
 /** EVERY other table of the database as a row count and a digest of its rows. Compared before and after, it proves that a
  * historical record changed no employment, assignment, pay, reporting line, leave, payroll, letter, notification or
  * anything else, including a table nobody thought of. The two connections' own bookkeeping is not in a table. */

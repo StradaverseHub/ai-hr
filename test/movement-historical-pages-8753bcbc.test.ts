@@ -142,10 +142,9 @@ describe('historical records on the employee record', () => {
     expect(words(exit)).toContain(dmy(day(-95)));
   }, 180_000);
 
-  it('a forged Edit address draws no form for one', async () => {
+  it('a forged Edit address is answered as not found', async () => {
     const [promotion] = await recorded(ctx, id);
-    const doc = await draw('edit', promotion.id);
-    expect(doc.querySelector('#section-movement-edit-event')).toBeNull();
+    await expect(draw('edit', promotion.id)).rejects.toThrow('NEXT_NOT_FOUND');
     const ordinary = (await historyOf(ctx, id)).find((row) => !row.historicalImport)!;
     expect((await draw('edit', ordinary.id)).querySelector('#section-movement-edit-event')).not.toBeNull();
   }, 180_000);

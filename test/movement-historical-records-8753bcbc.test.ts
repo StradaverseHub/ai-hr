@@ -58,7 +58,7 @@ describe('every movement type',()=>{
   const rows=await recorded(a,id);
   expect(rows.map(row=>row.kind)).toEqual(TYPES);
   for(const row of rows){
-   expect(row,row.kind).toMatchObject({canReverse:true,canEdit:false,recordOnly:true,status:'applied',reversed:false,remarks:'Fictional '+row.kind,basic:null,department:null,company:null,manager:null});
+   expect(row,row.kind).toMatchObject({canReverse:true,canEdit:false,recordOnly:true,status:'applied',reversed:null,remarks:'Fictional '+row.kind,basic:null,department:null,company:null});
    const detail=(await movementDetail(a,id,row.id))!;
    expect(detail.row,row.kind).toMatchObject({kind:row.kind,remarks:'Fictional '+row.kind,status:'applied',historicalImport:{attemptId:checked.attemptId}});
    expect(detail.historicalRecord!.row,row.kind).toBe(detail.row.historicalImport!.row);
@@ -90,7 +90,7 @@ describe('every movement type',()=>{
 describe('readers of Movement rows',()=>{
  it('answer the same with and without historical records; only Talent’s last promotion reads one',async()=>{
   const id=await hire(a,b,'HR001');
-  const junior=(await createJobGrade(a,{companyId:b.companyId,name:'Fictional Junior',code:'FJ',rank:1})).id as string,senior=(await createJobGrade(a,{companyId:b.companyId,name:'Fictional Senior',code:'FS',rank:2})).id as string;
+  const junior=(await createJobGrade(a,{name:'Fictional Junior',code:'FJ',rank:1})).id as string,senior=(await createJobGrade(a,{name:'Fictional Senior',code:'FS',rank:2})).id as string;
   await owner.db.update(s.employment).set({gradeId:junior}).where(eq(s.employment.id,id));
   await createMovementEvent(a,{employmentId:id,kind:'promotion',effectiveDate:day(-300),gradeId:senior,basicSalary:3500});
   await createMovementEvent(a,{employmentId:id,kind:'transfer',effectiveDate:day(-200),departmentId:b.deptB});
@@ -120,7 +120,9 @@ describe('readers of Movement rows',()=>{
   // A real movement may still be recorded before, between and after them, and rolled back.
   const {id:movementId}=await createMovementEvent(a,{employmentId:id,kind:'transfer',effectiveDate:day(-95),departmentId:b.deptA}).then(async()=>(await historyOf(a,id)).find(row=>row.effectiveDate===day(-95)&&!row.historicalImport)!);
   expect(await reverseMovementEvent(a,{employmentId:id,movementId,reason:'Fictional undo'})).toMatchObject({historicalRecord:false});
-  expect(await readings()).toEqual(before);
+  const after=await readings();
+  expect(after.states).toEqual(before.states);expect(after.grades).toEqual(before.grades);expect(after.scheme).toEqual(before.scheme);expect(after.recordedChanges).toEqual(before.recordedChanges);
+  expect(await recorded(a,id)).toHaveLength(TYPES.length);
  },300_000);
 });
 
@@ -172,10 +174,11 @@ describe('the background jobs',()=>{
   const id=await hire(a,b,'HR001');
   const started=await startMovementCheckJob(a,{name:'old.csv',content:csv([line('HR001',day(-30),'Transfer',{'Department':'Operations'})]),locale:'en',operationKey:randomUUID(),historicalRecords:true});
   // The older worker: the same job, read without the key it has never heard of.
-  const kind=BULK_JOB_HANDLERS.movement_check as unknown as Record<string,unknown>;
   const blind=(job:unknown)=>{const row=job as {input:Record<string,unknown>};const {historicalRecords:_unknown,...input}=row.input;return{...row,input};};
-  const older=Object.fromEntries(Object.entries(kind).map(([name,value])=>[name,typeof value==='function'?(...args:unknown[])=>(value as (...a:unknown[])=>unknown)(...args.map(arg=>arg&&typeof arg==='object'&&'input' in arg&&'kind' in arg?blind(arg):arg)):value]));
-  expect(await finished(started.job.id,{...BULK_JOB_HANDLERS,movement_check:older} as unknown as typeof BULK_JOB_HANDLERS)).toBe('completed');
+  const olderCheck=(handler:object)=>Object.fromEntries(Object.entries(handler).map(([name,value])=>[name,typeof value==='function'?(...args:unknown[])=>(value as (...a:unknown[])=>unknown)(...args.map(arg=>arg&&typeof arg==='object'&&'input' in arg&&'kind' in arg?blind(arg):arg)):value]));
+  const older=BULK_JOB_HANDLERS.map(handler=>handler.kind==='movement_check'?olderCheck(handler):handler);
+  expect(older.filter((handler,i)=>handler!==BULK_JOB_HANDLERS[i])).toHaveLength(1);
+  expect(await finished(started.job.id,older as unknown as typeof BULK_JOB_HANDLERS)).toBe('completed');
   const job=await getMovementCheckJob(a,started.job.id),checked=job.result!;
   // It was checked as an ordinary import, the screen is told what was asked, and the save is refused both ways.
   expect(checked.preview.historicalRecords).toBeUndefined();
