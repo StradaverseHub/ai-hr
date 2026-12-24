@@ -1,3 +1,23 @@
+# Hiring Default Templates (board 85115f2d), 23 December 2026
+
+Reserve `10630_hiring_default_template`, journal index `14030`, timestamp `1795495010630`, SQL SHA-256
+`d6481323d4b36f066a70960c27989eed2efe1e08f17f0700a47a31cb6dc84475`. PROVISIONAL: allocated by the release
+coordinator on 23 December 2026. Built on batch 32, whose journal ends at `10590_replacement_credit_fixed_expiry` (index
+`13990`). 10600 and 10610 ARE RESERVED ELSEWHERE for work that is not in this branch: 10630 must never be installed before them
+if they ship, because a lower number arriving after a higher one is applied would be silently skipped. It needs none of them.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+A new table, `hiring_default_template`: the employee information HR administrators prepare for a kind of hire, for one company
+or (`company_id` NULL) for all companies. ENABLE and FORCE row security, four rules, grants to `ai_hr_app` and none to PUBLIC, one
+unique index (a name once per company or among the all-companies templates, ignoring capital letters) and a validated
+company/tenant key. A second new table, `employee_draft_hiring_template`: one row for a draft that a template filled in, with the
+template (ON DELETE SET NULL on that column only), its name on that day and the fields it could not fill in. ENABLE and FORCE row
+security, a read and an insert rule, SELECT and INSERT to `ai_hr_app` and none to PUBLIC, one partial index; it goes with its
+draft. `employee_draft` itself gains nothing: 0859's discard custody compares its exact columns. The setting
+`people.hiring_templates_enabled` is a catalogue row written by `scripts/seed-catalogs.ts`, not by this migration. No backfill
+and no data script. This record carries no deployment authority.
+
 # Self Overtime: several dates in one application (board 9f7e15ef, stage 2), 23 December 2026
 
 Reserve `10620_overtime_application`, journal index `14020`, timestamp `1795495010620`, SQL SHA-256

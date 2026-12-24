@@ -57,10 +57,13 @@ export function SettingsSearch({
   value,
   placeholder,
   hidden,
+  name = 'q',
 }: {
   action: string;
   value: string;
   placeholder: string;
+  /** A second searchable list on the same page names its own parameter. */
+  name?: string;
   hidden?: Record<string, string | undefined>;
 }) {
   return (
@@ -70,7 +73,7 @@ export function SettingsSearch({
       )}
       <input
         type="search"
-        name="q"
+        name={name}
         defaultValue={value}
         placeholder={placeholder}
         aria-label={placeholder}

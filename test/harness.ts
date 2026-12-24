@@ -95,7 +95,8 @@ const ALL_TABLES = [
   // 6d671f44 — Create New Employee drafts (migration 0337). Listed explicitly rather than left to the
   // TRUNCATE ... CASCADE from `tenant`: the ADR-0071 note below is what happens when a table is only
   // ever cleared by accident.
-  'employee_draft',
+  // 85115f2d (10630) — Hiring Default Templates, and which one a draft was filled in from.
+  'employee_draft_hiring_template', 'employee_draft', 'hiring_default_template',
   // 476f23ed — the movement event-type catalogue (migration 0340). Explicit for the same reason as the
   // line above: a surviving overlay row would rename or switch off an event type for a later test file,
   // and the symptom would be a movement that "disappeared" from Employment History with no obvious cause.

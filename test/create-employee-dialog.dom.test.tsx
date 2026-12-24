@@ -67,8 +67,10 @@ type CreateArgs = {
   primaryEmail: string;
   employeeIdMode?: string;
   employeeCode?: string;
+  hiringTemplateId?: string;
 };
-const createDraftAction = vi.fn(async (_p: CreateArgs) => ({ id: 'draft-1', employeeCode: ISSUED }));
+type CreateResult = { id: string; employeeCode: string } | { refused: string };
+const createDraftAction = vi.fn(async (_p: CreateArgs): Promise<CreateResult> => ({ id: 'draft-1', employeeCode: ISSUED }));
 const checkEmployeeCodeAction = vi.fn(async (code: string) => ({ code, taken: false }));
 vi.mock('../app/admin/personnel/new/actions', () => ({
   createDraftAction: (...a: unknown[]) => createDraftAction(...(a as [CreateArgs])),
@@ -281,5 +283,93 @@ describe('the confirmation names the ID that was actually issued', () => {
     expect(screen.queryByText(w.created.heading)).toBeNull();
     // A blank form: the company is unchosen, so there is no ID on screen to mistake for the last one.
     expect(autoField()).toBeNull();
+  });
+});
+
+/** Board 85115f2d — the optional Hiring Default Template on the same form. */
+describe('Hiring Default Template', () => {
+  const words = w.template;
+  const TEMPLATES = {
+    today: '2026-12-23',
+    rows: [
+      { id: 't-acme', name: 'Fictional Acme clerks', companyId: 'co-1', hiredOn: null },
+      { id: 't-past', name: 'Fictional Acme past intake', companyId: 'co-1', hiredOn: '2026-12-01' },
+      { id: 't-beta', name: 'Fictional Beta clerks', companyId: 'co-2', hiredOn: null },
+      { id: 't-all', name: 'Fictional all companies', companyId: null, hiredOn: null },
+    ],
+  };
+  const open = async (templates: typeof TEMPLATES | null) => {
+    const user = userEvent.setup();
+    render(<NextIntlClientProvider locale="en" messages={messages}><CreateEmployeeDialog triggerLabel="Create new employee" companies={COMPANIES} employeeIdRules={RULES} templates={templates} /></NextIntlClientProvider>);
+    await user.click(screen.getByRole('link', { name: 'Create new employee' }));
+    const dialog = await screen.findByRole('dialog');
+    return { user, dialog, company: within(dialog).getAllByRole('combobox')[0] };
+  };
+  const list = () => document.querySelector<HTMLSelectElement>('select[name="hiringTemplate"]');
+  const offered = () => [...list()!.options].map((o) => o.text);
+  /** The one sentence that is shown; the others only keep its place. */
+  const hint = () => [...document.querySelectorAll('[data-template-hint] span span')].filter((el) => !el.hasAttribute('aria-hidden')).map((el) => el.textContent);
+  const fill = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) => {
+    await user.type(within(dialog).getByLabelText(/Full name/), 'Nur Aisyah');
+    await user.type(within(dialog).getByLabelText(/^Work email/), 'nur@acme.test');
+    await user.click(within(dialog).getByRole('button', { name: w.createDraft }));
+  };
+
+  it('while it is Off there is no dropdown, and what is sent is what was always sent', async () => {
+    const { user, dialog, company } = await open(null);
+    expect(list()).toBeNull();
+    expect(within(dialog).queryByText(words.label)).toBeNull();
+    await user.selectOptions(company, 'Acme Sdn Bhd');
+    await fill(user, dialog);
+    expect(createDraftAction.mock.calls[0][0]).not.toHaveProperty('hiringTemplateId');
+  });
+
+  it('asks for the company first, then offers that company\'s templates and the all-companies ones apart', async () => {
+    const { user, dialog, company } = await open(TEMPLATES);
+    expect(list()!.disabled).toBe(true);
+    expect(hint()).toEqual([words.chooseCompanyFirst]);
+    await user.selectOptions(company, 'Acme Sdn Bhd');
+    expect(list()!.disabled).toBe(false);
+    expect(offered()).toEqual([words.none, 'Fictional Acme clerks', 'Fictional Acme past intake', 'Fictional all companies']);
+    expect([...list()!.querySelectorAll('optgroup')].map((g) => g.label)).toEqual([words.allCompanies]);
+    expect(list()!.value, 'nothing is chosen for HR').toBe('');
+    expect(hint()).toEqual([words.hint]);
+    await fill(user, dialog);
+    expect(createDraftAction.mock.calls[0][0], 'none chosen, none sent').not.toHaveProperty('hiringTemplateId');
+  });
+
+  it('another company empties the choice, except one for all companies', async () => {
+    const { user, company } = await open(TEMPLATES);
+    await user.selectOptions(company, 'Acme Sdn Bhd');
+    await user.selectOptions(list()!, 'Fictional Acme clerks');
+    await user.selectOptions(company, 'Beta Holdings');
+    expect(list()!.value).toBe('');
+    expect(offered()).toEqual([words.none, 'Fictional Beta clerks', 'Fictional all companies']);
+    await user.selectOptions(list()!, 'Fictional all companies');
+    await user.selectOptions(company, 'Acme Sdn Bhd');
+    expect(list()!.value).toBe('t-all');
+  });
+
+  it('says when the join date of the template has passed, and sends the template chosen', async () => {
+    const { user, dialog, company } = await open(TEMPLATES);
+    await user.selectOptions(company, 'Acme Sdn Bhd');
+    await user.selectOptions(list()!, 'Fictional Acme past intake');
+    expect(hint()).toHaveLength(1);
+    expect(hint()[0]).toContain('01-Dec-2026');
+    await fill(user, dialog);
+    expect(createDraftAction.mock.calls[0][0]).toMatchObject({ companyId: 'co-1', hiringTemplateId: 't-past', fullName: 'Nur Aisyah' });
+    expect(await screen.findByText(w.created.heading)).toBeTruthy();
+  });
+
+  it('a refused template is said on the form, which keeps everything typed', async () => {
+    const refused = messages.hiringDefaults.templates.problem.inactive;
+    createDraftAction.mockImplementationOnce(async () => ({ refused }));
+    const { user, dialog, company } = await open(TEMPLATES);
+    await user.selectOptions(company, 'Acme Sdn Bhd');
+    await user.selectOptions(list()!, 'Fictional Acme clerks');
+    await fill(user, dialog);
+    expect(await within(dialog).findByText(refused)).toBeTruthy();
+    expect((within(dialog).getByLabelText(/Full name/) as HTMLInputElement).value).toBe('Nur Aisyah');
+    expect(screen.queryByText(w.created.heading)).toBeNull();
   });
 });

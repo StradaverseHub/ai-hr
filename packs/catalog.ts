@@ -312,6 +312,8 @@ export const SETTING_CATALOG: SettingCatalogEntry[] = [
   { key: 'assistant.launcher_hidden_areas', moduleCode: 'assistant', scope: 'tenant', valueType: 'string', defaultValue: '', defaultOnInstall: null, customerVisible: true, description: 'Areas where the floating Assistant button is hidden.', sortOrder: 312 },
   // Board 0364a272: what each organisation level and its head are called on screen (lib/organisation-names.ts); words only.
   { key: 'organisation.names', moduleCode: 'org', scope: 'tenant', valueType: 'json', defaultValue: { version: 1, revision: '00000000-0000-0000-0000-000000000000', names: {} }, defaultOnInstall: null, customerVisible: true, description: 'Display names of the organisation levels and their role titles, per language. Labels only; codes, access and routes are unchanged.', sortOrder: 330 },
+  // Board 85115f2d: Hiring Default Templates on People > Settings > Hiring Defaults; off until a group administrator switches it on.
+  { key: 'people.hiring_templates_enabled', moduleCode: 'employees', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: null, customerVisible: true, description: 'Let HR prepare hiring default templates and choose one when creating a new employee. Off keeps saved templates and leaves employee creation unchanged.', sortOrder: 11 },
 ];
 
 /*
@@ -519,6 +521,7 @@ export const LEGACY_SETTING_ENV_GATES: Readonly<Record<string, string | null>> =
   'assistant.launcher_position': null,
   'assistant.launcher_hidden_areas': null,
   'organisation.names': null, // Board 0364a272: never a deployment flag; an absent row reads the default names.
+  'people.hiring_templates_enabled': null, // Board 85115f2d: never a deployment flag; an absent row reads off.
 };
 
 /**

@@ -37,7 +37,7 @@
 
 import { useTranslations } from 'next-intl';
 import { inputCls } from '@/components/ui';
-import { PersonnelField } from '@/components/personnel-field';
+import { PersonnelField, useTemplateForm } from '@/components/personnel-field';
 import { PERSONNEL_EPF_CITIZENSHIPS } from '@/lib/personnel-choice-vocabulary';
 import { personnelInput, personnelControl,personnelFormChoices } from '@/lib/personnel-form-contract';
 
@@ -73,6 +73,9 @@ export function EpfRegistrationFields(props: EpfRegistrationFieldsProps) {
   )
     ? (props.epfCitizenship as EpfCitizenshipOption)
     : 'citizen';
+  // Board 85115f2d: on a Hiring Default Template an unset choice stays unset instead of reading as the default.
+  const template = !!useTemplateForm();
+  const unset = template && !(props.epfCitizenship ?? '').trim();
 
   // Literal keys, one branch per value — see the namespace note above. Exhaustiveness is enforced by the
   // option type: adding a member without adding its label here is a type error, not a raw key on screen.
@@ -106,11 +109,12 @@ export function EpfRegistrationFields(props: EpfRegistrationFieldsProps) {
           {...(props.mode === 'form'
             ? { defaultValue: citizenship }
             : {
-                value: citizenship,
+                value: unset ? '' : citizenship,
                 onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
                   props.onChange({ epfCitizenship: e.target.value }),
               })}
         >
+          {template && <option value="">{t('optionNotSet')}</option>}
           {personnelFormChoices('bank_statutory.epf_contribution.epfcitizenship').map(({value:c,labelKey}) => (
             <option key={c} value={c}>
               {t(labelKey.slice(14))}
