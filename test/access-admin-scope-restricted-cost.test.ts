@@ -377,5 +377,5 @@ describe('administration-scope checks as staging runs them (10010)',()=>{
   expect(served9660.path['9660'][C].calls.acting_as_owner-served.path.installed[C].calls.acting_as_owner).toBeGreaterThanOrEqual(served9660.path['9660'][C].servingScans);
   //  - The group administrator's grant never reaches the tree: served, 10010 runs exactly the previous bodies' path.
   expect(served.path.installed[G]).toEqual(served.path.previous[G]);
- },1_800_000);
+ },1_200_000);
 });
