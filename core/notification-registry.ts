@@ -926,9 +926,9 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
   },
   // 6e7d2d2f plan point 7 (core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts): a Submitted or
   // Resubmitted submission is told to the payroll administrators chosen for the company's notices, or to all of the
-  // company's payroll administrators when none is chosen or can be told; the submitter and the Master Persons of the
-  // configurations it was sent under hear it was Returned, Rejected, Transferred or Partly transferred. Recipients come
-  // from app.payroll_txn_submission_notice_recipients (migration 10480), each at its current employment. The first two
+  // company's payroll administrators when none is chosen or can be told; its submitter hears it was Returned, Rejected,
+  // Transferred or Partly transferred. Recipients come from app.payroll_txn_submission_notice_recipients (migration
+  // 10690: the Master Persons who were told until then no longer are), each at its current employment. The first two
   // open HR's review, the others the reader's own page; an earlier notice's address still opens the reader's own view
   // (app/payroll/transaction-submission/[submissionId]/page.tsx). A transfer notifies
   // only when it changed the status (payload notify), so a retry that moves nothing new is silent. Stored as a message

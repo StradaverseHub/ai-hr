@@ -83,7 +83,8 @@ export const COMPANY_REFERRERS: readonly CompanyRef[] = [
   // Board 6e7d2d2f (migration 10180) — who may submit payroll transactions for the company (with which Pay Items) and who reviews.
   {table:'payroll_txn_submitter_grant',column:'company_id',disposition:'other',note:'A submitter grant for the company: its submissions name it, so the company keeps its access history.'},
   {table:'payroll_txn_submission_reviewer',column:'company_id',disposition:'other',note:'A reviewer of the company\'s Transaction Submissions: retained with the review history it explains.'},
-  // Board 6e7d2d2f (migration 10210) — the company's monthly cut-off day for Transaction Submissions.
+  // Board 6e7d2d2f (migration 10210) — the company's monthly cut-off day for Transaction Submissions, until aa66fa72 (10690)
+  // moved it into the configurations. The rows stay as history.
   {table:'payroll_txn_submission_setting',column:'company_id',disposition:'other',note:'The company\'s Transaction Submission cut-off day: a setting kept with the submissions it marked late.'},
   {table:'contract_system_digest',column:'company_id',disposition:'other',existsFunction:'app.replan_retained_company_in_use',note:'Retain private Contract digest provenance without exposing its content.'},
   {table:'contract_posting_producer',column:'company_id',disposition:'other',existsFunction:'app.replan_retained_company_in_use',note:'Retain the first actual Contract posting producer through its actual retained Contract case and immutable workflow provenance.'},

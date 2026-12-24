@@ -78,7 +78,8 @@ export function payPeriodEnd(payPeriod: string): string {
  *  and mark it 'late'. One HR returned is accepted and marked late either way (D2). */
 export const AFTER_CUTOFF = ['refuse', 'late'] as const;
 export type AfterCutoff = (typeof AFTER_CUTOFF)[number];
-/** A configuration's optional monthly cut-off day. The cut-off date of a payroll month is that day of the month (the month's last day when the month is shorter). Null without a cut-off day. */
+/** A configuration's optional monthly cut-off day. The cut-off date of a payroll month is that day of the month (the month's last
+ *  day when the month is shorter). Null without a cut-off day. */
 export function submissionCutoffDate(payPeriod: string, cutoffDay: number | null): string | null {
   if (cutoffDay == null || !Number.isInteger(cutoffDay) || cutoffDay < 1 || cutoffDay > 31 || !PAY_PERIOD_RE.test(payPeriod)) return null;
   const last = Number(payPeriodEnd(payPeriod).slice(8, 10));

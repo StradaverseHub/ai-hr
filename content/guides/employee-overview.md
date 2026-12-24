@@ -28,7 +28,7 @@ Payslips and annual tax statements are available through your personal workspace
 
 ## Send payroll transactions to HR
 
-If a payroll administrator gave you access, **Payroll > My Payroll Transaction Submission** is in your menu. Choose the company, payroll month and payroll cycle, then add rows or import them from Excel. You can use only the Pay Items permitted for that company, and you cannot add a row for yourself. While the submission is a draft or was returned to you, you can change its rows, month and cycle. Select **Submit to HR** to send it. HR reviews it and you are told if it is returned, rejected or transferred.
+If a payroll administrator gave you access, **Payroll > My Payroll Transaction Submission** is in your menu. Choose the configuration if you have more than one, then the company, payroll month and payroll cycle, and add rows or import them from Excel. You can use only the employees and Pay Items of that configuration, and you cannot add a row for yourself. While the submission is a draft or was returned to you, you can change its rows, configuration, month and cycle. The page shows until when you can submit; after that day a new submission may no longer be accepted. Select **Submit to HR** to send it. HR reviews it and you are told if it is returned, rejected or transferred.
 
 ## Personal preferences
 

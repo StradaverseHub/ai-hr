@@ -5,7 +5,7 @@ import { Pager } from '@/components/pager';
 import { formatDmy } from '@/lib/date-display';
 import type { KeysetPageState } from '@/lib/pagination';
 import { isEditableBySubmitter } from '@/lib/payroll-txn-submission-model';
-import type { MasterSubmissionRow, SubmissionListRow } from '@/packs/payroll/service';
+import type { SubmissionListRow } from '@/packs/payroll/service';
 
 /**
  * Board 6e7d2d2f — the submissions tables (server-rendered, one page): `mine` on Payroll > My Payroll Transaction
@@ -60,49 +60,6 @@ export async function SubmissionTable({ rows, state, basePath, params, view }: {
                   {r.failed > 0 && <div className="text-xs text-destructive">{t('failedRows', { count: r.failed })}</div>}</td>
                 {!review && <td className="px-3 py-2"><Link className="text-primary hover:underline" href={`${basePath}/${r.id}`}>
                   {t(isEditableBySubmitter(r.status) ? 'editSubmission' : 'viewSubmission')}</Link></td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <Pager basePath={basePath} params={params} state={state} />
-    </div>
-  );
-}
-
-/** What a Master Person follows: header columns only. No amount, employee, description, reason or file is read for it. */
-export async function MasterSubmissionTable({ rows, state, basePath, params }: {
-  rows: MasterSubmissionRow[]; state: KeysetPageState; basePath: string; params: Record<string, string>;
-}) {
-  const t = await getTranslations('payroll.transactionSubmission');
-  if (!rows.length) return <p className="text-sm text-muted-foreground">{t('empty')}</p>;
-  return (
-    <div className="space-y-3">
-      <div className={tableWrapCls}>
-        <table className="w-full text-sm" data-submission-table="coordinate">
-          <thead className={theadCls}>
-            <tr>
-              <th className="px-3 py-2">{t('reference')}</th>
-              <th className="px-3 py-2">{t('submittedBy')}</th>
-              <th className="px-3 py-2">{t('company')}</th>
-              <th className="px-3 py-2">{t('payMonth')}</th>
-              <th className="px-3 py-2">{t('payCycle')}</th>
-              <th className="px-3 py-2">{t('submittedOn')}</th>
-              <th className="px-3 py-2 text-right">{t('rows')}</th>
-              <th className="px-3 py-2">{t('statusLabel')}</th>
-            </tr>
-          </thead>
-          <tbody className={tbodyCls}>
-            {rows.map((r) => (
-              <tr key={r.id} data-submission-id={r.id}>
-                <td className="px-3 py-2"><Link className="text-primary hover:underline" href={`${basePath}/${r.id}`}>{r.reference}</Link></td>
-                <td className="px-3 py-2">{r.submittedBy}</td>
-                <td className="px-3 py-2">{r.company}</td>
-                <td className="px-3 py-2 tabular-nums">{r.payPeriod}</td>
-                <td className="px-3 py-2">{r.cycle ?? t('regularPayroll')}</td>
-                <td className="px-3 py-2 tabular-nums">{r.submittedAt ? formatDmy(r.submittedAt) : '—'}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{r.rows}</td>
-                <td className="px-3 py-2"><Badge>{t(`status.${r.status}` as never)}</Badge></td>
               </tr>
             ))}
           </tbody>

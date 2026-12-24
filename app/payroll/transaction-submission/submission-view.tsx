@@ -165,7 +165,7 @@ export async function SubmissionRecord({ x }: { x: SubmissionDetail }) {
             {x.sentUnder.map((u, i) => (
               <li key={i}>
                 <strong className="font-medium">{u.name}</strong> <span className="text-xs text-muted-foreground">{t('sentUnderRound', { round: u.round })}</span>
-                <div className="text-xs text-muted-foreground">{t('settings.masters')}: {u.masters.join(', ') || '—'}</div>
+                {u.masters.length > 0 && <div className="text-xs text-muted-foreground">{t('settings.masters')}: {u.masters.join(', ')}</div>}
                 <div className="text-xs text-muted-foreground">{t('settings.payItemsTitle')}: {u.payItems.join(', ') || '—'}</div>
               </li>
             ))}

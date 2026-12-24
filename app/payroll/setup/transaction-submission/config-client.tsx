@@ -212,7 +212,7 @@ export function ConfigEditor({ config, companies, payItems, fields, moreFields }
             <div className="min-w-0 space-y-1.5" data-config-companies>
               <ChipMultiSelect name="companyIds" label={`${t('settings.companies')} *`} options={companies.map((c) => ({ value: c.id, label: c.name }))} value={companyIds} onSelectionChange={setCompanyIds}
                 addPlaceholder={t('settings.companiesChoose')} removeLabelFor={(label) => t('settings.removePerson', { name: label })} searchPlaceholder={tc('search')} noResultsLabel={tc('noResults')}
-                triggerSummaryFor={(n) => (n === 1 ? companyName.get(companyIds[0]) ?? tc('selectedCount', { count: 1 }) : tc('selectedCount', { count: n }))} summaryThreshold={0} />
+                triggerSummaryFor={(n) => tc('selectedCount', { count: n })} summaryThreshold={0} />
               <Chosen items={companyIds.map((id) => ({ id, text: companyName.get(id) ?? '—' }))} empty={t('settings.companiesNone')} onRemove={readOnly ? undefined : (id) => setCompanyIds((cur) => cur.filter((c) => c !== id))} />
             </div>
             <label className="space-y-1.5"><span className={caption}>{t('statusLabel')}</span>
@@ -324,8 +324,7 @@ export function NoticeEditor({ companyId, recipients, candidates }: {
     if (!refused) { setPicked(''); redrawPageKeepingFrame(router); }
   };
   return (
-    <fieldset className="space-y-2 rounded-md border border-border p-3" disabled={pending} data-notice-editor>
-      <legend className="px-1 text-sm font-medium">{t('settings.noticeTitle')}</legend>
+    <fieldset className="space-y-2" disabled={pending} aria-label={t('settings.noticeTitle')} data-notice-editor>
       <p className="text-sm text-muted-foreground" data-notice-fallback={recipients.some((r) => r.active) ? 'chosen' : 'administrators'}>
         {t(recipients.some((r) => r.active) ? 'settings.noticeChosen' : 'settings.noticeFallback')}</p>
       {recipients.length > 0 && (
