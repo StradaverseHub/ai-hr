@@ -102,6 +102,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health','page:/admin/leave-config/company-rules',
  'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
  'page:/admin/leave-config/leave-credit/rules',
+ // 3f49a779 (owner's standing "List like siblings"): Add Replacement Credit became a page of its own under the credits list. It
+ // ships with its guide link (admin-leave-attendance); a semantic read of it would be a new AI guidance purpose.
+ 'page:/admin/leave-config/leave-credit/new',
  // d2736b4c part 1 (owner standing staging approval 2 Dec 2026, routine sibling-style exemption, applied 14 Dec 2026): the
  // new approval workflow template page ships with its guide link (admin-leave-attendance), beside its parent above and the
  // sibling /new pages; its semantic read would be a new AI guidance purpose, outside this change.

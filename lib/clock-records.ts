@@ -51,3 +51,10 @@ export function clockRecordLines(records: readonly OrderedClockRecord[]): ClockR
 export function clockTimeMinutes({ at, nextDay }: ClockTime): number {
   return Number(at.slice(0, 2)) * 60 + Number(at.slice(3, 5)) + (nextDay ? 1440 : 0);
 }
+
+/** `21:55`, or in the caller's words for a time on the next day. */
+export function clockTimeText(time: ClockTime | null, nextDay: (time: string) => string): string | null {
+  if (time === null) return null;
+  const at = time.at.slice(0, 5);
+  return time.nextDay ? nextDay(at) : at;
+}

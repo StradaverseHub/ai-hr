@@ -2,14 +2,14 @@ import { ActionButton } from '@/components/ui/action-button';
 import { EarnedCreditCells } from '@/components/leave/earned-credit-cells';
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import { ADD_REPLACEMENT_CREDIT_HREF } from '@/lib/leave-credit-grant';
 import { CREDIT_REGISTER_STATUSES, type CreditRegisterStatus } from '@/lib/leave-credit-register';
 
 import { requireAdmin } from '@/lib/authz';
 import { getScopeIds } from '@/lib/scope';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { DAY_DASH, formatDays } from '@/lib/day-format';
-import { listCompanies, listEmployees, listLeaveTypes, replacementLeaveSummary } from '@/core/read';
-import { pickReplacementLeaveType } from '@/core/ess-view';
+import { listCompanies, listEmployees, replacementLeaveSummary } from '@/core/read';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import {
   LEAVE_CREDIT_MOVEMENTS,
@@ -20,14 +20,13 @@ import {
 } from '@/packs/leave/service';
 import { Card, EmployeeName, ErrorBanner, PageHeader, btnGhost, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
-import { LeaveCreditGrantDialog } from '@/components/leave/leave-credit-grant-dialog';
 import { LeaveCreditReverseDialog } from '@/components/leave/leave-credit-reverse-dialog';
 import { ReplacementCreditDetailsButton } from '@/components/leave/replacement-credit-details';
 import { closeReplacementLeaveYearAction, runToilExpiryAction } from '../../actions';
 import { ToilSweepJobPanel } from '@/components/leave/toil-sweep-job-panel';
 import { activeToilSweepJob, readToilSweepJob } from '@/core/toil-sweep-job';
 import { TOIL_SWEEP_JOB_KINDS, type ToilSweepJobProgress } from '@/lib/toil-sweep-job';
-import { leaveCreditGrantClaimReviewAction, grantLeaveCreditRowsAction, leaveCreditGrantContextAction, leaveCreditGrantDayFactsAction, readReplacementCreditDetailsAction, reverseLeaveCreditAction } from './actions';
+import { readReplacementCreditDetailsAction, reverseLeaveCreditAction } from './actions';
 
 /** Not exported: Next refuses unknown exports from a page module. */
 const PAGE = '/admin/leave-config/leave-credit';
@@ -65,6 +64,7 @@ export default async function LeaveConfigLeaveCreditPage({
     granted?: string;
     otDate?: string;
     otMinutes?: string;
+    unchecked?: string;
     reversed?: string;
     otBackDate?: string;
     otBackMinutes?: string;
@@ -110,10 +110,6 @@ export default async function LeaveConfigLeaveCreditPage({
   const employeeOptions = employees
     .map((e) => ({ id: e.employmentId, label: e.employeeCode ? `${e.employeeCode} — ${e.name}` : e.name }))
     .sort((a, b) => a.label.localeCompare(b.label));
-  // r406 — the tenant's OWN name for its Replacement Leave type, as the employee's form prints it (the table
-  // shows "Leave type: …"). A tenant with none yet still gets the form: the grant creates the type on first
-  // use (`ensureReplacementLeaveType`), so the fixed English label stands in and nothing posts an id.
-  const replacementLeaveType = moduleOn ? pickReplacementLeaveType(await listLeaveTypes(s, { locale, includeArchived: false })) : null;
 
   const fmtDate = (iso: string | null) => {
     if (!iso) return DAY_DASH;
@@ -184,10 +180,10 @@ export default async function LeaveConfigLeaveCreditPage({
 
   const register = showCredits ? await listEarnedLeaveCredits(s,{companyIds:visibleIds,employmentId:employeeFilter,status:registerStatus,from:isoOrUndefined(sp.from),to:isoOrUndefined(sp.to),today}) : null;
 
-  const banner = (text: string, extra?: string) => (
+  const banner = (text: string, ...extras: (string | undefined)[]) => (
     <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
       {text}
-      {extra && <span className="mt-1 block font-medium">{extra}</span>}
+      {extras.map((extra) => extra && <span key={extra} className="mt-1 block font-medium">{extra}</span>)}
     </div>
   );
 
@@ -198,19 +194,9 @@ export default async function LeaveConfigLeaveCreditPage({
         description={header.description}
         actions={
           moduleOn ? (
-            <LeaveCreditGrantDialog
-              employees={employeeOptions}
-              today={today}
-              replacementType={
-                replacementLeaveType
-                  ? { id: replacementLeaveType.id, name: replacementLeaveType.name }
-                  : { id: '', name: t('add.leaveTypeValue') }
-              }
-              submitAction={grantLeaveCreditRowsAction}
-              contextAction={leaveCreditGrantContextAction}
-              dayFactsAction={leaveCreditGrantDayFactsAction}
-              claimReviewAction={leaveCreditGrantClaimReviewAction}
-            />
+            <Link href={ADD_REPLACEMENT_CREDIT_HREF} className={btnPrimary} data-testid="leave-credit-add">
+              {t('addButton')}
+            </Link>
           ) : undefined
         }
       />
@@ -243,6 +229,8 @@ export default async function LeaveConfigLeaveCreditPage({
               sp.otDate
                 ? t('banner.grantedOvertime', { hours: hoursOf(sp.otMinutes), date: sp.otDate.split(',').map((d) => fmtDate(d)).join(', ') })
                 : undefined,
+              // 3f49a779 — nobody could read attendance for these dates, so nobody knows what overtime they hold.
+              sp.unchecked ? t('banner.grantedUnchecked', { date: sp.unchecked.split(',').map((d) => fmtDate(d)).join(', ') }) : undefined,
             )}
           {sp.reversed !== undefined &&
             banner(

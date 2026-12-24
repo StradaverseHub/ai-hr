@@ -3069,7 +3069,7 @@ export type GrantLeaveCreditRowsResult = {
  */
 export type GrantLeaveCreditRowInput = LeaveCreditRowInput & { shownDays?: number | null };
 
-export type LeaveCreditShownFigure = { workedDate: string; claimStart: string; claimEnd: string; days: number };
+export type LeaveCreditShownFigure = { workedDate: string; claimStart: string; claimEnd: string; minutes: number; days: number };
 /** The credit HR saw is not the credit the save works out. Nothing is saved; the page shows these figures and HR decides again. */
 export class LeaveCreditShownDaysChangedError extends LeaveCreditError {
   constructor(readonly figures: readonly LeaveCreditShownFigure[]) {
@@ -3302,7 +3302,7 @@ export async function grantLeaveCreditRowsTx(
     const changed = derived.filter((d) => d.row.shownDays !== undefined && (d.row.shownDays === null || round2(d.row.shownDays) !== round2(d.days)));
     if (changed.length > 0)
       throw new LeaveCreditShownDaysChangedError(
-        changed.map((d) => ({ workedDate: d.row.workedDate, claimStart: d.row.claimStart!, claimEnd: d.row.claimEnd!, days: round2(d.days) })),
+        changed.map((d) => ({ workedDate: d.row.workedDate, claimStart: d.row.claimStart!, claimEnd: d.row.claimEnd!, minutes: d.countedMinutes, days: round2(d.days) })),
       );
 
     const out: GrantLeaveCreditRowsResult['rows'] = [];

@@ -192,7 +192,7 @@ export async function grantLeaveCreditRowsAction(formData: FormData): Promise<Le
     });
   } catch (e) {
     if (e instanceof LeaveCreditShownDaysChangedError)
-      return { figures: e.figures.map((f) => ({ workedDate: f.workedDate, claimStart: f.claimStart, claimEnd: f.claimEnd, days: f.days })) };
+      return { figures: e.figures.map((f) => ({ workedDate: f.workedDate, claimStart: f.claimStart, claimEnd: f.claimEnd, minutes: f.minutes, days: f.days })) };
     return { error: publicErrorMessage(e) };
   }
   const q = new URLSearchParams({ granted: String(granted.totalDays) });

@@ -5,6 +5,7 @@
 import type { ActionNavigation } from './action-navigation';
 import type { LeaveCreditDayType } from './leave-credit-day-type';
 import type { ClockRecord } from './clock-records';
+import { assessExtendedClaim } from './extended-hours';
 
 /** Leave > HR > Replacement Credit, where a successful Add goes back to, and the page itself. */
 export const REPLACEMENT_CREDIT_HREF = '/admin/leave-config/leave-credit';
@@ -41,7 +42,7 @@ export type AttendanceRecordsView = {
 };
 
 /** The credit the save works out for one row, returned when it is not the one the page showed. */
-export type LeaveCreditGrantFigure = { workedDate: string; claimStart: string; claimEnd: string; days: number };
+export type LeaveCreditGrantFigure = { workedDate: string; claimStart: string; claimEnd: string; minutes: number; days: number };
 
 /**
  * What the save answers. A refusal keeps HR on the page with everything typed; `figures` says that nothing was saved because the
@@ -56,4 +57,19 @@ export type LeaveCreditGrantAnswer = ActionNavigation | { error: string } | { fi
 export function shownDaysFrom(posted: unknown): number | null {
   const text = typeof posted === 'string' ? posted.trim() : '';
   return /^\d{1,3}(\.\d{1,2})?$/.test(text) ? Number(text) : null;
+}
+
+/** What HR should look at on a date before adding its credit. Never a refusal: the credit comes from the times HR enters. */
+export type AttendanceConcern = 'noRecords' | 'noClockIn' | 'noClockOut' | 'pastClockOut';
+
+/** The one check behind the line under each date and the View Attendance Records panel. */
+export function attendanceConcern(
+  day: { clockIn: string | null; clockOut: string | null },
+  entered: { start: string; end: string },
+): AttendanceConcern | null {
+  if (day.clockIn === null && day.clockOut === null) return 'noRecords';
+  if (day.clockOut === null) return 'noClockOut';
+  if (day.clockIn === null) return 'noClockIn';
+  const { exceedsClockOut } = assessExtendedClaim({ claimStart: entered.start, claimEnd: entered.end, shiftEnd: null, actualClockOut: day.clockOut });
+  return exceedsClockOut ? 'pastClockOut' : null;
 }
