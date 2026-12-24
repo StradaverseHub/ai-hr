@@ -365,6 +365,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
  // 23 Dec 2026 (board 85115f2d, 10630, PROVISIONAL) — hiring_default_template: Hiring Default Templates per company or for all companies (forced row security, grants, a validated company/tenant key), and employee_draft_hiring_template, one row for a draft that a template filled in (its rows follow the draft). employee_draft itself gets no column. No backfill.
  {idx:14030,version:'7',when:1795495010630,tag:'10630_hiring_default_template',breakpoints:true},
+ // 24 Dec 2026 (board 8753bcbc, 10680, PROVISIONAL) — the movement_check job may carry historicalRecords (one bulk_job_kind input_shape key, a one-row UPDATE), and app.movement_history_pay_evidence also accepts the pay of a historical record (an ALTER POLICY of its insert rule). No table, column or grant.
+ {idx:14080,version:'7',when:1795495010680,tag:'10680_movement_historical_records',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -785,14 +787,14 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // the moved setup row off (company-scoped rows are untouched); test/reward-group-grant-move-upgrade.test.ts proves
     // the move field by field. Here every original setup row must still exist (none deleted, none added).
     if(table==='public.reward_setup_grant'){expect(retained[table].rows,table+' keeps every setup grant row').toHaveLength(original.rows.length);continue;}
-    // 10000 (0fa3eb53 step 1) is a one-row UPDATE: the movement_check kind's input_shape gains the optional key
-    // replaceHistory. Every original kind row is still there, and nothing else in any of them changes.
+    // 10000 (0fa3eb53 step 1) and 10680 (8753bcbc) are one-row UPDATEs: the movement_check kind's input_shape gains the
+    // optional keys replaceHistory and historicalRecords. Every original kind row is still there, and nothing else in any of them changes.
     if(table==='public.bulk_job_kind'){
      type KindRow={kind:string;input_shape:Record<string,string>|null};
      const byKind=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as KindRow;return [value.kind,value] as const;}));
      const before=byKind(original.rows),after=byKind(retained[table].rows);
      expect(before.size,table+' has one row per kind').toBe(original.rows.length);expect(before.has('movement_check'),table+' has the movement_check kind').toBe(true);
-     for(const [kind,row]of before)expect(after.get(kind),table+' keeps '+kind).toEqual(kind==='movement_check'?{...row,input_shape:{...row.input_shape,replaceHistory:'boolean?'}}:row);
+     for(const [kind,row]of before)expect(after.get(kind),table+' keeps '+kind).toEqual(kind==='movement_check'?{...row,input_shape:{...row.input_shape,replaceHistory:'boolean?',historicalRecords:'boolean?'}}:row);
      continue;
     }
     // 10020 (2e1666ba rev 4) is a set-based UPDATE: a leave type with no cycle of its own (year_cycle_override NULL) gets
