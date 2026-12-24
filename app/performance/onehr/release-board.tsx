@@ -139,7 +139,7 @@ export function ReleaseBoard({ cycleId, cycleName, potential, midYear, email, fi
           {potential && <option value="feedback">{t('resultFeedback')}</option>}
         </select></label>
     </div>
-    <div className="overflow-x-auto rounded-md border border-border">
+    <div className="relative overflow-x-auto rounded-md border border-border">
       <table className="w-full text-left text-sm">
         <thead className="bg-muted/40"><tr>
           <th className="w-10 p-3"><input type="checkbox" aria-label={t('selectAll')} checked={allPicked} ref={(el) => { if (el) el.indeterminate = somePicked; }} onChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.reviewId)))}/></th>

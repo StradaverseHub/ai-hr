@@ -17,7 +17,7 @@ export function KpiResultsTable({kpis,draft,files,bands,companyId,evidence,revie
  const columns=mechanism==='A'?5:3,scoring=kpis.map(k=>({...k,actual:actuals[k.id]??null}));
  let total:{score:number|null;band:string|null}={score:null,band:null};try{total=scorecard(scoring,bands,companyId,false);}catch{}
  const headings=mechanism==='A'?['1','2','3','4','5']:[t('threshold'),t('target'),t(variant==='excellence'?'excellence':'multiple')];
- return <div role="region" aria-label={t('scorecard')} tabIndex={0} className="max-w-full overflow-x-auto rounded-lg border border-border outline-offset-2">
+ return <div role="region" aria-label={t('scorecard')} tabIndex={0} className="relative max-w-full overflow-x-auto rounded-lg border border-border outline-offset-2">
   <table className="w-full min-w-[44rem] border-collapse text-sm"><caption className="sr-only">{t('scorecard')}</caption>
    <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th rowSpan={2} scope="col" className="w-[34%] px-3 py-3 text-left">{t('kpi')}</th><th rowSpan={2} scope="col" className="whitespace-nowrap px-2 text-right">{t('weight')}</th><th colSpan={columns} scope="colgroup" className="whitespace-nowrap px-2 pt-3">{t('ratingScale')}</th><th rowSpan={2} scope="col" className="min-w-36 px-3 text-left">{t('actual')}</th>{evidence&&<th rowSpan={2} scope="col" className="px-3">{t('kpiFiles')}</th>}</tr><tr>{headings.map(heading=><th key={heading} scope="col" className="whitespace-nowrap px-2 py-2 font-medium">{heading}</th>)}</tr></thead>
    <tbody>{kpis.map(k=>{

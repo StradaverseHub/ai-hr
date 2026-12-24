@@ -167,7 +167,7 @@ function TableShell({ id, title, help, children, minWidth = 'min-w-[640px]' }: {
       <h3 id={`${id}-title`} className="font-semibold">{title}</h3>
       {help && <p className="max-w-4xl text-xs text-muted-foreground">{help}</p>}
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className={cn('w-full text-left text-sm', minWidth)}>
             <caption className="sr-only">{title}</caption>
             {children}

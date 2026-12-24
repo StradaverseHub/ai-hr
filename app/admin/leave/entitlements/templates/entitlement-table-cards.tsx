@@ -120,7 +120,7 @@ export async function EntitlementTableCards({
                 <section
                   key={table.lineageId}
                   data-testid={`entitlement-table-card-${table.lineageId}`}
-                  className={`space-y-2 rounded-md border p-3 ${red ? 'border-red-400 bg-red-50/40 dark:border-red-700 dark:bg-red-950/20' : 'border-border'}`}
+                  className={`min-w-0 space-y-2 rounded-md border p-3 ${red ? 'border-red-400 bg-red-50/40 dark:border-red-700 dark:bg-red-950/20' : 'border-border'}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <h3 className="font-medium">{table.name}</h3>
@@ -131,38 +131,41 @@ export async function EntitlementTableCards({
                   {/* a4c7243d stage 1 — one plain-words Service Duration column, the reporter's column names, and how many
                       of the table's employees fall in each tier today (the same population as the count below, split by
                       completed years of service in the same statement). No figure here is recalculated. */}
-                  <table className="w-full text-xs" data-testid={`entitlement-tiers-${table.lineageId}`}>
-                    <thead>
-                      <tr className="text-left text-muted-foreground">
-                        <th className="pr-2">{tTier('tierColService')}</th>
-                        <th className="pr-2">{tTier('bandDays')}</th>
-                        <th className="pr-2">{tTier('bandCarry')}</th>
-                        <th className="pr-2">{tTier('bandMaxBalance')}</th>
-                        <th>{tTier('tierColEmployees')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {table.serviceBands.map((b, i) => {
-                        const duration = serviceDurationMessage(b);
-                        return (
-                          <tr key={i}>
-                            <td className="pr-2">{tTier(duration.key, duration.values)}</td>
-                            <td className="pr-2">{formatDays(b.days)}</td>
-                            <td className="pr-2">{formatDays(b.carryForwardDays ?? null)}</td>
-                            <td className="pr-2">
-                              {formatDays(b.maxBalanceDays ?? null)}
-                              {maxBalanceBelowEntitlement(b) ? (
-                                <span className="ml-1 text-amber-800 dark:text-amber-300" aria-hidden>
-                                  !
-                                </span>
-                              ) : null}
-                            </td>
-                            <td data-testid={`tier-count-${table.lineageId}-${i}`}>{tierCounts[i] ?? 0}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                  {/* The five columns are wider than a phone: they scroll inside the card, never the whole page. */}
+                  <div className="relative overflow-x-auto">
+                    <table className="w-full text-xs" data-testid={`entitlement-tiers-${table.lineageId}`}>
+                      <thead>
+                        <tr className="text-left text-muted-foreground">
+                          <th className="pr-2">{tTier('tierColService')}</th>
+                          <th className="pr-2">{tTier('bandDays')}</th>
+                          <th className="pr-2">{tTier('bandCarry')}</th>
+                          <th className="pr-2">{tTier('bandMaxBalance')}</th>
+                          <th>{tTier('tierColEmployees')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {table.serviceBands.map((b, i) => {
+                          const duration = serviceDurationMessage(b);
+                          return (
+                            <tr key={i}>
+                              <td className="pr-2">{tTier(duration.key, duration.values)}</td>
+                              <td className="pr-2">{formatDays(b.days)}</td>
+                              <td className="pr-2">{formatDays(b.carryForwardDays ?? null)}</td>
+                              <td className="pr-2">
+                                {formatDays(b.maxBalanceDays ?? null)}
+                                {maxBalanceBelowEntitlement(b) ? (
+                                  <span className="ml-1 text-amber-800 dark:text-amber-300" aria-hidden>
+                                    !
+                                  </span>
+                                ) : null}
+                              </td>
+                              <td data-testid={`tier-count-${table.lineageId}-${i}`}>{tierCounts[i] ?? 0}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                   <p className="text-xs text-muted-foreground">{tTier('maxBalanceNote')}</p>
                   {table.serviceBands.map((b, i) =>
                     maxBalanceBelowEntitlement(b) ? (

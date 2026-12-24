@@ -134,7 +134,7 @@ function ActionsTable({ t, requests, loop, actions, day, when, label }: { t: Tra
   day: (iso: string) => string; when: (date: Date) => string; label: string }) {
   const undo = t(loop === 'loop_probation_ending' ? 'actions.cancelReview' : requests ? 'actions.withdraw' : 'actions.undo');
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table data-loop-actions className="w-full min-w-[720px] text-left text-sm">
         <caption className="sr-only">{label}</caption>
         <thead className="border-y border-border bg-muted/40"><tr>{(['when', 'person', 'what', 'status', 'action'] as const).map(key =>

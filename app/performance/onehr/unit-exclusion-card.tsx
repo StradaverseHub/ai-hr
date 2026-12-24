@@ -97,7 +97,7 @@ export function UnitExclusionCard({ screen }: { screen: UnitExclusionScreen }) {
       <section aria-label={t('rulesTitle')} className="space-y-3">
         <ErrorBanner message={rulesError} />
         {active.length ? (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead><tr><th className={thCls}>{t('company')}</th><th className={thCls}>{t('scope')}</th><th className={thCls}>{t('setBy')}</th><th className={thCls}>{t('on')}</th>{editable && <th className={thCls}><span className="sr-only">{t('actions')}</span></th>}</tr></thead>
               <tbody className="divide-y divide-border">

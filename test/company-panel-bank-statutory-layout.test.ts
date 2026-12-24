@@ -901,7 +901,7 @@ describe('Statutory tab: each body is a row (3c2f55d7 rev 2, relaid out by efe42
     // The approved global table redesign adds its shared ui-table-wrap marker. This screen still
     // removes the table entirely; every other consumer retains the same canonical house owner.
     expect(read('components/ui.tsx'), 'the house table look is not restyled for one module').toContain(
-      "export const tableWrapCls = 'ui-table-wrap overflow-x-auto rounded-md border border-border';",
+      "export const tableWrapCls = 'ui-table-wrap relative overflow-x-auto rounded-md border border-border';",
     );
   });
 
