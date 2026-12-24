@@ -1,9 +1,10 @@
 # Self Overtime: several dates in one application (board 9f7e15ef, stage 2), 24 December 2026
 
 Reserve `10640_overtime_application`, journal index `14040`, timestamp `1795495010640`, SQL SHA-256
-`ccfece6e6c10e2591958a3093ac027e128e27a6b89718d797fc2c89da82c4d5c`. PROVISIONAL: the number was given by the release
+`35f57cd751b6b5bd5e20c4b35d6230d00a07bfe3ef60c8a8c003924d94820f78`. PROVISIONAL: the number was given by the release
 coordinator. It was 10620 (index `14020`), withdrawn when 10630 was put in batch 33 ahead of it (see the next section); only the
-number in the file's comment changed. Built on batch 33, whose journal ends at `10630_hiring_default_template` (index `14030`).
+number in the file's comment changed then. Before it was applied anywhere shared, its read-only function was rewritten in place to
+ask access and replaced payslips as sets (docs/adr/2026-12-14-access-primitive-sweep.md, Part 3.1). Built on batch 33, whose journal ends at `10630_hiring_default_template` (index `14030`).
 It needs neither 10630 nor the Replacement Credit conversion of board cc6006e7 (PR 691), which is not in this branch and takes a
 later number. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
 Applies as the restricted owner.
