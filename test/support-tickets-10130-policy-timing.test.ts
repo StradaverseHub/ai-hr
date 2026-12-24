@@ -81,33 +81,33 @@ type PlanNode={'Node Type':string;'Relation Name'?:string;'Index Name'?:string;'
  'Actual Rows'?:number;'Actual Loops'?:number;'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number;Filter?:string;Plans?:PlanNode[]};
 type Explained={plan:PlanNode;executionMs:number;planningMs:number;profile:{role:string;bypass:boolean;rowSecurity:string;jit:string}};
 const nodes=(n:PlanNode):PlanNode[]=>[n,...(n.Plans??[]).flatMap(nodes)];
-const ROLLBACK=new Error('rolled back on purpose');
-
-async function explainRolledBack(identity:Captured,statement:Captured):Promise<Explained>{
- let out:Explained|undefined;
- await client.begin(async tx=>{
-  await tx.unsafe(identity.sql,identity.params as never[]);
-  const [profile]=await tx.unsafe(`select current_user as role,(select rolbypassrls from pg_roles where rolname=current_user) as bypass,
+type Connection=Awaited<ReturnType<typeof client.reserve>>;
+async function explainRolledBack(connection:Connection,identity:Captured,statement:Captured):Promise<Explained>{
+ await connection.unsafe('begin');
+ try{
+  await connection.unsafe(identity.sql,identity.params as never[]);
+  const [profile]=await connection.unsafe(`select current_user as role,(select rolbypassrls from pg_roles where rolname=current_user) as bypass,
    current_setting('row_security') as "rowSecurity",current_setting('jit') as jit`) as unknown as Explained['profile'][];
-  const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement.sql}`,statement.params as never[]);
+  const rows=await connection.unsafe(`explain (analyze, buffers, format json) ${statement.sql}`,statement.params as never[]);
   const plan=(rows[0] as Record<string,unknown>)['QUERY PLAN'] as [{Plan:PlanNode;'Execution Time':number;'Planning Time':number}];
-  out={plan:plan[0].Plan,executionMs:plan[0]['Execution Time'],planningMs:plan[0]['Planning Time'],profile};
-  throw ROLLBACK;
- }).catch(error=>{if(error!==ROLLBACK)throw error;});
- return out!;
+  return {plan:plan[0].Plan,executionMs:plan[0]['Execution Time'],planningMs:plan[0]['Planning Time'],profile};
+ }finally{await connection.unsafe('rollback');}
 }
 const buffersOf=(explained:Explained)=>(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
 const MEASURED_RUNS=3;
-/** A rolled-back warm-up, then always three measured runs, and the one with the middle buffer count is judged: the first run
- * in a session also pays catalog and plan-cache misses, and so does any single run right after another session's DDL or
- * ANALYZE empties those caches (gate 51522811286: one read of 4,566 buffers among reads of 1,150-1,331, same plan). A rule
- * that really reads more does so in every run. No run is repeated or dropped because of its result; the limits are unchanged. */
+/** A rolled-back warm-up, then always three measured runs on the SAME reserved connection; the middle buffer count is judged.
+ * A pooled connection's first use also pays its catalog and plan-cache misses (about 4,520 buffers instead of 1,297, same
+ * plan: probe 51531507721), and the pool rotates, so an unreserved measurement could land on a connection the warm-up never
+ * touched (gate 51522811286: 4,566). A rule that really reads more does so in every run. The limits are unchanged. */
 async function explainWarm(identity:Captured,statement:Captured){
- await explainRolledBack(identity,statement);
- const runs:Explained[]=[];
- for(let run=0;run<MEASURED_RUNS;run++)runs.push(await explainRolledBack(identity,statement));
- console.log('POLICY_TIMING_10130_RUNS '+JSON.stringify(runs.map(buffersOf)));
- return runs.sort((x,y)=>buffersOf(x)-buffersOf(y))[(MEASURED_RUNS-1)/2]!;
+ const connection=await client.reserve();
+ try{
+  await explainRolledBack(connection,identity,statement);
+  const runs:Explained[]=[];
+  for(let run=0;run<MEASURED_RUNS;run++)runs.push(await explainRolledBack(connection,identity,statement));
+  console.log('POLICY_TIMING_10130_RUNS '+JSON.stringify(runs.map(buffersOf)));
+  return runs.sort((x,y)=>buffersOf(x)-buffersOf(y))[(MEASURED_RUNS-1)/2]!;
+ }finally{connection.release();}
 }
 function statementOf(observed:{statements:Captured[]},match:RegExp):{identity:Captured;statement:Captured}{
  const index=observed.statements.findIndex(s=>match.test(s.sql));
