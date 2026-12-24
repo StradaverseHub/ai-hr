@@ -24,13 +24,13 @@ export async function resolved(node: ReactNode): Promise<ReactNode> {
 export type Width = 'phone' | 'desktop';
 export const SIZES: [string, Width][] = [['atelier', 'desktop'], ['atelier', 'phone'], ['classic', 'desktop'], ['classic', 'phone'], ['monolith', 'desktop'], ['monolith', 'phone']];
 /** The page column with the shell's own margins: the whole screen on a phone, the room beside the sidebar on a desktop. */
-export async function mount(theme: string, width: Width, node: ReactNode): Promise<HTMLElement> {
+export async function mount(theme: string, width: Width, node: ReactNode, locale = 'en', messages: unknown = en): Promise<HTMLElement> {
   await page.viewport(width === 'phone' ? 375 : 1360, 900);
   document.documentElement.setAttribute('data-ui-theme', theme);
   document.body.style.margin = '0';
   await act(async () => {
     render(
-      <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={en as never}>
+      <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={messages as never}>
         <main data-testid="main" style={{ boxSizing: 'border-box', height: 900, width: width === 'phone' ? 375 : 1112, padding: width === 'phone' ? '0 16px' : '0 32px', overflowX: 'hidden', overflowY: 'auto' }}>{node}</main>
       </NextIntlClientProvider>,
     );

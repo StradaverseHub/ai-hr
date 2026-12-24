@@ -15,16 +15,22 @@ import { page, userEvent } from 'vitest/browser';
 import { cleanup, screen } from '@testing-library/react';
 import { createTranslator } from 'next-intl';
 import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi_ from '../messages/vi.json';
+import zh from '../messages/zh.json';
 import '../app/globals.css';
 import '../app/atelier.css';
 import { SIZES, button, click, fits, mount, one, resolved, watching, type Width } from './helpers/transaction-submission-browser';
 
-const server = vi.hoisted(() => ({ lookup: vi.fn(), edit: vi.fn(), attach: vi.fn(), access: vi.fn(), entry: vi.fn(), list: vi.fn(), submission: vi.fn(), replace: vi.fn() }));
+const server = vi.hoisted(() => ({ lookup: vi.fn(), edit: vi.fn(), attach: vi.fn(), access: vi.fn(), entry: vi.fn(), list: vi.fn(), submission: vi.fn(), replace: vi.fn(), language: { locale: 'en', messages: null as unknown } }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: server.replace, refresh: vi.fn() }), usePathname: () => '/payroll/my-transaction-submission', useSearchParams: () => new URLSearchParams(),
   notFound: () => { throw new Error('not found'); }, redirect: () => { throw new Error('redirect'); },
 }));
-vi.mock('next-intl/server', () => ({ getLocale: async () => 'en', getTranslations: async (namespace: string) => createTranslator({ locale: 'en', messages: en, namespace } as never) }));
+vi.mock('next-intl/server', () => ({ getLocale: async () => server.language.locale,
+  getTranslations: async (namespace: string) => createTranslator({ locale: server.language.locale, messages: server.language.messages ?? en, namespace } as never) }));
 vi.mock('../lib/scope', () => ({ scopedSession: async () => ({ s: { tenantId: 'fixture', userId: 'fixture' } }) }));
 vi.mock('../lib/authz', () => ({ requireModule: async () => {}, canManagePayroll: () => false, isAdmin: () => false }));
 vi.mock('../lib/hr-date', async (original) => ({ ...await original<typeof import('../lib/hr-date')>(), todayInKualaLumpur: (at?: Date) => (at ? new Date(at.getTime() + 8 * 3_600_000).toISOString().slice(0, 10) : '2026-11-18') }));
@@ -95,6 +101,7 @@ beforeEach(() => {
   server.entry.mockReset().mockImplementation(async (_s: unknown, p: Parameters<typeof entryOf>[0]) => entryOf(p));
   server.access.mockReset().mockResolvedValue({ submitCompanies: COMPANIES, configs: CONFIGS, reviewCompanyIds: [], myPage: true });
   server.replace.mockReset();
+  server.language = { locale: 'en', messages: null };
 });
 afterEach(async () => {
   cleanup();
@@ -273,6 +280,38 @@ describe('entering transactions', () => {
     }
     expect(at('[data-submission-foot]').top).toBeGreaterThan(at('[data-row-panel]').bottom);
     fits(main);
+  });
+
+  it.each([['ms', ms], ['zh', zh], ['ta', ta], ['th', th], ['vi', vi_]] as const)('in %s the longer words fit: the parts stand where they stand in English', async (locale, messages) => {
+    server.language = { locale, messages };
+    const words = messages.payroll.transactionSubmission;
+    for (const width of ['desktop', 'phone'] as const) {
+      const main = await mount('atelier', width, await resolved(await MyPage({ searchParams: Promise.resolve({ config: 'cfg-sales' }) })), locale, messages);
+      const tops = (selector: string) => new Set([...main.querySelectorAll(selector)].map((x) => Math.round(x.getBoundingClientRect().top))).size;
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(words.myTitle);
+      expect(one('[data-submit-to-hr]').textContent).toBe(words.submit);
+      fits(main);
+      if (width === 'desktop') {
+        expect(tops('[data-entry-header] select, [data-entry-header] input'), 'the four choices in one line').toBe(1);
+        expect(tops('[data-entry-item], [data-entry-date], [data-entry-unit]'), 'three fields in one line').toBe(1);
+        expect(tops('[data-entry-quantity], [data-entry-amount], [data-entry-remarks]'), 'and the other three').toBe(1);
+      }
+      const watch = watching(ENTRY, PARTS);
+      await click(one('[data-employee="e-1"]'));
+      await chosen('e-1');
+      await click(one('[data-add-row]'));
+      await editor('add');
+      await payItem('COMM');
+      await fill('amount', '1500');
+      await click(one('[data-row-save]'));
+      await editor('closed');
+      expect(rows()).toHaveLength(1);
+      await watch.still(`a row saved on a ${width}`);
+      watch.stop();
+      fits(main);
+      cleanup();
+      drafts.clear();
+    }
   });
 
   it.each(['desktop', 'phone'] as const)('on a %s, another choice at the top changes what is below without moving it', async (width) => {
