@@ -57,6 +57,9 @@ const CELL = 'min-w-0 @4xl:table-cell @4xl:px-2 @4xl:pb-1 @4xl:pt-3 @4xl:align-t
 const cardLabelCls = 'mb-1 block text-xs font-medium text-muted-foreground @4xl:hidden';
 /** 44px to touch, the usual height with a mouse. */
 const touchCls = 'h-11 @4xl:h-9 @4xl:pointer-coarse:h-11';
+/** Try again, inside the sentence it belongs to. Not the class `underline`: in a table the theme redraws that as a small row action
+ *  (app/atelier.css), too low for a finger and without its line. */
+const retryCls = 'inline-flex min-h-11 items-center font-medium [text-decoration-line:underline] underline-offset-2 @4xl:min-h-6';
 const captionCls = 'mt-1 block min-h-4 text-[11px] leading-4 text-muted-foreground';
 const warnCls = 'border-l-2 border-amber-500 pl-2 text-xs text-amber-900 dark:text-amber-200';
 const errorCls = 'border-l-2 border-destructive pl-2 text-xs font-medium text-destructive';
@@ -451,7 +454,7 @@ function DayType({ row, onRetry, retryName }: { row: GrantRowView; onRetry: () =
   return (
     <span className="block min-h-14 text-xs text-destructive">
       {tr('table.dayTypeLookupFailed')}{' '}
-      <button type="button" onClick={onRetry} aria-label={retryName} className="inline-flex min-h-11 items-center font-medium underline underline-offset-2 @4xl:min-h-6" data-testid="leave-credit-day-type-retry">
+      <button type="button" onClick={onRetry} aria-label={retryName} className={retryCls} data-testid="leave-credit-day-type-retry">
         {tr('table.dayTypeRetry')}
       </button>
     </span>
@@ -490,7 +493,7 @@ function AttendanceLine({
             onClick={onRetry}
             aria-disabled={row.asking || undefined}
             aria-label={named(tr('table.dayTypeRetry'))}
-            className="inline-flex min-h-11 items-center font-medium underline underline-offset-2 @4xl:min-h-6"
+            className={retryCls}
             data-testid="leave-credit-attendance-retry"
           >
             {tr('table.dayTypeRetry')}

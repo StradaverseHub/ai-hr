@@ -297,12 +297,13 @@ describe('in the longest language', () => {
 });
 
 describe('with the keyboard alone', () => {
-  /** Presses Tab until something else has the focus: a date field is several stops of its own. */
+  /** Presses Tab until another control has the focus: a date field is several stops of its own, and Firefox stops at the scrolling
+   *  page itself, so that arrow keys can scroll it. */
   async function next(): Promise<HTMLElement> {
     const from = document.activeElement;
     for (let presses = 0; presses < 8; presses++) {
       await userEvent.tab();
-      if (document.activeElement !== from) break;
+      if (document.activeElement !== from && document.activeElement !== screen.getByTestId('main')) break;
     }
     const reached = document.activeElement as HTMLElement;
     expect(reached, 'Tab reaches another control').not.toBe(from);
@@ -320,7 +321,7 @@ describe('with the keyboard alone', () => {
     const trigger = at('leave-credit-employee-picker').querySelector('button')!;
     expect(await next(), 'the employee is the first stop').toBe(trigger);
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole('option', { name: /Fictional Worker/ })).toHaveLength(2));
     await userEvent.keyboard('0001');
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
     await userEvent.keyboard('{Enter}');
