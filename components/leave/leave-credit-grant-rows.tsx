@@ -440,10 +440,16 @@ function DayType({ row, onRetry, retryName }: { row: GrantRowView; onRetry: () =
       </>
     );
   }
-  if (!row.workedDate) return <span className="flex min-h-9 items-center text-muted-foreground">{DAY_DASH}</span>;
-  if (!row.dayFailed) return <span className="flex min-h-9 items-center text-xs text-muted-foreground">{t('page.readingDay')}</span>;
+  if (!row.dayFailed)
+    return (
+      <>
+        <span className="flex min-h-9 items-center text-muted-foreground">{row.workedDate ? t('page.readingDay') : DAY_DASH}</span>
+        {/* The source's line has its place from the start, so the fields below stay put when the day type arrives. */}
+        <span className={captionCls} />
+      </>
+    );
   return (
-    <span className="block text-xs text-destructive">
+    <span className="block min-h-14 text-xs text-destructive">
       {tr('table.dayTypeLookupFailed')}{' '}
       <button type="button" onClick={onRetry} aria-label={retryName} className="inline-flex min-h-11 items-center font-medium underline underline-offset-2 @4xl:min-h-6" data-testid="leave-credit-day-type-retry">
         {tr('table.dayTypeRetry')}
@@ -506,7 +512,7 @@ function AttendanceText({ row }: { row: GrantRowView }) {
   if (row.attendance === 'unavailable') return t.rich('page.unavailable', { b: strong });
   if (row.attendance === 'refused')
     return <span role="alert" data-testid="leave-credit-attendance-refused">{tr(`formulaReview.errors.${row.review?.basis === 'unavailable' ? row.review.reason : 'unavailable'}`)}</span>;
-  return <ClockedText concern={row.concern} clocked={row.clocked} end={row.claimEnd} shiftEnd={row.dayType === 'workday' ? row.shiftEnd : null} />;
+  return <ClockedText concern={row.concern} clocked={row.clocked} entered={{ start: row.claimStart, end: row.claimEnd }} shiftEnd={row.dayType === 'workday' ? row.shiftEnd : null} />;
 }
 
 /** Everything else to know about the date: what stops it first, then what only needs a look. */

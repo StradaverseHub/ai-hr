@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { clockTimeText, dayRowTimes } from '@/lib/clock-records';
 import { DAY_DASH } from '@/lib/day-format';
-import type { AttendanceConcern } from '@/lib/leave-credit-grant';
+import { enteredTimes, type AttendanceConcern } from '@/lib/leave-credit-grant';
 
 export const strong = (chunks: ReactNode) => <strong className="font-semibold tabular-nums">{chunks}</strong>;
 
@@ -14,12 +14,12 @@ export const strong = (chunks: ReactNode) => <strong className="font-semibold ta
 export function ClockedText({
   concern,
   clocked,
-  end,
+  entered,
   shiftEnd,
 }: {
   concern: AttendanceConcern | null;
   clocked: { clockIn: string | null; clockOut: string | null } | null;
-  end: string;
+  entered: { start: string; end: string };
   shiftEnd: string | null;
 }) {
   const t = useTranslations('admin.leaveCredit');
@@ -27,6 +27,7 @@ export function ClockedText({
   const nextDay = (time: string) => t('page.nextDay', { time });
   const clockIn = clockTimeText(times.clockIn, nextDay) ?? DAY_DASH;
   const clockOut = clockTimeText(times.clockOut, nextDay) ?? DAY_DASH;
+  const end = clockTimeText(enteredTimes(entered).clockOut, nextDay) ?? DAY_DASH;
   if (concern) return <span data-testid="leave-credit-attendance-alert">{t.rich(`page.${concern}`, { clockIn, clockOut, end, b: strong })}</span>;
   return (
     <span data-testid="leave-credit-recorded-times">

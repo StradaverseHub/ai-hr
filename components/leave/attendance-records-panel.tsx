@@ -6,8 +6,7 @@ import { theadCls } from '@/components/ui';
 import { clockRecordLines, clockTimeMinutes, clockTimeText, dayRowTimes, type ClockTime } from '@/lib/clock-records';
 import { formatDmy } from '@/lib/date-display';
 import { DAY_DASH } from '@/lib/day-format';
-import { claimCrossesMidnight } from '@/lib/extended-hours';
-import { attendanceConcern, type AttendanceRecordsView } from '@/lib/leave-credit-grant';
+import { attendanceConcern, enteredTimes, type AttendanceRecordsView } from '@/lib/leave-credit-grant';
 import type { LeaveCreditDayType } from '@/lib/leave-credit-day-type';
 import { cn } from '@/lib/utils';
 import { ClockedText } from './clocked-text';
@@ -180,7 +179,7 @@ function DayState({ day, row }: { day: AttendanceRecordsView; row: GrantRowView 
     return <p className="rounded-md border border-border bg-muted/40 px-3 py-4 text-foreground" data-testid="attendance-records-none">{t('records.none')}</p>;
   return (
     <p className={cn('rounded-md border px-3 py-4', concern ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100' : 'border-border bg-muted/40 text-foreground')}>
-      <ClockedText concern={concern} clocked={day} end={row.claimEnd} shiftEnd={row.dayType === 'workday' ? day.shiftEnd : null} />
+      <ClockedText concern={concern} clocked={day} entered={{ start: row.claimStart, end: row.claimEnd }} shiftEnd={row.dayType === 'workday' ? day.shiftEnd : null} />
       {concern && row.attendance !== 'refused' && <> {t('records.stillAdd')}</>}
     </p>
   );
@@ -193,10 +192,7 @@ function Day({ day, row }: { day: AttendanceRecordsView; row: GrantRowView }) {
   const text = (time: ClockTime | null) => clockTimeText(time, nextDay) ?? DAY_DASH;
 
   const whole = dayRowTimes(day.clockIn, day.clockOut);
-  const entered = {
-    clockIn: row.claimStart ? { at: row.claimStart, nextDay: false } : null,
-    clockOut: row.claimEnd ? { at: row.claimEnd, nextDay: claimCrossesMidnight(row.claimStart, row.claimEnd) } : null,
-  };
+  const entered = enteredTimes({ start: row.claimStart, end: row.claimEnd });
   const single = clockRecordLines(day.records);
   const hasTimes = day.clockIn !== null || day.clockOut !== null;
   // A day whose times have no single records behind them shows those times, as one line.

@@ -4,8 +4,7 @@
  */
 import type { ActionNavigation } from './action-navigation';
 import type { LeaveCreditDayType } from './leave-credit-day-type';
-import type { ClockRecord } from './clock-records';
-import { assessExtendedClaim } from './extended-hours';
+import { clockTimeMinutes, dayRowTimes, type ClockRecord } from './clock-records';
 
 /** Leave > HR > Replacement Credit, where a successful Add goes back to, and the page itself. */
 export const REPLACEMENT_CREDIT_HREF = '/admin/leave-config/leave-credit';
@@ -70,6 +69,10 @@ export function attendanceConcern(
   if (day.clockIn === null && day.clockOut === null) return 'noRecords';
   if (day.clockOut === null) return 'noClockOut';
   if (day.clockIn === null) return 'noClockIn';
-  const { exceedsClockOut } = assessExtendedClaim({ claimStart: entered.start, claimEnd: entered.end, shiftEnd: null, actualClockOut: day.clockOut });
-  return exceedsClockOut ? 'pastClockOut' : null;
+  const { clockOut } = dayRowTimes(day.clockIn, day.clockOut);
+  const { clockIn: start, clockOut: end } = enteredTimes(entered);
+  return start && end && clockOut && clockTimeMinutes(end) > clockTimeMinutes(clockOut) ? 'pastClockOut' : null;
 }
+
+/** The times HR entered, read as a day's two clock times are: an end earlier than the start is on the next day. */
+export const enteredTimes = ({ start, end }: { start: string; end: string }) => dayRowTimes(start || null, end || null);

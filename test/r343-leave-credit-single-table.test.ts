@@ -719,7 +719,7 @@ describe('r365 · the Attendance column, the shared panel, and what was retired 
    * surfaces, made again at the level of the new control, because "the dot happens to agree with the
    * queue today" is what a second derivation also does.
    */
-  it('the dot is the SAME condition the amber bar was: assessExtendedClaim, plus the day facts hasClockOut', () => {
+  it('the warning is one shared check on the recorded times, plus the day facts hasClockOut', () => {
     const code = stripped(TABLE);
     // 3f49a779 — UPDATED, NOT LOOSENED: the warning is HR's alone since 29246f3d, so it left this file for the pure
     // `attendanceConcern`, which the line under each date and the View Attendance Records panel both read. This pinned
@@ -728,7 +728,9 @@ describe('r365 · the Attendance column, the shared panel, and what was retired 
     expect(code).toContain('attendanceConcern(clocked, { start: r.claimStart, end: r.claimEnd })');
     expect(read('components/leave/attendance-records-panel.tsx')).toContain('attendanceConcern(day, { start: row.claimStart, end: row.claimEnd })');
     const concern = stripped('lib/leave-credit-grant.ts');
-    expect(concern, 'the shared assessment, not a comparison of its own').toContain('assessExtendedClaim({ claimStart: entered.start, claimEnd: entered.end');
+    // HR's page knows the clock-in too, so the clock-out has a day: 17:00 after a clock-in at 08:00 is that same day, and an
+    // entered 18:00 to 22:00 is past it. `assessExtendedClaim` has only the clock-out and keeps its documented blind spot below.
+    expect(concern, 'both times on the axis the panel draws, not as two strings').toContain('clockTimeMinutes(end) > clockTimeMinutes(clockOut)');
     expect(concern).not.toMatch(/clockOut\s*[<>]/);
     // ⚠️ r364's reading, which is what makes the dot truthful on the three non-working day types.
     expect(code, 'hasClockOut comes off the day FACTS, never off the assessment').toContain('hasClockOut: view.actualClockOut != null');
