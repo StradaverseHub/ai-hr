@@ -20,7 +20,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 const LIMITS={executionMs:1000,planningMs:400},CASE_TIMEOUT=600_000,MOST=20;
 const TABLE='app.movement_history_pay_evidence';
 /** The replaced rule, from the migration that made it. */
-const OLD=readFileSync('db/migrations/7000_movement_history_pay.sql','utf8').match(/create policy movement_history_pay_insert on app\.movement_history_pay_evidence for insert to ai_hr_app\s+(with check \([\s\S]*?\n \);)/)![1];
+const OLD=readFileSync('db/migrations/7000_movement_history_pay_evidence.sql','utf8').match(/create policy movement_history_pay_insert on app\.movement_history_pay_evidence for insert to ai_hr_app\s+(with check \([\s\S]*?\n \);)/)![1];
 const EVENTS={
  history:{eventType:'employment.history.recorded',payload:{hasPayEvidence:true}},
  historical:{eventType:'employment.movement.recorded',payload:{type:'promotion',effectiveDate:'2025-01-01',recordOnly:true,historicalImport:{attemptId:randomUUID(),row:2},hasPayEvidence:true}},

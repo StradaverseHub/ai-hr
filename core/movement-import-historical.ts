@@ -86,11 +86,14 @@ export function historicalCheckRefusedEmployee(group:HistoricalGroup,error?:unkn
 const refusalOf=(error:unknown)=>error===undefined?'change_refused':error instanceof WorkforceAccessError?'historical_employee_unknown':movementImportRefusal(error);
 
 /** What a chunk of employees shares while its transaction holds the Access lock and the type catalogue. */
-export type HistoricalChunkReads={types:Map<string,{behaviour:string;label:string|null}>};
+export type HistoricalChunkReads={types:Map<string,{behaviour:string;label:string|null}>;
+ /** The companies this user may import movements for, read once while the Access lock is held, so they stay true. */
+ companyIds:ReadonlySet<string>};
 /** The type's name in the recorded item's label: the one from Movement Settings, otherwise the shipped kind in words. */
 const typeName=(kind:string,label:string|null)=>label??kind.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
 async function chunkReadsTx(tx:Tx,ctx:SessionContext):Promise<HistoricalChunkReads>{
- return{types:new Map((await activeMovementEventTypeChoicesTx(tx,ctx.tenantId)).map(type=>[type.code,{behaviour:type.behaviourKind,label:type.label}]))};
+ return{types:new Map((await activeMovementEventTypeChoicesTx(tx,ctx.tenantId)).map(type=>[type.code,{behaviour:type.behaviourKind,label:type.label}])),
+  companyIds:new Set((await movementImportCompaniesTx(tx,ctx)).map(company=>company.id))};
 }
 /** A check's chunk: the session limits and shared locks. It writes nothing, so it never waits behind or blocks readers. */
 export async function beginHistoricalCheckTx(tx:Tx,ctx:SessionContext){await movementImportLimitsTx(tx);await lockAccessConfigurationReadTx(tx,ctx.tenantId);await lockMovementTypeCatalogueTx(tx,ctx.tenantId);return chunkReadsTx(tx,ctx);}
@@ -98,14 +101,14 @@ export async function beginHistoricalCheckTx(tx:Tx,ctx:SessionContext){await mov
 export async function beginHistoricalCommitTx(tx:Tx,ctx:SessionContext){await movementImportLimitsTx(tx);await lockAccessConfigurationTx(tx,ctx.tenantId);await lockMovementTypeCatalogueTx(tx,ctx.tenantId);return chunkReadsTx(tx,ctx);}
 
 type SubjectFacts={name:string;companyId:string;hiredOn:string;ended:string|null};
-/** One statement: who the employee is and whether this user may import for them now (the same administrator and Workforce
- * predicates as every Movement import). No row, or not allowed: the employee is not found. */
-async function subjectFactsTx(tx:Tx,ctx:SessionContext,subject:HistoricalSubject):Promise<SubjectFacts>{
+/** One statement: who the employee is and whether this user may import for them now (in a company they may import for, and
+ * the same Workforce questions as every Movement import). No row, or not allowed: the employee is not found. */
+async function subjectFactsTx(tx:Tx,ctx:SessionContext,subject:HistoricalSubject,reads:HistoricalChunkReads):Promise<SubjectFacts>{
  const [row]=await tx.execute<{name:string;company_id:string;hired_on:string;ended:string|null;allowed:boolean}>(sql`select p.full_name as name,e.company_id::text as company_id,e.hired_on::text as hired_on,
    least(e.resignation_date,e.last_working_date,e.terminated_on)::text as ended,
-   app.is_admin_for(e.company_id) and app.access_workforce_employment(e.id,'workforce.view') and app.access_workforce_employment(e.id,'workforce.maintain') as allowed
+   app.access_workforce_employment(e.id,'workforce.view') and app.access_workforce_employment(e.id,'workforce.maintain') as allowed
   from employment e join person p on p.id=e.person_id and p.tenant_id=e.tenant_id where e.id=${subject.employmentId}::uuid and e.tenant_id=${ctx.tenantId}::uuid`);
- if(!row||row.allowed!==true)throw new WorkforceAccessError();
+ if(!row||row.allowed!==true||!reads.companyIds.has(row.company_id))throw new WorkforceAccessError();
  return{name:row.name,companyId:row.company_id,hiredOn:row.hired_on,ended:row.ended};
 }
 type Decision={record:MovementImportRecord;row:MovementImportRow;write?:{type:string;label:string;effectiveDate:string;given:HistoricalGiven;pay:HistoricalPay}};
@@ -154,7 +157,7 @@ export async function checkHistoricalEmployeeTx(tx:Tx,ctx:SessionContext,group:H
  const unchecked=historicalUncheckedEmployee(group);if(unchecked)return unchecked;
  try{
   return await tx.transaction(async read=>{
-   const facts=await subjectFactsTx(read,ctx,group.subject!),payAccess=await payAccessTx(read,group,facts,reads.types);
+   const facts=await subjectFactsTx(read,ctx,group.subject!,reads),payAccess=await payAccessTx(read,group,facts,reads.types);
    const decisions=decideRows(group.records,facts,await movementEventKeysTx(read,ctx,group.subject!.employmentId),reads.types,payAccess===true,todayInKualaLumpur());
    return employeeOf(group,decisions.map(decision=>decision.row),facts.name,decisions.some(decision=>decision.write)?fingerprintOf(ctx,inputHash,group,facts,reads.types,payAccess):null);
   });
@@ -221,7 +224,7 @@ export async function commitHistoricalEmployee(ctx:SessionContext,c:HistoricalCo
    const employmentId=group.subject.employmentId;
    await assertWorkforceEmploymentTx(tx,ctx,employmentId,'maintain');
    await lockEmploymentStatutoryOwnerTx(tx,employmentId);await tx.select({id:employment.id}).from(employment).where(eq(employment.id,employmentId)).for('update');
-   const facts=await subjectFactsTx(tx,ctx,group.subject);held.name=facts.name;
+   const facts=await subjectFactsTx(tx,ctx,group.subject,reads);held.name=facts.name;
    const payAccess=await payAccessTx(tx,group,facts,reads.types);
    if(!c.fingerprint||fingerprintOf(ctx,c.inputHash,group,facts,reads.types,payAccess)!==c.fingerprint)throw new Error('historical_check_again');
    const decisions=decideRows(group.records,facts,await movementEventKeysTx(tx,ctx,employmentId),reads.types,payAccess===true,todayInKualaLumpur(),selection);
