@@ -166,6 +166,7 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   expect(await row(w.companies.quiet).innerText()).toContain(words.assignment.requestsOff);
   expect(await row(w.companies.none).innerText()).toContain(words.assignment.nothing);
   expect(await assignment.locator('input, select, textarea').count()).toBe(0);
+  expect(await page.locator('#eligibility-explain').count(), 'no question about tables on this tab').toBe(0);
   await shot('06-employee-assignment');
   await row(w.companies.asks).getByRole('button').click();
   await page.getByRole('dialog').getByText('Ada Fictional').waitFor();

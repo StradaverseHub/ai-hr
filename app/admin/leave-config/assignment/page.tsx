@@ -208,11 +208,17 @@ export default async function LeaveConfigAssignmentPage({
         </Card>
       ) : null}
 
+      {/* b3a88b4c — both ask which table reaches an employee. On the own tab of a type that follows Replacement Credit no
+          table does, by choice, so neither question is asked there. */}
+      {screenType && creditAssignment ? null : (
+        <>
       <div id="eligibility-explain">
         <EligibilityExplainPanel s={s} data={data} params={explainParams} />
       </div>
 
       <UncoveredEmployeesCard s={s} asOf={data.today} />
+        </>
+      )}
     </div>
   );
 }

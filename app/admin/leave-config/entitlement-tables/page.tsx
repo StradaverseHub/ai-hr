@@ -162,7 +162,7 @@ export default async function LeaveConfigEntitlementTablesPage({
       <ErrorBanner message={sp.error} />
       <LeaveFollowUpJobs session={s} />
 
-      <Card>
+      {following ? null : <Card>
         <div className="space-y-2 p-4 text-sm">
           {/* The tab's own one-liner leads its content, now that the header carries the row's. */}
           <p className="font-medium text-foreground">{t('pageDescription')}</p>
@@ -170,7 +170,7 @@ export default async function LeaveConfigEntitlementTablesPage({
           <p className="text-muted-foreground">{t('coexistNote')}</p>
           <p className="text-muted-foreground">{t('datedNote')}</p>
         </div>
-      </Card>
+      </Card>}
 
       {/* ── 3a4efe9f (r369) · THE LEAVE TYPE FILTER ───────────────────────────────────────────────────
           A plain GET form, so this stays a server component and the filter is a URL the operator can send.
@@ -278,11 +278,11 @@ export default async function LeaveConfigEntitlementTablesPage({
 
       {/* 9fc1a7ab — F49 (the named-employee explain panel) and 9e2a89e9 (employees no table reaches) are on the
           Employee Assignment tab now: who gets which table is that tab's question. */}
-      <p className="text-xs text-muted-foreground">
+      {following ? null : <p className="text-xs text-muted-foreground">
         <Link href={leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, screenType?.id)} className="font-medium text-primary hover:underline">
           {t('assignmentMovedPointer')} →
         </Link>
-      </p>
+      </p>}
     </div>
   );
 }
