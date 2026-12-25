@@ -314,7 +314,8 @@ function BulkActionBar() {
   return (
     <>
       <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-4">
-        <div className="flex w-full max-w-3xl items-center justify-between gap-3 rounded-xl border border-border bg-popover/95 px-4 py-3 shadow-lg backdrop-blur">
+        {/* On a phone the two buttons go under the count: beside it, the last one ran off the screen. */}
+        <div data-bulk-bar="" className="flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-border bg-popover/95 px-4 py-3 shadow-lg backdrop-blur">
           <div className="flex items-center gap-3 text-sm">
             <span className="font-medium">{t('bulkSelected', { count })}</span>
             <button
@@ -326,7 +327,7 @@ function BulkActionBar() {
               {t('bulkClear')}
             </button>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" disabled={selecting} onClick={() => setDecision('approved')}>
               {t('bulkApproveSelected')}
             </Button>
