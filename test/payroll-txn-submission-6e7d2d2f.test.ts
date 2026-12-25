@@ -142,26 +142,28 @@ describe('6e7d2d2f: who may submit and review', () => {
   });
 
   it('shows a submitter only their granted company and Pay Items, and an outsider nothing', async () => {
-    expect(await submissionAccess(submitter)).toEqual({ submitCompanies: [{ id: base.companyId, name: expect.any(String) }], reviewCompanyIds: [], coordinates: false, myPage: true });
-    expect((await submitterPayItems(submitter, base.companyId)).map((i) => i.id).sort()).toEqual([allowanceId, deductionId].sort());
-    expect(await submissionAccess(reviewer)).toEqual({ submitCompanies: [], reviewCompanyIds: [base.companyId], coordinates: false, myPage: false });
-    const nothing = { submitCompanies: [], reviewCompanyIds: [], coordinates: false, myPage: false };
+    const pair = { configId: access.id, companyId: base.companyId };
+    expect(await submissionAccess(submitter)).toEqual({ submitCompanies: [{ id: base.companyId, name: expect.any(String), currency: 'MYR' }], reviewCompanyIds: [], myPage: true,
+      configs: [{ id: access.id, name: expect.any(String), cutoffDay: null, afterCutoff: 'late', limited: false, companyIds: [base.companyId] }] });
+    expect((await submitterPayItems(submitter, pair)).map((i) => i.id).sort()).toEqual([allowanceId, deductionId].sort());
+    expect(await submissionAccess(reviewer)).toEqual({ submitCompanies: [], configs: [], reviewCompanyIds: [base.companyId], myPage: false });
+    const nothing = { submitCompanies: [], configs: [], reviewCompanyIds: [], myPage: false };
     expect(await submissionAccess(outsider)).toEqual(nothing);
     expect(await submissionAccess(plainReviewer)).toEqual(nothing);
-    expect(await submitterPayItems(outsider, base.companyId)).toEqual([]);
+    expect(await submitterPayItems(outsider, pair)).toEqual([]);
     expect(await codeOf(createSubmission(outsider, { companyId: base.companyId, payPeriod: PERIOD, today: TODAY }))).toBe('forbidden');
     // A configuration switched off removes the access at once.
     await setSubmissionConfigActive(admin, { id: access.id, expectedVersion: access.version, active: false });
     expect(await submissionAccess(submitter)).toEqual(nothing);
-    expect(await submitterPayItems(submitter, base.companyId)).toEqual([]);
+    expect(await submitterPayItems(submitter, pair)).toEqual([]);
   });
 
   it('looks up employees with identification only, and only for a granted company', async () => {
     const worker = await employee('Fictional Worker Aminah');
-    const found = await searchSubmitterEmployees(submitter, { companyId: base.companyId, payPeriod: PERIOD, term: 'Aminah' });
-    expect(found).toEqual([{ employmentId: worker.id, employeeCode: worker.code, name: worker.name, employedInPeriod: true }]);
-    expect(Object.keys(found[0]).sort()).toEqual(['employedInPeriod', 'employeeCode', 'employmentId', 'name']);
-    expect(await searchSubmitterEmployees(outsider, { companyId: base.companyId, payPeriod: PERIOD, term: 'Aminah' })).toEqual([]);
+    const found = await searchSubmitterEmployees(submitter, { configId: access.id, companyId: base.companyId, payPeriod: PERIOD, term: 'Aminah' });
+    expect(found).toEqual([{ employmentId: worker.id, employeeCode: worker.code, name: worker.name, employedInPeriod: true, self: false, rows: 0 }]);
+    expect(Object.keys(found[0]).sort()).toEqual(['employedInPeriod', 'employeeCode', 'employmentId', 'name', 'rows', 'self']);
+    expect(await searchSubmitterEmployees(outsider, { configId: access.id, companyId: base.companyId, payPeriod: PERIOD, term: 'Aminah' })).toEqual([]);
   });
 });
 

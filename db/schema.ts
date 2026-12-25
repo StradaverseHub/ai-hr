@@ -8395,8 +8395,9 @@ export const payrollIndividualTxn = pgTable(
 // company's reviewers return, reject or confirm them, and a confirmed submission is transferred into
 // payroll_individual_txn (source 'submission', source_ref = line id) by core/payroll-txn-submission-transfer.ts. The one
 // owner of every write is core/payroll-txn-submission.ts. Row security and the status guard are in the migration.
-// 10480 (plan revision 2): a grant belongs to a named configuration, which holds the permitted Pay Items and the Master
-// Persons (core/payroll-txn-submission-config.ts).
+// 10480 (plan revision 2): a grant belongs to a named configuration, which holds the permitted Pay Items
+// (core/payroll-txn-submission-config.ts). 10690 (board aa66fa72): the configuration also holds which employees and until
+// when, every person in it has every company of it, and a submission belongs to one configuration.
 export const payrollTxnSubmissionConfig = pgTable(
   'payroll_txn_submission_config',
   {
@@ -8410,6 +8411,13 @@ export const payrollTxnSubmissionConfig = pgTable(
     createdAt: createdAt(),
     updatedBy: uuid('updated_by').references(() => appUser.id),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    // 10690: employee eligibility (OrgCriteria without the company and the personal fields; {} = every employee of its
+    // companies), its cut-off day of the payroll month and what happens to a new submission after it. The database rule
+    // app.payroll_txn_criteria_employments reads the criteria. What the conversion left for HR to look at, until it is saved.
+    criteria: jsonb('criteria').notNull().default({}).$type<import('../core/org-criteria').OrgCriteria>(),
+    cutoffDay: smallint('cutoff_day'),
+    afterCutoff: text('after_cutoff').notNull().default('late').$type<import('../lib/payroll-txn-submission-model').AfterCutoff>(),
+    reviewNotes: jsonb('review_notes').$type<{ splitFrom?: string; formerMasters?: boolean; cutoffDays?: { companyId: string; day: number | null }[] }>(),
   },
   (t) => [
     unique('payroll_txn_submission_config_identity_uq').on(t.id, t.tenantId),
@@ -8552,8 +8560,12 @@ export const payrollTxnSubmission = pgTable(
     payrollCycleId: uuid('payroll_cycle_id').references(() => payrollCycle.id),
     // 10490: the rows left over after a partial transfer were closed (each line says why); nothing changes after it.
     restClosedAt: timestamp('rest_closed_at', { withTimezone: true }),
+    // 10690: the one configuration it is entered and sent under. Null while an older one still has to choose.
+    configId: uuid('config_id'),
   },
   (t) => [
+    foreignKey({ name: 'payroll_txn_submission_config_fk', columns: [t.configId, t.tenantId], foreignColumns: [payrollTxnSubmissionConfig.id, payrollTxnSubmissionConfig.tenantId] }),
+    index('payroll_txn_submission_config_idx').on(t.configId, t.tenantId).where(sql`config_id is not null`),
     foreignKey({ name: 'payroll_txn_submission_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
     unique('payroll_txn_submission_reference_uq').on(t.tenantId, t.refYear, t.refSeq),
     unique('payroll_txn_submission_identity_uq').on(t.id, t.tenantId, t.companyId, t.submittedBy),
@@ -8564,7 +8576,8 @@ export const payrollTxnSubmission = pgTable(
   ],
 );
 
-/** 10210 (owner, 19 Dec 2026, Q3): a company's optional monthly cut-off day, kept by its payroll administrators. */
+/** 10210 (owner, 19 Dec 2026, Q3): a company's optional monthly cut-off day. History since 10690: each configuration holds its
+ *  own (cutoff_day), and nothing reads or writes this any more. */
 export const payrollTxnSubmissionSetting = pgTable(
   'payroll_txn_submission_setting',
   {
@@ -8587,8 +8600,8 @@ const submissionChild = (t: { submissionId: AnyPgColumn; tenantId: AnyPgColumn; 
   foreignKey({ name, columns: [t.submissionId, t.tenantId, t.companyId, t.submitterUserId],
     foreignColumns: [payrollTxnSubmission.id, payrollTxnSubmission.tenantId, payrollTxnSubmission.companyId, payrollTxnSubmission.submittedBy] });
 
-/** 10480: the configurations a submission was sent under, once per round, with their name, Master Persons and permitted Pay
- *  Items at that moment. Written only by the status guard while sending (app.payroll_txn_submission_record_use). */
+/** 10480: the configuration a submission was sent under, once per round, with its name and permitted Pay Items at that moment
+ *  (before 10690 there could be several, each with its Master Persons). Written only by the status guard while sending (app.payroll_txn_submission_record_use). */
 export const payrollTxnSubmissionConfigUse = pgTable(
   'payroll_txn_submission_config_use',
   {

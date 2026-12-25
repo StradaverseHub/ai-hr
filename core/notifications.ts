@@ -537,8 +537,8 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
       const rows=await tx.execute<{id:string}>(sql`select r as id from app.bulk_job_notice_recipients(${ev.id}::uuid) r`);
       return [...new Set(rows.map(row=>row.id))];
     },
-  // 6e7d2d2f: one statement per event through the 10480 definer (the company's chosen recipients or, with none, its payroll
-  // administrators; or the submitter and the Master Persons).
+  // 6e7d2d2f: one statement per event through the 10690 definer (the company's chosen recipients or, with none, its payroll
+  // administrators; or the submitter).
   payrollSubmissionNotice:async(tx,ev)=>{
       if(!ev.id)return [];
       const rows=await tx.execute<{id:string}>(sql`select r as id from app.payroll_txn_submission_notice_recipients(${ev.id}::uuid) r`);

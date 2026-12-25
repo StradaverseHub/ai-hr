@@ -586,6 +586,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14070,version:'7',when:1795495010670,tag:'10670_leave_type_follow_replacement_credit',breakpoints:true},
  // 24 Dec 2026 (board 8753bcbc, 10680, PROVISIONAL) — the movement_check job may carry historicalRecords (one bulk_job_kind input_shape key, a one-row UPDATE), and app.movement_history_pay_evidence also accepts the pay of a historical record (an ALTER POLICY of its insert rule). No table, column or grant.
  {idx:14080,version:'7',when:1795495010680,tag:'10680_movement_historical_records',breakpoints:true},
+ // 24 Dec 2026 (board aa66fa72 stage 1, 10690, PROVISIONAL) — Transaction Submission, one configuration: its employees, cut-off day and what happens after it (payroll_txn_submission_config), the configuration of a submission (payroll_txn_submission.config_id, NULL where an older one must choose), one database rule for who may be entered, restated guards; configurations split by their companies so that every login keeps exactly its company and Pay Item pairs.
+ {idx:14090,version:'7',when:1795495010690,tag:'10690_payroll_txn_submission_one_config',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2406,7 +2408,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_txn_submission_cycle_names(uuid[])',app:true},
    {fn:'app.payroll_txn_config_facts()',app:true},
    {fn:'app.payroll_txn_config_ids(boolean)',app:true},
-   {fn:'app.payroll_txn_submission_record_use(uuid)',app:true},
+   {fn:'app.payroll_txn_submission_record_use(uuid,uuid)',app:true},
    {fn:'app.payroll_txn_coordinates()',app:true},
    {fn:'app.payroll_txn_my_page_available()',app:true},
    {fn:'app.payroll_txn_master_submissions(uuid,uuid,text,text,text[],uuid,boolean,integer)',app:true},
@@ -2420,6 +2422,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_txn_submission_jobs(uuid)',app:true},
    // …and the transferred rows whose payroll transaction was deleted since, for its submitter and those administrators.
    {fn:'app.payroll_txn_submission_removed(uuid,uuid[])',app:true},
+   // 10690 (board aa66fa72): the caller's own configurations, the Pay Items and employees one of them gives for a company and
+   // month, the one rule for eligibility by employment details (caller's own rights), and record_use above with the
+   // configuration it records; the guard that gives a new submission its configuration is the owner's.
+   {fn:'app.payroll_txn_submit_configs()',app:true},
+   {fn:'app.payroll_txn_config_items(uuid,uuid)',app:true},
+   {fn:'app.payroll_txn_criteria_employments(jsonb,date,date,uuid[])',app:true},
+   {fn:'app.payroll_txn_config_employees(uuid,uuid,text,text,text[],uuid[],uuid,integer)',app:true},
+   {fn:'app.payroll_txn_submission_new_guard()',app:false},
    // 10520 (P3-5 follow-up): the companies whose joiner cases the caller's access covers, and whether a settings change
    // reaches open joiner work outside them.
    {fn:'app.onboarding_company_ids()',app:true},
@@ -2574,7 +2584,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_txn_submission_cycle_names(uuid[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_config_facts()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_config_ids(boolean)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
-   {"fn":"app.payroll_txn_submission_record_use(uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submission_record_use(uuid,uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_coordinates()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_my_page_available()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_master_submissions(uuid,uuid,text,text,text[],uuid,boolean,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
@@ -2585,6 +2595,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_txn_own_logins()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_submission_jobs(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_submission_removed(uuid,uuid[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submit_configs()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_config_items(uuid,uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_criteria_employments(jsonb,date,date,uuid[])","owner":"OWNER","definer":false,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_config_employees(uuid,uuid,text,text,text[],uuid[],uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submission_new_guard()","owner":"OWNER","definer":false,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_tax_basis_source_digest(uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.v9_document_shared_routing_row(jsonb,jsonb)","owner":"OWNER","definer":false,"volatility":"i","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.v9_offboarding_document_routings(uuid,integer,text[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},

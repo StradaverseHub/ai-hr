@@ -128,6 +128,7 @@ _Avoid_: Delete attendance, cancel approved leave, erase history
 **Transaction Submission**:
 A set of payroll transactions that a person outside HR sends for one company, one payroll month and one payroll cycle.
 It is not payroll: its rows reach Individual Transaction only when a payroll administrator confirms and transfers it.
+Its Master Employee enters it on the page Management Transaction Submission.
 _Avoid_: Payroll batch, import, claim, payment submission (the bank and statutory files)
 
 **Check before transfer**:
@@ -136,20 +137,25 @@ would be refused. It writes nothing; a payroll administrator then transfers all 
 _Avoid_: Validation import, payroll processing, dry run
 
 **Submission configuration**:
-A named rule of who may submit payroll transactions, for which companies and with which Pay Items, and who coordinates
-them. Its permission is the pairs of its own ticked companies and its own Pay Items; pairs are never mixed between two
-configurations.
+A named rule of who may submit payroll transactions (its Master Employees), for which employees (its companies and
+eligibility fields), with which Pay Items and until which day of the payroll month. Each submission belongs to one
+configuration; two configurations are never combined.
 _Avoid_: Submission role, access group, permission template
 
-**Authorised Submitter**:
-A person named in a submission configuration with the companies they may submit for. Being employed by a company gives
-no access to submit for it.
-_Avoid_: Payroll user, delegate, requester
+**Master Employee**:
+A person named in a submission configuration, who enters and submits transactions for its employees. They see only what
+they entered. Being employed by a company, or having been a Master Person, gives no access to submit for it.
+_Avoid_: Payroll user, delegate, requester, Authorised Submitter, Master Login Account (a merged login)
+
+**Employee eligibility**:
+The employment information that limits which employees of its companies a submission configuration covers, judged by the
+employee's details in the payroll month. An empty field is no limit; several values in one field mean any of them.
+_Avoid_: Employee group, employee list
 
 **Master Person**:
-A person who follows the submissions sent under a configuration by reference, submitter, company, month, status and
-number of rows. They do not see employees, amounts or files, and do not submit, review or transfer by that role.
-_Avoid_: Master Login Account (a merged login), approver, reviewer, payroll administrator
+Until December 2026, a person who only followed the submissions sent under a configuration. The role gives nothing any
+more; the names stay in the record of earlier submissions.
+_Avoid_: Using it for a Master Employee
 
 ## AI Centre operations
 

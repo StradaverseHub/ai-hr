@@ -210,10 +210,10 @@ export const SCREENS: readonly ScreenEntry[] = [
   {screenKey:'myReferrals',href:'/me/referrals',labelKey:'nav.myReferrals',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
     routes:['/me/referrals','/me/referrals/jobs/[jobId]','/me/referrals/mine']},
   // 6e7d2d2f — Payroll › Transaction Submission. Every signed-in person with the Payroll module reaches the addresses; the
-  // pages show their content only to a login a payroll administrator named in a configuration (a submitter: own submissions,
-  // for the companies ticked and the Pay Items permitted there; a Master Person: header columns of submissions sent under
-  // it) and to the company's payroll administrators (settings, review, transfer to Individual Transaction). Row security
-  // (10180, 10480) and the service refuse independently.
+  // pages show their content only to a login a payroll administrator named in a configuration (a Master Employee: own
+  // submissions, each for the companies, employees and Pay Items of one configuration) and to the company's payroll
+  // administrators (settings, review, transfer to Individual Transaction). Row security (10180, 10480), the status guard
+  // (10690) and the service refuse independently.
   {screenKey:'payrollTransactionSubmission',href:'/payroll/transaction-submission',labelKey:'nav.payrollTransactionSubmission',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
     routes:['/payroll/my-transaction-submission','/payroll/my-transaction-submission/[submissionId]','/payroll/transaction-submission','/payroll/transaction-submission/[submissionId]','/payroll/transaction-submission/review','/payroll/transaction-submission/settings','/payroll/setup/transaction-submission']},
   {screenKey:'recruitment',href:'/recruitment',labelKey:'nav.recruitment',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:[

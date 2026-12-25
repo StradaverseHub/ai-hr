@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { scopedSession } from '@/lib/scope';
 import { requireModule } from '@/lib/authz';
-import { getSubmission, masterSubmission } from '@/packs/payroll/service';
+import { getSubmission } from '@/packs/payroll/service';
 import { isTransferable } from '@/lib/payroll-txn-submission-model';
 import { BulkJobWatch } from '@/components/bulk-job-watch';
 import { Card, PageHeader, pageWideCls } from '@/components/ui';
@@ -15,11 +15,9 @@ import { SubmissionBadges, SubmissionNotices, SubmissionRecord, SubmissionRows, 
  * itself. The buttons are not there on a submission the reader sent or that
  * holds their own pay; the page says another payroll administrator must review it.
  *
- * Its submitter, and a Master Person of the configuration it was sent under, are taken to their own page: links and
- * notices from before revision 2 all point here. Anyone else gets a 404.
+ * Its submitter is taken to their own page: links and notices from before revision 2 all point here. Anyone else gets a 404.
  *
- * READS: the submission with one page of its rows (getSubmission, bounded statements in one read-only transaction); for
- * someone who does not administer its payroll, the header read of a Master Person (one statement).
+ * READS: the submission with one page of its rows (getSubmission, bounded statements in one read-only transaction).
  */
 const BASE = '/payroll/transaction-submission';
 
@@ -32,8 +30,8 @@ export default async function TransactionSubmissionDetailPage({ params, searchPa
   const { submissionId } = await params;
   const from = Number((await searchParams).from);
   const x = await getSubmission(s, submissionId, { lineFrom: Number.isInteger(from) && from > 0 ? from : 1 });
-  if (!x && !(await masterSubmission(s, submissionId))) notFound();
-  if (!x || x.mine) redirect(`/payroll/my-transaction-submission/${submissionId}`);
+  if (!x) notFound();
+  if (x.mine) redirect(`/payroll/my-transaction-submission/${submissionId}`);
   // With HR; one returned for correction is with its submitter, and can only be rejected here.
   const open = stillOpen(x) && x.status !== 'returned', returned = stillOpen(x) && x.status === 'returned';
   const accepts = x.periodState === 'open' || x.periodState === 'processed';

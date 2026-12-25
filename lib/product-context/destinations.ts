@@ -253,7 +253,7 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // (app.recruitment_referral_eligible); no role or tenant-wide module says who that is.
  '/me/referrals',
  '/me/referrals/mine',
- // 6e7d2d2f — Payroll › My Payroll Transaction Submission admits a login by the configurations it is named in
+ // 6e7d2d2f — Payroll › Management Transaction Submission admits a login by the configurations it is named in
  // (app.payroll_txn_my_page_available, 10480); no role or tenant-wide module says who. HR's review list and the settings
  // are ordinary payroll administration since revision 2, so they are linkable below.
  '/payroll/my-transaction-submission',

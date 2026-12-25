@@ -206,6 +206,7 @@ Read only records relevant to the task. A newer decision supersedes an older one
 - [Proposal — Entra sign-in and cloud/hybrid workforce provisioning](entra-workforce-integration-proposal.md) (design only; unnumbered pending integration)
 
 - [ADR-0172: Subject-owned, content-bound document signing](0172-subject-owned-content-bound-signing.md)
+- [Payroll Transaction Submission: one configuration says who submits, for whom, which Pay Items and until when (board aa66fa72 stage 1, 24 Dec 2026)](2026-12-24-transaction-submission-one-configuration.md) — Master Employees × Companies, eligibility by employment details with one database rule held equal to the shared criteria by a test, the cut-off day and what happens after it inside the configuration, one configuration per submission; the watch-only Master Person ends (migration 10690)
 - [Old movement records are imported as records only (built for review 24 Dec 2026)](2026-12-24-movement-historical-records.md) —
   the Movement import's "Historical records only" keeps each row as an Employment History line that changes nothing; every
   reader of history lines leaves it out as evidence, and its pay figures stay in the protected pay store; migration 10680
