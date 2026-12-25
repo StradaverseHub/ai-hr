@@ -77,6 +77,8 @@ const SYSTEM_SETTINGS_CHILD_HREFS = [
   '/admin/settings/login',
   '/admin/settings/email',
   '/admin/settings/email-templates',
+  // Board 4972accf — API Builder, offered by its own permission.
+  '/admin/settings/api-builder',
   // 3f44a539 / 4a8a4fff — relocated existing rows; AI remains a flat Administration destination.
   '/admin/settings/notifications',
   '/admin/scheduled-actions',

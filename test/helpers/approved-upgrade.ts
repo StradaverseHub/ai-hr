@@ -863,6 +863,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14040,when:1795495010640,tag:'10640_overtime_application'},
  // 24 Dec 2026 (who may delete a row, 10650) — one restrictive DELETE rule for the application role on each of 65 set-up, employee and payroll tables. No table, column, index, grant, function or data.
  {idx:14050,when:1795495010650,tag:'10650_delete_admin_rules'},
+ // 23 Dec 2026 (board 4972accf, 10660) — API Builder stage 1: three permissions held by nobody, eight tables, the secret definers and a job kind. Additive.
+ {idx:14060,when:1795495010660,tag:'10660_api_builder'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1025,6 +1027,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10630_hiring_default_template':'d6481323d4b36f066a70960c27989eed2efe1e08f17f0700a47a31cb6dc84475',
  '10640_overtime_application':'35f57cd751b6b5bd5e20c4b35d6230d00a07bfe3ef60c8a8c003924d94820f78',
  '10650_delete_admin_rules':'5637f324ac3bba35bb7edb1d4433f76cad0809d76c3b694c444b3ef560456759',
+ '10660_api_builder':'822b9a80bed33f3311073a55859837add5d6e0e76a792e0c9920aa7d069313d8',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1753,6 +1756,8 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   const supportHolders=includesSupportAnswer?groups.filter(row=>(row.legacy_key==='system_administrator'||row.legacy_key==='hr_admin')&&row.retired_at===null):[];
   // AI-native P1-7 (10280): "Workforce insights" is added with no holders; no group grant appears.
   const includesInsights=requestedJournal.entries.some(row=>row.tag==='10280_ai_team_efficiency');
+  // Board 4972accf (10660): the three API Builder permissions are added with no holders; no group grant appears.
+  const includesApiBuilder=requestedJournal.entries.some(row=>row.tag==='10660_api_builder');
   expect(ordered(movementGrants.map(({tenant_id,group_id,capability_id,company_id,retired_at})=>({tenant_id,group_id,capability_id,company_id,retired_at})))).toEqual(ordered([
    ...movementHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'workforce.movement.delete',company_id:null,retired_at:null})),
    ...supportHolders.map(group=>({tenant_id:group.tenant_id,group_id:group.id,capability_id:'support.ticket.answer',company_id:null,retired_at:null}))]));
@@ -1760,6 +1765,10 @@ export async function migrateApprovedUpgrade(db:Database, migrationsFolder = 'db
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='workforce.movement.delete')).toEqual(includesMovement?[{id:'workforce.movement.delete',scope:'company',supported:true,bindings:[{owner:'core/movement.ts:reverseMovementEvent',operation:'delete'},{owner:'core/movement.ts:reverseMovementForImportTx',operation:'import-delete-revert'},{owner:'app/admin/personnel/[employmentId]/movement-history-actions.tsx',operation:'delete-affordance'}]}]:[]);
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='support.ticket.answer')).toEqual(includesSupportAnswer?[{id:'support.ticket.answer',scope:'company',supported:true,bindings:[{owner:'app.support_desk_company_ids',operation:'read-answer'},{owner:'app.support_ticket_answerers',operation:'assign-notify'},{owner:'app/support/desk/page.tsx',operation:'page'}]}]:[]);
   expect((await table(db,'public.access_capability')).filter(row=>row.id==='ai.workforce_insights')).toEqual(includesInsights?[{id:'ai.workforce_insights',scope:'tenant',supported:true,bindings:[{owner:'app.ai_team_efficiency',operation:'read'},{owner:'public.ai_team_standard_time',operation:'configure'},{owner:'app/control-tower/teams/efficiency/page.tsx',operation:'page'}]}]:[]);
+  expect((await table(db,'public.access_capability')).filter(row=>String(row.id).startsWith('integration.')).sort((x,y)=>String(x.id)<String(y.id)?-1:1)).toEqual(includesApiBuilder?[
+   {id:'integration.api_approve',scope:'company',supported:true,bindings:[{owner:'app.api_builder_company_ids',operation:'approve'},{owner:'core/api-builder/approval.ts',operation:'decide'}]},
+   {id:'integration.api_manage',scope:'company',supported:true,bindings:[{owner:'app.api_builder_company_ids',operation:'write'},{owner:'app.api_connection_secret_put',operation:'seal'},{owner:'app.api_connection_secrets',operation:'unseal'},{owner:'core/api-builder/run.ts',operation:'run'}]},
+   {id:'integration.api_view',scope:'company',supported:true,bindings:[{owner:'app.api_builder_company_ids',operation:'read'},{owner:'app/admin/settings/api-builder/page.tsx',operation:'page'}]}]:[]);
   expect(await table(db,'public.access_user_override')).toEqual(overrideAfter);
   expect(await table(db,'public.access_configuration')).toEqual(configsAfter);expect(await table(db,'app.access_profile_write_generation')).toEqual(generationsAfter);
   return {events,eventsRaw:eventsRaw.filter(row=>events.some(event=>event.id===row.id)),grants:[...grants,...movementGrants],overrides,configurations,generations:generationPairs,leaveCycles};

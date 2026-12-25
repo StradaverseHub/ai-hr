@@ -175,8 +175,8 @@ describe('fbf6abd0 — the app shell actually renders it, and Log out is still r
     // ADR 0181 package 1.2: one frame read pass; the viewer and the shell's navigation access are read side by side in it.
     // ADR 0181 Phase 3: the navigation access comes from the viewer's cached menu profile, read by the same owner.
     expect(LAYOUT).toMatch(/\[principals,\{allowed,scopeIds\},viewer,shellAccess,[\s\S]*?\]=await Promise\.all\(\[\s*listPrincipals\(\),\s*context,[\s\S]*?viewerIdentity\(session\),\s*menu\.then\(profile=>profile\.shellAccess\)/);
-    expect(read('app/viewer-menu-profile.ts')).toContain("readShellNavigationAccess(session, !isAdmin(session), isAdmin(session), isModuleEnabledOrFalse(session, 'support_tickets'), payrollSubmissionHint)");
-    expect(LAYOUT).toContain('const {accessConfigurationAvailable,workforceAvailable,onboarded,peopleGeneralConfigurable,supportDeskAvailable}=frame.shellAccess;');
+    expect(read('app/viewer-menu-profile.ts')).toContain("readShellNavigationAccess(session, !isAdmin(session), isAdmin(session), isModuleEnabledOrFalse(session, 'support_tickets'), payrollSubmissionHint, true)");
+    expect(LAYOUT).toContain('const {accessConfigurationAvailable,workforceAvailable,onboarded,peopleGeneralConfigurable,supportDeskAvailable,apiBuilderAvailable}=frame.shellAccess;');
     expect(LAYOUT).toContain(
       '<UserMenu name={viewer.name} employeeCode={viewer.employeeCode} employed={viewer.employed} canConfigureAccess={accessConfigurationAvailable} canViewWorkforce={workforceAvailable}/>',
     );

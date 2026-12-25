@@ -53,6 +53,25 @@ describe('matrix definition',()=>{
  });
 });
 
+describe('API Builder rows (board 4972accf)',()=>{
+ const withApi=[...catalog,...['integration.api_view','integration.api_manage','integration.api_approve'].map(id=>({id,scope:'company' as const,supported:true,bindings:bind}))];
+ it('offers View, one write cell and a separate approval row, both writes needing View',()=>{
+  expect(ROLE_PERMISSION_MATRIX.filter(row=>row.module==='integrations')).toEqual([
+   {key:'apiBuilder',module:'integrations',cells:[{capabilityId:'integration.api_view',actions:['view'],requires:[]},
+    {capabilityId:'integration.api_manage',actions:['add','edit','delete'],requires:['integration.api_view']}]},
+   {key:'apiBuilderApproval',module:'integrations',cells:[{capabilityId:'integration.api_approve',actions:['edit'],requires:['integration.api_view']}]}]);
+ });
+ it('refuses manage or approve without View in a covering scope, and ticks View with them',()=>{
+  for(const id of ['integration.api_manage','integration.api_approve']){
+   expect(()=>assertRoleGrantHierarchy([{capabilityId:id,companyId:child}],withApi,evidence)).toThrow(/requiresView/);
+   expect(()=>assertRoleGrantHierarchy([{capabilityId:id,companyId:child},{capabilityId:'integration.api_view',companyId:parent}],withApi,evidence)).not.toThrow();
+   expect(toggleRoleGrant([],withApi,id,child,true).map(g=>g.capabilityId).sort()).toEqual([id,'integration.api_view'].sort());
+  }
+  expect(toggleRoleGrant([{capabilityId:'integration.api_view',companyId:child},{capabilityId:'integration.api_manage',companyId:child},{capabilityId:'integration.api_approve',companyId:child}],
+   withApi,'integration.api_view',child,false)).toEqual([]);
+ });
+});
+
 describe('hierarchy',()=>{
  it('requires View at a covering scope for Edit and Delete',()=>{
   expect(()=>assertRoleGrantHierarchy([{capabilityId:'workforce.maintain',companyId:child}],catalog,evidence)).toThrow(/requiresView/);

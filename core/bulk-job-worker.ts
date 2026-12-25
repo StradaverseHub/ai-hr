@@ -195,6 +195,7 @@ export async function beatBulkJobWorker(owner:postgres.Sql|postgres.ReservedSql,
 export async function retireBulkJobWorker(owner:postgres.Sql,workerId:string=processWorker){beatAt.delete(workerId);await owner`delete from bulk_job_worker where id=${workerId}::uuid`;}
 
 /** One bounded unit of one job (fair across tenants: least recently touched first). Owner credential stays here. */
+let lastApiBuilderHousekeeping=0;
 export async function runBulkJobTick(owner:postgres.Sql,options:BulkJobWorkerOptions):Promise<boolean>{
  const handlers=new Map(options.handlers.map(h=>[h.kind,h]));
  const kinds=[...handlers.keys()];
@@ -212,6 +213,12 @@ export async function runBulkJobTick(owner:postgres.Sql,options:BulkJobWorkerOpt
   if(handlers.has('contract_schedule'))await claimStep(connection`select app.contract_shared_schedule_admit()`,'the contract schedule admission');
   // 182c7136 (owner decision 4 Dec 2026): the Rewards nightly employee-data sync, one tenant/year per tick (migration 8270).
   if(handlers.has('reward_data_sync'))await claimStep(connection`select app.reward_data_sync_admit()`,'the rewards data sync admission');
+  // 4972accf (10660): API Builder's housekeeping, at most once a minute per process: bodies past their 24 hours, runs
+  // whose starter or job is gone, secrets no version in use names. Bounded, and one caller at a time in the database.
+  if(handlers.has('api_delivery_run')&&Date.now()-lastApiBuilderHousekeeping>=60_000){
+   lastApiBuilderHousekeeping=Date.now();
+   await claimStep(connection`select app.api_builder_housekeeping()`,'the API Builder housekeeping');
+  }
   const token=randomUUID();
   // Active work first, through the partial queue index (literal state list so the index predicate applies); then a
   // terminal job whose completion notice is still owed (its own partial index). History rows are never scanned.
@@ -518,8 +525,9 @@ async function finalizeUnit(connection:postgres.ReservedSql,handler:WorkerHandle
  // What finalize and release trust: the plan and input every unit, every step before the first unit after a step write.
  await verifySealOf(connection,c,'first');
  if(job.kind==='contract_posting_apply')return finalizeContractPostingUnit(connection,c,ctx);
- // XLSX generation scans and compresses the full matching snapshot before publishing any parts.
- if(job.kind==='payroll_transaction_export'){
+ // XLSX generation scans and compresses the full matching snapshot before publishing any parts. An API Builder run's
+ // unit reads every employee once, or sends one batch (a token renewal and one retry after a 401 included) (4972accf).
+ if(job.kind==='payroll_transaction_export'||job.kind==='api_delivery_run'){
   await connection`update bulk_job set lease_expires_at=now()+make_interval(secs=>${PREPARE_LEASE_SECONDS})
    where id=${job.id}::uuid and lease_token=${c.token}::uuid`;
  }

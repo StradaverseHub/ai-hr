@@ -69,6 +69,7 @@ export const SCREEN_SWEEP_CASES:Readonly<Record<string,string>>={
  performance:'listCyclePage (core/performance)',
  payrollConfig:'listPayrollConfigs (core/payroll-config)',
  mySystemTesting:'listTestingAssignments (core/system-testing-workspace)',
+ apiBuilder:'listActions + listConnections + listRuns (core/api-builder): empty without the API Builder permission',
  supportTickets:'listMySupportTickets (core/support-tickets)',
  supportDesk:'listDeskSupportTickets (core/support-tickets): refused without Answer support tickets',
 };

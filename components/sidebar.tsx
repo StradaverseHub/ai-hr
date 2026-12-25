@@ -91,6 +91,7 @@ export function Sidebar({
   privateCaseHandler,
   referralPortal,
   supportDeskAccess,
+  apiBuilderAccess,
   payrollSubmissionAccess,
   myPayrollSubmissionAccess,
   canConfigurePeopleGeneral = false,
@@ -199,7 +200,7 @@ export function Sidebar({
     rewardDestinations, canAdministerOnehr, canAdministerRecruitment, performanceAdminHref, probationAccess,
     contractStaffAccess, offboardingPostingsAccess, onboardingAccess, onboardingV9Access, onboardingV9Navigation,
     onboardingMaster, onboardingRequisitionsAccess, enabledModules, assistantAccess,
-    feedbackAccess, privateCaseHandler, referralPortal, supportDeskAccess, payrollSubmissionAccess,
+    feedbackAccess, privateCaseHandler, referralPortal, supportDeskAccess, apiBuilderAccess, payrollSubmissionAccess,
     myPayrollSubmissionAccess,
   });
   const navigation = placeNavigation(destinations);

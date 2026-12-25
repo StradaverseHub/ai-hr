@@ -33,6 +33,9 @@ import {MOBILE_SWEEP_CASES,SCREEN_SWEEP_CASES} from './helpers/employee-own-data
 import {createCompany,createDepartment} from '../core/admin';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {setAppUserArchived} from '../core/auth';
+import {listActions} from '../core/api-builder/actions';
+import {listConnections} from '../core/api-builder/connections';
+import {listRuns} from '../core/api-builder/run';
 import {grantAssistant} from '../core/assistant-grant';
 import {requestLeave} from '../core/leave';
 import {setCompensation} from '../core/comp';
@@ -461,6 +464,14 @@ const SCREEN_PROBES:Record<string,Probe>={
  payrollConfig:async f=>{await probe('payrollConfig','listPayrollConfigs',f.foreign,()=>listPayrollConfigs(A.ctx,f.scope));},
  mySystemTesting:async f=>{await probe('mySystemTesting','listTestingAssignments',f.foreign,()=>listTestingAssignments(A.ctx));},
  supportTickets:async f=>{await own('supportTickets','listMySupportTickets',f.foreign,seeds.get(A.name)!.tickets,()=>listMySupportTickets(A.ctx,{filters:{},page:page()}));},
+ apiBuilder:async f=>{
+  // Nobody holds the permission at installation: the page refuses first, and the readers list nothing either.
+  for(const [label,call] of [['listActions',()=>listActions(A.ctx)],['listConnections',()=>listConnections(A.ctx)],['listRuns',()=>listRuns(A.ctx,{})]] as const){
+   const result=await probe('apiBuilder',label,f.foreign,call);
+   const rows=Array.isArray(result.value)?result.value:(result.value as {rows?:unknown[]}|undefined)?.rows??[];
+   if(rows.length)leaks.push({surface:'apiBuilder',probe:label,detail:`an employee without the API Builder permission was listed ${rows.length} row(s)`});
+  }
+ },
  supportDesk:async f=>{
   // The page asks supportDeskScope first; the reader itself must still list no ticket for someone without the desk grant.
   const result=await probe('supportDesk','listDeskSupportTickets',f.foreign,()=>listDeskSupportTickets(A.ctx,f.scope,{filters:{},page:page()}));
