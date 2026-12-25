@@ -1,7 +1,7 @@
 /**
  * Board 3f49a779 — HR's Add Replacement Credit got its own drawing; the employee's Request Replacement Credit, which is the same
  * component, must not have moved. test/fixtures/employee-replacement-credit-form.txt is what it rendered on main before that
- * change (fe5946c459), in the states below, written by `formInEveryState`. A later change that is MEANT for the employee's form
+ * change (fe5946c459), in the states below, written by `formInEveryState`; PR 711 (batch 34) then added `relative` to every table wrapper. A later change that is MEANT for the employee's form
  * writes the fixture again the same way, and its difference is what the employee will see change.
  */
 import { readFileSync } from 'node:fs';
