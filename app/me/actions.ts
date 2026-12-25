@@ -51,6 +51,7 @@ import {
   EventLeaveQuotaExceededError,
   LeaveApplyNotAllowedError,
   LeaveTypeNotOfferedError,
+  ReplacementLeaveNotAssignedError,
   MissingRejectReasonError,
   LeaveCancellationNotAllowedError,
   ReplacementCreditCancellationBlockedError,
@@ -541,6 +542,8 @@ export async function localizeLeaveError(
   }
   // a32e894e — HR made the leave type inactive, usually while this form was open. Asked before the class it extends.
   if (e instanceof LeaveTypeNotOfferedError) return t('typeNotOffered');
+  // b3a88b4c — Replacement Leave follows Replacement Credit, and the company's assignment does not select this employee.
+  if (e instanceof ReplacementLeaveNotAssignedError) return t('replacementNotAssigned');
   // Leave Type Employee Visibility (7b11f1c1): HR has closed this leave type to employee applications
   // (employee_can_apply=false). Localized so the /me apply form shows a clear "contact HR" message.
   if (e instanceof LeaveApplyNotAllowedError) return t('applyNotAllowed', { typeName: name });

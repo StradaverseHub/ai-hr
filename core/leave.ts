@@ -68,6 +68,7 @@ import { serviceYearsAt, completedYearsAt } from '../lib/completed-years';
 import { sharedGroupCycleWindow } from '../lib/leave-groups';
 // 3fb1a611 fix pass — Leave Credit's r299 changes apply only while the tenant has the paid `toil` module.
 import { leaveCreditRegisterLive } from './leave-credit-live';
+import { followingLeaveTypeIdsTx, replacementLeaveAudienceForTypesTx } from './replacement-leave-link';
 // 3fb1a611 (r299) — the register INVERSE arrived: an approved Replacement Leave can now be cancelled, because
 // the credit it used is given back to the register as well as the day to the ledger (restoreReplacementLeaveTx).
 import {
@@ -1284,6 +1285,35 @@ export class LeaveIneligibleError extends Error {
     super(message);
     this.name = 'LeaveIneligibleError';
   }
+}
+
+/** b3a88b4c — Replacement Leave that follows Replacement Credit: the company's assignment does not select the employee, and
+ *  they hold no days of it. An ineligibility like any other (it extends the class), with its own sentence. */
+export class ReplacementLeaveNotAssignedError extends LeaveIneligibleError {
+  constructor() {
+    super("The employee is not in the company's Replacement Credit assignment and holds no Replacement Leave days.");
+    this.name = 'ReplacementLeaveNotAssignedError';
+  }
+}
+
+/**
+ * b3a88b4c — the eligibility gate of a Replacement Leave type that follows Replacement Credit, for submit and edit alike.
+ * False: the type does not follow, so its own conditions decide, as always. True: it follows and the employee may use it
+ * (selected by their company, or holding days, or with an application that has not ended); its own conditions are not
+ * asked. Otherwise refuses. Answered as at `today`, like every menu; the balance guard still runs afterwards.
+ */
+async function followingReplacementLeaveAllowedTx(
+  tx: Tx,
+  ctx: SessionContext,
+  lt: { id: string; followReplacementCredit: boolean } | undefined,
+  employmentId: string,
+  today: string,
+): Promise<boolean> {
+  if (!lt) return false;
+  const audience = await replacementLeaveAudienceForTypesTx(tx, ctx, [lt], [employmentId], today);
+  if (!audience) return false;
+  if (!audience.has(lt.id, employmentId)) throw new ReplacementLeaveNotAssignedError();
+  return true;
 }
 
 // Leave Type Employee Visibility (feedback 7b11f1c1): thrown by requestLeave when the leave type has
@@ -3658,6 +3688,8 @@ const leaveTypeRequestColumns = {
   // Probation eligibility (d6bdbd55): merged into the eligibility object below so the probation gate
   // rides the same assertEligible check as gender/marital/min-service.
   probationEligibility: leaveType.probationEligibility,
+  // b3a88b4c — "Follow RL Credit": the eligibility above is then not asked (followingReplacementLeaveAllowedTx).
+  followReplacementCredit: leaveType.followReplacementCredit,
   // Day Type Inclusion (feedback ef6d7146): the re-inclusion vector — threaded into the working_days
   // counting below so the deducted `days` honours which day types this type counts.
   dayTypeInclusion: leaveType.dayTypeInclusion,
@@ -4091,7 +4123,8 @@ export async function requestLeave(
     const probation = (lt?.probationEligibility ?? null) as ProbationEligibility | null;
     const elig: LeaveEligibility | null =
       baseElig || probation ? { ...(baseElig ?? {}), ...(probation ? { probation } : {}) } : null;
-    if (elig && hasAnyEligibilityRestriction(elig)) {
+    const followsCredit = await followingReplacementLeaveAllowedTx(tx, ctx, lt, p.employmentId, p.today ?? todayInKualaLumpur());
+    if (!followsCredit && elig && hasAnyEligibilityRestriction(elig)) {
       const [emp] = await tx
         .select({
           gender: person.gender,
@@ -4238,6 +4271,8 @@ export async function requestLeave(
         // Still a real state, and still loud: the chosen type can be archived after the rule was written.
         // The message names what was CHOSEN, so HR can see which configuration to repair.
         if (!target) throw new LeaveOverrideTargetMissingError(rule.targetLeaveTypeId ?? EMERGENCY_LEAVE_CODE);
+        // b3a88b4c — a rule may convert into Replacement Leave: nobody reaches it here who could not apply for it directly.
+        await followingReplacementLeaveAllowedTx(tx, ctx, target, p.employmentId, p.today ?? todayInKualaLumpur());
         // 7daac043: the notice actually given, in the unit the rule was judged in — the same figure the gate
         // above used. Recomputing it on the calendar basis here would tell the employee they gave 5 days'
         // notice while the rule that fired counted 3 working ones.
@@ -9188,6 +9223,9 @@ async function editLeaveRequestInTransaction(
 
     const [lt] = await tx
       .select({
+        id: leaveType.id,
+        // b3a88b4c — an edit asks the same eligibility question as a submission.
+        followReplacementCredit: leaveType.followReplacementCredit,
         code: leaveType.code,
         // 3fb1a611: `role` — leaveTypeIs resolves the role first. Without it the Emergency refusal below read
         // the code alone, so a role-classified Emergency type with another code was editable in place.
@@ -9259,7 +9297,8 @@ async function editLeaveRequestInTransaction(
     const probation = (lt.probationEligibility ?? null) as ProbationEligibility | null;
     const elig: LeaveEligibility | null =
       baseElig || probation ? { ...(baseElig ?? {}), ...(probation ? { probation } : {}) } : null;
-    if (elig && hasAnyEligibilityRestriction(elig)) {
+    const followsCredit = await followingReplacementLeaveAllowedTx(tx, ctx, lt, req.employmentId, p.today ?? todayInKualaLumpur());
+    if (!followsCredit && elig && hasAnyEligibilityRestriction(elig)) {
       const [emp] = await tx
         .select({
           gender: person.gender,
@@ -10059,7 +10098,9 @@ export type LeaveYearGrantOutcome =
    * configured for female and married employees, and a run before this gate existed credited it to all
    * 79 employments — 6,566 days of it to 67 people the gender rule excludes.
    */
-  | 'not_eligible';
+  | 'not_eligible'
+  /** b3a88b4c: the type follows Replacement Credit, so only an approved credit gives its days. Counted in `skipped`. */
+  | 'follows_replacement_credit';
 
 /** One line of the per-employee generation log — the same row the preview shows and the CSV downloads. */
 export type LeaveYearGrantRow = {
@@ -10308,6 +10349,7 @@ export async function openLeaveYear(
         // is what made this reachable, and it went unnoticed because the conditions were being honoured
         // everywhere else — the submit guard, the apply menu and the balance read all consult them.
         eligibility: leaveType.eligibility,
+        followReplacementCredit: leaveType.followReplacementCredit,
         ...leaveTypeRuleColumns,
       })
       .from(leaveType)
@@ -10344,8 +10386,16 @@ export async function openLeaveYear(
     // 93249794 — the Leave Type scope is applied HERE, on top of the set above, and never in place of it.
     // A type the sweep would not have granted anyway does not become grantable by being picked on a form;
     // the wizard can only ever ask for LESS than the unscoped run. Empty ⇒ every type this sweep grants.
+    // b3a88b4c — a Replacement Leave type that follows Replacement Credit has no leave year to open either: its days come
+    // per credit. A table HR ended this year is still inside the window above, so the type is taken out by name, and the
+    // preview says why wherever the type would have been visited or was picked on the form.
+    const following = await followingLeaveTypeIdsTx(tx, ctx, allTypes);
+    const followingTypes = allTypes.filter(
+      (t) => following.has(t.id) && (scopeTypeIds.length === 0 ? configuredIds.has(t.id) : scopeTypeIds.includes(t.id)),
+    );
     const types = allTypes.filter(
       (t) =>
+        !following.has(t.id) &&
         // 2e1666ba Part 3 — an Event / Lifetime Quota type has no leave year to open: its days come per event.
         t.yearCycleOverride !== EVENT_CYCLE_OVERRIDE &&
         (standing.has(t.code) || configuredIds.has(t.id)) &&
@@ -10397,9 +10447,11 @@ export async function openLeaveYear(
           scopeEmpIds.length ? inArray(employment.id, scopeEmpIds) : undefined,
         ),
       );
-    const rows: LeaveYearGrantRow[] = [];
+    const rows: LeaveYearGrantRow[] = followingTypes.flatMap((t) =>
+      emps.map((e) => logRow(e.employmentId, t.id, 'follows_replacement_credit')),
+    );
     if (types.length === 0 || emps.length === 0) {
-      return { granted: 0, skipped: 0, forfeits: 0, packBlocked: [], rows };
+      return { granted: 0, skipped: rows.length, forfeits: 0, packBlocked: [], rows };
     }
     const empIds = emps.map((e) => e.employmentId);
     const typeIds = types.map((t) => t.id);
@@ -10479,7 +10531,7 @@ export async function openLeaveYear(
     const balanceBy = new Map(balances.map((b) => [`${b.employmentId}|${b.leaveTypeId}`, Number(b.balance)]));
 
     let granted = 0;
-    let skipped = 0;
+    let skipped = rows.length;
     let forfeits = 0;
     const packBlocked: PackBlockedEmployment[] = [];
     for (const e of emps) {
@@ -13230,7 +13282,7 @@ export async function reprojectEntitlementForEmployment(
     const types = await tx
       // 9816a5ad step 2: the type's own rules ride along and are handed to the projection kernel below.
       // r299 (3de1453a): `role` rides along for the Earned Accrual boundary below.
-      .select({ id: leaveType.id, code: leaveType.code, role: leaveType.role, yearCycleOverride: leaveType.yearCycleOverride, ...leaveTypeRuleColumns })
+      .select({ id: leaveType.id, code: leaveType.code, role: leaveType.role, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, ...leaveTypeRuleColumns })
       .from(leaveType)
       .where(and(eq(leaveType.tenantId, ctx.tenantId), isNull(leaveType.archivedAt)));
     if (types.length === 0) return none;
@@ -13291,10 +13343,14 @@ export async function reprojectEntitlementForEmployment(
     // ADR-0069: never touch a balance frozen for encashment (the DB trigger would abort the whole tx).
     const frozenSet = await frozenSnapshotKeySet(tx, [p.employmentId], typeIds);
 
+    // b3a88b4c — a type that follows Replacement Credit has nothing to re-project: only a credit gives its days.
+    const following = await followingLeaveTypeIdsTx(tx, ctx, types);
+
     let affected = 0;
     let totalDelta = 0;
     for (const type of types) {
       if (frozenSet.has(`${p.employmentId}|${type.id}`)) continue;
+      if (following.has(type.id)) continue;
       // r299 (3de1453a) — THE SAME BOUNDARY AS accrueEarnedLeave, OR THE PROMISE IS FALSE. Earned Accrual
       // is Annual Leave only now, and the reporter was told that for every other leave type "nothing is
       // calculated, added or changed". This kernel corrects any type with an accrual row this cycle, so a

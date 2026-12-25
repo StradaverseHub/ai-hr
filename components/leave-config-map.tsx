@@ -585,7 +585,16 @@ export async function LeaveSettingsBackLink({ current }: { current: MappedLeaveC
  *
  * SERVER COMPONENT, plain links, one `getTranslations`, and it must stay one (test/server-client-boundary.test.ts).
  */
-export async function LeaveConfigMap({ current, leaveTypeId }: { current: MappedLeaveConfigScreenId; leaveTypeId?: string }) {
+export async function LeaveConfigMap({
+  current,
+  leaveTypeId,
+  without,
+}: {
+  current: MappedLeaveConfigScreenId;
+  leaveTypeId?: string;
+  /** b3a88b4c — tabs this leave type has no use for (Replacement Leave's tables). The tab the reader is on is always drawn. */
+  without?: readonly MappedLeaveConfigScreenId[];
+}) {
   const group = leaveConfigGroupOf(current);
   const back = leaveTypeId ? null : await LeaveSettingsBackLink({ current });
   if (group.items.length < 2) return back;
@@ -606,6 +615,7 @@ export async function LeaveConfigMap({ current, leaveTypeId }: { current: Mapped
     <>{back}<nav aria-label={t('label')} data-testid="leave-config-tabs" className={ofLeaveType ? 'border-b border-border lg:shrink-0' : undefined}>
       <ol className={ofLeaveType ? 'flex flex-wrap items-center gap-x-6' : 'flex flex-wrap items-center gap-1.5'}>
         {group.items.map((it, i) => (
+          it.id !== current && without?.some((id) => id === it.id) ? null :
           <li key={it.id} className={ofLeaveType ? '-mb-px' : 'flex items-center gap-1.5'}>
             {i > 0 && !ofLeaveType ? <span aria-hidden className="hidden h-px w-3 bg-border sm:block" /> : null}
             {it.id === current ? (

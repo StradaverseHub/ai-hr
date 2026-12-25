@@ -122,6 +122,7 @@ import {
   type OrgCriteria,
 } from './org-criteria';
 import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
+import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 
 /**
  * The eligibility axes that CANNOT be resolved as at a past date, because the columns behind them carry no
@@ -303,6 +304,9 @@ export async function createEntitlementTemplate(
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // b3a88b4c — a Replacement Leave type that follows Replacement Credit takes no table. Asked of every writer that could
+    // give it one, or a rule or a default for one; ending and deleting stay allowed.
+    await assertDaysNotFromCreditsOnlyTx(tx, ctx, [p.leaveTypeId]);
     const carry = postedCarry ?? (await leaveTypeSeedCarryTx(tx, p.leaveTypeId));
     const [row] = await tx
       .insert(entitlementTemplate)
@@ -561,6 +565,7 @@ export async function updateEntitlementTemplateTx(
     .where(eq(entitlementTemplate.lineageId, p.lineageId));
   const open = versions.find((v) => v.validTo === null);
   if (!open) throw new Error('That entitlement table has no running version to edit.');
+  await assertDaysNotFromCreditsOnlyTx(tx, ctx, [open.leaveTypeId]);
 
   const mode = entitlementEditMode({ openValidFrom: open.validFrom, newValidFrom: p.validFrom, today });
   if (mode === 'refuse') {
@@ -722,6 +727,7 @@ export async function createEligibilityRule(
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     await assertTemplateLineageExists(tx, p.templateLineageId);
+    await assertTableMayGiveDaysTx(tx, ctx, p.templateLineageId);
     const [row] = await tx
       .insert(entitlementEligibilityRule)
       .values({
@@ -780,6 +786,7 @@ export async function updateEligibilityRule(
       .where(eq(entitlementEligibilityRule.lineageId, p.lineageId));
     const open = versions.find((v) => v.validTo === null);
     if (!open) throw new Error('That eligibility rule has no running version to edit.');
+    await assertTableMayGiveDaysTx(tx, ctx, p.templateLineageId ?? open.templateLineageId);
     // 16282297 — a NAMED rule's employees and companies are owned by the table's selection
     // (core/entitlement-selection.ts `saveEntitlementTableSelection`), which writes the rule and its members
     // together. Editing its criteria here would leave the member list and the company scope disagreeing.
@@ -2591,6 +2598,7 @@ export async function setLeaveTypeDefaultTemplate(
       .limit(1);
     if (!type) throw new Error('That leave type does not exist.');
     if (lineageId) {
+      await assertDaysNotFromCreditsOnlyTx(tx, ctx, [p.leaveTypeId]);
       await assertTemplateLineageExists(tx, lineageId);
       const [owned] = await tx
         .select({ id: entitlementTemplate.id })
@@ -2757,6 +2765,16 @@ async function assertTemplateLineageExists(tx: Tx, lineageId: string): Promise<v
   // is checked here. Without this, a rule can point at nothing and simply never resolve, which reads on
   // screen as "this employee is not eligible" rather than as the configuration error it is.
   if (!row) throw new Error('That entitlement table does not exist.');
+}
+
+/** b3a88b4c — refuse a rule for a table of a leave type whose days come from Replacement Credit only. */
+async function assertTableMayGiveDaysTx(tx: Tx, ctx: SessionContext, lineageId: string): Promise<void> {
+  const [table] = await tx
+    .select({ leaveTypeId: entitlementTemplate.leaveTypeId })
+    .from(entitlementTemplate)
+    .where(eq(entitlementTemplate.lineageId, lineageId))
+    .limit(1);
+  await assertDaysNotFromCreditsOnlyTx(tx, ctx, [table?.leaveTypeId]);
 }
 
 export type TemplateSelect = typeof entitlementTemplate.$inferSelect;

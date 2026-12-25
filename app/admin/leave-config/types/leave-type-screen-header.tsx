@@ -4,6 +4,7 @@ import { LeaveConfigMap, type MappedLeaveConfigScreenId } from '@/components/lea
 import type { LeaveTypeScreenIdentity } from '@/core/read';
 import { duplicateDropsEarnedMethod } from '@/core/leave-policy-review';
 import { LEAVE_TYPE_HREF } from '@/lib/leave-configuration-tabs';
+import { replacementSetupOf } from './leave-type-identity';
 import { LeaveTypeHeaderControls } from './leave-type-header-controls';
 import { LeaveTypeIcon } from './leave-type-icon';
 
@@ -28,7 +29,14 @@ export async function LeaveTypeScreenHeader({
   /** The page is a column the height of the window on large screens (it spaces its own parts); the other tabs scroll. */
   fill?: boolean;
 }) {
-  const [tNav, tabs] = await Promise.all([getTranslations('nav'), LeaveConfigMap({ current, leaveTypeId: type.id })]);
+  // b3a88b4c — Replacement Leave whose days come from credits, with no table of its own, has no Entitlement Table tab.
+  const setup = await replacementSetupOf(type);
+  const [tNav, tabs] = await Promise.all([
+    getTranslations('nav'),
+    setup && setup.tables.length === 0
+      ? LeaveConfigMap({ current, leaveTypeId: type.id, without: ['entitlementTables'] })
+      : LeaveConfigMap({ current, leaveTypeId: type.id }),
+  ]);
   return (
     // `contents`: the header is pinned while its page scrolls (`data-page-header`, app/globals.css), and a pinned element
     // stops at the end of the box it is in. So the page itself holds it, and the spacing is set here, for both kinds of

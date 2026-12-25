@@ -264,6 +264,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   onCloseAutoFocus,
+  children,
 }: {
   title?: string;
   description?: string;
@@ -276,6 +277,8 @@ export function ConfirmDialog({
   /** r304 — where focus goes when the dialog closes. It has no trigger, so Radix's own return lands on
    *  <body>; a caller inside another dialog passes this to put focus back where the user was. */
   onCloseAutoFocus?: (event: Event) => void;
+  /** b3a88b4c — what one sentence cannot hold (a short list of numbers), between the description and the buttons. */
+  children?: React.ReactNode;
 }) {
   const t = useTranslations('components.confirmSubmit');
   return (
@@ -290,6 +293,7 @@ export function ConfirmDialog({
           {description ? (
             <AlertDialog.Description className="mt-1.5 text-sm text-muted-foreground">{description}</AlertDialog.Description>
           ) : null}
+          {children}
           <div className="mt-5 flex justify-end gap-2">
             <AlertDialog.Cancel asChild>
               <Button type="button" variant="outline" size="sm">

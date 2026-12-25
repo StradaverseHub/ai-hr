@@ -178,6 +178,7 @@ import { carryByTableApplies, tableCarryOfBand, tableCarryPolicy } from './leave
 import { listLeaveTypes } from './read';
 import { employeeCodePeriodColumns, EmployeeCodeIndex, periodFactsOf } from './employee-code-subject';
 import { lockLeaveDependenciesTx, lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
+import { IMPORT_REFUSED_FOLLOWS_CREDIT, assertDaysNotFromCreditsOnlyTx, followingLeaveTypeIdsTx } from './replacement-leave-link';
 import { hiddenFromReversalTx } from './leave-reversal-scope';
 import { creatorOf, resolveImportActors } from './import-actor-label';
 
@@ -310,6 +311,10 @@ async function analyze(
    */
   const balanceTypeOf = (leaveTypeId: string): string =>
     typeById.get(leaveTypeId)?.balanceSourceTypeId ?? leaveTypeId;
+  // b3a88b4c — a type that follows Replacement Credit takes no brought-forward days: only an approved credit gives any.
+  const followingCredit = types.some((t) => t.followReplacementCredit)
+    ? await read((tx) => followingLeaveTypeIdsTx(tx, ctx, types))
+    : new Set<string>();
   /**
    * The carry rule of a leave type, as the WRITE path reads it. `carryEnabled` takes a ResolvedPolicy, and
    * the three fields it looks at are all type-level columns (`leaveTypeRuleColumns`), so the policy can be
@@ -485,7 +490,8 @@ async function analyze(
      * block a legitimate load; accepting it while checking the borrower's rule would promise a figure the
      * engine then takes away. The preview names both codes so the pooling is never hidden.
      */
-    if (leaveTypeId && carry && !carry.enabled) {
+    if (followingCredit.has(balanceTypeId)) errors.push(IMPORT_REFUSED_FOLLOWS_CREDIT);
+    else if (leaveTypeId && carry && !carry.enabled) {
       errors.push(
         balanceCode && balanceCode.toLowerCase() !== leaveCode.toLowerCase()
           ? `Carry forward is not enabled for ${balanceCode}, which is where ${leaveCode}'s balance is held`
@@ -1148,6 +1154,8 @@ export async function reverseLeaveBfImportRun(
         'This import includes employees you do not have access to, so nothing was rolled back. Ask a group HR administrator to roll it back.',
       );
 
+    // b3a88b4c — days that were there before the type began to follow Replacement Credit stay as they are.
+    await assertDaysNotFromCreditsOnlyTx(tx, ctx, [...new Set(original.map((r) => r.leaveTypeId))]);
     if (original.length) {
       await tx.insert(leaveLedger).values(
         original.map((r) => ({

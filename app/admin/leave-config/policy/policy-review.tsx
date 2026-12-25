@@ -42,6 +42,9 @@ export type LeavePolicyReviewData = {
   requiresDocument: boolean;
   employeeRemarkRequired: boolean;
   tablesInForce: number;
+  /** b3a88b4c — Replacement Leave whose days come from credits: the box, and which of its own settings are still shown on
+   *  this tab. The rest are not listed here either. Absent for every other leave type. */
+  replacement?: { follows: boolean; shows: { tables: boolean; earning: boolean; negativeBalance: boolean } } | null;
 };
 
 const CYCLE_KEY: Record<string, string> = {
@@ -106,34 +109,51 @@ export async function LeavePolicyReview({
   const negative = !data.allowNegativeBalance ? no : data.maxNegativeBalance == null ? t('negativeNoLimit') : days(data.maxNegativeBalance);
   const halfDay = (data.durations ?? []).some((d) => d === 'half_day_am' || d === 'half_day_pm');
 
+  const shows = data.replacement?.shows ?? { tables: true, earning: true, negativeBalance: true };
+  const tFollow = await getTranslations('admin.followReplacementCredit');
   const sections: { title: string; step: LeavePolicyStep; rows: [string, string][] }[] = [
     {
-      title: t('section.cycleEarning'),
+      title: shows.earning ? t('section.cycleEarning') : tFollow('title'),
       step: 'cycle',
       rows: [
+        ...(data.replacement ? [[tFollow('label'), data.replacement.follows ? yes : no] as [string, string]] : []),
         [t('row.cycle'), cycle],
-        [t('row.earning'), earning],
-        [t('row.postingDay'), data.accrualDay == null ? none : String(data.accrualDay)],
+        ...(shows.earning
+          ? ([
+              [t('row.earning'), earning],
+              [t('row.postingDay'), data.accrualDay == null ? none : String(data.accrualDay)],
+            ] as [string, string][])
+          : []),
       ],
     },
-    {
-      title: t('section.prorationRounding'),
-      step: 'earning',
-      rows: [
-        [t('row.rounding'), rounding(data.roundingMethod)],
-        [t('row.entitlementRounding'), rounding(data.entitlementRoundingMethod)],
-      ],
-    },
-    {
-      title: t('section.carryBalance'),
-      step: 'carry',
-      rows: [
-        [t('row.carry'), carry],
-        [t('row.expiry'), expiry],
-        [t('row.maxBalance'), days(data.maxBalanceDays)],
-        [t('row.negative'), negative],
-      ],
-    },
+    ...(shows.earning
+      ? [
+          {
+            title: t('section.prorationRounding'),
+            step: 'earning' as const,
+            rows: [
+              [t('row.rounding'), rounding(data.roundingMethod)],
+              [t('row.entitlementRounding'), rounding(data.entitlementRoundingMethod)],
+            ] as [string, string][],
+          },
+        ]
+      : []),
+    ...(shows.tables
+      ? [
+          {
+            title: t('section.carryBalance'),
+            step: 'carry' as const,
+            rows: [
+              [t('row.carry'), carry],
+              [t('row.expiry'), expiry],
+              [t('row.maxBalance'), days(data.maxBalanceDays)],
+              [t('row.negative'), negative],
+            ] as [string, string][],
+          },
+        ]
+      : shows.negativeBalance
+        ? [{ title: t('row.negative'), step: 'balance' as const, rows: [[t('row.negative'), negative]] as [string, string][] }]
+        : []),
     {
       title: t('section.application'),
       step: 'application',
@@ -147,11 +167,9 @@ export async function LeavePolicyReview({
         [t('row.attachment'), data.requiresDocument ? yes : no],
       ],
     },
-    {
-      title: t('section.tables'),
-      step: 'tables',
-      rows: [[t('row.tablesInForce'), String(data.tablesInForce)]],
-    },
+    ...(shows.tables
+      ? [{ title: t('section.tables'), step: 'tables' as const, rows: [[t('row.tablesInForce'), String(data.tablesInForce)]] as [string, string][] }]
+      : []),
   ];
 
   const blocking = findings.filter((f) => f.severity === 'blocking');

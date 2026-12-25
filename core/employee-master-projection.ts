@@ -18,7 +18,7 @@ import { hireCorrectionViewTx } from './hire-correction';
 import { movementHistoryTx, movementDetailTx } from './movement';
 import { isChildReliefEligible, qualifyingChildReliefFor, qualifyingChildReliefReaderTx, type QualifyingChildRelief } from './dependents';
 import { packFor } from '../localization/registry';
-import { benefitSchemeViewTx, encashmentSnapshotForEmploymentTx, encashmentSnapshotsForEmploymentsTx, leaveBalancesTx, leaveEntitlementBreakdownTx, serviceYearsMonthsDaysAt, STANDARD_LEAVE_EXPLANATIONS, type EncashmentSnapshotView } from '../packs/leave/service';
+import { benefitSchemeViewTx, encashmentSnapshotForEmploymentTx, encashmentSnapshotsForEmploymentsTx, leaveBalancesTx, leaveEntitlementBreakdownTx, serviceYearsMonthsDaysAt, sharedReplacementLeaveAudience, STANDARD_LEAVE_EXPLANATIONS, type EncashmentSnapshotView } from '../packs/leave/service';
 
 const nextDay=(value:unknown):string|null=>{const v=date(value);if(!v)return null;const d=new Date(v+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);};
 /**
@@ -232,6 +232,8 @@ export async function employeeMasterSubjectsTx(tx:Tx,ctx:SessionContext,spec:Emp
     return [...(groups.get(value)??[])];
   };
   const results:MasterSubject[]=[...unknownScope];
+  // b3a88b4c: who may see a Replacement Leave type that follows Replacement Credit, read once for every subject if at all.
+  const replacementAudience=sharedReplacementLeaveAudience(ids);
   let visited=0;
   for(const employment of employments){
     if(Date.now()-started>TIME_LIMIT_MS*slices)throw new Error('This report took too long. Narrow its companies/conditions before running it again.');
@@ -348,10 +350,10 @@ export async function employeeMasterSubjectsTx(tx:Tx,ctx:SessionContext,spec:Emp
       install('benefitScheme',view.perType.map(type=>({id:type.leaveTypeId,gradeName:ref(4,employment.gradeId),schemeName:view.schemeName,effectiveFrom:view.effectiveFrom,serviceYears:view.serviceYears,leaveTypeName:type.leaveTypeName,pickedUpBy:type.ruleName??type.templateName,days:type.daysAtService,unmatchedLeaveTypes:view.unmatched.map(type=>type.leaveTypeName).join(', ')})));
     }
     if(needed.has('leaveBalance')||needed.has('leaveEligibility')||needed.has('leaveFormula')){
-      const balances=await leaveBalancesTx(tx,ctx,employment.id,undefined,{includeHidden:true,includeArchived:true,includeIneligible:true,asOf:spec.asAt});
+      const balances=await leaveBalancesTx(tx,ctx,employment.id,undefined,{includeHidden:true,includeArchived:true,includeIneligible:true,asOf:spec.asAt,replacementAudience});
       const balanceRows:Row[]=[],explanations:Row[]=[];
       for(const balance of balances){
-        const breakdown=await leaveEntitlementBreakdownTx(tx,employment.id,balance.leaveTypeId,spec.asAt,undefined,{derivation:needed.has('leaveFormula')});
+        const breakdown=await leaveEntitlementBreakdownTx(tx,ctx,employment.id,balance.leaveTypeId,spec.asAt,undefined,{derivation:needed.has('leaveFormula')});
         if(!breakdown)continue;
         const raw=breakdown as unknown as Row;
         balanceRows.push({...raw,id:balance.leaveTypeId,leaveTypeName:breakdown.leaveType,asOf:spec.asAt,entitlement:breakdown.eligibleDays,earnedToDate:breakdown.currentYearEntitlement,roundedEarnedToDate:breakdown.currentYearEntitlementRounded,taken:breakdown.takenThisCycle,broughtForwardForfeited:breakdown.forfeitedThisCycle,expiryDate:breakdown.carryForwardExpiryDate,total:raw.totalEntitlement,availableBalance:raw.totalAvailable,entitlementTable:raw.entitlementTemplateName,sharedBalanceSource:object(object(balance).sharedBalance).sourceLeaveTypeName});

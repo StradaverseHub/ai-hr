@@ -73,7 +73,7 @@ export async function recordBenefitPeriodSnapshotTx(
     const [[current], overview] = await Promise.all([
       sp.select({ gradeId: employment.gradeId }).from(employment)
         .where(and(eq(employment.tenantId, ctx.tenantId), eq(employment.id, p.employmentId))).limit(1),
-      employeeAssignmentOverviewTx(sp, { tenantId: ctx.tenantId, employmentId: p.employmentId, asOf: periodEnd }),
+      employeeAssignmentOverviewTx(sp, ctx, { employmentId: p.employmentId, asOf: periodEnd }),
     ]);
     const tables = (overview ?? [])
       .filter((row) => row.hasTables)

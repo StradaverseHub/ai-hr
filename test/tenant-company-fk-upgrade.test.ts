@@ -582,6 +582,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14050,version:'7',when:1795495010650,tag:'10650_delete_admin_rules',breakpoints:true},
  // 23 Dec 2026 (board 4972accf, 10660) — API Builder stage 1: three permissions held by nobody, eight tables, the secret definers and a job kind. Additive.
  {idx:14060,version:'7',when:1795495010660,tag:'10660_api_builder',breakpoints:true},
+ // 24 Dec 2026 (board b3a88b4c, 10670, PROVISIONAL) — leave_type.follow_replacement_credit (NOT NULL DEFAULT false, so every existing type reads false) and one CHECK: true only on a Replacement Leave type. No backfill, grant, policy, function or index.
+ {idx:14070,version:'7',when:1795495010670,tag:'10670_leave_type_follow_replacement_credit',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

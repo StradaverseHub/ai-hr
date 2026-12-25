@@ -93,6 +93,8 @@ const ALL_STATUSES: EntitlementStatus[] = [
   'no_entitlement_table',
   'no_eligibility_match',
   'capped_by_max_balance',
+  // b3a88b4c — Replacement Leave that follows Replacement Credit: silent, because nothing is missing.
+  'from_credits',
   'not_configured',
 ];
 
@@ -272,6 +274,14 @@ describe('resolveEntitlementStatus: the engine’s own branches, in the engine�
         'not_configured',
       );
     }
+  });
+
+  it('b3a88b4c: a type that follows Replacement Credit is never told that a table, a method or a run is missing', () => {
+    for (const over of [{ hasTemplateInForce: false, leaveTypeHasTemplates: false }, { accrualUnconfigured: true }, { earnedMethod: true }, { hasAccrualRowInCycle: true }, {}]) {
+      expect(resolveEntitlementStatus(facts({ ...over, followsReplacementCredit: true }))).toBe('from_credits');
+      expect(resolveEntitlementStatus(facts({ ...over, followsReplacementCredit: false }))).toBe(resolveEntitlementStatus(facts(over)));
+    }
+    expect(entitlementStatusNeedsNotice('from_credits')).toBe(false);
   });
 
   it('every status has a label; every announced status has an explanation', () => {

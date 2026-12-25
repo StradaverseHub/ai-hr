@@ -294,6 +294,6 @@ describe('3ddae357: the page comment no longer claims something false', () => {
     // r303 (31492f74): the breakdown read now also asks for HR's per-line working. The decision this guard pins is
     // untouched — the SAME asOf reaches both reads — so the pin is updated to the new call, not loosened.
     expect(rows).toContain('opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions) : await leaveBalances(ctx, employmentId, locale, balanceOptions)');
-    expect(rows).toContain('opts.tx ? leaveEntitlementBreakdownTx(opts.tx, employmentId, id, asOf, locale, { derivation: true }) : leaveEntitlementBreakdown(ctx, employmentId, id, asOf, locale, { derivation: true })');
+    expect(rows).toContain('opts.tx ? leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true }) : leaveEntitlementBreakdown(ctx, employmentId, id, asOf, locale, { derivation: true })');
   });
 });

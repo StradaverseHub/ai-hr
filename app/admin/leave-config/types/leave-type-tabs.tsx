@@ -31,6 +31,7 @@ import {
   type LeaveTypeRules,
 } from './leave-type-sub-forms';
 // 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
+import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
 
@@ -266,6 +267,8 @@ export function LeaveTypeTabs({
   reviewSection,
   payrollItemsSection,
   carryTablesHref,
+  replacement = null,
+  checkFollowAction,
   updateTypeAction,
   setTypeRulesAction,
   saveTabAction,
@@ -342,6 +345,14 @@ export function LeaveTypeTabs({
    * never gave, not the sub-step coming back.
    */
   approvalReadoutSection?: ReactNode;
+  /**
+   * b3a88b4c — Replacement Leave on an account with Replacement Credit: the "Follow RL Credit" box, and which of the type's
+   * own settings still have something to show. Its days come from credits, so without an entitlement table the earning
+   * method, rounding, carry forward, tables, negative balance and balance source cards are not drawn (and so post
+   * nothing). Null: any other leave type, and an account without Replacement Credit, where the tab is as it always was.
+   */
+  replacement?: ReplacementLeaveCardData | null;
+  checkFollowAction?: CheckFollowReplacementCredit;
   updateTypeAction: Action;
   setTypeRulesAction: Action;
   /** 3ac01b97 — the tab's one Save (`saveLeaveTypeTabAction`): every changed card on the tab, in one transaction. */
@@ -350,6 +361,7 @@ export function LeaveTypeTabs({
   const t = useTranslations('admin.leave');
   const tTabs = useTranslations('admin.leaveConfigTypes');
   const tMapItem = useTranslations('admin.leaveConfigMap.item');
+  const tFollow = useTranslations('admin.followReplacementCredit');
   // The eight criterion labels REUSE the existing profile_option category labels (already shipped in all
   // six locales) — zero new keys.
   const tOrg = useTranslations('admin.profileOptions.category');
@@ -489,6 +501,8 @@ export function LeaveTypeTabs({
   const [cancelApprovedOn, setCancelApprovedOn] = useState<boolean>(employeeCancelApproved);
   // Role first, seeded code as the fallback — the same reading core/leave.ts leaveTypeIs gives the service.
   const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';
+  // b3a88b4c — what the Leave Policy tab draws of this type's own settings (everything, except for Replacement Leave).
+  const shows = replacement?.shows ?? { tables: true, earning: true, negativeBalance: true, balanceSource: true };
   const isReplacementType = role ? role === 'replacement' : code === 'REPLACEMENT';
   /*
    * r258 restored a Rename toggle here so that a stray keystroke could not rename a leave type. 73cbffa1
@@ -701,6 +715,15 @@ export function LeaveTypeTabs({
             </CardHeader>
             <CardContent id={`tab-eligibility-${id}`} className="space-y-4">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.eligibility')}</p>
+              {/* b3a88b4c (owner decision D4) — these conditions rest while the type follows Replacement Credit. */}
+              {replacement?.follows ? (
+                <p role="note" data-testid="eligibility-not-used" className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-foreground">
+                  {tFollow('conditionsNotUsed')}{' '}
+                  <Link href={replacement.configurationHref} className="text-primary underline underline-offset-4">
+                    {tFollow('openConfiguration')}
+                  </Link>
+                </p>
+              ) : null}
               {/* F13 — the gate: gender, marital status, minimum service, probation and the eight
                   organisation-assignment axes. ONE form, ONE `eligibility=1` marker. Saving stays an
                   explicit Save: a mis-click quietly changing who may take leave is not worth one click. */}
@@ -878,12 +901,23 @@ export function LeaveTypeTabs({
               </CardTitle>
             </CardHeader>
             <CardContent id={`tab-entitlement-${id}`} className="space-y-4">
-              <p className="text-xs text-muted-foreground">{tTabs('policyTabHint.entitlement')}</p>
+              <p className="text-xs text-muted-foreground">{shows.tables ? tTabs('policyTabHint.entitlement') : tFollow('policyHint')}</p>
+              {replacement && checkFollowAction ? (
+                // Keyed on the stored box, so a save draws the card again from what is stored.
+                <FollowReplacementCreditCard
+                  key={replacement.follows ? 'following' : 'own-rules'}
+                  id={id}
+                  name={name}
+                  data={replacement}
+                  action={updateTypeAction}
+                  check={checkFollowAction}
+                />
+              ) : null}
               {/* 6aee1d91 — THE SEPARATION THE REPORTER ASKED FOR, at the top of the tab and in the approved
                   words: tab 2 decides whether an employee may take this leave type at all; the benefit
                   schemes below decide which entitlement table they get. Both mounts of the tables block
                   render this same key (the unscoped Entitlement tables screen reads it too). */}
-              {view === 'policy' ? null : <p
+              {view === 'policy' || !shows.tables ? null : <p
                 role="note"
                 data-testid="scheme-explainer"
                 className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-foreground"
@@ -919,7 +953,8 @@ export function LeaveTypeTabs({
                         value: 'event',
                         label: t('subStep.yearTypeEvent'),
                         description: t('subStep.yearTypeEventOptionHelp'),
-                        disabled: eventCycleRefused && cycleChoice !== 'event',
+                        // b3a88b4c — a type that follows Replacement Credit is not given per event (the service refuses it).
+                        disabled: (eventCycleRefused || replacement?.follows === true) && cycleChoice !== 'event',
                       },
                     ]}
                   />
@@ -981,6 +1016,7 @@ export function LeaveTypeTabs({
 
               {/* F9 — how days are earned, and how the figure is tidied. MOVED HERE from General setting:
                   this is the first half of "how many days" and the tables below are the second. */}
+              {shows.earning && (
               <div id={sectionId('earning')} data-testid="policy-earning" className="scroll-mt-2 space-y-1.5">
                 <span className="text-sm font-medium text-foreground">{t('subStep.earning')}</span>
                 <EarningMethodForm
@@ -992,10 +1028,12 @@ export function LeaveTypeTabs({
                 />
                 <p className="text-xs text-muted-foreground">{t('subStep.earningHelp')}</p>
               </div>
+              )}
               {/* a32e894e Stage 2 — CARRY FORWARD LEFT THE LEAVE TYPE (owner decision, 21 December 2026): each entitlement
                   table has its own now. The section (69d66f90: on Leave Policy, after the earning method) says where it went; the form
                   (CarryPolicyForm, leave-type-sub-forms.tsx) is no longer mounted. The type's stored carry forward is
                   unchanged and keeps applying until HR confirms the type on the Entitlement tables tab. */}
+              {shows.tables && (
               <Step1Fold testId="step1-carry-forward" id={sectionId('carry')} title={tTabs('step1Rules.carryTitle')} summary={tTabs('step1Rules.carryInTablesSummary')}>
                 <p data-testid="carry-in-tables-note" className="text-xs text-muted-foreground">
                   {tTabs('step1Rules.carryInTables', { current: carrySummary })}{' '}
@@ -1006,15 +1044,19 @@ export function LeaveTypeTabs({
                   ) : null}
                 </p>
               </Step1Fold>
+              )}
               {/* F11 — the tables themselves and the rules that say who receives them, filtered to this
                   type. The SAME shared block the all-types screen mounts (IA §2.3), which also renders
                   this type's health finding. Each server-composed slot is the SOLE child of its wrapper:
                   two key-less page-created elements in one child array is a React key warning. */}
+              {shows.tables && (
               <div id={sectionId('tables')} data-testid="policy-tables" className="scroll-mt-2">{entitlementTablesSection}</div>
+              )}
               {/* F20 F21 F22 — the BALANCE rules. They were on the old Condition step's application-rule
                   grid; they are not application rules, they are what an application is measured against. */}
               <div id={sectionId('balance')} data-testid="policy-balance" className="scroll-mt-2 space-y-4">
-                <div className="space-y-2 rounded-lg border border-border bg-background p-3">
+                {shows.negativeBalance && (
+                <div data-testid="policy-negative-balance" className="space-y-2 rounded-lg border border-border bg-background p-3">
                   <span className="text-sm font-medium text-foreground">{t('negativeBalanceSectionTitle')}</span>
                   <NegativeBalanceForm
                     t={t}
@@ -1026,7 +1068,9 @@ export function LeaveTypeTabs({
                   />
                   <p className="text-xs text-muted-foreground">{t('negativeBalanceHelp')}</p>
                 </div>
-                <div className="rounded-lg border border-border bg-background p-3">
+                )}
+                {shows.balanceSource && (
+                <div data-testid="policy-balance-source" className="rounded-lg border border-border bg-background p-3">
                   <BalanceSourceForm
                     t={t}
                     id={id}
@@ -1036,6 +1080,7 @@ export function LeaveTypeTabs({
                     action={updateTypeAction}
                   />
                 </div>
+                )}
                 <div className="space-y-1.5 rounded-lg border border-border bg-background p-3">
                   <span className="text-sm font-medium text-foreground">{t('allowUplSectionTitle')}</span>
                   <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
@@ -1066,7 +1111,7 @@ export function LeaveTypeTabs({
               {/* F12 — Run Earned Accrual USED TO MOUNT HERE (R64). 10b59703 moved it off the leave
                     type, because it processes entitlement rather than defining it, and r281 gave it a menu
                     row of its own; what sits last on this tab is the pointer to it, where the button was. */}
-              <div>{accrualPointer}</div>
+              {shows.earning && <div>{accrualPointer}</div>}
             </CardContent>
           </Card>
           </section>

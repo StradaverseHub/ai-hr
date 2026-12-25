@@ -11,8 +11,15 @@ import { EntitlementTableCards } from '../../leave/entitlements/templates/entitl
 import { EligibilityExplainPanel } from '../../leave/entitlements/templates/eligibility-explain';
 import { UncoveredEmployeesCard } from '../../leave/entitlements/templates/uncovered-employees';
 import { isCalendarDate } from '@/lib/calendar-date';
+import { getScopeIds } from '@/lib/scope';
+import { REQUEST_SELECTION_AXES } from '@/lib/replacement-request-selection';
+import { replacementCreditCompanies, type ReplacementCreditCompany } from '@/packs/leave/service';
+import type { CriteriaSection } from '@/core/org-criteria-form';
+import type { SessionContext } from '@/db/client';
+import type { SelectionFilterField } from '@/components/employee-selection-drawer';
 import { leaveTypeMetadata, leaveTypeOfAddress } from '../types/leave-type-identity';
 import { LeaveTypeScreenHeader } from '../types/leave-type-screen-header';
+import { ReplacementCreditAssignment } from './replacement-credit-assignment';
 
 /**
  * 9fc1a7ab (Stage 1) — EMPLOYEE ASSIGNMENT (`/admin/leave-config/assignment`), the fourth tab of Leave Configuration:
@@ -32,6 +39,9 @@ import { LeaveTypeScreenHeader } from '../types/leave-type-screen-header';
  * Guard: `requireAdmin()`, and the address is in lib/permissions.ts's leaveConfig routes, the permission every Leave
  * Configuration tab asks. Every read runs under the session's tenant and row security, so an administrator sees the
  * employees of the companies they may see and nothing else.
+ *
+ * b3a88b4c — Replacement Leave that follows Replacement Credit has no table to assign: this tab shows whom each company
+ * selects in Replacement Credit Configuration, for reading only (replacement-credit-assignment.tsx).
  */
 export const generateMetadata = ({ searchParams }: { searchParams: Promise<{ leaveType?: string }> }) => leaveTypeMetadata(searchParams);
 
@@ -67,6 +77,9 @@ export default async function LeaveConfigAssignmentPage({
         (x) => x.leaveTypeId === chosen.id && x.validFrom <= data.today && (x.validTo == null || x.validTo > data.today),
       )
     : [];
+
+  const following = new Set(data.leaveTypes.filter((x) => x.followsReplacementCredit).map((x) => x.id));
+  const creditAssignment = chosen && following.has(chosen.id) ? await replacementCreditAssignment(s, data.criteriaSections) : null;
 
   // A typed or pasted date must be a real calendar day (2026-13-45 is not): otherwise it is reported and today is used,
   // rather than reaching the database as a date it cannot read.
@@ -115,7 +128,9 @@ export default async function LeaveConfigAssignmentPage({
       </Card>
       )}
 
-      {chosen ? (
+      {creditAssignment ? <ReplacementCreditAssignment {...creditAssignment} /> : null}
+
+      {chosen && !creditAssignment ? (
         tables.length > 0 ? (
           <EntitlementTableCards
             leaveTypeId={chosen.id}
@@ -168,11 +183,15 @@ export default async function LeaveConfigAssignmentPage({
                     <td className="py-1.5 pr-3">{r.leaveTypeName}</td>
                     <td className="py-1.5 pr-3">{r.eligible ? t('conditionsMet') : t('conditionsNotMet')}</td>
                     <td className="py-1.5 pr-3">
-                      {r.tableName ?? (r.hasTables ? t('noTableReaches') : t('noTablesForType'))}
+                      {following.has(r.leaveTypeId)
+                        ? t('fromReplacementCredits')
+                        : (r.tableName ?? (r.hasTables ? t('noTableReaches') : t('noTablesForType')))}
                     </td>
                     <td className="py-1.5">
-                      <Link href={explainHref(r.leaveTypeId)} className="text-xs text-primary underline underline-offset-4">
-                        {r.via === 'rule'
+                      <Link href={following.has(r.leaveTypeId) ? leaveConfigScreenHref('leaveCreditRules') : explainHref(r.leaveTypeId)} className="text-xs text-primary underline underline-offset-4">
+                        {following.has(r.leaveTypeId)
+                          ? t('viaReplacementCredit')
+                          : r.via === 'rule'
                           ? t('viaRule', { rule: r.ruleName ?? '' })
                           : r.via === 'default'
                             ? t('viaDefault')
@@ -189,11 +208,38 @@ export default async function LeaveConfigAssignmentPage({
         </Card>
       ) : null}
 
+      {/* b3a88b4c — both ask which table reaches an employee. On the own tab of a type that follows Replacement Credit no
+          table does, by choice, so neither question is asked there. */}
+      {screenType && creditAssignment ? null : (
+        <>
       <div id="eligibility-explain">
         <EligibilityExplainPanel s={s} data={data} params={explainParams} />
       </div>
 
       <UncoveredEmployeesCard s={s} asOf={data.today} />
+        </>
+      )}
     </div>
   );
+}
+
+/** The companies in the top bar's choice, each with its row in Replacement Credit Configuration, and the names of the
+ *  values their filters use (from the criteria this page has already read; nothing more is asked per company). */
+async function replacementCreditAssignment(s: SessionContext, criteriaSections: CriteriaSection[]) {
+  const companies = await replacementCreditCompanies(s);
+  const inScope = new Set(await getScopeIds(companies.map((c) => c.id)));
+  const rows = companies
+    .filter((c) => inScope.has(c.id))
+    .map((c) => ({ ...c, href: `${leaveConfigScreenHref('leaveCreditRules')}?company=${encodeURIComponent(c.id)}` }));
+  return { rows, filterFields: usedFilterFields(rows, criteriaSections) };
+}
+
+/** Only the values a choice names: a list of every department of the organisation has no reader here. */
+function usedFilterFields(rows: readonly ReplacementCreditCompany[], criteriaSections: CriteriaSection[]): SelectionFilterField[] {
+  const fields = criteriaSections.flatMap((section) => section.fields);
+  return REQUEST_SELECTION_AXES.flatMap((name) => {
+    const used = new Set(rows.flatMap((row) => row.selection?.criteria[name] ?? []));
+    const field = fields.find((f) => f.name === name);
+    return used.size > 0 && field ? [{ name, label: field.label, options: (field.options ?? []).filter((o) => used.has(o.value)).map(({ value, label }) => ({ value, label })) }] : [];
+  });
 }

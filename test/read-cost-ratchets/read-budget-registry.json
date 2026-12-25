@@ -360,5 +360,6 @@
  "app/admin/settings/api-builder/actions.ts#decideApprovalAction": "test/api-builder-read-budget-4972accf.test.ts",
  "app/admin/settings/api-builder/actions.ts#withdrawApprovalAction": "test/api-builder-read-budget-4972accf.test.ts",
  "app/admin/settings/api-builder/actions.ts#sendTestAction": "test/api-builder-read-budget-4972accf.test.ts",
- "app/admin/settings/api-builder/actions.ts#runNowAction": "test/api-builder-read-budget-4972accf.test.ts"
+ "app/admin/settings/api-builder/actions.ts#runNowAction": "test/api-builder-read-budget-4972accf.test.ts",
+ "app/admin/leave-config/types/leave-type-check-actions.ts#checkFollowReplacementCreditAction": "test/follow-rl-credit-read-budget-b3a88b4c.test.ts"
 }

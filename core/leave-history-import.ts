@@ -129,6 +129,7 @@ import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { lockLeaveDependenciesTx } from './leave-dependency-lock';
+import { IMPORT_REFUSED_FOLLOWS_CREDIT, followingLeaveTypeIdsTx } from './replacement-leave-link';
 import { appendEvent, actorOf } from '../db/events';
 import { markPayrollAfterLeaveApprovalTx } from '../packs/payroll/service';
 import {
@@ -313,6 +314,11 @@ async function analyze(
   const codeById = new Map(types.map((t) => [t.id, t.code]));
   const balanceTypeOf = (leaveTypeId: string): string =>
     typeById.get(leaveTypeId)?.balanceSourceTypeId ?? leaveTypeId;
+  // b3a88b4c — a record that takes days off a type following Replacement Credit would take days no credit gave. The record
+  // alone (opening balances already net of leave taken) still loads.
+  const followingCredit = deducts && types.some((t) => t.followReplacementCredit)
+    ? await read((tx) => followingLeaveTypeIdsTx(tx, ctx, types))
+    : new Set<string>();
 
   const { emps, existingRefs } = await read(async (tx) => {
     // Every employment the caller may see (RLS-scoped). NOT active-only: a migration's history is
@@ -410,6 +416,7 @@ async function analyze(
     if (!leaveCode) errors.push('Leave Code is required');
     const leaveTypeId = leaveCode ? typeByCode.get(leaveCode.toLowerCase()) : undefined;
     if (leaveCode && !leaveTypeId) errors.push('Leave Code not found');
+    if (leaveTypeId && followingCredit.has(balanceTypeOf(leaveTypeId))) errors.push(IMPORT_REFUSED_FOLLOWS_CREDIT);
 
     // ── Dates ───────────────────────────────────────────────────────────────────────────────────
     const start = toIsoDate(startRaw);

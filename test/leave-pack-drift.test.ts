@@ -92,6 +92,9 @@ const BOUNDARIES = [
   // debt on the leave allowlist for importing core/leave itself, so this adds no entry — the list only
   // shrinks.
   'core/replacement-eligibility',
+  // b3a88b4c — Replacement Leave follows Replacement Credit: the one resolver, the audience read and the refusals. BOTH
+  // lists, no allowlist entry, for the reason the notes above give; outside callers reach it through packs/leave/service.
+  'core/replacement-leave-link',
   // cc6006e7 (23 December 2026) — the shared employee selection engine (moved out of core/entitlement-selection, below),
   // Replacement Credit Configuration's service and the credit details read. BOTH lists, no allowlist entry, for the reason
   // the notes above give; outside callers reach them through packs/leave/service.
@@ -190,6 +193,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-adjustment-reads.ts', // 864b2f2d — see the BOUNDARIES note above
   'core/toil.ts',
   'core/replacement-eligibility.ts', // 296fc027 — see the BOUNDARIES note above
+  'core/replacement-leave-link.ts', // b3a88b4c — see the BOUNDARIES note above
   'core/employee-selection.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-settings.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-details.ts', // cc6006e7 — see the BOUNDARIES note above

@@ -233,6 +233,7 @@ export const LEAVE_SUMMARY_EXPLAIN_KEYS = [
   'pooledOwnEntitlement',
   // Full Entitlement
   'eligibleNoTable',
+  'eligibleFromCredits',
   'eligibleNoMatch',
   'eligibleNotRecorded',
   'eligibleViaScheme',
@@ -420,6 +421,8 @@ export function explainLeaveSummary(
   }
   if (status === 'no_entitlement_table') {
     eligible.push({ key: 'eligibleNoTable' });
+  } else if (status === 'from_credits') {
+    eligible.push({ key: 'eligibleFromCredits' });
   } else if (status === 'no_eligibility_match') {
     eligible.push({ key: 'eligibleNoMatch' });
   } else if (d.entitlement.via == null || d.entitlement.tableName == null) {

@@ -865,6 +865,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14050,when:1795495010650,tag:'10650_delete_admin_rules'},
  // 23 Dec 2026 (board 4972accf, 10660) — API Builder stage 1: three permissions held by nobody, eight tables, the secret definers and a job kind. Additive.
  {idx:14060,when:1795495010660,tag:'10660_api_builder'},
+ // 24 Dec 2026 (board b3a88b4c, 10670, PROVISIONAL) — leave_type.follow_replacement_credit (NOT NULL DEFAULT false, so every existing type reads false) and one CHECK: true only on a Replacement Leave type. No backfill, grant, policy, function or index.
+ {idx:14070,when:1795495010670,tag:'10670_leave_type_follow_replacement_credit'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1028,6 +1030,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10640_overtime_application':'35f57cd751b6b5bd5e20c4b35d6230d00a07bfe3ef60c8a8c003924d94820f78',
  '10650_delete_admin_rules':'5637f324ac3bba35bb7edb1d4433f76cad0809d76c3b694c444b3ef560456759',
  '10660_api_builder':'822b9a80bed33f3311073a55859837add5d6e0e76a792e0c9920aa7d069313d8',
+ '10670_leave_type_follow_replacement_credit':'6a87046ec787e91d20aafc842885730b91a2d7c06a1031e42c65e590fba8f5c8',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1608,7 +1611,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.
  {tag:'10040_entitlement_selection_members',table:'entitlement_eligibility_rule',column:'selection_mode',value:'criteria'},
- {tag:'10310_toil_expiry_basis',table:'toil_policy',column:'expiry_basis',value:'approval_date'}] as const);
+ {tag:'10310_toil_expiry_basis',table:'toil_policy',column:'expiry_basis',value:'approval_date'},
+ // 10670 (b3a88b4c): no leave type that predates it follows Replacement Credit.
+ {tag:'10670_leave_type_follow_replacement_credit',table:'leave_type',column:'follow_replacement_credit',value:false}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
  * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
  * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same

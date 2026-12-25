@@ -25,7 +25,7 @@ export async function readEmployeeHomeTimeOff(ctx:SessionContext,employmentId?:s
   signal?.throwIfAborted();
   const [cards,eligible]=await settleReadGroup([
    ()=>myCurrentLeaveSnapshotCards(ctx,subjectId,{today,locale},tx,inputs),
-   ()=>hasEligibleLeaveTypeFrom(tx,subjectId,inputs),
+   ()=>hasEligibleLeaveTypeFrom(tx,subjectId,inputs,ctx),
   ]);
   if(cards.length>100)throw Error('Own leave catalogue exceeds its supported Home limit.');
   return {version:1,employmentId:subjectId,asOf:today,canApply:eligible,

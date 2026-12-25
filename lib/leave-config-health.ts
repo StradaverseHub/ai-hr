@@ -120,6 +120,16 @@ export type HealthLeaveType = {
    * Omitted ⇒ not measured ⇒ no finding; it never stands for "no overlap was found".
    */
   employeesInSeveralTables?: number;
+  /**
+   * b3a88b4c — this Replacement Leave type FOLLOWS REPLACEMENT CREDIT ("Follow RL Credit"): it needs no table and no
+   * earning method, and no writer can give it one. Set by the one projection (core/leave-config-health-input.ts).
+   */
+  followsReplacementCredit?: boolean;
+  /**
+   * b3a88b4c — a measurement, like `employeesInSeveralTables`: no company of the account uses Replacement Credit, so a
+   * following type can give nobody a day. Omitted ⇒ not measured ⇒ no finding.
+   */
+  noCompanyUsesReplacementCredit?: boolean;
 };
 
 /**
@@ -161,13 +171,17 @@ export type LeaveConfigFinding =
   | 'earned_method_not_annual_leave'
   /** WARNING — 16282297: some employees fall inside more than one table's selection of this type (see
    *  `HealthLeaveType.employeesInSeveralTables`). The engine still picks one by specificity; HR should choose. */
-  | 'employees_in_several_tables';
+  | 'employees_in_several_tables'
+  /** BLOCKING — b3a88b4c: the type follows Replacement Credit and no company uses Replacement Credit, so nobody can get a
+   *  day of it. Start it in Replacement Credit Configuration. */
+  | 'no_company_uses_replacement_credit';
 
 const BLOCKING: ReadonlySet<LeaveConfigFinding> = new Set<LeaveConfigFinding>([
   'no_earning_method',
   'earned_method_not_annual_leave',
   'no_entitlement_table',
   'no_rule_in_force',
+  'no_company_uses_replacement_credit',
 ]);
 
 export type LeaveConfigHealth = {
@@ -404,8 +418,17 @@ export function leaveTypeConfigHealth(p: {
     const stranded = findings.includes('earned_method_not_annual_leave');
     const unconfigured = findings.includes('no_earning_method');
     findings.length = 0;
-    if (unconfigured) findings.push('no_earning_method');
+    // b3a88b4c — an earning method only shapes the days of a table, so without one it is missing nothing. The leave type's
+    // page no longer shows that card for Replacement Leave then, and this line must not send HR to look for it.
+    if (unconfigured && leaveCreditTables.length > 0) findings.push('no_earning_method');
     if (stranded) findings.push('earned_method_not_annual_leave');
+    if (leaveCreditTables.length > 0) findings.push('replacement_leave_has_entitlement_table');
+  }
+  // b3a88b4c — a type that FOLLOWS Replacement Credit is asked one question more and two fewer: does any company use
+  // Replacement Credit? Its stored earning method is kept for the day the box is unticked and gives nothing meanwhile.
+  if (leaveType.followsReplacementCredit) {
+    findings.length = 0;
+    if (leaveType.noCompanyUsesReplacementCredit) findings.push('no_company_uses_replacement_credit');
     if (leaveCreditTables.length > 0) findings.push('replacement_leave_has_entitlement_table');
   }
 

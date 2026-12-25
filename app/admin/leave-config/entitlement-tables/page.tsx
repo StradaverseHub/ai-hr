@@ -8,7 +8,7 @@ import { requireAdmin } from '@/lib/authz';
 // cannot disagree about whether a filter is in force.
 import { resolveViewLeaveTypeId } from '@/lib/entitlement-tables-scope';
 import { Card, ErrorBanner, Field, PageHeader, inputCls } from '@/components/ui';
-import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
+import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import {
   EntitlementTablesBlock,
@@ -103,6 +103,7 @@ export default async function LeaveConfigEntitlementTablesPage({
 }) {
   const s = await requireAdmin();
   const t = await getTranslations('admin.entitlementTemplates');
+  const tFollow = await getTranslations('admin.followReplacementCredit');
   const sp0 = await searchParams;
   /*
    * 9fc1a7ab — OLD ADDRESSES KEPT AS REDIRECTS. An explain link (`?explainQ=` / `?explainEmployment=` /
@@ -137,6 +138,8 @@ export default async function LeaveConfigEntitlementTablesPage({
     (x) => x.id === resolveViewLeaveTypeId({ typeFilter: sp.leaveType, known: data.leaveTypes }),
   );
   const filteredTypeName = filteredType?.name;
+  // b3a88b4c — a type that follows Replacement Credit takes no table: an old link to its tables says so instead.
+  const following = filteredType?.followsReplacementCredit === true;
   // a32e894e Stage 2 — the filtered type's RUNNING tables (one version per lineage, in force today), for the carry
   // card. From the read above: no extra query unless HR asks for the comparison.
   const carryTables = filteredType
@@ -159,7 +162,7 @@ export default async function LeaveConfigEntitlementTablesPage({
       <ErrorBanner message={sp.error} />
       <LeaveFollowUpJobs session={s} />
 
-      <Card>
+      {following ? null : <Card>
         <div className="space-y-2 p-4 text-sm">
           {/* The tab's own one-liner leads its content, now that the header carries the row's. */}
           <p className="font-medium text-foreground">{t('pageDescription')}</p>
@@ -167,7 +170,7 @@ export default async function LeaveConfigEntitlementTablesPage({
           <p className="text-muted-foreground">{t('coexistNote')}</p>
           <p className="text-muted-foreground">{t('datedNote')}</p>
         </div>
-      </Card>
+      </Card>}
 
       {/* ── 3a4efe9f (r369) · THE LEAVE TYPE FILTER ───────────────────────────────────────────────────
           A plain GET form, so this stays a server component and the filter is a URL the operator can send.
@@ -183,7 +186,7 @@ export default async function LeaveConfigEntitlementTablesPage({
           a32e894e revision 4 — on a leave type's own screen (`?leaveType=` names one) the header already says which leave
           type this is and the list is the way to another, so only the jump to the create form is drawn. */}
       {screenType ? (
-        <div className="flex justify-end">
+        following ? null : <div className="flex justify-end">
           <Link
             href="#new-entitlement-table"
             className="h-9 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
@@ -218,12 +221,12 @@ export default async function LeaveConfigEntitlementTablesPage({
               filter. The create form itself has not moved — it is still at the foot of the list, where every
               guard over this block expects it — so this is a jump to it rather than a second form. One
               definition, two ways in. */}
-          <Link
+          {following ? null : <Link
             href="#new-entitlement-table"
             className="ml-auto h-9 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
           >
             {t('newTableJump')}
-          </Link>
+          </Link>}
           {/* ⚠️ THE LINE HAS TO FOLLOW THE FILTER, because it states what is on screen. A fixed sentence
               reading "Showing all leave types side by side" over a filtered list would be a caption that
               contradicts the table under it — and the sentence's job is to tell an operator who narrowed the
@@ -249,7 +252,7 @@ export default async function LeaveConfigEntitlementTablesPage({
           HARDCODED leave type, and with no query parameter it renders every leave type side by side. What
           `typeFilter` adds is the operator's own choice, read from the URL and cleared from the URL. */}
       {/* a32e894e Stage 2 — carry forward by entitlement table, for the leave type in view. */}
-      {filteredType && !filteredType.archived ? (
+      {filteredType && !filteredType.archived && !following ? (
         <TableCarryCard
           s={s}
           typeId={filteredType.id}
@@ -260,15 +263,26 @@ export default async function LeaveConfigEntitlementTablesPage({
         />
       ) : null}
 
+      {following ? (
+        <Card data-testid="tables-from-replacement-credit">
+          <p className="p-4 text-sm text-foreground">
+            {tFollow('help')}{' '}
+            <Link href={leaveConfigScreenHref('leaveCreditRules')} className="text-primary underline underline-offset-4">
+              {tFollow('openConfiguration')}
+            </Link>
+          </p>
+        </Card>
+      ) : (
       <EntitlementTablesBlock data={data} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
+      )}
 
       {/* 9fc1a7ab — F49 (the named-employee explain panel) and 9e2a89e9 (employees no table reaches) are on the
           Employee Assignment tab now: who gets which table is that tab's question. */}
-      <p className="text-xs text-muted-foreground">
+      {following ? null : <p className="text-xs text-muted-foreground">
         <Link href={leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, screenType?.id)} className="font-medium text-primary hover:underline">
           {t('assignmentMovedPointer')} →
         </Link>
-      </p>
+      </p>}
     </div>
   );
 }

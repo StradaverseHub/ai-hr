@@ -12,6 +12,7 @@ import type { Metadata } from 'next';
 import { requireAdmin } from '@/lib/authz';
 import { leaveTypeScreenIdentity, type LeaveTypeScreenIdentity } from '@/core/read';
 import { leaveTypeIdFrom } from '@/lib/leave-configuration-tabs';
+import { leaveTypeIs, replacementLeaveSetup, type ReplacementLeaveSetup } from '@/packs/leave/service';
 
 const readIdentity = cache(async (leaveTypeId: string): Promise<LeaveTypeScreenIdentity | null> =>
   leaveTypeScreenIdentity(await requireAdmin(), { leaveTypeId }));
@@ -20,6 +21,15 @@ const readIdentity = cache(async (leaveTypeId: string): Promise<LeaveTypeScreenI
 export async function leaveTypeOfAddress(value: unknown): Promise<LeaveTypeScreenIdentity | null> {
   const id = leaveTypeIdFrom(value);
   return id ? readIdentity(id) : null;
+}
+
+const readReplacementSetup = cache(async (leaveTypeId: string): Promise<ReplacementLeaveSetup | null> =>
+  replacementLeaveSetup(await requireAdmin(), { leaveTypeId }));
+
+/** b3a88b4c — "Follow RL Credit" and the settings Replacement Leave has of its own, one read for the header and the page.
+ *  Null for every other leave type (nothing is read) and on an account without Replacement Credit. */
+export async function replacementSetupOf(type: LeaveTypeScreenIdentity): Promise<ReplacementLeaveSetup | null> {
+  return leaveTypeIs(type, 'replacement') ? readReplacementSetup(type.id) : null;
 }
 
 /** The browser title of a leave type's screen: its name. Without a leave type the page keeps the application's title. */

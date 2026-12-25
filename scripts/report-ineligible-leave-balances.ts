@@ -106,6 +106,7 @@ async function main() {
     // ONE SELECT, no transaction, no write. Every leave type that carries an eligibility rule, joined to
     // every employment with ledger activity on it. `archived_at` is NOT filtered: a wrong grant on a type
     // HR has since retired is still a wrong grant, and it is the case most likely to be forgotten.
+    // b3a88b4c: Replacement Leave set to follow Replacement Credit is left out, because its own conditions are not used.
     const rows = (await sql/* sql */ `
       select
         l.tenant_id,
@@ -125,6 +126,7 @@ async function main() {
         join person p on p.id = e.person_id
         join leave_type t on t.id = l.leave_type_id
       where t.eligibility is not null
+        and not t.follow_replacement_credit
       group by l.tenant_id, e.id, e.employee_code, p.full_name, p.gender, p.marital_status,
                t.id, t.code, t.name, t.eligibility
       order by t.code nulls last, e.employee_code nulls last, e.id

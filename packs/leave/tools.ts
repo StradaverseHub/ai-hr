@@ -561,6 +561,21 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'They answer a page at a time for a screen a person works in. A contract for any of them is the owner\'s decision, not the '
   +'build\'s. Classified by the 864b2f2d build (23 December 2026).',
   names:['listAdjustmentAudience','listLeaveAdjustmentsPage','readLeaveAdjustmentDetails','reviewAdjustmentBalances']},
+ {reason:'Composition variants of "Follow RL Credit" (board b3a88b4c): which leave types follow, who may see them, what ticking the '
+  +'box means in numbers, and the refusal of a table for a following type. Each reads inside the transaction its caller already '
+  +'holds, so no tool call can run it on its own; leave.balance and leave.apply already answer through them.',names:[
+  'askingPoliciesTx','assertDaysNotFromCreditsOnlyTx','followBlockingTablesTx','followCountsTx','followingAmongTx',
+  'followingLeaveTypeIdsTx','followsReplacementCreditTx','replacementLeaveAudienceForTypesTx','replacementLeaveAudienceTx']},
+ {reason:'Builds a SQL condition of the "Follow RL Credit" audience (board b3a88b4c) for an owner\'s statement; it reads nothing by '
+  +'itself.',names:['assignedCondition','audienceCondition']},
+ {reason:'Pure rules of "Follow RL Credit" (board b3a88b4c) over a leave type, an audience or the tables their caller already holds: '
+  +'they read nothing by themselves. sharedReplacementLeaveAudience only holds one read for the callers of a list.',
+  names:['followBlockingTables','followsReplacementCredit','maySeeLeaveType','sharedReplacementLeaveAudience']},
+ {reason:'Reads behind the "Follow RL Credit" box and Replacement Leave\'s Employee Assignment (board b3a88b4c): how many companies use '
+  +'Replacement Credit, whom each selects, what ticking the box would change, and whether any company uses it at all. They serve '
+  +'screens an HR administrator works in. A contract for any of them is the owner\'s decision, not the build\'s. Classified by the '
+  +'b3a88b4c build (24 December 2026).',
+  names:['followReplacementCreditPreview','followingWithoutCompany','replacementCreditCompanies','replacementLeaveSetup']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

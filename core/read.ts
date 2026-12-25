@@ -131,6 +131,7 @@ import {
   cancelApprovedSettingOf,
   cancelApprovedTypeColumns,
   employeeCancellableDates,
+  hasAnyEligibilityRestriction,
   type LeaveEligibility,
   // ad965821 — the probation rule lives in its OWN column, not the eligibility JSONB, so the apply-menu
   // gate merges it in the same way requestLeave/editLeave do (core/leave.ts:2467 and :5356). The MERGE is
@@ -215,6 +216,7 @@ import { payslipReleaseAt } from './payroll-policy-config';
 import { evaluateAllowancesForPeriod } from './attendance-allowance';
 import { visibleLabelIdsCondition, labelCompanyIdsSql } from './system-labels';
 import { resolveEssView, type ResolvedEssView } from './ess-view';
+import { followingLeaveTypeIdsTx, followsReplacementCredit, maySeeLeaveType, replacementLeaveAudienceForTypesTx, replacementLeaveAudienceTx, sharedReplacementLeaveAudience, type ReplacementLeaveAudience, type ReplacementLeaveAudienceReader } from './replacement-leave-link';
 // 00307068: `resolveLeaveFormula` (the fixed nine-key resolver) is no longer imported here — every call site
 // in this file now resolves BY LEAVE TYPE CODE. The function itself is unchanged and still exported for the
 // pack facade and its own tests.
@@ -2061,6 +2063,9 @@ export function listLeaveTypes(
         // (MUST be projected or the select renders at its default on every reload). null ⇒ no restriction.
         probationEligibility: leaveType.probationEligibility,
         eligibility: leaveType.eligibility,
+        // b3a88b4c — "Follow RL Credit" as saved. Whether it is in force also needs the add-on
+        // (core/replacement-leave-link.ts followsReplacementCredit); never branch on this value alone.
+        followReplacementCredit: leaveType.followReplacementCredit,
         durations: leaveType.durations,
         archivedAt: leaveType.archivedAt,
         // a32e894e revision 4 — whether a leave type may be deleted is asked of the server for ONE type, when its Delete
@@ -2111,6 +2116,8 @@ export type LeaveTypeScreenIdentity = {
   id: string;
   name: string;
   code: string;
+  /** b3a88b4c — the statutory role, so the Replacement Leave screens know themselves (role first, then the code). */
+  role: string | null;
   archivedAt: Date | null;
   color: string | null;
   icon: string | null;
@@ -2132,6 +2139,7 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
         id: leaveType.id,
         name: leaveType.name,
         code: leaveType.code,
+        role: leaveType.role,
         archivedAt: leaveType.archivedAt,
         color: leaveType.color,
         icon: leaveType.icon,
@@ -2206,6 +2214,9 @@ export function listLeaveTypeApplicationRules(
  * trip per keystroke and a list that changes under the cursor, which is a different item.
  */
 type ApplyMenuType = {
+  id: string;
+  /** b3a88b4c — "Follow RL Credit": the type's own conditions below are then not asked (mayOfferLeaveType). */
+  followReplacementCredit: boolean;
   code: string | null;
   eligibility: unknown;
   probationEligibility: string | null;
@@ -2222,7 +2233,41 @@ function mayAppearInApplyMenu(t: ApplyMenuType, emp: ApplyMenuEmp, today: string
   return isLeaveEligible(elig, emp, today);
 }
 
+/**
+ * b3a88b4c — the gate of every apply menu, and the only caller of `mayAppearInApplyMenu`. A Replacement Leave type that
+ * follows Replacement Credit is answered by its audience (core/replacement-leave-link.ts: selected by the company's
+ * Replacement Credit assignment, or already holding days); every other type by its own conditions, as always.
+ */
+function mayOfferLeaveType(audience: ReplacementLeaveAudience | null, t: ApplyMenuType, employmentId: string, emp: ApplyMenuEmp, today: string): boolean {
+  return maySeeLeaveType(audience, t, employmentId, () => mayAppearInApplyMenu(t, emp, today));
+}
+
+/**
+ * b3a88b4c — HOW MANY EMPLOYEES a leave type's OWN conditions offer it to today, among those `employees` selects (a
+ * condition over the unaliased table `employment`). For the question the "Follow RL Credit" box asks before it is ticked:
+ * who would stop seeing the type. A type with no condition is counted by the database; with conditions, the employees are
+ * read in groups that share the same facts and judged by the menu's own gate.
+ */
+export async function countOfferedByOwnConditionsTx(tx: Tx, leaveTypeId: string, employees: SQL, today: string): Promise<number> {
+  const [type] = await tx.select(applyMenuTypeColumns).from(leaveType).where(eq(leaveType.id, leaveTypeId)).limit(1);
+  if (!type) return 0;
+  const open = !type.probationEligibility && !hasAnyEligibilityRestriction(type.eligibility as LeaveEligibility | null);
+  if (open) {
+    const [n] = await tx.select({ n: sql<number>`count(*)::int` }).from(employment).where(employees);
+    return Number(n?.n ?? 0);
+  }
+  const groups = await tx
+    .select({ ...applyMenuEmpColumns, n: sql<number>`count(*)::int` })
+    .from(employment)
+    .innerJoin(person, eq(person.id, employment.personId))
+    .where(employees)
+    .groupBy(...Object.values(applyMenuEmpColumns));
+  return groups.reduce((total, { n, ...emp }) => total + (mayAppearInApplyMenu(type, emp, today) ? Number(n) : 0), 0);
+}
+
 const applyMenuTypeColumns = {
+  id: leaveType.id,
+  followReplacementCredit: leaveType.followReplacementCredit,
   code: leaveType.code,
   eligibility: leaveType.eligibility,
   probationEligibility: leaveType.probationEligibility,
@@ -2252,22 +2297,29 @@ function applyMenuEmploymentTx(tx:Tx,employmentId:string) {
     .innerJoin(person,eq(person.id,employment.personId)).where(eq(employment.id,employmentId)).limit(1);
 }
 
+/** Is there a type this employee may apply for? A following Replacement Leave type is asked about only when no other type
+ * answers yes, so a Home that already has an entry point reads nothing more. */
+async function anyLeaveTypeOfferedTx(tx:Tx,ctx:SessionContext,employmentId:string,types:readonly ApplyMenuType[],emp:ApplyMenuEmp):Promise<boolean>{
+  const today=todayInKualaLumpur(),following=await followingLeaveTypeIdsTx(tx,ctx,types);
+  if(types.some(type=>!following.has(type.id)&&mayAppearInApplyMenu(type,emp,today)))return true;
+  if(!following.size)return false;
+  const audience=await replacementLeaveAudienceTx(tx,{leaveTypeIds:following,employmentIds:[employmentId],asOf:today});
+  return types.some(type=>audience.has(type.id,employmentId));
+}
 /** Home only needs to know whether it can show the application entry point. */
-export async function hasEligibleLeaveTypeForTx(tx:Tx,employmentId:string):Promise<boolean> {
+export async function hasEligibleLeaveTypeForTx(tx:Tx,employmentId:string,ctx:SessionContext):Promise<boolean> {
   const [types,[emp]]=await Promise.all([
     tx.select(applyMenuTypeColumns).from(leaveType).where(isNull(leaveType.archivedAt)),
     applyMenuEmploymentTx(tx,employmentId),
   ]);
-  const today=todayInKualaLumpur();
-  return types.some(type=>mayAppearInApplyMenu(type,emp,today));
+  return anyLeaveTypeOfferedTx(tx,ctx,employmentId,types,emp);
 }
 /** hasEligibleLeaveTypeForTx over bundled own leave inputs: the same two selects, answered from the bundle. */
-export function hasEligibleLeaveTypeFrom(tx:Tx,employmentId:string,own:OwnLeaveInputs):Promise<boolean>{
-  if(!own.answers(tx,employmentId))return hasEligibleLeaveTypeForTx(tx,employmentId);
+export function hasEligibleLeaveTypeFrom(tx:Tx,employmentId:string,own:OwnLeaveInputs,ctx:SessionContext):Promise<boolean>{
+  if(!own.answers(tx,employmentId))return hasEligibleLeaveTypeForTx(tx,employmentId,ctx);
   const types=own.typeRows<Awaited<ReturnType<typeof applyMenuTypesTx>>[number]>(applyMenuTypeColumns,type=>type.archivedAt===null);
   const [emp]=own.employmentRows<Awaited<ReturnType<typeof applyMenuEmploymentTx>>[number]>(applyMenuEmpColumns);
-  const today=todayInKualaLumpur();
-  return Promise.resolve(types.some(type=>mayAppearInApplyMenu(type,emp,today)));
+  return anyLeaveTypeOfferedTx(tx,ctx,employmentId,types,emp);
 }
 const applyMenuTypesTx=(tx:Tx)=>tx.select(applyMenuTypeColumns).from(leaveType).where(isNull(leaveType.archivedAt));
 
@@ -2294,13 +2346,13 @@ export function listEligibleLeaveTypesFor(ctx: SessionContext, employmentId: str
         .where(isNull(leaveType.archivedAt)),
       applyMenuEmploymentTx(tx,employmentId),
     ]);
-    return eligibleLeaveTypesFrom(types, emp, locale);
+    return eligibleLeaveTypesFrom(types, emp, locale, employmentId,
+      await replacementLeaveAudienceForTypesTx(tx, ctx, types, [employmentId], todayInKualaLumpur()));
   };
   return existingTx ? perform(existingTx) : withTenant(ctx, perform);
 }
 /** listEligibleLeaveTypesFor's catalogue select. */
 const ELIGIBLE_LEAVE_TYPE_FIELDS = {
-          id: leaveType.id,
           ...applyMenuTypeColumns,
           name: leaveType.name,
           i18n: leaveType.i18n,
@@ -2335,13 +2387,14 @@ const ELIGIBLE_LEAVE_TYPE_FIELDS = {
 type EligibleLeaveTypeRow = { [K in keyof typeof ELIGIBLE_LEAVE_TYPE_FIELDS]: (typeof ELIGIBLE_LEAVE_TYPE_FIELDS)[K]['_']['notNull'] extends true
   ? (typeof ELIGIBLE_LEAVE_TYPE_FIELDS)[K]['_']['data'] : (typeof ELIGIBLE_LEAVE_TYPE_FIELDS)[K]['_']['data'] | null };
 type ApplyMenuEmployment = Awaited<ReturnType<typeof applyMenuEmploymentTx>>[number];
-function eligibleLeaveTypesFrom(types: readonly EligibleLeaveTypeRow[], emp: ApplyMenuEmployment | undefined, locale?: string) {
+function eligibleLeaveTypesFrom(types: readonly EligibleLeaveTypeRow[], emp: ApplyMenuEmployment | undefined, locale: string | undefined,
+  employmentId: string, audience: ReplacementLeaveAudience | null) {
     const today = todayInKualaLumpur();
-    // ONE named gate (mayAppearInApplyMenu above) rather than three chained filters restated per surface.
+    // ONE named gate (mayOfferLeaveType above) rather than three chained filters restated per surface.
     return types
-      .filter((t) => mayAppearInApplyMenu(t, emp, today))
+      .filter((t) => mayOfferLeaveType(audience, t, employmentId, emp, today))
       .map(
-        ({ i18n, eligibility, probationEligibility, role, ...r }) => ({
+        ({ i18n, eligibility, probationEligibility, role, followReplacementCredit, ...r }) => ({
           ...r,
           name: pickName(r.name, i18n, locale),
         }),
@@ -2354,11 +2407,13 @@ export function eligibleLeaveTypesBundleSql(employmentId: string) {
     'employment',(select ${jsonFieldsSql(applyMenuEmpColumns)} from ${employment} inner join ${person} on ${eq(person.id, employment.personId)}
      where ${eq(employment.id, employmentId)} limit 1))`;
 }
-/** listEligibleLeaveTypesFor's result over eligibleLeaveTypesBundleSql's rows. */
+/** listEligibleLeaveTypesFor's result over eligibleLeaveTypesBundleSql's rows. Null when a type has "Follow RL Credit" on
+ * (b3a88b4c): who may see that type is not in these rows, so the caller asks listEligibleLeaveTypesFor itself. */
 export function eligibleLeaveTypesFromBundle(value: unknown, locale?: string) {
   const raw = value as { types: unknown; employment: Record<string, unknown> | null };
   const emp = raw.employment ? decodeJsonFields(applyMenuEmpColumns, raw.employment) as ApplyMenuEmployment : undefined;
-  return eligibleLeaveTypesFrom(decodeJsonFieldRows(ELIGIBLE_LEAVE_TYPE_FIELDS, raw.types) as EligibleLeaveTypeRow[], emp, locale);
+  const types = decodeJsonFieldRows(ELIGIBLE_LEAVE_TYPE_FIELDS, raw.types) as EligibleLeaveTypeRow[];
+  return types.some((type) => type.followReplacementCredit) ? null : eligibleLeaveTypesFrom(types, emp, locale, '', null);
 }
 
 /**
@@ -2402,7 +2457,7 @@ export function eligibleLeaveTypeIdsFor(
     if (ids.length === 0) return {};
     const [types, emps] = await Promise.all([
       tx
-        .select({id:leaveType.id,...applyMenuTypeColumns})
+        .select(applyMenuTypeColumns)
         .from(leaveType)
         .where(isNull(leaveType.archivedAt)),
       tx
@@ -2412,11 +2467,12 @@ export function eligibleLeaveTypeIdsFor(
         .where(inArray(employment.id, ids)),
     ]);
     const today = todayInKualaLumpur();
+    const audience = await replacementLeaveAudienceForTypesTx(tx, ctx, types, emps.map((emp) => emp.employmentId), today);
     // Every requested id gets a key, so a caller can tell "no types" from "unknown employment" only by
     // looking at the array — both are empty, and both mean the same thing to the form: offer nothing.
     const out: Record<string, string[]> = Object.fromEntries(ids.map((id) => [id, [] as string[]]));
     for (const emp of emps) {
-      out[emp.employmentId] = types.filter((t) => mayAppearInApplyMenu(t, emp, today)).map((t) => t.id);
+      out[emp.employmentId] = types.filter((t) => mayOfferLeaveType(audience, t, emp.employmentId, emp, today)).map((t) => t.id);
     }
     return out;
   });
@@ -2456,31 +2512,37 @@ export function employeeAssignmentOverviewFor(
   ctx: SessionContext,
   p: { employmentId: string; asOf: string },
 ): Promise<EmployeeAssignmentRow[] | null> {
-  return withTenant(ctx, (tx) => employeeAssignmentOverviewTx(tx, { ...p, tenantId: ctx.tenantId }));
+  return withTenant(ctx, (tx) => employeeAssignmentOverviewTx(tx, ctx, p));
 }
 
 /** 7ee0135e — the same answer inside a caller's transaction, so the Profile > Leave "Benefit Effective" card reads
  * it beside Employment History in one tenant session rather than opening a second one. Row security is the
  * caller's session, exactly as above. The catalogue and employee reads also name the tenant explicitly, because the
- * Stage 2 recorder runs inside the scheduled sweep's owner-connection transaction, where row security does not bind. */
+ * Stage 2 recorder runs inside the scheduled sweep's owner-connection transaction, where row security does not bind.
+ *
+ * b3a88b4c — a Replacement Leave type that follows Replacement Credit: `eligible` is its audience's answer, and it has no
+ * table by rule (none can be in force while it follows). */
 export async function employeeAssignmentOverviewTx(
   tx: Tx,
-  p: { tenantId: string; employmentId: string; asOf: string },
+  ctx: SessionContext,
+  p: { employmentId: string; asOf: string },
 ): Promise<EmployeeAssignmentRow[] | null> {
+    const tenantId = ctx.tenantId;
     const [types, [emp]] = await Promise.all([
       tx
-        .select({ id: leaveType.id, name: leaveType.name, eligibility: leaveType.eligibility, probationEligibility: leaveType.probationEligibility })
+        .select({ id: leaveType.id, name: leaveType.name, eligibility: leaveType.eligibility, probationEligibility: leaveType.probationEligibility, followReplacementCredit: leaveType.followReplacementCredit })
         .from(leaveType)
-        .where(and(eq(leaveType.tenantId, p.tenantId), isNull(leaveType.archivedAt)))
+        .where(and(eq(leaveType.tenantId, tenantId), isNull(leaveType.archivedAt)))
         .orderBy(asc(leaveType.name)),
       tx
         .select({ employmentId: employment.id, ...applyMenuEmpColumns })
         .from(employment)
         .innerJoin(person, eq(person.id, employment.personId))
-        .where(and(eq(employment.tenantId, p.tenantId), eq(employment.id, p.employmentId)))
+        .where(and(eq(employment.tenantId, tenantId), eq(employment.id, p.employmentId)))
         .limit(1),
     ]);
     if (!emp) return null;
+    const audience = await replacementLeaveAudienceForTypesTx(tx, ctx, types, [emp.employmentId], p.asOf);
     const resolver = await buildTemplateEntitlementResolver(tx, {
       employmentIds: [emp.employmentId],
       leaveTypeIds: types.map((t) => t.id),
@@ -2495,7 +2557,7 @@ export async function employeeAssignmentOverviewTx(
       return {
         leaveTypeId: t.id,
         leaveTypeName: t.name,
-        eligible: isLeaveEligible(elig, emp, p.asOf),
+        eligible: maySeeLeaveType(audience, t, emp.employmentId, () => isLeaveEligible(elig, emp, p.asOf)),
         tableName: win?.templateName ?? null,
         tableLineageId: win?.templateLineageId ?? null,
         via: win ? (win.viaDefaultTemplate ? 'default' : win.viaSoleTemplate ? 'sole' : 'rule') : null,
@@ -4138,10 +4200,10 @@ export function leaveBalanceInquiryMembership(ctx: SessionContext, employmentIds
 export async function leaveBalanceInquiryMembershipTx(tx: Tx, ctx: SessionContext, employmentIds: string[], asOf: string, locale: string) {
   if (employmentIds.length > 100) throw new Error('Inquiry membership chunk exceeds 100 employments');
     if (!employmentIds.length) return [];
-    return leaveBalanceInquiryMembershipRowsTx(tx,employmentIds,asOf,locale,leaveInquiryMembershipTypesTx(tx));
+    return leaveBalanceInquiryMembershipRowsTx(tx,ctx,employmentIds,asOf,locale,leaveInquiryMembershipTypesTx(tx));
 }
 function leaveInquiryMembershipTypesTx(tx:Tx){
- return tx.select({ id: leaveType.id, name: leaveType.name, code: leaveType.code, i18n: leaveType.i18n, eligibility: leaveType.eligibility, archivedAt: leaveType.archivedAt }).from(leaveType);
+ return tx.select({ id: leaveType.id, name: leaveType.name, code: leaveType.code, i18n: leaveType.i18n, eligibility: leaveType.eligibility, followReplacementCredit: leaveType.followReplacementCredit, archivedAt: leaveType.archivedAt }).from(leaveType);
 }
 /** The catalogue is private to this physical transaction/read invocation. It is
  * neither caller-provided eligibility nor a cross-request authorization cache. */
@@ -4151,10 +4213,10 @@ export async function createLeaveInquiryMembershipReaderTx(ctx:SessionContext,tx
  return (employmentIds:readonly string[])=>{
   const ids=employmentIds.slice();
   if(ids.length>100)throw new Error('Inquiry membership chunk exceeds 100 employments');
-  return ids.length?leaveBalanceInquiryMembershipRowsTx(tx,ids,asOf,locale,types):Promise.resolve([]);
+  return ids.length?leaveBalanceInquiryMembershipRowsTx(tx,ctx,ids,asOf,locale,types):Promise.resolve([]);
  };
 }
-async function leaveBalanceInquiryMembershipRowsTx(tx:Tx,employmentIds:string[],asOf:string,locale:string,
+async function leaveBalanceInquiryMembershipRowsTx(tx:Tx,ctx:SessionContext,employmentIds:string[],asOf:string,locale:string,
  typeRead:ReturnType<typeof leaveInquiryMembershipTypesTx>|Awaited<ReturnType<typeof leaveInquiryMembershipTypesTx>>){
     const [types, profiles, ledger, pending] = await Promise.all([
       typeRead,
@@ -4163,7 +4225,9 @@ async function leaveBalanceInquiryMembershipRowsTx(tx:Tx,employmentIds:string[],
       tx.selectDistinct({ employmentId: leaveRequest.employmentId, leaveTypeId: leaveRequest.leaveTypeId }).from(leaveRequest).where(and(inArray(leaveRequest.employmentId, employmentIds), eq(leaveRequest.status, 'pending'), lte(leaveRequest.startDate, asOf))),
     ]);
     const historical = new Set([...ledger, ...pending].map(r => `${r.employmentId}|${r.leaveTypeId}`));
-    return profiles.flatMap(emp => types.filter(lt => historical.has(`${emp.employmentId}|${lt.id}`) || (lt.archivedAt == null && isProfileEligible(lt.eligibility as LeaveEligibility | null, emp, 'exclude'))).map(lt => ({ employmentId: emp.employmentId, leaveTypeId: lt.id, code: lt.code ?? '', leaveType: pickName(lt.name, lt.i18n, locale) })));
+    // b3a88b4c — a following Replacement Leave type is a line for whoever its audience names, as in leaveBalances (today).
+    const audience = await replacementLeaveAudienceForTypesTx(tx, ctx, types.filter(type => type.archivedAt == null), employmentIds, todayInKualaLumpur());
+    return profiles.flatMap(emp => types.filter(lt => historical.has(`${emp.employmentId}|${lt.id}`) || (lt.archivedAt == null && maySeeLeaveType(audience, lt, emp.employmentId, () => isProfileEligible(lt.eligibility as LeaveEligibility | null, emp, 'exclude')))).map(lt => ({ employmentId: emp.employmentId, leaveTypeId: lt.id, code: lt.code ?? '', leaveType: pickName(lt.name, lt.i18n, locale) })));
 }
 
 /**
@@ -4289,6 +4353,12 @@ export type LeaveBalanceReadOptions = {
    * whole ledger and every pending request, which is what every caller but Employee Balances wants.
    */
   asOf?: string;
+  /**
+   * b3a88b4c — a caller that reads the balances of many employees passes ONE of these for all of them
+   * (`sharedReplacementLeaveAudience`), so who may see a Replacement Leave type that follows Replacement Credit is read
+   * once and not once per employee. Omitted: read here for this one employee. Asked only when such a type exists.
+   */
+  replacementAudience?: ReplacementLeaveAudienceReader;
 };
 export function leaveBalances(ctx: SessionContext, employmentId: string, locale?: string, opts: LeaveBalanceReadOptions = {}, existingTx?: Tx, inputs?: OwnLeaveInputs) {
   return withReadTx(ctx, existingTx, tx => leaveBalancesTx(tx, ctx, employmentId, locale, opts, inputs),{presentationSnapshot:true});
@@ -4477,6 +4547,8 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
         // than a null, because the question "how many days moved" always has an answer for such a type.
         share: 0,
         pendingShare: 0,
+        // b3a88b4c — set in the final pass on a Replacement Leave type that follows Replacement Credit, and on no other.
+        fromCredits: undefined as true | undefined,
       };
     });
     // Types with pending requests but no ledger entries yet (e.g. non-accrued sick leave)
@@ -4503,6 +4575,7 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
         sharedBalance: null as SharedLeaveBalanceInfo | null,
         share: 0,
         pendingShare: 0,
+        fromCredits: undefined as true | undefined,
       });
       seen.add(p.leaveTypeId);
     }
@@ -4512,7 +4585,7 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
       id: leaveType.id, color: leaveType.color, icon: leaveType.icon, code: leaveType.code,
       role: leaveType.role,
       balanceSourceTypeId: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt,
-      eligibility: leaveType.eligibility,
+      eligibility: leaveType.eligibility, followReplacementCredit: leaveType.followReplacementCredit,
     };
     const typeColumns = { ...typePresentation, name: leaveType.name, i18n: leaveType.i18n };
     const profileColumns = { gender: person.gender, marital: person.maritalStatus, hiredOn: employment.hiredOn, orgDivision: employment.orgDivision, orgBranch: employment.orgBranch, orgRegion: employment.orgRegion, orgLine: employment.orgLine, orgSection: employment.orgSection, orgTeam: employment.orgTeam, orgBase: employment.orgBase, employmentCategory: employment.employmentCategory };
@@ -4529,6 +4602,12 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
       ? ([own.typeRows<TypeRow>(typeColumns, (type) => type.archivedAt === null, true), own.employmentRows<Awaited<typeof profileQuery>[number]>(profileColumns)] as const)
       : await Promise.all([typesQuery, profileQuery]);
     const today = todayInKualaLumpur();
+    // b3a88b4c — a following Replacement Leave type asks its audience here and at `forThisPerson` below, never its own
+    // conditions. Null for every account whose type does not follow, and then nothing was read.
+    const following = await followingLeaveTypeIdsTx(tx, ctx, types);
+    const audience = following.size === 0
+      ? null
+      : await (opts.replacementAudience ?? sharedReplacementLeaveAudience([employmentId]))(tx, following, today);
     for (const lt of types) {
       if (seen.has(lt.id)) continue;
       // 508d3acd — `isProfileEligible`, NOT `isLeaveEligible`. The reporter asked in these words that
@@ -4541,8 +4620,8 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
       // On the reporting account that is 55 of 75 active employees, and it is why the plan said so in
       // plain words rather than letting them discover it: the fix is to fill the profiles in, not to
       // soften the gate.
-      if (!isProfileEligible(lt.eligibility as LeaveEligibility | null, emp, 'exclude')) continue;
-      out.push({ leaveTypeId: lt.id, leaveType: lt.name, accrued: 0, taken: 0, pending: 0, balance: 0, available: 0, essView: resolveEssView(null) as ResolvedEssView, color: null as string | null, icon: null as string | null, code: null as string | null, role: null as string | null, placement: 'secondary' as EssPlacement, sharedBalance: null as SharedLeaveBalanceInfo | null, share: 0, pendingShare: 0 });
+      if (!maySeeLeaveType(audience, lt, employmentId, () => isProfileEligible(lt.eligibility as LeaveEligibility | null, emp, 'exclude'))) continue;
+      out.push({ leaveTypeId: lt.id, leaveType: lt.name, accrued: 0, taken: 0, pending: 0, balance: 0, available: 0, essView: resolveEssView(null) as ResolvedEssView, color: null as string | null, icon: null as string | null, code: null as string | null, role: null as string | null, placement: 'secondary' as EssPlacement, sharedBalance: null as SharedLeaveBalanceInfo | null, share: 0, pendingShare: 0, fromCredits: undefined as true | undefined });
     }
     // R37 (2F-2): resolve every leave-type name to the viewer's locale (active types come from `types`;
     // archived types with old ledger entries fall back to their stored English name).
@@ -4564,6 +4643,7 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
     for (const r of out) {
       r.leaveType = localName.get(r.leaveTypeId) ?? r.leaveType;
       r.essView = essViewByType.get(r.leaveTypeId) ?? r.essView;
+      if (following.has(r.leaveTypeId)) r.fromCredits = true;
       const v = visualByType.get(r.leaveTypeId);
       if (v) {
         r.color = v.color;
@@ -4914,10 +4994,12 @@ export async function leaveBalancesTx(tx: Tx, ctx: SessionContext, employmentId:
       opts.includeIneligible
         ? live
         : live.filter((r) =>
-            isProfileEligible(
-              (visualByType.get(r.leaveTypeId)?.eligibility ?? null) as LeaveEligibility | null,
-              emp,
-              'exclude',
+            maySeeLeaveType(audience, { id: r.leaveTypeId }, employmentId, () =>
+              isProfileEligible(
+                (visualByType.get(r.leaveTypeId)?.eligibility ?? null) as LeaveEligibility | null,
+                emp,
+                'exclude',
+              ),
             ),
           );
 
@@ -5331,7 +5413,7 @@ export function leaveEntitlementBreakdown(
    *  the HR mounts ask; see `LeaveEntitlementBreakdown.derivation`. */
   opts: { derivation?: boolean } = {}, existingTx?: Tx,
 ): Promise<LeaveEntitlementBreakdown | null> {
-  return withReadTx(ctx, existingTx, (tx) => leaveEntitlementBreakdownTx(tx, employmentId, leaveTypeId, asOf, locale, opts));
+  return withReadTx(ctx, existingTx, (tx) => leaveEntitlementBreakdownTx(tx, ctx, employmentId, leaveTypeId, asOf, locale, opts));
 }
 
 /**
@@ -5345,6 +5427,7 @@ export function leaveEntitlementBreakdown(
  */
 const breakdownTypeColumns = () => ({
   id: leaveType.id, name: leaveType.name, code: leaveType.code, role: leaveType.role, i18n: leaveType.i18n, yearCycleOverride: leaveType.yearCycleOverride,
+  followReplacementCredit: leaveType.followReplacementCredit,
   // 845903a3 (r313) — the ENTITLEMENT rounding trio. a76bbe93 moved it into `leaveTypeRuleColumns`: it now
   // rounds the days credited for leave given up front, so the granting engines and the projection kernel
   // must read it identically, and this read gets it from the same map.
@@ -5380,6 +5463,7 @@ type BreakdownPreloaded = {
 
 export async function leaveEntitlementBreakdownTx(
   tx: Tx,
+  ctx: SessionContext,
   employmentId: string,
   leaveTypeId: string,
   asOf: string,
@@ -5738,6 +5822,7 @@ export async function leaveEntitlementBreakdownTx(
       earnedMethodNotAnnualLeave: earned && !isEarnedAccrualType(type),
       entitlementDays: policy?.days ?? 0,
       hasAccrualRowInCycle,
+      followsReplacementCredit: followsReplacementCredit(type, ctx),
     });
 
     /**
@@ -6089,7 +6174,7 @@ export function leaveEntitlementBreakdowns(
     }
     return Promise.all(
       items.map((i) =>
-        leaveEntitlementBreakdownTx(tx, employmentId, i.leaveTypeId, i.asOf, locale, {}, {
+        leaveEntitlementBreakdownTx(tx, ctx, employmentId, i.leaveTypeId, i.asOf, locale, {}, {
           type: typeById.get(i.leaveTypeId),
           emp,
           templates: resolverByAsOf.get(i.asOf)!,

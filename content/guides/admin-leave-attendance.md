@@ -53,6 +53,15 @@ Use [Leave Adjustments](/admin/leave-config/adjustments) for an authorized balan
 
 [Replacement Credit Configuration](/admin/leave-config/leave-credit/rules) decides how long a credit lasts. Under Credit Expiry, choose a number of days, a number of months, or a fixed calendar date such as 31 December. Days and months are counted from the Expiry Date Basis. A fixed date is the next such date on or after that basis, so a credit granted just before it may last only a day, and one whose basis date is the date itself expires that same day. For 29 February, a year without that date uses 28 February. With Overtime Date or Submitted Date, an approval that comes after the date gives no credit, because the credit would already have expired. The expiry date is set when a credit is granted. A later change of these settings applies to new credits only. To see why a credit expires on its date, open Details beside it on [Replacement credit](/admin/leave-config/leave-credit).
 
+To let Replacement Leave follow this configuration, open Replacement Leave from the list of [leave types](/admin/leave-config/types), choose Leave Policy and tick Follow RL Credit under Where the days come from. The box is offered when your account has Replacement Credit. Before it is ticked, the page tells you how many employees are eligible, how many keep Replacement Leave because they hold days or have an application, how many will no longer see it, and how many hold days that did not come from a credit; then choose Save. While it is ticked:
+
+- Replacement Leave days come only from approved Replacement Credits. Generate Entitlement leaves this leave type alone, and an entitlement table, a leave adjustment or an import for it is refused.
+- An employee sees and can apply for Replacement Leave when their company selects them under Select Eligible Employees, or when they already hold days. If a company does not let employees ask for a credit, its employees see Replacement Leave once HR adds a credit for them. A company that does not use Replacement Credit gives no days.
+- The Employee Assignment tab lists who each company selects. To change the choice, open that company in Replacement Credit Configuration.
+- The conditions under Who is eligible are kept but not used. They count again when you untick the box.
+
+The box cannot be ticked while an entitlement table for Replacement Leave is in force or starts later. The page names the table; end it first. Ticking or unticking the box never removes days an employee holds.
+
 ## Attendance and payroll
 
 Check schedules and attendance records when leave deductions look surprising. Approved unpaid leave can affect payroll, but a processed run is not evidence that a later leave change has been incorporated. Review and use the payroll correction/reprocess workflow for the affected run.
