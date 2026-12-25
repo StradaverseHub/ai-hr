@@ -5,7 +5,7 @@
  *
  *   · Phone and desktop, light and dark: the page never scrolls sideways, both buttons are inside the screen, and only the
  *     table of dates scrolls inside its own box when it is wider than the screen.
- *   · Ticking dates moves nothing.
+ *   · Ticking dates moves nothing, and the bar it opens at the foot of the page is inside a phone's screen in all six languages.
  *   · Two of fourteen dates are approved from the card on each screen: those two are saved, the others keep waiting.
  */
 import { afterAll, expect, it } from 'vitest';
@@ -31,18 +31,22 @@ afterAll(async () => {
   if (failures.length) throw new AggregateError(failures, '9f7e15ef card cleanup failed');
 }, 30000);
 
-/** Everything in one card, measured from the page's own heading: the page scrolls inside the shell. */
+/** Everything in one card, and the bar at the foot of the page. Places are counted from the top of what scrolls: the page scrolls
+ *  inside the shell, and its heading stays in view on a wide screen. */
 const measure = (page: Page, name: string) =>
   page.evaluate((who) => {
     const card = [...document.querySelectorAll<HTMLElement>('[data-overtime-application]')].find((el) => el.getAttribute('aria-label')?.startsWith(who))!;
-    const heading = document.querySelector('main h1')!.getBoundingClientRect();
-    const at = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left - heading.left, r.top - heading.top, r.width, r.height].map((n) => Math.round(n)).join(','); };
-    const buttons = [...card.querySelectorAll('button')], table = card.querySelector('table')!, frame = table.parentElement!;
+    let scrolled = 0;
+    for (let el = card.parentElement; el; el = el.parentElement) scrolled += el.scrollTop;
+    const at = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scrolled, r.width, r.height].map((n) => Math.round(n)).join(','); };
+    const box = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, height: r.height }; };
+    const buttons = [...card.querySelectorAll('button')], table = card.querySelector('table')!, frame = table.parentElement!, bar = document.querySelector('[data-bulk-bar]');
     return {
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       screen: document.documentElement.clientWidth,
       card: { left: card.getBoundingClientRect().left, right: card.getBoundingClientRect().right },
-      buttons: buttons.map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, height: r.height }; }),
+      buttons: buttons.map(box),
+      bar: bar ? [bar, ...bar.querySelectorAll('button')].map(box) : [],
       table: { width: table.scrollWidth, room: frame.clientWidth },
       places: [card, ...buttons, frame, ...card.querySelectorAll('tr')].map(at),
     };
@@ -82,41 +86,54 @@ it('shows the whole application on a phone and a desktop, holds still, and appro
     [people[1], 'desktop', { width: 1440, height: 900 }, 'light'],
   ] as const) {
     const context = await browser.newContext({ viewport, colorScheme: theme, timezoneId: 'Asia/Kuala_Lumpur' });
-    await context.addCookies([{ name: 'dev_user', value: boss.userId, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }]);
+    const speak = (locale: string) => context.addCookies([{ name: 'dev_user', value: boss.userId, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }]);
+    await speak('en');
     await context.addInitScript((t) => { try { localStorage.setItem('theme', t); } catch { /* blank page */ } }, theme);
     const page = await context.newPage();
     page.setDefaultTimeout(60000);
-    expect((await page.goto(address, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status()).toBe(200);
     const card = page.locator(`[data-overtime-application][aria-label^="${person.name}"]`);
-    await card.waitFor();
-    await page.waitForLoadState('load');
-    expect(await card.getAttribute('data-overtime-application')).toBe('14');
-    expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
-    const inside = async (step: string) => {
-      const now = await measure(page, person.name);
-      expect(now.sideways, `${name}, ${step}: sideways scroll`).toBeLessThanOrEqual(0);
-      expect(now.buttons, `${name}, ${step}: reject and approve`).toHaveLength(2);
-      for (const box of [now.card, ...now.buttons]) {
-        expect(box.left, `${name}, ${step}: left edge`).toBeGreaterThanOrEqual(0);
-        expect(box.right, `${name}, ${step}: right edge`).toBeLessThanOrEqual(now.screen);
-      }
-      return now;
+    const open = async () => {
+      expect((await page.goto(address, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status()).toBe(200);
+      await card.waitFor();
+      await page.waitForLoadState('load');
+      expect(await card.getAttribute('data-overtime-application')).toBe('14');
+      expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
     };
-    const before = await inside('nothing ticked');
-    await card.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: join(evidence, `9f7e15ef-card-${name}-1-open.png`) });
-
     const tick = async (date: string) => {
       const box = card.locator(`[data-application-date="${date}"] input[type="checkbox"]`);
       // The first click can come before the page listens; a tick that did not count is made again.
       await expect.poll(async () => { if (!(await box.isChecked())) await box.click(); return box.isChecked(); }, { timeout: 60000 }).toBe(true);
     };
+    const inside = async (step: string) => {
+      const now = await measure(page, person.name);
+      expect(now.sideways, `${name}, ${step}: sideways scroll`).toBeLessThanOrEqual(0);
+      expect(now.buttons, `${name}, ${step}: reject and approve`).toHaveLength(2);
+      for (const box of [now.card, ...now.buttons, ...now.bar]) {
+        expect(box.left, `${name}, ${step}: left edge`).toBeGreaterThanOrEqual(0);
+        expect(box.right, `${name}, ${step}: right edge`).toBeLessThanOrEqual(now.screen);
+      }
+      return now;
+    };
+    if (name === 'phone') for (const locale of ['ms', 'zh', 'ta', 'th', 'vi']) {
+      await speak(locale);
+      await open();
+      await tick(dates[0]);
+      expect((await inside(`${locale}, one date ticked`)).bar, `${locale}: the bar and its three buttons`).toHaveLength(4);
+      await page.screenshot({ path: join(evidence, `9f7e15ef-card-phone-${locale}.png`) });
+    }
+    await speak('en');
+    await open();
+    const before = await inside('nothing ticked');
+    await card.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(evidence, `9f7e15ef-card-${name}-1-open.png`) });
+
     await tick(dates[0]);
     await tick(dates[2]);
     const approve = card.getByRole('button', { name: `${words.bulkApproveSelected} (2)`, exact: true });
     await approve.waitFor();
     const after = await inside('two dates ticked');
     expect(after.places, `${name}: ticking moves nothing`).toEqual(before.places);
+    expect(after.bar, `${name}: the bar and its three buttons`).toHaveLength(4);
     await approve.scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(evidence, `9f7e15ef-card-${name}-2-ticked.png`) });
 
