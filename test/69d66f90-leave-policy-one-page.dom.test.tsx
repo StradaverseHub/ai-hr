@@ -411,8 +411,9 @@ describe('69d66f90 · one Save for the whole tab', () => {
     await user.clear(nameInput);
     await user.type(nameInput, 'Fictional Exam Leave');
     await user.click(cardWith(container, 'partialApproval').querySelector('input[name="perDateApproval"]') as HTMLInputElement);
+    // Each section draws its own marker after its own change, so each is waited for.
     await waitFor(() => expect(marker(container, 'unsaved', 'identity')).not.toBeNull());
-    expect(marker(container, 'unsaved', 'approvers')).not.toBeNull();
+    await waitFor(() => expect(marker(container, 'unsaved', 'approvers')).not.toBeNull());
     await pressSave(user);
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText(en.admin.leave.saveConfirmTitle)).toBeTruthy();
