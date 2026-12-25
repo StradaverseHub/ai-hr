@@ -42,7 +42,7 @@ export function ReplacementCreditAssignment({
         <p role="note" className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm text-foreground">
           <strong className="font-semibold">{t('bannerTitle')}</strong> {t('bannerBody')}
         </p>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[44rem] text-sm">
             <thead>
               <tr className="text-left text-xs text-muted-foreground">

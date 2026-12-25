@@ -73,6 +73,7 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
   // 10170 (0a9934e0 stage 1) appends leave_type.min_days_per_application: present and null (no minimum) on every retained type.
   // 10370 (a32e894e Stages 2-3) appends the carry switch (its first leave year, who confirmed it and when) and the
   // unpaid-leave pay item: present and null on every retained type, so each keeps its own carry forward and payslip line.
+  // 10670 (b3a88b4c) appends the Follow Replacement Credit switch: present and off on every retained type.
   const EVENT_QUOTA_COLUMNS=['event_days_per_event','event_max_events','event_max_total_days'] as const;
   const MIN_DAYS_COLUMNS=['min_days_per_application'] as const;
   const TABLE_CARRY_COLUMNS=['unpaid_pay_item_id','carry_by_table_from_year','carry_by_table_confirmed_at','carry_by_table_confirmed_by'] as const;
@@ -85,9 +86,10 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
     expect(Object.hasOwn(value,column),'leave_type.'+column+' added by the tail').toBe(true);
     expect(value[column],'leave_type.'+column).toBeNull();
    }
+   expect(value.follow_replacement_credit,'leave_type.follow_replacement_credit added by the tail, off').toBe(false);
    expect(Object.hasOwn(value,'category'),'leave_type.category added by the tail').toBe(true);
    expect(value.category,'leave_type.category placed from '+JSON.stringify([value.role,value.name])).toBe(leaveCategoryFor({role:value.role as string|null,name:value.name as string}));
-   const original={...value};delete original.pending_year_cycle_job_id;delete original.ai_sensitive;delete original.category;
+   const original={...value};delete original.pending_year_cycle_job_id;delete original.ai_sensitive;delete original.category;delete original.follow_replacement_credit;
    for(const column of [...EVENT_QUOTA_COLUMNS,...MIN_DAYS_COLUMNS,...TABLE_CARRY_COLUMNS])delete original[column];
    return {value:original};
   })});
