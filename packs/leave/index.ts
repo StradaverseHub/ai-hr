@@ -358,14 +358,17 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // rail can hide it. The page repeats the check itself — a hidden row is not a gate.
     //
     // 75bdb706 — THE RULES LEFT THIS ROW. The configuration is a Leave > Settings card of its own
-    // (`replacementCreditConfig` below), so this row is the credits list alone and owns no subpath. `exactHref`
+    // (`replacementCreditConfig` below), so this row is the credits list alone. `exactHref`
     // because the configuration KEPT its address, which sits under this one: without it the plain prefix rule
     // would light this row beside Settings on `/leave-credit/rules`.
+    // 3f49a779 — Add Replacement Credit is a page under this address since it left its pop-up, so the row owns it by
+    // name: without that the page lit no row and the path at the top of the screen was empty.
     {
       href: '/admin/leave-config/leave-credit',
       labelKey: 'leaveCredit',
       icon: CalendarClock,
       exactHref: true,
+      ownedSubpaths: ['/admin/leave-config/leave-credit/new'],
     },
     // a6fe37fc ROUND 5 (cutover) — the DESTINATION moved, the row did not. Generate entitlement is
     // `/admin/leave-config/generate` now (the old address is a redirect stub that left lib/permissions.ts

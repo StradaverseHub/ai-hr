@@ -21,6 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { closeAll, entitledCtx, migrateTestDb, resetDb, seedBase, setModule, type Base } from './harness';
 import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
 import { MODULE_CODES_WITH_NAV, visibleModuleCodes } from '../lib/nav-entitlements';
+import { navigationRouteOwner } from '../lib/navigation-workspaces';
 import { leavePack, LEAVE_SETTINGS_DESTINATIONS } from '../packs/leave';
 import { attendancePack } from '../packs/attendance';
 import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
@@ -76,9 +77,13 @@ describe('Leave Config › Leave Credit — the row, the tabs, the registry', ()
     const row = node.children.find((c) => c.labelKey === 'leaveCredit')!;
     expect(row.href).toBe('/admin/leave-config/leave-credit');
     // 75bdb706 — `ownedSubpaths` was ['/admin/leave-config/leave-credit/rules']. The configuration kept that address, so
-    // the row lights on its own path only.
-    expect(row.ownedSubpaths ?? []).toEqual([]);
+    // the row lights on its own path and, since 3f49a779, on the page that adds a credit; never on the configuration.
+    expect(row.ownedSubpaths).toEqual(['/admin/leave-config/leave-credit/new']);
     expect(row.exactHref).toBe(true);
+    const owner = (path: string) => navigationRouteOwner(path, '', node.children)?.destination.labelKey;
+    expect(owner('/admin/leave-config/leave-credit')).toBe('leaveCredit');
+    expect(owner('/admin/leave-config/leave-credit/new')).toBe('leaveCredit');
+    expect(owner('/admin/leave-config/leave-credit/rules')).toBe('leaveSettings');
     expect(en.nav.leaveCredit).toBe('Replacement Credit');
     const group = LEAVE_CONFIG_MAP.find((g) => g.id === 'leaveCredit')!;
     expect(group.items.map((i) => i.href)).toEqual(['/admin/leave-config/leave-credit']);
