@@ -341,5 +341,10 @@
  "app/admin/actions.ts#deleteLeaveTypeAction": "test/a32e894e-leave-type-screens-read-budget.test.ts",
  "app/admin/leave-config/types/page.tsx": "test/a32e894e-leave-type-screens-read-budget.test.ts",
  "app/admin/leave-config/types/leave-type-check-actions.ts#checkLeaveTypeDeleteAction": "test/a32e894e-leave-type-screens-read-budget.test.ts",
- "app/admin/leave-config/types/leave-type-check-actions.ts#checkLeaveTypeInactiveAction": "test/a32e894e-leave-type-screens-read-budget.test.ts"
+ "app/admin/leave-config/types/leave-type-check-actions.ts#checkLeaveTypeInactiveAction": "test/a32e894e-leave-type-screens-read-budget.test.ts",
+ "app/performance/core/kpi-list/actions.ts#correctKpiRecordAction": "test/onehr-core-read-budget.test.ts",
+ "app/performance/core/kpi-list/page.tsx": "test/onehr-core-read-budget.test.ts",
+ "app/performance/core/leader/page.tsx": "test/onehr-core-read-budget.test.ts",
+ "app/performance/core/my-kpis/page.tsx": "test/onehr-core-read-budget.test.ts",
+ "app/performance/core/team/page.tsx": "test/onehr-core-read-budget.test.ts"
 }
