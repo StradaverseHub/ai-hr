@@ -112,6 +112,7 @@ import {attendanceGroupPolicyOnTx,hasAttendanceBackdateLimitRevisionTx,attendanc
 import {OvertimeBackdateNotAllowedError,overtimeBackdateEarliestDate} from '../lib/overtime-backdate';
 export {OvertimeBackdateNotAllowedError} from '../lib/overtime-backdate';
 import {HR_LOCAL_TZ} from '../lib/hr-date';
+import {orderClockRecords,type OrderedClockRecord} from '../lib/clock-records';
 import {overtimeUuid,overtimeDate} from '../lib/overtime-pattern-schema';
 import { approvedLeaveDates } from './leave';
 import { calendarWindowInputsFor, type CalendarWindowInputs } from './calendar-window-inputs';
@@ -3870,6 +3871,31 @@ async function attendancePunchesForRangeTx(
     return byAttendance;
 }
 
+/** 3f49a779 · one attendance day as the View Attendance Records panel shows it: the day row's two times and every live record. */
+export type AttendanceDayRecords = {
+  recordPresent: boolean;
+  /** The day row's first clock-in and last clock-out. */
+  clockIn: string | null;
+  clockOut: string | null;
+  records: OrderedClockRecord[];
+};
+
+/** Read only, for a caller that has already decided who may see this employment. A place is a name: no coordinates. */
+export async function attendanceDayRecordsTx(tx: Tx, employmentId: string, date: string): Promise<AttendanceDayRecords> {
+  const [day] = await tx
+    .select({ clockIn: attendance.checkInAt, clockOut: attendance.checkOutAt })
+    .from(attendance)
+    .where(and(eq(attendance.employmentId, employmentId), eq(attendance.attendanceDate, date)))
+    .limit(1);
+  const live = [...(await attendancePunchesForRangeTx(tx, employmentId, date, date)).values()].flat();
+  return {
+    recordPresent: day !== undefined,
+    clockIn: day?.clockIn ?? null,
+    clockOut: day?.clockOut ?? null,
+    records: orderClockRecords(day?.clockIn ?? null, live.map((p) => ({ at: p.punchAt, direction: p.direction, place: p.locationName }))),
+  };
+}
+
 export type MonthSummaryRow = {
   overtimeSummary:OvertimeRecordSummary;
   overtimeCapState:'exceeded'|'within'|'unknown';
@@ -6502,10 +6528,32 @@ export type ExtendedHoursDayView = {
   measuredExtendedMinutes: number;
 };
 
-export async function extendedHoursDayForTx(tx: Tx, employmentId: string, date: string): Promise<ExtendedHoursDayView> {
+/** The part of a day the roster and the calendar answer, with no attendance in it. */
+export type WorkedDaySchedule = Pick<
+  ExtendedHoursDayView,
+  'kind' | 'scheduleName' | 'shiftCode' | 'shiftName' | 'shiftStart' | 'shiftEnd' | 'scheduledEnd'
+>;
+
+/**
+ * 3f49a779 · what kind of day a date is and which shift it holds, WITHOUT reading the attendance row, so HR can still add a
+ * Replacement Credit when attendance cannot be read. `extendedHoursDayForTx` below is this plus the clocks: one answer.
+ */
+export async function workedDayScheduleForTx(tx: Tx, employmentId: string, date: string): Promise<WorkedDaySchedule> {
   const s = await scheduleFor(tx, employmentId, date);
-  const kind: WorkedDayKind =
-    s.dayType === 'holiday' ? 'holiday' : s.dayType === 'rest_day' ? 'rest_day' : s.source === 'default-shift-rest' ? 'off_day' : 'workday';
+  const [group] = s.rule ? await tx.select({name:attendanceRule.name}).from(attendanceRule).where(eq(attendanceRule.id,s.rule.id)).limit(1) : [];
+  return {
+    kind: workedDayKindForSchedule(s),
+    scheduleName: group?.name ?? null,
+    shiftCode: s.displayShiftCode ?? null,
+    shiftName: s.displayShiftName ?? null,
+    shiftStart: s.shiftStart ?? null,
+    shiftEnd: s.shiftEnd ?? null,
+    ...(s.shiftEnd ? {} : { scheduledEnd: s.scheduledEnd ?? null }),
+  };
+}
+
+export async function extendedHoursDayForTx(tx: Tx, employmentId: string, date: string): Promise<ExtendedHoursDayView> {
+  const schedule = await workedDayScheduleForTx(tx, employmentId, date);
   const [row] = await tx
     .select({
       checkInAt: attendance.checkInAt,
@@ -6516,16 +6564,9 @@ export async function extendedHoursDayForTx(tx: Tx, employmentId: string, date: 
     .from(attendance)
     .where(and(eq(attendance.employmentId, employmentId), eq(attendance.attendanceDate, date)))
     .limit(1);
-  const [group] = s.rule ? await tx.select({name:attendanceRule.name}).from(attendanceRule).where(eq(attendanceRule.id,s.rule.id)).limit(1) : [];
   return {
-    scheduleName: group?.name ?? null,
-    shiftCode: s.displayShiftCode ?? null,
-    shiftName: s.displayShiftName ?? null,
+    ...schedule,
     attendanceRecordPresent: row != null,
-    kind,
-    shiftStart: s.shiftStart ?? null,
-    shiftEnd: s.shiftEnd ?? null,
-    ...(s.shiftEnd ? {} : { scheduledEnd: s.scheduledEnd ?? null }),
     actualClockIn: row?.checkInAt ?? null,
     actualClockOut: row?.checkOutAt ?? null,
     measuredExtendedMinutes: row ? extendedMinutesAfterShiftEnd({ otMinutes: row.otMinutes, calcTrace: row.calcTrace }) : 0,

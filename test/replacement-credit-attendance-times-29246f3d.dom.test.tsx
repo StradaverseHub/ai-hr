@@ -13,8 +13,9 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi from '../messages/vi.json';
 import zh from '../messages/zh.json';
-import { LeaveCreditRequestTable, type LeaveCreditDayFacts, type LeaveCreditHrMode } from '../components/leave/leave-credit-request-table';
+import { LeaveCreditRequestTable, type LeaveCreditDayFacts } from '../components/leave/leave-credit-request-table';
 import { attendanceClaimWindow } from '../lib/extended-hours';
+import { HR_EMPLOYMENT_ID, at, enterDate, enterTimes, mountGrantRows, posted as postedByHr } from './helpers/replacement-credit-grant';
 
 const CATALOGUES = { en, ms, ta, th, vi, zh };
 type Locale = keyof typeof CATALOGUES;
@@ -24,13 +25,9 @@ const facts = (kind: LeaveCreditDayFacts['kind'], actualClockIn: string | null, 
   kind, actualClockIn, actualClockOut, attendanceRecordPresent: actualClockIn !== null || actualClockOut !== null, measuredExtendedMinutes: 0, approvedOtPlan: null,
   shiftStart: kind === 'workday' ? '09:00:00' : null, shiftEnd: kind === 'workday' ? '18:00:00' : null, ...over,
 });
-const HR: LeaveCreditHrMode = {
-  employmentId: 'picked-employee', help: 'Fixture help', submitLabel: 'Fixture add', consentLabel: 'Fixture consent', pickEmployeeFirst: 'Fixture pick',
-  alreadyCredited: 'Fixture credited', overtimeNote: () => 'Fixture overtime', blocked: false,
-};
 const DATE = '2026-09-16', OTHER_DATE = '2026-09-13';
 
-function mount(day: LeaveCreditDayFacts | ((date: string) => LeaveCreditDayFacts), opts: { locale?: Locale; hr?: boolean } = {}) {
+function mount(day: LeaveCreditDayFacts | ((date: string) => LeaveCreditDayFacts), opts: { locale?: Locale } = {}) {
   const locale = opts.locale ?? 'en';
   const review = mocks.fn(async () => ({ basis: 'legacy' as const }));
   const view = render(
@@ -38,9 +35,9 @@ function mount(day: LeaveCreditDayFacts | ((date: string) => LeaveCreditDayFacts
       <LeaveCreditRequestTable replacementType={{ id: 'replacement', name: 'Replacement' }} submitAction={async () => {}} today="2026-09-24"
         dayFactsAction={async (date: string) => {
           const found = typeof day === 'function' ? day(date) : day;
-          return opts.hr ? found : { ...found, claim: attendanceClaimWindow(found) };
+          return { ...found, claim: attendanceClaimWindow(found) };
         }}
-        claimReviewAction={review} tiers={TIERS} ordinaryDayAllowed hr={opts.hr ? HR : undefined} />
+        claimReviewAction={review} tiers={TIERS} ordinaryDayAllowed />
     </NextIntlClientProvider>,
   );
   fireEvent.change(view.container.querySelector('textarea')!, { target: { value: 'Covered the stock take' } });
@@ -144,28 +141,27 @@ describe('D4 · a date attendance cannot answer for is blocked, with the way out
 });
 
 describe('D5 · HR’s Add Replacement Credit', () => {
-  it('types its two times, with attendance’s beside them', async () => {
-    const { container, review } = mount(facts('workday', '08:52:00', '20:05:00'), { hr: true });
-    setDate(container, DATE);
-    await waitFor(() => expect(screen.getByTestId('leave-credit-recorded-start')).toBeTruthy());
-    // The shift end joins once the row has taken the date's kind of day, one render after the times.
-    await waitFor(() => { for (const recorded of ['08:52', '18:00']) expect(screen.getByTestId('leave-credit-recorded-start')).toHaveTextContent(recorded); });
-    expect(screen.getByTestId('leave-credit-recorded-end')).toHaveTextContent('20:05');
+  it('types its two times, with attendance’s under them', async () => {
+    const { claimReview, page } = mountGrantRows({ facts: facts('workday', '08:52:00', '20:05:00') });
+    await enterDate(DATE);
+    // 3f49a779 — UPDATED: one line under the date instead of a caption under each time. The same three facts.
+    await waitFor(() => { for (const recorded of ['08:52', '20:05', '18:00']) expect(at('leave-credit-attendance')).toHaveTextContent(recorded); });
     const inputs = [cell('start'), cell('end')] as HTMLInputElement[];
     expect(inputs.map((input) => [input.type, input.disabled, input.value])).toEqual([['time', false, ''], ['time', false, '']]);
-    fireEvent.change(inputs[0], { target: { value: '18:00' } });
-    fireEvent.change(inputs[1], { target: { value: '22:00' } });
+    await enterTimes('18:00', '22:00');
     await waitFor(() => expect(submit()).not.toBeDisabled());
-    expect(posted(container, 'claimEnd')).toEqual(['22:00']);
-    await waitFor(() => expect(review).toHaveBeenCalledWith(DATE, '18:00', '22:00', HR.employmentId));
+    expect(postedByHr('claimEnd')).toEqual(['22:00']);
+    // 3f49a779 — UPDATED: whether a calculation stands behind the date is a fact of the date, so it is asked once and typing asks
+    // nothing. With one behind it, the exact times are reviewed (test/leave-credit-formula-review.dom.test.tsx).
+    expect(claimReview.mock.calls).toEqual([[DATE, '', '', HR_EMPLOYMENT_ID]]);
+    expect(at('leave-credit-attendance')).toHaveTextContent(page.pastClockOut.replace(/<\/?b>/g, '').replace('{end}', '22:00').replace('{clockOut}', '20:05').split(' {')[0]);
   });
 
   it('still accepts a date with no clocking at all, which is what HR’s form is for', async () => {
-    const { container } = mount(facts('rest_day', null, null), { hr: true });
-    setDate(container, DATE);
+    mountGrantRows({ facts: facts('rest_day', null, null) });
+    await enterDate(DATE);
     await waitFor(() => expect((cell('start') as HTMLInputElement).disabled).toBe(false));
-    fireEvent.change(cell('start'), { target: { value: '09:00' } });
-    fireEvent.change(cell('end'), { target: { value: '17:00' } });
+    await enterTimes('09:00', '17:00');
     await waitFor(() => expect(submit()).not.toBeDisabled());
     expect(screen.queryByTestId('leave-credit-attendance-refusal')).toBeNull();
   });

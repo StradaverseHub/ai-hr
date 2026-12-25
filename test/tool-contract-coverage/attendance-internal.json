@@ -29,6 +29,7 @@
  "attendanceCorrectionPreparedDigest",
  "attendanceDateOverridesTx",
  "attendanceDayCalculationTx",
+ "attendanceDayRecordsTx",
  "attendanceFormulaResultStateTx",
  "attendanceGroupPolicyOnTx",
  "attendanceOnBehalfSubjectTx",
@@ -280,5 +281,6 @@
  "withdrawUntouchedAutoPreplannedTx",
  "withoutOtWindows",
  "workedDayKindForTx",
+ "workedDayScheduleForTx",
  "workingShiftSchedule"
 ]

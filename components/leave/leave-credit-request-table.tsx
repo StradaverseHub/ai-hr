@@ -17,6 +17,9 @@ import { claimCrossesMidnight, leaveCreditWindowCredit, type AttendanceClaim, ty
 // appear on two screens for the same balance.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
+import { attendanceConcern, type AttendanceRecordsView, type LeaveCreditGrantDayView, type LeaveCreditGrantFigure } from '@/lib/leave-credit-grant';
+import { LeaveCreditGrantRows, type GrantRowView } from './leave-credit-grant-rows';
+import { useGrantReads } from './use-grant-reads';
 // The pure vocabulary and the per-row conditional, from the module BOTH sides read — never from
 // packs/leave/service, which is server-only (it drags db/client). lib/extended-hours.ts's precedent.
 import {
@@ -84,27 +87,37 @@ export type LeaveCreditDayFacts = {
 };
 
 /**
- * r406 952129bb · HR's + ADD LEAVE CREDIT MOUNTS THIS SAME TABLE — the plan's "one form and one calculation".
- * Present only on that mount (components/leave/leave-credit-grant-dialog.tsx); every HR difference below is
- * behind it, so the employee's mount on My Leave renders exactly as before. Copy arrives as finished strings
- * from the HR shell, which owns the `admin.leaveCredit` translator.
+ * r406 952129bb · HR ADDS A CREDIT THROUGH THIS SAME COMPONENT — "one form and one calculation". 3f49a779 gave HR a page of its own
+ * (app/admin/leave-config/leave-credit/new) with its own layout, components/leave/leave-credit-grant-rows.tsx: the rows, their
+ * figures and what blocks them are still worked out here, once, and only the drawing differs. Everything HR's is behind `hr`, so
+ * the employee's form on My Leave renders exactly as before.
  */
 export type LeaveCreditHrMode = {
-  /** The picked employee, posted as `employmentId` and handed to `dayFactsAction`. '' until one is picked. */
+  /** The picked employee, posted as `employmentId` and handed to every read. '' until one is picked. */
   employmentId: string;
-  help: string;
-  submitLabel: string;
-  /** Replaces the employee's first-person agreement sentence: HR records the EMPLOYEE's agreement. */
-  consentLabel: string;
-  pickEmployeeFirst: string;
-  alreadyCredited: string;
-  /** ⚠️ MONEY — the per-row note that recorded overtime will not also be paid once the day is credited. */
-  overtimeNote: (minutes: number) => string;
-  /** 29246f3d stage 2, owner option (a) · the per-row warning when the credit would already be past its expiry on the
-   *  day it is granted, or null. A warning only: it never blocks the save. */
+  /** 3f49a779 · the date's day type and shift, read without its attendance: see use-grant-reads.ts. */
+  dayAction: (workedDate: string, employmentId: string) => Promise<LeaveCreditGrantDayView>;
+  /** The per-row warning when the credit would already be past its expiry on the day it is granted, or null (29246f3d stage 2,
+   *  owner option (a)). A warning only: it never blocks the save. */
   expiredNote?: (workedDate: string) => string | null;
-  /** The shell's own refusal (own record, policy off, First Schedule not allowed) — blocks the submit. */
-  blocked: boolean;
+  /** The page's own refusal (own record, policy off, no salary, First Schedule not allowed), in words: blocks the save. */
+  refusal: string | null;
+  /** The reason lives on the page, so changing the employee does not lose it. */
+  reason: string;
+  onReason: (reason: string) => void;
+  saving: boolean;
+  /** The credits the last save worked out, when they were not the ones shown. They replace the figure of the same date and times. */
+  figures: readonly LeaveCreditGrantFigure[];
+  /** Counts the refused saves: each one has the dates read again, because something changed since. */
+  refusals: number;
+  /** Why the last save was refused, beside the button. */
+  notice: ReactNode;
+  /** Whether any date or time is entered: what changing the employee would lose. */
+  onEntered: (entered: boolean) => void;
+  onCancel: () => void;
+  /** Whose records View Attendance Records shows, and the read behind it. */
+  employee: AttendanceRecordsView['employee'] | null;
+  recordsAction: (workedDate: string, employmentId: string) => Promise<AttendanceRecordsView>;
 };
 
 /**
@@ -146,14 +159,13 @@ const dayTypeLabelOf = (t: (k: string) => string, d: LeaveCreditDayType) =>
  * The unnamed toggle posts no row field, preserving the action's index-aligned payload.
  * Explicit attendanceRecordPresent distinguishes an absent row from missing punches.
  */
-function AttendanceFacts({workedDate,view,alert,footnote}: {workedDate:string;view:LeaveCreditDayFacts | null;alert:string | null;footnote:string}) {
+function AttendanceFacts({workedDate,view,footnote}: {workedDate:string;view:LeaveCreditDayFacts | null;footnote:string}) {
   const t = useTranslations('replacementRequest');
   const locale = useLocale();
   const weekday = workedDate ? new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(`${workedDate}T00:00:00Z`)) : DAY_DASH;
   return <div data-testid="leave-credit-attendance-panel" className="max-w-[calc(90vw-4rem)] space-y-2 py-2 sm:max-w-none">
     {view?.attendanceRecordPresent === false ? <p data-testid="leave-credit-attendance-no-record">{t('table.noAttendanceRecord')}</p> : <table className="w-full text-xs"><thead><tr>{['workedDate','table.detailDay','table.detailSchedule','table.detailShift','table.attendanceClockIn','sectionB.actualClockOut','table.detailHours'].map((key) => <th key={key} className="px-2 py-1 text-left font-medium">{t(key)}</th>)}</tr></thead><tbody><tr><td className="px-2 py-1">{workedDate}</td><td className="px-2 py-1">{weekday}</td><td className="px-2 py-1">{view?.scheduleName ?? DAY_DASH}</td><td className="px-2 py-1">{[view?.shiftCode,view?.shiftName].filter(Boolean).join(' · ') || DAY_DASH}</td><td className="px-2 py-1">{hhmm(view?.actualClockIn ?? null) ?? DAY_DASH}</td><td className="px-2 py-1">{hhmm(view?.actualClockOut ?? null) ?? DAY_DASH}</td><td className="px-2 py-1">{view ? minutesHM(view.measuredExtendedMinutes) : DAY_DASH}</td></tr></tbody></table>}
     {view?.approvedOtPlan && <p data-testid="leave-credit-attendance-ot-plan">{t('table.attendanceOtPlan')}: {view.approvedOtPlan.start && view.approvedOtPlan.end ? `${hhmm(view.approvedOtPlan.start)} – ${hhmm(view.approvedOtPlan.end)}` : t('table.attendanceOtPlanApproved')}</p>}
-    {alert && <p className="text-amber-700 dark:text-amber-400" data-testid="leave-credit-attendance-alert">{alert}</p>}
     <p className="whitespace-normal text-xs text-muted-foreground" data-testid="leave-credit-attendance-footnote">{footnote}</p>
   </div>;
 }
@@ -169,21 +181,12 @@ function AttendanceTime({ value, source, testId }: { value: string | null; sourc
   );
 }
 
-/** 29246f3d D5 · what attendance holds, beside the time HR types on Add Replacement Credit. */
-function RecordedTimes({ testId, times }: { testId: string; times: [label: string, value: string | null][] }) {
-  return (
-    <div className="mt-1 space-y-0.5 text-[11px] leading-tight text-muted-foreground" data-testid={testId}>
-      {times.map(([label, value]) => <p key={label}>{label}: <span className="tabular-nums">{hhmm(value) ?? DAY_DASH}</span></p>)}
-    </div>
-  );
-}
-
 const minutesHM = formatMinutesToHM;
 
-function CreditSubmit({blocked, explanation, label}: {blocked:boolean;explanation:string;label?:string}) {
+function CreditSubmit({blocked, explanation}: {blocked:boolean;explanation:string}) {
   const {pending} = useFormStatus();
   const t = useTranslations('replacementRequest');
-  return <span tabIndex={blocked || pending ? 0 : undefined} title={blocked || pending ? explanation : undefined} className="inline-flex flex-col gap-1"><ActionButton aria-busy={pending} className={btnPrimary} disabled={blocked || pending} data-testid="leave-credit-submit">{label ?? t('submit')}</ActionButton>{(blocked || pending) && <span className="text-xs text-muted-foreground">{explanation}</span>}</span>;
+  return <span tabIndex={blocked || pending ? 0 : undefined} title={blocked || pending ? explanation : undefined} className="inline-flex flex-col gap-1"><ActionButton aria-busy={pending} className={btnPrimary} disabled={blocked || pending} data-testid="leave-credit-submit">{t('submit')}</ActionButton>{(blocked || pending) && <span className="text-xs text-muted-foreground">{explanation}</span>}</span>;
 }
 
 /**
@@ -276,7 +279,12 @@ function CreditSubmit({blocked, explanation, label}: {blocked:boolean;explanatio
  * shift end to clock-out. A date without both clocks says so and blocks the submit until attendance is corrected. The
  * window is still posted, for the index alignment below and for nothing else: the service reads attendance itself, at
  * submission and again at approval. HR's Add Replacement Credit keeps typed inputs (D5), the amber warning above, and
- * the recorded times beside each input.
+ * the recorded times under each date.
+ *
+ * ── 3f49a779 · HR'S ROWS ARE DRAWN BY components/leave/leave-credit-grant-rows.tsx ─────────────────────────────────
+ * The state, the figures and what blocks the save stay in this component for both. HR's dates are read in parts
+ * (use-grant-reads.ts), so attendance that cannot be read leaves HR a day type and a credit; the employee's credit IS
+ * attendance, so that form keeps its one read and every rule above.
  *
  * ── r353, REWRITTEN BY r360 · THE DAY TYPE IS A MIRROR OF THE ROSTER, NOT A REMEMBERED CHOICE ───────────
  * r353's rule was "the cell fills itself while it is empty and the employee has not touched it", protected by
@@ -355,7 +363,7 @@ export function LeaveCreditRequestTable({
   header?: ReactNode;
   cancel?: ReactNode;
   dialog?: boolean;
-  /** r406 · HR's direct-grant mount. Absent on My Leave. See `LeaveCreditHrMode`. */
+  /** HR's Add Replacement Credit page. Absent on My Leave. See `LeaveCreditHrMode`. */
   hr?: LeaveCreditHrMode;
   /** AI v2 W2 slice 2 — the first row's date from a chat card's Edit (lib/leave-credit-prefill.ts). Seeds only: the day
    *  type fills from the roster, the times from attendance, and everything else is the person's own. */
@@ -365,7 +373,8 @@ export function LeaveCreditRequestTable({
   // r406 — HR mode: the rows stay closed until an employee is picked (the shell remounts this table per pick).
   const subjectMissing = hr != null && hr.employmentId === '';
   // The four statuses of the requests table below share the vocabulary every other leave surface prints.
-  const [reason, setReason] = useState('');
+  const [ownReason, setReason] = useState('');
+  const reason = hr ? hr.reason : ownReason;
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
   const [rows, setRows] = useState<Row[]>(() => [initialRow && !hr ? { ...emptyRow(1), workedDate: initialRow.workedDate } : emptyRow(1)]);
 
@@ -383,8 +392,12 @@ export function LeaveCreditRequestTable({
   const ordinaryEarnsNothing = !ordinaryDayAllowed;
 
   // One fetch per distinct date, marked as asked (null) at once so a re-render mid-flight does not re-ask.
-  const [facts, setFacts] = useState<Record<string, LeaveCreditDayFacts | null>>({});
-  const [factRefusals,setFactRefusals]=useState<Record<string,LeaveCreditDayFactsUnavailable>>({});
+  const [ownFacts, setFacts] = useState<Record<string, LeaveCreditDayFacts | null>>({});
+  const [ownFactRefusals,setFactRefusals]=useState<Record<string,LeaveCreditDayFactsUnavailable>>({});
+  // 3f49a779 · HR's page reads each date in parts and never through the effects below, which are the employee's.
+  const grant = useGrantReads({ employmentId: hr?.employmentId ?? '', rows, dayAction: hr?.dayAction, factsAction: dayFactsAction, reviewAction: claimReviewAction });
+  const facts = hr ? grant.views : ownFacts;
+  const factRefusals = hr ? grant.refusals : ownFactRefusals;
   /**
    * ⚠️ r360 cbfa8b0b — THE FAILED LOOKUP USED TO BE SILENT, AND IT IS THE REPORTED FAULT.
    *
@@ -418,10 +431,11 @@ export function LeaveCreditRequestTable({
   const [retryTick, setRetryTick] = useState(0);
   const datesKey = rows.map((r) => r.workedDate).join('|');
   useEffect(() => {
+    if (hr) return;
     for (const d of new Set(datesKey.split('|').filter(Boolean))) {
-      if (d in facts) continue;
+      if (d in ownFacts) continue;
       setFacts((prev) => (d in prev ? prev : { ...prev, [d]: null }));
-      void (hr ? dayFactsAction(d, hr.employmentId) : dayFactsAction(d))
+      void dayFactsAction(d)
         .then((v) => {
           setFacts((prev) => ({ ...prev, [d]: isLeaveCreditDayFactsUnavailable(v)?null:v }));
           setFactRefusals(prev=>{const next={...prev};if(isLeaveCreditDayFactsUnavailable(v))next[d]=v;else delete next[d];return next;});
@@ -442,7 +456,7 @@ export function LeaveCreditRequestTable({
         .finally(() => setFactsSettled((prev) => (prev[d] ? prev : { ...prev, [d]: true })));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [datesKey, dayFactsAction, facts, retryTick]);
+  }, [datesKey, dayFactsAction, ownFacts, retryTick]);
 
   /** 29246f3d Point 2 — what attendance says this row may claim. Null for HR, and until the date's facts are in. */
   const claimFor = (r: Row): AttendanceClaim | null => (hr || !r.workedDate ? null : (facts[r.workedDate]?.claim ?? null));
@@ -485,20 +499,23 @@ export function LeaveCreditRequestTable({
    * can choose any more, so the record could never be written and the condition could never be true. It is
    * gone rather than left reading as live protection — and `chooseDayType`, the only writer, with it.
    */
+  const hrKinds = hr ? rows.map((r) => grant.kindOf(r.workedDate) ?? '').join('|') : '';
   useEffect(() => {
     setRows((prev) => {
       let changed = false;
       const next = prev.map((r) => {
-        if (r.dayType !== '' || !r.workedDate) return r;
-        const kind = facts[r.workedDate]?.kind;
-        if (!kind) return r;
+        if (!r.workedDate || (!hr && r.dayType !== '')) return r;
+        // HR's day type comes from the roster at once, and gives way to the recorded one when attendance answers.
+        const kind = hr ? grant.kindOf(r.workedDate) : facts[r.workedDate]?.kind;
+        if (!kind || kind === r.dayType) return r;
         changed = true;
         return { ...r, dayType: kind };
       });
       return changed ? next : prev;
     });
   // A newly added row may reuse an already settled date, so its type must fill even without a new fetch.
-  }, [facts, datesKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [facts, datesKey, hrKinds]);
 
   // r365 — ONE mapping, at module scope, because the Attendance panel prints the same four labels and two
   // copies of a four-way conditional is how a fifth roster kind reaches one of them and not the other.
@@ -549,22 +566,22 @@ export function LeaveCreditRequestTable({
    * it here.
    */
   const [claimReviews,setClaimReviews]=useState<Record<string,LeaveCreditClaimReview>>({});
-  const claimKey=(row:Row)=>JSON.stringify([hr?.employmentId??'',row.workedDate,row.claimStart,row.claimEnd]);
-  const claimContext=JSON.stringify(rows.map(row=>[hr?.employmentId??'',row.workedDate,row.claimStart,row.claimEnd]));
+  const claimKey=(row:Row)=>JSON.stringify([row.workedDate,row.claimStart,row.claimEnd]);
+  const claimContext=JSON.stringify(rows.map(row=>[row.workedDate,row.claimStart,row.claimEnd]));
   const claimReviewForRow=(row:Row):LeaveCreditClaimReview|undefined=>{
     const refused=factRefusals[row.workedDate];
     if(refused)return {basis:'unavailable',reason:refused.reason};
-    const review=claimReviews[claimKey(row)];
+    const review=hr?grant.reviewOf(row):claimReviews[claimKey(row)];
     return review?.basis==='formula'&&row.dayType!==''&&review.workedDayKind!==row.dayType?{basis:'unavailable',reason:'stale'}:review;
   };
   const reviewGeneration=useRef(0),reviewRunning=useRef(false);
-  const reviewQueue=useRef<{key:string;generation:number;row:Row;subject?:string;action:LeaveCreditClaimReviewAction}[]>([]);
+  const reviewQueue=useRef<{key:string;generation:number;row:Row;action:LeaveCreditClaimReviewAction}[]>([]);
   useEffect(()=>{
     const generation=++reviewGeneration.current;
     reviewQueue.current=[];setClaimReviews({});
-    if(!claimReviewAction)return;
-    const unique=new Map(rows.filter(row=>row.workedDate&&(!hr||hr.employmentId)).map(row=>[claimKey(row),row]));
-    reviewQueue.current=[...unique].map(([key,row])=>({key,row,generation,subject:hr?.employmentId,action:claimReviewAction}));
+    if(!claimReviewAction||hr)return;
+    const unique=new Map(rows.filter(row=>row.workedDate).map(row=>[claimKey(row),row]));
+    reviewQueue.current=[...unique].map(([key,row])=>({key,row,generation,action:claimReviewAction}));
     // One active server action per mounted form, including across rapidly changing contexts.
     // Replace queued old work; an in-flight result may finish but cannot update a newer context.
     if(!reviewRunning.current)void (async()=>{
@@ -572,7 +589,7 @@ export function LeaveCreditRequestTable({
       try{while(reviewQueue.current.length){
         const job=reviewQueue.current.shift();if(!job)break;
         let review:LeaveCreditClaimReview;
-        try{review=await job.action(job.row.workedDate,job.row.claimStart,job.row.claimEnd,job.subject);}
+        try{review=await job.action(job.row.workedDate,job.row.claimStart,job.row.claimEnd,undefined);}
         catch{review={basis:'unavailable',reason:'unavailable'};}
         if(job.generation===reviewGeneration.current)setClaimReviews(previous=>({...previous,[job.key]:review}));
       }}finally{reviewRunning.current=false;}
@@ -593,8 +610,9 @@ export function LeaveCreditRequestTable({
       // THE SAME FUNCTION THE SERVICE RUNS, not a second comparison that happens to agree today. One row in,
       // one row out: `adjudicateDayTypes` is where "chosen is not what the roster holds" is decided, for the
       // screen and for `submitLeaveCreditRequest` alike, so a change to the rule cannot land on one of them.
+      // 3f49a779 · not on HR's rows: the page fills their day type and follows the roster by itself; the save still compares.
       const rosterMismatch =
-        view != null && r.dayType !== ''
+        !hr && view != null && r.dayType !== ''
           ? (adjudicateDayTypes([{ workedDate: r.workedDate, dayType: r.dayType }], new Map([[r.workedDate, view.kind]]))[0]?.roster ??
             null)
           : null;
@@ -650,7 +668,9 @@ export function LeaveCreditRequestTable({
         hasClockOut: view.actualClockOut != null,
       };
     },
-    [facts, tiers, claimReviews, claimReviewAction, hr?.employmentId],
+    // `grant` is new on every render, so HR's rows are worked out on every render; the employee's are not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [facts, tiers, claimReviews, claimReviewAction, hr ? grant : null],
   );
 
   const derived = useMemo(() => new Map(rows.map((r) => [r.key, derive(r)])), [rows, derive]);
@@ -660,15 +680,20 @@ export function LeaveCreditRequestTable({
    * `if (!claimsTimeWindow(r.dayType)) return Number(r.days)`, taking the employee's declared 1 or 0.5 on
    * the three non-working types; there is no declared figure any more.
    */
+  // 3f49a779 · what the save worked out for exactly this date and these times, when it was not what the page showed.
+  const savedFigure = (r: Row) =>
+    hr && grant.attendanceOf(r) !== 'refused'
+      ? hr.figures.find((f) => f.workedDate === r.workedDate && f.claimStart === r.claimStart && f.claimEnd === r.claimEnd)
+      : undefined;
   const rowCredit = (r: Row): number | null => {
     if (r.dayType === '' || !r.workedDate) return null;
-    return derived.get(r.key)?.credit ?? null;
+    return savedFigure(r)?.days ?? derived.get(r.key)?.credit ?? null;
   };
 
   const totalCredit = useMemo(
     () => round2(rows.reduce((s, r) => s + (rowCredit(r) ?? 0), 0)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, derived],
+    [rows, derived, hr?.figures],
   );
 
   /**
@@ -678,7 +703,7 @@ export function LeaveCreditRequestTable({
   const mismatchRows = rows.filter((r) => derived.get(r.key)?.rosterMismatch != null);
   const belowThresholdRows = rows.filter((r) => {
     const d = derived.get(r.key), { claimStart, claimEnd } = windowFor(r);
-    return r.dayType !== '' && claimsTimeWindow(r.dayType) && claimStart && claimEnd && d?.view != null && d.credit === 0;
+    return r.dayType !== '' && claimsTimeWindow(r.dayType) && claimStart && claimEnd && d?.view != null && rowCredit(r) === 0;
   });
   const incompleteRows = rows.filter(
     (r) =>
@@ -693,20 +718,106 @@ export function LeaveCreditRequestTable({
   // header says why), the row says it earns nothing, and the submit waits for the row to go; the service
   // refuses it anyway. r358: this used to catch every row that claimed a window, which after the owner's
   // answer is every row there is.
-  const ordinaryUnavailableRows = rows.filter((r) => r.dayType === 'workday' && ordinaryEarnsNothing && claimReviews[claimKey(r)]?.basis==='legacy');
+  const ordinaryUnavailableRows = rows.filter((r) => r.dayType === 'workday' && ordinaryEarnsNothing && claimReviewForRow(r)?.basis==='legacy');
   const duplicateDates = rows.filter((row) => row.workedDate && rows.filter((other) => other.workedDate === row.workedDate).length > 1);
   // r406 · HR mode: a date that already holds a credit (the grant refuses it too).
   const alreadyCreditedRows = hr ? rows.filter((r) => r.workedDate && facts[r.workedDate]?.alreadyCredited === true) : [];
-  const unresolvedClaimRows=rows.filter(row=>row.workedDate&&leaveCreditClaimReviewBlocks(claimReviewForRow(row)));
+  // HR's page also waits for attendance to answer, because a refusal may come with it; a read that FAILED has answered.
+  const unresolvedClaimRows=rows.filter(row=>row.workedDate&&(leaveCreditClaimReviewBlocks(claimReviewForRow(row))||(hr!=null&&grant.attendanceOf(row)==='checking')));
+  // Times on a row with no date would be dropped by the save without a word.
+  const undatedRows = hr ? rows.filter((r) => !r.workedDate && (r.claimStart || r.claimEnd)) : [];
   const blocked =
     unresolvedClaimRows.length>0 ||
-    (hr != null && (subjectMissing || hr.blocked || alreadyCreditedRows.length > 0)) ||
+    (hr != null && (subjectMissing || hr.refusal !== null || alreadyCreditedRows.length > 0 || undatedRows.length > 0)) ||
     !reason.trim() || duplicateDates.length > 0 ||
     totalCredit <= 0 ||
     mismatchRows.length > 0 ||
     belowThresholdRows.length > 0 ||
     incompleteRows.length > 0 ||
     ordinaryUnavailableRows.length > 0;
+
+  const entered = rows.some((r) => r.workedDate || r.claimStart || r.claimEnd);
+  const reportEntered = hr?.onEntered;
+  useEffect(() => reportEntered?.(entered), [entered, reportEntered]);
+  // A refused save means something changed since the dates were read, so they are read again. Nothing typed is touched.
+  const refusals = hr?.refusals ?? 0;
+  const refusalsRead = useRef(refusals);
+  useEffect(() => {
+    if (refusalsRead.current === refusals) return;
+    refusalsRead.current = refusals;
+    grant.readAgain();
+  });
+
+  if (hr) {
+    const grantRows = rows.map((r): GrantRowView => {
+      const d = derived.get(r.key);
+      const view = d?.view ?? null;
+      const attendance = r.workedDate ? grant.attendanceOf(r) : null;
+      const clocked = view && attendance === 'known' ? { clockIn: view.actualClockIn, clockOut: view.actualClockOut } : null;
+      const earnsNothing = ordinaryUnavailableRows.includes(r);
+      const windowLive = !earnsNothing && !factRefusals[r.workedDate];
+      return {
+        key: r.key,
+        workedDate: r.workedDate,
+        dayType: r.dayType,
+        claimStart: r.claimStart,
+        claimEnd: r.claimEnd,
+        dayFailed: grant.dayFailed(r.workedDate),
+        windowLive,
+        attendance,
+        asking: grant.askingOf(r),
+        clocked,
+        concern: clocked && attendanceConcern(clocked, { start: r.claimStart, end: r.claimEnd }),
+        shiftEnd: view?.shiftEnd ?? null,
+        review: claimReviewForRow(r),
+        minutes: savedFigure(r)?.minutes ?? d?.minutes ?? null,
+        credit: rowCredit(r),
+        overtimeMinutes: view?.overtimeMinutes ?? 0,
+        expiredNote: (r.workedDate && hr.expiredNote?.(r.workedDate)) || null,
+        alreadyCredited: alreadyCreditedRows.includes(r),
+        duplicate: duplicateDates.includes(r),
+        belowThreshold: belowThresholdRows.includes(r),
+        crossesMidnight: windowLive && !!r.claimStart && !!r.claimEnd && claimCrossesMidnight(r.claimStart, r.claimEnd),
+        earnsNothing,
+      };
+    });
+    const needsAttention = (row: GrantRowView) =>
+      row.attendance === 'refused' || row.alreadyCredited || row.duplicate || row.belowThreshold || row.earnsNothing;
+    return (
+      <LeaveCreditGrantRows
+        employmentId={hr.employmentId}
+        employee={hr.employee}
+        replacementType={replacementType}
+        today={today}
+        rows={grantRows}
+        tiers={tiers}
+        consent={requiresFirstScheduleConsent === true}
+        reason={reason}
+        total={{ days: totalCredit, dates: grantRows.filter((row) => row.credit !== null).length }}
+        refusal={hr.refusal}
+        waitsFor={
+          !blocked ? null
+          : subjectMissing ? 'employee'
+          : hr.refusal !== null ? 'refusal'
+          : grantRows.some(needsAttention) ? 'rows'
+          : grantRows.some((row) => row.attendance === 'checking') ? 'checking'
+          : undatedRows.length > 0 || incompleteRows.length > 0 || totalCredit <= 0 || unresolvedClaimRows.length > 0 ? 'dates'
+          : 'reason'
+        }
+        saving={hr.saving}
+        notice={hr.notice}
+        submitAction={submitAction}
+        recordsAction={hr.recordsAction}
+        onDate={changeWorkedDate}
+        onTime={patch}
+        onAdd={addRow}
+        onRemove={removeRow}
+        onRetry={(key) => rows.filter((r) => r.key === key).forEach(grant.retry)}
+        onReason={hr.onReason}
+        onCancel={hr.onCancel}
+      />
+    );
+  }
 
   const belowThresholdText = t('sectionB.belowThreshold', { minutes: tiers?.extendedHalfDayMinutes ?? 240 });
   const disabledCell = `${inputCls} flex items-center bg-muted text-xs text-muted-foreground`;
@@ -729,8 +840,7 @@ export function LeaveCreditRequestTable({
     <form action={submitAction} onSubmit={() => onSubmitted?.()} className={dialog ? 'flex min-h-0 max-h-[90vh] flex-col' : 'space-y-4'} data-testid="leave-credit-request-form">
       <div className={dialog ? 'shrink-0 border-b border-border p-4' : 'space-y-2'}>
         {header}
-        {hr && <input type="hidden" name="employmentId" value={hr.employmentId} />}
-        <p className="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-helper">{hr ? hr.help : t('table.help')}</p>
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-helper">{t('table.help')}</p>
         <input type="hidden" name="leaveTypeId" value={replacementType.id} />
         <p className="mt-2 text-xs text-muted-foreground" data-testid="leave-credit-leave-type">{t('leaveType')}: {replacementType.name}</p>
       </div>
@@ -772,7 +882,7 @@ export function LeaveCreditRequestTable({
               // independently: a rostered rest-day shift remains visible while never flooring its claim.
               // Ordinary Day chosen on a company that cannot credit one: the option was still offered, so
               // the row is where that is explained. Its claimed-window cells are dead, not merely empty.
-              const ordinaryUnavailable = chosen === 'workday' && ordinaryEarnsNothing && claimReviews[claimKey(r)]?.basis==='legacy';
+              const ordinaryUnavailable = ordinaryUnavailableRows.includes(r);
               const windowLive = wantsWindow && !ordinaryUnavailable && !factRefusals[r.workedDate];
               const mismatch = d?.rosterMismatch ?? null;
               const { claimStart, claimEnd } = windowFor(r);
@@ -827,18 +937,13 @@ export function LeaveCreditRequestTable({
                * The approvals queue's warnings are SEPARATE keys (`creditWarnNoClockOut` /
                * `creditWarnPastClockOut`) rendered by app/approvals/page.tsx and are untouched by this round.
                *
-               * 29246f3d Point 2 — HR MODE ONLY NOW. An employee's window ends at the clock-out by construction, and
-               * a missing one is `attendanceRefusal` above, which blocks instead of warning.
+               * 29246f3d Point 2 — NOT ON THE EMPLOYEE'S FORM SINCE. An employee's window ends at the clock-out by
+               * construction, and a missing one is `attendanceRefusal` above, which blocks instead of warning. 3f49a779 moved
+               * HR's own warning to lib/leave-credit-grant.ts `attendanceConcern`.
                */
-              const attendanceAlert =
-                hr && windowLive && d?.view != null && (!d.hasClockOut || d.exceedsClockOut)
-                  ? !d.hasClockOut
-                    ? t('table.dotReasonNoRecord')
-                    : t('table.dotReasonPastClockOut', { claimEnd: r.claimEnd, clockOut: hhmm(d.view.actualClockOut) ?? '' })
-                  : null;
               return (
                 <Fragment key={r.key}>
-                  <tr data-testid="leave-credit-row" className={hr ? '[&>td]:align-top' : undefined}>
+                  <tr data-testid="leave-credit-row">
                     <td className="px-3 py-2">
                       {/* The four posted values, always present whatever the row's day type. See the header.
                           ⚠️ r364 — THEY LIVE INSIDE THIS CELL, NOT DIRECTLY UNDER THE `<tr>`, and that is not
@@ -860,7 +965,6 @@ export function LeaveCreditRequestTable({
                         type="date"
                         max={today}
                         value={r.workedDate}
-                        disabled={subjectMissing || undefined}
                         onChange={(e) => changeWorkedDate(r.key, e.target.value)}
                         aria-label={t('workedDate')}
                         className={inputCls}
@@ -936,60 +1040,22 @@ export function LeaveCreditRequestTable({
                         the clock-out keeps its three states exactly. What the reporter contested is that two
                         read-only references sat in the row wearing input boxes, on a row that had 40px of
                         content in a 36px cell. See `AttendanceViewCell` above for the arithmetic. */}
-                    {hr ? (
-                      <>
-                        <td className="px-3 py-2">
-                          <input
-                            type="time"
-                            value={r.claimStart}
-                            onChange={(e) => patch(r.key, 'claimStart', e.target.value)}
-                            disabled={!windowLive}
-                            title={windowLive ? undefined : t('table.windowNotClaimed')}
-                            aria-label={t('sectionB.extendedStart')}
-                            data-testid="leave-credit-claim-start"
-                            className={windowLive ? inputCls : `${inputCls} bg-muted`}
-                          />
-                          {d?.view && (
-                            <RecordedTimes testId="leave-credit-recorded-start" times={[
-                              [t('table.attendanceClockIn'), d.view.actualClockIn],
-                              ...(r.dayType === 'workday' ? [[t('sectionB.shiftEnd'), d.view.shiftEnd] as [string, string | null]] : []),
-                            ]} />
-                          )}
-                        </td>
-                        <td className="px-3 py-2">
-                          <input
-                            type="time"
-                            value={r.claimEnd}
-                            onChange={(e) => patch(r.key, 'claimEnd', e.target.value)}
-                            disabled={!windowLive}
-                            title={windowLive ? undefined : t('table.windowNotClaimed')}
-                            aria-label={t('sectionB.extendedEnd')}
-                            data-testid="leave-credit-claim-end"
-                            className={windowLive ? inputCls : `${inputCls} bg-muted`}
-                          />
-                          {d?.view && <RecordedTimes testId="leave-credit-recorded-end" times={[[t('sectionB.actualClockOut'), d.view.actualClockOut]]} />}
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        {/* 29246f3d Point 2 — no typing path. The end shown is the clock-out itself, also when it is
-                            before the shift end and the window is therefore empty. */}
-                        <td className="px-3 py-2">
-                          {r.workedDate && (
-                            <AttendanceTime testId="leave-credit-claim-start"
-                              value={!windowLive || !claim ? null : claim.state === 'ready' ? claimStart : hhmm(d?.view?.actualClockIn ?? null)}
-                              source={claim?.state === 'ready' && claim.startFrom === 'shiftEnd' ? t('sectionB.shiftEnd') : t('table.fromAttendance')} />
-                          )}
-                        </td>
-                        <td className="px-3 py-2">
-                          {r.workedDate && (
-                            <AttendanceTime testId="leave-credit-claim-end"
-                              value={windowLive && claim ? hhmm(d?.view?.actualClockOut ?? null) : null}
-                              source={t('table.fromAttendance')} />
-                          )}
-                        </td>
-                      </>
-                    )}
+                    {/* 29246f3d Point 2 — no typing path. The end shown is the clock-out itself, also when it is
+                        before the shift end and the window is therefore empty. */}
+                    <td className="px-3 py-2">
+                      {r.workedDate && (
+                        <AttendanceTime testId="leave-credit-claim-start"
+                          value={!windowLive || !claim ? null : claim.state === 'ready' ? claimStart : hhmm(d?.view?.actualClockIn ?? null)}
+                          source={claim?.state === 'ready' && claim.startFrom === 'shiftEnd' ? t('sectionB.shiftEnd') : t('table.fromAttendance')} />
+                      )}
+                    </td>
+                    <td className="px-3 py-2">
+                      {r.workedDate && (
+                        <AttendanceTime testId="leave-credit-claim-end"
+                          value={windowLive && claim ? hhmm(d?.view?.actualClockOut ?? null) : null}
+                          source={t('table.fromAttendance')} />
+                      )}
+                    </td>
                     <td className="px-3 py-2">
                       <div className="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">
                         {d?.minutes != null ? minutesHM(d.minutes) : DAY_DASH}
@@ -1015,34 +1081,7 @@ export function LeaveCreditRequestTable({
                     </td>
                   </tr>
                   <tr><td colSpan={7} className="px-3 py-1"><button data-testid="leave-credit-details-toggle" type="button" disabled={!r.workedDate || Boolean(factRefusals[r.workedDate])} aria-expanded={expandedRows.has(r.key)} className="min-h-11 text-xs font-medium text-primary underline" onClick={() => setExpandedRows((previous) => {const next = new Set(previous);if(next.has(r.key)) next.delete(r.key);else next.add(r.key);return next;})}><span aria-hidden>{expandedRows.has(r.key) ? '▾ ' : '▸ '}</span>{t('table.detailToggle')}</button></td></tr>
-                  {expandedRows.has(r.key) && !factRefusals[r.workedDate] && <tr><td colSpan={7} className="bg-muted/30 px-3 py-2">{factError[r.workedDate] ? <span>{t('table.dayTypeLookupFailed')} <button type="button" onClick={retryFacts}>{t('table.dayTypeRetry')}</button></span> : !factsSettled[r.workedDate] ? <p>{t('table.dayTypeReading')}</p> : !d?.view ? <p>{t('table.dayTypeNotFound')}</p> : <AttendanceFacts workedDate={r.workedDate} view={d.view} alert={attendanceAlert} footnote={hr ? t('table.attendanceReferenceOnly') : t('table.attendanceIsClaimed')} />}</td></tr>}
-                  {/* r406 · HR MODE ONLY. ⚠️ MONEY — the per-row overtime note the plan promises; absent on the
-                      employee's mount, whose facts never carry `overtimeMinutes`. */}
-                  {hr && (d?.view?.overtimeMinutes ?? 0) > 0 && (
-                    <tr>
-                      <td colSpan={7} className="px-3 pb-2">
-                        <p className="border-l-2 border-amber-500 pl-2 text-xs text-amber-800 dark:text-amber-300" data-testid="leave-credit-row-overtime">
-                          {hr.overtimeNote(d?.view?.overtimeMinutes ?? 0)}
-                        </p>
-                      </td>
-                    </tr>
-                  )}
-                  {hr && r.workedDate && hr.expiredNote?.(r.workedDate) && (
-                    <tr>
-                      <td colSpan={7} className="px-3 pb-2">
-                        <p className="border-l-2 border-amber-500 pl-2 text-xs text-amber-800 dark:text-amber-300" data-testid="leave-credit-row-expired">
-                          {hr.expiredNote(r.workedDate)}
-                        </p>
-                      </td>
-                    </tr>
-                  )}
-                  {hr && d?.view?.alreadyCredited === true && (
-                    <tr>
-                      <td colSpan={7} className="px-3 pb-2 text-xs font-medium text-destructive" data-testid="leave-credit-row-already-credited">
-                        {hr.alreadyCredited}
-                      </td>
-                    </tr>
-                  )}
+                  {expandedRows.has(r.key) && !factRefusals[r.workedDate] && <tr><td colSpan={7} className="bg-muted/30 px-3 py-2">{factError[r.workedDate] ? <span>{t('table.dayTypeLookupFailed')} <button type="button" onClick={retryFacts}>{t('table.dayTypeRetry')}</button></span> : !factsSettled[r.workedDate] ? <p>{t('table.dayTypeReading')}</p> : !d?.view ? <p>{t('table.dayTypeNotFound')}</p> : <AttendanceFacts workedDate={r.workedDate} view={d.view} footnote={t('table.attendanceIsClaimed')} />}</td></tr>}
                   {attendanceRefusal && mismatch == null && (
                     <tr>
                       <td colSpan={7} className="px-3 pb-2 text-xs font-medium text-destructive" data-testid="leave-credit-attendance-refusal">
@@ -1103,8 +1142,7 @@ export function LeaveCreditRequestTable({
         ))}
       </div>
 
-      {subjectMissing && <p className="text-xs text-muted-foreground" data-testid="leave-credit-pick-employee-first">{hr?.pickEmployeeFirst}</p>}
-      <Button type="button" size="sm" variant="secondary" onClick={addRow} disabled={subjectMissing || undefined} data-testid="leave-credit-add-row" className="border border-dashed border-primary bg-transparent text-primary">
+      <Button type="button" size="sm" variant="secondary" onClick={addRow} data-testid="leave-credit-add-row" className="border border-dashed border-primary bg-transparent text-primary">
         {t('addRow')}
       </Button>
 
@@ -1115,7 +1153,7 @@ export function LeaveCreditRequestTable({
       {requiresFirstScheduleConsent && (
         <label className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-700 dark:bg-amber-950/40">
           <input type="checkbox" name="firstScheduleConsent" required className="mt-0.5 h-4 w-4" />
-          <span className="text-foreground">{hr ? hr.consentLabel : t('firstScheduleConsent')}</span>
+          <span className="text-foreground">{t('firstScheduleConsent')}</span>
         </label>
       )}
 
@@ -1144,7 +1182,7 @@ export function LeaveCreditRequestTable({
         )}
       </div>
 
-        <div className="flex items-start gap-2">{cancel}<CreditSubmit blocked={blocked} label={hr?.submitLabel} explanation={subjectMissing ? (hr?.pickEmployeeFirst ?? '') : !reason.trim() ? t('table.reasonRequired') : t('table.completeRows')} /></div>
+        <div className="flex items-start gap-2">{cancel}<CreditSubmit blocked={blocked} explanation={!reason.trim() ? t('table.reasonRequired') : t('table.completeRows')} /></div>
       </div>
     </form>
   );

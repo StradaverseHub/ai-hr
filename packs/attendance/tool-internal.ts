@@ -8,7 +8,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'appendClockingImportRunEventTx','assertCanDecideAttendanceApplicationTx','assertDayNotOwnedByCorrectionTx','assertDutyRosterWriteTx',
   'assertOvertimeSettlementAvailableTx','assertRotationPoolWriteTx','assertSchedulePoolExclusionsTx','assignedClockingSitesTx',
   'attendanceAnalysisSourceTx','attendanceApproverCodesForRequestsTx','attendanceClockDataAdminAllowedTx','attendanceCorrectionClockSourceTx',
-  'attendanceDateOverridesTx','attendanceDayCalculationTx','attendanceFormulaResultStateTx','attendanceGroupPolicyOnTx','attendanceOnBehalfSubjectTx',
+  'attendanceDateOverridesTx','attendanceDayCalculationTx','attendanceDayRecordsTx','attendanceFormulaResultStateTx','attendanceGroupPolicyOnTx','attendanceOnBehalfSubjectTx',
   'attendancePolicyCalendarTx','attendancePolicyCompleteApprovedPlanSetTx','attendancePolicyExecutionContextTx','attendancePolicyImportRoutesTx',
   'attendancePolicyPatternBindingTx',
   'attendancePolicyPlanProtectionDatesTx','attendancePolicyRawInputTx','attendanceWorkflowCatalogueTx','attendanceWorkflowForTx',
@@ -33,7 +33,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'requireRegisteredDeviceTx','reserveOvertimeSettlementTx','resolveOvertimePolicyDatedToilQualificationTx','resolveOvertimeToilDurationTx',
   'resolveRuleTx','resolvedScheduleForTx','retainedAttendancePolicyPlanCancellationTx','retainedAttestedPolicyCancellationTx','rotationLookupTx',
   'scheduleGroupLookupTx','scheduleGroupOvertimeSettingTx','selectedAttendanceApproverLabelsTx','setEmploymentScheduleGroupTx',
-  'snapshotAttendanceWorkflowTx','submissionRouteForSubjectTx','submitOvertimeDatesTx','weekLookupTx','withdrawUntouchedAutoPreplannedTx','workedDayKindForTx']},
+  'snapshotAttendanceWorkflowTx','submissionRouteForSubjectTx','submitOvertimeDatesTx','weekLookupTx','withdrawUntouchedAutoPreplannedTx','workedDayKindForTx','workedDayScheduleForTx']},
  {reason:'Starts the nightly Auto Pre-Planned Overtime job for a customer (cd72cebb); the nightly sweep calls it, never a person.',names:[
   'startNightlyAutoPreplannedOvertime']},
  {reason:'Builds or decodes part of a combined page read; it reads nothing by itself.',names:[

@@ -75,6 +75,8 @@ import {OvertimePatternError} from '../lib/overtime-pattern-model';
 import type {LeaveCreditDayFactsUnavailable} from '../lib/leave-credit-day-facts-result';
 import type {LeaveCreditClaimReview,LeaveCreditFormulaReason} from '../lib/leave-credit-claim-review';
 import { seededLeaveTypeAiSensitive } from './ai-sensitive-names';
+import { isStatementTimeout, pgSqlState } from '../lib/db-error';
+import type { AttendanceDayRecords, WorkedDaySchedule } from '../packs/attendance/service';
 
 /** Translate formula evidence refusals into the existing TOIL eligibility contract. */
 async function provenToilDurationTx(tx:Tx,ctx:SessionContext,employmentId:string,date:string,claimWindow?:{start:string;end:string}) {
@@ -93,6 +95,58 @@ async function provenDatedToilQualificationTx(tx:Tx,ctx:SessionContext,p:{employ
     throw new ToilNotEligibleError(error.message,error instanceof OvertimeToilEligibilityError?error.code:error instanceof OvertimeOwnerError&&error.code==='stale'?'stale':'unavailable');throw error;}
 }
 
+
+/**
+ * 3f49a779 · did the database fail to READ, as opposed to refuse? Only these mean "attendance could not be read": broken or
+ * undecodable data, no room or a limit reached, a system or internal fault, a lock wait or a statement that ran out of time.
+ * Everything else (no permission, a rule, a missing table, a deadlock, a cancelled request, a lost connection, any error that is
+ * not the database's) is not an answer about attendance, so the caller must let it through and the credit is refused.
+ */
+function isStorageReadFailure(error: unknown): boolean {
+  const state = pgSqlState(error);
+  return state !== undefined && (/^(22|53|54|58|XX)/.test(state) || state === '55P03' || isStatementTimeout(error));
+}
+
+/** Whether a current overtime calculation, or a live reservation for cash or for leave, stands behind this day. */
+async function overtimeBoundTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; date: string }): Promise<boolean> {
+  const { readOvertimeSettlementForDayTx } = await import('../packs/attendance/service');
+  const held = await readOvertimeSettlementForDayTx(tx, ctx, p);
+  return held !== null && (held.source.currentCalculationId !== null || held.settlement !== null);
+}
+
+/**
+ * 3f49a779 (owner decision D3) · IS THIS DAY'S ATTENDANCE ROW UNREADABLE, WITH NO CALCULATED OVERTIME BEHIND IT? Only then
+ * may HR's row-grant go on without it. A calculation that is there but out of date or incomplete, or a day reserved for cash,
+ * is not "unreadable": those days keep their own refusals (D9). Found here, on the server, inside the grant's transaction, and
+ * never taken from the form. The employment's overtime lock is taken first, so the answer cannot change before the credit is
+ * written; the read runs in a savepoint, so its failure does not spoil the transaction.
+ */
+async function attendanceUnreadableTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; date: string }): Promise<boolean> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${ctx.tenantId + ':' + p.employmentId},0))`);
+  if (await overtimeBoundTx(tx, ctx, p)) return false;
+  // The driver never releases the savepoint it opens for a nested transaction. Released around it here, or everything the grant
+  // writes next would belong to a sub-transaction, and a reviewed credit accepts only an event of its own transaction
+  // (core/assistant-actions/hr-prepared-sources.ts, `currentEvent`).
+  await tx.execute(sql`savepoint attendance_row_probe`);
+  const unreadable = await tx
+    .transaction((probe) =>
+      // Every column the grant's own readers take from the row: a row that reads here reads there.
+      probe
+        .select({ calcTrace: attendance.calcTrace, dayType: attendance.dayType, checkInAt: attendance.checkInAt, checkOutAt: attendance.checkOutAt, otMinutes: attendance.otMinutes })
+        .from(attendance)
+        .where(and(eq(attendance.employmentId, p.employmentId), eq(attendance.attendanceDate, p.date)))
+        .limit(1),
+    )
+    .then(
+      () => false,
+      (error: unknown) => {
+        if (isStorageReadFailure(error)) return true;
+        throw error;
+      },
+    );
+  await tx.execute(sql`release savepoint attendance_row_probe`);
+  return unreadable;
+}
 
 function formulaAfterShiftMinutes(formula:Extract<Awaited<ReturnType<typeof provenToilDurationTx>>,{kind:'formula'}>):number {
   const minutes=formula.afterShiftMinutes;
@@ -1253,8 +1307,14 @@ export async function bankToilCreditTx(
      * entered, the counted minutes the tier was decided from, and the overtime minutes this credit suppresses.
      * Written onto the `toil.accrued` payload and read by nothing that computes; the register has no window
      * columns, and a credit that cannot say what it was derived from cannot be reconciled.
+     * 3f49a779: overtime that could not be read is NULL, never 0, and `attendanceChecked: false` says why. A credit whose
+     * attendance was read carries neither, so events written before this read as they did.
      */
-    auditDetail?: { claimStart: string; claimEnd: string; eligibleMinutes: number; overtimeSuppressedMinutes: number };
+    auditDetail?: { claimStart: string; claimEnd: string; eligibleMinutes: number }
+      & ({ overtimeSuppressedMinutes: number } | { overtimeSuppressedMinutes: null; attendanceChecked: false });
+    /** 3f49a779 · HR's row-grant ONLY: `attendanceUnreadableTx` found, in this transaction and under the lock taken below, that
+     *  this day's attendance row cannot be read. Never a value a request carried. */
+    attendanceUnreadable?: boolean;
   },
 ): Promise<AccrueToilResult> {
   // Same lock order as Attendance calculation and Payroll source reservation, before any ledger write.
@@ -1267,7 +1327,10 @@ export async function bankToilCreditTx(
     throw new ToilNotEligibleError('A dated credit election must use its complete proven source and independently calculated credit.');
   if(dated){const [entity]=await tx.select({country:company.country}).from(company).where(eq(company.id,dated.companyId)).limit(1);
     if(!entity||entity.country!==p.country)throw new ToilNotEligibleError('The dated source country changed.');}
-  const formula=dated?{kind:'legacy' as const}:await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate,p.formulaClaimWindow);
+  // A day with a calculation or a reservation behind it is proven, whatever the caller found: never banked unread.
+  if(p.attendanceUnreadable&&(dated||await overtimeBoundTx(tx,ctx,{employmentId:p.employmentId,date:p.workedDate})))
+    throw new ToilNotEligibleError('This day has calculated overtime, which must be read before a Replacement Credit is added.');
+  const formula=dated||p.attendanceUnreadable?{kind:'legacy' as const}:await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate,p.formulaClaimWindow);
   if(formula.kind==='formula'&&p.workedDayKind!==formula.recordedWorkedDayKind)throw new ToilNotEligibleError('Replacement Credit day classification must match the recorded Attendance calculation.');
   if(formula.kind==='formula'&&(p.companyId!==formula.companyId||!Number.isSafeInteger(p.otMinutes)||p.otMinutes<0||p.otMinutes>formula.minutes))throw new ToilNotEligibleError('The Replacement Credit must use the proven source company and a reviewed subset of its current formula duration.');
   if(formula.kind==='formula'&&p.workedDayKind==='workday'&&(formula.afterShiftMinutes===null||p.otMinutes>formula.afterShiftMinutes))throw new ToilNotEligibleError('Extended Replacement Credit must be a reviewed subset of the recorded post-shift formula duration.');
@@ -2908,25 +2971,83 @@ export async function leaveCreditGrantDayFactsTx(
     const formula=dated?{kind:'legacy' as const}:await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate);
     const day = formula.kind==='formula'?recordedToilDayFacts(formula):await extendedHoursDayForEmploymentTx(tx,p.employmentId,p.workedDate,ctx);
     if(formula.kind==='formula'&&day.kind==='workday'&&formula.afterShiftMinutes===null)throw new ToilNotEligibleError('Recorded formula clock placement and shift end are required.');
-    const [dupe] = await tx
-      .select({ id: toilAccrual.id })
-      .from(toilAccrual)
-      .where(
-        and(
-          eq(toilAccrual.employmentId, p.employmentId),
-          eq(toilAccrual.workedDate, p.workedDate),
-          ne(toilAccrual.status, 'reversed'),
-        ),
-      )
-      .limit(1);
     return {
       ...day,
       ...(formula.kind==='formula'?{measuredExtendedMinutes:day.kind==='workday'?formulaAfterShiftMinutes(formula):formula.minutes}:{}),
       approvedOtPlan: await approvedOvertimeForDateTx(tx, p.employmentId, p.workedDate),
       overtimeMinutes: dated?.minutes??(formula.kind==='formula'?formula.minutes:await overtimeMinutesOnTx(tx, p.employmentId, p.workedDate)),
-      alreadyCredited: dupe != null,
+      alreadyCredited: await holdsCreditOnTx(tx, p.employmentId, p.workedDate),
     };
   }
+}
+
+/** Whether this date already holds a credit that has not been reversed. */
+async function holdsCreditOnTx(tx: Tx, employmentId: string, workedDate: string): Promise<boolean> {
+  const [held] = await tx
+    .select({ id: toilAccrual.id })
+    .from(toilAccrual)
+    .where(and(eq(toilAccrual.employmentId, employmentId), eq(toilAccrual.workedDate, workedDate), ne(toilAccrual.status, 'reversed')))
+    .limit(1);
+  return held !== undefined;
+}
+
+/**
+ * 3f49a779 · THE PART OF A DATE HR'S PAGE CANNOT DO WITHOUT, and none of it from the attendance row: the day type and shift the
+ * roster and the calendar give, the approved overtime plan, and whether the date already holds a credit. The clocks and the
+ * recorded overtime come from `leaveCreditGrantDayFacts`, read separately, so attendance failing to load does not stop HR.
+ */
+export type LeaveCreditGrantDay = WorkedDaySchedule & { approvedOtPlan: ApprovedOvertimeOnDate | null; alreadyCredited: boolean };
+
+/** The checks both of the page's per-date reads make: an administrator, the module, a real date. The company is asked in the read. */
+function assertMayReadGrantDate(ctx: SessionContext, workedDate: string): void {
+  if (!isAdminCtx(ctx)) throw new ToilSweepForbiddenError('Only an HR administrator may add a Replacement Credit.');
+  assertModuleEnabled(ctx, 'toil');
+  if (!ISO_DATE.test(workedDate)) throw new LeaveCreditError('Enter a valid date worked.');
+}
+
+export async function leaveCreditGrantDay(ctx: SessionContext, p: { employmentId: string; workedDate: string }): Promise<LeaveCreditGrantDay> {
+  assertMayReadGrantDate(ctx, p.workedDate);
+  return withTenant(ctx, async (tx) => {
+    await assertAdminForEmploymentTx(tx, p.employmentId, 'add a Replacement Credit');
+    const { workedDayScheduleForTx } = await import('../packs/attendance/service');
+    return {
+      ...(await workedDayScheduleForTx(tx, p.employmentId, p.workedDate)),
+      approvedOtPlan: await approvedOvertimeForDateTx(tx, p.employmentId, p.workedDate),
+      alreadyCredited: await holdsCreditOnTx(tx, p.employmentId, p.workedDate),
+    };
+  });
+}
+
+/** 3f49a779 · one date in the View Attendance Records panel. For reference only: nothing here is counted or written. */
+export type LeaveCreditAttendanceRecords = AttendanceDayRecords & {
+  employee: { name: string; code: string | null; companyName: string };
+  schedule: WorkedDaySchedule;
+  approvedOtPlan: ApprovedOvertimeOnDate | null;
+};
+
+export async function leaveCreditAttendanceRecords(
+  ctx: SessionContext,
+  p: { employmentId: string; workedDate: string },
+): Promise<LeaveCreditAttendanceRecords> {
+  assertMayReadGrantDate(ctx, p.workedDate);
+  return withTenant(ctx, async (tx) => {
+    await assertAdminForEmploymentTx(tx, p.employmentId, "read this employee's attendance for a Replacement Credit");
+    const [employee] = await tx
+      .select({ name: person.fullName, code: employment.employeeCode, companyName: company.legalName })
+      .from(employment)
+      .innerJoin(person, eq(person.id, employment.personId))
+      .innerJoin(company, eq(company.id, employment.companyId))
+      .where(eq(employment.id, p.employmentId))
+      .limit(1);
+    if (!employee) throw new LeaveCreditError('That employee could not be found.');
+    const { attendanceDayRecordsTx, workedDayScheduleForTx } = await import('../packs/attendance/service');
+    return {
+      employee,
+      ...(await attendanceDayRecordsTx(tx, p.employmentId, p.workedDate)),
+      schedule: await workedDayScheduleForTx(tx, p.employmentId, p.workedDate),
+      approvedOtPlan: await approvedOvertimeForDateTx(tx, p.employmentId, p.workedDate),
+    };
+  });
 }
 
 export type GrantLeaveCreditRowsResult = {
@@ -2936,16 +3057,34 @@ export type GrantLeaveCreditRowsResult = {
     workedDayKind: ToilWorkedDayKind;
     daysCredited: number;
     eligibleMinutes: number;
-    /** ⚠️ MONEY: overtime minutes on this date whose pay this credit has just suppressed (0 if none). */
-    overtimeSuppressedMinutes: number;
+    /** ⚠️ MONEY: overtime minutes on this date whose pay this credit has just suppressed (0 if none; null when the day's
+     *  attendance could not be read, so nobody knows). */
+    overtimeSuppressedMinutes: number | null;
   }[];
   totalDays: number;
-  /** ⚠️ MONEY: the sum over every row. */
+  /** ⚠️ MONEY: the sum over every row whose overtime is known. */
   overtimeSuppressedMinutes: number;
   /** The dates whose overtime this grant suppressed, ascending. */
   overtimeDates: string[];
+  /** 3f49a779 · the dates whose attendance could not be read, ascending: their overtime could not be checked. */
+  attendanceUncheckedDates: string[];
   expiresOn: string;
 };
+
+/**
+ * 3f49a779 · one row of HR's grant. `shownDays` is the credit HR's page showed for it (null when it showed none): it is only
+ * compared with the credit worked out here, never credited. Left out by a caller that shows no figure.
+ */
+export type GrantLeaveCreditRowInput = LeaveCreditRowInput & { shownDays?: number | null };
+
+export type LeaveCreditShownFigure = { workedDate: string; claimStart: string; claimEnd: string; minutes: number; days: number };
+/** The credit HR saw is not the credit the save works out. Nothing is saved; the page shows these figures and HR decides again. */
+export class LeaveCreditShownDaysChangedError extends LeaveCreditError {
+  constructor(readonly figures: readonly LeaveCreditShownFigure[]) {
+    super(`The credit for ${figures.map((f) => f.workedDate).join(', ')} is not the figure shown. Nothing was added. Check the credit and add it again.`);
+    this.name = 'LeaveCreditShownDaysChangedError';
+  }
+}
 
 /**
  * r406 952129bb · + ADD LEAVE CREDIT, AS ROWS — HR enters the employee's own Leave Credit form, and the credit
@@ -2977,6 +3116,8 @@ export type GrantLeaveCreditRowsResult = {
  *  · a date that already holds an unreversed credit;
  *  · ⚠️ MONEY — a date with recorded overtime once payroll for its month (or the next) has started: the credit
  *    would suppress overtime a run may already have paid (`payrollStartedForDateTx`, as `grantLeaveCredit`);
+ *  · ⚠️ MONEY (3f49a779, D8) — the same when that overtime cannot be READ: unknown overtime is not none;
+ *  · a credit other than the one HR's page showed (`shownDays`, 3f49a779), with the figure worked out here;
  *  · and, inside `bankToilCreditTx`, the policy switch, the double-bank guard and the First Schedule floor.
  *
  * NOT CHECKED, deliberately and like `grantLeaveCredit`: the employee-request switch and the request
@@ -2993,7 +3134,7 @@ export async function grantLeaveCreditRows(
   ctx: SessionContext,
   p: {
     employmentId: string;
-    rows: readonly LeaveCreditRowInput[];
+    rows: readonly GrantLeaveCreditRowInput[];
     reason: string;
     firstScheduleConsent?: boolean;
     /** Injected for tests; the tenant-local date the "not in the future" check is judged against. */
@@ -3060,8 +3201,16 @@ export async function grantLeaveCreditRowsTx(
       );
     }
 
+    // 3f49a779 · the dates whose attendance row cannot be read and which have no calculated overtime: the roster answers the day
+    // type, the entered times the credit, and the overtime stays unknown. Asked before anything that reads the row.
+    const unreadable = new Set<string>();
+    for (const date of dates) if (await attendanceUnreadableTx(tx, ctx, { employmentId: p.employmentId, date })) unreadable.add(date);
+
     // Captured formula classification (or the legacy roster) adjudicates the posted day type.
-    const kinds = await leaveCreditRosterKindsTx(tx, p.employmentId, dates,ctx);
+    const kinds = new Map([
+      ...(await leaveCreditRosterKindsTx(tx, p.employmentId, dates.filter((d) => !unreadable.has(d)), ctx)),
+      ...(await leaveCreditRosterKindsTx(tx, p.employmentId, [...unreadable])),
+    ]);
     const mismatches = adjudicateDayTypes(
       p.rows.map((r) => ({ workedDate: r.workedDate, dayType: r.dayType })),
       kinds,
@@ -3076,11 +3225,12 @@ export async function grantLeaveCreditRowsTx(
     const tiers = await extendedHoursPolicyForCompanyTx(tx, emp.companyId);
 
     // ── THE DERIVATION — `leaveCreditWindowCredit`, shared with the employee paths. Nothing typed is a figure.
-    const derived: { row: LeaveCreditRowInput; kind: ToilWorkedDayKind; countedMinutes: number; days: number; companyId:string;country:string|null;datedSourceMinutes?:number }[] = [];
+    const derived: { row: GrantLeaveCreditRowInput; kind: ToilWorkedDayKind; countedMinutes: number; days: number; companyId:string;country:string|null;datedSourceMinutes?:number }[] = [];
     for (const r of p.rows) {
       const kind = kinds.get(r.workedDate)!;
+      const unread = unreadable.has(r.workedDate);
 
-      const dated=await provenDatedToilQualificationTx(tx,ctx,{employmentId:p.employmentId,date:r.workedDate,mixedOnly:true,
+      const dated=unread?null:await provenDatedToilQualificationTx(tx,ctx,{employmentId:p.employmentId,date:r.workedDate,mixedOnly:true,
         claimWindow:{start:r.claimStart!,end:r.claimEnd!}});
       if(dated){
         if(kind!==dated.sourceDayKind)throw new ToilNotEligibleError('The source-date classification changed.');
@@ -3093,17 +3243,20 @@ export async function grantLeaveCreditRowsTx(
         continue;
       }
       const workingDay = kind === 'workday';
-      const formula=await provenToilDurationTx(tx,ctx,p.employmentId,r.workedDate,workingDay?{start:r.claimStart!,end:r.claimEnd!}:undefined);
+      const formula=unread?{kind:'legacy' as const}:await provenToilDurationTx(tx,ctx,p.employmentId,r.workedDate,workingDay?{start:r.claimStart!,end:r.claimEnd!}:undefined);
       const datedTiers=formula.kind==='formula'?await extendedHoursPolicyForCompanyTx(tx,formula.companyId):tiers;
       if(workingDay&&!datedTiers.extendedHoursEnabled)throw new ToilOrdinaryWorkingDayError([r.workedDate]);
       if(workingDay&&formula.kind==='formula'&&formula.afterShiftMinutes===null)throw new ToilNotEligibleError('The claimed window requires recorded formula clock placement and shift end.');
-      const day = workingDay ? formula.kind==='formula'?recordedToilDayFacts(formula):await extendedHoursDayForEmploymentTx(tx, p.employmentId, r.workedDate) : null;
+      // The credit needs only the shift's end, so it comes from the schedule: no attendance row, readable or not.
+      const { workedDayScheduleForTx } = await import('../packs/attendance/service');
+      const day = workingDay ? formula.kind==='formula'?recordedToilDayFacts(formula):await workedDayScheduleForTx(tx, p.employmentId, r.workedDate) : null;
       const { countedMinutes, days } = workingDay&&formula.kind==='formula'?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),datedTiers):leaveCreditWindowCredit({
         ordinaryWorkingDay: workingDay,
         claimStart: r.claimStart!,
         claimEnd: r.claimEnd!,
         shiftEnd: day?.shiftEnd ?? null,
-        actualClockOut: day?.actualClockOut ?? null,
+        // Never part of the credit: a clock-out only decides the warning beside the row.
+        actualClockOut: null,
         tiers:datedTiers,
       });
       if (days <= 0) throw new ToilExtendedHoursBelowThresholdError(r.workedDate, countedMinutes, datedTiers.extendedHalfDayMinutes);
@@ -3128,7 +3281,13 @@ export async function grantLeaveCreditRowsTx(
     // ⚠️ MONEY — the overtime each credit will suppress, and the payroll-started refusal, per row.
     const overtimeByDate = new Map<string, number>();
     const payrollBlocked: string[] = [];
+    const uncheckedInPayroll: string[] = [];
     for (const r of p.rows) {
+      // Unknown overtime is not none (D8): with payroll started it may already have been paid.
+      if (unreadable.has(r.workedDate)) {
+        if (await payrollStartedForDateTx(tx, r.workedDate)) uncheckedInPayroll.push(r.workedDate);
+        continue;
+      }
       const datedRow=derived.find(row=>row.row.workedDate===r.workedDate&&row.datedSourceMinutes!==undefined);
       if(datedRow){overtimeByDate.set(r.workedDate,datedRow.datedSourceMinutes!);continue;}
       const formula=await provenToilDurationTx(tx,ctx,p.employmentId,r.workedDate);
@@ -3141,11 +3300,24 @@ export async function grantLeaveCreditRowsTx(
         `${payrollBlocked.join(', ')} ${payrollBlocked.length === 1 ? 'has' : 'have'} overtime recorded, and payroll for that month has already been started. A credit for a day with overtime can only be added before its payroll is started, or it could pay the day twice — as overtime and as leave. If that payroll is still a draft, delete it, add the credit, then start the payroll again.`,
       );
     }
+    if (uncheckedInPayroll.length > 0) {
+      throw new LeaveCreditError(
+        `The attendance for ${uncheckedInPayroll.join(', ')} could not be read, so any overtime recorded that day could not be checked, and payroll for that month has already been started. A credit could pay the day twice — as overtime and as leave. Try again when attendance can be read.`,
+      );
+    }
+
+    // 3f49a779 · last, so a refusal is never hidden behind a figure: HR adds the credit HR saw, or nothing.
+    const changed = derived.filter((d) => d.row.shownDays !== undefined && (d.row.shownDays === null || round2(d.row.shownDays) !== round2(d.days)));
+    if (changed.length > 0)
+      throw new LeaveCreditShownDaysChangedError(
+        changed.map((d) => ({ workedDate: d.row.workedDate, claimStart: d.row.claimStart!, claimEnd: d.row.claimEnd!, minutes: d.countedMinutes, days: round2(d.days) })),
+      );
 
     const out: GrantLeaveCreditRowsResult['rows'] = [];
     let expiresOn = '';
     for (const d of derived) {
-      const overtime = overtimeByDate.get(d.row.workedDate) ?? 0;
+      const unread = unreadable.has(d.row.workedDate);
+      const overtime = unread ? null : overtimeByDate.get(d.row.workedDate) ?? 0;
       const res = await bankToilCreditTx(tx, ctx, {
         employmentId: p.employmentId,
         workedDate: d.row.workedDate,
@@ -3170,8 +3342,9 @@ export async function grantLeaveCreditRowsTx(
           claimStart: d.row.claimStart!,
           claimEnd: d.row.claimEnd!,
           eligibleMinutes: d.countedMinutes,
-          overtimeSuppressedMinutes: overtime,
+          ...(overtime === null ? { overtimeSuppressedMinutes: null, attendanceChecked: false as const } : { overtimeSuppressedMinutes: overtime }),
         },
+        ...(unread ? { attendanceUnreadable: true } : {}),
       });
       expiresOn = res.expiresOn;
       out.push({
@@ -3183,12 +3356,13 @@ export async function grantLeaveCreditRowsTx(
         overtimeSuppressedMinutes: overtime,
       });
     }
-    const overtimeDates = out.filter((r) => r.overtimeSuppressedMinutes > 0).map((r) => r.workedDate).sort();
+    const overtimeDates = out.filter((r) => (r.overtimeSuppressedMinutes ?? 0) > 0).map((r) => r.workedDate).sort();
     return {
       rows: out,
       totalDays: round2(out.reduce((s, r) => s + r.daysCredited, 0)),
-      overtimeSuppressedMinutes: out.reduce((s, r) => s + r.overtimeSuppressedMinutes, 0),
+      overtimeSuppressedMinutes: out.reduce((s, r) => s + (r.overtimeSuppressedMinutes ?? 0), 0),
       overtimeDates,
+      attendanceUncheckedDates: [...unreadable].sort(),
       expiresOn,
     };
   }

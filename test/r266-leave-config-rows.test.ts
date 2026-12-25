@@ -127,6 +127,8 @@ const ADJUSTMENT_SUB_SCREENS = [
   'app/admin/leave-config/adjustments/new/page.tsx',
   'app/admin/leave-config/adjustments/history/page.tsx',
 ];
+/** 3f49a779 — the page opened by the button at the top of the Replacement Credit list, a sub-screen in the same shape. */
+const CREDIT_SUB_SCREENS = ['app/admin/leave-config/leave-credit/new/page.tsx'];
 const ADJUSTMENT_LIST = 'app/admin/leave-config/adjustments/list-screen.tsx';
 /** The file that draws a page: its own, but for the one the Leave Adjustments list and its history share. */
 const drawnBy = (rel: string) => (rel === 'app/admin/leave-config/adjustments/page.tsx' ? ADJUSTMENT_LIST : rel);
@@ -139,7 +141,8 @@ const PAGES = pages().filter(
     !(p in IMPORT_ALIASES) &&
     !TEMPLATE_SUB_SCREENS.includes(p) &&
     !SHARED_GROUP_SUB_SCREENS.includes(p) &&
-    !ADJUSTMENT_SUB_SCREENS.includes(p),
+    !ADJUSTMENT_SUB_SCREENS.includes(p) &&
+    !CREDIT_SUB_SCREENS.includes(p),
 );
 /**
  * a32e894e revision 4 — THE TWO ADDRESSES THAT ONLY DRAW ONE LEAVE TYPE'S SCREEN (or, without one, the list). They mount no
@@ -252,7 +255,7 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // r279 (3fbf7a02) — STILL ONE named exception. Balance Health took a map group, so it is on exactly
     // one row like every other route, and this loop needed no second exemption.
     expect(LEAVE_CONFIG_RECORDS_HREF).toBe('/admin/leave-config/records');
-    const subScreenRoutes = [...SHARED_GROUP_SUB_SCREENS, ...ADJUSTMENT_SUB_SCREENS].map(routeOf);
+    const subScreenRoutes = [...SHARED_GROUP_SUB_SCREENS, ...ADJUSTMENT_SUB_SCREENS, ...CREDIT_SUB_SCREENS].map(routeOf);
     for (const r of subScreenRoutes) expect(leaveConfig.routes, `${r} is on the screen key`).toContain(r);
     for (const r of leaveConfig.routes) {
       expect(onMap.filter((h) => h === r), r).toHaveLength(r === '/admin/leave-config/settings' || r === LEAVE_CONFIG_RECORDS_HREF || subScreenRoutes.includes(r) || Object.keys(IMPORT_ALIASES).some((p) => p.replace(/^app/, '').replace(/\/page\.tsx$/, '') === r) ? 0 : 1);
@@ -332,7 +335,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     }
     expect(read('app/admin/leave-config/shared-groups/form-page.tsx')).toContain("back={{ href: sharedGroupsRoot, label: t('back') }}");
     // 864b2f2d — the three pages behind Leave Adjustments' buttons: guarded, no tab row, a heading of their own and a back link.
-    for (const rel of ADJUSTMENT_SUB_SCREENS) {
+    // 3f49a779 — and the one behind the Replacement Credit list's button.
+    for (const rel of [...ADJUSTMENT_SUB_SCREENS, ...CREDIT_SUB_SCREENS]) {
       const src = read(rel);
       expect(src, `${rel} keeps the screen's guard`).toContain('await requireAdmin()');
       expect(src).not.toContain('<LeaveConfigMap');

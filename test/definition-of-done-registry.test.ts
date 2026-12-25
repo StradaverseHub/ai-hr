@@ -113,7 +113,10 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // 381/370/233/4/364.
 // Combined in batch 33 (24 Dec 2026): both boards' entries kept, +3 on batch 32: 383/372/233/4/366.
 // Board 4972accf: the API Builder guide links page:/admin/users/access, closing its guide gap: 383/372/232/4/366.
-const CEILING={entries:383,semantic:372,guide:232,readiness:4,corpus:366} as const;
+// Board 3f49a779 (owner's standing "List like siblings"): +1 entry, page:/admin/leave-config/leave-credit/new (semantic, corpus; its
+// guide gap is closed by admin-leave-attendance), beside the credits list it is opened from: 384/373/233/4/367.
+// Combined in batch 35 (25 Dec 2026), both boards' changes kept: 384/373/232/4/367.
+const CEILING={entries:384,semantic:373,guide:232,readiness:4,corpus:367} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

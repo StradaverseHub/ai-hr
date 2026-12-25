@@ -877,6 +877,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       // `toilPolicy` column below, whose only route (/admin/toil) is a redirect stub to this page now — no
       // role loses access: both were requireAdmin, and screen keys are not persisted anywhere.
       '/admin/leave-config/leave-credit',
+      // 3f49a779 — Add Replacement Credit, the pop-up that list opened until it became a page of its own. Same guard, same key.
+      '/admin/leave-config/leave-credit/new',
       // …and Replacement Credit Configuration, the replacement-leave policy form that left Company rules (same
       // guard, same key). 75bdb706 — a Leave › Settings card; it was the row above's Rules tab, at this address.
       '/admin/leave-config/leave-credit/rules',
