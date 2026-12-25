@@ -1,6 +1,7 @@
 /** aihr-resume-arrival/v1 — finish ONE interrupted staging CI installation.
  *
- * Admitted state, and nothing else: the normal `deploy` route transferred, migrated, activated and health-verified
+ * Admitted state, and nothing else: the normal `deploy` route, or the focused or DB-unit recovery route,
+ * transferred, migrated, activated and health-verified
  * the exact CI build (installer record CI_BUILD_ACTIVE_SERVICE_VERIFIED_NOT_FULL_ARRIVAL), then deploy/deploy.sh
  * failed at its final import-worker check, so the deploy record is failed at phase ci-build-health. Every later
  * route refuses that record (readyProductionBaseline, requireSuccessfulBuild, an expired installation grant), so this
@@ -9,9 +10,11 @@
  * Pure policy and sequencing only; operator-release.mjs supplies the actual SSH/rsync ports. */
 import assert from 'node:assert/strict';
 import {existsSync,readdirSync,readFileSync,lstatSync} from 'node:fs';
-import {join} from 'node:path';
+import {basename,join} from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
 import {validateInstallGrant,installHash,installJson} from './ci-install-grant.mjs';
+import {DB_UNIT_RECOVERY_KIND} from './db-unit-recovery-policy.mjs';
+import {hash} from './manifest.mjs';
 import {validateMigrationLedgerRows} from './staging-migration-ledger.mjs';
 
 export const RESUME_ARRIVAL_POLICY='aihr-resume-arrival/v1';
@@ -38,12 +41,24 @@ export const DEPLOY_FINISH_COMMAND='cd /opt/ai-hr && deploy/deploy-state.sh fini
 
 const authorization=grant=>installHash(Buffer.from(installJson(grant)+'\n'));
 
-/** The operator's own retained deploy evidence for this run: exactly one launched validated-ci directory. */
-export function findResumeEvidenceDirectory(scratchpad,runId){
+/** Evidence-directory prefix of each deploy route whose interrupted installation can resume, with the certificate kind its
+ * retained preflight must carry (null: an ordinary passed gate, which carries none). A recovery keeps its own label; it is
+ * never relabelled as a passed gate. The repair, browser and build recoveries are not admitted here. */
+export const RESUME_EVIDENCE_ROUTES=[
+ {route:'deploy',prefix:'validated-ci-',certificate:null},
+ {route:'deploy-recovery',prefix:'validated-recovery-',certificate:'AUTHENTICATED_FOCUSED_RECOVERY'},
+ {route:'deploy-db-unit-recovery',prefix:'validated-db-unit-recovery-',certificate:DB_UNIT_RECOVERY_KIND},
+];
+/** The route a retained directory name belongs to; the name must be the exact prefix, run and UUID. */
+export function resumeEvidenceRoute(name,runId){
  assert(/^[1-9][0-9]*$/.test(String(runId??'')),'Exact original run ID required');
- const pattern=new RegExp('^validated-ci-'+runId+'-'+UUID+'$');
- const names=existsSync(scratchpad)?readdirSync(scratchpad).filter(name=>pattern.test(name)&&existsSync(join(scratchpad,name,'launch.json'))):[];
- assert(names.length===1,'Exactly one launched validated-ci-'+runId+' evidence directory required; found '+names.length);
+ return RESUME_EVIDENCE_ROUTES.find(r=>new RegExp('^'+r.prefix+runId+'-'+UUID+'$').test(name))??null;
+}
+/** The operator's own retained deploy evidence for this run: exactly one launched directory across the admitted routes. */
+export function findResumeEvidenceDirectory(scratchpad,runId){
+ resumeEvidenceRoute('',runId);
+ const names=existsSync(scratchpad)?readdirSync(scratchpad).filter(name=>resumeEvidenceRoute(name,runId)&&existsSync(join(scratchpad,name,'launch.json'))):[];
+ assert(names.length===1,'Exactly one launched evidence directory ('+RESUME_EVIDENCE_ROUTES.map(r=>r.prefix+runId).join(', ')+') required; found '+names.length);
  const directory=join(scratchpad,names[0]),st=lstatSync(directory);
  assert(st.isDirectory()&&!st.isSymbolicLink()&&st.uid===process.getuid()&&(st.mode&0o077)===0,'Private operator-owned evidence directory required');
  return directory;
@@ -65,16 +80,27 @@ export function admitInterruptedDeployRecord(status,{grant,candidate}){
  assert(status.built_ref===grant.baseline&&status.built_build_id===grant.baselineBuildId&&status.stale_build==='1','Last successful deploy must still be the grant baseline');
  return status;
 }
+/** The directory name and the retained preflight must tell the same story: an ordinary gate carries no recovery
+ * certificate, and a recovery carries exactly its own, for this candidate and run, with an intact fingerprint. */
+export function admitEvidenceRoute({directory,preflight:p,candidate,runId}){
+ const found=resumeEvidenceRoute(basename(directory),runId);assert(found,'Retained evidence directory belongs to no resumable deploy route');
+ if(found.certificate===null){assert(p.recovery===undefined&&p.resultKind===undefined,'An ordinary gate directory must not hold recovery evidence');return {route:found.route,recovery:null};}
+ const c=p.recovery;
+ assert(c?.kind===found.certificate&&c.sha===candidate&&Number(c.runId)===Number(runId)&&c.originalConclusion==='failure','Retained recovery certificate differs from its deploy route, candidate or run');
+ assert(p.result==='PASS'&&typeof p.fingerprint==='string'&&p.fingerprint===hash(c),'Retained recovery certificate is not the verified one');
+ return {route:found.route,recovery:{kind:c.kind,fingerprint:p.fingerprint,originalConclusion:c.originalConclusion}};
+}
 export function admitRetainedEvidence({evidence,candidate,controller,runId,target}){
  const {directory,preflight:p,grant:g,initialized:i,launch:l,remoteBuild:r}=evidence;
  validateInstallGrant(g,{allowExpired:true});
+ const {route,recovery}=admitEvidenceRoute({directory,preflight:p,candidate,runId});
  assert(p?.execute===true&&isDeepStrictEqual(p.target,target)&&p.evidenceDirectory===directory,'Retained preflight is not this executed staging deployment');
  assert(p.sha===candidate&&Number(p.runId)===Number(runId)&&(p.verificationController??p.controller)===controller,'Retained evidence candidate/run/controller differs');
  assert(g.source===candidate&&g.runId===Number(runId)&&g.controller===p.controller&&g.baseline===p.baseline,'Installation grant differs from retained evidence');
  assert(i?.installId===g.installId&&i.releaseAuthorized===false&&i.authorizationSha256===authorization(g),'Installation acknowledgement differs from installation grant');
  assert(l?.installId===g.installId&&l.testingBuildRecordId===g.build.buildRecordId&&l.nextBuildId===g.build.nextBuildId,'Launch record differs from installation grant');
  admitInterruptedDeployRecord(r,{grant:g,candidate});
- return {installId:g.installId,buildRecordId:g.build.buildRecordId,nextBuildId:g.build.nextBuildId,baseline:g.baseline,baselineBuildId:g.baselineBuildId,authorizationSha256:authorization(g)};
+ return {route,recovery,installId:g.installId,buildRecordId:g.build.buildRecordId,nextBuildId:g.build.nextBuildId,baseline:g.baseline,baselineBuildId:g.baselineBuildId,authorizationSha256:authorization(g)};
 }
 /** The live record must still be the operator's own terminal observation: no other deploy, finish or pending since. */
 export function admitLiveDeployRecord(status,{evidence,candidate}){
