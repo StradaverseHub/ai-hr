@@ -723,6 +723,8 @@ describe('§D · the moves, and what deliberately did not move', () => {
       // 623cd002 — bf-import is Import Carry Forward's own row again, so Import Leave History owns only the
       // retired history-import address.
       leaveDataImport: ['/admin/leave-config/history-import'],
+      // 3f49a779 — Add Replacement Credit, a page since it left its pop-up.
+      leaveCredit: ['/admin/leave-config/leave-credit/new'],
     };
     for (const g of LEAVE_CONFIG_MAP) {
       const row = ROWS.find((r) => r.labelKey === g.navKey)!;
