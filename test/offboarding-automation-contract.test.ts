@@ -75,7 +75,7 @@ describe('Offer deadlines and posting validation',()=>{
   expect(problems('offerAccepted',{...s,params:{...s.params,approver:'ops'}})).toContain('Step 1: Offboarding posting approvers are set in Offboarding settings, not on this step.');
  });
  it('blocks an employment type change that cannot be represented by the Offboarding posting allowlist',()=>{
-  const message='Step 1: Employment Type Change requires an employment type, which Offboarding posting fields do not allow. Choose another event type.';
+  const message='Step 1: Employment Type Change requires an employment type, which Offboarding posting fields do not allow. Choose another movement type.';
   for(const fields of [[],['title','grade','salary']]){
    const s=step('createPosting',{eventType:'Employment Type Change',dateFrom:'offerEff',fields});
    const draft=workflow('offerAccepted',[s]),issues=offboardingStepParamProblems(draft,refs);
@@ -91,11 +91,11 @@ describe('Offer deadlines and posting validation',()=>{
  it('keeps termination clearance-only and rejects unknown posting events without changing the pinned options',()=>{
   const s=step('createPosting',{eventType:'Termination',dateFrom:'lwd',fields:[],exitReason:'Resignation'});
   const draft=workflow('accepted',[s]),issues=offboardingStepParamProblems(draft,refs);
-  expect(issues).toContain('Step 1: Termination is posted automatically after completed clearance. Choose another event type for a resignation workflow.');
+  expect(issues).toContain('Step 1: Termination is posted automatically after completed clearance. Choose another movement type for a resignation workflow.');
   expect(setAutomationWorkflowStatus(draft,'live',issues).ok).toBe(false);
   expect(setAutomationWorkflowStatus(draft,'paused',issues).ok).toBe(true);
   expect(OFFBOARDING_POSTING_EVENTS).toContain('Termination');
-  expect(problems('offerAccepted',{...s,params:{...s.params,eventType:'Unknown event',dateFrom:'offerEff',fields:['salary']}})).toContain('Step 1: Choose the Personnel posting event type.');
+  expect(problems('offerAccepted',{...s,params:{...s.params,eventType:'Unknown event',dateFrom:'offerEff',fields:['salary']}})).toContain('Step 1: Choose the Personnel posting movement type.');
   expect(offboardingStepParamProblems({...draft,module:'probation'},refs)).toEqual([]);
  });
  it('requires the employee to be the only last signer',()=>{

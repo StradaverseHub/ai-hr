@@ -92,7 +92,7 @@ describe('7da649d3 pending exit notice', () => {
       <ResignationSourceNote source={{ kind: 'legacy' }} href={href} />
       <ResignationSourceNote source={undefined} href={href} />
     </NextIntlClientProvider>);
-    expect(screen.getByRole('link', { name: 'Movement event · 01-Oct-2026' })).toHaveAttribute('href', href('applied-exit'));
+    expect(screen.getByRole('link', { name: 'Movement · 01-Oct-2026' })).toHaveAttribute('href', href('applied-exit'));
     expect(screen.getByText(en.people.detail.resignationInformation.legacySource)).toBeInTheDocument();
     expect(screen.getByText(en.people.detail.resignationInformation.emptySource)).toBeInTheDocument();
   });

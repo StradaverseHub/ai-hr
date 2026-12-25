@@ -145,7 +145,7 @@ async function screens() {
 }
 const live = async () => (await movementHistory(ctx, id)).find((r) => r.kind === 'promotion' && r.status === 'applied')!.id;
 const FIRST = 'Group Join Date. Change it through Group Join Date Correction in Employment History.';
-const LATER = 'A later Employment History event exists. Correct it in Employment History.';
+const LATER = 'A later Employment History movement exists. Correct it in Employment History.';
 
 describe('7ee0135e r2 · the card and Employment History on the employee record', () => {
   it('shows the locked grades, one Edit start date and the first row\'s reason, and the same date on both screens after a correction', async () => {

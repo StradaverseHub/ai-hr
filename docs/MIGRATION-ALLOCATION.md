@@ -1,3 +1,21 @@
+# Movement import: historical records only (board 8753bcbc), 24 December 2026
+
+Reserve `10680_movement_historical_records`, journal index `14080`, timestamp `1795495010680`, SQL SHA-256
+`cde284ffbdc084ee291df806f8fe960268343534a16f9bc48c0f7f2462136cb1`. PROVISIONAL: allocated by the release
+coordinator on 24 December 2026. Built on main `fe5946c459`, whose journal ends at `10630_hiring_default_template` (index
+`14030`). Numbers between 10630 and 10680 are reserved elsewhere for work that is not in this branch: 10680 must never be
+installed before them if they ship, because a lower number arriving after a higher one is applied would be silently skipped.
+It needs none of them. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner (the owner of `bulk_job_kind` and `app.movement_history_pay_evidence`).
+
+Two statements. One optional key, `historicalRecords`, in the `movement_check` kind's `input_shape` (a one-row UPDATE, as 10000
+added `replaceHistory`). And the insert rule of `app.movement_history_pay_evidence` (7000) also accepts an
+`employment.movement.recorded` event that is record-only and names its import (`historicalImport`); its other conditions are
+unchanged, and so is the read rule. ALTER POLICY takes ACCESS EXCLUSIVE on that one table for a moment. The old rule text accepts
+everything the previous release writes, so the previous build keeps working after the migration. Timing evidence:
+`test/movement-historical-records-10680-timing.test.ts`. No table, column, grant, function, index, backfill or data script. This
+record carries no deployment authority.
+
 # Replacement Leave follows Replacement Credit (board b3a88b4c, plan revision 1), 24 December 2026
 
 Reserve `10670_leave_type_follow_replacement_credit`, journal index `14070`, timestamp `1795495010670`, SQL SHA-256

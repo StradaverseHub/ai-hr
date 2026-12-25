@@ -33,7 +33,7 @@ describe('explicit resolution of conflicting event dates',()=>{
  it('blocks conflicting pending events before saving a second intent',async()=>{
   const ctx=adminCtx(b),effectiveDate=future();
   await createMovementEvent(ctx,{employmentId:id,kind:'increment',effectiveDate,basicSalary:3500});
-  await expect(createMovementEvent(ctx,{employmentId:id,kind:'salaryAdjustment',effectiveDate,basicSalary:3600})).rejects.toThrow(/cancel the conflicting pending event/);
+  await expect(createMovementEvent(ctx,{employmentId:id,kind:'salaryAdjustment',effectiveDate,basicSalary:3600})).rejects.toThrow(/cancel the conflicting pending movement/);
   expect((await movementHistory(ctx,id)).filter(row=>row.status==='pending')).toHaveLength(1);
  });
  it('flags legacy conflicting intents, applies neither, and allows an authorized cancellation to resolve them',async()=>{

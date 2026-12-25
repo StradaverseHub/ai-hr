@@ -152,7 +152,7 @@ export class ReportingLineAfterTerminationError extends Error {
 }
 /** The English sentence naming the first blocking line (logs, imports and any screen that does not translate it). */
 function reportingLineBlockerSentence(b: ReportingLineBlocker, total: number): string {
-  const source = b.kind === 'hire' ? 'set when they were hired' : b.kind === 'directSuperiorChange' ? 'a Changed Direct Superior event' : 'a Direct Superior correction';
+  const source = b.kind === 'hire' ? 'set when they were hired' : b.kind === 'directSuperiorChange' ? 'a Changed Direct Superior movement' : 'a Direct Superior correction';
   const who = [b.otherCode, b.otherName].filter(Boolean).join(' ');
   const what = b.role === 'own'
     ? `this employee’s own Direct Superior change (${b.kind === 'hire' ? 'set when this employee was hired' : source})`
@@ -3988,7 +3988,7 @@ export async function reverseEmploymentBlacklistTx(tx:Tx,ctx:SessionContext,p:{e
   const before=payload?.before,after=payload?.after;
   if(!valid(before)||!valid(after))throw new Error('The original blacklist values require review before correction.');
   const [current]=await tx.select({blacklistedAt:employment.blacklistedAt,blacklistReason:employment.blacklistReason}).from(employment).where(eq(employment.id,p.employmentId)).for('update');
-  if(!current||current.blacklistedAt!==after.blacklistedAt||current.blacklistReason!==after.reason)throw new Error('A later blacklist change conflicts with this event. Review the latest event first.');
+  if(!current||current.blacklistedAt!==after.blacklistedAt||current.blacklistReason!==after.reason)throw new Error('A later blacklist change conflicts with this movement. Review the latest movement first.');
   await tx.update(employment).set({blacklistedAt:before.blacklistedAt,blacklistReason:before.reason}).where(eq(employment.id,p.employmentId));
   await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'employment',aggregateId:p.employmentId,eventType:'employment.blacklist.corrected',actor:actorOf(ctx),subjectEmploymentId:p.employmentId,payload:{before:after,after:before,reversalOf:p.eventId,reason:p.reason.trim()}});
 }
@@ -4124,7 +4124,7 @@ async function reverseEmploymentPaymentMethodBodyTx(tx:Tx,ctx:SessionContext,p:{
  const [subject]=await tx.select({personId:employment.personId}).from(employment).where(eq(employment.id,p.employmentId)).for('update');
  if(!subject)throw new Error('Employment not found');
  const [source]=await tx.execute<{id:string;effective_on:string;payment_method:PaymentMethod|null;superseded_at:Date|null}>(sql`select id,effective_on::text,payment_method,superseded_at from employment_payment_method_history where id=${p.revisionId}::uuid and tenant_id=${ctx.tenantId}::uuid and employment_id=${p.employmentId}::uuid for update`);
- if(!source||source.superseded_at)throw new Error('A later payment-method decision must be reviewed before this event can be changed.');
+ if(!source||source.superseded_at)throw new Error('A later payment-method decision must be reviewed before this movement can be changed.');
  const [prior]=p.previousRevisionId?await tx.execute<{id:string;effective_on:string;payment_method:PaymentMethod|null}>(sql`select id,effective_on::text,payment_method from employment_payment_method_history where id=${p.previousRevisionId}::uuid and tenant_id=${ctx.tenantId}::uuid and employment_id=${p.employmentId}::uuid for update`):[];
  if(p.previousRevisionId&&!prior)throw new Error('The previous payment-method decision cannot be verified.');
  await preserveMovementPayrollTx(tx,p.employmentId,message=>new Error(message));

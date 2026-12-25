@@ -75,7 +75,7 @@ describe('Movement Error Log adapter — the check screen',()=>{
   expect(lines[0]).toMatchObject({field:'Department',problem:en.people.import.movement.issues.before_mismatch,correction:'Enter the value now on the employee’s record as Before, or download a new template.'});
   expect(lines[0].value).toBeUndefined();
   expect(lines[1]).toMatchObject({problem:en.people.import.movement.issues.employee_sequence_invalid,correction:'Correct the other rows of this employee, then upload the whole file again.'});
-  expect(lines[2]).toMatchObject({field:'Position',problem:'A value is required.',correction:'Fill in this field - this event type requires it.'});
+  expect(lines[2]).toMatchObject({field:'Position',problem:'A value is required.',correction:'Fill in this field - this movement type requires it.'});
   expect(lines[3]).toMatchObject({field:'Effective Date',value:'31-02-2026',problem:'Enter a valid effective date.',correction:'Enter the date as DD-MMM-YYYY (for example 06-Jan-2026) or as an Excel date.'});
   // A pay value is never repeated; the unknown System Field name and the Company ID entered are.
   expect(lines[4]).toMatchObject({field:'Basic salary',value:HIDDEN_VALUE,problem:'Enter a valid non-negative number.',correction:'Enter a number (digits only, no currency sign).'});

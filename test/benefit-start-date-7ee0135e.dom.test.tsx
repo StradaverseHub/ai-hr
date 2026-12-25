@@ -75,9 +75,9 @@ describe('the Edit start date pop-up', () => {
   });
 
   it.each([
-    ['salary', ['salary'], 'This event also changed the salary. The salary change moves to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.'],
-    ['other details', ['otherDetails'], 'This event also changed other details, such as the department or superior. Those changes move to the new date too.'],
-    ['both', ['salary', 'otherDetails'], 'This event also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.'],
+    ['salary', ['salary'], 'This movement also changed the salary. The salary change moves to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.'],
+    ['other details', ['otherDetails'], 'This movement also changed other details, such as the department or superior. Those changes move to the new date too.'],
+    ['both', ['salary', 'otherDetails'], 'This movement also changed the salary and other details, such as the department or superior. Those changes move to the new date too, but the salary stays as it is for every month up to and including the last closed payroll month.'],
   ] as const)('says above the checks that the event also changed %s, as information only', async (_kind, kinds, sentence) => {
     const save = vi.fn<Save>(async () => ({ status: 'saved', message: 'Saved.' }));
     const d = openDialog(save, undefined, [...kinds]);
@@ -96,7 +96,7 @@ describe('the Edit start date pop-up', () => {
   it('says nothing of the kind for an event that changed only the grade', () => {
     const d = openDialog(vi.fn<Save>());
     expect(d.queryByTestId('benefit-effective-also-changed')).toBeNull();
-    expect(d.queryByText(/This event also changed/)).toBeNull();
+    expect(d.queryByText(/This movement also changed/)).toBeNull();
   });
 
   it('keeps Save off for a date that breaks a rule, or without a reason', () => {

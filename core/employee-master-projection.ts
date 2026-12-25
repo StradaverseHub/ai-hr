@@ -377,7 +377,8 @@ export async function employeeMasterSubjectsTx(tx:Tx,ctx:SessionContext,spec:Emp
       const history=await movementHistoryTx(tx,ctx,employment.id);
       const movementRows:Row[]=[],comparisons:Row[]=[],corrections:Row[]=[];
       for(const movement of history){
-        if(movement.effectiveDate>spec.asAt)continue;
+        // Board 8753bcbc — a historical record says nothing about the employee's details, so it is no movement here.
+        if(movement.effectiveDate>spec.asAt||movement.historicalImport)continue;
         const detail=await movementDetailTx(tx,ctx,employment.id,movement.id);
         const exit=movement.recordedExit;
         const exitCell=(value:{known:boolean;value:string|number|null}|undefined):MasterCell=>value?.known?{value:value.value,...(exit?{recordedKind:exit.source.role}:{})}:{value:null,unavailable:'not-recorded',...(exit?{recordedKind:exit.source.role}:{})};

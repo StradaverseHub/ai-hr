@@ -325,7 +325,8 @@ async function schemeEffectiveFrom(
 ): Promise<{ effectiveDate: string; kind: string } | null> {
   const history = outerTx ? await (own?ownMovementHistoryTx:movementHistoryTx)(outerTx,ctx,employmentId) : await movementHistory(ctx,employmentId);
   const candidates = history
-    .filter((r) => r.status === 'applied' && !r.reversed)
+    // Board 8753bcbc — a historical record moved nobody between schemes.
+    .filter((r) => r.status === 'applied' && !r.reversed && !r.historicalImport)
     .filter((r) => SCHEME_AFFECTING_KINDS.has(r.kind))
     .filter((r) => r.effectiveDate <= asOf);
   if (candidates.length === 0) return null;

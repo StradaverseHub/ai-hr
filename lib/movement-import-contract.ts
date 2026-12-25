@@ -5,6 +5,8 @@ import {normalizeEmployeeCode,isValidEmployeeCode} from './employee-code';
 import {MOVEMENT_FORM_IDS,movementFormFields,movementFormRequired,type MovementFormField} from './movement-form-contract';
 import {personnelScalarIssue} from './personnel-import-contract';
 import {personnelFormField} from './personnel-form-contract';
+import type {HistoricalCells} from './movement-historical-record';
+import type {MovementWideColumn} from './movement-import-wide';
 export const MOVEMENT_IMPORT_LIMITS={bytes:900000,rows:200,perEmployee:20,employees:50,statementMs:5000,lockMs:1000,employeeMs:15000,requestMs:45000,historyRows:10000,referenceRows:10000} as const;
 export const MOVEMENT_IMPORT_FIELDS=Object.keys(MOVEMENT_FORM_IDS).filter((key):key is MovementFormField=>key!=='reason');
 export const MOVEMENT_IMPORT_COLUMNS=['employee_code',...MOVEMENT_IMPORT_FIELDS.map(field=>field==='kind'?'event_type':field.replace(/[A-Z]/g,c=>'_'+c.toLowerCase()))];
@@ -35,7 +37,10 @@ export type MovementImportRecord={row:number;employeeCode:string;
  wide?:true;
  /** Board 3d0e6c77 — the Group Join Date (First Hired) column, as entered. On a Hired row it is the corrected Group Join
   *  Date; on any other row it must repeat the value in force. */
- hireGroupJoinDate?:string};
+ hireGroupJoinDate?:string;
+ /** Board 8753bcbc — a row read for "Historical records only" (lib/movement-historical-rows.ts): its other cells as
+  *  written, by template column. Never set for an ordinary import, so its records (and their hash) are unchanged. */
+ historical?:HistoricalCells};
 export type MovementImportRow={row:number;employeeCode:string;eventType:string;effectiveDate:string;status:'valid'|'invalid'|'excluded'|'imported'|'failed';errors:string[];warnings?:string[];source?:{sheet:string;row:number};sourceRows?:number[];companyCode?:string;baselineDate?:string;before?:Record<string,string|null>;proposed?:Record<string,string|null>;scheduled?:boolean;payrollFlaggedPeriods?:string[];action?:MovementImportAction;movementId?:string;closedPayrollPeriods?:string[];
  /** Board 154511c4 — recorded as history: the period [from, to] is rewritten with the Before values. */
  history?:{from:string;to:string};
@@ -47,7 +52,18 @@ export type MovementImportRow={row:number;employeeCode:string;eventType:string;e
  superior?:{name:string|null;since:string|null;fromRow:boolean};
  /** Board 7117b03e — the company the employee is in on the row's date once applied (an Entity Transfer row: its
   *  destination), as the Company drop-down names it. */
- companyOnDate?:string};
+ companyOnDate?:string;
+ /** Board 8753bcbc — what a "Historical records only" check says about the row. Names columns only; never a pay value. */
+ historical?:MovementHistoricalRowResult};
+/** Board 8753bcbc — one row of a "Historical records only" check. `skipped`: nothing to record (the hire, an event
+ * already on record, or the same event earlier in the file). The rest is for a row that will be recorded: the details
+ * kept as written, the pay columns kept in the protected pay store, the columns this type does not use, the expected
+ * details that stay blank, the pay cells that are not a plain amount, whether pay was left out (no payroll access) and
+ * the recorded exit date the row falls after. */
+export type MovementHistoricalRowResult={skipped?:'hired'|'recorded'|'repeated';given?:{column:MovementWideColumn;value:string}[];payKept?:MovementWideColumn[];ignored?:MovementWideColumn[];
+ blank?:MovementWideColumn[];payNotUsable?:MovementWideColumn[];payWithheld?:true;afterExit?:string;
+ /** The type's behaviour and, when the user renamed it in Movement Settings, its own name. */
+ behaviour?:string;typeLabel?:string};
 /** Board 0fa3eb53 — what a checked movement hands to payroll. `historyOnly`: a Record history row, whose pay is kept as
  * evidence and never reaches live payroll. Otherwise the Basic Salary record and/or Payment Method that apply from
  * `from`; neither present means no payroll effect. */
@@ -68,8 +84,13 @@ export type MovementReplaceSummary={removed:number;withdrawn:number;
 export type MovementImportPreview={inputHash:string;selection:number[];fileErrors:string[];employees:MovementImportEmployee[];excluded:number;valid:number;
  /** Board 0fa3eb53 step 1 — present only when the check itself removed each employee's existing events first. A check
   *  that did not (for example one read by a worker without this option) never claims it, and never leads to a replace. */
- replaceHistory?:true};
-export type MovementImportResult={employees:MovementImportEmployee[];imported:number;failed:number;excluded:number;byEventType:{eventType:string;imported:number;failed:number;excluded:number}[];batchId?:string;attemptId?:string};
+ replaceHistory?:true;
+ /** Board 8753bcbc — present only when the check itself read the file as historical records. A check that did not (for
+  *  example one read by a worker without this option) never claims it, and such an attempt cannot be saved. */
+ historicalRecords?:true};
+export type MovementImportResult={employees:MovementImportEmployee[];imported:number;failed:number;excluded:number;byEventType:{eventType:string;imported:number;failed:number;excluded:number}[];batchId?:string;attemptId?:string;
+ /** Board 8753bcbc — the finished import saved historical records only: counts are rows, and each row stands alone. */
+ historicalRecords?:true};
 export const movementEmployeeKey=(employee:Pick<MovementImportEmployee,'employeeCode'|'key'>)=>employee.key??employee.employeeCode;
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 export function movementImportDate(raw:string):string|null{

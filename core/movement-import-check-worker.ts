@@ -12,7 +12,8 @@ import {isTransientBulkJobError,type BulkJobHandler} from './bulk-job-worker';
 import type {BulkJobRow} from './bulk-job';
 import {ImportHistoryError} from './import-history';
 import {beginMovementChunkTx,checkMovementEmployeeTx,movementCheckCounts,movementCheckRefusedEmployee,movementUncheckedEmployee,planMovementCheck,type MovementChunkReads} from './movement-import';
-import {recordMovementPreview,sourceRecords,type MovementCheckSource} from './movement-import-history';
+import {beginHistoricalCheckTx,checkHistoricalEmployeeTx,historicalCheckRefusedEmployee,historicalPreview,historicalUncheckedEmployee,planHistoricalCheck,type HistoricalChunkReads,type HistoricalSubject} from './movement-import-historical';
+import {movementCheckFileName,movementCheckMode,recordMovementPreview,sourceRecords,type MovementCheckSource} from './movement-import-history';
 import {MOVEMENT_CHECK_KIND,type MovementCheckJobInput} from './movement-import-job';
 import {movementImportResolver} from './movement-import-worker';
 import {withTenant} from '../db/client';
@@ -23,12 +24,17 @@ import {movementImportIssueText} from '../lib/movement-import-issues';
 
 /** Wall-clock step work per chunk before it commits: one employee's check is longer, so a chunk checks one employee. */
 export const MOVEMENT_CHECK_CHUNK_BUDGET_MS=Number(process.env.MOVEMENT_CHECK_CHUNK_BUDGET_MS??100);
-type StepPayload={key:string;records:MovementImportRecord[]};
+type StepPayload={key:string;records:MovementImportRecord[];
+ /** Board 8753bcbc — a historical check's step: the employment period its rows name. */
+ subject?:HistoricalSubject};
 /** What the job keeps between units. The file's records stay in the step payloads (removed at the end). */
 export type MovementCheckStoredPlan={sourceName:string;inputHash?:string;selection?:number[];fileErrors?:string[];sourceHash?:string;catalogueHash?:string;
  /** Board 0fa3eb53 step 1 — set only by a worker that understood the option, when the job asked for it: every step
   *  then removes the employee's existing events first, and the attempt's sealed plan says so. */
  replaceHistory?:true;
+ /** Board 8753bcbc — set only by a worker that understood the option, when the job asked for it: the file was read, and
+  *  every step is checked, as historical records, and the attempt's sealed plan says so. */
+ historicalRecords?:true;
  names?:[string,string][];
  /** File order: an employee whose company could not be resolved is kept as checked; the others point at their step. */
  order?:{key:string;seq?:number;checked?:MovementImportEmployee}[];
@@ -38,9 +44,7 @@ const inputOf=(job:BulkJobRow)=>job.input as MovementCheckJobInput|null;
 /** Board 0fa3eb53 step 1 — the option is a boolean or absent (the kind's input shape, migration 10000, refuses
  * anything else before a job exists); anything else here refuses the check rather than guessing. */
 export function movementCheckReplaceHistory(input:MovementCheckJobInput|null):boolean{
- const value=(input as {replaceHistory?:unknown}|null)?.replaceHistory;
- if(value!==undefined&&typeof value!=='boolean')throw new Error('invalid_selection');
- return value===true;
+ return movementCheckMode(input).replaceHistory;
 }
 const planOf=(job:BulkJobRow)=>(job.plan??{sourceName:inputOf(job)?.name??''}) as MovementCheckStoredPlan;
 const isTransient=(error:unknown)=>isTransientBulkJobError(error);
@@ -51,8 +55,9 @@ async function refusalText(job:BulkJobRow,error:unknown){
  const raw=error instanceof Error&&!('query'in error)&&!('cause'in error)?error.message:'';
  return movementImportIssueText(FINITE.test(raw)?raw:'change_refused',await movementImportResolver(inputOf(job)?.locale??defaultLocale));
 }
-const chunkReads=new Map<string,MovementChunkReads>();
+const chunkReads=new Map<string,MovementChunkReads>(),historicalReads=new Map<string,HistoricalChunkReads>();
 const fileOf=(job:BulkJobRow)=>{if(!job.source_content)throw new Error('The movement file is no longer available.');return Buffer.from(job.source_content);};
+const historicalGroupOf=(payload:StepPayload)=>({key:payload.key,records:payload.records,subject:payload.subject??null});
 const groupOf=(plan:MovementCheckStoredPlan,payload:StepPayload)=>({key:payload.key,records:payload.records,selection:plan.selection!,names:new Map(plan.names??[])});
 
 export const movementCheckJobHandler:BulkJobHandler<StepPayload>={
@@ -69,11 +74,23 @@ export const movementCheckJobHandler:BulkJobHandler<StepPayload>={
  async prepare(ctx,job){
   const input=inputOf(job)!;const resolve=await movementImportResolver(input.locale);
   const base:MovementCheckStoredPlan={sourceName:input.name};
-  let replaceHistory:boolean;
-  try{replaceHistory=movementCheckReplaceHistory(input);}catch(error){return{refused:await refusalText(job,error),plan:base};}
+  let replaceHistory:boolean,historicalRecords:boolean;
+  try{({replaceHistory,historicalRecords}=movementCheckMode(input));}catch(error){return{refused:await refusalText(job,error),plan:base};}
+  if(historicalRecords)base.historicalRecords=true;
   let source:MovementCheckSource;
-  try{source=await sourceRecords(ctx,input.name,fileOf(job),{resolve});}catch(error){if(isTransient(error))throw error;return{refused:await refusalText(job,error),plan:base};}
+  try{source=await sourceRecords(ctx,movementCheckFileName(input.name,historicalRecords),fileOf(job),{resolve,...(historicalRecords?{historical:true}:{})});}catch(error){if(isTransient(error))throw error;return{refused:await refusalText(job,error),plan:base};}
   if(source.fileErrors.length)return{steps:[],plan:{...base,fileErrors:source.fileErrors,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash}};
+  if(historicalRecords){
+   let planned:Awaited<ReturnType<typeof planHistoricalCheck>>;
+   try{planned=await planHistoricalCheck(ctx,{records:source.records,sourceHash:source.sourceHash});}catch(error){if(isTransient(error))throw error;return{refused:await refusalText(job,error),plan:base};}
+   const order:NonNullable<MovementCheckStoredPlan['order']>=[],steps:{kind:string;rowNum:number;payload:StepPayload}[]=[];
+   for(const group of planned.groups){
+    const checked=historicalUncheckedEmployee(group);
+    if(checked){order.push({key:group.key,checked});continue;}
+    order.push({key:group.key,seq:steps.length});steps.push({kind:'employee',rowNum:Math.min(...group.records.map(r=>r.row)),payload:{key:group.key,records:group.records,subject:group.subject!}});
+   }
+   return{steps,plan:{...base,inputHash:planned.inputHash,selection:planned.selection,fileErrors:planned.fileErrors,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,order},counters:{employees:steps.length}};
+  }
   let planned:Awaited<ReturnType<typeof planMovementCheck>>;
   try{planned=await planMovementCheck(ctx,{records:source.records,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,replaceHistory});}catch(error){if(isTransient(error))throw error;return{refused:await refusalText(job,error),plan:base};}
   const names=new Map(planned.names),order:NonNullable<MovementCheckStoredPlan['order']>=[],steps:{kind:string;rowNum:number;payload:StepPayload}[]=[];
@@ -84,18 +101,22 @@ export const movementCheckJobHandler:BulkJobHandler<StepPayload>={
   }
   return{steps,plan:{...base,inputHash:planned.inputHash,selection:planned.selection,fileErrors:planned.fileErrors,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,names:planned.names,order,...(replaceHistory?{replaceHistory:true as const}:{})},counters:{employees:steps.length}};
  },
- /** The locks every employee transaction of the synchronous check took, once for the chunk, and its shared reads. */
- async beginChunkTx(tx,ctx,job){chunkReads.set(job.id,await beginMovementChunkTx(tx,ctx));},
+ /** The locks every employee transaction of the synchronous check took, once for the chunk, and its shared reads. A
+  * historical check writes nothing, not even in a savepoint: it takes the shared locks only. */
+ async beginChunkTx(tx,ctx,job){
+  if(planOf(job).historicalRecords===true){historicalReads.set(job.id,await beginHistoricalCheckTx(tx,ctx));return;}
+  chunkReads.set(job.id,await beginMovementChunkTx(tx,ctx));
+ },
  /** One employee, rehearsed in a savepoint that always rolls back; its preview is the step's result. */
  async applyStepTx(tx,ctx,job,step){
   const plan=planOf(job);
-  const checked=await checkMovementEmployeeTx(tx,ctx,{...groupOf(plan,step.payload),inputHash:plan.inputHash!,catalogueHash:plan.catalogueHash,replaceHistory:plan.replaceHistory===true},chunkReads.get(job.id)!,isTransient);
+  const checked=plan.historicalRecords===true?await checkHistoricalEmployeeTx(tx,ctx,historicalGroupOf(step.payload),plan.inputHash!,historicalReads.get(job.id)!,isTransient):await checkMovementEmployeeTx(tx,ctx,{...groupOf(plan,step.payload),inputHash:plan.inputHash!,catalogueHash:plan.catalogueHash,replaceHistory:plan.replaceHistory===true},chunkReads.get(job.id)!,isTransient);
   const counters:Record<string,number>=checked.fingerprint?{valid:1}:{invalid:1};
   return{result:checked,counters};
  },
  /** The preview in file order, then the attempt in one short transaction fenced on the lease. */
  async finalize(ctx,job,unit){
-  chunkReads.delete(job.id);
+  chunkReads.delete(job.id);historicalReads.delete(job.id);
   const plan=planOf(job);
   if(plan.recorded)return{result:plan.recorded};
   const input=inputOf(job)!;const resolve=await movementImportResolver(input.locale);
@@ -106,15 +127,17 @@ export const movementCheckJobHandler:BulkJobHandler<StepPayload>={
    for(const entry of plan.order??[]){
     if(entry.checked){preview.employees.push(entry.checked);continue;}
     const step=bySeq.get(entry.seq!);if(!step)throw new Error('Movement check step unavailable.');
-    preview.employees.push(step.state==='applied'&&step.result?step.result:movementCheckRefusedEmployee(groupOf(plan,step.payload)));
+    preview.employees.push(step.state==='applied'&&step.result?step.result:plan.historicalRecords===true?historicalCheckRefusedEmployee(historicalGroupOf(step.payload)):movementCheckRefusedEmployee(groupOf(plan,step.payload)));
    }
    preview=movementCheckCounts(preview);
    // Board 0fa3eb53 step 1 — claimed only when this job's own prepare understood and planned the option.
    if(plan.replaceHistory===true)preview={...preview,replaceHistory:true};
-  }else preview={inputHash:'',selection:[],fileErrors:plan.fileErrors!,employees:[],excluded:0,valid:0};
+   // Board 8753bcbc — likewise claimed only when this job's own prepare read the file as historical records.
+   if(plan.historicalRecords===true)preview=historicalPreview(preview,preview.employees);
+  }else preview={inputHash:'',selection:[],fileErrors:plan.fileErrors!,employees:[],excluded:0,valid:0,...(plan.historicalRecords===true?{historicalRecords:true as const}:{})};
   const source={fileErrors:plan.fileErrors??[],sourceHash:plan.sourceHash!,catalogueHash:plan.catalogueHash!};
   const started=performance.now();
-  const recorded=await recordMovementPreview(ctx,{name:input.name,content:fileOf(job),operationKey:input.operationKey??job.id,source,preview,resolve},{
+  const recorded=await recordMovementPreview(ctx,{name:movementCheckFileName(input.name,plan.historicalRecords===true),content:fileOf(job),operationKey:input.operationKey??job.id,source,preview,resolve},{
    before:async tx=>{await tx.execute(sql`select set_config('application_name','aihr-bulk:movement_check:finalize',true)`);await unit.fenceTx(tx);},
    // The marker commits with the attempt, through the sealed job update (the hook above fenced this transaction).
    after:async(tx,attempt)=>{await unit.set(tx,{planMerge:{recorded:{...attempt,preview}}});},
@@ -122,5 +145,5 @@ export const movementCheckJobHandler:BulkJobHandler<StepPayload>={
   unit.metric('recordTxMs',performance.now()-started);
   return{result:recorded};
  },
- async afterTerminal(_ctx,job){chunkReads.delete(job.id);},
+ async afterTerminal(_ctx,job){chunkReads.delete(job.id);historicalReads.delete(job.id);},
 };

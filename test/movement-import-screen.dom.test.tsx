@@ -30,13 +30,13 @@ describe('single-template Movement import screen (ac6645ec)',()=>{
   expect(screen.getByRole('button',{name:'Download template'})).toBeEnabled();expect(screen.getByRole('link',{name:'Import history'})).toHaveAttribute('href','/admin/personnel/import/history?kind=movement');
  });
  it('sends the file, keeps an invalid employee out, and confirms only the attempt and chosen employee keys',async()=>{
-  mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));await screen.findByRole('heading',{name:'Review events before importing'});
+  mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));await screen.findByRole('heading',{name:'Review movements before importing'});
   const first=mocks.fetch.mock.calls[0][1].body as FormData;expect(first.get('operation')).toBe('preview');expect((first.get('file') as File).name).toBe('movements.xlsx');expect(first.get('companyId')).toBeNull();
   const checks=screen.getAllByRole('checkbox',{name:'Include employee'});expect(checks[0]).toBeDisabled();expect(checks[1]).toBeChecked();
   expect(screen.getByText(en.people.import.movement.issues.before_mismatch+' · Department')).toBeInTheDocument();
   // d9e33556 — each movement names its worksheet and original Excel rows.
   expect(screen.getByText(/Movements · Rows 2 · Invalid/)).toBeInTheDocument();expect(screen.getByText(/Movements · Rows 4 · Valid/)).toBeInTheDocument();expect(screen.getByText('BAD · Fictional invalid · EXT · Fictional A')).toBeInTheDocument();
-  const save=screen.getByRole('button',{name:'Confirm and import selected events'});expect(save).toBeDisabled();fireEvent.click(screen.getByRole('checkbox',{name:/I confirm that 2/}));expect(save).toBeEnabled();
+  const save=screen.getByRole('button',{name:'Confirm and import selected movements'});expect(save).toBeDisabled();fireEvent.click(screen.getByRole('checkbox',{name:/I confirm that 2/}));expect(save).toBeEnabled();
   mocks.fetch.mockResolvedValueOnce(response({ok:true,result:{...preview,attemptId:'attempt-1',imported:1,failed:0,excluded:2,byEventType:[],employees:preview.employees.map(e=>({...e,rows:e.rows.map(r=>({...r,status:e.employeeCode==='GOOD'?'imported':'excluded'}))}))}}));fireEvent.click(save);
   await screen.findByRole('heading',{name:'Import result'});const body=mocks.fetch.mock.calls[1][1].body as FormData;
   expect(body.get('attemptId')).toBe('attempt-1');expect(body.get('previewHash')).toBe('hash-1');expect(JSON.parse(String(body.get('employees')))).toEqual(['company-a|GOOD']);expect(body.get('fingerprints')).toBeNull();expect(body.get('selection')).toBeNull();
@@ -48,17 +48,17 @@ describe('single-template Movement import screen (ac6645ec)',()=>{
   const alert=await screen.findByRole('alert');expect(alert).toHaveTextContent(en.people.import.movement.issues.no_movement_entries);expect(alert).not.toHaveTextContent(en.people.import.movement.issues.workbook_structure_invalid);
   // d3ba1e9f — a file problem is a whole-file line of the problem table and the Error Log.
   expect(within(screen.getByRole('table')).getByText(en.importProblems.wholeFile)).toBeInTheDocument();
-  expect(screen.queryByRole('button',{name:'Confirm and import selected events'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Confirm and import selected movements'})).toBeNull();
  });
  it('646355e5 slice C — names Delete and its closed months, retains the preservation notice and posts no acknowledgement',async()=>{
   const correction={...row(2,'GOOD','valid'),action:'delete',movementId:'7d1c2e4a-5b6f-4a8b-9c0d-1e2f3a4b5c6d',closedPayrollPeriods:['2026-09']};
   const closed={inputHash:'file-bound',selection:[2],fileErrors:[],valid:1,excluded:0,employees:[{key:'company-a|GOOD',companyId:'company-a',companyName:'EXT · Fictional A',employeeCode:'GOOD',employmentId:'good',name:'Fictional valid',fingerprint:'good-fingerprint',rows:[correction]}]};
   mocks.fetch.mockResolvedValueOnce(response({ok:true,attemptId:'attempt-3',previewHash:'hash-3',preview:closed}));mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));
-  await screen.findByRole('heading',{name:'Review events before importing'});
+  await screen.findByRole('heading',{name:'Review movements before importing'});
   expect(screen.getByText(/^Delete · /)).toBeInTheDocument();expect(screen.getByText('Payroll for 2026-09 is already closed.')).toBeInTheDocument();
   expect(screen.queryByRole('checkbox',{name:en.people.import.movement.sheet.closedPayrollAcknowledge})).toBeNull();
   expect(screen.getByText(en.people.import.movement.sheet.closedPayrollBody)).toBeInTheDocument();
-  const save=screen.getByRole('button',{name:'Confirm and import selected events'});expect(save).toBeEnabled();
+  const save=screen.getByRole('button',{name:'Confirm and import selected movements'});expect(save).toBeEnabled();
   mocks.fetch.mockResolvedValueOnce(response({ok:false,message:'stop here'}));fireEvent.click(save);await screen.findByText('stop here');
   expect((mocks.fetch.mock.calls[1][1].body as FormData).has('acknowledgeClosedPayroll')).toBe(false);
  });
@@ -69,7 +69,7 @@ describe('single-template Movement import screen (ac6645ec)',()=>{
  const shared=createTranslator({locale:'en',messages:en,namespace:'importProblems'}) as unknown as (k:string)=>string;
  const tableCells=()=>within(screen.getByRole('table')).getAllByRole('row').map(r=>within(r).queryAllByRole(r.querySelector('th')?'columnheader':'cell').map(c=>c.textContent??''));
  it('lists the check problems with Excel rows and fields, and downloads the same lines as the Error Log (d3ba1e9f)',async()=>{
-  mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));await screen.findByRole('heading',{name:'Review events before importing'});
+  mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));await screen.findByRole('heading',{name:'Review movements before importing'});
   const expected=importProblemSheetRows({lines:movementPreviewProblemLines(preview as never,resolve),t:shared});
   expect(tableCells()).toEqual(expected);
   expect(expected.slice(1).map(r=>[r[0],r[1]])).toEqual([['Movements','2'],['Movements','3']]);
@@ -87,10 +87,10 @@ describe('single-template Movement import screen (ac6645ec)',()=>{
   expect((click.mock.instances[0] as unknown as HTMLAnchorElement).download).toBe('movements-error-log.xlsx');
  });
  it('lists a refused save on the result screen as stopping that employee (d3ba1e9f)',async()=>{
-  mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));await screen.findByRole('heading',{name:'Review events before importing'});
+  mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));await screen.findByRole('heading',{name:'Review movements before importing'});
   fireEvent.click(screen.getByRole('checkbox',{name:/I confirm that 2/}));
   const result={...preview,attemptId:'attempt-1',imported:0,failed:1,excluded:2,byEventType:[],employees:preview.employees.map(e=>({...e,rows:e.rows.map(r=>e.employeeCode==='GOOD'?{...r,status:'failed',errors:['change_refused']}:{...r,status:'excluded',errors:[]})}))};
-  mocks.fetch.mockResolvedValueOnce(response({ok:true,result}));fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected events'}));
+  mocks.fetch.mockResolvedValueOnce(response({ok:true,result}));fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected movements'}));
   await screen.findByRole('heading',{name:'Import result'});
   const expected=importProblemSheetRows({lines:movementResultProblemLines(result as never,preview as never,resolve),t:shared});
   expect(tableCells()).toEqual(expected);
@@ -136,7 +136,7 @@ describe('New events template and Payroll effect (0fa3eb53)',()=>{
    {key:'company-a|HIST',companyId:'company-a',companyName:'EXT · Fictional A',employeeCode:'HIST',employmentId:'hist',name:'Fictional history',fingerprint:'f3',rows:[effect(4,'HIST',{historyOnly:true})]},
   ]};
   mocks.fetch.mockResolvedValueOnce(response({ok:true,attemptId:'attempt-4',previewHash:'hash-4',preview:checked}));mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));
-  await screen.findByRole('heading',{name:'Review events before importing'});
+  await screen.findByRole('heading',{name:'Review movements before importing'});
   const shown=screen.getAllByTestId('movement-payroll-effect').map(p=>p.textContent);
   expect(shown).toHaveLength(3);
   expect(shown[0]).toMatch(/^Payroll effect: Basic Salary becomes .*3,500\.00 from 01-Nov-2026; Payment Method becomes .+ from 01-Nov-2026$/);
@@ -144,7 +144,7 @@ describe('New events template and Payroll effect (0fa3eb53)',()=>{
   expect(shown[1]).toBe(`${m.payrollEffect}: ${m.payrollEffectNone}`);expect(shown[2]).toBe(`${m.payrollEffect}: ${m.payrollEffectHistory}`);
   expect(screen.queryByRole('link',{name:m.viewPayroll})).toBeNull();
   mocks.fetch.mockResolvedValueOnce(response({ok:true,result:{...checked,attemptId:'attempt-4',imported:3,failed:0,excluded:0,byEventType:[],employees:checked.employees.map(e=>({...e,rows:e.rows.map(r=>({...r,status:'imported'}))}))}}));
-  fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected events'}));
+  fireEvent.click(screen.getByRole('button',{name:'Confirm and import selected movements'}));
   await screen.findByRole('heading',{name:'Import result'});
   // Only the movement that reaches payroll links to the employee's Payroll tab.
   expect(screen.getAllByRole('link',{name:m.viewPayroll}).map(link=>link.getAttribute('href'))).toEqual(['/admin/personnel/pay?tab=payroll']);
@@ -163,7 +163,7 @@ describe('company and Direct Superior on each row’s date (0eb763ed, 7117b03e)'
    ]},
   ]};
   mocks.fetch.mockResolvedValueOnce(response({ok:true,attemptId:'attempt-5',previewHash:'hash-5',preview:checked}));mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));
-  await screen.findByRole('heading',{name:'Review events before importing'});
+  await screen.findByRole('heading',{name:'Review movements before importing'});
   const m=en.people.import.movement;
   expect(screen.getAllByTestId('movement-company-on-date').map(p=>p.textContent)).toEqual([
    m.companyOnDate.replace('{name}','Fictional Beta'),m.companyOnDate.replace('{name}','Fictional Gamma')]);

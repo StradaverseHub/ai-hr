@@ -584,6 +584,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14060,version:'7',when:1795495010660,tag:'10660_api_builder',breakpoints:true},
  // 24 Dec 2026 (board b3a88b4c, 10670, PROVISIONAL) — leave_type.follow_replacement_credit (NOT NULL DEFAULT false, so every existing type reads false) and one CHECK: true only on a Replacement Leave type. No backfill, grant, policy, function or index.
  {idx:14070,version:'7',when:1795495010670,tag:'10670_leave_type_follow_replacement_credit',breakpoints:true},
+ // 24 Dec 2026 (board 8753bcbc, 10680, PROVISIONAL) — the movement_check job may carry historicalRecords (one bulk_job_kind input_shape key, a one-row UPDATE), and app.movement_history_pay_evidence also accepts the pay of a historical record (an ALTER POLICY of its insert rule). No table, column or grant.
+ {idx:14080,version:'7',when:1795495010680,tag:'10680_movement_historical_records',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -4689,7 +4691,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    and exists(select from public.domain_event event where event.id=event_id
     and event.tenant_id=app.current_tenant_id() and event.subject_employment_id=employment_id
     and event.actor_id=app.current_user_id() and event.payload->>'hasPayEvidence'='true'
-    and event.event_type in ('employment.history.recorded','employment.history.edited'))`;
+    and (event.event_type in ('employment.history.recorded','employment.history.edited')
+     -- 10680 (board 8753bcbc): or a historical record of the Movement import, which is record-only and names its import.
+     or (event.event_type='employment.movement.recorded' and event.payload->>'recordOnly'='true'
+      and jsonb_typeof(event.payload->'historicalImport')='object')))`;
   const sixItemPolicies=await storage.client.begin(async tx=>{
    await tx.unsafe('create policy upgrade_expected_pay_insert on app.movement_history_pay_evidence for insert to ai_hr_app with check ('+payEvidenceInsert+')');
    await tx.unsafe('create policy upgrade_expected_pay_select on app.movement_history_pay_evidence for select to ai_hr_app using ('+payEvidenceScope+')');

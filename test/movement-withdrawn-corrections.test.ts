@@ -45,7 +45,7 @@ describe('the refusal for a movement dated before an active correction (board 43
   }
   const t=translator('en',en,'people.detail');
   expect(correctionCompanyConflictMessage(conflict,movementKindLabel('entityTransfer',null,t),t,f=>({departmentId:'Department'} as Record<string,string>)[f],dmy)).toBe(
-   'This Entity Transfer on 01-Apr-2026 conflicts with the Information corrected event (Department) dated 12-Nov-2026, which records SAMPLE DEVELOPMENT SDN BHD as the company before that date. Correct or delete that event first, or use a date on or after 12-Nov-2026.');
+   'This Entity Transfer on 01-Apr-2026 conflicts with the Information corrected movement (Department) dated 12-Nov-2026, which records SAMPLE DEVELOPMENT SDN BHD as the company before that date. Correct or delete that movement first, or use a date on or after 12-Nov-2026.');
   // A tenant's own name for the event type wins, as in Employment History.
   expect(correctionCompanyConflictMessage(conflict,movementKindLabel('entityTransfer','Fictional Group Move',t),t,f=>f,dmy)).toContain('This Fictional Group Move on 01-Apr-2026');
  });

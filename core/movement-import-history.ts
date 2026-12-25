@@ -7,11 +7,12 @@ import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {createImportAttemptTx,importAttemptEventsTx,importAttemptItemsTx,lockImportAttemptTx,recordImportEventTx,recordImportFailure,recordImportItemTx,sealImportPlan,ImportHistoryError,type ImportAttemptItemRow,type ImportRevertHandler} from './import-history';
 import {commitMovementImport,previewMovementImport,movementImportTypesForCheck,movementImportStateTx,type MovementCommitInput,type MovementImportItemState} from './movement-import';
-import {createMovementEventTx,editMovementEventTx,movementCorrectionBaseTx,movementHistoryTx,movementLedgerMarkerTx,movementReversalBlockerTx,reverseMovementForImportTx,type CreateMovementInput} from './movement';
+import {commitHistoricalImport,previewHistoricalImport,type HistoricalCommitInput} from './movement-import-historical';
+import {createMovementEventTx,editMovementEventTx,movementCorrectionBaseTx,movementHistoryTx,movementLedgerMarkerTx,movementReversalBlockerTx,reversedMovementIdsTx,reverseMovementForImportTx,type CreateMovementInput} from './movement';
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {readMovementSource,movementWorkbookCatalogue} from '../lib/movement-workbook.server';
 import {movementImportIssueText} from '../lib/movement-import-issues';
-import {movementEmployeeKey,type MovementImportPreview,type MovementImportResult} from '../lib/movement-import-contract';
+import {movementEmployeeKey,type MovementImportEmployee,type MovementImportPreview,type MovementImportResult} from '../lib/movement-import-contract';
 import {movementImportFieldLabel} from '../lib/movement-import-issues';
 import {movementRecordedProblemRows,type MovementProblemRow} from '../lib/movement-import-problems';
 import {personnelImportLabelResolvers} from '../lib/personnel-import-labels.server';
@@ -28,25 +29,48 @@ export type MovementImportPlan=ImportPlanBase&{kind:'movement';inputHash:string;
   /** Board 0fa3eb53 step 1 — a replace check's employee: the closed payroll months its removal or hire correction reaches. */
   replaceClosedPayrollPeriods?:string[];
   /** Board 3d0e6c77 — an ordinary check's employee whose Hired row corrects the hire across closed payroll: those months. */
-  hireClosedPayrollPeriods?:string[]}[];
+  hireClosedPayrollPeriods?:string[];
+  /** Board 8753bcbc — historical records only, where each row stands alone: the rows the import will record and the rows
+   *  it skips (already on record, First Hired). `checked` holds the refused ones; `valid` means there is a row to record. */
+  ready?:number[];skipped?:number[]}[];
  /** Board 0fa3eb53 step 1 — sealed only from a check that itself removed each employee's existing events first (its
   *  preview says so). The commit replaces only when this is true; it is covered by the preview hash. */
  replaceHistory?:true;
+ /** Board 8753bcbc — sealed only from a check that itself read the file as historical records (its preview says so). The
+  *  confirmation takes the mode from here alone; it is covered by the preview hash. */
+ historicalRecords?:true;
  /** Board d3ba1e9f — the file problems as issue codes (additive; `issues` keeps the sentences). */
  fileErrors?:string[]};
 const sha=(content:Buffer)=>createHash('sha256').update(content).digest('hex');
 type Words={resolve:PersonnelLabelResolver};
-export async function sourceRecords(ctx:SessionContext,name:string,content:Buffer,words:Words){
+/** `historical` (board 8753bcbc) reads the template's rows as historical records; it is bound into the input hash. */
+export async function sourceRecords(ctx:SessionContext,name:string,content:Buffer,words:Words&{historical?:boolean}){
  const {types,reasonCreatedAt}=await movementImportTypesForCheck(ctx);
- const parsed=await readMovementSource(name,content,{tenantId:ctx.tenantId,types,reasonCreatedAt,resolve:words.resolve});
+ const parsed=await readMovementSource(name,content,{tenantId:ctx.tenantId,types,reasonCreatedAt,resolve:words.resolve,...(words.historical===true?{historical:true}:{})});
  return{...parsed,catalogueHash:movementWorkbookCatalogue({types}),sourceHash:sha(content)};
 }
+/** The options a check may carry, each a boolean or absent; anything else, or both at once (board 8753bcbc: "Remove all
+ * existing Movement events" is not offered with historical records), refuses the check rather than guessing. */
+export function movementCheckMode(input:{replaceHistory?:unknown;historicalRecords?:unknown}|null|undefined){
+ const {replaceHistory,historicalRecords}=input??{};
+ for(const value of [replaceHistory,historicalRecords])if(value!==undefined&&typeof value!=='boolean')throw new Error('invalid_selection');
+ if(replaceHistory===true&&historicalRecords===true)throw new Error('invalid_selection');
+ return{replaceHistory:replaceHistory===true,historicalRecords:historicalRecords===true};
+}
+/** Board 8753bcbc — a background check of historical records carries its file name with this ending. A worker of an earlier
+ * release does not know the option and would check the file as an ordinary import; it accepts only a name ending in .xlsx
+ * or .csv, so it refuses this one as a file it cannot read, and an attempt with a refused file can never be saved. */
+const HISTORICAL_CHECK_NAME=' (historical records only)';
+export const movementCheckJobName=(name:string,historicalRecords:boolean)=>historicalRecords?name+HISTORICAL_CHECK_NAME:name;
+/** The uploaded file's own name again, for a worker that knows the option and was asked for it. */
+export const movementCheckFileName=(name:string,historicalRecords:boolean)=>historicalRecords&&name.endsWith(HISTORICAL_CHECK_NAME)?name.slice(0,-HISTORICAL_CHECK_NAME.length):name;
 /** Checks an uploaded file and records it as an import attempt with the original bytes. Nothing is saved. */
-export async function previewMovementUpload(ctx:SessionContext,input:{name:string;content:Buffer;operationKey?:string;replaceHistory?:boolean}&Words):Promise<{attemptId:string;previewHash:string;preview:MovementImportPreview}>{
- if(input.replaceHistory!==undefined&&typeof input.replaceHistory!=='boolean')throw new Error('invalid_selection');
- const source=await sourceRecords(ctx,input.name,input.content,input);
+export async function previewMovementUpload(ctx:SessionContext,input:{name:string;content:Buffer;operationKey?:string;replaceHistory?:boolean;historicalRecords?:boolean}&Words):Promise<{attemptId:string;previewHash:string;preview:MovementImportPreview}>{
+ const {historicalRecords}=movementCheckMode(input);
+ const source=await sourceRecords(ctx,input.name,input.content,{resolve:input.resolve,...(historicalRecords?{historical:true}:{})});
  let preview:MovementImportPreview={inputHash:'',selection:[],fileErrors:source.fileErrors,employees:[],excluded:0,valid:0};
- if(!source.fileErrors.length)preview=await previewMovementImport(ctx,{csv:'',records:source.records,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,...(input.replaceHistory===true?{replaceHistory:true}:{})});
+ if(historicalRecords)preview=source.fileErrors.length?{...preview,historicalRecords:true}:await previewHistoricalImport(ctx,{records:source.records,sourceHash:source.sourceHash});
+ else if(!source.fileErrors.length)preview=await previewMovementImport(ctx,{csv:'',records:source.records,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,...(input.replaceHistory===true?{replaceHistory:true}:{})});
  return recordMovementPreview(ctx,{...input,source,preview});
 }
 export type MovementCheckSource=Awaited<ReturnType<typeof sourceRecords>>;
@@ -55,13 +79,16 @@ export type MovementCheckSource=Awaited<ReturnType<typeof sourceRecords>>;
 export async function recordMovementPreview(ctx:SessionContext,input:{name:string;content:Buffer;operationKey?:string;source:Pick<MovementCheckSource,'sourceHash'|'catalogueHash'|'fileErrors'>;preview:MovementImportPreview}&Words,hooks:{before?:(tx:Tx)=>Promise<void>;after?:(tx:Tx,attempt:{attemptId:string;previewHash:string})=>Promise<void>}={}):Promise<{attemptId:string;previewHash:string;preview:MovementImportPreview}>{
  const {source,preview}=input;
  const describe=(errors:readonly string[])=>movementImportIssueText(errors,input.resolve);
- const replace=preview.replaceHistory===true;
- const employees=preview.employees.map(e=>{const errors=e.rows.flatMap(r=>r.errors);return{key:movementEmployeeKey(e),employeeCode:e.employeeCode,companyId:e.companyId??null,name:e.name,rows:e.rows.map(r=>r.row),valid:!!e.fingerprint&&e.rows.every(r=>r.status==='valid'),errors:errors.length?[describe(errors)]:[],...(errors.length?{checked:movementRecordedProblemRows(e.rows)}:{}),
+ const replace=preview.replaceHistory===true,historical=preview.historicalRecords===true;
+ const employees=preview.employees.map(e=>{const errors=e.rows.flatMap(r=>r.errors);return{key:movementEmployeeKey(e),employeeCode:e.employeeCode,companyId:e.companyId??null,name:e.name,rows:e.rows.map(r=>r.row),valid:!!e.fingerprint&&(historical?e.rows.some(r=>r.status==='valid'):e.rows.every(r=>r.status==='valid')),
+  ...(historical?{ready:e.rows.filter(r=>r.status==='valid').map(r=>r.row),skipped:e.rows.filter(r=>r.status==='excluded').map(r=>r.row)}:{}),errors:errors.length?[describe(errors)]:[],...(errors.length?{checked:movementRecordedProblemRows(e.rows)}:{}),
   ...(replace&&e.replace?.closedPayrollPeriods.length?{replaceClosedPayrollPeriods:[...e.replace.closedPayrollPeriods]}:{}),
   ...(()=>{if(replace)return{};const periods=[...new Set(e.rows.filter(r=>r.eventType==='hired').flatMap(r=>r.closedPayrollPeriods??[]))].sort();return periods.length?{hireClosedPayrollPeriods:periods}:{};})()};});
- const movements=preview.employees.reduce((n,e)=>n+e.rows.length,0),valid=employees.filter(e=>e.valid).reduce((n,e)=>n+e.rows.length,0);
+ // Historical records are counted by row: ready ones are valid, refused ones invalid, and a skipped one is neither.
+ const movements=preview.employees.reduce((n,e)=>n+e.rows.length,0),valid=historical?employees.reduce((n,e)=>n+(e.ready?.length??0),0):employees.filter(e=>e.valid).reduce((n,e)=>n+e.rows.length,0);
+ const invalid=movements-valid-(historical?employees.reduce((n,e)=>n+(e.skipped?.length??0),0):0);
  const plan=sealImportPlan<MovementImportPlan>({version:1,kind:'movement',inputHash:preview.inputHash,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,fingerprints:Object.fromEntries(preview.employees.filter(e=>e.fingerprint).map(e=>[movementEmployeeKey(e),e.fingerprint!])),employees,
-  counts:{total:movements,valid,invalid:movements-valid},issues:source.fileErrors.map(code=>({rowNum:1,reason:describe([code])})),...(source.fileErrors.length?{fileErrors:[...source.fileErrors]}:{}),...(replace?{replaceHistory:true as const}:{}),previewHash:''});
+  counts:{total:movements,valid,invalid},issues:source.fileErrors.map(code=>({rowNum:1,reason:describe([code])})),...(source.fileErrors.length?{fileErrors:[...source.fileErrors]}:{}),...(replace?{replaceHistory:true as const}:{}),...(historical?{historicalRecords:true as const}:{}),previewHash:''});
  const companyIds=[...new Set(employees.map(e=>e.companyId).filter((id):id is string=>!!id))];
  const created=await withTenant(ctx,async tx=>{
   await hooks.before?.(tx);
@@ -100,7 +127,7 @@ export function chosenMovementEmployees(plan:MovementImportPlan,employees:readon
 /** The attempt's ORIGINAL file read again in the current layout (the browser cannot swap it); it must still be the
  * reviewed file. */
 export async function movementAttemptSource(ctx:SessionContext,held:HeldMovementAttempt,words:Words){
- const source=await sourceRecords(ctx,held.name,held.content,words);
+ const source=await sourceRecords(ctx,held.name,held.content,{resolve:words.resolve,...(held.plan.historicalRecords===true?{historical:true}:{})});
  if(source.fileErrors.length||source.sourceHash!==held.plan.sourceHash)throw new ImportHistoryError('The file can no longer be read in the current layout. Upload it again.');
  return source;
 }
@@ -113,17 +140,33 @@ export function movementReplaceConfirmation(plan:MovementImportPlan,selected:Mov
   if(selected.some(e=>e.hireClosedPayrollPeriods?.length)&&input.acknowledgeClosedPayroll!==true)throw new ImportHistoryError('Confirm that closed payroll stays as issued before correcting the hire.');
   return;
  }
- if(input.confirmReplace?.trim()!==MOVEMENT_REPLACE_CONFIRMATION)throw new ImportHistoryError('Type REPLACE to confirm removing the existing Movement events.');
- if(selected.some(e=>e.replaceClosedPayrollPeriods?.length)&&input.acknowledgeClosedPayroll!==true)throw new ImportHistoryError('Confirm that closed payroll stays as issued before removing these Movement events.');
+ if(input.confirmReplace?.trim()!==MOVEMENT_REPLACE_CONFIRMATION)throw new ImportHistoryError('Type REPLACE to confirm removing the existing movements.');
+ if(selected.some(e=>e.replaceClosedPayrollPeriods?.length)&&input.acknowledgeClosedPayroll!==true)throw new ImportHistoryError('Confirm that closed payroll stays as issued before removing these movements.');
 }
 /** What the commit saves: the re-read records, the reviewed fingerprints and the chosen employees' rows. The replace
  * option comes from the sealed plan alone (board 0fa3eb53 step 1), never from the request. */
 export function movementConfirmCommitInput(plan:MovementImportPlan,source:Awaited<ReturnType<typeof movementAttemptSource>>,selected:MovementImportPlan['employees'],input:MovementConfirmInput):MovementCommitInput{
  return{csv:'',records:source.records,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,inputHash:plan.inputHash,fingerprints:plan.fingerprints,selection:selected.flatMap(e=>e.rows),acknowledgeExcluded:input.acknowledgeExcluded,acknowledgeClosedPayroll:input.acknowledgeClosedPayroll===true,history:{attemptId:input.attemptId},...(plan.replaceHistory===true?{replaceHistory:true}:{})};
 }
+/** Board 8753bcbc — what a historical commit saves: the chosen employees' ready rows only. Rows the check refused, and
+ * ready rows of employees that were not chosen, are what the confirmation box is about; skipped rows need no box. */
+export function historicalConfirmCommitInput(plan:MovementImportPlan,source:Awaited<ReturnType<typeof movementAttemptSource>>,selected:MovementImportPlan['employees'],input:MovementConfirmInput):HistoricalCommitInput{
+ const selection=selected.flatMap(e=>e.ready??[]);
+ return{records:source.records,sourceHash:source.sourceHash,inputHash:plan.inputHash,fingerprints:plan.fingerprints,selection,leftOut:plan.counts.invalid+plan.counts.valid-selection.length,acknowledgeExcluded:input.acknowledgeExcluded===true,attemptId:input.attemptId};
+}
 /** A commit refusal as Import History records it: a finite row code becomes its sentence. */
 export function movementCommitFailure(error:unknown,resolve:PersonnelLabelResolver){
  return error instanceof Error&&/^[a-z_]+$/.test(error.message)?new ImportHistoryError(movementImportIssueText(error.message,resolve)):error;
+}
+/** Board 8753bcbc — the failed rows of a historical save, by the employee and company they were REVIEWED under. The save
+ * finds each row's employee again, so someone who changed company or Employee ID since the check comes back under another
+ * key: the attempt lists only the reviewed companies, and the Error Log finds an employee by the reviewed key. */
+function reviewedFailures(plan:MovementImportPlan,result:MovementImportResult):MovementImportEmployee[]{
+ const failed=result.employees.flatMap(employee=>employee.rows.filter(row=>row.status==='failed').map(row=>({employee,row})));
+ return plan.employees.flatMap(reviewed=>{
+  const own=failed.filter(({row})=>reviewed.ready?.includes(row.row));
+  return own.length?[{employeeCode:reviewed.employeeCode,employmentId:own[0].employee.employmentId,name:reviewed.name,fingerprint:null,key:reviewed.key,companyId:reviewed.companyId,rows:own.map(({row})=>row)}]:[];
+ });
 }
 /** The confirmation, in one short transaction: one failed item per employee whose transaction failed and per
  * employee the check already refused, then the confirmed event. A second confirmation loses on the once-only index
@@ -132,17 +175,21 @@ export function movementCommitFailure(error:unknown,resolve:PersonnelLabelResolv
 export async function recordMovementConfirmation(ctx:SessionContext,input:{attemptId:string;plan:MovementImportPlan;result:MovementImportResult;acknowledgeClosedPayroll?:boolean;resolve:PersonnelLabelResolver},hooks:{before?:(tx:Tx)=>Promise<void>;after?:(tx:Tx)=>Promise<void>}={}):Promise<MovementUploadResult>{
  const {result,plan}=input;
  const describe=(errors:readonly string[])=>movementImportIssueText(errors,input.resolve);
- const invalid=plan.employees.filter(e=>!e.valid);
- let failed=result.failed+invalid.reduce((n,e)=>n+e.rows.length,0);
+ const historical=plan.historicalRecords===true;
+ const invalid=plan.employees.filter(e=>historical?!!e.checked?.length:!e.valid);
+ const failed=result.failed+(historical?plan.counts.invalid:invalid.reduce((n,e)=>n+e.rows.length,0));
+ // Skipped at the check, or by the save because the event came on record in between.
+ const reviewed=new Set(plan.employees.flatMap(e=>e.ready??[]));
+ const skipped=historical?new Set([...plan.employees.flatMap(e=>e.skipped??[]),...result.employees.flatMap(e=>e.rows.filter(r=>r.historical?.skipped&&reviewed.has(r.row)).map(r=>r.row))]).size:0;
  try{
   await withTenant(ctx,async tx=>{
    await hooks.before?.(tx);
    await lockImportAttemptTx(tx,ctx,input.attemptId,'movement');
    // Employees whose transaction failed, then those the check already refused: one failed item each.
-   for(const employee of result.employees){const failedRows=employee.rows.filter(r=>r.status==='failed');if(!failedRows.length||!employee.companyId)continue;
+   for(const employee of historical?reviewedFailures(plan,result):result.employees){const failedRows=employee.rows.filter(r=>r.status==='failed');if(!failedRows.length||!employee.companyId)continue;
     await recordImportItemTx(tx,ctx,{attemptId:input.attemptId,companyId:employee.companyId,employmentId:employee.employmentId,itemKey:`failed|${movementEmployeeKey(employee)}`,label:`${employee.employeeCode}${employee.name?' · '+employee.name:''}`,ordinal:Math.min(...failedRows.map(r=>r.row)),status:'failed',errors:[describe(failedRows.flatMap(r=>r.errors))]});}
-   for(const employee of invalid)if(employee.companyId)await recordImportItemTx(tx,ctx,{attemptId:input.attemptId,companyId:employee.companyId,employmentId:null,itemKey:`invalid|${employee.key}`,label:`${employee.employeeCode}${employee.name?' · '+employee.name:''}`,ordinal:Math.min(...employee.rows),status:'failed',errors:employee.errors});
-   await recordImportEventTx(tx,ctx,{attemptId:input.attemptId,kind:'confirmed',importKind:'movement',detail:{succeeded:result.imported,failed,closedPayrollProtected:true}});
+   for(const employee of invalid)if(employee.companyId)await recordImportItemTx(tx,ctx,{attemptId:input.attemptId,companyId:employee.companyId,employmentId:null,itemKey:`invalid|${employee.key}`,label:`${employee.employeeCode}${employee.name?' · '+employee.name:''}`,ordinal:Math.min(...(historical?employee.checked!.map(r=>r.row):employee.rows)),status:'failed',errors:employee.errors});
+   await recordImportEventTx(tx,ctx,{attemptId:input.attemptId,kind:'confirmed',importKind:'movement',detail:{succeeded:result.imported,failed,closedPayrollProtected:true,...(historical?{historicalRecords:true,skipped}:{})}});
    await hooks.after?.(tx);
   });
  }catch(error){
@@ -170,7 +217,7 @@ export async function confirmMovementUpload(ctx:SessionContext,input:MovementCon
  movementReplaceConfirmation(plan,selected,input);
  let result:MovementImportResult;
  try{
-  result=await commitMovementImport(ctx,movementConfirmCommitInput(plan,source,selected,input));
+  result=plan.historicalRecords===true?await commitHistoricalImport(ctx,historicalConfirmCommitInput(plan,source,selected,input)):await commitMovementImport(ctx,movementConfirmCommitInput(plan,source,selected,input));
  }catch(error){
   const known=movementCommitFailure(error,input.resolve);
   await recordImportFailure(ctx,input.attemptId,'movement','failed',known);throw known;
@@ -195,6 +242,16 @@ const isCorrectionItem=(i:ImportAttemptItemRow)=>!!itemState(i.after).action;
 /** Board 0fa3eb53 step 1 — the item that records an employee's removed events and hire correction. A revert keeps it:
  * it rolls back only the movements the import created (ADR 2026-12-16 movement import replace). */
 const isReplaceItem=(i:ImportAttemptItemRow)=>!!itemState(i.after).replaced;
+/** Board 8753bcbc — the item of one historical record: a movement that changed nothing. */
+const isHistoricalItem=(i:ImportAttemptItemRow)=>itemState(i.after).historical===true;
+/** Board 8753bcbc — the historical records of these items that are already rolled back (HR deleted one, or a replacing
+ * import removed it): nothing is left to undo for them, and they do not stop the revert of the others. */
+async function historicalAlreadyReversedTx(tx:Tx,ctx:SessionContext,items:readonly ImportAttemptItemRow[]){
+ const done=new Set<string>();
+ for(const employmentId of new Set(items.filter(isHistoricalItem).map(i=>i.employmentId).filter((id):id is string=>!!id)))
+  for(const id of await reversedMovementIdsTx(tx,ctx,employmentId))done.add(id);
+ return done;
+}
 /** Newest import write first within each employee: creates before corrections, later rows before earlier. */
 const revertOrder=(items:ImportAttemptItemRow[])=>[...items].sort((a,b)=>(a.employmentId??'').localeCompare(b.employmentId??'')||(itemState(b.after).sequence??0)-(itemState(a.after).sequence??0)||b.ordinal-a.ordinal);
 /**
@@ -225,7 +282,8 @@ async function revertItemTx(tx:Tx,ctx:SessionContext,i:ImportAttemptItemRow,reas
  * savepoint that always rolls back and replays what it wrote (core/movement-import-revert-job.ts). */
 export async function applyMovementRevertTx(tx:Tx,ctx:SessionContext,items:ImportAttemptItemRow[],reason:string){
  let reversed=0,restored=0;
- for(const i of revertOrder(items)){if(isReplaceItem(i))continue;await revertItemTx(tx,ctx,i,reason);if(isCorrectionItem(i))restored++;else reversed++;}
+ const done=await historicalAlreadyReversedTx(tx,ctx,items);
+ for(const i of revertOrder(items)){if(isReplaceItem(i)||isHistoricalItem(i)&&done.has(itemState(i.after).movementId??''))continue;await revertItemTx(tx,ctx,i,reason);if(isCorrectionItem(i))restored++;else reversed++;}
  return{movements:reversed,...(restored?{corrections:restored}:{})};
 }
 /** The employments of a revert in the order its compensation runs (revertOrder sorts by employment first). */
@@ -239,8 +297,8 @@ async function correctionBlockersTx(tx:Tx,ctx:SessionContext,employmentId:string
   const left=after.movementId?await movementCorrectionBaseTx(tx,ctx,employmentId,after.movementId):null;
   if(!left||left.reversed||left.status==='superseded')blockers.push('The movement this import corrected has been changed or rolled back since, so its original values cannot be put back without overwriting that change.');
  }else{
-  const later=(await movementHistoryTx(tx,ctx,employmentId)).filter(row=>!row.reversed&&row.status!=='superseded'&&row.kind!=='hired'&&!importIds.has(row.id)&&row.effectiveDate>before.effectiveDate).sort((a,b)=>a.effectiveDate.localeCompare(b.effectiveDate))[0];
-  if(later)blockers.push(`A movement dated ${later.effectiveDate} now follows the deleted ${before.eventLabel} of ${before.effectiveDate}, so re-recording it would overwrite that later movement. Roll the later movement back first, or record the event again by hand.`);
+  const later=(await movementHistoryTx(tx,ctx,employmentId)).filter(row=>!row.reversed&&row.status!=='superseded'&&row.kind!=='hired'&&!row.historicalImport&&!importIds.has(row.id)&&row.effectiveDate>before.effectiveDate).sort((a,b)=>a.effectiveDate.localeCompare(b.effectiveDate))[0];
+  if(later)blockers.push(`A movement dated ${later.effectiveDate} now follows the deleted ${before.eventLabel} of ${before.effectiveDate}, so re-recording it would overwrite that later movement. Roll the later movement back first, or record the movement again by hand.`);
  }
  return blockers;
 }
@@ -270,11 +328,12 @@ export const movementRevertHandler:ImportRevertHandler={
    const newest=new Map<string,ImportAttemptItemRow>();
    for(const i of [...list].sort((a,b)=>(itemState(a.after).sequence??0)-(itemState(b.after).sequence??0)))for(const field of Object.keys(itemState(i.after).raw??{}))newest.set(field,i);
    const importIds=new Set(list.flatMap(i=>[itemState(i.after).movementId,itemState(i.before).movementId].filter((id):id is string=>!!id)));
-   const found=new Map<string,string[]>();
+   const found=new Map<string,string[]>(),done=access?.ok?await historicalAlreadyReversedTx(tx,ctx,list):new Set<string>();
    for(const i of list){
     const after=itemState(i.after),blockers:string[]=[];
     if(!access?.ok)blockers.push('You no longer have permission to maintain this employee.');
     else if(after.replaced){/* Kept by the revert: nothing to roll back or check. */}
+    else if(isHistoricalItem(i)&&done.has(after.movementId??'')){/* Already deleted: nothing left to roll back. */}
     else if(after.action)blockers.push(...await correctionBlockersTx(tx,ctx,employmentId,i,importIds));
     else if(!after.movementId)blockers.push('This movement left no Employment History entry to roll back.');
     else{const reason=await movementReversalBlockerTx(tx,ctx,employmentId,after.movementId);if(reason)blockers.push(reason);}

@@ -211,7 +211,7 @@ describe('the Rehired event type',()=>{
  });
 });
 
-describe('Roll Back of a Rehired event',()=>{
+describe('Roll Back of a Rehired movement',()=>{
  it('voids the new period while it has no activity, leaves the previous one Resigned, and frees the Employee ID',async()=>{
   const old=await hire('EMP-RB');
   await resign(old.employmentId);

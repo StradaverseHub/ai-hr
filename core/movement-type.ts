@@ -371,7 +371,7 @@ export async function saveMovementEventType(
     fieldRules?: readonly MovementFieldRule[] | null;
   },
 ): Promise<{ code: string }> {
-  assertAdmin(ctx, 'change movement event types');
+  assertAdmin(ctx, 'change movement types');
   const label = p.label.trim();
   if (!label) throw new MovementTypeError('A name is required.');
   const description = normaliseDescription(p.description);
@@ -383,18 +383,18 @@ export async function saveMovementEventType(
     // ── Renaming an existing entry (built-in or custom) ────────────────────────────────────────────
     if (existingCode) {
       const resolved = await resolveMovementEventTypeTx(tx, ctx.tenantId, existingCode);
-      if (!resolved) throw new MovementTypeError('Unknown movement event type.');
+      if (!resolved) throw new MovementTypeError('Unknown movement type.');
       // The behaviour of a BUILT-IN is never editable; a custom type's may be re-pointed within the
       // configurable set. Attempting either from outside that rule is refused rather than ignored.
       let behaviourKind = resolved.behaviourKind;
       if (p.behaviourKind && p.behaviourKind !== resolved.behaviourKind) {
         if (isBuiltInKind(existingCode)) {
           throw new MovementTypeError(
-            'A built-in event type keeps its built-in meaning. You can rename it or switch it off, but not change what it does.',
+            'A built-in movement type keeps its built-in meaning. You can rename it or switch it off, but not change what it does.',
           );
         }
         if (!isConfigurableBehaviourKind(p.behaviourKind)) {
-          throw new MovementTypeError('That is not an event behaviour a custom type can use.');
+          throw new MovementTypeError('That is not a movement behaviour a custom type can use.');
         }
         // 1d58019a Step 2 (ADR-0166) — LOCKED ONCE USED. Employment History is a projection that resolves a
         // recorded code's behaviour at READ time, so re-pointing a used type would re-project every past
@@ -403,7 +403,7 @@ export async function saveMovementEventType(
         // shared form for its whole transaction, so the check and the write cannot interleave.
         if ((await inUseCodesTx(tx, ctx.tenantId)).has(existingCode)) {
           throw new MovementTypeError(
-            'This event type is already used by recorded movements, so what it does (and its classification) can no longer change. Add a new event type instead.',
+            'This movement type is already used by recorded movements, so what it does (and its classification) can no longer change. Add a new movement type instead.',
           );
         }
         behaviourKind = p.behaviourKind;
@@ -428,20 +428,20 @@ export async function saveMovementEventType(
     // ── Adding a custom type ──────────────────────────────────────────────────────────────────────
     const behaviourKind = p.behaviourKind?.trim() || '';
     if (!isConfigurableBehaviourKind(behaviourKind)) {
-      throw new MovementTypeError('Choose what the new event type should do.');
+      throw new MovementTypeError('Choose what the new movement type should do.');
     }
     const code = codeFromLabel(label);
     if (!CODE_RE.test(code)) {
       throw new MovementTypeError('Use letters and numbers in the name so a code can be derived from it.');
     }
     if (isBuiltInKind(code)) {
-      throw new MovementTypeError('That name is already used by a built-in event type. Rename that one instead.');
+      throw new MovementTypeError('That name is already used by a built-in movement type. Rename that one instead.');
     }
     // 1d58019a — `new` is the Add page's own address (/admin/settings/movement/types/new), so a type with
     // that code could never be opened for editing.
     if (RESERVED_CODES.has(code)) throw new MovementTypeError('That name is reserved. Choose another name.');
     const existing = await overlayTx(tx, ctx.tenantId);
-    if (existing.has(code)) throw new MovementTypeError('An event type with that name already exists.');
+    if (existing.has(code)) throw new MovementTypeError('A movement type with that name already exists.');
     const aggregateId = await upsertTx(tx, ctx, { code, behaviourKind, label, sortOrder: p.sortOrder ?? existing.size, description });
     await writeMovementTypeControlsTx(tx, ctx, {
       code,
@@ -530,11 +530,11 @@ export async function setMovementEventTypeActive(
   ctx: SessionContext,
   p: { code: string; active: boolean },
 ): Promise<void> {
-  assertAdmin(ctx, 'change movement event types');
+  assertAdmin(ctx, 'change movement types');
   await withTenant(ctx, async (tx) => {
     await lockMovementTypeCatalogueWriteTx(tx,ctx.tenantId);
     const resolved = await resolveMovementEventTypeTx(tx, ctx.tenantId, p.code);
-    if (!resolved) throw new MovementTypeError('Unknown movement event type.');
+    if (!resolved) throw new MovementTypeError('Unknown movement type.');
     await upsertTx(tx, ctx, {
       code: p.code,
       behaviourKind: resolved.behaviourKind,
@@ -551,23 +551,23 @@ export async function setMovementEventTypeActive(
  * record that used it.
  */
 export async function deleteMovementEventType(ctx: SessionContext, code: string): Promise<void> {
-  assertAdmin(ctx, 'change movement event types');
+  assertAdmin(ctx, 'change movement types');
   if (isBuiltInKind(code)) {
-    throw new MovementTypeError('A built-in event type cannot be deleted. Switch it off instead.');
+    throw new MovementTypeError('A built-in movement type cannot be deleted. Switch it off instead.');
   }
   await withTenant(ctx, async (tx) => {
     await lockMovementTypeCatalogueWriteTx(tx,ctx.tenantId);
     const inUse = await inUseCodesTx(tx, ctx.tenantId);
     if (inUse.has(code)) {
       throw new MovementTypeError(
-        'This event type is already used by recorded movements, so it cannot be deleted. Switch it off instead — the records that use it keep their meaning.',
+        'This movement type is already used by recorded movements, so it cannot be deleted. Switch it off instead — the records that use it keep their meaning.',
       );
     }
     const [row] = await tx
       .delete(movementEventType)
       .where(and(eq(movementEventType.tenantId, ctx.tenantId), eq(movementEventType.code, code)))
       .returning({ id: movementEventType.id });
-    if (!row) throw new MovementTypeError('Unknown movement event type.');
+    if (!row) throw new MovementTypeError('Unknown movement type.');
     // 1d58019a Step 2 — its reason list and Field Controls go with it (never used, so nothing recorded them).
     await deleteMovementTypeControlsTx(tx, ctx.tenantId, code);
     await appendEvent(tx, {

@@ -145,7 +145,7 @@ describe('Movement rollback-only preview and atomic confirmation',()=>{
  it('refuses pre-hire neutral events and conflicting same-date writes while retaining disjoint same-date changes',async()=>{
   const id=await hire(),before=await state(id);
   expect((await ready(csv([['EMP-0004','secondment',day(-61),'','','Before hire']]))).valid).toBe(0);
-  const conflict=csv([['EMP-0004','promotion',day(-2),'','3500',''],['EMP-0004','increment',day(-2),'','3700','']]);const preview=await ready(conflict);expect(preview.valid).toBe(0);expect(preview.employees[0].rows.find(row=>row.row===2)?.errors).toEqual(['employee_sequence_invalid']);expect(preview.employees[0].rows.find(row=>row.row===3)?.errors.join(' ')).toMatch(/event on .*already changes.*salary.*Movement Event ID/i);
+  const conflict=csv([['EMP-0004','promotion',day(-2),'','3500',''],['EMP-0004','increment',day(-2),'','3700','']]);const preview=await ready(conflict);expect(preview.valid).toBe(0);expect(preview.employees[0].rows.find(row=>row.row===2)?.errors).toEqual(['employee_sequence_invalid']);expect(preview.employees[0].rows.find(row=>row.row===3)?.errors.join(' ')).toMatch(/movement on .*already changes.*salary.*Movement ID/i);
   expect(await state(id)).toEqual(before);
   const disjoint=csv([['EMP-0004','promotion',day(-2),'','3500',''],['EMP-0004','transfer',day(-2),b.deptB,'','']]);expect((await ready(disjoint)).valid).toBe(2);
  });
