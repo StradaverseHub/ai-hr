@@ -1,5 +1,5 @@
 import { ActionButton } from '@/components/ui/action-button';
-import { EarnedCreditCells } from '@/components/leave/earned-credit-cells';
+import { EarnedCreditTable } from '@/components/leave/earned-credit-cells';
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { ADD_REPLACEMENT_CREDIT_HREF } from '@/lib/leave-credit-grant';
@@ -315,19 +315,15 @@ export default async function LeaveConfigLeaveCreditPage({
             {employeeFilter&&register&&<div className="my-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="earned-credit-summary">
               <Stat label={tr('earned')} value={formatDays(register.summary.earned)}/><Stat label={tr('used')} value={formatDays(register.summary.used)}/><Stat label={tr('expired')} value={formatDays(register.summary.expired)}/><Stat label={tr('availableBalance')} value={formatDays(register.summary.available)}/>
             </div>}
-            <div className={`${tableWrapCls} mt-4`}>
-              <table className="w-full min-w-[68rem] text-sm" data-testid="earned-leave-credits" data-wrap-headings="">
-                <thead className={theadCls}><tr>
-                  <th scope="col" className={thCls}>{t('col.dateWorked')}</th><th scope="col" className={thCls}>{t('col.employee')}</th>
-                  <th scope="col" className={thCls}>{tr('earned')}</th><th scope="col" className={thCls}>{tr('used')}</th><th scope="col" className={thCls}>{tr('availableBalance')}</th>
-                  <th scope="col" className={thCls}>{t('col.expires')}</th><th scope="col" className={thCls}>{t('col.reason')}</th><th scope="col" className={thCls}>{tr('addedBy')}</th><th scope="col" className={thCls}>{t('col.status')}</th><th scope="col" className={thCls}>{t('col.action')}</th>
-                </tr></thead>
-                <tbody className={tbodyCls}>{register!.rows.length===0?<tr><td colSpan={10} className="px-3 py-6 text-center text-muted-foreground">{t('empty')}</td></tr>:register!.rows.map(row=><tr key={row.accrualId} className="align-top">
-                  <EarnedCreditCells row={row} includeEmployee/>
-                  <td className="px-3 py-2"><div className="flex flex-col items-start gap-1.5"><ReplacementCreditDetailsButton accrualId={row.accrualId} read={readReplacementCreditDetailsAction}/>{row.reversible&&<LeaveCreditReverseDialog accrualId={row.accrualId} action={reverseLeaveCreditAction}/>}</div></td>
-                </tr>)}</tbody>
-              </table>
-            </div>
+            <EarnedCreditTable
+              rows={register!.rows}
+              action={(row) => (
+                <div className="flex flex-col items-start gap-1.5">
+                  <ReplacementCreditDetailsButton accrualId={row.accrualId} read={readReplacementCreditDetailsAction} />
+                  {row.reversible && <LeaveCreditReverseDialog accrualId={row.accrualId} action={reverseLeaveCreditAction} />}
+                </div>
+              )}
+            />
             {register!.truncated&&<p className="mt-2 text-xs text-muted-foreground">{t('truncated',{shown:register!.rows.length,matched:register!.matched})}</p>}
             <p className="mt-3 text-xs text-muted-foreground">{tr('usageHint')}</p>
             <details className="mt-5"><summary className="cursor-pointer text-sm font-medium">{tr('auditLedger')}</summary>

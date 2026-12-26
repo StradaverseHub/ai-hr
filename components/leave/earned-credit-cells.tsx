@@ -1,9 +1,37 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import type { EarnedLeaveCreditRow } from '@/packs/leave/service';
 import { DAY_DASH, formatDays } from '@/lib/day-format';
 import { formatDmy as date, formatDmyTime as instant } from '@/lib/date-display';
-import { EmployeeName, tableDateCls } from '@/components/ui';
+import { EmployeeName, tableDateCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+
+/**
+ * HR's list of Replacement Credits, ten columns with the actions last. ALL TEN ARE ON THE SCREEN from a 1280 pixel window with
+ * the side menu open (934 pixels here), in six languages: the cells stand closer than in other tables, and a heading, a name and
+ * a status may take a second line, between words only. The status column asks for the width its longest English status needs.
+ * A smaller window scrolls the table sideways. Measured in test/earned-credit-table-fits.browser.test.tsx.
+ */
+export async function EarnedCreditTable({rows,action}:{rows:readonly EarnedLeaveCreditRow[];action:(row:EarnedLeaveCreditRow)=>ReactNode}) {
+  const [t,tr]=await Promise.all([getTranslations('admin.leaveCredit'),getTranslations('admin.leaveCreditRegister')]);
+  const cells=await Promise.all(rows.map(row=>EarnedCreditCells({row,includeEmployee:true})));
+  const status=t('col.status');
+  const headings=[t('col.dateWorked'),t('col.employee'),tr('earned'),tr('used'),tr('availableBalance'),t('col.expires'),t('col.reason'),tr('addedBy'),status,t('col.action')];
+  return <div className={`${tableWrapCls} mt-4`}>
+    <table className="w-full min-w-[56rem] text-sm [&_[data-ui-employee-name]>:last-child]:whitespace-normal! [&_td]:px-1.5! [&_th]:px-1.5!" data-testid="earned-leave-credits" data-wrap-headings="">
+      <thead className={theadCls}><tr>{headings.map(heading=><th key={heading} scope="col" className={heading===status?`${thCls} w-32`:thCls}>{heading}</th>)}</tr></thead>
+      <tbody className={tbodyCls}>
+        {rows.length===0?<tr><td colSpan={headings.length} className="px-3 py-6 text-center text-muted-foreground">{t('empty')}</td></tr>
+          :rows.map((row,i)=><tr key={row.accrualId} className="align-top">{cells[i]}<td className="px-3 py-2">{action(row)}</td></tr>)}
+      </tbody>
+    </table>
+  </div>;
+}
+
+/** A sentence in which only the words may go to the next line, never the parts of its date. */
+const wholeDate=(sentence:string,written:string)=>{
+  const at=sentence.indexOf(written);
+  return at<0?sentence:<>{sentence.slice(0,at)}<span className={tableDateCls}>{written}</span>{sentence.slice(at+written.length)}</>;
+};
 
 /** Identical display projection for HR and the employee's eight-column register. */
 export async function EarnedCreditCells({row,includeEmployee=false}:{row:EarnedLeaveCreditRow;includeEmployee?:boolean}) {
@@ -21,11 +49,11 @@ export async function EarnedCreditCells({row,includeEmployee=false}:{row:EarnedL
     </ul>:null}</td>
     {includeEmployee&&<td className="px-3 py-3"><EmployeeName code={row.employeeCode} name={row.employeeName}/></td>}
     <td className="px-3 py-3 tabular-nums">{formatDays(row.earned)}</td>
-    <td className="px-3 py-3 tabular-nums">{row.used===0?DAY_DASH:formatDays(row.used)}{row.usage.map((use,i)=><div className="mt-1 text-xs text-muted-foreground" key={use.requestId+use.date+i}>{tr('usageOn',{days:formatDays(use.days),date:date(use.date)})}</div>)}{row.unattributedUsed>0&&<p className="mt-1 text-xs text-muted-foreground">{tr('legacyUsage',{days:formatDays(row.unattributedUsed)})}</p>}</td>
+    <td className="px-3 py-3 tabular-nums">{row.used===0?DAY_DASH:formatDays(row.used)}{row.usage.map((use,i)=><div className="mt-1 whitespace-normal text-xs text-muted-foreground" key={use.requestId+use.date+i}>{wholeDate(tr('usageOn',{days:formatDays(use.days),date:date(use.date)}),date(use.date))}</div>)}{row.unattributedUsed>0&&<p className="mt-1 whitespace-normal text-xs text-muted-foreground">{tr('legacyUsage',{days:formatDays(row.unattributedUsed)})}</p>}</td>
     <td className="px-3 py-3 tabular-nums">{formatDays(row.available)}</td>
     <td className="px-3 py-3 whitespace-nowrap">{date(row.expiresOn)}</td>
     <td className="max-w-xs break-words px-3 py-3 text-muted-foreground">{row.reason??DAY_DASH}{row.reversalReason&&<p>{row.reversalReason}</p>}</td>
     <td className="px-3 py-3">{row.actorName??(row.actorIsSystem?t('bySystem'):DAY_DASH)}<span className="block text-xs text-muted-foreground">{recorded.map((part,i)=><Fragment key={part}>{i>0&&' '}<span className={tableDateCls}>{part}</span></Fragment>)}</span></td>
-    <td className="px-3 py-3"><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${cls}`}>{labels[row.status]}</span></td>
+    <td className="px-3 py-3"><span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${cls}`}>{labels[row.status]}</span></td>
   </>;
 }

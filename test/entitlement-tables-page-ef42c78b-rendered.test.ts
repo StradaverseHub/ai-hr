@@ -87,6 +87,9 @@ async function positions(page: Page, onScreen = false): Promise<Rects> {
     { rows: LIST_ROWS, words: WORDS, onScreen },
   );
 }
+/** How far below the pinned header a part of the page starts. */
+const belowHeader = (page: Page, selector: string) =>
+  page.evaluate((s) => document.querySelector(s)!.getBoundingClientRect().top - document.querySelector('main [data-page-header]')!.getBoundingClientRect().bottom, selector);
 const moved = (before: Rects, after: Rects) =>
   [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => !before[key] || !after[key] || before[key].some((v, i) => Math.abs(v - after[key][i]) > 0.5));
 /** Cells of a table whose words stand outside them. */
@@ -325,6 +328,9 @@ it('the page holds still, says one number everywhere, and the form stores what i
   const unchanged = { tablesLeaveTypeId: type.id, lineageId: executives, name: 'Executives Table', serviceBands: JSON.stringify(RANGES), tableCarry: '1', carryMethod: 'fixed', carryDays: '', carryExpiryMode: 'months', carryExpiryMonths: '3', validFrom: start };
   expect(await posted()).toEqual(unchanged);
   expect(await page.locator('#new-entitlement-table').innerText()).toBe('Edit Entitlement Table: Executives Table');
+  // Edit brings HR to the form: its title was behind the pinned header.
+  await soon(() => belowHeader(page, '#new-entitlement-table'), { timeout: 10_000 }).toBeGreaterThanOrEqual(0);
+  expect(await belowHeader(page, '#new-entitlement-table')).toBeLessThan(100);
   expect(await page.getByTestId('entitlement-form-carry').innerText()).toMatch(/Years of Service[^]*5 years and above/);
   const ground = (box: string) => form.locator(box).evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(await ground('[data-testid="entitlement-form-table"] input[readonly]'), 'the leave type does not look like a box to type in').not.toBe(await ground('input[name="name"]'));
