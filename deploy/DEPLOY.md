@@ -257,7 +257,7 @@ only dispatched when an admin happens to load a page. The demo server ran for mo
 | Job | Schedule (server-local) | What it does |
 | --- | --- | --- |
 | `scripts/accrue-earned.ts` | `0 2 1 * *` | Tops earned-leave policies up to the amount earned |
-| `scripts/review-sweep.ts` | `0 3 * * *` | Opens due reviews, applies due movements, escalates leave approvals, reconciles the HR work queue, runs readiness nudges and claims triage, and dispatches notifications |
+| `scripts/review-sweep.ts` | `0 3 * * *` | Opens due reviews, applies due movements, gives the leave days of benefit effective dates that have come, escalates leave approvals, reconciles the HR work queue, runs readiness nudges and claims triage, and dispatches notifications |
 | `scripts/expire-carry.ts` | `0 3 1 4 *` | Forfeits carried-forward leave, just after the 31 Mar expiry |
 
 All three are idempotent — re-running grants, opens and forfeits nothing extra.
