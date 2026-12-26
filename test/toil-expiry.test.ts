@@ -267,7 +267,7 @@ describe('TOIL expiry sweep (ADR-0033 33-4)', () => {
     //    withholds is the write, and that is what these assert.
     //    3fb1a611 (r299) — the editor moved AGAIN, to Leave Credit's Rules tab; cc6006e7 made it the four sections of
     //    Replacement Credit Configuration. The form, its actions and the route that mounts it are read together.
-    const cfg = ['configuration.tsx', 'actions.ts', 'page.tsx']
+    const cfg = ['configuration.tsx', 'several-companies.tsx', 'setting-fields.tsx', 'actions.ts', 'page.tsx']
       .map((f) => fs.readFileSync(path.resolve(__dirname, '..', 'app/admin/leave-config/leave-credit/rules', f), 'utf8'))
       .join('\n');
     // The sweeps must NOT have followed the form onto the configuration screen — that would re-gate a

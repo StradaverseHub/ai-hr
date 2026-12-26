@@ -111,6 +111,7 @@ export * from '../../core/replacement-request';
 export {
   HISTORY_PAGE,
   PENDING_COUNT_CAP,
+  ReplacementCreditSaveError,
   listReplacementCreditHistory,
   followReplacementCreditPreview,
   listReplacementRequestEmployees,
@@ -118,6 +119,7 @@ export {
   replacementLeaveSetup,
   replacementRequestOverview,
   saveReplacementCreditSettings,
+  saveReplacementCreditSettingsForCompanies,
   saveReplacementRequestSelection,
   searchReplacementRequestSelection,
   setReplacementCreditInUse,

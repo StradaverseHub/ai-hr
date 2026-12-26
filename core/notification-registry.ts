@@ -470,7 +470,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
   'toil.lapsed': {recipientAudience:'subject',
     kind: 'toil.lapsed',
     category: 'toil',
-    render: (p) => ({ severity: 'warning', title: 'In-lieu expired', body: `Your unused time in lieu (${p?.daysCredited ?? ''} day(s)) has lapsed.`, linkPath: '/me' }),
+    render: (p) => ({ severity: 'warning', title: 'In-lieu expired', body: `Your unused time in lieu (${p?.daysCredited ?? ''} day(s)) was not used in time and is forfeited.`, linkPath: '/me' }),
   },
   // 34-2b producers — the rest of the "your request was actioned" decisions (each already carries the
   // requester as subjectEmploymentId) plus the payslip-ready fan-out.

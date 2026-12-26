@@ -23,6 +23,7 @@ import { Drawer } from '@/components/ui/drawer';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import { formatDmy } from '@/lib/date-display';
 import { DAY_DASH, dayPluralCategory, formatDays, formatSignedDays } from '@/lib/day-format';
+import { hoursText } from '@/lib/replacement-credit-settings';
 import {
   DAY_TYPE_LABEL_KEY,
   hhmm,
@@ -340,7 +341,7 @@ function CreditDrawer({ row: r, employee, open, onClose }: { row: CreditRequestR
               facts={[
                 { label: L.shiftEndLabel, value: hhmm(r.shiftEnd) },
                 { label: L.clockOutLabel, value: hhmm(r.actualClockOut) },
-                { label: t('drawer.eligibleMinutes'), value: r.eligibleMinutes },
+                { label: t('drawer.eligibleMinutes'), value: r.eligibleMinutes === null ? null : hoursText(r.eligibleMinutes) },
               ]}
             />
             <Facts

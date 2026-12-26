@@ -60,6 +60,7 @@
  "app/admin/leave-config/leave-credit/new/page.tsx": "test/add-replacement-credit-read-budget-3f49a779.test.ts",
  "app/admin/leave-config/leave-credit/rules/actions.ts#listReplacementCreditHistoryAction": "test/replacement-credit-configuration-read-budget-cc6006e7.test.ts",
  "app/admin/leave-config/leave-credit/rules/actions.ts#listReplacementRequestEmployeesAction": "test/replacement-credit-configuration-read-budget-cc6006e7.test.ts",
+ "app/admin/leave-config/leave-credit/rules/actions.ts#saveReplacementCreditCompaniesAction": "test/replacement-credit-configuration-read-budget-cc6006e7.test.ts",
  "app/admin/leave-config/leave-credit/rules/actions.ts#saveReplacementCreditSettingsAction": "test/replacement-credit-configuration-read-budget-cc6006e7.test.ts",
  "app/admin/leave-config/leave-credit/rules/actions.ts#saveReplacementRequestSelectionAction": "test/replacement-credit-configuration-read-budget-cc6006e7.test.ts",
  "app/admin/leave-config/leave-credit/rules/actions.ts#searchReplacementRequestSelectionAction": "test/replacement-credit-configuration-read-budget-cc6006e7.test.ts",

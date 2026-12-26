@@ -1,4 +1,5 @@
 import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
+import { grantedWithCarryForwardOff } from './helpers/credit-before-no-carry-forward';
 /**
  * RL Control & Validation Engine (0113). Builds on the TOIL engine (ADR-0033):
  *  - consumption → register: approving a REPLACEMENT leave request decrements toil_accrual FIFO-by-expiry
@@ -119,6 +120,8 @@ async function accrueRestDay(basic: number, over: Partial<ToilPolicyInput> = {})
   await checkIn(a, { employmentId, date: REST_DAY, time: '08:00:00' });
   await checkOut(a, { employmentId, date: REST_DAY, time: '17:00:00' }); // 540 − 60 break = 480 OT
   const r = await accrueToil(a, { employmentId, workedDate: REST_DAY, approvedOn: APPROVED_ON });
+  // 29246f3d: only a credit granted before the change can still end at the year-end close, which this file is about.
+  if (!over.carryForwardAtYearEnd) await grantedWithCarryForwardOff(employmentId);
   return { a, employmentId, accrualId: r.accrualId };
 }
 
@@ -828,6 +831,7 @@ describe('Authorization on the two statutory sweeps (ADR-0077 slice 3 review)', 
     // Approved on APPROVED_ON like company A's day: left to default, the approval is TODAY, so the expiry (and the
     // year it belongs to) would move with the real calendar while the sweep dates below are fixed.
     await accrueToil(ctx, { employmentId: eB.employmentId, workedDate: REST_DAY, approvedOn: APPROVED_ON });
+    await grantedWithCarryForwardOff(eB.employmentId);
     expect(await replacementBalance(eB.employmentId)).toBe(1);
 
     // An admin scoped to company A ONLY. `grants` (not `roles`) is what makes the scope real: withTenant

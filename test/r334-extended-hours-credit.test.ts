@@ -325,7 +325,7 @@ describe('r334 · (a)(b)(c) the tiers, and ⚠️ THE PAYSLIP', () => {
       ToilExtendedHoursBelowThresholdError,
     );
     await expect(accrueToil(ctx, { employmentId, workedDate: WORKDAY, ...CONSENT })).rejects.toThrow(
-      `${WORKDAY} is an ordinary working day. Extended hours after the scheduled shift end earn a Replacement Credit only from 240 minutes; this day counted 239.`,
+      `${WORKDAY} is an ordinary working day. Extended hours after the scheduled shift end earn a Replacement Credit only from 4 hours; this day counted 3.98.`,
     );
     expect(await replacementBalance(employmentId)).toBe(0);
     expect(await accrualRow(employmentId)).toBeUndefined();
@@ -691,16 +691,16 @@ describe('r334 · the policy row', () => {
 
   it('refuses a full-day threshold at or below the half-day one, which would make 0.5 unreachable', async () => {
     await expect(setToilPolicy(ctx, extendedPolicy({ extendedFullDayMinutes: 240 }))).rejects.toThrow(
-      'The full-day threshold must be greater than the half-day threshold, or no day could ever earn half a day.',
+      'A full day must need more hours than half a day, or no day could ever earn half a day.',
     );
     await expect(setToilPolicy(ctx, extendedPolicy({ extendedHalfDayMinutes: 0 }))).rejects.toThrow(
-      'The half-day threshold must be a whole number of minutes between 1 and 1440.',
+      'Half a day must need from 0.02 to 24 hours.',
     );
     await expect(setToilPolicy(ctx, extendedPolicy({ extendedBreakMinutes: -1 }))).rejects.toThrow(
-      'The break deduction must be a whole number of minutes between 0 and 1440.',
+      'The break must be from 0 to 24 hours.',
     );
     await expect(setToilPolicy(ctx, extendedPolicy({ extendedGraceMinutes: 1441 }))).rejects.toThrow(
-      'The grace period must be a whole number of minutes between 0 and 1440.',
+      'The grace period must be from 0 to 24 hours.',
     );
     expect(await policyRow(), 'a refused save writes nothing').toBeUndefined();
   });

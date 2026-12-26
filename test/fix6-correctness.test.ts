@@ -41,6 +41,7 @@ import { setRestDay } from '../core/roster';
 import { requestLeave, decideLeave } from '../core/leave';
 import { createLoan, getLoanWithSchedule } from '../core/loans';
 import { amendLoanAction } from '../app/admin/loans/actions';
+import { grantedWithCarryForwardOff } from './helpers/credit-before-no-carry-forward';
 import {
   accrueToil,
   closeReplacementLeaveYear,
@@ -191,6 +192,8 @@ describe('#19 closeReplacementLeaveYear sweeps each company at its own leaveCycl
     await bankRestDay(a, empB.employmentId, '2026-07-04');
     const accB = (await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.employmentId, empB.employmentId)))[0];
 
+    // 29246f3d: only credits granted before the change can still end at the close.
+    for (const e of [empA, empB]) await grantedWithCarryForwardOff(e.employmentId);
     const r = await closeReplacementLeaveYear(a, { asOf: '2026-12-31' });
     expect(r.processed).toBe(2); // both companies' accruals swept
 

@@ -149,3 +149,9 @@ What follows from them:
 - **(e) Overtime Patterns still set the ceiling.** On a day whose overtime is worked out by the new patterns, clocked hours over the proven overtime are credited at the proven overtime. A typed claim over it is refused, because its author can lower it; an attendance window has no author to ask.
 
 `scripts/report-replacement-credit-attendance-times-29246f3d.ts` is the read-only before/after for HR to sign off before release.
+
+## 11. Addendum: no carry forward (26 December 2026, board 29246f3d revision 3)
+
+Section 7 (e) described a company choice. It is gone: a credit granted from this release on is always frozen with
+`carry_forward_at_year_end = true` and ends on its own expiry date only. The year-end close stays for the credits that were
+granted with the flag off. See `docs/adr/2026-12-23-replacement-credit-configuration.md`, the addendum of the same day.

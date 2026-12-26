@@ -9,10 +9,11 @@ import type { AttendanceConcern, AttendanceRecordsView } from '@/lib/leave-credi
 import { formatDmy } from '@/lib/date-display';
 import { DAY_DASH, formatDays } from '@/lib/day-format';
 import type { ExtendedHoursTiers } from '@/lib/extended-hours';
-import { formatMinutesToHM } from '@/lib/overtime-duration';
+import { hoursText } from '@/lib/replacement-credit-settings';
 import { cn } from '@/lib/utils';
 import { AttendanceRecordsPanel } from './attendance-records-panel';
 import { ClockedText, strong } from './clocked-text';
+import { useCreditHours } from './credit-hours';
 import { LeaveCreditClaimReviewNotice } from './leave-credit-claim-review';
 import { useRetryFocus } from './use-answers';
 import type { GrantAttendance } from './use-grant-reads';
@@ -135,6 +136,7 @@ export function LeaveCreditGrantRows({
 }) {
   const t = useTranslations('admin.leaveCredit');
   const tr = useTranslations('replacementRequest');
+  const hours = useCreditHours();
   const formId = useId();
   const closed = employmentId === '';
   const [showing, setShowing] = useState<number | null>(null);
@@ -275,10 +277,10 @@ export function LeaveCreditGrantRows({
               {tiers && (
                 <p className="mt-0.5 text-xs text-muted-foreground" data-testid="leave-credit-rule">
                   {tr('table.companyRule', {
-                    half: formatMinutesToHM(tiers.extendedHalfDayMinutes),
-                    full: formatMinutesToHM(tiers.extendedFullDayMinutes),
-                    breakTime: formatMinutesToHM(tiers.extendedBreakMinutes),
-                    graceTime: formatMinutesToHM(tiers.extendedGraceMinutes),
+                    half: hours(tiers.extendedHalfDayMinutes),
+                    full: hours(tiers.extendedFullDayMinutes),
+                    breakTime: hours(tiers.extendedBreakMinutes),
+                    graceTime: hours(tiers.extendedGraceMinutes),
                   })}
                 </p>
               )}
@@ -414,7 +416,7 @@ function DateBlock({
         <td className={CELL}>
           <span aria-hidden className={cardLabelCls}>{tr('sectionB.eligibleMinutes')}</span>
           <span className="flex h-9 items-center tabular-nums" data-testid="leave-credit-eligible-minutes">
-            {row.minutes === null ? DAY_DASH : formatMinutesToHM(row.minutes)}
+            {row.minutes === null ? DAY_DASH : hoursText(row.minutes)}
           </span>
         </td>
         <td className={CELL}>
@@ -536,6 +538,7 @@ function AttendanceText({ row }: { row: GrantRowView }) {
 function DateNotes({ row, tiers }: { row: GrantRowView; tiers: ExtendedHoursTiers | null }) {
   const t = useTranslations('admin.leaveCredit');
   const tr = useTranslations('replacementRequest');
+  const hours = useCreditHours();
   const calculated = row.review?.basis === 'formula' && row.attendance !== 'refused' ? row.review : null;
   return (
     <>
@@ -543,7 +546,7 @@ function DateNotes({ row, tiers }: { row: GrantRowView; tiers: ExtendedHoursTier
       {row.duplicate && <p className={errorCls} data-testid="leave-credit-row-duplicate">{t('page.duplicateDate')}</p>}
       {row.earnsNothing && <p className={errorCls} data-testid="leave-credit-ordinary-earns-nothing">{tr('table.windowNotClaimed')}</p>}
       {row.belowThreshold && (
-        <p className={errorCls} data-testid="leave-credit-below-threshold">{tr('sectionB.belowThreshold', { minutes: tiers?.extendedHalfDayMinutes ?? 240 })}</p>
+        <p className={errorCls} data-testid="leave-credit-below-threshold">{tr('sectionB.belowThreshold', { duration: hours(tiers?.extendedHalfDayMinutes ?? 240) })}</p>
       )}
       {calculated && (
         <div className="rounded-md border border-border p-3" data-testid="leave-credit-claim-reviews">
@@ -551,7 +554,7 @@ function DateNotes({ row, tiers }: { row: GrantRowView; tiers: ExtendedHoursTier
         </div>
       )}
       {row.overtimeMinutes > 0 && (
-        <p className={warnCls} data-testid="leave-credit-row-overtime">{t('add.overtime', { hours: Math.round((row.overtimeMinutes / 60) * 100) / 100 })}</p>
+        <p className={warnCls} data-testid="leave-credit-row-overtime">{t('add.overtime', { hours: hoursText(row.overtimeMinutes) })}</p>
       )}
       {row.expiredNote && <p className={warnCls} data-testid="leave-credit-row-expired">{row.expiredNote}</p>}
       {row.crossesMidnight && <p className="text-xs text-muted-foreground" data-testid="leave-credit-crosses-midnight">{tr('table.crossesMidnight')}</p>}

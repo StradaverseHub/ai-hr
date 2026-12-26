@@ -36,7 +36,7 @@ const RENAMED: Record<string, readonly string[]> = {
   messages: [
     'nav.leaveCredit', 'nav.leaveCreditHistory',
     'leave.breakdown.replacement.empty', 'leave.breakdown.explain.creditItem', 'leave.breakdown.explain.takenOtherItem',
-    'admin.replacementLeave.extendedEnabledHint', 'admin.entitlementTemplates.healthReplacementLeaveHasEntitlementTable',
+    'admin.entitlementTemplates.healthReplacementLeaveHasEntitlementTable',
     'admin.leaveCredit.addButton', 'admin.leaveCredit.moduleOffTitle', 'admin.leaveCredit.moduleOffBody', 'admin.leaveCredit.windDown',
     'admin.leaveCredit.empty', 'admin.leaveCredit.reverse.title', 'admin.leaveCredit.banner.granted', 'admin.leaveCredit.banner.reversed',
     'admin.leaveCredit.add.title', 'admin.leaveCredit.add.workingDay', 'admin.leaveCredit.add.alreadyCredited', 'admin.leaveCredit.add.policyOff',

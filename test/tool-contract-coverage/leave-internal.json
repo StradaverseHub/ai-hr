@@ -81,6 +81,7 @@
  "getLeaveTypeSetupBasics",
  "grantEachOrRefuseExpired",
  "grantLeaveCreditRowsTx",
+ "hasCreditsEndingAtYearClose",
  "informationLeaveReviewEmploymentIdsTx",
  "isLeaveTypeInactive",
  "isReplacementRequestEligibleTx",
@@ -151,6 +152,7 @@
  "lockLeaveRequestDependenciesTx",
  "lockPersonLeaveDependenciesWaitTx",
  "lockReviewedLeaveDecisionSourceTx",
+ "lockedToilPoliciesTx",
  "mayAskCondition",
  "mayAskForReplacementCreditTx",
  "maySeeLeaveType",
@@ -212,6 +214,7 @@
  "runToilExpiryBatchTx",
  "saveEntitlementTableSelection",
  "saveReplacementCreditSettings",
+ "saveReplacementCreditSettingsForCompanies",
  "saveReplacementRequestSelection",
  "savedRequestMembersCondition",
  "searchEmployeePicks",
@@ -228,9 +231,11 @@
  "setupTableProblems",
  "sharedReplacementLeaveAudience",
  "splitEntitlement",
+ "staleToilPolicies",
  "submitReviewedReplacementLeaveRequestTx",
  "summariseLeaveTaken",
  "todayInKualaLumpur",
  "updateEntitlementTemplateTx",
- "verifiedInquirySelectionTx"
+ "verifiedInquirySelectionTx",
+ "writeToilPoliciesTx"
 ]

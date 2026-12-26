@@ -53,11 +53,11 @@ afterEach(cleanup);
 
 describe('the employee’s two time cells', () => {
   it.each([
-    ['a rest day: clock-in to clock-out', facts('rest_day', '08:10:00', '17:20:00'), ['08:10', '17:20', '9h10m', '1.00'], 'From your attendance record'],
-    ['a public holiday: the same', facts('holiday', '10:00:00', '14:30:00'), ['10:00', '14:30', '4h30m', '0.50'], 'From your attendance record'],
-    ['a working day: shift end to clock-out', facts('workday', '08:52:00', '22:15:00'), ['18:00', '22:15', '4h15m', '0.50'], 'Scheduled shift end'],
-    ['a working day past midnight', facts('workday', '08:52:00', '02:00:00'), ['18:00', '02:00', '8h', '1.00'], 'Scheduled shift end'],
-    ['someone who arrived after the shift ended', facts('workday', '19:00:00', '23:00:00'), ['19:00', '23:00', '4h', '0.50'], 'From your attendance record'],
+    ['a rest day: clock-in to clock-out', facts('rest_day', '08:10:00', '17:20:00'), ['08:10', '17:20', '9.17', '1.00'], 'From your attendance record'],
+    ['a public holiday: the same', facts('holiday', '10:00:00', '14:30:00'), ['10:00', '14:30', '4.5', '0.50'], 'From your attendance record'],
+    ['a working day: shift end to clock-out', facts('workday', '08:52:00', '22:15:00'), ['18:00', '22:15', '4.25', '0.50'], 'Scheduled shift end'],
+    ['a working day past midnight', facts('workday', '08:52:00', '02:00:00'), ['18:00', '02:00', '8', '1.00'], 'Scheduled shift end'],
+    ['someone who arrived after the shift ended', facts('workday', '19:00:00', '23:00:00'), ['19:00', '23:00', '4', '0.50'], 'From your attendance record'],
   ] as const)('%s', async (_name, day, [start, end, counted, credit], startSource) => {
     const { container, review } = mount(day);
     // Nothing is claimed about a date nobody has picked.
@@ -89,7 +89,7 @@ describe('the employee’s two time cells', () => {
   it('⚠️ leaving before the shift ended is no extra time, not twenty-three hours of it', async () => {
     const { container, copy } = mount(facts('workday', '08:52:00', '17:00:00'));
     setDate(container, DATE);
-    await waitFor(() => expect(minutes()).toBe('0m'));
+    await waitFor(() => expect(minutes()).toBe('0'));
     // The clock-out is shown as it is, although nothing after the shift end is claimed.
     expect([time('start'), time('end')]).toEqual(['18:00', '17:00']);
     expect([posted(container, 'claimStart'), posted(container, 'claimEnd')]).toEqual([['18:00'], ['18:00']]);

@@ -359,6 +359,8 @@ describe('replacement leave', () => {
       throw new Error('unexpected ' + path);
     });
     render(<f.ReplacementLeaveScreen />);
+    // 29246f3d: the rule reads in hours, not "4h 0m".
+    await screen.findByText('attRlTiers attRlHours 4|attRlHours 8');
     fireEvent.click(await screen.findByRole('button', { name: 'attWorkedDate' }));
     await screen.findByText('attDayType: attRestDay');
     expect(f.get).toHaveBeenCalledWith('v2/attendance/replacement-leave/day', { employmentId: 'own', date: '2026-07-04' });

@@ -146,7 +146,7 @@ describe('saving', () => {
     expect(refused).toHaveTextContent(page.figuresChanged);
     expect(refused).toHaveTextContent('09-Aug-2026: 0.50 day(s)');
     expect(at('leave-credit-row-credit')).toHaveTextContent('0.50');
-    expect(at('leave-credit-eligible-minutes')).toHaveTextContent('5h');
+    expect(at('leave-credit-eligible-minutes').textContent).toBe('5');
     expect(at('leave-credit-total')).toHaveTextContent('0.50');
     await ready();
     await press(submitButton());

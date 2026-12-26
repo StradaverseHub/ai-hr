@@ -631,6 +631,8 @@ const messages: Record<MessageKey, string> = {
   attRlHint: "为您的工作时间申请假期额度。经理批准前不会计入任何额度。",
   attLeaveType: "假期类型",
   attRlTiers: "您的公司：工作 {half} 可获半天，{full} 可获一天。",
+  attRlOneHour: "1 小时",
+  attRlHours: "{hours} 小时",
   attRlOffModule: "替代假不在您公司的方案中。",
   attRlOffCompany: "您的公司未开启替代假。",
   attRlOffRequests: "您的公司不接受员工提交替代假申请。",
