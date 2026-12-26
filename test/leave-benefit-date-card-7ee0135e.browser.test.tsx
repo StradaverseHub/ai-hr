@@ -17,12 +17,14 @@ vi.mock('next/navigation', () => ({
 
 import '../app/globals.css';
 import '../app/atelier.css';
+import '../app/action-feedback.css';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
+import { ActionFeedbackProvider } from '../components/action-feedback';
 import { LeaveBenefitDateCard } from '../app/admin/personnel/[employmentId]/leave-benefit-date-card';
 import type { LeaveBenefitDatePreviewAnswer, LeaveBenefitDateSaveAnswer } from '../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
@@ -48,11 +50,11 @@ async function mount(locale: Locale, width: 375 | 1360) {
   const saved: ((answer: LeaveBenefitDateSaveAnswer) => void)[] = [];
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
-      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1112, padding: width === 375 ? '0 16px' : '0 32px' }}>
+      <ActionFeedbackProvider><main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1112, padding: width === 375 ? '0 16px' : '0 32px' }}>
         <LeaveBenefitDateCard employmentId="emp-fictional" gradeName="JG2" inUse={null} canEdit movementHref="/movement" tablesHref="/tables" askAfterMs={0}
           preview={() => new Promise((resolve) => { asked.push(resolve); })} save={() => new Promise((resolve) => { saved.push(resolve); })}
           history={async () => history} />
-      </main>
+      </main></ActionFeedbackProvider>
     </NextIntlClientProvider>,
   );
   await waitFor(() => expect(asked).toHaveLength(1));
@@ -168,6 +170,8 @@ describe('the pictures', () => {
     await shot(`ticked-${width}`, card);
     await act(async () => { screen.getByTestId('benefit-effective-view-history').click(); });
     const panel = await screen.findByTestId('benefit-effective-history');
+    // The panel slides in from the right: measure it where it comes to rest.
+    await waitFor(() => expect(screen.getByRole('dialog').getBoundingClientRect().right).toBeLessThanOrEqual(width + 0.5), { timeout: 5000 });
     expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
     // Every line the card's old table had is in the panel, and its last column is on the screen of a desktop.
     const last = [...panel.querySelectorAll('tr')].flatMap((row) => [...row.children]).map((cell) => cell.getBoundingClientRect().right);

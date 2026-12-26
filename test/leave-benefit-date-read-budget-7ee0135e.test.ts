@@ -75,7 +75,7 @@ describe('7ee0135e r3 · read budgets (ADR 0181)', () => {
   });
 
   it('the yearly and the daily run read the dates of their whole batch in one statement', async () => {
-    const people = [];
+    const people: string[] = [];
     for (let i = 0; i < 4; i++) people.push(await promoted(w, `RUN-${i}`));
     const reads = async (work: () => Promise<unknown>) => (await observeStatements(work)).statements.filter((s) => /from "employment_leave_benefit_date"/.test(s.sql)).length;
     const year = await reads(() => openLeaveYear(w.ctx, { year: 2026, employmentIds: people.slice(0, 1) }));

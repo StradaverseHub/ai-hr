@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { PersonnelField } from '@/components/personnel-field';
 import { Button, Card, inputCls } from '@/components/ui';
+import { useActionFeedbackLabels } from '@/components/action-feedback';
 import { ActionButton } from '@/components/ui/action-button';
 import { DateField } from '@/components/ui/date-field';
 import { isActionRedirect } from '@/lib/action-feedback-result';
@@ -60,6 +61,7 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
 }) {
   const t = useTranslations('people.detail');
   const tb: Translate = (key, values) => t(`benefitEffective.${key}`, values);
+  const labels = useActionFeedbackLabels();
   const router = useRouter();
   const ids = useId();
   const card = useRef<HTMLDivElement>(null);
@@ -240,10 +242,14 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
                 <input id={`${ids}-reason`} type="text" name="leaveBenefitDateReason" className={`${inputCls} disabled:bg-muted`} value={reason} maxLength={200} aria-required="true"
                   disabled={!planned || saving} onChange={(event) => setReason(event.target.value)} />
               </label>
-              <ActionButton type="submit" actionKind="saving" aria-busy={saving} disabled={!ready}
-                className="inline-flex h-9 min-w-24 items-center justify-center gap-2 self-end rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-                {tb('save')}
-              </ActionButton>
+              {/* As wide as its own "Saving…", in every language, so pressing it moves nothing. */}
+              <span className="inline-grid shrink-0 self-end text-sm font-medium">
+                <span aria-hidden="true" className="invisible col-start-1 row-start-1 inline-flex h-9 items-center gap-2 whitespace-nowrap px-4"><span className="action-spinner" />{labels.saving}</span>
+                <ActionButton type="submit" actionKind="saving" aria-busy={saving} disabled={!ready}
+                  className="col-start-1 row-start-1 inline-flex h-9 min-w-24 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+                  {tb('save')}
+                </ActionButton>
+              </span>
             </div>
           </>
         ) : (
