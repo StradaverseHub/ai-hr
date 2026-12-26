@@ -1,0 +1,171 @@
+/**
+ * 7ee0135e revision 3 — THE LEAVE BENEFIT DATE ROW (`employment_leave_benefit_date`, migration 10700), and nothing else.
+ *
+ * HR can say that an employee's LEAVE starts to follow their current Job Grade on a day of its own. This module holds the
+ * four things every other part needs about that row, so nobody else writes the table:
+ *   · `countingLeaveBenefitDatesTx` — the live rows that COUNT, for the entitlement resolver (core/entitlement-template.ts);
+ *   · `liveLeaveBenefitDateTx` — the live row of one employment, whether it counts or not;
+ *   · `insertLeaveBenefitDateTx` / `endLeaveBenefitDateTx` — the only two writes, each with its domain event.
+ *
+ * A LIVE ROW COUNTS ONLY WHILE THE EMPLOYEE'S JOB GRADE IS THE ROW'S OWN GRADE. The reader joins `employment` and compares,
+ * so a writer of the grade that nobody thought of can never leave a stale date deciding somebody's leave. Every known writer
+ * also ENDS the row, in the same transaction, so that a later return to the old grade does not bring it back:
+ *   core/org.ts `setEmploymentGrade` (Movement, its rollback, the Movement import, Rewards, the workforce command),
+ *   core/information-correction.ts (the correction and its withdrawal) and core/hire-employment-information.ts.
+ *
+ * It imports no leave, movement or personnel service on purpose: those import it.
+ */
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import type { SessionContext, Tx } from '../db/client';
+import { actorOf, appendEvent } from '../db/events';
+import { employment, employmentLeaveBenefitDate, type LeaveBenefitDateEndedKind } from '../db/schema';
+import { anyUuid } from '../db/sql-arrays';
+
+export const LEAVE_BENEFIT_DATE_SET_EVENT = 'employment.leave_benefit_date.set';
+export const LEAVE_BENEFIT_DATE_ENDED_EVENT = 'employment.leave_benefit_date.ended';
+
+/** The live row as every reader of the rule needs it. */
+export type LeaveBenefitDate = {
+  id: string;
+  employmentId: string;
+  /** The Job Grade the date belongs to: the employee's current one, or the row does not count. */
+  gradeId: string;
+  /** The Job Grade before it, whose entitlement tables are kept until `benefitOn`. */
+  keptGradeId: string;
+  gradeStartedOn: string;
+  benefitOn: string;
+};
+
+/** Days of one leave type before and after a save, for the event's own record. */
+export type LeaveBenefitDateDays = { leaveTypeId: string; before: number; after: number };
+
+const columns = {
+  id: employmentLeaveBenefitDate.id,
+  employmentId: employmentLeaveBenefitDate.employmentId,
+  gradeId: employmentLeaveBenefitDate.gradeId,
+  keptGradeId: employmentLeaveBenefitDate.keptGradeId,
+  gradeStartedOn: employmentLeaveBenefitDate.gradeStartedOn,
+  benefitOn: employmentLeaveBenefitDate.benefitOn,
+};
+
+/** The live rows that count, among `employmentIds`: one statement, one bind parameter whatever the batch size (ADR 0181),
+ *  the partial unique index for the live rows and the employment's own key for the grade. */
+export function countingLeaveBenefitDatesTx(tx: Tx, employmentIds: readonly string[]): Promise<LeaveBenefitDate[]> {
+  if (employmentIds.length === 0) return Promise.resolve([]);
+  return tx
+    .select(columns)
+    .from(employmentLeaveBenefitDate)
+    .innerJoin(
+      employment,
+      and(
+        eq(employment.id, employmentLeaveBenefitDate.employmentId),
+        eq(employment.tenantId, employmentLeaveBenefitDate.tenantId),
+        eq(employment.gradeId, employmentLeaveBenefitDate.gradeId),
+      ),
+    )
+    .where(and(anyUuid(employmentLeaveBenefitDate.employmentId, employmentIds), isNull(employmentLeaveBenefitDate.endedAt)));
+}
+
+/** The live row of one employment, counting or not. */
+export async function liveLeaveBenefitDateTx(tx: Tx, tenantId: string, employmentId: string): Promise<LeaveBenefitDate | null> {
+  const [row] = await tx
+    .select(columns)
+    .from(employmentLeaveBenefitDate)
+    .where(
+      and(
+        eq(employmentLeaveBenefitDate.tenantId, tenantId),
+        eq(employmentLeaveBenefitDate.employmentId, employmentId),
+        isNull(employmentLeaveBenefitDate.endedAt),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * End the live row, if there is one. One UPDATE for an employee who has none, and nothing else.
+ *
+ * It returns null, and records nothing, when no row was ended: there was none, or the session may not end it. The second
+ * case is the approved Contract posting, which steps back over a later grade change and re-applies it without being an
+ * administrator (6323); its net grade is the same, the row stays live, and the grade comparison above keeps it honest.
+ */
+export async function endLeaveBenefitDateTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { employmentId: string; kind: LeaveBenefitDateEndedKind; reason?: string | null; days?: readonly LeaveBenefitDateDays[] },
+): Promise<LeaveBenefitDate | null> {
+  const [ended] = await tx
+    .update(employmentLeaveBenefitDate)
+    .set({ endedAt: sql`now()`, endedBy: ctx.userId ?? null, endedKind: p.kind })
+    .where(
+      and(
+        eq(employmentLeaveBenefitDate.tenantId, ctx.tenantId),
+        eq(employmentLeaveBenefitDate.employmentId, p.employmentId),
+        isNull(employmentLeaveBenefitDate.endedAt),
+      ),
+    )
+    .returning(columns);
+  if (!ended) return null;
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'employment',
+    aggregateId: p.employmentId,
+    eventType: LEAVE_BENEFIT_DATE_ENDED_EVENT,
+    actor: actorOf(ctx),
+    subjectEmploymentId: p.employmentId,
+    payload: {
+      leaveBenefitDateId: ended.id,
+      kind: p.kind,
+      benefitOn: ended.benefitOn,
+      gradeId: ended.gradeId,
+      keptGradeId: ended.keptGradeId,
+      gradeStartedOn: ended.gradeStartedOn,
+      ...(p.reason ? { reason: p.reason } : {}),
+      ...(p.days ? { days: p.days } : {}),
+    },
+  });
+  return ended;
+}
+
+/** Insert the live row. The caller has ended the previous one: the partial unique index refuses a second. */
+export async function insertLeaveBenefitDateTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: Omit<LeaveBenefitDate, 'id'> & {
+    reason?: string | null;
+    days?: readonly LeaveBenefitDateDays[];
+    /** The row this one repeats, after the start of the Job Grade was corrected in Employment History. */
+    copyOf?: string;
+  },
+): Promise<LeaveBenefitDate> {
+  const values = {
+    employmentId: p.employmentId,
+    gradeId: p.gradeId,
+    keptGradeId: p.keptGradeId,
+    gradeStartedOn: p.gradeStartedOn,
+    benefitOn: p.benefitOn,
+  };
+  const [row] = await tx
+    .insert(employmentLeaveBenefitDate)
+    .values({ tenantId: ctx.tenantId, ...values, setBy: ctx.userId ?? null })
+    .returning(columns);
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'employment',
+    aggregateId: p.employmentId,
+    eventType: LEAVE_BENEFIT_DATE_SET_EVENT,
+    actor: actorOf(ctx),
+    subjectEmploymentId: p.employmentId,
+    payload: {
+      leaveBenefitDateId: row.id,
+      benefitOn: p.benefitOn,
+      gradeId: p.gradeId,
+      keptGradeId: p.keptGradeId,
+      gradeStartedOn: p.gradeStartedOn,
+      ...(p.reason ? { reason: p.reason } : {}),
+      ...(p.days ? { days: p.days } : {}),
+      ...(p.copyOf ? { copyOf: p.copyOf } : {}),
+    },
+  });
+  return row;
+}

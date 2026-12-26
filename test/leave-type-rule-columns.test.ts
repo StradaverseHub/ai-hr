@@ -93,7 +93,9 @@ describe('the call sites resolve their rules from the LEAVE TYPE (static)', () =
   it.each([
     ['openLeaveYear', 'composeEntitlement('],
     ['accrueEarnedLeave', 'composeEntitlement('],
-    ['reprojectEntitlementForEmployment', 'projectExpectedEntitlement('],
+    // 7ee0135e revision 3 — the planning half of `reprojectEntitlementForEmployment`, which now only posts what this
+    // answers (asserted below), so the leave benefit date can show the same correction before it is saved.
+    ['readEntitlementPlanTx', 'projectExpectedEntitlement('],
     ['reprojectA2cEntitlement', 'projectExpectedEntitlement('],
   ])('%s resolves its rules from leave_type', (fn, resolver) => {
     const body = bodyOf(String(fn));
@@ -105,6 +107,12 @@ describe('the call sites resolve their rules from the LEAVE TYPE (static)', () =
     // `.from(leavePolicy)` half of this assertion. An engine that stopped building the resolver would fall
     // back to no band at all, i.e. "nothing configured", i.e. it would silently grant nobody anything.
     expect(body, `${fn} does not resolve an entitlement template`).toContain('buildTemplateEntitlementResolver');
+  });
+
+  it('the profile recalculation posts what readEntitlementPlanTx answers, and works nothing out for itself', () => {
+    const body = bodyOf('reprojectEntitlementForEmployment');
+    expect(body).toContain('readEntitlementPlanTx(tx, ctx, emp, asOf,');
+    expect(body).not.toContain('projectExpectedEntitlement(');
   });
 
   it('projectExpectedEntitlement overlays the type rules onto BOTH of its resolutions', () => {
