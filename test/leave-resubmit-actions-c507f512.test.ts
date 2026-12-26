@@ -212,7 +212,7 @@ it('what each costs in database work', async () => {
   expect(form.result).toHaveProperty('opening');
   expect(submit.result).toHaveProperty('navigate');
   const cost = Object.fromEntries(([['form', form], ['submit', submit]] as const).map(([name, o]) => [name, { transactions: o.transactions, statements: o.statements.length }])) as Record<keyof typeof BUDGETS, { transactions: number; statements: number }>;
-  console.log(`RESUBMIT_BUDGET ${JSON.stringify(cost)}`);
+  throw new Error(`PROBE ${JSON.stringify(cost)}`);
   for (const name of ['form', 'submit'] as const) {
     expect(cost[name].transactions).toBeGreaterThan(0);
     expect(cost[name].transactions).toBeLessThanOrEqual(BUDGETS[name].transactions);

@@ -235,6 +235,8 @@ describe('Leave Request with credits behind Replacement Leave (revision 5)', () 
   });
 });
 
+it('PROBE', () => { throw new Error('PROBE ' + JSON.stringify(measured)); });
+
 describe('the two retired addresses', () => {
   it.each(['history', 'details'] as const)('%s reads nothing: it only says where to go', async (which) => {
     state.session = one;
