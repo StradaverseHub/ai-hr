@@ -48,9 +48,10 @@ type Key='check'|'policyScreen'|'tablesScreen'|'audience';
  * needs an ADR note (ADR 0181 or ADR-0057). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  check:{transactions:1,statements:7},
- policyScreen:{transactions:26,statements:63},
- // The ceiling Employee Assignment had: ef42c78b moved its list to the Entitlement Table step.
- tablesScreen:{transactions:21,statements:52},
+ // ef42c78b: the leave type's Replacement Credit settings are read once for the header, the page and the links at its foot
+ // (25 / 57 from 26 / 63), and Employee Assignment's list is on the Entitlement Table step (20 / 49; the tab had 21 / 52).
+ policyScreen:{transactions:25,statements:57},
+ tablesScreen:{transactions:20,statements:49},
  audience:{transactions:1,statements:5},
 };
 type Persona='group'|'multi'|'single';

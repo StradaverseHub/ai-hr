@@ -23,7 +23,7 @@ export function CoverageStatusBadge({ status }: { status: CoverageStatus }) {
   const t = useTranslations('admin.entitlementCoverage');
   const { icon: Icon, badge } = STATUS_LOOK[status];
   return (
-    <Badge variant={badge} className="gap-1 whitespace-normal! normal-case">
+    <Badge variant={badge} className="gap-1 px-2.5 whitespace-normal! normal-case">
       <Icon className="size-3.5 shrink-0" aria-hidden />
       {t(`status.${status}`)}
     </Badge>

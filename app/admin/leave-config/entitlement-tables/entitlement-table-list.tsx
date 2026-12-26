@@ -198,7 +198,7 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
                   <td className="py-2.5">
                     <span className={cn('block', tableDateCls)}>{formatDmy(r.validFrom)}</span>
                     {r.until ? <span className="block text-xs text-muted-foreground">{t('list.until', { date: formatDmy(r.until) })}</span> : null}
-                    <Badge variant={badge} className="mt-1 gap-1 whitespace-normal! normal-case">
+                    <Badge variant={badge} className="mt-1 gap-1 px-2.5 whitespace-normal! normal-case">
                       <StatusIcon className="size-3.5 shrink-0" aria-hidden />
                       {t(`list.status.${r.status}`)}
                     </Badge>

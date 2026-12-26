@@ -48,12 +48,14 @@ import { COVERAGE_DAY, addCoverageDetails, leaveTypeWith, type CoverageType } fr
 import { observeStatements } from './helpers/statement-observer';
 
 const asOf = COVERAGE_DAY;
-/** Largest (transactions, statements) of one call. The panel's rules are three reads, asked only when somebody opens them. */
+/** Largest (transactions, statements) of one call, as measured in CI run 51946581599. The rules behind an answer are asked only when
+ * somebody opens them: who may be asked about, `explainEntitlementEligibilityFor` as Employee Assignment ran it (one employee; a few
+ * statements for each rule of this leave type that does not match, to name the field), and the facts of the sentence. */
 const BUDGETS = {
   listEntitlementCoverageAction: { transactions: 1, statements: 5 },
   readEntitlementCoverageAction: { transactions: 1, statements: 5 },
-  explainEntitlementCoverageAction: { transactions: 3, statements: 20 },
-  readEmployeeTablesAction: { transactions: 2, statements: 13 },
+  explainEntitlementCoverageAction: { transactions: 3, statements: 29 },
+  readEmployeeTablesAction: { transactions: 2, statements: 11 },
 } as const;
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: Persona[] = ['group', 'multi', 'single'];

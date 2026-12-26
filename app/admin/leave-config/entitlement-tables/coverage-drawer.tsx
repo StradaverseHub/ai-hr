@@ -162,7 +162,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
     <div className="border-t border-border pt-3">
-      <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 rounded-sm text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+      <button type="button" data-disclosure aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 rounded-sm text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
         {title}
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
       </button>

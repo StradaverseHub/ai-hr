@@ -361,6 +361,9 @@ describe('one employee', () => {
     await user.click(within(dialog).getByRole('button', { name: c.everyTableChecked }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(c.employeeFailed);
     expect(ask.rules).toHaveBeenCalledTimes(1);
+    expect(within(dialog).getByRole('button', { name: c.everyTableChecked }), 'the keyboard is on a part that is open').toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog'), 'and Escape still closes the panel').toBeNull());
   });
 });
 
