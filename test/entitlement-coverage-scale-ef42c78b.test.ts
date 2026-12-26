@@ -24,8 +24,9 @@ type Persona = (typeof PERSONAS)[number];
 type Read = 'summary' | 'page' | 'detail';
 /** Identity, leave type, tables, selections, coverage. Budgets only go down. */
 const BUDGET = { transactions: 1, statements: 5 };
-/** Ceilings on the CI runner for the whole call, warm: against a regression, several times what was measured. */
-const CEILING_MS: Record<Read, number> = { summary: 20_000, page: 20_000, detail: 20_000 };
+/** Ceilings on the CI runner for the whole call, warm. The summary's is the plan's own line, below which the page may wait for
+ *  it. Measured on 26 December 2026, the slowest administrator and the twelve selections: 163, 206 and 41 ms. */
+const CEILING_MS: Record<Read, number> = { summary: 500, page: 800, detail: 300 };
 
 let b: Base;
 let fixture: ScaleFixture;
