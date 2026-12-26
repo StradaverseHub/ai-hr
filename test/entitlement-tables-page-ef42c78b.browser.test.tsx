@@ -6,11 +6,12 @@
  *    columns of the table list fit, its actions included.
  *  - A figure, and a slow answer, move nothing outside the rows of the list, to half a pixel.
  *  - One employee's panel fits, and hands the keyboard back to the row without a scroll.
+ *  - The form's carry forward fields fit their section, and another method or expiry moves none of them.
  * The whole journey on the real pages is test/entitlement-tables-page-ef42c78b-rendered.test.ts. Names are examples only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
 vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
@@ -32,6 +33,7 @@ import { CoverageCards } from '../app/admin/leave-config/entitlement-tables/cove
 import { EmployeeCoverage } from '../app/admin/leave-config/entitlement-tables/coverage-section';
 import { DefaultTableRow } from '../app/admin/leave-config/entitlement-tables/default-table-row';
 import { EntitlementTableList } from '../app/admin/leave-config/entitlement-tables/entitlement-table-list';
+import { TableCarryFields } from '../components/leave/table-carry-fields';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { openAddress } from './helpers/address-store';
 import { ANNUAL, CLERKS, COVERAGE_PATH, COVERED, EVERYONE_ELSE, MISSING, NOBODY, SEVERAL, TABLES, TODAY, detailOf, rowOf, sectionsIn, serviceRange, tableRow } from './helpers/entitlement-coverage-screens';
@@ -85,7 +87,10 @@ async function mount(window_: keyof typeof FRAME, locale: Locale) {
       </main>
     </NextIntlClientProvider>,
   );
+  // The list is read when it comes near the screen.
+  screen.getByTestId('employee-coverage').scrollIntoView();
   await waitFor(() => expect(screen.getAllByTestId('coverage-row')).toHaveLength(page1.length));
+  window.scrollTo(0, 0);
   return screen.getByTestId('main');
 }
 
@@ -113,12 +118,13 @@ const outsideTheirCell = (table: HTMLElement) =>
   [...table.querySelectorAll('td, th')]
     .filter((cell) => cell.getBoundingClientRect().width > 0)
     .flatMap((cell) => [...cell.querySelectorAll('*:not(.sr-only)')].filter((el) => el.getBoundingClientRect().right > cell.getBoundingClientRect().right + 1).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`));
-/** Everything but the rows of the list. The words of the count change, so it is where they stand that counts. */
+/** Everything but the rows of the list. The words of the count change, so it is where they stand that counts; a filter says
+ *  what is chosen inside a button that keeps its size. */
 const places = (main: HTMLElement) => {
   const panel = screen.getByTestId('coverage-panel');
   const top = main.getBoundingClientRect().top;
   return [...main.querySelectorAll<HTMLElement>('*')]
-    .filter((el) => !panel.contains(el) || el === panel)
+    .filter((el) => (!panel.contains(el) || el === panel) && !el.matches('[data-testid="coverage-filters"] button *'))
     .map((el) => {
       const r = el.getBoundingClientRect();
       const words = ['coverage-count', 'coverage-shown'].includes(el.dataset.testid ?? '');
@@ -143,7 +149,7 @@ describe.each(LOCALES)('%s', (locale) => {
     const main = await mount(1280, locale);
     expect(runsOver(main)).toEqual([]);
     const table = screen.getByRole('table', { name: RAW[locale].admin.entitlementTemplates.list.title });
-    expect(table.querySelectorAll('thead th')).toHaveLength(10);
+    expect(table.querySelectorAll(':scope > thead th')).toHaveLength(10);
     expect(table.parentElement!.scrollWidth, 'no sideways scroll').toBeLessThanOrEqual(table.parentElement!.clientWidth + 1);
     for (const name of ['edit', 'stop']) for (const el of screen.getAllByTestId(name)) expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(table.parentElement!.getBoundingClientRect().right);
     expect(outsideTheirCell(table)).toEqual([]);
@@ -162,6 +168,23 @@ describe.each(LOCALES)('%s', (locale) => {
     await act(async () => answer({ ok: true, value: { rows: [NOBODY], total: 1, totalIsCapped: false, nextCursor: null } }));
     await waitFor(() => expect(screen.getAllByTestId('coverage-row')).toHaveLength(1));
     expect(places(main), 'when it is there').toEqual(before);
+  });
+
+  // The width of section 4 at 1280, two sections beside each other, and on a phone.
+  it.each([425, 290])('%d wide: the carry forward fields fit, and no choice moves one of them', async (width) => {
+    render(
+      <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
+        <div data-testid="section" style={{ width }}><TableCarryFields initial={carry({ days: 5 })} usedFromYear={null} /></div>
+      </NextIntlClientProvider>,
+    );
+    const section = screen.getByTestId('section');
+    const all = () => [...section.querySelectorAll('*:not(option, [type="hidden"])')].map((el) => { const r = el.getBoundingClientRect(); return [el.tagName, ...[r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2)].join(' '); });
+    const before = all();
+    expect([...section.querySelectorAll('*:not(.sr-only)')].filter((el) => el.getBoundingClientRect().right > section.getBoundingClientRect().right + 0.5).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`)).toEqual([]);
+    for (const [field, value] of [['method', 'percent'], ['method', 'none'], ['method', 'fixed'], ['expiry', 'date'], ['expiry', 'never'], ['expiry', 'months']] as const) {
+      fireEvent.change(screen.getByTestId(`table-carry-${field}`), { target: { value } });
+      expect(all(), `${field}: ${value}`).toEqual(before);
+    }
   });
 });
 
