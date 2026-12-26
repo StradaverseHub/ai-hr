@@ -90,9 +90,9 @@ describe('10700: the leave benefit date rules at group scale', () => {
   it('statements: one more for 1,000 employees without a date, and one more again when dates exist', async () => {
     const ctx = fixture.personas.group;
     const ids = await everyEmployee();
-    const resolve = (benefitDates?: 'live') =>
+    const resolve = (benefitDates: 'live' | 'none') =>
       observeStatements(() => withTenant(ctx, (tx) => buildTemplateEntitlementResolver(tx, { employmentIds: ids, leaveTypeIds: [b.annualLeaveTypeId], asOf: '2026-12-01', benefitDates })));
-    const without = await resolve();
+    const without = await resolve('none');
     const nobody = await resolve('live');
     await owner.db.execute(sql`${live} select tenant_id, id, ${jg2}::uuid, ${jg1}::uuid, '2026-07-01', '2026-10-01' from employment where tenant_id = ${b.tenantId}::uuid`);
     const everybody = await resolve('live');

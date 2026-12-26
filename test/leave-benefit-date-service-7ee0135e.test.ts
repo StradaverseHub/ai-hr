@@ -388,17 +388,17 @@ describe('every refusal, in the service', () => {
     }
   });
 
-  it('no date, a date before the grade started, and a date after today', async () => {
+  it('no date, a date before the grade started, and a date after the next leave year', async () => {
     const id = await aina(w);
     const before = await everything(id);
-    for (const [benefitOn, code] of [['', 'dateMissing'], ['2026-02-30', 'dateMissing'], ['01/10/2026', 'dateMissing'], ['2026-06-30', 'dateBeforeGrade'], ['2026-12-02', 'dateInFuture']] as const) {
+    for (const [benefitOn, code] of [['', 'dateMissing'], ['2026-02-30', 'dateMissing'], ['01/10/2026', 'dateMissing'], ['2026-06-30', 'dateBeforeGrade'], ['2028-01-01', 'dateTooLate']] as const) {
       const preview = await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn });
       expect([preview.issue, preview.ticked, preview.set], benefitOn).toEqual([code, null, null]);
       await refused(id, code, save(id, { benefitOn }));
     }
     expect(await everything(id)).toEqual(before);
     // The first and the last day that may be used.
-    for (const benefitOn of [PROMOTED, FIXTURE_TODAY]) expect((await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn })).issue).toBeNull();
+    for (const benefitOn of [PROMOTED, FIXTURE_TODAY, '2026-12-02', '2027-12-31']) expect((await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn })).issue, benefitOn).toBeNull();
   });
 
   it('no reason, nothing to save, and a balance below zero that was not confirmed', async () => {

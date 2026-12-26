@@ -248,7 +248,7 @@ async function planTx(
   const toComeOf = (type: EntitlementPlanType, yearEnd: string, on: string, now: number): Pick<LeaveBenefitDateFigure, 'then' | 'nextYear'> => {
     if (!isEarnedAccrualType(type)) {
       const that = current.plan.onLaterDay(type, on);
-      return !that || that.expected === now ? {} : { then: { on, tableDays: that.split?.currentDays ?? that.expected, days: that.expected } };
+      return !that || that.expected === now ? {} : { then: { on, tableDays: that.split?.currentDays ?? that.expected, days: that.expected, thisYear: on <= yearEnd } };
     }
     if (on <= yearEnd) return {};
     // The leave year that holds the date, on its last day: the whole of what it gives.

@@ -337,13 +337,16 @@ function Figures({ figures, rows, tb }: { figures: LeaveBenefitDatePreview; rows
       </ul>
     );
   }
-  return rows.map((row) => (
+  return rows.map((row) => {
+    // Within this leave year both figures are said together. A date in a later one leaves this year's figure alone.
+    const steps = row.then?.thisYear ? row.then : undefined;
+    return (
     <div key={row.leaveTypeId} data-testid={`benefit-effective-figure-${row.leaveTypeId}`}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-medium">{row.leaveType}</span>
         <span className="text-right text-xs tabular-nums text-muted-foreground">
-          <Days days={row.days} then={row.then?.days} className="text-xl font-bold text-foreground" />
-          {row.difference !== 0 && !row.then && <span className={`ml-1 font-medium ${row.difference < 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{tb(row.difference < 0 ? 'fewer' : 'more', { days: days2(Math.abs(row.difference)) })}</span>}
+          <Days days={row.days} then={steps?.days} className="text-xl font-bold text-foreground" />
+          {row.difference !== 0 && !steps && <span className={`ml-1 font-medium ${row.difference < 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{tb(row.difference < 0 ? 'fewer' : 'more', { days: days2(Math.abs(row.difference)) })}</span>}
         </span>
       </div>
       <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
@@ -356,13 +359,14 @@ function Figures({ figures, rows, tb }: { figures: LeaveBenefitDatePreview; rows
       </div>
       <div className="mt-1.5 flex items-baseline justify-between gap-3 border-t border-border pt-1.5"><span>{tb('balanceLeft')}</span><span className="font-semibold tabular-nums">{days2(row.balance)}</span></div>
     </div>
-  ));
+    );
+  });
 }
 
 /** "JG1 table, 14 days, for January to September: 10.50." */
 function partLine(part: LeaveBenefitDatePart, row: LeaveBenefitDateFigure, figures: LeaveBenefitDatePreview, locale: string, tb: Translate): string {
   const values = { grade: (part.grade === 'kept' ? figures.keptGradeName : figures.gradeName) ?? tb('notRecorded'), tableDays: String(part.tableDays), days: days2(part.days) };
-  if (row.then) return tb('partUntil', { ...values, date: formatDmy(dayBefore(row.then.on)) });
+  if (row.then?.thisYear) return tb('partUntil', { ...values, date: formatDmy(dayBefore(row.then.on)) });
   if (row.parts.length === 1 && figures.leaveYear?.from === part.from && figures.leaveYear.to === part.to) return tb('partWholeYear', values);
   const months = wholeMonths(part.from, part.to);
   if (!months) return tb('partDates', { ...values, from: formatDmy(part.from), to: formatDmy(part.to) });
@@ -421,7 +425,7 @@ function Message({ problem, working, figures, ticked, planned, tb, onAgain }: {
   /** What the day itself brings to this leave year's balance, when the figure steps on it. */
   const later = (change: LeaveBenefitDateSave['changes'][number]) => {
     const row = ticked && !change.ahead ? figures.ticked?.find((figure) => figure.leaveTypeId === change.leaveTypeId) : undefined;
-    if (!row?.then || !figures.leaveYear || row.then.on > figures.leaveYear.to) return '';
+    if (!row?.then?.thisYear) return '';
     const days = row.then.days - row.days;
     return ` ${tb(days < 0 ? 'laterTakes' : 'laterAdds', { date: formatDmy(row.then.on), days: days2(Math.abs(days)) })}`;
   };

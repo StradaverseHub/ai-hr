@@ -80,8 +80,8 @@ export async function promoted(w: World, code: string): Promise<string> {
 }
 
 /** The plan's Aina: 18.00 days given for 2026, 6.00 taken, 12.00 left. */
-export async function aina(w: World, code = 'AINA', taken = 6): Promise<string> {
-  const id = await hire(w, code);
+export async function aina(w: World, code = 'AINA', taken = 6, hiredOn = JOINED): Promise<string> {
+  const id = await hire(w, code, { hiredOn });
   await openLeaveYear(w.ctx, { year: 2026, employmentIds: [id] });
   await promote(w, id);
   await reprojectEntitlementForEmployment(w.ctx, { employmentId: id, trigger: 'movement_recorded', gradeBefore: { gradeId: w.jg1 }, changeEffectiveOn: PROMOTED });

@@ -34,8 +34,9 @@ export type LeaveBenefitDateFigure = {
   legalMinimumUsed: boolean;
   /** The balance this way: today's for the one in use, and today's with the correction for the other. */
   balance: number;
-  /** Ticked, with a date still to come, for leave given in full: the figure steps to `days` on that date. */
-  then?: { on: string; tableDays: number; days: number };
+  /** Ticked, with a date still to come, for leave given in full: the figure is `days` from that date. `thisYear` = the date is in
+   *  this leave year, so this year's own balance changes on it. */
+  then?: { on: string; tableDays: number; days: number; thisYear: boolean };
   /** Ticked, with a date after this leave year, for Annual Leave: what the leave year holding the date will give. */
   nextYear?: { from: string; to: string; days: number };
 };
