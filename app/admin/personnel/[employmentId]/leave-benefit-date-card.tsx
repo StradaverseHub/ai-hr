@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { Button, Card, Field, inputCls } from '@/components/ui';
+import { PersonnelField } from '@/components/personnel-field';
+import { Button, Card, inputCls } from '@/components/ui';
 import { ActionButton } from '@/components/ui/action-button';
 import { DateField } from '@/components/ui/date-field';
 import { isActionRedirect } from '@/lib/action-feedback-result';
@@ -190,22 +191,22 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
       <form onSubmit={submit} noValidate aria-busy={saving} className="space-y-4 p-4 text-sm">
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
           <div>
-            <Field label={tb('colGrade')}>
+            <PersonnelField fieldId="leave.grade_and_benefit_scheme.gradename" labelKey="people.detail.benefitEffective.colGrade">
               <span className="relative block">
                 <input {...personnelDisplay('leave.grade_and_benefit_scheme.gradename')} className={`${inputCls} bg-muted pr-9 text-muted-foreground`} value={gradeName} readOnly disabled aria-readonly="true" />
                 <Lock aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
               </span>
-            </Field>
+            </PersonnelField>
             <p className="mt-1 min-h-12 text-xs text-muted-foreground md:min-h-8">
               {figures?.gradeStartedOn ? tb('gradeSince', { date: formatDmy(figures.gradeStartedOn) }) : tb('gradeChanges')}{' '}
               <Link href={movementHref} className="whitespace-nowrap text-primary hover:underline" data-testid="benefit-effective-change-grade">{t('movement.newEvent')}</Link>
             </p>
           </div>
           <div>
-            <Field label={tb('dateLabel')}>
+            <PersonnelField fieldId="leave.grade_and_benefit_scheme.benefiteffectivedate" mode="record">
               <DateField {...personnelInput('leave.grade_and_benefit_scheme.benefiteffectivedate', 'record')} label={tb('dateLabel')} className={inputCls}
                 value={date} disabled={!canEdit || saving || blocked !== null} onChange={(event) => changeDate(event.target.value)} />
-            </Field>
+            </PersonnelField>
             <label className="mt-2 flex items-start gap-2">
               <input {...personnelInput('leave.grade_and_benefit_scheme.followsbenefitdate', 'record')} className="mt-0.5 size-4 shrink-0 accent-primary"
                 checked={ticked} disabled={!tickable} onChange={(event) => { changed(); setTicked(event.target.checked); }} />
