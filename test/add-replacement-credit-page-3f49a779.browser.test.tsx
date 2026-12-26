@@ -344,6 +344,12 @@ describe('with the keyboard alone', () => {
   it.each([360, 1324] as const)('%s px: pick, fill, look at the records, add, and leave', async (width) => {
     await mount(width);
     const trigger = at('leave-credit-employee-picker').querySelector('button')!;
+    // It looks like the field it is: a box as wide as its place, before and after somebody is picked.
+    const looksLikeAField = () => {
+      expect(getComputedStyle(trigger).borderTopWidth).toBe('1px');
+      expect(trigger.getBoundingClientRect().width).toBeCloseTo(at('leave-credit-employee-picker').getBoundingClientRect().width, 0);
+    };
+    looksLikeAField();
     expect(await next(), 'the employee is the first stop').toBe(trigger);
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(screen.getAllByRole('option', { name: /Fictional Worker/ })).toHaveLength(2));
@@ -352,6 +358,7 @@ describe('with the keyboard alone', () => {
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(at('leave-credit-date')).toBeEnabled());
     await waitFor(() => expect(trigger).toHaveFocus());
+    looksLikeAField();
 
     const date = await next();
     expect(what(date)).toBe('leave-credit-date');

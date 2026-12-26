@@ -446,6 +446,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
       leaveAdjustments: [LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_RECORDS_HREF],
       // 623cd002 — bf-import is Import Carry Forward's own row again.
       leaveDataImport: ['/admin/leave-config/history-import'],
+      // 3f49a779 — Add Replacement Credit, a page since it left its pop-up.
+      leaveCredit: ['/admin/leave-config/leave-credit/new'],
     };
     const MAPLESS_ROWS: Record<string, string[]> = { employeeLeaveInquiry: ['/leave/employee-records'] };
     for (const group of LEAVE_CONFIG_MAP) {
@@ -470,7 +472,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // 3fb1a611 (r299) — 3 → 4: Leave Credit owns its Rules tab.
     // r378 adds the consolidated importer owner for both legacy bookmark paths.
     // 75bdb706 — 5 → 4: Leave Credit owns no tab; its rules are a Settings card with a row of their own.
-    expect(DESTINATIONS.children.filter((c) => (c.ownedSubpaths ?? []).length > 0)).toHaveLength(4);
+    // 3f49a779 — 4 → 5: it owns the page that adds a credit.
+    expect(DESTINATIONS.children.filter((c) => (c.ownedSubpaths ?? []).length > 0)).toHaveLength(5);
     const sidebar = read('components/sidebar.tsx');
     expect(sidebar).toContain('const childPaths = (c: { href: string; ownedSubpaths?: string[] }) => [c.href, ...(c.ownedSubpaths ?? [])];');
     expect(sidebar).toContain('isParentActive(pathname, children.flatMap(childPaths))');

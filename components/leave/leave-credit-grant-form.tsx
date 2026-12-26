@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useDatabaseErrorText } from '@/components/database-error-text';
 import { Combobox } from '@/components/ui/combobox';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
+import { inputCls } from '@/components/ui';
 import { SectionCard } from '@/components/ui/section-card';
 import { useActionFeedbackToast } from '@/components/ui/toast-trigger';
 import { useUnsavedBackGuard, useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
@@ -12,6 +13,7 @@ import { isActionRedirect } from '@/lib/action-feedback-result';
 import { inAppHref, splitActionFeedback } from '@/lib/action-navigation';
 import { formatDmy } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
+import { cn } from '@/lib/utils';
 import type { ExtendedHoursTiers } from '@/lib/extended-hours';
 import type { LeaveCreditClaimReviewAction } from '@/lib/leave-credit-claim-review';
 import type { LeaveCreditDayFactsResult } from '@/lib/leave-credit-day-facts-result';
@@ -244,7 +246,8 @@ export function LeaveCreditGrantForm({
               legacySuffix=""
               ariaLabel={t('add.employee')}
               aria-describedby="leave-credit-employee-state"
-              className="min-h-11 sm:min-h-9 sm:pointer-coarse:min-h-11"
+              // Added to the field's own look: a class given here replaces it, and the box around the picker with it.
+              className={cn(inputCls, 'h-11 sm:h-9 sm:pointer-coarse:h-11')}
               disabled={saving}
               onValueChange={(id) => {
                 if (id === picked) return;
