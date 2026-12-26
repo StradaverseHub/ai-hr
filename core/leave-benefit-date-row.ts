@@ -67,6 +67,11 @@ export function countingLeaveBenefitDatesTx(tx: Tx, employmentIds: readonly stri
     .where(and(anyUuid(employmentLeaveBenefitDate.employmentId, employmentIds), isNull(employmentLeaveBenefitDate.endedAt)));
 }
 
+/** The same rows by employment, for a caller that builds one resolver per day and hands each of them the dates. */
+export async function leaveBenefitDatesByEmploymentTx(tx: Tx, employmentIds: readonly string[]): Promise<Map<string, LeaveBenefitDate>> {
+  return new Map((await countingLeaveBenefitDatesTx(tx, employmentIds)).map((row) => [row.employmentId, row]));
+}
+
 /** The live row of one employment, and whether it counts. */
 export async function liveLeaveBenefitDateTx(tx: Tx, tenantId: string, employmentId: string): Promise<(LeaveBenefitDate & { counts: boolean }) | null> {
   const [row] = await tx

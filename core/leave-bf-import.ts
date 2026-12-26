@@ -174,6 +174,7 @@ import {
 import { carryAllowanceFrom, carryEnabled } from './leave-compute';
 import { earnedCycleStart, resolveLeaveYearCycle, serviceYearsAt } from './leave';
 import { buildTemplateEntitlementResolver } from './entitlement-template';
+import { leaveBenefitDatesByEmploymentTx } from './leave-benefit-date-row';
 import { carryByTableApplies, tableCarryOfBand, tableCarryPolicy } from './leave-table-carry';
 import { listLeaveTypes } from './read';
 import { employeeCodePeriodColumns, EmployeeCodeIndex, periodFactsOf } from './employee-code-subject';
@@ -421,11 +422,14 @@ async function analyze(
     if (lines.length > 0) {
       const resolvers = new Map<string, Awaited<ReturnType<typeof buildTemplateEntitlementResolver>>>();
       await read(async (tx) => {
+        // 7ee0135e revision 3 — the table in force on that opening day, also before a leave benefit date; read once.
+        const benefitDates = await leaveBenefitDatesByEmploymentTx(tx, [...new Set(lines.map((l) => l.employmentId))]);
         for (const [cs, w] of wanted) {
           resolvers.set(cs, await buildTemplateEntitlementResolver(tx, {
             employmentIds: [...w.employmentIds],
             leaveTypeIds: [...w.typeIds],
             asOf: cs,
+            benefitDates,
           }));
         }
       });

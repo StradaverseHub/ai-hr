@@ -184,7 +184,7 @@ export async function applyEmployeeHireGroupTx(tx:Tx,ctx:SessionContext,steps:re
   const followingCredit=await followingLeaveTypeIdsTx(tx,ctx,typeRuleRows);
   const ledger:(typeof leaveLedger.$inferInsert)[]=[];
   const resolvers=new Map<string,Awaited<ReturnType<typeof buildTemplateEntitlementResolver>>>();
-  for(const day of new Set(hires.map(h=>h.hiredOn)))resolvers.set(day,await buildTemplateEntitlementResolver(tx,{employmentIds:rows.filter((_,i)=>hires[i].hiredOn===day).map(r=>r.employmentId),leaveTypeIds:grantTypes.map(t=>t.id),asOf:day}));
+  for(const day of new Set(hires.map(h=>h.hiredOn)))resolvers.set(day,await buildTemplateEntitlementResolver(tx,{employmentIds:rows.filter((_,i)=>hires[i].hiredOn===day).map(r=>r.employmentId),leaveTypeIds:grantTypes.map(t=>t.id),asOf:day,benefitDates:'none'}));
   rows.forEach((r,i)=>{for(const lt of grantTypes){
    // As hireEmployee: an Event / Lifetime Quota type is never granted at hire.
    if(rulesById.get(lt.id)?.yearCycleOverride===EVENT_CYCLE_OVERRIDE||followingCredit.has(lt.id))continue;

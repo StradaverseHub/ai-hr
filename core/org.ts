@@ -613,6 +613,8 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
           employmentIds: [emp.id],
           leaveTypeIds: p.grantLeaveTypes.map((t) => t.id),
           asOf: p.hiredOn,
+          // 7ee0135e: somebody hired in this transaction has no leave benefit date to read.
+          benefitDates: 'none',
         });
         // Feedback 9816a5ad step 2 — the hire grant is a GRANTING ENGINE and must resolve its rules from
         // the same place openLeaveYear / accrueEarnedLeave / the recalc kernel do, or a new hire's opening

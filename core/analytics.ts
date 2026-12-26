@@ -48,6 +48,7 @@ import {
   // must answer for a PAST date, so it composes through the same helper the engines do.
   policyForDatedReader,
 } from './leave';
+import { leaveBenefitDatesByEmploymentTx } from './leave-benefit-date-row';
 import { carryPolicyForOpening } from './leave-table-carry';
 import { buildTemplateEntitlementResolver } from './entitlement-template';
 import {
@@ -1316,6 +1317,8 @@ async function carryForwardRowsTx(tx:Tx,scopeIds:string[]|undefined,p:CarryForwa
     // as it was: changing which policy VERSION an anniversary-cycle employee's closed year resolves would
     // move figures this release is required not to move. The two dates coincide for every calendar-cycle
     // tenant, which is the only shape configured today.
+    // 7ee0135e revision 3 — and the table in force that day before a leave benefit date; the dates are read once for them all.
+    const benefitDates = await leaveBenefitDatesByEmploymentTx(tx, inScopeIds);
     const templatesAtCycle = new Map<string, Awaited<ReturnType<typeof buildTemplateEntitlementResolver>>>();
     for (const cs of new Set(cycleStartByEmp.values())) {
       templatesAtCycle.set(
@@ -1324,6 +1327,7 @@ async function carryForwardRowsTx(tx:Tx,scopeIds:string[]|undefined,p:CarryForwa
           employmentIds: inScopeIds,
           leaveTypeIds: [leaveTypeId],
           asOf: cs,
+          benefitDates,
         }),
       );
     }
