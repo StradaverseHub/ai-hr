@@ -69,6 +69,7 @@ import { RequestLeaveDialog } from '../components/leave/request-leave-dialog';
 import { APPLY_STEPS } from '../packs/leave/changes';
 import { recordsLeaveTypeOptions } from '../lib/leave-type-options';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { todayInKualaLumpur } from '../lib/hr-date';
 import { bookableWeekdays } from './helpers/leave-year-days';
 
 /** The sentence the plan fixes, in English (the source catalogue). */
@@ -267,6 +268,9 @@ describe('§3 a waiting application of an inactive type is still handled', () =>
   it('the employee edits it in its own type, but cannot move it into another inactive type', async () => {
     const own = await leaveType();
     const other = await leaveType();
+    // c507f512 revision 5 — the types with days left stand first, so Annual Leave is what a form without the application's own
+    // type would fall back to; the active type with none left stands after them.
+    await owner.db.insert(schema.leaveLedger).values({ tenantId: b.tenantId, employmentId: employee.employmentId, leaveTypeId: b.annualLeaveTypeId, entryType: 'accrual', days: '5.00', effectiveOn: todayInKualaLumpur() });
     const { leaveRequestId } = await apply(employee.ctx, own);
     await makeInactive(own);
     await makeInactive(other);
@@ -350,6 +354,9 @@ describe('§4 the lists around it', () => {
     const own = await leaveType({ name: 'Fictional Own' });
     const other = await leaveType({ name: 'Fictional Other' });
     const active = await leaveType({ name: 'Aaa Fictional Active' });
+    // c507f512 revision 5 — the types with days left stand first, so Annual Leave is what a form without the application's own
+    // type would fall back to; the active type with none left stands after them.
+    await owner.db.insert(schema.leaveLedger).values({ tenantId: b.tenantId, employmentId: employee.employmentId, leaveTypeId: b.annualLeaveTypeId, entryType: 'accrual', days: '5.00', effectiveOn: todayInKualaLumpur() });
     const { leaveRequestId } = await apply(employee.ctx, own);
     await makeInactive(own);
     await makeInactive(other);
@@ -358,8 +365,6 @@ describe('§4 the lists around it', () => {
     const dialog = only(propsOf(history, EditLeaveDialog)) as unknown as EditProps;
     expect(dialog).toMatchObject({ leaveRequestId, current: { leaveTypeId: own } });
     const offered = dialog.types.map((o) => o.id);
-    // c507f512 revision 5 — the types with days left stand first: Annual Leave is what a form without the application's own
-    // type would fall back to, and an active type with none left stands after them.
     expect(offered[0], 'the first option is an active type').toBe(b.annualLeaveTypeId);
     expect(offered.indexOf(active)).toBeGreaterThan(offered.indexOf(own));
     expect(offered).toEqual(expect.arrayContaining([own, active, b.annualLeaveTypeId]));

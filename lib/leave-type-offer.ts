@@ -120,11 +120,12 @@ const RANK: Record<LeaveTypeOffer['kind'], number> = { days: 0, hidden: 0, other
 
 /**
  * The list's order, fixed when the page is read: by what stands beside each type, then by name. A shared leave group stays
- * together under its heading, in the place of the best of its members. A type with nothing beside it stands with the first.
+ * together under its heading, in the place of the best of its members. A type with nothing beside it (on Edit: an event quota,
+ * the application's own type after HR made it inactive) stands in the middle: nothing says it has days, or that it has none.
  */
 export function orderLeaveTypesByOffer<T extends { label: string; groupName?: string | null; offer?: LeaveTypeOffer | null }>(types: readonly T[], locale: string): T[] {
   const byName = (a: string, b: string) => a.localeCompare(b, locale, { sensitivity: 'base' });
-  const rank = (type: T) => (type.offer ? RANK[type.offer.kind] : 0);
+  const rank = (type: T) => (type.offer ? RANK[type.offer.kind] : 1);
   const groupRank = new Map<string, number>();
   for (const type of types) {
     if (type.groupName) groupRank.set(type.groupName, Math.min(rank(type), groupRank.get(type.groupName) ?? Infinity));

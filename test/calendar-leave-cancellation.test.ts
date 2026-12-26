@@ -124,7 +124,7 @@ describe('calendar-counted partial cancellation preserves the actual charged dat
       const leaveTypes=await listLeaveTypes(employee);
       const data=loadOwnLeaveHistory({session:employee,sp:{hStatus:'approved'},locale:'en'});
       expect((await data).list.rows.map(row=>row.id).sort()).toEqual(approved.map(row=>row.id).sort());
-      const history=await OwnLeaveHistory({data,session:employee,locale:'en',leaveTypes,eligibleTypeIds:new Set(leaveTypes.map(type=>type.id)),leaveReasons:null,keep:[]});
+      const history=await OwnLeaveHistory({data,session:employee,locale:'en',leaveTypes,eligibleTypeIds:new Set(leaveTypes.map(type=>type.id)),offerFacts:new Map(),offerEmploymentId:'',leaveReasons:null,keep:[]});
       const messages=JSON.parse(readFileSync('messages/en.json','utf8')) as AbstractIntlMessages;
       const html=renderToStaticMarkup(createElement(NextIntlClientProvider,{locale:'en',timeZone:'Asia/Kuala_Lumpur',messages,children:history}));
       const actualType=leaveTypes.find(type=>type.id===leaveTypeId);if(!actualType)throw Error('Expected the actual maternity fixture type');

@@ -85,6 +85,11 @@ describe('the order of the list', () => {
     expect(names(orderLeaveTypesByOffer(list, 'en'))).toEqual(['Birthday', 'Medical', 'Zoo', 'Study']);
   });
 
+  it('a type with nothing beside it stands between those with days and those with none', () => {
+    const list = [type('Birthday', NONE), type('Bereavement', null), type('Medical', DAYS(2))];
+    expect(names(orderLeaveTypesByOffer(list, 'en'))).toEqual(['Medical', 'Bereavement', 'Birthday']);
+  });
+
   it('without figures it is the order by name it always was, in the reader’s language', () => {
     expect(names(orderLeaveTypesByOffer([type('Örtlich', null), type('Zoo', null), type('annual', null), type('Medical', null)], 'en'))).toEqual(['annual', 'Medical', 'Örtlich', 'Zoo']);
   });

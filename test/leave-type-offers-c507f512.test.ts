@@ -106,7 +106,11 @@ type Part = { name: string; props: Record<string, unknown> };
 const AsyncFunction = (async () => {}).constructor;
 async function partsOf(node: unknown, out: Part[] = []): Promise<Part[]> {
   if (Array.isArray(node)) { for (const child of node) await partsOf(child, out); return out; }
-  if (!isValidElement(node)) return out;
+  if (!isValidElement(node)) {
+    // A row handed to a client list holds its buttons among its own fields.
+    if (node && typeof node === 'object' && Object.getPrototypeOf(node) === Object.prototype) for (const value of Object.values(node)) await partsOf(value, out);
+    return out;
+  }
   const { type, props } = node as { type: unknown; props: Record<string, unknown> };
   if (typeof type === 'function') {
     out.push({ name: type.name, props });

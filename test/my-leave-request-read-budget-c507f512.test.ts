@@ -60,9 +60,13 @@ import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, se
  *  2af612d5 raised Replacement Credit Request on purpose, from 17 to 23 statements in the same 6 transactions: the screen now
  *  also lists the credits and changes that did not come from a request. Measured: 16 when there are none, 23 when HR added
  *  credits and took some back (who added them, who took them back, and the days first asked for are each one read of a
- *  whole set), and the same 23 for 5 records as for 250. */
+ *  whole set), and the same 23 for 5 records as for 250.
+ *  c507f512 revision 5 raised Leave Request once, on purpose, from 22 and 84: the list of leave types says the days beside
+ *  each one, one read of seven statements for every type together. Measured on 26 December 2026: 22 transactions and 85
+ *  statements with sixty applications (20 and 80 with one), and the same for 5 credit records as for 250. The room above
+ *  that is again the one more holiday-calendar year. */
 const BUDGETS = {
-  leave: { transactions: 22, statements: 84 },
+  leave: { transactions: 23, statements: 91 },
   credit: { transactions: 7, statements: 23 },
 };
 
