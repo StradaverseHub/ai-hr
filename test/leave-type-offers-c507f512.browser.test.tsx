@@ -4,7 +4,7 @@
  *  - choosing another leave type, whatever it brings with it, moves no date box, not by half a pixel;
  *  - the open list is on the screen, inside the form, and none of its lines is cut off or runs over the edge;
  *  - the credits behind Replacement Leave fit the form, in every language, Tamil included;
- *  - the list is used from the keyboard, with the chosen row in view.
+ *  - the list is used from the keyboard, with the chosen row in view, whatever row comes to lie under a resting pointer.
  * What is said is test/leave-type-offers-c507f512.dom.test.tsx. Names are examples only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -157,6 +157,25 @@ describe.each(THEMES)('%s', (theme) => {
       await userEvent.keyboard('{Escape}');
       expect(listbox()).toBeNull();
       expect(screen.getByRole('dialog')).toBeTruthy();
+    });
+
+    it('a mouse pointer that only rests on the list does not change what the keyboard chose when the rows move under it', async () => {
+      await openForm(width, theme, 'en');
+      field().focus();
+      await userEvent.keyboard('{ArrowDown}');
+      const row = (value: string) => listbox().querySelector(`[data-value="${value}"]`)!;
+      const highlighted = () => field().getAttribute('aria-activedescendant');
+      // A pointer that moves does choose: the row it is on.
+      await userEvent.hover(row('hospital'));
+      await waitFor(() => expect(highlighted()).toBe(row('hospital').id));
+      const top = listbox().scrollTop;
+      await userEvent.keyboard('{End}');
+      await waitFor(() => expect(listbox().scrollTop).toBeGreaterThan(top));
+      // The browser tells the page which row came to lie under the pointer a moment after the list has moved.
+      await new Promise((done) => setTimeout(done, 400));
+      expect(highlighted()).toBe(row('study').id);
+      await userEvent.keyboard('{Enter}');
+      expect(field().textContent).toBe('Study Leave');
     });
   });
 });
