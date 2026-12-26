@@ -1799,7 +1799,9 @@
         "movement_recorded": "Đã ghi nhận thay đổi lao động",
         "movement_applied": "Đã áp dụng thay đổi lao động",
         "company_changed": "Thay đổi [[legalEntity.oneLower]]",
-        "hire_corrected": "Đã điều chỉnh thông tin tuyển dụng"
+        "hire_corrected": "Đã điều chỉnh thông tin tuyển dụng",
+        "benefit_date_set": "Đã đặt nghỉ phép theo ngày hiệu lực phúc lợi",
+        "benefit_date_cleared": "Nghỉ phép không còn theo ngày hiệu lực phúc lợi"
       },
       "payMethodGroup": "Nhân viên này được trả lương như thế nào",
       "payMode": "Hình thức tính lương",
@@ -4819,6 +4821,10 @@
         "entitlementProrated": "Nhân viên vào làm giữa năm nghỉ phép, nên quyền lợi {annual} ngày được chia theo tỷ lệ: {eligibleDays} ngày đủ điều kiện trên {yearDays} ngày cho ra {unrounded} ngày.",
         "entitlementRounded": "Quy tắc làm tròn Quyền lợi đang áp dụng đưa {unrounded} thành {final} ngày.",
         "entitlementNotRounded": "Không có quy tắc làm tròn Quyền lợi nào đang áp dụng, nên con số giữ nguyên {final} ngày.",
+        "entitlementBenefitKept": "Nghỉ phép theo ngày hiệu lực phúc lợi. Bảng của Cấp bậc trước ({annual} ngày một năm) được tính từ {from} đến {to}: {days} ngày.",
+        "entitlementBenefitCurrent": "Bảng của Cấp bậc hiện tại ({annual} ngày một năm) được tính từ {from} đến {to}: {days} ngày.",
+        "entitlementBenefitTotal": "Tổng cộng, sau khi làm tròn theo loại nghỉ phép: {final} ngày.",
+        "entitlementBenefitMinimum": "Tổng này thấp hơn mức tối thiểu theo luật cho thâm niên này, nên áp dụng mức tối thiểu theo luật: {final} ngày.",
         "sharedTakenIntro": "Đã lấy từ số dư này theo từng loại phép dùng chung:",
         "sharedTakenItem": "{type}: {days}",
         "sharedPendingIntro": "Đang chờ duyệt trên số dư này, theo từng loại phép dùng chung:",
@@ -14906,6 +14912,7 @@
       "generateFigureWarn_max_balance_capped_carry": "Giảm phần chuyển tiếp để không vượt số dư tối đa",
       "generateFigureWarn_max_balance_capped_grant": "Giảm định mức để không vượt số dư tối đa",
       "generateFigureWarn_prorated_first_year": "Tính theo tỷ lệ: vào làm hoặc nghỉ việc trong năm",
+      "generateFigureWarn_leave_benefit_date": "Một phần của năm theo bảng của Cấp bậc trước: nghỉ phép theo ngày hiệu lực phúc lợi",
       "generateReason_no_band": "Không có quyền lợi: không có dòng quyền lợi nào bao gồm số năm làm việc của nhân viên này cho loại nghỉ này",
       "generateReason_prorated_to_zero": "Không có quyền lợi: vào làm quá muộn trong năm nên không tích lũy được ngày nào",
       "generateNotIncluded_joined_after_year": "Vào làm ngày {date}, sau khi năm nghỉ phép {year} kết thúc.",
@@ -19050,7 +19057,11 @@
         "earnedVsCredited": "Tích lũy đến {date}: {earned} · Đã ghi có: {credited}",
         "earnedNextCredit": "lần ghi có tiếp theo vào {date}",
         "earnedNoNextCredit": "không còn ghi có trong năm nghỉ phép này",
-        "earnedCapNote": "Số dư tối đa {cap} ngày có thể giữ số ghi có thấp hơn số theo quy tắc."
+        "earnedCapNote": "Số dư tối đa {cap} ngày có thể giữ số ghi có thấp hơn số theo quy tắc.",
+        "earnedWorkingBenefitDate": "Theo hai bảng định mức, vì nghỉ phép theo ngày hiệu lực phúc lợi: {parts} = {result}",
+        "benefitDateKept": "Bảng của Cấp bậc trước ({annual} ngày một năm), {from} đến {to}: {days} ngày.",
+        "benefitDateCurrent": "Bảng của Cấp bậc hiện tại ({annual} ngày một năm), {from} đến {to}: {days} ngày.",
+        "benefitDateMinimum": "Đã nâng lên mức tối thiểu theo luật."
       },
       "colAnnualEntitlement": "Định mức hằng năm",
       "labelExpiredBf": "Số chuyển sang đã hết hạn {v}",

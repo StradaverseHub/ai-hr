@@ -54,6 +54,13 @@ import { otherContributors, poolBadges, type SharedLeaveBalanceInfo } from './sh
  *  server module; core/read.ts assigns one to the other, so tsc fails if they drift). */
 export type ExplainWinReason = 'sole_candidate' | 'more_specific' | 'later_start' | 'later_created' | 'arbitrary';
 
+/** 7ee0135e revision 3 — a leave year counted on two entitlement tables because leave follows a benefit effective date:
+ *  the parts `splitEntitlement` (core/leave.ts) worked out, mirrored. The parts add up to the figure before rounding. */
+export type ExplainBenefitDate = {
+  parts: { table: 'kept' | 'current'; from: string; to: string; annualDays: number; days: number }[];
+  legalMinimumUsed: boolean;
+};
+
 export type LeaveSummaryDerivation = {
   /** Full Entitlement — who decided the days, and from what. */
   entitlement: {
@@ -73,6 +80,8 @@ export type LeaveSummaryDerivation = {
     band: { fromYears: number; toYears: number | null } | null;
     /** The SAME local the breakdown returns as `eligibleDays`. */
     days: number;
+    /** 7ee0135e — set when part of this leave year is on the earlier Job Grade's table. */
+    benefitDate?: ExplainBenefitDate;
   };
   /** Earned to Date — the method, the year, the rounding, the join-year rule and every credit. */
   earned: {
@@ -118,6 +127,8 @@ export type LeaveSummaryDerivation = {
       /** The next date the rule's figure grows this leave year; null ⇒ it does not grow again. */
       nextChangeOn: string | null;
       maxBalanceDays: number | null;
+      /** 7ee0135e — the working when the year is on two tables; the one-table workings below then do not apply. */
+      benefitDate?: ExplainBenefitDate;
       /** earned_daily: annual ÷ yearDays × serviceDays, service counted from `from`. */
       daily: { from: string; yearDays: number; serviceDays: number } | null;
       /** earned_monthly / earned_quarterly: annual ÷ total × earned, the current period once `creditDay` arrives. */
@@ -249,6 +260,11 @@ export const LEAVE_SUMMARY_EXPLAIN_KEYS = [
   'entitlementProrated',
   'entitlementRounded',
   'entitlementNotRounded',
+  // 7ee0135e revision 3 — the year is on two entitlement tables because leave follows a benefit effective date.
+  'entitlementBenefitKept',
+  'entitlementBenefitCurrent',
+  'entitlementBenefitTotal',
+  'entitlementBenefitMinimum',
   // Earned to Date
   'earnedMethod',
   'earnedLeaveYear',
@@ -468,7 +484,18 @@ export function explainLeaveSummary(
    * entitlement and a sentence saying so would be noise on every other row.
    */
   const ent = f.entitlement;
-  if (ent?.prorated) {
+  if (ent && d.entitlement.benefitDate) {
+    // 7ee0135e — two tables in one leave year: the parts and their sum say how the figure was reached, a joiner's share
+    // included, so the one-table proration sentences below would only contradict them.
+    const { parts, legalMinimumUsed } = d.entitlement.benefitDate;
+    for (const part of parts) {
+      eligible.push({
+        key: part.table === 'kept' ? 'entitlementBenefitKept' : 'entitlementBenefitCurrent',
+        args: { from: date(part.from), to: date(part.to), annual: days(part.annualDays), days: days(part.days) },
+      });
+    }
+    eligible.push({ key: legalMinimumUsed ? 'entitlementBenefitMinimum' : 'entitlementBenefitTotal', args: { final: days(ent.displayEntitlementDays) } });
+  } else if (ent?.prorated) {
     eligible.push({
       key: 'entitlementProrated',
       args: {

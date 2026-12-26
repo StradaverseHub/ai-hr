@@ -54,6 +54,8 @@ const WARNING_KEY: Record<LeaveYearGrantWarning, string> = {
   max_balance_capped_carry: 'generateFigureWarn_max_balance_capped_carry',
   max_balance_capped_grant: 'generateFigureWarn_max_balance_capped_grant',
   prorated_first_year: 'generateFigureWarn_prorated_first_year',
+  // 7ee0135e — part of the year is on the earlier Job Grade's table (leave follows a benefit effective date).
+  leave_benefit_date: 'generateFigureWarn_leave_benefit_date',
 };
 
 export function GenerateResultsList({

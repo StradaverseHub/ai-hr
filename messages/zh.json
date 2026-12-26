@@ -1799,7 +1799,9 @@
         "movement_recorded": "雇佣变更已记录",
         "movement_applied": "雇佣变更已生效",
         "company_changed": "[[legalEntity.one]]变更",
-        "hire_corrected": "入职信息已更正"
+        "hire_corrected": "入职信息已更正",
+        "benefit_date_set": "休假已设为按福利生效日期计算",
+        "benefit_date_cleared": "休假不再按福利生效日期计算"
       },
       "payMethodGroup": "该员工的支付方式",
       "payMode": "计薪方式",
@@ -4819,6 +4821,10 @@
         "entitlementProrated": "该员工在休假年度中途入职，因此 {annual} 天额度按比例折算：{yearDays} 天中有 {eligibleDays} 天符合条件，得出 {unrounded} 天。",
         "entitlementRounded": "当前生效的额度取整规则将 {unrounded} 变为 {final} 天。",
         "entitlementNotRounded": "当前没有生效的额度取整规则，因此数字保持为 {final} 天。",
+        "entitlementBenefitKept": "休假按福利生效日期计算。原职级的额度表（每年 {annual} 天）适用于 {from} 至 {to}：{days} 天。",
+        "entitlementBenefitCurrent": "现职级的额度表（每年 {annual} 天）适用于 {from} 至 {to}：{days} 天。",
+        "entitlementBenefitTotal": "合计，按假期类型取整后：{final} 天。",
+        "entitlementBenefitMinimum": "合计低于该服务年资的法定最低额度，因此按法定最低额度计算：{final} 天。",
         "sharedTakenIntro": "按共用此余额的各假期类型列出的取用天数：",
         "sharedTakenItem": "{type}：{days}",
         "sharedPendingIntro": "按共用此余额的各假期类型列出的待审批天数：",
@@ -14906,6 +14912,7 @@
       "generateFigureWarn_max_balance_capped_carry": "已减少结转，以免超过最高余额",
       "generateFigureWarn_max_balance_capped_grant": "已减少应享，以免超过最高余额",
       "generateFigureWarn_prorated_first_year": "按比例计算：于年内入职或离职",
+      "generateFigureWarn_leave_benefit_date": "部分年度按原职级的额度表计算：休假按福利生效日期计算",
       "generateReason_no_band": "无额度：此假别没有覆盖该员工服务年限的额度行",
       "generateReason_prorated_to_zero": "无额度：入职时间太晚，本年度未能累积任何天数",
       "generateNotIncluded_joined_after_year": "入职日期为 {date}，晚于 {year} 休假年度结束。",
@@ -19050,7 +19057,11 @@
         "earnedVsCredited": "截至 {date} 已获得：{earned} · 目前已入账：{credited}",
         "earnedNextCredit": "下次入账日期 {date}",
         "earnedNoNextCredit": "本假期年度不再入账",
-        "earnedCapNote": "最高余额 {cap} 天可能使入账低于规则计算的数字。"
+        "earnedCapNote": "最高余额 {cap} 天可能使入账低于规则计算的数字。",
+        "earnedWorkingBenefitDate": "因休假按福利生效日期计算，使用两张额度表：{parts} = {result}",
+        "benefitDateKept": "原职级的额度表（每年 {annual} 天），{from} 至 {to}：{days} 天。",
+        "benefitDateCurrent": "现职级的额度表（每年 {annual} 天），{from} 至 {to}：{days} 天。",
+        "benefitDateMinimum": "已提高至法定最低额度。"
       },
       "colAnnualEntitlement": "年度权益",
       "labelExpiredBf": "已过期结转 {v}",

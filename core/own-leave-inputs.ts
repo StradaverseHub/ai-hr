@@ -32,7 +32,7 @@ const EMPLOYMENT_COLUMNS=[employment.hiredOn,employment.terminatedOn,employment.
  employment.finalConfirmationDate,employment.orgDivision,employment.orgBranch,employment.orgRegion,employment.orgLine,employment.orgSection,
  employment.orgTeam,employment.orgBase,employment.employmentCategory];
 const PERSON_COLUMNS=[person.gender,person.maritalStatus];
-const COMPANY_COLUMNS=[company.leaveCycle];
+const COMPANY_COLUMNS=[company.leaveCycle,company.country];
 const LEDGER_COLUMNS=[leaveLedger.id,leaveLedger.employmentId,leaveLedger.leaveTypeId,leaveLedger.entryType,leaveLedger.days,
  leaveLedger.sourceRequestId,leaveLedger.effectiveOn,leaveLedger.reason];
 /** countingLeaveBenefitDatesTx's columns (core/leave-benefit-date-row.ts). */

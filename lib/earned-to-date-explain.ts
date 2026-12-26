@@ -20,7 +20,9 @@ export type EarnedWorking =
   | { kind: 'monthly'; annual: number; months: number; creditDay: number; from: string; result: number }
   | { kind: 'quarterly'; annual: number; quarters: number; from: string; result: number }
   | { kind: 'yearly'; annual: number; result: number }
-  | { kind: 'yearly_end'; annual: number; result: number };
+  | { kind: 'yearly_end'; annual: number; result: number }
+  /** 7ee0135e — two entitlement tables in one leave year: what each gives by the date, whatever the earning method. */
+  | { kind: 'benefit_date'; parts: NonNullable<ByRule['benefitDate']>['parts']; legalMinimumUsed: boolean; result: number };
 
 export type EarnedExplanation = {
   working: EarnedWorking;
@@ -61,6 +63,7 @@ export function earnedToDateExplanation(
 }
 
 function workingFor(method: Exclude<Method, null | 'up_front'>, b: ByRule): EarnedWorking | null {
+  if (b.benefitDate) return { kind: 'benefit_date', ...b.benefitDate, result: b.raw };
   switch (method) {
     case 'earned_daily':
       return b.daily ? { kind: 'daily', annual: b.annualDays, yearDays: b.daily.yearDays, serviceDays: b.daily.serviceDays, from: b.daily.from, result: b.raw } : null;

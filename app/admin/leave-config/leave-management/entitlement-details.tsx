@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { ChevronRight } from 'lucide-react';
 import { EntitlementBreakdown } from '@/components/leave/EntitlementBreakdown';
+import { formatDmy } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
 import { entitlementStatusNeedsNotice, ENTITLEMENT_STATUS_LABEL_KEY } from '@/lib/entitlement-status';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
@@ -104,17 +105,30 @@ export async function EntitlementDetails({
   // The kernel's own operands and result (derivation.earned.byRule); nothing is worked out here. A pooled
   // borrower earns nothing of its own, so it has nothing to explain.
   const earnedExplain = borrower || row.ytdEntitled == null ? null : earnedToDateExplanation(dv?.earned.method ?? null, dv?.earned.byRule, row.ytdEntitled);
+  // 7ee0135e — one line per entitlement table, when leave follows a benefit effective date and the year is on two.
+  const benefitDateLines = (split: { parts: { table: 'kept' | 'current'; from: string; to: string; annualDays: number; days: number }[]; legalMinimumUsed: boolean }) => (
+    <>
+      {split.parts.map((part) => (
+        <span key={part.table} className="block" data-benefit-table={part.table}>
+          {t(part.table === 'kept' ? 'benefitDateKept' : 'benefitDateCurrent', { from: formatDmy(part.from), to: formatDmy(part.to), annual: formatDays(part.annualDays), days: formatDays(part.days) })}
+        </span>
+      ))}
+      {split.legalMinimumUsed && <span className="block">{t('benefitDateMinimum')}</span>}
+    </>
+  );
   const earnedBlock = earnedExplain && (() => {
     const w = earnedExplain.working;
     const n = formatDays;
     const sentence =
-      w.kind === 'daily' ? t('earnedWorkingDaily', { annual: n(w.annual), yearDays: w.yearDays, serviceDays: w.serviceDays, result: n(w.result) })
+      w.kind === 'benefit_date' ? t('earnedWorkingBenefitDate', { parts: w.parts.map((part) => n(part.days)).join(' + '), result: n(w.result) })
+      : w.kind === 'daily' ? t('earnedWorkingDaily', { annual: n(w.annual), yearDays: w.yearDays, serviceDays: w.serviceDays, result: n(w.result) })
       : w.kind === 'monthly' ? t('earnedWorkingMonthly', { annual: n(w.annual), months: w.months, result: n(w.result) })
       : w.kind === 'quarterly' ? t('earnedWorkingQuarterly', { annual: n(w.annual), quarters: w.quarters, result: n(w.result) })
       : w.kind === 'yearly' ? t('earnedWorkingYearly', { annual: n(w.annual), result: n(w.result) })
       : t('earnedWorkingYearlyEnd', { annual: n(w.annual), end: cycleEnd ?? '—', result: n(w.result) });
     const note =
-      w.kind === 'daily' ? t('earnedWorkingDailyFrom', { from: w.from })
+      w.kind === 'benefit_date' ? benefitDateLines(w)
+      : w.kind === 'daily' ? t('earnedWorkingDailyFrom', { from: w.from })
       : w.kind === 'monthly' ? t('earnedWorkingMonthlyDay', { day: w.creditDay, from: w.from })
       : w.kind === 'quarterly' ? t('earnedWorkingQuarterlyFrom', { from: w.from })
       : null;
@@ -283,7 +297,8 @@ export async function EntitlementDetails({
           {earnedBlock}
           {bd.entitlement && (
             <p className="text-xs text-muted-foreground" data-testid="leave-details-proration">
-              {bd.entitlement.prorated
+              {dv?.entitlement.benefitDate ? benefitDateLines(dv.entitlement.benefitDate)
+                : bd.entitlement.prorated
                 ? t('prorated', { eligible: bd.entitlement.eligibleCalendarDays ?? '—', inYear: bd.entitlement.daysInLeaveYear ?? '—', unrounded: formatDays(bd.entitlement.unroundedEntitlementDays) })
                 : t('notProrated')}
               {bd.entitlement.roundingApplied ? ` ${t('rounded', { days: formatDays(bd.entitlement.displayEntitlementDays) })}` : ''}

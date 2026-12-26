@@ -1799,7 +1799,9 @@
         "movement_recorded": "Perubahan pekerjaan direkodkan",
         "movement_applied": "Perubahan pekerjaan dilaksanakan",
         "company_changed": "[[legalEntity.one]] ditukar",
-        "hire_corrected": "Butiran pengambilan dibetulkan"
+        "hire_corrected": "Butiran pengambilan dibetulkan",
+        "benefit_date_set": "Cuti ditetapkan mengikut tarikh kuat kuasa faedah",
+        "benefit_date_cleared": "Cuti tidak lagi mengikut tarikh kuat kuasa faedah"
       },
       "payMethodGroup": "Cara Pekerja Ini Dibayar",
       "payMode": "Mod Bayaran",
@@ -4819,6 +4821,10 @@
         "entitlementProrated": "Mereka menyertai pertengahan tahun cuti, jadi kelayakan {annual} hari dibahagikan pro rata: {eligibleDays} hari layak daripada {yearDays} memberi {unrounded} hari.",
         "entitlementRounded": "Peraturan pembundaran Kelayakan yang berkuat kuasa menjadikan {unrounded} kepada {final} hari.",
         "entitlementNotRounded": "Tiada peraturan pembundaran Kelayakan berkuat kuasa, jadi angka kekal pada {final} hari.",
+        "entitlementBenefitKept": "Cuti mengikut tarikh kuat kuasa faedah. Jadual Gred Jawatan terdahulu ({annual} hari setahun) dikira dari {from} hingga {to}: {days} hari.",
+        "entitlementBenefitCurrent": "Jadual Gred Jawatan semasa ({annual} hari setahun) dikira dari {from} hingga {to}: {days} hari.",
+        "entitlementBenefitTotal": "Jumlah, selepas pembundaran jenis cuti: {final} hari.",
+        "entitlementBenefitMinimum": "Jumlah itu di bawah minimum undang-undang bagi tempoh perkhidmatan ini, jadi minimum undang-undang dikira: {final} hari.",
         "sharedTakenIntro": "Diambil daripada baki ini oleh setiap jenis cuti yang berkongsinya:",
         "sharedTakenItem": "{type}: {days}",
         "sharedPendingIntro": "Menunggu kelulusan terhadap baki ini, mengikut setiap jenis cuti yang berkongsinya:",
@@ -14906,6 +14912,7 @@
       "generateFigureWarn_max_balance_capped_carry": "Bawa ke hadapan dikurangkan supaya tidak melebihi baki maksimum",
       "generateFigureWarn_max_balance_capped_grant": "Kelayakan dikurangkan supaya tidak melebihi baki maksimum",
       "generateFigureWarn_prorated_first_year": "Prorata: menyertai atau berhenti dalam tahun ini",
+      "generateFigureWarn_leave_benefit_date": "Sebahagian tahun menggunakan jadual Gred Jawatan terdahulu: cuti mengikut tarikh kuat kuasa faedah",
       "generateReason_no_band": "Tiada kelayakan: tiada baris kelayakan yang meliputi tempoh perkhidmatan pekerja ini untuk jenis cuti ini",
       "generateReason_prorated_to_zero": "Tiada kelayakan: menyertai terlalu lewat dalam tahun ini untuk memperoleh sebarang hari",
       "generateNotIncluded_joined_after_year": "Menyertai pada {date}, selepas tahun cuti {year} berakhir.",
@@ -19050,7 +19057,11 @@
         "earnedVsCredited": "Diperoleh hingga {date}: {earned} · Dikreditkan setakat ini: {credited}",
         "earnedNextCredit": "kredit seterusnya pada {date}",
         "earnedNoNextCredit": "tiada kredit lagi tahun cuti ini",
-        "earnedCapNote": "Baki Maksimum {cap} hari boleh mengehadkan kredit di bawah angka peraturan."
+        "earnedCapNote": "Baki Maksimum {cap} hari boleh mengehadkan kredit di bawah angka peraturan.",
+        "earnedWorkingBenefitDate": "Pada dua jadual kelayakan, kerana cuti mengikut tarikh kuat kuasa faedah: {parts} = {result}",
+        "benefitDateKept": "Jadual Gred Jawatan terdahulu ({annual} hari setahun), {from} hingga {to}: {days} hari.",
+        "benefitDateCurrent": "Jadual Gred Jawatan semasa ({annual} hari setahun), {from} hingga {to}: {days} hari.",
+        "benefitDateMinimum": "Dinaikkan kepada minimum undang-undang."
       },
       "colAnnualEntitlement": "Kelayakan Tahunan",
       "labelExpiredBf": "B/H luput {v}",

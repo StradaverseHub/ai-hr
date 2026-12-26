@@ -102,6 +102,10 @@ import {
   isProfileEligible,
   displayEntitlementFor,
   type DisplayEntitlement,
+  // 7ee0135e revision 3 — the leave benefit date: the engines' own split, for the shown entitlement and its working.
+  benefitDateSplit,
+  displayEntitlementSplit,
+  legalMinimumFor,
   // r335 (6af80f5d) — the Rounding Method applied to the DISPLAYED Earned to Date. Same shape as
   // displayEntitlementFor: a kernel helper this read PICKS, never arithmetic restated here.
   displayEarnedToDateDays,
@@ -5434,7 +5438,7 @@ const breakdownTypeColumns = () => ({
   ...leaveTypeRuleColumns,
 });
 /** The employment basics the breakdown reads — likewise one definition for both. */
-const breakdownEmploymentColumns = { hiredOn: employment.hiredOn, terminatedOn: employment.terminatedOn, gradeId: employment.gradeId, companyId: employment.companyId, leaveCycle: company.leaveCycle };
+const breakdownEmploymentColumns = { hiredOn: employment.hiredOn, terminatedOn: employment.terminatedOn, gradeId: employment.gradeId, companyId: employment.companyId, leaveCycle: company.leaveCycle, country: company.country };
 const selectBreakdownTypes = (tx: Tx) => tx.select(breakdownTypeColumns()).from(leaveType);
 const selectBreakdownEmployment = (tx: Tx, employmentId: string) =>
   tx
@@ -5506,6 +5510,7 @@ export async function leaveEntitlementBreakdownTx(
         employmentIds: [employmentId],
         leaveTypeIds: [leaveTypeId],
         asOf,
+        benefitDates: 'live',
       }));
     // ADR-0066: resolve under the employee's company so /me + admin show the per-company entitlement.
     // Leave Entitlement Rules Engine: service measured at cycleStart keeps carryMax/expiry/earned-flag and
@@ -5861,7 +5866,7 @@ export async function leaveEntitlementBreakdownTx(
      * is written anywhere: `eligibleDays` is still what every grant, projection and accrual reads, and
      * this is a second figure DERIVED from it for one column and its explanation.
      */
-    const entitlementView = displayEntitlementFor({
+    const unsplitEntitlementView = displayEntitlementFor({
       type,
       annualEntitlementDays: eligibleDays,
       hiredOn: emp.hiredOn,
@@ -5876,6 +5881,15 @@ export async function leaveEntitlementBreakdownTx(
       // 2e1666ba Part 2 — Yearly Accrual's year is credited whole on the anniversary: never prorated.
       method: policy?.method ?? null,
     });
+    // 7ee0135e revision 3 — a leave benefit date puts part of this leave year on the earlier Job Grade's table. null for
+    // everybody else, whose view is the object above, untouched.
+    const keptBand = templates.keptBandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart);
+    const benefitDateParts = {
+      kept: keptBand, type, floor: legalMinimumFor(emp.country), years: serviceYearsAtCycleStart, hiredOn: emp.hiredOn, cycleStart,
+      leaveCycle: effectiveCycle, yearCycleOverride: type.yearCycleOverride, serviceEnd: emp.terminatedOn,
+    };
+    const displaySplit = displayEntitlementSplit(unsplitEntitlementView, { ...benefitDateParts, policy, asOf });
+    const entitlementView = displaySplit?.view ?? unsplitEntitlementView;
 
     /**
      * r335 (6af80f5d) — THE DISPLAYED EARNED TO DATE, derived beside the displayed Entitlement above for
@@ -5962,7 +5976,10 @@ export async function leaveEntitlementBreakdownTx(
           yearCycleOverride: override ?? null,
           serviceEnd: emp.terminatedOn ?? null,
         };
-        const { raw, figure, nextChangeOn } = earnedByRuleAt(input, creditRounding);
+        const { raw, figure, nextChangeOn, split } = earnedByRuleAt(input, creditRounding, (untickedRaw, on) => benefitDateSplit({
+          ...benefitDateParts, rules: type, policy, untickedRaw, currentDays: eligibleDays, asOf: on,
+        }));
+        const kept = split?.parts.some((part) => part.table === 'kept') ? split : undefined;
         const kernelWorking = { cycleStart, hiredOn: emp.hiredOn, leaveCycle: effectiveCycle, asOf };
         const daily = policy.method === 'earned_daily' ? earnedDailyWorking(kernelWorking) : null;
         const periods =
@@ -5976,6 +5993,8 @@ export async function leaveEntitlementBreakdownTx(
           figure,
           nextChangeOn,
           maxBalanceDays: policy.maxBalanceDays ?? null,
+          // 7ee0135e: over two tables neither method's one-table working holds; the parts are the working.
+          ...(kept ? { benefitDate: { parts: kept.parts, legalMinimumUsed: kept.legalMinimumUsed } } : {}),
           daily: daily ? { from: daily.from, yearDays: daily.yearDays, serviceDays: daily.serviceDays } : null,
           periods: periods ? { from: periods.from, total: periods.totalPeriods, earned: periods.periods, creditDay: periods.creditDay } : null,
         };
@@ -5996,6 +6015,7 @@ export async function leaveEntitlementBreakdownTx(
           serviceYears: serviceYearsAtCycleStart,
           band: band ? { fromYears: band.fromYears, toYears: band.toYears } : null,
           days: eligibleDays,
+          ...(displaySplit ? { benefitDate: { parts: displaySplit.split.parts, legalMinimumUsed: displaySplit.split.legalMinimumUsed } } : {}),
         },
         earned: {
           method: policy == null ? null : isEarnedMethod(policy.method) ? policy.method : 'up_front',
@@ -6170,7 +6190,7 @@ export function leaveEntitlementBreakdowns(
       const ids = [...new Set(items.filter((i) => i.asOf === asOf && typeById.has(i.leaveTypeId)).map((i) => i.leaveTypeId))];
       resolverByAsOf.set(asOf, own && ids.length > 0 && !own.templatesInForce(asOf, ids)
         ? emptyTemplateEntitlementResolver()
-        : await buildTemplateEntitlementResolver(tx, { employmentIds: [employmentId], leaveTypeIds: ids, asOf }, own && !stagedHomeReads() ? own : undefined));
+        : await buildTemplateEntitlementResolver(tx, { employmentIds: [employmentId], leaveTypeIds: ids, asOf, benefitDates: 'live' }, own && !stagedHomeReads() ? own : undefined));
     }
     return Promise.all(
       items.map((i) =>

@@ -1799,7 +1799,9 @@
         "movement_recorded": "บันทึกการเปลี่ยนแปลงการจ้างงาน",
         "movement_applied": "ใช้การเปลี่ยนแปลงการจ้างงานแล้ว",
         "company_changed": "เปลี่ยน[[legalEntity.one]]",
-        "hire_corrected": "แก้ไขรายละเอียดการเข้าทำงานแล้ว"
+        "hire_corrected": "แก้ไขรายละเอียดการเข้าทำงานแล้ว",
+        "benefit_date_set": "ตั้งให้การลาเป็นไปตามวันที่สิทธิประโยชน์มีผล",
+        "benefit_date_cleared": "การลาไม่เป็นไปตามวันที่สิทธิประโยชน์มีผลอีกต่อไป"
       },
       "payMethodGroup": "พนักงานคนนี้รับเงินอย่างไร",
       "payMode": "รูปแบบการจ่าย",
@@ -4819,6 +4821,10 @@
         "entitlementProrated": "พนักงานเข้าทำงานระหว่างปีวันลา สิทธิ์ {annual} วันจึงถูกคำนวณตามสัดส่วน: {eligibleDays} วันที่มีสิทธิ์จาก {yearDays} วัน ได้ {unrounded} วัน",
         "entitlementRounded": "กฎการปัดเศษสิทธิ์ที่ใช้อยู่ทำให้ {unrounded} เป็น {final} วัน",
         "entitlementNotRounded": "ไม่มีกฎการปัดเศษสิทธิ์ที่ใช้อยู่ ตัวเลขจึงคงอยู่ที่ {final} วัน",
+        "entitlementBenefitKept": "การลาเป็นไปตามวันที่สิทธิประโยชน์มีผล ตารางของระดับตำแหน่งงานเดิม ({annual} วันต่อปี) ใช้ตั้งแต่ {from} ถึง {to}: {days} วัน",
+        "entitlementBenefitCurrent": "ตารางของระดับตำแหน่งงานปัจจุบัน ({annual} วันต่อปี) ใช้ตั้งแต่ {from} ถึง {to}: {days} วัน",
+        "entitlementBenefitTotal": "รวมหลังปัดเศษตามกฎของประเภทการลา: {final} วัน",
+        "entitlementBenefitMinimum": "ยอดรวมต่ำกว่าขั้นต่ำตามกฎหมายของอายุงานนี้ จึงใช้ขั้นต่ำตามกฎหมาย: {final} วัน",
         "sharedTakenIntro": "ดึงจากยอดคงเหลือนี้ แยกตามประเภทการลาที่ใช้ร่วมกัน:",
         "sharedTakenItem": "{type}: {days}",
         "sharedPendingIntro": "รออนุมัติจากยอดคงเหลือนี้ แยกตามประเภทการลาที่ใช้ร่วมกัน:",
@@ -14906,6 +14912,7 @@
       "generateFigureWarn_max_balance_capped_carry": "ลดการยกยอดเพื่อไม่ให้เกินยอดคงเหลือสูงสุด",
       "generateFigureWarn_max_balance_capped_grant": "ลดสิทธิ์เพื่อไม่ให้เกินยอดคงเหลือสูงสุด",
       "generateFigureWarn_prorated_first_year": "คิดตามสัดส่วน: เข้าหรือออกระหว่างปี",
+      "generateFigureWarn_leave_benefit_date": "บางส่วนของปีใช้ตารางของระดับตำแหน่งงานเดิม: การลาเป็นไปตามวันที่สิทธิประโยชน์มีผล",
       "generateReason_no_band": "ไม่มีสิทธิ์: ไม่มีแถวสิทธิ์ที่ครอบคลุมอายุงานของพนักงานรายนี้ในประเภทการลานี้",
       "generateReason_prorated_to_zero": "ไม่มีสิทธิ์: เข้าทำงานช้าเกินไปในปีนี้จนไม่ได้รับวันลา",
       "generateNotIncluded_joined_after_year": "เริ่มงานวันที่ {date} หลังจากปีการลา {year} สิ้นสุด",
@@ -19050,7 +19057,11 @@
         "earnedVsCredited": "ได้รับถึง {date}: {earned} · เครดิตแล้ว: {credited}",
         "earnedNextCredit": "เครดิตครั้งถัดไปวันที่ {date}",
         "earnedNoNextCredit": "ไม่มีเครดิตเพิ่มในปีการลานี้",
-        "earnedCapNote": "ยอดคงเหลือสูงสุด {cap} วันอาจทำให้เครดิตต่ำกว่าตัวเลขตามกฎ"
+        "earnedCapNote": "ยอดคงเหลือสูงสุด {cap} วันอาจทำให้เครดิตต่ำกว่าตัวเลขตามกฎ",
+        "earnedWorkingBenefitDate": "ใช้สองตารางสิทธิ เพราะการลาเป็นไปตามวันที่สิทธิประโยชน์มีผล: {parts} = {result}",
+        "benefitDateKept": "ตารางของระดับตำแหน่งงานเดิม ({annual} วันต่อปี) {from} ถึง {to}: {days} วัน",
+        "benefitDateCurrent": "ตารางของระดับตำแหน่งงานปัจจุบัน ({annual} วันต่อปี) {from} ถึง {to}: {days} วัน",
+        "benefitDateMinimum": "ปรับขึ้นเป็นขั้นต่ำตามกฎหมาย"
       },
       "colAnnualEntitlement": "สิทธิ์ประจำปี",
       "labelExpiredBf": "ยอดยกมาที่หมดอายุ {v}",

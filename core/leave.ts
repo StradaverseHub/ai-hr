@@ -11363,23 +11363,28 @@ export type EarnedToDateInput = Parameters<typeof earnedToDateFor>[0];
 export function earnedByRuleAt(
   p: EarnedToDateInput,
   rounding: { method: string | null | undefined; threshold?: string | number | null; bands?: unknown },
-): { raw: number; figure: number; nextChangeOn: string | null } {
+  /** 7ee0135e revision 3 — the leave benefit date's split of the kernel's figure on a day; absent or null = unsplit. */
+  splitAt?: (untickedRaw: number, asOf: string) => EntitlementSplit | null,
+): { raw: number; figure: number; nextChangeOn: string | null; split?: EntitlementSplit } {
   // The input re-dated, then the kernel: `earnedToDateFor` keeps exactly its two engine call sites
   // (test/leave-earning-method-simplified.test.ts counts them).
   const at = (asOf: string) => {
     const dated: EarnedToDateInput = { ...p, asOf };
-    return applyRounding(earnedToDateFor(dated), rounding.method, rounding.threshold, rounding.bands);
+    const unticked = earnedToDateFor(dated);
+    return splitAt?.(unticked, asOf)?.days ?? applyRounding(unticked, rounding.method, rounding.threshold, rounding.bands);
   };
-  const raw = earnedToDateFor(p);
+  const unticked = earnedToDateFor(p);
+  const split = splitAt?.(unticked, p.asOf) ?? null;
+  const raw = split?.raw ?? unticked;
   const figure = at(p.asOf);
   const end = leaveCycleEnd(p.cycleStart);
   const [y, m, d] = p.asOf.split('-').map(Number);
   for (let i = 1; i <= 366; i += 1) {
     const day = new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10);
     if (day > end) break;
-    if (at(day) > figure) return { raw, figure, nextChangeOn: day };
+    if (at(day) > figure) return { raw, figure, nextChangeOn: day, ...(split ? { split } : {}) };
   }
-  return { raw, figure, nextChangeOn: null };
+  return { raw, figure, nextChangeOn: null, ...(split ? { split } : {}) };
 }
 
 /** 7ee0135e revision 3 — one part of a split leave year: which table, for which of its days, and what it gives. */
@@ -11541,6 +11546,10 @@ export function legalMinimumLeaveCode(type: { role?: string | null; code?: strin
   if (leaveTypeIs(type, 'sick')) return 'SICK';
   return leaveTypeIs(type, 'hospitalization') ? 'HOSPITALIZATION' : null;
 }
+
+/** 7ee0135e revision 3 — the yearly legal minimum a reader hands the split: the company's country pack, 0 without one. */
+export const legalMinimumFor = (country: string | null | undefined) => (code: string, years: number): number =>
+  packFor(country)?.leave.entitlement(code, years) ?? 0;
 
 /**
  * 7ee0135e revision 3 — `splitEntitlement` for an engine that has just worked out its unticked figure: the kept table's band
@@ -11766,6 +11775,60 @@ export function displayEntitlementFor(p: {
     unroundedEntitlementDays: unrounded,
     displayEntitlementDays: rounded,
     roundingApplied: rounded !== unrounded,
+  };
+}
+
+/**
+ * 7ee0135e revision 3 — THE DISPLAYED ENTITLEMENT OF A LEAVE YEAR A LEAVE BENEFIT DATE SPLITS: `displayEntitlementFor`'s
+ * figure with part of the year on the table of the Job Grade the employee came from. The arithmetic is `splitEntitlement`'s,
+ * asked for the whole leave year the way this column has always stated it:
+ *  · a joiner's Annual Leave is the calendar-day share of the year, so the split counts calendar days too;
+ *  · other Annual Leave is the year's figure under the type's own earning method, i.e. on the last day of the leave year;
+ *  · every other type is given in full and steps to today's grade's table on the date, unrounded as the column shows it.
+ *
+ * null = nothing to add: no benefit date counts, the earlier grade has no table for the type, or no day of this year is on
+ * the earlier table. The caller then shows the view exactly as it is.
+ */
+export function displayEntitlementSplit(
+  view: DisplayEntitlement,
+  p: {
+    kept: KeptTableBand | null;
+    type: { role?: string | null; code?: string | null } & LeaveTypeRules;
+    policy: ResolvedPolicy | null;
+    /** The country pack's yearly minimum, by its own leave code. */
+    floor: (code: string, years: number) => number;
+    years: number;
+    hiredOn: string;
+    cycleStart: string;
+    leaveCycle: string | null | undefined;
+    asOf: string;
+    yearCycleOverride: string | null | undefined;
+    serviceEnd: string | null;
+  },
+): { view: DisplayEntitlement; split: EntitlementSplit } | null {
+  if (!p.kept?.band || !p.policy) return null;
+  const annual = isEarnedAccrualType(p.type);
+  const split = benefitDateSplit({
+    kept: p.kept,
+    type: view.prorated ? { role: 'annual', code: 'ANNUAL' } : p.type,
+    rules: p.type,
+    policy: !annual ? { ...p.policy, method: undefined, entitlementRoundingMethod: undefined }
+      : view.prorated ? { ...p.policy, method: undefined } : p.policy,
+    floor: p.floor,
+    years: p.years,
+    untickedRaw: view.unroundedEntitlementDays,
+    currentDays: view.annualEntitlementDays,
+    cycleStart: p.cycleStart,
+    hiredOn: p.hiredOn,
+    leaveCycle: view.prorated ? null : p.leaveCycle,
+    asOf: annual && !view.prorated ? leaveCycleEnd(p.cycleStart) : p.asOf,
+    yearCycleOverride: view.prorated ? A2C_OVERRIDE : p.yearCycleOverride,
+    serviceEnd: p.serviceEnd,
+  });
+  if (!split?.parts.some((part) => part.table === 'kept')) return null;
+  return {
+    view: { ...view, unroundedEntitlementDays: split.raw, displayEntitlementDays: split.days, roundingApplied: split.days !== split.raw },
+    split,
   };
 }
 

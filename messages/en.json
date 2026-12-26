@@ -1799,7 +1799,9 @@
         "movement_recorded": "Employment change recorded",
         "movement_applied": "Employment change applied",
         "company_changed": "[[legalEntity.one]] changed",
-        "hire_corrected": "Hire details corrected"
+        "hire_corrected": "Hire details corrected",
+        "benefit_date_set": "Leave set to follow a benefit effective date",
+        "benefit_date_cleared": "Leave no longer follows a benefit effective date"
       },
       "payMethodGroup": "How This Employee Is Paid",
       "payMode": "Pay Mode",
@@ -4819,6 +4821,10 @@
         "entitlementProrated": "They joined part way through the leave year, so the {annual} day allowance is prorated: {eligibleDays} eligible days out of {yearDays} gives {unrounded} days.",
         "entitlementRounded": "The Entitlement rounding rule in force takes {unrounded} to {final} days.",
         "entitlementNotRounded": "No Entitlement rounding rule is in force, so the figure stands at {final} days.",
+        "entitlementBenefitKept": "Leave follows a benefit effective date. The earlier Job Grade’s table ({annual} days a year) counts from {from} to {to}: {days} days.",
+        "entitlementBenefitCurrent": "The current Job Grade’s table ({annual} days a year) counts from {from} to {to}: {days} days.",
+        "entitlementBenefitTotal": "Together, after the leave type’s rounding: {final} days.",
+        "entitlementBenefitMinimum": "Together that is below the legal minimum for this service, so the legal minimum counts: {final} days.",
         "sharedTakenIntro": "Drawn from this balance by each leave type that shares it:",
         "sharedTakenItem": "{type}: {days}",
         "sharedPendingIntro": "Awaiting approval against this balance, by each leave type that shares it:",
@@ -14906,6 +14912,7 @@
       "generateFigureWarn_max_balance_capped_carry": "Carry forward reduced to stay within the maximum balance",
       "generateFigureWarn_max_balance_capped_grant": "Entitlement reduced to stay within the maximum balance",
       "generateFigureWarn_prorated_first_year": "Prorated: joined or leaves during the year",
+      "generateFigureWarn_leave_benefit_date": "Part of the year is on the earlier Job Grade’s table: leave follows a benefit effective date",
       "generateReason_no_band": "No entitlement: no entitlement row covers this employee’s years of service on this leave type",
       "generateReason_prorated_to_zero": "No entitlement: joined too late in the year to earn any days",
       "generateNotIncluded_joined_after_year": "Joins on {date}, after the {year} leave year ends.",
@@ -19050,7 +19057,11 @@
         "earnedVsCredited": "Earned by {date}: {earned} · Credited so far: {credited}",
         "earnedNextCredit": "next credit on {date}",
         "earnedNoNextCredit": "no further credit this leave year",
-        "earnedCapNote": "The Maximum Balance of {cap} days can hold the credit below the rule’s figure."
+        "earnedCapNote": "The Maximum Balance of {cap} days can hold the credit below the rule’s figure.",
+        "earnedWorkingBenefitDate": "On two entitlement tables, because leave follows a benefit effective date: {parts} = {result}",
+        "benefitDateKept": "Earlier Job Grade’s table ({annual} days a year), {from} to {to}: {days} days.",
+        "benefitDateCurrent": "Current Job Grade’s table ({annual} days a year), {from} to {to}: {days} days.",
+        "benefitDateMinimum": "Raised to the legal minimum."
       },
       "colAnnualEntitlement": "Annual Entitlement",
       "labelExpiredBf": "Expired B/F {v}",

@@ -417,7 +417,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'lockReviewedLeaveDecisionSourceTx','maybeAutoAccrueOnApprovalTx','nextApprovedLeavePresenceTx',
   'ownBenefitSchemeViewTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
   'prepareLeaveCreditRequestTx','prepareReplacementLeaveRequestTx','prepareReviewedLeaveDecisionTx',
-  'prepareReviewedReplacementLeaveRequestTx','previewLeaveTeamMinimumTx','readEarnedAccrualRunInputsTx','readLeaveInquiryPickerTx',
+  'prepareReviewedReplacementLeaveRequestTx','previewLeaveTeamMinimumTx','readEarnedAccrualRunInputsTx','readEntitlementPlanTx','readLeaveInquiryPickerTx',
   'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementExpiringSoonTx',
   'resolveEligibilityFactsTx','resolveLeaveBfImportTx','resolveLeaveHistoryImportTx','resolveWorkedDayKindTx',
   'restoreReplacementLeaveTx','runToilExpiryBatchTx','setLeaveTeamMinimumTx','submitReviewedReplacementLeaveRequestTx',
@@ -450,6 +450,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure rule selection for leave entitlement rounding (board a76bbe93): it picks which of a resolved policy\'s two rounding '
   +'rules rounds a credited figure, over a policy its caller already holds. It reads nothing by itself, so a tool call has nothing '
   +'to ask it. Classified by the a76bbe93 build (16 December 2026).',names:['creditRoundingFor']},
+ {reason:'Pure leave benefit date arithmetic (board 7ee0135e revision 3): it splits one leave year over the entitlement tables of '
+  +'two Job Grades, and names the country pack\'s leave code behind a leave type\'s role, over values its caller already holds. '
+  +'It reads nothing by itself, so a tool call has nothing to ask it. Classified by the 7ee0135e build (26 December 2026).',
+  names:['benefitDateSplit','displayEntitlementSplit','legalMinimumFor','legalMinimumLeaveCode','splitEntitlement']},
  {reason:'Pure rule check for Minimum days per application (board 0a9934e0 stage 1): it compares the counted days of one '
   +'application with the minimum on a leave type row its caller already holds, and refuses a shorter one. Submission and '
   +'edit call it inside their own checks; it reads nothing by itself, so a tool call has nothing to ask it. Classified by '
