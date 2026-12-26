@@ -43,22 +43,23 @@ const assertInquiryColumns = (page: string, expected: number) => {
 const trackerPage = read('app/leave/tracker/page.tsx');
 const trackerAdminBranch = trackerPage.slice(0, trackerPage.indexOf('  // ── The Leave Calendar'));
 
-describe('8ec63139: the HR-admin leave page drops the ESS blocks', () => {
-  it('gates every own-leave surface behind `ess` (= !admin), reads included', () => {
-    expect(leavePage).toMatch(/const ess = !admin;/);
-    // The two balance reads no longer run for an admin — the item asks for the BACKEND dependency to go,
-    // not only the markup.
+describe('8ec63139, as c507f512 revision 5 leaves it: own leave is on this page for whoever has a record', () => {
+  it('keeps every own-leave surface below the one early return, reads included', () => {
+    // UPDATED BY c507f512 revision 5 (decision D1): 8ec63139 took an administrator's own leave off this page and the owner
+    // gave it back. What stays is that a viewer WITHOUT an employee record pays for none of these reads, and that an
+    // administrator pays for no employee list.
+    expect(leavePage).not.toMatch(/const ess\b/);
+    expect(leavePage).toContain('ownOnly: admin }');
     // ec991c2a: the call now carries an explicit `{ includeArchived: false }`, so this is a prefix match
     // rather than the whole line. The decision pinned is untouched — the READ itself, not just the markup,
-    // is behind the `ess` gate, so an admin page load pays nothing for balances nobody renders.
+    // is behind the gate, so a page load pays nothing for balances nobody renders.
     //
     // UPDATED BY r302 (6c9802c9): the balance reads are ONE per-year dashboard read now (core/my-leave.ts), and
     // it is behind the same gate. The flat `leaveRequestsFor` read that sat beside it fed nothing and is gone.
     //
     // UPDATED BY r397: the reads moved, unchanged, into ONE loader (app/leave/my-leave-data.ts) that the page calls
-    // only AFTER its short-page early return — which every admin takes — so an admin still pays nothing for
-    // them. The gate is now that ordering, pinned here, plus the loader holding both reads.
-    const shortPageAt = leavePage.indexOf('if (me == null || admin) {');
+    // only AFTER its short-page early return. The gate is that ordering, pinned here, plus the loader holding both reads.
+    const shortPageAt = leavePage.indexOf('if (me == null) {');
     expect(shortPageAt).toBeGreaterThan(-1);
     expect(leavePage.indexOf('await loadMyLeave(')).toBeGreaterThan(shortPageAt);
     const loader = read('app/leave/my-leave-data.ts');
@@ -66,15 +67,13 @@ describe('8ec63139: the HR-admin leave page drops the ESS blocks', () => {
     expect(loader).toContain('sharedLeaveGroupBalances(session, me.employmentId,');
     expect(leavePage).not.toContain('leaveRequestsFor(');
     // My Balances → the dashboard card (the primary tiles and the detailed balance card were replaced by it).
-    expect(leavePage).toMatch(/\{ess && dashboard && \(\s*\n\s*<Card className="p-5" data-tour="me-leave">/);
+    expect(leavePage).toMatch(/\{dashboard && \(\s*\n\s*<Card className="p-5" data-tour="me-leave">/);
     expect(leavePage).toContain('<div className="mt-3" data-tour="leave-balance">');
     // Upcoming Leave is own-leave too.
-    expect(leavePage).toMatch(/\{ess && \(\s*\n\s*<Card className="p-5">\s*\n\s*<h2 className="text-sm font-semibold">\{t\('myLeave\.upcomingTitle'\)\}/);
-    // Request Leave. UPDATED BY ad965821 (AGENTS rule 18): the `ess` gate is intact and is still what this
-    // block is about — a second condition was ADDED beside it, so an employee who qualifies for no leave
-    // type at all gets no trigger rather than an empty form. Asserting the old exact shape would have
-    // pinned the absence of that courtesy, which is not what 8ec63139 decided.
-    expect(leavePage).toMatch(/\{ess && requestLeaveTypeOptions\.length > 0 && \(\s*\n\s*<RequestLeaveDialog/);
+    expect(leavePage).toMatch(/<Card className="p-5">\s*\n\s*<h2 className="text-sm font-semibold">\{t\('myLeave\.upcomingTitle'\)\}/);
+    // Request Leave. ad965821: an employee who qualifies for no leave type at all gets no trigger rather than an empty
+    // form, and that is the only condition left on it.
+    expect(leavePage).toMatch(/\{requestLeaveTypeOptions\.length > 0 && \(\s*\n\s*<RequestLeaveDialog/);
   });
 
   it('leaves leave application, approval and balance calculation untouched', () => {

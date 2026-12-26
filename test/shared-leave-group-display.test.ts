@@ -457,12 +457,11 @@ describe('46afcc48 · the Leave tab draws the group at its placement', () => {
     expect(read('../components/leave/my-leave-dashboard.tsx')).toContain('sharedGroups.map((g) =>');
   });
 
-  it('it is SELF-SERVICE only — the read is suppressed for an HR admin, not merely the markup', () => {
-    // 8ec63139: this route is an admin's employee-inquiry landing page and their own pooled balance does
-    // not belong on it. Gating only the JSX would still pay for the query on every admin page load.
-    // UPDATED BY r397: the read is made by the page's loader, which the page calls only AFTER the short-page
-    // early return every admin takes — so the query is still never paid for on an admin page load.
-    const shortPageAt = leavePage.indexOf('if (me == null || admin) {');
+  it('it is the viewer\'s OWN pooled balance — no read of it runs for a viewer without an employee record', () => {
+    // UPDATED BY r397: the read is made by the page's loader, which the page calls only AFTER the short-page early return.
+    // UPDATED BY c507f512 revision 5 (decision D1): an administrator with a record sees their own leave here again, the
+    // pooled balance with it, so that early return is for a viewer with no record only.
+    const shortPageAt = leavePage.indexOf('if (me == null) {');
     expect(shortPageAt).toBeGreaterThan(-1);
     expect(leavePage.indexOf('await loadMyLeave(')).toBeGreaterThan(shortPageAt);
     expect(read('../app/leave/my-leave-data.ts')).toMatch(/sharedLeaveGroupBalances\(session, me\.employmentId, \{ locale, asOf \}\)/);

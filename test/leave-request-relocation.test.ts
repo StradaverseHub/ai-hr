@@ -38,7 +38,7 @@ describe('Request Leave: relocated to a top-right primary "+" button', () => {
     expect(page.includes('previewAction={previewLeaveDeductionAction}')).toBe(true);
   });
 
-  it('exposes the trigger to every SELF-SERVICE viewer — employees and managers, not admins (8ec63139)', () => {
+  it('exposes the trigger to everyone with an employee record, HR administrators included (c507f512 revision 5)', () => {
     // 48e69709 put the trigger outside the `admin && (...)` block so employees got it too; 8ec63139 then
     // removed it from the HR-admin landing page, which is an employee-inquiry surface now. So the tag still
     // sits after the admin-guarded search/filter/export block, but inside the `ess` (= !admin) guard.
@@ -48,22 +48,24 @@ describe('Request Leave: relocated to a top-right primary "+" button', () => {
     // file. Source ORDER was never the property under test; the ESS GUARD is. Asserted directly.
     const dialogAt = page.indexOf('<RequestLeaveDialog');
     expect(dialogAt).toBeGreaterThan(-1);
-    expect(page).toMatch(/const ess = !admin;/);
-    // The guard wraps the dialog — the nearest opening `{ess &&` before it is that guard.
+    // UPDATED BY c507f512 revision 5 (decision D1): an administrator applies for their own leave here like anybody else,
+    // so the self-service guard is gone. What decides now is the early return above (no employee record) and the leave
+    // types the person qualifies for.
+    expect(page).not.toMatch(/const ess\b/);
+    expect(page.indexOf('if (me == null) {')).toBeGreaterThan(-1);
+    expect(page.indexOf('if (me == null) {')).toBeLessThan(dialogAt);
     //
     // UPDATED BY ad965821 (AGENTS rule 18): the ESS guard — the property actually under test here — is
     // intact, but it is no longer the WHOLE condition. An employee who qualifies for no leave type at all
     // now gets no trigger rather than an empty form, mirroring the Replacement Leave button beside it. The
     // literal `{ess && (` was pinning the absence of that courtesy, which was never this case's subject.
-    const guardAt = page.lastIndexOf('{ess &&', dialogAt);
-    expect(guardAt, 'the trigger must sit inside an {ess && …} guard').toBeGreaterThan(-1);
-    expect(
-      page.slice(guardAt, dialogAt),
-      'and offers nothing when the employee qualifies for nothing',
-    ).toContain('requestLeaveTypeOptions.length > 0');
+    const guardAt = page.lastIndexOf('{requestLeaveTypeOptions.length > 0 && (', dialogAt);
+    expect(guardAt, 'it offers nothing when the employee qualifies for nothing').toBeGreaterThan(-1);
     // Nothing between the guard and the dialog may reopen an admin branch.
     expect(page.slice(guardAt, dialogAt).includes('{admin && (')).toBe(false);
-    // A manager is not `admin`, so on-behalf-of application from this page is unaffected.
+    // On-behalf-of application from this page is unaffected for the holder of its permission; an administrator gets no
+    // employee list, because the loader is asked for their own records only.
+    expect(page).toContain('ownOnly: admin }');
     expect(page).toContain('employeeOptions={canApplyOnBehalf ? requestLeaveEmployeeOptions : undefined}');
   });
 });

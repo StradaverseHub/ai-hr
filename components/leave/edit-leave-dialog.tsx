@@ -5,7 +5,9 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useTranslations } from 'next-intl';
 import { Pencil } from 'lucide-react';
 import { Button, Field, inputCls } from '../ui';
+import type { LeaveTypeOffer } from '@/lib/leave-type-offer';
 import { LeaveReasonField, type LeaveReasonChoice } from './leave-reason-field';
+import { LeaveTypeOfferField, NoLeaveDaysLine, hasLeaveTypeOffers } from './leave-type-offer';
 import { HalfDayEndField, halfDayEndsAllowed, halfDayEndsOf, halfDayEndsOffered, type HalfDayEnds } from './half-day-edge-field';
 
 type Action = (fd: FormData) => void | Promise<void>;
@@ -13,7 +15,12 @@ type Action = (fd: FormData) => void | Promise<void>;
 const ALL_DURATIONS = ['full_day', 'half_day_am', 'half_day_pm', 'hourly'] as const;
 type Duration = (typeof ALL_DURATIONS)[number];
 
-export type EditLeaveTypeOption = { id: string; label: string; durations: string[] | null; code?: string };
+export type EditLeaveTypeOption = {
+  id: string; label: string; durations: string[] | null; code?: string;
+  /** c507f512 revision 5 — the days beside the name, with this application's own days given back. Absent on every type ⇒
+   *  the plain list of names. */
+  offer?: LeaveTypeOffer | null;
+};
 
 /**
  * Edit-by-status self-service (item c9a19e34) — an employee edits their OWN PENDING leave in place. Opens a
@@ -61,6 +68,10 @@ export function EditLeaveDialog({
   const [toTime, setToTime] = useState((current.toTime ?? '').slice(0, 5));
   const [halfDayEnds, setHalfDayEnds] = useState<HalfDayEnds>(() => halfDayEndsOf(current.halfDayEdge));
 
+  const chooseType = (id: string) => {
+    setTypeId(id);
+    setDuration('full_day');
+  };
   const selected = types.find((x) => x.id === typeId);
   const allowed = new Set<Duration>(['full_day', ...((selected?.durations ?? []) as Duration[])]);
   const effectiveDuration: Duration = allowed.has(duration) ? duration : 'full_day';
@@ -86,24 +97,19 @@ export function EditLeaveDialog({
             <input type="hidden" name="leaveRequestId" value={leaveRequestId} />
             {returnContext != null && <><input type="hidden" name="leaveOrigin" value="history" /><input type="hidden" name="leaveContext" value={returnContext} /></>}
 
-            <Field label={t('fieldLeaveType')}>
-              <select
-                name="leaveTypeId"
-                required
-                value={typeId}
-                onChange={(e) => {
-                  setTypeId(e.target.value);
-                  setDuration('full_day');
-                }}
-                className={inputCls}
-              >
-                {types.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {hasLeaveTypeOffers(types) ? (
+              <LeaveTypeOfferField types={types} value={typeId} onChange={chooseType} />
+            ) : (
+              <Field label={t('fieldLeaveType')}>
+                <select name="leaveTypeId" required value={typeId} onChange={(e) => chooseType(e.target.value)} className={inputCls}>
+                  {types.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
 
             <Field label={t('fieldDurationType')}>
               <select
@@ -119,33 +125,6 @@ export function EditLeaveDialog({
                 ))}
               </select>
             </Field>
-
-            {effectiveDuration === 'hourly' && (
-              <div className="grid grid-cols-2 gap-2">
-                <Field label={t('fieldFromTime')}>
-                  <input
-                    name="fromTime"
-                    type="time"
-                    step="900"
-                    required
-                    value={fromTime}
-                    onChange={(e) => setFromTime(e.target.value)}
-                    className={inputCls}
-                  />
-                </Field>
-                <Field label={t('fieldToTime')}>
-                  <input
-                    name="toTime"
-                    type="time"
-                    step="900"
-                    required
-                    value={toTime}
-                    onChange={(e) => setToTime(e.target.value)}
-                    className={inputCls}
-                  />
-                </Field>
-              </div>
-            )}
 
             <div className="grid grid-cols-2 gap-2">
               <Field label={t('fieldStartDate')}>
@@ -177,6 +156,36 @@ export function EditLeaveDialog({
               <HalfDayEndField side="start" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
               <HalfDayEndField side="end" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
             </div>
+
+            {/* c507f512 revision 5 — below the dates, so choosing another leave type never moves a date box. */}
+            {effectiveDuration === 'hourly' && (
+              <div className="grid grid-cols-2 gap-2">
+                <Field label={t('fieldFromTime')}>
+                  <input
+                    name="fromTime"
+                    type="time"
+                    step="900"
+                    required
+                    value={fromTime}
+                    onChange={(e) => setFromTime(e.target.value)}
+                    className={inputCls}
+                  />
+                </Field>
+                <Field label={t('fieldToTime')}>
+                  <input
+                    name="toTime"
+                    type="time"
+                    step="900"
+                    required
+                    value={toTime}
+                    onChange={(e) => setToTime(e.target.value)}
+                    className={inputCls}
+                  />
+                </Field>
+              </div>
+            )}
+
+            {selected?.offer?.kind === 'none' && <NoLeaveDaysLine />}
 
             <LeaveReasonField reasons={reasons} current={{ reason: current.reason }} />
             <Field label={t('employeeRemarkLabel')}>
