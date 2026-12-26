@@ -208,8 +208,10 @@ export function DescribedSelect({
         data-value={o.value}
         // Keep focus on the trigger: a press here is a pick, not a move of focus.
         onMouseDown={(e) => e.preventDefault()}
-        onMouseEnter={() => {
-          if (!o.disabled) setActiveIdx(i);
+        // A pointer that moves highlights its row. One that only rests there does not when the list scrolls under it: the browser
+        // reports the row that came to lie under it all the same, and Enter would then pick that one, not the keyboard's.
+        onMouseMove={({ nativeEvent: { movementX, movementY } }) => {
+          if (!o.disabled && i !== activeIdx && (movementX !== 0 || movementY !== 0)) setActiveIdx(i);
         }}
         onClick={() => commit(i)}
         className={cn(
