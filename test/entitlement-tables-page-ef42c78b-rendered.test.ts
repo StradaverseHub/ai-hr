@@ -53,8 +53,9 @@ const WORDS = ['coverage-count', 'coverage-shown'];
 const AT_REST = () => document.getAnimations().every((a) => a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline) || a.effect?.getComputedTiming().iterations === Infinity);
 
 /**
- * Where everything HR can see or press on the page is, once it has drawn and no animation runs. Measured from the top of the
- * page's own content, so a scroll is not a move; `onScreen` measures from the window instead, for a panel over the page.
+ * Where everything HR can see or press on the page is, once it has drawn and no animation runs. Measured from the top of what
+ * `main` scrolls, and in the pinned header from the header, so a scroll is not a move; `onScreen` measures from the window
+ * instead, for a panel over the page.
  */
 async function positions(page: Page, onScreen = false): Promise<Rects> {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -64,11 +65,14 @@ async function positions(page: Page, onScreen = false): Promise<Rects> {
       const out: Record<string, number[]> = {};
       const seen: Record<string, number> = {};
       const main = document.querySelector('main')!;
-      const zero = onScreen ? { left: 0, top: 0 } : main.querySelector('h1')!.getBoundingClientRect();
+      const start = main.getBoundingClientRect();
+      const content = onScreen ? { left: 0, top: 0 } : { left: start.left, top: start.top - main.scrollTop };
       for (const el of main.querySelectorAll<HTMLElement>(':is([data-testid], input:not([type="hidden"]), select, button, a, tr, p, h1, h2, h3, h4)')) {
         if (el.matches(rows)) continue;
         const r = el.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
+        const pinned = onScreen ? null : el.closest('[data-page-header]');
+        const zero = pinned ? { left: start.left, top: pinned.getBoundingClientRect().top } : content;
         const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('');
         const base = el.dataset.testid ?? `${el.tagName.toLowerCase()}:${el.getAttribute('name') ?? el.getAttribute('aria-label') ?? own.slice(0, 40)}`;
         seen[base] = (seen[base] ?? 0) + 1;
@@ -152,7 +156,8 @@ it('the page holds still, says one number everywhere, and the form stores what i
   page.on('pageerror', (e) => browserErrors.push(String(e).slice(0, 400)));
   await preview.start();
 
-  const shot = (name: string, fullPage = true) => page.screenshot({ path: join(evidence, `ef42c78b-${name}.png`), fullPage });
+  // What the window shows. A picture of the whole page takes the scrollbars away while it is taken, and the page moves.
+  const shot = (name: string) => page.screenshot({ path: join(evidence, `ef42c78b-${name}.png`) });
   const open = async (path: string) => {
     expect((await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
     await page.waitForLoadState('networkidle');
@@ -178,6 +183,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await open(TABLES);
   for (const [name, n] of [['covered', COVERED], ['uncovered', UNCOVERED], ['review', REVIEW], ['tables', 4]] as const) expect(await card(name).innerText(), name).toMatch(new RegExp(`(^|\\s)${n}(\\s|$)`));
   expect(await page.getByTestId('coverage-sum').innerText()).toContain('30 + 25 + 6 = 61 active employees');
+  await shot('00-top-1440');
   await page.getByTestId('employee-coverage').scrollIntoViewIfNeeded();
   await listed();
   await shot('01-step-1440');
@@ -193,7 +199,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
     checks[`${width}: the page scrolls sideways by`] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     checks[`${width}: words outside their cell in the table list`] = await outsideTheirCell(page, 'entitlement-table-list');
     checks[`${width}: words outside their cell in the coverage list`] = await outsideTheirCell(page, 'coverage-table');
-    await shot(`02-tables-${width}`, false);
+    await shot(`02-tables-${width}`);
   }
   const eligibility = await page.locator(`#table-${executives}`).innerText();
   expect(eligibility, 'the hire date limit is in the words of the selection').toContain('01-Jan-1990');
@@ -248,7 +254,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await dialog.getByRole('button', { name: c.everyTableChecked }).click();
   await dialog.getByRole('table').waitFor();
   expect(await dialog.innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
-  await shot('04-employee-panel', false);
+  await shot('04-employee-panel');
   await still('1280, the panel closes', async () => {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
@@ -264,11 +270,12 @@ it('the page holds still, says one number everywhere, and the form stores what i
 
   const row = page.locator(`#table-${executives}`);
   const before = await positions(page);
-  const bottom = (await row.boundingBox())!;
-  const top = (await page.locator('main h1').first().boundingBox())!;
+  const line = await row.evaluate((el) => {
+    const main = document.querySelector('main')!;
+    return el.getBoundingClientRect().bottom - main.getBoundingClientRect().top + main.scrollTop;
+  });
   await row.getByRole('button', { name: 'Service ranges of Executives Table' }).click();
   const after = await positions(page);
-  const line = bottom.y + bottom.height - top.y;
   const added = Object.keys(after).filter((k) => !before[k]);
   expect(added.some((k) => k.startsWith('entitlement-tiers-')), 'the ranges are there').toBe(true);
   checks['moved: ranges open, gone'] = Object.keys(before).filter((k) => !after[k]);
@@ -362,11 +369,11 @@ it('the page holds still, says one number everywhere, and the form stores what i
     await soon(count).toBe('12 employees');
     await listed();
   });
-  await shot('09-phone-list', false);
+  await shot('09-phone-list');
   await page.getByTestId('coverage-row').first().getByRole('button').click();
   await dialog.getByTestId('coverage-drawer-result').waitFor();
   expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), 'the panel fits a phone').toBeLessThanOrEqual(0);
-  await shot('10-phone-panel', false);
+  await shot('10-phone-panel');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   await open(`${TABLES}&editTemplate=${executives}#new-entitlement-table`);
@@ -406,7 +413,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await open(`/admin/leave-config/assignment?explainEmployment=${someone.id}`);
   await dialog.getByTestId('employee-tables').waitFor();
   await dialog.getByText('Fictional Page Leave').waitFor();
-  await shot('13-look-up', false);
+  await shot('13-look-up');
 
   await context.close();
   writeFileSync(join(evidence, 'ef42c78b-checks.json'), JSON.stringify({ checks, browserErrors }, null, 2));

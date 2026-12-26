@@ -142,7 +142,7 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
   });
   return (
     <div className="relative overflow-x-auto">
-      <table aria-label={label} className="w-full min-w-[60rem] table-fixed text-left text-sm [&_td]:px-2! [&_th]:px-2!" data-wrap-headings>
+      <table aria-label={label} className="w-full min-w-[58rem] table-fixed text-left text-sm [&_td]:px-2! [&_th]:px-2!" data-wrap-headings>
         <colgroup>
           <col style={{ width: '2.75rem' }} />
           {WIDTHS.map((width, i) => <col key={i} style={{ width }} />)}
