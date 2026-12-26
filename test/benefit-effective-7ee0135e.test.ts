@@ -219,7 +219,8 @@ describe('7ee0135e · the card on Profile > Leave', () => {
     expect(card).not.toMatch(/StatusBadge|Badge|status/i);
     expect(card).not.toMatch(/<form|<input|<select|<textarea|action=/);
     expect(card).toContain("movementPageHref(emp.employmentId, 'new')");
-    expect(card).toContain('/admin/leave-config/assignment?explainEmployment=${encodeURIComponent(emp.employmentId)}');
+    // ef42c78b — Employee Assignment is part of Entitlement Table: the link opens this employee there.
+    expect(card).toContain('href={employeeEntitlementHref(emp.employmentId)}');
     expect(card).toContain('formatDmy(period.startDate)');
     expect(card).toContain("personnelDisplay('leave.grade_and_benefit_scheme.gradename')");
   });

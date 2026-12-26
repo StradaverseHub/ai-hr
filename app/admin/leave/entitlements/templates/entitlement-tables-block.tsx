@@ -1511,7 +1511,9 @@ export async function EntitlementTablesBlock({
                     {/* r210 — the ways out of a record, where the record is. Drawn once per VERSION, on
                         its first row: Stop and Delete act on the whole table, never on a service step. */}
                     <td className="px-3 py-2">
-                      {r.firstOfTable && x ? tableRowControls(x) : null}
+                      {r.firstOfTable && x ? (
+                        tableRowControls(x)
+                      ) : null}
                     </td>
                   </tr>
                 );

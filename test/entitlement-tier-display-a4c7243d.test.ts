@@ -236,9 +236,6 @@ describe('the words, in every catalogue', () => {
     'durationHelpOpen',
     'tierColService',
     'tierColEmployees',
-    'tierFrom',
-    'tierTo',
-    'tierYears',
     'tierNoUpperLimit',
     'maxBalanceNote',
     'maxBelowDays',
@@ -268,8 +265,6 @@ describe('the words, in every catalogue', () => {
         expect(placeholders(cat[k]), `${loc}.${k} placeholders`).toEqual(placeholders(en[k]));
         if (loc !== 'en') expect(cat[k], `${loc}.${k} is still English`).not.toBe(en[k]);
       }
-      const summary = catalogue(loc).admin.leaveTypeSetup.tierSummary as string;
-      expect(placeholders(summary), `${loc}.tierSummary`).toEqual(['days', 'duration']);
     }
   });
 });

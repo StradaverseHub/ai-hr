@@ -34,7 +34,7 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import LeaveConfigTypesPage from '../app/admin/leave-config/types/page';
-import LeaveConfigAssignmentPage from '../app/admin/leave-config/assignment/page';
+import EntitlementTablesPage from '../app/admin/leave-config/entitlement-tables/page';
 import {LEAVE_POLICY_VIEW} from '../app/admin/leave-config/types/leave-configuration-view';
 import {checkFollowReplacementCreditAction} from '../app/admin/leave-config/types/leave-type-check-actions';
 import {eligibleLeaveTypeIdsFor} from '../core/read';
@@ -43,13 +43,14 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 import {observeStatements} from './helpers/statement-observer';
 
-type Key='check'|'policyScreen'|'assignmentScreen'|'audience';
+type Key='check'|'policyScreen'|'tablesScreen'|'audience';
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising one
  * needs an ADR note (ADR 0181 or ADR-0057). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  check:{transactions:1,statements:7},
  policyScreen:{transactions:26,statements:63},
- assignmentScreen:{transactions:21,statements:52},
+ // The ceiling Employee Assignment had: ef42c78b moved its list to the Entitlement Table step.
+ tablesScreen:{transactions:21,statements:52},
  audience:{transactions:1,statements:5},
 };
 type Persona='group'|'multi'|'single';
@@ -109,13 +110,13 @@ describe('b3a88b4c at group scale (71 companies, 2,000 employments)',()=>{
   expect((await owner.db.select({on:schema.leaveType.followReplacementCredit}).from(schema.leaveType).where(eq(schema.leaveType.id,rl)))[0].on,'asking saves nothing').toBe(false);
  },300_000);
 
- it('Replacement Leave\'s Leave Policy and Employee Assignment tabs, ticked: 71 companies cost no more than one',async()=>{
+ it('Replacement Leave\'s Leave Policy and Entitlement Table steps, ticked: 71 companies cost no more than one',async()=>{
   await follow(true);
   const screens={
    policyScreen:()=>LeaveConfigTypesPage({searchParams:Promise.resolve({leaveType:rl,[LEAVE_POLICY_VIEW]:true})}).then(node=>serverTreeSnapshot(node)),
-   assignmentScreen:()=>LeaveConfigAssignmentPage({searchParams:Promise.resolve({leaveType:rl})}).then(node=>serverTreeSnapshot(node)),
+   tablesScreen:()=>EntitlementTablesPage({searchParams:Promise.resolve({leaveType:rl})}).then(node=>serverTreeSnapshot(node)),
   } as const;
-  for(const key of ['policyScreen','assignmentScreen'] as const){
+  for(const key of ['policyScreen','tablesScreen'] as const){
    const cost:Record<Persona,number>={} as never;
    for(const persona of PERSONAS){
     const seen=await measure(key,persona,screens[key]);

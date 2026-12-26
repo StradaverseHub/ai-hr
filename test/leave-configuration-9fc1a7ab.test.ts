@@ -1,11 +1,12 @@
-/** Board 9fc1a7ab (Stage 1) — Leave > Settings > Leave Configuration: the Leave Policy and Employee Assignment tabs,
+/** Board 9fc1a7ab (Stage 1) — Leave > Settings > Leave Configuration: the Leave Policy and Entitlement Table steps,
  * Review & Activate, the archive pre-check and "Duplicate as new leave type", at group scale (ADR 0181 read budgets;
  * FUTURE-BUILD-CONTRACT "Database read cost"; docs/SCALE-AND-RELEASE-RULES.md).
  *
  * On the fictional 71-company group fixture (test/helpers/ai-centre-scale-fixture.ts), for the group administrator,
  * an administrator granted all 71 companies one by one, and a one-company administrator:
- *  - the two new pages and the duplicate action stay within BUDGETS, which do not grow with the persona's companies;
- *  - Employee Assignment's look-up answers what the engine answers (`explainEntitlementEligibilityFor` and the
+ *  - the two pages and the duplicate action stay within BUDGETS, which do not grow with the persona's companies;
+ *  - the answer for one employee under every leave type (`employeeAssignmentOverviewFor`, asked by the Entitlement Table step
+ *    since ef42c78b folded Employee Assignment into it) answers what the engine answers (`explainEntitlementEligibilityFor` and the
  *    resolver) for a criteria-matched employee and an employee no rule selects, and its "covered" count matches an
  *    independent read of the fixture;
  *  - an employee outside a one-company administrator's companies is not looked up (non-vacuous: the group
@@ -49,6 +50,7 @@ import LeaveTypesPage from '../app/admin/leave-config/types/page';
 import {LeaveTypeHeaderControls} from '../app/admin/leave-config/types/leave-type-header-controls';
 import {LeaveTypeScreenHeader} from '../app/admin/leave-config/types/leave-type-screen-header';
 import LeaveConfigAssignmentPage from '../app/admin/leave-config/assignment/page';
+import {readEmployeeTablesAction} from '../app/admin/leave-config/entitlement-tables/coverage-actions';
 import LeaveConfigEntitlementTablesPage from '../app/admin/leave-config/entitlement-tables/page';
 import {duplicateLeaveTypeAction} from '../app/admin/actions';
 import {archiveLeaveType,createLeaveType,duplicateLeaveType,leaveTypeArchiveCheck} from '../core/admin';
@@ -66,9 +68,11 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
  * Merged with batch10c: the Leave Type page reads each type's minimum days and whether it has applications in one
  * more statement (0a9934e0 `listLeaveTypeApplicationRules`), measured at policy 23 / 49 in CI run 50336591164.
  * a32e894e revision 4: Employee Assignment with a leave type in the address draws that leave type's own header, which is
- * one more small read (the leave type by its id, also the browser title), measured at 19 / 51 in CI run 51256687730. */
-const BUDGETS={policy:{transactions:23,statements:52},assignment:{transactions:19,statements:51},
- assignmentLookup:{transactions:20,statements:56},duplicate:{transactions:1,statements:16}};
+ * one more small read (the leave type by its id, also the browser title), measured at 19 / 51 in CI run 51256687730.
+ * ef42c78b: Employee Assignment is a redirect. What it showed is on the Entitlement Table step, held to the ceiling Employee
+ * Assignment had; the look-up is an action of its own, asked only when somebody is looked up. */
+const BUDGETS={policy:{transactions:23,statements:52},tables:{transactions:19,statements:51},
+ lookup:{transactions:2,statements:13},duplicate:{transactions:1,statements:16}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let typeId:string,inSingle:string,outsider:string,t1Lineage:string;
@@ -112,7 +116,9 @@ function elementOf<P>(node:unknown,type:(props:P)=>unknown):P|null{
  if(!isValidElement(node))return null;
  return node.type===type?node.props as P:elementOf((node.props as {children?:unknown}).children,type);
 }
-const renderAssignment=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveConfigAssignmentPage,{searchParams:Promise.resolve(sp)}));
+const renderTables=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveConfigEntitlementTablesPage,{searchParams:Promise.resolve(sp)}));
+/** An Employee Assignment address: where it opens now. */
+const forwarded=(sp:Record<string,string>)=>redirectOf(async()=>LeaveConfigAssignmentPage({searchParams:Promise.resolve(sp)}));
 async function measure(label:string,persona:Persona,run:()=>Promise<unknown>,budget:keyof typeof BUDGETS){
  state.session=personaCtx(persona);state.cookies={};
  const observed=await observeStatements(run);
@@ -162,13 +168,15 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   expect(reviews,'the leave type has its Review & Activate step').toHaveLength(1);
  },600_000);
 
- it('Employee Assignment renders within budget, and its look-up equals the engine for a matched and an unmatched employee',async()=>{
+ it('the Entitlement Table step renders within budget, and the look-up equals the engine for a matched and an unmatched employee',async()=>{
   const runs=[] as Awaited<ReturnType<typeof measure>>[];
-  for(const persona of ['group','multi','single'] as const)runs.push(await measure('assignment',persona,()=>renderAssignment({leaveType:typeId}),'assignment'));
+  for(const persona of ['group','multi','single'] as const)runs.push(await measure('tables',persona,()=>renderTables({leaveType:typeId}),'tables'));
   noWider(runs[0],runs[2]);
-  await databaseMs('assignment group',runs[0].statements);
-  const lookup=await measure('assignment lookup','group',()=>renderAssignment({leaveType:typeId,explainEmployment:inSingle,explainLeaveType:typeId}),'assignmentLookup');
-  expect(byTestId(lookup.result,'assignment-employee-overview')).toHaveLength(1);
+  await databaseMs('tables group',runs[0].statements);
+  const lookup=await measure('lookup','group',()=>readEmployeeTablesAction({employmentId:inSingle}),'lookup');
+  const looked=lookup.result as Awaited<ReturnType<typeof readEmployeeTablesAction>>;
+  expect(looked.ok&&looked.value?.employee.id).toBe(inSingle);
+  expect(looked.ok&&looked.value?.rows).toEqual(await employeeAssignmentOverviewFor(personaCtx('group'),{employmentId:inSingle,asOf:today}));
   const ctx=personaCtx('group');
   for(const employmentId of [inSingle,outsider]){
    const overview=(await employeeAssignmentOverviewFor(ctx,{employmentId,asOf:today}))!;
@@ -193,14 +201,15 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
 
  it('does not look up an employee outside a one-company administrator\'s companies; refuses a non-administrator',async()=>{
   state.session=personaCtx('group');
-  expect(byTestId(await renderAssignment({explainEmployment:outsider}),'assignment-employee-overview')).toHaveLength(1);
+  expect(await readEmployeeTablesAction({employmentId:outsider})).toMatchObject({ok:true,value:{employee:{id:outsider}}});
   expect(await employeeAssignmentOverviewFor(personaCtx('single'),{employmentId:outsider,asOf:today})).toBeNull();
   state.session=personaCtx('single');
-  const narrow=await renderAssignment({explainEmployment:outsider});
-  expect(byTestId(narrow,'assignment-employee-overview')).toHaveLength(0);
+  expect(await readEmployeeTablesAction({employmentId:outsider}),'not a word about somebody of another company').toEqual({ok:true,value:null});
   const [emp]=await owner.db.select({personId:schema.employment.personId}).from(schema.employment).where(eq(schema.employment.id,inSingle));
   state.session={...(await entitledCtx(b,['employee'])),personId:emp.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]};
-  expect(await redirectOf(()=>renderAssignment({})),'requireAdmin sends a non-administrator home').toBe('/');
+  expect(await redirectOf(()=>renderTables({})),'requireAdmin sends a non-administrator home').toBe('/');
+  expect(await redirectOf(()=>renderTables({leaveType:typeId}))).toBe('/');
+  expect(await redirectOf(()=>readEmployeeTablesAction({employmentId:inSingle}))).toBe('/');
   expect(await redirectOf(()=>renderPolicy({}))).toBe('/');
  },300_000);
 
@@ -297,9 +306,16 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   const types=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve(sp)}));
   expect(await redirectOf(()=>types({editTemplate:tpl}))).toBe(`/admin/leave-config/entitlement-tables?table=${tpl}#table-${tpl}`);
   expect(await redirectOf(()=>types({editRule:tpl}))).toBe(`/admin/leave-config/policy?editRule=${tpl}`);
-  const tables=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveConfigEntitlementTablesPage,{searchParams:Promise.resolve(sp)}));
-  expect(await redirectOf(()=>tables({explainQ:'Fictional',explainEmployment:inSingle})))
-   .toBe(`/admin/leave-config/assignment?explainQ=Fictional&explainEmployment=${inSingle}`);
+  // ef42c78b — an explain address, on either page, opens the same employee, on the same day, on Entitlement Table.
+  const asked={explainQ:'Fictional',explainEmployment:inSingle,explainAsOf:'2026-02-28'};
+  const answer=`/admin/leave-config/entitlement-tables?employee=${inSingle}&q=Fictional&asOf=2026-02-28`;
+  expect(await redirectOf(()=>renderTables(asked))).toBe(answer);
+  expect(await forwarded(asked)).toBe(answer);
+  expect(await forwarded({...asked,explainLeaveType:typeId})).toBe(answer.replace('?',`?leaveType=${typeId}&`));
+  expect(await forwarded({leaveType:typeId})).toBe(`/admin/leave-config/entitlement-tables?leaveType=${typeId}`);
+  // The address it opens is drawn there, not sent on.
+  const drawn=new URL(answer,'http://app.test').searchParams;
+  expect(byTestId(await renderTables(Object.fromEntries(drawn)),'show-uncovered-employees')).toHaveLength(1);
  },300_000);
 });
 
@@ -380,14 +396,16 @@ describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',(
    .where(and(eq(schema.leaveType.tenantId,b.tenantId),eq(schema.leaveType.code,'FICT_BORR_COPY_9FC')))).toHaveLength(0);
  },300_000);
 
- it('Employee Assignment reports a date that is not a calendar day instead of failing',async()=>{
+ it('a date that is not a calendar day is reported instead of failing, as Employee Assignment did',async()=>{
   state.session=personaCtx('group');
-  const tree=await renderAssignment({leaveType:typeId,explainEmployment:inSingle,explainLeaveType:typeId,explainAsOf:'2026-13-45'});
-  const text=JSON.stringify(tree);
-  expect(text).toContain('invalidAsOf');
-  expect(text).toContain('2026-13-45');
-  expect(byTestId(tree,'assignment-employee-overview'),'answered as at today instead').toHaveLength(1);
+  const at=async(explainAsOf:string)=>JSON.stringify(await renderTables(Object.fromEntries(new URL(
+   await forwarded({leaveType:typeId,explainEmployment:inSingle,explainLeaveType:typeId,explainAsOf}),'http://app.test').searchParams)));
+  const bad=await at('2026-13-45');
+  expect(bad).toContain('invalidAsOf');
+  expect(bad).toContain('2026-13-45');
   // A real day is not reported.
-  expect(JSON.stringify(await renderAssignment({leaveType:typeId,explainEmployment:inSingle,explainAsOf:'2026-02-28'}))).not.toContain('invalidAsOf');
+  expect(await at('2026-02-28')).not.toContain('invalidAsOf');
+  // The employee is answered as at today instead.
+  expect(await readEmployeeTablesAction({employmentId:inSingle,asOf:'2026-13-45'})).toEqual(await readEmployeeTablesAction({employmentId:inSingle}));
  },300_000);
 });

@@ -33,8 +33,6 @@ const screenFiles = [
   'app/admin/leave-config/types/page.tsx',
   'app/admin/leave-config/types/leave-type-tabs.tsx',
   'app/admin/leave-config/types/leave-type-sub-forms.tsx',
-  'app/admin/leave-config/types/setup/basic-step.tsx',
-  'app/admin/leave-config/types/setup/leave-type-setup.tsx',
 ];
 const screen = screenFiles.map((f) => read(f)).join('\n');
 const actions = read('app/admin/actions.ts');
