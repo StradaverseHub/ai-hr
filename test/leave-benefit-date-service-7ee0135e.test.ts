@@ -230,8 +230,8 @@ describe('every earning method: the save does what the comparison showed', () =>
   it('the order the database keeps the leave types in decides nothing: the same comparison, and Save goes through', async () => {
     const type = async (code: string, name: string) =>
       (await owner.db.insert(schema.leaveType).values({ tenantId: w.b.tenantId, code, name, paid: true }).returning({ id: schema.leaveType.id }))[0].id;
-    const first = await type('FIC-B', 'Fictional Garden Leave');
-    const second = await type('FIC-C', 'Fictional Harvest Leave');
+    const first = await type('FIC_B', 'Fictional Garden Leave');
+    const second = await type('FIC_C', 'Fictional Harvest Leave');
     for (const [name, leaveTypeId] of [['Garden', first], ['Harvest', second]] as const) {
       await table(w, `Fictional JG1 ${name}`, leaveTypeId, 14, { gradeIds: [w.jg1] });
       await table(w, `Fictional JG2 ${name}`, leaveTypeId, 18, { gradeIds: [w.jg2] });
@@ -239,7 +239,7 @@ describe('every earning method: the save does what the comparison showed', () =>
     const id = await aina(w);
     const before = await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn: BENEFIT_ON });
     expect(before.same.map((figure) => figure.leaveTypeId)).toEqual([first, second]);
-    for (const [leaveTypeId, code] of [[second, 'FIC-A'], [first, 'FIC-D']] as const) {
+    for (const [leaveTypeId, code] of [[second, 'FIC_A'], [first, 'FIC_D']] as const) {
       await owner.db.update(schema.leaveType).set({ code }).where(eq(schema.leaveType.id, leaveTypeId));
     }
     expect(await previewLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn: BENEFIT_ON })).toEqual(before);
