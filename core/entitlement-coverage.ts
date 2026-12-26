@@ -176,6 +176,9 @@ const PLACEMENT_COLUMNS: ReadonlyMap<string, SQL> = new Map<string, SQL>([
   ...ORG_DATED_ASSIGNMENT_CRITERIA.map((c): [string, SQL] => [c.key, sql`${assignment[c.column]}`]),
 ]);
 
+/** A personal detail as `emp` carries it, beside the employment's own columns. */
+const factOf = (c: (typeof ORG_PERSON_CRITERIA)[number]) => sql.identifier(`coverage_${c.key}`);
+
 /** "This employee has no value for `field`", or null for a field nobody can be without (the company, a status worked out from
  *  dates, the hire date and what is counted from it). A placement field is missing when NO assignment in force has it, the same
  *  rows the predicate accepts a value from. */
@@ -189,8 +192,9 @@ function missingFieldSql(field: string): SQL | null {
 
 // ── The one statement ────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Which employees `emp` holds, on top of "active on the day, in a company this administrator may view". */
-type EmpScope = { filter?: EntitlementCoverageFilter; employmentId?: string };
+/** Which employees `emp` holds, on top of "active on the day, in a company this administrator may view", and whether rows are
+ *  to be shown (then it also carries the name and what the leave type's own eligibility reads). */
+type EmpScope = { rows?: boolean; filter?: EntitlementCoverageFilter; employmentId?: string };
 
 /**
  * `with emp …, coverage …`: one row of `coverage` for each employee of `emp`, with the table they receive (`lineage_id`), the
@@ -211,9 +215,14 @@ function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
   const personal = ORG_PERSON_CRITERIA.filter((c) => read.has(c.key));
   const fallback = config.soleLineageId ?? (config.defaultTable === 'in_force' ? config.defaultLineageId : null);
 
+  // A person is read with their employment, once, and not at all when nothing asks about them.
+  const facts = [
+    ...(scope.rows ? [sql`ep.full_name as coverage_name`, sql`ep.marital_status as coverage_marital`] : []),
+    ...ORG_PERSON_CRITERIA.filter((c) => read.has(c.key) || (scope.rows && c.key === 'genders')).map((c) => sql`ep.${sql.identifier(person[c.column].name)} as ${factOf(c)}`),
+  ];
   const ctes: SQL[] = [
-    sql`emp as materialized (select employment.*, ep.full_name as coverage_name
-      from employment join person ep on ep.id = employment.person_id
+    sql`emp as materialized (select ${sql.join([sql`employment.*`, ...facts], sql`, `)}
+      from employment ${facts.length || q ? sql`join person ep on ep.id = employment.person_id` : sql``}
       where ${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria: { companyIds, gradeIds, employmentTypes }, asOf })}
         and ${employeeSearchSql(q, sql`ep.full_name`, sql`employment.employee_code`)}
         ${scope.employmentId ? sql`and employment.id = ${scope.employmentId}::uuid` : sql``})`,
@@ -232,8 +241,7 @@ function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
   }
   if (personal.length) {
     ctes.push(
-      sql`person as materialized (select ${sql.join([sql`${person.id}`, ...personal.map((c) => sql`${person[c.column]}`)], sql`, `)}
-        from public.person where person.id in (select emp.person_id from emp))`,
+      sql`person as materialized (select emp.person_id as id, ${sql.join(personal.map((c) => sql`emp.${factOf(c)} as ${sql.identifier(person[c.column].name)}`), sql`, `)} from emp)`,
     );
   }
   const branches = [
@@ -293,13 +301,12 @@ export async function entitlementCoverageSummary(
       sql`${coverageCtes(config)} select c.status, c.lineage_id, c.years, count(*)::int as n from coverage c group by c.status, c.lineage_id, c.years`,
     );
     const counts: Record<CoverageStatus, number> = { covered: 0, uncovered: 0, review: 0 };
-    const perTable = new Map(
-      [...config.tables].map(([lineageId, t]) => {
-        // Ranges the engine cannot read give nobody days, so the table shows none (`bandFor`'s own rule).
-        const ranges = isWellFormedBands(t.serviceBands) ? t.serviceBands : [];
-        return [lineageId, { lineageId, employees: 0, ranges, bands: ranges.map((b) => ({ fromYears: b.fromYears, employees: 0 })) }] as const;
-      }),
-    );
+    const perTable = new Map<string, EntitlementCoverageSummary['perTable'][number] & { ranges: ServiceBand[] }>();
+    for (const [lineageId, t] of config.tables) {
+      // Ranges the engine cannot read give nobody days, so the table shows none (`bandFor`'s own rule).
+      const ranges = isWellFormedBands(t.serviceBands) ? t.serviceBands : [];
+      perTable.set(lineageId, { lineageId, employees: 0, ranges, bands: ranges.map((b) => ({ fromYears: b.fromYears, employees: 0 })) });
+    }
     for (const g of groups) {
       counts[g.status] += g.n;
       const table = g.lineage_id ? perTable.get(g.lineage_id) : undefined;
@@ -344,11 +351,11 @@ const rowsJson = (asOf: string) => sql`(select coalesce(jsonb_agg(jsonb_build_ob
       'id', r.id, 'code', e.employee_code, 'name', e.coverage_name, 'company', rc.legal_name, 'grade', rg.name,
       'employment_type', ra.employment_type, 'hired_on', e.hired_on, 'lineage_id', r.lineage_id, 'ordinals', r.ordinals,
       'tables', r.tables, 'missing', r.missing, 'status', r.status,
-      'own', jsonb_build_object('gender', rp.gender, 'marital', rp.marital_status, 'confirmationDate', e.confirmation_date,
+      'own', jsonb_build_object('gender', e.coverage_genders, 'marital', e.coverage_marital, 'confirmationDate', e.confirmation_date,
         'finalConfirmationDate', e.final_confirmation_date, 'orgDivision', e.org_division, 'orgBranch', e.org_branch,
         'orgRegion', e.org_region, 'orgLine', e.org_line, 'orgSection', e.org_section, 'orgTeam', e.org_team,
         'orgBase', e.org_base, 'employmentCategory', e.employment_category)) order by e.coverage_name, r.id), '[]'::jsonb)
-    from shown r join emp e on e.id = r.id join public.person rp on rp.id = e.person_id
+    from shown r join emp e on e.id = r.id
       left join company rc on rc.id = e.company_id left join job_grade rg on rg.id = e.grade_id
       left join lateral (select a.employment_type from public.assignment a
         where a.employment_id = r.id and a.superseded_at is null and a.valid_from <= ${asOf}::date
@@ -392,7 +399,7 @@ export async function entitlementCoveragePage(
   return readAsHr(ctx, async (tx) => {
     const config = await coverageConfigTx(tx, ctx, { leaveTypeId: asked.leaveTypeId, asOf });
     const [read] = Array.from(
-      await tx.execute<{ total: number; rows: CoverageRowRead[] }>(sql`${coverageCtes(config, { filter })},
+      await tx.execute<{ total: number; rows: CoverageRowRead[] }>(sql`${coverageCtes(config, { rows: true, filter })},
         matching as materialized (select c.*, e.coverage_name from coverage c join emp e on e.id = c.id
           where ${filter.statuses?.length ? sql`c.status in (${sql.join(filter.statuses.map((s) => sql`${s}`), sql`, `)})` : sql`true`}
             and ${filter.tableLineageIds?.length ? sql`c.lineage_id = any(${uuidArrayParam(filter.tableLineageIds)})` : sql`true`}),
@@ -426,7 +433,7 @@ export async function entitlementCoverageDetail(
   return readAsHr(ctx, async (tx) => {
     const config = await coverageConfigTx(tx, ctx, { leaveTypeId: asked.leaveTypeId, asOf });
     const [read] = Array.from(
-      await tx.execute<{ rows: CoverageRowRead[] }>(sql`${coverageCtes(config, { employmentId: asked.employmentId })},
+      await tx.execute<{ rows: CoverageRowRead[] }>(sql`${coverageCtes(config, { rows: true, employmentId: asked.employmentId })},
         shown as materialized (select c.* from coverage c) select ${rowsJson(asOf)} as rows`),
     );
     const found = read.rows[0];
