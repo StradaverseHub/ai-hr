@@ -99,7 +99,7 @@ describe('readers of Movement rows',()=>{
   /** Payroll comparison, Benefit Effective, the pay formula's grade, hire correction, Information Correction, the
    * employee's state on past dates, the benefit scheme and automatic letters: each through its own reader. */
   const readings=async()=>({
-   report:await withTenant(a,tx=>movementReportFactsTx(tx,b.tenantId,[id],dates,{placeAtRowDates:true,inPlaceCorrection:true}),{readOnlySnapshot:true}),
+   report:await withTenant(a,tx=>movementReportFactsTx(tx,b.tenantId,[id],dates,{placeAtRowDates:true}),{readOnlySnapshot:true}),
    benefitEffective:await benefitEffectivePeriodsFor(a,id,day(0)),
    grades:await withTenant(a,tx=>Promise.all(dates.map(date=>personnelBusinessGradeAtTx(tx,b.tenantId,id,date)))),
    hire:await hireCorrectionView(a,id),
