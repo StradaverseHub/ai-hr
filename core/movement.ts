@@ -5,6 +5,7 @@ import {historicalEndDate,historicalGivenOf,historicalImportOf,type HistoricalGi
 import type {MovementWideColumn} from '../lib/movement-import-wide';
 import {movementGradeEvidence} from '../lib/movement-grade-evidence';
 import {recordBenefitPeriodSnapshotTx,replaceBenefitPeriodSnapshotsTx} from './benefit-period-snapshot';
+import {keepLeaveBenefitDateAcrossTx} from './leave-benefit-date-keep';
 import {movementPayrollWindows} from '../lib/movement-payroll-windows';
 import {resolveOrganisationProjectionAssignmentTx} from './organisation-projection-lineage';
 import {withMovementPayrollWindowsTx,withContractPostingPayrollDeferralTx,markWorkforcePayrollInputsChangedTx} from './workforce-payroll-invalidation';
@@ -1267,10 +1268,7 @@ export async function latestAppliedMovementForCorrectionDateTx(tx: Tx, tenantId:
 export async function movementReportFactsTx(tx: Tx, tenantId: string, employmentIds: readonly string[], asOfDates: readonly string[] = [],
   /** 7ee0135e — also place the grade on the hire date and on every row's own Effective Date, from the same
    * in-memory replay, so a caller that needs grade periods does not have to guess its dates before the read. */
-  options: {placeAtRowDates?: boolean;
-    /** 7ee0135e r2 — also say, per row, whether Employment History may correct it IN PLACE as the most recent event
-     * that changed this employee's details, and whether a later such event exists. In memory, from the same rows. */
-    inPlaceCorrection?: boolean} = {}) {
+  options: {placeAtRowDates?: boolean} = {}) {
   const ids = [...new Set(employmentIds)];
   if (ids.length > 10000) throw new Error('Movement report scope exceeds 10000 employments.');
   if (!ids.length) return [];
@@ -1322,7 +1320,6 @@ export async function movementReportFactsTx(tx: Tx, tenantId: string, employment
       const previous=(compByEmployment.get(emp.id)??[]).filter(candidate=>!candidate.supersededAt&&candidate.validFrom<current.validFrom&&candidate.validTo===current.validFrom).at(-1);
       return !!previous&&previous.basicSalary!==current.basicSalary;
     });
-    const inPlace=options.inPlaceCorrection?inPlaceCorrectionReader(projected.rows,groupOf,projected.resolvedTypes):null;
     facts.push({employmentId: emp.id, hireDate:emp.hiredOn,
       placements:[...new Set([...asOfDates,...(options.placeAtRowDates?[emp.hiredOn,...projected.rows.map(row=>row.effectiveDate)]:[])])].map(date=>{
         return {date,...gradeEvidence.at(date)};
@@ -1330,7 +1327,6 @@ export async function movementReportFactsTx(tx: Tx, tenantId: string, employment
       id: row.id, kind: row.kind, behaviourKind: projected.resolvedTypes.get(row.kind)?.behaviourKind ?? row.kind,
       effectiveDate: row.effectiveDate, endDate: row.endDate, sequence: row.sequence,
       status: projected.statusOf(row), remarks: row.remarks, salaryChanged:salaryChanged(row),
-      ...(inPlace?{inPlaceCorrection:inPlace(row)}:{}),
       // References carry no salary values; consumers can resolve dated compensation through its owner.
       events: (eventsByGroup.get(row.groupId ?? row.id) ?? []).map(event => ({
         id: event.id, eventType: event.eventType, aggregateId: event.aggregateId,
@@ -1586,32 +1582,6 @@ function correctabilityOf(row: ProjectedRow, group: RawEvent[], isLatest: boolea
   const canReverse = supported && !row.reversed;
   const canEdit = canReverse && (!stateChanging || ((isComparisonKind(behaviour) || ['resignation','termination','probationExtension','joinDateChange','groupJoinDateCorrection','blacklist'].includes(behaviour)) && isLatest));
   return { canReverse, canEdit, stateChanging };
-}
-
-/**
- * 7ee0135e r2 — for one employee's projected rows: may this row be corrected in place, as the most recent event that
- * changed the employee's details (`editable`, the same correctabilityOf rule the correction itself applies), and is
- * there a later one (`laterEvent`)? "Later" is dated later, or recorded later: either would have to be stepped back
- * over and replayed. A Direct Superior change dated earlier is its own dated record and is not "later"
- * (laterReplayPlanTx keeps it in place too). A pending movement changed nothing yet, so it never counts.
- */
-function inPlaceCorrectionReader(rows: ProjectedRow[], groupOf: (row: ProjectedRow) => RawEvent[],
-  resolvedTypes: Awaited<ReturnType<typeof projectRows>>['resolvedTypes']) {
-  const behaviourOf = (row: ProjectedRow, group: RawEvent[]) => resolvedTypes.get(recordedMovementKind(row, group))?.behaviourKind ?? null;
-  const changing = rows.flatMap((row) => {
-    const group = groupOf(row), changes = group.filter(eventChangesMovementState);
-    if (!changes.length || row.reversed || (row.scheduled && !row.appliedAt)) return [];
-    return [{ id: row.id, date: row.effectiveDate, recorded: Math.max(...group.map((event) => event.sequence)),
-      superiorOnly: isStandaloneDirectSuperiorChange(behaviourOf(row, group), changes) }];
-  });
-  return (row: ProjectedRow): { editable: boolean; laterEvent: boolean } => {
-    const self = changing.find((candidate) => candidate.id === row.id);
-    if (!self) return { editable: false, laterEvent: false };
-    const laterEvent = changing.some((other) => other.id !== self.id
-      && (other.date > self.date || (other.recorded > self.recorded && !(other.superiorOnly && other.date < self.date))));
-    const group = groupOf(row);
-    return { editable: correctabilityOf(row, group, !laterEvent, behaviourOf(row, group)).canEdit, laterEvent };
-  };
 }
 
 /** The end of the sequence span of the LAST non-reversed, state-changing movement — the only one an edit
@@ -5204,7 +5174,9 @@ async function withMovementRecalcPlanTx<T>(tx:Tx,ctx:SessionContext,employmentId
 }
 
 async function recordComparisonInEffectiveOrderTx(tx:Tx,ctx:SessionContext,input:CreateMovementInput,behaviour:string,captureGradeBefore?:boolean){
- return withMovementRecalcPlanTx(tx,ctx,input.employmentId,null,input,()=>recordComparisonInEffectiveOrderBodyTx(tx,ctx,input,behaviour,captureGradeBefore));
+ // 7ee0135e revision 3 — a movement recorded before later ones steps back over them; the leave benefit date is judged once, after.
+ return (await keepLeaveBenefitDateAcrossTx(tx,ctx,input.employmentId,()=>
+  withMovementRecalcPlanTx(tx,ctx,input.employmentId,null,input,()=>recordComparisonInEffectiveOrderBodyTx(tx,ctx,input,behaviour,captureGradeBefore)))).result;
 }
 async function recordComparisonInEffectiveOrderBodyTx(tx: Tx, ctx: SessionContext, input: CreateMovementInput, behaviour: string, captureGradeBefore?: boolean,sourceTarget?:()=>ReturnType<typeof dispatchMovementEventTx>) {
   const historySource=hasContractPostingHistorySourceTx(tx,input.employmentId);
@@ -5535,7 +5507,7 @@ async function reverseLegTx(
       // 7ee0135e Stage 2 — the movement being undone no longer ends a Job Grade period: retire its recorded tables.
       const undone = tagOf(e)?.groupId;
       if (undone) await replaceBenefitPeriodSnapshotsTx(tx, ctx, { employmentId, movementId: undone });
-      await setEmploymentGrade(ctx, { employmentId, gradeId: (p.before as string | null) ?? null, movement: tag }, tx);
+      await setEmploymentGrade(ctx, { employmentId, gradeId: (p.before as string | null) ?? null, movement: tag, leaveBenefitDateEnds: 'grade_corrected' }, tx);
       return;
     }
 
@@ -5879,7 +5851,8 @@ export async function reverseMovementForImportTx(tx: Tx, ctx: SessionContext, em
  * Internal inverses require no Delete grant; the two public delete doors check it before entering here.
  * Every source event remains in the ledger and each replay links back to the selected event. */
 async function deleteMovementInEffectiveOrderTx(tx:Tx,ctx:SessionContext,employmentId:string,movementId:string,reason:string){
- return withMovementRecalcPlanTx(tx,ctx,employmentId,movementId,null,()=>deleteMovementInEffectiveOrderBodyTx(tx,ctx,employmentId,movementId,reason));
+ return (await keepLeaveBenefitDateAcrossTx(tx,ctx,employmentId,()=>
+  withMovementRecalcPlanTx(tx,ctx,employmentId,movementId,null,()=>deleteMovementInEffectiveOrderBodyTx(tx,ctx,employmentId,movementId,reason)))).result;
 }
 async function deleteMovementInEffectiveOrderBodyTx(tx:Tx,ctx:SessionContext,employmentId:string,movementId:string,reason:string){
  const {events,rows,statusOf,resolvedTypes}=await projectRows(tx,ctx.tenantId,employmentId);
@@ -6572,8 +6545,10 @@ export async function editMovementEventTx(outerTx: Tx, ctx: SessionContext, rawE
       await replayLaterMovementsTx(tx, ctx, p.employmentId, replay);
       return corrected;
     };
-    const result = await withMovementRecalcPlanTx(tx,ctx,p.employmentId,p.movementId,p,()=>withClosedPayrollCorrectionAuthorityTx(tx, p.employmentId, correctAndReplay));
-    return {...result,behaviourKind:p.kind,previousBehaviourKind,effectiveDate:p.effectiveDate,replayed:replay.length};
+    // 7ee0135e revision 3 — the same Job Grade from a corrected day keeps the leave benefit date when it can; `leaveBenefitDate` says.
+    const {result,leaveBenefitDate} = await keepLeaveBenefitDateAcrossTx(tx,ctx,p.employmentId,()=>
+      withMovementRecalcPlanTx(tx,ctx,p.employmentId,p.movementId,p,()=>withClosedPayrollCorrectionAuthorityTx(tx, p.employmentId, correctAndReplay)));
+    return {...result,leaveBenefitDate,behaviourKind:p.kind,previousBehaviourKind,effectiveDate:p.effectiveDate,replayed:replay.length};
   })(outerTx);
 }
 
@@ -6679,7 +6654,8 @@ export async function applyProtectedContractPostingMovementTx(tx:Tx,ctx:SessionC
    return written;
   };
   if(future)await registerContractPostingReplayPlanTx(tx,[]);
-  const result=future?await withContractPostingTargetTx(tx,target):await recordComparisonInEffectiveOrderBodyTx(tx,ctx,planning,planning.kind,undefined,target);
+  const result=future?await withContractPostingTargetTx(tx,target):(await keepLeaveBenefitDateAcrossTx(tx,ctx,input.employmentId,
+   ()=>recordComparisonInEffectiveOrderBodyTx(tx,ctx,planning,planning.kind,undefined,target))).result;
   if(!('groupId' in result)||typeof result.groupId!=='string')throw Error('The Contract application has no canonical group.');
   const current=await currentStateTx(tx,input.employmentId);
   const currentTerms=await contractPostingProtectedTermsTx(tx,input.employmentId,current.companyId);

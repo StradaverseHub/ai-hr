@@ -54,6 +54,8 @@ import { applyMaxBalance, applyRounding, composeEntitlement, creditRoundingFor, 
 // re-exported through core/leave, which core/org.ts already imports: one hop, no cycle either way.
 import { buildTemplateEntitlementResolver } from './entitlement-template';
 import { followingLeaveTypeIdsTx } from './replacement-leave-link';
+import { endLeaveBenefitDateTx } from './leave-benefit-date-row';
+import type { LeaveBenefitDateEndedKind } from '../db/schema';
 import { packFor } from '../localization/registry';
 import { lockLabelCriteriaTx, labelUsableByCompany } from './system-labels';
 import { deriveEmploymentStatus } from './employment-status';
@@ -2331,10 +2333,12 @@ export async function employmentGradeId(ctx: SessionContext, employmentId: strin
  *  matching this writer's long-documented contract at its call sites); accepts an optional caller tx
  *  (the exact run(outerTx) pattern of core/comp.ts setCompensation) so a Promotion/Demotion can change
  *  assignment + grade atomically in ONE transaction; and takes an optional movement classification tag
- *  merged into the event payload. Existing callers pass neither — behaviour unchanged for real edits. */
+ *  merged into the event payload. Existing callers pass neither — behaviour unchanged for real edits.
+ *  7ee0135e revision 3 — a new grade ends the employee's leave benefit date in the same transaction, however the
+ *  grade was changed: a movement, an import, Rewards. `leaveBenefitDateEnds` names why; a rollback says 'grade_corrected'. */
 export async function setEmploymentGrade(
   ctx: SessionContext,
-  p: { employmentId: string; gradeId: string | null; movement?: MovementTag },
+  p: { employmentId: string; gradeId: string | null; movement?: MovementTag; leaveBenefitDateEnds?: LeaveBenefitDateEndedKind },
   outerTx?: Tx,
 ) {
   p=structuredClone(p);
@@ -2356,6 +2360,7 @@ export async function setEmploymentGrade(
       return { id: p.employmentId, changed: false as const };
     }
     await tx.update(employment).set({ gradeId: p.gradeId }).where(eq(employment.id, p.employmentId));
+    await endLeaveBenefitDateTx(tx, ctx, { employmentId: p.employmentId, kind: p.leaveBenefitDateEnds ?? 'grade_changed' });
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'employment',

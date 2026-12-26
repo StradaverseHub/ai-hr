@@ -11,7 +11,8 @@
  * so a writer of the grade that nobody thought of can never leave a stale date deciding somebody's leave. Every known writer
  * also ENDS the row, in the same transaction, so that a later return to the old grade does not bring it back:
  *   core/org.ts `setEmploymentGrade` (Movement, its rollback, the Movement import, Rewards, the workforce command),
- *   core/information-correction.ts (the correction and its withdrawal) and core/hire-employment-information.ts.
+ *   core/information-correction.ts (the correction and its withdrawal) and core/hire-correction.ts.
+ * A correction that leaves the employee in the same grade is judged once, at its end: core/leave-benefit-date-keep.ts.
  *
  * It imports no leave, movement or personnel service on purpose: those import it.
  */
