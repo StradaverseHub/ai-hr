@@ -41,7 +41,9 @@ The grade itself is not wrong in these cases, and neither is its start date. Wha
    movement import, Rewards, the workforce command), the information correction and its withdrawal, and the hire correction.
 7. **A corrected start date keeps the date when it still fits.** Employment History corrects it by stepping back and recording the
    movement again. When the employee ends in the same grade and the date is not before the corrected start, a new row carries the
-   date on, in the same transaction. Otherwise it stays ended, and the save says so.
+   date on, in the same transaction. Otherwise it stays ended, and the save says so. A correction of the original hire is judged
+   the same way, so a corrected Job Grade at hire becomes the grade whose table is kept. A movement recorded late, before the
+   current grade began, leaves the date in use. A movement import that first removes all existing movements ends it.
 8. **The comparison and the save are the same planning function.** `readEntitlementPlanTx` is the planning half of
    `reprojectEntitlementForEmployment`. The preview runs it for both ways in a read-only snapshot, the save runs it again under the
    locks, and a different fingerprint is refused with the new figures. The browser never works out a day.
