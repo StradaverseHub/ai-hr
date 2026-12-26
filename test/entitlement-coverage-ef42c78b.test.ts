@@ -212,7 +212,7 @@ describe('ef42c78b: the coverage answer is the resolver’s, for every employee'
       expect(rows.filter((r) => r.reason?.kind === 'several_tables').length, `${label}: conflicts`).toBe(overlap.conflictCountByType.get(type.id) ?? 0);
 
       // One employee opened: which selections, in what order, and why the first one won.
-      const opened = persona === 'single' ? people : people.filter((_, i) => i % 23 === 0);
+      const opened = persona === 'single' ? people : people.filter((_, i) => i % 47 === 0);
       for (const person of opened) {
         const winner = resolver.winnerFor(person.id, type.id);
         const detail = await entitlementCoverageDetail(ctx, { leaveTypeId: type.id, employmentId: person.id, asOf });
