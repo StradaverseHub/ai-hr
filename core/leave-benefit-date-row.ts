@@ -4,7 +4,7 @@
  * HR can say that an employee's LEAVE starts to follow their current Job Grade on a day of its own. This module holds the
  * four things every other part needs about that row, so nobody else writes the table:
  *   · `countingLeaveBenefitDatesTx` — the live rows that COUNT, for the entitlement resolver (core/entitlement-template.ts);
- *   · `liveLeaveBenefitDateTx` — the live row of one employment, whether it counts or not;
+ *   · `liveLeaveBenefitDateTx` — the live row of one employment, and whether it counts;
  *   · `insertLeaveBenefitDateTx` / `endLeaveBenefitDateTx` — the only two writes, each with its domain event.
  *
  * A LIVE ROW COUNTS ONLY WHILE THE EMPLOYEE'S JOB GRADE IS THE ROW'S OWN GRADE. The reader joins `employment` and compares,
@@ -67,11 +67,12 @@ export function countingLeaveBenefitDatesTx(tx: Tx, employmentIds: readonly stri
     .where(and(anyUuid(employmentLeaveBenefitDate.employmentId, employmentIds), isNull(employmentLeaveBenefitDate.endedAt)));
 }
 
-/** The live row of one employment, counting or not. */
-export async function liveLeaveBenefitDateTx(tx: Tx, tenantId: string, employmentId: string): Promise<LeaveBenefitDate | null> {
+/** The live row of one employment, and whether it counts. */
+export async function liveLeaveBenefitDateTx(tx: Tx, tenantId: string, employmentId: string): Promise<(LeaveBenefitDate & { counts: boolean }) | null> {
   const [row] = await tx
-    .select(columns)
+    .select({ ...columns, counts: sql<boolean>`${employment.gradeId} is not distinct from ${employmentLeaveBenefitDate.gradeId}` })
     .from(employmentLeaveBenefitDate)
+    .innerJoin(employment, and(eq(employment.id, employmentLeaveBenefitDate.employmentId), eq(employment.tenantId, employmentLeaveBenefitDate.tenantId)))
     .where(
       and(
         eq(employmentLeaveBenefitDate.tenantId, tenantId),

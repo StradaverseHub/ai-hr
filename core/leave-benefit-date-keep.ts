@@ -15,7 +15,8 @@
  *     grade, when the date is not before the new start and the earlier grade is known. If it is not, the date stays ended
  *     and the caller says so.
  * An employee who left the grade and came back in two separate saves has no live row when the second one starts, so nothing is
- * revived.
+ * revived. A live row that had already stopped counting (the employee is in another grade than the row's) is no date in use
+ * either: it is ended before the work starts, so a return to its grade cannot revive it.
  *
  * One indexed read for an employee without a live row; the grade periods are read only when there is one.
  */
@@ -25,7 +26,7 @@ import { employment } from '../db/schema';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { endLeaveBenefitDateTx, insertLeaveBenefitDateTx, liveLeaveBenefitDateTx } from './leave-benefit-date-row';
 
-/** What became of a live row: `null` = there was none. */
+/** What became of the date in use: `null` = there was none. */
 export type LeaveBenefitDateFate = 'kept' | 'ended' | null;
 
 export async function keepLeaveBenefitDateAcrossTx<T>(
@@ -34,7 +35,9 @@ export async function keepLeaveBenefitDateAcrossTx<T>(
   employmentId: string,
   work: () => Promise<T>,
 ): Promise<{ result: T; leaveBenefitDate: LeaveBenefitDateFate }> {
-  const before = await liveLeaveBenefitDateTx(tx, ctx.tenantId, employmentId);
+  const found = await liveLeaveBenefitDateTx(tx, ctx.tenantId, employmentId);
+  if (found && !found.counts) await endLeaveBenefitDateTx(tx, ctx, { employmentId, kind: 'grade_changed' });
+  const before = found?.counts ? found : null;
   const result = await work();
   if (!before) return { result, leaveBenefitDate: null };
 
