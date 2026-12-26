@@ -2,7 +2,8 @@
  * 7ee0135e revision 3, stage 1 — "The card holds still", measured in a real engine (jsdom computes no layout), on a desktop and on
  * a 375 px phone, in six languages: ticking, unticking, changing the date, a comparison that is slow or fails, a date that is
  * refused, a refused save, a balance below zero and a saved date move no field, no box and no button by half a pixel. On the phone
- * nothing runs over the edge of the card. What the card says and sends is test/leave-benefit-date-card-7ee0135e.dom.test.tsx.
+ * nothing runs over the edge of the card, and the line HR must tick before a balance goes below zero is always whole and in sight.
+ * What the card says and sends is test/leave-benefit-date-card-7ee0135e.dom.test.tsx.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -65,16 +66,40 @@ async function mount(locale: Locale, width: 375 | 1360) {
   };
 }
 
-/** Every place on the card that must stay where it is: fields, buttons, links outside the scrolling lines, headings and boxes. */
+/** Every place on the card that must stay where it is: fields, buttons, links, headings and boxes. What is inside the notes and
+ * inside the message's area comes and goes there; the two themselves stay. */
 function places() {
   const card = screen.getByTestId('benefit-effective-card');
-  const boxes = ['not-ticked', 'ticked', 'notes', 'message', 'below-zero'].map((name) => screen.getByTestId(`benefit-effective-${name}`));
-  const scrolling = boxes.slice(2, 4);
-  const fields = [...card.querySelectorAll('input, button, a, h3, form, label')].filter((el) => !scrolling.some((area) => area.contains(el)));
+  const boxes = ['not-ticked', 'ticked', 'notes', 'area'].map((name) => screen.getByTestId(`benefit-effective-${name}`));
+  const changing = boxes.slice(2);
+  const fields = [...card.querySelectorAll('input, button, a, h3, form, label')].filter((el) => !changing.some((area) => area.contains(el)));
   const at = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' '); };
   // A line of text may say something else and be longer or shorter; where it starts, and the height it takes, may not change.
   const line = (el: Element) => { const [left, top, , height] = at(el).split(' '); return [left, top, height].join(' '); };
   return Object.fromEntries([card, ...boxes, ...fields].map((el, i) => [`${i} ${el.tagName} ${el.getAttribute('data-testid') ?? el.getAttribute('name') ?? ''}`, ['A', 'H3', 'LABEL'].includes(el.tagName) ? line(el) : at(el)]));
+}
+
+const confirmation = () => document.querySelector<HTMLInputElement>('input[name="confirmBelowZero"]')!;
+
+/** The line HR must tick is whole inside the area, under the message, with nothing over it, and room is left to read the message. */
+function expectConfirmationInSight(when: string) {
+  const area = screen.getByTestId('benefit-effective-area');
+  const label = screen.getByTestId('benefit-effective-below-zero');
+  const message = screen.getByTestId('benefit-effective-message').getBoundingClientRect();
+  const frame = area.getBoundingClientRect();
+  for (const el of [label, ...label.children]) {
+    const r = el.getBoundingClientRect();
+    expect(r.width * r.height, when).toBeGreaterThan(0);
+    expect([r.top >= frame.top - 0.5, r.bottom <= frame.bottom + 0.5, r.left >= frame.left - 0.5, r.right <= frame.right + 0.5], when).toEqual([true, true, true, true]);
+    expect(el.scrollWidth, when).toBeLessThanOrEqual(Math.ceil(r.width));
+  }
+  expect(area.scrollHeight, when).toBeLessThanOrEqual(area.clientHeight);
+  expect(message.bottom, when).toBeLessThanOrEqual(label.getBoundingClientRect().top + 0.5);
+  // The first line of the message, whole: its edge, its padding and the line.
+  expect(message.height, when).toBeGreaterThanOrEqual(1 + 8 + 20);
+  confirmation().scrollIntoView({ block: 'center' });
+  const tick = confirmation().getBoundingClientRect();
+  expect(document.elementFromPoint(tick.left + tick.width / 2, tick.top + tick.height / 2), when).toBe(confirmation());
 }
 
 describe('the card holds still', () => {
@@ -134,6 +159,46 @@ describe('the card holds still', () => {
   });
 });
 
+/** Several balances change and more than one goes below zero, with everything else the message can add. */
+const severalBelowZero = () => {
+  const set = comparison().set!;
+  return comparison({
+    set: {
+      ...set, belowZero: true, notGivenYet: true, changes: [
+        { ...set.changes[0], before: 1, after: -2 },
+        { ...set.changes[0], leaveTypeId: 'care', leaveType: 'Family Care Leave', before: 0.5, after: -2.5 },
+        { ...set.changes[0], leaveTypeId: 'study', leaveType: 'Examination and Study Leave', year: 2027, ahead: true, before: 2, after: -1 },
+      ],
+    },
+  });
+};
+
+describe('a balance below zero', () => {
+  it.each(CASES)('%s at %i px: the line to tick is always in sight, however long the message is', async (locale, width) => {
+    const run = await mount(locale, width);
+    await run.answer({ status: 'ok', preview: severalBelowZero() });
+    const reason = document.querySelector<HTMLInputElement>('input[name="leaveBenefitDateReason"]')!;
+    const save = reason.form!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(document.querySelector('input[name="confirmBelowZero"]')).toBeNull();
+    await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
+    await act(async () => { fireEvent.change(reason, { target: { value: 'Fictional letter' } }); });
+    expectConfirmationInSight('as it opens');
+    // Only the message scrolls: to its last line, with the line to tick still under it.
+    const message = screen.getByTestId('benefit-effective-message');
+    expect(message.scrollHeight).toBeGreaterThan(message.clientHeight);
+    message.scrollTop = message.scrollHeight;
+    expect(message.scrollTop).toBeGreaterThan(0);
+    expect(message.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(message.getBoundingClientRect().bottom + 0.5);
+    expectConfirmationInSight('scrolled to the end of the message');
+    expect(save.disabled).toBe(true);
+    await act(async () => { confirmation().click(); });
+    expect(save.disabled).toBe(false);
+    await act(async () => { fireEvent.submit(reason.form!); });
+    expect(confirmation().checked).toBe(true);
+    expectConfirmationInSight('while it is being saved');
+  });
+});
+
 describe('it fits', () => {
   it.each(CASES)('%s at %i px: nothing runs over the edge, and every line can be read by scrolling its own box', async (locale, width) => {
     const run = await mount(locale, width);
@@ -161,6 +226,18 @@ describe('the pictures', () => {
     const image = await page.screenshot({ element, path: `../.vitest-attachments/7ee0135e-${name}.png`, animations: 'disabled', scale: 'css', base64: true });
     console.info('BENEFIT_EFFECTIVE_PREVIEW ' + JSON.stringify({ name, png: image.base64 }));
   };
+  it.each([375, 1360] as const)('one balance, and several, below zero at %i px', async (width) => {
+    const set = comparison().set!;
+    const one = comparison({ set: { ...set, belowZero: true, changes: [{ ...set.changes[0], before: 1, after: -2 }] } });
+    for (const [name, preview] of [['below-zero', one], ['several-below-zero', severalBelowZero()]] as const) {
+      const run = await mount('en', width);
+      await run.answer({ status: 'ok', preview });
+      await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
+      expect(screen.getByTestId('benefit-effective-below-zero').textContent).toBe(en.people.detail.benefitEffective.belowZeroConfirm);
+      await shot(`${name}-${width}`, screen.getByTestId('benefit-effective-card'));
+      cleanup();
+    }
+  });
   it.each([375, 1360] as const)('not ticked, ticked and View history at %i px', async (width) => {
     const run = await mount('en', width);
     await run.answer({ status: 'ok', preview: comparison() });

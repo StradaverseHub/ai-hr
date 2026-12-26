@@ -83,7 +83,7 @@ describe('the approved pictures', () => {
     expect(ask).toHaveBeenCalledTimes(1);
     expect([badge('not-ticked'), badge('ticked')]).toEqual(['In use now', 'After Save']);
     expect([way('not-ticked').dataset.chosen, way('ticked').dataset.chosen]).toEqual(['false', 'true']);
-    expect(message()).toHaveTextContent('Saving takes 3.00 days off the Annual Leave balance: 12.00 now, 9.00 after.Leave already taken does not change.');
+    expect(message()).toHaveTextContent('Saving takes 3.00 days off the Annual Leave balance: 12.00 now, 9.00 after. Leave already taken does not change.');
     expect(button()).toBeDisabled();
     type('   ');
     expect(button()).toBeDisabled();
@@ -204,6 +204,8 @@ describe('a save that is not simply saved', () => {
     expect(message()).toHaveTextContent('1.00 now, -2.00 after.');
     const confirm = () => screen.getByRole<HTMLInputElement>('checkbox', { name: w.belowZeroConfirm });
     expect([confirm().disabled, button().disabled]).toEqual([false, true]);
+    // Under the message and not in the part of it that scrolls.
+    expect(message().contains(confirm())).toBe(false);
     await click(confirm());
     expect(button()).toBeEnabled();
     // Another choice asks again.

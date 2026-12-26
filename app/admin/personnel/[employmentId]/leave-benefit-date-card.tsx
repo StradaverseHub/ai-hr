@@ -125,8 +125,10 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
   const blocked = figures?.unavailable ?? null;
   /** The box can still be unticked for an employee whose earlier grade is no longer known; for one who has left, nothing changes. */
   const tickable = canEdit && !saving && (!blocked || (blocked !== 'employeeLeft' && live !== null));
-  const canSave = !!planned && stage === 'answered' && !saving && problem?.tone !== 'uncertain';
-  const needsConfirmation = canSave && !!planned?.belowZero;
+  const savable = !!planned && stage === 'answered' && problem?.tone !== 'uncertain';
+  const canSave = savable && !saving;
+  /** Also while it is being saved: what HR confirmed stays in sight, and nothing moves. */
+  const needsConfirmation = savable && !!planned?.belowZero;
   const ready = canSave && reason.trim().length > 0 && (!planned?.belowZero || confirmed);
 
   const changed = () => {
@@ -224,18 +226,24 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
         {canEdit ? (
           <>
             <Comparison figures={figures} ticked={ticked} live={live} stale={stage !== 'answered'} tb={tb} />
-            <p className="h-20 overflow-y-auto text-xs leading-5 text-muted-foreground sm:h-15" data-testid="benefit-effective-notes">
+            <p className="h-20 overflow-y-auto text-xs leading-5 text-muted-foreground sm:h-10" data-testid="benefit-effective-notes">
               <Notes figures={figures} tb={tb} />{' '}
               <Link href={tablesHref} className="text-primary hover:underline" data-testid="benefit-effective-change-tables">{tb('changeTables')}</Link>
             </p>
-            <div className="h-32 overflow-y-auto sm:h-24" data-testid="benefit-effective-message">
-              <Message problem={problem} working={stage === 'working'} figures={figures} ticked={ticked} planned={planned} tb={tb} onAgain={askAgain} />
+            {/* One area of a fixed height. A balance below zero has to be confirmed before Save works, so that line takes its place
+                at the bottom, always in sight, and only the message above it scrolls. */}
+            <div className="flex h-32 flex-col gap-1.5 sm:h-16" data-testid="benefit-effective-area">
+              <div className="min-h-0 flex-1 overflow-y-auto" data-testid="benefit-effective-message">
+                <Message problem={problem} working={stage === 'working'} figures={figures} ticked={ticked} planned={planned} tb={tb} onAgain={askAgain} />
+              </div>
+              {needsConfirmation && (
+                <label className="flex shrink-0 items-start gap-2" data-testid="benefit-effective-below-zero">
+                  <input type="checkbox" name="confirmBelowZero" className="mt-0.5 size-4 shrink-0 accent-primary" checked={confirmed} disabled={saving}
+                    onChange={(event) => setConfirmed(event.target.checked)} />
+                  <span>{tb('belowZeroConfirm')}</span>
+                </label>
+              )}
             </div>
-            <label className={`flex h-10 items-start gap-2 ${needsConfirmation ? '' : 'invisible'}`} data-testid="benefit-effective-below-zero">
-              <input type="checkbox" name="confirmBelowZero" className="mt-0.5 size-4 shrink-0 accent-primary" checked={confirmed} disabled={!needsConfirmation}
-                onChange={(event) => setConfirmed(event.target.checked)} />
-              <span>{tb('belowZeroConfirm')}</span>
-            </label>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <label className="block min-w-0 flex-1" htmlFor={`${ids}-reason`}>
                 <span className="mb-1 block text-xs font-medium text-muted-foreground">{tb('reasonLabel')}</span>
@@ -389,13 +397,13 @@ function Message({ problem, working, figures, ticked, planned, tb, onAgain }: {
   if (figures.unavailable && !planned) return box('info', <p>{tb(`refusal.${figures.unavailable}`)}</p>);
   if (ticked && figures.issue) return box('refused', <p>{tb(`refusal.${figures.issue}`, { date: formatDmy(figures.gradeStartedOn) })}</p>, 'alert');
   if (!planned) return box('info', <p>{tb(ticked ? 'inUse' : 'notUsed')}</p>);
-  const lines = planned.changes.map((change) => {
+  // One line for each balance; what does not change follows the last of them, as in the approved picture.
+  const after = `${tb('takenStays')}${planned.notGivenYet ? ` ${tb('notGivenYet')}` : ''}`;
+  const lines = planned.changes.map((change, i) => {
     const values = { days: days2(Math.abs(change.days)), leaveType: change.ahead ? tb('leaveTypeYear', { leaveType: change.leaveType, year: String(change.year) }) : change.leaveType, before: days2(change.before), after: days2(change.after) };
-    return { key: `${change.leaveTypeId}|${change.year}`, text: tb(change.days < 0 ? 'takes' : 'adds', values) };
+    return <p key={`${change.leaveTypeId}|${change.year}`}>{tb(change.days < 0 ? 'takes' : 'adds', values)}{i === planned.changes.length - 1 ? ` ${after}` : ''}</p>;
   });
-  if (lines.length) {
-    return box('change', <>{lines.map((line) => <p key={line.key}>{line.text}</p>)}<p>{tb('takenStays')}{planned.notGivenYet ? ` ${tb('notGivenYet')}` : ''}</p></>);
-  }
+  if (lines.length) return box('change', lines);
   const noDifference = figures.ticked !== null && figures.ticked.length === 0;
   return box('info', <p>{noDifference ? `${tb('noDifference')} ` : ''}{tb('noBalanceChange')}{planned.notGivenYet ? ` ${tb('notGivenYet')}` : ''}</p>);
 }
