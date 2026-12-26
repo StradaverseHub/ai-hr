@@ -190,6 +190,17 @@ describe('a balance below zero', () => {
     expect(message.scrollTop).toBeGreaterThan(0);
     expect(message.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(message.getBoundingClientRect().bottom + 0.5);
     expectConfirmationInSight('scrolled to the end of the message');
+    // The heights follow the width of the card, so a window in between, or one with a menu beside the card, hides nothing either.
+    if (width === 1360) {
+      const main = screen.getByTestId('main');
+      const wide = main.style.width;
+      for (const inner of [420, 560, 640, 671, 672, 768, 900]) {
+        main.style.width = `${inner + 98}px`;
+        expect(Math.round(screen.getByTestId('benefit-effective-area').getBoundingClientRect().width)).toBe(inner);
+        expectConfirmationInSight(`a card with ${inner} px inside`);
+      }
+      main.style.width = wide;
+    }
     expect(save.disabled).toBe(true);
     await act(async () => { confirmation().click(); });
     expect(save.disabled).toBe(false);
@@ -202,7 +213,9 @@ describe('a balance below zero', () => {
 describe('it fits', () => {
   it.each(CASES)('%s at %i px: nothing runs over the edge, and every line can be read by scrolling its own box', async (locale, width) => {
     const run = await mount(locale, width);
-    await run.answer({ status: 'ok', preview: comparison() });
+    // The approved picture's own sentence under the boxes names two leave types.
+    const same = [...comparison().same, { leaveTypeId: 'hospital', leaveType: 'Hospitalisation Leave', days: 60 }];
+    await run.answer({ status: 'ok', preview: comparison({ same }) });
     await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
     const card = screen.getByTestId('benefit-effective-card');
     const edge = card.getBoundingClientRect().right + 0.5;
@@ -211,12 +224,20 @@ describe('it fits', () => {
       const area = screen.getByTestId(`benefit-effective-${name}`);
       expect(area.scrollWidth, name).toBeLessThanOrEqual(area.clientWidth);
     }
-    // The approved example needs no scrolling on a desktop.
-    if (width === 1360) {
-      for (const el of [screen.getByTestId('benefit-effective-message'), screen.getByTestId('benefit-effective-notes'), screen.getByTestId('benefit-effective-ticked').lastElementChild!]) {
-        expect(el.scrollHeight, el.getAttribute('data-testid') ?? 'ticked').toBeLessThanOrEqual(el.clientHeight + 1);
-      }
-    }
+    // The approved example is read without scrolling: its two sentences on both, and its box of figures on a desktop.
+    const whole = ['message', 'notes'].map((name) => screen.getByTestId(`benefit-effective-${name}`) as Element);
+    if (width === 1360) whole.push(screen.getByTestId('benefit-effective-ticked').lastElementChild!);
+    for (const el of whole) expect(el.scrollHeight, el.getAttribute('data-testid') ?? 'ticked').toBeLessThanOrEqual(el.clientHeight + 1);
+  });
+
+  it.each(Object.keys(RAW) as Locale[])('%s on a desktop: one balance below zero and the line to tick are read together, without scrolling', async (locale) => {
+    const run = await mount(locale, 1360);
+    const set = comparison().set!;
+    await run.answer({ status: 'ok', preview: comparison({ set: { ...set, belowZero: true, changes: [{ ...set.changes[0], before: 1, after: -2 }] } }) });
+    await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
+    const message = screen.getByTestId('benefit-effective-message');
+    expect(message.scrollHeight).toBeLessThanOrEqual(message.clientHeight);
+    expectConfirmationInSight('one balance');
   });
 });
 

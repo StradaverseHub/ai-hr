@@ -226,23 +226,25 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
         {canEdit ? (
           <>
             <Comparison figures={figures} ticked={ticked} live={live} stale={stage !== 'answered'} tb={tb} />
-            <p className="h-20 overflow-y-auto text-xs leading-5 text-muted-foreground sm:h-10" data-testid="benefit-effective-notes">
-              <Notes figures={figures} tb={tb} />{' '}
-              <Link href={tablesHref} className="text-primary hover:underline" data-testid="benefit-effective-change-tables">{tb('changeTables')}</Link>
-            </p>
-            {/* One area of a fixed height. A balance below zero has to be confirmed before Save works, so that line takes its place
-                at the bottom, always in sight, and only the message above it scrolls. */}
-            <div className="flex h-32 flex-col gap-1.5 sm:h-16" data-testid="benefit-effective-area">
-              <div className="min-h-0 flex-1 overflow-y-auto" data-testid="benefit-effective-message">
-                <Message problem={problem} working={stage === 'working'} figures={figures} ticked={ticked} planned={planned} tb={tb} onAgain={askAgain} />
+            {/* Two areas of a fixed height, by the width of the card and not of the window. A balance below zero has to be confirmed
+                before Save works, so that line takes its place at the bottom, always in sight, and only the message above it scrolls. */}
+            <div className="@container space-y-4">
+              <p className="h-15 overflow-y-auto text-xs leading-5 text-muted-foreground @2xl:h-10" data-testid="benefit-effective-notes">
+                <Notes figures={figures} tb={tb} />{' '}
+                <Link href={tablesHref} className="text-primary hover:underline" data-testid="benefit-effective-change-tables">{tb('changeTables')}</Link>
+              </p>
+              <div className="flex h-25 flex-col gap-1.5 @2xl:h-16" data-testid="benefit-effective-area">
+                <div className="min-h-0 flex-1 overflow-y-auto" data-testid="benefit-effective-message">
+                  <Message problem={problem} working={stage === 'working'} figures={figures} ticked={ticked} planned={planned} tb={tb} onAgain={askAgain} />
+                </div>
+                {needsConfirmation && (
+                  <label className="flex shrink-0 items-start gap-2" data-testid="benefit-effective-below-zero">
+                    <input type="checkbox" name="confirmBelowZero" className="mt-0.5 size-4 shrink-0 accent-primary" checked={confirmed} disabled={saving}
+                      onChange={(event) => setConfirmed(event.target.checked)} />
+                    <span>{tb('belowZeroConfirm')}</span>
+                  </label>
+                )}
               </div>
-              {needsConfirmation && (
-                <label className="flex shrink-0 items-start gap-2" data-testid="benefit-effective-below-zero">
-                  <input type="checkbox" name="confirmBelowZero" className="mt-0.5 size-4 shrink-0 accent-primary" checked={confirmed} disabled={saving}
-                    onChange={(event) => setConfirmed(event.target.checked)} />
-                  <span>{tb('belowZeroConfirm')}</span>
-                </label>
-              )}
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <label className="block min-w-0 flex-1" htmlFor={`${ids}-reason`}>
