@@ -19,8 +19,9 @@ vi.mock('../lib/hr-date', async (importOriginal) => {
 
 import * as schema from '../db/schema';
 import { withTenant } from '../db/client';
-import { correctHireDetails } from '../core/hire-correction';
 import { createMovementEvent, editMovementEvent, movementHistory, reverseMovementEvent } from '../core/movement';
+// After core/movement: the two import each other, and core/movement reads the name of this one's event as it loads.
+import { correctHireDetails } from '../core/hire-correction';
 import { commitMovementImport, previewMovementImport } from '../core/movement-import';
 import { confirmMovementUpload, previewMovementUpload } from '../core/movement-import-history';
 import { correctInformation, previewInformationCorrection, withdrawInformationCorrection } from '../core/information-correction';
