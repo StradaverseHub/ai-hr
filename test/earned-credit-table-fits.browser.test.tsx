@@ -50,7 +50,8 @@ const ROWS = [
   row(6, { status: 'paid_out', available: 0, reversible: false }),
 ];
 
-const WORDS = /\S+/g;
+/** A browser may end a line after a slash, so "a/l" counts as two words. Firefox does. */
+const WORDS = /[^\s/]+\/?/g;
 const DATES = /\d{2}-[A-Za-z]{3}-\d{4}/g;
 /** Words, or dates, of the list that stand on more than one line. */
 const broken = (root: HTMLElement, what: RegExp) => {
