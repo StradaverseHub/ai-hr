@@ -17732,7 +17732,7 @@
         "activate": "Kích hoạt",
         "activateHelp": "Sau đó nhân viên có thể đăng ký, và Tạo định mức cùng tích lũy sẽ xử lý loại này.",
         "activateBlocked": "Hãy sửa các mục kiểm tra được đánh dấu Phải sửa trước khi kích hoạt loại nghỉ phép này.",
-        "activeHelp": "Loại nghỉ phép này đang hoạt động. Lưu trữ nó ở tab Loại nghỉ phép để ngừng sử dụng."
+        "activeHelp": "Loại nghỉ phép này đang hoạt động. Để ngừng sử dụng, hãy tắt nó ở đầu trang này."
       },
       "payrollItems": {
         "unpaidTitle": "Nghỉ không lương: khoản lương",

@@ -17732,7 +17732,7 @@
         "activate": "Make active",
         "activateHelp": "Employees can then apply for it, and Generate Entitlement and accrual process it.",
         "activateBlocked": "Fix the checks marked Must fix before this leave type can be made active.",
-        "activeHelp": "This leave type is active. Archive it on the Leave Type tab to stop using it."
+        "activeHelp": "This leave type is active. To stop using it, switch it off at the top of this page."
       },
       "payrollItems": {
         "unpaidTitle": "Unpaid leave: pay item",
