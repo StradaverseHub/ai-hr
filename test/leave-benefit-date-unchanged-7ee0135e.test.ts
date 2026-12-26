@@ -42,6 +42,8 @@ const read = async (id: string) => {
   const [balance] = (await withTenant(w.ctx, (tx) => leaveBalancesTx(tx, w.ctx, id, 'en'))).filter((entry) => entry.leaveTypeId === annual);
   const breakdown = await leaveEntitlementBreakdown(w.ctx, id, annual, clock.today, 'en', { derivation: true });
   expect(breakdown).not.toBeNull();
+  // The reader breaks a tie between two entries of one day by their random id; put those in an order that people share.
+  breakdown!.transactions.sort((x, y) => x.effectiveOn.localeCompare(y.effectiveOn) || x.entryType.localeCompare(y.entryType) || x.days - y.days);
   return JSON.parse(JSON.stringify({ balance, breakdown }, (key, value) => (key === 'employmentId' ? undefined : value)).replaceAll(id, 'employee'));
 };
 

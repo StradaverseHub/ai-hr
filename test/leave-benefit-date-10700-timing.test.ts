@@ -9,7 +9,7 @@
  *   read    the engines' own statement (countingLeaveBenefitDatesTx) for the whole group at once;
  *   end     the UPDATE that ends every live row the session may end;
  *   insert  a live row for every employment the session administers.
- * Each finds exactly the rows an independent owner count expects, and the helpers behind the rules run once per statement, never
+ * Each finds exactly the rows an independent owner count expects (a reader's own employment included), and the helpers behind the rules run once per statement, never
  * once per row. The last test counts the statements the entitlement resolver sends for 1,000 employees: one more than before when
  * nobody has a date, and one more again when somebody has. Every measurement is one `POLICY_TIMING_10700 {json}` line. All names
  * are invented.
@@ -35,6 +35,8 @@ let jg1: string;
 let jg2: string;
 /** Employments the persona administers, counted by the owner. */
 const expected = {} as Record<(typeof PERSONAS)[number], number>;
+/** Employments whose date the persona may read: the same ones and their own, which the fixture keeps in the group company. */
+const readable = {} as Record<(typeof PERSONAS)[number], number>;
 
 const live = sql`insert into employment_leave_benefit_date (tenant_id, employment_id, grade_id, kept_grade_id, grade_started_on, benefit_on)`;
 
@@ -52,6 +54,9 @@ beforeAll(async () => {
   expected.group = await count(sql`true`);
   expected.multi = expected.group;
   expected.single = await count(sql`company_id = ${fixture.singleCompanyId}::uuid`);
+  readable.group = readable.multi = expected.group;
+  readable.single = await count(sql`(company_id = ${fixture.singleCompanyId}::uuid or person_id = ${fixture.personas.single.personId}::uuid)`);
+  expect(readable.single).toBe(expected.single + 1);
   expect(expected.group).toBeGreaterThanOrEqual(1000);
   expect(expected.single).toBeGreaterThan(0);
 }, 300_000);
@@ -106,7 +111,7 @@ describe('10700: the leave benefit date rules at group scale', () => {
     for (const persona of PERSONAS) {
       const ctx: SessionContext = { ...fixture.personas[persona] };
       const run = await observeStatements(() => withTenant(ctx, (tx) => countingLeaveBenefitDatesTx(tx, ids)));
-      expect(run.result.length, persona).toBe(expected[persona]);
+      expect(run.result.length, persona).toBe(readable[persona]);
       expect(run.result.every((row) => row.benefitOn === '2026-10-01'), persona).toBe(true);
       const reads = await explainStatements(run.statements.filter((s) => isIdentityStatement(s.sql) || /from "employment_leave_benefit_date"/.test(s.sql)));
       expect(reads, `${persona}: the statements timed`).toHaveLength(1);
