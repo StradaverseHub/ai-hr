@@ -328,7 +328,8 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await save.click();
   await soon(async () => (await versionsOf(executives)).map((v) => [v.carry_method, Number(v.carry_percent)]), { timeout: 60_000 }).toEqual([['percent', 50]]);
   expect((await versionsOf(executives))[0].service_bands).toEqual(RANGES);
-  await page.waitForLoadState('networkidle');
+  await page.waitForURL((url) => !url.searchParams.has('editTemplate'));
+  await soon(() => form.locator('input[name="name"]').inputValue()).toBe('');
 
   // A new table: saved first, its employees afterwards.
   await page.getByTestId('add-entitlement-table').click();
