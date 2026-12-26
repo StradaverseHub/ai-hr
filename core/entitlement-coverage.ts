@@ -17,6 +17,9 @@
  * for each selection, and no plan can compare every employee with everybody's assignments. One shared CTE of assignments is
  * that plan: Postgres expects one row of it, so it cost 2 seconds at 5,000 employments and twelve selections
  * (test/entitlement-coverage-scale-ef42c78b.test.ts holds the time).
+ *
+ * A LEAVE BENEFIT DATE STILL TO COME (7ee0135e revision 3): on a day before it the employee has the table of the Job Grade they
+ * came from, or today's grade's when that grade has none, as the resolver answers. The Job Grade shown stays their own.
  */
 import { asc, eq, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
@@ -216,6 +219,8 @@ function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
   const placed = [...PLACEMENT_COLUMNS].filter(([field]) => selectedBy.has(field));
   const byPlacement = [...PLACEMENT_COLUMNS.keys()].some((field) => read.has(field));
   const personal = ORG_PERSON_CRITERIA.filter((c) => read.has(c.key));
+  // Only a selection by Job Grade can tell the kept grade from today's, so without one no leave benefit date is read.
+  const byGrade = ranked.some((r) => narrowedOrgCriteriaAxes(r.criteria).includes('gradeIds'));
   const fallback = config.soleLineageId ?? (config.defaultTable === 'in_force' ? config.defaultLineageId : null);
 
   // A person is read with their employment, once, and not at all when nothing asks about them; so are the assignments in
@@ -229,6 +234,7 @@ function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
     carried.push(sql`array(select ea from assignment ea where ea.employment_id = employment.id and ea.superseded_at is null
         and ea.valid_from <= ${asOf}::date and (ea.valid_to is null or ea.valid_to >= ${asOf}::date)) as coverage_placements`);
   }
+  if (byGrade) carried.push(sql`kept_table.kept_grade_id as coverage_kept_grade`);
   // What `orgCriteriaPredicate` calls `assignment` and `person`, for ONE employee: their own few rows, carried in `emp`.
   const own = [
     ...(byPlacement ? [sql`assignment as (select * from unnest(employment.coverage_placements))`] : []),
@@ -236,28 +242,48 @@ function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
       ? [sql`person as (select employment.person_id as id, ${sql.join(personal.map((c) => sql`employment.${carriedAs(c)} as ${sql.identifier(person[c.column].name)}`), sql`, `)})`]
       : []),
   ];
+  /** Selected with today's Job Grade, and selected with the kept one. A selection that names no grade is both or neither. */
+  const selectedWith = (criteria: OrgCriteria) => {
+    const gradeIdsNamed = (criteria.gradeIds ?? []).filter(Boolean);
+    if (gradeIdsNamed.length === 0) return { today: sql`true`, kept: sql`true` };
+    const named = uuidArrayParam(gradeIdsNamed);
+    return { today: sql`coalesce(employment.grade_id = any(${named}), false)`, kept: sql`coalesce(employment.coverage_kept_grade = any(${named}), false)` };
+  };
   const branches = [
-    sql`select null::int, null::uuid, null::boolean where false`,
+    sql`select null::int, null::uuid, null::boolean${byGrade ? sql`, null::boolean, null::boolean` : sql``} where false`,
     ...ranked.map((r, ordinal) => {
       const named =
         r.selectionMode === 'named'
           ? sql` and exists (select 1 from entitlement_eligibility_member cm where cm.rule_id = ${r.id}::uuid and cm.employment_id = employment.id)`
           : sql``;
-      return sql`select ${ordinal}::int, ${r.templateLineageId}::uuid, ${isSelecting(config, r)}::boolean where ${orgCriteriaPredicate({ criteria: r.criteria, asOf })}${named}`;
+      const selected = sql`${ordinal}::int, ${r.templateLineageId}::uuid, ${isSelecting(config, r)}::boolean`;
+      if (!byGrade) return sql`select ${selected} where ${orgCriteriaPredicate({ criteria: r.criteria, asOf })}${named}`;
+      const { today, kept } = selectedWith(r.criteria);
+      return sql`select ${selected}, ${today}, ${kept} where (${today} or ${kept}) and ${orgCriteriaPredicate({ criteria: { ...r.criteria, gradeIds: undefined }, asOf })}${named}`;
     }),
   ];
+  // One employee's selections: every place, the winning table, and how many tables other than the default one select them.
+  const answer = (when: SQL, prefix: string) => sql`array_agg(h.ordinal order by h.ordinal) ${when} as ${sql.identifier(`${prefix}ordinals`)},
+        (array_agg(h.lineage_id order by h.ordinal) ${when})[1] as ${sql.identifier(`${prefix}lineage_id`)}`;
+  const keeps = sql`(employment.coverage_kept_grade is not null and coalesce(won.kept_lineage_id, ${fallback}::uuid) is not null)`;
+  const wonFor = (column: 'ordinals' | 'lineage_id' | 'tables') =>
+    byGrade ? sql`(case when ${keeps} then won.${sql.identifier(`kept_${column}`)} else won.${sql.identifier(column)} end)` : sql`won.${sql.identifier(column)}`;
   return sql`with emp as materialized (select ${sql.join([sql`employment.*`, ...carried], sql`, `)}
       from employment ${withPerson ? sql`join person ep on ep.id = employment.person_id` : sql``}
+        ${byGrade
+          ? sql`left join employment_leave_benefit_date kept_table on kept_table.employment_id = employment.id and kept_table.tenant_id = employment.tenant_id
+              and kept_table.ended_at is null and kept_table.grade_id = employment.grade_id and kept_table.benefit_on > ${asOf}::date`
+          : sql``}
       where ${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria: { companyIds, gradeIds, employmentTypes }, asOf })}
         and ${employeeSearchSql(q, sql`ep.full_name`, sql`employment.employee_code`)}
         ${scope.employmentId ? sql`and employment.id = ${scope.employmentId}::uuid` : sql``}),
-    won as (select employment.id as employment_id, array_agg(h.ordinal order by h.ordinal) as ordinals,
-        (array_agg(h.lineage_id order by h.ordinal))[1] as lineage_id,
-        (count(distinct h.lineage_id) filter (where h.selecting))::int as tables
-      from emp as employment cross join lateral (${own.length ? sql`with ${sql.join(own, sql`, `)} ` : sql``}${sql.join(branches, sql` union all `)}) as h(ordinal, lineage_id, selecting)
+    won as (select employment.id as employment_id, ${answer(byGrade ? sql`filter (where h.today)` : sql``, '')},
+        (count(distinct h.lineage_id) filter (where h.selecting${byGrade ? sql` and h.today` : sql``}))::int as tables
+        ${byGrade ? sql`, ${answer(sql`filter (where h.kept)`, 'kept_')}, (count(distinct h.lineage_id) filter (where h.selecting and h.kept))::int as kept_tables` : sql``}
+      from emp as employment cross join lateral (${own.length ? sql`with ${sql.join(own, sql`, `)} ` : sql``}${sql.join(branches, sql` union all `)}) as h(ordinal, lineage_id, selecting${byGrade ? sql`, today, kept` : sql``})
       group by employment.id),
     judged as (select employment.id, greatest(0, extract(year from age(${asOf}::date, employment.hired_on))::int) as years,
-        won.ordinals, coalesce(won.lineage_id, ${fallback}::uuid) as lineage_id, coalesce(won.tables, 0) as tables,
+        ${wonFor('ordinals')} as ordinals, coalesce(${wonFor('lineage_id')}, ${fallback}::uuid) as lineage_id, coalesce(${wonFor('tables')}, 0) as tables,
         ${missing.length ? sql`array_remove(array[${sql.join(missing, sql`, `)}], null)` : sql`'{}'::text[]`} as missing
       from emp as employment left join won on won.employment_id = employment.id
         ${placed.length
