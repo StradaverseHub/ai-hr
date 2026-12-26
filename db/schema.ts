@@ -9811,6 +9811,38 @@ export const benefitPeriodSnapshot = pgTable(
   ],
 );
 
+// 7ee0135e revision 3 (migration 10700) — LEAVE BENEFIT DATE: the day an employee's leave starts to follow their current Job
+// Grade, when HR ticks "Leave follows this benefit effective date". One live row (ended_at null) per employment at most; it
+// counts only while the employment's grade is still `gradeId`. A changed date ends the old row and inserts a new one. No live
+// row = every leave figure is worked out exactly as without this table. Written through core/leave-benefit-date-row.ts only;
+// read by the entitlement resolver (core/entitlement-template.ts) and the Profile > Leave card. No foreign keys beyond the
+// tenant (see the migration). The reason HR typed is on the event, because this row is readable wherever the leave is.
+export const LEAVE_BENEFIT_DATE_ENDED_KINDS = ['unticked', 'replaced', 'grade_changed', 'grade_corrected'] as const;
+export type LeaveBenefitDateEndedKind = (typeof LEAVE_BENEFIT_DATE_ENDED_KINDS)[number];
+export const employmentLeaveBenefitDate = pgTable(
+  'employment_leave_benefit_date',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    employmentId: uuid('employment_id').notNull(),
+    gradeId: uuid('grade_id').notNull(),
+    keptGradeId: uuid('kept_grade_id').notNull(),
+    gradeStartedOn: date('grade_started_on').notNull(),
+    benefitOn: date('benefit_on').notNull(),
+    setBy: uuid('set_by'),
+    setAt: timestamp('set_at', { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    endedBy: uuid('ended_by'),
+    endedKind: text('ended_kind').$type<LeaveBenefitDateEndedKind>(),
+  },
+  (t) => [
+    uniqueIndex('employment_leave_benefit_date_live_uq').on(t.tenantId, t.employmentId).where(sql`ended_at is null`),
+    index('employment_leave_benefit_date_history_idx').on(t.tenantId, t.employmentId, t.setAt),
+    check('employment_leave_benefit_date_not_before_grade', sql`${t.benefitOn} >= ${t.gradeStartedOn}`),
+  ],
+);
+export type LeaveBenefitDateRow = typeof employmentLeaveBenefitDate.$inferSelect;
+
 // 93249794 — GENERATE ENTITLEMENT: the processing log (0399 / 0400).
 //
 // One row per RUN of the Generate Entitlement screen, plus one item row per (employment, leave type) the

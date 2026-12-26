@@ -588,6 +588,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14080,version:'7',when:1795495010680,tag:'10680_movement_historical_records',breakpoints:true},
  // 24 Dec 2026 (board aa66fa72 stage 1, 10690, PROVISIONAL) — Transaction Submission, one configuration: its employees, cut-off day and what happens after it (payroll_txn_submission_config), the configuration of a submission (payroll_txn_submission.config_id, NULL where an older one must choose), one database rule for who may be entered, restated guards; configurations split by their companies so that every login keeps exactly its company and Pay Item pairs.
  {idx:14090,version:'7',when:1795495010690,tag:'10690_payroll_txn_submission_one_config',breakpoints:true},
+ // 26 Dec 2026 (board 7ee0135e revision 3 stage 1, 10700, PROVISIONAL) — employment_leave_benefit_date: the day an employee's leave starts to follow their current Job Grade. One new table, two indexes, its policies and grants (no DELETE). Additive.
+ {idx:14100,version:'7',when:1795495010700,tag:'10700_leave_benefit_date',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3856,6 +3858,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'ai_team_member':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    // 10330 (7ee0135e Stage 2): write-once period tables; administrators read and insert, only replaced_at changes, never deleted.
    'benefit_period_snapshot':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10700 (7ee0135e revision 3): a leave benefit date; read and inserted, only ended later (three columns below), never deleted.
+   'employment_leave_benefit_date':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10460 (cd72cebb Stage 2): a shift's Auto Pre-Planned Overtime setting; append-only, so inserted and read, never changed or deleted.
    'shift_auto_overtime':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10460 (cd72cebb Stage 2): what each run of its job did; append-only as well.
@@ -3925,6 +3929,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 10330 (7ee0135e Stage 2): a recorded period is only ever stamped replaced.
    {rel:'benefit_period_snapshot',col:'replaced_at',acl:'{ai_hr_app=w/OWNER}'},
+   // 10700 (7ee0135e revision 3): a leave benefit date is only ever ended.
+   ...['ended_at','ended_by','ended_kind'].map(col=>({rel:'employment_leave_benefit_date',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
    ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 10440 (board 94b2edd0): a check is only ever stamped finished.
@@ -4337,6 +4343,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())"},
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_replace",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND replaced_at IS NOT NULL"},
+   // 10700 (7ee0135e revision 3): read wherever the employment is visible; inserted and ended by an administrator of the employee's company.
+   {table:"employment_leave_benefit_date",name:"employment_leave_benefit_date_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
+   {table:"employment_leave_benefit_date",name:"employment_leave_benefit_date_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND ended_at IS NULL AND EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employment_leave_benefit_date.employment_id AND e.tenant_id = employment_leave_benefit_date.tenant_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))"},
+   {table:"employment_leave_benefit_date",name:"employment_leave_benefit_date_end",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND ended_at IS NULL AND EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employment_leave_benefit_date.employment_id AND e.tenant_id = employment_leave_benefit_date.tenant_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:"tenant_id = (SELECT app.current_tenant_id()) AND ended_at IS NOT NULL"},
    // 10440 (board 94b2edd0): the overtime rules check and switch: the company's current administrators, as themselves; its
    // money only by its payroll administrators.
    {table:"overtime_rules_comparison",name:"overtime_rules_comparison_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},

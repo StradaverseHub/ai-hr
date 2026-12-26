@@ -1,3 +1,20 @@
+# Leave benefit date (board 7ee0135e, revision 3, stage 1), 26 December 2026
+
+Reserve `10700_leave_benefit_date`, journal index `14100`, timestamp `1795495010700`, SQL SHA-256
+`907616dea1d764dd4b14223b940121d8749928e4aa637ac8414a91c0f65dbb8b`. PROVISIONAL: allocated by the release
+coordinator on 26 December 2026. Built on main `e1ddd9152a`, whose journal ends at `10690_payroll_txn_submission_one_config`
+(index `14090`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10700 may be
+installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner.
+
+One new table, `employment_leave_benefit_date`: the day an employee's leave starts to follow their current Job Grade. At most one
+live row for an employment (a partial unique index), one index for its history, three CHECKs. Row security: read wherever the
+employment is visible (the stored visibility answer, once per statement), inserted and ended by an administrator of the employee's
+company. Grants: SELECT, INSERT and UPDATE of the three `ended_*` columns; no DELETE. Timing evidence:
+`test/leave-benefit-date-10700-timing.test.ts`. No existing object or row changes, no backfill and no data script: with no row in
+the table every leave figure is worked out as before, so the previous build keeps working after the migration. This record carries
+no deployment authority.
+
 # Payroll Transaction Submission: one configuration (board aa66fa72, stage 1), 24 December 2026
 
 Reserve `10690_payroll_txn_submission_one_config`, journal index `14090`, timestamp `1795495010690`, SQL SHA-256

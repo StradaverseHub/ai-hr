@@ -61,5 +61,6 @@
  "10640_overtime_application.sql": "test/overtime-application-10640-timing.test.ts",
  "10650_delete_admin_rules.sql": "test/delete-admin-rules-10650-timing.test.ts",
  "10660_api_builder.sql": "test/api-builder-10660-timing.test.ts",
- "10680_movement_historical_records.sql": "test/movement-historical-records-10680-timing.test.ts"
+ "10680_movement_historical_records.sql": "test/movement-historical-records-10680-timing.test.ts",
+ "10700_leave_benefit_date.sql": "test/leave-benefit-date-10700-timing.test.ts"
 }
