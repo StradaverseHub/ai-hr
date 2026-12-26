@@ -1,0 +1,155 @@
+/**
+ * 7ee0135e revision 3, stage 1 — "The card holds still", measured in a real engine (jsdom computes no layout), on a desktop and on
+ * a 375 px phone, in six languages: ticking, unticking, changing the date, a comparison that is slow or fails, a date that is
+ * refused, a refused save, a balance below zero and a saved date move no field, no box and no button by half a pixel. On the phone
+ * nothing runs over the edge of the card. What the card says and sends is test/leave-benefit-date-card-7ee0135e.dom.test.tsx.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/admin/personnel/emp-fictional',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+import '../app/globals.css';
+import '../app/atelier.css';
+import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi_ from '../messages/vi.json';
+import zh from '../messages/zh.json';
+import { LeaveBenefitDateCard } from '../app/admin/personnel/[employmentId]/leave-benefit-date-card';
+import type { LeaveBenefitDatePreviewAnswer, LeaveBenefitDateSaveAnswer } from '../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
+import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
+import { comparison, inUseNow, wrongDate } from './helpers/leave-benefit-date-preview';
+
+const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
+type Locale = keyof typeof RAW;
+const CASES = (Object.keys(RAW) as Locale[]).flatMap((locale) => ([375, 1360] as const).map((width) => [locale, width] as const));
+
+afterEach(async () => {
+  cleanup();
+  document.documentElement.removeAttribute('data-ui-theme');
+  document.body.style.margin = '';
+  await page.viewport(1280, 720);
+});
+
+/** The card on the page, with answers the test gives by hand. */
+async function mount(locale: Locale, width: 375 | 1360) {
+  await page.viewport(width, 1100);
+  document.documentElement.setAttribute('data-ui-theme', 'atelier');
+  document.body.style.margin = '0';
+  const asked: ((answer: LeaveBenefitDatePreviewAnswer) => void)[] = [];
+  const saved: ((answer: LeaveBenefitDateSaveAnswer) => void)[] = [];
+  render(
+    <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
+      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1112, padding: width === 375 ? '0 16px' : '0 32px' }}>
+        <LeaveBenefitDateCard employmentId="emp-fictional" gradeName="JG2" inUse={null} canEdit movementHref="/movement" tablesHref="/tables" askAfterMs={0}
+          preview={() => new Promise((resolve) => { asked.push(resolve); })} save={() => new Promise((resolve) => { saved.push(resolve); })}
+          history={async () => ({ status: 'ok', periods: [], dates: [] })} />
+      </main>
+    </NextIntlClientProvider>,
+  );
+  await waitFor(() => expect(asked).toHaveLength(1));
+  return {
+    answer: (value: LeaveBenefitDatePreviewAnswer) => act(async () => { asked.at(-1)!(value); }),
+    answerSave: (value: LeaveBenefitDateSaveAnswer) => act(async () => { saved.at(-1)!(value); }),
+    waitAsked: (count: number) => waitFor(() => expect(asked).toHaveLength(count)),
+  };
+}
+
+/** Every place on the card that must stay where it is: fields, buttons, links outside the scrolling lines, headings and boxes. */
+function places() {
+  const card = screen.getByTestId('benefit-effective-card');
+  const boxes = ['not-ticked', 'ticked', 'notes', 'message', 'below-zero'].map((name) => screen.getByTestId(`benefit-effective-${name}`));
+  const scrolling = boxes.slice(2, 4);
+  const fields = [...card.querySelectorAll('input, button, a, h3, form, label')].filter((el) => !scrolling.some((area) => area.contains(el)));
+  const at = (el: Element) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' '); };
+  // A line of text may say something else and be longer or shorter; where it starts, and the height it takes, may not change.
+  const line = (el: Element) => { const [left, top, , height] = at(el).split(' '); return [left, top, height].join(' '); };
+  return Object.fromEntries([card, ...boxes, ...fields].map((el, i) => [`${i} ${el.tagName} ${el.getAttribute('data-testid') ?? el.getAttribute('name') ?? ''}`, ['A', 'H3', 'LABEL'].includes(el.tagName) ? line(el) : at(el)]));
+}
+
+describe('the card holds still', () => {
+  it.each(CASES)('%s at %i px', async (locale, width) => {
+    const run = await mount(locale, width);
+    const before = places();
+    expect(Object.keys(before).length).toBeGreaterThan(12);
+    const still = (when: string) => expect(places(), when).toEqual(before);
+    const box = () => document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!;
+    const date = () => document.querySelector<HTMLInputElement>('input[name="benefitEffectiveDate"]')!;
+    const reason = () => document.querySelector<HTMLInputElement>('input[name="leaveBenefitDateReason"]')!;
+    const change = async (value: string) => { await act(async () => { fireEvent.change(date(), { target: { value } }); }); };
+
+    await run.answer({ status: 'ok', preview: comparison() });
+    still('the comparison arrived');
+    await act(async () => { box().click(); });
+    expect(box().checked).toBe(true);
+    still('ticked');
+    await act(async () => { box().click(); });
+    still('unticked');
+    await act(async () => { box().click(); });
+    await act(async () => { fireEvent.change(reason(), { target: { value: 'Fictional letter' } }); });
+    still('a reason');
+
+    await change('2026-09-01');
+    still('another date');
+    await run.waitAsked(2);
+    still('a comparison that is slow');
+    await run.answer({ status: 'refused', message: 'Fictional reference: the figures could not be read this time.' });
+    still('a comparison that failed');
+    await change('2026-06-30');
+    await run.waitAsked(3);
+    await run.answer({ status: 'ok', preview: wrongDate('dateBeforeGrade', '2026-06-30') });
+    still('a date that is refused');
+    await change('2026-10-01');
+    await run.waitAsked(4);
+    // The longest this card says: two balances, one of them below zero, and every note.
+    const set = comparison().set!;
+    const long = comparison({
+      notSplit: ['Study Leave', 'Examination Leave'], frozen: ['Birthday Leave'],
+      set: { ...set, belowZero: true, notGivenYet: true, changes: [{ ...set.changes[0], before: 1, after: -2 }, { ...set.changes[0], leaveTypeId: 'care', leaveType: 'Family Care Leave', days: 1 }] },
+    });
+    await run.answer({ status: 'ok', preview: long });
+    still('a balance below zero');
+    await act(async () => { document.querySelector<HTMLInputElement>('input[name="confirmBelowZero"]')!.click(); });
+    still('confirmed');
+    await act(async () => { fireEvent.submit(reason().form!); });
+    still('saving');
+    await run.answerSave({ status: 'refused', message: RAW[locale].people.detail.benefitEffective.refusal.previewChanged, preview: comparison() });
+    still('a save that was refused');
+    await act(async () => { fireEvent.submit(reason().form!); });
+    await run.answerSave({ status: 'saved', message: 'Saved.' });
+    await run.waitAsked(5);
+    still('saved, and read again');
+    await run.answer({ status: 'ok', preview: inUseNow() });
+    still('in use');
+  });
+});
+
+describe('it fits', () => {
+  it.each(CASES)('%s at %i px: nothing runs over the edge, and every line can be read by scrolling its own box', async (locale, width) => {
+    const run = await mount(locale, width);
+    await run.answer({ status: 'ok', preview: comparison() });
+    await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
+    const card = screen.getByTestId('benefit-effective-card');
+    const edge = card.getBoundingClientRect().right + 0.5;
+    expect([...card.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > edge).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`)).toEqual([]);
+    for (const name of ['notes', 'message']) {
+      const area = screen.getByTestId(`benefit-effective-${name}`);
+      expect(area.scrollWidth, name).toBeLessThanOrEqual(area.clientWidth);
+    }
+    // The approved example needs no scrolling on a desktop.
+    if (width === 1360) {
+      for (const el of [screen.getByTestId('benefit-effective-message'), screen.getByTestId('benefit-effective-notes'), screen.getByTestId('benefit-effective-ticked').lastElementChild!]) {
+        expect(el.scrollHeight, el.getAttribute('data-testid') ?? 'ticked').toBeLessThanOrEqual(el.clientHeight + 1);
+      }
+      await page.screenshot({ element: page.getByTestId('benefit-effective-card'), path: `../.vitest-attachments/7ee0135e-card-${locale}-${width}.png`, animations: 'disabled', scale: 'css' });
+    }
+  });
+});

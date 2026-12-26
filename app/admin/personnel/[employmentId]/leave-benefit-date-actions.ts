@@ -92,7 +92,7 @@ export async function saveLeaveBenefitDateAction(input: {
 }
 
 /** View history: the Job Grade periods with their entitlement tables, and every benefit effective date. Read when opened. */
-export async function leaveBenefitDateHistoryAction(employmentId: string): Promise<LeaveBenefitDateHistoryAnswer> {
+export async function readLeaveBenefitDateHistoryAction(employmentId: string): Promise<LeaveBenefitDateHistoryAnswer> {
   const s = await requireAdmin();
   const id = text(employmentId);
   try {

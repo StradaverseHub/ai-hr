@@ -206,6 +206,7 @@ Read only records relevant to the task. A newer decision supersedes an older one
 - [Proposal — Entra sign-in and cloud/hybrid workforce provisioning](entra-workforce-integration-proposal.md) (design only; unnumbered pending integration)
 
 - [ADR-0172: Subject-owned, content-bound document signing](0172-subject-owned-content-bound-signing.md)
+- [Leave can follow a benefit effective date of its own (board 7ee0135e, built for review 26 Dec 2026)](2026-12-26-leave-benefit-date.md) — a tick box on Profile > Leave: the earlier Job Grade's entitlement table counts until the day before the date and today's from it; one split formula for every earning method, the legal minimum held, the unticked rule unchanged; migration 10700; future dates are stage 2
 - [Payroll Transaction Submission: one configuration says who submits, for whom, which Pay Items and until when (board aa66fa72 stage 1, 24 Dec 2026)](2026-12-24-transaction-submission-one-configuration.md) — Master Employees × Companies, eligibility by employment details with one database rule held equal to the shared criteria by a test, the cut-off day and what happens after it inside the configuration, one configuration per submission; the watch-only Master Person ends (migration 10690)
 - [Old movement records are imported as records only (built for review 24 Dec 2026)](2026-12-24-movement-historical-records.md) —
   the Movement import's "Historical records only" keeps each row as an Employment History line that changes nothing; every

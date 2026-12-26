@@ -84,7 +84,7 @@ import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-se
 import { DirectSuperiorChangeForm } from './direct-superior-change-form';
 import { DirectSuperiorPeriods } from './direct-superior-periods';
 import { LeaveBenefitDateCard } from './leave-benefit-date-card';
-import { leaveBenefitDateHistoryAction, previewLeaveBenefitDateAction, saveLeaveBenefitDateAction } from './leave-benefit-date-actions';
+import { readLeaveBenefitDateHistoryAction, previewLeaveBenefitDateAction, saveLeaveBenefitDateAction } from './leave-benefit-date-actions';
 import { leaveConfigScreenHref } from '@/components/leave-config-map';
 import { EpfElection } from '@/components/epf-election';
 import { BankInfoCard } from '@/components/bank-info-card';
@@ -2592,11 +2592,12 @@ export default async function EmployeePage({
   // 7ee0135e revision 3 — ONE card holds the Job Grade, the benefit effective date and the tick box "Leave follows this
   // benefit effective date". It replaced the Grade card and the Benefit Effective table; the table is behind View history.
   // Its figures, its rules and its saves belong to core/leave-benefit-date.ts.
+  const currentGradeName = emp.gradeId ? grades.find((g) => g.id === emp.gradeId)?.name : null;
   const benefitEffectiveCard = readProfileCards ? (
     <LeaveBenefitDateCard
       key={emp.employmentId}
       employmentId={emp.employmentId}
-      gradeName={(emp.gradeId ? (grades.find((g) => g.id === emp.gradeId)?.name ?? null) : null) ?? t('gradeNone')}
+      gradeName={currentGradeName ?? t('gradeNone')}
       inUse={leaveBenefitDate}
       canEdit={canCorrectMovement}
       movementHref={movementPageHref(emp.employmentId, 'new')}
@@ -2604,7 +2605,7 @@ export default async function EmployeePage({
       tablesHref={`${leaveConfigScreenHref('employeeAssignment')}?explainEmployment=${encodeURIComponent(emp.employmentId)}`}
       preview={previewLeaveBenefitDateAction}
       save={saveLeaveBenefitDateAction}
-      history={leaveBenefitDateHistoryAction}
+      history={readLeaveBenefitDateHistoryAction}
     />
   ) : null;
 
