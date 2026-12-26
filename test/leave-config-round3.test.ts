@@ -761,13 +761,11 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
     );
   });
 
-  it('the banking-risk warning of a save still reaches the administrator who saved', () => {
-    // ⚠️ THE PROPERTY, THROUGH FOUR SCREENS: the Phase-B #14 premium-equivalent BANKING-RISK warning was produced on every
-    // qualifying save for months and silently dropped, because the screen it landed on never read its parameter. The save
-    // answers with a value since cc6006e7, so there is no address to lose it on: the action returns the warning and the
-    // page shows it over the bar until it is closed.
-    expect(read(CONFIGURATION)).toContain('setWarning(res.warning);');
+  it('what a save says is shown on the page itself, and never travels to a screen that does not read it', () => {
+    // The Phase-B #14 banking-risk warning was once dropped that way. 29246f3d point 4 took away what it warned about (no new
+    // credit goes to an employee within the First Schedule), so a save now only succeeds or is refused, over the bar.
     expect(read(CONFIGURATION)).toContain('data-testid="replacement-credit-note"');
+    expect(read(CONFIGURATION)).not.toMatch(/warning/i);
     // The old screen is a stub now — it reads no params at all, which is why the constant HAD to move.
     expect(OLD.replacement).not.toContain('const { error, warning, saved, company } = await searchParams;');
     expect(OLD.replacement).toContain('redirect(');

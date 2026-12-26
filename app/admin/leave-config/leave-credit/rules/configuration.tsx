@@ -263,7 +263,6 @@ function Sections({
     }
     setPhase('saving');
     setMessage(null);
-    setWarning(null);
     const res = await saveReplacementCreditSettingsAction({ companyId: company.id, version: saved.version, settings: read.settings });
     if (!res.ok) {
       refuse(res.error, res.problems ?? []);
