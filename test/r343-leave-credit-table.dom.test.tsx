@@ -582,7 +582,7 @@ describe('r343 · the roster adjudicates — and after r360 the screen cannot be
     await user.type(dateInput('en'), '2026-09-16');
     await awaitDayType('en', 'workday'); // r360 — was selectOptions(…, 'workday').
     const msg = await waitFor(() => screen.getByTestId('leave-credit-below-threshold'));
-    expect(msg.textContent).toBe(en.replacementRequest.sectionB.belowThreshold.replace('{minutes}', '240'));
+    expect(msg.textContent).toBe(en.replacementRequest.sectionB.belowThreshold.replace('{duration}', '4 hours'));
     expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled).toBe(true);
   });
 

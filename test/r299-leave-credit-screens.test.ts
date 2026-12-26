@@ -161,7 +161,8 @@ describe('The pages gate on the module — with the wind-down exception on Credi
     expect(src).not.toContain('LeaveCreditAddDialog');
     // The sweeps are on this tab, NOT behind the module.
     expect(src).toContain('<form action={runToilExpiryAction}>');
-    expect(src).toContain('<form action={closeReplacementLeaveYearAction}>');
+    // 29246f3d: only while a credit that ends at the year close is left (test/replacement-credit-no-carry-forward-29246f3d.test.ts).
+    expect(src).toContain('<form action={closeReplacementLeaveYearAction} data-testid="replacement-leave-year-close">');
   });
 
   it('Add Replacement Credit: without the module, the same notice before anything is read, and no form', () => {

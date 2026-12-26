@@ -134,7 +134,7 @@ beforeEach(async () => {
 });
 
 describe('a credit ends on its own expiry date only', () => {
-  it.each(Object.keys(GRANTS))('%s, in a company that has carry forward off: kept at year end, ended the day after its own date', async (path) => {
+  it.each(Object.keys(GRANTS))('%s, in a company that has carry forward off: kept at year end, ended on its own date', async (path) => {
     await setToilPolicy(ctx, policy({ carryForwardAtYearEnd: false }));
     const employmentId = await worker();
     await GRANTS[path](employmentId);
@@ -144,9 +144,9 @@ describe('a credit ends on its own expiry date only', () => {
 
     expect(await closeReplacementLeaveYear(ctx, { asOf: YEAR_END })).toMatchObject({ alreadyClosed: false, processed: 0, carriedForward: 1 });
     expect(await creditsOf(employmentId), 'the close changes nothing about it').toEqual([credit]);
-    await runToilExpiry(ctx, { today: '2027-07-25' });
+    await runToilExpiry(ctx, { today: '2027-07-24' });
     expect((await creditsOf(employmentId))[0].status).toBe('active');
-    await runToilExpiry(ctx, { today: '2027-07-26' });
+    await runToilExpiry(ctx, { today: '2027-07-25' });
     expect((await creditsOf(employmentId))[0].status).toBe('lapsed');
   });
 
