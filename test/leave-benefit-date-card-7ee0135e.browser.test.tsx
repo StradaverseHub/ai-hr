@@ -285,6 +285,9 @@ describe('it fits', () => {
       frame.scrollTop = frame.scrollHeight;
       expect(frame.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(frame.getBoundingClientRect().bottom + 0.5);
       frame.scrollTop = 0;
+      // What Save does today and what the day itself brings are read together on a phone too. Tamil scrolls to its last line.
+      const said = screen.getByTestId('benefit-effective-message');
+      if (locale !== 'ta' && width === 375) expect([said.scrollHeight, said.clientHeight], `the message for ${preview.benefitOn}`).toEqual([said.clientHeight, said.clientHeight]);
     }
     const message = screen.getByTestId('benefit-effective-message');
     if (width === 1360) expect(screen.getByTestId('benefit-effective-area').clientHeight).toBe(80);
