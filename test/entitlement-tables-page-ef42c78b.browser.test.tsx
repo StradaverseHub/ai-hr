@@ -45,7 +45,9 @@ const LOCALES = Object.keys(RAW) as Locale[];
 /** The app's own frame at these windows: its menu and margins on a desktop, margins alone on a phone. */
 const FRAME = { 390: { width: 390, padding: '0 16px' }, 1280: { width: 1032, padding: '0 32px' } } as const;
 const carry = (over: object) => ({ method: 'fixed', percent: null, days: null, expiryMode: 'months', expiryMonths: 3, expiryMonth: null, expiryDay: null, ...over }) as never;
-const page1 = [COVERED, SEVERAL, MISSING, NOBODY, ...Array.from({ length: 40 }, (_, i) => rowOf(100 + i))];
+/** A Job Grade written the way HR writes one, with a long word in capitals. */
+const CAPITALS = rowOf(5, { gradeName: 'GRADE 15 (PERMANENT)' });
+const page1 = [COVERED, SEVERAL, MISSING, NOBODY, CAPITALS, ...Array.from({ length: 40 }, (_, i) => rowOf(100 + i))];
 
 async function mount(window_: keyof typeof FRAME, locale: Locale) {
   await page.viewport(window_, 900);
@@ -132,6 +134,21 @@ const firstLine = (cell: Element) => {
   }
   return first.top + first.height / 2;
 };
+/** Words of a cell that stand on more than one line. */
+const brokenWords = (cell: Element) => {
+  const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+  const out: string[] = [];
+  while (text.nextNode()) {
+    const node = text.currentNode as Text;
+    for (const word of node.data.matchAll(/\S+/g)) {
+      const range = document.createRange();
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      if (new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1) out.push(word[0]);
+    }
+  }
+  return out;
+};
 /** One thing drawn: its name, then its numbers. */
 type Place = { name: string; at: number[] };
 /** What stands elsewhere, or has another size, by more than half a pixel. Real distances: a rounded number can jump by half a
@@ -165,6 +182,9 @@ describe.each(LOCALES)('%s', (locale) => {
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     const panel = screen.getByTestId('coverage-panel');
     expect(panel.scrollWidth, 'the list itself needs no sideways scroll').toBeLessThanOrEqual(panel.clientWidth);
+    const shown = screen.getByTestId('coverage-shown');
+    expect(shown.textContent).toMatch(/5,?000/);
+    expect(shown.scrollWidth, 'how many rows are shown is read whole').toBeLessThanOrEqual(shown.clientWidth);
     act(() => screen.getByRole('button', { name: MISSING.employeeName }).click());
     await screen.findByTestId('coverage-drawer-result');
     const dialog = screen.getByRole('dialog');
@@ -200,6 +220,9 @@ describe.each(LOCALES)('%s', (locale) => {
     const list = screen.getByTestId('coverage-table');
     expect(getComputedStyle(list.querySelector('tr')!).display).toBe('table-row');
     expect(outsideTheirCell(list)).toEqual([]);
+    const grade = screen.getByText(CAPITALS.gradeName!);
+    expect(brokenWords(grade), 'a Job Grade is not split inside a word').toEqual([]);
+    expect(grade.getClientRects().length, 'it takes two lines, so a word could have been split').toBeGreaterThan(1);
   });
 
   it.each([1280, 390] as const)('at %d, a figure and a slow answer move nothing outside the rows', async (window_) => {

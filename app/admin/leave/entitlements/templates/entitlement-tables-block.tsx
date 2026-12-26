@@ -72,7 +72,7 @@ import { EligibilityRuleForm } from '@/components/leave/eligibility-rule-form';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 // 3a4efe9f — the ONE address that edits entitlement tables, named where every save already returns to it.
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
-import { LEAVE_TYPE_PARAM } from '@/lib/leave-configuration-tabs';
+import { BELOW_LEAVE_TYPE_HEADER, LEAVE_TYPE_PARAM } from '@/lib/leave-configuration-tabs';
 // ee6b7c69 — "which tables and rules are this leave type's", pure and tested on its own.
 // 3a4efe9f — and "which leave type is in view", host-bound or operator-chosen, decided in the same pure
 // module so the two kinds of scope cannot come to mean two different slices.
@@ -1541,7 +1541,7 @@ export async function EntitlementTablesBlock({
         <div className={drawStep ? 'p-4' : 'border-t p-4'}>
           {/* 3a4efe9f — the anchor the "+ New table" link on every read-only mount scrolls to. On the id, not
               on the h3's text, so the fragment survives the heading being reworded or translated. */}
-          <h3 id="new-entitlement-table" className="scroll-mt-4 text-base font-semibold">
+          <h3 id="new-entitlement-table" className={`${BELOW_LEAVE_TYPE_HEADER} text-base font-semibold`}>
             {editingTemplate ? t('editTemplateTitle') : t('newTemplateTitle')}
             {editingTemplate ? `: ${editingTemplate.name}` : null}
           </h3>

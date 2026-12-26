@@ -17,7 +17,7 @@ import { Card, inputCls, pagerStepButtonCls, theadCls } from '@/components/ui';
 import { MultiSelectPopover } from '@/components/ui/multi-select-popover';
 import type { CriteriaSection } from '@/core/org-criteria-form';
 import { COVERAGE_STATUSES, type EntitlementCoverageRow } from '@/lib/entitlement-coverage';
-import { EMPLOYEE_COVERAGE_ID } from '@/lib/leave-configuration-tabs';
+import { BELOW_LEAVE_TYPE_HEADER, EMPLOYEE_COVERAGE_ID } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
 import { listEntitlementCoverageAction } from './coverage-actions';
 import { COVERAGE_LISTS, addressWith, coverageViewFrom, type CoverageListParam } from './coverage-address';
@@ -116,7 +116,7 @@ export function EmployeeCoverage({
   return (
     <>
       <Card>
-        <section ref={sectionRef} id={EMPLOYEE_COVERAGE_ID} tabIndex={-1} aria-labelledby={`${EMPLOYEE_COVERAGE_ID}-title`} className="scroll-mt-4 space-y-4 p-4 outline-none" data-testid="employee-coverage">
+        <section ref={sectionRef} id={EMPLOYEE_COVERAGE_ID} tabIndex={-1} aria-labelledby={`${EMPLOYEE_COVERAGE_ID}-title`} className={cn(BELOW_LEAVE_TYPE_HEADER, 'space-y-4 p-4 outline-none')} data-testid="employee-coverage">
           <div className="space-y-1">
             <h2 id={`${EMPLOYEE_COVERAGE_ID}-title`} className="text-base font-semibold">
               {t('title')}
@@ -185,7 +185,7 @@ export function EmployeeCoverage({
             </button>
           </div>
 
-          <div className="overflow-hidden rounded-md border border-border">
+          <div className="@container overflow-hidden rounded-md border border-border">
             <div className="@container relative h-[36rem] overflow-auto" aria-busy={list.busy} data-testid="coverage-panel" tabIndex={0} role="group" aria-label={t('title')}>
               {list.error !== null ? (
                 <p role="alert" className="border-b border-border px-3 py-3 text-sm text-destructive">
@@ -205,11 +205,12 @@ export function EmployeeCoverage({
                 <CoverageTable rows={page.rows} words={words} opened={view.employee} onOpen={(employee) => go({ employee })} />
               )}
             </div>
-            <div className="flex h-11 items-center justify-between gap-3 border-t border-border px-3 text-sm">
-              <p className="min-w-0 truncate text-muted-foreground" data-testid="coverage-shown">
+            {/* On a phone the count has a line of its own: beside the two buttons it was cut off after its first word. */}
+            <div className="flex h-19 flex-col border-t border-border px-3 text-sm @2xl:h-11 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-3">
+              <p className="h-7 min-w-0 truncate pt-2 text-muted-foreground @2xl:h-auto @2xl:pt-0" data-testid="coverage-shown">
                 {page ? t('shown', { shown: page.rows.length, total: page.totalIsCapped ? `${page.total}+` : String(page.total), size: PAGE_SIZE }) : ''}
               </p>
-              <div className="flex shrink-0 gap-4">
+              <div className="flex grow shrink-0 items-center justify-between gap-4 @2xl:grow-0">
                 <button
                   type="button"
                   className={pagerStepButtonCls}
@@ -257,11 +258,11 @@ const CELL =
   'flex h-auto! min-w-0 items-baseline gap-3 px-3 py-1 [overflow-wrap:anywhere] @4xl:table-cell @4xl:px-2 @4xl:py-2 @4xl:align-top';
 const COLUMNS = [
   ['employeeId', '@4xl:w-[9%]'],
-  ['employeeName', '@4xl:w-[15%]'],
+  ['employeeName', '@4xl:w-[14%]'],
   ['company', '@4xl:w-[13%]'],
-  ['jobGrade', '@4xl:w-[9%]'],
+  ['jobGrade', '@4xl:w-[12%]'],
   ['employmentType', '@4xl:w-[10%]'],
-  ['applicableTable', '@4xl:w-[13%]'],
+  ['applicableTable', '@4xl:w-[11%]'],
   ['yearsOfService', '@4xl:w-[8%]'],
   ['entitledDays', '@4xl:w-[8%]'],
   ['status', '@4xl:w-[15%]'],

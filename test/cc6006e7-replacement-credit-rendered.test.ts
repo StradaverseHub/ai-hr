@@ -380,6 +380,25 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   await shot('16-several-saved');
 
   // ── One credit's details, on HR > Replacement Credit. ──
+  await owner.db.update(s.person).set({ fullName: 'Fictional Muhammad Kamaruddin bin Abdul Rahman' }).where(eq(s.person.id, people.Chong.personId));
+  // The Action column is on the screen of a usual laptop, the side menu open or closed: it was cut off at the right edge.
+  for (const [width, menu] of [[1440, 'open'], [1366, 'open'], [1366, 'closed'], [1280, 'open']] as const) {
+    await context.addCookies([{ name: 'rail_collapsed', value: menu === 'closed' ? '1' : '0', url: origin }]);
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `${origin}/admin/leave-config/leave-credit`);
+    const list = await page.getByTestId('earned-leave-credits').evaluate((table) => {
+      const box = table.parentElement!;
+      const details = table.querySelector('[data-testid="replacement-credit-details"]')!;
+      return { room: box.clientWidth, over: box.scrollWidth - box.clientWidth, actionInside: details.getBoundingClientRect().right <= box.getBoundingClientRect().right };
+    });
+    checks[`credit list at ${width}, menu ${menu}`] = list;
+    expect(list, `at ${width}, menu ${menu}`).toMatchObject({ over: 0, actionInside: true });
+    await shot(`17-credit-list-${width}-menu-${menu}`);
+  }
+  const room = (at: string) => (checks[`credit list at ${at}`] as { room: number }).room;
+  expect(room('1366, menu closed'), 'the menu did close').toBeGreaterThan(room('1366, menu open') + 100);
+  await context.addCookies([{ name: 'rail_collapsed', value: '0', url: origin }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `${origin}/admin/leave-config/leave-credit`);
   await page.getByTestId('replacement-credit-details').first().click();
   await page.getByTestId('replacement-credit-details-panel').waitFor();

@@ -17,6 +17,7 @@ import { InquiryNote } from '@/components/leave/inquiry-note';
 import { Badge, Card, tableDateCls } from '@/components/ui';
 import { formatDmy } from '@/lib/date-display';
 import { DAY_DASH, dayPluralCategory, formatDays } from '@/lib/day-format';
+import { BELOW_LEAVE_TYPE_HEADER } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
 import { CoverageLink, ENTITLEMENT_TABLE_LIST_ID } from './coverage-cards';
 
@@ -91,7 +92,7 @@ export function EntitlementTableList({
       id={ENTITLEMENT_TABLE_LIST_ID}
       tabIndex={-1}
       aria-label={t('list.title')}
-      className="scroll-mt-4 space-y-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      className={cn(BELOW_LEAVE_TYPE_HEADER, 'space-y-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/40')}
       data-testid="entitlement-table-list"
     >
       {rows.length === 0 ? (
@@ -187,7 +188,7 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
                 <tr
                   id={r.anchor ? `table-${r.lineageId}` : undefined}
                   data-testid={`entitlement-table-row-${r.id}`}
-                  className={cn('scroll-mt-4 border-t border-border [overflow-wrap:anywhere]', marked && 'bg-amber-50 dark:bg-amber-950/30')}
+                  className={cn(BELOW_LEAVE_TYPE_HEADER, 'border-t border-border [overflow-wrap:anywhere]', marked && 'bg-amber-50 dark:bg-amber-950/30')}
                 >
                   <td data-table-control className="pt-3! pb-0!">
                     <span className="flex h-5 items-center justify-center">

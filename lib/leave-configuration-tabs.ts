@@ -208,6 +208,10 @@ export function entitlementTableHref(leaveTypeId: string, tableLineageId: string
   return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { table: tableLineageId })}#table-${tableLineageId}`;
 }
 
+/** Where a link to a part of a leave type's page stops: below the header, which is pinned from 640 px on and stands in two rows
+ *  until 1024 px (app/admin/leave-config/types/leave-type-screen-header.tsx). A phone's header scrolls away with the page. */
+export const BELOW_LEAVE_TYPE_HEADER = 'scroll-mt-4 sm:scroll-mt-64 lg:scroll-mt-44';
+
 /** ef42c78b — the anchor of the Employee Coverage section on the Entitlement Table step. */
 export const EMPLOYEE_COVERAGE_ID = 'employee-coverage';
 
