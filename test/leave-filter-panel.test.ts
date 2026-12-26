@@ -174,13 +174,13 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
     );
     // Neither employee dialog may render an empty leave-type control. Request Leave still has a <select>
     // over the eligible list, and that list can be empty.
-    expect(leavePage).toContain('{ess && requestLeaveTypeOptions.length > 0 && (');
+    expect(leavePage).toContain('{requestLeaveTypeOptions.length > 0 && (');
     // 2a237f5f — THE REPLACEMENT GUARD SURVIVES ITS OWN REASON. It was there because that dialog's <select>
     // carried no `required` and no placeholder, so an empty list posted leaveTypeId=''. The <select> is
     // gone; the guard is not, because the single resolved type can still be absent — a tenant with no
     // Replacement Leave type in its catalogue — and an unguarded dialog would render a leave-type box with
     // no name in it and post leaveTypeId='' by the one route still open.
-    expect(creditPage).toContain('{ess && request?.availability.allowed && replacementType != null && (');
+    expect(creditPage).toContain('{request?.availability.allowed && replacementType != null && (');
     // The unfiltered catalogue is STILL read — two consumers need it and would break silently otherwise.
     expect(ownHistory).toContain("const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID' && lt.archivedAt == null)?.name;");
     expect(ownHistory).toContain('eligibleTypeIds.has(lt.id) || lt.id === r.leaveTypeId');

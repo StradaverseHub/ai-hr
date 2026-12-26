@@ -970,7 +970,8 @@ export function LeaveDurationFields({
           <HalfDayEndField side="end" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
         </div>
         {/* Hourly leave reads its own live "Total: N hours" here (display-only; the server counts it again on submit).
-            For every other duration the figure is preview.days, the SAME fully-ruled deductible count (half-days, rest/off days, public holidays,
+            For every other duration the figure is
+            preview.days, the SAME fully-ruled deductible count (half-days, rest/off days, public holidays,
             work schedule, eligibility) the day-by-day panel footer totals; reusing applyDetails.total means
             the badge and that footer can never read differently, in any locale. Never recomputed here. */}
         {previewAction && (

@@ -1,6 +1,6 @@
 /**
  * c507f512 — the two screens themselves, rendered by their own pages for real people in the database: where the
- * Apply Credit button is and is not, what the browser is handed, whose application `?request=` opens, and that every
+ * Request Credit button is and is not, what the browser is handed, whose application `?request=` opens, and that every
  * retired address still arrives without a loop. All names are invented.
  */
 import { randomUUID } from 'node:crypto';
@@ -108,7 +108,7 @@ const offered = async (who: SessionContext, sp: Search = {}) => {
 };
 
 let b: Base, admin: SessionContext;
-let emp: SessionContext, consent: SessionContext, protectedByLaw: SessionContext, manager: SessionContext, hr: SessionContext, elsewhere: SessionContext;
+let emp: SessionContext, consent: SessionContext, protectedByLaw: SessionContext, manager: SessionContext, hr: SessionContext, elsewhere: SessionContext, hrWithoutAddOn: SessionContext;
 let empEmployment: string, reportRequest: string;
 
 const policy = (companyId: string, over: Record<string, unknown> = {}) => ({
@@ -138,6 +138,7 @@ beforeAll(async () => {
   hr = (await hire('Hawa HR', 'hr_admin', 9000)).ctx;
   await setModule(b.tenantId, 'toil', 'disabled');
   elsewhere = { ...emp, entitlements: (await entitledCtx(b)).entitlements };
+  hrWithoutAddOn = { ...hr, entitlements: elsewhere.entitlements };
   await setModule(b.tenantId, 'toil', 'active');
 
   // Written as stored: how a claim's hours are established is the form's own subject, not this screen's.
@@ -198,20 +199,23 @@ describe('Replacement Credit Request offers the form exactly where Leave Request
     expect((table!.rows as unknown[]).length).toBe(3);
   });
 
-  it('not to an HR administrator, who had no such button for their own leave either', async () => {
+  it('to an HR administrator, for their own work, with the reason where they may not (revision 5, decision D1)', async () => {
     const { form, notice } = await offered(hr);
-    expect(form).toBeNull();
-    expect(notice).toBeNull();
+    expect(form).toMatchObject({ requiresFirstScheduleConsent: false, today: TODAY });
+    expect(notice).toMatchObject({ allowed: true });
+    expect(await offered(hrWithoutAddOn)).toMatchObject({ form: null, notice: { allowed: false, reason: 'module_off' } });
   });
 
-  it('not when the company has no Replacement Leave type to credit, and then there is nothing to explain', async () => {
+  it('not when the company has no Replacement Leave type to credit, and the page says that (revision 5)', async () => {
     const isReplacement = and(eq(schema.leaveType.tenantId, b.tenantId), eq(schema.leaveType.code, 'REPLACEMENT'));
     await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(isReplacement);
     try {
       const { form, notice, table } = await offered(emp);
       expect(form).toBeNull();
-      expect(notice).toBeNull();
+      expect(notice).toEqual({ allowed: false, reason: 'no_leave_type' });
       expect((table!.rows as unknown[]).length).toBe(3);
+      // What the service answers comes first: the reason that is about this employee, not the missing type.
+      expect((await offered(protectedByLaw)).notice).toMatchObject({ allowed: false, reason: 'first_schedule_protected' });
     } finally {
       await owner.db.update(schema.leaveType).set({ archivedAt: null }).where(isReplacement);
     }

@@ -45,7 +45,7 @@ import {
   replacementRequestAvailability,
   submitReplacementLeaveRequest,
 } from '../core/replacement-request';
-import { REPLACEMENT_CONSENT_NOTICE, REPLACEMENT_UNAVAILABLE_COPY } from '../lib/replacement-availability';
+import { REPLACEMENT_CONSENT_NOTICE, REPLACEMENT_NOTICE_COPY, REPLACEMENT_UNAVAILABLE_COPY } from '../lib/replacement-availability';
 
 const TODAY = '2026-07-20';
 const WORKED = '2026-07-04';
@@ -250,7 +250,8 @@ describe('r219: no reason can reach a screen without a sentence', () => {
     it(`[${loc}] every mapped key resolves to a non-empty string`, () => {
       const ns = at(catalogue(loc), 'replacementRequest');
       const keys = [
-        ...Object.values(REPLACEMENT_UNAVAILABLE_COPY).flatMap((c) => [c.title, c.body, ...(c.bodyAdmin ? [c.bodyAdmin] : [])]),
+        // The service's reasons and the credit screen's own (c507f512 revision 5: no Replacement Leave type).
+        ...Object.values(REPLACEMENT_NOTICE_COPY).flatMap((c) => [c.title, c.body, ...(c.bodyAdmin ? [c.bodyAdmin] : [])]),
         REPLACEMENT_CONSENT_NOTICE.title,
         REPLACEMENT_CONSENT_NOTICE.body,
         REPLACEMENT_CONSENT_NOTICE.bodyAdmin,
@@ -292,7 +293,8 @@ describe('r219: the employee and the admin looking that employee up are told the
     // offered a <select> over those types; the leave type is fixed now, so it is "this tenant HAS a
     // Replacement Leave type". That is r219's own model of such a tenant, applied to the button as well as
     // to the notice — see the page comment at the guard.
-    expect(src).toContain('{ess && request?.availability.allowed && replacementType != null && (');
+    // UPDATED BY c507f512 revision 5: an administrator asks for their own work too, so `ess` is gone from the condition.
+    expect(src).toContain('{request?.availability.allowed && replacementType != null && (');
   });
 
   it("the admin's Employee Balances page renders it for the ADMIN audience, about the selected employee", () => {

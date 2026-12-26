@@ -114,6 +114,8 @@ describe('56a0deb9 §1: the Current Balance card is collapsible, closed by defau
       expect(notLinked, `${loc} me.notLinked`).toBeTruthy();
       expect(moved, `${loc} leave.inquiryMovedToTracker`).toBeTruthy();
       expect(m.leave.myAbsenceTitle, `${loc} leave.myAbsenceTitle`).toBeTruthy();
+      // c507f512 revision 5 — the line under an administrator's title: the menu row's own name inside the one link.
+      expect(m.leave.ownLeaveOnly, `${loc} leave.ownLeaveOnly`).toMatch(/<link>\{tracker\}<\/link>/);
       for (const [k, v] of [
         ['me.notLinked', notLinked],
         ['leave.inquiryMovedToTracker', moved],
@@ -216,7 +218,7 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
     expect(selfBranch()).toContain('{emptyText}');
   });
 
-  it('the admin path is a heading and one sentence now — this page means your own leave again', () => {
+  it('nothing on this page is about somebody else — an administrator has their own leave here (c507f512 revision 5)', () => {
     // INVERTED TWICE, and the second inversion is 388e53c2's. 56a0deb9 gave the admin the org-wide
     // sortable request table; afd0a87c removed it and left them the Employee Details listing; the
     // reporter then asked for that listing to open from Team Leave Tracker instead, because the sidebar
@@ -235,10 +237,13 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
     ]) {
       expect(leavePage.includes(gone), `still on /leave: ${gone}`).toBe(false);
     }
-    // What an administrator gets instead: the heading and ONE sentence, pointing at where it went. The
-    // sentence for a viewer with no employee profile is the one /me already shows — reused, not rewritten.
-    expect(leavePage).toContain('if (me == null || admin) {');
-    expect(leavePage).toContain("{me == null ? tMe('notLinked') : t('inquiryMovedToTracker')}");
+    // UPDATED BY c507f512 revision 5 (decision D1): the short card is for a viewer with no employee profile only, and its
+    // sentence is the one /me already shows. An administrator with a record gets the page, and the line under the title
+    // says whose leave it is and where the others are.
+    expect(leavePage).toContain('if (me == null) {');
+    expect(leavePage).toContain("{tMe('notLinked')}</p>");
+    expect(leavePage).toContain("t.rich('ownLeaveOnly', {");
+    expect(leavePage).not.toContain('inquiryMovedToTracker');
     expect(leavePage).toContain("<h1 className=\"text-lg font-semibold\">{t('myAbsenceTitle')}</h1>");
   });
 
@@ -247,7 +252,7 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
     // `me.employmentId`, so before this an unlinked employee saw empty balance cards, an empty history and
     // a live "+ Request Leave" button that could not work. The guard is `me == null` FIRST, so it catches
     // every viewer and not only administrators, and it is an early return so the reads never run.
-    const guardAt = leavePage.indexOf('if (me == null || admin) {');
+    const guardAt = leavePage.indexOf('if (me == null) {');
     expect(guardAt, 'the short-page guard').toBeGreaterThan(-1);
     // …and it comes BEFORE the self-service reads it protects.
     // r302: the balance read is the per-year dashboard read now (it calls leaveBalances inside core/my-leave.ts).
@@ -264,8 +269,10 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
     // The self-service branch still calls it; the admin-side call is gone (it was the third face of My
     // Balances on a page that stopped being about the viewer).
     expect(leavePage.includes('{admin && secondaryBreakdownCard()')).toBe(false);
-    // r302: the breakdown card is gone for everyone; the dashboard that replaced it is behind `ess`.
-    expect(leavePage).toContain('{ess && dashboard && (');
+    // r302: the breakdown card is gone for everyone. c507f512 revision 5: the dashboard that replaced it is one card for
+    // every viewer, never a second one for administrators.
+    expect(leavePage.split('<MyLeaveDashboard').length - 1).toBe(1);
+    expect(leavePage).toContain('{dashboard && (');
     expect(leavePage).not.toMatch(/\{admin && [^}]*<MyLeaveDashboard/);
   });
 
@@ -277,7 +284,7 @@ describe('56a0deb9 §3: breakdown + history side by side for self-service; admin
     // to a centred card — a ~3.5s dead pause.
     expect(ownHistory.split('data-tour="leave-requests"').length - 1).toBe(1);
     expect(leavePage).not.toContain('data-tour="leave-requests"');
-    expect(leavePage.indexOf('if (me == null || admin) {')).toBeLessThan(leavePage.indexOf('loadOwnLeaveHistory({'));
+    expect(leavePage.indexOf('if (me == null) {')).toBeLessThan(leavePage.indexOf('loadOwnLeaveHistory({'));
     const tours = JSON.parse(read('lib/module-tours.json')) as { leave: { steps: { id: string }[] } };
     expect(tours.leave.steps.map((s) => s.id)).not.toContain('requests');
   });

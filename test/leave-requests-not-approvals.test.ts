@@ -192,8 +192,7 @@ describe('§2 r80 hold: the Requests subsection is not a second Approval Items',
       expect(leavePage.includes(own), `${own} is not duplicated on Overview`).toBe(false);
     }
     expect(ownHistory).toContain('const entries = list.rows.map(entryOf);');
-    expect(leavePage).toContain('if (me == null || admin) {');
-    const guardAt = leavePage.indexOf('if (me == null || admin) {');
+    const guardAt = leavePage.indexOf('if (me == null) {');
     const loadAt = leavePage.indexOf('loadOwnLeaveHistory({');
     expect(guardAt).toBeGreaterThan(-1);
     expect(loadAt).toBeGreaterThan(guardAt);
@@ -201,7 +200,6 @@ describe('§2 r80 hold: the Requests subsection is not a second Approval Items',
     expect(approvalsPage).toContain('const mine = (personId: string | null) => s.personId != null && personId === s.personId;');
     expect(approvalsPage).toContain('{mine(r.personId) ? (');
     expect(approvalsPage).not.toMatch(/<EditLeaveDialog/);
-    expect(leavePage).toContain('const ess = !admin;');
   });
 
   it('ENUMERATION: 23e87eef explicitly replaces the per-employee restriction with authorized All/single inquiry', () => {

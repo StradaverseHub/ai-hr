@@ -301,8 +301,17 @@ describe('r397 · the My Leave loader returns exactly what the sequential reads 
     it(c.name, async () => {
       const p = await inputs(c);
       const before = await loadMyLeaveBefore(p);
-      const after = await loadMyLeave(p);
+      // c507f512 revision 5 — two answers the page did not have before: the days beside each leave type of the apply form,
+      // and the credits behind Replacement Leave. They stand beside the figures, which are compared as they were.
+      const { offerFacts, replacementCredits, ...after } = await loadMyLeave(p);
       expect(after).toEqual(before);
+      expect([...offerFacts.keys()].sort(), 'every type the person may apply for').toEqual(before.eligibleLeaveTypes.map((lt) => lt.id).sort());
+      for (const [leaveTypeId, facts] of offerFacts) {
+        const single = await leaveTypeApplySummary(p.session, { employmentId: p.me.employmentId, leaveTypeId });
+        expect(facts.available, leaveTypeId).toBe(single.available);
+      }
+      const repl = offerFacts.has(types.repl) ? await leaveTypeApplySummary(p.session, { employmentId: p.me.employmentId, leaveTypeId: types.repl }) : null;
+      if (repl && replacementCredits) expect(replacementCredits.credits.reduce((sum, c) => sum + c.remaining, replacementCredits.otherDays) - repl.pending).toBeCloseTo(repl.available, 2);
       // Non-vacuity: the rich cases really carry the configurations they claim to.
       if (c.emp === 'rich' && !c.sp.leaveYear) {
         expect(before.dashboard!.cards.length).toBeGreaterThanOrEqual(5);
@@ -310,6 +319,8 @@ describe('r397 · the My Leave loader returns exactly what the sequential reads 
         expect(before.replacementRequests.some((q) => q.status === 'pending')).toBe(true);
         expect(before.sharedGroupBalances.length).toBe(1);
         expect(before.upcoming.length).toBeGreaterThanOrEqual(3);
+        // 2 days of Replacement Leave with no credit on the register behind them, and a claim nobody has decided.
+        expect(replacementCredits).toEqual({ leaveTypeId: types.repl, credits: [], otherDays: 2, waitingDays: 1 });
       }
     }, 60_000);
   }
@@ -370,7 +381,9 @@ describe('r397 · statement budget for one My Leave load', () => {
   const extraYears = Number(approved.end.slice(0, 4)) - Number(approved.start.slice(0, 4));
   const approvedAfterYear = approved.start > `${YEAR}-12-31`;
   const STATEMENTS_PER_TX = 2, STATEMENTS_PER_EXTRA_YEAR = 3;
-  const BEFORE_TX = 34, AFTER_TX = 16;
+  // c507f512 revision 5: the days beside every leave type of the apply form are ONE more transaction, whatever the number
+  // of types. The credits behind Replacement Leave are the card's own rows, so they add nothing here.
+  const BEFORE_TX = 34, AFTER_TX = 17;
   it.each([
     // The reference path uses the current readers. c507f512 took the replacement-request questions and the history of
     // applications off both sides (the list streams beside this load, with its own budget in
@@ -404,7 +417,9 @@ describe('r397 · statement budget for one My Leave load', () => {
       fs.writeFileSync(`${process.env.R397_PROFILE_OUT}/before.txt`, `${before.statements.length}\n${tally(before.statements)}\n`);
       fs.writeFileSync(`${process.env.R397_PROFILE_OUT}/after.txt`, `${after.statements.length}\n${tally(after.statements)}\n`);
     }
-    expect(after.result).toEqual(before.result);
+    const { offerFacts, replacementCredits: _credits, ...figures } = after.result;
+    expect(figures).toEqual(before.result);
+    expect(offerFacts.size).toBe(before.result.eligibleLeaveTypes.length);
     const txCount = (xs: string[]) => xs.filter((x) => x.startsWith("select set_config('app.tenant_id'")).length;
     // The rich fixture retains its ten dashboard cards, group, replacement ledger and Upcoming rows.
     // Calendar-day requests need no schedule/holiday lookup for cancellable dates. Working-day

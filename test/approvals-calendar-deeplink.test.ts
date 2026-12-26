@@ -199,7 +199,7 @@ describe('drift guards (source assertions)', () => {
     expect(listRead).toContain('countLeaveRequestsByStatusTx(tx, { ...filter,');
     expect(listRead).not.toContain('companyIds');
     const page = read('app/leave/page.tsx');
-    const guard = page.indexOf('if (me == null || admin) {');
+    const guard = page.indexOf('if (me == null) {');
     const load = page.indexOf('loadOwnLeaveHistory({');
     expect(guard).toBeGreaterThan(-1);
     expect(load).toBeGreaterThan(guard);

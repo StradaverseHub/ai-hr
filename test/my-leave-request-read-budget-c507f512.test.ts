@@ -6,6 +6,8 @@
  * What it proves, besides the recorded ceilings (BUDGETS, first measured on CI; they only go down):
  *  - the history costs the same reads for one application as for sixty: 20 rows a page, each fact read once as a set;
  *  - a line manager with forty reports who hold 200 applications pays no more than an employee with none;
+ *  - revision 5: an HR administrator's own page costs no more than an employee's, on the same 1,000 employments, and the
+ *    days beside the leave types and the credits behind Replacement Leave cost the same for 5 records as for 250;
  *  - 2af612d5: the credit screen costs the same for 5 records as for 250 (requests, credits HR added and took back,
  *    older adjustments), names of who acted included;
  *  - no page writes or takes the exclusive access lock.
@@ -65,7 +67,7 @@ const BUDGETS = {
 };
 
 let b: Base;
-let one: SessionContext, many: SessionContext, manager: SessionContext, fewCredits: SessionContext, manyCredits: SessionContext;
+let one: SessionContext, many: SessionContext, manager: SessionContext, administrator: SessionContext, fewCredits: SessionContext, manyCredits: SessionContext;
 let creditHolders: string[] = [];
 let reports: string[] = [];
 const measured: Record<string, { transactions: number; statements: number }> = {};
@@ -91,11 +93,11 @@ beforeAll(async () => {
   const { entitlements } = await entitledCtx(b);
   const fixture = await buildScaleFixture(b, { events: 100 });
   const people = await owner.db.select({ id: schema.employment.id, personId: schema.employment.personId }).from(schema.employment)
-    .where(inArray(schema.employment.id, fixture.activeEmploymentIds.slice(200, 245)));
-  const login = async (p: (typeof people)[number], role: 'employee' | 'manager'): Promise<SessionContext> =>
+    .where(inArray(schema.employment.id, fixture.activeEmploymentIds.slice(200, 246)));
+  const login = async (p: (typeof people)[number], role: 'employee' | 'manager' | 'hr_admin'): Promise<SessionContext> =>
     ({ tenantId: b.tenantId, userId: await createAppUser(b.tenantId, p.personId, role), personId: p.personId, roles: [role], entitlements });
-  const [first, second, boss, creditFew, creditMany, ...rest] = people;
-  [one, many, manager] = [await login(first, 'employee'), await login(second, 'employee'), await login(boss, 'manager')];
+  const [first, second, boss, creditFew, creditMany, hr, ...rest] = people;
+  [one, many, manager, administrator] = [await login(first, 'employee'), await login(second, 'employee'), await login(boss, 'manager'), await login(hr, 'hr_admin')];
   [fewCredits, manyCredits] = [await login(creditFew, 'employee'), await login(creditMany, 'employee')];
   creditHolders = [creditFew.id, creditMany.id];
   reports = rest.map((r) => r.id);
@@ -108,7 +110,7 @@ beforeAll(async () => {
     const day = new Date(Date.UTC(2025, 0, 6 + i * 5)).toISOString().slice(0, 10);
     return { tenantId: b.tenantId, employmentId, leaveTypeId: i % 2 ? other.id : b.annualLeaveTypeId, startDate: day, endDate: day, days: '1.00', status: STATUS[i % 4], createdAt: new Date(Date.UTC(2025, 0, 1, 0, i)) };
   });
-  const rows = [...applications(first.id, 1), ...applications(second.id, 60), ...applications(boss.id, 1), ...reports.flatMap((id) => applications(id, 5))];
+  const rows = [...applications(first.id, 1), ...applications(second.id, 60), ...applications(boss.id, 1), ...applications(hr.id, 60), ...reports.flatMap((id) => applications(id, 5))];
   for (let i = 0; i < rows.length; i += 100) await owner.db.insert(schema.leaveRequest).values(rows.slice(i, i + 100));
 }, 300_000);
 
@@ -173,6 +175,14 @@ describe('Leave Request with its application history', () => {
     expect(own.transactions).toBeLessThanOrEqual(measured['leave, one application'].transactions + 1);
     expect(own.statements).toBeLessThanOrEqual(BUDGETS.leave.statements);
   });
+
+  it('an HR administrator pays no more than an employee with as many applications, and gets no list of employees', async () => {
+    const own = await measure('leave, HR administrator', 'leave', administrator, { hStatus: 'all' });
+    expect((own.html.match(/"applicationId"/g) ?? []).length, 'their own applications are drawn').toBeGreaterThanOrEqual(20);
+    expect(own.html, 'no employee list').toContain('"employeeOptions":null');
+    expect(own.transactions).toBeLessThanOrEqual(measured['leave, sixty applications'].transactions);
+    expect(own.statements).toBeLessThanOrEqual(measured['leave, sixty applications'].statements);
+  });
 });
 
 describe('Replacement Credit Request', () => {
@@ -209,6 +219,19 @@ describe('Replacement Credit Request, by how much it lists', () => {
     expect({ transactions: full.transactions, statements: full.statements }).toEqual({ transactions: few.transactions, statements: few.statements });
     expect(full.transactions).toBeLessThanOrEqual(BUDGETS.credit.transactions);
     expect(full.statements).toBeLessThanOrEqual(BUDGETS.credit.statements);
+  });
+});
+
+describe('Leave Request with credits behind Replacement Leave (revision 5)', () => {
+  it('lists the days of five records and of two hundred and fifty with the same reads, within the budget', async () => {
+    const few = await measure('leave, 5 credit records', 'leave', fewCredits);
+    const full = await measure('leave, 250 credit records', 'leave', manyCredits);
+    const listed = (html: string) => (html.match(/"expiresOn":"2027-12-31"/g) ?? []).length;
+    expect(listed(few.html)).toBeGreaterThan(0);
+    expect(listed(full.html)).toBeGreaterThanOrEqual(50);
+    expect({ transactions: full.transactions, statements: full.statements }).toEqual({ transactions: few.transactions, statements: few.statements });
+    expect(full.transactions).toBeLessThanOrEqual(BUDGETS.leave.transactions);
+    expect(full.statements).toBeLessThanOrEqual(BUDGETS.leave.statements);
   });
 });
 

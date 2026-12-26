@@ -120,7 +120,7 @@ describe('29246f3d — Replacement Credit in every catalogue', () => {
     expect(en['leaveCreditHistory.title']).toBe('Replacement Credit Request');
     expect(en['nav.leaveCreditDetails']).toBeUndefined();
     expect(en['admin.leaveCredit.addButton']).toBe('+ Add Replacement Credit');
-    expect(en['replacementRequest.trigger']).toBe('Apply Credit'); // 2af612d5
+    expect(en['replacementRequest.trigger']).toBe('Request Credit'); // c507f512 revision 5, decision D2
     expect(en['replacementRequest.title']).toBe('Replacement Credit request');
     // Mid-sentence lower case stays lower case.
     expect(en['leaveCreditHistory.empty']).toBe('You have no replacement credit records yet.');

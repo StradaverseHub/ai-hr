@@ -755,8 +755,8 @@ describe('r389 · the My Leave menu, the renamed row, the retired link and the s
       expect(trigger.trim().startsWith('+'), `${l}: "${trigger}"`).toBe(false);
       expect(trigger.length, l).toBeGreaterThan(3);
     }
-    // 2af612d5 — the button reads Apply Credit; the form it opens keeps its own title.
-    expect(cat('en').replacementRequest.trigger).toBe('Apply Credit');
+    // c507f512 revision 5 (decision D2) — the button reads Request Credit; the form it opens keeps its own title.
+    expect(cat('en').replacementRequest.trigger).toBe('Request Credit');
     expect(cat('en').replacementRequest.title).toBe('Replacement Credit request');
   });
 
