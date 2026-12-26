@@ -127,7 +127,11 @@ describe.each(THEMES)('%s', (theme) => {
       await openList();
       listbox().querySelector<HTMLElement>('[data-value="rl"]')!.click();
       const block = await screen.findByTestId('leave-credits');
-      expect(runsOver(block)).toEqual([]);
+      await settled(dialog);
+      // The credits and the three figures above them share one box.
+      const figures = block.closest('.rounded-lg')!;
+      await waitFor(() => expect(figures.querySelectorAll('table')).toHaveLength(2));
+      expect(runsOver(figures)).toEqual([]);
       expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
       // A date in a cell stays on one line, and the block is below the date boxes.
       for (const cell of block.querySelectorAll('td')) expect(cell.getBoundingClientRect().height).toBeLessThan(32);

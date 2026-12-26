@@ -115,6 +115,9 @@ export type EventQuotaSummary = {
 const ALL_DURATIONS = ['full_day', 'half_day_am', 'half_day_pm', 'hourly'] as const;
 type Duration = (typeof ALL_DURATIONS)[number];
 
+/** A heading of the figures under the form. Three long words (Tamil on a phone) are wider than the box, so one may break. */
+const figureHeadCls = 'pb-0.5 pl-2 text-right align-bottom font-medium [overflow-wrap:anywhere]';
+
 export type LeaveTypeOption = {
   id: string;
   label: string;
@@ -1032,10 +1035,10 @@ export function LeaveDurationFields({
             <table className="w-full">
               <thead>
                 <tr className="text-muted-foreground">
-                  <th scope="col" className="pb-0.5 text-right font-medium">
+                  <th scope="col" className={figureHeadCls}>
                     {t('breakdown.field.pendingApproval')}
                   </th>
-                  <th scope="col" className="pb-0.5 text-right font-medium">
+                  <th scope="col" className={figureHeadCls}>
                     {/* "Available" is the leave type's own Leave Summary figure — balance minus the days this
                         employee has already applied for. r74 put the word here over the GROSS balance, which
                         is what the reporter saw as 13.5 vs 8.5; it reads summary.available, never
@@ -1046,7 +1049,7 @@ export function LeaveDurationFields({
                       (within 30 days). The approved plan's Apply form shows Available, Pending and Expiring soon
                       so the employee uses the credit before it is lost. Rendered only for that type. */}
                   {summary.expiringSoon != null && (
-                    <th scope="col" className="pb-0.5 text-right font-medium">
+                    <th scope="col" className={figureHeadCls}>
                       {t('breakdown.field.expiringSoon')}
                     </th>
                   )}
@@ -1054,9 +1057,9 @@ export function LeaveDurationFields({
               </thead>
               <tbody>
                 <tr className="font-medium tabular-nums text-foreground">
-                  <td className="text-right">{daysValue(summary.pending)}</td>
-                  <td className="text-right">{daysValue(summary.available)}</td>
-                  {summary.expiringSoon != null && <td className="text-right">{daysValue(summary.expiringSoon)}</td>}
+                  <td className="pl-2 text-right">{daysValue(summary.pending)}</td>
+                  <td className="pl-2 text-right">{daysValue(summary.available)}</td>
+                  {summary.expiringSoon != null && <td className="pl-2 text-right">{daysValue(summary.expiringSoon)}</td>}
                 </tr>
               </tbody>
             </table>
