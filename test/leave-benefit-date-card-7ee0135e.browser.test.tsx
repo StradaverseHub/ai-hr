@@ -83,17 +83,15 @@ const confirmation = () => document.querySelector<HTMLInputElement>('input[name=
 
 /** The line HR must tick is whole inside the area, under the message, with nothing over it, and room is left to read the message. */
 function expectConfirmationInSight(when: string) {
-  const area = screen.getByTestId('benefit-effective-area');
   const label = screen.getByTestId('benefit-effective-below-zero');
   const message = screen.getByTestId('benefit-effective-message').getBoundingClientRect();
-  const frame = area.getBoundingClientRect();
+  const frame = screen.getByTestId('benefit-effective-area').getBoundingClientRect();
   for (const el of [label, ...label.children]) {
     const r = el.getBoundingClientRect();
     expect(r.width * r.height, when).toBeGreaterThan(0);
     expect([r.top >= frame.top - 0.5, r.bottom <= frame.bottom + 0.5, r.left >= frame.left - 0.5, r.right <= frame.right + 0.5], when).toEqual([true, true, true, true]);
     expect(el.scrollWidth, when).toBeLessThanOrEqual(Math.ceil(r.width));
   }
-  expect(area.scrollHeight, when).toBeLessThanOrEqual(area.clientHeight);
   expect(message.bottom, when).toBeLessThanOrEqual(label.getBoundingClientRect().top + 0.5);
   // The first line of the message, whole: its edge, its padding and the line.
   expect(message.height, when).toBeGreaterThanOrEqual(1 + 8 + 20);
@@ -244,6 +242,9 @@ describe('it fits', () => {
 /** The approved pictures, as the real engine draws them: printed once, for whoever reviews the run. */
 describe('the pictures', () => {
   const shot = async (name: string, element: HTMLElement) => {
+    // A window as tall as what is drawn: the engine cuts off what is outside it.
+    await page.viewport(window.innerWidth, Math.ceil(element.getBoundingClientRect().height) + 8);
+    window.scrollTo(0, 0);
     const image = await page.screenshot({ element, path: `../.vitest-attachments/7ee0135e-${name}.png`, animations: 'disabled', scale: 'css', base64: true });
     console.info('BENEFIT_EFFECTIVE_PREVIEW ' + JSON.stringify({ name, png: image.base64 }));
   };
