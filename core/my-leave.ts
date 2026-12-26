@@ -68,6 +68,7 @@ import {
   resolveLeaveYearCycle,
 } from '../packs/leave/service';
 import { leaveBalances, leaveEntitlementBreakdowns, listLeaveRequestsPage, type LeaveEntitlementBreakdown } from './read';
+import { yearEntitlementDays } from '../lib/leave-benefit-date';
 import { balanceStoryTypeId, type SharedLeaveBalanceInfo } from '../lib/shared-leave-balance';
 import { PRIMARY_CODES, SECONDARY_GROUPS, resolveSecondaryGroup } from '../lib/leave-groups';
 import type { EntitlementStatus } from '../lib/entitlement-status';
@@ -92,7 +93,7 @@ export type MyLeaveCard = {
   asOf: string;
   /** The cycle contains today. Only then is "You can apply for" shown: it is a figure about applying now. */
   isCurrentCycle: boolean;
-  /** Full-year entitlement (`eligibleDays`). */
+  /** The year's entitlement (`yearEntitlementDays`). */
   entitlement: number | null;
   /** Granted/earned in the cycle so far, through the leave type's Rounding Method
    *  (`currentYearEntitlementRounded`). r335 (6af80f5d): it follows the Employee Balances grid on purpose —
@@ -436,7 +437,7 @@ async function buildMyLeaveDashboard(
   });
   const shownPlans = plans.filter((p) => p.shown);
   const [breakdowns, applyByType] = await Promise.all([
-    leaveEntitlementBreakdowns(ctx, employmentId, shownPlans.map((p) => ({ leaveTypeId: p.storyId, asOf: p.asOf })), locale, existingTx, own),
+    leaveEntitlementBreakdowns(ctx, employmentId, shownPlans.map((p) => ({ leaveTypeId: p.storyId, asOf: p.asOf, on: today })), locale, existingTx, own),
     leaveTypeApplySummaries(ctx, employmentId, shownPlans.filter((p) => p.isCurrentCycle).map((p) => p.b.leaveTypeId), existingTx, own),
   ]);
   const breakdownByPlan = new Map(shownPlans.map((p, i) => [p, breakdowns[i]] as const));
@@ -474,7 +475,7 @@ async function buildMyLeaveDashboard(
         cycleEnd,
         asOf,
         isCurrentCycle,
-        entitlement: bd && hasEntitlement && shows('eligible') ? bd.eligibleDays : null,
+        entitlement: bd && hasEntitlement && shows('eligible') ? yearEntitlementDays(bd) : null,
         // r335 (6af80f5d): the ROUNDED figure, exactly as deriveBalanceRow's `ytdEntitled` picks it. The ESS
         // gate is unchanged — `ytdEntitled` is a STORED ess_view_config key and was deliberately not renamed.
         earnedSoFar: bd && hasEntitlement && shows('ytdEntitled') ? bd.currentYearEntitlementRounded : null,

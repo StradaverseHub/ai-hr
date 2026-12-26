@@ -2044,8 +2044,9 @@ export type TemplateEntitlementResolver = {
    * whatever the day. A grade without a table (or without a range for these years) changes nothing: the other one answers.
    */
   bandFor: (employmentId: string, leaveTypeId: string, serviceYears: number, on?: string) => ServiceBand | null;
-  /** The full explain record of the table in force on that day — which rule won, how specific it was, and what else matched. */
-  winnerFor: (employmentId: string, leaveTypeId: string, on?: string) => ResolvedEntitlement | null;
+  /** The full explain record of the table in force on that day — which rule won, how specific it was, and what else matched.
+   *  `on: null` = today's Job Grade's own table, as if there were no benefit date. */
+  winnerFor: (employmentId: string, leaveTypeId: string, on?: string | null) => ResolvedEntitlement | null;
   /**
    * r209 — DOES THIS LEAVE TYPE HAVE ANY ENTITLEMENT TABLE IN FORCE AT `asOf`, for anybody?
    *
@@ -2433,9 +2434,9 @@ export async function buildTemplateEntitlementResolver(
     won ? bandFor({ serviceBands: won.serviceBands } as AccrualConfig, serviceYears) : null;
   const current = (employmentId: string, leaveTypeId: string) => answerFor('current', employmentId, leaveTypeId);
   /** The kept table while it still counts on that day, or null. */
-  const keptOn = (employmentId: string, leaveTypeId: string, on: string) => {
+  const keptOn = (employmentId: string, leaveTypeId: string, on: string | null) => {
     const date = benefitDates.get(employmentId);
-    return date && on < date.benefitOn ? answerFor('kept', employmentId, leaveTypeId) : null;
+    return date && on !== null && on < date.benefitOn ? answerFor('kept', employmentId, leaveTypeId) : null;
   };
 
   return {
@@ -2444,7 +2445,7 @@ export async function buildTemplateEntitlementResolver(
     bandFor: (employmentId, leaveTypeId, serviceYears, on = p.asOf) =>
       bandOf(keptOn(employmentId, leaveTypeId, on), serviceYears) ?? bandOf(current(employmentId, leaveTypeId), serviceYears),
     gradeBandFor: (employmentId, leaveTypeId, serviceYears, on = p.asOf) =>
-      bandOf(current(employmentId, leaveTypeId), serviceYears) ?? (on === null ? null : bandOf(keptOn(employmentId, leaveTypeId, on), serviceYears)),
+      bandOf(current(employmentId, leaveTypeId), serviceYears) ?? bandOf(keptOn(employmentId, leaveTypeId, on), serviceYears),
     keptBandFor: (employmentId, leaveTypeId, serviceYears) => {
       const date = benefitDates.get(employmentId);
       return date ? { benefitOn: date.benefitOn, band: bandOf(answerFor('kept', employmentId, leaveTypeId), serviceYears) } : null;

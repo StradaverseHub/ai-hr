@@ -142,7 +142,7 @@ import {
   // identical; the AS-OF is not — see mayAppearInApplyMenu.
   type ProbationEligibility,
 } from './leave';
-import { carryPolicyForOpening } from './leave-table-carry';
+import { carryPolicyInForceOnOpening } from './leave-table-carry';
 import {
   buildTemplateEntitlementResolver,
   emptyTemplateEntitlementResolver,
@@ -5531,6 +5531,13 @@ type BreakdownPreloaded = {
   own?: OwnLeaveInputs;
 };
 
+type BreakdownOptions = {
+  derivation?: boolean;
+  /** 7ee0135e revision 3 — the day the reader is looking on, for one that asks about a leave year up to its last day (My
+   *  Leave): before a leave benefit date the earlier Job Grade's table is the one in force. Absent = `asOf` is that day. */
+  on?: string;
+};
+
 export async function leaveEntitlementBreakdownTx(
   tx: Tx,
   ctx: SessionContext,
@@ -5538,7 +5545,7 @@ export async function leaveEntitlementBreakdownTx(
   leaveTypeId: string,
   asOf: string,
   locale: string | undefined,
-  opts: { derivation?: boolean },
+  opts: BreakdownOptions,
   pre?: BreakdownPreloaded,
 ): Promise<LeaveEntitlementBreakdown | null> {
   {
@@ -5576,7 +5583,6 @@ export async function leaveEntitlementBreakdownTx(
         employmentIds: [employmentId],
         leaveTypeIds: [leaveTypeId],
         asOf,
-        benefitDates: 'live',
       }));
     // ADR-0066: resolve under the employee's company so /me + admin show the per-company entitlement.
     // Leave Entitlement Rules Engine: service measured at cycleStart keeps carryMax/expiry/earned-flag and
@@ -5591,16 +5597,22 @@ export async function leaveEntitlementBreakdownTx(
     // r303: the service length and the band are held as locals (unchanged expressions) so the Full Entitlement
     // sentence names the very band `eligibleDays` below was read from, measured at the SAME date (cycle start).
     const serviceYearsAtCycleStart = serviceYearsAt(emp.hiredOn, cycleStart);
-    const band = templates.bandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart);
+    // 7ee0135e revision 3 — the day this read answers for, inside this leave year. The days are worked out from today's Job
+    // Grade's table (`gradeBand`), as the engines do, and split below; the table NAMED is the one in force on that day.
+    const day = opts.on === undefined || opts.on >= asOf ? asOf : opts.on < cycleStart ? cycleStart : opts.on;
+    const gradeBand = templates.gradeBandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart, day);
     // a32e894e Stage 2 — the carry the cycle opening at `cycleStart` posted: the employee's table's once HR
     // confirmed the type for that year, the leave type's otherwise (the same switch the engine asks).
-    const policy = carryPolicyForOpening(applyLeaveTypeRules(policyForDatedReader(band, type), type), band, type, cycleStart);
+    const policy = carryPolicyInForceOnOpening(
+      applyLeaveTypeRules(policyForDatedReader(gradeBand, type), type), gradeBand,
+      templates.bandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart, cycleStart), type, cycleStart,
+    );
     // 31e39d74 — the WINNER, not just its band. `bandFor` above returns null both when nothing is
     // configured and when the employee's service length falls outside every band of a table that DOES
     // apply to them; only `winnerFor` separates "no table" from "a table with no band for you", and the
     // first of those is the one that legitimately means 0.00. It is the SAME resolver instance already
     // built for `policy`, so this costs no query.
-    const entitlementWinner = templates.winnerFor(employmentId, leaveTypeId);
+    const winnerInForce = templates.winnerFor(employmentId, leaveTypeId, day);
     const earned = isEarnedMethod(policy?.method);
     // 7cd914b1: these used to be forced to 0/null for anything but ANNUAL, matching the engine's own
     // Annual-only gate. Both gates are gone — a non-annual type that is configured to carry DOES carry, and
@@ -5854,6 +5866,50 @@ export async function leaveEntitlementBreakdownTx(
     const adjustments = r2(configAdjustments + systemAdjustments);
     const totalEntitlement = r2(priorBalance + cycleAccrual + adjustments);
 
+    const gradeDays = r2(policy?.days ?? 0);
+    /**
+     * 845903a3 (r313) — THE DISPLAYED ENTITLEMENT. `gradeDays` is the year's allowance from the
+     * entitlement table, which is what the column headed "Full Entitlement" has always shown. For an
+     * employee who joined part way through the leave year that is not their entitlement FOR THIS YEAR,
+     * and the reporter asked for the column to say what it claims to.
+     *
+     * The arithmetic is the kernel's own a2c helper, not a copy — see displayEntitlementFor. Nothing here
+     * is written anywhere: `gradeDays` is still what every grant, projection and accrual reads, and
+     * this is a second figure DERIVED from it for one column and its explanation.
+     */
+    const unsplitEntitlementView = displayEntitlementFor({
+      type,
+      annualEntitlementDays: gradeDays,
+      hiredOn: emp.hiredOn,
+      cycleStart,
+      asOf,
+      serviceEnd: emp.terminatedOn,
+      rounding: {
+        method: type.entitlementRoundingMethod,
+        threshold: type.entitlementRoundingThreshold,
+        bands: type.entitlementRoundingBands,
+      },
+      // 2e1666ba Part 2 — Yearly Accrual's year is credited whole on the anniversary: never prorated.
+      method: policy?.method ?? null,
+    });
+    // 7ee0135e revision 3 — a leave benefit date puts part of this leave year on the earlier Job Grade's table. null for
+    // everybody else, whose view is the object above, untouched.
+    const keptBand = templates.keptBandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart);
+    const benefitDateParts = {
+      kept: gradeBand ? keptBand : null, type, floor: legalMinimumFor(emp.country), years: serviceYearsAtCycleStart, hiredOn: emp.hiredOn, cycleStart,
+      leaveCycle: effectiveCycle, yearCycleOverride: type.yearCycleOverride, serviceEnd: emp.terminatedOn,
+    };
+    // Annual Leave shows the whole year's figure; any other type steps from one table to the other on the date.
+    const displaySplit = displayEntitlementSplit(unsplitEntitlementView, { ...benefitDateParts, policy, asOf: isEarnedAccrualType(type) ? asOf : day });
+    // The table the words name. Before the date it is the earlier grade's, unless no day of this year's figure is on it (the
+    // date falls in the first month, which counts as today's grade's): naming it would contradict the figure beside it.
+    const bandInForce = templates.bandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart, day);
+    const namesTableInForce = displaySplit !== null || bandInForce?.days === gradeBand?.days;
+    const band = namesTableInForce ? bandInForce : gradeBand;
+    const entitlementWinner = namesTableInForce ? winnerInForce : templates.winnerFor(employmentId, leaveTypeId, null);
+    const eligibleDays = band === gradeBand ? gradeDays : r2(band?.days ?? 0);
+    const entitlementView = displaySplit ? { ...displaySplit.view, annualEntitlementDays: eligibleDays } : unsplitEntitlementView;
+
     // 31e39d74 — the ROW test, not the SUM test. `cycleAccrual === 0` is NOT "never generated": the
     // `accrual_unconfigured` path writes a real 0.00 accrual row on purpose (it is openLeaveYear's own
     // idempotency marker), and so does the max-balance clamp when the cap is already reached. Counting
@@ -5863,7 +5919,7 @@ export async function leaveEntitlementBreakdownTx(
       (r) => r.entryType === 'accrual' || r.entryType === 'in_lieu_accrual',
     );
     const entitlementStatus = resolveEntitlementStatus({
-      hasTemplateInForce: entitlementWinner != null,
+      hasTemplateInForce: winnerInForce != null,
       // r209 — THE FACT THAT SEPARATES THE TWO ZEROES. `entitlementWinner == null` is true both when the
       // leave type has no day table at all and when it has six of them and no eligibility rule reaches this
       // employee. Those call for opposite actions, and until this line both rendered as one silent 0.00 —
@@ -5891,7 +5947,7 @@ export async function leaveEntitlementBreakdownTx(
       // `type` carries `role` and `code`, which is all `isEarnedAccrualType` reads. False for Annual Leave, so
       // its status is exactly what it was.
       earnedMethodNotAnnualLeave: earned && !isEarnedAccrualType(type),
-      entitlementDays: policy?.days ?? 0,
+      entitlementDays: Math.max(policy?.days ?? 0, displaySplit?.view.displayEntitlementDays ?? 0),
       hasAccrualRowInCycle,
       followsReplacementCredit: followsReplacementCredit(type, ctx),
     });
@@ -5911,7 +5967,7 @@ export async function leaveEntitlementBreakdownTx(
               employmentId,
               leaveTypeId,
               asOf,
-              winner: entitlementWinner,
+              winner: winnerInForce,
             }),
             // No `href`: an employee's own side-sheet has nowhere to send anybody, and the admin who reads
             // the same panel on /admin/personnel/[id] opens rules from the Entitlement Tables screen.
@@ -5920,42 +5976,6 @@ export async function leaveEntitlementBreakdownTx(
         : undefined;
 
     const i18n = type.i18n as Record<string, { name: string }> | null;
-    const eligibleDays = r2(policy?.days ?? 0);
-
-    /**
-     * 845903a3 (r313) — THE DISPLAYED ENTITLEMENT. `eligibleDays` above is the year's allowance from the
-     * entitlement table, which is what the column headed "Full Entitlement" has always shown. For an
-     * employee who joined part way through the leave year that is not their entitlement FOR THIS YEAR,
-     * and the reporter asked for the column to say what it claims to.
-     *
-     * The arithmetic is the kernel's own a2c helper, not a copy — see displayEntitlementFor. Nothing here
-     * is written anywhere: `eligibleDays` is still what every grant, projection and accrual reads, and
-     * this is a second figure DERIVED from it for one column and its explanation.
-     */
-    const unsplitEntitlementView = displayEntitlementFor({
-      type,
-      annualEntitlementDays: eligibleDays,
-      hiredOn: emp.hiredOn,
-      cycleStart,
-      asOf,
-      serviceEnd: emp.terminatedOn,
-      rounding: {
-        method: type.entitlementRoundingMethod,
-        threshold: type.entitlementRoundingThreshold,
-        bands: type.entitlementRoundingBands,
-      },
-      // 2e1666ba Part 2 — Yearly Accrual's year is credited whole on the anniversary: never prorated.
-      method: policy?.method ?? null,
-    });
-    // 7ee0135e revision 3 — a leave benefit date puts part of this leave year on the earlier Job Grade's table. null for
-    // everybody else, whose view is the object above, untouched.
-    const keptBand = templates.keptBandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart);
-    const benefitDateParts = {
-      kept: keptBand, type, floor: legalMinimumFor(emp.country), years: serviceYearsAtCycleStart, hiredOn: emp.hiredOn, cycleStart,
-      leaveCycle: effectiveCycle, yearCycleOverride: type.yearCycleOverride, serviceEnd: emp.terminatedOn,
-    };
-    const displaySplit = displayEntitlementSplit(unsplitEntitlementView, { ...benefitDateParts, policy, asOf });
-    const entitlementView = displaySplit?.view ?? unsplitEntitlementView;
 
     /**
      * r335 (6af80f5d) — THE DISPLAYED EARNED TO DATE, derived beside the displayed Entitlement above for
@@ -6028,12 +6048,12 @@ export async function leaveEntitlementBreakdownTx(
        * does not earn by these rules: an up-front method, nothing resolved, and the a2c up-front first year.
        */
       const earnedByRuleNode = (): LeaveSummaryDerivation['earned']['byRule'] => {
-        if (!policy || !isEarnedMethod(policy.method) || !(eligibleDays > 0)) return null;
+        if (!policy || !isEarnedMethod(policy.method) || !(Math.max(gradeDays, eligibleDays) > 0)) return null;
         if (a2cFirstYearGrantApplies(override, type.code, emp.hiredOn, asOf, policy.method)) return null;
         const input = {
           method: policy.method,
           accrualDay: policy.accrualDay ?? null,
-          annualDays: eligibleDays,
+          annualDays: gradeDays,
           cycleStart,
           hiredOn: emp.hiredOn,
           leaveCycle: effectiveCycle,
@@ -6043,7 +6063,7 @@ export async function leaveEntitlementBreakdownTx(
           serviceEnd: emp.terminatedOn ?? null,
         };
         const { raw, figure, nextChangeOn, split } = earnedByRuleAt(input, creditRounding, (untickedRaw, on) => benefitDateSplit({
-          ...benefitDateParts, rules: type, policy, untickedRaw, currentDays: eligibleDays, asOf: on,
+          ...benefitDateParts, rules: type, policy, untickedRaw, currentDays: gradeDays, asOf: on,
         }));
         const kept = split?.parts.some((part) => part.table === 'kept') ? split : undefined;
         const kernelWorking = { cycleStart, hiredOn: emp.hiredOn, leaveCycle: effectiveCycle, asOf };
@@ -6228,7 +6248,8 @@ export async function leaveEntitlementBreakdownTx(
 export function leaveEntitlementBreakdowns(
   ctx: SessionContext,
   employmentId: string,
-  items: readonly { leaveTypeId: string; asOf: string }[],
+  /** `on`: see `BreakdownOptions`. The resolver is built for `asOf`, whatever the day. */
+  items: readonly { leaveTypeId: string; asOf: string; on?: string }[],
   locale?: string,
   existingTx?: Tx,
   inputs?: OwnLeaveInputs,
@@ -6256,11 +6277,11 @@ export function leaveEntitlementBreakdowns(
       const ids = [...new Set(items.filter((i) => i.asOf === asOf && typeById.has(i.leaveTypeId)).map((i) => i.leaveTypeId))];
       resolverByAsOf.set(asOf, own && ids.length > 0 && !own.templatesInForce(asOf, ids)
         ? emptyTemplateEntitlementResolver()
-        : await buildTemplateEntitlementResolver(tx, { employmentIds: [employmentId], leaveTypeIds: ids, asOf, benefitDates: 'live' }, own && !stagedHomeReads() ? own : undefined));
+        : await buildTemplateEntitlementResolver(tx, { employmentIds: [employmentId], leaveTypeIds: ids, asOf }, own && !stagedHomeReads() ? own : undefined));
     }
     return Promise.all(
       items.map((i) =>
-        leaveEntitlementBreakdownTx(tx, ctx, employmentId, i.leaveTypeId, i.asOf, locale, {}, {
+        leaveEntitlementBreakdownTx(tx, ctx, employmentId, i.leaveTypeId, i.asOf, locale, { on: i.on }, {
           type: typeById.get(i.leaveTypeId),
           emp,
           templates: resolverByAsOf.get(i.asOf)!,

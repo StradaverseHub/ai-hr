@@ -112,3 +112,11 @@ export function wholeMonths(from: string, to: string): { from: number; to: numbe
   if (from.slice(0, 4) !== to.slice(0, 4) || !from.endsWith('-01') || Number(to.slice(8)) !== lastDay) return null;
   return { from: Number(from.slice(5, 7)), to: month };
 }
+
+/**
+ * The year's entitlement for a screen that shows it beside Earned to Date and what is not earned yet (My Leave, Home, the
+ * phone app, the Employee Master export). It is the table's full allowance, a joiner's too, as those have always shown it;
+ * with part of the year on another table it is what the year gives, because the full allowance is never reached.
+ */
+export const yearEntitlementDays = (b: { eligibleDays: number; entitlement: { prorated: boolean; displayEntitlementDays: number } }): number =>
+  b.entitlement.prorated ? b.eligibleDays : b.entitlement.displayEntitlementDays;
