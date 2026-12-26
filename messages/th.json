@@ -2512,7 +2512,7 @@
         "afterSave": "หลังบันทึก",
         "ifYouTick": "ถ้าทำเครื่องหมาย",
         "ifYouUntick": "ถ้านำเครื่องหมายออก",
-        "days": "{days} วัน",
+        "days": "<n>{days}</n> วัน",
         "fewer": "(น้อยลง {days})",
         "more": "(มากขึ้น {days})",
         "partWholeYear": "ตาราง {grade} {tableDays} วัน ตลอดทั้งปี",

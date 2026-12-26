@@ -2512,7 +2512,7 @@
         "afterSave": "Sau khi Lưu",
         "ifYouTick": "Nếu đánh dấu",
         "ifYouUntick": "Nếu bỏ đánh dấu",
-        "days": "{days} ngày",
+        "days": "<n>{days}</n> ngày",
         "fewer": "(ít hơn {days})",
         "more": "(nhiều hơn {days})",
         "partWholeYear": "Bảng {grade}, {tableDays} ngày, cho cả năm.",

@@ -2512,7 +2512,7 @@
         "afterSave": "保存后",
         "ifYouTick": "如果勾选",
         "ifYouUntick": "如果取消勾选",
-        "days": "{days} 天",
+        "days": "<n>{days}</n> 天",
         "fewer": "（少 {days}）",
         "more": "（多 {days}）",
         "partWholeYear": "{grade} 额度表，{tableDays} 天，全年。",

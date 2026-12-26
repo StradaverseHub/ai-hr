@@ -285,13 +285,19 @@ function Way({ testId, title, badge, chosen, children }: { testId: string; title
   return (
     <section data-testid={`benefit-effective-${testId}`} data-chosen={chosen} aria-label={title}
       className={`flex h-64 flex-col rounded-lg border-2 md:h-56 ${chosen ? 'border-primary bg-primary/5' : 'border-border'}`}>
-      <div className="flex shrink-0 items-start justify-between gap-2 px-3 pt-3">
+      <div className="mx-3 flex shrink-0 items-start justify-between gap-2 border-b border-border pb-2 pt-2.5">
         <h4 className="font-medium">{title}</h4>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${chosen ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`} data-testid={`benefit-effective-${testId}-badge`}>{badge}</span>
       </div>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2">{children}</div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-2">{children}</div>
     </section>
   );
+}
+
+/** "18.00 days", the number as large as `className` says. */
+function Days({ days, className }: { days: number; className?: string }) {
+  const t = useTranslations('people.detail');
+  return t.rich('benefitEffective.days', { days: days2(days), n: (chunks) => <span className={className}>{chunks}</span> });
 }
 
 function Figures({ figures, rows, tb }: { figures: LeaveBenefitDatePreview; rows: LeaveBenefitDateFigure[]; tb: Translate }) {
@@ -301,7 +307,7 @@ function Figures({ figures, rows, tb }: { figures: LeaveBenefitDatePreview; rows
     return (
       <ul className="space-y-1">
         {figures.same.map((row) => (
-          <li key={row.leaveTypeId} className="flex items-baseline justify-between gap-3"><span>{row.leaveType}</span><span className="tabular-nums">{tb('days', { days: days2(row.days) })}</span></li>
+          <li key={row.leaveTypeId} className="flex items-baseline justify-between gap-3"><span>{row.leaveType}</span><span className="tabular-nums"><Days days={row.days} /></span></li>
         ))}
       </ul>
     );
@@ -310,16 +316,16 @@ function Figures({ figures, rows, tb }: { figures: LeaveBenefitDatePreview; rows
     <div key={row.leaveTypeId} data-testid={`benefit-effective-figure-${row.leaveTypeId}`}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-medium">{row.leaveType}</span>
-        <span className="text-right font-semibold tabular-nums">
-          {tb('days', { days: days2(row.days) })}
-          {row.difference !== 0 && <span className={`ml-1 text-xs font-medium ${row.difference < 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{tb(row.difference < 0 ? 'fewer' : 'more', { days: days2(Math.abs(row.difference)) })}</span>}
+        <span className="text-right text-xs tabular-nums text-muted-foreground">
+          <Days days={row.days} className="text-xl font-bold text-foreground" />
+          {row.difference !== 0 && <span className={`ml-1 font-medium ${row.difference < 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{tb(row.difference < 0 ? 'fewer' : 'more', { days: days2(Math.abs(row.difference)) })}</span>}
         </span>
       </div>
       <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
         {row.parts.map((part) => <p key={part.from}>{partLine(part, row, figures, locale, tb)}</p>)}
         {row.byToday !== null && <p>{tb('byToday', { date: formatDmy(figures.asOf), days: days2(row.byToday) })}</p>}
       </div>
-      <div className="mt-1.5 flex items-baseline justify-between gap-3 border-t border-border pt-1.5"><span>{tb('balanceLeft')}</span><span className="tabular-nums">{days2(row.balance)}</span></div>
+      <div className="mt-1.5 flex items-baseline justify-between gap-3 border-t border-border pt-1.5"><span>{tb('balanceLeft')}</span><span className="font-semibold tabular-nums">{days2(row.balance)}</span></div>
     </div>
   ));
 }

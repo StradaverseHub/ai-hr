@@ -2512,7 +2512,7 @@
         "afterSave": "After Save",
         "ifYouTick": "If you tick",
         "ifYouUntick": "If you untick",
-        "days": "{days} days",
+        "days": "<n>{days}</n> days",
         "fewer": "({days} fewer)",
         "more": "({days} more)",
         "partWholeYear": "{grade} table, {tableDays} days, for the whole year.",

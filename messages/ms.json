@@ -2512,7 +2512,7 @@
         "afterSave": "Selepas Simpan",
         "ifYouTick": "Jika anda tanda",
         "ifYouUntick": "Jika anda buang tanda",
-        "days": "{days} hari",
+        "days": "<n>{days}</n> hari",
         "fewer": "(kurang {days})",
         "more": "(lebih {days})",
         "partWholeYear": "Jadual {grade}, {tableDays} hari, untuk sepanjang tahun.",

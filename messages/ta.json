@@ -2512,7 +2512,7 @@
         "afterSave": "சேமித்த பிறகு",
         "ifYouTick": "தேர்வு செய்தால்",
         "ifYouUntick": "தேர்வை நீக்கினால்",
-        "days": "{days} நாட்கள்",
+        "days": "<n>{days}</n> நாட்கள்",
         "fewer": "({days} குறைவு)",
         "more": "({days} அதிகம்)",
         "partWholeYear": "{grade} அட்டவணை, {tableDays} நாட்கள், முழு ஆண்டுக்கும்.",
