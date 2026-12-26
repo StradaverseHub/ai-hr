@@ -83,6 +83,21 @@ export function TableCarryFields({
           </Place>
         </div>
         <div className="grid items-end gap-3 @sm:grid-cols-3">
+          <Place shown={carries}>
+            <Labelled
+              label={
+                <SameSpace
+                  show={daysLabel}
+                  options={[
+                    { key: 'days', text: t('tableCarryDays') },
+                    { key: 'limit', text: t('tableCarryLimit') },
+                  ]}
+                />
+              }
+            >
+              <input className={inputCls} name="carryDays" type="number" min={0} max={999} step="0.5" defaultValue={initial?.days ?? ''} disabled={!carries} />
+            </Labelled>
+          </Place>
           <div className="grid min-w-0 items-end">
             <Place shown={carries && expiry === 'months'} className="col-start-1 row-start-1">
               <Labelled label={t('tableCarryExpiryMonthsCount')}>
@@ -130,21 +145,6 @@ export function TableCarryFields({
               </Labelled>
             </Place>
           </div>
-          <Place shown={carries}>
-            <Labelled
-              label={
-                <SameSpace
-                  show={daysLabel}
-                  options={[
-                    { key: 'days', text: t('tableCarryDays') },
-                    { key: 'limit', text: t('tableCarryLimit') },
-                  ]}
-                />
-              }
-            >
-              <input className={inputCls} name="carryDays" type="number" min={0} max={999} step="0.5" defaultValue={initial?.days ?? ''} disabled={!carries} />
-            </Labelled>
-          </Place>
           <Place shown={method === 'percent'}>
             <Labelled label={t('tableCarryPercent')}>
               <input
