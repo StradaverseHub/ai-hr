@@ -1,5 +1,7 @@
 # Leave Configuration: four tabs over today's owners (board 9fc1a7ab, Stage 1)
 
+> Employee Assignment (decisions 1, 2 and 7) was folded into Entitlement Table on 26 December 2026: see the last amendment.
+
 Date: 18 December 2026. Status: built on branch `claude/leave-config-tabs-9fc1a7ab` for review. No migration. Not
 installed. The approved plan on board item 9fc1a7ab (revision 2, Stage 1) is the requirement. This record grants no
 deployment authority. Stages 2 and 3 (dated policy versions, custom application fields, expiry in days) are not built.
@@ -176,3 +178,35 @@ is its own decision: [2026-12-23-leave-type-delete-rule](2026-12-23-leave-type-d
 - The unsaved-changes question moved from the workspace to the screen (`components/leave-type-unsaved-guard.tsx`) and now
   also covers the back link and the browser's Back button.
 - Permissions unchanged: `requireAdmin()` on both screens, the two checks and every action. No route was added.
+
+## Amendment 2026-12-26 — four steps; Employee Assignment is part of Entitlement Table (board ef42c78b)
+
+Owner-approved plan. Screens only: no figure, rule, stored row or migration changes.
+
+- **Four numbered steps**: 1 Basic Information, 2 Leave Policy, 3 Entitlement Table, 4 Payroll Impact, drawn by the leave
+  type's header as a step bar (`types/leave-type-steps.tsx`, `components/ui/step-progress.tsx`) with Back and Next at the
+  foot of each page. A step's state is a word: Current, Completed, Not completed or Upcoming, read from what is saved
+  (`leaveTypeScreenIdentity.completedSteps`) in the one statement the header already ran. Every step opens at any time.
+  Review & Activate stays a section of Leave Policy; the header and the last step link to it.
+- **Employee Assignment is gone as a page.** Who a table selects and the default table are on the table's own row. The
+  question "which table does this employee get, and why" is Employee Coverage: the employees counted as covered, uncovered
+  or to review, a list with filters, and a panel for one employee that also lists every rule checked. "Look up one
+  employee" answers for every leave type at once. `/admin/leave-config/assignment` is a redirect that is never deleted
+  (`leaveAssignmentForwardHref`): it keeps the leave type, the employee, the search and the day. It is on no permission
+  screen, because it reads nothing.
+- **The counts come from the resolver's own order** (`entitlementCoverageSummary`, `entitlementCoveragePage`,
+  `entitlementCoverageDetail`, core/entitlement-coverage.ts): a matching rule, else the only table, else the default table
+  in force, else nothing. So an employee the default table reaches is covered. Review & Activate's "employees no table
+  reaches" follows the same order now; it used to leave the default table out.
+- **The table form is six sections** (table, eligible employees, ranges and days, carry forward, maximum balance, effective
+  date) over the same fields, posts and actions. Carry forward days and maximum balance of a range stay editable for every
+  carry method, because both are stored and still read.
+- **A new leave type has the same screens.** The three-step set-up of 16282297 (`?setup=<id>&step=…`) is retired; "+ Add
+  Leave" opens the new type on Basic Information, and the set-up's addresses open the screen that does the same work
+  (`leaveTypeSetupMovedHref`).
+- **Follow RL Credit** (b3a88b4c): while Replacement Leave follows Replacement Credit, its Entitlement Table step shows the
+  one sentence, the companies' own selections for reading, and the link to their configuration. An event cycle has no
+  coverage and no form, because its days are per event.
+- The Entitlement Table page for one leave type stays within the ceiling Employee Assignment had (19 transactions, 51
+  statements: `test/leave-configuration-9fc1a7ab.test.ts`). The list, the panel and the look-up are read when they are
+  opened (`test/entitlement-coverage-read-budget-ef42c78b.test.ts`).

@@ -23,8 +23,8 @@ export type ProgressStep = { key: string; label: string; summary?: string | null
  * an earlier choice changes. A finished step can always be opened again; `allowUpcoming` lets a coming one be opened too.
  *
  * IT HOLDS STILL. Equal columns, and two lines of text in every state (three where every step has a description), so
- * nothing on the page moves when a step is finished: a long label or summary is cut short, with the full words in its title. On a phone the four columns carry only the
- * number or the tick, and one line below names the step HR is on.
+ * nothing on the page moves when a step is finished: a long label or summary is cut short, with the full words in its title.
+ * On a phone the columns carry only the number or the tick, and one line below names the step HR is on.
  */
 export function StepProgress({
   steps,
