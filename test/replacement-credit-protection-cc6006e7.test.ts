@@ -20,7 +20,9 @@ import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setRestDay } from '../core/roster';
 import { checkIn, checkOut, decideAttendanceCorrection, requestAttendanceCorrection } from '../core/attendance';
-import { accrueToil, setToilPolicy, ToilFirstScheduleConsentRequiredError, ToilNotEligibleError, type ToilPolicyInput } from '../core/toil';
+import { accrueToil, setToilPolicy, ToilNotEligibleError, type ToilPolicyInput } from '../core/toil';
+import { PROTECTED_CREDIT_REFUSED } from '../core/first-schedule-protection';
+import { requestedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
 import { decideReplacementLeaveRequest, submitReplacementLeaveRequest } from '../core/replacement-request';
 
 const REST_DAY = '2026-07-04';
@@ -100,29 +102,20 @@ describe('The manager fixture', () => {
 });
 
 describe('A line manager grants a credit from the roster', () => {
-  const grant = (employmentId: string, firstScheduleConsent?: boolean) => accrueToil(manager, { employmentId, workedDate: REST_DAY, firstScheduleConsent });
+  const grant = (employmentId: string) => accrueToil(manager, { employmentId, workedDate: REST_DAY });
 
-  it('is refused for a protected employee while the company setting is off', async () => {
+  // 29246f3d point 4 · one rule in every company, whatever it had stored, and an agreement sent with the click changes nothing.
+  it.each([false, true])('is refused for a protected employee, with the old company setting at %s', async (allowed) => {
     const employmentId = await report(PROTECTED_PAY);
     await workRestDay(employmentId);
-    await setToilPolicy(hr, policy());
-    const error = await refusal(grant(employmentId));
-    expect(error).toBeInstanceOf(ToilNotEligibleError);
-    expect(error.message).toMatch(/within the First Schedule/);
+    await setToilPolicy(hr, policy({ allowFirstScheduleEligible: allowed }));
+    const posted = { employmentId, workedDate: REST_DAY, firstScheduleConsent: true };
+    for (const work of [() => grant(employmentId), () => accrueToil(manager, posted)]) {
+      const error = await refusal(work());
+      expect(error).toBeInstanceOf(ToilNotEligibleError);
+      expect(error.message).toBe(PROTECTED_CREDIT_REFUSED);
+    }
     expect(await credits(employmentId)).toEqual([]);
-  });
-
-  it('needs the employee’s agreement when the setting is on, and the credit then always converts to pay', async () => {
-    const employmentId = await report(PROTECTED_PAY);
-    await workRestDay(employmentId);
-    await setToilPolicy(hr, policy({ allowFirstScheduleEligible: true }));
-    expect(await refusal(grant(employmentId))).toBeInstanceOf(ToilFirstScheduleConsentRequiredError);
-    expect(await credits(employmentId)).toEqual([]);
-    const granted = await grant(employmentId, true);
-    expect(granted.forcedConvertOnExpiry).toBe(true);
-    const [credit] = await credits(employmentId);
-    expect(credit).toMatchObject({ expiryAction: 'convert_to_pay', firstScheduleConsent: true });
-    expect(await latestEventPayload(b.tenantId, credit.id, 'toil.accrued')).toMatchObject({ eligible: true, forcedConvertOnExpiry: true, firstScheduleConsent: true });
   });
 
   it('is granted as before for an employee above the ceiling', async () => {
@@ -147,31 +140,32 @@ describe('A line manager grants a credit from the roster', () => {
 
 describe('A line manager approves a credit request', () => {
   /** Sent while HR could still accept it, so that what the manager's own approval does is what is measured. */
-  const submit = async (employmentId: string, firstScheduleConsent?: boolean) => {
+  const submit = async (employmentId: string) => {
     await workRestDay(employmentId);
-    return submitReplacementLeaveRequest(hr, {
-      employmentId, unit: 'day', lines: [{ workedDate: REST_DAY, days: 1 }], today: TODAY, firstScheduleConsent,
-    });
+    return submitReplacementLeaveRequest(hr, { employmentId, unit: 'day', lines: [{ workedDate: REST_DAY, days: 1 }], today: TODAY });
   };
   const approve = (requestId: string) => decideReplacementLeaveRequest(manager, { requestId, decision: 'approved', decidedAt: DECIDED_AT });
 
-  it('is refused for a protected employee once the company setting is off', async () => {
-    const employmentId = await report(PROTECTED_PAY);
+  // 29246f3d point 4 · an agreement could only be stored while the company allowed it, so it is what still lets the credit through.
+  it('is refused for a protected employee whose request holds no agreement', async () => {
+    const employmentId = await report(ABOVE_CEILING_PAY);
     await setToilPolicy(hr, policy({ allowFirstScheduleEligible: true }));
-    const { requestId } = await submit(employmentId, true);
-    await setToilPolicy(hr, policy());
+    const { requestId } = await submit(employmentId);
+    await owner.db.update(schema.compensation).set({ basicSalary: String(PROTECTED_PAY) }).where(eq(schema.compensation.employmentId, employmentId));
     const error = await refusal(approve(requestId));
     expect(error).toBeInstanceOf(ToilNotEligibleError);
-    expect(error.message).toMatch(/within the First Schedule/);
+    expect(error.message).toBe(PROTECTED_CREDIT_REFUSED);
     expect(await credits(employmentId)).toEqual([]);
   });
 
-  it('keeps the agreement and the forced conversion to pay on a protected employee’s credit', async () => {
+  it.each([false, true])('is granted on a request sent with their agreement, with the old company setting at %s, and always converts to pay', async (allowed) => {
     const employmentId = await report(PROTECTED_PAY);
-    await setToilPolicy(hr, policy({ allowFirstScheduleEligible: true }));
-    const { requestId } = await submit(employmentId, true);
+    await setToilPolicy(hr, policy({ allowFirstScheduleEligible: allowed }));
+    const { requestId } = await requestedBeforeTheOneRule(employmentId, () => submit(employmentId));
     await approve(requestId);
-    expect(await credits(employmentId)).toMatchObject([{ expiryAction: 'convert_to_pay', firstScheduleConsent: true, source: 'employee_request' }]);
+    const [credit] = await credits(employmentId);
+    expect(credit).toMatchObject({ expiryAction: 'convert_to_pay', firstScheduleConsent: true, source: 'employee_request' });
+    expect(await latestEventPayload(b.tenantId, credit.id, 'toil.accrued')).toMatchObject({ eligible: true, forcedConvertOnExpiry: true, firstScheduleConsent: true });
   });
 
   it('is granted as before for an employee above the ceiling', async () => {

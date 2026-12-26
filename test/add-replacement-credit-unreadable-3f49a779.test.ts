@@ -39,6 +39,7 @@ import { pgSqlState } from '../lib/db-error';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { breakAttendance, restoreAttendance } from './helpers/unreadable-attendance';
+import { creditedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
 
 let b: Base;
 let ctx: SessionContext;
@@ -214,11 +215,11 @@ describe('attendance cannot be read', () => {
   });
 
   it('⚠️ payroll not started: the credit is added, and payroll then leaves that day’s overtime out', async () => {
-    // Paid overtime by law (RM 3,000), so a day that is not credited is paid in cash.
-    await setToilPolicy(ctx, policy({ allowFirstScheduleEligible: true }));
+    // Paid overtime by law (RM 3,000), so a day that is not credited is paid in cash. The credit is one added while the
+    // company allowed it (29246f3d point 4): nobody can add a new one to such an employee.
     const [credited, paid] = [await hire('Credited Worker', 3000), await hire('Paid Worker', 3000)];
     await breakAttendance(DAYS.map((d) => d.date));
-    expect(await grantLeaveCreditRowsAction(form(credited.employmentId, DAYS, { extra: [['firstScheduleConsent', 'on']] }))).toHaveProperty('navigate');
+    expect(await creditedBeforeTheOneRule(credited.employmentId, () => grantLeaveCreditRowsAction(form(credited.employmentId, DAYS)))).toHaveProperty('navigate');
     await restoreAttendance();
     const { batchId } = await createBatch(ctx, { companyId: b.companyId, payPeriod: PERIOD });
     await prefillOvertimeFromAttendance(ctx, { batchId });

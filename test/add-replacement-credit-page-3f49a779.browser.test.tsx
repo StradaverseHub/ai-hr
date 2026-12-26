@@ -57,7 +57,7 @@ const actions: LeaveCreditGrantActions = {
   save,
   context: async () => ({
     tiers: { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 },
-    ordinaryDayAllowed: true, policyEnabled: true, firstSchedule: true, allowFirstSchedule: true, ownRecord: false,
+    ordinaryDayAllowed: true, policyEnabled: true, firstSchedule: false, ownRecord: false,
   }),
   day: async (date) => { await held; return scheduled(DAYS[date]); },
   dayFacts: async (date) => { await held; if (date === FAILED) throw new Error('network'); return DAYS[date]; },
@@ -125,7 +125,7 @@ async function enter(row: number, date: string, start: string, end: string, stat
   await set(at('leave-credit-claim-start', row), start);
   await set(at('leave-credit-claim-end', row), end);
 }
-/** Everything the page can show at once: plain, past midnight, a missing clock-out, a failed read, the agreement and a refusal. */
+/** Everything the page can show at once: plain, past midnight, a missing clock-out, a failed read and a refusal. */
 async function fillEverything() {
   await pick();
   await enter(0, REST, '08:00', '17:00');
@@ -133,7 +133,6 @@ async function fillEverything() {
   await enter(2, WORKED, '18:00', '22:15');
   await enter(3, FAILED, '08:00', '17:00', 'unavailable');
   await set(document.querySelector('textarea[name="reason"]')!, 'Fictional stock take');
-  await press(document.querySelector('input[name="firstScheduleConsent"]')!);
   await waitFor(() => expect(at('leave-credit-submit')).toBeEnabled());
 }
 
@@ -391,8 +390,6 @@ describe('with the keyboard alone', () => {
     const reason = await next();
     expect(what(reason)).toBe('reason');
     await userEvent.keyboard('Fictional stock take');
-    expect(what(await next())).toBe('firstScheduleConsent');
-    await userEvent.keyboard(' ');
     expect(what(await next())).toBe('leave-credit-cancel');
     await waitFor(() => expect(at('leave-credit-submit')).toBeEnabled());
     expect(what(await next())).toBe('leave-credit-submit');
@@ -400,7 +397,7 @@ describe('with the keyboard alone', () => {
     const refused = await screen.findByTestId('leave-credit-refused');
     await waitFor(() => expect(refused).toHaveFocus());
     expect(save).toHaveBeenCalledTimes(1);
-    expect(Object.fromEntries(save.mock.calls[0][0])).toMatchObject({ workedDate: REST, claimStart: '08:00', claimEnd: '17:00', shownDays: '1', reason: 'Fictional stock take', firstScheduleConsent: 'on' });
+    expect(Object.fromEntries(save.mock.calls[0][0])).toMatchObject({ workedDate: REST, claimStart: '08:00', claimEnd: '17:00', shownDays: '1', reason: 'Fictional stock take' });
 
     // Leaving asks, and Keep editing gives the focus back.
     expect(what(await next())).toBe('leave-credit-cancel');

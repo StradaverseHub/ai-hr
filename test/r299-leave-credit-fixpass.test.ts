@@ -15,6 +15,7 @@ import {
   type Base,
 } from './harness';
 import { insertRequestSentBeforeAttendanceTimes } from './helpers/replacement-credit-claims';
+import { creditedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { checkIn, checkOut } from '../core/attendance';
@@ -32,7 +33,6 @@ import {
   reverseLeaveCredit,
   runToilExpiry,
   setToilPolicy,
-  ToilFirstScheduleConsentRequiredError,
   ToilNotEligibleError,
   ToilOrdinaryWorkingDayError,
   ToilSweepForbiddenError,
@@ -74,7 +74,6 @@ const policy = (over: Partial<ToilPolicyInput> = {}): ToilPolicyInput => ({
   accrualBasis: 'hours_worked',
   expiryDays: 90,
   onExpiry: 'convert_to_pay',
-  allowFirstScheduleEligible: true,
   autoAccrueOnApproval: false,
   carryForwardAtYearEnd: false,
   ...over,
@@ -238,15 +237,14 @@ describe('fix pass · an expired credit is valued on what is LEFT of it, never o
     const e = await hire(3000);
     await workRestDay(e.employmentId, D1);
     await setToilPolicy(ctx, policy());
-    const g = await grantLeaveCredit(ctx, {
+    const g = await creditedBeforeTheOneRule(e.employmentId, () => grantLeaveCredit(ctx, {
       employmentId: e.employmentId,
       workedDate: D1,
       days: 0.5,
       reason: 'Half-day cover',
-      firstScheduleConsent: true,
       expiresOn: addDays(D1, 1),
       today: TODAY,
-    });
+    }));
     const res = await runToilExpiry(ctx, { today: TODAY });
     expect(res.converted).toBe(1);
     const payload = await convertedPayload(g.accrualId);
@@ -260,22 +258,22 @@ describe('r300 · HR may not add or reverse a credit on a date with overtime onc
     owner.db.update(schema.payrollBatch).set({ status: 'processed' }).where(eq(schema.payrollBatch.id, batchId));
 
   it('ADD is refused against a processed run for the month; with no run it goes through', async () => {
-    const e = await hire(3000);
+    const e = await hire(8000);
     await workRestDay(e.employmentId, D1);
     await setToilPolicy(ctx, policy());
     const { batchId } = await createBatch(ctx, { companyId: b.companyId, payPeriod: PERIOD });
     await settle(batchId);
     const refused = await grantLeaveCredit(ctx, {
-      employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'Late claim', firstScheduleConsent: true, today: TODAY,
+      employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'Late claim', today: TODAY,
     }).then(() => null, (err: Error) => err);
     expect(refused).toBeInstanceOf(LeaveCreditError);
     expect(refused!.message).toMatch(/payroll for that month has already been started/);
     expect(await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.employmentId, e.employmentId))).toHaveLength(0);
 
     // CONTROL — the same add on a day with NO overtime is not a payroll question and goes through.
-    const other = await hire(3000, 'No Overtime');
+    const other = await hire(8000, 'No Overtime');
     const ok = await grantLeaveCredit(ctx, {
-      employmentId: other.employmentId, workedDate: firstWeekdayOf(7), days: 1, reason: 'Cover', firstScheduleConsent: true, today: TODAY,
+      employmentId: other.employmentId, workedDate: firstWeekdayOf(7), days: 1, reason: 'Cover', today: TODAY,
     });
     expect(ok.overtimeSuppressedMinutes).toBe(0);
   });
@@ -284,9 +282,9 @@ describe('r300 · HR may not add or reverse a credit on a date with overtime onc
     const e = await hire(3000);
     await workRestDay(e.employmentId, D1);
     await setToilPolicy(ctx, policy());
-    const g = await grantLeaveCredit(ctx, {
-      employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'Entered in error', firstScheduleConsent: true, today: TODAY,
-    });
+    const g = await creditedBeforeTheOneRule(e.employmentId, () => grantLeaveCredit(ctx, {
+      employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'Entered in error', today: TODAY,
+    }));
     const { batchId } = await createBatch(ctx, { companyId: b.companyId, payPeriod: PERIOD });
     await settle(batchId);
     const refused = await reverseLeaveCredit(ctx, { accrualId: g.accrualId, reason: 'Wrong', today: TODAY }).then(
@@ -309,7 +307,7 @@ describe('r300 · HR may not add or reverse a credit on a date with overtime onc
     const { batchId } = await createBatch(ctx, { companyId: b.companyId, payPeriod: PERIOD });
     await prefillOvertimeFromAttendance(ctx, { batchId });
     const add = () =>
-      grantLeaveCredit(ctx, { employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'Stock take', firstScheduleConsent: true, today: TODAY });
+      creditedBeforeTheOneRule(e.employmentId, () => grantLeaveCredit(ctx, { employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'Stock take', today: TODAY }));
     const refused = await add().then(() => null, (err: Error) => err);
     expect(refused).toBeInstanceOf(LeaveCreditError);
     expect(refused!.message).toMatch(/delete it, add the credit/);
@@ -322,9 +320,9 @@ describe('r300 · HR may not add or reverse a credit on a date with overtime onc
     const e = await hire(3000);
     await workRestDay(e.employmentId, D1);
     await setToilPolicy(ctx, policy());
-    const g = await grantLeaveCredit(ctx, {
-      employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'Entered in error', firstScheduleConsent: true, today: TODAY,
-    });
+    const g = await creditedBeforeTheOneRule(e.employmentId, () => grantLeaveCredit(ctx, {
+      employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'Entered in error', today: TODAY,
+    }));
     const { batchId } = await createBatch(ctx, { companyId: b.companyId, payPeriod: PERIOD });
     await prefillOvertimeFromAttendance(ctx, { batchId });
     const refused = await reverseLeaveCredit(ctx, { accrualId: g.accrualId, reason: 'Wrong', today: TODAY }).then(() => null, (err: Error) => err);
@@ -336,7 +334,7 @@ describe('r300 · HR may not add or reverse a credit on a date with overtime onc
     // Overtime follows the company that employed the person on the day, and a transferred employee's old company is
     // not the one on their record — so the check is tenant-wide, and it goes through a SECURITY DEFINER function
     // because payroll_batch RLS hides a sister company's runs from a company-scoped admin.
-    const e = await hire(3000);
+    const e = await hire(8000);
     await workRestDay(e.employmentId, D1);
     await setToilPolicy(ctx, policy());
     const [sister] = await owner.db
@@ -351,7 +349,7 @@ describe('r300 · HR may not add or reverse a credit on a date with overtime onc
       tenantId: b.tenantId, companyId: sister.id, payPeriodId: pp.id, payPeriod: PERIOD, batchDate: `${PERIOD}-25`, status: 'draft',
     });
     const refused = await grantLeaveCredit(ctx, {
-      employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'Transfer', firstScheduleConsent: true, today: TODAY,
+      employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'Transfer', today: TODAY,
     }).then(() => null, (err: Error) => err);
     expect(refused).toBeInstanceOf(LeaveCreditError);
 
@@ -378,12 +376,12 @@ describe('r300 · HR may not add or reverse a credit on a date with overtime onc
 
 describe('fix pass · HR cannot credit themselves', () => {
   it('add, preview and reverse are refused on the caller’s own record', async () => {
-    const e = await hire(3000, 'HR Themself');
+    const e = await hire(8000, 'HR Themself');
     await workRestDay(e.employmentId, D1);
     await setToilPolicy(ctx, policy());
     const self: SessionContext = { ...ctx, personId: e.personId };
     const add = await grantLeaveCredit(self, {
-      employmentId: e.employmentId, workedDate: D1, days: 366, reason: 'Mine', firstScheduleConsent: true, today: TODAY,
+      employmentId: e.employmentId, workedDate: D1, days: 366, reason: 'Mine', today: TODAY,
     }).then(() => null, (err: Error) => err);
     expect(add).toBeInstanceOf(ToilSweepForbiddenError);
     expect(add!.message).toMatch(/own record/);
@@ -391,7 +389,7 @@ describe('fix pass · HR cannot credit themselves', () => {
     expect(preview).toBeInstanceOf(ToilSweepForbiddenError);
 
     const g = await grantLeaveCredit(ctx, {
-      employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'By another admin', firstScheduleConsent: true, today: TODAY,
+      employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'By another admin', today: TODAY,
     });
     const rev = await reverseLeaveCredit(self, { accrualId: g.accrualId, reason: 'Mine', today: TODAY }).then(() => null, (err: Error) => err);
     expect(rev).toBeInstanceOf(ToilSweepForbiddenError);
@@ -401,17 +399,17 @@ describe('fix pass · HR cannot credit themselves', () => {
 
 describe('fix pass · dates', () => {
   it('a date worked before the employee was hired is refused', async () => {
-    const e = await hire(3000);
+    const e = await hire(8000);
     await setToilPolicy(ctx, policy());
     const refused = await grantLeaveCredit(ctx, {
-      employmentId: e.employmentId, workedDate: '2023-12-30', days: 1, reason: 'Before hire', firstScheduleConsent: true, today: TODAY,
+      employmentId: e.employmentId, workedDate: '2023-12-30', days: 1, reason: 'Before hire', today: TODAY,
     }).then(() => null, (err: Error) => err);
     expect(refused).toBeInstanceOf(LeaveCreditError);
     expect(refused!.message).toMatch(/within this employee's service/);
   });
 
   it('the default expiry counts from the MALAYSIAN date of the instant, not the UTC date', async () => {
-    const e = await hire(3000);
+    const e = await hire(8000);
     await setToilPolicy(ctx, policy());
     // 20:00Z on day X is 04:00 on day X+1 in Kuala Lumpur; 01:00Z on day X+1 is 09:00 the same Malaysian day.
     const late = await previewLeaveCredit(ctx, { employmentId: e.employmentId, workedDate: D1, approvedOn: new Date(`${D2}T20:00:00Z`) });

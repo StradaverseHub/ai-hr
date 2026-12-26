@@ -203,23 +203,22 @@ describe('r219: every refusal names its own cause', () => {
     // protection rule, and before r219 the screen would have sent an administrator to widen a criteria
     // list that already included them.
     const employmentId = await hire({ companyId: b.companyId, departmentId: b.deptA, basic: FIRST_SCHEDULE_WAGE });
-    await setToilPolicy(ctx, policy(b.companyId, { allowFirstScheduleEligible: false }));
-    const avail = await replacementRequestAvailability(ctx, employmentId, TODAY);
-    expect(avail.allowed).toBe(false);
-    expect(avail.reason).toBe('first_schedule_protected');
-    expect(avail.reason).not.toBe('not_eligible');
+    // 29246f3d point 4 · the same whatever the company had stored: there is no switch for it any more.
+    for (const allowed of [false, true]) {
+      await setToilPolicy(ctx, policy(b.companyId, { allowFirstScheduleEligible: allowed }));
+      const avail = await replacementRequestAvailability(ctx, employmentId, TODAY);
+      expect(avail.allowed).toBe(false);
+      expect(avail.reason).toBe('first_schedule_protected');
+      expect(avail.reason).not.toBe('not_eligible');
+    }
   });
 
-  it('inside the First Schedule WITH the company override ⇒ allowed, and the consent flag is set', async () => {
+  it('above the ceiling ⇒ allowed, and nobody is asked for the First Schedule agreement', async () => {
     await setModule(b.tenantId, 'toil', 'active');
     ctx = await entitledCtx(b);
-    const employmentId = await hire({ companyId: b.companyId, departmentId: b.deptA, basic: FIRST_SCHEDULE_WAGE });
+    const employmentId = await hire({ companyId: b.companyId, departmentId: b.deptA });
     await setToilPolicy(ctx, policy(b.companyId, { allowFirstScheduleEligible: true }));
-    const avail = await replacementRequestAvailability(ctx, employmentId, TODAY);
-    expect(avail.allowed).toBe(true);
-    // The one ALLOWED state the notice still says something about — the form is about to ask this person
-    // to trade statutory overtime cash for banked time, which is a legal position, not a preference.
-    expect(avail.requiresFirstScheduleConsent).toBe(true);
+    expect(await replacementRequestAvailability(ctx, employmentId, TODAY)).toEqual({ allowed: true, requiresFirstScheduleConsent: false });
   });
 });
 
@@ -323,12 +322,12 @@ describe('r219: nothing about this workflow is hardcoded (the plan promised the 
    * per company, so a hardcoded list, a shared default, or a read that resolved the wrong company's row
    * fails on at least one assertion:
    *
-   *   Company A: eligibility = its own department · expiry 3 MONTHS · First Schedule override OFF
-   *   Company B: eligibility = its own named employee · expiry 90 DAYS · First Schedule override ON
+   *   Company A: eligibility = its own department · expiry 3 MONTHS · the old First Schedule switch OFF
+   *   Company B: eligibility = its own named employee · expiry 90 DAYS · the old First Schedule switch ON
    *
-   * One approval date, two different expiries; one wage level, two different verdicts.
+   * One approval date, two different expiries; one wage level, and (29246f3d point 4) one verdict in both.
    */
-  it('each company resolves its own eligibility, its own expiry period and its own First Schedule override', async () => {
+  it('each company resolves its own eligibility, its own expiry period, and the one First Schedule rule', async () => {
     await setModule(b.tenantId, 'toil', 'active');
     ctx = await entitledCtx(b);
     const coB = await secondCompany('R219 Second Sdn Bhd');
@@ -361,9 +360,8 @@ describe('r219: nothing about this workflow is hardcoded (the plan promised the 
     expect((await replacementRequestAvailability(ctx, inA, TODAY)).allowed).toBe(true);
     expect((await replacementRequestAvailability(ctx, inB, TODAY)).allowed).toBe(true);
 
-    // 2. THE FIRST SCHEDULE OVERRIDE is each company's own switch, and it is the one the notice tells an
-    //    administrator to go and change — so the sentence would send them to the wrong company's screen
-    //    if this were shared. Same wage, same day, opposite answers.
+    // 2. THE FIRST SCHEDULE RULE is the one thing that is NOT each company's own: same wage, same day, same
+    //    answer, whatever either company had stored.
     const lowA = await hire({ companyId: b.companyId, departmentId: b.deptA, basic: FIRST_SCHEDULE_WAGE });
     const lowB = await hire({ companyId: coB.companyId, departmentId: coB.departmentId, basic: FIRST_SCHEDULE_WAGE });
     await setToilPolicy(
@@ -379,8 +377,8 @@ describe('r219: nothing about this workflow is hardcoded (the plan promised the 
     expect(aLow.allowed).toBe(false);
     expect(aLow.reason).toBe('first_schedule_protected');
     const bLow = await replacementRequestAvailability(ctx, lowB, TODAY);
-    expect(bLow.allowed).toBe(true);
-    expect(bLow.requiresFirstScheduleConsent).toBe(true);
+    expect(bLow.allowed).toBe(false);
+    expect(bLow.reason).toBe('first_schedule_protected');
 
     // 3. THE EXPIRY PERIOD is each company's own, counted from the SAME approval date, and asserted END TO
     //    END rather than through the resolver in isolation — c1b14600's version never approved anything in

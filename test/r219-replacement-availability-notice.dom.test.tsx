@@ -109,11 +109,14 @@ describe('r219: every reason says something, in every locale, to both audiences'
       expect(requestsOffText, `${locale} menu path`).toContain(path);
       requestsOff.unmount();
 
-      const fs = renderNotice(locale, { allowed: false, reason: 'first_schedule_protected' }, 'admin');
-      const fsText = screen.getByRole('status').textContent ?? '';
-      expect(fsText, `${locale} First Schedule switch`).toContain(p.allowEligibleLabel);
-      expect(fsText, `${locale} First Schedule path`).toContain(path);
-      fs.unmount();
+      // 29246f3d point 4 · no switch changes this one, so it says why and sends nobody to a screen.
+      for (const audience of ['admin', 'self'] as const) {
+        const fs = renderNotice(locale, { allowed: false, reason: 'first_schedule_protected' }, audience);
+        const fsText = screen.getByRole('status').textContent ?? '';
+        expect(fsText.length, `${locale} First Schedule reason`).toBeGreaterThan(30);
+        for (const named of [p.allowEligibleLabel, nav.leaveSettings, nav.replacementCreditConfig]) expect(fsText, `${locale} First Schedule names no setting`).not.toContain(named);
+        fs.unmount();
+      }
 
       const elig = renderNotice(locale, { allowed: false, reason: 'not_eligible' }, 'admin');
       const eligText = screen.getByRole('status').textContent ?? '';

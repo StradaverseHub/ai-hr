@@ -50,6 +50,8 @@ import {
   ToilNotEligibleError,
   type ToilPolicyInput,
 } from '../core/toil';
+import { PROTECTED_CREDIT_REFUSED } from '../core/first-schedule-protection';
+import { creditedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
 
 let b: Base;
 const REST_DAY = '2026-07-04'; // a Saturday; setRestDay makes it a rostered rest day regardless
@@ -192,14 +194,13 @@ describe('TOIL core (ADR-0033 33-3)', () => {
     await expect(runToilExpiry(lapsed, { today: '2026-12-31' })).resolves.toBeDefined();
   });
 
-  it('banks 1.0 day (hours_worked) for a non-First-Schedule employee (> ceiling) — no warning', async () => {
+  it('banks 1.0 day (hours_worked) for a non-First-Schedule employee (> ceiling)', async () => {
     const ctx = await toilOnCtx();
     const { a, employmentId } = await hireWithWorkedRestDay(5000); // > RM4,000 ⇒ not eligible ⇒ TOIL free
     await setToilPolicy(a, policy(b.companyId));
     const r = await accrueToil(ctx, { employmentId, workedDate: REST_DAY, approvedOn: APPROVED_ON });
     expect(r.daysCredited).toBe(1); // 480 / 480
     expect(r.forcedConvertOnExpiry).toBe(false);
-    expect(r.complianceWarning).toBeUndefined();
     expect(await replacementBalance(employmentId)).toBe(1);
     const acc = await accrualRow(employmentId);
     expect(acc.status).toBe('active');
@@ -220,26 +221,15 @@ describe('TOIL core (ADR-0033 33-3)', () => {
     expect(acc.approvedOn?.toISOString().slice(0, 10)).toBe('2026-07-06');
   });
 
-  it('refuses a First-Schedule employee (≤ ceiling) when the toggle is OFF', async () => {
-    const ctx = await toilOnCtx(); // module entitled — the refusal below must come from the COMPANY toggle
+  // 29246f3d point 4 · one rule in every company: whatever a company had stored, the overtime is paid and nothing is banked.
+  it.each([false, true])('refuses a First-Schedule employee (≤ ceiling) whose company had the old switch at %s', async (allowed) => {
+    const ctx = await toilOnCtx(); // module entitled — the refusal below must come from the overtime law
     const { a, employmentId } = await hireWithWorkedRestDay(3000); // ≤ RM4,000 ⇒ statutory OT applies
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: false }));
-    await expect(accrueToil(ctx, { employmentId, workedDate: REST_DAY })).rejects.toBeInstanceOf(
-      ToilNotEligibleError,
-    );
+    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: allowed }));
+    const refused = accrueToil(ctx, { employmentId, workedDate: REST_DAY });
+    await expect(refused).rejects.toBeInstanceOf(ToilNotEligibleError);
+    await expect(refused).rejects.toThrow(PROTECTED_CREDIT_REFUSED);
     expect(await replacementBalance(employmentId)).toBe(0);
-  });
-
-  it('allows the First-Schedule employee when the toggle is ON + per-election consent — forced convert + compliance warning', async () => {
-    const ctx = await toilOnCtx();
-    const { a, employmentId } = await hireWithWorkedRestDay(3000);
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true }));
-    // Phase-B #14: the toggle ON is no longer enough on its own — explicit per-election consent is required.
-    const r = await accrueToil(ctx, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
-    expect(r.daysCredited).toBe(1);
-    expect(r.forcedConvertOnExpiry).toBe(true);
-    expect(r.complianceWarning).toMatch(/convert to pay/i);
-    expect(await replacementBalance(employmentId)).toBe(1);
   });
 
   it('premium_equivalent banks the uplifted time (rest_day ×2)', async () => {
@@ -266,8 +256,8 @@ describe('TOIL core (ADR-0033 33-3)', () => {
     // Two eligible employees, same company, both worked the same rest day. One banks it as TOIL.
     const A = await hireWithWorkedRestDay(3000); // not banked ⇒ cash OT
     const B = await hireWithWorkedRestDay(3000); // banked ⇒ excluded from cash OT
-    await setToilPolicy(A.a, policy(b.companyId, { allowFirstScheduleEligible: true }));
-    await accrueToil(ctx, { employmentId: B.employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
+    await setToilPolicy(A.a, policy(b.companyId));
+    await creditedBeforeTheOneRule(B.employmentId, () => accrueToil(ctx, { employmentId: B.employmentId, workedDate: REST_DAY }));
     // One company-wide July batch covers both; only A's rest-day OT should be monetised.
     const { batchId } = await createBatch(A.a, { companyId: b.companyId, payPeriod: '2026-07' });
     expect((await prefillOvertimeFromAttendance(A.a, { batchId })).applied).toBe(1);
@@ -298,7 +288,7 @@ describe('TOIL core (ADR-0033 33-3)', () => {
     // Closing this is an ADR-0033 question about draft-batch state — see core/toil.ts's duplicate check.
     const ctx = await toilOnCtx();
     const { a, employmentId } = await hireWithWorkedRestDay(3000);
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true }));
+    await setToilPolicy(a, policy(b.companyId));
 
     // 1 · CASH FIRST. Nothing is banked yet, so the rest day is monetised into the draft batch.
     const { batchId } = await createBatch(a, { companyId: b.companyId, payPeriod: '2026-07' });
@@ -310,7 +300,9 @@ describe('TOIL core (ADR-0033 33-3)', () => {
     expect(Number(paid.overtime), 'the rest day must actually be in the batch as cash').toBeGreaterThan(0);
 
     // 2 · THEN BANK THE SAME DAY. This SHOULD refuse and does not.
-    const r = await accrueToil(ctx, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
+    //     (29246f3d point 4: a First-Schedule employee is refused now, so this is one banked while their company allowed it.
+    //     The gap stays for an employee whose request already carries their agreement.)
+    const r = await creditedBeforeTheOneRule(employmentId, () => accrueToil(ctx, { employmentId, workedDate: REST_DAY }));
     expect(r.daysCredited).toBe(1);
 
     // 3 · THE DOUBLE COMPENSATION, stated as the fact it is: the cash is still in the batch AND the
@@ -346,8 +338,8 @@ describe('TOIL core (ADR-0033 33-3)', () => {
     const ctx = await toilOnCtx();
     const A = await hireWithWorkedRestDay(3000); // never banked ⇒ must still be monetised
     const B = await hireWithWorkedRestDay(3000); // banked ⇒ must stay excluded, module or no module
-    await setToilPolicy(A.a, policy(b.companyId, { allowFirstScheduleEligible: true }));
-    await accrueToil(ctx, { employmentId: B.employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
+    await setToilPolicy(A.a, policy(b.companyId));
+    await creditedBeforeTheOneRule(B.employmentId, () => accrueToil(ctx, { employmentId: B.employmentId, workedDate: REST_DAY }));
     expect(await replacementBalance(B.employmentId)).toBe(1); // the credit is real and unspent
 
     // …now the tenant loses the module. A missing row is disabled (C7).
@@ -411,13 +403,13 @@ describe('TOIL core (ADR-0033 33-3)', () => {
     // `disburseNetAcrossCycles`, and with that at zero the "with exclusion" and "without exclusion"
     // vectors produce the SAME split, so the assertion that they differ could never hold either.
     //
-    // Under the ceiling the employee IS First-Schedule eligible, so banking in lieu needs the policy
-    // opt-in and recorded per-election consent (ADR-0033 / Phase-B #14). That is the more honest
+    // Under the ceiling the employee IS First-Schedule eligible, so the banked day is one they were credited
+    // while their company allowed it (29246f3d point 4: nobody can bank a new one). That is the more honest
     // fixture anyway: a day banked as leave and then also weighted as cash hurts precisely the employee
     // whose overtime pay is statutory.
     const { a, employmentId } = await hireWithWorkedRestDays(3000, [BANKED, CASH]);
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, onExpiry: 'convert_to_pay' }));
-    await accrueToil(ctx, { employmentId, workedDate: BANKED, firstScheduleConsent: true });
+    await setToilPolicy(a, policy(b.companyId, { onExpiry: 'convert_to_pay' }));
+    await creditedBeforeTheOneRule(employmentId, () => accrueToil(ctx, { employmentId, workedDate: BANKED }));
 
     const { batchId } = await createBatch(a, { companyId: b.companyId, payPeriod: '2026-07' });
     // `ineligible: 0` as well, so this cannot pass again by the employee simply being out of scope.

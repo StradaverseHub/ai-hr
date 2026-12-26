@@ -98,14 +98,12 @@ describe('saving', () => {
     expect(leaving.defaultPrevented).toBe(false);
   });
 
-  it('a refusal keeps HR here with every value, the agreement included, and the reason in words', async () => {
-    const { save, page, dayFacts: facts } = mountGrantPage({ context: { ...CONTEXT, firstSchedule: true, allowFirstSchedule: true }, save: async () => ({ error: 'This credit was refused for a fictional reason.' }) });
+  it('a refusal keeps HR here with every value, and the reason in words', async () => {
+    const { save, page, dayFacts: facts } = mountGrantPage({ context: CONTEXT, save: async () => ({ error: 'This credit was refused for a fictional reason.' }) });
     await fillOne();
     await press(at('leave-credit-add-row'));
     await enterDate(OFF_DATE, 1);
     await enterTimes('09:00', '13:30', 1);
-    const agreement = document.querySelector<HTMLInputElement>('input[name="firstScheduleConsent"]')!;
-    await press(agreement);
     await ready();
     const readsBefore = facts.mock.calls.length;
     await press(submitButton());
@@ -117,7 +115,6 @@ describe('saving', () => {
     expect(router.replace).not.toHaveBeenCalled();
     expect([posted('workedDate'), posted('claimStart'), posted('claimEnd')]).toEqual([[REST_DATE, OFF_DATE], ['08:00', '09:00'], ['17:00', '13:30']]);
     expect(posted('reason')).toEqual(['Fictional stock take']);
-    expect(agreement.checked).toBe(true);
     // Something changed since the dates were read, so they are read again; then the same press works again.
     await waitFor(() => expect(facts.mock.calls.length).toBe(readsBefore + 2));
     await ready();

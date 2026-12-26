@@ -21,6 +21,7 @@ import {
   type Base,
 } from './harness';
 import { recordWorkedHours } from './helpers/replacement-credit-claims';
+import { creditedBeforeTheOneRule, requestedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
 import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { checkIn, checkOut } from '../core/attendance';
@@ -71,8 +72,9 @@ async function accrue(basic: number, over: Partial<ToilPolicyInput> = {}) {
   await setRestDay(a, { employmentId: e.employmentId, shiftDate: REST_DAY });
   await checkIn(a, { employmentId: e.employmentId, date: REST_DAY, time: '08:00:00' });
   await checkOut(a, { employmentId: e.employmentId, date: REST_DAY, time: '17:00:00' });
-  // Phase-B #14: pass per-election consent (moot for > ceiling employees, required for First-Schedule ones).
-  const r = await accrueToil(a, { employmentId: e.employmentId, workedDate: REST_DAY, firstScheduleConsent: true, approvedOn: APPROVED_ON });
+  const grant = () => accrueToil(a, { employmentId: e.employmentId, workedDate: REST_DAY, approvedOn: APPROVED_ON });
+  // 29246f3d point 4: an employee within the First Schedule can only hold a credit granted while their company allowed it.
+  const r = basic > 4000 ? await grant() : await creditedBeforeTheOneRule(e.employmentId, grant);
   return { a, employmentId: e.employmentId, accrualId: r.accrualId };
 }
 
@@ -105,7 +107,7 @@ beforeEach(async () => {
 
 describe('TOIL expiry sweep (ADR-0033 33-4)', () => {
   it('converts an eligible employee to pay (forced), debits the credit, records the owed ORP', async () => {
-    const { employmentId, accrualId } = await accrue(3000, { allowFirstScheduleEligible: true }); // ≤ ceiling ⇒ convert forced
+    const { employmentId, accrualId } = await accrue(3000); // ≤ ceiling ⇒ convert forced
     expect(await replacementBalance(employmentId)).toBe(1);
     const r = await runToilExpiry(await entitledCtx(b), { today: AFTER_EXPIRY });
     expect(r).toMatchObject({ processed: 1, converted: 1, lapsed: 0, convertedDays: 1 });
@@ -160,7 +162,7 @@ describe('TOIL expiry sweep (ADR-0033 33-4)', () => {
     // the employee is still owed the day they worked. app/admin/toil/page.tsx ALSO hid the button that
     // calls this — see the surface test at the bottom of this file, which is the half that makes
     // ungating the service mean anything in production.
-    const { employmentId, accrualId } = await accrue(3000, { allowFirstScheduleEligible: true });
+    const { employmentId, accrualId } = await accrue(3000);
     expect(await replacementBalance(employmentId)).toBe(1);
 
     // Revoke the entitlement (no row ⇒ disabled, C7) and re-resolve — the snapshot is point-in-time,
@@ -184,13 +186,12 @@ describe('TOIL expiry sweep (ADR-0033 33-4)', () => {
     // revoking TOIL must still stop the tenant BANKING more days. Settling a debt already incurred and
     // incurring a new one are different acts, and only the second is a purchased capability. Without
     // this, "make the sweep unconditional" could be over-applied into ungating accrual too.
-    // 5000 is above the First Schedule wage ceiling, so the default policy permits banking without the
-    // `allowFirstScheduleEligible` override — this test is about the entitlement gate, not eligibility.
+    // 5000 is above the First Schedule wage ceiling — this test is about the entitlement gate, not eligibility.
     const { employmentId } = await accrue(5000); // banked while entitled
     await setModule(b.tenantId, 'toil', null);
     const revoked = await entitledCtx(b);
     await expect(
-      accrueToil(revoked, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true }),
+      accrueToil(revoked, { employmentId, workedDate: REST_DAY }),
     ).rejects.toBeInstanceOf(ToilDisabledError);
   });
 
@@ -329,15 +330,14 @@ describe('Expiry of a self-declared credit (296fc027)', () => {
     });
     // BELOW the ceiling — the case where a fabricated day type would have produced a wrong statutory figure.
     await setCompensation(a, { employmentId: e.employmentId, basicSalary: 2000, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, employeeRequestEnabled: true }));
+    await setToilPolicy(a, policy(b.companyId, { employeeRequestEnabled: true }));
     await recordWorkedHours(a, e.employmentId, [{ workedDate: REST_DAY, days: 1 }]);
-    const { requestId } = await submitReplacementLeaveRequest(a, {
+    const { requestId } = await requestedBeforeTheOneRule(e.employmentId, () => submitReplacementLeaveRequest(a, {
       employmentId: e.employmentId,
       unit: 'day',
       lines: [{ workedDate: REST_DAY, days: 1 }],
       today: '2026-07-06',
-      firstScheduleConsent: true,
-    });
+    }));
     await decideReplacementLeaveRequest(a, { requestId, decision: 'approved', decidedAt: APPROVED_ON });
     const [acc] = await owner.db
       .select()

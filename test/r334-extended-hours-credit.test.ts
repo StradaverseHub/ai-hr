@@ -36,11 +36,12 @@ import {
   setToilPolicy,
   ToilAlreadyAccruedError,
   ToilExtendedHoursBelowThresholdError,
-  ToilFirstScheduleConsentRequiredError,
   ToilNotEligibleError,
   ToilOrdinaryWorkingDayError,
   type ToilPolicyInput,
 } from '../core/toil';
+import { PROTECTED_CREDIT_REFUSED } from '../core/first-schedule-protection';
+import { creditedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
 import type { SessionContext } from '../db/client';
 
 let b: Base;
@@ -302,29 +303,29 @@ describe('r334 · (f) the switch OFF reproduces today’s refusal, byte for byte
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('r334 · (a)(b)(c) the tiers, and ⚠️ THE PAYSLIP', () => {
   /**
-   * ⚠️ WHY EVERY MONEY TEST BELOW HIRES AT RM3,000 AND RECORDS CONSENT.
+   * ⚠️ WHY EVERY MONEY TEST BELOW HIRES AT RM3,000.
    *
    * MEASURED: `overtimePay` (localization/my/payroll) answers `eligible: false` above the First-Schedule
    * wage ceiling (RM4,000), so a RM5,000 employee's workday overtime is never prefilled and the payslip
    * figure is 0 whether a credit exists or not. A money test on such an employee would have been VACUOUS —
    * it would have "proved" suppression against a figure that was zero all along. So the money arms use a
-   * RM3,000 employee, which brings the statutory floor with them: the company override AND the employee's
-   * recorded agreement. That is the honest fixture for this feature, because the employees whose overtime
-   * pay this feature can actually move are exactly the ones the First Schedule protects.
+   * RM3,000 employee, which brings the statutory floor with them. 29246f3d point 4: such an employee can no
+   * longer be credited, so each credit here is one granted while their company allowed it. Those stay, and
+   * what payroll does with the day is unchanged.
    */
-  const fsPolicy = (over: Partial<ToilPolicyInput> = {}) => extendedPolicy({ allowFirstScheduleEligible: true, ...over });
-  const CONSENT = { firstScheduleConsent: true } as const;
+  const before = (employmentId: string) =>
+    creditedBeforeTheOneRule(employmentId, () => accrueToil(ctx, { employmentId, workedDate: WORKDAY }));
 
   it('(a) below the half-day threshold: no credit, and the day’s overtime is still PAID in full', async () => {
     const { employmentId, shiftId } = await hire(3000);
     // 14:00 shift end, out at 17:59 ⇒ 239 minutes: one minute short of four hours.
     expect(await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '17:59:00')).toBe(239);
-    await setToilPolicy(ctx, fsPolicy());
+    await setToilPolicy(ctx, extendedPolicy());
 
-    await expect(accrueToil(ctx, { employmentId, workedDate: WORKDAY, ...CONSENT })).rejects.toBeInstanceOf(
+    await expect(before(employmentId)).rejects.toBeInstanceOf(
       ToilExtendedHoursBelowThresholdError,
     );
-    await expect(accrueToil(ctx, { employmentId, workedDate: WORKDAY, ...CONSENT })).rejects.toThrow(
+    await expect(before(employmentId)).rejects.toThrow(
       `${WORKDAY} is an ordinary working day. Extended hours after the scheduled shift end earn a Replacement Credit only from 4 hours; this day counted 3.98.`,
     );
     expect(await replacementBalance(employmentId)).toBe(0);
@@ -344,9 +345,9 @@ describe('r334 · (a)(b)(c) the tiers, and ⚠️ THE PAYSLIP', () => {
     const control = await hire(3000, 'Control Worker');
     expect(await workShift(credited.employmentId, credited.shiftId, WORKDAY, '06:00:00', '18:00:00')).toBe(240);
     expect(await workShift(control.employmentId, control.shiftId, WORKDAY, '06:00:00', '18:00:00')).toBe(240);
-    await setToilPolicy(ctx, fsPolicy());
+    await setToilPolicy(ctx, extendedPolicy());
 
-    const r = await accrueToil(ctx, { employmentId: credited.employmentId, workedDate: WORKDAY, ...CONSENT });
+    const r = await before(credited.employmentId);
     expect(r.daysCredited).toBe(0.5);
     expect(await replacementBalance(credited.employmentId)).toBe(0.5);
     expect(await replacementBalance(control.employmentId), 'the control banks nothing').toBe(0);
@@ -374,8 +375,8 @@ describe('r334 · (a)(b)(c) the tiers, and ⚠️ THE PAYSLIP', () => {
     // Out at 23:00 ⇒ 540 minutes past the 14:00 end. 540/480 = 1.125 of a "full day" — a proportional basis
     // would bank more than a day, and the reporter's cap says it must not.
     expect(await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '23:00:00')).toBe(540);
-    await setToilPolicy(ctx, fsPolicy());
-    const r = await accrueToil(ctx, { employmentId, workedDate: WORKDAY, ...CONSENT });
+    await setToilPolicy(ctx, extendedPolicy());
+    const r = await before(employmentId);
     expect(r.daysCredited).toBe(1);
     expect(await replacementBalance(employmentId)).toBe(1);
     expect((await overtimeMoney(employmentId)).payslip, 'a full-day credit suppresses the day’s OT pay too').toBe(0);
@@ -420,39 +421,18 @@ describe('r334 · (d) one credit per employee per date, and (e) early clock-in',
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
-describe('r334 · (g) the First-Schedule consent gate is ridden, not bypassed', () => {
-  it('refuses a First-Schedule employee with NO consent, even with the switch and the override both on', async () => {
-    const { employmentId, shiftId } = await hire(3000); // ≤ RM4,000 ⇒ statutory OT cash normally applies
+describe('r334 · (g) the First-Schedule rule is ridden, not bypassed', () => {
+  // 29246f3d point 4 · the extended-hours switch opens an ordinary working day; it does not open the overtime law.
+  it.each([false, true])('refuses a First-Schedule employee with the extended switch on and the old company switch at %s', async (allowed) => {
+    const { employmentId, shiftId } = await hire(3000); // ≤ RM4,000 ⇒ statutory OT cash applies
     await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '23:00:00');
-    await setToilPolicy(ctx, extendedPolicy({ allowFirstScheduleEligible: true }));
-    await expect(accrueToil(ctx, { employmentId, workedDate: WORKDAY })).rejects.toBeInstanceOf(
-      ToilFirstScheduleConsentRequiredError,
-    );
+    await setToilPolicy(ctx, extendedPolicy({ allowFirstScheduleEligible: allowed }));
+    await expect(accrueToil(ctx, { employmentId, workedDate: WORKDAY })).rejects.toThrow(PROTECTED_CREDIT_REFUSED);
     expect(await accrualRow(employmentId), 'a refused accrual writes nothing').toBeUndefined();
     // ⚠️ MONEY: the statutory overtime cash is still on the payslip, which is the point of refusing.
     expect((await overtimeMoney(employmentId)).payslip).toBeGreaterThan(0);
   });
 
-  it('refuses a First-Schedule employee when the company override is OFF, whatever the extended switch says', async () => {
-    const { employmentId, shiftId } = await hire(3000);
-    await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '23:00:00');
-    await setToilPolicy(ctx, extendedPolicy({ allowFirstScheduleEligible: false }));
-    await expect(
-      accrueToil(ctx, { employmentId, workedDate: WORKDAY, firstScheduleConsent: true }),
-    ).rejects.toThrow(/within the First Schedule/);
-  });
-
-  it('banks with the override AND recorded consent, and forces convert-on-expiry', async () => {
-    const { employmentId, shiftId } = await hire(3000);
-    await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '23:00:00');
-    await setToilPolicy(ctx, extendedPolicy({ allowFirstScheduleEligible: true }));
-    const r = await accrueToil(ctx, { employmentId, workedDate: WORKDAY, firstScheduleConsent: true });
-    expect(r.daysCredited).toBe(1);
-    expect(r.forcedConvertOnExpiry).toBe(true);
-    const acc = await accrualRow(employmentId);
-    expect(acc.firstScheduleConsent).toBe(true);
-    expect(acc.expiryAction).toBe('convert_to_pay');
-  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -550,12 +530,12 @@ describe('r334 · rest day / off day / holiday are byte-identical', () => {
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('r334 · HR’s Add Leave Credit on a working day', () => {
   it('offers the day, PINS the amount to the tier, and refuses any other figure', async () => {
-    // RM3,000 + the override + recorded consent, for the measured reason given in the (a)(b)(c) block: above
-    // the First-Schedule ceiling there is no workday overtime pay to suppress, so the payslip assertion at
-    // the end of this test would be vacuous on a higher-paid employee.
+    // RM3,000 and a credit from before 29246f3d point 4, for the measured reason given in the (a)(b)(c) block:
+    // above the First-Schedule ceiling there is no workday overtime pay to suppress, so the payslip assertion
+    // at the end of this test would be vacuous on a higher-paid employee.
     const { employmentId, shiftId } = await hire(3000);
     await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '18:00:00'); // 240 ⇒ 0.5 day
-    await setToilPolicy(ctx, extendedPolicy({ allowFirstScheduleEligible: true }));
+    await setToilPolicy(ctx, extendedPolicy());
 
     expect(await previewLeaveCredit(ctx, { employmentId, workedDate: WORKDAY })).toMatchObject({
       workedDayKind: 'workday',
@@ -567,23 +547,21 @@ describe('r334 · HR’s Add Leave Credit on a working day', () => {
     });
 
     // A typed figure that is not the tier is refused — not silently overwritten, and not accepted.
-    const consent = { firstScheduleConsent: true };
     await expect(
-      grantLeaveCredit(ctx, { employmentId, workedDate: WORKDAY, days: 3, reason: 'Stayed very late', today: TODAY, ...consent }),
+      grantLeaveCredit(ctx, { employmentId, workedDate: WORKDAY, days: 3, reason: 'Stayed very late', today: TODAY }),
     ).rejects.toBeInstanceOf(LeaveCreditError);
     await expect(
-      grantLeaveCredit(ctx, { employmentId, workedDate: WORKDAY, days: 1, reason: 'Stayed very late', today: TODAY, ...consent }),
+      grantLeaveCredit(ctx, { employmentId, workedDate: WORKDAY, days: 1, reason: 'Stayed very late', today: TODAY }),
     ).rejects.toThrow(`${WORKDAY} is an ordinary working day: its extended hours earn exactly 0.5 day.`);
     expect(await accrualRow(employmentId), 'a refused save writes nothing').toBeUndefined();
 
-    const granted = await grantLeaveCredit(ctx, {
+    const granted = await creditedBeforeTheOneRule(employmentId, () => grantLeaveCredit(ctx, {
       employmentId,
       workedDate: WORKDAY,
       days: 0.5,
       reason: 'Stayed for the month-end close',
       today: TODAY,
-      ...consent,
-    });
+    }));
     expect(granted.daysCredited).toBe(0.5);
     expect(granted.workedDayKind).toBe('workday');
     // ⚠️ MONEY: the banner figure HR sees, and the payslip that proves it.
@@ -638,10 +616,9 @@ describe('r334 · ⚠️ MONEY · what an unused extended-hours credit is worth 
     const { employmentId, shiftId } = await hire(3000); // First Schedule ⇒ convert-on-expiry is forced
     await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '17:59:00'); // 239 min — deliberately just under
     await workShift(employmentId, shiftId, WORKDAY_2, '06:00:00', '18:00:00'); // 240 min ⇒ 0.5 day
-    await setToilPolicy(ctx, extendedPolicy({ allowFirstScheduleEligible: true, expiryDays: 1 }));
-    const r = await accrueToil(ctx, { employmentId, workedDate: WORKDAY_2, firstScheduleConsent: true });
+    await setToilPolicy(ctx, extendedPolicy({ expiryDays: 1 }));
+    const r = await creditedBeforeTheOneRule(employmentId, () => accrueToil(ctx, { employmentId, workedDate: WORKDAY_2 }));
     expect(r.daysCredited).toBe(0.5);
-    expect(r.forcedConvertOnExpiry, 'the statutory floor: it converts, it never lapses').toBe(true);
 
     const acc = await accrualRow(employmentId);
     // A year past the expiry, derived from the clock — never a hardcoded future date.

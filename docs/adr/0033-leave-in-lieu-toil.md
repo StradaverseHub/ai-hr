@@ -155,3 +155,32 @@ What follows from them:
 Section 7 (e) described a company choice. It is gone: a credit granted from this release on is always frozen with
 `carry_forward_at_year_end = true` and ends on its own expiry date only. The year-end close stays for the credits that were
 granted with the flag off. See `docs/adr/2026-12-23-replacement-credit-configuration.md`, the addendum of the same day.
+
+## 12. Addendum: one First Schedule rule in every company (26 December 2026, board 29246f3d revision 3, point 4)
+
+Status: built, ON HOLD. HR confirms it before any release, because it can change overtime pay in a company that had the
+section 6 choice on.
+
+Section 6 (the per-company choice) and section 8 (a) and (c) (the agreement asked at each election, and the warnings) no longer
+apply. One rule takes their place, in `core/first-schedule-protection.ts` (`creditMayReplaceOvertimePay`):
+
+- An employee protected by the overtime law is paid overtime. No credit is granted instead, by any way in: a request (web,
+  phone, assistant), the roster, HR's Add page, or an approved attendance change. An agreement sent with the call changes
+  nothing.
+- **One exception.** Approving a request on which the employee's own agreement is already stored
+  (`replacement_leave_request.first_schedule_consent = true`) still grants the credit. That could only be recorded while the
+  company allowed it, so no new request can reach it: a new one always stores NULL. The credit still always converts to pay
+  when unused.
+- A request without a stored agreement, whose employee has come within the First Schedule since, is refused at approval and
+  stays waiting. HR rejects it and the overtime is paid.
+- Credits already held are untouched, and section 8 (b) (the exact statutory amount on conversion) stays for them.
+- Above the ceiling nothing changes. With no salary on record a credit is still held for HR to check.
+
+`toil_policy.allow_first_schedule_eligible` is kept and read by nothing that decides. A save of the page leaves it as it is and
+Change history still names it, so an earlier entry stays readable. Dropping the column is a later release.
+
+Before the release, `scripts/count-companies-first-schedule-allowed-29246f3d.sql` counts, read only, the companies that have it
+on and their waiting requests, with and without an agreement.
+
+Left in place, unreachable, for a later clean-up: the agreement box of the employee's web form, the phone's
+`firstScheduleConsent` field (installed apps send it) and the assistant's agreement card.

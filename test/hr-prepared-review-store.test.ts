@@ -203,6 +203,15 @@ describe('ADR-0151 HR-prepared Leave Credit rules stay the engine\'s',()=>{
   await expect(leaveCreditReviews.prepare(hr,{...human,workedDate:future.toISOString().slice(0,10)})).rejects.toThrow();
   expect(await KINDS.credit.effects(subject.employmentId)).toEqual(credited);
  });
+ it('29246f3d: prepares nothing for an employee within the First Schedule, whatever was ticked and whatever the company had stored, and refuses one whose pay falls within it after the review',async()=>{
+  const pay=(basicSalary:string)=>owner.db.update(schema.compensation).set({basicSalary}).where(eq(schema.compensation.employmentId,subject.employmentId));
+  await owner.db.update(schema.toilPolicy).set({allowFirstScheduleEligible:true}).where(eq(schema.toilPolicy.companyId,b.companyId));
+  const human=KINDS.credit.human(subject.employmentId),r=(await leaveCreditReviews.prepare(hr,human)).review;
+  await pay('2000');
+  await expect(leaveCreditReviews.confirm(hr,{actionId:r.actionId,reviewedDigest:r.reviewedDigest})).rejects.toThrow();
+  for(const firstScheduleConsent of [false,true])await expect(leaveCreditReviews.prepare(hr,{...human,firstScheduleConsent})).rejects.toThrow();
+  expect((await KINDS.credit.effects(subject.employmentId)).rows).toBe(0);
+ });
  it('cc6006e7: prepares nothing for an employee with no salary on record, and refuses one whose salary ends after the review',async()=>{
   const endSalary=()=>owner.db.update(schema.compensation).set({validTo:creditDate}).where(eq(schema.compensation.employmentId,subject.employmentId));
   const human=KINDS.credit.human(subject.employmentId),r=(await leaveCreditReviews.prepare(hr,human)).review;

@@ -28,6 +28,8 @@ import {
   type Base,
 } from './harness';
 import { recordWorkedHours } from './helpers/replacement-credit-claims';
+import { creditedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
+import { PROTECTED_CREDIT_REFUSED } from '../core/first-schedule-protection';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { checkIn, checkOut } from '../core/attendance';
@@ -46,7 +48,6 @@ import {
   reverseLeaveCredit,
   runToilExpiry,
   setToilPolicy,
-  ToilFirstScheduleConsentRequiredError,
   ToilNotEligibleError,
   ToilOrdinaryWorkingDayError,
   ToilSweepForbiddenError,
@@ -88,7 +89,6 @@ const policy = (over: Partial<ToilPolicyInput> = {}): ToilPolicyInput => ({
   accrualBasis: 'hours_worked',
   expiryDays: 90,
   onExpiry: 'convert_to_pay',
-  allowFirstScheduleEligible: true,
   autoAccrueOnApproval: false,
   carryForwardAtYearEnd: false,
   ...over,
@@ -207,14 +207,13 @@ describe('HR Add Leave Credit suppresses the worked day’s overtime; a reversal
     const preview = await previewLeaveCredit(ctx, { employmentId: e.employmentId, workedDate: D1 });
     expect(preview).toMatchObject({ workedDayKind: 'rest_day', eligibleDay: true, overtimeMinutes: 480, firstSchedule: true });
 
-    const granted = await grantLeaveCredit(ctx, {
+    const granted = await creditedBeforeTheOneRule(e.employmentId, () => grantLeaveCredit(ctx, {
       employmentId: e.employmentId,
       workedDate: D1,
       days: 1,
       reason: 'Worked the stock take, no claim filed',
-      firstScheduleConsent: true,
       today: TODAY,
-    });
+    }));
     expect(granted.overtimeSuppressedMinutes).toBe(480);
 
     const { batchId } = await createBatch(ctx, { companyId: b.companyId, payPeriod: PERIOD });
@@ -240,14 +239,13 @@ describe('HR Add Leave Credit suppresses the worked day’s overtime; a reversal
     await workRestDay(e.employmentId, D2);
     await setToilPolicy(ctx, policy());
     await weeklyPayroll();
-    const granted = await grantLeaveCredit(ctx, {
+    const granted = await creditedBeforeTheOneRule(e.employmentId, () => grantLeaveCredit(ctx, {
       employmentId: e.employmentId,
       workedDate: D1,
       days: 1,
       reason: 'Entered in error',
-      firstScheduleConsent: true,
       today: TODAY,
-    });
+    }));
 
     // r300 — the reversal happens BEFORE payroll for the month is started: once any run exists, reversing a credit
     // on a date with overtime is refused (a prefilled run would not pay the day back — see
@@ -372,27 +370,19 @@ describe('A reversal never deletes', () => {
 });
 
 describe('The First Schedule floor applies to an HR-added credit exactly as to a request', () => {
-  it('refuses a First-Schedule employee without the company override, and without their recorded agreement', async () => {
+  // 29246f3d point 4 · the same in every company, whatever it had stored and whatever the form sends.
+  it.each([false, true])('refuses a First-Schedule employee whose company had the old switch at %s, even with an agreement posted', async (allowed) => {
     const e = await hire(3000); // ≤ RM4,000: statutory overtime cash applies
     await workRestDay(e.employmentId, D1);
-
-    await setToilPolicy(ctx, policy({ allowFirstScheduleEligible: false }));
-    const noOverride = grantLeaveCredit(ctx, { employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'r', firstScheduleConsent: true, today: TODAY });
-    await expect(noOverride).rejects.toBeInstanceOf(ToilNotEligibleError);
-    await expect(noOverride).rejects.not.toBeInstanceOf(ToilOrdinaryWorkingDayError);
-    await expect(noOverride).rejects.toThrow(/First Schedule/);
-
-    await setToilPolicy(ctx, policy({ allowFirstScheduleEligible: true }));
-    await expect(
-      grantLeaveCredit(ctx, { employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'r', today: TODAY }),
-    ).rejects.toBeInstanceOf(ToilFirstScheduleConsentRequiredError);
+    await setToilPolicy(ctx, policy({ allowFirstScheduleEligible: allowed }));
+    const posted = { employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'r', firstScheduleConsent: true, today: TODAY };
+    const refused = grantLeaveCredit(ctx, posted);
+    await expect(refused).rejects.toBeInstanceOf(ToilNotEligibleError);
+    await expect(refused).rejects.not.toBeInstanceOf(ToilOrdinaryWorkingDayError);
+    await expect(refused).rejects.toThrow(PROTECTED_CREDIT_REFUSED);
 
     const rows = await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.employmentId, e.employmentId));
-    expect(rows, 'nothing was banked by either refusal').toHaveLength(0);
-
-    // With both, it is allowed — and frozen to convert to pay, never lapse.
-    const ok = await grantLeaveCredit(ctx, { employmentId: e.employmentId, workedDate: D1, days: 1, reason: 'r', firstScheduleConsent: true, today: TODAY });
-    expect(ok.forcedConvertOnExpiry).toBe(true);
+    expect(rows, 'nothing was banked').toHaveLength(0);
   });
 
   it('refuses an ordinary working day, a future date, an expiry before the date worked, no reason, and no module', async () => {
@@ -456,15 +446,14 @@ describe('An OFF-day credit is recorded as an off day and converts on the ORP fa
     const sat = firstWeekdayOf(6);
     expect((await previewLeaveCredit(ctx, { employmentId: e.employmentId, workedDate: sat })).workedDayKind).toBe('off_day');
 
-    const g = await grantLeaveCredit(ctx, {
+    const g = await creditedBeforeTheOneRule(e.employmentId, () => grantLeaveCredit(ctx, {
       employmentId: e.employmentId,
       workedDate: sat,
       days: 1,
       reason: 'Off-day cover',
-      firstScheduleConsent: true,
       expiresOn: addDays(sat, 1),
       today: TODAY,
-    });
+    }));
     const [row] = await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.id, g.accrualId));
     expect(row.workedDayKind).toBe('off_day');
     expect(row.dayType, 'the valuation day type stays unknown for an off day').toBeNull();

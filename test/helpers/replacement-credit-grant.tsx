@@ -34,7 +34,7 @@ export const EMPLOYEES: LeaveCreditGrantEmployee[] = [
   { id: 'emp-1', name: 'Fictional Worker', code: 'EMP-0001', company: 'Fictional Trading Sdn Bhd' },
   { id: 'emp-2', name: 'Another Worker', code: 'EMP-0002', company: 'Fictional Retail Sdn Bhd' },
 ];
-export const CONTEXT: LeaveCreditGrantContextView = { tiers: TIERS, ordinaryDayAllowed: true, policyEnabled: true, firstSchedule: false, allowFirstSchedule: false, ownRecord: false };
+export const CONTEXT: LeaveCreditGrantContextView = { tiers: TIERS, ordinaryDayAllowed: true, policyEnabled: true, firstSchedule: false, ownRecord: false };
 
 /** One date's attendance, from its two clock times. */
 export const dayFacts = (kind: LeaveCreditDayFacts['kind'], clockIn: string | null, clockOut: string | null, over: Partial<LeaveCreditDayFacts> = {}): LeaveCreditDayFacts => ({

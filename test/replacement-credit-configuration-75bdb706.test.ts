@@ -91,8 +91,8 @@ const EVERY_SETTING = (companyId: string, over: Partial<ToilPolicyInput> = {}): 
   extendedGraceMinutes: 10,
   ...over,
 });
-/** The page's three switches. */
-const SWITCHES = ['allowFirstScheduleEligible', 'employeeRequestEnabled', 'extendedHoursEnabled'] as const;
+/** The page's two switches. */
+const SWITCHES = ['employeeRequestEnabled', 'extendedHoursEnabled'] as const;
 
 const storedPolicy = async () => {
   const [row] = await owner.db.select().from(schema.toilPolicy).where(eq(schema.toilPolicy.companyId, b.companyId));
@@ -279,11 +279,13 @@ describe('the wording on the screen', () => {
     expect(document.querySelector('h1')!.textContent).toBe('Replacement Credit Configuration');
   });
 
-  it('keeps the setting that waits for HR, First Schedule employees, says Forfeited for the stored lapse, and has three sections and nothing else', async () => {
+  it('has no First Schedule setting, says Forfeited for the stored lapse, and has three sections and nothing else', async () => {
     await setToilPolicy(ctx, EVERY_SETTING(b.companyId));
     const { document } = await configurationPage();
     expect(document.querySelector('select[name="onExpiry"] option[value="lapse"]')!.textContent).toBe('Forfeited');
-    expect(document.querySelector('[data-testid="replacement-credit-section-conversion"] input[name="allowFirstScheduleEligible"]')).not.toBeNull();
+    // 29246f3d point 4: one rule in every company, so there is nothing to choose.
+    expect(document.querySelector('[name="allowFirstScheduleEligible"]')).toBeNull();
+    expect(document.body.textContent).not.toContain('First Schedule');
     expect([...document.querySelectorAll('[data-testid^="replacement-credit-section-"] h2')].map((h) => h.querySelector('button > span > span > span')!.textContent)).toEqual([
       '1 · Credit Conversion Rules', '2 · Credit Expiry', '3 · Employee Request Permission',
     ]);

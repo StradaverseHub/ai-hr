@@ -12,7 +12,7 @@ vi.mock('next/navigation',()=>({redirect:(href:string)=>{throw new Error('REDIRE
 vi.mock('next-intl/server',()=>({getTranslations:async()=>(key:string)=>key}));
 vi.mock('../core/roster-bulk-job',()=>({enqueueRosterCopyJob:state.copy,enqueueRosterGenerateJob:state.generate,enqueueRosterAssignJob:vi.fn(),RosterBulkJobError:class extends Error{}}));
 vi.mock('../core/roster',()=>({assertRosterAdmin:vi.fn(),assertRosterDatesWritable:vi.fn(),assignRosterRow:vi.fn(),assignShift:vi.fn(),assignShiftBulk:vi.fn(),clearRoster:vi.fn(),setRestDay:vi.fn(),RosterAdminRequiredError:class extends Error{constructor(){super('Administrators only');}}}));
-vi.mock('../core/toil',()=>({accrueToil:vi.fn(),ToilFirstScheduleConsentRequiredError:Error}));
+vi.mock('../core/toil',()=>({accrueToil:vi.fn()}));
 vi.mock('../core/roster-presentation',()=>({rosterPopulationIds:state.targets,rosterPopulationReview:state.department}));
 vi.mock('../app/roster/population-scope',()=>({rosterPopulationScope:state.scope}));
 import {copyRosterAction,generateRosterAction} from '../app/roster/actions';

@@ -64,3 +64,8 @@ open one, basic plus fixed allowance).
 
 `DROP FUNCTION app.first_schedule_standing(uuid,numeric,date);` after the previous application release is back. The previous
 release does not call the function, so it can also stay. Rolling back the application brings the fault back.
+
+## Addendum (26 December 2026, board 29246f3d revision 3, point 4, on hold for HR)
+
+`protected` now has one answer in every company: the overtime is paid and no credit is granted instead. The company setting and
+the agreement asked at each grant are gone. See section 12 of `docs/adr/0033-leave-in-lieu-toil.md`.

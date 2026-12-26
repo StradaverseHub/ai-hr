@@ -1,14 +1,13 @@
 /**
  * Phase-B #14 (audit #14) — TOIL OT-floor guard + safer First-Schedule default (ADR-0033 addendum, 2026-06-28).
  *
- * Three statutory-floor invariants for First-Schedule (≤ RM4,000) employees:
- *  1. Accrual is BLOCKED without an explicit per-election consent flag, even when the company toggle is ON
- *     (the toggle alone must not be a blanket default). > RM4,000 employees are unaffected.
+ * Two statutory-floor invariants for First-Schedule (≤ RM4,000) employees:
+ *  1. Their overtime is PAID: no credit is granted instead of it, whatever the company had stored (29246f3d point 4; until
+ *     then a company switch and the employee's agreement together allowed one). > RM4,000 employees are unaffected.
  *  2. Convert-to-pay reconciles to the EXACT s.60(3)/s.60D(3) cash for the worked day-type (reusing the
  *     localization overtimePay math), NOT a generic daysCredited × ORP — so a premium_equivalent-banked
- *     rest day (2 banked days) still converts to exactly 1 day's ORP per s.60(3)(b).
- *  3. premium_equivalent banking for a First-Schedule employee surfaces a warning (the banked credit may
- *     not reproduce the exact statutory cash) without hard-blocking the consent-gated election.
+ *     rest day (2 banked days) still converts to exactly 1 day's ORP per s.60(3)(b). Such credits are the ones granted
+ *     before the one rule (helpers/first-schedule-before-one-rule.ts).
  *
  * ADR-0077 slice 3: the whole-module gate is the per-tenant `toil` ENTITLEMENT ROW, not the TOIL_ENABLED
  * deployment flag. Nothing in this file TESTS that gate — every invariant above is a statutory-floor rule
@@ -41,7 +40,9 @@ import { hireEmployee } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { checkIn, checkOut } from '../core/attendance';
 import { setRestDay } from '../core/roster';
+import { PROTECTED_CREDIT_REFUSED } from '../core/first-schedule-protection';
 import { accrueToil, runToilExpiry, setToilPolicy, ToilNotEligibleError, type ToilPolicyInput } from '../core/toil';
+import { creditedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
 
 let b: Base;
 const REST_DAY = '2026-07-04';
@@ -126,31 +127,25 @@ beforeEach(async () => {
   await setModule(b.tenantId, 'toil', 'active');
 });
 
-describe('TOIL OT-floor guard — safer First-Schedule default (consent)', () => {
-  it('blocks a First-Schedule accrual when the toggle is ON but no per-election consent is given', async () => {
+describe('TOIL OT-floor guard — a First-Schedule employee is paid overtime', () => {
+  it.each([false, true])('banks nothing, with the old company switch stored as %s, whatever the caller sends along', async (allowed) => {
     const { a, employmentId } = await hireWithWorkedRestDay(3000); // ≤ RM4,000 ⇒ First Schedule
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true }));
-    // Toggle ON but NO firstScheduleConsent ⇒ still refused (the toggle alone is not a blanket default).
-    await expect(accrueToil(a, { employmentId, workedDate: REST_DAY })).rejects.toBeInstanceOf(ToilNotEligibleError);
+    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: allowed }));
+    for (const extra of [{}, { firstScheduleConsent: true }]) {
+      const refused = await accrueToil(a, { employmentId, workedDate: REST_DAY, ...extra }).then(() => null, (e: unknown) => e);
+      expect(refused).toBeInstanceOf(ToilNotEligibleError);
+      expect((refused as Error).message).toBe(PROTECTED_CREDIT_REFUSED);
+    }
     expect(await replacementBalance(employmentId)).toBe(0);
+    expect(await owner.db.select().from(schema.toilAccrual)).toEqual([]);
   });
 
-  it('allows a First-Schedule accrual when the toggle is ON AND per-election consent is given', async () => {
-    const { a, employmentId } = await hireWithWorkedRestDay(3000);
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true }));
-    const r = await accrueToil(a, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
-    expect(r.daysCredited).toBe(1);
-    expect(r.forcedConvertOnExpiry).toBe(true);
-    expect(await replacementBalance(employmentId)).toBe(1);
-  });
-
-  it('consent flag is ignored for a non-First-Schedule (> RM4,000) employee — path unchanged, no consent needed', async () => {
+  it('a non-First-Schedule (> RM4,000) employee is credited as before', async () => {
     const { a, employmentId } = await hireWithWorkedRestDay(5000); // > RM4,000 ⇒ not First Schedule
     await setToilPolicy(a, policy(b.companyId));
-    const r = await accrueToil(a, { employmentId, workedDate: REST_DAY }); // no consent param
+    const r = await accrueToil(a, { employmentId, workedDate: REST_DAY });
     expect(r.daysCredited).toBe(1);
     expect(r.forcedConvertOnExpiry).toBe(false);
-    expect(r.complianceWarning).toBeUndefined();
     expect(await replacementBalance(employmentId)).toBe(1);
   });
 });
@@ -160,7 +155,7 @@ describe('TOIL OT-floor guard — exact-quantum convert-to-pay (s.60(3))', () =>
     // premium_equivalent banks 2.0 days for a full rest day, but the statutory cash is 1 day's ORP.
     const { a, employmentId } = await hireWithWorkedRestDay(3000);
     await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, accrualBasis: 'premium_equivalent' }));
-    const acc = await accrueToil(a, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
+    const acc = await creditedBeforeTheOneRule(employmentId, () => accrueToil(a, { employmentId, workedDate: REST_DAY }));
     expect(acc.daysCredited).toBe(2); // 480/480 × 2.0 banked
     expect(await replacementBalance(employmentId)).toBe(2);
 
@@ -188,37 +183,5 @@ describe('TOIL OT-floor guard — exact-quantum convert-to-pay (s.60(3))', () =>
 
     const payload = await latestEventPayload(b.tenantId, acc.accrualId, 'toil.converted');
     expect(payload?.valuationBasis).toBe('generic_orp');
-  });
-});
-
-describe('TOIL OT-floor guard — premium_equivalent warning for First-Schedule', () => {
-  it('warns at accrual when premium_equivalent banking is used for a First-Schedule employee', async () => {
-    const { a, employmentId } = await hireWithWorkedRestDay(3000);
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, accrualBasis: 'premium_equivalent' }));
-    const r = await accrueToil(a, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
-    expect(r.premiumEquivalentWarning).toMatch(/statutory/i);
-    const payload = await latestEventPayload(b.tenantId, r.accrualId, 'toil.accrued');
-    expect(payload?.premiumEquivalentWarning).toBe(true);
-  });
-
-  it('does not warn for the hours_worked basis (exact-quantum is reproducible)', async () => {
-    const { a, employmentId } = await hireWithWorkedRestDay(3000);
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, accrualBasis: 'hours_worked' }));
-    const r = await accrueToil(a, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
-    expect(r.premiumEquivalentWarning).toBeUndefined();
-  });
-
-  it('warns at policy save when premium_equivalent + allowFirstScheduleEligible are both set', async () => {
-    const a = adminCtx(b);
-    const r = await setToilPolicy(a, policy(b.companyId, { accrualBasis: 'premium_equivalent', allowFirstScheduleEligible: true }));
-    expect(r.premiumEquivalentWarning).toMatch(/statutory/i);
-  });
-
-  it('no policy-save warning for hours_worked or when First-Schedule staff are not allowed', async () => {
-    const a = adminCtx(b);
-    const r1 = await setToilPolicy(a, policy(b.companyId, { accrualBasis: 'premium_equivalent', allowFirstScheduleEligible: false }));
-    expect(r1.premiumEquivalentWarning).toBeUndefined();
-    const r2 = await setToilPolicy(a, policy(b.companyId, { accrualBasis: 'hours_worked', allowFirstScheduleEligible: true }));
-    expect(r2.premiumEquivalentWarning).toBeUndefined();
   });
 });

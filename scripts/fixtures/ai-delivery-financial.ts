@@ -47,11 +47,12 @@ export async function populateAiDeliveryFinancial(c:AiDeliveryFixtureContext):Pr
   await setEmploymentAssignment(admin,{employmentId:actor.employmentId,effectiveDate:c.today,...(buAuthority?{departmentId:c.departmentId,businessUnitId:unit.id}:{}),costCenterId:costCentre.id,locationId:location.id});
   const [current]=await c.owner.db.select({confirmed:s.employment.confirmationDate}).from(s.employment).where(eq(s.employment.id,actor.employmentId));
   if(!current?.confirmed)await createMovementEvent(admin,{employmentId:actor.employmentId,kind:'confirmation',effectiveDate:c.today});
-  await setCompensation(admin,{employmentId:actor.employmentId,basicSalary:3000+index*100,monthlyAllowance:0,effectiveFrom});
+  // Above the statutory overtime wage ceiling: every participant is offered a Replacement Credit request (platform fixture).
+  await setCompensation(admin,{employmentId:actor.employmentId,basicSalary:4500+index*100,monthlyAllowance:0,effectiveFrom});
   await requirePackFor('MY').statutory.set(admin,{personId:actor.personId,icNumber:`91070703${String(index+1).padStart(4,'0')}`,epfNumber:`FIC-EPF-${index+1}`,socsoNumber:`FIC-SOCSO-${index+1}`});
  }
  await seedPayComponentCatalog(admin);const basic=(await listPayComponents(admin)).find(item=>item.code==='BASIC');if(!basic)return refuse();
- for(const[index,actor]of actors.entries())await setEmploymentPayComponent(admin,{employmentId:actor.employmentId,componentId:basic.id,amount:3000+index*100,effectiveFrom});
+ for(const[index,actor]of actors.entries())await setEmploymentPayComponent(admin,{employmentId:actor.employmentId,componentId:basic.id,amount:4500+index*100,effectiveFrom});
  await upsertPayComponent(admin,{label:'Fictional browser stored allowance',code:'AI_BROWSER_ALLOWANCE',name:'Fictional browser stored allowance',kind:'allowance',includedInEpf:true,includedInSocsoEis:true,includedInPcb:true,includedInHrdfBase:false,isNonPayable:false,prorates:true,roundingMethod:'none'});
  const allowance=(await listPayComponents(admin)).find(item=>item.code==='AI_BROWSER_ALLOWANCE');if(!allowance)return refuse();
  for(const actor of actors)await setEmploymentPayComponent(admin,{employmentId:actor.employmentId,componentId:allowance.id,amount:100,effectiveFrom});

@@ -38,7 +38,7 @@ const COMPANY = '00000000-0000-4000-8000-0000000000c1';
 const OPS = '00000000-0000-4000-8000-0000000000d1';
 const STORED: ReplacementCreditSettings = {
   accrualBasis: 'hours_worked', extendedHoursEnabled: true, extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 30, extendedGraceMinutes: 10,
-  allowFirstScheduleEligible: false, expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 90, expiryMonths: 3, expiryFixedDay: null, expiryFixedMonth: null, onExpiry: 'convert_to_pay',
+  expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 90, expiryMonths: 3, expiryFixedDay: null, expiryFixedMonth: null, onExpiry: 'convert_to_pay',
   employeeRequestEnabled: true,
 };
 const FIELDS = REQUEST_SELECTION_AXES.map((name) => ({ name, label: name === 'departmentIds' ? 'Department' : name, options: name === 'departmentIds' ? [{ value: OPS, label: 'Operations' }] : [{ value: `${name}-1`, label: `${name} one` }] }));
@@ -74,7 +74,7 @@ beforeEach(() => {
   for (const f of Object.values(actions)) f.mockReset();
   for (const f of Object.values(router)) f.mockReset();
   let n = 1;
-  actions.saveReplacementCreditSettingsAction.mockImplementation(async () => ({ ok: true, version: `v${++n}`, warning: null }));
+  actions.saveReplacementCreditSettingsAction.mockImplementation(async () => ({ ok: true, version: `v${++n}` }));
   actions.setReplacementCreditInUseAction.mockResolvedValue({ ok: true });
   actions.saveReplacementRequestSelectionAction.mockResolvedValue({ ok: true });
   actions.searchReplacementRequestSelectionAction.mockResolvedValue({ ok: true, value: { rows: [], more: false, matching: 18, matchingCapped: false, selected: 18 } });
@@ -103,10 +103,10 @@ describe('three sections, one Save', () => {
 
   it('one edit in one section sends every setting, closed sections as they are stored', async () => {
     render(tree());
-    fireEvent.click(box('allowFirstScheduleEligible'));
+    fireEvent.click(box('extendedHoursEnabled'));
     expect(status()).toBe('1 unsaved change.');
     await press(button('Save'));
-    expect(sent()).toEqual({ companyId: COMPANY, version: 'v1', settings: { ...STORED, allowFirstScheduleEligible: true } });
+    expect(sent()).toEqual({ companyId: COMPANY, version: 'v1', settings: { ...STORED, extendedHoursEnabled: false } });
     expect(Object.keys(sent().settings).sort()).toEqual([...REPLACEMENT_CREDIT_SETTING_NAMES].sort());
     expect(status()).toBe(words.saved);
     // The page below the frame is drawn again; the frame is not.
@@ -117,7 +117,7 @@ describe('three sections, one Save', () => {
   it('every box reaches its own setting and no other', async () => {
     const edits: Partial<Record<keyof ReplacementCreditSettings, string | boolean>> = {
       accrualBasis: 'premium_equivalent', extendedHoursEnabled: false, extendedHalfDayMinutes: '3.5', extendedFullDayMinutes: '8.25', extendedBreakMinutes: '0.75',
-      extendedGraceMinutes: '0', allowFirstScheduleEligible: true, expiryBasis: 'applied_date', expiryDays: '120', onExpiry: 'lapse', employeeRequestEnabled: false,
+      extendedGraceMinutes: '0', expiryBasis: 'applied_date', expiryDays: '120', onExpiry: 'lapse', employeeRequestEnabled: false,
     };
     const minutes: Record<string, number> = { extendedHalfDayMinutes: 210, extendedFullDayMinutes: 495, extendedBreakMinutes: 45, extendedGraceMinutes: 0 };
     render(tree());
@@ -312,7 +312,7 @@ describe('a save that is refused', () => {
   it('a number out of range is refused in the page: the closed section opens at its box, and nothing typed is lost', async () => {
     render(tree());
     type('extendedFullDayMinutes', '4');
-    fireEvent.click(box('allowFirstScheduleEligible'));
+    fireEvent.click(box('extendedHoursEnabled'));
     await press(button('Save'));
     expect(actions.saveReplacementCreditSettingsAction).not.toHaveBeenCalled();
     expect(isOpen('conversion')).toBe(true);
@@ -321,12 +321,12 @@ describe('a save that is refused', () => {
     const limits = under('extendedFullDayMinutes');
     expect(limits.textContent).toBe(words.limitsOrder);
     expect(within(screen.getByTestId('replacement-credit-note')).getByText(words.errorCheckBoxes)).toBeTruthy();
-    expect([box('extendedFullDayMinutes').value, box('allowFirstScheduleEligible').checked, status()]).toEqual(['4', true, '2 unsaved changes.']);
+    expect([box('extendedFullDayMinutes').value, box('extendedHoursEnabled').checked, status()]).toEqual(['4', false, '2 unsaved changes.']);
     // Correcting the box takes its message away; the other edit is still there and both are saved.
     type('extendedFullDayMinutes', '5');
     expect([limits.textContent, screen.queryByTestId('replacement-credit-note')]).toEqual(['From 0.02 to 24', null]);
     await press(button('Save'));
-    expect(sent().settings).toMatchObject({ extendedFullDayMinutes: 300, allowFirstScheduleEligible: true });
+    expect(sent().settings).toMatchObject({ extendedFullDayMinutes: 300, extendedHoursEnabled: false });
   });
 
   it('the server refuses: its words are shown, the edits stay, and the note closes', async () => {
@@ -339,17 +339,6 @@ describe('a save that is refused', () => {
     expect(router.replace).not.toHaveBeenCalled();
     await press(screen.getByRole('button', { name: words.closeNote }));
     expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('a warning with an accepted save stays until it is closed', async () => {
-    actions.saveReplacementCreditSettingsAction.mockResolvedValue({ ok: true, version: 'v2', warning: 'Check the conversion with your adviser.' });
-    render(tree());
-    fireEvent.change(box<HTMLSelectElement>('accrualBasis'), { target: { value: 'premium_equivalent' } });
-    await press(button('Save'));
-    expect(within(screen.getByTestId('replacement-credit-note')).getByText('Check the conversion with your adviser.')).toBeTruthy();
-    expect(status()).toBe(words.saved);
-    await press(screen.getByRole('button', { name: words.closeNote }));
-    expect(screen.queryByTestId('replacement-credit-note')).toBeNull();
   });
 });
 
@@ -385,7 +374,7 @@ describe('the settings change while the page is open', () => {
     expect([status(), button('Save').disabled]).toEqual([words.saving, true]);
     type('extendedGraceMinutes', '0.25');
     expect(button('Save').disabled, 'a second save on the same version would be refused').toBe(true);
-    await act(async () => { finish({ ok: true, version: 'v2', warning: null }); });
+    await act(async () => { finish({ ok: true, version: 'v2', }); });
     expect([box('expiryDays').value, box('extendedGraceMinutes').value, status()]).toEqual(['60', '0.25', '1 unsaved change.']);
   });
 

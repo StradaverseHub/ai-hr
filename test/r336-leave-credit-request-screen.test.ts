@@ -42,6 +42,7 @@ import { createBatch, generatePayslips, prefillOvertimeFromAttendance } from '..
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { formatDmy } from '../lib/date-display';
 import { recordWorkedHours } from './helpers/replacement-credit-claims';
+import { requestedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
 import { setToilPolicy, LeaveCreditSectionMismatchError, ToilExtendedHoursBelowThresholdError, type ToilPolicyInput } from '../core/toil';
 import { assessExtendedClaim, claimCrossesMidnight, eligibleExtendedMinutes, extendedHoursCreditDays } from '../lib/extended-hours';
 import {
@@ -755,17 +756,17 @@ describe('r336 · (e)(f) the double-claim check, in BOTH directions, from ONE pr
 describe('r336 · (g) ⚠️ MONEY — payroll behaves exactly as r334 left it', () => {
   it('an approved Section B credit suppresses the day’s overtime pay, and day_type stays NULL', async () => {
     await setToilPolicy(ctx, extendedPolicy());
-    const { employmentId, shiftId } = await hire(3000); // below the ceiling: statutory OT would apply
-    await setToilPolicy(ctx, extendedPolicy({ allowFirstScheduleEligible: true }));
+    // Below the ceiling, so there is overtime pay to suppress. 29246f3d point 4: a request sent with their agreement before
+    // the one rule can still be approved, and what payroll does with the day is unchanged.
+    const { employmentId, shiftId } = await hire(3000);
     await workShift(employmentId, shiftId, WORKDAY, '06:00:00', '22:00:00');
 
-    const res = await submitReplacementLeaveRequest(ctx, {
+    const res = await requestedBeforeTheOneRule(employmentId, () => submitReplacementLeaveRequest(ctx, {
       employmentId,
       unit: 'day',
       lines: [{ workedDate: WORKDAY, fromTime: '14:00', toTime: '22:00', sourceType: 'extended_hours' }],
-      firstScheduleConsent: true,
       today: TODAY,
-    });
+    }));
     await decideReplacementLeaveRequest(ctx, { requestId: res.requestId, decision: 'approved', decidedAt: DECIDED_AT });
 
     const [row] = await accruals(employmentId);

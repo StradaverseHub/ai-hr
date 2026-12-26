@@ -28,7 +28,7 @@ const at = (tree: Tree, path: string) => path.split('.').reduce<string | Tree | 
 const DAY = Array.from({ length: 1441 }, (_, minutes) => minutes);
 const STORED: ReplacementCreditSettings = {
   accrualBasis: 'hours_worked', extendedHoursEnabled: true, extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0,
-  allowFirstScheduleEligible: false, expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 90, expiryMonths: 3, expiryFixedDay: null, expiryFixedMonth: null,
+  expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 90, expiryMonths: 3, expiryFixedDay: null, expiryFixedMonth: null,
   onExpiry: 'convert_to_pay', employeeRequestEnabled: true,
 };
 

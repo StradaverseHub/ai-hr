@@ -41,8 +41,8 @@ export async function populateAiDeliveryPlatform(input:AiDeliveryFixtureContext)
  for(const actor of participants)personFor(actor);
 
  // Explicit fictional admin configuration, not invented employee observations or an eligibility bypass.
- // The native First Schedule gate may require a separate human consent; do not precheck that consent.
- await setToilPolicy(bootstrapCtx,{companyId,enabled:true,accrualBasis:'hours_worked',expiryDays:90,onExpiry:'convert_to_pay',allowFirstScheduleEligible:true,autoAccrueOnApproval:false,carryForwardAtYearEnd:false,employeeRequestEnabled:true,extendedHoursEnabled:true});
+ // The participants are paid above the First Schedule ceiling (financial fixture): below it overtime is paid and no credit is offered.
+ await setToilPolicy(bootstrapCtx,{companyId,enabled:true,accrualBasis:'hours_worked',expiryDays:90,onExpiry:'convert_to_pay',autoAccrueOnApproval:false,carryForwardAtYearEnd:false,employeeRequestEnabled:true,extendedHoursEnabled:true});
  const shift=await createShift(bootstrapCtx,{companyId,name:'Fictional AI browser native shift',code:'AIB-'+randomUUID().slice(0,8),startTime:'08:00:00',endTime:'17:00:00',breakMinutes:60,weeklyPattern:[1,2,3,4,5],offPattern:[6]});
  const correctionActors=[operator,self,...reviewers,peer];
  const workflow=await saveAttendanceWorkflow(bootstrapCtx,{companyId,code:'AI_BROWSER_NATIVE_IRREGULARITY',name:'Fictional browser manager review',description:'Explicit fictional native route; no request autoapproval',applicationType:'irregularity',priority:100,criteria:{employeeIds:correctionActors.map(actor=>actor.employmentId)},stages:[{name:'Actual administrative manager',level:{kind:'direct_manager',employmentId:null,alternates:[]}}],active:true});

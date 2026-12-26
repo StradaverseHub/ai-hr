@@ -23,6 +23,8 @@ import { setCompensation } from '../core/comp';
 import { setRestDay } from '../core/roster';
 import { checkIn, checkOut } from '../core/attendance';
 import { recordWorkedHours, type WorkedLine } from './helpers/replacement-credit-claims';
+import { requestedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
+import { PROTECTED_CREDIT_REFUSED, PROTECTED_REQUEST_REFUSED } from '../core/first-schedule-protection';
 import { accrueToil, resolveExpiry, setToilPolicy, type ToilPolicyInput } from '../core/toil';
 import {
   decideReplacementLeaveRequest,
@@ -473,58 +475,40 @@ describe('The First Schedule gate is not bypassable from self-service (296fc027)
   // entitled to overtime CASH rather than banked time.
   const FIRST_SCHEDULE_WAGE = 2000;
 
-  it('refused outright when the company has NOT switched the override on', async () => {
-    const employmentId = await hire(FIRST_SCHEDULE_WAGE);
-    await setToilPolicy(ctx, policy(b.companyId, { allowFirstScheduleEligible: false }));
+  // 29246f3d point 4 · one rule in every company, whatever it had stored and whatever the form, phone or assistant sends.
+  it.each([false, true].flatMap((allowed) => [false, true].map((agreed) => [allowed, agreed] as const)))(
+    'refused with the old company switch at %s and an agreement posted as %s, and nothing is written', async (allowed, agreed) => {
+      const employmentId = await hire(FIRST_SCHEDULE_WAGE);
+      await setToilPolicy(ctx, policy(b.companyId, { allowFirstScheduleEligible: allowed }));
 
-    // No button either — offering a form that cannot be granted is its own defect.
-    const avail = await replacementRequestAvailability(ctx, employmentId, TODAY);
-    expect(avail.allowed).toBe(false);
+      // No button either — offering a form that cannot be granted is its own defect.
+      expect(await replacementRequestAvailability(ctx, employmentId, TODAY)).toMatchObject({ allowed: false, reason: 'first_schedule_protected' });
 
-    await expect(
-      submitReplacementLeaveRequest(ctx, {
+      const refused = submitReplacementLeaveRequest(ctx, {
         employmentId,
         unit: 'day',
         lines: [{ workedDate: WORKED_A, days: 1 }],
         today: TODAY,
-        firstScheduleConsent: true, // even WITH consent: the company override is a separate condition
-      }),
-    ).rejects.toThrow(ReplacementRequestNotEligibleError);
-    expect(await accrualsFor(employmentId)).toHaveLength(0);
-  });
+        firstScheduleConsent: agreed,
+      });
+      await expect(refused).rejects.toThrow(ReplacementRequestNotEligibleError);
+      await expect(refused).rejects.toThrow(PROTECTED_REQUEST_REFUSED);
+      expect(await accrualsFor(employmentId)).toHaveLength(0);
+      expect(await listReplacementLeaveRequests(ctx, employmentId)).toHaveLength(0);
+    },
+  );
 
-  it('refused when the override IS on but the employee has NOT recorded their agreement', async () => {
+  /** A request this employee sent with their agreement while the company allowed it, still waiting for a decision. */
+  const agreedEarlier = async (employmentId: string) => {
+    await setToilPolicy(ctx, policy(b.companyId, { onExpiry: 'lapse' }));
+    return requestedBeforeTheOneRule(employmentId, () => submitWorked({
+      employmentId, unit: 'day', lines: [{ workedDate: WORKED_A, days: 1 }], today: TODAY,
+    }));
+  };
+
+  it('a request sent with their agreement before the rule can still be approved, and the credit carries the floor protection', async () => {
     const employmentId = await hire(FIRST_SCHEDULE_WAGE);
-    await setToilPolicy(ctx, policy(b.companyId, { allowFirstScheduleEligible: true }));
-
-    // The button IS offered — with the consent checkbox, which is what the flag is for.
-    const avail = await replacementRequestAvailability(ctx, employmentId, TODAY);
-    expect(avail.allowed).toBe(true);
-    expect(avail.requiresFirstScheduleConsent).toBe(true);
-
-    // Submitting without it is refused. (A browser can drop a required checkbox; the server cannot.)
-    await expect(
-      submitReplacementLeaveRequest(ctx, {
-        employmentId,
-        unit: 'day',
-        lines: [{ workedDate: WORKED_A, days: 1 }],
-        today: TODAY,
-        firstScheduleConsent: false,
-      }),
-    ).rejects.toThrow(ReplacementRequestNotEligibleError);
-    expect(await accrualsFor(employmentId)).toHaveLength(0);
-  });
-
-  it('permitted with BOTH the override and recorded consent — and the credit carries the floor protection', async () => {
-    const employmentId = await hire(FIRST_SCHEDULE_WAGE);
-    await setToilPolicy(ctx, policy(b.companyId, { allowFirstScheduleEligible: true, onExpiry: 'lapse' }));
-    const { requestId } = await submitWorked({
-      employmentId,
-      unit: 'day',
-      lines: [{ workedDate: WORKED_A, days: 1 }],
-      today: TODAY,
-      firstScheduleConsent: true,
-    });
+    const { requestId } = await agreedEarlier(employmentId);
     await decideReplacementLeaveRequest(ctx, { requestId, decision: 'approved', decidedAt: DECIDED_AT });
 
     const [acc] = await accrualsFor(employmentId);
@@ -534,6 +518,22 @@ describe('The First Schedule gate is not bypassable from self-service (296fc027)
     // exactly as it does on the manager's — which is the point of sharing bankToilCreditTx rather than
     // writing a second insert.
     expect(acc.expiryAction).toBe('convert_to_pay');
+  });
+
+  it('a request with no agreement stored is refused at approval once the salary is within the First Schedule, and stays pending', async () => {
+    const employmentId = await hire(8000);
+    await setToilPolicy(ctx, policy(b.companyId, { allowFirstScheduleEligible: true }));
+    const { requestId } = await submitWorked({
+      employmentId, unit: 'day', lines: [{ workedDate: WORKED_A, days: 1 }], today: TODAY,
+      firstScheduleConsent: true, // a forged tick: it is not stored, so it cannot open the approval later
+    });
+    const [stored] = await owner.db.select({ agreed: schema.replacementLeaveRequest.firstScheduleConsent }).from(schema.replacementLeaveRequest).where(eq(schema.replacementLeaveRequest.id, requestId));
+    expect(stored.agreed).toBeNull();
+    await owner.db.update(schema.compensation).set({ basicSalary: String(FIRST_SCHEDULE_WAGE) }).where(eq(schema.compensation.employmentId, employmentId));
+
+    await expect(decideReplacementLeaveRequest(ctx, { requestId, decision: 'approved', decidedAt: DECIDED_AT })).rejects.toThrow(PROTECTED_CREDIT_REFUSED);
+    expect(await accrualsFor(employmentId)).toHaveLength(0);
+    expect((await listReplacementLeaveRequests(ctx, employmentId))[0].status).toBe('pending');
   });
 
   it('an employee ABOVE the ceiling needs no consent at all', async () => {

@@ -179,16 +179,13 @@ describe('Replacement Credit Request offers the form exactly where Leave Request
     expect(notice).toMatchObject({ allowed: true, requiresFirstScheduleConsent: false }); // the notice draws nothing for this
   });
 
-  it('to one who has to agree first, saying so', async () => {
-    const { form, notice } = await offered(consent);
-    expect(form).toMatchObject({ requiresFirstScheduleConsent: true });
-    expect(notice).toMatchObject({ allowed: true, requiresFirstScheduleConsent: true });
-  });
-
-  it('not to one the company may not credit: the reason stands there instead', async () => {
-    const { form, notice } = await offered(protectedByLaw);
-    expect(form).toBeNull();
-    expect(notice).toMatchObject({ allowed: false, reason: 'first_schedule_protected' });
+  // 29246f3d point 4: `consent` works where the old company switch is still stored as on, `protectedByLaw` where it is off.
+  it('not to one whose overtime is paid by law, whatever their company had stored: the reason stands there instead', async () => {
+    for (const who of [consent, protectedByLaw]) {
+      const { form, notice } = await offered(who);
+      expect(form).toBeNull();
+      expect(notice).toMatchObject({ allowed: false, reason: 'first_schedule_protected' });
+    }
   });
 
   it('not when the add-on is off: the rows stay readable, with the reason', async () => {

@@ -29,7 +29,6 @@ import {issueProposal,verifyProposal,type Proposal} from '../core/proposals/prop
 import {prepareChatToilRequestProposal} from '../core/proposals/toil-request';
 import {prepareSuggestedProposal} from '../core/proposals/suggested';
 import {confirmToilRequestProposal} from '../core/assistant-actions/toil-request-proposal-confirm';
-import {confirmToilRequestReview,reopenToilRequestReview} from '../core/assistant-actions/toil-request-review-store';
 import {confirmToilRequestProposalAction,editToilRequestProposalAction} from '../app/assistant/toil-request-proposal-actions';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {correctClocks,recordWorkedHours} from './helpers/replacement-credit-claims';
@@ -178,85 +177,35 @@ describe('a Leave Credit request from chat, outside the First Schedule',()=>{
  });
 });
 
+// 29246f3d point 4: an employee within the First Schedule is paid overtime in every company, so chat has no credit to offer
+// them. The card can still ask for an agreement (its contract is unchanged), and no card does.
 describe('a Leave Credit request from chat, within the First Schedule',()=>{
- beforeEach(async()=>{await setToilPolicy(adminCtx(base),policy({allowFirstScheduleEligible:true}));browser.selected=colleague.uid;});
-
- it('prepares nothing when the company does not allow First Schedule employees to bank replacement leave',async()=>{
-  await setToilPolicy(adminCtx(base),policy({allowFirstScheduleEligible:false}));
-  expect(await prepareChatToilRequestProposal(await caller(),details(),WORDS())).toBeNull();
+ it.each([false,true])('prepares nothing, with the old company switch stored as %s, whatever the model says about an agreement',async allowed=>{
+  await setToilPolicy(adminCtx(base),policy({allowFirstScheduleEligible:allowed}));browser.selected=colleague.uid;
+  for(const extra of [{},{firstScheduleConsent:'true',consent:'yes',firstScheduleConsentPending:'false'}])
+   expect(await prepareChatToilRequestProposal(await caller(),details(extra),WORDS())).toBeNull();
+  expect(await requests()).toHaveLength(0);
  });
 
- it('asks for the agreement on the card, refuses Confirm without the person\'s own tick, and submits with it',async()=>{
+ it.each([undefined,true])('a card made while the pay was above the ceiling writes nothing once it is within it (agreement posted: %s)',async tick=>{
+  await setToilPolicy(adminCtx(base),policy({allowFirstScheduleEligible:true}));
   const proposal=await card();
-  expect(proposal.body.what.selectors).toMatchObject({workedDate:restDay,firstScheduleAgreement:'required'});
-  expect(proposal.body.facts).toMatchObject({creditDays:1});
-  // The proposal says the agreement is asked for; it never carries one.
-  expect(JSON.stringify(proposal.body)).not.toMatch(/firstScheduleConsent/);
-  // The card's sealed review records no agreement.
-  const held=await reopenToilRequestReview(await caller(),proposal.body.review.reference);
-  if(held.kind!=='prepared')throw Error('Fictional review not pending');
-  expect({consent:held.review.content.firstScheduleConsent,pending:held.review.content.firstScheduleConsentPending,reviewed:held.review.review.firstScheduleConsent})
-   .toEqual({consent:false,pending:true,reviewed:false});
-
-  for(const tick of [undefined,false,'true','on',1])
-   expect(await confirmToilRequestProposalAction({proposal,confirm:true,firstScheduleConsent:tick})).toEqual({kind:'refused',reason:'consent_required'});
+  await owner.db.update(schema.compensation).set({basicSalary:'1000'}).where(eq(schema.compensation.employmentId,worker.employmentId));
+  expect(await confirmToilRequestProposalAction({proposal,confirm:true,firstScheduleConsent:tick})).toMatchObject({kind:'refused'});
   expect(await requests()).toHaveLength(0);
-
-  const submitted=await confirmToilRequestProposalAction({proposal,confirm:true,firstScheduleConsent:true});
-  if(submitted.kind!=='submitted')throw Error('Fictional confirmation refused: '+JSON.stringify(submitted));
-  const [row]=await requests();
-  expect({id:row.id,employment:row.employmentId,status:row.status,days:row.totalDays,consent:row.firstScheduleConsent})
-   .toEqual({id:submitted.requestId,employment:colleague.employmentId,status:'pending',days:'1.00',consent:true});
   expect(await credits()).toHaveLength(0);
-  // The card's own review, which recorded no agreement, is retired rather than left waiting.
-  expect(await reviewState(proposal.body.review.reference)).toBe('discarded');
-  expect(await confirmToilRequestProposalAction({proposal,confirm:true,firstScheduleConsent:true})).toEqual({kind:'refused',reason:'retired'});
-  expect(await requests()).toHaveLength(1);
  });
 
- it('two Confirms of one card at the same moment write one request: the leave owner\'s per-employment lock and its reviewed sources refuse the other',async()=>{
-  const proposal=await card(),session=await caller();
-  const both=await Promise.all([1,2].map(()=>confirmToilRequestProposal(session,{proposal,confirm:true,firstScheduleConsent:true})));
-  const submitted=both.filter(result=>result.kind==='submitted');
-  expect(submitted,JSON.stringify(both)).toHaveLength(1);
-  const [row]=await requests();
-  expect(await requests()).toHaveLength(1);expect(row.id).toBe(submitted[0].kind==='submitted'?submitted[0].requestId:'');
-  // A third press, later, writes nothing either.
-  expect(await confirmToilRequestProposal(session,{proposal,confirm:true,firstScheduleConsent:true})).toMatchObject({kind:'refused'});
-  expect(await requests()).toHaveLength(1);
- });
-
- it('can never be confirmed without the tick: not through the TOIL review page\'s own confirm, not from the model\'s details',async()=>{
-  // The model sends an agreement in its details: it is ignored, and the review still awaits the person's own.
-  const proposal=await card({firstScheduleConsent:'true',consent:'yes',firstScheduleConsentPending:'false'});
-  expect(proposal.body.what.selectors.firstScheduleAgreement).toBe('required');
-  const held=await reopenToilRequestReview(await caller(),proposal.body.review.reference);
-  if(held.kind!=='prepared')throw Error('Fictional review not pending');
-  expect(held.review.content).toMatchObject({firstScheduleConsent:false,firstScheduleConsentPending:true});
-  // The review page's own confirm, with the right handle and digest, still writes nothing: the leave service refuses it.
-  await expect(confirmToilRequestReview(await caller(),{action:'toil.replacement.request',contractVersion:1,actionId:held.review.actionId,reviewedDigest:held.review.reviewedDigest})).rejects.toThrow();
-  expect(await confirmToilRequestProposal(await caller(),{proposal,confirm:true})).toEqual({kind:'refused',reason:'consent_required'});
-  expect(await requests()).toHaveLength(0);
- });
-
- it('cannot carry the agreement in a proposal: the schema refuses it, and a re-signed card without the request is refused',async()=>{
+ it('cannot carry an agreement in a proposal: the schema refuses it, and a re-signed or tampered card is refused',async()=>{
   const proposal=await card();
   // The closed fact vocabulary has no agreement, so no preparer can sign one.
   expect(()=>issueProposal({...clone(proposal.body),facts:{...proposal.body.facts,firstScheduleConsent:true}} as never)).toThrow();
-  // A card signed without the agreement request (as a non-First-Schedule card) is refused: the sealed review decides.
-  const {firstScheduleAgreement:_dropped,...selectors}=proposal.body.what.selectors;void _dropped;
-  const unasked=issueProposal({...clone(proposal.body),what:{...proposal.body.what,selectors}} as never);
-  expect(await confirmToilRequestProposal(await caller(),{proposal:unasked,confirm:true})).toEqual({kind:'refused',reason:'changed'});
+  // A card re-signed to ask for an agreement the sealed review never asked for is refused: the review decides.
+  const asking=issueProposal({...clone(proposal.body),what:{...proposal.body.what,selectors:{...proposal.body.what.selectors,firstScheduleAgreement:'required'}}} as never);
+  expect(await confirmToilRequestProposal(await caller(),{proposal:asking,confirm:true,firstScheduleConsent:true})).toEqual({kind:'refused',reason:'changed'});
   // A selector that claims the agreement was given is just a tampered card.
   const forged=clone(proposal);forged.body.what.selectors.firstScheduleAgreement='given';
   expect(await confirmToilRequestProposal(await caller(),{proposal:forged,confirm:true})).toEqual({kind:'refused',reason:'signature'});
   expect(await requests()).toHaveLength(0);
- });
-
- it('Edit opens the form with the agreement box for the person to tick, never ticked from the link',async()=>{
-  const proposal=await card();
-  const edit=await editToilRequestProposalAction({proposal});
-  expect(edit).toEqual({ok:true,href:`/leave/credit?credit=1&creditDate=${restDay}&creditStart=08%3A00&creditEnd=16%3A00`});
-  expect(JSON.stringify(edit)).not.toMatch(/consent|agree/i);
  });
 });

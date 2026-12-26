@@ -1,5 +1,6 @@
 import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
 import { grantedWithCarryForwardOff } from './helpers/credit-before-no-carry-forward';
+import { creditedBeforeTheOneRule } from './helpers/first-schedule-before-one-rule';
 /**
  * RL Control & Validation Engine (0113). Builds on the TOIL engine (ADR-0033):
  *  - consumption → register: approving a REPLACEMENT leave request decrements toil_accrual FIFO-by-expiry
@@ -1017,21 +1018,21 @@ describe('Payroll interaction under a PAYROLL PARTNER’s row-level security (AD
    * would pass for the wrong reason, which is precisely the failure this slice keeps producing. Under
    * the ceiling, `applied: 0, ineligible: 0` can only mean the OT row was never fetched at all.
    *
-   * Being under the ceiling also makes the employee FIRST-SCHEDULE eligible, so banking in lieu needs
-   * the policy opt-in AND recorded per-election consent (ADR-0033 / Phase-B #14). That is the honest
+   * Being under the ceiling also makes the employee FIRST-SCHEDULE eligible, so the credit is one granted
+   * while their company allowed it (29246f3d point 4: nobody can bank a new one). That is the honest
    * fixture for this defect anyway: the double-compensation it guards against is worst for exactly the
    * employee whose overtime cash is statutory.
    */
   const UNDER_CEILING = 3000;
 
-  /** hire under the ceiling → rostered rest day → 480 OT → banked in lieu, with consent recorded. */
+  /** hire under the ceiling → rostered rest day → 480 OT → banked in lieu before the one rule, with consent recorded. */
   async function bankUnderCeiling() {
     const { a, employmentId } = await hire(UNDER_CEILING);
-    await setToilPolicy(a, policy(b.companyId, { allowFirstScheduleEligible: true, onExpiry: 'convert_to_pay' }));
+    await setToilPolicy(a, policy(b.companyId, { onExpiry: 'convert_to_pay' }));
     await setRestDay(a, { employmentId, shiftDate: REST_DAY });
     await checkIn(a, { employmentId, date: REST_DAY, time: '08:00:00' });
     await checkOut(a, { employmentId, date: REST_DAY, time: '17:00:00' });
-    await accrueToil(a, { employmentId, workedDate: REST_DAY, firstScheduleConsent: true });
+    await creditedBeforeTheOneRule(employmentId, () => accrueToil(a, { employmentId, workedDate: REST_DAY }));
     return employmentId;
   }
 

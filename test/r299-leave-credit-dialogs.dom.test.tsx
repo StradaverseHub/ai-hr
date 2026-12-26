@@ -51,15 +51,15 @@ const lcAdd = (loc: Locale) => lc(loc).add as Record<string, string>;
  *   · r334 "PINS the credit amount to the tier" — there is no amount field any more: the credit is DERIVED
  *     from the window on every row, by the same function as the employee's request
  *     (test/r406-hr-leave-credit-rows.test.ts pins the parity against the database);
- *   · "a First-Schedule employee whose company does not allow it is blocked, not asked" — kept, below.
+ *   · "a First-Schedule employee whose company does not allow it is blocked, not asked" — kept, below, and
+ *     since 29246f3d point 4 the same in every company.
  */
 const TIERS = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
 const CONTEXT: LeaveCreditGrantContextView = {
   tiers: TIERS,
   ordinaryDayAllowed: true,
   policyEnabled: true,
-  firstSchedule: true,
-  allowFirstSchedule: true,
+  firstSchedule: false,
   ownRecord: false,
 };
 const renderGrant = (locale: Locale, context: LeaveCreditGrantContextView, overtimeMinutes = 480) =>
@@ -104,7 +104,7 @@ describe('Add Replacement Credit — the employee’s form, plus an Employee pic
   });
 
   for (const locale of LOCALES) {
-    it(`[${locale}] after the pick: the day kind from the roster, the per-row overtime warning, HR's consent label`, async () => {
+    it(`[${locale}] after the pick: the day kind from the roster, the per-row overtime warning, no agreement to tick`, async () => {
       const { context, day, dayFacts: facts, container } = renderGrant(locale, CONTEXT);
       await pickAndDate();
       expect(context).toHaveBeenCalledWith('emp-1');
@@ -116,8 +116,7 @@ describe('Add Replacement Credit — the employee’s form, plus an Employee pic
       await waitFor(() => expect(at('leave-credit-day-type-label').textContent).toBe(copy.replacementRequest.dayKind.restDay));
       // ⚠️ MONEY: the overtime warning, with the hours, on the row.
       expect((await screen.findByTestId('leave-credit-row-overtime')).textContent).toBe(lcAdd(locale).overtime.replace('{hours}', '8'));
-      expect(page.textContent).toContain(lcAdd(locale).firstScheduleConsentLabel);
-      expect((page.querySelector('input[name="firstScheduleConsent"]') as HTMLInputElement).required).toBe(true);
+      expect(page.querySelector('input[type="checkbox"]')).toBeNull();
       // The picked employee is POSTED, once.
       const posted = page.querySelectorAll('input[name="employmentId"]');
       expect(posted).toHaveLength(1);
@@ -136,8 +135,8 @@ describe('Add Replacement Credit — the employee’s form, plus an Employee pic
     expect(screen.queryByTestId('leave-credit-row-overtime')).toBeNull();
   });
 
-  it('a First-Schedule employee whose company does not allow it is blocked, not asked', async () => {
-    renderGrant('en', { ...CONTEXT, allowFirstSchedule: false });
+  it('a First-Schedule employee is blocked, not asked', async () => {
+    renderGrant('en', { ...CONTEXT, firstSchedule: true });
     await pickAndDate();
     await waitFor(() => expect(screen.getByTestId('leave-credit-grant-refusal').textContent).toBe(en.admin.leaveCredit.add.firstScheduleBlocked));
     expect(document.querySelector('input[name="firstScheduleConsent"]')).toBeNull();

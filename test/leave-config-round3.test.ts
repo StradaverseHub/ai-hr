@@ -766,7 +766,6 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
     // qualifying save for months and silently dropped, because the screen it landed on never read its parameter. The save
     // answers with a value since cc6006e7, so there is no address to lose it on: the action returns the warning and the
     // page shows it over the bar until it is closed.
-    expect(read('app/admin/leave-config/leave-credit/rules/actions.ts')).toContain('warning: saved.premiumEquivalentWarning ?? null');
     expect(read(CONFIGURATION)).toContain('setWarning(res.warning);');
     expect(read(CONFIGURATION)).toContain('data-testid="replacement-credit-note"');
     // The old screen is a stub now — it reads no params at all, which is why the constant HAD to move.
