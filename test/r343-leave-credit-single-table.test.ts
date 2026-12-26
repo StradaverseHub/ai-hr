@@ -236,8 +236,9 @@ describe('r343 · ONE input table, separate dated review notices, and four poste
       ['claimEnd', 'claimStart', 'dayType', 'firstScheduleConsent', 'leaveTypeId', 'reason', 'workedDate'].sort(),
     );
     // HR's layout posts the same fields, the picked employee, and the credit it showed (compared by the save, never credited).
+    // 29246f3d point 4: no agreement, because no credit goes to an employee within the First Schedule.
     expect([...new Set([...read(HR_ROWS_TSX).matchAll(/name="([a-zA-Z]+)"/g)].map((m) => m[1]))].sort()).toEqual(
-      ['claimEnd', 'claimStart', 'dayType', 'employmentId', 'firstScheduleConsent', 'leaveTypeId', 'reason', 'shownDays', 'workedDate'].sort(),
+      ['claimEnd', 'claimStart', 'dayType', 'employmentId', 'leaveTypeId', 'reason', 'shownDays', 'workedDate'].sort(),
     );
   });
 
