@@ -1,0 +1,141 @@
+'use client';
+
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
+import { Button, tableDateCls } from '@/components/ui';
+import { Drawer } from '@/components/ui/drawer';
+import { formatDmy, formatDmyTime } from '@/lib/date-display';
+import type { LeaveBenefitDateHistoryAnswer } from './leave-benefit-date-actions';
+
+type History = Extract<LeaveBenefitDateHistoryAnswer, { status: 'ok' }>;
+
+/**
+ * 7ee0135e revision 3 — "View history" on the Benefit Effective card, read only when it is opened. Two lists, newest first:
+ * the Job Grade periods Employment History gives with the entitlement tables of each (the table the card used to show), and
+ * every benefit effective date with who set it, who ended it, when and why.
+ */
+export function LeaveBenefitDateHistory({ open, onClose, employmentId, load }: {
+  open: boolean;
+  onClose: () => void;
+  employmentId: string;
+  load: (employmentId: string) => Promise<LeaveBenefitDateHistoryAnswer>;
+}) {
+  const t = useTranslations('people.detail.benefitEffective');
+  return (
+    <Drawer open={open} onOpenChange={(next) => { if (!next) onClose(); }} title={t('history.title')} width="wide" closeLabel={t('history.close')}>
+      <HistoryBody employmentId={employmentId} load={load} />
+    </Drawer>
+  );
+}
+
+/** Mounted with the open panel, so every opening reads again. */
+function HistoryBody({ employmentId, load }: { employmentId: string; load: (employmentId: string) => Promise<LeaveBenefitDateHistoryAnswer> }) {
+  const t = useTranslations('people.detail.benefitEffective');
+  const [round, setRound] = useState(0);
+  const [history, setHistory] = useState<History | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    load(employmentId).then(
+      (answer) => {
+        if (!current) return;
+        if (answer.status === 'ok') setHistory(answer);
+        else setFailed(answer.message);
+      },
+      () => { if (current) setFailed(''); },
+    );
+    return () => { current = false; };
+  }, [employmentId, load, round]);
+  const again = useCallback(() => { setFailed(null); setRound((n) => n + 1); }, []);
+
+  if (failed !== null) {
+    return (
+      <div role="alert" className="space-y-2 text-sm text-destructive">
+        <p>{failed || t('history.failed')}</p>
+        <Button type="button" size="sm" variant="outline" onClick={again}>{t('tryAgain')}</Button>
+      </div>
+    );
+  }
+  if (!history) return <p role="status" className="text-sm text-muted-foreground">{t('history.loading')}</p>;
+  return (
+    <div className="space-y-6 text-sm" data-testid="benefit-effective-history">
+      <section>
+        <h3 className="font-medium">{t('history.dates')}</h3>
+        {history.dates.length === 0 ? <p className="mt-2 text-muted-foreground">{t('history.noDates')}</p> : <Dates dates={history.dates} />}
+      </section>
+      <section>
+        <h3 className="font-medium">{t('history.grades')}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{t('intro')}</p>
+        {history.periods.length === 0 ? <p className="mt-2 text-muted-foreground">{t('empty')}</p> : <Periods periods={history.periods} />}
+      </section>
+    </div>
+  );
+}
+
+function Table({ heads, children }: { heads: readonly string[]; children: ReactNode }) {
+  return (
+    <div className="mt-2 overflow-x-auto">
+      <table className="w-full min-w-xl text-sm">
+        <thead>
+          <tr className="text-left text-xs text-muted-foreground">{heads.map((head) => <th key={head} scope="col" className="py-1 pr-3 font-medium">{head}</th>)}</tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+function Dates({ dates }: { dates: History['dates'] }) {
+  const t = useTranslations('people.detail.benefitEffective');
+  const by = (at: string, who: string | null) => (who ? t('history.by', { when: formatDmyTime(at), who }) : formatDmyTime(at));
+  return (
+    <Table heads={[t('history.colDate'), t('history.colMove'), t('history.colSet'), t('history.colEnded')]}>
+      {dates.map((row) => (
+        <tr key={row.id} className="border-t border-border align-top" data-testid={`benefit-effective-date-${row.id}`}>
+          <td className={`py-1.5 pr-3 ${tableDateCls}`}>{formatDmy(row.benefitOn)}</td>
+          <td className="py-1.5 pr-3">{t('history.move', { from: row.keptGradeName ?? t('notRecorded'), to: row.gradeName ?? t('notRecorded') })}</td>
+          <td className="py-1.5 pr-3">
+            <p>{by(row.setAt, row.setBy)}</p>
+            {row.carriedOn ? <p className="text-xs text-muted-foreground">{t('history.carriedOn')}</p> : row.reason && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{t('history.reason', { reason: row.reason })}</p>}
+          </td>
+          <td className="py-1.5">
+            {row.endedAt === null ? <span className="font-medium text-primary">{t('history.inUse')}</span> : (
+              <>
+                <p>{row.endedKind ? t(`history.ended.${row.endedKind}`) : ''}</p>
+                <p className="text-xs text-muted-foreground">{by(row.endedAt, row.endedBy)}</p>
+                {row.endedReason && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{t('history.reason', { reason: row.endedReason })}</p>}
+              </>
+            )}
+          </td>
+        </tr>
+      ))}
+    </Table>
+  );
+}
+
+function Periods({ periods }: { periods: History['periods'] }) {
+  const t = useTranslations('people.detail.benefitEffective');
+  const none = useTranslations('people.detail')('gradeNone');
+  return (
+    <Table heads={[t('colStart'), t('colEnd'), t('colGrade'), t('colTable')]}>
+      {periods.map((period) => (
+        <tr key={period.startDate} className="border-t border-border align-top" data-testid={`benefit-effective-row-${period.startDate}`}>
+          <td className={`py-1.5 pr-3 ${tableDateCls}`}>{formatDmy(period.startDate)}</td>
+          <td className={`py-1.5 pr-3 ${tableDateCls}`}>{formatDmy(period.endDate)}</td>
+          <td className="py-1.5 pr-3">{!period.gradeKnown ? t('notRecorded') : period.gradeId ? (period.gradeName ?? t('notRecorded')) : none}</td>
+          <td className="py-1.5">
+            {period.tables === null ? <em>{t('notRecorded')}</em> : period.tables.length === 0 ? t('noTablesConfigured') : (
+              <ul className="space-y-0.5">
+                {period.tables.map((row) => (
+                  <li key={row.leaveTypeId}>
+                    {t('tableLine', { leaveType: row.leaveTypeName, table: row.tableName === null ? t('noTable') : row.viaDefault ? `${row.tableName} ${t('defaultTable')}` : row.tableName })}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </td>
+        </tr>
+      ))}
+    </Table>
+  );
+}

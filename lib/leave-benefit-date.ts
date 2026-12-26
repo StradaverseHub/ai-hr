@@ -1,7 +1,7 @@
 /**
- * 7ee0135e revision 3 — what the Benefit Effective card (Profile > Leave) and its service say to each other. Types and codes
- * only, so a client component can read them: every figure is worked out by core/leave-benefit-date.ts on the server, and the
- * browser never calculates a day.
+ * 7ee0135e revision 3 — what the Benefit Effective card (Profile > Leave) and its service say to each other. Types, codes and
+ * the naming of a span of months, so a client component can read them: every figure is worked out by core/leave-benefit-date.ts
+ * on the server, and the browser never calculates a day.
  */
 
 /** Why the box cannot be used for this employee at all. */
@@ -48,6 +48,17 @@ export type LeaveBenefitDateChange = {
   after: number;
 };
 
+/** What one save would do. */
+export type LeaveBenefitDateSave = {
+  changes: LeaveBenefitDateChange[];
+  /** A balance would be below zero, and HR must confirm it. */
+  belowZero: boolean;
+  /** The figures differ, and this leave year has not been given yet: nothing to correct, and it is given this way later. */
+  notGivenYet: boolean;
+  /** Sent back with the save, which works the figures out again and is refused when they differ. */
+  fingerprint: string;
+};
+
 export type LeaveBenefitDatePreview = {
   /** The day the figures are for, from the HR date owner. */
   asOf: string;
@@ -56,8 +67,8 @@ export type LeaveBenefitDatePreview = {
   keptGradeName: string | null;
   /** The date in use now; null = the box is not ticked. */
   inUse: string | null;
-  /** What these figures answer: the state of the box and the date, as the service read them. */
-  asked: { ticked: boolean; benefitOn: string | null };
+  /** The date these figures compare with, as the service read it. */
+  benefitOn: string | null;
   unavailable: LeaveBenefitDateUnavailable | null;
   issue: LeaveBenefitDateIssue | null;
   /** The leave year the two boxes describe; null = no leave type is given to this employee by year. */
@@ -71,17 +82,10 @@ export type LeaveBenefitDatePreview = {
   notSplit: string[];
   /** Balances frozen for leave encashment: never corrected. */
   frozen: string[];
-  /** What Save would do. null = nothing to save. */
-  save: {
-    kind: 'set' | 'clear';
-    changes: LeaveBenefitDateChange[];
-    /** A balance would be below zero, and HR must confirm it. */
-    belowZero: boolean;
-    /** The figures differ, and this leave year has not been given yet: nothing to correct, and it is given this way later. */
-    notGivenYet: boolean;
-    /** Sent back with the save, which works the figures out again and is refused when they differ. */
-    fingerprint: string;
-  } | null;
+  /** What Save would do with the box ticked. null = it is this date already, or there is no date to save. */
+  set: LeaveBenefitDateSave | null;
+  /** What Save would do with the box not ticked. null = it is not ticked today. */
+  clear: LeaveBenefitDateSave | null;
 };
 
 /** One benefit date in View history, newest first. */
@@ -100,3 +104,11 @@ export type LeaveBenefitDateRecord = {
   endedKind: 'unticked' | 'replaced' | 'grade_changed' | 'grade_corrected' | null;
   endedReason: string | null;
 };
+
+/** 1 and 9 for "January to September": a span of whole months within one calendar year. null = name its dates instead. */
+export function wholeMonths(from: string, to: string): { from: number; to: number } | null {
+  const [year, month] = [Number(to.slice(0, 4)), Number(to.slice(5, 7))];
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (from.slice(0, 4) !== to.slice(0, 4) || !from.endsWith('-01') || Number(to.slice(8)) !== lastDay) return null;
+  return { from: Number(from.slice(5, 7)), to: month };
+}

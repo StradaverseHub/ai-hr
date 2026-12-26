@@ -9,7 +9,7 @@
  * leave type that has tables, in ONE insert.
  *
  * WRITE-ONCE AND READ BY NOTHING THAT DECIDES ANYTHING. No entitlement, balance, approval or payroll path reads
- * `benefit_period_snapshot`; its only reader is the Benefit Effective card (core/benefit-effective.ts). Reversing a
+ * `benefit_period_snapshot`; its only reader is View history on the Benefit Effective card (core/benefit-effective.ts). Reversing a
  * movement — directly, or as the inverse half of an edit or a backdated replay — sets replaced_at on that movement's
  * rows (`replaceBenefitPeriodSnapshotsTx`); a re-applied movement records new ones.
  *

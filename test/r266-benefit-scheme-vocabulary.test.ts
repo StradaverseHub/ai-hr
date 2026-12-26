@@ -277,7 +277,7 @@ describe('§B · the mounts: one explainer key on both tables-block mounts, the 
     expect(src).not.toContain('benefitSchemeView(');
     expect(src).not.toContain('benefitSchemeCard');
     expect(read('core/entitlement-scheme-view.ts')).toContain('export');
-    expect(src).toContain('{gradeCard}');
+    expect(src).toContain('{benefitEffectiveCard}');
   });
 
   it('the schemes list has its own "Scheme name" header and the block carries the intro and the naming tip', () => {

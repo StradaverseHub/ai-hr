@@ -1,0 +1,383 @@
+'use client';
+
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Info, Lock, TriangleAlert } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
+import { toast } from 'sonner';
+import { Button, Card, Field, inputCls } from '@/components/ui';
+import { ActionButton } from '@/components/ui/action-button';
+import { DateField } from '@/components/ui/date-field';
+import { isActionRedirect } from '@/lib/action-feedback-result';
+import { redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { formatDmy } from '@/lib/date-display';
+import { wholeMonths, type LeaveBenefitDateFigure, type LeaveBenefitDatePart, type LeaveBenefitDatePreview, type LeaveBenefitDateSave } from '@/lib/leave-benefit-date';
+import { personnelDisplay, personnelInput } from '@/lib/personnel-form-contract';
+import type { LeaveBenefitDateHistoryAnswer, LeaveBenefitDatePreviewAnswer, LeaveBenefitDateSaveAnswer } from './leave-benefit-date-actions';
+import { LeaveBenefitDateHistory } from './leave-benefit-date-history';
+
+/** The date rests this long before the comparison is asked for again. */
+export const LEAVE_BENEFIT_DATE_ASK_AFTER_MS = 400;
+/** How long a save may go unanswered before the card says it could not confirm it. */
+export const LEAVE_BENEFIT_DATE_CONFIRM_WITHIN_MS = 20_000;
+
+type Translate = (key: string, values?: Record<string, string>) => string;
+type SaveInput = { employmentId: string; ticked: boolean; benefitOn: string; reason: string; fingerprint: string; confirmBelowZero: boolean };
+type Problem = { text: string; tone: 'refused' | 'uncertain'; again?: true };
+/** Are the figures on screen the answer for the date on screen? */
+type Stage = 'working' | 'answered' | 'failed';
+
+const days2 = (n: number) => n.toFixed(2);
+
+/**
+ * 7ee0135e revision 3 — Profile > Leave > Benefit Effective: the employee's Job Grade, the benefit effective date, and one
+ * tick box that says whether leave follows that date.
+ *
+ * Every day on this card comes from the service (core/leave-benefit-date.ts). The card asks for the comparison when it is
+ * first seen and when the date changes, and shows the last answer; ticking needs no new answer. Save sends back the
+ * fingerprint of the figures on screen, so what is saved is what was shown.
+ *
+ * The card holds still. The two boxes, the line under them and the message each keep one height and scroll inside it, and
+ * the confirmation keeps its place while it is not needed, so no answer, late answer or refusal moves a field.
+ */
+export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, movementHref, tablesHref, preview: askPreview, save, history,
+  askAfterMs = LEAVE_BENEFIT_DATE_ASK_AFTER_MS, confirmWithinMs = LEAVE_BENEFIT_DATE_CONFIRM_WITHIN_MS }: {
+  employmentId: string;
+  gradeName: string;
+  /** The date in use when the page was drawn; null = the box is not ticked. */
+  inUse: string | null;
+  /** May this administrator maintain the employee? The service checks it again for the comparison and for the save. */
+  canEdit: boolean;
+  movementHref: string;
+  tablesHref: string;
+  preview: (input: { employmentId: string; benefitOn?: string }) => Promise<LeaveBenefitDatePreviewAnswer>;
+  save: (input: SaveInput) => Promise<LeaveBenefitDateSaveAnswer>;
+  history: (employmentId: string) => Promise<LeaveBenefitDateHistoryAnswer>;
+  askAfterMs?: number;
+  confirmWithinMs?: number;
+}) {
+  const t = useTranslations('people.detail');
+  const tb: Translate = (key, values) => t(`benefitEffective.${key}`, values);
+  const router = useRouter();
+  const ids = useId();
+  const card = useRef<HTMLDivElement>(null);
+  /** Only the newest question's answer is shown; an answer that comes late to an older one is dropped. */
+  const question = useRef(0);
+  const attempt = useRef(0);
+  const waiting = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const mounted = useRef(true);
+
+  const [ticked, setTicked] = useState(inUse !== null);
+  /** undefined = HR has not touched it: the service's own date is shown. */
+  const [entered, setEntered] = useState<string | undefined>(undefined);
+  const [figures, setFigures] = useState<LeaveBenefitDatePreview | null>(null);
+  const [stage, setStage] = useState<Stage>('working');
+  const [reason, setReason] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  /** `benefitOn` undefined = the date in use, or else the day the Job Grade started; the service chooses. */
+  const ask = useCallback((benefitOn: string | undefined) => {
+    const id = ++question.current;
+    setStage('working');
+    const failed = (text: string) => {
+      if (question.current !== id) return;
+      setStage('failed');
+      setProblem({ text, tone: 'refused', again: true });
+    };
+    void askPreview({ employmentId, benefitOn }).then((answer) => {
+      if (answer.status !== 'ok') return failed(answer.message);
+      if (question.current !== id) return;
+      setFigures(answer.preview);
+      setStage('answered');
+    }).catch((error: unknown) => { if (!isActionRedirect(error)) failed(''); });
+  }, [askPreview, employmentId]);
+
+  // The Leave tab is drawn with the page and hidden until it is opened, so the comparison is asked for when it is first seen.
+  useEffect(() => {
+    if (!canEdit) return;
+    const el = card.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { ask(undefined); return; }
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      seen.disconnect();
+      ask(undefined);
+    });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [ask, canEdit]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; clearTimeout(waiting.current); question.current += 1; };
+  }, []);
+
+  const live = figures ? figures.inUse : inUse;
+  const date = entered ?? figures?.benefitOn ?? inUse ?? '';
+  const planned: LeaveBenefitDateSave | null = figures ? (ticked ? figures.set : figures.clear) : null;
+  const blocked = figures?.unavailable ?? null;
+  /** The box can still be unticked for an employee whose earlier grade is no longer known; for one who has left, nothing changes. */
+  const tickable = canEdit && !saving && (!blocked || (blocked !== 'employeeLeft' && live !== null));
+  const canSave = !!planned && stage === 'answered' && !saving && problem?.tone !== 'uncertain';
+  const needsConfirmation = canSave && !!planned?.belowZero;
+  const ready = canSave && reason.trim().length > 0 && (!planned?.belowZero || confirmed);
+
+  const changed = () => {
+    // After an unanswered save, what is entered now is a new question: a late refusal of the old one is not shown on it.
+    if (problem?.tone === 'uncertain') attempt.current += 1;
+    // A comparison that could not be read stays said until it is asked for again.
+    setProblem((shown) => (shown?.again ? shown : null));
+    setConfirmed(false);
+  };
+  const changeDate = (next: string) => {
+    changed();
+    setProblem(null);
+    setEntered(next);
+    question.current += 1;
+    setStage('working');
+    clearTimeout(waiting.current);
+    waiting.current = setTimeout(() => ask(next), askAfterMs);
+  };
+  const askAgain = () => { setProblem(null); clearTimeout(waiting.current); ask(entered); };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!ready || !planned) return;
+    const id = ++attempt.current;
+    const shown = () => attempt.current === id;
+    setSaving(true);
+    setProblem(null);
+    const timer = setTimeout(() => {
+      if (!shown()) return;
+      setSaving(false);
+      setProblem({ text: tb('uncertain'), tone: 'uncertain' });
+    }, confirmWithinMs);
+    void save({ employmentId, ticked, benefitOn: date, reason, fingerprint: planned.fingerprint, confirmBelowZero: planned.belowZero && confirmed }).then(
+      (answer): LeaveBenefitDateSaveAnswer | 'uncertain' | null => answer,
+      (error: unknown) => (isActionRedirect(error) ? null : 'uncertain' as const),
+    ).then((answer) => {
+      clearTimeout(timer);
+      if (answer !== null && answer !== 'uncertain' && answer.status === 'saved') toast.success(answer.message);
+      if (!mounted.current || !shown()) return;
+      setSaving(false);
+      if (answer === null) return;
+      if (answer === 'uncertain') { setProblem({ text: tb('uncertain'), tone: 'uncertain' }); return; }
+      if (answer.status === 'saved') {
+        setProblem(null);
+        setReason('');
+        setConfirmed(false);
+        ask(entered);
+        redrawPageKeepingFrame(router);
+        return;
+      }
+      // The figures moved on while the card was open: the new ones are shown, and HR reads them before saving again.
+      if (answer.preview) { question.current += 1; setFigures(answer.preview); setStage('answered'); }
+      setConfirmed(false);
+      setProblem({ text: answer.message, tone: 'refused' });
+    });
+  };
+
+  return (
+    <Card id="section-benefit-effective" data-testid="benefit-effective-card" ref={card}>
+      <div data-ui-section-header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm font-medium">
+        <span>{tb('title')}</span>
+        <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setHistoryOpen(true)} data-testid="benefit-effective-view-history">
+          {tb('viewHistory')}
+        </button>
+      </div>
+      <form onSubmit={submit} noValidate aria-busy={saving} className="space-y-4 p-4 text-sm">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+          <div>
+            <Field label={tb('colGrade')}>
+              <span className="relative block">
+                <input {...personnelDisplay('leave.grade_and_benefit_scheme.gradename')} className={`${inputCls} bg-muted pr-9 text-muted-foreground`} value={gradeName} readOnly disabled aria-readonly="true" />
+                <Lock aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              </span>
+            </Field>
+            <p className="mt-1 min-h-12 text-xs text-muted-foreground md:min-h-8">
+              {figures?.gradeStartedOn ? tb('gradeSince', { date: formatDmy(figures.gradeStartedOn) }) : tb('gradeChanges')}{' '}
+              <Link href={movementHref} className="whitespace-nowrap text-primary hover:underline" data-testid="benefit-effective-change-grade">{t('movement.newEvent')}</Link>
+            </p>
+          </div>
+          <div>
+            <Field label={tb('dateLabel')}>
+              <DateField {...personnelInput('leave.grade_and_benefit_scheme.benefiteffectivedate', 'record')} label={tb('dateLabel')} className={inputCls}
+                value={date} disabled={!canEdit || saving || blocked !== null} onChange={(event) => changeDate(event.target.value)} />
+            </Field>
+            <label className="mt-2 flex items-start gap-2">
+              <input {...personnelInput('leave.grade_and_benefit_scheme.followsbenefitdate', 'record')} className="mt-0.5 size-4 shrink-0 accent-primary"
+                checked={ticked} disabled={!tickable} onChange={(event) => { changed(); setTicked(event.target.checked); }} />
+              <span>{tb('follow')}</span>
+            </label>
+          </div>
+        </div>
+        {canEdit ? (
+          <>
+            <Comparison figures={figures} ticked={ticked} live={live} stale={stage !== 'answered'} tb={tb} />
+            <p className="h-20 overflow-y-auto text-xs leading-5 text-muted-foreground sm:h-15" data-testid="benefit-effective-notes">
+              <Notes figures={figures} tb={tb} />{' '}
+              <Link href={tablesHref} className="text-primary hover:underline" data-testid="benefit-effective-change-tables">{tb('changeTables')}</Link>
+            </p>
+            <div className="h-32 overflow-y-auto sm:h-24" data-testid="benefit-effective-message">
+              <Message problem={problem} working={stage === 'working'} figures={figures} ticked={ticked} planned={planned} tb={tb} onAgain={askAgain} />
+            </div>
+            <label className={`flex h-10 items-start gap-2 ${needsConfirmation ? '' : 'invisible'}`} data-testid="benefit-effective-below-zero">
+              <input type="checkbox" name="confirmBelowZero" className="mt-0.5 size-4 shrink-0 accent-primary" checked={confirmed} disabled={!needsConfirmation}
+                onChange={(event) => setConfirmed(event.target.checked)} />
+              <span>{tb('belowZeroConfirm')}</span>
+            </label>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <label className="block min-w-0 flex-1" htmlFor={`${ids}-reason`}>
+                <span className="mb-1 block text-xs font-medium text-muted-foreground">{tb('reasonLabel')}</span>
+                <input id={`${ids}-reason`} type="text" name="leaveBenefitDateReason" className={`${inputCls} disabled:bg-muted`} value={reason} maxLength={200} aria-required="true"
+                  disabled={!planned || saving} onChange={(event) => setReason(event.target.value)} />
+              </label>
+              <ActionButton type="submit" actionKind="saving" aria-busy={saving} disabled={!ready}
+                className="inline-flex h-9 min-w-24 items-center justify-center gap-2 self-end rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+                {tb('save')}
+              </ActionButton>
+            </div>
+          </>
+        ) : (
+          <p className="text-xs text-muted-foreground" data-testid="benefit-effective-view-only">
+            {tb('viewOnly')}{' '}
+            <Link href={tablesHref} className="text-primary hover:underline" data-testid="benefit-effective-change-tables">{tb('changeTables')}</Link>
+          </p>
+        )}
+      </form>
+      <LeaveBenefitDateHistory open={historyOpen} onClose={() => setHistoryOpen(false)} employmentId={employmentId} load={history} />
+    </Card>
+  );
+}
+
+/** "Leave days for 2026, both ways": the two boxes, always there and always the same size. */
+function Comparison({ figures, ticked, live, stale, tb }: { figures: LeaveBenefitDatePreview | null; ticked: boolean; live: string | null; stale: boolean; tb: Translate }) {
+  const year = figures?.leaveYear;
+  const calendarYear = year && year.from.endsWith('-01-01') && year.to === `${year.from.slice(0, 4)}-12-31`;
+  const title = !year ? tb('bothWays') : calendarYear ? tb('bothWaysYear', { year: year.from.slice(0, 4) }) : tb('bothWaysPeriod', { from: formatDmy(year.from), to: formatDmy(year.to) });
+  const shownInUse = live !== null && figures?.benefitOn === live;
+  const notTickedBadge = live === null ? 'inUseNow' : ticked ? 'ifYouUntick' : 'afterSave';
+  const tickedBadge = shownInUse ? 'inUseNow' : ticked ? 'afterSave' : 'ifYouTick';
+  return (
+    <div>
+      <h3 className="mb-2 font-medium">{title}</h3>
+      <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 ${stale && figures ? 'opacity-60' : ''}`} data-stale={stale}>
+        <Way testId="not-ticked" title={tb('notTicked')} badge={tb(notTickedBadge)} chosen={!ticked}>
+          {figures && <Figures figures={figures} rows={figures.notTicked} tb={tb} />}
+        </Way>
+        <Way testId="ticked" title={figures?.benefitOn ? tb('tickedFrom', { date: formatDmy(figures.benefitOn) }) : tb('ticked')} badge={tb(tickedBadge)} chosen={ticked}>
+          {figures && (figures.ticked ? <Figures figures={figures} rows={figures.ticked} tb={tb} /> : <p className="text-muted-foreground">{tb('noComparison')}</p>)}
+        </Way>
+      </div>
+    </div>
+  );
+}
+
+function Way({ testId, title, badge, chosen, children }: { testId: string; title: string; badge: string; chosen: boolean; children: ReactNode }) {
+  return (
+    <section data-testid={`benefit-effective-${testId}`} data-chosen={chosen} aria-label={title}
+      className={`flex h-64 flex-col rounded-lg border-2 md:h-56 ${chosen ? 'border-primary bg-primary/5' : 'border-border'}`}>
+      <div className="flex shrink-0 items-start justify-between gap-2 px-3 pt-3">
+        <h4 className="font-medium">{title}</h4>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${chosen ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`} data-testid={`benefit-effective-${testId}-badge`}>{badge}</span>
+      </div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2">{children}</div>
+    </section>
+  );
+}
+
+function Figures({ figures, rows, tb }: { figures: LeaveBenefitDatePreview; rows: LeaveBenefitDateFigure[]; tb: Translate }) {
+  const locale = useLocale();
+  if (!rows.length) {
+    if (!figures.same.length) return <p className="text-muted-foreground">{tb('noTablesConfigured')}</p>;
+    return (
+      <ul className="space-y-1">
+        {figures.same.map((row) => (
+          <li key={row.leaveTypeId} className="flex items-baseline justify-between gap-3"><span>{row.leaveType}</span><span className="tabular-nums">{tb('days', { days: days2(row.days) })}</span></li>
+        ))}
+      </ul>
+    );
+  }
+  return rows.map((row) => (
+    <div key={row.leaveTypeId} data-testid={`benefit-effective-figure-${row.leaveTypeId}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="font-medium">{row.leaveType}</span>
+        <span className="text-right font-semibold tabular-nums">
+          {tb('days', { days: days2(row.days) })}
+          {row.difference !== 0 && <span className={`ml-1 text-xs font-medium ${row.difference < 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{tb(row.difference < 0 ? 'fewer' : 'more', { days: days2(Math.abs(row.difference)) })}</span>}
+        </span>
+      </div>
+      <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+        {row.parts.map((part) => <p key={part.from}>{partLine(part, row, figures, locale, tb)}</p>)}
+        {row.byToday !== null && <p>{tb('byToday', { date: formatDmy(figures.asOf), days: days2(row.byToday) })}</p>}
+      </div>
+      <div className="mt-1.5 flex items-baseline justify-between gap-3 border-t border-border pt-1.5"><span>{tb('balanceLeft')}</span><span className="tabular-nums">{days2(row.balance)}</span></div>
+    </div>
+  ));
+}
+
+/** "JG1 table, 14 days, for January to September: 10.50." */
+function partLine(part: LeaveBenefitDatePart, row: LeaveBenefitDateFigure, figures: LeaveBenefitDatePreview, locale: string, tb: Translate): string {
+  const values = { grade: (part.grade === 'kept' ? figures.keptGradeName : figures.gradeName) ?? tb('notRecorded'), tableDays: String(part.tableDays), days: days2(part.days) };
+  if (row.parts.length === 1 && figures.leaveYear?.from === part.from && figures.leaveYear.to === part.to) return tb('partWholeYear', values);
+  const months = wholeMonths(part.from, part.to);
+  if (!months) return tb('partDates', { ...values, from: formatDmy(part.from), to: formatDmy(part.to) });
+  const name = (month: number) => new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, month - 1, 1)));
+  return months.from === months.to ? tb('partMonth', { ...values, month: name(months.from) }) : tb('partMonths', { ...values, from: name(months.from), to: name(months.to) });
+}
+
+/** The leave types the two boxes leave out, and what the figures rest on. */
+function Notes({ figures, tb }: { figures: LeaveBenefitDatePreview | null; tb: Translate }) {
+  if (!figures?.ticked?.length) return null;
+  const list = (names: readonly string[]) => names.join(', ');
+  const minimum = figures.ticked.filter((row) => row.legalMinimumUsed).map((row) => row.leaveType);
+  return [
+    figures.same.length ? tb('sameToday', { list: list(figures.same.map((row) => tb('sameItem', { leaveType: row.leaveType, days: days2(row.days) }))) }) : null,
+    minimum.length ? tb('minimumUsed', { list: list(minimum) }) : null,
+    figures.notSplit.length ? tb('notSplit', { list: list(figures.notSplit) }) : null,
+    figures.frozen.length ? tb('frozen', { list: list(figures.frozen) }) : null,
+  ].filter(Boolean).join(' ');
+}
+
+const TONES = {
+  info: 'border-blue-200 bg-blue-50 text-blue-950 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-100',
+  change: 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100',
+  refused: 'border-destructive/30 bg-destructive/10 text-destructive',
+} as const;
+
+function Message({ problem, working, figures, ticked, planned, tb, onAgain }: {
+  problem: Problem | null; working: boolean; figures: LeaveBenefitDatePreview | null; ticked: boolean; planned: LeaveBenefitDateSave | null; tb: Translate; onAgain: () => void;
+}) {
+  const box = (tone: keyof typeof TONES, children: ReactNode, role: 'alert' | 'status' = 'status') => {
+    const Icon = tone === 'info' ? Info : TriangleAlert;
+    return (
+      <div role={role} data-tone={tone} className={`flex items-start gap-2 rounded-md border px-3 py-2 ${TONES[tone]}`}>
+        <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <div className="min-w-0 space-y-0.5">{children}</div>
+      </div>
+    );
+  };
+  if (problem) {
+    return box(problem.tone === 'uncertain' ? 'change' : 'refused', (
+      <p>
+        {problem.text || tb('failed')}
+        {problem.again && <>{' '}<Button type="button" size="sm" variant="outline" className="ml-1 h-6 px-2 text-xs" onClick={onAgain}>{tb('tryAgain')}</Button></>}
+      </p>
+    ), 'alert');
+  }
+  if (working || !figures) return <p role="status" className="px-3 py-2 text-muted-foreground">{tb('working')}</p>;
+  if (figures.unavailable && !planned) return box('info', <p>{tb(`refusal.${figures.unavailable}`)}</p>);
+  if (ticked && figures.issue) return box('refused', <p>{tb(`refusal.${figures.issue}`, { date: formatDmy(figures.gradeStartedOn) })}</p>, 'alert');
+  if (!planned) return box('info', <p>{tb(ticked ? 'inUse' : 'notUsed')}</p>);
+  const lines = planned.changes.map((change) => {
+    const values = { days: days2(Math.abs(change.days)), leaveType: change.ahead ? tb('leaveTypeYear', { leaveType: change.leaveType, year: String(change.year) }) : change.leaveType, before: days2(change.before), after: days2(change.after) };
+    return { key: `${change.leaveTypeId}|${change.year}`, text: tb(change.days < 0 ? 'takes' : 'adds', values) };
+  });
+  if (lines.length) {
+    return box('change', <>{lines.map((line) => <p key={line.key}>{line.text}</p>)}<p>{tb('takenStays')}{planned.notGivenYet ? ` ${tb('notGivenYet')}` : ''}</p></>);
+  }
+  const noDifference = figures.ticked !== null && figures.ticked.length === 0;
+  return box('info', <p>{noDifference ? `${tb('noDifference')} ` : ''}{tb('noBalanceChange')}{planned.notGivenYet ? ` ${tb('notGivenYet')}` : ''}</p>);
+}

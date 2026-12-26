@@ -35,7 +35,8 @@ describe('Personnel retains the Others capabilities at their new homes', () => {
   it('keeps Grade and privacy while retiring the duplicated history and Employment review panels', () => {
     expect(panel('profile')).toContain('{profilePanel}{dataPrivacyCard}');
     expect(declaration('profilePanel')?.getText(ast)).not.toMatch(/changeHistoryCard|dataPrivacyCard/);
-    expect(panel('leave')).toContain('{gradeCard}');
+    // 7ee0135e revision 3: the Job Grade is a field of the Benefit Effective card.
+    expect(panel('leave')).toContain('{benefitEffectiveCard}');
     for (const name of ['benefitSchemeCard','leaveRequestsCard']) {
       expect(declaration(name)).toBeUndefined();
       expect(panel('leave')).not.toContain(name);

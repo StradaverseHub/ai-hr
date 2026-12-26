@@ -206,22 +206,27 @@ describe('7ee0135e · Benefit Effective reads Employment History and Employee As
 describe('7ee0135e · the card on Profile > Leave', () => {
   const page = read('app/admin/personnel/[employmentId]/page.tsx');
   const card = page.slice(page.indexOf('const benefitEffectiveCard'), page.indexOf('// Basic Salary card'));
-  it('sits under the Grade card on the Leave tab, administrators only', () => {
+  // Revision 3: one card holds the Job Grade, the date and the tick box; the table of periods is behind View history.
+  it('is the one card of the Leave tab, for administrators, and leaves the periods out of the first page load', () => {
     expect(card.length).toBeGreaterThan(200);
     const leave = page.slice(page.indexOf('    leave: ('), page.indexOf('    documents: documentsPanel'));
-    expect(leave.indexOf('{gradeCard}')).toBeGreaterThanOrEqual(0);
-    expect(leave.indexOf('{benefitEffectiveCard}')).toBeGreaterThan(leave.indexOf('{gradeCard}'));
-    expect(card).toMatch(/const benefitEffectiveCard = admin && benefitEffective \?/);
-    expect(page).toContain('readProfileCards ? benefitEffectivePeriodsFor(s, employmentId, today) : null');
+    expect(leave).toContain('{benefitEffectiveCard}');
+    expect(page).not.toContain('gradeCard ');
+    expect(page).toContain('const readProfileCards = admin && !movementPage');
+    expect(card).toMatch(/const benefitEffectiveCard = readProfileCards \?/);
+    expect(page).toContain('readProfileCards ? leaveBenefitDateInUse(s, employmentId) : null');
+    expect(page).not.toContain('benefitEffectivePeriodsFor(');
   });
-  it('has the four columns and no status, takes no typed entries, and links to the two owners', () => {
-    for (const key of ['colStart', 'colEnd', 'colGrade', 'colTable']) expect(card).toContain(`tbe('${key}')`);
-    expect(card).not.toMatch(/StatusBadge|Badge|status/i);
-    expect(card).not.toMatch(/<form|<input|<select|<textarea|action=/);
-    expect(card).toContain("movementPageHref(emp.employmentId, 'new')");
-    expect(card).toContain('/admin/leave-config/assignment?explainEmployment=${encodeURIComponent(emp.employmentId)}');
-    expect(card).toContain('formatDmy(period.startDate)');
-    expect(card).toContain("personnelDisplay('leave.grade_and_benefit_scheme.gradename')");
+  it('links to the two owners, the entitlement tables through the one list of Leave Configuration screens', () => {
+    expect(card).toContain("movementHref={movementPageHref(emp.employmentId, 'new')}");
+    expect(card).toContain("tablesHref={`${leaveConfigScreenHref('employeeAssignment')}?explainEmployment=${encodeURIComponent(emp.employmentId)}`}");
+    expect(page).not.toContain('/admin/leave-config/assignment');
+  });
+  it('View history shows the four columns the table had, and takes no entry', () => {
+    const history = read('app/admin/personnel/[employmentId]/leave-benefit-date-history.tsx');
+    expect(history).toContain("heads={[t('colStart'), t('colEnd'), t('colGrade'), t('colTable')]}");
+    expect(history).toContain('formatDmy(period.startDate)');
+    expect(history).not.toMatch(/<form|<input|<select|<textarea/);
   });
   it('the reader stays outside the leave pack boundary and opens one read-only transaction', () => {
     const src = read('core/benefit-effective.ts');
@@ -230,7 +235,7 @@ describe('7ee0135e · the card on Profile > Leave', () => {
     expect(src).not.toMatch(/\.insert\(|\.update\(|\.delete\(/);
   });
   it('every locale carries the card\'s words', () => {
-    const keys = ['title', 'intro', 'colStart', 'colEnd', 'colGrade', 'colTable', 'notRecorded', 'noTable', 'defaultTable', 'noTablesConfigured', 'tableLine', 'changeGrade', 'changeTables', 'empty'];
+    const keys = ['title', 'intro', 'colStart', 'colEnd', 'colGrade', 'colTable', 'notRecorded', 'noTable', 'defaultTable', 'noTablesConfigured', 'tableLine', 'changeTables', 'empty'];
     for (const locale of ['en', 'ms', 'ta', 'th', 'vi', 'zh']) {
       const messages = JSON.parse(read(`messages/${locale}.json`));
       for (const key of keys) expect(messages.people.detail.benefitEffective[key], `${locale}.${key}`).toBeTruthy();

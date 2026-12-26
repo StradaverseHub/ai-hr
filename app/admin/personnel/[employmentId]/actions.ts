@@ -11,9 +11,6 @@ import {setEmploymentBlacklist,setEmploymentInfo,setReportingLine} from '@/core/
 import { publicErrorMessage } from '@/lib/public-error';
 import { amendDirectSuperior, InformationCorrectionError, withdrawInformationCorrection } from '@/core/information-correction';
 import { correctDirectSuperiorPeriod } from '@/core/direct-superior-periods';
-// 7ee0135e r2 — "Edit start date" on Profile > Leave > Benefit Effective.
-import { BenefitStartDateError, correctBenefitStartDate } from '@/core/benefit-start-date';
-import { MovementClosedPayrollAcknowledgementError } from '@/core/closed-payroll-correction-authority';
 import { DirectSuperiorAlreadySavedError, DirectSuperiorUnchangedError, ReportingCycleError } from '@/core/org';
 // Board eb01800b — a refusal that names the later assignment record and links to its line.
 import { AssignmentBeforeCurrentStartError, ReportingLineAfterTerminationError } from '@/core/org';
@@ -152,26 +149,6 @@ async function recomputeEntitlement(
   } catch {
     // non-fatal — idempotent, re-runs on the next profile trigger or policy edit.
   }
-}
-
-/**
- * 7ee0135e r2 — an Employment History correction, then the entitlement recompute it may call for. ONE owner for both
- * doors to that correction: the Employment History Edit (`editMovementEventAction`) and "Edit start date" on the
- * Benefit Effective card (`correctBenefitStartDateAction`). The grade is read BEFORE the correction writes; a
- * correction can move the grade just as the original did, and it carries its own effective date.
- */
-async function saveMovementCorrection(
-  s: Awaited<ReturnType<typeof requireAdmin>>,
-  employmentId: string,
-  correct: () => ReturnType<typeof editMovementEvent>,
-): Promise<void> {
-  const gradeBefore = { gradeId: await employmentGradeId(s, employmentId) };
-  const result = await correct();
-  if (movementNeedsEntitlementReprojection(result.behaviourKind) || (result.previousBehaviourKind && movementNeedsEntitlementReprojection(result.previousBehaviourKind)))
-    await recomputeEntitlement(s, employmentId, 'movement_recorded', {
-      gradeBefore,
-      changeEffectiveOn: result.effectiveDate,
-    });
 }
 
 /** 6522d26a — derive a TRUSTWORTHY mime type from the file's leading bytes (fail-closed: unknown → null).
@@ -711,9 +688,11 @@ export async function editMovementEventAction(formData: FormData) {
     revalidatePath(`/admin/personnel/${employmentId}`);
     redirect(withTab(formData, `/admin/personnel/${employmentId}?toast=Saved`));
   }
+  let leaveBenefitDateEnded = false;
   try {
     const p = parseMovementForm(formData, 'edit');
-    await saveMovementCorrection(s, employmentId, async () => editMovementEvent(s, {
+    const gradeBefore = { gradeId: await employmentGradeId(s, employmentId) };
+    const result=await editMovementEvent(s, {
       employmentId,
       movementId: String(formData.get('movementId') ?? '').trim(),
       reason: orNull(formData.get('reason')),
@@ -721,7 +700,14 @@ export async function editMovementEventAction(formData: FormData) {
       documents: await parseMovementDocuments(formData),
       // 646355e5 — the closed-payroll confirmation box; the service decides whether it is needed.
       acknowledgeClosedPayroll: formData.get('acknowledgeClosedPayroll') === '1',
-    }));
+    });
+    leaveBenefitDateEnded = result.leaveBenefitDate === 'ended';
+    // A correction can move the grade just as the original did, and it carries its own effective date.
+    if (movementNeedsEntitlementReprojection(result.behaviourKind) || (result.previousBehaviourKind && movementNeedsEntitlementReprojection(result.previousBehaviourKind)))
+      await recomputeEntitlement(s, employmentId, 'movement_recorded', {
+        gradeBefore,
+        changeEffectiveOn: result.effectiveDate,
+      });
   } catch (e) {
     if(formData.get('movementPage'))throw new Error(withEditRefusalLink(e, await compensationErrorMessage(e)));
     // r374 — the SAME translator as the create path, for the same reason and not a second one. A
@@ -730,49 +716,9 @@ export async function editMovementEventAction(formData: FormData) {
     redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(await compensationErrorMessage(e))}`));
   }
   revalidatePath(`/admin/personnel/${employmentId}`);
-  redirect(withTab(formData, `/admin/personnel/${employmentId}?toast=Saved`));
-}
-
-/** 7ee0135e r2 — what "Edit start date" answers. `needsClosedPayrollConfirmation`: ask HR to tick the confirmation. */
-export type BenefitStartDateOutcome =
-  | { status: 'saved'; message: string }
-  | { status: 'refused'; message: string; needsClosedPayrollConfirmation?: true };
-
-/**
- * 7ee0135e r2 — correct the date the CURRENT Job Grade started, from Profile > Leave > Benefit Effective. The form is
- * read for the new date, the reason and the closed-payroll confirmation; the service re-reads the event and every rule
- * (core/benefit-start-date.ts), then the same Employment History correction and entitlement recompute run as for the
- * Edit above. It answers with a value: the pop-up keeps the entries on a refusal and draws the page again itself.
- */
-export async function correctBenefitStartDateAction(formData: FormData): Promise<BenefitStartDateOutcome> {
-  const s = await requireAdmin();
-  const employmentId = String(formData.get('employmentId') ?? '').trim();
-  const newStartDate = String(formData.get('effectiveDate') ?? '').trim();
-  const t = await getTranslations('people.detail');
-  try {
-    await saveMovementCorrection(s, employmentId, () => correctBenefitStartDate(s, {
-      employmentId,
-      movementId: String(formData.get('movementId') ?? '').trim(),
-      newStartDate,
-      reason: String(formData.get('reason') ?? ''),
-      acknowledgeClosedPayroll: formData.get('acknowledgeClosedPayroll') === '1',
-    }));
-  } catch (e) {
-    unstable_rethrow(e);
-    if (e instanceof BenefitStartDateError) {
-      return { status: 'refused', message: t(`benefitEffective.refusal.${e.code}`, { date: e.date ? formatDmy(e.date) : '' }) };
-    }
-    // Employment History's own closed-payroll words, in the viewer's language.
-    if (e instanceof MovementClosedPayrollAcknowledgementError) {
-      return {
-        status: 'refused',
-        message: `${t('movement.form.closedPayrollTitle', { periods: e.periods.join(', ') })} ${t('movement.form.closedPayrollBody')}`,
-        needsClosedPayrollConfirmation: true,
-      };
-    }
-    return { status: 'refused', message: withEditRefusalLink(e, await compensationErrorMessage(e)) };
-  }
-  return { status: 'saved', message: t('benefitEffective.saved', { date: formatDmy(newStartDate) }) };
+  // 7ee0135e revision 3 — the correction could not carry the leave benefit date on: the save message says so.
+  const toast = leaveBenefitDateEnded ? encodeURIComponent((await getTranslations('people.detail.benefitEffective'))('endedByCorrection')) : 'Saved';
+  redirect(withTab(formData, `/admin/personnel/${employmentId}?toast=${toast}`));
 }
 
 /**

@@ -49,9 +49,6 @@ describe('canonical Movement date and correction parity',()=>{
   expect((await movementCurrentState(ctx,e.employmentId)).departmentId).toBe(third.id);expect((await movementHistory(ctx,e.employmentId)).find(row=>row.id===original!.id)?.status).toBe('reversed');
   const source=readFileSync(join(process.cwd(),'app/admin/personnel/[employmentId]/actions.ts'),'utf8'),start=source.indexOf('export async function editMovementEventAction'),end=source.indexOf('\n}',start);
   expect(start).toBeGreaterThanOrEqual(0);expect(end).toBeGreaterThan(start+200);const action=source.slice(start,end);
-  // 7ee0135e r2: the recompute after a correction moved into saveMovementCorrection, shared with "Edit start date" on the Benefit Effective card.
-  const helperStart=source.indexOf('async function saveMovementCorrection'),helperEnd=source.indexOf('\n}',helperStart);
-  expect(helperStart).toBeGreaterThanOrEqual(0);expect(helperEnd).toBeGreaterThan(helperStart+200);const helper=source.slice(helperStart,helperEnd);
-  expect(action).toContain('await saveMovementCorrection(s, employmentId, async () => editMovementEvent(');expect(helper).toContain('const result = await correct();');expect(helper).toContain('movementNeedsEntitlementReprojection(result.behaviourKind)');expect(helper).toContain('movementNeedsEntitlementReprojection(result.previousBehaviourKind)');expect(helper).toContain('recomputeEntitlement(s, employmentId');expect(action+helper).not.toContain('isComparisonKind(p.kind)');
+  expect(action).toContain('const result=await editMovementEvent(');expect(action).toContain('movementNeedsEntitlementReprojection(result.behaviourKind)');expect(action).toContain('movementNeedsEntitlementReprojection(result.previousBehaviourKind)');expect(action).toContain('recomputeEntitlement(s, employmentId');expect(action).not.toContain('isComparisonKind(p.kind)');
  });
 });
