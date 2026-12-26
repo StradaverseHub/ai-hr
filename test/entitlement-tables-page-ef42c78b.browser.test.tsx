@@ -118,13 +118,13 @@ const outsideTheirCell = (table: HTMLElement) =>
   [...table.querySelectorAll('td, th')]
     .filter((cell) => cell.getBoundingClientRect().width > 0)
     .flatMap((cell) => [...cell.querySelectorAll('*:not(.sr-only)')].filter((el) => el.getBoundingClientRect().right > cell.getBoundingClientRect().right + 1).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`));
-/** Everything but the rows of the list. The words of the count change, so it is where they stand that counts; a filter says
+/** Everything drawn but the rows of the list. The words of the count change, so it is where they stand that counts; a filter says
  *  what is chosen inside a button that keeps its size. */
 const places = (main: HTMLElement) => {
   const panel = screen.getByTestId('coverage-panel');
   const top = main.getBoundingClientRect().top;
   return [...main.querySelectorAll<HTMLElement>('*')]
-    .filter((el) => (!panel.contains(el) || el === panel) && !el.matches('[data-testid="coverage-filters"] button *'))
+    .filter((el) => el.getClientRects().length > 0 && (!panel.contains(el) || el === panel) && !el.matches('[data-testid="coverage-filters"] button *'))
     .map((el) => {
       const r = el.getBoundingClientRect();
       const words = ['coverage-count', 'coverage-shown'].includes(el.dataset.testid ?? '');
