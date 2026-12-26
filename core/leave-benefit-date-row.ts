@@ -2,10 +2,11 @@
  * 7ee0135e revision 3 — THE LEAVE BENEFIT DATE ROW (`employment_leave_benefit_date`, migration 10700), and nothing else.
  *
  * HR can say that an employee's LEAVE starts to follow their current Job Grade on a day of its own. This module holds the
- * four things every other part needs about that row, so nobody else writes the table:
+ * things every other part needs about that row, so nobody else writes the table:
  *   · `countingLeaveBenefitDatesTx` — the live rows that COUNT, for the entitlement resolver (core/entitlement-template.ts);
  *   · `liveLeaveBenefitDateTx` — the live row of one employment, and whether it counts;
- *   · `insertLeaveBenefitDateTx` / `endLeaveBenefitDateTx` — the only two writes, each with its domain event.
+ *   · `insertLeaveBenefitDateTx` / `endLeaveBenefitDateTx` — the only two writes, each with its domain event;
+ *   · `recordLeaveBenefitDateReachedTx` — the event that says a date has arrived. The row itself does not change.
  *
  * A LIVE ROW COUNTS ONLY WHILE THE EMPLOYEE'S JOB GRADE IS THE ROW'S OWN GRADE. The reader joins `employment` and compares,
  * so a writer of the grade that nobody thought of can never leave a stale date deciding somebody's leave. Every known writer
@@ -24,6 +25,7 @@ import { anyUuid } from '../db/sql-arrays';
 
 export const LEAVE_BENEFIT_DATE_SET_EVENT = 'employment.leave_benefit_date.set';
 export const LEAVE_BENEFIT_DATE_ENDED_EVENT = 'employment.leave_benefit_date.ended';
+export const LEAVE_BENEFIT_DATE_REACHED_EVENT = 'employment.leave_benefit_date.reached';
 
 /** The live row as every reader of the rule needs it. */
 export type LeaveBenefitDate = {
@@ -176,4 +178,21 @@ export async function insertLeaveBenefitDateTx(
     },
   });
   return row;
+}
+
+/** The date has arrived and the employee's leave was corrected for it: the memory of the nightly check. */
+export async function recordLeaveBenefitDateReachedTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: Pick<LeaveBenefitDate, 'id' | 'employmentId' | 'benefitOn'> & { today: string; corrected: number; days: number },
+): Promise<void> {
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'employment',
+    aggregateId: p.employmentId,
+    eventType: LEAVE_BENEFIT_DATE_REACHED_EVENT,
+    actor: actorOf(ctx),
+    subjectEmploymentId: p.employmentId,
+    payload: { leaveBenefitDateId: p.id, benefitOn: p.benefitOn, today: p.today, corrected: p.corrected, days: p.days },
+  });
 }

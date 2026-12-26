@@ -14,8 +14,10 @@
  * WHO: an administrator who may maintain this employee (`workforce.maintain`), in all three services, the preview included.
  * There is no AI tool and no import column for it.
  *
- * STAGE 1: the date is not after today. Leave years opened ahead of today are corrected from their own first day; a year
- * before the current one never is.
+ * THE DATE may be to come, up to the end of the next leave year. Saving it corrects what is different today: a split Annual
+ * Leave year, and leave given in full back to the earlier table. On the day itself the nightly check gives the days of today's
+ * Job Grade's table (core/leave-benefit-date-reached.ts). Leave years opened ahead of today are corrected from their own first
+ * day; a year before the current one never is.
  */
 import { createHash } from 'node:crypto';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -40,7 +42,10 @@ import { leaveBenefitDatePeriodTx, type LeaveBenefitDatePeriod } from './benefit
 import type { ResolverBenefitDate } from './entitlement-template';
 import {
   assertInformationLeavePeriodTx,
+  earnedCycleStart,
+  isEarnedAccrualType,
   isEarnedMethod,
+  leaveCycleEnd,
   readEntitlementPlanTx,
   reprojectEntitlementForEmployment,
   type EntitlementPlan,
@@ -135,10 +140,16 @@ async function factsTx(tx: Tx, ctx: SessionContext, employmentId: string, today:
 }
 
 /** The date's own rules, once the box can be used. */
-function issueOf(benefitOn: string | null, startedOn: string, today: string): LeaveBenefitDateIssue | null {
+function issueOf(benefitOn: string | null, startedOn: string, latestOn: string): LeaveBenefitDateIssue | null {
   if (!benefitOn || !isCalendarDate(benefitOn)) return 'dateMissing';
   if (benefitOn < startedOn) return 'dateBeforeGrade';
-  return benefitOn > today ? 'dateInFuture' : null;
+  return benefitOn > latestOn ? 'dateTooLate' : null;
+}
+
+/** The end of the leave year after the current one, by the company's own leave cycle. */
+function latestBenefitDate(emp: Pick<EntitlementPlanEmployment, 'hiredOn' | 'leaveCycle'>, today: string): string {
+  const thisYear = earnedCycleStart(emp.hiredOn, today, emp.leaveCycle);
+  return leaveCycleEnd(`${Number(thisYear.slice(0, 4)) + 1}${thisYear.slice(4)}`);
 }
 
 /** One leave year the save would look at: the current one, then each later one that was already opened. */
@@ -200,7 +211,8 @@ async function planTx(
   const facts = await factsTx(tx, ctx, p.employmentId, today);
   const { employment: emp, live, period, unavailable } = facts;
   const benefitOn = (p.benefitOn ?? live?.benefitOn ?? period?.startedOn) || null;
-  const issue = unavailable || !period ? null : issueOf(benefitOn, period.startedOn, today);
+  const latestOn = latestBenefitDate(emp, today);
+  const issue = unavailable || !period ? null : issueOf(benefitOn, period.startedOn, latestOn);
   const date = !unavailable && !issue && period?.keptGradeId && benefitOn ? { keptGradeId: period.keptGradeId, benefitOn } : null;
 
   await assertInformationLeavePeriodTx(tx, today, { employmentIds: [p.employmentId] });
@@ -232,6 +244,20 @@ async function planTx(
     );
   };
 
+  /** What a date still to come will change, in the terms of this leave type: the step on the day, or the next leave year. */
+  const toComeOf = (type: EntitlementPlanType, yearEnd: string, on: string, now: number): Pick<LeaveBenefitDateFigure, 'then' | 'nextYear'> => {
+    if (!isEarnedAccrualType(type)) {
+      const that = current.plan.onLaterDay(type, on);
+      return !that || that.expected === now ? {} : { then: { on, tableDays: that.split?.currentDays ?? that.expected, days: that.expected } };
+    }
+    if (on <= yearEnd) return {};
+    // The leave year that holds the date, on its last day: the whole of what it gives.
+    const start = current.plan.onLaterDay(type, on)?.windowStart;
+    const to = start && leaveCycleEnd(start);
+    const days = to ? current.plan.onLaterDay(type, to)?.expected : undefined;
+    return start && to && days !== undefined ? { nextYear: { from: start, to, days } } : {};
+  };
+
   // ── The two boxes: the current leave year, one leave type at a time ─────────────────────────────────────────
   const tickedLines = new Map((sides.ticked?.[0].lines ?? []).map((line) => [line.type.id, line]));
   const tickedInUse = !!live && !!date && live.benefitOn === date.benefitOn && live.keptGradeId === date.keptGradeId;
@@ -256,7 +282,7 @@ async function planTx(
       difference: 0,
       // The whole year on today's table, in the same words as the split beside it.
       parts: split?.parts.length
-        ? [{ grade: 'current', from: split.parts[0].from, to: split.parts[split.parts.length - 1].to, tableDays: split.parts[split.parts.length - 1].annualDays, days: wholeYear }]
+        ? [{ grade: 'current', from: split.parts[0].from, to: projected.windowEnd, tableDays: split.currentDays, days: wholeYear }]
         : [],
       legalMinimumUsed: false,
       balance: live ? round2(balance + posts(line)) : balance,
@@ -278,6 +304,7 @@ async function planTx(
       parts: (split?.parts ?? []).map((part) => ({ grade: part.table, from: part.from, to: part.to, tableDays: part.annualDays, days: part.days })),
       legalMinimumUsed: split?.legalMinimumUsed ?? false,
       balance: tickedInUse ? balance : round2(balance + posts(other)),
+      ...(benefitOn && benefitOn > today ? toComeOf(type, projected.windowEnd, benefitOn, tickedYear) : {}),
     });
   }
 
@@ -319,6 +346,7 @@ async function planTx(
     keptGradeName: facts.keptGradeName,
     inUse: live?.benefitOn ?? null,
     benefitOn,
+    latestOn,
     unavailable,
     issue,
     leaveYear: leaveYear ? { from: leaveYear.from, to: leaveYear.to } : null,
@@ -407,7 +435,8 @@ async function save(ctx: SessionContext, kind: SaveKind, input: LeaveBenefitDate
         employmentId,
         asOf: year.asOf,
         trigger: kind === 'set' ? SET_TRIGGER : CLEARED_TRIGGER,
-        changeEffectiveOn: kind === 'set' ? preview.benefitOn : null,
+        // The history names the day a change took effect. With a date still to come, what is posted now takes effect now.
+        changeEffectiveOn: kind === 'set' && preview.benefitOn! <= preview.asOf ? preview.benefitOn : null,
         leaveTypeIds: year.leaveTypeIds,
       }, tx);
       posted = round2(posted + totalDelta);
@@ -428,6 +457,7 @@ export async function leaveBenefitDateInUse(ctx: SessionContext, employmentId: s
 /** View history: every benefit date this employee has had, newest first, with who, when and why. null = not an administrator. */
 export async function leaveBenefitDateHistoryFor(ctx: SessionContext, employmentId: string): Promise<LeaveBenefitDateRecord[] | null> {
   if (!isAdmin(ctx)) return null;
+  const today = todayInKualaLumpur();
   return withPersonnelRead(ctx, async (tx) => {
     const rows = await tx
       .select()
@@ -463,6 +493,7 @@ export async function leaveBenefitDateHistoryFor(ctx: SessionContext, employment
         setBy: nameOf(row.setBy),
         reason: set?.reason ?? null,
         carriedOn: !!set?.copyOf,
+        toCome: row.endedAt === null && row.benefitOn > today,
         endedAt: row.endedAt?.toISOString() ?? null,
         endedBy: nameOf(row.endedBy),
         endedKind: row.endedKind as LeaveBenefitDateRecord['endedKind'],

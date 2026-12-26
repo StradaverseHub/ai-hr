@@ -7,7 +7,7 @@ import { WorkforceAccessError } from '@/core/workforce-access';
 import { requireAdmin } from '@/lib/authz';
 import { formatDmy } from '@/lib/date-display';
 import { todayInKualaLumpur } from '@/lib/hr-date';
-import type { LeaveBenefitDatePreview, LeaveBenefitDateRecord } from '@/lib/leave-benefit-date';
+import { dayBefore, refusalDate, type LeaveBenefitDatePreview, type LeaveBenefitDateRecord } from '@/lib/leave-benefit-date';
 import { publicErrorMessage, publicUnexpectedErrorMessage } from '@/lib/public-error';
 import {
   LeaveBenefitDateError,
@@ -80,12 +80,13 @@ export async function saveLeaveBenefitDateAction(input: {
       return { status: 'saved', message: t('savedCleared') };
     }
     const benefitOn = text(input.benefitOn);
-    await setLeaveBenefitDate(s, { ...save, benefitOn });
-    return { status: 'saved', message: t('savedSet', { date: formatDmy(benefitOn) }) };
+    const saved = await setLeaveBenefitDate(s, { ...save, benefitOn });
+    const date = formatDmy(benefitOn);
+    return { status: 'saved', message: benefitOn > saved.asOf ? t('savedSetToCome', { until: formatDmy(dayBefore(benefitOn)), date }) : t('savedSet', { date }) };
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof LeaveBenefitDateError) {
-      return { status: 'refused', message: t(`refusal.${error.code}`, { date: formatDmy(error.preview.gradeStartedOn) }), preview: error.preview };
+      return { status: 'refused', message: t(`refusal.${error.code}`, { date: formatDmy(refusalDate(error.code, error.preview)) }), preview: error.preview };
     }
     return { status: 'refused', message: messageOf(error) };
   }

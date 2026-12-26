@@ -7,7 +7,7 @@
 /** Why the box cannot be used for this employee at all. */
 export type LeaveBenefitDateUnavailable = 'noCurrentGrade' | 'noEarlierGrade' | 'earlierGradeNotRecorded' | 'employeeLeft';
 /** What is wrong with the date itself. */
-export type LeaveBenefitDateIssue = 'dateMissing' | 'dateBeforeGrade' | 'dateInFuture';
+export type LeaveBenefitDateIssue = 'dateMissing' | 'dateBeforeGrade' | 'dateTooLate';
 /** Every reason a save is refused, apart from the right to maintain the employee. */
 export type LeaveBenefitDateRefusal =
   | LeaveBenefitDateUnavailable
@@ -34,6 +34,10 @@ export type LeaveBenefitDateFigure = {
   legalMinimumUsed: boolean;
   /** The balance this way: today's for the one in use, and today's with the correction for the other. */
   balance: number;
+  /** Ticked, with a date still to come, for leave given in full: the figure steps to `days` on that date. */
+  then?: { on: string; tableDays: number; days: number };
+  /** Ticked, with a date after this leave year, for Annual Leave: what the leave year holding the date will give. */
+  nextYear?: { from: string; to: string; days: number };
 };
 
 /** One balance a save would correct. */
@@ -69,6 +73,8 @@ export type LeaveBenefitDatePreview = {
   inUse: string | null;
   /** The date these figures compare with, as the service read it. */
   benefitOn: string | null;
+  /** The last date that may be entered: the end of the next leave year. */
+  latestOn: string;
   unavailable: LeaveBenefitDateUnavailable | null;
   issue: LeaveBenefitDateIssue | null;
   /** The leave year the two boxes describe; null = no leave type is given to this employee by year. */
@@ -99,11 +105,23 @@ export type LeaveBenefitDateRecord = {
   reason: string | null;
   /** Carried on by the system when the start date of the Job Grade was corrected. */
   carriedOn: boolean;
+  /** In use, and its date has not arrived yet. */
+  toCome: boolean;
   endedAt: string | null;
   endedBy: string | null;
   endedKind: 'unticked' | 'replaced' | 'grade_changed' | 'grade_corrected' | null;
   endedReason: string | null;
 };
+
+/** The day a refusal of the date names: the start of the Job Grade, or the last date that may be entered. */
+export const refusalDate = (code: LeaveBenefitDateRefusal, p: Pick<LeaveBenefitDatePreview, 'gradeStartedOn' | 'latestOn'>): string | null =>
+  code === 'dateTooLate' ? p.latestOn : p.gradeStartedOn;
+
+/** The day before: the last day of the earlier Job Grade's table. */
+export function dayBefore(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date - 1)).toISOString().slice(0, 10);
+}
 
 /** 1 and 9 for "January to September": a span of whole months within one calendar year. null = name its dates instead. */
 export function wholeMonths(from: string, to: string): { from: number; to: number } | null {

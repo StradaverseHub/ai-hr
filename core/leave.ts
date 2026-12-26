@@ -11411,6 +11411,8 @@ export type EntitlementSplit = {
   raw: number;
   parts: EntitlementSplitPart[];
   legalMinimumUsed: boolean;
+  /** The yearly figure of today's Job Grade's table, also where no part is on it yet. */
+  currentDays: number;
 };
 
 /**
@@ -11514,7 +11516,7 @@ export function splitEntitlement(
   const current = (days: number, start: string): EntitlementSplitPart => ({ table: 'current', from: start, to: cycleEnd, annualDays: currentDays, days });
   // Nothing of this leave year comes before the date, or the two tables say the same: the unticked figure, as it stands.
   if (keptDays === currentDays || opens <= from) {
-    return { days: unticked, raw: untickedRaw, parts: [current(untickedRaw, from)], legalMinimumUsed: false };
+    return { days: unticked, raw: untickedRaw, parts: [current(untickedRaw, from)], legalMinimumUsed: false, currentDays };
   }
   const keptShare = round2(before(keptDays));
   const raw = round2(untickedRaw - (before(currentDays) - before(keptDays)));
@@ -11534,7 +11536,7 @@ export function splitEntitlement(
       legalMinimumUsed = true;
     }
   }
-  return { days, raw, parts, legalMinimumUsed };
+  return { days, raw, parts, legalMinimumUsed, currentDays };
 }
 
 /** The day before a date-only day, by UTC calendar arithmetic (see `leaveCycleEnd`). */
@@ -13583,6 +13585,8 @@ export type EntitlementPlan = {
   lines(withBenefitDate?: boolean): EntitlementPlanLine[];
   /** The same projection for the last day of the leave year `asOf` falls in: the whole year's days of an earned type. */
   atYearEnd(type: EntitlementPlanType, withBenefitDate: boolean): ReturnType<typeof projectExpectedEntitlement>;
+  /** The same with the benefit date for a later day, on the tables and rules of `asOf`: what a date still to come will give. */
+  onLaterDay(type: EntitlementPlanType, day: string): ReturnType<typeof projectExpectedEntitlement>;
 };
 export async function readEntitlementPlanTx(
   tx: Tx,
@@ -13596,7 +13600,7 @@ export async function readEntitlementPlanTx(
   opts: { a2cFirstYear?: boolean; leaveTypeIds?: readonly string[] } = {},
 ): Promise<EntitlementPlan> {
   const pack = packFor(emp.country);
-  const nothing: EntitlementPlan = { lines: () => [], atYearEnd: () => null };
+  const nothing: EntitlementPlan = { lines: () => [], atYearEnd: () => null, onLaterDay: () => null };
   if (!pack) return nothing;
   // Active leave types (a type with no accrual row this cycle is skipped by the materialized guard).
   // Leave Year Type override (e1a51aea): yearCycleOverride resolves each type's effective cycle below.
@@ -13748,6 +13752,7 @@ export async function readEntitlementPlanTx(
       const today = project(type, asOf, withBenefitDate);
       return today && isEarnedMethod(type.accrualMethod) ? project(type, today.windowEnd, withBenefitDate) : today;
     },
+    onLaterDay: (type, day) => project(type, day, true),
   };
 }
 
