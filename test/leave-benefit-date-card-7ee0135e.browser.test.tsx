@@ -26,7 +26,7 @@ import zh from '../messages/zh.json';
 import { LeaveBenefitDateCard } from '../app/admin/personnel/[employmentId]/leave-benefit-date-card';
 import type { LeaveBenefitDatePreviewAnswer, LeaveBenefitDateSaveAnswer } from '../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
-import { comparison, inUseNow, wrongDate } from './helpers/leave-benefit-date-preview';
+import { comparison, history, inUseNow, wrongDate } from './helpers/leave-benefit-date-preview';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
@@ -51,7 +51,7 @@ async function mount(locale: Locale, width: 375 | 1360) {
       <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 375 ? 375 : 1112, padding: width === 375 ? '0 16px' : '0 32px' }}>
         <LeaveBenefitDateCard employmentId="emp-fictional" gradeName="JG2" inUse={null} canEdit movementHref="/movement" tablesHref="/tables" askAfterMs={0}
           preview={() => new Promise((resolve) => { asked.push(resolve); })} save={() => new Promise((resolve) => { saved.push(resolve); })}
-          history={async () => ({ status: 'ok', periods: [], dates: [] })} />
+          history={async () => history} />
       </main>
     </NextIntlClientProvider>,
   );
@@ -149,7 +149,29 @@ describe('it fits', () => {
       for (const el of [screen.getByTestId('benefit-effective-message'), screen.getByTestId('benefit-effective-notes'), screen.getByTestId('benefit-effective-ticked').lastElementChild!]) {
         expect(el.scrollHeight, el.getAttribute('data-testid') ?? 'ticked').toBeLessThanOrEqual(el.clientHeight + 1);
       }
-      await page.screenshot({ element: page.getByTestId('benefit-effective-card'), path: `../.vitest-attachments/7ee0135e-card-${locale}-${width}.png`, animations: 'disabled', scale: 'css' });
     }
+  });
+});
+
+/** The approved pictures, as the real engine draws them: printed once, for whoever reviews the run. */
+describe('the pictures', () => {
+  const shot = async (name: string, element: HTMLElement) => {
+    const image = await page.screenshot({ element, path: `../.vitest-attachments/7ee0135e-${name}.png`, animations: 'disabled', scale: 'css', base64: true });
+    console.info('BENEFIT_EFFECTIVE_PREVIEW ' + JSON.stringify({ name, png: image.base64 }));
+  };
+  it.each([375, 1360] as const)('not ticked, ticked and View history at %i px', async (width) => {
+    const run = await mount('en', width);
+    await run.answer({ status: 'ok', preview: comparison() });
+    const card = screen.getByTestId('benefit-effective-card');
+    await shot(`not-ticked-${width}`, card);
+    await act(async () => { document.querySelector<HTMLInputElement>('input[name="followsBenefitDate"]')!.click(); });
+    await shot(`ticked-${width}`, card);
+    await act(async () => { screen.getByTestId('benefit-effective-view-history').click(); });
+    const panel = await screen.findByTestId('benefit-effective-history');
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+    // Every line the card's old table had is in the panel, and its last column is on the screen of a desktop.
+    const last = [...panel.querySelectorAll('tr')].flatMap((row) => [...row.children]).map((cell) => cell.getBoundingClientRect().right);
+    if (width === 1360) expect(Math.max(...last)).toBeLessThanOrEqual(width);
+    await shot(`history-${width}`, screen.getByRole('dialog'));
   });
 });

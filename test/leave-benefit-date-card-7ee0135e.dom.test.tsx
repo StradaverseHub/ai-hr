@@ -10,7 +10,7 @@ import en from '../messages/en.json';
 import { LeaveBenefitDateCard } from '../app/admin/personnel/[employmentId]/leave-benefit-date-card';
 import type { LeaveBenefitDateHistoryAnswer, LeaveBenefitDatePreviewAnswer, LeaveBenefitDateSaveAnswer } from '../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
 import type { LeaveBenefitDatePreview } from '../lib/leave-benefit-date';
-import { comparison, inUseNow, wrongDate } from './helpers/leave-benefit-date-preview';
+import { comparison, history, inUseNow, wrongDate } from './helpers/leave-benefit-date-preview';
 
 const edge = vi.hoisted(() => ({ redraw: vi.fn(), success: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => '/admin/personnel/emp-fictional', useSearchParams: () => new URLSearchParams() }));
@@ -254,17 +254,7 @@ describe('an administrator who may view but not maintain', () => {
 });
 
 describe('View history', () => {
-  const answer: LeaveBenefitDateHistoryAnswer = {
-    status: 'ok',
-    periods: [
-      { startDate: '2026-07-01', endDate: null, gradeKnown: true, gradeId: 'jg2', gradeName: 'JG2', tables: [{ leaveTypeId: 'annual', leaveTypeName: 'Annual Leave', tableName: 'Fictional JG2 Standard', viaDefault: false }] },
-      { startDate: '2025-01-01', endDate: '2026-06-30', gradeKnown: true, gradeId: 'jg1', gradeName: 'JG1', tables: null },
-    ] as never,
-    dates: [
-      { id: 'two', benefitOn: '2026-10-01', gradeName: 'JG2', keptGradeName: 'JG1', setAt: '2026-12-01T02:00:00.000Z', setBy: 'Fictional Admin', reason: 'Fictional letter', carriedOn: false, endedAt: null, endedBy: null, endedKind: null, endedReason: null },
-      { id: 'one', benefitOn: '2026-09-01', gradeName: 'JG2', keptGradeName: 'JG1', setAt: '2026-11-01T02:00:00.000Z', setBy: null, reason: 'Fictional first letter', carriedOn: false, endedAt: '2026-12-01T02:00:00.000Z', endedBy: 'Fictional Admin', endedKind: 'replaced', endedReason: null },
-    ],
-  };
+  const answer = history;
 
   it('is read when it is opened, and shows every date and the periods the card used to show', async () => {
     const { history } = await open({ history: async () => answer });

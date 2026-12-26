@@ -1,4 +1,5 @@
 /** 7ee0135e revision 3 — the approved mock-up's figures as the service answers them, for the card's own tests. Fictional names. */
+import type { LeaveBenefitDateHistoryAnswer } from '../../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
 import type { LeaveBenefitDateFigure, LeaveBenefitDatePreview } from '../../lib/leave-benefit-date';
 
 const annual = { leaveTypeId: 'annual', leaveType: 'Annual Leave', legalMinimumUsed: false, byToday: null } as const;
@@ -28,3 +29,16 @@ export const inUseNow = (over: Partial<LeaveBenefitDatePreview> = {}): LeaveBene
 /** The date is not one that can be saved: no second side. */
 export const wrongDate = (issue: 'dateMissing' | 'dateBeforeGrade' | 'dateInFuture', benefitOn: string | null): LeaveBenefitDatePreview =>
   comparison({ issue, benefitOn, ticked: null, set: null });
+
+/** View history: two dates, and the two Job Grade periods the card used to list. */
+export const history: LeaveBenefitDateHistoryAnswer = {
+  status: 'ok',
+  periods: [
+    { startDate: '2026-07-01', endDate: null, gradeKnown: true, gradeId: 'jg2', gradeName: 'JG2', tables: [{ leaveTypeId: 'annual', leaveTypeName: 'Annual Leave', tableName: 'Fictional JG2 Standard', viaDefault: false }] },
+    { startDate: '2025-01-01', endDate: '2026-06-30', gradeKnown: true, gradeId: 'jg1', gradeName: 'JG1', tables: null },
+  ],
+  dates: [
+    { id: 'two', benefitOn: '2026-10-01', gradeName: 'JG2', keptGradeName: 'JG1', setAt: '2026-12-01T02:00:00.000Z', setBy: 'Fictional Admin', reason: 'Fictional letter', carriedOn: false, endedAt: null, endedBy: null, endedKind: null, endedReason: null },
+    { id: 'one', benefitOn: '2026-09-01', gradeName: 'JG2', keptGradeName: 'JG1', setAt: '2026-11-01T02:00:00.000Z', setBy: null, reason: 'Fictional first letter', carriedOn: false, endedAt: '2026-12-01T02:00:00.000Z', endedBy: 'Fictional Admin', endedKind: 'replaced', endedReason: null },
+  ],
+};
