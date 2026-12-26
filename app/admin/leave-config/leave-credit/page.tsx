@@ -312,7 +312,7 @@ export default async function LeaveConfigLeaveCreditPage({
               <Stat label={tr('earned')} value={formatDays(register.summary.earned)}/><Stat label={tr('used')} value={formatDays(register.summary.used)}/><Stat label={tr('expired')} value={formatDays(register.summary.expired)}/><Stat label={tr('availableBalance')} value={formatDays(register.summary.available)}/>
             </div>}
             <div className={`${tableWrapCls} mt-4`}>
-              <table className="w-full min-w-[68rem] text-sm" data-testid="earned-leave-credits">
+              <table className="w-full min-w-[68rem] text-sm" data-testid="earned-leave-credits" data-wrap-headings="">
                 <thead className={theadCls}><tr>
                   <th scope="col" className={thCls}>{t('col.dateWorked')}</th><th scope="col" className={thCls}>{t('col.employee')}</th>
                   <th scope="col" className={thCls}>{tr('earned')}</th><th scope="col" className={thCls}>{tr('used')}</th><th scope="col" className={thCls}>{tr('availableBalance')}</th>

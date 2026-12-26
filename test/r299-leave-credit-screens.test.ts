@@ -147,6 +147,8 @@ describe('The menu row is gated on the toil module', () => {
 describe('The pages gate on the module — with the wind-down exception on Credits', () => {
   it('Credits: notice without the module unless credits are outstanding; Add only with the module', () => {
     const src = read(CREDITS);
+    // At 1440 pixels the ten columns fit only when the headings may wrap; the Action column was cut off at the right edge.
+    expect(src).toMatch(/<table[^>]*data-testid="earned-leave-credits"[^>]*data-wrap-headings/);
     expect(src).toContain("const moduleOn = isModuleEnabledOrFalse(s, 'toil');");
     expect(src).toContain('const windDown = !moduleOn && summary.activeAccruals > 0;');
     expect(src).toContain('const showCredits = moduleOn || windDown;');

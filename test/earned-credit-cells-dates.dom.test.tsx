@@ -23,10 +23,21 @@ const row: EarnedLeaveCreditRow = {
   unattributedUsed: 0, settled: false, reversalReason: null,
 };
 
+async function drawn() {
+  const place = document.createElement('div');
+  place.innerHTML = renderToStaticMarkup(<table><tbody><tr>{await EarnedCreditCells({ row, includeEmployee: true })}</tr></tbody></table>);
+  return place;
+}
+
 describe('the dates of a Replacement Credit in the list', () => {
   it('are written day, month name, year, on the Kuala Lumpur calendar', async () => {
-    const html = renderToStaticMarkup(<table><tbody><tr>{await EarnedCreditCells({ row, includeEmployee: true })}</tr></tbody></table>);
-    for (const written of ['16-Sep-2026', '04-Jan-2027', '02-Nov-2026', '07-Oct-2026 01:30']) expect(html).toContain(written);
-    expect(html).not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
+    const text = (await drawn()).textContent;
+    for (const written of ['16-Sep-2026', '04-Jan-2027', '02-Nov-2026', '07-Oct-2026 01:30']) expect(text).toContain(written);
+    expect(text).not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
+  });
+
+  it('keep the added date in one piece: only the time may go to the next line', async () => {
+    const whole = [...(await drawn()).querySelectorAll('span.whitespace-nowrap')].map((part) => part.textContent);
+    expect(whole).toEqual(expect.arrayContaining(['07-Oct-2026', '01:30']));
   });
 });
