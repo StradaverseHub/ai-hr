@@ -8,6 +8,7 @@
  * is found (core/entitlement-coverage.ts). Each answers with a value, so the page keeps its place. Measured with
  * `observeStatements` in test/entitlement-coverage-read-budget-ef42c78b.test.ts.
  */
+import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { isCalendarDate } from '@/lib/calendar-date';
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -18,6 +19,7 @@ import { entitlementExplainFactsFor } from '@/core/entitlement-scheme-view';
 import type { EntitlementCoverageDetail, EntitlementCoverageFilter, EntitlementCoveragePage } from '@/lib/entitlement-coverage';
 import type { EligibilityNotice } from '@/lib/entitlement-status';
 import {
+  EntitlementSelectionError,
   eligibilityNoticeFrom,
   entitlementCoverageDetail,
   entitlementCoveragePage,
@@ -41,6 +43,10 @@ async function answer<T>(ask: () => Promise<T>): Promise<CoverageAnswer<T>> {
   try {
     return { ok: true, value: await ask() };
   } catch (e) {
+    // A question that cannot be read (an edited address, a leave type that is gone), in the reader's language.
+    if (e instanceof EntitlementSelectionError && e.code === 'invalid') {
+      return { ok: false, error: (await getTranslations('admin.entitlementSelection'))('errorInvalid') };
+    }
     return { ok: false, error: publicErrorMessage(e) };
   }
 }

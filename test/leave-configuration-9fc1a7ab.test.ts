@@ -69,10 +69,10 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
  * more statement (0a9934e0 `listLeaveTypeApplicationRules`), measured at policy 23 / 49 in CI run 50336591164.
  * a32e894e revision 4: Employee Assignment with a leave type in the address draws that leave type's own header, which is
  * one more small read (the leave type by its id, also the browser title), measured at 19 / 51 in CI run 51256687730.
- * ef42c78b: Employee Assignment is a redirect. What it showed is on the Entitlement Table step, held to the ceiling Employee
- * Assignment had; the look-up is an action of its own, asked only when somebody is looked up. */
-const BUDGETS={policy:{transactions:23,statements:52},tables:{transactions:19,statements:51},
- lookup:{transactions:2,statements:13},duplicate:{transactions:1,statements:16}};
+ * ef42c78b: Employee Assignment is a redirect. What it showed is on the Entitlement Table step, measured at 18 / 41 (Employee
+ * Assignment had 19 / 51); the look-up is an action of its own, 2 / 9, asked only when somebody is looked up. CI run 51944160745. */
+const BUDGETS={policy:{transactions:23,statements:52},tables:{transactions:18,statements:43},
+ lookup:{transactions:2,statements:11},duplicate:{transactions:1,statements:16}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
 let typeId:string,inSingle:string,outsider:string,t1Lineage:string;

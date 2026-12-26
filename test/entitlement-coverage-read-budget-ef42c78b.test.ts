@@ -20,6 +20,7 @@ vi.mock('next/headers', () => ({
   headers: async () => new Headers({ 'x-pathname': '/admin/leave-config/entitlement-tables' }),
   cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false }),
 }));
+vi.mock('next-intl/server', () => ({ getLocale: async () => 'en', getTranslations: async (namespace: string) => (key: string) => `${namespace}.${key}` }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   redirect: vi.fn((url: string) => {
@@ -176,7 +177,7 @@ describe('ef42c78b: the coverage actions at 71 companies and 5,000 employments',
       expect(seen.statements, 'nothing was read').toEqual([]);
       return seen.result;
     };
-    const invalid = { ok: false, error: 'Choose valid search criteria.' };
+    const invalid = { ok: false, error: 'admin.entitlementSelection.errorInvalid' };
     for (const leaveTypeId of ['', 'x', "' or 1=1 --", null as never]) {
       expect(await forged(() => listEntitlementCoverageAction({ leaveTypeId, filter: {} }))).toEqual(invalid);
       expect(await forged(() => readEntitlementCoverageAction({ ...p, leaveTypeId }))).toEqual(invalid);
@@ -189,7 +190,7 @@ describe('ef42c78b: the coverage actions at 71 companies and 5,000 employments',
     expect(await forged(() => listEntitlementCoverageAction({ leaveTypeId: type.id, filter: { gradeIds: ['x'] } }))).toEqual(invalid);
     expect(await forged(() => (listEntitlementCoverageAction as (p?: unknown) => Promise<CoverageAnswer<unknown>>)())).toEqual(invalid);
     // Well-formed ids of nothing.
-    expect(await listEntitlementCoverageAction({ leaveTypeId: randomUUID(), filter: {} })).toEqual({ ok: false, error: 'Choose a valid leave type.' });
+    expect(await listEntitlementCoverageAction({ leaveTypeId: randomUUID(), filter: {} })).toEqual(invalid);
     expect(await readEntitlementCoverageAction({ ...p, employmentId: randomUUID() })).toEqual({ ok: true, value: null });
     expect(await readEmployeeTablesAction({ employmentId: randomUUID() })).toEqual({ ok: true, value: null });
   }, 300_000);

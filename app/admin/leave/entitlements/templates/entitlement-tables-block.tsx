@@ -1260,7 +1260,7 @@ export async function EntitlementTablesBlock({
     const statusOf = (x: EntitlementTemplateRow) => (x.validFrom > today ? 'upcoming' : x.validTo == null || x.validTo > today ? 'current' : 'historical');
     const row = (x: EntitlementTemplateRow): EntitlementTableRow => {
       const status = statusOf(x);
-      const counted = status === 'current' && employeesByTable ? (employeesByTable.get(x.lineageId) ?? { employees: 0, bands: [] }) : null;
+      const counted = status === 'current' ? employeesByTable?.get(x.lineageId) : undefined;
       const anchor = !anchored.has(x.lineageId);
       anchored.add(x.lineageId);
       return {
@@ -1280,7 +1280,8 @@ export async function EntitlementTablesBlock({
           days: b.days,
           carryForwardDays: b.carryForwardDays ?? null,
           maxBalanceDays: b.maxBalanceDays ?? null,
-          employees: counted ? (counted.bands.find((c) => c.fromYears === b.fromYears)?.employees ?? 0) : null,
+          // None where the figures could not be read, or the ranges cannot be (nobody receives days from them).
+          employees: counted?.bands.find((c) => c.fromYears === b.fromYears)?.employees ?? null,
         })),
         carry: x.carry,
         actions: tableRowControls(x, true),
