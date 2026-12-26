@@ -86,9 +86,10 @@ export async function liveLeaveBenefitDateTx(tx: Tx, tenantId: string, employmen
 /**
  * End the live row, if there is one. One UPDATE for an employee who has none, and nothing else.
  *
- * It returns null, and records nothing, when no row was ended: there was none, or the session may not end it. The second
- * case is the approved Contract posting, which steps back over a later grade change and re-applies it without being an
- * administrator (6323); its net grade is the same, the row stays live, and the grade comparison above keeps it honest.
+ * It returns null, and records nothing, when no row was ended: there was none, or the session may not end it (row security,
+ * 10700). Nothing that changes a grade is such a session today: whoever may write `employment` is an administrator of the
+ * company, and the movement sweep and an approved Contract posting, whose approver need not be one, are applied on the
+ * worker's own connection. Should one ever be, the row stays live and the grade comparison above keeps it from counting.
  */
 export async function endLeaveBenefitDateTx(
   tx: Tx,

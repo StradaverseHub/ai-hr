@@ -2,11 +2,13 @@
  * 7ee0135e revision 3, stage 1 — AN APPROVED CONTRACT POSTING, RUN BY SOMEBODY WHO IS NOT AN ADMINISTRATOR, FOR AN EMPLOYEE WHOSE
  * LEAVE FOLLOWS A LEAVE BENEFIT DATE.
  *
- * A renewal that starts before a promotion steps back over it and records it again (6323 and 6421), so the employee is taken
- * out of the Job Grade and back in the approver's own session. That session may write the grade, by the posting's one-time
- * authority, and may not end a leave benefit date. This is the real path: the fixture's released agreement, the approval by a
- * member of the posting group, and the worker's own job on the restricted database user (`ai_hr_app`), including the leave
- * recalculation the job makes after it, in the approver's name.
+ * A renewal that starts before a promotion steps back over it and records it again (6421), so the employee is taken out of the
+ * Job Grade and back in the approver's name. This is the real path: the fixture's released agreement, the approval by a member
+ * of the posting group as the application's restricted database user (`ai_hr_app`), the job the worker applies on its own
+ * connection, and the leave recalculation after it, as the approver again.
+ *
+ * The approver may not end a leave benefit date. The worker's connection may, so the date goes the way of every movement that
+ * is recorded late (core/leave-benefit-date-keep.ts): ended by the step back, and carried on by a row with the same facts.
  *
  * "Today" is the real day, because the posting is checked against the database's clock. The tables give 12 and 24 days, so each
  * month of the year is one day on JG1 and two on JG2, and every figure here is a whole number whatever month it runs in.
@@ -94,9 +96,13 @@ const rightsOf = async ({ f, id }: Renewal) => (await withTenant(f.approver, (tx
   select current_user::text as role, app.access_workforce_employment(${id}::uuid, 'workforce.maintain') as maintain, cardinality(app.admin_company_ids())::int as companies,
     (select count(*)::int from employment_leave_benefit_date where employment_id = ${id}::uuid) as "seesDate"`)))[0];
 
+/** Why the worker's connection may end the date: it owns the table, as it owns `employment`, and row security is not forced on it. */
+const tableOwner = async () => (await owner.db.execute<{ sameOwner: boolean; forced: boolean }>(sql`
+  select d.relowner = e.relowner as "sameOwner", d.relforcerowsecurity as forced from pg_class d, pg_class e
+  where d.oid = 'public.employment_leave_benefit_date'::regclass and e.oid = 'public.employment'::regclass`))[0];
+
 /** Approve as the posting group's member and let the worker apply it. */
-async function post(r: Renewal) {
-  const posting = await releaseContractPosting(r.f);
+async function post(r: Renewal, posting: Awaited<ReturnType<typeof releaseContractPosting>>) {
   const result = await approveAppliedContractPosting(r.f.approver, { id: posting.id, revision: posting.revision });
   expect(result).toMatchObject({ postingStatus: 'approved', applicationState: 'applied', alreadyApproved: false });
   const { contractStartDate, contractEndDate, contractNumber, gradeId } = await r.employmentRow();
@@ -107,9 +113,10 @@ describe('the Job Grade ends the same', () => {
   it.each([
     ['who cannot see the employee at all', false],
     ['who is the employee\'s direct manager, so the job recalculates the leave in their name', true],
-  ])('approved by somebody %s: the same row is still in use, nothing is written about it, and no figure moves', async (_who, manager) => {
+  ])('approved by somebody %s: the same date is still in use, and no figure moves', async (_who, manager) => {
     const r = await renewal();
     const { f, id } = r;
+    const posting = await releaseContractPosting(f);
     if (manager) {
       const [own] = await owner.db.select({ id: schema.employment.id }).from(schema.employment).where(eq(schema.employment.personId, f.approver.personId!));
       const moved = await owner.db.update(schema.reportingLine).set({ managerEmploymentId: own.id }).where(eq(schema.reportingLine.subordinateEmploymentId, id)).returning({ id: schema.reportingLine.id });
@@ -117,6 +124,7 @@ describe('the Job Grade ends the same', () => {
     }
     expect(f.approver.roles).toEqual(['employee']);
     expect(await rightsOf(r)).toEqual({ role: 'ai_hr_app', maintain: false, companies: 0, seesDate: manager ? 1 : 0 });
+    expect(await tableOwner()).toEqual({ sameOwner: true, forced: false });
 
     const before = await r.everything();
     expect(before.rows).toMatchObject([{ gradeId: r.w.jg2, keptGradeId: r.w.jg1, gradeStartedOn: r.promotedOn, benefitOn: r.benefitOn, endedAt: null }]);
@@ -127,12 +135,25 @@ describe('the Job Grade ends the same', () => {
     const changedBefore = await r.gradeEvents();
     expect(changedBefore.map(([from, to]) => [from, to])).toEqual([[null, r.w.jg1], [r.w.jg1, r.w.jg2]]);
 
-    await post(r);
+    await post(r, posting);
 
     // It did take the employee out of JG2 and back, in the approver's name.
     expect((await r.gradeEvents()).slice(changedBefore.length)).toEqual([[r.w.jg2, r.w.jg1, f.approver.userId], [r.w.jg1, r.w.jg2, f.approver.userId]]);
-    expect(await r.everything()).toEqual(before);
+    // The balance entries, the recalculations, and what HR and the employee are told: not one of them moved.
+    const after = await r.everything();
+    expect({ ...after, rows: [], written: [] }).toEqual({ ...before, rows: [], written: [] });
     expect(await r.card()).toEqual(r.inUse);
+    // Ended by the step back and carried on, with the same facts, under the approver's name.
+    const [row] = before.rows;
+    expect(after.rows).toEqual([
+      { ...row, endedAt: expect.any(Date), endedBy: f.approver.userId, endedKind: 'grade_corrected' },
+      { ...row, id: expect.any(String), setAt: expect.any(Date), setBy: f.approver.userId },
+    ]);
+    expect(after.written.slice(0, 1)).toEqual(before.written);
+    expect(after.written.slice(1).map((event) => [event.eventType, event.actorId, event.payload])).toMatchObject([
+      ['employment.leave_benefit_date.ended', f.approver.userId, { leaveBenefitDateId: row.id, kind: 'grade_corrected' }],
+      ['employment.leave_benefit_date.set', f.approver.userId, { leaveBenefitDateId: after.rows[1].id, copyOf: row.id }],
+    ]);
     // Nor does the next recalculation by an administrator find anything to put right.
     expect(await reprojectEntitlementForEmployment(f.admin, { employmentId: id, trigger: 'movement_recorded' })).toEqual({ affected: 0, totalDelta: 0 });
     expect(await ledgerBalance(id, r.annual)).toBe(r.left);
@@ -146,7 +167,7 @@ describe('the Job Grade for good', () => {
     const posting = await releaseContractPosting(f);
     const before = await r.everything();
     const withGrade = { ...posting.current, gradeId: r.jg3 };
-    await expect(editContractSharedPosting(f.approver, { id: posting.id, revision: posting.revision, eventType: posting.eventType, values: withGrade })).rejects.toMatchObject({ code: 'invalid' });
+    await expect((async () => editContractSharedPosting(f.approver, { id: posting.id, revision: posting.revision, eventType: posting.eventType, values: withGrade }))()).rejects.toMatchObject({ code: 'invalid' });
     await expect(approveContractSharedPosting(f.approver, { id: posting.id, revision: posting.revision, values: withGrade })).rejects.toThrow();
     expect(await readContractSharedPosting(f.approver, posting.id)).toMatchObject({ status: 'pending', revision: posting.revision });
     // Nor may this person change it any other way.
@@ -157,16 +178,17 @@ describe('the Job Grade for good', () => {
 
     const approved = await approveAppliedContractPosting(f.approver, { id: posting.id, revision: posting.revision });
     expect(approved).toMatchObject({ postingStatus: 'approved', applicationState: 'applied' });
-    expect(await dates(id)).toEqual([[r.benefitOn, null]]);
+    expect(await dates(id)).toEqual([[r.benefitOn, 'grade_corrected'], [r.benefitOn, null]]);
+    expect(await r.card()).toEqual(r.inUse);
 
     await createMovementEvent(f.admin, { employmentId: id, kind: 'promotion', effectiveDate: r.today, gradeId: r.jg3, remarks: 'Fictional next grade' });
-    expect(await dates(id)).toEqual([[r.benefitOn, 'grade_changed']]);
+    expect(await dates(id)).toEqual([[r.benefitOn, 'grade_corrected'], [r.benefitOn, 'grade_changed']]);
     expect(await r.card()).toMatchObject({ drawn: null, inUse: null, gradeName: 'JG3', keptGradeName: 'JG2' });
     await createMovementEvent(f.admin, { employmentId: id, kind: 'demotion', effectiveDate: r.today, gradeId: r.w.jg2, remarks: 'Fictional return' });
     expect((await r.employmentRow()).gradeId).toBe(r.w.jg2);
-    expect(await dates(id)).toEqual([[r.benefitOn, 'grade_changed']]);
+    expect(await dates(id)).toEqual([[r.benefitOn, 'grade_corrected'], [r.benefitOn, 'grade_changed']]);
     expect(await leaveBenefitDateInUse(f.admin, id)).toBeNull();
-    expect((await leaveBenefitDateHistoryFor(f.admin, id))!.map((row) => [row.benefitOn, row.endedKind])).toEqual([[r.benefitOn, 'grade_changed']]);
+    expect((await leaveBenefitDateHistoryFor(f.admin, id))!.map((row) => [row.benefitOn, row.endedKind])).toEqual([[r.benefitOn, 'grade_changed'], [r.benefitOn, 'grade_corrected']]);
     // JG2 for the whole year, less the two days taken; the employee is told the same.
     await reprojectEntitlementForEmployment(f.admin, { employmentId: id, trigger: 'movement_recorded' });
     expect(await ledgerBalance(id, r.annual)).toBe(22);

@@ -159,8 +159,8 @@ describe('a new Job Grade ends it', () => {
   it('a movement by a session that may not end the date: it stops counting, and the next change ends it, also back to the first grade', async () => {
     const id = await ticked();
     await promote(w, id, { on: '2026-11-15', gradeId: jg3 });
-    // No session leaves this behind today: whoever may change a grade for good is an administrator of the company and may end the
-    // date too (the Contract posting, which is neither, puts the same grade back: leave-benefit-date-contract-posting-7ee0135e).
+    // Nothing leaves this behind today: whoever may change a grade may end the date too (core/leave-benefit-date-row.ts, and
+    // leave-benefit-date-contract-posting-7ee0135e.test.ts for the one writer who need not be an administrator).
     await owner.db.update(schema.employmentLeaveBenefitDate).set({ endedAt: null, endedBy: null, endedKind: null }).where(eq(schema.employmentLeaveBenefitDate.employmentId, id));
     expect(await dates(id)).toEqual([[BENEFIT_ON, null]]);
     expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();

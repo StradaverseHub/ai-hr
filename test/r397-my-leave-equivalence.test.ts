@@ -384,14 +384,23 @@ describe('r397 · statement budget for one My Leave load', () => {
   // c507f512 revision 5: the days beside every leave type of the apply form are ONE more transaction of seven statements,
   // whatever the number of types. The credits behind Replacement Leave are the card's own rows, so they add nothing here.
   const BEFORE_TX = 34, AFTER_TX = 17;
+  // 7ee0135e revision 3: working out what an entitlement table gives also asks whether the employee's leave follows a benefit
+  // effective date: one row, by the index of the live dates (countingLeaveBenefitDatesTx, core/leave-benefit-date-row.ts).
+  // Measured by statement on this fixture:
+  //  · product: ONE for the whole load, inside the dashboard's own batch (core/my-leave.ts leaveEntitlementBreakdowns), whatever
+  //    the number of leave types. It is one for each day a leave year ends on, and every card with a table here shares one.
+  //    The seven statements of the apply form's transaction above are still seven: they read balances, not tables.
+  //  · reference: one for each card it works out from a table, each in the card's own transaction. Four here: Annual, Sick and
+  //    Hospitalisation Leave, and Emergency Leave, which shows Annual's table.
+  const BENEFIT_DATE_READS = { reference: 4, product: 1 };
   it.each([
     // The reference path uses the current readers. c507f512 took the replacement-request questions and the history of
     // applications off both sides (the list streams beside this load, with its own budget in
     // test/my-leave-request-read-budget-c507f512.test.ts), so both numbers fell.
-    {counting:'calendar_days',laterRows:false,beforeStatements:191,afterStatements:125,calendarReads:0},
-    {counting:'working_days',laterRows:false,beforeStatements:200,afterStatements:134,calendarReads:1},
-    {counting:'calendar_days',laterRows:true,beforeStatements:191,afterStatements:125,calendarReads:0},
-    {counting:'working_days',laterRows:true,beforeStatements:200,afterStatements:134,calendarReads:1},
+    {counting:'calendar_days',laterRows:false,beforeStatements:195,afterStatements:126,calendarReads:0},
+    {counting:'working_days',laterRows:false,beforeStatements:204,afterStatements:135,calendarReads:1},
+    {counting:'calendar_days',laterRows:true,beforeStatements:195,afterStatements:126,calendarReads:0},
+    {counting:'working_days',laterRows:true,beforeStatements:204,afterStatements:135,calendarReads:1},
   ] as const)('$counting, rows after the leave year added: $laterRows — exact statement and transaction budgets retain batched calendar context', async budget => {
     const [original]=await owner.db.select({counting:schema.leaveType.counting}).from(schema.leaveType).where(eq(schema.leaveType.id,types.annual));
     await owner.db.update(schema.leaveType).set({counting:budget.counting}).where(eq(schema.leaveType.id,types.annual));
@@ -432,6 +441,8 @@ describe('r397 · statement budget for one My Leave load', () => {
     const datedReads=(xs:string[])=>xs.filter(statement=>/from \"employment_holiday_calendar\"(?:\s|$)/.test(statement)).length;
     expect(datedReads(before.statements)).toBe(budget.calendarReads);
     expect(datedReads(after.statements)).toBe(budget.calendarReads);
+    const benefitDateReads = (xs: string[]) => xs.filter((statement) => statement.includes('from "employment_leave_benefit_date"')).length;
+    expect({ reference: benefitDateReads(before.statements), product: benefitDateReads(after.statements) }).toEqual(BENEFIT_DATE_READS);
     // Which cards itemise rows after the leave year, and what, from the fixture's own rows.
     const annualLater = budget.laterRows || approvedAfterYear
       ? { span: 'next', granted: budget.laterRows ? 1 : 0, booked: approvedAfterYear ? approvedDays : 0, itemised: true }
