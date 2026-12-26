@@ -74,7 +74,9 @@ async function positions(page: Page, onScreen = false): Promise<Rects> {
         const pinned = onScreen ? null : el.closest('[data-page-header]');
         const zero = pinned ? { left: start.left, top: pinned.getBoundingClientRect().top } : content;
         const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('');
-        const base = el.dataset.testid ?? `${el.tagName.toLowerCase()}:${el.getAttribute('name') ?? el.getAttribute('aria-label') ?? own.slice(0, 40)}`;
+        // By the part it is in, so rows that come above do not renumber it. A form's own button is itself whatever it says.
+        const called = el.getAttribute('name') ?? el.getAttribute('aria-label') ?? (el.getAttribute('type') === 'submit' ? 'submit' : own.slice(0, 40));
+        const base = el.dataset.testid ?? `${el.closest<HTMLElement>('[data-testid]')?.dataset.testid ?? 'page'} ${el.tagName.toLowerCase()}:${called}`;
         seen[base] = (seen[base] ?? 0) + 1;
         const at = [r.left - zero.left, r.top - zero.top];
         out[`${base}#${seen[base]}`] = words.includes(base) || /^H\d$/.test(el.tagName) ? at : [...at, r.width, r.height];
@@ -316,6 +318,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
     await route.continue();
   });
   const save = form.locator('button[type="submit"]');
+  expect(Object.keys(await positions(page)), 'Save is one of the things measured').toContain('entitlement-table-form button:submit#1');
   await still('1280, while it saves', async () => {
     await save.click();
     await soon(() => save.innerText()).toMatch(/Saving/);
