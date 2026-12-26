@@ -2064,8 +2064,6 @@ export type TemplateEntitlementResolver = {
    * so its days cannot be split (`splitEntitlement`, core/leave.ts).
    */
   keptBandFor: (employmentId: string, leaveTypeId: string, serviceYears: number) => KeptTableBand | null;
-  /** The table behind `keptBandFor`, for a screen that names it. */
-  keptWinnerFor: (employmentId: string, leaveTypeId: string) => ResolvedEntitlement | null;
   /** True when nothing was configured at all: the caller may skip every template branch. */
   isEmpty: boolean;
 };
@@ -2092,7 +2090,6 @@ const emptyWith = (hasTemplatesFor: (leaveTypeId: string) => boolean): TemplateE
   hasTemplatesFor,
   // Nothing resolves with the current grade, so there is no figure to split: the engines post nothing for these pairs.
   keptBandFor: () => null,
-  keptWinnerFor: () => null,
   isEmpty: true,
 });
 /** The resolver `buildTemplateEntitlementResolver` returns when no table version is in force on `asOf` for any of
@@ -2433,7 +2430,6 @@ export async function buildTemplateEntitlementResolver(
       const date = benefitDates.get(employmentId);
       return date ? { benefitOn: date.benefitOn, band: bandOf(keptWinnerFor(employmentId, leaveTypeId), serviceYears) } : null;
     },
-    keptWinnerFor,
     isEmpty: false,
   };
 }

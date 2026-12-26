@@ -85,6 +85,9 @@ const BOUNDARIES = [
   // 864b2f2d — the reads beside it (the list, one adjustment's details, the review). BOTH lists, no allowlist entry, for the
   // same reason; outside callers reach them through packs/leave/service.
   'core/leave-adjustment-reads',
+  // 7ee0135e revision 3 — the leave benefit date's service (Profile > Leave). BOTH lists, no allowlist entry, for the same
+  // reason; the page and its actions reach it through packs/leave/service.
+  'core/leave-benefit-date',
   'core/toil',
   // 296fc027 — the replacement-leave eligibility resolver. In BOTH lists for the reason the notes above
   // give: as a BOUNDARY it is guarded like its siblings, so a future file importing it directly is caught;
@@ -191,6 +194,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-override.ts', // 56910869 — see the BOUNDARIES note above
   'core/leave-adjustment.ts', // 491c499f — see the BOUNDARIES note above
   'core/leave-adjustment-reads.ts', // 864b2f2d — see the BOUNDARIES note above
+  'core/leave-benefit-date.ts', // 7ee0135e — see the BOUNDARIES note above
   'core/toil.ts',
   'core/replacement-eligibility.ts', // 296fc027 — see the BOUNDARIES note above
   'core/replacement-leave-link.ts', // b3a88b4c — see the BOUNDARIES note above

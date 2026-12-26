@@ -13527,7 +13527,7 @@ export function changeDateWithinCycle(
 
 // ── What the leave year should have given, read only (R45 7527ea5f, extracted by 7ee0135e revision 3) ─────────
 /** The employment facts the plan is worked out from; the caller has read and, if it writes, locked them. */
-type EntitlementPlanEmployment = {
+export type EntitlementPlanEmployment = {
   employmentId: string;
   hiredOn: string;
   gradeId: string | null;
@@ -13576,8 +13576,6 @@ export type EntitlementPlan = {
   lines(withBenefitDate?: boolean): EntitlementPlanLine[];
   /** The same projection for the last day of the leave year `asOf` falls in: the whole year's days of an earned type. */
   atYearEnd(type: EntitlementPlanType, withBenefitDate: boolean): ReturnType<typeof projectExpectedEntitlement>;
-  /** The table behind today's Job Grade, and the one behind the grade the employee came from. */
-  tables(leaveTypeId: string): { current: string | null; kept: string | null };
 };
 export async function readEntitlementPlanTx(
   tx: Tx,
@@ -13586,11 +13584,12 @@ export async function readEntitlementPlanTx(
   asOf: string,
   benefitDates: ResolverBenefitDates,
   /** Also read what an a2c first year has been given, so its line carries the correction `reprojectA2cEntitlement` would
-   *  post. That function reads it again for itself; the ordinary recalculation therefore does not ask for it here. */
-  opts: { a2cFirstYear?: boolean } = {},
+   *  post. That function reads it again for itself; the ordinary recalculation therefore does not ask for it here.
+   *  `leaveTypeIds`: these leave types only. A leave year opened ahead holds the days of some types and not of others. */
+  opts: { a2cFirstYear?: boolean; leaveTypeIds?: readonly string[] } = {},
 ): Promise<EntitlementPlan> {
   const pack = packFor(emp.country);
-  const nothing: EntitlementPlan = { lines: () => [], atYearEnd: () => null, tables: () => ({ current: null, kept: null }) };
+  const nothing: EntitlementPlan = { lines: () => [], atYearEnd: () => null };
   if (!pack) return nothing;
   // Active leave types (a type with no accrual row this cycle is skipped by the materialized guard).
   // Leave Year Type override (e1a51aea): yearCycleOverride resolves each type's effective cycle below.
@@ -13599,7 +13598,7 @@ export async function readEntitlementPlanTx(
     // r299 (3de1453a): `role` rides along for the Earned Accrual boundary below.
     .select({ id: leaveType.id, name: leaveType.name, i18n: leaveType.i18n, code: leaveType.code, role: leaveType.role, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, ...leaveTypeRuleColumns })
     .from(leaveType)
-    .where(and(eq(leaveType.tenantId, ctx.tenantId), isNull(leaveType.archivedAt)));
+    .where(and(eq(leaveType.tenantId, ctx.tenantId), isNull(leaveType.archivedAt), opts.leaveTypeIds ? inArray(leaveType.id, [...opts.leaveTypeIds]) : undefined));
   if (types.length === 0) return nothing;
   const typeIds = types.map((t) => t.id);
 
@@ -13742,10 +13741,6 @@ export async function readEntitlementPlanTx(
       const today = project(type, asOf, withBenefitDate);
       return today && isEarnedMethod(type.accrualMethod) ? project(type, today.windowEnd, withBenefitDate) : today;
     },
-    tables: (leaveTypeId) => ({
-      current: templates.winnerFor(emp.employmentId, leaveTypeId)?.templateName ?? null,
-      kept: templates.keptWinnerFor(emp.employmentId, leaveTypeId)?.templateName ?? null,
-    }),
   };
 }
 
@@ -13808,6 +13803,9 @@ export async function reprojectEntitlementForEmployment(
      * The ledger row's own `effectiveOn` stays at `asOf` for the same reason.
      */
     changeEffectiveOn?: string | null;
+    /** 7ee0135e revision 3 — these leave types only: a leave year opened ahead of today, corrected from its own first day
+     *  (`asOf`), for the types that were given in it. Absent = every type, as always. */
+    leaveTypeIds?: readonly string[];
   },
   /** Atomic Movement import composes ledger/audit with its employee sequence; ordinary callers
    * retain their existing independent transaction and best-effort orchestration. */
@@ -13855,7 +13853,7 @@ export async function reprojectEntitlementForEmployment(
 
     // 2. What every leave type should have given by `asOf` against what it has given (`readEntitlementPlanTx`): read
     //    only, and shared with the leave benefit date's comparison, which must show exactly what this posts.
-    const plan = await readEntitlementPlanTx(tx, ctx, emp, asOf, 'live');
+    const plan = await readEntitlementPlanTx(tx, ctx, emp, asOf, 'live', { leaveTypeIds: p.leaveTypeIds });
     let affected = 0;
     let totalDelta = 0;
     for (const { type, projected, state, alreadyPosted, delta } of plan.lines()) {

@@ -454,6 +454,11 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'two Job Grades, and names the country pack\'s leave code behind a leave type\'s role, over values its caller already holds. '
   +'It reads nothing by itself, so a tool call has nothing to ask it. Classified by the 7ee0135e build (26 December 2026).',
   names:['benefitDateSplit','displayEntitlementSplit','legalMinimumFor','legalMinimumLeaveCode','splitEntitlement']},
+ {reason:'The leave benefit date on Profile > Leave (board 7ee0135e revision 3): the comparison HR sees, the two saves and the history. '
+  +'It changes how many days of leave one employee is given, the approved plan gives it no AI tool, and the agent capability '
+  +'inventory keeps the screen\'s actions on the backlog; a contract for these is the owner\'s decision, not the build\'s. '
+  +'Classified by the 7ee0135e build (26 December 2026).',
+  names:['clearLeaveBenefitDate','leaveBenefitDateHistoryFor','leaveBenefitDateInUse','previewLeaveBenefitDate','setLeaveBenefitDate']},
  {reason:'Pure rule check for Minimum days per application (board 0a9934e0 stage 1): it compares the counted days of one '
   +'application with the minimum on a leave type row its caller already holds, and refuses a shorter one. Submission and '
   +'edit call it inside their own checks; it reads nothing by itself, so a tool call has nothing to ask it. Classified by '

@@ -80,6 +80,16 @@ export {
   type LeaveAdjustmentListPage,
   type LeaveAdjustmentRow,
 } from '../../core/leave-adjustment-reads';
+// 7ee0135e revision 3 — the leave benefit date behind Profile > Leave: the comparison, the two saves and View history. In BOTH
+// drift lists, no allowlist entry; each function is classified in packs/leave/tools.ts (LEAVE_TOOL_INTERNAL).
+export {
+  LeaveBenefitDateError,
+  clearLeaveBenefitDate,
+  leaveBenefitDateHistoryFor,
+  leaveBenefitDateInUse,
+  previewLeaveBenefitDate,
+  setLeaveBenefitDate,
+} from '../../core/leave-benefit-date';
 export * from '../../core/toil';
 // 296fc027 — the replacement-leave request eligibility resolver (the as-of `assignment` join that
 // core/leave-org-criteria.ts documents as DEFERRED). In BOTH BOUNDARIES and ALWAYS_ALLOWED in
