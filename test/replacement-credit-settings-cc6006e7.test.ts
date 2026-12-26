@@ -280,7 +280,7 @@ describe('Change history', () => {
     expect(more).toBe(false);
     expect(entries.map((e) => [e.kind, e.by])).toEqual([['stopped', 'Aina Fictional'], ['selection', 'Aina Fictional'], ['selection', 'Aina Fictional'], ['selection', 'Aina Fictional'], ['settings', 'Aina Fictional'], ['started', 'Aina Fictional']]);
     expect(entries.every((e) => !Number.isNaN(Date.parse(e.at)))).toBe(true);
-    expect(entries[4]).toMatchObject({ previousRecorded: true, selection: null, changes: [{ field: 'expiryDays', from: 90, to: 45 }, { field: 'extendedGraceMinutes', from: 0, to: 15 }, { field: 'employeeRequestEnabled', from: false, to: true }] });
+    expect(entries[4]).toMatchObject({ previousRecorded: true, selection: null, changes: [{ field: 'extendedGraceMinutes', from: 0, to: 15 }, { field: 'expiryDays', from: 90, to: 45 }, { field: 'employeeRequestEnabled', from: false, to: true }] });
     expect(entries[3].selection).toEqual({
       from: { mode: 'earlier', criteria: { departmentIds: [b.deptA] }, namedCount: 1, otherCompanyOnly: false }, to: { mode: 'criteria', criteria: { departmentIds: [b.deptB] } },
       added: [], addedCount: 0, removed: [], removedCount: 0,

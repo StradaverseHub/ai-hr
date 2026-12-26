@@ -214,7 +214,11 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name)).toBe('extendedFullDayMinutes');
   expect((await stored()).extendedHalfDayMinutes, 'a refused save writes nothing').toBe(240);
   await shot('03-refused');
-  await still('not hours at all', () => box('extendedFullDayMinutes').fill('4,5'));
+  await still('not hours at all', async () => {
+    await box('extendedFullDayMinutes').fill('4,5');
+    await bar.getByRole('button', { name: words.save, exact: true }).click();
+    await page.getByTestId('replacement-credit-note').waitFor();
+  });
   expect(await page.getByTestId('replacement-credit-section-conversion').innerText()).toContain(words.limitsHours);
   await still('correct the box', () => box('extendedFullDayMinutes').fill('10'));
   await centre('extendedBreakMinutes');
