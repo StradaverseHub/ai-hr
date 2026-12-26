@@ -4382,6 +4382,7 @@
   "leave": {
     "myAbsenceTitle": "Leave Request",
     "inquiryMovedToTracker": "Employee Details, Employee Balances and Employee Leave Record now open from Team Leave Tracker; this page shows your own leave only.",
+    "ownLeaveOnly": "Your own leave. Other employees are under <link>{tracker}</link>.",
     "title": "Leave",
     "description": "Your leave applications, their status and approval progress.",
     "chipRequested": "Requested",
@@ -4548,6 +4549,25 @@
       "reason": {
         "qualifying_service": "qualifying service not met",
         "fifth_child": "5th surviving child"
+      }
+    },
+    "typeOffer": {
+      "days": "{cat, select, one {{v} day} other {{v} days}} available",
+      "unpaid": "No balance needed (unpaid)",
+      "asUnpaid": "Taken as unpaid leave",
+      "otherLeave": "Taken from your other leave",
+      "advance": "{cat, select, one {{v} day} other {{v} days}} can be taken in advance",
+      "noDays": "You have no days of this leave type. Ask HR about your days before you apply.",
+      "credits": {
+        "heading": "{cat, select, one {{v} day} other {{v} days}} from approved credits",
+        "usedFirst": "The credit that expires first is used first.",
+        "workedDate": "Date worked",
+        "daysLeft": "Days left",
+        "expires": "Expires",
+        "waiting": "{cat, select, one {{v} day is} other {{v} days are}} waiting for approval and not counted yet.",
+        "validOnApproval": "A credit must still be valid on the day your leave is approved.",
+        "otherDays": "Other Replacement Leave days: {days}",
+        "none": "No approved credits yet. Ask for one under <link>{screen}</link>."
       }
     },
     "eventQuota": {
@@ -23569,7 +23589,7 @@
         "ordinaryDisabled": "The source [[legalEntity.oneLower]] has not enabled ordinary-day Replacement Credit."
       }
     },
-    "trigger": "Apply Credit",
+    "trigger": "Request Credit",
     "title": "Replacement Credit request",
     "description": "Claim a credit for a rest day, off day or public holiday you worked, or for extended hours after your shift on a working day. Nothing is credited until your manager approves.",
     "leaveType": "Leave type",
@@ -23608,7 +23628,9 @@
       "firstScheduleBodyAdmin": "This employee's wages are at or below the statutory overtime wage ceiling, so they are entitled to overtime pay rather than time banked as leave. Switching on “{allowSwitch}” under {config} › {screen} lets them bank it instead, with their own agreement recorded on each request.",
       "hrCheckTitle": "Credit not available.",
       "hrCheckBody": "Contact HR.",
-      "hrCheckBodyAdmin": "No current salary on record. Add it, then try again."
+      "hrCheckBodyAdmin": "No current salary on record. Add it, then try again.",
+      "noLeaveTypeTitle": "Replacement Leave is not set up",
+      "noLeaveTypeBody": "There is no Replacement Leave type to add your credit to. Ask HR to set one up."
     },
     "consentNotice": {
       "title": "The overtime protection rule applies here",

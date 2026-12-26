@@ -6,7 +6,9 @@ import { Field, inputCls } from './ui';
 // 4a1abc4a: the per-date preview quotes a fraction of a day ("Yes (0.5)"); the ledger row it becomes reads
 // "0.50", so the preview says it the same way.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
+import type { LeaveTypeOffer, ReplacementCreditLines } from '@/lib/leave-type-offer';
 import { LeaveFiguresStrip } from './leave/leave-figures-strip';
+import { LeaveTypeOfferField, NoLeaveDaysLine, ReplacementCreditList, hasLeaveTypeOffers } from './leave/leave-type-offer';
 import {
   HalfDayEndField,
   NO_HALF_DAY_ENDS,
@@ -136,6 +138,9 @@ export type LeaveTypeOption = {
   /** 2e1666ba Part 3 — set for an Event / Lifetime Quota type: the form then asks for the event's date and states
    *  the quota. Absent/null for every other type. */
   eventQuota?: { daysPerEvent: number; maxEvents: number | null; maxTotalDays: number | null } | null;
+  /** c507f512 revision 5 — what stands beside the name in the list, worked out on the server for the signed-in person
+   *  (lib/leave-type-offer.ts). Absent on every type ⇒ the plain list of names. */
+  offer?: LeaveTypeOffer | null;
 };
 
 /**
@@ -213,6 +218,7 @@ export function LeaveDurationFields({
   onZeroDaysChange,
   opening,
   arrange,
+  replacementCredits,
 }: {
   types: LeaveTypeOption[];
   /** 76dbcaa1 — the leave type to open on, when the employee arrived from a named Apply action. */
@@ -276,6 +282,8 @@ export function LeaveDurationFields({
   /** c507f512 — the values and first figures to open with, and the caller's own layout. Given together or not at all. */
   opening?: LeaveFormOpening;
   arrange?: (parts: LeaveFormParts) => ReactNode;
+  /** c507f512 revision 5 — the signed-in person's approved credits, listed while Replacement Leave is chosen. */
+  replacementCredits?: ReplacementCreditLines | null;
 }) {
   const t = useTranslations('leave');
   // Cross-namespace reuse (already the convention on this page — app/leave/page.tsx holds two translators):
@@ -353,6 +361,11 @@ export function LeaveDurationFields({
   }, [visibleTypes, typeId, opening]);
 
   const selected = types.find((x) => x.id === typeId);
+  // c507f512 revision 5 — the days beside the types and the credits are the signed-in person's own. While the form is for
+  // somebody else, the list holds the names alone.
+  const ownLeave = !employeeOptions || employmentId === ownEmploymentId;
+  const offer = ownLeave ? selected?.offer : null;
+  const credits = ownLeave && replacementCredits && replacementCredits.leaveTypeId === typeId ? replacementCredits : null;
   // With no leave type chosen yet (an opening whose type is gone) the earlier duration stays until one is.
   const allowed = new Set<Duration>(opening && !selected ? ALL_DURATIONS : ['full_day', ...((selected?.durations ?? []) as Duration[])]);
   // If the selected type does not allow the current duration, fall back to full_day (defensive).
@@ -506,17 +519,21 @@ export function LeaveDurationFields({
   const shownDays = effectiveDuration === 'full_day' ? dayPanel : null;
 
   // c507f512 — the parts both layouts are made of: Apply for Leave below, and a caller's own (`arrange`).
-  const leaveTypeField = (
+  const chooseType = (id: string) => {
+    setTypeId(id);
+    // A duration the new type has not falls back above; an opened form keeps the person's own where it can.
+    if (!opening) setDuration('full_day');
+  };
+  const leaveTypeField = hasLeaveTypeOffers(types) ? (
+    // c507f512 revision 5 — the same list with the days beside each type, in the order the server gave it.
+    <LeaveTypeOfferField types={visibleTypes} figures={ownLeave} value={typeId} onChange={chooseType} placeholder={t('resubmit.chooseType')} />
+  ) : (
     <Field label={t('fieldLeaveType')}>
       <select
         name="leaveTypeId"
         required
         value={typeId}
-        onChange={(e) => {
-          setTypeId(e.target.value);
-          // A duration the new type has not falls back above; an opened form keeps the person's own where it can.
-          if (!opening) setDuration('full_day');
-        }}
+        onChange={(e) => chooseType(e.target.value)}
         className={inputCls}
       >
         {opening?.typeId === '' && <option value="">{t('resubmit.chooseType')}</option>}
@@ -553,7 +570,7 @@ export function LeaveDurationFields({
   /* Feedback 9d8cf621: HR-authored custom message for the selected leave type, shown to the employee on
       the apply form. Rendered only when the selected type carries a non-empty applyNotice. */
   const applyNotice = selected?.applyNotice && (
-    <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-foreground">
+    <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-foreground sm:col-span-2">
       {selected.applyNotice}
     </div>
   );
@@ -772,6 +789,15 @@ export function LeaveDurationFields({
     </div>
   );
 
+  /* c507f512 revision 5 — what the chosen type's days ask for: a line when there are none, the credits behind Replacement
+     Leave. Always below the dates, so choosing another type moves no date box. */
+  const offerDetails = (offer?.kind === 'none' || credits) && (
+    <div className="space-y-2">
+      {offer?.kind === 'none' && <NoLeaveDaysLine />}
+      {credits && <ReplacementCreditList lines={credits} />}
+    </div>
+  );
+
   const fromTimeField = (
     <Field label={t('fieldFromTime')}>
       <input
@@ -870,7 +896,12 @@ export function LeaveDurationFields({
           busy={isUpdating || isSummarizing}
         />
       ),
-      typeDetails: <>{applyNotice}{eventQuotaFields}{maternityFields}</>,
+      typeDetails: (
+        <>
+          {offerDetails && <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">{offerDetails}</div>}
+          {applyNotice}{eventQuotaFields}{maternityFields}
+        </>
+      ),
       notices: (
         <div
           ref={noticesRef}
@@ -912,27 +943,7 @@ export function LeaveDurationFields({
 
       {leaveTypeField}
 
-      {applyNotice}
-
       {durationField}
-
-      {effectiveDuration === 'hourly' && (
-        // Hourly-leave time window (0129): pick a From + To time (both required); the server derives the
-        // deducted hours from the elapsed span. step="900" constrains the picker to 15-minute granularity so
-        // deductions stay sane (the derived `days` is still re-rounded to 2 dp after hours/8). The live total
-        // below is display-only — the server recomputes authoritatively on submit.
-        <>
-          <div className="grid grid-cols-2 gap-2">
-            {fromTimeField}
-            {toTimeField}
-          </div>
-          {hourlyTotal != null && (
-            <p className="text-xs font-medium text-muted-foreground">
-              {t('hourlyTotal', { hours: hourlyTotal })}
-            </p>
-          )}
-        </>
-      )}
 
       {/* Compact leave summary (Request-Leave popup redesign): the deductible-day Total sits BESIDE the
           Start/End date fields, replacing the old wordy "This will deduct X / Balance A → B" box (the balance
@@ -942,7 +953,10 @@ export function LeaveDurationFields({
           it to their right from sm up — a plain flex at all breakpoints would squeeze the 2-col date row on a
           narrow screen. sm:col-span-2 because these are direct items of the dialog's 2-column form grid.
           b19e17cd (revision 3): the badge has a fixed size and is always there, so the date boxes never change width;
-          it lines up with the date boxes, not with the bottom of the row. */}
+          it lines up with the date boxes, not with the bottom of the row.
+          c507f512 (revision 5): nothing that depends on the leave type stands above this row, so choosing another type
+          never moves a date box. HR's notice and the From and To of hourly leave are below it, and the badge keeps its
+          place for hourly leave too, with the hours in it. */}
       <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-start sm:gap-3">
         <div className="grid flex-1 grid-cols-2 gap-2">
           {startDateField}
@@ -955,21 +969,35 @@ export function LeaveDurationFields({
           <HalfDayEndField side="start" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
           <HalfDayEndField side="end" allowed={allowedHalfDayEnds} offered={offeredHalfDayEnds} chosen={halfDayEnds} onChange={setHalfDayEnds} />
         </div>
-        {/* Day-based durations only — hourly keeps its own live "Total: N hours" line above. The figure is
-            preview.days, the SAME fully-ruled deductible count (half-days, rest/off days, public holidays,
+        {/* Hourly leave reads its own live "Total: N hours" here (display-only; the server counts it again on submit).
+            For every other duration the figure is preview.days, the SAME fully-ruled deductible count (half-days, rest/off days, public holidays,
             work schedule, eligibility) the day-by-day panel footer totals; reusing applyDetails.total means
             the badge and that footer can never read differently, in any locale. Never recomputed here. */}
-        {previewAction && effectiveDuration !== 'hourly' && (
+        {previewAction && (
           <div
             data-testid="leave-total"
             aria-live="polite"
             aria-busy={isUpdating}
             className="flex min-h-9 shrink-0 items-center rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs font-medium tabular-nums text-foreground sm:mt-[1.375rem] sm:w-40"
           >
-            {preview ? t('applyDetails.total', { days: preview.days }) : isUpdating ? t('preview.loading') : DAY_DASH}
+            {effectiveDuration === 'hourly' ? (hourlyTotal != null ? t('hourlyTotal', { hours: hourlyTotal }) : DAY_DASH)
+              : preview ? t('applyDetails.total', { days: preview.days }) : isUpdating ? t('preview.loading') : DAY_DASH}
           </div>
         )}
       </div>
+
+      {effectiveDuration === 'hourly' && (
+        // Hourly-leave time window (0129): pick a From + To time (both required); the server derives the
+        // deducted hours from the elapsed span. step="900" constrains the picker to 15-minute granularity so
+        // deductions stay sane (the derived `days` is still re-rounded to 2 dp after hours/8). The live total
+        // beside the date is display-only — the server recomputes authoritatively on submit.
+        <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+          {fromTimeField}
+          {toTimeField}
+        </div>
+      )}
+
+      {applyNotice}
 
       {halfDayNotice}
 
@@ -997,7 +1025,7 @@ export function LeaveDurationFields({
           `available` are still PICKED verbatim from the same server action — `available` is
           availableLeaveBalance, the figure the submit-time guard measures against (the r72 cdf9ca48
           invariant), so the popup and the guard still cannot diverge. Nothing is recomputed here. */}
-      {!isEmergency && (summary || isSummarizing) && (
+      {!isEmergency && offer?.kind !== 'other_leave' && (summary || isSummarizing || offerDetails) && (
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs sm:col-span-2">
           {summary ? (
             <table className="w-full">
@@ -1031,9 +1059,10 @@ export function LeaveDurationFields({
                 </tr>
               </tbody>
             </table>
-          ) : (
+          ) : isSummarizing ? (
             <p className="text-muted-foreground">{tCommon('loading')}</p>
-          )}
+          ) : null}
+          {offerDetails && <div className={summary || isSummarizing ? 'mt-2 border-t border-border pt-2' : undefined}>{offerDetails}</div>}
         </div>
       )}
 

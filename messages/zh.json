@@ -4382,6 +4382,7 @@
   "leave": {
     "myAbsenceTitle": "休假申请",
     "inquiryMovedToTracker": "员工资料、员工假期余额和员工假期记录现在从团队休假追踪进入；本页只显示你自己的假期。",
+    "ownLeaveOnly": "这是您自己的假期。其他员工的假期在<link>{tracker}</link>中。",
     "title": "休假",
     "description": "您的休假申请、其状态及审批进度。",
     "chipRequested": "已申请",
@@ -4548,6 +4549,25 @@
       "reason": {
         "qualifying_service": "不符合合格服务条件",
         "fifth_child": "第五名存活子女"
+      }
+    },
+    "typeOffer": {
+      "days": "可用 {cat, select, other {{v} 天}}",
+      "unpaid": "无需余额（无薪）",
+      "asUnpaid": "按无薪假处理",
+      "otherLeave": "从您的其他假期中扣除",
+      "advance": "可预支 {cat, select, other {{v} 天}}",
+      "noDays": "您没有此类假期的天数。申请前请先向人力资源部查询您的天数。",
+      "credits": {
+        "heading": "已批准的额度共 {cat, select, other {{v} 天}}",
+        "usedFirst": "最先到期的额度最先使用。",
+        "workedDate": "工作日期",
+        "daysLeft": "剩余天数",
+        "expires": "到期日期",
+        "waiting": "{cat, select, other {{v} 天}}待批，尚未计入。",
+        "validOnApproval": "额度在您的休假获批当天必须仍然有效。",
+        "otherDays": "其他替代假天数：{days}",
+        "none": "尚无已批准的额度。请在<link>{screen}</link>中申请。"
       }
     },
     "eventQuota": {
@@ -23608,7 +23628,9 @@
       "firstScheduleBodyAdmin": "该员工的工资等于或低于法定加班工资上限，因此其有权获得加班工资，而不是把时间折算为假期。在{config} › {screen}下打开“{allowSwitch}”即可允许折算，并在每一次申请中记录该员工本人的同意。",
       "hrCheckTitle": "替假额度不可用。",
       "hrCheckBody": "请联系人力资源部了解详情。",
-      "hrCheckBodyAdmin": "没有当前薪资记录。请先添加，然后重试。"
+      "hrCheckBodyAdmin": "没有当前薪资记录。请先添加，然后重试。",
+      "noLeaveTypeTitle": "尚未设置替代假",
+      "noLeaveTypeBody": "没有可记入额度的替代假类型。请联系人力资源部设置。"
     },
     "consentNotice": {
       "title": "此处适用加班保护规则",

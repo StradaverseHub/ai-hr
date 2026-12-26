@@ -3,10 +3,9 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Download } from 'lucide-react';
 
 import { scopedSession } from '@/lib/scope';
-import { isAdmin } from '@/lib/authz';
 import { viewerEmployment } from '@/lib/viewer';
 import { todayInKualaLumpur } from '@/lib/hr-date';
-import { REPLACEMENT_ADD_ON_OFF } from '@/lib/replacement-availability';
+import { REPLACEMENT_ADD_ON_OFF, REPLACEMENT_NO_LEAVE_TYPE } from '@/lib/replacement-availability';
 import { leaveCreditPrefill } from '@/lib/leave-credit-prefill';
 import { listLeaveTypes } from '@/core/read';
 import { pickReplacementLeaveType } from '@/core/ess-view';
@@ -37,7 +36,7 @@ import { cancelLeaveCreditRequestAction, leaveCreditClaimReviewAction, leaveCred
 /**
  * c507f512 · 2af612d5 · LEAVE › MINE › REPLACEMENT CREDIT REQUEST (`/leave/credit`).
  *
- * One screen for everything about being credited for a day worked: the Apply Credit button, one row per date worked of
+ * One screen for everything about being credited for a day worked: the Request Credit button, one row per date worked of
  * each request with what was asked and what was credited, and one row for every credit HR added or took back. The tabs
  * count and list requests by approval status; an adjustment has no approval status, so it is under All only.
  *
@@ -55,10 +54,11 @@ import { cancelLeaveCreditRequestAction, leaveCreditClaimReviewAction, leaveCred
  * Leave Request, and the rows handed to the browser do not hold it.
  *
  * ── THE BUTTON ───────────────────────────────────────────────────────────────────────────────────────────
- * The same form, offered on the same three conditions as when it stood on /leave: the viewer uses self-service (an HR
- * administrator does not), the server says this employee may ask today, and the company has a Replacement Leave type to
- * credit. Where the answer is no, the notice says why. Hiding the button is a courtesy: `submitReplacementLeaveRequest`
- * asks every question again. The rows stay readable when the add-on is off; only the button goes.
+ * Everybody with an employee record is asked the same two questions about their own work, an HR administrator included
+ * (revision 5, decision D1): does the server say this employee may ask today, and has the company a Replacement Leave type
+ * to credit. Where either answer is no, a notice always says why (revision 5: also for a company with no such type, which
+ * r219 left unexplained). Hiding the button is a courtesy: `submitReplacementLeaveRequest` asks every question again. The
+ * rows stay readable when the add-on is off; only the button goes.
  */
 export default async function ReplacementCreditRequestPage({
   searchParams,
@@ -85,13 +85,12 @@ export default async function ReplacementCreditRequestPage({
     );
   }
 
-  const ess = !isAdmin(session);
   const addOnOn = isModuleEnabledOrFalse(session, 'toil');
   const [lines, facts, leaveTypes, request] = await Promise.all([
     listOwnLeaveCreditHistory(session),
     ownCreditScreenFacts(session),
-    ess ? listLeaveTypes(session, { locale, includeArchived: false }) : [],
-    ess && addOnOn
+    listLeaveTypes(session, { locale, includeArchived: false }),
+    addOnOn
       ? replacementRequestAvailability(session, me.employmentId, today).then(async (availability) => ({
           availability,
           offer: availability.allowed ? await leaveCreditOfferForEmployment(session, me.employmentId) : null,
@@ -99,8 +98,10 @@ export default async function ReplacementCreditRequestPage({
       : null,
   ]);
   const replacementType = pickReplacementLeaveType(leaveTypes);
-  // A company that never had a Replacement Leave type has nothing to explain (r219); the add-on being off always does.
-  const notice = !addOnOn ? REPLACEMENT_ADD_ON_OFF : request && replacementType ? request.availability : null;
+  // The service's own reason first, in its own order; the missing leave type is said to somebody who could otherwise ask.
+  const notice = !request ? REPLACEMENT_ADD_ON_OFF
+    : request.availability.allowed && !replacementType ? REPLACEMENT_NO_LEAVE_TYPE
+    : request.availability;
 
   const q = parseCreditRequestQuery(sp);
   const all = creditRequestRows(lines, facts);
@@ -151,7 +152,7 @@ export default async function ReplacementCreditRequestPage({
                 {t('export')}
               </ExportDownloadLink>
             )}
-            {ess && request?.availability.allowed && replacementType != null && (
+            {request?.availability.allowed && replacementType != null && (
               <ReplacementLeaveRequestDialog
                 replacementType={{ id: replacementType.id, name: replacementType.name }}
                 submitAction={submitLeaveCreditRequestAction}

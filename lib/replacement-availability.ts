@@ -100,6 +100,21 @@ export const REPLACEMENT_UNAVAILABLE_COPY: Record<
 };
 
 /**
+ * c507f512 revision 5 — the one cause the SERVICE does not answer: the company has no active Replacement Leave type for a
+ * credit to go to. Replacement Credit Request finds it out itself, after the service has said this employee may ask, so it
+ * stands beside the service's list and not in it: the order above stays the order the service tests its reasons in.
+ */
+export const REPLACEMENT_NO_LEAVE_TYPE = { allowed: false, reason: 'no_leave_type' } as const;
+
+/** Every reason the notice can say: the service's, and the screen's own. */
+export type ReplacementNoticeReason = ReplacementUnavailableReason | (typeof REPLACEMENT_NO_LEAVE_TYPE)['reason'];
+
+export const REPLACEMENT_NOTICE_COPY: Record<ReplacementNoticeReason, { title: string; body: string; bodyAdmin?: string }> = {
+  ...REPLACEMENT_UNAVAILABLE_COPY,
+  no_leave_type: { title: 'unavailable.noLeaveTypeTitle', body: 'unavailable.noLeaveTypeBody' },
+};
+
+/**
  * The one state that is NOT a refusal: the button IS offered, and the form will ask this employee to agree
  * to bank the time instead of taking the statutory overtime cash. Said out loud for the same reason the
  * refusals are — HR looking at an employee's leave has no other way to learn that the overtime protection

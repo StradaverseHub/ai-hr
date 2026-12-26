@@ -34,6 +34,9 @@ import { leaveApplyPrefill } from '@/lib/leave-apply-prefill';
 // by the shared-group balance read in ./my-leave-data.ts (r397).
 // r341 (8d3a7bff) — which leave-type card a shared group's ceiling belongs on, decided in one pure place.
 import { planSharedGroupCeilings } from '@/lib/shared-leave-pool';
+// c507f512 revision 5 — the days beside each leave type of the apply form, and the list's order.
+import { leaveTypeOffer, orderLeaveTypesByOffer } from '@/lib/leave-type-offer';
+import { waitingCreditDays } from './own-leave-offers';
 // 46afcc48 — the shared-group context lines interpolate day figures, and a day figure is printed one way
 // in this repo (4a1abc4a). Interpolating a raw Number would print "10" beside the card's "9.00".
 import { formatDays } from '@/lib/day-format';
@@ -151,40 +154,29 @@ export default async function LeavePage({
   if(selection!==undefined&&!me)notFound();
 
   // ── The short page (feedback 388e53c2) ───────────────────────────────────────────────────────────────
-  // TWO viewers get the heading and one sentence instead of the self-service surface, and NONE of the
-  // reads below run for either of them — this is an early return, not a hidden block.
+  // An account that is not linked to an employee profile gets the heading and one sentence instead of the page, and NONE
+  // of the reads below run for it: this is an early return, not a hidden block. Every read here is keyed by
+  // `me.employmentId`, so such a viewer would otherwise get empty cards and an Apply button that could not work. The
+  // sentence is me.notLinked, the one /me has shown for this condition since long before this page.
   //
-  //   * ANY account not linked to an employee profile. That is a fix, not a removal: every read on this
-  //     page is keyed by `me.employmentId`, so an unlinked viewer used to get empty balance cards, an
-  //     empty history and a live "+ Request Leave" button that could not possibly work. The sentence is
-  //     me.notLinked — the one /me has shown for exactly this condition, in all six languages, since long
-  //     before this item. Reused verbatim rather than reworded, so the product says one thing once.
-  //
-  //   * An HR ADMINISTRATOR. Feedback 8ec63139 already took their own balances, their own history and
-  //     Request Leave off this page; 388e53c2 takes the employee lookups off it too, because those are
-  //     the Team Leave Tracker row now. What is left is the heading, so an administrator who DOES have an
-  //     employment record is pointed at where the lookups went rather than shown a blank page.
-  if (me == null || admin) {
+  // c507f512 revision 5 (decision D1) — AN HR ADMINISTRATOR IS NO LONGER SENT AWAY. From 8ec63139 and 388e53c2 until
+  // December 2026 this card also stood in for their own applications, balances and Apply button. With an employee record
+  // they now have the page every employee has, for their own leave. The one thing kept from the card is the way to other
+  // employees' leave, Team Leave Tracker, here and in the line under the title.
+  if (me == null) {
     return (
       <div className="mx-auto max-w-2xl">
         <Card className="p-8 text-center">
           <h1 className="text-lg font-semibold">{t('myAbsenceTitle')}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {me == null ? tMe('notLinked') : t('inquiryMovedToTracker')}
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{tMe('notLinked')}</p>
           {admin && <Link href="/leave/tracker" className="mt-4 inline-flex min-h-9 items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted">{nav('teamLeaveTracker')}</Link>}
         </Card>
       </div>
     );
   }
 
-  // Everything from here down is the SELF-SERVICE page, and `admin` is necessarily false past the return
-  // above. The ess and not-admin guards below are 8ec63139's and are deliberately left standing: they are
-  // the recorded contract for who sees their own figures here, and this item does not reopen it.
-  //
-  // NOTE FOR THE NEXT EDITOR: do not quote those guards' JSX literally in a comment on this file. Several
-  // tests slice this page at the first occurrence of that opening guard, and a quoted copy above the real
-  // one silently inverts the slice — which is how this very comment was first written, and how it failed.
+  // Everything from here down is the viewer's OWN leave, whoever they are. `admin` changes two things only: the line under
+  // the title, and that no employee list is read, so an administrator's form has nobody else to apply for.
   const locale = await getLocale();
   // c507f512 — the Leave Application History starts beside the reads below and is awaited in its own boundary, so the
   // balances never wait for it. A failure belongs to that boundary, not to an unhandled rejection.
@@ -206,7 +198,9 @@ export default async function LeavePage({
     replacementRequests,
     sharedGroupBalances,
     upcoming,
-  } = await loadMyLeave({ session, scopeIds, me, sp, locale, today });
+    offerFacts,
+    replacementCredits,
+  } = await loadMyLeave({ session, scopeIds, me, sp, locale, today, ownOnly: admin });
   // Sort ONCE, at the source: every consumer on this page maps off one of these two arrays (the
   // request-leave dialog options, the two edit-leave dialog lists), so one sort makes them agree instead of
   // one popup being ordered and another not. NOT pushed into core/read.ts listLeaveTypes — the admin master
@@ -272,9 +266,10 @@ export default async function LeavePage({
   //
   // THE SAME LIMIT IS WRITTEN WHERE THE KEY IS DECLARED (lib/payroll-permissions.ts), because that is where
   // an operator decides to grant it — and it bites ONLY once a non-admin role holds it: hr_admin and
-  // super_admin, the two default holders, never reach this dialog at all — the trigger is gated on `ess`,
-  // which is `!admin` (defined below, rendered further down still).
+  // super_admin, the two default holders, get this dialog without the selector (c507f512 revision 5: the loader
+  // answers no on-behalf question for them). They apply for others under Request on Behalf.
   const leaveTypeById = new Map(leaveTypes.map((type) => [type.id, type] as const));
+  const offerOf = (id: string) => { const facts = offerFacts.get(id); return facts ? leaveTypeOffer(facts) : null; };
   const requestLeaveTypeOptions = eligibleLeaveTypes.map((lt) => ({
     id: lt.id,
     // 5570c6a2 — AN OPTION IS THE LEAVE TYPE'S NAME AND NOTHING ELSE.
@@ -308,11 +303,11 @@ export default async function LeavePage({
     // 2e1666ba Part 3 — an Event / Lifetime Quota type asks for the event's date and states its quota. Read off the
     // catalogue this page already holds (`leaveTypes`), so the apply menu's own read is unchanged.
     eventQuota: eventQuotaOptionFor(leaveTypeById.get(lt.id)),
+    // c507f512 revision 5 — what stands beside the name: the days the submission will check, or what is said instead.
+    // Absent when the figures could not be read; for a type whose available days HR hides it holds no figure.
+    offer: offerOf(lt.id),
   }));
   // ── The leave balance dashboard (r302 · 6c9802c9) ─────────────────────────────────────────────────────
-  // Feedback 8ec63139: the ESS half of this page is self-service only; `ess` is the single gate and it suppresses
-  // the READS as well as the markup. (An administrator never gets here — the short page returns above.)
-  const ess = !admin;
   // f03e1456 — the apply form's reason choices (Leave Settings > Leave Reasons): one read, only when the form is
   // offered. Empty until HR adds the first reason, and then the form keeps its typed box.
   const leaveReasons = requestLeaveTypeOptions.length > 0 ? await listActiveLeaveReasons(session) : [];
@@ -332,8 +327,7 @@ export default async function LeavePage({
   // first card `isReplacementLeaveType` accepts, exactly the test this page made.
   // 5ff7daff — the employee's own PENDING claims, summed over `pending` rows only (an approved request is
   // already a credit on the ledger above, and counting it in both places would double it).
-  const replacementPendingDays =
-    Math.round(replacementRequests.filter((r) => r.status === 'pending').reduce((sum, r) => sum + r.totalDays, 0) * 100) / 100;
+  const replacementPendingDays = waitingCreditDays(replacementRequests);
   const dashboardCards: MyLeaveDashboardCard[] = (dashboard?.cards ?? []).map((c) =>
     replacementLedger && isReplacementLeaveType(c)
       ? {
@@ -486,10 +480,12 @@ export default async function LeavePage({
   const groupNameByTypeId = new Map(
     sharedGroupBalances.flatMap((g) => g.members.map((m) => [m.id, g.name] as const)),
   );
-  const requestLeaveTypeOptionsGrouped = requestLeaveTypeOptions.map((o) => ({
-    ...o,
-    groupName: groupNameByTypeId.get(o.id) ?? null,
-  }));
+  // c507f512 revision 5 — types with days first, then those that need no balance, then those with none left. The order is
+  // made here, once, so nothing in the list moves while the form is open. Without figures the order stays by name.
+  const requestLeaveTypeOptionsGrouped = orderLeaveTypesByOffer(
+    requestLeaveTypeOptions.map((o) => ({ ...o, groupName: groupNameByTypeId.get(o.id) ?? null })),
+    locale,
+  );
 
   return (
     // Layout (feedback 026e16b9): the container cap goes to 100rem so this page — whose Employee Details
@@ -504,19 +500,21 @@ export default async function LeavePage({
       <div data-tour="leave-intro">
         <PageHeader
           title={t('myAbsenceTitle')}
-          description={t('description')}
+          description={admin
+            ? t.rich('ownLeaveOnly', {
+                tracker: nav('teamLeaveTracker'),
+                link: (chunks) => <Link href="/leave/tracker" className="font-medium text-primary underline-offset-2 hover:underline">{chunks}</Link>,
+              })
+            : t('description')}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              {/* Request Leave (feedback 48e69709): primary "+" trigger opening the apply form in a modal.
-                  Feedback 8ec63139 narrowed it to the SELF-SERVICE viewer — on the HR-admin landing page it
-                  was one of the three own-leave affordances the reporter asked to remove. The action, the
-                  form and the on-behalf-of employee selector are untouched; only this trigger's audience
-                  changed. Managers keep the TRIGGER (they are not `admin`) — but 5206539f took the employee
-                  selector inside it away from them: being a line manager is not a permission, so the form a
-                  manager opens here now files for the manager. */}
+              {/* Request Leave (feedback 48e69709): primary "+" trigger opening the apply form in a modal, for the
+                  viewer's own leave. c507f512 revision 5 gave it back to HR administrators, who had lost it with
+                  8ec63139. Neither they nor a line manager gets the employee selector inside it: being a line manager is
+                  not a permission (5206539f), and an administrator applies for others under Request on Behalf. */}
               {/* ad965821 — and only when there is something to offer. An employee who qualifies for
                   nothing gets no trigger rather than an empty form. */}
-              {ess && requestLeaveTypeOptions.length > 0 && (
+              {requestLeaveTypeOptions.length > 0 && (
                 <RequestLeaveDialog
                   key={me.employmentId}
                   ownEmploymentId={me.employmentId}
@@ -543,6 +541,7 @@ export default async function LeavePage({
                   previewAction={previewLeaveDeductionAction}
                   summaryAction={leaveApplySummaryAction}
                   reasons={leaveReasons}
+                  replacementCredits={replacementCredits}
                 />
               )}
             </div>
@@ -594,6 +593,8 @@ export default async function LeavePage({
           locale={locale}
           leaveTypes={leaveTypes}
           eligibleTypeIds={eligibleTypeIds}
+          offerFacts={offerFacts}
+          offerEmploymentId={me.employmentId}
           leaveReasons={requestLeaveTypeOptions.length > 0 ? leaveReasons : null}
           keep={pageState}
         />
@@ -606,7 +607,7 @@ export default async function LeavePage({
           tiles, the collapsible "My balances" table (and its As-at form and cookie), the "Shared leave
           balances" card and the "Other leave types" card. The `me-leave` tour anchor stays on this Card (the My
           Profile walkthrough lands here) and the `leave-balance` anchor on the dashboard inside it. */}
-      {ess && dashboard && (
+      {dashboard && (
         <Card className="p-5" data-tour="me-leave">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">{t('myLeave.dashboardTitle')}</h2>
@@ -656,14 +657,12 @@ export default async function LeavePage({
       {/* r302 — UPCOMING LEAVE: approved and pending leave from today onwards, soonest first. This reverses
           11876072's removal of the side panel's upcoming list at the reporter's request — as a section of the
           page; the Leave Details panel itself still has no upcoming list. */}
-      {ess && (
-        <Card className="p-5">
-          <h2 className="text-sm font-semibold">{t('myLeave.upcomingTitle')}</h2>
-          <div className="mt-2">
-            <UpcomingLeave rows={upcoming} locale={locale} />
-          </div>
-        </Card>
-      )}
+      <Card className="p-5">
+        <h2 className="text-sm font-semibold">{t('myLeave.upcomingTitle')}</h2>
+        <div className="mt-2">
+          <UpcomingLeave rows={upcoming} locale={locale} />
+        </div>
+      </Card>
 
       {/* Feedback 8ec63139: the HR admin's own full-width "Other leave" breakdown card (56a0deb9) is gone —
           it was the third face of My Balances on a page that is now about employees, not the viewer. The
@@ -685,7 +684,8 @@ export default async function LeavePage({
           was not). The reporter then asked plainly for the removal itself, with no relocation, and said
           they will redesign Employee Leave Record separately. Two capabilities went with it and have no
           other home, both disclosed in that plan and accepted: the org-wide register over every status
-          with its eleven filters, and an HR admin editing their OWN pending application.
+          with its eleven filters, and an HR admin editing their OWN pending application (that one is back:
+          c507f512 revision 5 gives an administrator this page for their own leave).
 
           WHAT DID NOT GO: withdrawing and giving back dates on your own leave still work from the leave
           calendar — components/planned-absences.tsx gates those on personId === viewerPersonId with no

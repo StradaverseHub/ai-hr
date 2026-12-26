@@ -23,6 +23,7 @@ import { halfDayEdgeFromForm } from '@/lib/leave-duration';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 import { LEAVE_DURATIONS, resubmissionDuration, resubmissionReason } from '@/lib/leave-resubmission';
 import { leaveSelfReturnUrl } from '@/lib/leave-return-context';
+import { orderLeaveTypesByOffer } from '@/lib/leave-type-offer';
 import { getSession } from '@/lib/session';
 import {
   LeaveResubmissionRefusedError,
@@ -32,6 +33,7 @@ import {
   type ResubmitLeaveInput,
 } from '@/packs/leave/service';
 import { leaveApplySummaryAction, previewLeaveDeductionAction } from './actions';
+import { ownLeaveOffers } from './own-leave-offers';
 
 /** Refusals about the earlier application itself: the list behind the form shows an older state of it. */
 const LIST_IS_OLD = new Set(['not_available', 'not_finished', 'already_resubmitted', 'partly_approved', 'apply_for_leave']);
@@ -47,26 +49,24 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
     const form = await leaveResubmissionForm(session, String(originalId), { locale });
     const { original } = form;
     const t = await getTranslations('leave');
-    // The options of Apply for Leave, by name; a type whose application is split into parts is sent from there only.
-    const types: LeaveTypeOption[] = form.types
-      .filter((type) => !type.splits)
-      .sort((a, b) => a.name.localeCompare(b.name, locale, { sensitivity: 'base' }))
-      .map((type) => ({
-        id: type.id,
-        label: type.name,
-        durations: type.durations ?? null,
-        code: type.code,
-        applyNotice: (type.customMessages as Record<string, string> | null)?.applyNotice ?? null,
-        borrowsBalance: type.balanceSourceTypeId != null,
-        eventQuota: type.eventQuota,
-      }));
-    const type = form.typeState === 'offered' ? (types.find((option) => option.id === original.leaveTypeId) ?? null) : null;
+    // The options of Apply for Leave; a type whose application is split into parts is sent from there only.
+    const offered = form.types.filter((type) => !type.splits);
+    const offeredTypes: LeaveTypeOption[] = offered.map((type) => ({
+      id: type.id,
+      label: type.name,
+      durations: type.durations ?? null,
+      code: type.code,
+      applyNotice: (type.customMessages as Record<string, string> | null)?.applyNotice ?? null,
+      borrowsBalance: type.balanceSourceTypeId != null,
+      eventQuota: type.eventQuota,
+    }));
+    const type = form.typeState === 'offered' ? (offeredTypes.find((option) => option.id === original.leaveTypeId) ?? null) : null;
     const { durationType, halfDayEdge, durationLost, halfDayLost } = resubmissionDuration(original, type);
     const endDate = durationType === 'full_day' ? original.endDate : original.startDate;
     const [fromTime, toTime] = [original.fromTime, original.toTime].map((time) => (time ?? '').slice(0, 5));
     const eventDate = type?.eventQuota ? (original.eventDate ?? '') : '';
     const asked = { employmentId: form.employmentId, leaveTypeId: type?.id ?? '', ...(eventDate ? { eventDate } : {}) };
-    const [reasons, preview, summary] = await Promise.all([
+    const [reasons, preview, summary, { offers, replacementCredits }] = await Promise.all([
       listActiveLeaveReasons(session),
       !type || (durationType === 'hourly' && !(fromTime && toTime)) ? null : previewLeaveDeductionAction({
         ...asked, startDate: original.startDate, endDate, durationType,
@@ -74,7 +74,10 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
         ...(durationType === 'hourly' ? { fromTime, toTime } : {}),
       }),
       type ? leaveApplySummaryAction(asked) : null,
+      // c507f512 revision 5 — the days beside each type, and the credits behind Replacement Leave, as on Apply for Leave.
+      ownLeaveOffers(session, form.employmentId, offered.map((option) => option.settings)),
     ]);
+    const types = orderLeaveTypesByOffer(offeredTypes.map((option) => ({ ...option, offer: offers.get(option.id) ?? null })), locale);
     const reason = resubmissionReason(original, reasons);
     const reference = requestRefOf(form.originalId);
     const refused = form.attachment?.refused;
@@ -86,6 +89,7 @@ export async function leaveResubmissionFormAction(originalId: string): Promise<L
         reference,
         employmentId: form.employmentId,
         types,
+        replacementCredits,
         values: {
           typeId: type?.id ?? '',
           durationType,

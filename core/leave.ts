@@ -5096,16 +5096,17 @@ export async function previewLeaveDeduction(
     // submission uses (lacksMinAdvanceNotice, availableLeaveBalance), so the pop-out cannot promise a
     // conversion the submission will not make or stay silent about one it will.
     //
-    // HR admins are excluded, exactly as the underlying gates exclude them: an admin applying on someone's
-    // behalf bypasses the notice rule outright (the HR-side override), so offering them a conversion to
-    // consent to would be offering them an exception they do not need.
+    // HR admins are left out of the notice rule only, exactly as the submission leaves them out: it does not hold them to
+    // the notice (the HR-side override), so there is nothing for them to consent to. The balance rule binds everyone who
+    // sends an application, an administrator applying for their own leave included (c507f512 revision 5), so what it asks
+    // the submitter to agree to has to be shown to them too.
     const overrides: LeaveOverridePreview[] = [];
-    if (!isAdmin(ctx) && lt) {
+    if (lt) {
       const rules = normalizeLeaveOverrideRules(lt.overrideRules);
       const today = p.today ?? todayInKualaLumpur();
       const advance = resolveLeaveOverrideRule(rules, 'advance_notice_not_met');
       const noticeMin = lt.minAdvanceDays ?? null;
-      if (advance && !leaveTypeIs(lt, 'emergency') && noticeMin != null) {
+      if (advance && !isAdmin(ctx) && !leaveTypeIs(lt, 'emergency') && noticeMin != null) {
         // 7daac043 — the SAME unit-aware measurement requestLeave makes, from the SAME two sources, behind
         // the SAME guards: no extra query on the calendar reading (every type until an administrator
         // changes one), and none for a backdated start whose notice window is empty either way. `hols` /

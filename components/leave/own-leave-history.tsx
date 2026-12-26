@@ -24,6 +24,7 @@ import { LeaveHistoryCards, type LeaveHistoryEntry } from '@/components/leave/le
 import { OwnListFilter, OwnListSort } from '@/components/leave/own-list-filter';
 import { durationLabel } from '@/lib/leave-duration';
 import { leaveDisplaySplit } from '@/lib/leave-split';
+import { leaveTypeEditOffer, orderLeaveTypesByOffer, type LeaveTypeOfferFacts } from '@/lib/leave-type-offer';
 import { requestLeaveCancellationAction, editLeaveAction, cancelOwnLeaveAction, previewLeaveDeductionAction, leaveApplySummaryAction } from '@/app/leave/actions';
 import { leaveResubmissionFormAction, resubmitLeaveAction } from '@/app/leave/resubmit-actions';
 
@@ -176,7 +177,7 @@ export function OwnLeaveHistoryLoading() {
  * Every link and form here writes the whole view (lib/own-leave-list.ts) plus `keep`, the page's own state, so
  * filtering, sorting and paging never reset the leave year or the chosen employment.
  */
-export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligibleTypeIds, leaveReasons, keep }: {
+export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligibleTypeIds, offerFacts, offerEmploymentId, leaveReasons, keep }: {
   data: Promise<OwnLeaveHistoryData>;
   session: OwnSession;
   locale: string;
@@ -184,6 +185,10 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
    *  apply for, plus the row's own type. */
   leaveTypes: Awaited<ReturnType<typeof listLeaveTypes>>;
   eligibleTypeIds: ReadonlySet<string>;
+  /** c507f512 revision 5 — the days left of each type they may apply for, already read by the page for one employment. The
+   *  Edit form of that employment's rows says them beside the type; a row of an earlier employment shows the names. */
+  offerFacts: ReadonlyMap<string, LeaveTypeOfferFacts>;
+  offerEmploymentId: string;
   /** Reasons the page already read for its apply form; null when it did not. */
   leaveReasons: Awaited<ReturnType<typeof listActiveLeaveReasons>> | null;
   keep: [string, string][];
@@ -238,6 +243,13 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
       r.durationType === 'hourly' && r.fromTime && r.toTime
         ? ` (${r.fromTime.slice(0, 5)}–${r.toTime.slice(0, 5)})`
         : '';
+    // The balance this application's own days wait on: an edit is checked with them given back.
+    const editOffer = (id: string) => {
+      const facts = r.employmentId === offerEmploymentId ? offerFacts.get(id) : undefined;
+      if (!facts) return null;
+      const sourceTypeId = leaveTypes.find((lt) => lt.id === r.leaveTypeId)?.balanceSourceTypeId ?? r.leaveTypeId;
+      return leaveTypeEditOffer(facts, { sourceTypeId, waitingDays: Number(r.days) - Number(r.unpaidDays ?? 0) });
+    };
     const actions =
       ownLeaveWithdrawable(r) ? (
         <>
@@ -250,14 +262,15 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
             // a32e894e — and so must one whose type HR has made inactive: `leaveTypes` carries the inactive types for
             // this (the eligible set never holds one). Without its own type in the list the select falls back to the
             // first option, and saving would move the application to that type.
-            types={leaveTypes
+            types={orderLeaveTypesByOffer(leaveTypes
               .filter((lt) => eligibleTypeIds.has(lt.id) || lt.id === r.leaveTypeId)
               .map((lt) => ({
                 id: lt.id,
                 label: lt.name,
                 durations: lt.durations ?? null,
                 code: lt.code,
-              }))}
+                offer: editOffer(lt.id),
+              })), locale)}
             current={{
               leaveTypeId: r.leaveTypeId,
               durationType: (r.durationType ?? 'full_day') as

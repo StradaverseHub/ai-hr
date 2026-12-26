@@ -12,11 +12,16 @@
  *
  *   catalogue = listEmployees ∥ listLeaveTypes ∥ listEligibleLeaveTypesFor     (already concurrent before r397)
  *     ├─ employees → myCompanyId → canApplyLeaveOnBehalf(myCompanyId)
- *     └─ leaveTypes, eligibleTypeIds → (the page's pure derivations only)
+ *     ├─ leaveTypes, eligibleTypeIds → (the page's pure derivations only)
+ *     └─ leaveTypes, eligibleTypeIds → leaveTypeApplySummaries               (the days beside each type, one read for all)
  *   myLeaveDashboard(leaveYear)
  *     ├─ .cards has a Replacement Leave card → replacementLeaveLedger ∥ listReplacementLeaveRequests
+ *     │    (with no such card, but the type in the apply list: the same two reads, after both chains answered)
  *     └─ .selectedYear → leaveYearAsOf → sharedLeaveGroupBalances(asOf)   (see SPECULATION below)
  *   loadOwnUpcomingLeave()                                                 (no input from any read above)
+ *
+ * AN HR ADMINISTRATOR (`ownOnly`, c507f512 revision 5) reads their own records alone: the employee list and the on-behalf
+ * question are not asked, so the page never holds another employee's name. Applying for somebody else is Request on Behalf.
  *
  * Three independent chains, started together; inside each, the edges above are kept. Each read keeps its OWN
  * transaction — no two are merged — so what each one sees, and its RLS context, is exactly what it was.
@@ -32,7 +37,8 @@
  *
  * ── FAN-OUT ───────────────────────────────────────────────────────────────────────────────────────────────────
  * At most five transactions start at once from here (the three catalogue reads, the dashboard, the shared-group read)
- * plus the Upcoming chain; the app pool is 10 (db/client.ts). The page starts the Leave Application History beside
+ * plus the Upcoming chain; the app pool is 10 (db/client.ts). The reads that wait for one of these take its place: the days
+ * beside each leave type start when the catalogue has answered. The page starts the Leave Application History beside
  * them (c507f512), in the place of the replacement-leave availability read that moved to /leave/credit, and streams
  * it in its own boundary: this loader does not wait for it. The dashboard's own per-type
  * work is batched inside its read (core/my-leave.ts), so it no longer opens a transaction per leave type. That
@@ -40,13 +46,13 @@
  * shared by a type that borrows another's balance. Until 15 Dec 2026 it was one transaction per card.
  */
 import type { SessionContext } from '@/db/client';
-import { listEmployees, listLeaveTypes, listEligibleLeaveTypesFor, replacementLeaveLedger, myEmployment } from '@/core/read';
+import { listEmployees, listLeaveTypes, listEligibleLeaveTypesFor, myEmployment } from '@/core/read';
 import { canApplyLeaveOnBehalf } from '@/core/leave';
 import { myLeaveDashboard } from '@/core/my-leave';
 import { sharedLeaveGroupBalances } from '@/core/leave-shared-group';
-import { listReplacementLeaveRequests } from '@/packs/leave/service';
 import { loadOwnUpcomingLeave } from '@/components/leave/own-leave-history';
 import { isReplacementLeaveType } from '@/core/ess-view';
+import { creditedLeaveType, leaveOfferFacts, ownCreditLines, readCreditRegister, readCreditRegisterForForm, readLeaveTypePositions } from './own-leave-offers';
 
 type Me = Pick<NonNullable<Awaited<ReturnType<typeof myEmployment>>>,'employmentId'>;
 
@@ -73,13 +79,15 @@ export async function loadMyLeave(p: {
   sp: { leaveYear?: string };
   locale: string;
   today: string;
+  /** An HR administrator's page: their own records, and no employee list. */
+  ownOnly?: boolean;
 }) {
-  const { session, scopeIds, me, sp, locale, today } = p;
+  const { session, scopeIds, me, sp, locale, today, ownOnly = false } = p;
 
   // Chain 1 — the catalogue, then the on-behalf question that needs the viewer's company from it.
   // MOVED FROM app/leave/page.tsx with the read (r397), comments and all.
   const catalogueP = Promise.all([
-    listEmployees(session, scopeIds),
+    ownOnly ? ([] as Awaited<ReturnType<typeof listEmployees>>) : listEmployees(session, scopeIds),
     // Employee apply-popup enhancement: pass the viewer's locale so listLeaveTypes localizes `name` through
     // pickName. Without it the list is always English, which also makes an alphabetical sort meaningless
     // outside English. Admin master screens deliberately keep passing no locale (they edit the English name).
@@ -110,21 +118,27 @@ export async function loadMyLeave(p: {
     return { employees, leaveTypes, eligibleLeaveTypes };
   });
   const canApplyOnBehalfP = catalogueP.then(({ employees }) => {
+    if (ownOnly) return false;
     // Company-scoped: the viewer's OWN company, off the employee list (`me` does not carry the id).
     const myCompanyId = employees.filter((e) => !e.terminatedOn).find((e) => e.employmentId === me.employmentId)?.companyId ?? null;
     return canApplyLeaveOnBehalf(session, myCompanyId);
   });
 
+  // c507f512 revision 5 — the figure beside each type the person may apply for, one read for all of them. Its own failure
+  // leaves the names without figures (own-leave-offers.ts); it never fails the page.
+  const positionsP = catalogueP.then(({ eligibleLeaveTypes }) => readLeaveTypePositions(session, me.employmentId, eligibleLeaveTypes.map((lt) => lt.id)));
+
   // Chain 2 — the dashboard, then what its cards and its selected year decide.
   const dashboardP = myLeaveDashboard(session, me.employmentId, { today, year: sp.leaveYear, locale });
-  const replacementP = dashboardP.then(async (dashboard) => {
-    const replacementCard = dashboard.cards.find((c) => isReplacementLeaveType(c));
-    if (!replacementCard) return { replacementLedger: null, replacementRequests: [] as Awaited<ReturnType<typeof listReplacementLeaveRequests>> };
-    const [replacementLedger, replacementRequests] = await Promise.all([
-      replacementLeaveLedger(session, me.employmentId),
-      listReplacementLeaveRequests(session, me.employmentId),
-    ]);
-    return { replacementLedger, replacementRequests };
+  const cardRegisterP = dashboardP.then((dashboard) =>
+    dashboard.cards.some((c) => isReplacementLeaveType(c)) ? readCreditRegister(session, me.employmentId) : null);
+  // The credits the apply form lists under Replacement Leave: the card's own rows, or, where the type is offered and has
+  // no card, the same two reads made for the form.
+  const creditLinesP = Promise.all([catalogueP, positionsP, cardRegisterP]).then(async ([{ leaveTypes, eligibleLeaveTypes }, positions, cardRegister]) => {
+    const type = positions && creditedLeaveType(session, leaveTypes.filter((lt) => lt.archivedAt == null), new Set(eligibleLeaveTypes.map((lt) => lt.id)));
+    if (!type) return null;
+    const register = cardRegister ?? await readCreditRegisterForForm(session, me.employmentId);
+    return ownCreditLines(type, positions, register, today);
   });
   const sharedFor = (asOf: string) => sharedLeaveGroupBalances(session, me.employmentId, { locale, asOf });
   const knownAsOf = leaveYearAsOfWithoutReading(sp.leaveYear, today);
@@ -141,14 +155,16 @@ export async function loadMyLeave(p: {
   // Chain 3 — Upcoming Leave (no input from the chains above).
   const upcomingP = loadOwnUpcomingLeave({ session, me });
 
-  const [catalogue, canApplyOnBehalf, dashboard, replacement, sharedGroupBalances, upcoming] =
+  const [catalogue, canApplyOnBehalf, dashboard, cardRegister, sharedGroupBalances, upcoming, positions, replacementCredits] =
     await Promise.all([
       catalogueP,
       canApplyOnBehalfP,
       dashboardP,
-      replacementP,
+      cardRegisterP,
       sharedP,
       upcomingP,
+      positionsP,
+      creditLinesP,
     ]);
   return {
     employees: catalogue.employees,
@@ -157,9 +173,12 @@ export async function loadMyLeave(p: {
     canApplyOnBehalf,
     dashboard,
     leaveYearAsOf: leaveYearAsOfFor(dashboard, today),
-    replacementLedger: replacement.replacementLedger,
-    replacementRequests: replacement.replacementRequests,
+    replacementLedger: cardRegister?.[0] ?? null,
+    replacementRequests: cardRegister?.[1] ?? [],
     sharedGroupBalances,
     upcoming,
+    /** By leave type: what the list says beside it is worked out from these (lib/leave-type-offer.ts). Server only. */
+    offerFacts: leaveOfferFacts(catalogue.leaveTypes, positions),
+    replacementCredits,
   };
 }

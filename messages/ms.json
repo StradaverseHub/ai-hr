@@ -4382,6 +4382,7 @@
   "leave": {
     "myAbsenceTitle": "Permohonan Cuti",
     "inquiryMovedToTracker": "Butiran Pekerja, Baki Cuti Pekerja dan Rekod Cuti Pekerja kini dibuka dari Penjejak Cuti Pasukan; halaman ini menunjukkan cuti anda sendiri sahaja.",
+    "ownLeaveOnly": "Cuti anda sendiri. Cuti pekerja lain berada di <link>{tracker}</link>.",
     "title": "Cuti",
     "description": "Permohonan cuti anda, statusnya dan kemajuan kelulusan.",
     "chipRequested": "Dimohon",
@@ -4548,6 +4549,25 @@
       "reason": {
         "qualifying_service": "perkhidmatan kelayakan tidak dipenuhi",
         "fifth_child": "anak kelima yang masih hidup"
+      }
+    },
+    "typeOffer": {
+      "days": "{cat, select, other {{v} hari}} tersedia",
+      "unpaid": "Tidak memerlukan baki (tanpa gaji)",
+      "asUnpaid": "Diambil sebagai cuti tanpa gaji",
+      "otherLeave": "Diambil daripada cuti anda yang lain",
+      "advance": "{cat, select, other {{v} hari}} boleh diambil terlebih dahulu",
+      "noDays": "Anda tiada hari untuk jenis cuti ini. Tanya HR tentang hari cuti anda sebelum memohon.",
+      "credits": {
+        "heading": "{cat, select, other {{v} hari}} daripada kredit yang diluluskan",
+        "usedFirst": "Kredit yang luput paling awal digunakan dahulu.",
+        "workedDate": "Tarikh bekerja",
+        "daysLeft": "Baki hari",
+        "expires": "Tarikh luput",
+        "waiting": "{cat, select, other {{v} hari}} sedang menunggu kelulusan dan belum dikira.",
+        "validOnApproval": "Kredit mesti masih sah pada hari cuti anda diluluskan.",
+        "otherDays": "Hari Cuti Gantian lain: {days}",
+        "none": "Belum ada kredit yang diluluskan. Mohon di <link>{screen}</link>."
       }
     },
     "eventQuota": {
@@ -23608,7 +23628,9 @@
       "firstScheduleBodyAdmin": "Gaji pekerja ini berada pada atau di bawah siling gaji kerja lebih masa berkanun, jadi dia berhak menerima bayaran kerja lebih masa dan bukannya masa yang disimpan sebagai cuti. Menghidupkan “{allowSwitch}” di bawah {config} › {screen} membolehkan masa itu disimpan sebagai cuti, dengan persetujuannya sendiri direkodkan pada setiap permohonan.",
       "hrCheckTitle": "Kredit Ganti tidak tersedia.",
       "hrCheckBody": "Hubungi HR.",
-      "hrCheckBodyAdmin": "Tiada gaji semasa dalam rekod. Tambahkannya, kemudian cuba lagi."
+      "hrCheckBodyAdmin": "Tiada gaji semasa dalam rekod. Tambahkannya, kemudian cuba lagi.",
+      "noLeaveTypeTitle": "Cuti Gantian belum disediakan",
+      "noLeaveTypeBody": "Tiada jenis Cuti Gantian untuk menerima kredit anda. Minta HR menyediakannya."
     },
     "consentNotice": {
       "title": "Peraturan perlindungan kerja lebih masa terpakai di sini",

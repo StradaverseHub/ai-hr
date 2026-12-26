@@ -4382,6 +4382,7 @@
   "leave": {
     "myAbsenceTitle": "Đơn xin nghỉ phép",
     "inquiryMovedToTracker": "Thông tin nhân viên, Số dư phép của nhân viên và Hồ sơ nghỉ phép của nhân viên nay mở từ Theo dõi nghỉ phép của nhóm; trang này chỉ hiển thị phép của bạn.",
+    "ownLeaveOnly": "Phép của riêng bạn. Phép của nhân viên khác nằm trong <link>{tracker}</link>.",
     "title": "Nghỉ phép",
     "description": "Các đơn xin nghỉ phép của bạn, trạng thái và tiến trình phê duyệt.",
     "chipRequested": "Đã yêu cầu",
@@ -4548,6 +4549,25 @@
       "reason": {
         "qualifying_service": "không đủ thời gian làm việc đủ điều kiện",
         "fifth_child": "con thứ 5 còn sống"
+      }
+    },
+    "typeOffer": {
+      "days": "Còn {cat, select, other {{v} ngày}}",
+      "unpaid": "Không cần số dư (không lương)",
+      "asUnpaid": "Được tính là nghỉ không lương",
+      "otherLeave": "Trừ vào các loại phép khác của bạn",
+      "advance": "Có thể nghỉ ứng trước {cat, select, other {{v} ngày}}",
+      "noDays": "Bạn không có ngày nào của loại phép này. Hãy hỏi bộ phận Nhân sự về số ngày của bạn trước khi gửi đơn.",
+      "credits": {
+        "heading": "{cat, select, other {{v} ngày}} từ tín dụng đã được duyệt",
+        "usedFirst": "Tín dụng hết hạn trước được dùng trước.",
+        "workedDate": "Ngày làm việc",
+        "daysLeft": "Số ngày còn lại",
+        "expires": "Ngày hết hạn",
+        "waiting": "{cat, select, other {{v} ngày}} đang chờ duyệt và chưa được tính.",
+        "validOnApproval": "Tín dụng phải còn hiệu lực vào ngày đơn nghỉ của bạn được duyệt.",
+        "otherDays": "Ngày nghỉ bù khác: {days}",
+        "none": "Chưa có tín dụng nào được duyệt. Gửi yêu cầu tại <link>{screen}</link>."
       }
     },
     "eventQuota": {
@@ -23569,7 +23589,7 @@
         "ordinaryDisabled": "[[legalEntity.one]] nguồn chưa bật tín dụng nghỉ bù cho ngày làm việc thông thường."
       }
     },
-    "trigger": "Đăng ký tín dụng",
+    "trigger": "Yêu cầu tín dụng",
     "title": "Yêu cầu tín dụng nghỉ bù",
     "description": "Yêu cầu tín dụng cho ngày nghỉ hằng tuần, ngày nghỉ hoặc ngày lễ mà bạn đã làm việc, hoặc cho số giờ làm thêm sau khi kết thúc ca trong ngày làm việc. Chưa có tín dụng nào được ghi cho đến khi quản lý của bạn phê duyệt.",
     "leaveType": "Loại nghỉ phép",
@@ -23608,7 +23628,9 @@
       "firstScheduleBodyAdmin": "Tiền lương của nhân viên này bằng hoặc thấp hơn mức trần lương làm thêm giờ theo luật, nên họ được hưởng tiền làm thêm giờ thay vì quy đổi thời gian thành ngày nghỉ. Bật “{allowSwitch}” trong {config} › {screen} sẽ cho phép quy đổi, với sự đồng ý của chính họ được ghi nhận trên từng yêu cầu.",
       "hrCheckTitle": "Không thể cấp tín dụng nghỉ bù.",
       "hrCheckBody": "Hãy liên hệ bộ phận Nhân sự.",
-      "hrCheckBodyAdmin": "Chưa có mức lương hiện tại trong hồ sơ. Hãy thêm mức lương rồi thử lại."
+      "hrCheckBodyAdmin": "Chưa có mức lương hiện tại trong hồ sơ. Hãy thêm mức lương rồi thử lại.",
+      "noLeaveTypeTitle": "Nghỉ bù chưa được thiết lập",
+      "noLeaveTypeBody": "Không có loại phép nghỉ bù để cộng tín dụng của bạn. Hãy nhờ bộ phận Nhân sự thiết lập."
     },
     "consentNotice": {
       "title": "Quy định bảo vệ tiền làm thêm giờ được áp dụng ở đây",
