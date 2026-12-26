@@ -90,8 +90,9 @@ export type EntitlementCoverageDetail = EntitlementCoverageRow & {
   band: { fromYears: number; toYears: number | null } | null;
   /** How the table was reached. Null without a table. */
   via: 'rule' | 'sole' | 'default' | null;
-  /** Why the first match beat the second. Null when there is only one. */
-  wonBecause: 'more_specific' | 'started_later' | 'created_later' | null;
+  /** Why the first match beat the second: the resolver's own `EntitlementWinReason` (core/entitlement-template.ts), passed on
+   *  unchanged. Null when no rule was consulted. */
+  winReason: 'sole_candidate' | 'more_specific' | 'later_start' | 'later_created' | 'arbitrary' | null;
   matches: CoverageMatch[];
   defaultTable: CoverageDefaultTable;
 };
