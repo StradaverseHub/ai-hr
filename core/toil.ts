@@ -53,6 +53,7 @@ import {
 // copy of the rules. Re-exported here: every server caller and the Leave facade keep their names.
 import { expiryAnchor, isRealMonthDay, recordedExpiryRule, resolveExpiry, TOIL_EXPIRY_BASES, TOIL_EXPIRY_UNITS } from '../lib/replacement-credit-expiry';
 export { addMonths, expiryAnchor, resolveExpiry, TOIL_EXPIRY_BASES } from '../lib/replacement-credit-expiry';
+import { hoursText } from '../lib/replacement-credit-settings';
 import { cleanReplacementEligibility } from './replacement-eligibility';
 import { packFor } from '../localization/registry';
 import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
@@ -219,7 +220,7 @@ export class ToilOrdinaryWorkingDayError extends ToilNotEligibleError {
  * employee still did not stay late enough to earn anything. A different fact from
  * `ToilOrdinaryWorkingDayError` (which says the DAY cannot qualify at all), and it must be its own type
  * because the two are answered on screen with different sentences: one tells HR to pick another date, the
- * other tells them how many minutes short the day fell.
+ * other tells them how far short the day fell.
  *
  * Extends `ToilNotEligibleError` so `maybeAutoAccrueOnApprovalTx` keeps swallowing it — a workday correction
  * that did not clear the half-day threshold must never block the approval it rode in on.
@@ -229,7 +230,7 @@ export class ToilExtendedHoursBelowThresholdError extends ToilNotEligibleError {
   readonly halfDayMinutes: number;
   constructor(date: string, countedMinutes: number, halfDayMinutes: number) {
     super(
-      `${date} is an ordinary working day. Extended hours after the scheduled shift end earn a Replacement Credit only from ${halfDayMinutes} minutes; this day counted ${countedMinutes}.`,
+      `${date} is an ordinary working day. Extended hours after the scheduled shift end earn a Replacement Credit only from ${hoursText(halfDayMinutes)} hours; this day counted ${hoursText(countedMinutes)}.`,
     );
     this.name = 'ToilExtendedHoursBelowThresholdError';
     this.countedMinutes = countedMinutes;
@@ -457,7 +458,9 @@ export type ToilPolicyInput = {
   // RL Control Engine (0113): opt-in (default false) — an accrual survives the year-end close sweep instead
   // of being expired. FROZEN onto each accrual at accrual time so a mid-year flip cannot change a banked
   // entitlement's fate.
-  carryForwardAtYearEnd: boolean;
+  // 29246f3d revision 3: OMITTED = KEEP the stored value (a new row starts off). The switch left the configuration page and
+  // no credit granted since then reads it: every one ends on its own expiry date (`bankToilCreditTx`).
+  carryForwardAtYearEnd?: boolean;
   // ── 296fc027 · the Replacement Leave configuration page's four new settings ──────────────────────────
   //
   // ALL OPTIONAL, and that is a compatibility decision rather than a modelling one. `setToilPolicy` is a
@@ -549,6 +552,8 @@ function policySettingsOf(r: ToilPolicyRow) {
  * cc6006e7: WHICH SETTINGS A SCREEN WAS DRAWN FROM, as a digest of the values the page's Save writes plus `enabled` (a
  * company stopped meanwhile is a changed page). A digest rather than a counter, because three writers exist and one
  * (module activation) is not a save. The employee selection has its own version: its panel saves separately.
+ * `carryForwardAtYearEnd` left the page and stays in the digest: taking it out would refuse the first save of every page
+ * opened before the change.
  */
 function toilPolicyVersion(r: ToilPolicyRow | undefined): string {
   if (!r) return 'none';
@@ -648,19 +653,19 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
   const extendedBreakMinutes = p.extendedBreakMinutes ?? 0;
   const extendedGraceMinutes = p.extendedGraceMinutes ?? 0;
   if (!Number.isInteger(extendedHalfDayMinutes) || extendedHalfDayMinutes < 1 || extendedHalfDayMinutes > 1440)
-    throw new Error('The half-day threshold must be a whole number of minutes between 1 and 1440.');
+    throw new Error('Half a day must need from 0.02 to 24 hours.');
   if (!Number.isInteger(extendedFullDayMinutes) || extendedFullDayMinutes < 1 || extendedFullDayMinutes > 1440)
-    throw new Error('The full-day threshold must be a whole number of minutes between 1 and 1440.');
+    throw new Error('A full day must need from 0.02 to 24 hours.');
   // NOT a tidy-up: with full <= half the 0.5-day tier is UNREACHABLE — every qualifying day would jump
   // straight to a full day, silently doubling the credit (and so the overtime pay it suppresses) against
   // what the administrator typed. Refused rather than normalised, because there is no way to guess which of
   // the two numbers they meant.
   if (extendedFullDayMinutes <= extendedHalfDayMinutes)
-    throw new Error('The full-day threshold must be greater than the half-day threshold, or no day could ever earn half a day.');
+    throw new Error('A full day must need more hours than half a day, or no day could ever earn half a day.');
   if (!Number.isInteger(extendedBreakMinutes) || extendedBreakMinutes < 0 || extendedBreakMinutes > 1440)
-    throw new Error('The break deduction must be a whole number of minutes between 0 and 1440.');
+    throw new Error('The break must be from 0 to 24 hours.');
   if (!Number.isInteger(extendedGraceMinutes) || extendedGraceMinutes < 0 || extendedGraceMinutes > 1440)
-    throw new Error('The grace period must be a whole number of minutes between 0 and 1440.');
+    throw new Error('The grace period must be from 0 to 24 hours.');
   // Normalised BEFORE the write so the column holds exactly one representation of "no restriction"
   // (NULL), and a criteria object that is all-empty lists cannot masquerade as a restriction.
   const { expectedVersion, ...settings } = p;
@@ -673,9 +678,10 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
     // Read under the exclusive configuration lock every writer of this table takes, so it is what this save replaces.
     const [before] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, p.companyId)).limit(1);
     if (expectedVersion !== undefined && expectedVersion !== toilPolicyVersion(before)) throw new ToilPolicyStaleError();
-    // cc6006e7: kept when omitted, like replacementLeaveFrom and expiryBasis below. A new row starts with both off.
+    // cc6006e7, 29246f3d: kept when omitted, like replacementLeaveFrom and expiryBasis below. A new row starts with all three off.
     const enabled = p.enabled ?? before?.enabled ?? false;
     const autoAccrueOnApproval = p.autoAccrueOnApproval ?? before?.autoAccrueOnApproval ?? false;
+    const carryForwardAtYearEnd = p.carryForwardAtYearEnd ?? before?.carryForwardAtYearEnd ?? false;
     const [row] = await tx
       .insert(toilPolicy)
       .values({
@@ -687,7 +693,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
         onExpiry: p.onExpiry,
         allowFirstScheduleEligible: p.allowFirstScheduleEligible,
         autoAccrueOnApproval,
-        carryForwardAtYearEnd: p.carryForwardAtYearEnd,
+        carryForwardAtYearEnd,
         expiryUnit,
         expiryMonths,
         ...expiryFixed,
@@ -714,7 +720,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
           allowFirstScheduleEligible: p.allowFirstScheduleEligible,
           // 0113: new columns MUST be in the update set too, or an upsert silently drops them.
           autoAccrueOnApproval,
-          carryForwardAtYearEnd: p.carryForwardAtYearEnd,
+          carryForwardAtYearEnd,
           // 296fc027: the same rule, five more columns. An upsert that inserts a value it does not also
           // update is the single most repeatable bug on this function — 0113 left the note; this obeys it.
           expiryUnit,
@@ -760,6 +766,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
         ...expiryFixed,
         enabled,
         autoAccrueOnApproval,
+        carryForwardAtYearEnd,
         previous: before ? policySettingsOf(before) : null,
         ...(premiumEquivalentWarning ? { premiumEquivalentWarning: true } : {}),
       },
@@ -779,6 +786,7 @@ export type ToilPolicyView = Omit<
   ToilPolicyInput,
   | 'enabled'
   | 'autoAccrueOnApproval'
+  | 'carryForwardAtYearEnd'
   | 'expectedVersion'
   | 'expiryUnit'
   | 'expiryMonths'
@@ -799,6 +807,7 @@ export type ToilPolicyView = Omit<
   version: string;
   enabled: boolean;
   autoAccrueOnApproval: boolean;
+  carryForwardAtYearEnd: boolean;
   expiryUnit: ToilExpiryUnit;
   expiryMonths: number;
   /** Null unless the unit is 'fixed_date'. */
@@ -1491,9 +1500,11 @@ export async function bankToilCreditTx(
       status: 'active',
       // Floor protection: an eligible employee's unused TOIL always converts to pay, never lapses.
       expiryAction: eligible ? 'convert_to_pay' : policy.onExpiry,
-      // 0113: freeze the carry-forward decision at accrual time (mirrors expiryAction). The year-end close
-      // sweep reads this per-accrual flag, so a later policy flip cannot retroactively change its fate.
-      carryForwardAtYearEnd: policy.carryForwardAtYearEnd,
+      // 0113: the year-end close sweep reads this per-accrual flag. 29246f3d revision 3: always true, whatever the
+      // company has stored. The setting is gone, a credit ends on its own expiry date and nothing ends it early; a
+      // company that wants every credit to end at year end chooses a fixed calendar date. Only credits granted before
+      // that can still carry false, and the year-end close exists for those.
+      carryForwardAtYearEnd: true,
       // Phase-B #14: record the explicit per-election consent for a First-Schedule election (true only when
       // eligible — moot/NULL for > ceiling staff who need no statutory-floor substitution agreement).
       firstScheduleConsent: eligible ? true : null,
@@ -1549,7 +1560,7 @@ export async function bankToilCreditTx(
         : { expiresOnTypedByHr: true }),
       // Owner option (a): HR saved a credit already past its expiry on the day it was granted (the form warned).
       ...(expiredOnGrant ? { expiredOnGrant: true, expiredOnGrantOn: approvedOnDate } : {}),
-      carryForwardAtYearEnd: policy.carryForwardAtYearEnd,
+      carryForwardAtYearEnd: true,
       // 3fb1a611: which path minted it, the day that earned it, the ledger row it wrote and — for a
       // hand-added credit — the reason HR gave.
       source: p.source,
@@ -1571,7 +1582,7 @@ export async function bankToilCreditTx(
     expiresOn,
     forcedConvertOnExpiry: eligible,
     complianceWarning: eligible
-      ? 'This employee is within the First Schedule (statutory overtime pay normally applies). Unused time in lieu will convert to pay on expiry, not lapse.'
+      ? 'This employee is within the First Schedule (statutory overtime pay normally applies). Unused time in lieu will convert to pay on expiry and is never forfeited.'
       : undefined,
     premiumEquivalentWarning: premiumEquivalentWarning ? PREMIUM_EQUIVALENT_FS_WARNING : undefined,
   };
@@ -4389,6 +4400,23 @@ export async function runToilExpiry(ctx: SessionContext, p: { today: string }): 
 }
 
 // ─── year-end rollover (RL Control Engine, 0113) ─────────────────────────────────────────────────────
+
+/**
+ * 29246f3d revision 3: whether the year-end close still has a credit to end for this caller, so its button is shown only
+ * then. A credit granted since that release ends on its own expiry date and the close leaves it alone; what is left are the
+ * older active credits whose frozen `carryForwardAtYearEnd` is false. The same credits the run may settle, one `exists`.
+ */
+export function hasCreditsEndingAtYearClose(ctx: SessionContext): Promise<boolean> {
+  return withTenant(ctx, async (tx) => {
+    const [row] = Array.from(
+      await tx.execute<{ any: boolean }>(
+        sql`select exists (select 1 from ${toilAccrual} where ${toilAccrual.status} = 'active' and not ${toilAccrual.carryForwardAtYearEnd} and ${SETTLEABLE_BY_CALLER}) as "any"`,
+      ),
+    );
+    return row.any === true;
+  });
+}
+
 export type CloseReplacementYearResult = ToilExpiryResult & {
   /** true ⇒ this boundary was already closed (idempotent re-fire); nothing was swept. */
   alreadyClosed: boolean;
@@ -4397,8 +4425,8 @@ export type CloseReplacementYearResult = ToilExpiryResult & {
 };
 
 /**
- * Year-end rollover for replacement leave (gated). Expire-unless-configured: each `status='active'` accrual
- * whose FROZEN `carryForwardAtYearEnd` is false is forfeited at the cycle boundary (via the shared
+ * Year-end rollover for replacement leave (gated). For the credits granted before 29246f3d revision 3, which kept the rule
+ * they were given with: each `status='active'` accrual whose FROZEN `carryForwardAtYearEnd` is false is ended at the cycle boundary (via the shared
  * `expireAccrualsTx`, debiting only the unspent remainder and following the frozen expiryAction); accruals with
  * carry-forward true survive untouched. Kept OUT of `openLeaveYear` (REPLACEMENT is register-backed, matching
  * the earned-leave precedent), and MUST run before `openLeaveYear` for the same boundary.

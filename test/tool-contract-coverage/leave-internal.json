@@ -78,6 +78,7 @@
  "getLeaveTypeSetupBasics",
  "grantEachOrRefuseExpired",
  "grantLeaveCreditRowsTx",
+ "hasCreditsEndingAtYearClose",
  "informationLeaveReviewEmploymentIdsTx",
  "isLeaveTypeInactive",
  "isReplacementRequestEligibleTx",

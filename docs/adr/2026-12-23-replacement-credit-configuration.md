@@ -93,3 +93,19 @@ division or a grade without saying so.
   reversed and expired on either version.
 - Stage 2 replaces the threshold boxes in Credit Conversion Rules with tables. Board 9f7e15ef, stage 3, adds one switch to
   Employee Request Permission. Both are a change inside one section.
+
+## Addendum, 26 December 2026: hours, Forfeited, no carry forward (board 29246f3d, revision 3, stage 1)
+
+- **Three sections** (decision 1): Credit Conversion Rules, Credit Expiry, Employee Request Permission.
+- **Hours on screen, whole minutes in store.** A box takes hours with up to two decimals; the same minutes are saved as before.
+  All 1,441 values survive hours and back, and a box HR did not touch sends the stored minutes, never a value worked out
+  again. `lib/replacement-credit-settings.ts` holds the one conversion each way (`hoursText`, `minutesFromHours`) and
+  `replacementRequest.hours` the one message; the service takes minutes only and refuses text for them.
+- **"Forfeited" is a word on screen** (decision 8). The stored `lapse` and the event `toil.lapsed` do not change.
+- **No carry forward.** Every credit granted from this release on is stored with `carry_forward_at_year_end = true`, so
+  nothing ends it before its own expiry date. The company's stored value stays, is not on the page, is kept by a save that
+  leaves it out, and no longer decides anything. To end every credit at year end, HR chooses a fixed calendar date and
+  31 December. A credit granted earlier keeps the value it was given with. The year-end close on Leave > Replacement Credit
+  is shown while the person has such a credit in their care, and not after. The change history still names the old setting.
+- Before a production release, `scripts/count-companies-year-end-close-29246f3d.sql` counts the companies that close their year
+  with carry forward off. A rollback of the web code is safe: the previous code reads the same columns.

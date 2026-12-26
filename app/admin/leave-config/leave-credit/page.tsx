@@ -9,10 +9,12 @@ import { requireAdmin } from '@/lib/authz';
 import { getScopeIds } from '@/lib/scope';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { DAY_DASH, formatDays } from '@/lib/day-format';
+import { hoursText } from '@/lib/replacement-credit-settings';
 import { listCompanies, listEmployees, replacementLeaveSummary } from '@/core/read';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import {
   LEAVE_CREDIT_MOVEMENTS,
+  hasCreditsEndingAtYearClose,
   listLeaveCreditMovements,
   listEarnedLeaveCredits,
   type LeaveCreditMovement,
@@ -100,6 +102,8 @@ export default async function LeaveConfigLeaveCreditPage({
   const summary = await replacementLeaveSummary(s, visibleIds);
   const windDown = !moduleOn && summary.activeAccruals > 0;
   const showCredits = moduleOn || windDown;
+  // 29246f3d: only a credit granted while carry forward was off is ended by the year-end close; without one there is no button.
+  const yearEnd = showCredits && visible.length > 0 && (await hasCreditsEndingAtYearClose(s));
   // The two sweeps run in the background (the buttons enqueue them): the one just started, or the person's own
   // running one of each kind, rejoined after a reload. A finished one hands over to the banner below.
   const named = sp.job ? await readToilSweepJob(s, sp.job) : null;
@@ -135,7 +139,7 @@ export default async function LeaveConfigLeaveCreditPage({
       return iso;
     }
   };
-  const hoursOf = (minutes: string | undefined) => Math.round((Number(minutes ?? 0) / 60) * 100) / 100;
+  const hoursOf = (minutes: string | undefined) => hoursText(Number(minutes ?? 0));
 
   // Labels resolved statically, one call each, so the i18n coverage scan can see every key.
   const MOVEMENT_LABEL: Record<LeaveCreditMovement, string> = {
@@ -433,12 +437,14 @@ export default async function LeaveConfigLeaveCreditPage({
                   <form action={runToilExpiryAction}>
                     <ActionButton actionKind="submitting" className={btnPrimary}>{tToil('processButton')}</ActionButton>
                   </form>
-                  <form action={closeReplacementLeaveYearAction}>
-                    <ActionButton actionKind="saving" className={btnPrimary}>{tToil('closeYearButton')}</ActionButton>
-                  </form>
+                  {yearEnd ? (
+                    <form action={closeReplacementLeaveYearAction} data-testid="replacement-leave-year-close">
+                      <ActionButton actionKind="saving" className={btnPrimary}>{tToil('closeYearButton')}</ActionButton>
+                    </form>
+                  ) : null}
                 </div>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">{tToil('closeYearHint')}</p>
+              {yearEnd ? <p className="mt-2 text-xs text-muted-foreground">{tToil('closeYearHint')}</p> : null}
             </Card>
           )}
         </>
