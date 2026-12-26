@@ -127,7 +127,7 @@ export function EmployeeCoverage({
 
           {/* Above the panel below, so an open filter list is drawn over it. */}
           <div className="@container relative z-10">
-            <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-6" data-testid="coverage-filters">
+            <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-[minmax(0,1.5fr)_repeat(5,minmax(0,1fr))]" data-testid="coverage-filters">
               <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                 {t('search')}
                 <input
