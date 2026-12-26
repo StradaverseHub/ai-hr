@@ -144,7 +144,7 @@ export async function setReplacementCreditInUse(ctx: SessionContext, p: { compan
 export async function saveReplacementCreditSettings(
   ctx: SessionContext,
   p: { companyId: string; settings: ReplacementCreditSettings; expectedVersion: string },
-): Promise<{ version: string; premiumEquivalentWarning?: string }> {
+): Promise<{ version: string }> {
   const own = administrator(ctx);
   const read = checkReplacementCreditSettings(p.settings);
   if (!read.ok) throw new Error('Some of these settings are missing or out of range, so nothing was saved. Reload the page and try again.');
@@ -154,7 +154,7 @@ export async function saveReplacementCreditSettings(
     return id;
   });
   const saved = await setToilPolicy(own, { companyId, ...read.settings, expectedVersion: String(p.expectedVersion) });
-  return { version: saved.version, premiumEquivalentWarning: saved.premiumEquivalentWarning };
+  return { version: saved.version };
 }
 
 // ── The choice of who may ask ──────────────────────────────────────────────────────────────────────────────────────

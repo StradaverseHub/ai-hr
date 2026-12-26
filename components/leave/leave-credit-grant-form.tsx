@@ -40,7 +40,6 @@ export type LeaveCreditGrantContextView = {
   firstSchedule: boolean;
   /** cc6006e7 · no current salary on record: the grant is refused until HR adds it. */
   salaryMissing?: boolean;
-  allowFirstSchedule: boolean;
   ownRecord: boolean;
   /** 29246f3d stage 2, owner option (a) · the company's expiry rule (core/toil.ts `leaveCreditGrantContextTx`), for
    *  the per-row "already past its expiry" warning. Absent or null: no warning. */
@@ -134,13 +133,12 @@ export function LeaveCreditGrantForm({
   const chosen = employees.find((e) => e.id === picked);
   // The rows open only once the employee's own context has arrived: their tiers decide every credit shown.
   const subject = context === null ? '' : picked;
-  const agreementNeeded = context !== null && context.firstSchedule && context.allowFirstSchedule;
   const refusal =
     context === null ? null
     : context.ownRecord ? t('add.ownRecord')
     : !context.policyEnabled ? t('add.policyOff')
     : context.salaryMissing ? t('add.salaryMissing')
-    : context.firstSchedule && !context.allowFirstSchedule ? t('add.firstScheduleBlocked')
+    : context.firstSchedule ? t('add.firstScheduleBlocked')
     : null;
   const pick = (id: string) => {
     setPicked(id);
@@ -276,11 +274,6 @@ export function LeaveCreditGrantForm({
               {refusal}
             </p>
           )}
-          {agreementNeeded && (
-            <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200" data-testid="leave-credit-first-schedule">
-              {t('add.firstScheduleConsent')}
-            </p>
-          )}
         </div>
       </SectionCard>
 
@@ -289,7 +282,6 @@ export function LeaveCreditGrantForm({
         replacementType={replacementType}
         submitAction={save}
         today={today}
-        requiresFirstScheduleConsent={agreementNeeded}
         dayFactsAction={actions.dayFacts}
         claimReviewAction={actions.claimReview}
         tiers={context?.tiers ?? null}

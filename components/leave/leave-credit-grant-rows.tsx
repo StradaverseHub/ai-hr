@@ -89,7 +89,6 @@ export function LeaveCreditGrantRows({
   today,
   rows,
   tiers,
-  consent,
   reason,
   total,
   refusal,
@@ -114,7 +113,6 @@ export function LeaveCreditGrantRows({
   rows: readonly GrantRowView[];
   tiers: ExtendedHoursTiers | null;
   /** First Schedule: the employee's own agreement has to be recorded. */
-  consent: boolean;
   reason: string;
   total: { days: number; dates: number };
   /** Why this employee cannot be credited at all, in words. */
@@ -258,12 +256,6 @@ export function LeaveCreditGrantRows({
           <p id={`${formId}-reason`} className="mt-1.5 text-xs text-muted-foreground">
             {t('add.reasonPlaceholder')}. {tr('table.reasonPlaceholder')}
           </p>
-          {consent && (
-            <label className="mt-4 flex min-h-11 max-w-3xl cursor-pointer items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/40">
-              <input type="checkbox" name="firstScheduleConsent" required className="mt-0.5 size-5 shrink-0" />
-              <span className="text-foreground">{t('add.firstScheduleConsentLabel')}</span>
-            </label>
-          )}
         </SectionCard>
 
         <div ref={barRef} className="sticky bottom-0 z-20 space-y-3 rounded-[1.25rem] border border-border bg-card px-4 py-3 shadow-[var(--shadow-card)]" data-testid="leave-credit-bar">

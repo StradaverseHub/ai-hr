@@ -441,7 +441,6 @@ export function replacementLeaveRefusal(e: unknown): ReplacementLeaveRefusal {
   if (e instanceof ModuleNotEnabledError) return refuse('module_off');
   if (e instanceof leave.ReplacementRequestDisabledError) return refuse('disabled');
   // Subclasses of ToilNotEligibleError first: each names a different thing to change.
-  if (e instanceof leave.ToilFirstScheduleConsentRequiredError) return refuse('consent_required');
   if (e instanceof leave.LeaveCreditDayTypeMismatchError || e instanceof leave.LeaveCreditSectionMismatchError || e instanceof leave.ToilOrdinaryWorkingDayError) return refuse('day_type_mismatch');
   if (e instanceof leave.ToilExtendedHoursBelowThresholdError) return refuse('below_threshold');
   if (e instanceof leave.ReplacementRequestNotEligibleError || e instanceof leave.ToilNotEligibleError) return refuse('not_eligible');

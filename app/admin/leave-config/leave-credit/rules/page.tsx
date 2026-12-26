@@ -91,7 +91,6 @@ export default async function ReplacementCreditConfigurationPage({ searchParams 
         extendedFullDayMinutes: policy.extendedFullDayMinutes,
         extendedBreakMinutes: policy.extendedBreakMinutes,
         extendedGraceMinutes: policy.extendedGraceMinutes,
-        allowFirstScheduleEligible: policy.allowFirstScheduleEligible,
         expiryBasis: policy.expiryBasis,
         expiryUnit: policy.expiryUnit,
         expiryDays: policy.expiryDays,

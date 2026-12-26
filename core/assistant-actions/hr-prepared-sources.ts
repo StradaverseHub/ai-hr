@@ -165,7 +165,8 @@ async function leaveCreditReview(tx:Tx,fresh:SessionContext,human:HrLeaveCreditH
  if(human.workedDate>todayInKualaLumpur())return fail();
  const context=await creditAuthority(tx,fresh,row.employmentId),facts=await leaveCreditGrantDayFactsTx(tx,fresh,{employmentId:row.employmentId,workedDate:human.workedDate});
  if(context.ownRecord||!context.policyEnabled||context.salaryMissing||facts.alreadyCredited)return fail();
- if(context.firstSchedule&&human.firstScheduleConsent&&!context.allowFirstSchedule)return fail();
+ // 29246f3d: within the First Schedule the overtime is paid. The grant refuses it too, whatever was ticked.
+ if(context.firstSchedule)return fail();
  const preview=await leaveCreditClaimReviewTx(tx,fresh,{employmentId:row.employmentId,workedDate:human.workedDate,claimStart:human.claimStart,claimEnd:human.claimEnd});
  if(preview.basis==='unavailable'||preview.basis==='formula'&&preview.status!=='ready')return fail();
  return HrLeaveCredit.Item.parse({employmentId:row.employmentId,subjectId:row.employmentId,employeeName:row.employeeName,employeeCode:row.employeeCode,companyName:row.companyName,
@@ -178,7 +179,7 @@ export async function confirmHrLeaveCreditSourceTx(tx:Tx,fresh:SessionContext,hu
  // The native grant re-checks admin authority and own record, locks the dependencies, adjudicates the posted
  // day type against the roster, derives the credit, refuses a credited date and records one accrual and event.
  const done=await grantLeaveCreditRowsTx(tx,fresh,{employmentId:human.employmentId,rows:[{workedDate:human.workedDate,dayType:review.dayType,claimStart:human.claimStart,claimEnd:human.claimEnd}],
-  reason:human.reason.trim(),firstScheduleConsent:human.firstScheduleConsent,today:todayInKualaLumpur()});
+  reason:human.reason.trim(),today:todayInKualaLumpur()});
  if(done.rows.length!==1||done.rows[0].workedDate!==human.workedDate)return fail();
  const [event]=rowsOf<{id:string}>(await tx.execute(sql`select d.id from public.domain_event d where d.tenant_id=${fresh.tenantId}::uuid and d.aggregate_type='toil-accrual'
   and d.aggregate_id=${done.rows[0].accrualId}::uuid and d.event_type='toil.accrued' and d.actor_id=${fresh.userId}::uuid and d.subject_employment_id=${human.employmentId}::uuid and ${currentEvent} limit 1`));

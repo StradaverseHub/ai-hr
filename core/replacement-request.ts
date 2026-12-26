@@ -71,7 +71,7 @@ import {
   type ReplacementLeaveRequestUnit,
   type ToilWorkedDayKind,
 } from '../db/schema';
-import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
+import { PROTECTED_REQUEST_REFUSED, creditHeldReasonTx, creditMayReplaceOvertimePay, firstScheduleStandingTx } from './first-schedule-protection';
 import { assertModuleEnabled, isModuleEnabled } from './entitlements';
 import { mayAskForReplacementCreditTx } from './replacement-eligibility';
 import {
@@ -179,17 +179,12 @@ export type ReplacementRequestAvailability = {
   /**
    * `first_schedule_protected` is SEPARATE from `not_eligible` (r219) and the split is the point: an
    * employee outside the company's eligibility criteria is a configuration choice someone can widen, while
-   * an employee at or below the statutory overtime wage ceiling is protected by law and the only lawful
-   * remedy is the company's own recorded override plus that employee's agreement. Collapsing them told
-   * an administrator to go and edit a criteria list that was never the cause.
+   * an employee at or below the statutory overtime wage ceiling is paid overtime, and no setting changes it
+   * (29246f3d). Collapsing them told an administrator to go and edit a criteria list that was never the cause.
    */
   reason?: ReplacementUnavailableReason;
-  /**
-   * The employee is within the First Schedule AND their company allows banking, so the form must ASK for
-   * their agreement. False when they are above the wage ceiling (no statutory floor to protect) — and note
-   * that a First-Schedule employee whose company has NOT switched the override on comes back
-   * `allowed: false`, never `allowed: true` with a checkbox that could not help them.
-   */
+  /** 29246f3d: always false when `allowed`. A protected employee comes back `allowed: false`, so nobody is asked for the
+   *  First Schedule agreement. Kept because installed phone apps and the assistant's stored reviews read it. */
   requiresFirstScheduleConsent?: boolean;
 };
 
@@ -214,19 +209,17 @@ export async function replacementRequestAvailability(
     if (!policy.employeeRequestEnabled) return { allowed: false, reason: 'employee_requests_off' as const };
     const eligible = await mayAskForReplacementCreditTx(tx, { employmentId, asOf, choice: policy });
     if (!eligible) return { allowed: false, reason: 'not_eligible' as const };
-    // The statutory floor decides whether the form shows a consent box — and, when the company has not
-    // switched the override on, whether the button appears at all. Asking here rather than letting the
-    // employee fill in a form that submit would refuse.
+    // The statutory floor decides whether the button appears at all (29246f3d: the same in every company). Asking here
+    // rather than letting the employee fill in a form that submit would refuse.
     const standing = await firstScheduleStandingTx(tx, { employmentId, country: resolved.country, asOf });
     // cc6006e7 — no salary on record: submit would refuse, so the button is not offered and HR is told why.
     if (standing === 'unknown') return { allowed: false, reason: 'hr_check_needed' as const };
-    const firstSchedule = standing === 'protected';
     // r219 — its OWN reason, not `not_eligible`. `assertFirstScheduleSubmissionAllowedTx` below already
     // throws a distinct message for this at submit time; the availability read was the half that flattened
     // it, so a screen explaining the absence would have sent an administrator to the criteria list.
-    if (firstSchedule && !policy.allowFirstScheduleEligible)
-      return { allowed: false, reason: 'first_schedule_protected' as const };
-    return { allowed: true, requiresFirstScheduleConsent: firstSchedule };
+    if (!creditMayReplaceOvertimePay(standing)) return { allowed: false, reason: 'first_schedule_protected' as const };
+    // Nobody who may ask is asked for the First Schedule agreement any more. The field stays: installed phone apps read it.
+    return { allowed: true, requiresFirstScheduleConsent: false };
   };
   return existingTx?read(existingTx):withTenant(ctx,read);
 }
@@ -537,10 +530,10 @@ export type SubmitReplacementRequestResult = { requestId: string; totalDays: num
  */
 export type SubmitReplacementRequestInput={employmentId:string;leaveTypeId?:string|null;unit:ReplacementLeaveRequestUnit;lines:ReplacementRequestLineInput[];reason?:string;firstScheduleConsent?:boolean;today:string;
  /** AI v2 W2 (owner decision 3 November 2026, "Employee ticks consent on card"): a review prepared from chat for a First
-  * Schedule employee before they have ticked the agreement. Preparation only: the First Schedule gate still runs (a
-  * company that does not allow it still refuses), the review records NO agreement, and no request is ever written from
-  * such a preparation (writePreparedReplacementLeaveRequestTx refuses it). The agreement is the person's own tick at
-  * Confirm, which prepares again with `firstScheduleConsent: true`. Never set together with `firstScheduleConsent`. */
+  * Schedule employee before they have ticked the agreement. Preparation only: no request is ever written from such a
+  * preparation (writePreparedReplacementLeaveRequestTx refuses it).
+  * 29246f3d: a protected employee is refused before any agreement, given or pending, is looked at. Both fields stay for the
+  * stored reviews and the installed phone apps that name them, and neither reaches the request that is written. */
  firstScheduleConsentPending?:true};
 /** Read-only half of the actual canonical request owner; no rehearsal/temporary writes. Callers own
  * dependency/credit intervals when composing a reviewed command. Ordinary API keeps its own transaction. */
@@ -587,14 +580,7 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
     // Control 4 (submit-time half) — the First Schedule gate, so the employee finds out NOW rather than
     // after a manager has approved something that cannot legally be granted. The binding half runs inside
     // bankToilCreditTx at approval; this one only saves a wasted round trip.
-    await assertFirstScheduleSubmissionAllowedTx(tx, {
-      employmentId: p.employmentId,
-      country: resolved.country,
-      asOf: p.today,
-      allowFirstScheduleEligible: policy.allowFirstScheduleEligible,
-      consent: p.firstScheduleConsent === true,
-      consentPending: p.firstScheduleConsentPending === true,
-    });
+    await assertFirstScheduleSubmissionAllowedTx(tx, { employmentId: p.employmentId, country: resolved.country, asOf: p.today });
 
     const tiers = await extendedHoursPolicyForCompanyTx(tx, resolved.companyId);
     if (p.lines.some(extendedLine) && !tiers.extendedHoursEnabled)
@@ -686,7 +672,9 @@ async function writePreparedReplacementLeaveRequestTx(tx:Tx,prepared:Awaited<Ret
         reason: p.reason?.trim() || null,
         submittedOn: p.today,
         status: 'pending',
-        firstScheduleConsent: p.firstScheduleConsent === true ? true : null,
+        // 29246f3d: never from what was sent. On a request sent before the rule, the stored agreement is what still lets a
+        // protected employee's credit be approved (core/first-schedule-protection.ts), so no new request may hold one.
+        firstScheduleConsent: null,
       })
       .returning({ id: replacementLeaveRequest.id });
 
@@ -790,36 +778,13 @@ export async function readOwnReplacementSubmissionTx(tx:Tx,ctx:SessionContext,re
 }
 
 /**
- * The submit-time First Schedule check.
- *
- * Deliberately a SEPARATE function from the one inside `bankToilCreditTx` rather than a shared helper, and
- * that is worth being explicit about: the accrual-time gate reads the policy row it is already holding and
- * throws the canonical `ToilNotEligibleError` / `ToilFirstScheduleConsentRequiredError`. Sharing one
- * implementation would mean the submit path pulling the whole accrual context in just to reuse two
- * comparisons. What must not diverge is the RULE, and the rule is asserted in both places by the same
- * test — a First-Schedule employee refused without the override plus recorded consent, at submit AND at
- * approval.
+ * 29246f3d · The First Schedule rule at submission, so the employee finds out now. The binding half runs in `bankToilCreditTx`
+ * at approval. Both ask the one owner, core/first-schedule-protection.ts.
  */
-async function assertFirstScheduleSubmissionAllowedTx(
-  tx: Tx,
-  p: { employmentId: string; country: string | null; asOf: string; allowFirstScheduleEligible: boolean; consent: boolean; consentPending?: boolean },
-): Promise<void> {
-  // AI v2 W2: a pending agreement and a given one are exclusive; anything else is a malformed input.
-  if (p.consentPending && p.consent) throw new ReplacementRequestInvalidError('The agreement is either given or still to be asked for.');
+async function assertFirstScheduleSubmissionAllowedTx(tx: Tx, p: { employmentId: string; country: string | null; asOf: string }): Promise<void> {
   const standing = await firstScheduleStandingTx(tx, p);
-  if (standing === 'above_ceiling') return; // overtime comp is contractual, no statutory floor to protect
   if (standing === 'unknown') throw new ReplacementRequestNotEligibleError(await creditHeldReasonTx(tx, p.employmentId));
-  if (!p.allowFirstScheduleEligible) {
-    throw new ReplacementRequestNotEligibleError(
-      'Statutory overtime pay applies to you (within the First Schedule), so replacement leave is not permitted under your company’s current policy.',
-    );
-  }
-  // AI v2 W2: preparation only (see SubmitReplacementRequestInput.firstScheduleConsentPending); nothing is written from it.
-  if (!p.consent && !p.consentPending) {
-    throw new ReplacementRequestNotEligibleError(
-      'Statutory overtime pay applies to you (within the First Schedule). Banking time in lieu instead of the statutory cash premium requires your explicit agreement — confirm it to proceed.',
-    );
-  }
+  if (!creditMayReplaceOvertimePay(standing)) throw new ReplacementRequestNotEligibleError(PROTECTED_REQUEST_REFUSED);
 }
 
 export type DecideReplacementRequestResult = {
@@ -957,8 +922,8 @@ export async function decideReplacementLeaveRequestTx(
       // and approval must change the credit, and it does, because `accrueExtendedWorkdayToilTx` re-reads
       // the day. Trusting the stored figure would make the claim line a second owner of the measurement.
       //
-      // Either way a refusal (a date banked in the meantime, a First-Schedule employee whose company
-      // override was switched off between submission and approval, a roster that moved) rolls the WHOLE
+      // Either way a refusal (a date banked in the meantime, an employee whose pay is now within the First
+      // Schedule and who never agreed on this request, a roster that moved) rolls the WHOLE
       // approval back — a request is approved as a unit, and a half-granted one would leave the employee
       // unable to tell what they had been given.
       const extendedLine = line.sourceType === 'extended_hours';
@@ -974,7 +939,7 @@ export async function decideReplacementLeaveRequestTx(
             claimEnd: claimEnd ?? '',
             approvedOn: decidedAt,
             requestedOn: req.submittedOn,
-            firstScheduleConsent: req.firstScheduleConsent === true,
+            agreedRequest: req.firstScheduleConsent === true,
           })
         : null;
       // The shared executor: skips the attendance lookup and the rest-day/holiday restriction, KEEPS the
@@ -990,7 +955,7 @@ export async function decideReplacementLeaveRequestTx(
           approvedOn: decidedAt,
           // The employee's own request date, so the register can show both without guessing either.
           requestedOn: req.submittedOn,
-          firstScheduleConsent: req.firstScheduleConsent === true,
+          agreedRequest: req.firstScheduleConsent === true,
         }));
       await tx
         .update(replacementLeaveRequestDate)

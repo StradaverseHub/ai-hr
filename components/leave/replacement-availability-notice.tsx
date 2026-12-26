@@ -69,7 +69,6 @@ export function ReplacementAvailabilityNotice({
     screen: tNav('replacementCreditConfig'),
     enableSwitch: tPolicy('enabledLabel'),
     requestSwitch: tPolicy('employeeRequestLabel'),
-    allowSwitch: tPolicy('allowEligibleLabel'),
     eligibilitySection: tPolicy('eligibilityTitle'),
   };
 

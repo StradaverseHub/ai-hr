@@ -56,7 +56,7 @@ export async function saveReplacementCreditSettingsAction(input: {
   companyId: string;
   version: string;
   settings: unknown;
-}): Promise<{ ok: true; version: string; warning: string | null } | (Failure & { problems?: ReplacementCreditProblem[] })> {
+}): Promise<{ ok: true; version: string } | (Failure & { problems?: ReplacementCreditProblem[] })> {
   const s = await requireAdmin();
   const read = checkReplacementCreditSettings(input?.settings);
   if (!read.ok) {
@@ -69,7 +69,7 @@ export async function saveReplacementCreditSettingsAction(input: {
       settings: read.settings,
       expectedVersion: String(input?.version ?? ''),
     });
-    return { ok: true, version: saved.version, warning: saved.premiumEquivalentWarning ?? null };
+    return { ok: true, version: saved.version };
   } catch (e) {
     return failure(e);
   }

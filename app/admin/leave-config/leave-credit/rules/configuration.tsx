@@ -206,7 +206,6 @@ function Sections({
   const [open, setOpen] = useState<Record<ReplacementCreditSection, boolean>>({ conversion: false, expiry: false, requests: true });
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState<string | null>(null);
-  const [warning, setWarning] = useState<string | null>(null);
   const [problems, setProblems] = useState<ReplacementCreditProblem[]>([]);
   const [history, setHistory] = useState(false);
   const use = useInUse(company.id);
@@ -275,7 +274,6 @@ function Sections({
     // What HR typed while the save ran stays, as a new unsaved change.
     setDraft((d) => rebaseReplacementCreditDraft(d, now, stored));
     setProblems([]);
-    setWarning(res.warning);
     setPhase('saved');
     redrawPageKeepingFrame(router);
   };
@@ -441,7 +439,7 @@ function Sections({
     </label>
   );
   const checkbox = (
-    name: 'extendedHoursEnabled' | 'allowFirstScheduleEligible' | 'employeeRequestEnabled',
+    name: 'extendedHoursEnabled' | 'employeeRequestEnabled',
     label: string,
     hint: string,
   ) => (
@@ -471,7 +469,6 @@ function Sections({
         </div>
         <p className="text-xs text-muted-foreground">{tf('extendedHint')}</p>
         {checkbox('extendedHoursEnabled', tf('extendedEnabledLabel'), tf('extendedEnabledHint'))}
-        {checkbox('allowFirstScheduleEligible', tf('allowEligibleLabel'), tf('allowEligibleHint'))}
       </div>
     ),
     expiry: (
@@ -558,9 +555,7 @@ function Sections({
   const refusal = message ?? use.error;
   const note = refusal
     ? { text: refusal, refusal: true, close: () => { setMessage(null); use.clear(); } }
-    : warning
-      ? { text: warning, refusal: false, close: () => setWarning(null) }
-      : null;
+    : null;
 
   return (
     <form

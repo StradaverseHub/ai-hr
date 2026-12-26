@@ -637,7 +637,7 @@ const messages: Record<MessageKey, string> = {
   attRlOffCompany: "您的公司未开启替代假。",
   attRlOffRequests: "您的公司不接受员工提交替代假申请。",
   attRlOffEligible: "您不符合申请替代假的资格。",
-  attRlOffFirstSchedule: "法律规定您的加班须以薪资支付，您的公司不允许将其转为假期。",
+  attRlOffFirstSchedule: "法律规定您的加班须以薪资支付，因此以薪资支付，不能改为假期。",
   attRlOffType: "您的公司尚未设置替代假类型。",
   attWorkedDate: "工作日期",
   attDayType: "日期类型",

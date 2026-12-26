@@ -187,7 +187,6 @@ export async function grantLeaveCreditRowsAction(formData: FormData): Promise<Le
       employmentId: str(formData.get('employmentId')),
       rows,
       reason: str(formData.get('reason')),
-      firstScheduleConsent: str(formData.get('firstScheduleConsent')) === 'on',
       today: todayInKualaLumpur(),
     });
   } catch (e) {

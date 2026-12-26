@@ -10,8 +10,8 @@
  * value worked back from its text. `hoursText` and `minutesFromHours` are the one way there and back; every screen of this
  * subject writes a length of time with the first.
  *
- * NOT HERE, on purpose: `enabled` (Start and Stop are their own actions), `autoAccrueOnApproval` and `carryForwardAtYearEnd`
- * (their switches left the page; what a company has stored stays stored) and who may ask (its own panel, its own save). A save
+ * NOT HERE, on purpose: `enabled` (Start and Stop are their own actions), `autoAccrueOnApproval`, `carryForwardAtYearEnd` and
+ * `allowFirstScheduleEligible` (their switches left the page; what a company has stored stays stored) and who may ask (its own panel, its own save). A save
  * of this page never sends them.
  */
 import { isRealMonthDay } from './replacement-credit-expiry';
@@ -23,7 +23,6 @@ export type ReplacementCreditSettings = {
   extendedFullDayMinutes: number;
   extendedBreakMinutes: number;
   extendedGraceMinutes: number;
-  allowFirstScheduleEligible: boolean;
   expiryBasis: 'approval_date' | 'worked_date' | 'applied_date';
   expiryUnit: 'days' | 'months' | 'fixed_date';
   expiryDays: number;
@@ -40,7 +39,7 @@ export type ReplacementCreditSettingName = keyof ReplacementCreditSettings;
 export const REPLACEMENT_CREDIT_SECTIONS = {
   conversion: [
     'accrualBasis', 'extendedHalfDayMinutes', 'extendedFullDayMinutes', 'extendedBreakMinutes', 'extendedGraceMinutes',
-    'extendedHoursEnabled', 'allowFirstScheduleEligible',
+    'extendedHoursEnabled',
   ],
   expiry: ['expiryBasis', 'expiryUnit', 'expiryDays', 'expiryMonths', 'expiryFixedDay', 'expiryFixedMonth', 'onExpiry'],
   requests: ['employeeRequestEnabled'],

@@ -791,7 +791,6 @@ export function LeaveCreditRequestTable({
         today={today}
         rows={grantRows}
         tiers={tiers}
-        consent={requiresFirstScheduleConsent === true}
         reason={reason}
         total={{ days: totalCredit, dates: grantRows.filter((row) => row.credit !== null).length }}
         refusal={hr.refusal}

@@ -2,7 +2,7 @@
  * cc6006e7 · WHO THE OVERTIME LAW PROTECTS, answered once for every way a Replacement Credit is asked for or granted.
  *
  * An employee whose monthly wages (basic and fixed allowance) are at or below the Employment Act First Schedule ceiling is
- * entitled to overtime PAY. A credit may take its place only when the company allows it and the employee has agreed.
+ * entitled to overtime PAY, and gets no credit instead of it (`creditMayReplaceOvertimePay`).
  *
  * WHY THE DATABASE ANSWERS. Three copies of this check used to read `compensation` as the caller. A line manager may not
  * read a salary, and a salary nobody could read counted as "not protected", so a manager's own grant or approval skipped
@@ -19,6 +19,23 @@ import type { Tx } from '../db/client';
 import { packFor } from '../localization/registry';
 
 export type FirstScheduleStanding = 'protected' | 'above_ceiling' | 'unknown';
+
+/**
+ * 29246f3d · THE ONE RULE, in every company and for every way in: a protected employee is paid overtime and gets no credit
+ * instead. There is no setting for it. (`toil_policy.allow_first_schedule_eligible` is still stored and decides nothing.)
+ *
+ * `agreedRequest` is the one exception: approving a request on which the employee's own agreement is STORED. That was only
+ * possible while their company allowed it, and no request sent since then stores one. It is read from the request, never from
+ * what a form, the phone app or the assistant sends. An unused credit of such an employee is still paid out, never forfeited.
+ */
+export const creditMayReplaceOvertimePay = (standing: FirstScheduleStanding, p: { agreedRequest?: boolean } = {}): boolean =>
+  standing === 'above_ceiling' || (standing === 'protected' && p.agreedRequest === true);
+
+/** Why, for the person who decides or adds a credit, and for the employee. Neither names a setting: there is none. */
+export const PROTECTED_CREDIT_REFUSED =
+  'This employee is entitled to overtime pay by law (within the First Schedule), so the overtime is paid and no Replacement Credit is given instead.';
+export const PROTECTED_REQUEST_REFUSED =
+  'You are entitled to overtime pay by law (within the First Schedule), so your overtime is paid and you cannot ask for a Replacement Credit instead.';
 
 export async function firstScheduleStandingTx(
   tx: Tx,

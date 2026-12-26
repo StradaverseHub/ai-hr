@@ -637,7 +637,7 @@ const messages: Record<MessageKey, string> = {
   attRlOffCompany: "Nghỉ bù chưa được bật cho công ty của bạn.",
   attRlOffRequests: "Công ty của bạn không nhận yêu cầu nghỉ bù từ nhân viên.",
   attRlOffEligible: "Bạn không đủ điều kiện để xin nghỉ bù.",
-  attRlOffFirstSchedule: "Tiền tăng ca của bạn được pháp luật bảo vệ dưới dạng tiền lương, và công ty không cho phép quy đổi thành ngày nghỉ.",
+  attRlOffFirstSchedule: "Tiền tăng ca của bạn được pháp luật bảo vệ dưới dạng tiền lương, nên được trả bằng tiền và không thể đổi thành ngày nghỉ.",
   attRlOffType: "Công ty của bạn chưa thiết lập loại nghỉ bù.",
   attWorkedDate: "Ngày đã làm",
   attDayType: "Loại ngày",

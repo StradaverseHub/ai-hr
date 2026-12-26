@@ -9,10 +9,10 @@ import {remainingDatedToilCredit,calculateDatedToilCredit,toilMeasuredCreditDays
  * not strand a settlement the employer already owes. Those two are admin-gated instead — see
  * `ToilSweepForbiddenError`, which replaced the check the entitlement gate had been doing by accident.
  * The statutory boundary is
- * welded in: a First-Schedule-eligible (≤ wage ceiling) employee can only accrue TOIL when the company
- * policy's allowFirstScheduleEligible toggle is on, and then only with a compliance warning + the intent
- * to convert unused TOIL to pay on expiry (never lapse). The same worked day is cash XOR TOIL — the OT-pay
- * prefill (core/payroll.ts) excludes any day with a non-lapsed accrual.
+ * welded in: a First-Schedule-eligible (≤ wage ceiling) employee is paid overtime and accrues no TOIL
+ * instead (29246f3d; core/first-schedule-protection.ts holds the rule and its one exception), and what such
+ * an employee already holds converts to pay on expiry (never lapse). The same worked day is cash XOR TOIL —
+ * the OT-pay prefill (core/payroll.ts) excludes any day with a non-lapsed accrual.
  */
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
@@ -56,7 +56,7 @@ export { addMonths, expiryAnchor, resolveExpiry, TOIL_EXPIRY_BASES } from '../li
 import { hoursText } from '../lib/replacement-credit-settings';
 import { cleanReplacementEligibility } from './replacement-eligibility';
 import { packFor } from '../localization/registry';
-import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
+import { PROTECTED_CREDIT_REFUSED, creditHeldReasonTx, creditMayReplaceOvertimePay, firstScheduleStandingTx } from './first-schedule-protection';
 // 3fb1a611 (r299) — `assertModuleEnabled` is BACK: setToilPolicy is gated on the `toil` entitlement again
 // (see its header for why 1cf5b37c's removal was reversed), and so is the HR grant. `isModuleEnabled` still
 // gates both accrual paths.
@@ -182,20 +182,6 @@ export function leaveCreditDayFactsUnavailable(error:unknown):LeaveCreditDayFact
       return {state:'unavailable',reason:error.formulaReason};
     case undefined:return {state:'unavailable',reason:'unavailable'};
     default:return null;
-  }
-}
-/**
- * Phase-B #14: a First-Schedule (≤ ceiling) election was refused because explicit per-election consent was not
- * supplied (the company toggle alone must not be a blanket default). Extends `ToilNotEligibleError` so existing
- * not-eligible handling (auto-accrual swallowing, the elect-button surface) still treats it correctly, while the
- * roster action can detect it specifically and prompt the user to record the employee's agreement.
- */
-export class ToilFirstScheduleConsentRequiredError extends ToilNotEligibleError {
-  constructor(
-    msg = 'This employee is within the First Schedule (statutory overtime pay applies). Banking time in lieu instead of the statutory cash premium requires the employee’s explicit prior agreement; record per-election consent to proceed.',
-  ) {
-    super(msg);
-    this.name = 'ToilFirstScheduleConsentRequiredError';
   }
 }
 /**
@@ -450,7 +436,9 @@ export type ToilPolicyInput = {
   accrualBasis: ToilAccrualBasis;
   expiryDays: number;
   onExpiry: ToilExpiryAction;
-  allowFirstScheduleEligible: boolean;
+  /** 29246f3d: DECIDES NOTHING since the rule is the same everywhere (core/first-schedule-protection.ts). OMITTED = KEEP the
+   *  stored value (a new row starts off): the switch left the configuration page, and Change history still names it. */
+  allowFirstScheduleEligible?: boolean;
   // RL Control Engine (0113): opt-in (default false) — approving a rest-day/holiday attendance correction
   // auto-banks the RL credit (no manual roster election). Triggered ONLY by decideAttendanceCorrection.
   // cc6006e7: OMITTED = KEEP the stored value. The switch left the configuration page; a company that has it on keeps it.
@@ -678,10 +666,11 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
     // Read under the exclusive configuration lock every writer of this table takes, so it is what this save replaces.
     const [before] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, p.companyId)).limit(1);
     if (expectedVersion !== undefined && expectedVersion !== toilPolicyVersion(before)) throw new ToilPolicyStaleError();
-    // cc6006e7, 29246f3d: kept when omitted, like replacementLeaveFrom and expiryBasis below. A new row starts with all three off.
+    // cc6006e7, 29246f3d: kept when omitted, like replacementLeaveFrom and expiryBasis below. A new row starts with all four off.
     const enabled = p.enabled ?? before?.enabled ?? false;
     const autoAccrueOnApproval = p.autoAccrueOnApproval ?? before?.autoAccrueOnApproval ?? false;
     const carryForwardAtYearEnd = p.carryForwardAtYearEnd ?? before?.carryForwardAtYearEnd ?? false;
+    const allowFirstScheduleEligible = p.allowFirstScheduleEligible ?? before?.allowFirstScheduleEligible ?? false;
     const [row] = await tx
       .insert(toilPolicy)
       .values({
@@ -691,7 +680,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
         accrualBasis: p.accrualBasis,
         expiryDays: p.expiryDays,
         onExpiry: p.onExpiry,
-        allowFirstScheduleEligible: p.allowFirstScheduleEligible,
+        allowFirstScheduleEligible,
         autoAccrueOnApproval,
         carryForwardAtYearEnd,
         expiryUnit,
@@ -717,7 +706,7 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
           accrualBasis: p.accrualBasis,
           expiryDays: p.expiryDays,
           onExpiry: p.onExpiry,
-          allowFirstScheduleEligible: p.allowFirstScheduleEligible,
+          allowFirstScheduleEligible,
           // 0113: new columns MUST be in the update set too, or an upsert silently drops them.
           autoAccrueOnApproval,
           carryForwardAtYearEnd,
@@ -748,11 +737,6 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
       })
       .returning();
     if (enabled) await ensureReplacementLeaveType(tx, ctx.tenantId);
-    // Phase-B #14: premium_equivalent banking combined with allowing First-Schedule staff can over/under-bank
-    // vs the exact s.60(3) split-rule cash — surface a warning at policy save so the risk is visible (the
-    // convert-to-pay path still reconciles to the exact statutory entitlement; this flags the banking choice).
-    const premiumEquivalentWarning =
-      p.accrualBasis === 'premium_equivalent' && p.allowFirstScheduleEligible ? PREMIUM_EQUIVALENT_FS_WARNING : undefined;
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'toil-policy',
@@ -767,12 +751,12 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
         enabled,
         autoAccrueOnApproval,
         carryForwardAtYearEnd,
+        allowFirstScheduleEligible,
         previous: before ? policySettingsOf(before) : null,
-        ...(premiumEquivalentWarning ? { premiumEquivalentWarning: true } : {}),
       },
     });
     // cc6006e7: `version` is what the next save of the same screen sends back.
-    return { id: row.id, version: toilPolicyVersion(row), premiumEquivalentWarning };
+    return { id: row.id, version: toilPolicyVersion(row) };
   });
 }
 
@@ -787,6 +771,7 @@ export type ToilPolicyView = Omit<
   | 'enabled'
   | 'autoAccrueOnApproval'
   | 'carryForwardAtYearEnd'
+  | 'allowFirstScheduleEligible'
   | 'expectedVersion'
   | 'expiryUnit'
   | 'expiryMonths'
@@ -808,6 +793,7 @@ export type ToilPolicyView = Omit<
   enabled: boolean;
   autoAccrueOnApproval: boolean;
   carryForwardAtYearEnd: boolean;
+  allowFirstScheduleEligible: boolean;
   expiryUnit: ToilExpiryUnit;
   expiryMonths: number;
   /** Null unless the unit is 'fixed_date'. */
@@ -901,18 +887,7 @@ export type AccrueToilResult = {
   expiresOn: string;
   /** true ⇒ a First-Schedule-eligible employee: unused TOIL must convert to pay on expiry (floor protection). */
   forcedConvertOnExpiry: boolean;
-  complianceWarning?: string;
-  /** Phase-B #14: set when premium_equivalent banking is used for a First-Schedule employee — the banked
-   *  credit may not reproduce the exact s.60(3)/s.60D(3) statutory cash (over/under-banks vs the split-rule). */
-  premiumEquivalentWarning?: string;
 };
-
-// Phase-B #14: the premium_equivalent basis uplifts the banked time by the day-type OT multiplier, which does
-// NOT reproduce the EA s.60(3) ½/1-day split-rule cash. For a First-Schedule employee the banked credit can
-// therefore diverge from the exact statutory entitlement — surface this so the risk is visible (the
-// convert-to-pay path still reconciles to the exact statutory cash; this warns at the banking decision).
-const PREMIUM_EQUIVALENT_FS_WARNING =
-  'Premium-equivalent banking uplifts time by the day-type multiplier and may not reproduce the exact statutory cash (EA s.60(3)/s.60D(3)) for this First-Schedule employee. Unused credit converts to pay at the exact statutory entitlement on expiry.';
 
 // RL Control Engine (0113): only work on a Rest Day or Public Holiday is eligible for replacement leave.
 // A plain workday's OT is cash-only (PREMIUM_MULT carries a 'workday' key for the multiplier, but banking a
@@ -1050,10 +1025,6 @@ export async function accrueToilTx(
     workedDate: string;
     requireDecideAuth: boolean;
     viaAutoApproval?: boolean;
-    /** Phase-B #14: explicit per-election consent to substitute TOIL for the statutory cash OT premium. Only
-     *  meaningful for a First-Schedule-eligible (≤ ceiling) employee — required (with the company toggle) before
-     *  such an accrual is permitted; moot for > ceiling staff. */
-    firstScheduleConsent?: boolean;
     /** 00307068: the approval instant, INJECTED — the date the expiry period is now counted from. Omitted ⇒
      *  now, which is what both production paths pass (reaching this function IS the approval). Present only
      *  so the suite can assert an expiry date rather than recompute one, the same convention `runToilExpiry`
@@ -1073,7 +1044,7 @@ export async function accrueToilTx(
     if(!entity)throw new ToilNotEligibleError('The proven source employer is unavailable.');
     return bankToilCreditTx(tx,ctx,{employmentId:p.employmentId,workedDate:p.workedDate,companyId:dated.companyId,country:entity.country,
       dayType:null,workedDayKind:null,otMinutes:dated.minutes,datedPolicyElection:'roster',approvedOn:p.approvedOn,requestedOn:p.requestedOn,
-      firstScheduleConsent:p.firstScheduleConsent,viaAutoApproval:p.viaAutoApproval,source:p.viaAutoApproval?'auto_approval':'roster'});
+      viaAutoApproval:p.viaAutoApproval,source:p.viaAutoApproval?'auto_approval':'roster'});
   }
 
   const formula=await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate);
@@ -1115,7 +1086,6 @@ export async function accrueToilTx(
       calcTrace: att.calcTrace,
       approvedOn: p.approvedOn,
       requestedOn: p.requestedOn,
-      firstScheduleConsent: p.firstScheduleConsent,
       viaAutoApproval: p.viaAutoApproval,
       source: p.viaAutoApproval ? 'auto_approval' : 'roster',
     });
@@ -1135,7 +1105,6 @@ export async function accrueToilTx(
     otMinutes,
     approvedOn: p.approvedOn,
     requestedOn: p.requestedOn,
-    firstScheduleConsent: p.firstScheduleConsent,
     viaAutoApproval: p.viaAutoApproval,
     source: p.viaAutoApproval ? 'auto_approval' : 'roster',
   });
@@ -1202,7 +1171,6 @@ async function extendedWorkdayCreditTx(
     calcTrace: unknown;
     approvedOn?: Date;
     requestedOn?: string;
-    firstScheduleConsent?: boolean;
     viaAutoApproval?: boolean;
     source: ToilAccrualSource;
   },
@@ -1234,7 +1202,6 @@ async function extendedWorkdayCreditTx(
     declaredDays: days,
     approvedOn: p.approvedOn,
     requestedOn: p.requestedOn,
-    firstScheduleConsent: p.firstScheduleConsent,
     viaAutoApproval: p.viaAutoApproval,
     source: p.source,
   });
@@ -1293,7 +1260,8 @@ export async function bankToilCreditTx(
     declaredDays?: number;
     approvedOn?: Date;
     requestedOn?: string;
-    firstScheduleConsent?: boolean;
+    /** 29246f3d: the employee's agreement STORED on the request being approved (core/first-schedule-protection.ts). */
+    agreedRequest?: boolean;
     viaAutoApproval?: boolean;
     source: ToilAccrualSource;
     /** Actual entered claim window; the canonical adapter proves its overlap, never a supplied proof. */
@@ -1378,18 +1346,9 @@ export async function bankToilCreditTx(
   // with no salary on record nobody can say whether statutory OT pay applies, so nothing is banked and it stays payable.
   const standing = await firstScheduleStandingTx(tx, { employmentId: p.employmentId, country: p.country, asOf: p.workedDate });
   if (standing === 'unknown') throw new ToilNotEligibleError(await creditHeldReasonTx(tx, p.employmentId));
-  const eligible = standing === 'protected'; // First-Schedule: statutory OT pay normally applies
-  if (eligible && !policy.allowFirstScheduleEligible) {
-    throw new ToilNotEligibleError(
-      'Statutory overtime pay applies to this employee (within the First Schedule), so time in lieu is not permitted under the current policy. To allow it, switch on "Allow employees within the First Schedule" in Leave > Settings > Replacement Credit Configuration.',
-    );
-  }
-  // Phase-B #14 (safer default): the company toggle alone must NOT be a blanket default. Substituting TOIL for
-  // a First-Schedule employee's statutory cash OT (EA s.60(3)/s.60A/s.60D(3)) is lawful only by explicit prior
-  // agreement, so an eligible accrual also requires per-election consent — even with the toggle ON.
-  if (eligible && policy.allowFirstScheduleEligible && p.firstScheduleConsent !== true) {
-    throw new ToilFirstScheduleConsentRequiredError();
-  }
+  // 29246f3d · protected: the overtime is paid. Only a request that holds the employee's stored agreement is still granted.
+  if (!creditMayReplaceOvertimePay(standing, { agreedRequest: p.agreedRequest })) throw new ToilNotEligibleError(PROTECTED_CREDIT_REFUSED);
+  const eligible = standing === 'protected';
 
   // 5 · days credited + expiry.
   //
@@ -1457,8 +1416,8 @@ export async function bankToilCreditTx(
   if (expiredOnGrant && p.allowExpiredOnGrant !== true)
     throw new ToilCreditExpiredOnApprovalError([{ workedDate: p.workedDate, expiresOn }], approvedOnDate);
   // Phase-B #14: premium_equivalent banking for a First-Schedule employee can over/under-bank vs the exact
-  // s.60(3) split-rule cash — flag the risk (the convert-to-pay path still reconciles to the exact statutory
-  // entitlement; this surfaces the divergence at the banking decision).
+  // s.60(3) split-rule cash — recorded on the credit's event (the convert-to-pay path still reconciles to the
+  // exact statutory entitlement).
   const premiumEquivalentWarning = eligible && policy.accrualBasis === 'premium_equivalent';
 
   // 6 · the leave-ledger credit (balance = Σ days, so this just works) + the register row.
@@ -1505,7 +1464,7 @@ export async function bankToilCreditTx(
       // company that wants every credit to end at year end chooses a fixed calendar date. Only credits granted before
       // that can still carry false, and the year-end close exists for those.
       carryForwardAtYearEnd: true,
-      // Phase-B #14: record the explicit per-election consent for a First-Schedule election (true only when
+      // Phase-B #14: the employee's agreement, from the request this credit was approved on (true only when
       // eligible — moot/NULL for > ceiling staff who need no statutory-floor substitution agreement).
       firstScheduleConsent: eligible ? true : null,
       // 296fc027: WHICH PATH minted this credit. NULL on every legacy row — a credit banked before this
@@ -1581,10 +1540,6 @@ export async function bankToilCreditTx(
     daysCredited,
     expiresOn,
     forcedConvertOnExpiry: eligible,
-    complianceWarning: eligible
-      ? 'This employee is within the First Schedule (statutory overtime pay normally applies). Unused time in lieu will convert to pay on expiry and is never forfeited.'
-      : undefined,
-    premiumEquivalentWarning: premiumEquivalentWarning ? PREMIUM_EQUIVALENT_FS_WARNING : undefined,
   };
 }
 
@@ -1594,10 +1549,10 @@ export async function bankToilCreditTx(
  */
 export async function accrueToil(
   ctx: SessionContext,
-  p: { employmentId: string; workedDate: string; firstScheduleConsent?: boolean; approvedOn?: Date },
+  p: { employmentId: string; workedDate: string; approvedOn?: Date },
 ): Promise<AccrueToilResult> {
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
-  p = { employmentId: p.employmentId, workedDate: p.workedDate, firstScheduleConsent: p.firstScheduleConsent,
+  p = { employmentId: p.employmentId, workedDate: p.workedDate,
     approvedOn: p.approvedOn ? new Date(p.approvedOn.getTime()) : undefined };
   if (!toilEnabled(ctx)) throw new ToilDisabledError();
   return withTenant(ctx, async (tx) => {
@@ -1722,7 +1677,8 @@ export async function accrueSelfDeclaredToilTx(
     declaredMinutes: number;
     approvedOn: Date;
     requestedOn: string;
-    firstScheduleConsent?: boolean;
+    /** 29246f3d: the employee's agreement as stored on the request, or not at all. */
+    agreedRequest?: boolean;
   },
 ): Promise<AccrueToilResult> {
   const formula=await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate);
@@ -1761,7 +1717,7 @@ export async function accrueSelfDeclaredToilTx(
     declaredDays: p.declaredDays,
     approvedOn: p.approvedOn,
     requestedOn: p.requestedOn,
-    firstScheduleConsent: p.firstScheduleConsent,
+    agreedRequest: p.agreedRequest,
     source: 'employee_request',
   });
 }
@@ -1824,7 +1780,8 @@ export async function accrueExtendedWorkdayToilTx(
     claimEnd: string;
     approvedOn: Date;
     requestedOn: string;
-    firstScheduleConsent?: boolean;
+    /** 29246f3d: the employee's agreement as stored on the request, or not at all. */
+    agreedRequest?: boolean;
   },
 ): Promise<AccrueToilResult & { eligibleMinutes: number; shiftEnd: string | null; actualClockOut: string | null }> {
 
@@ -1838,7 +1795,7 @@ export async function accrueExtendedWorkdayToilTx(
     const credit=calculateDatedToilCredit(dated.parts,policy,'claim');
     const result=await bankToilCreditTx(tx,ctx,{employmentId:p.employmentId,workedDate:p.workedDate,companyId:dated.companyId,country:entity.country,
       dayType:null,workedDayKind:null,otMinutes:dated.minutes,datedPolicyElection:'claim',formulaClaimWindow:{start:p.claimStart,end:p.claimEnd},
-      approvedOn:p.approvedOn,requestedOn:p.requestedOn,firstScheduleConsent:p.firstScheduleConsent,source:'employee_request'});
+      approvedOn:p.approvedOn,requestedOn:p.requestedOn,agreedRequest:p.agreedRequest,source:'employee_request'});
     return {...result,eligibleMinutes:credit.countedMinutes,shiftEnd:null,actualClockOut:null};
   }
   const formula=await provenToilDurationTx(tx,ctx,p.employmentId,p.workedDate,{start:p.claimStart,end:p.claimEnd});
@@ -1892,7 +1849,7 @@ export async function accrueExtendedWorkdayToilTx(
     declaredDays: days,
     approvedOn: p.approvedOn,
     requestedOn: p.requestedOn,
-    firstScheduleConsent: p.firstScheduleConsent,
+    agreedRequest: p.agreedRequest,
     source: 'employee_request',
     formulaClaimWindow:{start:p.claimStart,end:p.claimEnd},
   });
@@ -2563,11 +2520,10 @@ export type LeaveCreditPreview = {
   /** The policy's expiry counted from today — what the form pre-fills. NULL when the company has no enabled policy. */
   defaultExpiresOn: string | null;
   policyEnabled: boolean;
-  /** Within the First Schedule: a credit needs the company override AND the employee's recorded agreement. */
+  /** Within the First Schedule: overtime is paid and no credit is given (core/first-schedule-protection.ts). */
   firstSchedule: boolean;
   /** cc6006e7 · no current salary on record: no credit until HR adds it. */
   salaryMissing: boolean;
-  allowFirstSchedule: boolean;
   /** An unreversed credit already exists for this employee and date. */
   alreadyCredited: boolean;
 };
@@ -2633,7 +2589,6 @@ export async function previewLeaveCredit(
       policyEnabled: policy?.enabled === true,
       firstSchedule: standing === 'protected',
       salaryMissing: standing === 'unknown',
-      allowFirstSchedule: policy?.allowFirstScheduleEligible === true,
       alreadyCredited: dupe != null,
     };
   });
@@ -2657,8 +2612,7 @@ export type GrantLeaveCreditResult = AccrueToilResult & {
  *  · A DATE WORKED IS REQUIRED, not in the future, and it must be a REST DAY, OFF DAY OR PUBLIC HOLIDAY for
  *    that employee — the same rule the employee's own request now meets. An ordinary working day is refused.
  *  · THE FIRST SCHEDULE FLOOR IS NOT BYPASSED. Everything below goes through `bankToilCreditTx`, the executor
- *    every earning path shares: an employee at or below the wage ceiling needs the company override AND their
- *    own recorded agreement (`firstScheduleConsent`), exactly as on the request path.
+ *    every earning path shares: an employee at or below the wage ceiling is paid overtime and is refused here.
  *  · EXPIRY defaults to the policy's period counted from today; HR may type another, never before the date
  *    worked.
  *  · ⚠️ MONEY: if the date carries recorded overtime, this credit SUPPRESSES that overtime's pay
@@ -2675,7 +2629,6 @@ export async function grantLeaveCredit(
     remarks?: string;
     /** Typed by HR; omitted ⇒ the policy's period counted from the approval (today). */
     expiresOn?: string;
-    firstScheduleConsent?: boolean;
     /** Injected for tests; the tenant-local date the "not in the future" check is judged against. */
     today?: string;
     approvedOn?: Date;
@@ -2780,7 +2733,6 @@ export async function grantLeaveCredit(
       // There is no employee request behind a hand-added credit; the worked day is the only date in evidence,
       // the same answer the roster election gives.
       requestedOn: p.workedDate,
-      firstScheduleConsent: p.firstScheduleConsent === true,
       source: 'hr_manual_grant',
       note: reason,
       remarks: p.remarks,
@@ -2819,10 +2771,10 @@ export type LeaveCreditGrantContext = {
   /** The extended-hours switch: whether an ORDINARY working day can earn a credit at all. */
   ordinaryDayAllowed: boolean;
   policyEnabled: boolean;
+  /** Within the First Schedule: overtime is paid and no credit is given (core/first-schedule-protection.ts). */
   firstSchedule: boolean;
   /** cc6006e7 · no current salary on record: no credit until HR adds it. */
   salaryMissing: boolean;
-  allowFirstSchedule: boolean;
   /** The picked employee is the signed-in HR person. The grant refuses it; the form says so first. */
   ownRecord: boolean;
   /** 29246f3d stage 2, owner option (a) · the company's expiry rule, so the form can warn per row (through
@@ -2870,7 +2822,6 @@ export async function leaveCreditGrantContextTx(
       policyEnabled: row?.enabled === true,
       firstSchedule: standing === 'protected',
       salaryMissing: standing === 'unknown',
-      allowFirstSchedule: row?.allowFirstScheduleEligible === true,
       ownRecord: ctx.personId != null && emp.personId != null && ctx.personId === emp.personId,
       expiry: row
         ? { basis: row.expiryBasis, unit: row.expiryUnit, days: row.expiryDays, months: row.expiryMonths, fixedMonth: row.expiryFixedMonth, fixedDay: row.expiryFixedDay }
@@ -3147,7 +3098,6 @@ export async function grantLeaveCreditRows(
     employmentId: string;
     rows: readonly GrantLeaveCreditRowInput[];
     reason: string;
-    firstScheduleConsent?: boolean;
     /** Injected for tests; the tenant-local date the "not in the future" check is judged against. */
     today?: string;
     approvedOn?: Date;
@@ -3345,7 +3295,6 @@ export async function grantLeaveCreditRowsTx(
         // 29246f3d stage 2, owner option (a): HR's Add warns about a credit already past its expiry and saves it
         // anyway; the D2 refusal stays on every approval path.
         allowExpiredOnGrant: true,
-        firstScheduleConsent: p.firstScheduleConsent === true,
         source: 'hr_manual_grant',
         formulaClaimWindow:d.datedSourceMinutes!==undefined||d.kind==='workday'?{start:d.row.claimStart!,end:d.row.claimEnd!}:undefined,
         note: reason,

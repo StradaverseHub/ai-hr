@@ -65,7 +65,7 @@ export function HrPreparedPanel({action,resumeActionId,initialEmploymentId}:{act
  function prepare(event:FormEvent){event.preventDefault();if(!ready||!selected||flight.current)return;
   const base={action,contractVersion:1,employmentId:selected.employmentId,subjectId:selected.employmentId};
   const input=kind==='leave'?{...base,leaveTypeId:field('leaveTypeId'),direction:field('direction'),days:field('days'),effectiveOn:field('effectiveOn'),reason:field('reason')}
-   :kind==='credit'?{...base,workedDate:field('workedDate'),claimStart:field('claimStart'),claimEnd:field('claimEnd'),reason:field('reason'),firstScheduleConsent:field('firstScheduleConsent')==='true'}
+   :kind==='credit'?{...base,workedDate:field('workedDate'),claimStart:field('claimStart'),claimEnd:field('claimEnd'),reason:field('reason'),firstScheduleConsent:false}
    :{...base,kind:field('kind'),effectiveDate:field('effectiveDate'),departmentId:field('departmentId')||null,positionId:field('positionId')||null,businessUnitId:field('businessUnitId')||null,locationId:field('locationId')||null,...(field('remarks').trim()?{remarks:field('remarks')}:{})};
   void dispatch({action,operation:'prepare',input});
  }
@@ -103,7 +103,6 @@ export function HrPreparedPanel({action,resumeActionId,initialEmploymentId}:{act
     <div className="flex flex-wrap gap-3"><div><label htmlFor={`${id}-start`} className="block text-sm font-medium">{t('claimStart')}</label><input id={`${id}-start`} type="time" required value={field('claimStart')} className={`${inputCls} mt-1`} onChange={event=>set('claimStart',event.target.value)}/></div>
      <div><label htmlFor={`${id}-end`} className="block text-sm font-medium">{t('claimEnd')}</label><input id={`${id}-end`} type="time" required value={field('claimEnd')} className={`${inputCls} mt-1`} onChange={event=>set('claimEnd',event.target.value)}/></div></div>
     <div><label htmlFor={`${id}-reason`} className="block text-sm font-medium">{t('reason')}</label><textarea id={`${id}-reason`} required maxLength={500} value={field('reason')} aria-describedby={`${id}-reason-help`} className={`${inputCls} mt-1`} onChange={event=>set('reason',event.target.value)}/><p id={`${id}-reason-help`} className="text-xs text-muted-foreground">{t('reasonHelp')}</p></div>
-    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={field('firstScheduleConsent')==='true'} onChange={event=>set('firstScheduleConsent',String(event.target.checked))} className="mt-1"/>{t('firstScheduleConsent')}</label>
    </>:<>
     <fieldset className="space-y-2"><legend className="text-sm font-medium">{t('movementKind')}</legend>{(['transfer','orgAssignmentChange'] as const).map(value=><label key={value} className="flex items-center gap-2 text-sm"><input type="radio" name={`${id}-kind`} checked={field('kind')===value} onChange={()=>set('kind',value)}/>{t(`kinds.${value}`)}</label>)}</fieldset>
     <div><label htmlFor={`${id}-date`} className="block text-sm font-medium">{t('effectiveDate')}</label><input id={`${id}-date`} type="date" required value={field('effectiveDate')} aria-describedby={`${id}-date-help`} className={`${inputCls} mt-1`} onChange={event=>set('effectiveDate',event.target.value)}/><p id={`${id}-date-help`} className="text-xs text-muted-foreground">{t('effectiveDateHelp')}</p></div>

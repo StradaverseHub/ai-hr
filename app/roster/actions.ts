@@ -18,7 +18,7 @@ import {
 } from '@/core/roster';
 import { enqueueRosterAssignJob, enqueueRosterCopyJob, enqueueRosterGenerateJob, RosterBulkJobError } from '@/core/roster-bulk-job';
 import { ROSTER_BRUSH_INLINE_CELLS, ROSTER_BULK_ALREADY_RUNNING, rosterReadableError } from '@/lib/roster-bulk-job';
-import { accrueToil, ToilFirstScheduleConsentRequiredError } from '@/core/toil';
+import { accrueToil } from '@/core/toil';
 
 export type CellResult = { ok: true } | { ok: false; error: string };
 
@@ -53,32 +53,18 @@ async function admissionError(e: unknown): Promise<string> {
 }
 
 export type AccrueToilResult =
-  | { ok: true; daysCredited: number; warning?: string; premiumEquivalentWarning?: string }
-  // Phase-B #14: a First-Schedule election refused for want of per-election consent — the UI prompts for the
-  // employee's agreement and retries with firstScheduleConsent:true.
-  | { ok: false; needsConsent: true }
+  | { ok: true; daysCredited: number }
   | { ok: false; error: string };
 
-/** ADR-0033 — bank a worked rest day as time in lieu from the roster variance card. Phase-B #14: a
- *  First-Schedule (≤ RM4,000) election requires explicit per-election consent (`firstScheduleConsent`); the
- *  service refuses without it so the UI can prompt for the employee's agreement before retrying. */
-export async function accrueToilAction(input: {
-  employmentId: string;
-  workedDate: string;
-  firstScheduleConsent?: boolean;
-}): Promise<AccrueToilResult> {
+/** ADR-0033 — bank a worked rest day as time in lieu from the roster variance card. 29246f3d: the service refuses an
+ *  employee within the First Schedule, whose overtime is paid, and the button says why. */
+export async function accrueToilAction(input: { employmentId: string; workedDate: string }): Promise<AccrueToilResult> {
   const s = await getSession();
   try {
     const r = await accrueToil(s, input);
     revalidatePath('/roster');
-    return {
-      ok: true,
-      daysCredited: r.daysCredited,
-      warning: r.complianceWarning,
-      premiumEquivalentWarning: r.premiumEquivalentWarning,
-    };
+    return { ok: true, daysCredited: r.daysCredited };
   } catch (e) {
-    if (e instanceof ToilFirstScheduleConsentRequiredError) return { ok: false, needsConsent: true };
     // Same treatment as its neighbours: this message is toasted too, and the file's rule is that none of
     // them may be the driver's. No GATING is added here — who may bank a rest day in lieu is TOIL's
     // question, not the roster's, and answering it in this file would be a different change.
