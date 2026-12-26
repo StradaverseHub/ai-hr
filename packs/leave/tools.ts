@@ -580,6 +580,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'screens an HR administrator works in. A contract for any of them is the owner\'s decision, not the build\'s. Classified by the '
   +'b3a88b4c build (24 December 2026).',
   names:['followReplacementCreditPreview','followingWithoutCompany','replacementCreditCompanies','replacementLeaveSetup']},
+ {reason:'Reads behind the Entitlement Table step\'s employee coverage (board ef42c78b): how many employees each table covers, a page of '
+  +'them, and why one employee has their table. They serve a screen an HR administrator works in. A contract for any of them is the '
+  +'owner\'s decision, not the build\'s. Classified by the ef42c78b build (26 December 2026).',
+  names:['entitlementCoverageDetail','entitlementCoveragePage','entitlementCoverageSummary']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});
