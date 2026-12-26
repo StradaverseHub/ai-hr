@@ -248,19 +248,17 @@ export type LeaveAssignmentParams = Readonly<
  *     the look-up across every leave type when none was named;
  *   · a search only (`explainQ`): the coverage list, or the look-up, with that search;
  *   · a leave type only: its Entitlement Table step. Nothing: every leave type's tables.
- * The leave type explained wins over the one whose tab it was asked on. A date is passed on as written: the page that reads
- * it says when it is not a date, as Employee Assignment did.
+ * The leave type explained wins over the one whose tab it was asked on. The search and the date (`explainAsOf`) go along
+ * whenever they were given; the date is passed on as written, and the page that reads it says when it is not a date, as
+ * Employee Assignment did. No `explain*` name is in the answer, so an address is forwarded once and never sent back.
  */
 export function leaveAssignmentForwardHref(p: LeaveAssignmentParams): string {
   const leaveTypeId = leaveTypeIdFrom(p.explainLeaveType) ?? leaveTypeIdFrom(p.leaveType);
   const employmentId = leaveTypeIdFrom(p.explainEmployment);
   const q = p.explainQ?.trim() || null;
-  const extra = employmentId
-    ? { employee: employmentId, asOf: p.explainAsOf || null, error: p.error }
-    : q
-      ? { ...(leaveTypeId ? { coverage: '1' } : { lookup: '1' }), q, error: p.error }
-      : { error: p.error };
+  const opens = employmentId ? { employee: employmentId } : q ? (leaveTypeId ? { coverage: '1' } : { lookup: '1' }) : {};
   const query = new URLSearchParams(leaveTypeId ? { [LEAVE_TYPE_PARAM]: leaveTypeId } : {});
-  for (const [k, v] of Object.entries(extra)) if (v != null && v !== '') query.set(k, v);
-  return `${LEAVE_TABLES_HREF}${query.size ? `?${query.toString()}` : ''}${!employmentId && q && leaveTypeId ? `#${EMPLOYEE_COVERAGE_ID}` : ''}`;
+  for (const [k, v] of Object.entries({ ...opens, q, asOf: p.explainAsOf, error: p.error })) if (v) query.set(k, v);
+  const toCoverage = !employmentId && q && leaveTypeId;
+  return `${LEAVE_TABLES_HREF}${query.size ? `?${query.toString()}` : ''}${toCoverage ? `#${EMPLOYEE_COVERAGE_ID}` : ''}`;
 }

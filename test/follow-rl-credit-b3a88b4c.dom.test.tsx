@@ -34,7 +34,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
-import { ReplacementCreditAssignment, type ReplacementCreditAssignmentRow } from '../app/admin/leave-config/assignment/replacement-credit-assignment';
+import { ReplacementCreditAssignment, type ReplacementCreditAssignmentRow } from '../app/admin/leave-config/entitlement-tables/replacement-credit-assignment';
 import type { CheckFollowReplacementCredit, ReplacementLeaveCardData } from '../app/admin/leave-config/types/follow-replacement-credit';
 import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
 import { TabCardForm, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
