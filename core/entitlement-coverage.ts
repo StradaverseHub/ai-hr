@@ -1,35 +1,453 @@
 /**
- * ef42c78b — WHO IS COVERED BY WHICH ENTITLEMENT TABLE, for one leave type on one day. Reads only.
- * The types are lib/entitlement-coverage.ts (safe for the browser). Outside callers use packs/leave/service.
+ * ef42c78b — WHO IS COVERED BY WHICH ENTITLEMENT TABLE, for one leave type on one day: the counts, one page of employees, one
+ * employee. Reads only. The types are lib/entitlement-coverage.ts (safe for the browser); outside callers use
+ * packs/leave/service.
+ *
+ * NOT A SECOND MATCHER. The answer is `buildTemplateEntitlementResolver`'s (core/entitlement-template.ts) for every employee,
+ * asked as a set. Who a selection includes is `orgCriteriaPredicate`, the resolver's own predicate; the named employees are
+ * `entitlement_eligibility_member`; which selection wins is `beatsEligibility` over the resolver's own input order
+ * (created_at, id), worked out ONCE for the leave type's few rules, so SQL only takes the lowest place in that order. Then
+ * the one table when the type has no rule, then the default table, then none. test/entitlement-coverage-ef42c78b.test.ts holds
+ * the two against each other for every employee of the scale fixture.
+ *
+ * COST. Three small reads of the configuration, then ONE statement, whatever the number of rules, companies and employees.
+ * Employment is read once, into `emp`, within the administrator's companies; the assignment in force and the personal details
+ * a selection filters by are read once each, for those employees only. The CTEs are named `assignment` and `person` because
+ * `orgCriteriaPredicate` is written over those names: its own subqueries then read them instead of the tables, so their row
+ * security runs once and not once for each rule.
  */
-import type { SessionContext } from '../db/client';
-import type {
-  EntitlementCoverageDetail,
-  EntitlementCoverageFilter,
-  EntitlementCoveragePage,
-  EntitlementCoverageSummary,
+import { asc, eq, sql, type SQL } from 'drizzle-orm';
+import { z } from 'zod';
+import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { uuidArrayParam } from '../db/sql-arrays';
+import { assignment, employment, employmentTypeEnum, entitlementEligibilityRule, leaveType, person } from '../db/schema';
+import { isAdmin } from '../lib/authz-model';
+import { isCalendarDate } from '../lib/calendar-date';
+import { serviceYearsAt } from '../lib/completed-years';
+import {
+  COVERAGE_STATUSES,
+  type CoverageDefaultTable,
+  type CoverageReason,
+  type CoverageStatus,
+  type EntitlementCoverageDetail,
+  type EntitlementCoverageFilter,
+  type EntitlementCoveragePage,
+  type EntitlementCoverageRow,
+  type EntitlementCoverageSummary,
 } from '../lib/entitlement-coverage';
+import { todayInKualaLumpur } from '../lib/hr-date';
+import {
+  EmployeeSelectionError,
+  IN_WORKFORCE_SCOPE,
+  SELECTION_MATCH_CAP,
+  SELECTION_PAGE,
+  SELECTION_UUID,
+  employeeSearchSql,
+} from './employee-selection';
+import {
+  beatsEligibility,
+  listEntitlementTemplatesTx,
+  winReasonFor,
+  type EligibilityRuleRow,
+  type EntitlementTemplateRow,
+} from './entitlement-template';
+import { hasAnyEligibilityRestriction, isLeaveEligible, type LeaveEligibility, type ProbationEligibility } from './leave';
+import { bandFor, isWellFormedBands, type ServiceBand } from './leave-compute';
+import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
+import {
+  ORG_DATED_ASSIGNMENT_CRITERIA,
+  ORG_EMPLOYMENT_COLUMN_CRITERIA,
+  ORG_PERSON_CRITERIA,
+  narrowedOrgCriteriaAxes,
+  orgCriteriaPredicate,
+  type OrgCriteria,
+} from './org-criteria';
 
-/** The three counts, and the employees of each table by service range. */
+// ── What may be asked ────────────────────────────────────────────────────────────────────────────────────────────────
+
+const uuid = z.string().regex(SELECTION_UUID);
+const uuids = z.array(uuid).max(500).optional();
+const askedSchema = z.object({ leaveTypeId: uuid, asOf: z.string().refine(isCalendarDate).optional() });
+const filterSchema = z.object({
+  q: z.string().transform((q) => q.trim().slice(0, 100)).optional(),
+  companyIds: uuids,
+  gradeIds: uuids,
+  employmentTypes: z.array(z.enum(employmentTypeEnum.enumValues)).max(50).optional(),
+  tableLineageIds: uuids,
+  statuses: z.array(z.enum(COVERAGE_STATUSES)).max(COVERAGE_STATUSES.length).optional(),
+});
+
+function checked<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) throw new EmployeeSelectionError('invalid', 'Choose valid search criteria.');
+  return result.data;
+}
+
+/** Every read here in one snapshot, for an HR administrator only; `emp` then keeps to the companies they may view. */
+function readAsHr<T>(ctx: SessionContext, read: (tx: Tx) => Promise<T>): Promise<T> {
+  if (!isAdmin(ctx)) throw new EmployeeSelectionError('out_of_scope', 'Only an HR administrator can see who an entitlement table covers.');
+  return withTenant(ctx, read, { readOnlySnapshot: true });
+}
+
+// ── The leave type's configuration ───────────────────────────────────────────────────────────────────────────────────
+
+type CoverageConfig = {
+  leaveTypeId: string;
+  asOf: string;
+  /** Tables with a version in force on `asOf`, in the order the table list shows them. */
+  tables: Map<string, EntitlementTemplateRow>;
+  /** The rules in force on those tables, the winning one first. A rule's index is its place (`ordinal`) in SQL. */
+  ranked: EligibilityRuleRow[];
+  /** The type's only table, when no rule in force names any table of the type. */
+  soleLineageId: string | null;
+  /** As stored on the leave type, in force or not. */
+  defaultLineageId: string | null;
+  defaultTable: CoverageDefaultTable;
+  /** The leave type's own "Who is eligible", its probation rule included. */
+  eligibility: LeaveEligibility | null;
+};
+
+async function coverageConfigTx(tx: Tx, ctx: SessionContext, p: { leaveTypeId: string; asOf: string }): Promise<CoverageConfig> {
+  const [type] = await tx
+    .select({
+      eligibility: leaveType.eligibility,
+      probation: leaveType.probationEligibility,
+      defaultLineageId: leaveType.defaultEntitlementTemplateLineageId,
+    })
+    .from(leaveType)
+    .where(eq(leaveType.id, p.leaveTypeId))
+    .limit(1);
+  if (!type) throw new EmployeeSelectionError('invalid', 'Choose a valid leave type.');
+
+  const tables = new Map<string, EntitlementTemplateRow>();
+  for (const t of await listEntitlementTemplatesTx(tx, ctx, p)) {
+    const known = tables.get(t.lineageId);
+    if (!known || t.validFrom > known.validFrom) tables.set(t.lineageId, t);
+  }
+  // Every rule in force that names a table of this type, a stopped table included: such a rule matches nobody, and it still
+  // means "HR chose who gets what", so the only table left is then not given to everyone (the resolver's r193 gate).
+  const inForce = (
+    await tx
+      .select()
+      .from(entitlementEligibilityRule)
+      .where(
+        sql`${entitlementEligibilityRule.validFrom} <= ${p.asOf}::date
+          and (${entitlementEligibilityRule.validTo} is null or ${entitlementEligibilityRule.validTo} > ${p.asOf}::date)
+          and ${entitlementEligibilityRule.templateLineageId} in (select t.lineage_id from entitlement_template t where t.leave_type_id = ${p.leaveTypeId}::uuid)`,
+      )
+      .orderBy(asc(entitlementEligibilityRule.createdAt), asc(entitlementEligibilityRule.id))
+  ).map((r): EligibilityRuleRow => ({
+    id: r.id,
+    lineageId: r.lineageId,
+    name: r.name,
+    templateLineageId: r.templateLineageId,
+    criteria: (r.criteria ?? {}) as OrgCriteria,
+    validFrom: r.validFrom,
+    validTo: r.validTo,
+    createdAt: r.createdAt,
+    selectionMode: r.selectionMode === 'named' ? 'named' : 'criteria',
+  }));
+
+  const base = (type.eligibility ?? null) as LeaveEligibility | null;
+  const probation = (type.probation ?? null) as ProbationEligibility | null;
+  return {
+    ...p,
+    tables,
+    // The resolver's sort over the resolver's input order, so a pair nothing separates keeps that order here too.
+    ranked: inForce
+      .filter((r) => tables.has(r.templateLineageId))
+      .sort((a, b) => (beatsEligibility(a, b) ? -1 : beatsEligibility(b, a) ? 1 : 0)),
+    soleLineageId: tables.size === 1 && inForce.length === 0 ? [...tables.keys()][0] : null,
+    defaultLineageId: type.defaultLineageId,
+    defaultTable: !type.defaultLineageId ? 'none' : tables.has(type.defaultLineageId) ? 'in_force' : 'stopped',
+    eligibility: base || probation ? { ...(base ?? {}), ...(probation ? { probation } : {}) } : null,
+  };
+}
+
+/** The default table is a fallback, not a selection (core/entitlement-selection.ts): its own rule is never a conflict. */
+const isSelecting = (config: CoverageConfig, rule: EligibilityRuleRow) => rule.templateLineageId !== config.defaultLineageId;
+
+// ── Details a selection filters by that may be missing ───────────────────────────────────────────────────────────────
+
+/** Selection field → its column on `assignment`. */
+const PLACEMENT_COLUMNS: ReadonlyMap<string, SQL> = new Map<string, SQL>([
+  ['departmentIds', sql`${assignment.departmentId}`],
+  ['employmentTypes', sql`${assignment.employmentType}`],
+  ...ORG_DATED_ASSIGNMENT_CRITERIA.map((c): [string, SQL] => [c.key, sql`${assignment[c.column]}`]),
+]);
+
+/** "This employee has no value for `field`", or null for a field nobody can be without (the company, a status worked out from
+ *  dates, the hire date and what is counted from it). A placement field is missing when NO assignment in force has it, the same
+ *  rows the predicate accepts a value from. */
+function missingFieldSql(field: string): SQL | null {
+  if (PLACEMENT_COLUMNS.has(field)) return sql`not coalesce(placed.${sql.identifier(field)}, false)`;
+  for (const c of ORG_EMPLOYMENT_COLUMN_CRITERIA) if (c.key === field) return sql`${employment[c.column]} is null`;
+  for (const c of ORG_ASSIGNMENT_CRITERIA) if (c.key === field) return sql`coalesce(${employment[c.key]}, '') = ''`;
+  for (const c of ORG_PERSON_CRITERIA) if (c.key === field) return sql`coalesce(${person[c.column]}, '') = ''`;
+  return null;
+}
+
+// ── The one statement ────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Which employees `emp` holds, on top of "active on the day, in a company this administrator may view". */
+type EmpScope = { filter?: EntitlementCoverageFilter; employmentId?: string };
+
+/**
+ * `with emp …, coverage …`: one row of `coverage` for each employee of `emp`, with the table they receive (`lineage_id`), the
+ * places of every selection that includes them (`ordinals`, the winner first), the number of tables other than the default one
+ * that select them, the details that are missing, and their status. The three reads below only choose what to take from it.
+ */
+function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
+  const { asOf, ranked } = config;
+  const { q, companyIds, gradeIds, employmentTypes } = scope.filter ?? {};
+  const byCriteria = ranked.filter((r) => r.selectionMode !== 'named');
+  const read = new Set(byCriteria.flatMap((r) => narrowedOrgCriteriaAxes(r.criteria)));
+  const selectedBy = new Set(byCriteria.filter((r) => isSelecting(config, r)).flatMap((r) => narrowedOrgCriteriaAxes(r.criteria)));
+  const missing = [...selectedBy].flatMap((field) => {
+    const empty = missingFieldSql(field);
+    return empty ? [sql`case when ${empty} then ${field}::text end`] : [];
+  });
+  const placements = [...PLACEMENT_COLUMNS].filter(([field]) => read.has(field));
+  const personal = ORG_PERSON_CRITERIA.filter((c) => read.has(c.key));
+  const fallback = config.soleLineageId ?? (config.defaultTable === 'in_force' ? config.defaultLineageId : null);
+
+  const ctes: SQL[] = [
+    sql`emp as materialized (select employment.*, ep.full_name as coverage_name
+      from employment join person ep on ep.id = employment.person_id
+      where ${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria: { companyIds, gradeIds, employmentTypes }, asOf })}
+        and ${employeeSearchSql(q, sql`ep.full_name`, sql`employment.employee_code`)}
+        ${scope.employmentId ? sql`and employment.id = ${scope.employmentId}::uuid` : sql``})`,
+  ];
+  if (placements.length) {
+    // The window of `orgCriteriaConditions`, which each branch asks again of these rows.
+    ctes.push(
+      sql`assignment as materialized (select assignment.* from public.assignment
+        where assignment.employment_id in (select emp.id from emp) and assignment.superseded_at is null
+          and assignment.valid_from <= ${asOf}::date and (assignment.valid_to is null or assignment.valid_to >= ${asOf}::date))`,
+      sql`placed as (select assignment.employment_id, ${sql.join(
+        placements.map(([field, column]) => sql`bool_or(${column} is not null) as ${sql.identifier(field)}`),
+        sql`, `,
+      )} from assignment group by assignment.employment_id)`,
+    );
+  }
+  if (personal.length) {
+    ctes.push(
+      sql`person as materialized (select ${sql.join([sql`${person.id}`, ...personal.map((c) => sql`${person[c.column]}`)], sql`, `)}
+        from public.person where person.id in (select emp.person_id from emp))`,
+    );
+  }
+  const branches = [
+    sql`select null::uuid, null::int, null::uuid, null::boolean where false`,
+    ...ranked.map((r, ordinal) => {
+      const named =
+        r.selectionMode === 'named'
+          ? sql` and exists (select 1 from entitlement_eligibility_member cm where cm.rule_id = ${r.id}::uuid and cm.employment_id = employment.id)`
+          : sql``;
+      return sql`select employment.id, ${ordinal}::int, ${r.templateLineageId}::uuid, ${isSelecting(config, r)}::boolean
+        from emp as employment where ${orgCriteriaPredicate({ criteria: r.criteria, asOf })}${named}`;
+    }),
+  ];
+  ctes.push(
+    sql`hit(employment_id, ordinal, lineage_id, selecting) as (${sql.join(branches, sql` union all `)})`,
+    sql`won as (select h.employment_id, array_agg(h.ordinal order by h.ordinal) as ordinals,
+        (array_agg(h.lineage_id order by h.ordinal))[1] as lineage_id,
+        (count(distinct h.lineage_id) filter (where h.selecting))::int as tables
+      from hit h group by h.employment_id)`,
+    sql`judged as (select employment.id, greatest(0, extract(year from age(${asOf}::date, employment.hired_on))::int) as years,
+        won.ordinals, coalesce(won.lineage_id, ${fallback}::uuid) as lineage_id, coalesce(won.tables, 0) as tables,
+        ${missing.length ? sql`array_remove(array[${sql.join(missing, sql`, `)}], null)` : sql`'{}'::text[]`} as missing
+      from emp as employment left join won on won.employment_id = employment.id
+        ${placements.length ? sql`left join placed on placed.employment_id = employment.id` : sql``}
+        ${personal.length ? sql`left join person on person.id = employment.person_id` : sql``})`,
+    sql`coverage as (select j.*, case
+        when j.lineage_id is null then 'uncovered'
+        when j.tables > 1 or (j.lineage_id = ${config.defaultLineageId}::uuid and cardinality(j.missing) > 0) then 'review'
+        else 'covered' end as status
+      from judged j)`,
+  );
+  return sql`with ${sql.join(ctes, sql`, `)}`;
+}
+
+/** The sentence behind the status `coverage` gave, first match first. */
+function reasonOf(status: CoverageStatus, tables: number, missing: string[]): CoverageReason | null {
+  if (status === 'covered') return null;
+  if (status === 'review') return tables > 1 ? { kind: 'several_tables', tables } : { kind: 'default_with_missing_details', fields: missing };
+  return missing.length ? { kind: 'missing_details', fields: missing } : { kind: 'no_matching_criteria' };
+}
+
+/** The table's service range for these years, by the engine's own reader. */
+const bandOf = (table: EntitlementTemplateRow, years: number): ServiceBand | null => bandFor({ serviceBands: table.serviceBands }, years);
+
+// ── The counts ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The three counts, and the employees of each table by service range. One statement after the configuration. */
 export async function entitlementCoverageSummary(
-  _ctx: SessionContext,
-  _p: { leaveTypeId: string; asOf?: string },
+  ctx: SessionContext,
+  p: { leaveTypeId: string; asOf?: string },
 ): Promise<EntitlementCoverageSummary> {
-  throw new Error('not built yet');
+  const asked = checked(askedSchema, { leaveTypeId: p?.leaveTypeId, asOf: p?.asOf });
+  const asOf = asked.asOf ?? todayInKualaLumpur();
+  return readAsHr(ctx, async (tx) => {
+    const config = await coverageConfigTx(tx, ctx, { leaveTypeId: asked.leaveTypeId, asOf });
+    const groups = await tx.execute<{ status: CoverageStatus; lineage_id: string | null; years: number; n: number }>(
+      sql`${coverageCtes(config)} select c.status, c.lineage_id, c.years, count(*)::int as n from coverage c group by c.status, c.lineage_id, c.years`,
+    );
+    const counts: Record<CoverageStatus, number> = { covered: 0, uncovered: 0, review: 0 };
+    const perTable = new Map(
+      [...config.tables].map(([lineageId, t]) => {
+        // Ranges the engine cannot read give nobody days, so the table shows none (`bandFor`'s own rule).
+        const ranges = isWellFormedBands(t.serviceBands) ? t.serviceBands : [];
+        return [lineageId, { lineageId, employees: 0, ranges, bands: ranges.map((b) => ({ fromYears: b.fromYears, employees: 0 })) }] as const;
+      }),
+    );
+    for (const g of groups) {
+      counts[g.status] += g.n;
+      const table = g.lineage_id ? perTable.get(g.lineage_id) : undefined;
+      if (!table) continue;
+      table.employees += g.n;
+      const band = bandOf(config.tables.get(table.lineageId)!, g.years);
+      if (band) table.bands[table.ranges.indexOf(band)].employees += g.n;
+    }
+    return {
+      leaveTypeId: config.leaveTypeId,
+      asOf,
+      ...counts,
+      tables: config.tables.size,
+      defaultTable: config.defaultTable,
+      hasOwnEligibility: hasAnyEligibilityRestriction(config.eligibility),
+      perTable: [...perTable.values()].map(({ lineageId, employees, bands }) => ({ lineageId, employees, bands })),
+    };
+  });
 }
 
-/** One page of the employees matching the filter. */
+// ── The rows ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+type CoverageRowRead = {
+  id: string;
+  code: string | null;
+  name: string;
+  company: string | null;
+  grade: string | null;
+  employment_type: string | null;
+  hired_on: string;
+  lineage_id: string | null;
+  ordinals: number[] | null;
+  tables: number;
+  missing: string[];
+  status: CoverageStatus;
+  /** What the leave type's own "Who is eligible" reads. Never leaves this module. */
+  own: Omit<NonNullable<Parameters<typeof isLeaveEligible>[1]>, 'hiredOn'>;
+};
+
+/** The columns of a row, for the employees `shown` (a CTE with `coverage`'s columns) names: at most one page of them. */
+const rowsJson = (asOf: string) => sql`(select coalesce(jsonb_agg(jsonb_build_object(
+      'id', r.id, 'code', e.employee_code, 'name', e.coverage_name, 'company', rc.legal_name, 'grade', rg.name,
+      'employment_type', ra.employment_type, 'hired_on', e.hired_on, 'lineage_id', r.lineage_id, 'ordinals', r.ordinals,
+      'tables', r.tables, 'missing', r.missing, 'status', r.status,
+      'own', jsonb_build_object('gender', rp.gender, 'marital', rp.marital_status, 'confirmationDate', e.confirmation_date,
+        'finalConfirmationDate', e.final_confirmation_date, 'orgDivision', e.org_division, 'orgBranch', e.org_branch,
+        'orgRegion', e.org_region, 'orgLine', e.org_line, 'orgSection', e.org_section, 'orgTeam', e.org_team,
+        'orgBase', e.org_base, 'employmentCategory', e.employment_category)) order by e.coverage_name, r.id), '[]'::jsonb)
+    from shown r join emp e on e.id = r.id join public.person rp on rp.id = e.person_id
+      left join company rc on rc.id = e.company_id left join job_grade rg on rg.id = e.grade_id
+      left join lateral (select a.employment_type from public.assignment a
+        where a.employment_id = r.id and a.superseded_at is null and a.valid_from <= ${asOf}::date
+          and (a.valid_to is null or a.valid_to >= ${asOf}::date)
+        order by a.valid_from desc limit 1) ra on true)`;
+
+function toRow(config: CoverageConfig, r: CoverageRowRead): EntitlementCoverageRow {
+  const table = r.lineage_id ? config.tables.get(r.lineage_id)! : null;
+  const years = serviceYearsAt(r.hired_on, config.asOf);
+  return {
+    employmentId: r.id,
+    employeeCode: r.code,
+    employeeName: r.name,
+    companyName: r.company ?? '',
+    gradeName: r.grade,
+    employmentType: r.employment_type,
+    table: table ? { lineageId: table.lineageId, name: table.name } : null,
+    years,
+    entitledDays: table ? (bandOf(table, years)?.days ?? null) : null,
+    status: r.status,
+    reason: reasonOf(r.status, r.tables, r.missing),
+    eligibleForLeaveType: isLeaveEligible(config.eligibility, { ...r.own, hiredOn: r.hired_on }, config.asOf),
+  };
+}
+
+/**
+ * One page of the employees matching the filter, by name, with how many match (counted to 10,000). One statement after the
+ * configuration: the filters on the employee narrow `emp` before any rule is asked; table and status are only known after.
+ *
+ * `cursor` is the last employee shown, never a name, because it travels in the address (lib/pagination.ts). A cursor that is
+ * not an employee of this administrator's companies opens the first page and says nothing about them.
+ */
 export async function entitlementCoveragePage(
-  _ctx: SessionContext,
-  _p: { leaveTypeId: string; asOf?: string; filter: EntitlementCoverageFilter; cursor?: string | null },
+  ctx: SessionContext,
+  p: { leaveTypeId: string; asOf?: string; filter: EntitlementCoverageFilter; cursor?: string | null },
 ): Promise<EntitlementCoveragePage> {
-  throw new Error('not built yet');
+  const asked = checked(askedSchema, { leaveTypeId: p?.leaveTypeId, asOf: p?.asOf });
+  const filter = checked(filterSchema, p?.filter ?? {});
+  const after = typeof p?.cursor === 'string' && SELECTION_UUID.test(p.cursor) ? p.cursor : null;
+  const asOf = asked.asOf ?? todayInKualaLumpur();
+  return readAsHr(ctx, async (tx) => {
+    const config = await coverageConfigTx(tx, ctx, { leaveTypeId: asked.leaveTypeId, asOf });
+    const [read] = Array.from(
+      await tx.execute<{ total: number; rows: CoverageRowRead[] }>(sql`${coverageCtes(config, { filter })},
+        matching as materialized (select c.*, e.coverage_name from coverage c join emp e on e.id = c.id
+          where ${filter.statuses?.length ? sql`c.status in (${sql.join(filter.statuses.map((s) => sql`${s}`), sql`, `)})` : sql`true`}
+            and ${filter.tableLineageIds?.length ? sql`c.lineage_id = any(${uuidArrayParam(filter.tableLineageIds)})` : sql`true`}),
+        anchor as materialized (select ap.full_name as name, employment.id from employment join public.person ap on ap.id = employment.person_id
+          where employment.id = ${after}::uuid and ${IN_WORKFORCE_SCOPE}),
+        shown as materialized (select m.* from matching m
+          where not exists (select 1 from anchor) or (m.coverage_name, m.id) > (select anchor.name, anchor.id from anchor)
+          order by m.coverage_name, m.id limit ${SELECTION_PAGE + 1})
+        select (select count(*)::int from (select 1 from matching limit ${SELECTION_MATCH_CAP + 1}) counted) as total, ${rowsJson(asOf)} as rows`),
+    );
+    const rows = read.rows.slice(0, SELECTION_PAGE);
+    return {
+      rows: rows.map((r) => toRow(config, r)),
+      total: Math.min(read.total, SELECTION_MATCH_CAP),
+      totalIsCapped: read.total > SELECTION_MATCH_CAP,
+      nextCursor: read.rows.length > SELECTION_PAGE ? rows[rows.length - 1].id : null,
+    };
+  });
 }
 
-/** One employee, or null when the administrator may not see them. */
+// ── One employee ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** One employee, why they have their table and every selection that includes them. Null when this administrator may not see
+ *  them or they are not employed on the day, the same answer either way. */
 export async function entitlementCoverageDetail(
-  _ctx: SessionContext,
-  _p: { leaveTypeId: string; employmentId: string; asOf?: string },
+  ctx: SessionContext,
+  p: { leaveTypeId: string; employmentId: string; asOf?: string },
 ): Promise<EntitlementCoverageDetail | null> {
-  throw new Error('not built yet');
+  const asked = checked(askedSchema.extend({ employmentId: uuid }), { leaveTypeId: p?.leaveTypeId, asOf: p?.asOf, employmentId: p?.employmentId });
+  const asOf = asked.asOf ?? todayInKualaLumpur();
+  return readAsHr(ctx, async (tx) => {
+    const config = await coverageConfigTx(tx, ctx, { leaveTypeId: asked.leaveTypeId, asOf });
+    const [read] = Array.from(
+      await tx.execute<{ rows: CoverageRowRead[] }>(sql`${coverageCtes(config, { employmentId: asked.employmentId })},
+        shown as materialized (select c.* from coverage c) select ${rowsJson(asOf)} as rows`),
+    );
+    const found = read.rows[0];
+    if (!found) return null;
+    const row = toRow(config, found);
+    const matched = (found.ordinals ?? []).map((ordinal) => config.ranked[ordinal]);
+    const band = found.lineage_id ? bandOf(config.tables.get(found.lineage_id)!, row.years) : null;
+    return {
+      ...row,
+      hiredOn: found.hired_on,
+      band: band ? { fromYears: band.fromYears, toYears: band.toYears ?? null } : null,
+      via: matched.length ? 'rule' : !row.table ? null : config.soleLineageId ? 'sole' : 'default',
+      winReason: matched.length ? winReasonFor(matched[0], matched[1]) : null,
+      matches: matched.map((r) => ({
+        ruleId: r.id,
+        lineageId: r.templateLineageId,
+        tableName: config.tables.get(r.templateLineageId)!.name,
+        named: r.selectionMode === 'named',
+        criteria: r.criteria as Record<string, unknown>,
+      })),
+      defaultTable: config.defaultTable,
+    };
+  });
 }

@@ -146,6 +146,9 @@ const BOUNDARIES = [
   // (always allowed) and core/leave-type-tab-save (pack implementation); everything else reaches it through
   // packs/leave/service.
   'core/entitlement-selection',
+  // ef42c78b — who is covered by which entitlement table (the Entitlement Table step's counts, list and one employee). In
+  // BOTH lists for the reason every note above gives. No allowlist entry: the screens reach it through packs/leave/service.
+  'core/entitlement-coverage',
   // 60c7dca0 — Request on Behalf / Approve on Behalf (permission, picker, approver queue, acting label). In BOTH lists
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
@@ -211,6 +214,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-team-minimum.ts', // 12 November 2026 — see the BOUNDARIES note above
   'core/leave-type-tab-save.ts', // 3ac01b97 — see the BOUNDARIES note above
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
+  'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
