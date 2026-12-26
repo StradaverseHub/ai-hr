@@ -28,7 +28,7 @@ import { isIdentityStatement, observeStatements } from './helpers/statement-obse
 
 const TONIGHT = '2026-10-01';
 /** One employee's correction with Annual and Medical Leave configured, the transaction's own identity statement included. Budgets only go down. */
-const BUDGET = { perEmployee: 45, once: 4, listMs: 1_000 };
+const BUDGET = { perEmployee: 31, once: 2, listMs: 1_000 };
 let b: Base;
 let fixture: ScaleFixture;
 let night: SessionContext;

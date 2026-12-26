@@ -172,7 +172,11 @@ describe('who is out of reach', () => {
 
   it('a hire that was voided, a date that ended and one of a Job Grade they are no longer in', async () => {
     const [voided, unticked, stray] = [await waiting(w, 'VOIDED'), await waiting(w, 'UNTICKED'), await waiting(w, 'STRAY')];
-    await update(voided, { voidedAt: new Date('2026-09-15T00:00:00Z') });
+    await owner.client.begin(async (tx) => {
+      // As the removal of an import leaves a hire that never happened; who removed it and the import itself are not in this fixture.
+      await tx`set local session_replication_role = replica`;
+      await tx`update employment set voided_at = now(), voided_by = gen_random_uuid(), void_reason = 'Fictional import', voided_import_attempt_id = gen_random_uuid(), employee_code = null where id = ${voided}::uuid`;
+    });
     await owner.db.update(schema.employmentLeaveBenefitDate).set({ endedAt: new Date('2026-09-15T00:00:00Z'), endedKind: 'unticked' }).where(eq(schema.employmentLeaveBenefitDate.employmentId, unticked));
     // A writer nobody thought of.
     await update(stray, { gradeId: w.jg1 });

@@ -10672,8 +10672,9 @@ export async function openLeaveYear(
         // Annual Leave is split over the year, so the day it is opened on does not matter; a type given in full has the
         // figure of the table that counts TODAY inside that year, not of 1 January: nothing raises it afterwards when a
         // year is opened late. `projectExpectedEntitlement` answers the same for the same day.
+        const kept = templates.keptBandFor(e.employmentId, t.id, years);
         const split = benefitDateSplit({
-          kept: templates.keptBandFor(e.employmentId, t.id, years),
+          kept,
           type: t,
           rules: t,
           policy: pol,
@@ -10690,8 +10691,9 @@ export async function openLeaveYear(
         });
         // a4c7243d stage 3 — the preview's per-line figures, built from the values above (dry run only: a real
         // run never builds them, so nothing stored or staged changes). `balance` is added once it is known.
-        // 7ee0135e revision 3 — with days of the earlier table in the figure, the table named is the one in force that day.
-        const shownOn = split?.parts.some((part) => part.table === 'kept') ? splitOn : yearEnd;
+        // 7ee0135e revision 3 — with days of the earlier table in the figure, or as many days on both, the table named is the
+        // one in force that day.
+        const shownOn = split && (split.parts.some((part) => part.table === 'kept') || kept?.band?.days === split.currentDays) ? splitOn : yearEnd;
         const shownBand = shownOn === splitOn ? templates.bandFor(e.employmentId, t.id, years, splitOn) : templateBand;
         const figuresBase = dryRun
           ? {

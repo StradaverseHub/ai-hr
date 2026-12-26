@@ -27,6 +27,7 @@ import { carryForwardReport } from '../core/analytics';
 import { benefitSchemeView } from '../core/entitlement-scheme-view';
 import { resolveEntitlementForEmployment } from '../core/entitlement-template';
 import { explainOwnLeaveEntitlement } from '../core/explainers/entitlement';
+import { grantAssistant } from '../core/assistant-grant';
 import { accrueEarnedLeave, openLeaveYear, reprojectEntitlementForEmployment } from '../core/leave';
 import { LeaveBenefitDateError, clearLeaveBenefitDate, leaveBenefitDateHistoryFor, previewLeaveBenefitDate, setLeaveBenefitDate } from '../core/leave-benefit-date';
 import { previewLeaveGeneration, runLeaveGeneration } from '../core/leave-generation';
@@ -34,7 +35,7 @@ import { myCurrentLeaveCards, myLeaveDashboard } from '../core/my-leave';
 import { employeeAssignmentOverviewFor, leaveEntitlementBreakdown } from '../core/read';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { entitlementCoverageDetail } from '../packs/leave/service';
-import { closeAll, migrateTestDb, owner, resetDb } from './harness';
+import { closeAll, migrateTestDb, owner, resetDb, setModule } from './harness';
 import { BENEFIT_ON, REASON, aina, dates, entries, hire, ledger, promote, promoted, recalculations, table, tick, type World } from './helpers/leave-benefit-date-fixture';
 import { ONE_YEAR_IN_2027, SAVED_ON, TABLES, accrualContext, balances, left, seedTwoTypes, sessionOf, waiting } from './helpers/leave-benefit-date-waiting';
 
@@ -64,7 +65,7 @@ describe('saving a date that is still to come', () => {
         { grade: 'current', from: '2026-10-01', to: '2026-12-31', tableDays: 18, days: 4.5 },
       ] },
       { ...base, leaveTypeId: w.sick, leaveType: 'Medical Leave', days: 14, difference: -4, balance: 14, then: { on: BENEFIT_ON, tableDays: 18, days: 18, thisYear: true },
-        parts: [{ grade: 'kept', from: '2026-01-01', to: '2026-12-31', tableDays: 14, days: 14 }] },
+        parts: [{ grade: 'kept', from: '2026-01-01', to: '2026-09-30', tableDays: 14, days: 14 }] },
     ]);
     expect(preview.set!.changes.map((change) => [change.leaveType, change.days, change.before, change.after])).toEqual([['Annual Leave', -3, 12, 9], ['Medical Leave', -4, 18, 14]]);
   });
@@ -110,13 +111,13 @@ describe('saving a date that is still to come', () => {
     const refused = async (benefitOn: string) => setLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn, reason: REASON, fingerprint: 'none' }).then(() => null, (error: LeaveBenefitDateError) => error.code);
     expect(await refused('2028-01-01')).toBe('dateTooLate');
     expect((await show(id, '2027-12-31')).issue).toBeNull();
-    // A leave year that starts on the day an employee joined: this one ends on 14-Mar-2027, the next on 14-Mar-2028.
+    // A leave year that starts with the month an employee joined: this one ends on 28-Feb-2027, the next on 29-Feb-2028.
     await owner.db.update(schema.company).set({ leaveCycle: 'anniversary' }).where(eq(schema.company.id, w.b.companyId));
     const march = await hire(w, 'MARCH', { hiredOn: '2025-03-15' });
     await promote(w, march);
-    const shown = await show(march, '2028-03-15');
-    expect([shown.latestOn, shown.issue]).toEqual(['2028-03-14', 'dateTooLate']);
-    expect((await show(march, '2028-03-14')).issue).toBeNull();
+    const shown = await show(march, '2028-03-01');
+    expect([shown.latestOn, shown.issue]).toEqual(['2028-02-29', 'dateTooLate']);
+    expect((await show(march, '2028-02-29')).issue).toBeNull();
   });
 
   it('a type only the earlier grade has a table for keeps its days until the date', async () => {
@@ -166,6 +167,9 @@ describe('every reader agrees', () => {
   it('before the date, on it and after it', async () => {
     const id = await waiting(w);
     const employee = await sessionOf(w, id, 'employee');
+    vi.stubEnv('AI_CONFIG_SECRET', 'fictional-benefit-date-passphrase');
+    await setModule(w.b.tenantId, 'assistant', 'active');
+    await grantAssistant(w.ctx, { appUserId: employee.userId! });
     // [day, the table in force, its days, Annual Leave's year, Medical Leave's]. The balances are those of before the night of the date.
     for (const [day, i, tableDays, medical] of [[SAVED_ON, 0, 14, 14], ['2026-09-30', 0, 14, 14], [BENEFIT_ON, 1, 18, 18], ['2026-10-02', 1, 18, 18], ['2026-12-31', 1, 18, 18]] as const) {
       const a = await readers(id, employee, annual, 'Annual Leave', day);
@@ -296,11 +300,17 @@ describe('the leave year and the date', () => {
     const id = await aina(w, 'AHEAD', 6, ONE_YEAR_IN_2027);
     await openLeaveYear(w.ctx, { year: 2027, employmentIds: [id] });
     const { set } = await show(id, '2027-04-01');
-    expect(set!.changes.map((change) => [change.leaveType, change.year, change.ahead, change.days])).toEqual([
-      ['Annual Leave', 2026, false, -4], ['Medical Leave', 2026, false, -4], ['Annual Leave', 2027, true, -1], ['Medical Leave', 2027, true, -4],
+    // What 2026 did not carry was taken off when 2027 was opened, and no later correction of 2026 works it out again (a grade that
+    // changes, leave taken in December). So the days this save takes off 2026 come out of 2027's balance, and HR reads that here.
+    expect(set!.changes.map((change) => [change.leaveType, change.year, change.ahead, change.days, change.before, change.after])).toEqual([
+      ['Annual Leave', 2026, false, -4, 12, 8], ['Medical Leave', 2026, false, -4, 18, 14], ['Annual Leave', 2027, true, -1, 14, 13], ['Medical Leave', 2027, true, -4, 14, 10],
     ]);
+    const before = await ledger(id);
     await tick(w, id, '2027-04-01');
-    expect((await ledger(id)).filter((row) => row.effectiveOn === '2027-01-01' && row.entryType === 'adjustment').map((row) => row.days).sort()).toEqual(['-1.00', '-4.00']);
+    expect((await ledger(id)).filter((row) => !before.some((old) => old.id === row.id)).map((row) => [row.effectiveOn, row.entryType, row.days]).sort()).toEqual([
+      ['2026-12-01', 'adjustment', '-4.00'], ['2026-12-01', 'adjustment', '-4.00'], ['2027-01-01', 'adjustment', '-1.00'], ['2027-01-01', 'adjustment', '-4.00'],
+    ]);
+    expect(await balances(w, id)).toEqual([13, 10]);
   });
 
   it('what is carried into a leave year follows the table in force on the day it opened', async () => {
