@@ -4,8 +4,10 @@
  * "A new Job Grade ends the setting, however it is made. The new grade starts unticked. Importing never ticks the box."
  * Every way the product changes `employment.grade_id` is used here: a movement, its rollback, the movement import, the call
  * Rewards makes, a correction of the employee's information and its withdrawal, and the correction of a start date in
- * Employment History, which steps back over the promotion and records it again. A date only counts while the employee is in
- * its Job Grade, so a writer nobody thought of cannot leave it deciding somebody's leave; that is checked too.
+ * Employment History, which steps back over the promotion and records it again. So are the two that change what came BEFORE
+ * today's Job Grade: a correction of the original hire, by hand and by import, and a movement recorded late, before the
+ * promotion. A date only counts while the employee is in its Job Grade, so a writer nobody thought of cannot leave it deciding
+ * somebody's leave; that is checked too.
  */
 import { and, desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,8 +19,10 @@ vi.mock('../lib/hr-date', async (importOriginal) => {
 
 import * as schema from '../db/schema';
 import { withTenant } from '../db/client';
+import { correctHireDetails } from '../core/hire-correction';
 import { createMovementEvent, editMovementEvent, movementHistory, reverseMovementEvent } from '../core/movement';
 import { commitMovementImport, previewMovementImport } from '../core/movement-import';
+import { confirmMovementUpload, previewMovementUpload } from '../core/movement-import-history';
 import { correctInformation, previewInformationCorrection, withdrawInformationCorrection } from '../core/information-correction';
 import type { InformationChanges } from '../lib/information-correction';
 import { reprojectEntitlementForEmployment } from '../core/leave';
@@ -26,8 +30,8 @@ import { leaveBenefitDateHistoryFor, leaveBenefitDateInUse, previewLeaveBenefitD
 import { setEmploymentGrade } from '../core/org';
 import { toCsv } from '../lib/csv';
 import { closeAll, ledgerBalance, migrateTestDb, owner, resetDb } from './harness';
-import { checkHistorical, line, recorded, save as saveHistorical } from './helpers/movement-historical-fixture';
-import { BENEFIT_ON, PROMOTED, aina, dateRows, dates, events, grade, hire, promote, seedWorld, table, tick, type World } from './helpers/leave-benefit-date-fixture';
+import { checkHistorical, keysOf, line, recorded, resolve, save as saveHistorical } from './helpers/movement-historical-fixture';
+import { BENEFIT_ON, JOINED, PROMOTED, aina, dateRows, dates, events, grade, hire, promote, recalculations, seedWorld, table, tick, type World } from './helpers/leave-benefit-date-fixture';
 
 let w: World;
 let jg3: string;
@@ -190,6 +194,94 @@ describe('the start date of the grade, corrected in Employment History', () => {
     expect((await move(id, '2026-08-01')).leaveBenefitDate).toBeNull();
     expect(await dateRows(id)).toEqual([]);
     expect((await events(id)).some((event) => event.eventType.startsWith('employment.leave_benefit_date'))).toBe(false);
+  });
+});
+
+describe('the original hire, corrected while a date is in use', () => {
+  const correctHire = async (id: string, p: Pick<Parameters<typeof correctHireDetails>[1], 'changes' | 'hireInformation'>) => {
+    const { hiredOn } = await correctHireDetails(w.ctx, { employmentId: id, reason: 'Fictional: the hire letter was corrected', ...p });
+    // As the page does after it (app/admin/personnel/[employmentId]/actions.ts correctHireDetailsAction).
+    await reprojectEntitlementForEmployment(w.ctx, { employmentId: id, trigger: 'hire_corrected', changeEffectiveOn: hiredOn });
+  };
+  /** JG3 from the day she joined, still JG2 from 01-Jul-2026, still ticked from 01-Oct-2026. */
+  const expectKeepsJg3 = async (id: string) => {
+    expect(await gradeOf(id)).toBe(w.jg2);
+    expect(await dates(id)).toEqual([[BENEFIT_ON, 'grade_corrected'], [BENEFIT_ON, null]]);
+    const [old, live] = await dateRows(id);
+    expect([old.gradeId, old.keptGradeId]).toEqual([w.jg2, w.jg1]);
+    expect([live.gradeId, live.keptGradeId, live.gradeStartedOn, live.benefitOn]).toEqual([w.jg2, jg3, PROMOTED, BENEFIT_ON]);
+    // JG3, 21 days, for January to September: 15.75. JG2, 18 days, for October to December: 4.50. 20.25, and 6 taken.
+    expect(await left(id)).toBe(14.25);
+    expect((await recalculations(id)).at(-1)).toMatchObject({ reason: 'hire_corrected', newEntitlement: '20.25' });
+  };
+
+  it('to another Job Grade: the date is carried on, and it is the corrected grade\'s table that is kept', async () => {
+    const id = await ticked();
+    await correctHire(id, { changes: {}, hireInformation: { gradeId: jg3 } });
+    await expectKeepsJg3(id);
+    // Asked again, the comparison says the same.
+    expect(await previewLeaveBenefitDate(w.ctx, { employmentId: id })).toMatchObject({ keptGradeName: 'JG3', inUse: BENEFIT_ON });
+  });
+
+  it('something other than the grade: the same row, and nothing is written about it', async () => {
+    const id = await ticked();
+    const before = await dateRows(id);
+    const written = async () => (await events(id)).filter((event) => event.eventType.startsWith('employment.leave_benefit_date')).map((event) => event.id);
+    const eventsBefore = await written();
+    expect(eventsBefore).toHaveLength(1);
+    await correctHire(id, { changes: {}, hireInformation: { joinDate: '2025-01-02' } });
+    await correctHire(id, { changes: { departmentId: w.b.deptB } });
+    const corrected = (await events(id)).filter((event) => event.eventType === 'employment.hire.corrected' || event.eventType === 'employment.information.corrected');
+    expect(corrected.length).toBeGreaterThanOrEqual(2);
+    expect(await dateRows(id)).toEqual(before);
+    expect(await written()).toEqual(eventsBefore);
+    expect(await left(id)).toBe(9);
+  });
+
+  describe('by a Movement import', () => {
+    const HEADER = ['Company ID', 'Employee ID', 'Employee Name', 'Effective Date', 'Event Type', 'System Fields', 'Before', 'After', 'Action', 'Movement Event ID', 'Reason'];
+    /** The file's one row: the Job Grade at hire, on the hire date she already has. */
+    const importHireGrade = async (code: string, replaceHistory: boolean) => {
+      await owner.db.update(schema.company).set({ companyLabel: 'ACME', country: 'MY' }).where(eq(schema.company.id, w.b.companyId));
+      const content = Buffer.from(toCsv([HEADER, ['ACME', code, '', JOINED, 'Hired', 'gradeId', '', 'JG3', '', '', 'Fictional letter']]));
+      const checked = await previewMovementUpload(w.ctx, { name: 'hired.csv', content, resolve, ...(replaceHistory ? { replaceHistory: true } : {}) });
+      expect(checked.preview.employees.flatMap((employee) => employee.rows.flatMap((row) => row.errors))).toEqual([]);
+      const result = await confirmMovementUpload(w.ctx, { attemptId: checked.attemptId, previewHash: checked.previewHash, employees: keysOf(checked.preview), acknowledgeExcluded: true, resolve, ...(replaceHistory ? { confirmReplace: 'REPLACE' } : {}) });
+      expect(result).toMatchObject({ imported: 1, failed: 0 });
+    };
+    const hiredOn = async (id: string) => (await owner.db.select({ hiredOn: schema.employment.hiredOn }).from(schema.employment).where(eq(schema.employment.id, id)))[0].hiredOn;
+
+    it('only the grade, not the hire date: carried on, and the import itself recalculates the leave', async () => {
+      const id = await ticked('HIREGRADE');
+      await importHireGrade('HIREGRADE', false);
+      expect(await hiredOn(id)).toBe(JOINED);
+      await expectKeepsJg3(id);
+    });
+
+    it('with "Remove all existing Movement events": the promotion goes, the date ends with it, and the leave is recalculated', async () => {
+      const id = await ticked('REPLACED');
+      await importHireGrade('REPLACED', true);
+      expect([await gradeOf(id), await hiredOn(id)]).toEqual([jg3, JOINED]);
+      expect(await dates(id)).toEqual([[BENEFIT_ON, 'grade_corrected']]);
+      // JG3 since the day she joined: 21 days, 6 taken. Read before anything else recalculates it.
+      expect(await left(id)).toBe(15);
+      expect((await recalculations(id)).at(-1)).toMatchObject({ reason: 'hire_corrected', newEntitlement: '21.00' });
+    });
+  });
+});
+
+describe('a movement recorded late, before the promotion', () => {
+  it('steps back over the promotion and records it again: the date stays in use', async () => {
+    const id = await ticked();
+    await createMovementEvent(w.ctx, { employmentId: id, kind: 'transfer', effectiveDate: '2026-03-01', departmentId: w.b.deptB, remarks: 'Fictional: recorded late' });
+    const live = (await movementHistory(w.ctx, id)).filter((row) => !row.reversed && row.kind !== 'hired').map((row) => [row.kind, row.effectiveDate]).sort();
+    expect(live).toEqual([['promotion', PROMOTED], ['transfer', '2026-03-01']]);
+    expect(await gradeOf(id)).toBe(w.jg2);
+    const inUse = (await dateRows(id)).filter((row) => row.endedAt === null);
+    expect(inUse.map((row) => [row.benefitOn, row.gradeId, row.keptGradeId, row.gradeStartedOn])).toEqual([[BENEFIT_ON, w.jg2, w.jg1, PROMOTED]]);
+    expect(await leaveBenefitDateInUse(w.ctx, id)).toBe(BENEFIT_ON);
+    await recalculate(id);
+    expect(await left(id)).toBe(9);
   });
 });
 
