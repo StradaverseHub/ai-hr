@@ -27,7 +27,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
-import { ReplacementCreditAssignment } from '../app/admin/leave-config/assignment/replacement-credit-assignment';
+import { ReplacementCreditAssignment } from '../app/admin/leave-config/entitlement-tables/replacement-credit-assignment';
 import { FollowReplacementCreditCard, type ReplacementLeaveCardData } from '../app/admin/leave-config/types/follow-replacement-credit';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 

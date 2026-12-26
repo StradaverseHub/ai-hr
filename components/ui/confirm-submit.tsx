@@ -5,6 +5,7 @@ import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { useFormStatus } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { Button, type ButtonProps } from './button';
+import { DateField } from './date-field';
 
 /** An optional free-text field rendered inside the confirm dialog (e.g. a "reason" for a reset). The
  *  value is mirrored into a hidden input that lives INSIDE the enclosing <form> (the dialog body itself
@@ -35,6 +36,10 @@ export type TwoStep = {
  *  the ticked value posts as `name=1` through a hidden input kept in the form (same Portal caveat). */
 export type AcknowledgementField = { name: string; label: string; warning?: string };
 
+/** ef42c78b — a required date asked inside the dialog (stop this record FROM when). It opens on `defaultValue`, and posts
+ *  under `name` through a hidden input kept in the form (same Portal caveat); Confirm stays disabled while it is empty. */
+export type DateAnswerField = { name: string; label: string; defaultValue: string };
+
 type Props = {
   children: React.ReactNode;
   title?: string;
@@ -44,6 +49,7 @@ type Props = {
   confirmLabel?: string;
   reasonField?: ReasonField;
   acknowledgement?: AcknowledgementField;
+  dateField?: DateAnswerField;
   twoStep?: TwoStep;
   /** f00bd1eb — the dismiss button's words when "Cancel" would be wrong (a refusal is closed, not cancelled). */
   cancelLabel?: string;
@@ -74,6 +80,7 @@ export function ConfirmSubmit({
   confirmLabel,
   reasonField,
   acknowledgement,
+  dateField,
   twoStep,
   cancelLabel,
   confirmVariant,
@@ -92,10 +99,11 @@ export function ConfirmSubmit({
   const [step, setStep] = React.useState<1 | 2>(1);
   const [checked, setChecked] = React.useState<string[]>([]);
   const [acknowledged, setAcknowledged] = React.useState(false);
+  const [date, setDate] = React.useState(dateField?.defaultValue ?? '');
   const onStep2 = !!twoStep && step === 2;
   const confirmDisabled =
     (!!reasonField?.required && reason.trim().length === 0) || (!!twoStep && checked.length === 0) ||
-    (!!acknowledgement && !acknowledged);
+    (!!acknowledgement && !acknowledged) || (!!dateField && date === '');
   return (
     <AlertDialog.Root
       onOpenChange={(open) => {
@@ -104,6 +112,7 @@ export function ConfirmSubmit({
           setStep(1);
           setChecked([]);
           setAcknowledged(false);
+          setDate(dateField?.defaultValue ?? '');
         }
       }}
     >
@@ -111,6 +120,7 @@ export function ConfirmSubmit({
           reason text / checked reason codes are included in the submitted FormData. */}
       {reasonField ? <input type="hidden" name={reasonField.name} value={reason} /> : null}
       {acknowledgement && acknowledged ? <input type="hidden" name={acknowledgement.name} value="1" /> : null}
+      {dateField ? <input type="hidden" name={dateField.name} value={date} /> : null}
       {twoStep
         ? checked.map((v) => <input key={v} type="hidden" name={twoStep.name} value={v} />)
         : null}
@@ -165,6 +175,17 @@ export function ConfirmSubmit({
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring dark:bg-input/30"
               />
             </label>
+          ) : null}
+          {dateField ? (
+            <div className="mt-4">
+              <span className="mb-1 block text-xs font-medium text-foreground">{dateField.label}</span>
+              <DateField
+                label={dateField.label}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground dark:bg-input/30"
+              />
+            </div>
           ) : null}
           {acknowledgement ? (
             <div className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">

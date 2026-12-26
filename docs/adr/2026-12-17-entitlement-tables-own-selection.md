@@ -53,7 +53,9 @@ tables of the same leave type to be shown and refused, never decided quietly.
    filters on the server in keyset pages; "Select all filtered" is sent as the filter and applied in SQL, so the
    browser never holds every employee. It lists only employees of companies the administrator may view on the
    directory (`app.access_workforce_companies('workforce.view')`). Every action asks `requireAdmin()`.
-8. **A new leave type is set up in three steps (phase B).** "+ Add New Leave" (030d6d8d's dialog) creates the type and
+8. **A new leave type is set up in three steps (phase B).** RETIRED on 26 December 2026 (board ef42c78b): a new type opens
+   on the same screens as any other ([Leave Configuration](2026-12-18-leave-configuration-tabs.md), last amendment). As it was:
+   "+ Add New Leave" (030d6d8d's dialog) creates the type and
    continues into 1 Basic Leave Info, 2 Entitlement Tables, 3 Review, under one step bar. The set-up is drawn by the
    leave type screen itself while its address carries `?setup=<id>&step=basic|tables|review` (lib/leave-type-setup.ts),
    so it adds no route, permission, menu row or leave-configuration map entry, and sits behind the screen's own

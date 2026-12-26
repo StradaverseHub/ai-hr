@@ -1,6 +1,6 @@
 import 'server-only';
 /**
- * a32e894e revision 4 — WHICH LEAVE TYPE A LEAVE CONFIGURATION ADDRESS OPENS. The five tabs of a leave type share this
+ * a32e894e revision 4 — WHICH LEAVE TYPE A LEAVE CONFIGURATION ADDRESS OPENS. The four steps of a leave type share this
  * one read: the header, the browser title, and whether the address names a leave type of this organisation at all (null
  * when it does not). `cache` keeps it at one statement for a request that draws both the title and the page.
  *
@@ -23,13 +23,19 @@ export async function leaveTypeOfAddress(value: unknown): Promise<LeaveTypeScree
   return id ? readIdentity(id) : null;
 }
 
-const readReplacementSetup = cache(async (leaveTypeId: string): Promise<ReplacementLeaveSetup | null> =>
-  replacementLeaveSetup(await requireAdmin(), { leaveTypeId }));
+/** Asked once per leave type read: the header, the page and the links at its foot each need it (ef42c78b). */
+const replacementSetups = new WeakMap<LeaveTypeScreenIdentity, Promise<ReplacementLeaveSetup | null>>();
 
 /** b3a88b4c — "Follow RL Credit" and the settings Replacement Leave has of its own, one read for the header and the page.
  *  Null for every other leave type (nothing is read) and on an account without Replacement Credit. */
 export async function replacementSetupOf(type: LeaveTypeScreenIdentity): Promise<ReplacementLeaveSetup | null> {
-  return leaveTypeIs(type, 'replacement') ? readReplacementSetup(type.id) : null;
+  if (!leaveTypeIs(type, 'replacement')) return null;
+  let setup = replacementSetups.get(type);
+  if (!setup) {
+    setup = requireAdmin().then((s) => replacementLeaveSetup(s, { leaveTypeId: type.id }));
+    replacementSetups.set(type, setup);
+  }
+  return setup;
 }
 
 /** The browser title of a leave type's screen: its name. Without a leave type the page keeps the application's title. */

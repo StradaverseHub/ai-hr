@@ -116,7 +116,7 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   await shot('01-table-in-the-way');
   await page.getByTestId('follow-rl-credit-blocked').getByRole('link').click();
   await page.waitForURL(/\/admin\/leave-config\/entitlement-tables\?/);
-  await page.getByText('Fictional RL Table').first().waitFor();
+  await page.getByTestId('entitlement-table-list').getByText('Fictional RL Table').first().waitFor();
   await retireEntitlementTemplate(w.ctx, { lineageId: table.lineageId, validTo: TODAY });
 
   // ── No table: the box is free, the settings of days are gone, the cycle and the application rules are there. ──
@@ -158,28 +158,29 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   for (const id of gone) expect(await page.getByTestId(id).count(), id).toBe(0);
   await shot('04-ticked');
 
-  // ── Basic Information says the conditions rest; Employee Assignment is the companies' own choice, for reading. ──
+  // ── Basic Information says the conditions rest; Entitlement Table is the companies' own choice, for reading (ef42c78b). ──
   await open(page, `/admin/leave-config/types?leaveType=${w.rl}`);
   expect(await page.getByTestId('eligibility-not-used').innerText()).toContain(words.conditionsNotUsed);
   await shot('05-who-is-eligible');
+  // An Employee Assignment link opens it too.
   await open(page, `/admin/leave-config/assignment?leaveType=${w.rl}`);
+  expect(new URL(page.url()).pathname).toBe('/admin/leave-config/entitlement-tables');
+  await page.getByTestId('tables-from-replacement-credit').waitFor();
   const assignment = page.getByTestId('replacement-credit-assignment');
   const row = (company: string) => page.getByTestId(`replacement-credit-company-${company}`);
   expect(await row(w.companies.asks).innerText()).toContain('1 of 3');
   expect(await row(w.companies.quiet).innerText()).toContain(words.assignment.requestsOff);
   expect(await row(w.companies.none).innerText()).toContain(words.assignment.nothing);
   expect(await assignment.locator('input, select, textarea').count()).toBe(0);
-  expect(await page.locator('#eligibility-explain').count(), 'no question about tables on this tab').toBe(0);
-  await shot('06-employee-assignment');
+  for (const gone of ['coverage-cards', 'employee-coverage', 'entitlement-table-form'])
+    expect(await page.getByTestId(gone).count(), 'no question about tables on this step').toBe(0);
+  await shot('06-entitlement-table');
   await row(w.companies.asks).getByRole('button').click();
   await page.getByRole('dialog').getByText('Ada Fictional').waitFor();
   expect(await page.getByRole('dialog').innerText()).not.toMatch(/Ben|Cho/);
   await shot('07-view-list');
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'detached' });
-  await open(page, `/admin/leave-config/entitlement-tables?leaveType=${w.rl}`);
-  await page.getByTestId('tables-from-replacement-credit').waitFor();
-  await shot('08-entitlement-tables');
 
   // ── My Leave. ──
   const cards: Record<string, { card: string | null; text: string }> = {};
@@ -205,7 +206,7 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
 
   // ── A phone: no page slides sideways. ──
   const phone = await session(w.b.adminUserId, { width: 375, height: 812 });
-  for (const [name, path] of [['policy', policy], ['assignment', `/admin/leave-config/assignment?leaveType=${w.rl}`]] as const) {
+  for (const [name, path] of [['policy', policy], ['tables', `/admin/leave-config/entitlement-tables?leaveType=${w.rl}`]] as const) {
     await open(phone.page, path);
     checks[`phone ${name}: page width`] = await phone.page.evaluate(() => document.documentElement.scrollWidth);
     await shot(`10-phone-${name}`, phone.page);
@@ -215,6 +216,6 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   writeFileSync(join(evidence, 'b3a88b4c-checks.json'), JSON.stringify({ checks, browserErrors }, null, 2));
   expect(checks['moved after Cancel']).toEqual([]);
   expect(checks['moved after the box was ticked']).toEqual([]);
-  for (const name of ['policy', 'assignment']) expect(checks[`phone ${name}: page width`], name).toBeLessThanOrEqual(375);
+  for (const name of ['policy', 'tables']) expect(checks[`phone ${name}: page width`], name).toBeLessThanOrEqual(375);
   expect(browserErrors).toEqual([]);
 }, 900_000);

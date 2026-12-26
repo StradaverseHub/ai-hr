@@ -87,7 +87,7 @@ export type LeavePolicyRuleFacts = {
   followsReplacementCredit?: boolean;
 };
 
-/** What the Entitlement Table and Employee Assignment tabs already know about the type, as at today. */
+/** What the Entitlement Table step already knows about the type, as at today. */
 export type LeavePolicyTableFacts = {
   tablesInForce: number;
   uncoveredEmployees: number;
@@ -204,6 +204,19 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
     out.push({ code: 'minDaysAboveTables', severity: 'warning', step: 'tables' });
   }
   return out;
+}
+
+/**
+ * ef42c78b — the Leave Policy step of the four-step bar is Completed when the leave cycle and the earning method have been
+ * chosen and nothing blocks activation. Replacement Leave that follows Replacement Credit earns by credits, so no earning
+ * method is asked of it.
+ */
+export function leavePolicyStepCompleted(r: LeavePolicyRuleFacts): boolean {
+  return (
+    r.yearCycleOverride != null &&
+    (r.accrualUnconfigured == null || r.followsReplacementCredit === true) &&
+    leavePolicyBlockingFindings(r).length === 0
+  );
 }
 
 /** 9fc1a7ab — a duplicate is never the Annual Leave (no role, a new code), so `duplicateLeaveType` does not carry an

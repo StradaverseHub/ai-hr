@@ -340,7 +340,7 @@ describe('§7 · both new labels exist in all six catalogues, and the six differ
     it(`${key} is present, non-empty and translated in en/ms/ta/th/vi/zh`, () => {
       const values: string[] = [];
       for (const [loc, cat] of Object.entries(CATALOGUES)) {
-        const v = (cat as { admin: { entitlementTemplates: Record<string, string> } }).admin
+        const v = (cat as { admin: { entitlementTemplates: Record<'uncoveredShow' | 'uncoveredHide', string> } }).admin
           .entitlementTemplates[key];
         expect(typeof v, `${loc} ${key}`).toBe('string');
         expect(v.trim().length, `${loc} ${key}`).toBeGreaterThan(0);
@@ -391,7 +391,7 @@ describe('§7 · both new labels exist in all six catalogues, and the six differ
 
   it('every locale keeps the {total} placeholder on the shut label, and none on the open one', () => {
     for (const [loc, cat] of Object.entries(CATALOGUES)) {
-      const d = (cat as { admin: { entitlementTemplates: Record<string, string> } }).admin.entitlementTemplates;
+      const d = (cat as { admin: { entitlementTemplates: Record<'uncoveredShow' | 'uncoveredHide', string> } }).admin.entitlementTemplates;
       // A locale that dropped {total} would render a control that does not say how much it hides.
       expect(d.uncoveredShow, `${loc} uncoveredShow`).toContain('{total}');
       // …and one that INVENTED a placeholder on the open label would throw FORMATTING_ERROR at runtime,

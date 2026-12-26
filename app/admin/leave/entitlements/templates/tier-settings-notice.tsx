@@ -12,16 +12,20 @@ import { ownCarryMessage, tierSettingsNotUsed, type LeaveTypeOwnTierRules } from
 export function TierSettingsNotUsedNotice({
   own,
   bands,
+  part,
   testId,
 }: {
   own: LeaveTypeOwnTierRules | null | undefined;
   bands: readonly { carryForwardDays?: number | null; maxBalanceDays?: number | null }[];
+  /** ef42c78b — one half only, where carry forward and maximum balance stand in two sections. Absent: both. */
+  part?: 'carry' | 'maxBalance';
   testId?: string;
 }) {
   const t = useTranslations('admin.entitlementTemplates');
   const notUsed = tierSettingsNotUsed(own, bands);
-  if (!notUsed) return null;
-  const carry = notUsed.carry ? ownCarryMessage(notUsed.carry) : null;
+  const carry = notUsed?.carry && part !== 'maxBalance' ? ownCarryMessage(notUsed.carry) : null;
+  const maxBalance = part !== 'carry' ? notUsed?.maxBalance : null;
+  if (!carry && !maxBalance) return null;
   return (
     <div className="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200" data-testid={testId} role="note">
       {carry ? (
@@ -34,11 +38,11 @@ export function TierSettingsNotUsedNotice({
           })}
         </p>
       ) : null}
-      {notUsed.maxBalance ? (
+      {maxBalance ? (
         <p>
           {t('tierMaxNotUsed', {
             setting:
-              notUsed.maxBalance.days == null ? t('ownMaxNone') : t('ownCarryDays', { days: formatDays(notUsed.maxBalance.days) }),
+              maxBalance.days == null ? t('ownMaxNone') : t('ownCarryDays', { days: formatDays(maxBalance.days) }),
           })}
         </p>
       ) : null}

@@ -116,7 +116,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Board 3f49a779 (owner's standing "List like siblings"): +1 entry, page:/admin/leave-config/leave-credit/new (semantic, corpus; its
 // guide gap is closed by admin-leave-attendance), beside the credits list it is opened from: 384/373/233/4/367.
 // Combined in batch 35 (25 Dec 2026), both boards' changes kept: 384/373/232/4/367.
-const CEILING={entries:384,semantic:373,guide:232,readiness:4,corpus:367} as const;
+// Board ef42c78b: Employee Assignment is part of Entitlement Table, so page:/admin/leave-config/assignment is gone, and the leave
+// guide links page:/admin/leave-config/entitlement-tables, closing its guide gap: 383/372/230/4/366.
+const CEILING={entries:383,semantic:372,guide:230,readiness:4,corpus:366} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

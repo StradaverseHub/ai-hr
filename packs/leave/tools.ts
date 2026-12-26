@@ -468,14 +468,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'and refuses the set when a credit had already expired on approval. Neither reads anything by itself, so a tool call has '
   +'nothing to ask them. Classified by the 29246f3d stage 2 build (21 December 2026).',names:['expiryAnchor','grantEachOrRefuseExpired']},
  {reason:'Reads behind the entitlement table administration screens (board 16282297: the table cards, the Select Eligible '
-  +'Employees panel, View list, the leave type code check and the new leave type set-up\'s Review). Which employees an entitlement table holds is configuration a '
+  +'Employees panel and View list). Which employees an entitlement table holds is configuration a '
   +'person keeps, no Leave tool reads it, and the agent capability inventory keeps the screen\'s actions on the backlog; a '
   +'contract for these is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',
-  names:['checkEntitlementTableOverlap','findLeaveTypeWithCode','getLeaveTypeSetupBasics','listEntitlementTableEmployees','listLeaveTypeUncoveredEmployees','reviewLeaveTypeSetup','searchEntitlementSelection']},
- {reason:'The new leave type set-up\'s Complete (board 16282297 phase B): it re-reads the Review and refuses an unfinished '
-  +'set-up, writing nothing. It is the last step of a screen a person walks through (its server action is backlog:confirm '
-  +'in lib/ai/agent-capability-inventory.ts, like creating the leave type); a contract is the owner\'s decision, not the '
-  +'build\'s. Classified by the 16282297 build (17 December 2026).',names:['completeLeaveTypeSetup']},
+  names:['checkEntitlementTableOverlap','listEntitlementTableEmployees','searchEntitlementSelection']},
  {reason:'The write behind Save Selection (board 16282297): it changes which employees an entitlement table holds, configuration a '
   +'person keeps through the screen (its server action is backlog:approve in lib/ai/agent-capability-inventory.ts). A contract '
   +'is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',
@@ -483,9 +479,6 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure normalisation of a posted criteria object (board 16282297): it keeps the known axes and drops the rest, over a value '
   +'its caller already holds. It reads nothing by itself, so a tool call has nothing to ask it. Classified by the 16282297 build '
   +'(17 December 2026).',names:['cleanSelectionCriteria']},
- {reason:'Pure set-up arithmetic (board 16282297 phase B): which of the Review\'s rules one table breaks (no name, a tier '
-  +'without days, nobody selected), over values its caller already holds. It reads nothing by itself. Classified by the '
-  +'16282297 build (17 December 2026).',names:['setupTableProblems']},
  {reason:'Pure service-year range checking (board a4c7243d stage 1): which shape rule an entitlement table\'s tiers break '
   +'(overlap, gap, open-ended tier not last) and its sentence, over values its caller already holds. It reads nothing by '
   +'itself. Classified by the a4c7243d build (18 December 2026).',names:['serviceBandRangeMessage','serviceBandRangeProblem']},
@@ -594,6 +587,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'screens an HR administrator works in. A contract for any of them is the owner\'s decision, not the build\'s. Classified by the '
   +'b3a88b4c build (24 December 2026).',
   names:['followReplacementCreditPreview','followingWithoutCompany','replacementCreditCompanies','replacementLeaveSetup']},
+ {reason:'Reads behind the Entitlement Table step\'s employee coverage (board ef42c78b): how many employees each table covers, a page of '
+  +'them, and why one employee has their table. They serve a screen an HR administrator works in. A contract for any of them is the '
+  +'owner\'s decision, not the build\'s. Classified by the ef42c78b build (26 December 2026).',
+  names:['entitlementCoverageDetail','entitlementCoveragePage','entitlementCoverageSummary']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

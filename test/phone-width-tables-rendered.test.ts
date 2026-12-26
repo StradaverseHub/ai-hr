@@ -10,8 +10,8 @@
  * (otherwise there would be nothing to hold). Then the wrapper loses its `relative` and the same measurement must see the page
  * slide: without the fix this test fails. test/table-wrapper-holds-hidden-labels.test.ts reads every other screen's source.
  *
- * ONE SCREEN SLID FOR ANOTHER REASON. The entitlement table cards (Leave Policy, Assignment, a new leave type's set-up) had no
- * wrapper at all: the five columns made the card, and with it the page, wider than the phone. Measured the same way.
+ * ONE SCREEN SLID FOR ANOTHER REASON. The entitlement table cards of Leave Policy had no wrapper at all: the five columns made
+ * the card, and with it the page, wider than the phone. Measured the same way.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -113,7 +113,8 @@ it('only the table scrolls sideways on a phone, never the page', async ({ signal
 
   const page = await context.newPage();
   page.setDefaultTimeout(90_000);
-  const path = '/admin/leave-config/assignment';
+  // ef42c78b — Leave Policy is the one screen that still draws the cards (Employee Assignment and the set-up are gone).
+  const path = `/admin/leave-config/policy?leaveType=${b.annualLeaveTypeId}`;
   expect((await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), path).toBe(200);
   const tiers = page.locator('main table[data-testid^="entitlement-tiers-"]');
   await tiers.first().waitFor();

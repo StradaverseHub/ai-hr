@@ -1,10 +1,10 @@
 /** ADR 0181 read budgets for board 16282297 phase A (docs/architecture/FUTURE-BUILD-CONTRACT.md "Database read cost";
- * docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3): the four server actions of
+ * docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3): the three server actions of
  * app/admin/leave/entitlements/templates/selection-actions.ts —
  *  - searchEntitlementSelectionAction (one page of the Select Eligible Employees panel, with its counts);
  *  - saveEntitlementSelectionAction (Save Selection, and the recalculation job it queues);
- *  - listEntitlementTableEmployeesAction (View list);
- *  - checkLeaveTypeCodeAction (the set-up flow's code check).
+ *  - listEntitlementTableEmployeesAction (View list).
+ * (The set-up's code check went with the set-up, ef42c78b.)
  *
  * On the fictional 71-company group fixture at 5,000 employments (test/helpers/ai-centre-scale-fixture.ts), each action
  * is called as the browser calls it (real modules; session and translations mocked at the Next.js edge only) for the
@@ -16,8 +16,8 @@
  *    every active employee of 41 companies (the fixture weights its staff, so about 980 people) costs no more than a
  *    save of ten;
  *  - the answers are right: the page counts the administrator's own active employees (an owner count), a save names
- *    exactly the employees picked, a company-scoped administrator cannot change a table naming employees of other
- *    companies, and the code check names the leave type that holds the code.
+ *    exactly the employees picked, and a company-scoped administrator cannot change a table naming employees of other
+ *    companies.
  * Every measurement is printed as one `SEL16282297_BUDGET {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {and,eq,isNull,sql} from 'drizzle-orm';
@@ -44,7 +44,6 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {
- checkLeaveTypeCodeAction,
  listEntitlementTableEmployeesAction,
  saveEntitlementSelectionAction,
  searchEntitlementSelectionAction,
@@ -55,7 +54,7 @@ import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from '
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {observeStatements} from './helpers/statement-observer';
 
-type Key='searchEntitlementSelectionAction'|'saveEntitlementSelectionAction'|'listEntitlementTableEmployeesAction'|'checkLeaveTypeCodeAction';
+type Key='searchEntitlementSelectionAction'|'saveEntitlementSelectionAction'|'listEntitlementTableEmployeesAction';
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising
  * one needs an ADR note. First values are the ceilings this change was built to; the measured values from the CI runner
  * are printed (SEL16282297_BUDGET) and recorded here once measured. Save is two transactions: the save, and the
@@ -64,12 +63,11 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  searchEntitlementSelectionAction:{transactions:1,statements:8},
  saveEntitlementSelectionAction:{transactions:2,statements:45},
  listEntitlementTableEmployeesAction:{transactions:1,statements:8},
- checkLeaveTypeCodeAction:{transactions:1,statements:4},
 };
 type Persona='group'|'multi'|'single';
 const PERSONAS:Persona[]=['group','multi','single'];
 const TODAY=todayInKualaLumpur();
-let b:Base,fixture:ScaleFixture,leaveType:{id:string;code:string;name:string};
+let b:Base,fixture:ScaleFixture;
 const tables={byCriteria:'',byName:''};
 let restCompanies:string[]=[];
 const measured:Record<string,{transactions:number;statements:number}>={};
@@ -78,8 +76,7 @@ beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();
  fixture=await buildScaleFixture(b,{employments:5000,events:200});
  const [lt]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`B${randomUUID().slice(0,6).toUpperCase()}`,name:'Fictional Budget Leave',paid:true,counting:'calendar_days'})
-  .returning({id:schema.leaveType.id,code:schema.leaveType.code,name:schema.leaveType.name});
- leaveType=lt;
+  .returning({id:schema.leaveType.id});
  const bands=[{fromYears:0,toYears:null,days:14}];
  tables.byCriteria=(await createEntitlementTemplate(adminCtx(b),{leaveTypeId:lt.id,name:'First thirty companies',serviceBands:bands,validFrom:'2026-01-01'})).lineageId;
  tables.byName=(await createEntitlementTemplate(adminCtx(b),{leaveTypeId:lt.id,name:'Chosen by name',serviceBands:bands,validFrom:'2026-01-01'})).lineageId;
@@ -192,13 +189,4 @@ describe('16282297 selection actions at group scale (71 companies, 5,000 employm
    }
   }
  },300_000);
-
- it('the code check names the leave type that holds a code, and finds nothing for a free one',async()=>{
-  for(const persona of PERSONAS){
-   const taken=await measure('checkLeaveTypeCodeAction','taken',persona,()=>checkLeaveTypeCodeAction({code:leaveType.code.toLowerCase()}));
-   expect(taken.result).toMatchObject({ok:true,taken:{code:leaveType.code,name:leaveType.name}});
-   const free=await measure('checkLeaveTypeCodeAction','free',persona,()=>checkLeaveTypeCodeAction({code:`FREE${randomUUID().slice(0,4)}`}));
-   expect(free.result).toMatchObject({ok:true,taken:null});
-  }
- },120_000);
 });

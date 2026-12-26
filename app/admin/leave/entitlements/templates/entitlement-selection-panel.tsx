@@ -23,7 +23,6 @@ import {
 import type { SelectionCursor } from '@/packs/leave/service';
 import {
   listEntitlementTableEmployeesAction,
-  listLeaveTypeUncoveredEmployeesAction,
   saveEntitlementSelectionAction,
   searchEntitlementSelectionAction,
 } from './selection-actions';
@@ -158,26 +157,4 @@ function TableEmployeesDrawer({ templateLineageId, tableName, onClose }: { templ
     [templateLineageId],
   );
   return <EmployeeListDrawer title={t('viewListTitle', { table: tableName })} fetchPage={fetchPage} onClose={onClose} />;
-}
-
-/**
- * Phase B — the set-up Review's "in no table" warning: its count and a View list of the leave type's active employees
- * no selecting table holds (`listLeaveTypeUncoveredEmployeesAction`), in the same keyset-paged drawer as a table's list.
- */
-export function LeaveTypeUncoveredList({ leaveTypeId, label, title }: { leaveTypeId: string; label: string; title: string }) {
-  const t = useTranslations('admin.entitlementSelection');
-  const [open, setOpen] = useState(false);
-  const fetchPage = useCallback(
-    (after: SelectionCursor | null) => listLeaveTypeUncoveredEmployeesAction({ leaveTypeId, after }),
-    [leaveTypeId],
-  );
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <span>{label}</span>
-      <button type="button" className={btn} onClick={() => setOpen(true)} data-testid="uncovered-view-list">
-        {t('viewListButton')}
-      </button>
-      {open ? <EmployeeListDrawer title={title} fetchPage={fetchPage} onClose={() => setOpen(false)} /> : null}
-    </span>
-  );
 }

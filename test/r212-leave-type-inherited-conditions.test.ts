@@ -253,10 +253,11 @@ describe('r212 — every key these server components ask for resolves, in all si
   const at = (obj: unknown, dotted: string): unknown =>
     dotted.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), obj);
 
-  /** `const <name> = await getTranslations('<ns>')` → which namespace each translator variable holds. */
+  /** `const <name> = await getTranslations('<ns>')`, or `useTranslations` in a client component → which namespace each
+   *  translator variable holds. */
   function namespacesOf(src: string): Map<string, string> {
     const out = new Map<string, string>();
-    for (const m of src.matchAll(/const\s+(\w+)\s*=\s*await\s+getTranslations\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+    for (const m of src.matchAll(/const\s+(\w+)\s*=\s*(?:await\s+getTranslations|useTranslations)\(\s*['"]([^'"]+)['"]\s*\)/g)) {
       out.set(m[1], m[2]);
     }
     return out;
@@ -269,6 +270,10 @@ describe('r212 — every key these server components ask for resolves, in all si
     // old address is a redirect stub (which reads no i18n at all). The two mounted components above did
     // NOT move; only the page around them did.
     'app/admin/leave-config/entitlement-tables/page.tsx',
+    // ef42c78b — the client parts of the step.
+    'app/admin/leave-config/entitlement-tables/coverage-section.tsx',
+    'app/admin/leave-config/entitlement-tables/coverage-drawer.tsx',
+    'app/admin/leave-config/entitlement-tables/entitlement-table-list.tsx',
   ]) {
     it(`${file}`, () => {
       const src = readFileSync(join(ROOT, file), 'utf8');

@@ -18,6 +18,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import {latestPersonnelHistory} from '@/lib/personnel-history';
 import {movementHistoryHref,movementPageHref} from '@/lib/personnel-movement-navigation';
+import { employeeEntitlementHref } from '@/lib/leave-configuration-tabs';
 import {MovementActionShell} from './movement-action-shell';
 import {MovementHistoryActions,type MovementActionLabels} from './movement-history-actions';
 import {HistoricalRecordBadge,HistoricalRecordPanel} from './movement-historical-record';
@@ -85,7 +86,6 @@ import { DirectSuperiorChangeForm } from './direct-superior-change-form';
 import { DirectSuperiorPeriods } from './direct-superior-periods';
 import { LeaveBenefitDateCard } from './leave-benefit-date-card';
 import { readLeaveBenefitDateHistoryAction, previewLeaveBenefitDateAction, saveLeaveBenefitDateAction } from './leave-benefit-date-actions';
-import { leaveConfigScreenHref } from '@/components/leave-config-map';
 import { EpfElection } from '@/components/epf-election';
 import { BankInfoCard } from '@/components/bank-info-card';
 import { IdentityTaxCard } from '@/components/identity-tax-card';
@@ -2601,8 +2601,8 @@ export default async function EmployeePage({
       inUse={leaveBenefitDate}
       canEdit={canCorrectMovement}
       movementHref={movementPageHref(emp.employmentId, 'new')}
-      // Employee Assignment's own look-up parameter; ef42c78b moves that screen, and its address with it.
-      tablesHref={`${leaveConfigScreenHref('employeeAssignment')}?explainEmployment=${encodeURIComponent(emp.employmentId)}`}
+      // ef42c78b — this employee's table under every leave type, on the Entitlement Table page.
+      tablesHref={employeeEntitlementHref(emp.employmentId)}
       preview={previewLeaveBenefitDateAction}
       save={saveLeaveBenefitDateAction}
       history={readLeaveBenefitDateHistoryAction}

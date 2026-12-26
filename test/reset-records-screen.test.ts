@@ -244,7 +244,7 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // 9fc1a7ab — the Entitlements row became Leave Configuration with four tabs; still no record tab.
     // a32e894e Stage 1 — five, with Payroll Impact.
-    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment', 'leavePayrollImpact']);
+    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'leavePayrollImpact']);
     // 864b2f2d — Leave Balance Import is a button at the top of Leave Adjustments, not its second tab.
     expect(byGroup.adjustments).toEqual(['adjustments']);
     const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href));
@@ -274,11 +274,10 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
   it('the Leave Adjustments row owns the sub-screen; Entitlements owns no record path', () => {
     const rows = LEAVE_ADMIN_DESTINATIONS.children;
     expect(rows.find((r) => r.labelKey === 'leaveAdjustments')!.ownedSubpaths).toEqual(['/admin/leave-config/import', ROUTE]);
-    // 9fc1a7ab — plus its two new tabs (Leave Policy, Employee Assignment); still no record path.
+    // 9fc1a7ab — plus its Leave Policy tab; still no record path. ef42c78b — Employee Assignment is a redirect, not a tab.
     expect(rows.find((r) => r.labelKey === 'leaveEntitlements')!.ownedSubpaths).toEqual([
       '/admin/leave-config/policy',
       '/admin/leave-config/entitlement-tables',
-      '/admin/leave-config/assignment',
     ]);
     // Not a row: the sub-screen is reached from a link at the foot of Adjust balances, never from the menu.
     //
@@ -646,8 +645,8 @@ describe('7f69bd71 — Leave Adjustments draws no record tab, and the foot link 
     // 9fc1a7ab — the row is Leave Configuration now: four tabs, still no Configuration record.
     for (const current of ['leaveTypes', 'entitlementTables'] as const) {
       const html = await renderTabs(current);
-      // a32e894e Stage 1 — five tabs; tab 1 is named Basic Information.
-      expect(count(html, '<li ')).toBe(5);
+      // a32e894e Stage 1 — tab 1 is named Basic Information. ef42c78b — four tabs, without Employee Assignment.
+      expect(count(html, '<li ')).toBe(4);
       expect(html).toContain('Basic Information');
       expect(html).toContain('Entitlement Table');
       expect(html).not.toContain('Configuration record');
@@ -655,9 +654,9 @@ describe('7f69bd71 — Leave Adjustments draws no record tab, and the foot link 
       expect(count(html, 'aria-current="page"')).toBe(1);
     }
     // …and the pages really do mount it with those ids (the r266 rule, re-read here so this render is theirs).
-    // a32e894e revision 4 — a leave type's screen draws them in its one header, the same on all five tabs.
+    // a32e894e revision 4 — a leave type's screen draws them in its one header, the same on every step (ef42c78b: the numbered step bar).
     expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain("current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}");
-    expect(withoutComments(read('app/admin/leave-config/types/leave-type-screen-header.tsx'))).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
+    expect(withoutComments(read('app/admin/leave-config/types/leave-type-screen-header.tsx'))).toContain('LeaveTypeStepBar({ type, current })');
     expect(withoutComments(read('app/admin/leave-config/entitlement-tables/page.tsx'))).toContain('<LeaveConfigMap current="entitlementTables" />');
     // 864b2f2d — a row of one screen draws no strip.
     expect(await renderTabs('adjustments')).toBe('');

@@ -108,6 +108,8 @@ export function MultiSelectPopover({
   footer,
   onClose,
   align = 'start',
+  triggerClassName,
+  panelClassName,
 }: {
   /** Translated caption shown above the trigger (owned by the component — no <Field> at the call site). */
   label: string;
@@ -160,6 +162,12 @@ export function MultiSelectPopover({
   onClose?: () => void;
   /** 29246f3d — opt-in: 'end' ⇒ the panel's right edge is the trigger's (its left edge on a phone, where it fills the width). */
   align?: 'start' | 'end';
+  /**
+   * ef42c78b — opt-in: classes for the button and for the list it opens, where the filters fill a grid (a button as wide as its
+   * column, a list that opens leftwards at the right edge). Omitted ⇒ the fixed 14rem button and a list from its left edge.
+   */
+  triggerClassName?: string;
+  panelClassName?: string;
 }) {
   const captionId = useId();
   const summaryId = useId();
@@ -273,6 +281,7 @@ export function MultiSelectPopover({
           className={cn(
             inputCls,
             'flex w-56 items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50',
+            triggerClassName,
           )}
         >
           <span id={summaryId} className="truncate">{triggerLabel}</span>
@@ -281,7 +290,7 @@ export function MultiSelectPopover({
           />
         </button>
         {open && (
-          <div id={panelId} ref={panelRef} className={cn('absolute left-0 z-50 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg', align === 'end' && 'sm:left-auto sm:right-0')}>
+          <div id={panelId} ref={panelRef} className={cn('absolute left-0 z-50 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg', align === 'end' && 'sm:left-auto sm:right-0', panelClassName)}>
             <input
               type="text"
               value={search}

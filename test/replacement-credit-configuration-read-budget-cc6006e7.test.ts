@@ -11,7 +11,7 @@
  * as the browser calls it (real modules; session and translations mocked at the Next.js edge only) for the group
  * administrator, the administrator granted all 71 companies one by one, and a company-scoped administrator, and its
  * statements and transactions are counted with observeStatements (the driver's own type lookup on a new connection is
- * connection set-up and left out, as test/leave-type-setup-read-budget-16282297.test.ts does). It proves:
+ * connection set-up and left out, as test/follow-rl-credit-read-budget-b3a88b4c.test.ts does). It proves:
  *  - budget: no measurement exceeds BUDGETS. Budgets only go down; raising one needs an ADR note;
  *  - no per-company or per-employee loop: 71 managed companies cost no more statements than one, the largest company no
  *    more than a small one, and saving everybody in it no more than saving three people;

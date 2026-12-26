@@ -217,9 +217,10 @@ describe('7ee0135e · the card on Profile > Leave', () => {
     expect(page).toContain('readProfileCards ? leaveBenefitDateInUse(s, employmentId) : null');
     expect(page).not.toContain('benefitEffectivePeriodsFor(');
   });
-  it('links to the two owners, the entitlement tables through the one list of Leave Configuration screens', () => {
+  it('links to the two owners: Movement, and this employee on the Entitlement Table page', () => {
     expect(card).toContain("movementHref={movementPageHref(emp.employmentId, 'new')}");
-    expect(card).toContain("tablesHref={`${leaveConfigScreenHref('employeeAssignment')}?explainEmployment=${encodeURIComponent(emp.employmentId)}`}");
+    // ef42c78b — Employee Assignment is part of Entitlement Table: the link opens this employee there.
+    expect(card).toContain('tablesHref={employeeEntitlementHref(emp.employmentId)}');
     expect(page).not.toContain('/admin/leave-config/assignment');
   });
   it('View history shows the four columns the table had, and takes no entry', () => {
