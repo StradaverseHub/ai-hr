@@ -2693,9 +2693,9 @@ export default async function EmployeePage({
           <Link href={movementPageHref(emp.employmentId, 'new')} className="text-primary hover:underline" data-testid="benefit-effective-change-grade">
             {tbe('changeGrade')}
           </Link>
-          {/* Leave Configuration > Employee Assignment's own look-up parameter (components/leave-config-map.tsx). */}
+          {/* ef42c78b — this employee's table under every leave type, on the Entitlement Table page. */}
           <Link
-            href={`/admin/leave-config/assignment?explainEmployment=${encodeURIComponent(emp.employmentId)}`}
+            href={employeeEntitlementHref(emp.employmentId)}
             className="text-primary hover:underline"
             data-testid="benefit-effective-change-tables"
           >

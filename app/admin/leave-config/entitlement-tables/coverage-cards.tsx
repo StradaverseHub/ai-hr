@@ -2,9 +2,7 @@
 
 /**
  * ef42c78b: the four figures of one leave type. Covered, Uncovered and Requires Review add up to every active employee the
- * administrator may see. Each is a link to its own records in Employee Coverage below: a plain click sets the filter in the
- * address without drawing the page again, so no card, column or button moves; a new tab or a copied link opens the same list.
- * Total Tables goes to the table list.
+ * administrator may see. Each opens its own records in Employee Coverage below. Total Tables goes to the table list.
  */
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ClipboardList } from 'lucide-react';
@@ -33,6 +31,30 @@ export function goToSection(id: string) {
 /** A plain left click; anything else (a new tab, a new window) is the browser's. */
 export const isPlainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
+/**
+ * A figure that opens its own records in Employee Coverage. A plain click sets the filter in the address without drawing the
+ * page again, so nothing on it moves; a new tab or a copied link opens the same list.
+ */
+export function CoverageLink({
+  leaveTypeId,
+  filter,
+  ...props
+}: { leaveTypeId: string; filter: { status?: CoverageStatus; table?: string } } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'onClick'>) {
+  const params = useSearchParams();
+  return (
+    <a
+      {...props}
+      href={employeeCoverageHref(leaveTypeId, filter)}
+      onClick={(e) => {
+        if (!isPlainClick(e)) return;
+        e.preventDefault();
+        window.history.pushState(null, '', addressWith(params, { ...NO_FILTERS, coverage: '1', ...filter }));
+        goToSection(EMPLOYEE_COVERAGE_ID);
+      }}
+    />
+  );
+}
+
 export type CoverageFigures = Record<CoverageStatus, number> & { tables: number };
 
 const cardCls =
@@ -53,16 +75,11 @@ export function CoverageCards({ leaveTypeId, figures }: { leaveTypeId: string; f
         {COVERAGE_STATUSES.map((status) => {
           const { icon: Icon, figure } = STATUS_LOOK[status];
           return (
-            <a
+            <CoverageLink
               key={status}
-              href={employeeCoverageHref(leaveTypeId, { status })}
+              leaveTypeId={leaveTypeId}
+              filter={{ status }}
               aria-current={only === status ? 'true' : undefined}
-              onClick={(e) => {
-                if (!isPlainClick(e)) return;
-                e.preventDefault();
-                window.history.pushState(null, '', addressWith(params, { ...NO_FILTERS, coverage: '1', status }));
-                goToSection(EMPLOYEE_COVERAGE_ID);
-              }}
               className={cn(cardCls, only === status ? 'border-primary' : 'border-border')}
               data-testid={`coverage-card-${status}`}
             >
@@ -72,7 +89,7 @@ export function CoverageCards({ leaveTypeId, figures }: { leaveTypeId: string; f
               </span>
               {number(figures?.[status])}
               <span className="text-xs text-muted-foreground">{t(`cardNote.${status}`)}</span>
-            </a>
+            </CoverageLink>
           );
         })}
         <a
