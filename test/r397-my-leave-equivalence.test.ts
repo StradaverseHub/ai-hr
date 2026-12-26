@@ -381,17 +381,17 @@ describe('r397 · statement budget for one My Leave load', () => {
   const extraYears = Number(approved.end.slice(0, 4)) - Number(approved.start.slice(0, 4));
   const approvedAfterYear = approved.start > `${YEAR}-12-31`;
   const STATEMENTS_PER_TX = 2, STATEMENTS_PER_EXTRA_YEAR = 3;
-  // c507f512 revision 5: the days beside every leave type of the apply form are ONE more transaction, whatever the number
-  // of types. The credits behind Replacement Leave are the card's own rows, so they add nothing here.
+  // c507f512 revision 5: the days beside every leave type of the apply form are ONE more transaction of seven statements,
+  // whatever the number of types. The credits behind Replacement Leave are the card's own rows, so they add nothing here.
   const BEFORE_TX = 34, AFTER_TX = 17;
   it.each([
     // The reference path uses the current readers. c507f512 took the replacement-request questions and the history of
     // applications off both sides (the list streams beside this load, with its own budget in
     // test/my-leave-request-read-budget-c507f512.test.ts), so both numbers fell.
-    {counting:'calendar_days',laterRows:false,beforeStatements:191,afterStatements:118,calendarReads:0},
-    {counting:'working_days',laterRows:false,beforeStatements:200,afterStatements:127,calendarReads:1},
-    {counting:'calendar_days',laterRows:true,beforeStatements:191,afterStatements:118,calendarReads:0},
-    {counting:'working_days',laterRows:true,beforeStatements:200,afterStatements:127,calendarReads:1},
+    {counting:'calendar_days',laterRows:false,beforeStatements:191,afterStatements:125,calendarReads:0},
+    {counting:'working_days',laterRows:false,beforeStatements:200,afterStatements:134,calendarReads:1},
+    {counting:'calendar_days',laterRows:true,beforeStatements:191,afterStatements:125,calendarReads:0},
+    {counting:'working_days',laterRows:true,beforeStatements:200,afterStatements:134,calendarReads:1},
   ] as const)('$counting, rows after the leave year added: $laterRows — exact statement and transaction budgets retain batched calendar context', async budget => {
     const [original]=await owner.db.select({counting:schema.leaveType.counting}).from(schema.leaveType).where(eq(schema.leaveType.id,types.annual));
     await owner.db.update(schema.leaveType).set({counting:budget.counting}).where(eq(schema.leaveType.id,types.annual));

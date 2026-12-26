@@ -103,14 +103,15 @@ export function leaveTypeOffer(facts: LeaveTypeOfferFacts): LeaveTypeOffer {
 
 /**
  * Beside a leave type on Edit, for an application that is still waiting. The service checks an edit against the days left
- * without the application being edited, so its own waiting days are given back to every type that spends the same balance.
- * It asks no override rule on an edit. An event-quota type has no figure here: what is left depends on the event's date,
- * which this form does not ask for.
+ * without the application being edited, so its own waiting days (the paid part of a split one) are given back to every type
+ * that spends the same balance. It asks no override rule on an edit. An event-quota type has no figure here: what is left
+ * depends on the event's date, which this form does not ask for.
  */
-export function leaveTypeEditOffer(facts: LeaveTypeOfferFacts, own: { sourceTypeId: string; waitingDays: number }): LeaveTypeOffer | null {
+export function leaveTypeEditOffer(facts: LeaveTypeOfferFacts, own: { sourceTypeId: string; days: string | number; unpaidDays: string | number | null }): LeaveTypeOffer | null {
   if (facts.available == null) return { kind: 'hidden' };
   if (facts.eventQuota || facts.emergencySplit) return null;
-  const available = facts.sourceTypeId === own.sourceTypeId ? round2(facts.available + own.waitingDays) : facts.available;
+  const waiting = Number(own.days) - Number(own.unpaidDays ?? 0);
+  const available = facts.sourceTypeId === own.sourceTypeId ? round2(facts.available + waiting) : facts.available;
   return offerFor({ ...facts, balanceRule: null }, available);
 }
 

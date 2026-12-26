@@ -36,17 +36,20 @@ describe('what stands beside a type', () => {
   it('a hidden figure leaves an answer with nothing in it to read, whatever the settings are', () => {
     for (const over of [{}, { emergencySplit: true }, { allowUnpaidLeave: true, paid: false }, { eventQuota: true }]) {
       expect(leaveTypeOffer(facts({ ...over, available: null }))).toEqual({ kind: 'hidden' });
-      expect(leaveTypeEditOffer(facts({ ...over, available: null }), { sourceTypeId: 'a', waitingDays: 2 })).toEqual({ kind: 'hidden' });
+      expect(leaveTypeEditOffer(facts({ ...over, available: null }), { sourceTypeId: 'a', days: '2.00', unpaidDays: null })).toEqual({ kind: 'hidden' });
     }
   });
 });
 
 describe('beside a type on Edit', () => {
-  const own = { sourceTypeId: 'a', waitingDays: 1.5 };
+  const own = { sourceTypeId: 'a', days: '1.50', unpaidDays: null };
   it('gives the application’s own days back to every type that spends the same balance, and to no other', () => {
     expect(leaveTypeEditOffer(facts({ available: 3 }), own)).toEqual({ kind: 'days', days: 4.5 });
     expect(leaveTypeEditOffer(facts({ available: 0 }), own)).toEqual({ kind: 'days', days: 1.5 });
     expect(leaveTypeEditOffer(facts({ available: 3, sourceTypeId: 'b' }), own)).toEqual({ kind: 'days', days: 3 });
+  });
+  it('gives back the paid part alone of an application that was split into paid and unpaid days', () => {
+    expect(leaveTypeEditOffer(facts({ available: 0 }), { sourceTypeId: 'a', days: '5.00', unpaidDays: '1.00' })).toEqual({ kind: 'days', days: 4 });
   });
   it('asks no override rule, as the service asks none there, and says nothing for a quota that depends on a date', () => {
     expect(leaveTypeEditOffer(facts({ sourceTypeId: 'b', balanceRule: 'block', allowUnpaidLeave: true }), own)).toEqual({ kind: 'unpaid', paid: true });

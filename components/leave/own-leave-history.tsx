@@ -248,7 +248,7 @@ export async function OwnLeaveHistory({ data, session, locale, leaveTypes, eligi
       const facts = r.employmentId === offerEmploymentId ? offerFacts.get(id) : undefined;
       if (!facts) return null;
       const sourceTypeId = leaveTypes.find((lt) => lt.id === r.leaveTypeId)?.balanceSourceTypeId ?? r.leaveTypeId;
-      return leaveTypeEditOffer(facts, { sourceTypeId, waitingDays: Number(r.days) - Number(r.unpaidDays ?? 0) });
+      return leaveTypeEditOffer(facts, { sourceTypeId, days: r.days, unpaidDays: r.unpaidDays });
     };
     const actions =
       ownLeaveWithdrawable(r) ? (

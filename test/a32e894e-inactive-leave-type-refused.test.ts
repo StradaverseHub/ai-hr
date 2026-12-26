@@ -349,7 +349,6 @@ describe('§4 the lists around it', () => {
   it('the Edit form on /leave offers the application’s own inactive type and no other, and saving it unchanged keeps it', async () => {
     const own = await leaveType({ name: 'Fictional Own' });
     const other = await leaveType({ name: 'Fictional Other' });
-    // Sorts before the application's own type, so it is what a form without that type would fall back to.
     const active = await leaveType({ name: 'Aaa Fictional Active' });
     const { leaveRequestId } = await apply(employee.ctx, own);
     await makeInactive(own);
@@ -359,7 +358,10 @@ describe('§4 the lists around it', () => {
     const dialog = only(propsOf(history, EditLeaveDialog)) as unknown as EditProps;
     expect(dialog).toMatchObject({ leaveRequestId, current: { leaveTypeId: own } });
     const offered = dialog.types.map((o) => o.id);
-    expect(offered[0], 'the first option is an active type').toBe(active);
+    // c507f512 revision 5 — the types with days left stand first: Annual Leave is what a form without the application's own
+    // type would fall back to, and an active type with none left stands after them.
+    expect(offered[0], 'the first option is an active type').toBe(b.annualLeaveTypeId);
+    expect(offered.indexOf(active)).toBeGreaterThan(offered.indexOf(own));
     expect(offered).toEqual(expect.arrayContaining([own, active, b.annualLeaveTypeId]));
     expect(offered).not.toContain(other);
 

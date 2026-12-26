@@ -26,16 +26,16 @@ const useDays = () => {
 };
 
 function useOfferText() {
-  const t = useTranslations('leave.typeOffer');
+  const offerText = useTranslations('leave.typeOffer');
   const days = useDays();
   return (offer: LeaveTypeOffer | null | undefined): string | undefined => {
     switch (offer?.kind) {
       // None left reads as the figure it is: "0.00 days available".
       case 'days':
-      case 'none': return t('days', days(offer.days));
-      case 'advance': return t('advance', days(offer.days));
-      case 'unpaid': return t(offer.paid ? 'asUnpaid' : 'unpaid');
-      case 'other_leave': return t('otherLeave');
+      case 'none': return offerText('days', days(offer.days));
+      case 'advance': return offerText('advance', days(offer.days));
+      case 'unpaid': return offerText(offer.paid ? 'asUnpaid' : 'unpaid');
+      case 'other_leave': return offerText('otherLeave');
       default: return undefined;
     }
   };
@@ -72,13 +72,13 @@ export function LeaveTypeOfferField({ types, value, onChange, placeholder, figur
 
 /** Under the dates, for a chosen type with no days left. It stops nothing: the submission's own check answers. */
 export function NoLeaveDaysLine() {
-  const t = useTranslations('leave.typeOffer');
-  return <p data-testid="leave-no-days" className="text-xs text-foreground">{t('noDays')}</p>;
+  const offerText = useTranslations('leave.typeOffer');
+  return <p data-testid="leave-no-days" className="text-xs text-foreground">{offerText('noDays')}</p>;
 }
 
 /** The approved credits behind Replacement Leave: what each has left, what expires first, what is not counted yet. */
 export function ReplacementCreditList({ lines }: { lines: ReplacementCreditLines }) {
-  const t = useTranslations('leave.typeOffer.credits');
+  const credits = useTranslations('leave.typeOffer.credits');
   const nav = useTranslations('nav');
   const days = useDays();
   const total = Math.round(lines.credits.reduce((sum, credit) => sum + credit.remaining, 0) * 100) / 100;
@@ -87,16 +87,16 @@ export function ReplacementCreditList({ lines }: { lines: ReplacementCreditLines
       {lines.credits.length > 0 ? (
         <>
           <div>
-            <p className="font-medium text-foreground">{t('heading', days(total))}</p>
-            <p>{t('usedFirst')}</p>
+            <p className="font-medium text-foreground">{credits('heading', days(total))}</p>
+            <p>{credits('usedFirst')}</p>
           </div>
           <div className="max-h-56 overflow-y-auto">
             <table className="w-full">
               <thead>
                 <tr>
-                  <th scope="col" className="pb-0.5 pr-2 text-left align-bottom font-medium">{t('workedDate')}</th>
-                  <th scope="col" className="pb-0.5 pr-2 text-right align-bottom font-medium">{t('daysLeft')}</th>
-                  <th scope="col" className="pb-0.5 text-right align-bottom font-medium">{t('expires')}</th>
+                  <th scope="col" className="pb-0.5 pr-2 text-left align-bottom font-medium">{credits('workedDate')}</th>
+                  <th scope="col" className="pb-0.5 pr-2 text-right align-bottom font-medium">{credits('daysLeft')}</th>
+                  <th scope="col" className="pb-0.5 text-right align-bottom font-medium">{credits('expires')}</th>
                 </tr>
               </thead>
               <tbody className="text-foreground">
@@ -113,15 +113,15 @@ export function ReplacementCreditList({ lines }: { lines: ReplacementCreditLines
         </>
       ) : (
         <p>
-          {t.rich('none', {
+          {credits.rich('none', {
             screen: nav('leaveCreditHistory'),
             link: (chunks) => <Link href="/leave/credit" className="font-medium text-primary underline-offset-2 hover:underline">{chunks}</Link>,
           })}
         </p>
       )}
-      {lines.otherDays !== 0 && <p data-testid="leave-credits-other">{t('otherDays', { days: formatDays(lines.otherDays) })}</p>}
-      {lines.waitingDays > 0 && <p data-testid="leave-credits-waiting">{t('waiting', days(lines.waitingDays))}</p>}
-      {lines.credits.length > 0 && <p>{t('validOnApproval')}</p>}
+      {lines.otherDays !== 0 && <p data-testid="leave-credits-other">{credits('otherDays', { days: formatDays(lines.otherDays) })}</p>}
+      {lines.waitingDays > 0 && <p data-testid="leave-credits-waiting">{credits('waiting', days(lines.waitingDays))}</p>}
+      {lines.credits.length > 0 && <p>{credits('validOnApproval')}</p>}
     </div>
   );
 }

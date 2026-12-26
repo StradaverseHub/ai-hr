@@ -61,7 +61,6 @@ import { grantLeaveCredit, setToilPolicy } from '../core/toil';
 import { decideLeave, editLeaveRequest, leaveTypeApplySummary, previewLeaveDeduction, requestLeave } from '../core/leave';
 import { listEligibleLeaveTypesFor, listLeaveTypes } from '../core/read';
 import { leaveTypeOffer, leaveTypeEditOffer, type LeaveTypeOffer } from '../lib/leave-type-offer';
-import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveOfferFacts, ownLeaveOffers, readLeaveTypePositions } from '../app/leave/own-leave-offers';
 import LeavePage from '../app/leave/page';
 import { addDays } from './helpers/leave-booking-frame';
@@ -69,7 +68,9 @@ import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 import { observeStatements } from './helpers/statement-observer';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 
-const TODAY = todayInKualaLumpur();
+/** The clock stands on a day early in a leave year: an employee may not apply for days of the next one, and nothing here
+ *  depends on the real date. */
+const TODAY = '2026-02-16';
 type Person = { employmentId: string; personId: string; ctx: SessionContext };
 let b: Base, admin: SessionContext;
 const types: Record<string, string> = {};
@@ -122,6 +123,7 @@ type FormProps = { types: { id: string; label: string; offer: LeaveTypeOffer | n
 const applyForm = async (who: Person) => (await page(who)).find((part) => part.name === 'RequestLeaveDialog')!.props as unknown as FormProps;
 
 beforeAll(async () => {
+  vi.useFakeTimers({ now: new Date(`${TODAY}T02:00:00Z`), toFake: ['Date'] });
   await migrateTestDb(); await resetDb(); b = await seedBase();
   await setModule(b.tenantId, 'toil', 'active');
   admin = await entitledCtx(b);
@@ -144,7 +146,7 @@ beforeAll(async () => {
   await leaveType('hospital', 'Hospitalisation Leave', { role: 'hospitalization' });
   await leaveType('maternity', 'Maternity Leave');
 }, 240_000);
-afterAll(async () => { await closeAll(); });
+afterAll(async () => { vi.useRealTimers(); await closeAll(); });
 
 describe('the figure beside a type is the one the submission refuses by', () => {
   it('its own balance, less what is already waiting for approval', async () => {
@@ -243,7 +245,7 @@ describe('Edit counts the application’s own days back', () => {
     const { leaveRequestId } = await apply(who, 'own', 2);
     const facts = (await factsOf(who)).get(types.own!)!;
     expect(leaveTypeOffer(facts)).toEqual({ kind: 'days', days: 3 });
-    expect(leaveTypeEditOffer(facts, { sourceTypeId: types.own!, waitingDays: 2 })).toEqual({ kind: 'days', days: 5 });
+    expect(leaveTypeEditOffer(facts, { sourceTypeId: types.own!, days: 2, unpaidDays: null })).toEqual({ kind: 'days', days: 5 });
     const startDate = addDays(TODAY, 300);
     const change = (days: number) => editLeaveRequest(who.ctx, { leaveRequestId, leaveTypeId: types.own!, startDate, endDate: addDays(startDate, days - 1), today: TODAY });
     await expect(change(6)).rejects.toThrow(/balance/i);
