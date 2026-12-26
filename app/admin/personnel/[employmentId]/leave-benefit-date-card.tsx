@@ -305,7 +305,7 @@ function Comparison({ figures, ticked, live, stale, tb }: { figures: LeaveBenefi
 function Way({ testId, title, badge, chosen, children }: { testId: string; title: string; badge: string; chosen: boolean; children: ReactNode }) {
   return (
     <section data-testid={`benefit-effective-${testId}`} data-chosen={chosen} aria-label={title}
-      className={`flex ${testId === 'ticked' ? 'h-88' : 'h-64'} flex-col rounded-lg border-2 md:h-72 ${chosen ? 'border-primary bg-primary/5' : 'border-border'}`}>
+      className={`flex ${testId === 'ticked' ? 'h-93' : 'h-64'} flex-col rounded-lg border-2 md:h-77 ${chosen ? 'border-primary bg-primary/5' : 'border-border'}`}>
       <div className="mx-3 flex shrink-0 items-start justify-between gap-2 border-b border-border pb-2 pt-2.5">
         <h4 className="font-medium">{title}</h4>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${chosen ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`} data-testid={`benefit-effective-${testId}-badge`}>{badge}</span>
