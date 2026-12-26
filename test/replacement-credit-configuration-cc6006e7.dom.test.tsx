@@ -50,7 +50,7 @@ const REQUESTS: Requests = {
 const propsOf = (over: Partial<ReplacementCreditConfigurationProps> = {}): ReplacementCreditConfigurationProps => ({
   title: 'Replacement Credit Configuration', description: null, map: null,
   company: { id: COMPANY, name: 'Fictional Trading' },
-  companyOptions: [{ value: COMPANY, label: 'Fictional Trading', href: '/x?company=1' }, { value: 'second', label: 'Fictional Services', href: '/x?company=2' }],
+  companies: [{ id: COMPANY, name: 'Fictional Trading', inUse: true }, { id: 'second', name: 'Fictional Services', inUse: false }, { id: 'third', name: 'Fictional Foods', inUse: true }],
   inUse: true, settings: STORED, version: 'v1', requests: REQUESTS, filterFields: FIELDS, ...over,
 });
 const tree = (over: Partial<ReplacementCreditConfigurationProps> = {}) => (
@@ -389,16 +389,25 @@ describe('the settings change while the page is open', () => {
     expect([box('expiryDays').value, box('extendedGraceMinutes').value, status()]).toEqual(['60', '0.25', '1 unsaved change.']);
   });
 
-  it('another company opens at once, and asks first while something is unsaved', () => {
+  it('another company opens with Show, and asks first while something is unsaved', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(tree());
-    const pick = () => fireEvent.change(screen.getByLabelText(en.admin.replacementLeave.companyFilterLabel), { target: { value: 'second' } });
+    const list = within(screen.getByTestId('replacement-credit-company'));
+    const trigger = () => list.getByRole('button', { name: en.admin.replacementLeave.companyFilterLabel });
+    expect(trigger().textContent).toBe('Fictional Trading');
+    const pick = () => {
+      fireEvent.click(trigger());
+      fireEvent.click(list.getByRole('checkbox', { name: /Fictional Trading/ }));
+      fireEvent.click(list.getByRole('checkbox', { name: /Fictional Services/ }));
+      fireEvent.click(list.getByRole('button', { name: words.companyShow }));
+    };
     type('expiryDays', '60');
     pick();
     expect([confirm.mock.calls, router.push.mock.calls]).toEqual([[[words.leaveUnsaved]], []]);
+    expect(trigger().textContent, 'HR stayed, so the list says what is open').toBe('Fictional Trading');
     confirm.mockReturnValue(true);
     pick();
-    expect(router.push).toHaveBeenCalledWith('/x?company=2', { scroll: false });
+    expect(router.push).toHaveBeenCalledWith('/admin/leave-config/leave-credit/rules?company=second', { scroll: false });
   });
 });
 

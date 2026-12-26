@@ -2,7 +2,7 @@
  * ADR 0181 read budgets for board cc6006e7 stage 1 (docs/architecture/FUTURE-BUILD-CONTRACT.md "Database read cost";
  * docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3): Replacement Credit Configuration and the credit's details panel.
  *  - the page itself (app/admin/leave-config/leave-credit/rules/page.tsx);
- *  - its six actions: saveReplacementCreditSettingsAction, setReplacementCreditInUseAction,
+ *  - its seven actions: saveReplacementCreditSettingsAction, saveReplacementCreditCompaniesAction, setReplacementCreditInUseAction,
  *    searchReplacementRequestSelectionAction, saveReplacementRequestSelectionAction,
  *    listReplacementRequestEmployeesAction, listReplacementCreditHistoryAction;
  *  - readReplacementCreditDetailsAction (HR > Replacement Credit, one credit's details).
@@ -15,11 +15,12 @@
  *  - budget: no measurement exceeds BUDGETS. Budgets only go down; raising one needs an ADR note;
  *  - no per-company or per-employee loop: 71 managed companies cost no more statements than one, the largest company no
  *    more than a small one, and saving everybody in it no more than saving three people;
+ *  - several companies at once (29246f3d stage 2): opening, saving and starting 80 of them takes no more than one does;
  *  - the answers are right, against counts the database owner makes.
  * Every measurement is printed as one `CC6006E7_BUDGET {json}` line. All names are invented.
  */
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { ReactElement } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -51,6 +52,7 @@ import * as schema from '../db/schema';
 import {
   listReplacementCreditHistoryAction,
   listReplacementRequestEmployeesAction,
+  saveReplacementCreditCompaniesAction,
   saveReplacementCreditSettingsAction,
   saveReplacementRequestSelectionAction,
   searchReplacementRequestSelectionAction,
@@ -59,13 +61,14 @@ import {
 import { readReplacementCreditDetailsAction } from '../app/admin/leave-config/leave-credit/actions';
 import ReplacementCreditConfigurationPage from '../app/admin/leave-config/leave-credit/rules/page';
 import type { ReplacementCreditConfigurationProps } from '../app/admin/leave-config/leave-credit/rules/configuration';
+import type { ReplacementCreditSeveralCompaniesProps } from '../app/admin/leave-config/leave-credit/rules/several-companies';
 import { ensureReplacementLeaveTypeForSweepTx } from '../core/toil';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { observeStatements } from './helpers/statement-observer';
 
-type Key = 'page' | 'save' | 'inUse' | 'search' | 'saveSelection' | 'viewList' | 'history' | 'details';
+type Key = 'page' | 'save' | 'inUse' | 'severalPage' | 'severalSave' | 'severalStart' | 'search' | 'saveSelection' | 'viewList' | 'history' | 'details';
 /** The largest (transactions, statements) allowed over every persona and company below. The page reads the panel's filter
  *  lists (departments, grades, positions, business units, labels, locations), one transaction each, beside the company
  *  list, the settings and the counts. */
@@ -73,6 +76,10 @@ const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
   page: { transactions: 9, statements: 21 },
   save: { transactions: 2, statements: 10 },
   inUse: { transactions: 1, statements: 10 },
+  // Several companies: what one costs, without the panel's filter lists and counts, which stay with one company at a time.
+  severalPage: { transactions: 2, statements: 8 },
+  severalSave: { transactions: 2, statements: 10 },
+  severalStart: { transactions: 1, statements: 10 },
   search: { transactions: 1, statements: 5 },
   saveSelection: { transactions: 1, statements: 11 },
   viewList: { transactions: 1, statements: 4 },
@@ -188,7 +195,7 @@ describe('Replacement Credit Configuration at group scale (71 companies, 5,000 e
       const active = await activeIn(companyId);
       expect(active, 'non-vacuous').toBeGreaterThan(20);
       expect(props.company.id).toBe(companyId);
-      expect(props.companyOptions).toHaveLength(persona === 'single' ? 1 : fixture.companyIds.length);
+      expect(props.companies).toHaveLength(persona === 'single' ? 1 : fixture.companyIds.length);
       expect(props.requests).toMatchObject({ active, mayAsk: active, pendingRequests: 0 });
       expect(props.filterFields).toHaveLength(11);
     });
@@ -288,5 +295,50 @@ describe('Replacement Credit Configuration at group scale (71 companies, 5,000 e
       const none = await measure('details', 'unknown credit', persona, () => readReplacementCreditDetailsAction({ accrualId: randomUUID() }));
       expect(none.result).toMatchObject({ ok: false });
     }
+  }, 300_000);
+
+  it('80 companies open, save and start in the statements two take, one event each', async () => {
+    // The fixture has 71 companies; nine more bring the group to the 80 of the plan. The group administrator manages them all.
+    const added = await owner.db.insert(schema.company).values(Array.from({ length: 80 - fixture.companyIds.length }, (_, i) => ({ tenantId: b.tenantId, legalName: `Fictional Added Company ${i + 1}` }))).returning({ id: schema.company.id });
+    const all = [...fixture.companyIds, ...added.map((c) => c.id)];
+    expect(all).toHaveLength(80);
+    await owner.db.insert(schema.toilPolicy).values(added.map((c) => ({ tenantId: b.tenantId, companyId: c.id, enabled: true })));
+    // Every company its own number of days and break, so a save that copied one company's settings to the others is seen.
+    await owner.db.execute(sql`update toil_policy p set expiry_unit = 'days', expiry_days = 30 + r.n, extended_break_minutes = r.n
+      from (select id, row_number() over (order by company_id)::int as n from toil_policy) r where r.id = p.id`);
+    const own = async () => Array.from(await owner.db.execute<{ company_id: string; expiry_days: number; extended_break_minutes: number; extended_grace_minutes: number; enabled: boolean }>(
+      sql`select company_id, expiry_days, extended_break_minutes, extended_grace_minutes, enabled from toil_policy order by company_id`)).map((r) => ({ ...r }));
+    const recorded = async (type: string) => Number(Array.from(await owner.db.execute<{ n: number }>(sql`select count(*)::int as n from domain_event where event_type = ${type}`))[0].n);
+    const open = async (company: string | string[]) => (await ReplacementCreditConfigurationPage({ searchParams: Promise.resolve({ company }) })) as ReactElement<ReplacementCreditSeveralCompaniesProps>;
+    const cost = (row: { transactions: number; statements: number }) => `${row.transactions}/${row.statements}`;
+    const costs: Record<string, string[]> = { page: [], save: [], start: [] };
+
+    for (const chosen of [all.slice(0, 2), all]) {
+      const label = `${chosen.length} companies`;
+      const opened = await measure('severalPage', label, 'group', () => open(chosen));
+      const { inUse, notInUse, companies } = opened.result.props;
+      expect([inUse.length, notInUse.length, companies.length]).toEqual([chosen.length, 0, 80]);
+      expect(new Set(inUse.map((c) => c.settings.expiryDays)).size, 'each has its own').toBe(chosen.length);
+      costs.page.push(cost(opened.row));
+
+      const [before, events] = [await own(), await recorded('toil-policy.updated')];
+      const grace = chosen.length === 2 ? 5 : 10;
+      const saved = await measure('severalSave', label, 'group', () => saveReplacementCreditCompaniesAction({ versions: inUse.map((c) => ({ companyId: c.id, version: c.version })), changes: { extendedGraceMinutes: grace } }));
+      expect(saved.result).toMatchObject({ ok: true });
+      expect(await own()).toEqual(before.map((r) => (chosen.includes(r.company_id) ? { ...r, extended_grace_minutes: grace } : r)));
+      expect(await recorded('toil-policy.updated')).toBe(events + chosen.length);
+      costs.save.push(cost(saved.row));
+
+      await owner.db.update(schema.toilPolicy).set({ enabled: false }).where(inArray(schema.toilPolicy.companyId, chosen));
+      const starts = await recorded('toil-policy.started');
+      const started = await measure('severalStart', label, 'group', () => setReplacementCreditInUseAction({ companyIds: chosen, inUse: true }));
+      expect(started.result).toEqual({ ok: true });
+      expect((await own()).filter((r) => r.enabled)).toHaveLength(80);
+      expect(await recorded('toil-policy.started')).toBe(starts + chosen.length);
+      costs.start.push(cost(started.row));
+    }
+    for (const [what, [two, eighty]] of Object.entries(costs)) expect(eighty, `${what}: 80 companies cost what two do`).toBe(two);
+    // The address says "all" for all of them, and opens the same page.
+    expect((await open('all')).props.inUse).toHaveLength(80);
   }, 300_000);
 });

@@ -275,7 +275,7 @@ describe('the configuration form, the save action and the messages', () => {
   it('a save that names no basis is refused by the page\'s reader, and a caller that omits it keeps the stored basis', () => {
     const empty = checkReplacementCreditSettings({});
     expect(empty.ok ? [] : empty.problems).toContainEqual({ field: 'expiryBasis', code: 'choice' });
-    expect(read('core/toil.ts')).toContain('...(p.expiryBasis !== undefined ? { expiryBasis: p.expiryBasis } : {}),');
+    expect(read('core/toil.ts')).toContain("expiryBasis: p.expiryBasis ?? before?.expiryBasis ?? 'approval_date',");
   });
 
   it('every locale has every string, the merged warning is gone, and English reads Submitted Date (75bdb706)', () => {

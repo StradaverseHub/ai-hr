@@ -407,7 +407,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
   'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
   'findReplacementLeaveTypeIdTx','freezeOnResignationApprovalTx','grantLeaveCreditRowsTx',
-  'isReplacementRequestEligibleTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
+  'isReplacementRequestEligibleTx','lockedToilPoliciesTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
   'leaveTypeCohortRecalcCandidatesTx','leaveTypeTablesReachUnselectedTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
@@ -421,7 +421,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementExpiringSoonTx',
   'resolveEligibilityFactsTx','resolveLeaveBfImportTx','resolveLeaveHistoryImportTx','resolveWorkedDayKindTx',
   'restoreReplacementLeaveTx','runToilExpiryBatchTx','setLeaveTeamMinimumTx','submitReviewedReplacementLeaveRequestTx',
-  'updateEntitlementTemplateTx']},
+  'updateEntitlementTemplateTx','writeToilPoliciesTx']},
  {reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.',names:[
   'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',
   'legacyReplacementEligibilityCondition','mayAskCondition','savedRequestMembersCondition',
@@ -535,10 +535,12 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'day\'s clock records for the View Attendance Records panel. For reference beside a form a person fills in (both server '
   +'actions are on the backlog in lib/ai/agent-capability-inventory.ts); a contract is the owner\'s decision, not the build\'s. '
   +'Classified by the 3f49a779 build (24 December 2026).',names:['leaveCreditAttendanceRecords','leaveCreditGrantDay']},
- {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): the page\'s Save, Start or Stop using Replacement '
-  +'Credit in a company, and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
+ {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): the page\'s Save, for one company or several, Start or Stop using Replacement '
+  +'Credit, and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
   +'backlog in lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the '
-  +'cc6006e7 build (23 December 2026).',names:['saveReplacementCreditSettings','saveReplacementRequestSelection','setReplacementCreditInUse']},
+  +'cc6006e7 build (23 December 2026).',names:['saveReplacementCreditSettings','saveReplacementCreditSettingsForCompanies','saveReplacementRequestSelection','setReplacementCreditInUse']},
+ {reason:'Which of several companies had their Replacement Credit settings changed since the screen was drawn: a comparison of rows the '
+  +'save already holds. It reads nothing. Classified by the 29246f3d build (26 December 2026).',names:['staleToilPolicies']},
  {reason:'Whether a credit that the year-end close would still end is left (board 29246f3d revision 3): HR > Replacement Credit asks it '
   +'to show the year-end button or not. It answers yes or no for one screen. Classified by the 29246f3d build (26 December 2026).',
   names:['hasCreditsEndingAtYearClose']},

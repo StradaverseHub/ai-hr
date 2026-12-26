@@ -80,8 +80,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     expect(read(RULES_PAGE_REL)).toContain('requireAdmin()');
     // cc6006e7 — every action of the page asks for itself: one is a POST away from being called directly.
     const actions = read(ACTIONS_REL);
-    expect(actions.match(/^export async function /gm)).toHaveLength(6);
-    expect(actions.match(/const s = await requireAdmin\(\);/g)).toHaveLength(6);
+    expect(actions.match(/^export async function /gm)).toHaveLength(7);
+    expect(actions.match(/const s = await requireAdmin\(\);/g)).toHaveLength(7);
     expect(read(RULES_PAGE_REL)).toContain('<ReplacementCreditConfiguration');
     expect(REGISTERED_ROUTES.has('/admin/leave-config/leave-credit/rules')).toBe(true);
     expect(REGISTERED_ROUTES.has('/admin/leave-config/leave-credit')).toBe(true);
@@ -182,9 +182,7 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   it('3fb1a611 — Replacement Leave From is off the screen, and a save no longer resets what is stored', () => {
     // Absent from the page's list of settings ⇒ never sent ⇒ not written by setToilPolicy's upsert.
     expect(REPLACEMENT_CREDIT_SETTING_NAMES).not.toContain('replacementLeaveFrom');
-    expect(read('core/toil.ts')).toContain(
-      '...(p.replacementLeaveFrom !== undefined ? { replacementLeaveFrom: p.replacementLeaveFrom } : {}),',
-    );
+    expect(read('core/toil.ts')).toContain("replacementLeaveFrom: p.replacementLeaveFrom ?? before?.replacementLeaveFrom ?? 'overtime',");
   });
 
   // 1cf5b37c INVERTED THIS TEST, and the inversion was the item. It used to assert that every control
@@ -350,11 +348,16 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     const jsx = page.slice(page.indexOf('<ReplacementCreditConfiguration'));
     const el = jsx.slice(0, jsx.indexOf('\n  );'));
     expect(el.length).toBeGreaterThan(200);
+    // 29246f3d stage 2 — what the two pages are both given, spread into each.
+    const frame = page.slice(page.indexOf('const frame = {'), page.indexOf('const policy = policyOf.get(company.id)!;'));
+    expect(frame).toContain('<ReplacementCreditSeveralCompanies');
+    expect(frame).not.toMatch(/(?:=\{|: )\s*(?:\(\w*\) =>|function)/);
+    expect(frame).not.toMatch(/(?:=\{|: )t[A-Z]?[a-zA-Z]*[},]/);
     expect(el).not.toMatch(/=\{\s*\(/); // no arrow-function prop
     expect(el).not.toMatch(/=\{\s*function/);
     expect(el).not.toMatch(/=\{t[A-Z]?[a-zA-Z]*\}/);
     // And no browser file pulls a service into the client bundle: types only (drizzle in a client bundle, ADR-0080 drift).
-    for (const rel of [PAGE_REL, SELECTION_REL, 'components/employee-selection-drawer.tsx']) {
+    for (const rel of [PAGE_REL, SELECTION_REL, ...['setting-fields.tsx', 'several-companies.tsx'].map((f) => `app/admin/leave-config/leave-credit/rules/${f}`), 'components/employee-selection-drawer.tsx']) {
       expect(read(rel), rel).not.toMatch(/^import \{[^}]*\} from '@\/(core|packs)\//m);
     }
   });

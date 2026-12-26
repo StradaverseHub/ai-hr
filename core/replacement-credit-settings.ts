@@ -1,8 +1,8 @@
 /**
- * cc6006e7 stage 1 · REPLACEMENT CREDIT CONFIGURATION, ONE COMPANY AT A TIME.
+ * cc6006e7 stage 1 · REPLACEMENT CREDIT CONFIGURATION.
  *
- * What the configuration page does: save the settings (through `setToilPolicy`, core/toil.ts, still their one writer), start
- * or stop a company, choose who may ask with the shared Select Eligible Employees panel, count and list them, and read the
+ * What the configuration page does: save the settings, of one company or of several at once (through `writeToilPoliciesTx`,
+ * core/toil.ts, still their one writer), start one or several companies, stop one, choose who may ask with the shared Select Eligible Employees panel, count and list them, and read the
  * change history.
  *
  * WHO. Every function asks for an HR administrator AND for a company that administrator manages, here in the service:
@@ -17,13 +17,14 @@
 import { createHash } from 'node:crypto';
 import { and, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
-import { actorOf, appendEvent } from '../db/events';
+import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { domainEvent, employment, leaveType, person, toilPolicy, type ReplacementRequestEligibility } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { PERSONNEL_EMPLOYMENT_TYPES } from '../lib/personnel-choice-vocabulary';
-import { checkReplacementCreditSettings, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
+import { sameReplacementCreditSettings, withReplacementCreditChanges, type ReplacementCreditChanges } from '../lib/replacement-credit-companies';
+import { checkReplacementCreditSettings, type ReplacementCreditProblem, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
 import {
   REQUEST_SELECTION_AXES,
   REQUEST_SELECTION_ID_AXES,
@@ -66,7 +67,16 @@ import {
   type FollowBlockingTable,
   type FollowCounts,
 } from './replacement-leave-link';
-import { ToilSweepForbiddenError, ensureReplacementLeaveTypeForSweepTx, findReplacementLeaveTypeIdTx, setToilPolicy } from './toil';
+import {
+  ToilPolicyStaleError,
+  ToilSweepForbiddenError,
+  ensureReplacementLeaveTypeForSweepTx,
+  findReplacementLeaveTypeIdTx,
+  lockedToilPoliciesTx,
+  staleToilPolicies,
+  writeToilPoliciesTx,
+  type ToilPolicyInput,
+} from './toil';
 
 // ── Authority ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -80,12 +90,15 @@ function administrator(ctx: SessionContext): SessionContext {
   return own;
 }
 
-/** The company must be one this administrator manages. An id that is not is refused the same way whether it exists or not. */
-async function assertCompanyTx(tx: Tx, companyId: string): Promise<{ id: string; name: string }> {
-  const found = UUID.test(companyId) ? (await adminCompaniesTx(tx)).find((c) => c.id === companyId) : undefined;
-  if (!found) throw new ToilSweepForbiddenError('Choose a company you manage.');
+/** Every company must be one this administrator manages: one that is not refuses them all, the same way whether it exists or
+ *  not. Each is returned once, by name. One statement whatever the number. */
+async function assertCompaniesTx(tx: Tx, companyIds: readonly string[]): Promise<{ id: string; name: string }[]> {
+  const asked = new Set(companyIds);
+  const found = asked.size > 0 && [...asked].every((id) => UUID.test(id)) ? (await adminCompaniesTx(tx)).filter((c) => asked.has(c.id)) : [];
+  if (asked.size === 0 || found.length !== asked.size) throw new ToilSweepForbiddenError('Choose a company you manage.');
   return found;
 }
+const assertCompanyTx = async (tx: Tx, companyId: string) => (await assertCompaniesTx(tx, [companyId]))[0];
 
 const policyOfTx = async (tx: Tx, companyId: string) =>
   (await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, companyId)).limit(1))[0] ?? null;
@@ -93,68 +106,142 @@ const policyOfTx = async (tx: Tx, companyId: string) =>
 // ── Start and Stop ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * START OR STOP USING REPLACEMENT CREDIT IN ONE COMPANY: `enabled`, and nothing else.
+ * START USING REPLACEMENT CREDIT IN ONE COMPANY OR SEVERAL, OR STOP IT IN ONE: `enabled`, and nothing else.
  *
  * A company that is off has no settings on screen and an ordinary save keeps `enabled` as it is, so this is the only way the
- * page turns a company on or off, confirmed by a person and recorded as its own event.
+ * page turns a company on or off, confirmed by a person and recorded as its own event, one per company.
  *
  * Start: a manager can choose replacement leave on the roster and HR can add a credit. The tenant's REPLACEMENT leave type
  * is created when there is none, as switching on always did. Whether employees may ask stays its own switch, off for a
- * company that never had settings. Stop: nobody can earn or ask for a new credit, and a request still waiting cannot be
- * approved (`bankToilCreditTx` refuses it), only rejected or cancelled. Credits already held are untouched: the expiry and
- * year-end runs read what was frozen on each credit, not this switch.
+ * company that never had settings, and with it who has Replacement Leave where that type follows this configuration
+ * (core/replacement-leave-link.ts reads both on the day). Several companies start in one transaction: all of them, or none.
  *
- * Already in the asked state: nothing is written and `changed` is false.
+ * Stop: nobody can earn or ask for a new credit, and a request still waiting cannot be approved (`bankToilCreditTx` refuses
+ * it), only rejected or cancelled. Credits already held are untouched: the expiry and year-end runs read what was frozen on
+ * each credit, not this switch. One company at a time, because its confirmation counts that company's waiting requests.
+ *
+ * Already in the asked state: that company is not written and gets no event; `changed` is false when no company changed.
  */
-export async function setReplacementCreditInUse(ctx: SessionContext, p: { companyId: string; inUse: boolean }): Promise<{ changed: boolean }> {
+export async function setReplacementCreditInUse(
+  ctx: SessionContext,
+  p: { companyId: string; inUse: boolean } | { companyIds: readonly string[]; inUse: true },
+): Promise<{ changed: boolean }> {
   const own = administrator(ctx);
   const inUse = p.inUse === true;
+  const asked = 'companyIds' in p ? [...p.companyIds] : [p.companyId];
+  if (!inUse && 'companyIds' in p) throw new Error('Stop using Replacement Credit in one company at a time.');
   return withTenant(own, async (tx) => {
-    const { id: companyId } = await assertCompanyTx(tx, p.companyId);
+    const companies = await assertCompaniesTx(tx, asked);
     await lockAccessConfigurationWriteTx(tx, own.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, own.tenantId);
-    const before = await policyOfTx(tx, companyId);
-    if ((before?.enabled ?? false) === inUse) return { changed: false };
-    const [row] = before
-      ? await tx.update(toilPolicy).set({ enabled: inUse, updatedAt: new Date() }).where(eq(toilPolicy.id, before.id)).returning({ id: toilPolicy.id })
-      : await tx.insert(toilPolicy).values({ tenantId: own.tenantId, companyId, enabled: true }).returning({ id: toilPolicy.id });
+    const ids = companies.map((c) => c.id);
+    const stored = new Map((await tx.select({ companyId: toilPolicy.companyId, enabled: toilPolicy.enabled }).from(toilPolicy).where(inArray(toilPolicy.companyId, ids))).map((r) => [r.companyId, r.enabled]));
+    const changing = ids.filter((id) => (stored.get(id) ?? false) !== inUse);
+    if (changing.length === 0) return { changed: false };
+    const rows = await tx
+      .insert(toilPolicy)
+      .values(changing.map((companyId) => ({ tenantId: own.tenantId, companyId, enabled: inUse })))
+      .onConflictDoUpdate({ target: toilPolicy.companyId, set: { enabled: inUse, updatedAt: new Date() } })
+      .returning({ id: toilPolicy.id, companyId: toilPolicy.companyId });
     if (inUse) await ensureReplacementLeaveTypeForSweepTx(tx, own);
-    await appendEvent(tx, {
-      tenantId: own.tenantId,
-      aggregateType: 'toil-policy',
-      aggregateId: row.id,
-      eventType: inUse ? 'toil-policy.started' : 'toil-policy.stopped',
-      actor: actorOf(own),
-      payload: { companyId, enabled: inUse, previous: { enabled: before?.enabled ?? false } },
-    });
+    await appendEvents(
+      tx,
+      rows.map((row) => ({
+        tenantId: own.tenantId,
+        aggregateType: 'toil-policy',
+        aggregateId: row.id,
+        eventType: inUse ? 'toil-policy.started' : 'toil-policy.stopped',
+        actor: actorOf(own),
+        payload: { companyId: row.companyId, enabled: inUse, previous: { enabled: stored.get(row.companyId) ?? false } },
+      })),
+    );
     return { changed: true };
   });
 }
 
 // ── The page's Save ────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** A save was refused because of one of the companies in it, and nothing was saved in any of them. Another change saved in
+ *  between is `ToilPolicyStaleError`. */
+export class ReplacementCreditSaveError extends Error {
+  constructor(
+    /** 'not_in_use': the company does not use Replacement Credit. 'invalid': its settings with the changes in place break a
+     *  rule (`problems`). */
+    readonly code: 'not_in_use' | 'invalid',
+    /** By name, in the order of the company list. */
+    readonly companies: readonly string[],
+    readonly problems: readonly ReplacementCreditProblem[] = [],
+  ) {
+    super(
+      code === 'not_in_use'
+        ? `${companies.join(', ')}: Replacement Credit is not in use, so nothing was saved. Start using it first.`
+        : `These settings do not suit ${companies.join(', ')}, so nothing was saved.`,
+    );
+    this.name = 'ReplacementCreditSaveError';
+  }
+}
+
 /**
- * SAVE THE SETTINGS OF ONE COMPANY: the three sections, every setting at once, whichever section HR changed.
+ * SAVE THE SETTINGS OF ONE COMPANY OR OF SEVERAL (29246f3d stage 2): `changes` holds only what HR touched, and every company
+ * keeps its own value of everything else.
  *
- * `setToilPolicy` stays the one writer and checks every value again. What this adds is the page's own rules: the company
- * must be one the administrator manages and must use Replacement Credit, and the save must be of the settings the page was
- * drawn from (`expectedVersion`, compared under the writer's lock). `enabled`, automatic credits and who may ask are not
- * part of the page's Save, so they are left out here whatever the caller sent, and the writer keeps the stored values.
+ * All of them are saved, or none. Every company must be one the administrator manages and must use Replacement Credit, and the
+ * save must be of the settings the page was drawn from (`version`, compared under the writer's locks). Each company's settings
+ * with the changes in place then pass the check a save of that company alone passes, and the writer checks every value again.
+ * What refuses is named. A company that already holds every new value is left as it is, with no event.
+ *
+ * `enabled`, automatic credits, carry forward and who may ask are not part of the page's Save: a value for one of them is left
+ * out here whatever the caller sent, and the writer keeps the stored one.
+ *
+ * The statements do not grow with the number of companies.
  */
+export async function saveReplacementCreditSettingsForCompanies(
+  ctx: SessionContext,
+  p: { versions: readonly { companyId: string; version: string }[]; changes: ReplacementCreditChanges },
+): Promise<{ versions: { companyId: string; version: string }[]; premiumEquivalentWarning?: string }> {
+  const own = administrator(ctx);
+  const drawn = new Map(p.versions.map((v) => [v.companyId, v.version]));
+  const changes = { ...p.changes };
+  return withTenant(own, async (tx) => {
+    const companies = await assertCompaniesTx(tx, [...drawn.keys()]);
+    const versions = companies.map((c) => ({ companyId: c.id, version: drawn.get(c.id)! }));
+    const stored = await lockedToilPoliciesTx(tx, own, companies.map((c) => c.id));
+    const names = (of: (companyId: string) => boolean) => companies.filter((c) => of(c.id)).map((c) => c.name);
+
+    const off = names((id) => !stored.get(id)?.enabled);
+    if (off.length) throw companies.length === 1 ? new Error('This company does not use Replacement Credit. Start using it first.') : new ReplacementCreditSaveError('not_in_use', off);
+    const stale = staleToilPolicies(stored, versions);
+    if (stale.length) throw new ToilPolicyStaleError(companies.length === 1 ? [] : names((id) => stale.includes(id)));
+
+    const inputs: ToilPolicyInput[] = [];
+    const refused: { name: string; problems: ReplacementCreditProblem[] }[] = [];
+    for (const c of companies) {
+      const before = stored.get(c.id)!;
+      const read = checkReplacementCreditSettings(withReplacementCreditChanges(before, changes));
+      if (!read.ok) refused.push({ name: c.name, problems: read.problems });
+      else if (!sameReplacementCreditSettings(read.settings, before)) inputs.push({ companyId: c.id, ...read.settings });
+    }
+    if (refused.length) throw new ReplacementCreditSaveError('invalid', refused.map((r) => r.name), refused.flatMap((r) => r.problems));
+
+    const written = await writeToilPoliciesTx(tx, own, stored, inputs);
+    const newer = new Map(written.map((w) => [w.companyId, w.version]));
+    return {
+      versions: versions.map((v) => ({ ...v, version: newer.get(v.companyId) ?? v.version })),
+      premiumEquivalentWarning: written.find((w) => w.premiumEquivalentWarning)?.premiumEquivalentWarning,
+    };
+  });
+}
+
+/** Save the settings of one company, every setting at once: the one-company case of the save above. */
 export async function saveReplacementCreditSettings(
   ctx: SessionContext,
   p: { companyId: string; settings: ReplacementCreditSettings; expectedVersion: string },
 ): Promise<{ version: string; premiumEquivalentWarning?: string }> {
-  const own = administrator(ctx);
+  administrator(ctx);
   const read = checkReplacementCreditSettings(p.settings);
   if (!read.ok) throw new Error('Some of these settings are missing or out of range, so nothing was saved. Reload the page and try again.');
-  const companyId = await withTenant(own, async (tx) => {
-    const { id } = await assertCompanyTx(tx, p.companyId);
-    if (!(await policyOfTx(tx, id))?.enabled) throw new Error('This company does not use Replacement Credit. Start using it first.');
-    return id;
-  });
-  const saved = await setToilPolicy(own, { companyId, ...read.settings, expectedVersion: String(p.expectedVersion) });
-  return { version: saved.version, premiumEquivalentWarning: saved.premiumEquivalentWarning };
+  const saved = await saveReplacementCreditSettingsForCompanies(ctx, { versions: [{ companyId: p.companyId, version: String(p.expectedVersion) }], changes: read.settings });
+  return { version: saved.versions[0].version, premiumEquivalentWarning: saved.premiumEquivalentWarning };
 }
 
 // ── The choice of who may ask ──────────────────────────────────────────────────────────────────────────────────────

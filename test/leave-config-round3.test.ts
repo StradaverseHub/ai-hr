@@ -151,6 +151,8 @@ const SCREENS_BUILT = {
 } as const;
 /** cc6006e7 — the four sections of Replacement Credit Configuration, the replacement policy's one editor. */
 const CONFIGURATION = 'app/admin/leave-config/leave-credit/rules/configuration.tsx';
+/** 29246f3d stage 2 — what that page shares with the page of several companies: the heading with the company list, the bar. */
+const SETTING_FIELDS = 'app/admin/leave-config/leave-credit/rules/setting-fields.tsx';
 
 type ScreenKey = keyof typeof SCREENS_BUILT;
 const KEYS = Object.keys(SCREENS_BUILT) as ScreenKey[];
@@ -689,10 +691,11 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
     // by writing the company_scope cookie would silently re-scope Roster, Payroll and everything else.
     // 3fb1a611 (r299), cc6006e7 — RE-POINTED at Replacement Credit Configuration, which is one company at a time; Company
     // rules carries none of it.
-    expect(src.leaveCreditRules).toContain('resolveCompanyFilter(asked, companies.map((c) => c.id))');
-    expect(src.leaveCreditRules).toContain("const PAGE = '/admin/leave-config/leave-credit/rules'");
+    // 29246f3d stage 2 — the list can open several companies at once, still through the address alone.
+    expect(src.leaveCreditRules).toContain('resolveCompaniesFilter(asked, companies.map((c) => c.id))');
+    expect(read(SETTING_FIELDS)).toContain('companiesQuery(');
     expect(src.leaveCreditRules).not.toContain('company_scope');
-    expect(read(CONFIGURATION)).toContain('<CompanyFilterSelect');
+    expect(read(SETTING_FIELDS)).toContain('<CompanyPicker');
     expect(src.companyRules).not.toContain('<CompanyFilterSelect');
     expect(src.companyRules).not.toContain('resolveCompanyFilter(');
   });
@@ -700,9 +703,7 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
   it('3fb1a611 — replacementLeaveFrom is TRI-STATE: not on the page, not reset', () => {
     // Nothing reads the value, so the page does not offer it; setToilPolicy only writes the column when it is given one.
     expect(REPLACEMENT_CREDIT_SETTING_NAMES).not.toContain('replacementLeaveFrom');
-    expect(read('core/toil.ts')).toContain(
-      '...(p.replacementLeaveFrom !== undefined ? { replacementLeaveFrom: p.replacementLeaveFrom } : {}),',
-    );
+    expect(read('core/toil.ts')).toContain("replacementLeaveFrom: p.replacementLeaveFrom ?? before?.replacementLeaveFrom ?? 'overtime',");
   });
 
   it('F4/F26 the half-day picker offers the adminOnly WRITE scope, never the page-wide company list', () => {
@@ -768,7 +769,8 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
     // page shows it over the bar until it is closed.
     expect(read('app/admin/leave-config/leave-credit/rules/actions.ts')).toContain('warning: saved.premiumEquivalentWarning ?? null');
     expect(read(CONFIGURATION)).toContain('setWarning(res.warning);');
-    expect(read(CONFIGURATION)).toContain('data-testid="replacement-credit-note"');
+    expect(read(CONFIGURATION)).toContain('note={note}');
+    expect(read(SETTING_FIELDS)).toContain('data-testid="replacement-credit-note"');
     // The old screen is a stub now — it reads no params at all, which is why the constant HAD to move.
     expect(OLD.replacement).not.toContain('const { error, warning, saved, company } = await searchParams;');
     expect(OLD.replacement).toContain('redirect(');

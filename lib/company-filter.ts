@@ -34,3 +34,20 @@ export function resolveCompanyFilter(
   if (raw && visibleIds.includes(raw)) return raw;
   return visibleIds[0] ?? null;
 }
+
+/** Every company of the list: how the address says it, because one id for each of them can be longer than a request may be. */
+const EVERY = 'all';
+
+/**
+ * The same for a page that opens SEVERAL companies together (29246f3d stage 2): `?company=` may be repeated, or say `all`. What
+ * is not visible is left out, and nothing left opens the first, by the rule above. In the order they are listed.
+ */
+export function resolveCompaniesFilter(raw: string | string[] | undefined, visibleIds: readonly string[]): string[] {
+  const asked = new Set([raw].flat());
+  const chosen = visibleIds.filter((id) => asked.has(EVERY) || asked.has(id));
+  return chosen.length ? chosen : visibleIds.slice(0, 1);
+}
+
+/** The query that opens `ids`, out of a list of `listed` companies. */
+export const companiesQuery = (ids: readonly string[], listed: number): string =>
+  (ids.length > 1 && ids.length === listed ? [EVERY] : ids).map((id) => `company=${encodeURIComponent(id)}`).join('&');

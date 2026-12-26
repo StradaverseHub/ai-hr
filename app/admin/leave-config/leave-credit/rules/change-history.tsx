@@ -134,7 +134,7 @@ function HistoryEntry({ entry, filterFields }: { entry: ReplacementCreditHistory
 }
 
 /** A setting's name, in the words of the box that holds it. The ones that left the page keep their old names here. */
-function useFieldLabel() {
+export function useFieldLabel() {
   const tf = useTranslations('admin.replacementLeave');
   const labels: Record<string, string> = {
     accrualBasis: tf('accrualBasis'),
@@ -159,7 +159,8 @@ function useFieldLabel() {
   return (field: string) => labels[field] ?? field;
 }
 
-function useFieldValue() {
+/** A stored value in words, a length of time in hours. */
+export function useFieldValue() {
   const tf = useTranslations('admin.replacementLeave');
   const locale = useLocale();
   const hours = useCreditHours();

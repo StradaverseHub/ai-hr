@@ -16,7 +16,7 @@ import {remainingDatedToilCredit,calculateDatedToilCredit,toilMeasuredCreditDays
  */
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
-import { actorOf, appendEvent } from '../db/events';
+import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { assertCanDecide } from './approvals';
 import { earnedCycleStart } from './leave';
 import { lockAccessConfigurationWriteTx, accessLockModeHeldTx } from './access-configuration-lock';
@@ -514,10 +514,11 @@ export type ToilPolicyInput = {
 
 type ToilPolicyRow = typeof toilPolicy.$inferSelect;
 
-/** cc6006e7: the settings changed after the caller's screen was drawn. Nothing was written. */
+/** cc6006e7: the settings changed after the caller's screen was drawn. Nothing was written, in any company. */
 export class ToilPolicyStaleError extends Error {
-  constructor() {
-    super('These settings were changed after you opened this page, so nothing was saved. Reload the page and make your change again.');
+  /** `companies`: by name, the ones somebody else saved in between, when several were being saved together. */
+  constructor(readonly companies: readonly string[] = []) {
+    super(`${companies.length ? `The settings of ${companies.join(', ')}` : 'These settings'} were changed after you opened this page, so nothing was saved. Reload the page and make your change again.`);
     this.name = 'ToilPolicyStaleError';
   }
 }
@@ -611,7 +612,7 @@ function toilPolicyVersion(r: ToilPolicyRow | undefined): string {
  * for the gate, not a data-integrity one, and the owner has approved letting the customer configure ahead
  * of purchase. `assertAdminCtx` still applies, so this is admin-only, never employee-reachable.
  */
-export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
+export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput): Promise<ToilPolicyWritten> {
   p = { ...p, requestEligibility: p.requestEligibility == null ? p.requestEligibility : structuredClone(p.requestEligibility) };
   ctx = { ...ctx, roles: ctx.roles?.slice(), grants: ctx.grants?.map(grant => ({ ...grant })) };
   // Own message — the default one talks about running the sweeps, which is not what this refuses.
@@ -626,6 +627,37 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
   // bought. The approved plan (3fb1a611 rev 3, gap 6) puts the check back. Saved rows are untouched: the
   // eligibility entered in August is still there for the Rules tab to show once the module is on.
   assertModuleEnabled(ctx, 'toil');
+  checkedToilPolicy(p);
+  return withTenant(ctx, async (tx) => {
+    const stored = await lockedToilPoliciesTx(tx, ctx, [p.companyId]);
+    if (p.expectedVersion !== undefined && staleToilPolicies(stored, [{ companyId: p.companyId, version: p.expectedVersion }]).length) throw new ToilPolicyStaleError();
+    return (await writeToilPoliciesTx(tx, ctx, stored, [p]))[0];
+  });
+}
+
+/** The settings rows of some companies, by company. A company that never had settings has none. */
+export type StoredToilPolicies = ReadonlyMap<string, ToilPolicyRow>;
+
+/**
+ * THE ROWS A SAVE REPLACES: read in one statement under the two configuration locks every writer of this table takes, each
+ * taken once whatever the number of companies.
+ */
+export async function lockedToilPoliciesTx(tx: Tx, ctx: SessionContext, companyIds: readonly string[]): Promise<StoredToilPolicies> {
+  await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
+  await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+  const rows = await tx.select().from(toilPolicy).where(inArray(toilPolicy.companyId, [...companyIds]));
+  return new Map(rows.map((r) => [r.companyId, r]));
+}
+
+/** The companies whose settings are no longer the ones the caller's screen was drawn from. */
+export const staleToilPolicies = (stored: StoredToilPolicies, drawn: readonly { companyId: string; version: string }[]): string[] =>
+  drawn.filter((d) => d.version !== toilPolicyVersion(stored.get(d.companyId))).map((d) => d.companyId);
+
+/** One settings row as it was written. `version` is what the next save of the same screen sends back. */
+export type ToilPolicyWritten = { id: string; companyId: string; version: string; premiumEquivalentWarning: string | undefined };
+
+/** Every value of one company's settings, checked. Throws the refusal in words; returns what the row will hold. */
+function checkedToilPolicy(p: ToilPolicyInput) {
   if (!Number.isInteger(p.expiryDays) || p.expiryDays < 1 || p.expiryDays > 730)
     throw new Error('Expiry days must be a whole number between 1 and 730.');
   // 296fc027: the months count gets its OWN bound rather than sharing the days one. 24 months is the same
@@ -666,114 +698,109 @@ export async function setToilPolicy(ctx: SessionContext, p: ToilPolicyInput) {
     throw new Error('The break must be from 0 to 24 hours.');
   if (!Number.isInteger(extendedGraceMinutes) || extendedGraceMinutes < 0 || extendedGraceMinutes > 1440)
     throw new Error('The grace period must be from 0 to 24 hours.');
-  // Normalised BEFORE the write so the column holds exactly one representation of "no restriction"
-  // (NULL), and a criteria object that is all-empty lists cannot masquerade as a restriction.
-  const { expectedVersion, ...settings } = p;
-  const requestEligibility = cleanReplacementEligibility(p.requestEligibility);
-  // cc6006e7: a choice passed here is the older shape, so it replaces a newer one; one left out changes nothing.
-  const requestChoice = p.requestEligibility === undefined ? {} : { requestEligibility, requestSelectionMode: null, requestCriteria: null };
-  return withTenant(ctx, async (tx) => {
-    await lockAccessConfigurationWriteTx(tx, ctx.tenantId);
-    await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
-    // Read under the exclusive configuration lock every writer of this table takes, so it is what this save replaces.
-    const [before] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, p.companyId)).limit(1);
-    if (expectedVersion !== undefined && expectedVersion !== toilPolicyVersion(before)) throw new ToilPolicyStaleError();
-    // cc6006e7, 29246f3d: kept when omitted, like replacementLeaveFrom and expiryBasis below. A new row starts with all three off.
-    const enabled = p.enabled ?? before?.enabled ?? false;
-    const autoAccrueOnApproval = p.autoAccrueOnApproval ?? before?.autoAccrueOnApproval ?? false;
-    const carryForwardAtYearEnd = p.carryForwardAtYearEnd ?? before?.carryForwardAtYearEnd ?? false;
-    const [row] = await tx
-      .insert(toilPolicy)
-      .values({
+  return {
+    expiryMonths,
+    expiryUnit,
+    ...expiryFixed,
+    extendedHalfDayMinutes,
+    extendedFullDayMinutes,
+    extendedBreakMinutes,
+    extendedGraceMinutes,
+  };
+}
+
+/**
+ * THE ONE WRITER of `toil_policy`'s settings, for one company or for many (29246f3d stage 2), in the transaction that holds
+ * `stored` locked (`lockedToilPoliciesTx`): all of them are saved, or none. One statement writes every row and one appends an
+ * event per company, old values beside new, so the cost does not grow with the companies. No company may be named twice.
+ *
+ * The caller has asked who may do this and compared the versions: `setToilPolicy` above, and
+ * core/replacement-credit-settings.ts for the page.
+ */
+export async function writeToilPoliciesTx(tx: Tx, ctx: SessionContext, stored: StoredToilPolicies, inputs: readonly ToilPolicyInput[]): Promise<ToilPolicyWritten[]> {
+  const writes = inputs.map((p) => {
+    const before = stored.get(p.companyId);
+    return {
+      p,
+      before,
+      row: {
         tenantId: ctx.tenantId,
         companyId: p.companyId,
-        enabled,
+        ...checkedToilPolicy(p),
         accrualBasis: p.accrualBasis,
         expiryDays: p.expiryDays,
         onExpiry: p.onExpiry,
         allowFirstScheduleEligible: p.allowFirstScheduleEligible,
-        autoAccrueOnApproval,
-        carryForwardAtYearEnd,
-        expiryUnit,
-        expiryMonths,
-        ...expiryFixed,
-        // 29246f3d stage 2: a new row with no basis gets today's rule (also the column default).
-        expiryBasis: p.expiryBasis ?? 'approval_date',
+        // `?? false` on the switches is what makes a caller that predates them write the policy it meant.
         employeeRequestEnabled: p.employeeRequestEnabled ?? false,
-        replacementLeaveFrom: p.replacementLeaveFrom ?? 'overtime',
-        requestEligibility,
-        // r334: the extended-hours block. `?? false` on the switch is what makes every caller that predates
-        // r334 write the pre-r334 policy.
         extendedHoursEnabled: p.extendedHoursEnabled ?? false,
-        extendedHalfDayMinutes,
-        extendedFullDayMinutes,
-        extendedBreakMinutes,
-        extendedGraceMinutes,
-      })
-      .onConflictDoUpdate({
-        target: toilPolicy.companyId,
-        set: {
-          enabled,
-          accrualBasis: p.accrualBasis,
-          expiryDays: p.expiryDays,
-          onExpiry: p.onExpiry,
-          allowFirstScheduleEligible: p.allowFirstScheduleEligible,
-          // 0113: new columns MUST be in the update set too, or an upsert silently drops them.
-          autoAccrueOnApproval,
-          carryForwardAtYearEnd,
-          // 296fc027: the same rule, five more columns. An upsert that inserts a value it does not also
-          // update is the single most repeatable bug on this function — 0113 left the note; this obeys it.
-          expiryUnit,
-          expiryMonths,
-          ...expiryFixed,
-          // 29246f3d stage 2 — IN THE UPDATE SET, and PRESERVED WHEN OMITTED like replacementLeaveFrom: a caller that
-          // predates the setting (module install, older tests) must not silently move a company back to Approval Date.
-          ...(p.expiryBasis !== undefined ? { expiryBasis: p.expiryBasis } : {}),
-          employeeRequestEnabled: p.employeeRequestEnabled ?? false,
-          // 3fb1a611 (r299) — PRESERVED WHEN OMITTED, the one exception to this upsert's full-replace
-          // contract. The Leave Credit Rules tab no longer shows "Replacement leave from" (nothing reads it),
-          // so the form stops posting it; resetting a stored value to the default on every save would be a
-          // silent edit to a setting the administrator can no longer see. A caller that passes it still sets it.
-          ...(p.replacementLeaveFrom !== undefined ? { replacementLeaveFrom: p.replacementLeaveFrom } : {}),
-          ...requestChoice,
-          // r334 — IN THE UPDATE SET TOO. 0113 and 296fc027 both left the same note above and it is still the
-          // single most repeatable bug on this function: a column inserted but not updated is silently
-          // dropped on every save after the first.
-          extendedHoursEnabled: p.extendedHoursEnabled ?? false,
-          extendedHalfDayMinutes,
-          extendedFullDayMinutes,
-          extendedBreakMinutes,
-          extendedGraceMinutes,
-        },
-      })
-      .returning();
-    if (enabled) await ensureReplacementLeaveType(tx, ctx.tenantId);
+        // KEPT WHEN OMITTED: settings the page does not hold (cc6006e7, 29246f3d), a basis an older caller does not know
+        // (29246f3d stage 2) and "Replacement leave from", which nothing shows any more (3fb1a611). A new row starts with
+        // the three switches off, Approval Date and the column default.
+        enabled: p.enabled ?? before?.enabled ?? false,
+        autoAccrueOnApproval: p.autoAccrueOnApproval ?? before?.autoAccrueOnApproval ?? false,
+        carryForwardAtYearEnd: p.carryForwardAtYearEnd ?? before?.carryForwardAtYearEnd ?? false,
+        expiryBasis: p.expiryBasis ?? before?.expiryBasis ?? 'approval_date',
+        replacementLeaveFrom: p.replacementLeaveFrom ?? before?.replacementLeaveFrom ?? 'overtime',
+        // cc6006e7: a choice passed here is the older shape, so it replaces a newer one; one left out changes nothing. Cleaned,
+        // so the column holds one representation of "no restriction" (NULL) and never a list of empty lists.
+        ...(p.requestEligibility === undefined
+          ? { requestEligibility: before?.requestEligibility ?? null, requestSelectionMode: before?.requestSelectionMode ?? null, requestCriteria: before?.requestCriteria ?? null }
+          : { requestEligibility: cleanReplacementEligibility(p.requestEligibility), requestSelectionMode: null, requestCriteria: null }),
+      },
+    };
+  });
+  if (writes.length === 0) return [];
+  // The update set is built from the row itself: a column that is inserted and not updated is dropped on every save after the
+  // first, the mistake 0113, 296fc027 and r334 each warned about here. Every value above is already the stored one where the
+  // caller left it out.
+  const written = await tx
+    .insert(toilPolicy)
+    .values(writes.map((w) => w.row))
+    .onConflictDoUpdate({
+      target: toilPolicy.companyId,
+      set: Object.fromEntries(
+        Object.keys(writes[0].row)
+          .filter((name) => name !== 'tenantId' && name !== 'companyId')
+          .map((name) => [name, sql`excluded.${sql.identifier(toilPolicy[name as keyof (typeof writes)[number]['row']].name)}`]),
+      ),
+    })
+    .returning();
+  const after = new Map(written.map((r) => [r.companyId, r]));
+  if (writes.some((w) => w.row.enabled)) await ensureReplacementLeaveType(tx, ctx.tenantId);
+  const saved = writes.map(({ p, before, row: values }) => {
+    const { expectedVersion: _sent, ...settings } = p;
     // Phase-B #14: premium_equivalent banking combined with allowing First-Schedule staff can over/under-bank
     // vs the exact s.60(3) split-rule cash — surface a warning at policy save so the risk is visible (the
     // convert-to-pay path still reconciles to the exact statutory entitlement; this flags the banking choice).
     const premiumEquivalentWarning =
       p.accrualBasis === 'premium_equivalent' && p.allowFirstScheduleEligible ? PREMIUM_EQUIVALENT_FS_WARNING : undefined;
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'toil-policy',
-      aggregateId: row.id,
-      eventType: 'toil-policy.updated',
-      actor: actorOf(ctx),
-      // cc6006e7: the values before this save beside the new ones, for Change history. null = the company had no settings
-      // row. Events written before this change carry the new values only.
-      payload: {
-        ...settings,
-        ...expiryFixed,
-        enabled,
-        autoAccrueOnApproval,
-        carryForwardAtYearEnd,
-        previous: before ? policySettingsOf(before) : null,
-        ...(premiumEquivalentWarning ? { premiumEquivalentWarning: true } : {}),
+    const row = after.get(values.companyId)!;
+    return {
+      result: { id: row.id, companyId: row.companyId, version: toilPolicyVersion(row), premiumEquivalentWarning },
+      event: {
+        tenantId: ctx.tenantId,
+        aggregateType: 'toil-policy',
+        aggregateId: row.id,
+        eventType: 'toil-policy.updated',
+        actor: actorOf(ctx),
+        // cc6006e7: the values before this save beside the new ones, for Change history. null = the company had no settings
+        // row. Events written before this change carry the new values only.
+        payload: {
+          ...settings,
+          expiryFixedMonth: values.expiryFixedMonth,
+          expiryFixedDay: values.expiryFixedDay,
+          enabled: values.enabled,
+          autoAccrueOnApproval: values.autoAccrueOnApproval,
+          carryForwardAtYearEnd: values.carryForwardAtYearEnd,
+          previous: before ? policySettingsOf(before) : null,
+          ...(premiumEquivalentWarning ? { premiumEquivalentWarning: true } : {}),
+        },
       },
-    });
-    // cc6006e7: `version` is what the next save of the same screen sends back.
-    return { id: row.id, version: toilPolicyVersion(row), premiumEquivalentWarning };
+    };
   });
+  await appendEvents(tx, saved.map((x) => x.event));
+  return saved.map((x) => x.result);
 }
 
 /**
