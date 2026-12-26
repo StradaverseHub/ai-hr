@@ -118,9 +118,21 @@ const outsideTheirCell = (table: HTMLElement) =>
   [...table.querySelectorAll('td, th')]
     .filter((cell) => cell.getBoundingClientRect().width > 0)
     .flatMap((cell) => [...cell.querySelectorAll('*:not(.sr-only)')].filter((el) => el.getBoundingClientRect().right > cell.getBoundingClientRect().right + 1).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`));
+/** One thing drawn: its name, then its numbers. */
+type Place = { name: string; at: number[] };
+/** What stands elsewhere, or has another size, by more than half a pixel. Real distances: a rounded number can jump by half a
+ *  pixel when the page only scrolled. */
+const moved = (before: Place[], after: Place[]) =>
+  before.length !== after.length
+    ? [`${before.length} things, then ${after.length}`]
+    : after.flatMap((now, i) =>
+        now.name === before[i].name && now.at.length === before[i].at.length && now.at.every((n, k) => Math.abs(n - before[i].at[k]) <= 0.5)
+          ? []
+          : [`${before[i].name} ${before[i].at.join(' ')} -> ${now.name} ${now.at.join(' ')}`],
+      );
 /** Everything drawn but the rows of the list. The words of the count change, so it is where they stand that counts; a filter says
  *  what is chosen inside a button that keeps its size. */
-const places = (main: HTMLElement) => {
+const places = (main: HTMLElement): Place[] => {
   const panel = screen.getByTestId('coverage-panel');
   const top = main.getBoundingClientRect().top;
   return [...main.querySelectorAll<HTMLElement>('*')]
@@ -128,7 +140,7 @@ const places = (main: HTMLElement) => {
     .map((el) => {
       const r = el.getBoundingClientRect();
       const words = ['coverage-count', 'coverage-shown'].includes(el.dataset.testid ?? '');
-      return [el.dataset.testid ?? el.tagName, ...[r.left, r.top - top, ...(words ? [] : [r.width, r.height])].map((n) => Math.round(n * 2) / 2)].join(' ');
+      return { name: el.dataset.testid ?? el.tagName, at: [r.left, r.top - top, ...(words ? [] : [r.width, r.height])] };
     });
 };
 
@@ -161,13 +173,14 @@ describe.each(LOCALES)('%s', (locale) => {
   it.each([1280, 390] as const)('at %d, a figure and a slow answer move nothing outside the rows', async (window_) => {
     const main = await mount(window_, locale);
     const before = places(main);
+    expect(before.length).toBeGreaterThan(100);
     let answer!: (v: unknown) => void;
     ask.list.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     act(() => screen.getByTestId('coverage-card-uncovered').click());
-    expect(places(main), 'while it is read').toEqual(before);
+    expect(moved(before, places(main)), 'while it is read').toEqual([]);
     await act(async () => answer({ ok: true, value: { rows: [NOBODY], total: 1, totalIsCapped: false, nextCursor: null } }));
     await waitFor(() => expect(screen.getAllByTestId('coverage-row')).toHaveLength(1));
-    expect(places(main), 'when it is there').toEqual(before);
+    expect(moved(before, places(main)), 'when it is there').toEqual([]);
   });
 
   // The width of section 4 at 1280, two sections beside each other, and on a phone.
@@ -178,12 +191,17 @@ describe.each(LOCALES)('%s', (locale) => {
       </NextIntlClientProvider>,
     );
     const section = screen.getByTestId('section');
-    const all = () => [...section.querySelectorAll('*:not(option, [type="hidden"])')].map((el) => { const r = el.getBoundingClientRect(); return [el.tagName, ...[r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2)].join(' '); });
+    const all = (): Place[] =>
+      [...section.querySelectorAll('*:not(option, [type="hidden"])')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { name: el.tagName, at: [r.left, r.top, r.width, r.height] };
+      });
     const before = all();
+    expect(before.length).toBeGreaterThan(10);
     expect([...section.querySelectorAll('*:not(.sr-only)')].filter((el) => el.getBoundingClientRect().right > section.getBoundingClientRect().right + 0.5).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`)).toEqual([]);
     for (const [field, value] of [['method', 'percent'], ['method', 'none'], ['method', 'fixed'], ['expiry', 'date'], ['expiry', 'never'], ['expiry', 'months']] as const) {
       fireEvent.change(screen.getByTestId(`table-carry-${field}`), { target: { value } });
-      expect(all(), `${field}: ${value}`).toEqual(before);
+      expect(moved(before, all()), `${field}: ${value}`).toEqual([]);
     }
   });
 });
