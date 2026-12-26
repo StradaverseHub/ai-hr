@@ -11,10 +11,12 @@
  * the two against each other for every employee of the scale fixture.
  *
  * COST. Three small reads of the configuration, then ONE statement, whatever the number of rules, companies and employees.
- * Employment is read once, into `emp`, within the administrator's companies; the assignment in force and the personal details
- * a selection filters by are read once each, for those employees only. The CTEs are named `assignment` and `person` because
- * `orgCriteriaPredicate` is written over those names: its own subqueries then read them instead of the tables, so their row
- * security runs once and not once for each rule.
+ * Employment is read once, into `emp`, within the administrator's companies, and each employee brings their own assignments in
+ * force and personal details along. `orgCriteriaPredicate` is written over the names `assignment` and `person`, so those names
+ * are given to the employee's own few rows while their selections are tested: row security on the tables runs once and not once
+ * for each selection, and no plan can compare every employee with everybody's assignments. One shared CTE of assignments is
+ * that plan: Postgres expects one row of it, so it cost 2 seconds at 5,000 employments and twelve selections
+ * (test/entitlement-coverage-scale-ef42c78b.test.ts holds the time).
  */
 import { asc, eq, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
@@ -177,7 +179,7 @@ const PLACEMENT_COLUMNS: ReadonlyMap<string, SQL> = new Map<string, SQL>([
 ]);
 
 /** A personal detail as `emp` carries it, beside the employment's own columns. */
-const factOf = (c: (typeof ORG_PERSON_CRITERIA)[number]) => sql.identifier(`coverage_${c.key}`);
+const carriedAs = (c: (typeof ORG_PERSON_CRITERIA)[number]) => sql.identifier(`coverage_${c.key}`);
 
 /** "This employee has no value for `field`", or null for a field nobody can be without (the company, a status worked out from
  *  dates, the hire date and what is counted from it). A placement field is missing when NO assignment in force has it, the same
@@ -186,7 +188,7 @@ function missingFieldSql(field: string): SQL | null {
   if (PLACEMENT_COLUMNS.has(field)) return sql`not coalesce(placed.${sql.identifier(field)}, false)`;
   for (const c of ORG_EMPLOYMENT_COLUMN_CRITERIA) if (c.key === field) return sql`${employment[c.column]} is null`;
   for (const c of ORG_ASSIGNMENT_CRITERIA) if (c.key === field) return sql`coalesce(${employment[c.key]}, '') = ''`;
-  for (const c of ORG_PERSON_CRITERIA) if (c.key === field) return sql`coalesce(${person[c.column]}, '') = ''`;
+  for (const c of ORG_PERSON_CRITERIA) if (c.key === field) return sql`coalesce(employment.${carriedAs(c)}, '') = ''`;
   return null;
 }
 
@@ -211,69 +213,62 @@ function coverageCtes(config: CoverageConfig, scope: EmpScope = {}): SQL {
     const empty = missingFieldSql(field);
     return empty ? [sql`case when ${empty} then ${field}::text end`] : [];
   });
-  const placements = [...PLACEMENT_COLUMNS].filter(([field]) => read.has(field));
+  const placed = [...PLACEMENT_COLUMNS].filter(([field]) => selectedBy.has(field));
+  const byPlacement = [...PLACEMENT_COLUMNS.keys()].some((field) => read.has(field));
   const personal = ORG_PERSON_CRITERIA.filter((c) => read.has(c.key));
   const fallback = config.soleLineageId ?? (config.defaultTable === 'in_force' ? config.defaultLineageId : null);
 
-  // A person is read with their employment, once, and not at all when nothing asks about them.
-  const facts = [
+  // A person is read with their employment, once, and not at all when nothing asks about them; so are the assignments in
+  // force, by the window `orgCriteriaConditions` asks again.
+  const carried = [
     ...(scope.rows ? [sql`ep.full_name as coverage_name`, sql`ep.marital_status as coverage_marital`] : []),
-    ...ORG_PERSON_CRITERIA.filter((c) => read.has(c.key) || (scope.rows && c.key === 'genders')).map((c) => sql`ep.${sql.identifier(person[c.column].name)} as ${factOf(c)}`),
+    ...ORG_PERSON_CRITERIA.filter((c) => read.has(c.key) || (scope.rows && c.key === 'genders')).map((c) => sql`ep.${sql.identifier(person[c.column].name)} as ${carriedAs(c)}`),
   ];
-  const ctes: SQL[] = [
-    sql`emp as materialized (select ${sql.join([sql`employment.*`, ...facts], sql`, `)}
-      from employment ${facts.length || q ? sql`join person ep on ep.id = employment.person_id` : sql``}
-      where ${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria: { companyIds, gradeIds, employmentTypes }, asOf })}
-        and ${employeeSearchSql(q, sql`ep.full_name`, sql`employment.employee_code`)}
-        ${scope.employmentId ? sql`and employment.id = ${scope.employmentId}::uuid` : sql``})`,
+  const withPerson = carried.length > 0 || !!q;
+  if (byPlacement) {
+    carried.push(sql`array(select ea from assignment ea where ea.employment_id = employment.id and ea.superseded_at is null
+        and ea.valid_from <= ${asOf}::date and (ea.valid_to is null or ea.valid_to >= ${asOf}::date)) as coverage_placements`);
+  }
+  // What `orgCriteriaPredicate` calls `assignment` and `person`, for ONE employee: their own few rows, carried in `emp`.
+  const own = [
+    ...(byPlacement ? [sql`assignment as (select * from unnest(employment.coverage_placements))`] : []),
+    ...(personal.length
+      ? [sql`person as (select employment.person_id as id, ${sql.join(personal.map((c) => sql`employment.${carriedAs(c)} as ${sql.identifier(person[c.column].name)}`), sql`, `)})`]
+      : []),
   ];
-  if (placements.length) {
-    // The window of `orgCriteriaConditions`, which each branch asks again of these rows.
-    ctes.push(
-      sql`assignment as materialized (select assignment.* from public.assignment
-        where assignment.employment_id in (select emp.id from emp) and assignment.superseded_at is null
-          and assignment.valid_from <= ${asOf}::date and (assignment.valid_to is null or assignment.valid_to >= ${asOf}::date))`,
-      sql`placed as (select assignment.employment_id, ${sql.join(
-        placements.map(([field, column]) => sql`bool_or(${column} is not null) as ${sql.identifier(field)}`),
-        sql`, `,
-      )} from assignment group by assignment.employment_id)`,
-    );
-  }
-  if (personal.length) {
-    ctes.push(
-      sql`person as materialized (select emp.person_id as id, ${sql.join(personal.map((c) => sql`emp.${factOf(c)} as ${sql.identifier(person[c.column].name)}`), sql`, `)} from emp)`,
-    );
-  }
   const branches = [
-    sql`select null::uuid, null::int, null::uuid, null::boolean where false`,
+    sql`select null::int, null::uuid, null::boolean where false`,
     ...ranked.map((r, ordinal) => {
       const named =
         r.selectionMode === 'named'
           ? sql` and exists (select 1 from entitlement_eligibility_member cm where cm.rule_id = ${r.id}::uuid and cm.employment_id = employment.id)`
           : sql``;
-      return sql`select employment.id, ${ordinal}::int, ${r.templateLineageId}::uuid, ${isSelecting(config, r)}::boolean
-        from emp as employment where ${orgCriteriaPredicate({ criteria: r.criteria, asOf })}${named}`;
+      return sql`select ${ordinal}::int, ${r.templateLineageId}::uuid, ${isSelecting(config, r)}::boolean where ${orgCriteriaPredicate({ criteria: r.criteria, asOf })}${named}`;
     }),
   ];
-  ctes.push(
-    sql`hit(employment_id, ordinal, lineage_id, selecting) as (${sql.join(branches, sql` union all `)})`,
-    sql`won as (select h.employment_id, array_agg(h.ordinal order by h.ordinal) as ordinals,
+  return sql`with emp as materialized (select ${sql.join([sql`employment.*`, ...carried], sql`, `)}
+      from employment ${withPerson ? sql`join person ep on ep.id = employment.person_id` : sql``}
+      where ${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria: { companyIds, gradeIds, employmentTypes }, asOf })}
+        and ${employeeSearchSql(q, sql`ep.full_name`, sql`employment.employee_code`)}
+        ${scope.employmentId ? sql`and employment.id = ${scope.employmentId}::uuid` : sql``}),
+    won as (select employment.id as employment_id, array_agg(h.ordinal order by h.ordinal) as ordinals,
         (array_agg(h.lineage_id order by h.ordinal))[1] as lineage_id,
         (count(distinct h.lineage_id) filter (where h.selecting))::int as tables
-      from hit h group by h.employment_id)`,
-    sql`judged as (select employment.id, greatest(0, extract(year from age(${asOf}::date, employment.hired_on))::int) as years,
+      from emp as employment cross join lateral (${own.length ? sql`with ${sql.join(own, sql`, `)} ` : sql``}${sql.join(branches, sql` union all `)}) as h(ordinal, lineage_id, selecting)
+      group by employment.id),
+    judged as (select employment.id, greatest(0, extract(year from age(${asOf}::date, employment.hired_on))::int) as years,
         won.ordinals, coalesce(won.lineage_id, ${fallback}::uuid) as lineage_id, coalesce(won.tables, 0) as tables,
         ${missing.length ? sql`array_remove(array[${sql.join(missing, sql`, `)}], null)` : sql`'{}'::text[]`} as missing
       from emp as employment left join won on won.employment_id = employment.id
-        ${placements.length ? sql`left join placed on placed.employment_id = employment.id` : sql``}
-        ${personal.length ? sql`left join person on person.id = employment.person_id` : sql``})`,
-    sql`coverage as (select j.*, case
+        ${placed.length
+          ? sql`cross join lateral (select ${sql.join(placed.map(([field, column]) => sql`bool_or(${column} is not null) as ${sql.identifier(field)}`), sql`, `)}
+              from unnest(employment.coverage_placements) as assignment) as placed`
+          : sql``}),
+    coverage as (select j.*, case
         when j.lineage_id is null then 'uncovered'
         when j.tables > 1 or (j.lineage_id = ${config.defaultLineageId}::uuid and cardinality(j.missing) > 0) then 'review'
         else 'covered' end as status
-      from judged j)`,
-  );
-  return sql`with ${sql.join(ctes, sql`, `)}`;
+      from judged j)`;
 }
 
 /** The sentence behind the status `coverage` gave, first match first. */
