@@ -205,7 +205,7 @@ describe('every earning method: the save does what the comparison showed', () =>
   ] as const;
   it.each(cases)('%s', async (accrualMethod, year, byToday, correction) => {
     await method(accrualMethod);
-    const id = await promoted(w, `METHOD-${accrualMethod}`);
+    const id = await promoted(w, `METHOD-${String(accrualMethod).replaceAll('_', '-')}`);
     if (byToday) await accrueEarnedLeave(w.ctx, { asOf: FIXTURE_TODAY, employmentIds: [id] });
     else await openLeaveYear(w.ctx, { year: 2026, employmentIds: [id] });
     const given = byToday ? byToday[0] : year[0];
@@ -241,7 +241,7 @@ describe('every earning method: the save does what the comparison showed', () =>
     ['earned_daily', [10.47, 10.52, 15.01]],
   ] as const)('%s: the accrual run gives the plan\'s figures on 30-Sep, 01-Oct and 31-Dec', async (accrualMethod, figures) => {
     await method(accrualMethod);
-    const id = await promoted(w, `RUN-${accrualMethod}`);
+    const id = await promoted(w, `RUN-${accrualMethod.replaceAll('_', '-')}`);
     await tick(w, id);
     const seen: number[] = [];
     for (const asOf of ['2026-09-30', '2026-10-01', '2026-12-31']) {

@@ -77,6 +77,8 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
   const [reason, setReason] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** The same, readable before the next drawing: one press sends one save. */
+  const inFlight = useRef(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -145,14 +147,16 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!ready || !planned) return;
+    if (!ready || !planned || inFlight.current) return;
     const id = ++attempt.current;
     const shown = () => attempt.current === id;
+    const finished = () => { inFlight.current = false; setSaving(false); };
+    inFlight.current = true;
     setSaving(true);
     setProblem(null);
     const timer = setTimeout(() => {
       if (!shown()) return;
-      setSaving(false);
+      finished();
       setProblem({ text: tb('uncertain'), tone: 'uncertain' });
     }, confirmWithinMs);
     void save({ employmentId, ticked, benefitOn: date, reason, fingerprint: planned.fingerprint, confirmBelowZero: planned.belowZero && confirmed }).then(
@@ -162,7 +166,7 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
       clearTimeout(timer);
       if (answer !== null && answer !== 'uncertain' && answer.status === 'saved') toast.success(answer.message);
       if (!mounted.current || !shown()) return;
-      setSaving(false);
+      finished();
       if (answer === null) return;
       if (answer === 'uncertain') { setProblem({ text: tb('uncertain'), tone: 'uncertain' }); return; }
       if (answer.status === 'saved') {
@@ -197,10 +201,11 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
                 <Lock aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
               </span>
             </PersonnelField>
-            <p className="mt-1 min-h-12 text-xs text-muted-foreground md:min-h-8">
-              {figures?.gradeStartedOn ? tb('gradeSince', { date: formatDmy(figures.gradeStartedOn) }) : tb('gradeChanges')}{' '}
-              <Link href={movementHref} className="whitespace-nowrap text-primary hover:underline" data-testid="benefit-effective-change-grade">{t('movement.newEvent')}</Link>
+            <p className="mt-1 min-h-8 text-xs text-muted-foreground md:min-h-4">
+              {figures?.gradeStartedOn ? tb('gradeSince', { date: formatDmy(figures.gradeStartedOn) }) : tb('gradeChanges')}
             </p>
+            {/* On its own line: the start date above comes with the comparison, and may not push the link along. */}
+            <p className="text-xs"><Link href={movementHref} className="text-primary hover:underline" data-testid="benefit-effective-change-grade">{t('movement.newEvent')}</Link></p>
           </div>
           <div>
             <PersonnelField fieldId="leave.grade_and_benefit_scheme.benefiteffectivedate" mode="record">

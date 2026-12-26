@@ -7,12 +7,6 @@ import { Drawer } from '@/components/ui/drawer';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
 import type { LeaveBenefitDateHistoryAnswer } from './leave-benefit-date-actions';
 
-/** The card's own words, read through the profile's namespace as the card reads them. */
-function useWords() {
-  const t = useTranslations('people.detail');
-  return (key: string, values?: Record<string, string>) => t(`benefitEffective.${key}`, values);
-}
-
 type History = Extract<LeaveBenefitDateHistoryAnswer, { status: 'ok' }>;
 
 /**
@@ -26,7 +20,7 @@ export function LeaveBenefitDateHistory({ open, onClose, employmentId, load }: {
   employmentId: string;
   load: (employmentId: string) => Promise<LeaveBenefitDateHistoryAnswer>;
 }) {
-  const t = useWords();
+  const t = useTranslations('people.detail.benefitEffective');
   return (
     <Drawer open={open} onOpenChange={(next) => { if (!next) onClose(); }} title={t('history.title')} width="wide" closeLabel={t('history.close')}>
       <HistoryBody employmentId={employmentId} load={load} />
@@ -36,7 +30,7 @@ export function LeaveBenefitDateHistory({ open, onClose, employmentId, load }: {
 
 /** Mounted with the open panel, so every opening reads again. */
 function HistoryBody({ employmentId, load }: { employmentId: string; load: (employmentId: string) => Promise<LeaveBenefitDateHistoryAnswer> }) {
-  const t = useWords();
+  const t = useTranslations('people.detail.benefitEffective');
   const [round, setRound] = useState(0);
   const [history, setHistory] = useState<History | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -92,7 +86,7 @@ function Table({ heads, children }: { heads: readonly string[]; children: ReactN
 }
 
 function Dates({ dates }: { dates: History['dates'] }) {
-  const t = useWords();
+  const t = useTranslations('people.detail.benefitEffective');
   const by = (at: string, who: string | null) => (who ? t('history.by', { when: formatDmyTime(at), who }) : formatDmyTime(at));
   return (
     <Table heads={[t('history.colDate'), t('history.colMove'), t('history.colSet'), t('history.colEnded')]}>
@@ -120,7 +114,7 @@ function Dates({ dates }: { dates: History['dates'] }) {
 }
 
 function Periods({ periods }: { periods: History['periods'] }) {
-  const t = useWords();
+  const t = useTranslations('people.detail.benefitEffective');
   const none = useTranslations('people.detail')('gradeNone');
   return (
     <Table heads={[t('colStart'), t('colEnd'), t('colGrade'), t('colTable')]}>

@@ -27,10 +27,10 @@ import { observeStatements } from './helpers/statement-observer';
 
 /** Budgets only go down; raising one needs an ADR note. */
 const BUDGET = {
-  preview: { transactions: 1, statements: 60 },
-  save: { transactions: 1, statements: 90 },
-  untick: { transactions: 1, statements: 90 },
-  history: { transactions: 3, statements: 40 },
+  preview: { transactions: 1, statements: 24 },
+  save: { transactions: 1, statements: 55 },
+  untick: { transactions: 1, statements: 53 },
+  history: { transactions: 2, statements: 22 },
 };
 
 let w: World;
@@ -60,6 +60,8 @@ async function visit(code: string) {
 
 describe('7ee0135e r3 · read budgets (ADR 0181)', () => {
   it('the preview, both saves and View history stay inside their budgets, whatever the number of employees', async () => {
+    // The first call of a process also fills caches that belong to nobody's page.
+    await visit('BUDGET-0');
     const alone = await visit('BUDGET-1');
     for (let i = 0; i < 6; i++) await tick(w, await promoted(w, `OTHER-${i}`));
     const among = await visit('BUDGET-2');

@@ -22,12 +22,12 @@ import { countingLeaveBenefitDatesTx } from '../core/leave-benefit-date-row';
 import { buildTemplateEntitlementResolver } from '../core/entitlement-template';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
-import { explainStatements, observeStatements } from './helpers/statement-observer';
+import { explainStatements, isIdentityStatement, observeStatements } from './helpers/statement-observer';
 import { grade, table } from './helpers/leave-benefit-date-fixture';
 
 const LIMITS = { readMs: 400, writeMs: 1500, planningMs: 400 };
 const PERSONAS = ['group', 'multi', 'single'] as const;
-type PlanNode = { 'Node Type': string; 'Subplan Name'?: string; 'Actual Rows'?: number; 'Actual Loops'?: number; Plans?: PlanNode[] };
+type PlanNode = { 'Node Type': string; 'Parent Relationship'?: string; 'Subplan Name'?: string; 'Actual Rows'?: number; 'Actual Loops'?: number; Plans?: PlanNode[] };
 const ROLLBACK = new Error('rolled back on purpose');
 let b: Base;
 let fixture: ScaleFixture;
@@ -71,7 +71,7 @@ async function write(label: string, ctx: SessionContext, statement: ReturnType<t
   }).catch((error) => { if (error !== ROLLBACK) throw error; });
   const plan = read as unknown as { Plan: PlanNode; 'Execution Time': number; 'Planning Time': number };
   const nodes = walk(plan.Plan);
-  const written = nodes.find((node) => node['Node Type'] === 'ModifyTable')!.Plans!.reduce((sum, node) => sum + (node['Actual Rows'] ?? 0) * (node['Actual Loops'] ?? 1), 0);
+  const written = nodes.find((node) => node['Node Type'] === 'ModifyTable')!.Plans!.filter((node) => node['Parent Relationship'] === 'Outer').reduce((sum, node) => sum + (node['Actual Rows'] ?? 0) * (node['Actual Loops'] ?? 1), 0);
   console.log('POLICY_TIMING_10700 ' + JSON.stringify({ label, rows: written, executionMs: plan['Execution Time'], planningMs: plan['Planning Time'] }));
   expect(written, `${label}: rows`).toBe(rows);
   expect(plan['Execution Time'], `${label}: execution ms`).toBeLessThanOrEqual(LIMITS.writeMs);
@@ -108,7 +108,7 @@ describe('10700: the leave benefit date rules at group scale', () => {
       const run = await observeStatements(() => withTenant(ctx, (tx) => countingLeaveBenefitDatesTx(tx, ids)));
       expect(run.result.length, persona).toBe(expected[persona]);
       expect(run.result.every((row) => row.benefitOn === '2026-10-01'), persona).toBe(true);
-      const reads = (await explainStatements(run.statements)).filter((entry) => /from "employment_leave_benefit_date"/.test(entry.sql));
+      const reads = await explainStatements(run.statements.filter((s) => isIdentityStatement(s.sql) || /from "employment_leave_benefit_date"/.test(s.sql)));
       expect(reads, `${persona}: the statements timed`).toHaveLength(1);
       const [timed] = reads;
       console.log('POLICY_TIMING_10700 ' + JSON.stringify({ label: `read ${persona}`, rows: run.result.length, executionMs: timed.executionMs, planningMs: timed.planningMs, hotspots: timed.hotspots.slice(0, 4) }));

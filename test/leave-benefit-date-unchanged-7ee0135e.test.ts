@@ -40,7 +40,8 @@ const row = (employmentId: string, p: { gradeId?: string; ended?: boolean }) => 
 /** What every reader of the balance says, without the ids that differ between people. */
 const read = async (id: string) => {
   const [balance] = (await withTenant(w.ctx, (tx) => leaveBalancesTx(tx, w.ctx, id, 'en'))).filter((entry) => entry.leaveTypeId === annual);
-  const breakdown = await leaveEntitlementBreakdown(w.ctx, { employmentId: id, leaveTypeId: annual });
+  const breakdown = await leaveEntitlementBreakdown(w.ctx, id, annual, clock.today, 'en', { derivation: true });
+  expect(breakdown).not.toBeNull();
   return JSON.parse(JSON.stringify({ balance, breakdown }, (key, value) => (key === 'employmentId' ? undefined : value)).replaceAll(id, 'employee'));
 };
 
