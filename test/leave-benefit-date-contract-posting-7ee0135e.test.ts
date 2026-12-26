@@ -181,7 +181,7 @@ describe('the Job Grade for good', () => {
     expect(await dates(id)).toEqual([[r.benefitOn, 'grade_corrected'], [r.benefitOn, null]]);
     expect(await r.card()).toEqual(r.inUse);
 
-    await createMovementEvent(f.admin, { employmentId: id, kind: 'promotion', effectiveDate: r.today, gradeId: r.jg3, remarks: 'Fictional next grade' });
+    await createMovementEvent(f.admin, { employmentId: id, kind: 'promotion', effectiveDate: addDaysIso(r.promotedOn, 10), gradeId: r.jg3, remarks: 'Fictional next grade' });
     expect(await dates(id)).toEqual([[r.benefitOn, 'grade_corrected'], [r.benefitOn, 'grade_changed']]);
     expect(await r.card()).toMatchObject({ drawn: null, inUse: null, gradeName: 'JG3', keptGradeName: 'JG2' });
     await createMovementEvent(f.admin, { employmentId: id, kind: 'demotion', effectiveDate: r.today, gradeId: r.w.jg2, remarks: 'Fictional return' });
