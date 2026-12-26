@@ -69,9 +69,9 @@ export async function LeavePolicyReview({
 }: {
   data: LeavePolicyReviewData;
   findings: LeavePolicyFinding[];
-  /** The address of the place that fixes a finding (a step of this tab, or the Entitlement Table / Employee
-   *  Assignment tab) for this leave type. */
-  stepHref: (step: LeavePolicyStep) => string;
+  /** The address of the place that fixes a finding (a section of this page, or the Entitlement Table step) for this
+   *  leave type. ef42c78b: `finding` is the check it is asked for, so the employees it counted can be listed. */
+  stepHref: (step: LeavePolicyStep, finding?: string) => string;
   /** 69d66f90 — the place on the Leave Policy page that fixes a finding (null: it is fixed on another tab). The link
    *  carries it as `data-leave-section`, so the workspace around this section scrolls there, and unfolds it, without
    *  reloading the page; the address still opens it from anywhere else. */
@@ -227,7 +227,7 @@ export async function LeavePolicyReview({
                     <span className="font-medium">{f.severity === 'blocking' ? t('mustFix') : t('check')}: </span>
                     {t(`checkText.${f.code}`, { count: f.count ?? 0 })}
                   </span>
-                  <Link href={stepHref(f.step)} data-leave-section={stepPlace?.(f.step) ?? undefined} className="underline underline-offset-4">
+                  <Link href={stepHref(f.step, f.code)} data-leave-section={stepPlace?.(f.step) ?? undefined} className="underline underline-offset-4">
                     {t('fix')}
                   </Link>
                 </li>

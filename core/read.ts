@@ -226,6 +226,7 @@ import type { EmploymentStatus } from './employment-status';
 import { employmentStatusSql, type EmploymentStatusColumns } from './employment-status-sql';
 
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { leavePolicyStepCompleted } from './leave-policy-review';
 import { SIGNATORY_SEARCH_LIMIT, type SignatoryCandidate } from '../lib/signatory-candidate';
 import { directSuperiorRevision } from '../lib/direct-superior-period';
 
@@ -2124,16 +2125,30 @@ export type LeaveTypeScreenIdentity = {
   accrualMethod: string | null;
   /** The leave type this one takes its balance from, by name; null when it has its own balance. */
   balanceSourceName: string | null;
+  /** ef42c78b — "Follow RL Credit" is in force: the days come from approved credits and no table applies. */
+  followsReplacementCredit: boolean;
+  /** ef42c78b — the leave cycle is Event / Lifetime Quota: days are given per event, not from a table. */
+  eventCycle: boolean;
+  /**
+   * ef42c78b — which of the four steps are Completed, from what is SAVED: Basic Information and Payroll Impact once the
+   * leave type exists; Leave Policy by `leavePolicyStepCompleted`; Entitlement Table once a table is in force, or where
+   * none is needed (the event cycle, days from credits).
+   */
+  completedSteps: { basic: true; policy: boolean; tables: boolean; payroll: true };
 };
 
 /**
- * a32e894e revision 4 — ONE leave type for its own screen: the header on all five tabs, the browser title, and whether
+ * a32e894e revision 4 — ONE leave type for its own screen: the header on all four steps, the browser title, and whether
  * the address names a leave type at all (null when it does not, and the page is then the list). One statement, asked
  * before the screen's own reads; row security scopes it to the tenant.
+ *
+ * ef42c78b — and the state of each step, from the leave type's own columns and one EXISTS over its tables, in that same
+ * statement.
  */
 export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: string }): Promise<LeaveTypeScreenIdentity | null> {
   return withTenant(ctx, async (tx) => {
     const source = alias(leaveType, 'balance_source');
+    const today = todayInKualaLumpur();
     const [row] = await tx
       .select({
         id: leaveType.id,
@@ -2145,12 +2160,63 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
         icon: leaveType.icon,
         accrualMethod: leaveType.accrualMethod,
         balanceSourceName: source.name,
+        followReplacementCredit: leaveType.followReplacementCredit,
+        yearCycleOverride: leaveType.yearCycleOverride,
+        eventDaysPerEvent: leaveType.eventDaysPerEvent,
+        accrualUnconfigured: leaveType.accrualUnconfigured,
+        roundingMethod: leaveType.roundingMethod,
+        roundingBands: leaveType.roundingBands,
+        entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
+        entitlementRoundingBands: leaveType.entitlementRoundingBands,
+        minDaysPerApplication: leaveType.minDaysPerApplication,
+        maxConsecutiveDays: leaveType.maxConsecutiveDays,
+        tableInForce: sql<boolean>`exists (select 1 from entitlement_template et where et.leave_type_id = ${leaveType.id}
+          and et.valid_from <= ${today}::date and (et.valid_to is null or et.valid_to > ${today}::date))`,
       })
       .from(leaveType)
       .leftJoin(source, eq(source.id, leaveType.balanceSourceTypeId))
       .where(eq(leaveType.id, p.leaveTypeId))
       .limit(1);
-    return row ?? null;
+    if (!row) return null;
+    const follows = followsReplacementCredit(row, ctx);
+    const eventCycle = row.yearCycleOverride === 'event';
+    return {
+      id: row.id,
+      name: row.name,
+      code: row.code,
+      role: row.role,
+      archivedAt: row.archivedAt,
+      color: row.color,
+      icon: row.icon,
+      accrualMethod: row.accrualMethod,
+      balanceSourceName: row.balanceSourceName,
+      followsReplacementCredit: follows,
+      eventCycle,
+      completedSteps: {
+        basic: true,
+        policy: leavePolicyStepCompleted({
+          role: row.role,
+          code: row.code,
+          accrualMethod: row.accrualMethod,
+          yearCycleOverride: row.yearCycleOverride,
+          eventDaysPerEvent: row.eventDaysPerEvent == null ? null : Number(row.eventDaysPerEvent),
+          accrualUnconfigured: row.accrualUnconfigured,
+          roundingMethod: row.roundingMethod,
+          roundingBands: row.roundingBands,
+          entitlementRoundingMethod: row.entitlementRoundingMethod,
+          entitlementRoundingBands: row.entitlementRoundingBands,
+          allowNegativeBalance: null,
+          maxNegativeBalance: null,
+          minDaysPerApplication: row.minDaysPerApplication == null ? null : Number(row.minDaysPerApplication),
+          maxConsecutiveDays: row.maxConsecutiveDays == null ? null : Number(row.maxConsecutiveDays),
+          maxDaysPerLeaveYear: null,
+          durations: null,
+          followsReplacementCredit: follows,
+        }),
+        tables: row.tableInForce || eventCycle || follows,
+        payroll: true,
+      },
+    };
   });
 }
 

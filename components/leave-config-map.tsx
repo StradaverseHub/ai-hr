@@ -33,8 +33,8 @@
  *
  * ═══ THE LIST OF LEAVE TYPES IS THE WAY TO CHOOSE ONE ═══
  *
- * a32e894e revision 4 — Leave Configuration opens on the full-page list (types/leave-type-list-screen.tsx); this map is the
- * tab row of ONE leave type's screen. Its heading is the leave type's name, the one deliberate exception to the rule above;
+ * a32e894e revision 4 — Leave Configuration opens on the full-page list (types/leave-type-list-screen.tsx); this map holds
+ * the four steps of ONE leave type's screen. Its heading is the leave type's name, the one deliberate exception to the rule above;
  * the list keeps the menu label.
  *
  * ═══ WHAT IS DELIBERATELY ABSENT ═══
@@ -49,7 +49,7 @@
  */
 import Link from '@/components/intent-link';
 import { LeaveConfigTabLink } from '@/components/leave-config-tab-link';
-import { LEAVE_PAYROLL_IMPACT_HREF, leaveConfigTabHref } from '@/lib/leave-configuration-tabs';
+import { LEAVE_PAYROLL_IMPACT_HREF } from '@/lib/leave-configuration-tabs';
 import { LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF } from '@/packs/leave';
 import { getTranslations } from 'next-intl/server';
 
@@ -87,21 +87,18 @@ export type LeaveConfigScreenId =
   | 'companyRules'
   | 'leaveTypes'
   /**
-   * 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION'S FOUR SUB-TABS. The Entitlements row is renamed Leave Configuration
-   * and its two tabs become four, in the reporter's order: Leave Type · Leave Policy · Entitlement Table ·
-   * Employee Assignment. The two new tabs are PRESENTATIONS over today's owners, not new stores:
+   * 9fc1a7ab (Stage 1) / ef42c78b — LEAVE CONFIGURATION'S FOUR STEPS, in the reporter's order: Basic Information ·
+   * Leave Policy · Entitlement Table · Payroll Impact.
    *   · `leavePolicy` (`/admin/leave-config/policy`) — the same leave type workspace as `leaveTypes`, showing the
    *     leave type's RULE cards (cycle and earning, rounding, carry forward and balance, application rules) and a
    *     Review & Activate step. Same writers (`saveLeaveTypeTabAction` cards, `setLeaveTypeRules`).
-   *   · `employeeAssignment` (`/admin/leave-config/assignment`) — which employees get which entitlement table
-   *     (the table cards' selection editor, moved off the leave type), one employee looked up across every leave
-   *     type, and the employees no table reaches.
+   *   · `entitlementTables` — the leave type's tables, who receives each, and the employee coverage. ef42c78b folded
+   *     `employeeAssignment` (`/admin/leave-config/assignment`) into it; that address is a redirect to this one.
    */
   | 'leavePolicy'
   | 'entitlementTables'
-  | 'employeeAssignment'
   /**
-   * a32e894e Stage 1 — `leavePayrollImpact`, the FIFTH tab (Payroll Impact), after Employee Assignment. Not a new
+   * a32e894e Stage 1 — `leavePayrollImpact`, the last step (Payroll Impact). Not a new
    * route: it is the leave types page drawn in its payroll view (`/admin/leave-config/types?view=payroll`,
    * lib/leave-configuration-tabs.ts LEAVE_PAYROLL_IMPACT_HREF), so it has the same guard, reads and writers as the
    * Basic Information tab. A different id from `payrollImpact`, the retired Payroll impact screen whose settings
@@ -322,11 +319,10 @@ export const LEAVE_CONFIG_MAP: Group[] = [
     navKey: 'leaveEntitlements',
     items: [
       { id: 'leaveTypes', href: '/admin/leave-config/types' },
-      // 9fc1a7ab — Leave Policy and Employee Assignment, in the reporter's order around the two existing tabs.
+      // 9fc1a7ab — Leave Policy. ef42c78b — Employee Assignment stood after Entitlement Table and is part of it now.
       { id: 'leavePolicy', href: '/admin/leave-config/policy' },
       { id: 'entitlementTables', href: '/admin/leave-config/entitlement-tables' },
-      { id: 'employeeAssignment', href: '/admin/leave-config/assignment' },
-      // a32e894e Stage 1 — Payroll Impact, the fifth tab: the types page's payroll view (no new route).
+      // a32e894e Stage 1 — Payroll Impact, the fourth step: the types page's payroll view (no new route).
       { id: 'leavePayrollImpact', href: LEAVE_PAYROLL_IMPACT_HREF },
       // 7f69bd71 — `{ id: 'entitlementArchive', href: '/admin/leave-config/records/entitlement' }` STOOD
       // HERE (10b59703's third tab) and is DELIBERATELY GONE: the reporter's complaint was that a
@@ -578,25 +574,15 @@ export async function LeaveSettingsBackLink({ current }: { current: MappedLeaveC
  * THE TAB ROW OF THE CURRENT PAGE — the current row's screens, and only those. Directly under the
  * PageHeader. Renders nothing when the row owns a single screen: a tab row of one is furniture.
  *
- * a32e894e revision 4 — Leave Configuration's row is the five tabs of ONE LEAVE TYPE: `leaveTypeId` names it, every tab's
- * address carries it, and the way back is the header's link to the list (types/leave-type-screen-header.tsx), so the link
- * to Leave Settings is not drawn a second time. Entitlement Table and Employee Assignment opened for every leave type at
- * once hand over no id and keep that link. The tabs are underlined, the mark of tabs over one record.
+ * ef42c78b — ONE LEAVE TYPE'S screen draws the numbered step bar over the same four items instead
+ * (types/leave-type-steps.tsx). This row stands on Entitlement Table opened for every leave type at once; its tabs are
+ * underlined, the mark of tabs over one record, and each keeps a leave type an older address names.
  *
  * SERVER COMPONENT, plain links, one `getTranslations`, and it must stay one (test/server-client-boundary.test.ts).
  */
-export async function LeaveConfigMap({
-  current,
-  leaveTypeId,
-  without,
-}: {
-  current: MappedLeaveConfigScreenId;
-  leaveTypeId?: string;
-  /** b3a88b4c — tabs this leave type has no use for (Replacement Leave's tables). The tab the reader is on is always drawn. */
-  without?: readonly MappedLeaveConfigScreenId[];
-}) {
+export async function LeaveConfigMap({ current }: { current: MappedLeaveConfigScreenId }) {
   const group = leaveConfigGroupOf(current);
-  const back = leaveTypeId ? null : await LeaveSettingsBackLink({ current });
+  const back = await LeaveSettingsBackLink({ current });
   if (group.items.length < 2) return back;
   const t = await getTranslations('admin.leaveConfigMap');
   const ofLeaveType = group.id === 'entitlements';
@@ -615,7 +601,6 @@ export async function LeaveConfigMap({
     <>{back}<nav aria-label={t('label')} data-testid="leave-config-tabs" className={ofLeaveType ? 'border-b border-border lg:shrink-0' : undefined}>
       <ol className={ofLeaveType ? 'flex flex-wrap items-center gap-x-6' : 'flex flex-wrap items-center gap-1.5'}>
         {group.items.map((it, i) => (
-          it.id !== current && without?.some((id) => id === it.id) ? null :
           <li key={it.id} className={ofLeaveType ? '-mb-px' : 'flex items-center gap-1.5'}>
             {i > 0 && !ofLeaveType ? <span aria-hidden className="hidden h-px w-3 bg-border sm:block" /> : null}
             {it.id === current ? (
@@ -624,14 +609,14 @@ export async function LeaveConfigMap({
               <span aria-current="page" className={tab(true)}>
                 {t(`item.${it.id}`)}
               </span>
-            ) : ofLeaveType && !leaveTypeId ? (
+            ) : ofLeaveType ? (
               // 9fc1a7ab — a page drawn for every leave type may still be opened by an address that names one; a small
               // client link reads it at the click.
               <LeaveConfigTabLink href={it.href} className={tab(false)}>
                 {t(`item.${it.id}`)}
               </LeaveConfigTabLink>
             ) : (
-              <Link href={leaveConfigTabHref(it.href, leaveTypeId)} className={tab(false)}>
+              <Link href={it.href} className={tab(false)}>
                 {t(`item.${it.id}`)}
               </Link>
             )}

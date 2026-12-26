@@ -165,6 +165,8 @@ export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/contr
  '/admin/attendance/settings/work-schedule-overtime',
  // Board 7288d2cc: the Security Center overview is removed; its address forwards to the first Security Center page.
  '/admin/security-center',
+ // Board ef42c78b: Employee Assignment is part of Entitlement Table; its address forwards there.
+ '/admin/leave-config/assignment',
  // Board 6e7d2d2f revision 2: the review list is /payroll/transaction-submission, the settings /payroll/setup/transaction-submission.
  '/payroll/transaction-submission/review','/payroll/transaction-submission/settings']);
 /** Native workflow grants and an active View As session cannot be inferred from a coarse role or module. */
@@ -283,7 +285,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/claims/reimbursements','admin',null],['/admin/holidays','admin',null],['/admin/holidays/groups','admin',null],
  ['/admin/holidays/groups/new','admin',null],['/admin/holidays/replacements','admin',null],['/admin/job-descriptions','admin',null],
  ['/admin/job-descriptions/configuration','admin',null],['/admin/job-descriptions/new','admin',null],['/admin/leave','admin',null],
- ['/admin/leave-approval','admin',null],['/admin/leave-config/adjustments','admin',null],['/admin/leave-config/adjustments/history','admin',null],['/admin/leave-config/adjustments/new','admin',null],['/admin/leave-config/approval-chains','admin',null],['/admin/leave-config/approval-chains/new','admin',null],['/admin/leave-config/assignment','admin',null],
+ ['/admin/leave-approval','admin',null],['/admin/leave-config/adjustments','admin',null],['/admin/leave-config/adjustments/history','admin',null],['/admin/leave-config/adjustments/new','admin',null],['/admin/leave-config/approval-chains','admin',null],['/admin/leave-config/approval-chains/new','admin',null],
  ['/admin/leave-config/balance-health','admin',null],['/admin/leave-config/bf-import','admin',null],
  ['/admin/leave-config/company-rules','admin',null],['/admin/leave-config/data-import','admin',null],
  ['/admin/leave-config/earned-accrual','admin',null],['/admin/leave-config/entitlement-tables','admin',null],

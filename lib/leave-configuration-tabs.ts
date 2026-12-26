@@ -1,9 +1,10 @@
 /**
- * 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION'S FOUR SUB-TABS, the pure half.
+ * 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION'S FOUR STEPS, the pure half.
  *
- * Leave > Settings > Leave Configuration (the row was called Entitlements) has four tabs: Leave Type, Leave Policy,
- * Entitlement Table and Employee Assignment. Each is a presentation over today's owners (ADR
- * docs/adr/2026-12-18-leave-configuration-tabs.md): nothing is stored twice and no calculation changed.
+ * Leave > Settings > Leave Configuration (the row was called Entitlements) has four: Basic Information, Leave Policy,
+ * Entitlement Table and Payroll Impact. Each is a presentation over today's owners (ADR
+ * docs/adr/2026-12-18-leave-configuration-tabs.md): nothing is stored twice and no calculation changed. ef42c78b folded
+ * Employee Assignment into Entitlement Table.
  *
  * Two facts live here so the server pages, the client tab link and the tests read one definition:
  *   · the address of one leave type on each tab. a32e894e revision 4: every tab names it as `?leaveType=<id>`, so the
@@ -82,10 +83,12 @@ export function leaveWorkspaceStepIn(view: LeaveWorkspaceView, step: string | nu
   return (steps as readonly string[]).includes(step ?? '') ? (step as LeaveWorkspaceStep) : steps[0]!;
 }
 
-/** The address of Employee Assignment for one leave type. */
+/** The Entitlement Table step's address: one leave type's tables and their employees, or every leave type's tables. */
+export const LEAVE_TABLES_HREF = '/admin/leave-config/entitlement-tables';
+/** ef42c78b — where Employee Assignment was. Only a redirect answers there (`leaveAssignmentForwardHref`). */
 export const LEAVE_ASSIGNMENT_HREF = '/admin/leave-config/assignment';
 /**
- * a32e894e Stage 1 — Payroll Impact, the fifth tab. It is the leave types page drawn in its payroll view, selected by
+ * a32e894e Stage 1 — Payroll Impact, the last step. It is the leave types page drawn in its payroll view, selected by
  * this query value (no new route: same guard, same reads, same writers as the Basic Information tab). The view only
  * picks which section is drawn; it grants nothing.
  */
@@ -96,7 +99,7 @@ export const LEAVE_POLICY_HREF = '/admin/leave-config/policy';
 /** The Leave Type tab's address (the leave types page). */
 export const LEAVE_TYPE_HREF = '/admin/leave-config/types';
 
-/** a32e894e revision 4 — the query parameter that names the leave type on all five tabs. */
+/** a32e894e revision 4 — the query parameter that names the leave type on all four steps. */
 export const LEAVE_TYPE_PARAM = 'leaveType';
 
 /** The address of `href` for one leave type, with any further parameters after it. The id is a value the caller holds. */
@@ -136,8 +139,8 @@ export function leavePolicySectionHref(leaveTypeId: string, section: 'entitlemen
 
 /**
  * 69d66f90 — the place on the Leave Policy page that fixes a Review & Activate finding (core/leave-policy-review.ts
- * `LeavePolicyStep`), or null for the two that are fixed on another tab (`tables` → Entitlement Table, `assignment` →
- * Employee Assignment), which keep their tab links.
+ * `LeavePolicyStep`), or null for the two that are fixed on the Entitlement Table step (`tables`, and `assignment`, which
+ * opens its Employee Coverage), which keep links to it.
  */
 export function leavePolicyPlaceFor(step: string): 'application' | LeavePolicyPlace | null {
   if (step === 'application') return 'application';
@@ -198,4 +201,66 @@ export function leaveTypeForwardHref(loc: { pathname: string; search?: string; h
   const q = new URLSearchParams(loc.search ?? '');
   if (!id || leaveTypeIdFrom(q.get(LEAVE_TYPE_PARAM))) return null;
   return withLeaveType(`${loc.pathname}${q.size ? `?${q.toString()}` : ''}`, id);
+}
+
+/** ef42c78b — the anchor of the Employee Coverage section on the Entitlement Table step. */
+export const EMPLOYEE_COVERAGE_ID = 'employee-coverage';
+
+/** The Employee Coverage list of one leave type, with any filter (`status`, `table`, `q`) already set. */
+export function employeeCoverageHref(leaveTypeId: string, filter?: Readonly<Record<string, string | null | undefined>>): string {
+  return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { coverage: '1', ...filter })}#${EMPLOYEE_COVERAGE_ID}`;
+}
+
+/**
+ * One employee on the Entitlement Table step: with a leave type, that employee's details panel; without one, the look-up
+ * that answers for every leave type at once.
+ */
+export function employeeEntitlementHref(employmentId: string, at?: { leaveTypeId?: string | null; asOf?: string | null }): string {
+  const query = new URLSearchParams(leaveTypeIdFrom(at?.leaveTypeId) ? { [LEAVE_TYPE_PARAM]: at!.leaveTypeId! } : {});
+  query.set('employee', employmentId);
+  if (at?.asOf) query.set('asOf', at.asOf);
+  return `${LEAVE_TABLES_HREF}?${query.toString()}`;
+}
+
+/**
+ * ef42c78b — WHERE A SET-UP ADDRESS OPENS NOW. A new leave type had a three-step set-up of its own (16282297 phase B,
+ * `?setup=<id>&step=basic|tables|review`); it uses the leave type's four steps instead. A saved address opens the step that
+ * holds what it showed, with its message. Null when the address names no set-up.
+ */
+export function leaveTypeSetupMovedHref(p: Readonly<{ setup?: string; step?: string; edit?: string; error?: string }>): string | null {
+  const id = leaveTypeIdFrom(p.setup);
+  if (!id) return null;
+  if (p.step === 'review') return leavePolicySectionHref(id, 'review');
+  if (p.step === 'tables') {
+    return `${withLeaveType(LEAVE_TABLES_HREF, id, { editTemplate: p.edit, error: p.error })}${p.edit ? '#new-entitlement-table' : ''}`;
+  }
+  return leaveTypeScreenHref(id, 'type', { error: p.error });
+}
+
+/** What an older Employee Assignment (or "explain") address asks. */
+export type LeaveAssignmentParams = Readonly<
+  Partial<Record<'leaveType' | 'explainQ' | 'explainEmployment' | 'explainLeaveType' | 'explainAsOf' | 'error', string | undefined>>
+>;
+
+/**
+ * ef42c78b — WHERE AN EMPLOYEE ASSIGNMENT ADDRESS OPENS NOW. A saved or sent link keeps its question:
+ *   · one employee (`explainEmployment`): their details panel for the leave type asked about, on the date asked about, or
+ *     the look-up across every leave type when none was named;
+ *   · a search only (`explainQ`): the coverage list, or the look-up, with that search;
+ *   · a leave type only: its Entitlement Table step. Nothing: every leave type's tables.
+ * The leave type explained wins over the one whose tab it was asked on. A date is passed on as written: the page that reads
+ * it says when it is not a date, as Employee Assignment did.
+ */
+export function leaveAssignmentForwardHref(p: LeaveAssignmentParams): string {
+  const leaveTypeId = leaveTypeIdFrom(p.explainLeaveType) ?? leaveTypeIdFrom(p.leaveType);
+  const employmentId = leaveTypeIdFrom(p.explainEmployment);
+  const q = p.explainQ?.trim() || null;
+  const extra = employmentId
+    ? { employee: employmentId, asOf: p.explainAsOf || null, error: p.error }
+    : q
+      ? { ...(leaveTypeId ? { coverage: '1' } : { lookup: '1' }), q, error: p.error }
+      : { error: p.error };
+  const query = new URLSearchParams(leaveTypeId ? { [LEAVE_TYPE_PARAM]: leaveTypeId } : {});
+  for (const [k, v] of Object.entries(extra)) if (v != null && v !== '') query.set(k, v);
+  return `${LEAVE_TABLES_HREF}${query.size ? `?${query.toString()}` : ''}${!employmentId && q && leaveTypeId ? `#${EMPLOYEE_COVERAGE_ID}` : ''}`;
 }

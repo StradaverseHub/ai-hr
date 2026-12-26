@@ -7,8 +7,8 @@ import { leaveConfigTabHref, selectedLeaveTypeFrom } from '@/lib/leave-configura
 
 /**
  * 9fc1a7ab — a Leave Configuration tab that keeps the selected leave type, for a page that draws the tab row without
- * naming one (Entitlement Table and Employee Assignment opened for every leave type). A leave type's own screen hands
- * the row its id, so those links carry it already (a32e894e revision 4); an address that names one here (`?leaveType=`, or
+ * naming one (Entitlement Table opened for every leave type). A leave type's own screen draws the step bar, whose links
+ * carry it already (ef42c78b); an address that names one here (`?leaveType=`, or
  * an older `#type-<id>`) is read at the moment of the click.
  */
 export function LeaveConfigTabLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {

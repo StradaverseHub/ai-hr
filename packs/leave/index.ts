@@ -249,8 +249,8 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
       href: '/admin/leave-config/types',
       labelKey: 'leaveEntitlements',
       icon: ClipboardList,
-      // 9fc1a7ab — the row (now called Leave Configuration; the label KEY is unchanged) owns its three other tabs.
-      ownedSubpaths: ['/admin/leave-config/policy', '/admin/leave-config/entitlement-tables', '/admin/leave-config/assignment'],
+      // 9fc1a7ab — the row (now called Leave Configuration; the label KEY is unchanged) owns its other steps' addresses.
+      ownedSubpaths: ['/admin/leave-config/policy', '/admin/leave-config/entitlement-tables'],
     },
     // 50d9b809 — SHARED LEAVE GROUPS, ITS OWN DESTINATION, DIRECTLY AFTER ENTITLEMENTS.
     //

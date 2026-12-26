@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -536,13 +536,18 @@ export function LeaveTypeTabs({
     if (openTab) revealSection(openTab);
   }, [openTab, revealSection]);
   /** A Fix / Edit link to a place on this page scrolls there instead of reloading the page; a modified click (new tab,
-   *  new window) and a link to another tab keep their address. */
-  const onPlaceLinkClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = (event.target as Element | null)?.closest?.('a[data-leave-section]');
-    const place = link?.getAttribute('data-leave-section');
-    if (place && revealSection(place)) event.preventDefault();
-  };
+   *  new window) and a link to another tab keep their address. ef42c78b: heard on the document, before the link itself,
+   *  because the header's and the foot's "Review & Activate" stand outside this workspace. */
+  useEffect(() => {
+    const onPlaceLinkClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as Element | null)?.closest?.('a[data-leave-section]');
+      const place = link?.getAttribute('data-leave-section');
+      if (place && revealSection(place)) event.preventDefault();
+    };
+    document.addEventListener('click', onPlaceLinkClick, true);
+    return () => document.removeEventListener('click', onPlaceLinkClick, true);
+  }, [revealSection]);
 
   const reportUnsaved = useCallback((tab: string, changed: number) => {
     setUnsaved((prev) => ((prev[tab] ?? 0) === changed ? prev : { ...prev, [tab]: changed }));
@@ -630,7 +635,6 @@ export function LeaveTypeTabs({
     // scrolls on its own between it and the save bar (sticky at the bottom of that scroll area).
     <div
       id={`type-${id}`}
-      onClickCapture={onPlaceLinkClick}
       className="space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:space-y-0"
     >
       {/* 3ac01b97 / a32e894e / 69d66f90 Stage 1 — EACH TAB IS ONE PAGE WITH ONE SAVE. Its sections are drawn one below the

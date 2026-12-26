@@ -3,7 +3,7 @@
 import { requireAdmin } from '@/lib/authz';
 import { redirect } from 'next/navigation';
 import { publicErrorMessage } from '@/lib/public-error';
-import { ENTITLEMENT_TEMPLATES, fail, failEntitlements, failSetup, okEntitlements, okSetup, okToast } from '@/app/admin/_redirects';
+import { ENTITLEMENT_TEMPLATES, fail, failEntitlements, okEntitlements, okToast } from '@/app/admin/_redirects';
 import { orgCriteriaFromFields, countOrgCriteriaTargets } from '@/core/org-criteria';
 import {
   createEligibilityRule,
@@ -23,7 +23,7 @@ import {
 import type { SessionContext } from '@/db/client';
 import { createLeaveRecalcJob } from '@/core/leave-cohort-job';
 import { tableCarryFromForm } from '@/core/leave-table-carry';
-import { LEAVE_ASSIGNMENT_HREF, leaveConfigTabHref, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
+import { leaveConfigTabHref, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 
 /**
@@ -89,51 +89,38 @@ function returnFor(fd: FormData): string {
   return String(fd.get('embeddedLeaveTypeId') ?? '').trim();
 }
 
-/** 16282297 phase B — the new leave type's set-up posts `setupLeaveTypeId` instead, so a table saved on its
- *  Entitlement Tables step returns to that step. Only a well-formed id is honoured: it is interpolated into a fixed
- *  internal path (lib/leave-type-setup.ts), never used as a URL. */
-function setupReturnFor(fd: FormData): string {
-  const id = String(fd.get('setupLeaveTypeId') ?? '').trim();
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : '';
-}
-
 /**
- * 9fc1a7ab (Stage 1) — the two Leave Configuration tabs a table form can be typed on besides the ones above:
- *  · `assignmentLeaveTypeId` — Employee Assignment (who gets which table, the default table);
- *  · `embeddedReturnView=policy` beside `embeddedLeaveTypeId` — the leave type's "What they are entitled to" step,
- *    which is a step of the Leave Policy tab now.
- *  · `tablesLeaveTypeId` — the leave type's Entitlement Table tab (a32e894e revision 4): the save returns to that
- *    tab of the same leave type, not to the list of every leave type's tables.
- * Same rule as the set-up's: only a well-formed id, interpolated into a fixed internal path.
+ * 9fc1a7ab (Stage 1) — the Leave Configuration steps a table form can be typed on besides the one above:
+ *  · `embeddedReturnView=policy` beside `embeddedLeaveTypeId` — the leave type's "What they are entitled to" section of
+ *    Leave Policy;
+ *  · `tablesLeaveTypeId` — the leave type's Entitlement Table step (a32e894e revision 4): the save returns to that step of
+ *    the same leave type, not to the list of every leave type's tables. ef42c78b: `assignmentLeaveTypeId` (Employee
+ *    Assignment) and `setupLeaveTypeId` (the retired set-up of a new leave type) mean the same step; they are read for a
+ *    page that was already open when those two screens went.
+ * Only a well-formed id, interpolated into a fixed internal path: never a URL the form supplies.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function assignmentReturnFor(fd: FormData): string {
-  const id = String(fd.get('assignmentLeaveTypeId') ?? '').trim();
-  return UUID.test(id) ? id : '';
-}
 function policyReturnFor(fd: FormData): string {
   const id = returnFor(fd);
   return fd.get('embeddedReturnView') === 'policy' && UUID.test(id) ? id : '';
 }
-function tablesReturnFor(fd: FormData): string {
-  const id = String(fd.get('tablesLeaveTypeId') ?? '').trim();
+function idIn(fd: FormData, field: string): string {
+  const id = String(fd.get(field) ?? '').trim();
   return UUID.test(id) ? id : '';
 }
-/** The Leave Configuration tab this form was typed on, for one leave type, or null for the other returns. */
+/** The Leave Configuration step this form was typed on, for one leave type, or null for the other returns. */
 function leaveTabReturnFor(fd: FormData, message: { toast?: string; error?: string }): string | null {
-  const assignment = assignmentReturnFor(fd);
-  if (assignment) return leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, assignment, message);
+  const closed = idIn(fd, 'setupLeaveTypeId') || idIn(fd, 'assignmentLeaveTypeId');
+  if (closed) return leaveConfigTabHref(ENTITLEMENT_TEMPLATES, closed, message);
   const policy = policyReturnFor(fd);
   if (policy) return leaveTypeScreenHref(policy, 'policy', message);
-  // `embeddedLeaveTypeId` ("+ New table" pressed on the leave type, `?returnTo=`) wins over the tab it is typed on.
-  const tables = returnFor(fd) ? '' : tablesReturnFor(fd);
+  // `embeddedLeaveTypeId` ("+ New table" pressed on the leave type, `?returnTo=`) wins over the step it is typed on.
+  const tables = returnFor(fd) ? '' : idIn(fd, 'tablesLeaveTypeId');
   return tables ? leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, message) : null;
 }
 
-/** Success: back to the set-up or the embedded step if that is where the form was, otherwise the standalone screen. */
+/** Success: back to the step the form was typed on, otherwise the standalone screen. */
 function saved(fd: FormData, msg: string): never {
-  const setup = setupReturnFor(fd);
-  if (setup) okSetup(msg, setup);
   // No revalidatePath (the frame-redraw ratchet): these tabs are dynamic, so the redirect draws them fresh.
   const tab = leaveTabReturnFor(fd, { toast: msg });
   if (tab) redirect(tab);
@@ -144,8 +131,6 @@ function saved(fd: FormData, msg: string): never {
 
 /** Failure: the same rule. A message about a form the operator can no longer see is not a message. */
 function refused(fd: FormData, e: unknown): never {
-  const setup = setupReturnFor(fd);
-  if (setup) failSetup(e, setup);
   const tab = leaveTabReturnFor(fd, { error: publicErrorMessage(e) });
   if (tab) redirect(tab);
   const embedded = returnFor(fd);

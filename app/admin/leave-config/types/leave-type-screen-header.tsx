@@ -1,16 +1,17 @@
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { LeaveConfigMap, type MappedLeaveConfigScreenId } from '@/components/leave-config-map';
+import type { MappedLeaveConfigScreenId } from '@/components/leave-config-map';
 import type { LeaveTypeScreenIdentity } from '@/core/read';
 import { duplicateDropsEarnedMethod } from '@/core/leave-policy-review';
 import { LEAVE_TYPE_HREF } from '@/lib/leave-configuration-tabs';
-import { replacementSetupOf } from './leave-type-identity';
 import { LeaveTypeHeaderControls } from './leave-type-header-controls';
 import { LeaveTypeIcon } from './leave-type-icon';
+import { LeaveTypeReviewLink, LeaveTypeStepBar } from './leave-type-steps';
 
 /**
- * a32e894e revision 4 — THE HEADER OF A LEAVE TYPE'S SCREEN, the same on all five tabs: the way back to the list, the leave
- * type's icon, name and code, its Status switch, Duplicate and Delete, and the tabs, each carrying this leave type.
+ * a32e894e revision 4 — THE HEADER OF A LEAVE TYPE'S SCREEN, the same on all four steps: the way back to the list, the leave
+ * type's icon, name and code, the way to Review & Activate, its Status switch, Duplicate and Delete, and (ef42c78b) the
+ * step bar, each step carrying this leave type (leave-type-steps.tsx).
  *
  * THE HEADING IS THE LEAVE TYPE'S NAME. Everywhere else in Leave Config the heading is the menu label of the row that
  * opened the page (components/leave-config-map.tsx, 10b59703). This screen is about one leave type, so naming the menu
@@ -26,21 +27,19 @@ export async function LeaveTypeScreenHeader({
   current: MappedLeaveConfigScreenId;
   /** An older `?duplicate=` link: the Duplicate prompt is open on arrival. */
   duplicateNow?: boolean;
-  /** The page is a column the height of the window on large screens (it spaces its own parts); the other tabs scroll. */
+  /** The page is a column the height of the window on large screens (it spaces its own parts); the other steps scroll. */
   fill?: boolean;
 }) {
-  // b3a88b4c — Replacement Leave whose days come from credits, with no table of its own, has no Entitlement Table tab.
-  const setup = await replacementSetupOf(type);
-  const [tNav, tabs] = await Promise.all([
+  // Drawn here rather than left as an async child, so the header is one resolved node for whoever renders it.
+  const [tNav, tSteps, steps] = await Promise.all([
     getTranslations('nav'),
-    setup && setup.tables.length === 0
-      ? LeaveConfigMap({ current, leaveTypeId: type.id, without: ['entitlementTables'] })
-      : LeaveConfigMap({ current, leaveTypeId: type.id }),
+    getTranslations('admin.leaveConfigMap'),
+    LeaveTypeStepBar({ type, current }),
   ]);
   return (
     // `contents`: the header is pinned while its page scrolls (`data-page-header`, app/globals.css), and a pinned element
     // stops at the end of the box it is in. So the page itself holds it, and the spacing is set here, for both kinds of
-    // page, so that the header and its tabs stand at the same place on all five.
+    // page, so that the header and its steps stand at the same place on all four.
     <div className="contents">
       <div
         data-page-header
@@ -62,6 +61,10 @@ export async function LeaveTypeScreenHeader({
               <p className="text-sm text-muted-foreground">{type.code}</p>
             </div>
           </div>
+          <div className="flex w-full flex-wrap items-center gap-x-5 gap-y-2 sm:w-auto">
+          <LeaveTypeReviewLink type={type} className="inline-flex min-h-9 items-center text-sm font-medium text-primary underline underline-offset-4 pointer-coarse:min-h-11">
+            {tSteps('reviewActivate')}
+          </LeaveTypeReviewLink>
           <LeaveTypeHeaderControls
             type={{
               id: type.id,
@@ -73,9 +76,10 @@ export async function LeaveTypeScreenHeader({
             }}
             duplicateNow={duplicateNow}
           />
+          </div>
         </div>
       </div>
-      <div className={`mb-6 ${fill ? 'lg:mb-0 lg:shrink-0' : ''}`}>{tabs}</div>
+      <div className={`mb-6 ${fill ? 'lg:mb-0 lg:shrink-0' : ''}`}>{steps}</div>
     </div>
   );
 }

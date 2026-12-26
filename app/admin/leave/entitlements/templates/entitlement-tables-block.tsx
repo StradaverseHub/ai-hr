@@ -202,9 +202,14 @@ export type EntitlementTablesData = {
    * 16282297 — EVERY TABLE'S SELECTION AS AT TODAY, from `checkEntitlementTableOverlap` (one configuration read and
    * one set-based statement for every listed leave type). Plain records so the cards and the client islands can read
    * them. Keyed by table lineage, except `conflictCountByType` / `uncoveredByType` (by leave type).
+   *
+   * ef42c78b — null when the page did not ask for it: the Entitlement Table step counts one leave type's employees with
+   * its own summary (core/entitlement-coverage.ts), so it does not measure every other leave type as well.
    */
-  selection: EntitlementSelectionData;
+  selection: EntitlementSelectionData | null;
 };
+/** What the Leave Policy step reads: every leave type's selection measured too. */
+export type MeasuredEntitlementTablesData = EntitlementTablesData & { selection: EntitlementSelectionData };
 
 export type EntitlementSelectionData = {
   conflicts: OverlapConflict[];
@@ -219,9 +224,8 @@ export type EntitlementSelectionData = {
   uncoveredYearsByType: Record<string, Record<string, number>>;
 };
 
-/** The overlap report as the plain records the cards read. ONE conversion for both mounts (this block and the new
- *  leave type's set-up), so a field added to the report cannot reach one screen and not the other. */
-export function selectionDataFrom(overlap: TableOverlapReport): EntitlementSelectionData {
+/** The overlap report as the plain records the cards read. */
+function selectionDataFrom(overlap: TableOverlapReport): EntitlementSelectionData {
   return {
     conflicts: overlap.conflicts,
     conflictCount: overlap.conflictCount,
@@ -242,7 +246,9 @@ export function selectionDataFrom(overlap: TableOverlapReport): EntitlementSelec
  * re-minted: r127 shipped a screen whose chips all rendered through MISSING_MESSAGE behind a green 200 by
  * inventing a seventh copy of labels that already existed in six locales.
  */
-export async function loadEntitlementTablesData(s: SessionContext): Promise<EntitlementTablesData> {
+export function loadEntitlementTablesData(s: SessionContext): Promise<MeasuredEntitlementTablesData>;
+export function loadEntitlementTablesData(s: SessionContext, opts: { selection: false }): Promise<EntitlementTablesData>;
+export async function loadEntitlementTablesData(s: SessionContext, opts?: { selection: false }): Promise<EntitlementTablesData> {
   const tOrg = await getTranslations('admin.profileOptions.category');
   const tEmploymentType = await getTranslations('people.wizard.employmentType');
   const tCrit = await getTranslations('admin.leave.adjustmentsCriteria');
@@ -292,10 +298,13 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
   ]);
 
   // 16282297 — read APART from the destructure above (see its warning): the work locations for the Location axis, and
-  // every table's selection as at today (the cards, the conflict list and the health finding all read this one report).
+  // every table's selection as at today (the cards, the conflict list and the health finding all read this one report),
+  // when the page draws them.
   const [locations, overlap] = await Promise.all([
     listLocationChoices(s),
-    checkEntitlementTableOverlap(s, { leaveTypeIds: leaveTypes.filter((x) => !x.archivedAt).map((x) => x.id), asOf: today }),
+    opts?.selection === false
+      ? null
+      : checkEntitlementTableOverlap(s, { leaveTypeIds: leaveTypes.filter((x) => !x.archivedAt).map((x) => x.id), asOf: today }),
   ]);
 
   // The OFFER is unchanged: the Job Grade criteria field lists the ACTIVE catalogue and nothing else, so
@@ -324,7 +333,7 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
       ...healthLeaveType(x, leaveCreditLive),
       noCompanyUsesReplacementCredit,
       // 16282297 — measured for the listed (not archived) types only; an archived type is not measured.
-      employeesInSeveralTables: x.archivedAt ? undefined : (overlap.conflictCountByType.get(x.id) ?? 0),
+      employeesInSeveralTables: x.archivedAt || !overlap ? undefined : (overlap.conflictCountByType.get(x.id) ?? 0),
       eligibility: (x.eligibility ?? null) as LeaveTypeEligibility | null,
       probationEligibility: (x.probationEligibility ?? null) as 'confirmed_only' | 'probation_only' | null,
       ownTierRules: leaveTypeOwnTierRules(x),
@@ -341,34 +350,8 @@ export async function loadEntitlementTablesData(s: SessionContext): Promise<Enti
     archivedMemberGrades,
     activeGrades: activeGrades.map((g) => ({ id: g.id, name: g.name })),
     today,
-    selection: selectionDataFrom(overlap),
+    selection: overlap && selectionDataFrom(overlap),
   };
-}
-
-/**
- * 16282297 phase B — THE CRITERIA VOCABULARY ALONE, for the new leave type's set-up, whose Entitlement Tables step needs
- * the selection panel's filters but none of the rest of `loadEntitlementTablesData` (every type, rule, grade group and
- * delete blocker of the tenant). The same readers and the same `buildOrgCriteriaSections` call as above, so the two
- * mounts offer the same filters; the active job-grade catalogue only, as above.
- */
-export async function loadSelectionCriteriaSections(s: SessionContext): Promise<CriteriaSection[]> {
-  const tOrg = await getTranslations('admin.profileOptions.category');
-  const tEmploymentType = await getTranslations('people.wizard.employmentType');
-  const tCrit = await getTranslations('admin.leave.adjustmentsCriteria');
-  const [companies, departments, grades, positions, costCenters, businessUnits, profileOptions, locations] = await Promise.all([
-    listCompanies(s),
-    listDepartments(s),
-    listJobGrades(s),
-    listPositions(s),
-    listCostCenters(s),
-    listBusinessUnits(s),
-    listAllProfileOptions(s),
-    listLocationChoices(s),
-  ]);
-  return buildOrgCriteriaSections(
-    { companies, departments, grades: grades.filter((g) => g.archivedAt == null), positions, costCenters, businessUnits, locations, profileOptions },
-    { crit: tCrit, org: tOrg, employmentType: tEmploymentType },
-  );
 }
 
 /** The stored JSONB back into the editor's string cells. An absent optional column stays BLANK, never 0
@@ -1555,7 +1538,7 @@ export async function EntitlementTablesBlock({
         // them, and "Use for anyone not in another table" (today's default table) is a choice on the card, saved by
         // the same card form kind as the select below. The select stays, GATED by `showBenefitSchemes`, not deleted.
         !showBenefitSchemes ? (
-          <EntitlementTableCards
+          !data.selection ? null : <EntitlementTableCards
             leaveTypeId={scopedType.id}
             tables={inForceTemplates.filter((x) => x.leaveTypeId === scopedType.id)}
             defaultLineageId={scopedType.defaultEntitlementTemplateLineageId ?? null}

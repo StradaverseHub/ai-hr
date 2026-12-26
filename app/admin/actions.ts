@@ -131,7 +131,6 @@ import { countEmployeesInScope, listEmployeePickOptions, listCompanies } from '@
 import { requireAdmin } from '@/lib/authz';
 import { LeaveRuleError } from '@/lib/leave-approval-rules';
 import type { LeaveCategory } from '@/lib/leave-category';
-import { leaveTypeSetupHref } from '@/lib/leave-type-setup';
 import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
 import {
   createGradeGroup,
@@ -775,11 +774,10 @@ export async function createLeaveTypeAction(formData: FormData) {
     // The ?error= banner is mirrored inside the still-open dialog by the page.
     fail(ENTITLEMENTS, e);
   }
-  // 16282297 phase B — success continues into the new type's three-step set-up (Basic Leave Info → Entitlement
-  // Tables → Review, app/admin/leave-config/types/setup). The step lives in the URL; leaving part-way keeps what was
-  // saved, and the type is on the list from this moment. Complete opens it on its own screen.
+  // ef42c78b — success opens the new leave type on the first of its four steps, the same screens every leave type has.
+  // The type is on the list from this moment, and each step saves on its own.
   revalidatePath(ENTITLEMENTS);
-  redirect(leaveTypeSetupHref(created.id, 'basic'));
+  redirect(leaveTypeScreenHref(created.id));
 }
 
 /** ADR-0038 carry-forward expiry: an empty month/day field means "no expiry" → null. */
