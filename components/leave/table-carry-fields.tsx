@@ -50,112 +50,117 @@ export function TableCarryFields({
       {/* 'never' posts as a date expiry with no date: `parseCarryExpiry` reads that as never. */}
       <input type="hidden" name="carryExpiryMode" value={expiry === 'months' ? 'months' : 'date'} />
       <legend className="sr-only">{t('tableCarryTitle')}</legend>
-      <div className="grid items-end gap-3 sm:grid-cols-3">
-        <Labelled label={t('tableCarryMethod')}>
-          <select
-            className={inputCls}
-            name="carryMethod"
-            value={method}
-            onChange={(e) => setMethod(e.target.value as TableCarryMethod)}
-            data-testid="table-carry-method"
-          >
-            <option value="none">{t('tableCarryMethodNone')}</option>
-            <option value="fixed">{t('tableCarryMethodFixed')}</option>
-            <option value="percent">{t('tableCarryMethodPercent')}</option>
-          </select>
-        </Labelled>
-        <Place shown={carries}>
-          <Labelled label={t('tableCarryExpiry')}>
+      <div className="@container space-y-3">
+        {/* The two choices have a row of their own, wide enough for their longest words; the figures they ask for are under them. */}
+        <div className="grid items-end gap-3 @sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <Labelled label={t('tableCarryMethod')}>
             <select
               className={inputCls}
-              value={expiry}
-              disabled={!carries}
-              onChange={(e) => setExpiry(e.target.value as 'never' | 'months' | 'date')}
-              data-testid="table-carry-expiry"
+              name="carryMethod"
+              value={method}
+              onChange={(e) => setMethod(e.target.value as TableCarryMethod)}
+              data-testid="table-carry-method"
             >
-              <option value="never">{t('tableCarryExpiryNever')}</option>
-              <option value="months">{t('tableCarryExpiryMonths')}</option>
-              <option value="date">{t('tableCarryExpiryDate')}</option>
+              <option value="none">{t('tableCarryMethodNone')}</option>
+              <option value="fixed">{t('tableCarryMethodFixed')}</option>
+              <option value="percent">{t('tableCarryMethodPercent')}</option>
             </select>
           </Labelled>
-        </Place>
-        <div className="grid min-w-0 items-end">
-          <Place shown={carries && expiry === 'months'} className="col-start-1 row-start-1">
-            <Labelled label={t('tableCarryExpiryMonthsCount')}>
-              <input
-                className={inputCls}
-                name="carryExpiryMonths"
-                type="number"
-                min={1}
-                max={12}
-                step={1}
-                defaultValue={initial?.expiryMonths ?? ''}
-                disabled={!carries || expiry !== 'months'}
-                required
-              />
-            </Labelled>
-          </Place>
-          <Place shown={carries && expiry === 'date'} className="col-start-1 row-start-1 grid grid-cols-2 items-end gap-2">
-            <Labelled label={t('tableCarryExpiryMonth')}>
+          <Place shown={carries}>
+            <Labelled label={t('tableCarryExpiry')}>
               <select
                 className={inputCls}
-                name="carryExpiryMonth"
-                defaultValue={initial?.expiryMonth ?? 3}
-                disabled={!carries || expiry !== 'date'}
-                required
+                value={expiry}
+                disabled={!carries}
+                onChange={(e) => setExpiry(e.target.value as 'never' | 'months' | 'date')}
+                data-testid="table-carry-expiry"
               >
-                {months.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
+                <option value="never">{t('tableCarryExpiryNever')}</option>
+                <option value="months">{t('tableCarryExpiryMonths')}</option>
+                <option value="date">{t('tableCarryExpiryDate')}</option>
               </select>
             </Labelled>
-            <Labelled label={t('tableCarryExpiryDay')}>
+          </Place>
+        </div>
+        <div className="grid items-end gap-3 @sm:grid-cols-3">
+          <div className="grid min-w-0 items-end">
+            <Place shown={carries && expiry === 'months'} className="col-start-1 row-start-1">
+              <Labelled label={t('tableCarryExpiryMonthsCount')}>
+                <input
+                  className={inputCls}
+                  name="carryExpiryMonths"
+                  type="number"
+                  min={1}
+                  max={12}
+                  step={1}
+                  defaultValue={initial?.expiryMonths ?? ''}
+                  disabled={!carries || expiry !== 'months'}
+                  required
+                />
+              </Labelled>
+            </Place>
+            <Place shown={carries && expiry === 'date'} className="col-start-1 row-start-1 grid grid-cols-2 items-end gap-2">
+              <Labelled label={t('tableCarryExpiryMonth')}>
+                <select
+                  className={inputCls}
+                  name="carryExpiryMonth"
+                  defaultValue={initial?.expiryMonth ?? 3}
+                  disabled={!carries || expiry !== 'date'}
+                  required
+                >
+                  {months.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </Labelled>
+              <Labelled label={t('tableCarryExpiryDay')}>
+                <input
+                  className={inputCls}
+                  name="carryExpiryDay"
+                  type="number"
+                  min={1}
+                  max={31}
+                  step={1}
+                  defaultValue={initial?.expiryDay ?? 31}
+                  disabled={!carries || expiry !== 'date'}
+                  required
+                />
+              </Labelled>
+            </Place>
+          </div>
+          <Place shown={carries}>
+            <Labelled
+              label={
+                <SameSpace
+                  show={daysLabel}
+                  options={[
+                    { key: 'days', text: t('tableCarryDays') },
+                    { key: 'limit', text: t('tableCarryLimit') },
+                  ]}
+                />
+              }
+            >
+              <input className={inputCls} name="carryDays" type="number" min={0} max={999} step="0.5" defaultValue={initial?.days ?? ''} disabled={!carries} />
+            </Labelled>
+          </Place>
+          <Place shown={method === 'percent'}>
+            <Labelled label={t('tableCarryPercent')}>
               <input
                 className={inputCls}
-                name="carryExpiryDay"
+                name="carryPercent"
                 type="number"
                 min={1}
-                max={31}
-                step={1}
-                defaultValue={initial?.expiryDay ?? 31}
-                disabled={!carries || expiry !== 'date'}
+                max={100}
+                step="0.01"
+                defaultValue={initial?.percent ?? ''}
+                disabled={method !== 'percent'}
                 required
               />
             </Labelled>
           </Place>
         </div>
-        <Place shown={carries}>
-          <Labelled
-            label={
-              <SameSpace
-                show={daysLabel}
-                options={[
-                  { key: 'days', text: t('tableCarryDays') },
-                  { key: 'limit', text: t('tableCarryLimit') },
-                ]}
-              />
-            }
-          >
-            <input className={inputCls} name="carryDays" type="number" min={0} max={999} step="0.5" defaultValue={initial?.days ?? ''} disabled={!carries} />
-          </Labelled>
-        </Place>
-        <Place shown={method === 'percent'}>
-          <Labelled label={t('tableCarryPercent')}>
-            <input
-              className={inputCls}
-              name="carryPercent"
-              type="number"
-              min={1}
-              max={100}
-              step="0.01"
-              defaultValue={initial?.percent ?? ''}
-              disabled={method !== 'percent'}
-              required
-            />
-          </Labelled>
-        </Place>
       </div>
       <p className="text-xs text-muted-foreground">
         <SameSpace

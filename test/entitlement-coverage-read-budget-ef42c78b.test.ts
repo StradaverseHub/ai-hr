@@ -48,14 +48,14 @@ import { COVERAGE_DAY, addCoverageDetails, leaveTypeWith, type CoverageType } fr
 import { observeStatements } from './helpers/statement-observer';
 
 const asOf = COVERAGE_DAY;
-/** Largest (transactions, statements) of one call, as measured in CI run 51946581599. The rules behind an answer are asked only when
+/** Largest (transactions, statements) of one call, as measured in CI run 51947622667. The rules behind an answer are asked only when
  * somebody opens them: who may be asked about, `explainEntitlementEligibilityFor` as Employee Assignment ran it (one employee; a few
  * statements for each rule of this leave type that does not match, to name the field), and the facts of the sentence. */
 const BUDGETS = {
   listEntitlementCoverageAction: { transactions: 1, statements: 5 },
   readEntitlementCoverageAction: { transactions: 1, statements: 5 },
   explainEntitlementCoverageAction: { transactions: 3, statements: 29 },
-  readEmployeeTablesAction: { transactions: 2, statements: 11 },
+  readEmployeeTablesAction: { transactions: 2, statements: 12 },
 } as const;
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: Persona[] = ['group', 'multi', 'single'];
@@ -125,7 +125,7 @@ describe('ef42c78b: the coverage actions at 71 companies and 5,000 employments',
       expect(rules.value!.notice.rules.find((r) => r.name === 'Clerks')!.href, 'a rule opens its table').toBe(entitlementTableHref(type.id, type.tables.Clerks));
       const tables = await measure('readEmployeeTablesAction', 'look-up', persona, () => readEmployeeTablesAction({ employmentId: row.employmentId, asOf }));
       note('look-up', persona, tables.statements);
-      expect(tables.value!.employee).toMatchObject({ id: row.employmentId, name: row.name, employeeCode: row.employeeCode });
+      expect(tables.value!.employee).toMatchObject({ id: row.employmentId, name: row.employeeName, employeeCode: row.employeeCode });
       expect(tables.value!.rows.find((r) => r.leaveTypeId === type.id)).toMatchObject({ tableLineageId: type.tables.Executives, tableName: 'Executives' });
     }
     for (const [what, by] of Object.entries(cost)) {

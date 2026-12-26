@@ -40,6 +40,9 @@ afterAll(async () => {
   if (failures.length) throw new AggregateError(failures, 'ef42c78b rendered cleanup failed');
 }, 30_000);
 
+/** A page of this preview takes a second or two to answer; `expect.poll` alone gives up after one. */
+const soon = <T,>(read: () => T | Promise<T>, options = { timeout: 30_000 }) => expect.poll(read, options);
+
 type Rects = Record<string, number[]>;
 /** What a figure, a filter or a page of the list is about: the rows themselves. Everything else keeps its place. */
 const LIST_ROWS = '[data-testid="coverage-panel"] *';
@@ -158,7 +161,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   const here = () => Object.fromEntries(new URL(page.url()).searchParams.entries());
   const TABLES = `/admin/leave-config/entitlement-tables?leaveType=${type.id}`;
   const listed = async () => {
-    await expect.poll(() => page.getByTestId('coverage-panel').getAttribute('aria-busy')).toBe('false');
+    await soon(() => page.getByTestId('coverage-panel').getAttribute('aria-busy')).toBe('false');
     await page.getByTestId('coverage-row').or(page.getByTestId('coverage-empty')).first().waitFor();
   };
   const count = () => page.getByTestId('coverage-count').innerText();
@@ -199,7 +202,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   // ── A desktop of 1280: figures, filters, pages, an employee and ranges. ──
   await still('1280, the Uncovered figure', async () => {
     await card('uncovered').click();
-    await expect.poll(count).toBe('25 employees');
+    await soon(count).toBe('25 employees');
     await listed();
   });
   expect(here()).toEqual({ leaveType: type.id, coverage: '1', status: 'uncovered' });
@@ -210,12 +213,12 @@ it('the page holds still, says one number everywhere, and the form stores what i
     await filter.click();
     await page.getByRole('checkbox', { name: c.status.uncovered }).click();
     await page.keyboard.press('Escape');
-    await expect.poll(count).toBe('61 employees');
+    await soon(count).toBe('61 employees');
     await listed();
   });
   await still('1280, the next page', async () => {
     await page.getByRole('button', { name: c.nextPage }).click();
-    await expect.poll(() => page.getByTestId('coverage-row').count()).toBe(11);
+    await soon(() => page.getByTestId('coverage-row').count()).toBe(11);
     await listed();
   });
   await still('1280, a search nobody matches', async () => {
@@ -224,11 +227,11 @@ it('the page holds still, says one number everywhere, and the form stores what i
     await listed();
   });
   await page.getByRole('button', { name: c.clearFilters }).click();
-  await expect.poll(count).toBe('61 employees');
+  await soon(count).toBe('61 employees');
 
   await card('review').focus();
   await page.keyboard.press('Enter');
-  await expect.poll(count).toBe('6 employees');
+  await soon(count).toBe('6 employees');
   await listed();
   const third = page.getByTestId('coverage-row').nth(2).getByRole('button');
   await third.focus();
@@ -257,7 +260,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   const covered = page.getByTestId(`entitlement-table-employees-${executives}`);
   const counted = Number(await covered.innerText());
   await covered.click();
-  await expect.poll(count).toBe(`${counted} employees`);
+  await soon(count).toBe(`${counted} employees`);
 
   const row = page.locator(`#table-${executives}`);
   const before = await positions(page);
@@ -280,7 +283,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   const form = page.getByTestId('entitlement-table-form');
   const posted = () => form.evaluate((el) => Object.fromEntries([...new FormData(el as HTMLFormElement).entries()].filter(([k]) => !k.startsWith('$ACTION')).map(([k, v]) => [k, String(v)])));
   await page.getByTestId('entitlement-table-list').getByLabel('Edit Executives Table', { exact: true }).click();
-  await expect.poll(() => form.locator('input[name="name"]').inputValue()).toBe('Executives Table');
+  await soon(() => form.locator('input[name="name"]').inputValue()).toBe('Executives Table');
   await page.waitForLoadState('networkidle');
   const unchanged = { tablesLeaveTypeId: type.id, lineageId: executives, name: 'Executives Table', serviceBands: JSON.stringify(RANGES), tableCarry: '1', carryMethod: 'fixed', carryDays: '', carryExpiryMode: 'months', carryExpiryMonths: '3', validFrom: start };
   expect(await posted()).toEqual(unchanged);
@@ -308,7 +311,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   const save = form.locator('button[type="submit"]');
   await still('1280, while it saves', async () => {
     await save.click();
-    await expect.poll(() => save.innerText()).toMatch(/Saving/);
+    await soon(() => save.innerText()).toMatch(/Saving/);
   });
   release();
   await page.waitForURL((url) => !url.searchParams.has('editTemplate'));
@@ -319,11 +322,11 @@ it('the page holds still, says one number everywhere, and the form stores what i
 
   // One change stores one change: the ranges keep their carry forward days and maximum balance.
   await page.getByTestId('entitlement-table-list').getByLabel('Edit Executives Table', { exact: true }).click();
-  await expect.poll(() => form.locator('input[name="name"]').inputValue()).toBe('Executives Table');
+  await soon(() => form.locator('input[name="name"]').inputValue()).toBe('Executives Table');
   await method.selectOption('percent');
   await form.locator('input[name="carryPercent"]').fill('50');
   await save.click();
-  await expect.poll(async () => (await versionsOf(executives)).map((v) => [v.carry_method, Number(v.carry_percent)]), { timeout: 60_000 }).toEqual([['percent', 50]]);
+  await soon(async () => (await versionsOf(executives)).map((v) => [v.carry_method, Number(v.carry_percent)]), { timeout: 60_000 }).toEqual([['percent', 50]]);
   expect((await versionsOf(executives))[0].service_bands).toEqual(RANGES);
   await page.waitForLoadState('networkidle');
 
@@ -348,14 +351,14 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await shot('08-phone');
   await still('390, the Uncovered figure', async () => {
     await card('uncovered').click();
-    await expect.poll(count).toBe('25 employees');
+    await soon(count).toBe('25 employees');
     await listed();
   });
   await still('390, a filter', async () => {
     await page.getByTestId('coverage-filters').getByRole('button', { name: c.filter.grade }).click();
     await page.getByRole('checkbox', { name: 'Fictional Clerk' }).click();
     await page.keyboard.press('Escape');
-    await expect.poll(count).toBe('12 employees');
+    await soon(count).toBe('12 employees');
     await listed();
   });
   await shot('09-phone-list', false);
@@ -378,12 +381,12 @@ it('the page holds still, says one number everywhere, and the form stores what i
   expect(await page.getByTestId('review-check-employeesUncovered').innerText()).toMatch(/\b25\b/);
   await page.getByTestId('review-check-employeesUncovered').getByRole('link').first().click();
   await page.waitForURL((url) => url.pathname.endsWith('/entitlement-tables') && url.searchParams.get('status') === 'uncovered');
-  await expect.poll(count).toBe('25 employees');
+  await soon(count).toBe('25 employees');
   const saveDefault = page.getByRole('button', { name: tt.defaultTableSave, exact: true });
   expect(await saveDefault.isDisabled()).toBe(true);
   await still('1280, another default table is chosen', () => page.getByTestId('default-table-select').selectOption({ label: 'Standard Table' }));
   await saveDefault.click();
-  await expect.poll(() => card('uncovered').innerText(), { timeout: 60_000 }).toMatch(/(^|\s)0(\s|$)/);
+  await soon(() => card('uncovered').innerText(), { timeout: 60_000 }).toMatch(/(^|\s)0(\s|$)/);
   // Everybody without a job grade is reached by the default table alone, and a table selects by it: they need a look.
   expect(await page.getByTestId('coverage-sum').innerText()).toContain('42 + 0 + 19 = 61 active employees');
   await shot('12-default-table');

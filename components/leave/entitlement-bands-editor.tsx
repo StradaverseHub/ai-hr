@@ -237,9 +237,10 @@ export function EntitlementRangeDays() {
         <table className={tableCls} data-wrap-headings data-testid="entitlement-range-days">
           <thead className={headCls}>
             <tr>
-              <th className="py-2 font-medium">{t('bandFrom')}</th>
-              <th className="py-2 font-medium">{t('bandTo')}</th>
-              <th className="py-2 font-medium">{t('bandDays')}</th>
+              {/* The second column says "No upper limit" in its box: it gets the room for that. */}
+              <th className="w-[17%] py-2 font-medium">{t('bandFrom')}</th>
+              <th className="w-[35%] py-2 font-medium">{t('bandTo')}</th>
+              <th className="w-[25%] py-2 font-medium">{t('bandDays')}</th>
               <th className="py-2">
                 <span className="sr-only">{t('bandRemove')}</span>
               </th>
