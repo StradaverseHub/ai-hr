@@ -25,7 +25,7 @@ import { PickerField } from './leave-request-form';
 import { confirmCommand } from './confirm-command';
 import { useSession } from './session';
 import { Button, Card, LoadState, Muted, Row, Screen, Title, fmtDays } from './ui';
-import { fmtCalendarDate, fmtMinutes } from './attendance-format';
+import { fmtCalendarDate, fmtCreditHours } from './attendance-format';
 import { TimeZoneNote, scheduleText } from './attendance-records';
 import { AttendanceGoesTo, attendanceRefusalText } from './attendance-applications';
 import {
@@ -232,7 +232,7 @@ function ReplacementClaim({ offer, date, onSent }: { offer: ReplacementLeaveOffe
       <Row label={t('attDayType')} value={t(DAY_TYPE[found.dayType])} />
       {(found.shiftCode || found.shiftStart) && <Row label={t('attShift')} value={[found.shiftCode, found.shiftStart && found.shiftEnd ? `${found.shiftStart}–${found.shiftEnd}` : null].filter(Boolean).join(' ')} />}
       <Row label={t('attClocked')} value={t('attInOut', { in: found.actualClockIn ?? '—', out: found.actualClockOut ?? '—' })} />
-      {found.approvedOvertime && <Muted>{t('attRlApprovedOt', { hours: fmtMinutes(found.approvedOvertime.minutes) })}</Muted>}
+      {found.approvedOvertime && <Muted>{t('attRlApprovedOt', { hours: fmtCreditHours(found.approvedOvertime.minutes) })}</Muted>}
     </Card>}
     {found && <>
       <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -277,7 +277,7 @@ export function ReplacementLeaveScreen() {
       <TimeZoneNote zone={o.timeZone} />
       <Muted>{t('attRlHint')}</Muted>
       {o.leaveType && <Row label={t('attLeaveType')} value={o.leaveType.name} />}
-      {o.tiers && <Muted>{t('attRlTiers', { half: fmtMinutes(o.tiers.halfDayMinutes), full: fmtMinutes(o.tiers.fullDayMinutes) })}</Muted>}
+      {o.tiers && <Muted>{t('attRlTiers', { half: fmtCreditHours(o.tiers.halfDayMinutes), full: fmtCreditHours(o.tiers.fullDayMinutes) })}</Muted>}
       {sent ? <Card>
         <Text accessibilityRole="alert" style={{ color: palette.text, lineHeight: 23 }}>{t('attRlSent')}</Text>
         <Button title={t('back')} kind="quiet" onPress={() => router.back()} />

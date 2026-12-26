@@ -48,6 +48,14 @@ export function fmtMinutes(n: number | null | undefined): string {
   const total = Math.round(n), h = Math.floor(Math.abs(total) / 60), m = Math.abs(total) % 60;
   return `${total < 0 ? '-' : ''}${t('attHoursMinutes', { h, m })}`;
 }
+/**
+ * 29246f3d · a length of time about a Replacement Leave credit, in hours as the company's rule states it: "4 hours",
+ * "7.5 hours". Two decimals at most, the web's `hoursText` (lib/replacement-credit-settings.ts).
+ */
+export function fmtCreditHours(minutes: number): string {
+  const hours = String(Math.round((minutes * 100) / 60) / 100);
+  return t(hours === '1' ? 'attRlOneHour' : 'attRlHours', { hours });
+}
 /** A shift's times, "22:00–06:00 (+1)" when the server says it crosses midnight. */
 export function fmtShiftTimes(start: string | null, end: string | null, crossesMidnight: boolean): string {
   if (!start || !end) return '';
