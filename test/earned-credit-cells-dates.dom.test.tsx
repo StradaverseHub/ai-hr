@@ -38,6 +38,6 @@ describe('the dates of a Replacement Credit in the list', () => {
 
   it('keep the added date in one piece: only the time may go to the next line', async () => {
     const whole = [...(await drawn()).querySelectorAll('span.whitespace-nowrap')].map((part) => part.textContent);
-    expect(whole).toEqual(expect.arrayContaining(['07-Oct-2026', '01:30']));
+    expect(whole).toEqual(expect.arrayContaining(['07-Oct-2026', '01:30', '02-Nov-2026']));
   });
 });

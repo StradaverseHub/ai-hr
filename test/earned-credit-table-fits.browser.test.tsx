@@ -45,15 +45,20 @@ const ROWS = [
     usage: [{ requestId: 'request', date: '2026-11-02', days: 0.5 }], reason: 'Stock take at the Fictional Distribution Centre', actorName: 'Fictional Letchumanan a/l Subramaniam',
   }),
   row(3, { workedDayKind: 'workday', status: 'reversed', available: 0, reversible: false, reversalReason: 'Entered twice', actorName: null, actorIsSystem: true }),
+  row(4, { workedDayKind: 'rest_day', used: 1, available: 0, status: 'fully_used', reversible: false, usage: [{ requestId: 'whole day', date: '2026-11-02', days: 1 }] }),
+  row(5, { workedDayKind: 'off_day', status: 'expired', available: 0, expired: 1, reversible: false }),
+  row(6, { status: 'paid_out', available: 0, reversible: false }),
 ];
 
-/** Words, and dates, of the list that stand on more than one line. */
-const broken = (root: HTMLElement) => {
+const WORDS = /\S+/g;
+const DATES = /\d{2}-[A-Za-z]{3}-\d{4}/g;
+/** Words, or dates, of the list that stand on more than one line. */
+const broken = (root: HTMLElement, what: RegExp) => {
   const text = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const out: string[] = [];
   while (text.nextNode()) {
     const node = text.currentNode as Text;
-    for (const word of node.data.matchAll(/\S+/g)) {
+    for (const word of node.data.matchAll(what)) {
       const range = document.createRange();
       range.setStart(node, word.index);
       range.setEnd(node, word.index + word[0].length);
@@ -97,7 +102,9 @@ describe.each(Object.keys(RAW) as Locale[])('%s', (locale) => {
     const widths = headings.map((h) => `${h.textContent} ${Math.round(h.getBoundingClientRect().width)}`).join(', ');
     expect(box.scrollWidth, `no sideways scroll: ${widths}`).toBeLessThanOrEqual(box.clientWidth);
     for (const button of screen.getAllByTestId('replacement-credit-details')) expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(box.getBoundingClientRect().right);
+    expect(table.textContent!.match(DATES)!.length, 'every row has its dates').toBeGreaterThan(ROWS.length * 3);
+    expect(broken(table, DATES), 'a date is in one piece').toEqual([]);
     // Thai and Chinese are written without spaces, so a line may end between any two of their words.
-    if (locale !== 'th' && locale !== 'zh') expect(broken(table).filter((word) => !word.includes('/'))).toEqual([]);
+    if (locale !== 'th' && locale !== 'zh') expect(broken(table, WORDS)).toEqual([]);
   });
 });
