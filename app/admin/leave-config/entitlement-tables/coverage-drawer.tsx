@@ -238,7 +238,7 @@ function Answer({
           </Fact>
           <Fact label={t('matchingCriteria')}>{detail.matches[0] ? words.selection(detail.matches[0]) : table ? t(`via.${detail.via === 'sole' ? 'sole' : 'default'}`) : t('noTable')}</Fact>
           <Fact label={t('column.yearsOfService')}>{range ? t('yearsWithRange', { years: words.years(detail.years), range }) : words.years(detail.years)}</Fact>
-          <Fact label={t('column.entitledDays')}>{detail.entitledDays === null ? '—' : t('fullYear', { days: words.days(detail.entitledDays) })}</Fact>
+          <Fact label={t('column.entitledDays')}>{detail.entitledDays === null ? t('noTable') : t('fullYear', { days: words.days(detail.entitledDays) })}</Fact>
         </dl>
         {detail.eligibleForLeaveType ? null : <p className="text-muted-foreground">{t('notEligibleLong')}</p>}
       </div>

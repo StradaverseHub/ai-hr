@@ -37,6 +37,8 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:leave.adjustment.apply','action:notifications.email_preferences.save',
  ],
  'semantic,corpus':[
+ // Board ef42c78b: the leave guide links Entitlement Table, closing its guide gap.
+ 'page:/admin/leave-config/entitlement-tables',
  // Board 07fa93d7: the payroll guide now covers the PCB settings with their Tax Year, and TP1 and TP3 on the form of their tax year.
  'page:/payroll/configuration/pcb','page:/payroll/transactions/tp1','page:/payroll/transactions/tp3',
  // Board 4972accf: the API Builder guide links Roles and User Groups, closing its guide gap.
@@ -166,7 +168,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance/settings/registered-devices','page:/admin/card-assignment',
  'page:/admin/holidays/groups','page:/admin/holidays/groups/new','page:/admin/holidays/replacements','page:/admin/job-descriptions',
  'page:/admin/job-descriptions/configuration','page:/admin/job-descriptions/new','page:/admin/leave','page:/admin/leave-approval',
- 'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import','page:/admin/leave-config/entitlement-tables',
+ 'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import',
  'page:/admin/leave-config/history-import','page:/admin/leave-config/import',
  // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): the new Leave Management page ships beside these Leave
  // Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose, outside this change.

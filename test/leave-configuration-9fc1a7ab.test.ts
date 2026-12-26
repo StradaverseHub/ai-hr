@@ -312,7 +312,9 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   expect(await redirectOf(()=>renderTables(asked))).toBe(answer);
   expect(await forwarded(asked)).toBe(answer);
   expect(await forwarded({...asked,explainLeaveType:typeId})).toBe(answer.replace('?',`?leaveType=${typeId}&`));
-  expect(await forwarded({leaveType:typeId})).toBe(`/admin/leave-config/entitlement-tables?leaveType=${typeId}`);
+  const sentOn=await observeStatements(()=>forwarded({leaveType:typeId}));
+  expect(sentOn.result).toBe(`/admin/leave-config/entitlement-tables?leaveType=${typeId}`);
+  expect([sentOn.transactions,sentOn.statements.length],'the old address reads nothing').toEqual([0,0]);
   // The address it opens is drawn there, not sent on.
   const drawn=new URL(answer,'http://app.test').searchParams;
   expect(byTestId(await renderTables(Object.fromEntries(drawn)),'show-uncovered-employees')).toHaveLength(1);

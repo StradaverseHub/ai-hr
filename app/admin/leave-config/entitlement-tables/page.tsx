@@ -325,7 +325,7 @@ async function oneLeaveType({
           </Link>
         )}
       </div>
-      {eventCycle ? null : <CoverageCards leaveTypeId={type.id} figures={summary} />}
+      {eventCycle ? null : <CoverageCards typeId={type.id} figures={summary} />}
       <EntitlementTablesBlock data={data} typeFilter={type.id} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} step={step} showConfigHealth={false} showBenefitSchemes={false} />
       <OpenSelectionFromHash tables={openTables(data, type.id)} />
     </>
@@ -337,7 +337,7 @@ async function oneLeaveType({
  * Configuration (for reading only) and the way there. No figures, tables or form: there is no table to receive.
  */
 async function FollowingReplacementCredit({ s, data }: { s: SessionContext; data: EntitlementTablesData }) {
-  const t = await getTranslations('admin.followReplacementCredit');
+  const tFollow = await getTranslations('admin.followReplacementCredit');
   const companies = await replacementCreditCompanies(s);
   const inScope = new Set(await getScopeIds(companies.map((c) => c.id)));
   const rows = companies
@@ -347,9 +347,9 @@ async function FollowingReplacementCredit({ s, data }: { s: SessionContext; data
     <>
       <Card data-testid="tables-from-replacement-credit">
         <p className="p-4 text-sm text-foreground">
-          {t('help')}{' '}
+          {tFollow('help')}{' '}
           <Link href={leaveConfigScreenHref('leaveCreditRules')} className="text-primary underline underline-offset-4">
-            {t('openConfiguration')}
+            {tFollow('openConfiguration')}
           </Link>
         </p>
       </Card>

@@ -311,7 +311,7 @@ describe('9fc1a7ab · saves return to the tab they were made on', () => {
     const actions = read('app/admin/leave/entitlements/templates/actions.ts');
     expect(actions).toContain("fd.get('embeddedReturnView') === 'policy'");
     // ef42c78b — a form opened on Employee Assignment before it went still returns to the same leave type's tables.
-    expect(actions).toContain("fd.get('assignmentLeaveTypeId')");
+    expect(actions).toContain("idIn(fd, 'assignmentLeaveTypeId')");
     expect(read('app/admin/leave-config/types/page.tsx')).toContain('embeddedReturnView="policy"');
   });
 

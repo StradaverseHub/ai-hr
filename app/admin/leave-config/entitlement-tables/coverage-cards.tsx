@@ -61,7 +61,7 @@ const cardCls =
   'flex min-w-0 flex-col gap-1 rounded-lg border bg-card p-4 text-left shadow-sm outline-none transition-colors hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring/40';
 
 /** `figures` null: they could not be read. The page still works, and the reader is offered another try. */
-export function CoverageCards({ leaveTypeId, figures }: { leaveTypeId: string; figures: CoverageFigures | null }) {
+export function CoverageCards({ typeId, figures }: { typeId: string; figures: CoverageFigures | null }) {
   const t = useTranslations('admin.entitlementCoverage');
   const router = useRouter();
   const params = useSearchParams();
@@ -77,7 +77,7 @@ export function CoverageCards({ leaveTypeId, figures }: { leaveTypeId: string; f
           return (
             <CoverageLink
               key={status}
-              leaveTypeId={leaveTypeId}
+              leaveTypeId={typeId}
               filter={{ status }}
               aria-current={only === status ? 'true' : undefined}
               className={cn(cardCls, only === status ? 'border-primary' : 'border-border')}

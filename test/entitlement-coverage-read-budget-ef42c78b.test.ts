@@ -56,6 +56,8 @@ const BUDGETS = {
 } as const;
 type Persona = 'group' | 'multi' | 'single';
 const PERSONAS: Persona[] = ['group', 'multi', 'single'];
+/** The database driver asks once per connection which array types there are. */
+const driverSetUp = (text: string) => /^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
 let b: Base;
 let fixture: ScaleFixture;
 let type: CoverageType;
@@ -84,7 +86,7 @@ const valueOf = <T,>(answer: CoverageAnswer<T>): T => {
 async function measure<T>(key: keyof typeof BUDGETS, label: string, persona: Persona, call: () => Promise<CoverageAnswer<T>>) {
   as(persona);
   const observed = await observeStatements(call);
-  const row = { key, label, persona, transactions: observed.transactions, statements: observed.statements.length, ms: Math.round(observed.ms) };
+  const row = { key, label, persona, transactions: observed.transactions, statements: observed.statements.filter((s) => !driverSetUp(s.sql)).length, ms: Math.round(observed.ms) };
   console.log('COVERAGE_ACTIONS_EF42C78B ' + JSON.stringify(row));
   expect(row.transactions, `${label}, ${persona}: transactions`).toBeGreaterThan(0);
   expect(row.transactions, `${label}, ${persona}: transactions`).toBeLessThanOrEqual(BUDGETS[key].transactions);

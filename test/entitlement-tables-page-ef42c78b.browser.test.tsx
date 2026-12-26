@@ -61,7 +61,7 @@ async function mount(window_: keyof typeof FRAME, locale: Locale) {
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={catalogue as never}>
       <main data-testid="main" className="space-y-4" style={{ boxSizing: 'border-box', ...FRAME[window_], overflowX: 'clip' }}>
-        <CoverageCards leaveTypeId={ANNUAL.id} figures={{ covered: 4812, uncovered: 36, review: 152, tables: 3 }} />
+        <CoverageCards typeId={ANNUAL.id} figures={{ covered: 4812, uncovered: 36, review: 152, tables: 3 }} />
         <DefaultTableRow leaveTypeId={ANNUAL.id} returnFields={null} tables={TABLES} saved={null} />
         <EntitlementTableList
           leaveTypeId={ANNUAL.id}

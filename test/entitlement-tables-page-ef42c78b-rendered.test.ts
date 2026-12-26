@@ -46,13 +46,16 @@ const LIST_ROWS = '[data-testid="coverage-panel"] *';
 /** Their words say what changed, so it is where they stand that counts. */
 const WORDS = ['coverage-count', 'coverage-shown'];
 
+/** Every animation that ends by itself has ended. The line under the page header follows the scroll, not the clock. */
+const AT_REST = () => document.getAnimations().every((a) => a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline) || a.effect?.getComputedTiming().iterations === Infinity);
+
 /**
  * Where everything HR can see or press on the page is, once it has drawn and no animation runs. Measured from the top of the
  * page's own content, so a scroll is not a move; `onScreen` measures from the window instead, for a panel over the page.
  */
 async function positions(page: Page, onScreen = false): Promise<Rects> {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  await page.waitForFunction(AT_REST);
   return page.evaluate(
     ({ rows, words, onScreen }) => {
       const out: Record<string, number[]> = {};

@@ -341,7 +341,7 @@ function CoverageTable({
               </td>
               <td className={CELL}>
                 {label('entitledDays')}
-                <span className="min-w-0 tabular-nums">{r.entitledDays === null ? quiet('—') : words.days(r.entitledDays)}</span>
+                <span className="min-w-0 tabular-nums">{r.entitledDays === null ? quiet(t('noTable')) : words.days(r.entitledDays)}</span>
               </td>
               <td className={CELL}>
                 {label('status')}

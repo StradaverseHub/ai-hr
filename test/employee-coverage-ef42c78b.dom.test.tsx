@@ -65,7 +65,7 @@ beforeEach(() => {
 
 describe('the four figures', () => {
   it('say each status in a word with an icon, and add up to every employee', () => {
-    show(<CoverageCards leaveTypeId={ANNUAL.id} figures={FIGURES} />);
+    show(<CoverageCards typeId={ANNUAL.id} figures={FIGURES} />);
     for (const [status, n] of [['covered', '48'], ['uncovered', '3'], ['review', '2']] as const) {
       const card = screen.getByTestId(`coverage-card-${status}`);
       expect(card).toHaveTextContent(c.status[status]);
@@ -81,7 +81,7 @@ describe('the four figures', () => {
   it('open their own records with the keyboard, without a server draw, and drop the filters the figure does not have', async () => {
     const user = userEvent.setup();
     openAddress(`${COVERAGE_PATH}&coverage=1&q=tan&grade=${GRADE}&status=review`);
-    show(<><CoverageCards leaveTypeId={ANNUAL.id} figures={FIGURES} />{coverage()}</>);
+    show(<><CoverageCards typeId={ANNUAL.id} figures={FIGURES} />{coverage()}</>);
     const card = screen.getByTestId('coverage-card-uncovered');
     act(() => card.focus());
     await user.keyboard('{Enter}');
@@ -97,7 +97,7 @@ describe('the four figures', () => {
   });
 
   it('that could not be read say so, offer another try, and leave the rest of the page working', async () => {
-    show(<CoverageCards leaveTypeId={ANNUAL.id} figures={null} />);
+    show(<CoverageCards typeId={ANNUAL.id} figures={null} />);
     expect(screen.getByTestId('coverage-card-covered')).toHaveTextContent('—');
     expect(screen.getByTestId('coverage-sum')).toHaveTextContent(c.figuresFailed);
     await userEvent.setup().click(screen.getByRole('button', { name: c.tryAgain }));
@@ -114,7 +114,7 @@ describe('Employee Coverage', () => {
     expect(cells(rows[0])).toEqual(['FX-0001', 'Fictional Person 1', 'Fictional Trading Sdn Bhd', 'Fictional Executive', 'Full time', EXECUTIVES.name, '3 years', '18.00 days', c.status.covered]);
     expect(cells(rows[1]).at(-1)).toBe(`${c.status.review}Fits 2 tables`);
     expect(cells(rows[2])).toEqual(['FX-0003', 'Fictional Person 3', 'Fictional Trading Sdn Bhd', c.notRecorded, 'Full time', EVERYONE_ELSE.name, 'Under 1 year', '14.00 days', `${c.status.review}Missing employee profile information: Job Grade`]);
-    expect(cells(rows[3])).toEqual([c.notRecorded, 'Fictional Person 4', 'Fictional Trading Sdn Bhd', 'Fictional Executive', c.notRecorded, c.noTable, '1 year', '—', `${c.status.uncovered}${c.reason.noMatch}${c.notEligible}`]);
+    expect(cells(rows[3])).toEqual([c.notRecorded, 'Fictional Person 4', 'Fictional Trading Sdn Bhd', 'Fictional Executive', c.notRecorded, c.noTable, '1 year', c.noTable, `${c.status.uncovered}${c.reason.noMatch}${c.notEligible}`]);
     for (const row of rows) expect(within(row).getAllByRole('cell').at(-1)!.querySelector('svg'), 'a word and an icon').not.toBeNull();
     expect(screen.getByTestId('coverage-count')).toHaveTextContent('4 employees');
     expect(screen.queryByTestId('coverage-own-eligibility')).toBeNull();
@@ -268,7 +268,7 @@ describe('one employee', () => {
       Company: 'Fictional Trading Sdn Bhd', [c.column.jobGrade]: 'Fictional Executive', [c.column.employmentType]: 'Full time', [c.hireDate]: '15-Mar-2023',
       [c.column.applicableTable]: EXECUTIVES.name,
       [c.matchingCriteria]: 'Job Grade: Fictional Executive; Hired from: 01-Jan-2020; Minimum years of service: 2',
-      [c.column.yearsOfService]: '3 years (range: 2 years to less than 5 years)',
+      [c.column.yearsOfService]: '3 years (range: 2 to less than 5 years)',
       [c.column.entitledDays]: '18.00 days for a full year',
     });
     expect(within(dialog).getByRole('link', { name: EXECUTIVES.name })).toHaveAttribute('href', entitlementTableHref(ANNUAL.id, EXECUTIVES.lineageId));
@@ -309,7 +309,7 @@ describe('one employee', () => {
     const dialog = await open(detailOf(NOBODY, { defaultTable }));
     const why = await within(dialog).findByTestId('coverage-drawer-why');
     for (const text of [c.why.none, c.why.noMatch, sentence]) expect(why).toHaveTextContent(text);
-    expect(facts(dialog)).toMatchObject({ [c.column.applicableTable]: c.noTable, [c.column.entitledDays]: '—' });
+    expect(facts(dialog)).toMatchObject({ [c.column.applicableTable]: c.noTable, [c.column.entitledDays]: c.noTable });
     expect(dialog).toHaveTextContent('not eligible for this leave type');
   });
 
@@ -325,6 +325,7 @@ describe('one employee', () => {
     expect(addressNow()).toMatchObject({ asOf: '2027-06-01', employee: COVERED.employmentId });
     expect(await within(dialog).findByTestId('coverage-drawer-nobody')).toHaveTextContent('was not employed on 01-Jun-2027');
     expect(lastAsked(ask.detail)).toMatchObject({ asOf: '2027-06-01' });
+    ask.detail.mockResolvedValue({ ok: true, value: detailOf(COVERED) });
     fireEvent.change(day(), { target: { value: TODAY } });
     expect(addressNow()).not.toHaveProperty('asOf');
     expect(await within(dialog).findByTestId('coverage-drawer-result')).toBeVisible();
