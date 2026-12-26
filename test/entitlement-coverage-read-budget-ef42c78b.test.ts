@@ -101,16 +101,19 @@ describe('ef42c78b: the coverage actions at 71 companies and 5,000 employments',
   it('cost the same over 71 companies as over one, and name the same table for one employee', async () => {
     const cost: Record<string, Partial<Record<Persona, number>>> = {};
     const note = (what: string, persona: Persona, statements: number) => ((cost[what] ??= {})[persona] = statements);
+    // The same employees for all three: executives of the one company, who fit that company's own table as well.
+    const asked = { q: 'Fictional', companyIds: [fixture.singleCompanyId], statuses: ['review' as const], tableLineageIds: [type.tables.Executives] };
+    let same: unknown;
     for (const persona of PERSONAS) {
       const list = await measure('listEntitlementCoverageAction', 'first page', persona, () => listEntitlementCoverageAction({ leaveTypeId: type.id, asOf, filter: {} }));
       note('list', persona, list.statements);
       expect(list.value.total).toBeGreaterThan(50);
       const next = await measure('listEntitlementCoverageAction', 'next page', persona, () => listEntitlementCoverageAction({ leaveTypeId: type.id, asOf, filter: {}, cursor: list.value.nextCursor }));
       expect(next.value.rows[0].employmentId).not.toBe(list.value.rows[0].employmentId);
-      const asked = { q: 'Fictional', statuses: ['covered' as const], tableLineageIds: [type.tables.Executives] };
       const filtered = await measure('listEntitlementCoverageAction', 'filtered', persona, () => listEntitlementCoverageAction({ leaveTypeId: type.id, asOf, filter: asked }));
       expect(filtered.value.rows.length, 'non-vacuous').toBeGreaterThan(0);
-      for (const r of filtered.value.rows) expect(r).toMatchObject({ status: 'covered', table: { lineageId: type.tables.Executives } });
+      for (const r of filtered.value.rows) expect(r).toMatchObject({ status: 'review', table: { lineageId: type.tables.Executives } });
+      expect(filtered.value.rows, 'the same employees, whoever asks').toEqual((same ??= filtered.value.rows));
 
       const row = filtered.value.rows[0];
       const p = { leaveTypeId: type.id, employmentId: row.employmentId, asOf };
