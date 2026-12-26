@@ -231,3 +231,27 @@ the effects of the real one (unit, live service, receipt).
 the sudoers line with password sudo in a config-only window, as for the earlier amendments. Until then the installed
 helper does not prune.
 
+## Amendment, 26 December 2026: finished attempts keep their records, not their packages
+
+**Context.** Each upgrade also leaves `upgrades/<source>/authenticated-worker.zip` and `upgrades/<source>/release/`, about
+1.4 GB. The 19 December amendment kept `upgrades/` untouched, and no other tool cleared it. On 26 December 2026 it held
+174 GB in about 130 attempts and the staging disk was at 95%. The owner removed the old leftovers once by hand (119
+attempts, 14.5 to 170 GB free) and asked that the tool clear its own from now on.
+
+**Decision.** After the release pruning, `upgrade` removes those two items from finished older attempts.
+- **Why they are not needed.** `activate` authenticates the package and extracts a new release from it. Once
+  `activated.json` exists, nothing in the staging route reads the package or the copy again.
+- **When.** The same position, lock and freshly read precondition as the release pruning.
+- **Kept.** Every attempt directory and record, so `existing_attempt` still refuses that source. The new and the replaced
+  worker's attempts stay whole.
+- **Candidates.** Real root-protected directories named as a 40-hex source, whose `activated.json` names that source with
+  `serviceStable: true`, and which hold only known records besides the two items. Anything else, including an unfinished
+  attempt kept for administrator recovery, is listed as retained.
+- **How and failure.** As for releases: rename into `signed-upgrade-work/`, then delete, never following a link. An error
+  is reported in `attemptCleanup.error` and never fails the upgrade.
+
+**Controls.** Five new ones: clearing older attempts while keeping records and the replaced worker's attempt; unfinished,
+unexpected, linked, malformed and oddly named attempts left alone; refusal when the new worker is not confirmed; a delete
+failure reported and finished by the next upgrade; and `check` or a refused upgrade never clearing.
+
+**Owner step.** One reinstall of the helper and its sudoers digest covers this and the 19 December amendment.

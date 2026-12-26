@@ -481,10 +481,18 @@ child named as a 40-hex source, a real root-owned directory (never a link, which
 `worker-install-v2.json` receipt. Odd names, links, plain files and releases without a receipt (left for
 administrator recovery) are listed under `retained` and never touched. Each removed release is first renamed into
 the root-private `/opt/aihr-import/signed-upgrade-work/` and then deleted; an interrupted delete is finished by the
-next upgrade. Attempt records under `/opt/aihr-import/upgrades/` stay. The output's `releasePrune` reports `kept`,
+next upgrade. The output's `releasePrune` reports `kept`,
 `removed`, `retained`, free bytes before and after, and `error`. A pruning failure or refusal is reported there and
 never fails or rolls back the upgrade (`activated: true` still). `check` never prunes, and there is no new mode or
 argument. The helper's bytes change, so the owner reinstalls it with password sudo and a new sudoers digest, as below.
+
+**Attempt leftovers (ADR-0185 amendment, 26 December 2026).** Each upgrade also leaves about 1.4 GB in
+`/opt/aihr-import/upgrades/<source>`: `authenticated-worker.zip` and `release/`, the drain's unpacked copy. Neither is
+read again once `activated.json` exists. After the release pruning, under the same fresh checks, the helper removes those
+two from finished older attempts. The directory and its JSON records always stay, so an old source still cannot be
+installed again. The new and the replaced worker's attempts stay whole. An attempt without a matching `activated.json`, or
+one that holds anything unexpected, is listed under `retained` and never touched. The output's `attemptCleanup` reports
+`kept`, `cleared`, `alreadyClear`, `retained`, free bytes and `error`; a failure never fails the upgrade.
 
 **Each release (sessions, no password).** After the web arrived under the held lease, or in the resume-after-activation
 state above (lease `installing`):
