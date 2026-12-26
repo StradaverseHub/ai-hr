@@ -16984,6 +16984,8 @@
       "bandFrom": "起始（年）",
       "bandTo": "至未满（年）",
       "bandDays": "应得天数",
+      "yearsOfService": "服务年资",
+      "entitledDays": "应得天数",
       "bandCarry": "结转天数",
       "bandMaxBalance": "最高余额",
       "bandMaxBalanceDays": "最高余额（天）",

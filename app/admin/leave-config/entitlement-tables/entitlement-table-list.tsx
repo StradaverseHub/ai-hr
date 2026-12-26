@@ -49,7 +49,14 @@ const STATUS = {
 } as const;
 
 /** Percentages of what the two fixed columns leave, so the ten columns fit the page at 1280 and wider without a scroll. */
-const WIDTHS = ['12%', '11%', '15.5%', '8.5%', '10%', '11%', '9.5%'];
+const WIDTHS = ['12%', '11%', '14.75%', '9.75%', '10%', '10.5%', '9.5%'];
+
+/**
+ * Every cell starts at the top of its row (`!`: the theme centres the cells of a table), and all first lines stand level: the
+ * arrow is centred on that line whatever its size, and a control, 1.625rem high, starts 3 px above it.
+ */
+const CELL = 'py-3!';
+const CONTROLS = 'pt-[.5625rem]! pb-3! [&_:is(a,button)]:inline-flex [&_:is(a,button)]:min-h-6.5 [&_:is(a,button)]:items-center';
 
 /** Lowest and highest of some figures, or null where one of them is not set. */
 const span = (values: readonly (number | null)[]): [number, number] | null =>
@@ -142,7 +149,7 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
   });
   return (
     <div className="relative overflow-x-auto">
-      <table aria-label={label} className="w-full min-w-[58rem] table-fixed text-left text-sm [&_td]:px-2! [&_th]:px-2!" data-wrap-headings>
+      <table aria-label={label} className="w-full min-w-[58rem] table-fixed text-left text-sm [&_td]:align-top! [&_td]:px-2! [&_th]:px-2!" data-wrap-headings>
         <colgroup>
           <col style={{ width: '2.75rem' }} />
           {WIDTHS.map((width, i) => <col key={i} style={{ width }} />)}
@@ -151,13 +158,17 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
         </colgroup>
         <thead className="bg-muted/40 text-xs text-muted-foreground">
           <tr className="align-bottom">
-            <th data-table-control><span className="sr-only">{t('tierColService')}</span></th>
+            <th data-table-control><span className="sr-only">{t('yearsOfService')}</span></th>
             <th className="py-2 font-medium">{t('list.name')}</th>
             <th className="py-2 font-medium">{t('list.effective')}</th>
             <th className="py-2 font-medium">{t('list.eligibility')}</th>
-            <th className="py-2 font-medium">
-              {t('list.employees')}{' '}
-              <InquiryNote label={t('list.employeesAbout')}>{t('list.employeesNote')}</InquiryNote>
+            {/* The icon stands beside the last word in every language: its room is the end of the words, and it adds no width
+                or height of its own, so it never goes to a line of its own. */}
+            <th className="py-2 font-medium [overflow-wrap:anywhere]" data-testid="entitlement-list-employees">
+              <span className="pr-4">{t('list.employees')}</span>
+              <span className="-my-2 -mr-1.75 -ml-5.25 inline-flex align-middle">
+                <InquiryNote label={t('list.employeesAbout')}>{t('list.employeesNote')}</InquiryNote>
+              </span>
             </th>
             <th className="py-2 font-medium">{t('list.entitlement')}</th>
             <th className="py-2 font-medium">{t('list.carry')}</th>
@@ -176,26 +187,28 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
                 <tr
                   id={r.anchor ? `table-${r.lineageId}` : undefined}
                   data-testid={`entitlement-table-row-${r.id}`}
-                  className={cn('scroll-mt-4 border-t border-border align-top [overflow-wrap:anywhere]', marked && 'bg-amber-50 dark:bg-amber-950/30')}
+                  className={cn('scroll-mt-4 border-t border-border [overflow-wrap:anywhere]', marked && 'bg-amber-50 dark:bg-amber-950/30')}
                 >
-                  <td data-table-control>
-                    <button
-                      type="button"
-                      data-table-disclosure
-                      aria-expanded={isOpen}
-                      aria-controls={`${id}-${r.id}`}
-                      aria-label={t('list.rangesOf', { table: r.name })}
-                      onClick={() => toggle(r.id)}
-                      className="inline-flex size-8 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
-                    >
-                      <ChevronRight className={cn('size-4', isOpen && 'rotate-90')} aria-hidden />
-                    </button>
+                  <td data-table-control className="pt-3! pb-0!">
+                    <span className="flex h-5 items-center justify-center">
+                      <button
+                        type="button"
+                        data-table-disclosure
+                        aria-expanded={isOpen}
+                        aria-controls={`${id}-${r.id}`}
+                        aria-label={t('list.rangesOf', { table: r.name })}
+                        onClick={() => toggle(r.id)}
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+                      >
+                        <ChevronRight className={cn('size-4', isOpen && 'rotate-90')} aria-hidden />
+                      </button>
+                    </span>
                   </td>
-                  <td className="py-2.5">
+                  <td className={CELL}>
                     <span className="block font-medium">{r.name}</span>
                     {r.isDefault ? <Badge variant="accent" className="mt-1 whitespace-normal! normal-case">{t('defaultTableBadge')}</Badge> : null}
                   </td>
-                  <td className="py-2.5">
+                  <td className={CELL}>
                     <span className={cn('block', tableDateCls)}>{formatDmy(r.validFrom)}</span>
                     {r.until ? <span className="block text-xs text-muted-foreground">{t('list.until', { date: formatDmy(r.until) })}</span> : null}
                     <Badge variant={badge} className="mt-1 gap-1 px-2.5 whitespace-normal! normal-case">
@@ -203,8 +216,8 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
                       {t(`list.status.${r.status}`)}
                     </Badge>
                   </td>
-                  <td className="py-2.5">{r.eligibility}</td>
-                  <td className="py-2.5">
+                  <td className={CELL}>{r.eligibility}</td>
+                  <td className={CELL}>
                     {r.status === 'upcoming' ? (
                       <span className="text-muted-foreground">{t('list.startsOn', { date: formatDmy(r.validFrom) })}</span>
                     ) : r.status === 'historical' || r.employees == null ? (
@@ -221,7 +234,7 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
                       </CoverageLink>
                     )}
                   </td>
-                  <td className="py-2.5">
+                  <td className={CELL}>
                     {r.bands.length === 0 ? (
                       <span className="text-muted-foreground">{t('templateNoBands')}</span>
                     ) : (
@@ -231,10 +244,10 @@ function Rows({ leaveTypeId, rows, label, ownTierRules, highlight }: {
                       </>
                     )}
                   </td>
-                  <td className="py-2.5">{words.carry(r)}</td>
-                  <td className="py-2.5">{words.expiry(r.carry)}</td>
-                  <td className="py-2.5">{words.maximum(r)}</td>
-                  <td className="py-2.5">{r.actions}</td>
+                  <td className={CELL}>{words.carry(r)}</td>
+                  <td className={CELL}>{words.expiry(r.carry)}</td>
+                  <td className={CELL}>{words.maximum(r)}</td>
+                  <td className={CONTROLS}>{r.actions}</td>
                 </tr>
                 <tr id={`${id}-${r.id}`} hidden={!isOpen} data-testid={`entitlement-table-ranges-${r.id}`}>
                   <td colSpan={10} className="bg-muted/20 py-3! pl-11! pr-3!">
@@ -267,8 +280,8 @@ function Ranges({ row, words }: { row: EntitlementTableRow; words: TableWords })
     <table className="w-full table-fixed rounded-md border border-border bg-card text-left text-sm" data-wrap-headings data-testid={`entitlement-tiers-${row.id}`}>
       <thead className="bg-muted/40 text-xs text-muted-foreground">
         <tr>
-          <th className="py-2 font-medium">{t('tierColService')}</th>
-          <th className="py-2 font-medium">{t('bandDays')}</th>
+          <th className="py-2 font-medium">{t('yearsOfService')}</th>
+          <th className="py-2 font-medium">{t('entitledDays')}</th>
           <th className="py-2 font-medium">{t('bandCarry')}</th>
           <th className="py-2 font-medium">{t('bandMaxBalance')}</th>
           <th className="py-2 font-medium">{t('list.employeesToday')}</th>

@@ -39,9 +39,9 @@ describe('a4c7243d stage 1 · the tier editor', () => {
     render(<Screen />);
     // ef42c78b — three parts of one editor, for sections 3, 4 and 5 of the form.
     const heads = (id: string) => within(screen.getByTestId(id)).getAllByRole('columnheader').map((h) => h.textContent);
-    expect(heads('entitlement-range-days')).toEqual(['From (years)', 'To less than (years)', 'Entitled days', 'Remove']);
-    expect(heads('entitlement-range-carry')).toEqual(['Service duration', 'Carry Forward Days']);
-    expect(heads('entitlement-range-maximum')).toEqual(['Service duration', 'Maximum Balance (days)']);
+    expect(heads('entitlement-range-days')).toEqual(['From (years)', 'To less than (years)', 'Entitled Days', 'Remove']);
+    expect(heads('entitlement-range-carry')).toEqual(['Years of Service', 'Carry Forward Days']);
+    expect(heads('entitlement-range-maximum')).toEqual(['Years of Service', 'Maximum Balance (days)']);
     // Each figure of sections 4 and 5 says which range it belongs to.
     expect(screen.getAllByLabelText('Maximum Balance')[1]).toHaveAccessibleDescription('2 to less than 5 years');
     expect(screen.getByText('Maximum Balance is a separate limit on the leave balance. It is not Entitled Days plus Carry Forward Days.')).toBeTruthy();
