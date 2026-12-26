@@ -4,8 +4,8 @@
  * The system never knew which table applied in a past period: the resolver at a past date matches TODAY's grade
  * (employment.grade_id is a plain, undated column), so working it out later could name the wrong table. The only moment
  * the answer can be read honestly is just before a movement moves the grade, while the outgoing grade is still in place.
- * `recordBenefitPeriodSnapshotTx` runs then, inside the movement's own transaction, and saves the Employee Assignment
- * answer (`employeeAssignmentOverviewTx`, the engine's batched resolver) as at the day before the change, one row per
+ * `recordBenefitPeriodSnapshotTx` runs then, inside the movement's own transaction, and saves the Entitlement Table
+ * look-up's answer (`employeeAssignmentOverviewTx`, the engine's batched resolver) as at the day before the change, one row per
  * leave type that has tables, in ONE insert.
  *
  * WRITE-ONCE AND READ BY NOTHING THAT DECIDES ANYTHING. No entitlement, balance, approval or payroll path reads

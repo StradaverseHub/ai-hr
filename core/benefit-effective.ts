@@ -7,8 +7,9 @@
  * leave engine gives this employee today for every leave type that has tables. Nothing here is typed in or saved:
  *   • the grade periods come from the canonical movement projection (`movementReportFactsTx`) and its one grade
  *     replay (`movementGradeEvidence`, placed on the hire date and on every row's own Effective Date);
- *   • the current tables come from `employeeAssignmentOverviewTx` — the answer Leave Configuration > Employee
- *     Assignment shows, which is the engine's own batched resolver (`buildTemplateEntitlementResolver`).
+ *   • the current tables come from `employeeAssignmentOverviewTx` — the answer the look-up of one employee on
+ *     Leave Configuration > Entitlement Table shows (ef42c78b), which is the engine's own batched resolver
+ *     (`buildTemplateEntitlementResolver`).
  * So this module stores nothing and decides nothing, for the reason core/entitlement-scheme-view.ts gives: a saved
  * "benefit" copy could disagree with the rules that actually give the days.
  *
@@ -124,7 +125,7 @@ type RecordedRow = { periodEnd: string; gradeId: string | null; leaveTypeId: str
 
 /** Stage 2 — the live recorded period tables of one employment, newest record first (core/benefit-period-snapshot.ts).
  * One statement under the caller's row security (administrators, for the employments they may see); the leave type's
- * name is read now, as Employee Assignment reads it. Bounded. */
+ * name is read now, as the Entitlement Table look-up reads it. Bounded. */
 export function recordedBenefitPeriodsTx(tx: Tx, tenantId: string, employmentId: string): Promise<RecordedRow[]> {
   return tx
     .select({
@@ -146,7 +147,7 @@ export function recordedBenefitPeriodsTx(tx: Tx, tenantId: string, employmentId:
  * Pure: a past period's recorded tables, or null ("Not recorded"). A recorded set belongs to the period that ENDS on its
  * period_end and, where Employment History knows the period's grade, was recorded for that same grade; anything else
  * (a period re-dated since, or no record from before Stage 2) stays Not recorded rather than borrowing another
- * period's answer. Newest record per leave type wins; listed by leave type name, as Employee Assignment lists them.
+ * period's answer. Newest record per leave type wins; listed by leave type name, as the Entitlement Table look-up lists them.
  */
 export function recordedTablesFor(
   period: { endDate: string | null; gradeId: string | null; gradeKnown: boolean },
@@ -189,7 +190,7 @@ export async function benefitEffectivePeriodsFor(
           : Promise.resolve([] as { id: string; name: string }[]),
         currentIndex >= 0 ? employeeAssignmentOverviewTx(tx, ctx, { employmentId, asOf }) : Promise.resolve(null),
         // Stage 2 — the tables recorded as each past period ended (core/benefit-period-snapshot.ts). One read of this
-        // employment's live rows; the leave type's name is read now, as Employee Assignment reads it.
+        // employment's live rows; the leave type's name is read now, as the Entitlement Table look-up reads it.
         periods.length > 1
           ? recordedBenefitPeriodsTx(tx, ctx.tenantId, employmentId)
           : Promise.resolve([]),
