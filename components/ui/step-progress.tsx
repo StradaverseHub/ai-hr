@@ -22,8 +22,8 @@ export type ProgressStep = { key: string; label: string; summary?: string | null
  * THE PARENT DECIDES WHAT IS FINISHED. The bar never infers it from the order of the steps: a step can lose its tick when
  * an earlier choice changes. A finished step can always be opened again; `allowUpcoming` lets a coming one be opened too.
  *
- * IT HOLDS STILL. Equal columns, and two lines of text in every state (three where every step has a description) (a long label or summary is cut short, with the full
- * words in its title), so nothing on the page moves when a step is finished. On a phone the four columns carry only the
+ * IT HOLDS STILL. Equal columns, and two lines of text in every state (three where every step has a description), so
+ * nothing on the page moves when a step is finished: a long label or summary is cut short, with the full words in its title. On a phone the four columns carry only the
  * number or the tick, and one line below names the step HR is on.
  */
 export function StepProgress({
@@ -70,27 +70,27 @@ export function StepProgress({
           );
           const body: ReactNode = (
             <>
-                <span className="sr-only">
-                  {step.label}: {page
-                    ? word
-                    : isCurrent ? t('current') : done ? [t('finished'), step.summary].filter(Boolean).join(', ') : t('upcoming')}
+              <span className="sr-only">
+                {step.label}: {page
+                  ? word
+                  : isCurrent ? t('current') : done ? [t('finished'), step.summary].filter(Boolean).join(', ') : t('upcoming')}
+              </span>
+              <span aria-hidden className="flex h-6 min-w-0 items-center gap-1.5">
+                <span className={cn('flex w-4 shrink-0 justify-center tabular-nums', isCurrent && 'font-semibold')}>
+                  {done ? <Check className="size-4" /> : i + 1}
                 </span>
-                <span aria-hidden className="flex h-6 min-w-0 items-center gap-1.5">
-                  <span className={cn('flex w-4 shrink-0 justify-center tabular-nums', isCurrent && 'font-semibold')}>
-                    {done ? <Check className="size-4" /> : i + 1}
-                  </span>
-                  <span title={step.label} className={cn('hidden truncate sm:block', isCurrent && 'font-semibold')}>
-                    {step.label}
-                  </span>
+                <span title={step.label} className={cn('hidden truncate sm:block', isCurrent && 'font-semibold')}>
+                  {step.label}
                 </span>
-                {step.description ? (
-                  <span aria-hidden title={step.description} className={cn('hidden h-5 truncate text-xs sm:block', !isCurrent && 'text-muted-foreground')}>
-                    {step.description}
-                  </span>
-                ) : null}
-                <span aria-hidden title={note ?? undefined} className={cn('hidden h-5 truncate text-xs sm:block', page && isCurrent && 'font-semibold')}>
-                  {note}
+              </span>
+              {step.description ? (
+                <span aria-hidden title={step.description} className={cn('hidden h-5 truncate text-xs sm:block', !isCurrent && 'text-muted-foreground')}>
+                  {step.description}
                 </span>
+              ) : null}
+              <span aria-hidden title={note ?? undefined} className={cn('hidden h-5 truncate text-xs sm:block', page && isCurrent && 'font-semibold')}>
+                {note}
+              </span>
             </>
           );
           return (

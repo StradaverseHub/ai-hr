@@ -290,12 +290,12 @@ function Why({ leaveTypeId, detail, words }: { leaveTypeId: string; detail: Enti
         ) : reason.kind === 'default_with_missing_details' ? (
           <>
             <p className="font-medium">{t('why.defaultUsed')}</p>
-            <p>{t('why.notRecorded', { fields: words.fieldNames(reason.fields) })}</p>
+            <p>{t('why.notRecorded', { fields: words.fieldNames(reason.fields), count: reason.fields.length })}</p>
           </>
         ) : (
           <>
             <p className="font-medium">{t('why.none')}</p>
-            <p>{reason.kind === 'missing_details' ? t('why.notRecorded', { fields: words.fieldNames(reason.fields) }) : t('why.noMatch')}</p>
+            <p>{reason.kind === 'missing_details' ? t('why.notRecorded', { fields: words.fieldNames(reason.fields), count: reason.fields.length }) : t('why.noMatch')}</p>
             {byDefault}
           </>
         )}

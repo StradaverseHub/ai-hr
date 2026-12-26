@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import Link from '@/components/intent-link';
 import { LEAVE_CONFIG_MAP, type MappedLeaveConfigScreenId } from '@/components/leave-config-map';
@@ -96,7 +97,7 @@ export function LeaveTypeReviewLink({
 }: {
   type: Pick<LeaveTypeScreenIdentity, 'id'>;
   className?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <Link href={leavePolicySectionHref(type.id, 'review')} data-leave-section="review" className={className}>

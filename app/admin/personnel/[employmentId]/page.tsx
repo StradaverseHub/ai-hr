@@ -18,6 +18,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import {latestPersonnelHistory} from '@/lib/personnel-history';
 import {movementHistoryHref,movementPageHref} from '@/lib/personnel-movement-navigation';
+import { employeeEntitlementHref } from '@/lib/leave-configuration-tabs';
 import {MovementActionShell} from './movement-action-shell';
 import {MovementHistoryActions,type MovementActionLabels} from './movement-history-actions';
 import {HistoricalRecordBadge,HistoricalRecordPanel} from './movement-historical-record';

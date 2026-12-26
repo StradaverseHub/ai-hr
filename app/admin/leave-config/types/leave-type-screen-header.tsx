@@ -62,20 +62,20 @@ export async function LeaveTypeScreenHeader({
             </div>
           </div>
           <div className="flex w-full flex-wrap items-center gap-x-5 gap-y-2 sm:w-auto">
-          <LeaveTypeReviewLink type={type} className="inline-flex min-h-9 items-center text-sm font-medium text-primary underline underline-offset-4 pointer-coarse:min-h-11">
-            {tSteps('reviewActivate')}
-          </LeaveTypeReviewLink>
-          <LeaveTypeHeaderControls
-            type={{
-              id: type.id,
-              name: type.name,
-              code: type.code,
-              archived: type.archivedAt != null,
-              balanceSourceName: type.balanceSourceName,
-              earnedNotCopied: duplicateDropsEarnedMethod(type.accrualMethod),
-            }}
-            duplicateNow={duplicateNow}
-          />
+            <LeaveTypeReviewLink type={type} className="inline-flex min-h-9 items-center text-sm font-medium text-primary underline underline-offset-4 pointer-coarse:min-h-11">
+              {tSteps('reviewActivate')}
+            </LeaveTypeReviewLink>
+            <LeaveTypeHeaderControls
+              type={{
+                id: type.id,
+                name: type.name,
+                code: type.code,
+                archived: type.archivedAt != null,
+                balanceSourceName: type.balanceSourceName,
+                earnedNotCopied: duplicateDropsEarnedMethod(type.accrualMethod),
+              }}
+              duplicateNow={duplicateNow}
+            />
           </div>
         </div>
       </div>
