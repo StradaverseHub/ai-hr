@@ -17350,7 +17350,6 @@
       "errorOutOfScope": "ตารางนี้มีพนักงานใน[[legalEntity.otherLower]]ที่คุณไม่ได้ดูแล จึงมีเพียงผู้ดูแลของ[[legalEntity.otherLower]]เหล่านั้นที่เปลี่ยนแปลงได้",
       "errorTableMissing": "ตารางสิทธิ์การลานั้นไม่มีอยู่แล้ว",
       "errorInvalid": "ไม่สามารถอ่านการเลือกนั้นได้ โปรดโหลดหน้าใหม่แล้วลองอีกครั้ง",
-      "codeTaken": "รหัส {code} ถูกใช้โดย {name} แล้ว โปรดเลือกรหัสอื่น",
       "colDepartment": "แผนก",
       "colJobGrade": "ระดับงาน",
       "colEmploymentType": "ประเภทการจ้างงาน"

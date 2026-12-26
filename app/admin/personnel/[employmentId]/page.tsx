@@ -2618,9 +2618,9 @@ export default async function EmployeePage({
   ) : null;
 
   // 7ee0135e — BENEFIT EFFECTIVE: one row per Job Grade period, newest first, read from Employment History, with the
-  // CURRENT period's entitlement tables as Leave Configuration > Employee Assignment shows them. No row is a record of
+  // CURRENT period's entitlement tables as Leave Configuration > Entitlement Table shows them. No row is a record of
   // its own: a typed row would be a second record of the grade and table (see core/benefit-effective.ts). It changes
-  // through the two existing owners instead — Employment History, and Employee Assignment.
+  // through the two existing owners instead — Employment History, and the entitlement tables.
   // r2 — the Job Grade is locked on every row (Profile > Movement changes it). The CURRENT row's start date can be
   // corrected from here: the pop-up corrects the Employment History event behind it (core/benefit-start-date.ts), and
   // the service re-reads and re-checks everything. The other rows say where their date is corrected.

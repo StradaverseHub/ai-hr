@@ -615,7 +615,7 @@ export default async function LeaveConfigTypesPage({
             entitlementTablesSection={entitlementTablesSection}
             /* r270 (995387c6) — the schemes editor is only here now, so a link carrying either edit
                parameter means "open tab 3", whatever tab this reader last left open. 9fc1a7ab: those
-               parameters redirect to the Entitlement Table / Employee Assignment tabs now; Review &
+               parameters redirect to the Entitlement Table step now; Review &
                Activate's "Fix" links open a Leave Policy step the same way. */
             openTab={openStep}
             accrualPointer={accrualPointer}

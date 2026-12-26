@@ -381,7 +381,8 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
     // One tab is current, not a link; the rest are plain links to the row's other tabs.
     expect(render).toContain('aria-current="page"');
     // a32e894e revision 4 — a tab of a leave type carries that leave type; without one it is the row's plain address.
-    expect(render).toContain('<Link href={leaveConfigTabHref(it.href, leaveTypeId)}');
+    // ef42c78b — a leave type's own steps are the step bar's (leave-type-steps.tsx), which adds the leave type to each address.
+    expect(render).toContain('<Link href={it.href}');
     expect(leaveConfigTabHref('/admin/leave-config/adjustments', undefined)).toBe('/admin/leave-config/adjustments');
   });
 

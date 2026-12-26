@@ -48,6 +48,7 @@ import {
   type EligibilityRuleRow,
 } from '../core/entitlement-template';
 import { entitlementExplainFactsFor } from '../core/entitlement-scheme-view';
+import { entitlementTableHref } from '../lib/leave-configuration-tabs';
 import { eligibilityExplainSentence, type EligibilityNotice } from '../lib/entitlement-status';
 import type { ServiceBand } from '../core/leave-compute';
 import { withTenant } from '../db/client';
@@ -62,17 +63,19 @@ const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 // §A · the two links
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
 describe('§A · 995387c6 — neither link points at a parameter nobody reads any more', () => {
-  it('the explain panel opens the rule editor on the leave type\'s own Leave Policy tab', () => {
-    const src = read('app/admin/leave/entitlements/templates/eligibility-explain.tsx');
-    // a32e894e revision 4 — the address names the leave type (it was a `#type-<id>` fragment) and the tab the scheme
-    // editor is on, built by the one owner of those addresses. Without the leave type the page is the list, and the
-    // link would open no editor, which is the failure it was repaired from.
-    expect(src).toContain("leaveTypeScreenHref(leaveTypeId, 'policy', { editRule: lineageId })");
-    expect(src).not.toContain('#type-${');
-    // And it must NOT still hang editRule off this panel's own explain query.
-    expect(src, 'the old self-referential editRule link must be gone').not.toMatch(
-      /linkFor\(chosen\.employmentId\)\}&editRule=/,
-    );
+  it('a rule in the explain panel opens the table it selects for, on this leave type\'s Entitlement Table step', () => {
+    // ef42c78b — a rule belongs to its table since 16282297: who it selects is changed on the table's own row, so that is
+    // where the link goes. It named the scheme editor on Leave Policy, which that page no longer draws. Built by the one
+    // owner of those addresses, and given only for a table in force, the tables the step lists.
+    const src = read('app/admin/leave-config/entitlement-tables/coverage-actions.ts');
+    expect(src).toContain('href: (rule) => (tableOf.has(rule) ? entitlementTableHref(input.leaveTypeId, tableOf.get(rule)!) : null)');
+    expect(src).toContain('explanation.rules.filter((r) => r.pointsAtTableInForce)');
+    expect(entitlementTableHref('type-1', 'table-1')).toBe('/admin/leave-config/entitlement-tables?leaveType=type-1&table=table-1#table-table-1');
+    const panel = read('app/admin/leave/entitlements/templates/eligibility-explain.tsx');
+    expect(panel).toContain('href={r.href}');
+    expect(panel, 'no address is built here').not.toContain('editRule');
+    // …and the step's own list carries that anchor on the row of the table.
+    expect(read('app/admin/leave-config/entitlement-tables/entitlement-table-list.tsx')).toContain('id={r.anchor ? `table-${r.lineageId}` : undefined}');
   });
 
   it('and the destination really reads it — the contract, pinned across both files', () => {

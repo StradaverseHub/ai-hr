@@ -17350,7 +17350,6 @@
       "errorOutOfScope": "Bảng này có nhân viên ở các [[legalEntity.otherLower]] bạn không quản lý, nên chỉ quản trị viên của các [[legalEntity.otherLower]] đó mới có thể thay đổi.",
       "errorTableMissing": "Bảng định mức phép đó không còn tồn tại.",
       "errorInvalid": "Không thể đọc lựa chọn đó. Hãy tải lại trang và thử lại.",
-      "codeTaken": "Mã {code} đã được {name} sử dụng. Hãy chọn mã khác.",
       "colDepartment": "Phòng ban",
       "colJobGrade": "Bậc công việc",
       "colEmploymentType": "Loại hình việc làm"

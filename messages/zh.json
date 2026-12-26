@@ -17350,7 +17350,6 @@
       "errorOutOfScope": "此表列出了您不管理的[[legalEntity.otherLower]]中的员工，因此只有这些[[legalEntity.otherLower]]的管理员才能更改。",
       "errorTableMissing": "该额度表已不存在。",
       "errorInvalid": "无法读取该选择。请重新加载页面后重试。",
-      "codeTaken": "代码 {code} 已被 {name} 使用。请选择其他代码。",
       "colDepartment": "部门",
       "colJobGrade": "职级",
       "colEmploymentType": "雇佣类型"

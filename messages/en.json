@@ -17350,7 +17350,6 @@
       "errorOutOfScope": "This table lists employees in [[legalEntity.otherLower]] you do not manage, so only an administrator of those [[legalEntity.otherLower]] can change it.",
       "errorTableMissing": "That entitlement table no longer exists.",
       "errorInvalid": "That selection could not be read. Reload the page and try again.",
-      "codeTaken": "The code {code} is already used by {name}. Choose another code.",
       "colDepartment": "Department",
       "colJobGrade": "Job Grade",
       "colEmploymentType": "Employment Type"
