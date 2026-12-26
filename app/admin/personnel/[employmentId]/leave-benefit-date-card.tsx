@@ -233,7 +233,7 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
                 <Notes figures={figures} tb={tb} />{' '}
                 <Link href={tablesHref} className="text-primary hover:underline" data-testid="benefit-effective-change-tables">{tb('changeTables')}</Link>
               </p>
-              <div className="flex h-40 flex-col gap-1.5 @2xl:h-20" data-testid="benefit-effective-area">
+              <div className="flex h-45 flex-col gap-1.5 @2xl:h-20" data-testid="benefit-effective-area">
                 <div className="min-h-0 flex-1 overflow-y-auto" data-testid="benefit-effective-message">
                   <Message problem={problem} working={stage === 'working'} figures={figures} ticked={ticked} planned={planned} tb={tb} onAgain={askAgain} />
                 </div>
