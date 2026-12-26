@@ -1,8 +1,9 @@
 # Leave can follow a benefit effective date of its own (board 7ee0135e, revision 3)
 
-Date: 26 December 2026. Status: stage 1 (dates up to today) built on branch `claude/leave-benefit-date-7ee0135e` for review. Not
-merged, installed or accepted. One migration, `10700_leave_benefit_date`. The approved plan's decisions are used as written. This
-record grants no deployment authority.
+Date: 26 December 2026; stage 2 added 27 December 2026. Status: stage 1 (dates up to today) on branch
+`claude/leave-benefit-date-7ee0135e` and stage 2 (dates still to come) on `claude/leave-benefit-date-future-7ee0135e`, for review.
+One migration, `10700_leave_benefit_date`; stage 2 needs none. The approved plan's decisions are used as written. This record
+grants no deployment authority.
 
 ## Context
 
@@ -49,7 +50,8 @@ The grade itself is not wrong in these cases, and neither is its start date. Wha
    locks, and a different fingerprint is refused with the new figures. The browser never works out a day.
 9. **Saving posts one signed adjustment per balance and never edits one.** Earlier leave years, leave taken, payslips and balances
    frozen for an encashment are left alone. A later leave year that was already opened is planned as at its own first day. A balance
-   that would go below zero must be confirmed. Recalculation reasons: `benefit_date_set`, `benefit_date_cleared`.
+   that would go below zero must be confirmed. Recalculation reasons: `benefit_date_set`, `benefit_date_cleared`,
+   `benefit_date_reached`.
 10. **Only an administrator who may maintain the employee may use it**, checked in the services for the comparison as for the save.
     No AI tool and no import column sets it.
 
@@ -67,8 +69,38 @@ The grade itself is not wrong in these cases, and neither is its start date. Wha
 - Read cost: one statement per batch, and one more match of the rules when the batch holds a live row, whatever its size
   (`test/leave-benefit-date-10700-timing.test.ts`). The profile page reads one indexed row; the grade periods moved to View history.
 
-## Left for stage 2
+## Stage 2: a date still to come
 
-Dates in the future. The resolver then has to answer with the kept table for a day before the date, for every reader, and a nightly
-check has to give the days on the date itself. Nothing in stage 1 has to be undone for it: the row, the formula and the plan
-already take a date after "today", and only the service refuses one (`dateInFuture`).
+11. **"Which table applies" is a question about a day, and the resolver answers it.** `bandFor` and `winnerFor` name the kept table
+    until the day before the date and today's grade's table from it, for the day the caller builds the resolver for. This is the
+    default, so a reader cannot name the wrong table by forgetting to ask. Only the hire and import paths say `'none'`, because a new
+    employee cannot have a date. The engines that split a leave year need both tables whatever the day, and ask `gradeBandFor` and
+    `keptBandFor`. A reader that reads the employees anyway takes the date with them (`withLeaveBenefitDate`), so the look-up of one
+    employee, the carry comparison and the carry report send no statement more. Employee Coverage answers in one statement of its own, held to the resolver's answer by
+    `test/entitlement-coverage-benefit-date-7ee0135e.test.ts`.
+12. **What is carried into a leave year follows the table in force on the day the year opened** (`carryPolicyInForceOnOpening`), also when
+    the days of that year are split over two tables.
+13. **One nightly step gives the days on the date** (`core/leave-benefit-date-reached.ts`, in `scripts/review-sweep.ts` after the
+    movements). Leave given in full steps from one table to the other. Annual Leave is left out: its split year was corrected when HR
+    saved, and what is earned through the year comes from the accrual run. A live date that has come and has no
+    `employment.leave_benefit_date.reached` event is due, so a missed night is caught up and a second run finds nothing. The event is
+    written in the transaction that posts the correction. A failure rolls that employee back whole, is counted (the job then exits 1)
+    and is due again the next night.
+14. **The last date that may be entered is the end of the next leave year.** Leave years are opened at most one ahead, and a date further
+    away than that is a note for later and not an instruction the engines can act on.
+
+What the nightly step does in the cases that are easy to get wrong:
+
+- It corrects the leave year of the night it runs and never one that has ended. A date missed across the turn of the year leaves the old
+  year as it was, and the new year was opened on today's grade's table.
+- Payroll is never read or written. A closed payroll month does not stop the correction and is not reopened by it.
+- A leave year that was not opened gets nothing; opening it later gives the table in force on that day. A year opened ahead is corrected
+  when its date comes. A balance frozen for an encashment is skipped.
+- When the next leave year was opened early, what this year did not carry was taken off then and is not worked out again. Days a save or
+  the nightly step adds to or takes off this year afterwards therefore end in next year's balance. Every recalculation already
+  behaves so; the card shows both years' balances before HR saves.
+- A new Job Grade on or before the date has ended the row. An employee whose last day is before the date is not reached, and is if the
+  leaving is withdrawn.
+- A move to a lower table takes days off on the date and may leave a balance below zero, as the ordinary rule does. The card says how
+  many days before HR saves.
+- Between midnight and the nightly run the entitlement shown is already the new table's while the balance still holds the old days.

@@ -99,7 +99,7 @@ function Dates({ dates }: { dates: History['dates'] }) {
             {row.carriedOn ? <p className="text-xs text-muted-foreground">{t('history.carriedOn')}</p> : row.reason && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{t('history.reason', { reason: row.reason })}</p>}
           </td>
           <td className="py-1.5">
-            {row.endedAt === null ? <span className="font-medium text-primary">{t('history.inUse')}</span> : (
+            {row.endedAt === null ? <span className="font-medium text-primary">{t(row.toCome ? 'history.toCome' : 'history.inUse')}</span> : (
               <>
                 <p>{row.endedKind ? t(`history.ended.${row.endedKind}`) : ''}</p>
                 <p className="text-xs text-muted-foreground">{by(row.endedAt, row.endedBy)}</p>

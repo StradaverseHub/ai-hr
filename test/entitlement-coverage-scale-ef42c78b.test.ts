@@ -139,7 +139,7 @@ async function measure<T>(read: Read, label: string, persona: Persona, work: (ct
   const observed = warm.sort((x, y) => x.ms - y.ms)[1];
   const coverage = observed.statements.filter((s) => /^with emp as materialized/i.test(s.sql.trim()));
   expect(coverage, `${label}, ${persona}: one coverage statement`).toHaveLength(1);
-  expect(coverage[0].sql.match(/from employment\s+(join person|where)/g), `${label}, ${persona}: employment is read once`).toHaveLength(1);
+  expect(coverage[0].sql.match(/from employment\s+(join person|left join employment_leave_benefit_date|where)/g), `${label}, ${persona}: employment is read once`).toHaveLength(1);
   const identity = observed.statements.find((s) => isIdentityStatement(s.sql))!;
   const plan = await whereTheTimeWent(identity, coverage[0]);
   console.log('COVERAGE_EF42C78B ' + JSON.stringify({

@@ -48,6 +48,7 @@ import {
   // must answer for a PAST date, so it composes through the same helper the engines do.
   policyForDatedReader,
 } from './leave';
+import { benefitDatesOf, withLeaveBenefitDate } from './leave-benefit-date-row';
 import { carryPolicyForOpening } from './leave-table-carry';
 import { buildTemplateEntitlementResolver } from './entitlement-template';
 import {
@@ -1052,23 +1053,37 @@ function carryForwardPopulationWhere(scopeIds:string[]|undefined,p:CarryForwardI
 }
 
 /** The joined population for exports, selected-row enrichment and department-filtered identities. */
-function carryForwardPopulationTx(tx:Tx,scopeIds:string[]|undefined,p:CarryForwardInput,selectedIds?:string[]){
+const carryForwardPopulationColumns={
+  employmentId: employment.id,
+  name: person.fullName,
+  company: company.legalName,
+  department: department.name,
+  hiredOn: employment.hiredOn,
+  gradeId: employment.gradeId,
+  companyId: employment.companyId,
+  leaveCycle: company.leaveCycle,
+};
+function carryForwardPopulationTx(tx:Tx,scopeIds:string[]|undefined,p:CarryForwardInput){
   return tx
-      .select({
-        employmentId: employment.id,
-        name: person.fullName,
-        company: company.legalName,
-        department: department.name,
-        hiredOn: employment.hiredOn,
-        gradeId: employment.gradeId,
-        companyId: employment.companyId,
-        leaveCycle: company.leaveCycle,
-      })
+      .select(carryForwardPopulationColumns)
       .from(employment)
       .innerJoin(person, eq(person.id, employment.personId))
       .innerJoin(company, eq(company.id, employment.companyId))
       .leftJoin(assignment, currentAssignment)
       .leftJoin(department, eq(department.id, assignment.departmentId))
+      .where(carryForwardPopulationWhere(scopeIds,p))
+      .orderBy(employment.id);
+}
+/** The same people for the figures, each with the leave benefit date that counts (7ee0135e revision 3), in the one statement. */
+function carryForwardEmployeesTx(tx:Tx,scopeIds:string[]|undefined,p:CarryForwardInput,selectedIds?:string[]){
+  return tx
+      .select({...carryForwardPopulationColumns,leaveBenefitDate:withLeaveBenefitDate.columns})
+      .from(employment)
+      .innerJoin(person, eq(person.id, employment.personId))
+      .innerJoin(company, eq(company.id, employment.companyId))
+      .leftJoin(assignment, currentAssignment)
+      .leftJoin(department, eq(department.id, assignment.departmentId))
+      .leftJoin(withLeaveBenefitDate.table, withLeaveBenefitDate.on)
       .where(carryForwardPopulationWhere(scopeIds,p,selectedIds))
       .orderBy(employment.id);
 }
@@ -1212,7 +1227,7 @@ async function carryForwardRowsTx(tx:Tx,scopeIds:string[]|undefined,p:CarryForwa
     // Population: employments hired on/before the year-end (so a cycle could have started this year) and
     // NOT terminated before Jan 1 of the year — leavers mid-year Y still appear (their final forfeit is a
     // record). Since-archived ANNUAL types are not filtered (history, not future action).
-    const emps = await carryForwardPopulationTx(tx,scopeIds,p,selectedIds);
+    const emps = await carryForwardEmployeesTx(tx,scopeIds,p,selectedIds);
     if (emps.length === 0) return [];
 
     // Every ANNUAL policy version (dated), so we can resolve the version active at EACH employee's cycle
@@ -1316,6 +1331,8 @@ async function carryForwardRowsTx(tx:Tx,scopeIds:string[]|undefined,p:CarryForwa
     // as it was: changing which policy VERSION an anniversary-cycle employee's closed year resolves would
     // move figures this release is required not to move. The two dates coincide for every calendar-cycle
     // tenant, which is the only shape configured today.
+    // 7ee0135e revision 3 — and the table in force that day before a leave benefit date, read with the employees above.
+    const benefitDates = benefitDatesOf(inScopeEmps);
     const templatesAtCycle = new Map<string, Awaited<ReturnType<typeof buildTemplateEntitlementResolver>>>();
     for (const cs of new Set(cycleStartByEmp.values())) {
       templatesAtCycle.set(
@@ -1324,6 +1341,7 @@ async function carryForwardRowsTx(tx:Tx,scopeIds:string[]|undefined,p:CarryForwa
           employmentIds: inScopeIds,
           leaveTypeIds: [leaveTypeId],
           asOf: cs,
+          benefitDates,
         }),
       );
     }

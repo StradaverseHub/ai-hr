@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { inputCls } from '@/components/ui';
 import { useFitToView } from '@/components/ui/fit-to-view';
@@ -131,7 +131,19 @@ export function DescribedSelect({
     for (let i = from; i >= 0 && i < options.length; i += step) if (!options[i]!.disabled) return i;
     return -1;
   };
+  // A pointer that moves highlights the row it is on. One that only rests on the list does not when the rows move under it: the
+  // browser reports the row that came to lie there all the same, and Enter would then pick that one, not the keyboard's. So a row
+  // counts only when the pointer is somewhere else than it was last seen on this open list.
+  const pointerAt = useRef<{ x: number; y: number } | null>(null);
+  const onPointer = (e: ReactMouseEvent<HTMLUListElement>) => {
+    const last = pointerAt.current;
+    pointerAt.current = { x: e.clientX, y: e.clientY };
+    if (!last || (last.x === e.clientX && last.y === e.clientY)) return;
+    const index = optionRefs.current.findIndex((row) => row?.contains(e.target as Node));
+    if (index >= 0 && !options[index]?.disabled) setActiveIdx(index);
+  };
   const openList = () => {
+    pointerAt.current = null;
     setActiveIdx(selectedIndex >= 0 ? selectedIndex : Math.max(0, enabledFrom(0, 1)));
     setOpen(true);
   };
@@ -208,9 +220,6 @@ export function DescribedSelect({
         data-value={o.value}
         // Keep focus on the trigger: a press here is a pick, not a move of focus.
         onMouseDown={(e) => e.preventDefault()}
-        onMouseEnter={() => {
-          if (!o.disabled) setActiveIdx(i);
-        }}
         onClick={() => commit(i)}
         className={cn(
           'flex items-start gap-2 rounded px-2 py-2 pointer-coarse:min-h-11',
@@ -282,6 +291,8 @@ export function DescribedSelect({
             role="listbox"
             aria-labelledby={labelId}
             tabIndex={-1}
+            onMouseOver={onPointer}
+            onMouseMove={onPointer}
             className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-md border border-border bg-card p-1 text-sm shadow-lg"
           >
             {runsOf(options).map((run) =>

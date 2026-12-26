@@ -52,7 +52,7 @@ import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, 
 import { isEmploymentEnded } from './employment-status';
 import { storedLeaveCcSources, type LeaveCcRecipient, type LeaveCcSource } from '../lib/leave-approval-cc';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { countingLeaveBenefitDatesTx } from './leave-benefit-date-row';
+import { leaveBenefitDatesByEmploymentTx } from './leave-benefit-date-row';
 // d272834b — the option sets the eligibility PICKER offers, needed by `eligibilityRuleList` below. A LEAF
 // client-safe module on purpose: `core/admin.ts` (the write validator) imports THIS file, so the arrow
 // cannot be reversed, and the picker itself is a client component that can reach neither. See the header
@@ -172,7 +172,7 @@ import {
   type EventQuotaStatus,
   type EventQuotaUse,
 } from './leave-compute';
-import { carryPolicyForOpening } from './leave-table-carry';
+import { carryPolicyForOpening, carryPolicyInForceOnOpening } from './leave-table-carry';
 // Override Leave Application (56910869) — the rule vocabulary. Pure (no db), so the engine, the write
 // validator and the admin panel all read ONE definition of what a rule is and when it engages.
 import {
@@ -6983,7 +6983,7 @@ export async function readEarnedAccrualRunInputsTx(tx: Tx, p: { asOf: string; le
   const activeTypes = await readEarnedAccrualActiveTypesTx(tx, leaveTypeIds);
   const templateConfigured = await leaveTypeIdsWithTemplatesAt(tx, p.asOf);
   const earnedTypeIds = earnedAccrualTypeIdsOf(activeTypes.filter((t) => isEarnedAccrualType(t)), templateConfigured);
-  const resolver = await buildTemplateEntitlementResolver(tx, { employmentIds: [...p.employmentIds], leaveTypeIds: earnedTypeIds, asOf: p.asOf, benefitDates: 'live' });
+  const resolver = await buildTemplateEntitlementResolver(tx, { employmentIds: [...p.employmentIds], leaveTypeIds: earnedTypeIds, asOf: p.asOf });
   return { asOf: p.asOf, leaveTypeIds, activeTypes, templateConfigured, resolver, periodChecked: p.periodChecked };
 }
 /** D5(a) — run in the caller's transaction when one is passed (a mobile command receipt), else in a new one. */
@@ -10500,7 +10500,7 @@ export async function openLeaveYear(
     // plus one per employee hired AFTER a table start (joiners before it share the table's date). Each is
     // built with only the employments that need it, so the per-rule membership queries narrow with it.
     // 7ee0135e revision 3 — the counting leave benefit dates are read once for the whole run, whatever the number of dates.
-    const benefitDates = new Map((await countingLeaveBenefitDatesTx(tx, empIds)).map((row) => [row.employmentId, row]));
+    const benefitDates = await leaveBenefitDatesByEmploymentTx(tx, empIds);
     const today = todayInKualaLumpur();
     const resolverByDate = new Map<string, Awaited<ReturnType<typeof buildTemplateEntitlementResolver>>>();
     const templatesAt = async (asOf: string, forEmploymentIds: string[]) => {
@@ -10641,7 +10641,9 @@ export async function openLeaveYear(
         // ONE shared composition (composeEntitlement) so this can never drift from the recalc kernel.
         // fa3f4ccb: the statutory floor is passed for the below-minimum SIGNAL only — it no longer clamps.
         const templates = await templatesAt(effectiveOn, [...(empIdsByDate.get(effectiveOn) ?? [])]);
-        const templateBand = templates.bandFor(e.employmentId, t.id, years);
+        // 7ee0135e revision 3 — the day of this leave year the figure is worked out for: see `split` below.
+        const splitOn = today > yearEnd ? yearEnd : today > effectiveOn ? today : effectiveOn;
+        const templateBand = templates.gradeBandFor(e.employmentId, t.id, years, splitOn);
         const { days: fullYearDays, belowStatutoryFloor, policy: composedPol } = composeEntitlement({
           floorDays: pack.leave.entitlement(t.code, years),
           templateBand,
@@ -10650,7 +10652,8 @@ export async function openLeaveYear(
         // a32e894e Stage 2 — the carry into THIS leave year comes from the employee's table once HR has confirmed
         // the leave type for it (`carry_by_table_from_year` <= this year); otherwise `pol` IS `composedPol`, the
         // same object, and everything below is byte-identical. Only the carry fields can differ.
-        const pol = carryPolicyForOpening(composedPol, templateBand, t, yearStart);
+        // 7ee0135e revision 3 — from the table in force on the opening day, which is another one before a leave benefit date.
+        const pol = carryPolicyInForceOnOpening(composedPol, templateBand, templates.bandFor(e.employmentId, t.id, years, yearStart), t, yearStart);
         // r193 FAULT 2 — an employment hired DURING this leave year gets the SAME first-year shape the
         // hire grant gives (ANNUAL pro-rated by whole months remaining, a2c ANNUAL its full part-year up
         // front, s.60F types in full). One function, shared — see `hireYearGrantDays`. Anyone hired before
@@ -10665,14 +10668,39 @@ export async function openLeaveYear(
                 serviceEnd: e.terminatedOn,
               })
             : fullYearDays;
+        // 7ee0135e revision 3 — null for everyone without a counting leave benefit date, i.e. exactly the run as it was.
+        // Annual Leave is split over the year, so the day it is opened on does not matter; a type given in full has the
+        // figure of the table that counts TODAY inside that year, not of 1 January: nothing raises it afterwards when a
+        // year is opened late. `projectExpectedEntitlement` answers the same for the same day.
+        const kept = templates.keptBandFor(e.employmentId, t.id, years);
+        const split = benefitDateSplit({
+          kept,
+          type: t,
+          rules: t,
+          policy: pol,
+          floor: (code, y) => pack.leave.entitlement(code, y),
+          years,
+          untickedRaw: days,
+          currentDays: fullYearDays,
+          cycleStart: yearStart,
+          hiredOn: e.hiredOn,
+          leaveCycle: null,
+          asOf: splitOn,
+          yearCycleOverride: t.yearCycleOverride,
+          serviceEnd: e.terminatedOn,
+        });
         // a4c7243d stage 3 — the preview's per-line figures, built from the values above (dry run only: a real
         // run never builds them, so nothing stored or staged changes). `balance` is added once it is known.
+        // 7ee0135e revision 3 — with days of the earlier table in the figure, or as many days on both, the table named is the
+        // one in force that day.
+        const shownOn = split && (split.parts.some((part) => part.table === 'kept') || kept?.band?.days === split.currentDays) ? splitOn : yearEnd;
+        const shownBand = shownOn === splitOn ? templates.bandFor(e.employmentId, t.id, years, splitOn) : templateBand;
         const figuresBase = dryRun
           ? {
-              entitlementTable: templates.winnerFor(e.employmentId, t.id)?.templateName ?? null,
+              entitlementTable: (templates.winnerFor(e.employmentId, t.id, shownOn) ?? templates.winnerFor(e.employmentId, t.id, splitOn))?.templateName ?? null,
               serviceYears: years,
-              band: templateBand,
-              annualEntitlement: fullYearDays,
+              band: shownBand,
+              annualEntitlement: shownBand?.days ?? 0,
               grantStart: effectiveOn,
               yearEnd,
               terminatedOn: e.terminatedOn ?? null,
@@ -10689,26 +10717,6 @@ export async function openLeaveYear(
           if (figuresBase) rows[rows.length - 1].figures = leaveYearGrantFigures({ ...figuresBase, prorated: false });
           continue;
         }
-        // 7ee0135e revision 3 — null for everyone without a counting leave benefit date, i.e. exactly the run as it was.
-        // Annual Leave is split over the year, so the day it is opened on does not matter; a type given in full has the
-        // figure of the table that counts TODAY inside that year, not of 1 January: nothing raises it afterwards when a
-        // year is opened late. `projectExpectedEntitlement` answers the same for the same day.
-        const split = benefitDateSplit({
-          kept: templates.keptBandFor(e.employmentId, t.id, years),
-          type: t,
-          rules: t,
-          policy: pol,
-          floor: (code, y) => pack.leave.entitlement(code, y),
-          years,
-          untickedRaw: days,
-          currentDays: fullYearDays,
-          cycleStart: yearStart,
-          hiredOn: e.hiredOn,
-          leaveCycle: null,
-          asOf: today > yearEnd ? yearEnd : today > effectiveOn ? today : effectiveOn,
-          yearCycleOverride: t.yearCycleOverride,
-          serviceEnd: e.terminatedOn,
-        });
         if ((split?.days ?? days) <= 0) {
           // 9e2b2778 — the same skip; the detail only says which of the two figures above was the zero.
           rows.push({
@@ -11405,6 +11413,8 @@ export type EntitlementSplit = {
   raw: number;
   parts: EntitlementSplitPart[];
   legalMinimumUsed: boolean;
+  /** The yearly figure of today's Job Grade's table, also where no part is on it yet. */
+  currentDays: number;
 };
 
 /**
@@ -11508,7 +11518,7 @@ export function splitEntitlement(
   const current = (days: number, start: string): EntitlementSplitPart => ({ table: 'current', from: start, to: cycleEnd, annualDays: currentDays, days });
   // Nothing of this leave year comes before the date, or the two tables say the same: the unticked figure, as it stands.
   if (keptDays === currentDays || opens <= from) {
-    return { days: unticked, raw: untickedRaw, parts: [current(untickedRaw, from)], legalMinimumUsed: false };
+    return { days: unticked, raw: untickedRaw, parts: [current(untickedRaw, from)], legalMinimumUsed: false, currentDays };
   }
   const keptShare = round2(before(keptDays));
   const raw = round2(untickedRaw - (before(currentDays) - before(keptDays)));
@@ -11528,7 +11538,7 @@ export function splitEntitlement(
       legalMinimumUsed = true;
     }
   }
-  return { days, raw, parts, legalMinimumUsed };
+  return { days, raw, parts, legalMinimumUsed, currentDays };
 }
 
 /** The day before a date-only day, by UTC calendar arithmetic (see `leaveCycleEnd`). */
@@ -11557,7 +11567,7 @@ export const legalMinimumFor = (country: string | null | undefined) => (code: st
  * composed by the same `composeEntitlement`, the type's own rounding (`creditRoundingFor`) and the country's minimum.
  *
  * null = there is nothing to split, and the engine goes on with its own figure untouched: no benefit date counts for this
- * employee, or the grade they came from has no table for this leave type ("not split").
+ * employee, or one of the two grades has no table for this leave type ("not split").
  */
 export function benefitDateSplit(
   p: Omit<EarnedToDateInput, 'annualDays' | 'method' | 'accrualDay' | 'typeCode'> & {
@@ -11572,7 +11582,7 @@ export function benefitDateSplit(
     currentDays: number;
   },
 ): EntitlementSplit | null {
-  if (!p.kept?.band) return null;
+  if (!p.kept?.band || !p.policy) return null;
   const legalCode = legalMinimumLeaveCode(p.type);
   return splitEntitlement({
     annual: isEarnedAccrualType(p.type),
@@ -12465,7 +12475,6 @@ export async function accrueEarnedLeave(
       employmentIds: empIds,
       leaveTypeIds: earnedTypeIds,
       asOf: p.asOf,
-      benefitDates: 'live',
     });
 
     // Grade-name lookup for the grouped preview breakdown (feedback 2c7c6385). A null gradeId row is the
@@ -12637,7 +12646,7 @@ export async function accrueEarnedLeave(
         // 9816a5ad step 2: the template band decides the DAYS, the leave type decides every RULE — so the
         // earning METHOD is untouched by the entitlement layer and the `isEarnedMethod` gate below decides
         // on exactly what it decided on before.
-        const earnedBand = templates.bandFor(e.employmentId, typeId, years);
+        const earnedBand = templates.gradeBandFor(e.employmentId, typeId, years);
         const composed = composeEntitlement({
           floorDays: pack.leave.entitlement(type.code, years),
           templateBand: earnedBand,
@@ -12683,7 +12692,9 @@ export async function accrueEarnedLeave(
         const priorBalance = priorBalanceBy.get(carryKey) ?? 0;
         // a32e894e Stage 2 — the carry into the cycle opening on `cycleStart`, from the employee's table once the type
         // is confirmed for that year (otherwise `pol` unchanged, byte-identical).
-        const baseCarry = resolveCarryAllowance(carryPolicyForOpening(pol, earnedBand, type, cycleStart), priorBalance);
+        // 7ee0135e revision 3 — the table in force on that day, which is another one before a leave benefit date.
+        const openingBand = templates.bandFor(e.employmentId, typeId, years, cycleStart);
+        const baseCarry = resolveCarryAllowance(carryPolicyInForceOnOpening(pol, earnedBand, openingBand, type, cycleStart), priorBalance);
         // Feedback 9d8cf621 — Maximum Balance Days also bounds the earned carry: nothing more than the cap
         // can be retained into the new cycle. null ⇒ pass-through.
         const retainedCarry =
@@ -13368,7 +13379,6 @@ export async function reprojectA2cEntitlement(
     employmentIds: empIds,
     leaveTypeIds: [p.leaveTypeId],
     asOf: p.asOf,
-    benefitDates: 'live',
   });
 
   const windowSums = await a2cWindowSumsTx(tx, empIds, p.leaveTypeId, p.asOf);
@@ -13403,7 +13413,7 @@ export async function reprojectA2cEntitlement(
       // 9816a5ad step 2: every RULE comes from the leave TYPE; the template band supplies the DAYS.
       type,
       // 6e9a126e: this employee's winning template band — the only source of days there is.
-      (years) => templates.bandFor(e.employmentId, p.leaveTypeId, years),
+      (years) => templates.gradeBandFor(e.employmentId, p.leaveTypeId, years),
       { keptBandForYears: (years) => templates.keptBandFor(e.employmentId, p.leaveTypeId, years), role: type.role },
     );
     if (!projected) continue;
@@ -13577,6 +13587,8 @@ export type EntitlementPlan = {
   lines(withBenefitDate?: boolean): EntitlementPlanLine[];
   /** The same projection for the last day of the leave year `asOf` falls in: the whole year's days of an earned type. */
   atYearEnd(type: EntitlementPlanType, withBenefitDate: boolean): ReturnType<typeof projectExpectedEntitlement>;
+  /** The same with the benefit date for a later day, on the tables and rules of `asOf`: what a date still to come will give. */
+  onLaterDay(type: EntitlementPlanType, day: string): ReturnType<typeof projectExpectedEntitlement>;
 };
 export async function readEntitlementPlanTx(
   tx: Tx,
@@ -13590,7 +13602,7 @@ export async function readEntitlementPlanTx(
   opts: { a2cFirstYear?: boolean; leaveTypeIds?: readonly string[] } = {},
 ): Promise<EntitlementPlan> {
   const pack = packFor(emp.country);
-  const nothing: EntitlementPlan = { lines: () => [], atYearEnd: () => null };
+  const nothing: EntitlementPlan = { lines: () => [], atYearEnd: () => null, onLaterDay: () => null };
   if (!pack) return nothing;
   // Active leave types (a type with no accrual row this cycle is skipped by the materialized guard).
   // Leave Year Type override (e1a51aea): yearCycleOverride resolves each type's effective cycle below.
@@ -13599,7 +13611,10 @@ export async function readEntitlementPlanTx(
     // r299 (3de1453a): `role` rides along for the Earned Accrual boundary below.
     .select({ id: leaveType.id, name: leaveType.name, i18n: leaveType.i18n, code: leaveType.code, role: leaveType.role, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, ...leaveTypeRuleColumns })
     .from(leaveType)
-    .where(and(eq(leaveType.tenantId, ctx.tenantId), isNull(leaveType.archivedAt), opts.leaveTypeIds ? inArray(leaveType.id, [...opts.leaveTypeIds]) : undefined));
+    .where(and(eq(leaveType.tenantId, ctx.tenantId), isNull(leaveType.archivedAt), opts.leaveTypeIds ? inArray(leaveType.id, [...opts.leaveTypeIds]) : undefined))
+    // One order, whatever the database returns first: the Benefit Effective card shows the types in it, and Save compares the
+    // plan with the one HR saw (core/leave-benefit-date.ts).
+    .orderBy(leaveType.name, leaveType.id);
   if (types.length === 0) return nothing;
   const typeIds = types.map((t) => t.id);
 
@@ -13704,7 +13719,7 @@ export async function readEntitlementPlanTx(
       // 9816a5ad step 2: every RULE comes from the leave TYPE; the template band supplies the DAYS.
       type,
       // 6e9a126e: this employee's winning template band — the only source of days there is.
-      (years) => templates.bandFor(emp.employmentId, type.id, years),
+      (years) => templates.gradeBandFor(emp.employmentId, type.id, years, withBenefitDate ? on : null),
       withBenefitDate
         ? { keptBandForYears: (years) => templates.keptBandFor(emp.employmentId, type.id, years), role: type.role }
         : undefined,
@@ -13742,6 +13757,7 @@ export async function readEntitlementPlanTx(
       const today = project(type, asOf, withBenefitDate);
       return today && isEarnedMethod(type.accrualMethod) ? project(type, today.windowEnd, withBenefitDate) : today;
     },
+    onLaterDay: (type, day) => project(type, day, true),
   };
 }
 
@@ -14319,6 +14335,8 @@ export async function expireCarriedLeave(ctx: SessionContext, p: { today: string
     // out of the year loop would answer every closed year with the current year's configuration, which is
     // precisely the capability this item was told to keep. A tenant with no templates pays one indexed
     // query per year and gets the `isEmpty` short-circuit.
+    // 7ee0135e revision 3 — so is the table in force that day before a leave benefit date; the dates are read once.
+    const benefitDates = await leaveBenefitDatesByEmploymentTx(tx, empIds);
     const templateByYear = new Map<string, Awaited<ReturnType<typeof buildTemplateEntitlementResolver>>>();
     const templatesAt = async (yearOpen: string) => {
       const hit = templateByYear.get(yearOpen);
@@ -14327,6 +14345,7 @@ export async function expireCarriedLeave(ctx: SessionContext, p: { today: string
         employmentIds: empIds,
         leaveTypeIds: typeIds,
         asOf: yearOpen,
+        benefitDates,
       });
       templateByYear.set(yearOpen, built);
       return built;

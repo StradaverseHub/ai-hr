@@ -89,7 +89,7 @@ describe('8ec63139, as c507f512 revision 5 leaves it: own leave is on this page 
     // answer (test/r397-my-leave-equivalence.test.ts compares them). The owners of the figures are unchanged.
     // 83578dc29 adds the own employment's bundled inputs (`own`, used only for that employment and transaction).
     expect(myLeave).toContain('leaveTypeApplySummaries(ctx, employmentId, shownPlans.filter((p) => p.isCurrentCycle).map((p) => p.b.leaveTypeId), existingTx, own)');
-    expect(myLeave).toContain('leaveEntitlementBreakdowns(ctx, employmentId, shownPlans.map((p) => ({ leaveTypeId: p.storyId, asOf: p.asOf })), locale, existingTx, own)');
+    expect(myLeave).toContain('leaveEntitlementBreakdowns(ctx, employmentId, shownPlans.map((p) => ({ leaveTypeId: p.storyId, asOf: p.asOf, on: today })), locale, existingTx, own)');
     // afd0a87c — AdminCancelLeaveDialog went with the request table, and is NOT a loss: cancelling
     // someone else's leave lives on Employee Leave Record and on the dashboard calendar. Asserted at both
     // surviving homes rather than merely dropped, so a later edit cannot quietly leave it homeless.

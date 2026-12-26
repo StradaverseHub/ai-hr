@@ -24,11 +24,13 @@
  * comparison of bands, is unchanged.
  */
 import {
+  applyLeaveTypeRules,
   bandCarryExpiry,
   bandCarryMax,
   hasAnyLeaveTypeRule,
   isValidMonthDay,
   parseCarryExpiry,
+  policyFromTemplateBand,
   type CarryExpiry,
   type LeaveTypeRules,
   type ResolvedPolicy,
@@ -265,6 +267,27 @@ export function carryPolicyForOpening<P extends ResolvedPolicy | null>(
   const carry = tableCarryOfBand(band);
   if (!carry) return pol;
   return { ...pol, ...tableCarryPolicy(carry, band) };
+}
+
+/**
+ * 7ee0135e revision 3 — the carry into a leave year is decided by the table IN FORCE ON THE DAY IT OPENED, while the days of
+ * that year are split over two tables when a leave benefit date falls in it. So an engine that works with today's Job Grade's
+ * band (`gradeBand`, the one `pol` came from) names the band in force on the opening day beside it.
+ *
+ * The same band — everybody without a leave benefit date after that day — is `carryPolicyForOpening`, the same object back.
+ * Otherwise only the carry fields change: days, earning method, rounding and maximum balance stay the grade's.
+ */
+export function carryPolicyInForceOnOpening(
+  pol: ResolvedPolicy | null,
+  gradeBand: ServiceBand | null,
+  inForce: ServiceBand | null,
+  type: (LeaveTypeRules & CarrySwitch) | null | undefined,
+  openingDate: string,
+): ResolvedPolicy | null {
+  if (pol == null || inForce == null || inForce === gradeBand) return carryPolicyForOpening(pol, gradeBand, type, openingDate);
+  const opening = carryPolicyForOpening(applyLeaveTypeRules(policyFromTemplateBand(inForce), type), inForce, type, openingDate);
+  if (opening == null) return pol;
+  return { ...pol, carryMax: opening.carryMax, carryPercent: opening.carryPercent, carryForwardEnabled: opening.carryForwardEnabled, carryExpiry: opening.carryExpiry };
 }
 
 /** The same switch with the year check skipped: what a table WOULD carry. Read only by the comparison. */

@@ -12,6 +12,7 @@ import type { EmployeeMasterSpec, MasterCell, MasterOwnerRecord, MasterSubject }
 import { draftFamily, draftProvisionalEndOn, withSameAsPermanent, type EmployeeDraftData } from '../lib/employee-draft-schema';
 import { completedYearsAt } from '../lib/completed-years';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { yearEntitlementDays } from '../lib/leave-benefit-date';
 import { companyOnDate, companySegmentsForPeriodBulk, dayBefore, provenCompanySegmentsForPeriodBulkTx, employedByCompanyDuring, provenCompanyDatesTx } from './employment-company';
 import { deriveEmploymentStatus } from './employment-status';
 import { hireCorrectionViewTx } from './hire-correction';
@@ -356,7 +357,7 @@ export async function employeeMasterSubjectsTx(tx:Tx,ctx:SessionContext,spec:Emp
         const breakdown=await leaveEntitlementBreakdownTx(tx,ctx,employment.id,balance.leaveTypeId,spec.asAt,undefined,{derivation:needed.has('leaveFormula')});
         if(!breakdown)continue;
         const raw=breakdown as unknown as Row;
-        balanceRows.push({...raw,id:balance.leaveTypeId,leaveTypeName:breakdown.leaveType,asOf:spec.asAt,entitlement:breakdown.eligibleDays,earnedToDate:breakdown.currentYearEntitlement,roundedEarnedToDate:breakdown.currentYearEntitlementRounded,taken:breakdown.takenThisCycle,broughtForwardForfeited:breakdown.forfeitedThisCycle,expiryDate:breakdown.carryForwardExpiryDate,total:raw.totalEntitlement,availableBalance:raw.totalAvailable,entitlementTable:raw.entitlementTemplateName,sharedBalanceSource:object(object(balance).sharedBalance).sourceLeaveTypeName});
+        balanceRows.push({...raw,id:balance.leaveTypeId,leaveTypeName:breakdown.leaveType,asOf:spec.asAt,entitlement:yearEntitlementDays(breakdown),earnedToDate:breakdown.currentYearEntitlement,roundedEarnedToDate:breakdown.currentYearEntitlementRounded,taken:breakdown.takenThisCycle,broughtForwardForfeited:breakdown.forfeitedThisCycle,expiryDate:breakdown.carryForwardExpiryDate,total:raw.totalEntitlement,availableBalance:raw.totalAvailable,entitlementTable:raw.entitlementTemplateName,sharedBalanceSource:object(object(balance).sharedBalance).sourceLeaveTypeName});
         const eligibility=object(raw.eligibility);
         const rules=Array.isArray(eligibility.rules)?eligibility.rules:[];
         for(const [index,rule]of rules.entries())explanations.push({...object(rule),id:balance.leaveTypeId+':rule:'+index,ruleName:object(rule).name,nonMatchReason:object(rule).failsOnCombination?'Criteria do not match the same assignment record':object(rule).failingAxisValue??object(rule).failingAxis});

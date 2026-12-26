@@ -156,23 +156,40 @@ describe('a new Job Grade ends it', () => {
     expect(await left(id)).toBe(15);
   });
 
-  it('a movement by a session that may not end the date: it stops counting, and the next change ends it, also back to the first grade', async () => {
-    const id = await ticked();
-    await promote(w, id, { on: '2026-11-15', gradeId: jg3 });
-    // Nothing leaves this behind today: whoever may change a grade may end the date too (core/leave-benefit-date-row.ts, and
-    // leave-benefit-date-contract-posting-7ee0135e.test.ts for the one writer who need not be an administrator).
-    await owner.db.update(schema.employmentLeaveBenefitDate).set({ endedAt: null, endedBy: null, endedKind: null }).where(eq(schema.employmentLeaveBenefitDate.employmentId, id));
-    expect(await dates(id)).toEqual([[BENEFIT_ON, null]]);
-    expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();
-    expect(await previewLeaveBenefitDate(w.ctx, { employmentId: id })).toMatchObject({ inUse: null, gradeName: 'JG3', keptGradeName: 'JG2' });
-    await recalculate(id);
-    expect(await left(id)).toBe(15);
-    await promote(w, id, { on: '2026-11-20', gradeId: w.jg2, kind: 'demotion' });
-    expect(await gradeOf(id)).toBe(w.jg2);
-    expect(await dates(id)).toEqual([[BENEFIT_ON, 'grade_changed']]);
-    expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();
-    await recalculate(id);
-    expect(await left(id)).toBe(12);
+  describe('a date left behind by a session that may not end it', () => {
+    /** Aina went on to JG3 and her JG2 date is still on the record. Nothing leaves this behind today: whoever may change a grade
+     *  may end the date too (core/leave-benefit-date-row.ts, and leave-benefit-date-contract-posting-7ee0135e.test.ts for the one
+     *  writer who need not be an administrator). */
+    async function leftBehind(on = '2026-11-15') {
+      const id = await ticked();
+      await promote(w, id, { on, gradeId: jg3 });
+      await owner.db.update(schema.employmentLeaveBenefitDate).set({ endedAt: null, endedBy: null, endedKind: null }).where(eq(schema.employmentLeaveBenefitDate.employmentId, id));
+      expect(await dates(id)).toEqual([[BENEFIT_ON, null]]);
+      expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();
+      expect(await previewLeaveBenefitDate(w.ctx, { employmentId: id })).toMatchObject({ inUse: null, gradeName: 'JG3', keptGradeName: 'JG2' });
+      await recalculate(id);
+      expect(await left(id)).toBe(15);
+      return id;
+    }
+
+    // Before the benefit date, on it, and after it: a return to JG2 on or before 01-Oct-2026 is one the date would fit again.
+    it.each(['2026-09-01', BENEFIT_ON, '2026-11-20'])('it does not count, and a return to its Job Grade from %s does not bring it back', async (on) => {
+      const id = await leftBehind(on === '2026-11-20' ? undefined : '2026-08-01');
+      await promote(w, id, { on, gradeId: w.jg2, kind: 'demotion' });
+      expect(await gradeOf(id)).toBe(w.jg2);
+      expect(await dates(id)).toEqual([[BENEFIT_ON, 'grade_changed']]);
+      expect(await leaveBenefitDateInUse(w.ctx, id)).toBeNull();
+      await recalculate(id);
+      expect(await left(id)).toBe(12);
+    });
+
+    it('a change that leaves the Job Grade alone ends it as well', async () => {
+      const id = await leftBehind();
+      await createMovementEvent(w.ctx, { employmentId: id, kind: 'transfer', effectiveDate: '2026-11-20', departmentId: w.b.deptB });
+      expect(await dates(id)).toEqual([[BENEFIT_ON, 'grade_changed']]);
+      await recalculate(id);
+      expect(await left(id)).toBe(15);
+    });
   });
 });
 

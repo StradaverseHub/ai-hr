@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 // r83b 941c9dac: the same pass also APPLIES FUTURE-DATED MOVEMENTS (sweepDueMovements) — a promotion or
 // transfer keyed with a future effective date is held Pending and takes effect on the morning of that
 // date. Same job for the same reason: a second cron line is a second thing to forget to install.
+// Board 7ee0135e: straight after them, a LEAVE BENEFIT DATE that has arrived gives the days of today's Job Grade's table.
 // r237 (ADR-0084 §2.5): the SAME nightly pass also runs the READINESS NUDGE AGENT, and folding it in
 // rather than adding a cron line is a deliberate reading of this file's own advice — "a second cron line
 // is a second thing to forget to install". r230 is the proof: the anomaly sweep sat BUILT, DOCUMENTED and
@@ -50,6 +51,7 @@ import { sweepLeaveApprovalEscalations } from '../core/leave-escalation';
 import { sweepAttendanceWorkflowEscalations } from '../core/attendance-workflow-escalation';
 import { startNightlyAutoPreplannedOvertime } from '../packs/attendance/service';
 import { sweepDueMovements } from '../core/movement-apply';
+import { sweepReachedLeaveBenefitDates } from '../core/leave-benefit-date-reached';
 import { sweepRewardAccessLeavers, sweepRewardAccessRequestLapses } from '../packs/rewards/access-leaver-sweep';
 import { sweepSupportTickets } from '../packs/support-tickets/sweep';
 import { sweepPayrollTxnSubmissionRetention } from '../core/payroll-txn-submission-retention';
@@ -149,6 +151,9 @@ async function main() {
   let totalSupportTicketsAutoClosed = 0;
   let totalSupportTicketUploadsCleared = 0;
   let totalTxnSubmissionsPurged = 0;
+  let totalLeaveDatesReached = 0;
+  let totalLeaveDatesCorrected = 0;
+  let totalLeaveDatesFailed = 0;
   for (const t of tenants) {
     try {
       // Engine jobs retain the legacy no-login context: actorOf stamps system.
@@ -188,6 +193,20 @@ async function main() {
       // run twice on the same day: due-ness is read from the ledger, and applying appends the record that
       // removes the movement from the due set (migration 0329 makes that unique).
       const { applied: movementsApplied, failed: movementsFailed } = await sweepDueMovements(ctx, { today }, owner.withTenant);
+      // Board 7ee0135e: leave that HR set to follow a benefit effective date steps to today's Job Grade's table on that day. After
+      // the movements, because a grade that changed this morning has ended its date. Safe to run twice, a missed night is caught
+      // up, and nothing it does stops the rest of the sweep.
+      let leaveDates = { reached: 0, corrected: 0, failed: 0 };
+      try {
+        leaveDates = await sweepReachedLeaveBenefitDates(ctx, { today }, owner.withTenant);
+      } catch (e) {
+        leaveDates.failed += 1;
+        console.error(`  ⚠ Leave benefit dates could not be read: ${(e as Error).message}`);
+      }
+      if (leaveDates.reached || leaveDates.failed) console.log(`  · Leave benefit dates: ${leaveDates.reached} arrived, ${leaveDates.corrected} employee(s) corrected${leaveDates.failed ? ` — ${leaveDates.failed} COULD NOT be applied and stay due` : ''}`);
+      totalLeaveDatesReached += leaveDates.reached;
+      totalLeaveDatesCorrected += leaveDates.corrected;
+      totalLeaveDatesFailed += leaveDates.failed;
       // Board cd72cebb: Auto Pre-Planned Overtime. Queues the one background job that keeps the next 14 days of plans in line
       // with each employee's shift; after the movements, so tonight's transfers are seen. It never stops the rest of the sweep.
       if (isModuleEnabled(ctx, 'attendance')) {
@@ -349,7 +368,7 @@ async function main() {
         console.error('  Notification queue reached its batch limit; more work may remain.');
       }
       if (orchestration?.failed || chasers?.failed || projection.cappedOut || projectionBlocked || releasesFailed || loops.some(loop => loop.status === 'failed') || audit === null || (audit?.status === 'ran' && audit.failed > 0)
-        || learning === null || learning.companies.some(c => c.status === 'failed') || attendanceEscalation.failed > 0 || attendanceEscalation.cappedOut || autoOvertimeFailed) failures++;
+        || learning === null || learning.companies.some(c => c.status === 'failed') || attendanceEscalation.failed > 0 || attendanceEscalation.cappedOut || autoOvertimeFailed || leaveDates.failed > 0) failures++;
       totalOpened += opened;
       totalReminders += reminders;
       totalEscalated += escalated;
@@ -460,6 +479,9 @@ async function main() {
         supportTicketsAutoClosed: totalSupportTicketsAutoClosed,
         supportTicketUploadsCleared: totalSupportTicketUploadsCleared,
         txnSubmissionsPurged: totalTxnSubmissionsPurged,
+        leaveBenefitDatesReached: totalLeaveDatesReached,
+        leaveBenefitDatesCorrected: totalLeaveDatesCorrected,
+        leaveBenefitDatesFailed: totalLeaveDatesFailed,
       },
     });
   } catch (e) {

@@ -29,6 +29,7 @@ import { anyUuid } from '../db/sql-arrays';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { buildTemplateEntitlementResolver } from './entitlement-template';
 import { leaveTypeRuleColumns, serviceYearsAt } from './leave';
+import { benefitDatesOf, withLeaveBenefitDate } from './leave-benefit-date-row';
 import { applyLeaveTypeRules, policyForDatedReader, resolveCarryAllowance, type CarryExpiry } from './leave-compute';
 import { tableCarryOfBand, tableCarryPolicyFor, type TableCarry } from './leave-table-carry';
 import { inTenantTransaction } from './tenant-transaction';
@@ -110,8 +111,9 @@ export async function compareTableCarry(
       .limit(1);
     if (!type) throw new Error('Leave type not found.');
     const emps = await tx
-      .select({ id: employment.id, hiredOn: employment.hiredOn })
+      .select({ id: employment.id, hiredOn: employment.hiredOn, leaveBenefitDate: withLeaveBenefitDate.columns })
       .from(employment)
+      .leftJoin(withLeaveBenefitDate.table, withLeaveBenefitDate.on)
       .where(and(lte(employment.hiredOn, asOf), or(isNull(employment.terminatedOn), gte(employment.terminatedOn, asOf))));
     const nextYear = await nextUnopenedYearTx(tx, type.id, asOf);
     const base = {
@@ -123,7 +125,7 @@ export async function compareTableCarry(
     };
     if (emps.length === 0) return { ...base, employees: 0, noTable: 0, tables: [] };
     const ids = emps.map((e) => e.id);
-    const resolver = await buildTemplateEntitlementResolver(tx, { employmentIds: ids, leaveTypeIds: [type.id], asOf });
+    const resolver = await buildTemplateEntitlementResolver(tx, { employmentIds: ids, leaveTypeIds: [type.id], asOf, benefitDates: benefitDatesOf(emps) });
     const balances = await tx
       .select({ employmentId: leaveLedger.employmentId, bal: sql<string>`coalesce(sum(${leaveLedger.days}), 0)` })
       .from(leaveLedger)

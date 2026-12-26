@@ -3,14 +3,14 @@
  * stand-ins here; their rules and figures are pinned against a real database in the other leave-benefit-date tests. Where the
  * fields sit is measured in a real browser: test/leave-benefit-date-card-7ee0135e.browser.test.tsx.
  */
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../messages/en.json';
 import { LeaveBenefitDateCard } from '../app/admin/personnel/[employmentId]/leave-benefit-date-card';
 import type { LeaveBenefitDateHistoryAnswer, LeaveBenefitDatePreviewAnswer, LeaveBenefitDateSaveAnswer } from '../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
 import type { LeaveBenefitDatePreview } from '../lib/leave-benefit-date';
-import { comparison, history, inUseNow, wrongDate } from './helpers/leave-benefit-date-preview';
+import { comparison, history, inUseNow, nextYearDate, toCome, toComeInUse, wrongDate } from './helpers/leave-benefit-date-preview';
 
 const edge = vi.hoisted(() => ({ redraw: vi.fn(), success: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => '/admin/personnel/emp-fictional', useSearchParams: () => new URLSearchParams() }));
@@ -112,6 +112,66 @@ describe('the approved pictures', () => {
   });
 });
 
+describe('a date still to come', () => {
+  const APPLIES = 'Today the JG1 table applies. The JG2 table applies from 01-Oct-2026.';
+
+  it('the ticked box says what applies today and what changes on which day, and the message what Save and the day itself do', async () => {
+    await open({ ask: async () => ok(toCome()) });
+    expect(screen.getByTestId('benefit-effective-to-come')).toHaveTextContent(APPLIES);
+    expect(way('ticked')).toHaveTextContent('Ticked, from 01-Oct-2026');
+    expect(way('ticked')).toHaveTextContent('Annual Leave15.00 days(3.00 fewer)JG1 table, 14 days, for January to September: 10.50.JG2 table, 18 days, for October to December: 4.50.Balance left9.00');
+    // Leave given in full steps on the day: both figures and both days, and never "fewer".
+    expect(way('ticked')).toHaveTextContent('Medical Leave14.00, then 18.00 daysJG1 table, 14 days, until 30-Sep-2026: 14.00.JG2 table, 18 days, from 01-Oct-2026: 18.00.Balance left14.00');
+    expect(way('not-ticked')).toHaveTextContent('Medical Leave18.00 daysJG2 table, 18 days, for the whole year.Balance left18.00');
+    expect(within(way('not-ticked')).queryByTestId('benefit-effective-to-come')).toBeNull();
+    await click(box());
+    expect(message()).toHaveTextContent('Saving takes 3.00 days off the Annual Leave balance: 12.00 now, 9.00 after.Saving takes 4.00 days off the Medical Leave balance: 18.00 now, 14.00 after. On 01-Oct-2026, 4.00 days are added. Leave already taken does not change.');
+  });
+
+  it('a move to a lower table: what the day takes off is said before HR saves', async () => {
+    const [annual, medical] = toCome().ticked!;
+    const set = toCome().set!;
+    await open({ ask: async () => ok(toCome({
+      ticked: [annual, { ...medical, days: 22, difference: 4, balance: 22, parts: [{ ...medical.parts[0], tableDays: 22, days: 22 }] }],
+      set: { ...set, changes: [{ ...set.changes[1], days: 4, before: 18, after: 22 }] },
+    })) });
+    await click(box());
+    expect(way('ticked')).toHaveTextContent('Medical Leave22.00, then 18.00 days');
+    expect(message()).toHaveTextContent('Saving adds 4.00 days to the Medical Leave balance: 18.00 now, 22.00 after. On 01-Oct-2026, 4.00 days are taken off.');
+  });
+
+  it('saved: the card says which table applies until when, and that the change on the day is automatic', async () => {
+    await open({ inUse: '2026-10-01', ask: async () => ok(toComeInUse()) });
+    expect(badge('ticked')).toBe('In use now');
+    expect(screen.getByTestId('benefit-effective-to-come')).toHaveTextContent(APPLIES);
+    expect(message()).toHaveTextContent('Saved. The JG1 table applies until 30-Sep-2026. From 01-Oct-2026 the JG2 table applies automatically.');
+    expect(message()).not.toHaveTextContent(w.inUse);
+    // Unticking says what comes back now, and nothing about a day that will no longer come.
+    await click(box());
+    expect(message()).toHaveTextContent('Saving adds 4.00 days to the Medical Leave balance: 14.00 now, 18.00 after. Leave already taken does not change.');
+    expect(message()).not.toHaveTextContent('01-Oct-2026');
+  });
+
+  it('a date in the next leave year: this year stays on the earlier table, and the next one is named', async () => {
+    await open({ ask: async () => ok(nextYearDate()) });
+    expect(screen.getByTestId('benefit-effective-to-come')).toHaveTextContent('Today the JG1 table applies. The JG2 table applies from 01-Apr-2027.');
+    expect(way('ticked')).toHaveTextContent('Annual Leave14.00 days(4.00 fewer)JG1 table, 14 days, for the whole year.For 2027: 17.00 days.');
+    expect(way('ticked')).toHaveTextContent('Medical Leave14.00 days(4.00 fewer)JG1 table, 14 days, for the whole year.JG2 table, 18 days, from 01-Apr-2027: 18.00.');
+    await click(box());
+    // The step is in another leave year, so it is not one of this year's balance.
+    expect(message()).not.toHaveTextContent('01-Apr-2027');
+  });
+
+  it('the day before the date, on it and the day after', async () => {
+    for (const [asOf, said] of [['2026-09-30', true], ['2026-10-01', false], ['2026-10-02', false]] as const) {
+      const { ask } = await open({ ask: async () => ok(toCome({ asOf })) });
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('benefit-effective-to-come') !== null, asOf).toBe(said);
+      cleanup();
+    }
+  });
+});
+
 describe('the comparison and the date', () => {
   it('an answer that comes late to an earlier date is never shown', async () => {
     const answers: ((answer: LeaveBenefitDatePreviewAnswer) => void)[] = [];
@@ -134,7 +194,7 @@ describe('the comparison and the date', () => {
 
   it.each([
     ['2026-06-30', wrongDate('dateBeforeGrade', '2026-06-30'), 'The date cannot be before the current Job Grade started (01-Jul-2026).'],
-    ['2026-12-02', wrongDate('dateInFuture', '2026-12-02'), w.refusal.dateInFuture],
+    ['2028-01-01', wrongDate('dateTooLate', '2028-01-01'), 'The date cannot be after 31-Dec-2027, the end of the next leave year.'],
     ['', wrongDate('dateMissing', null), w.refusal.dateMissing],
   ])('a date that cannot be saved (%s): said once the box is ticked, and Save is off', async (value, answer, said) => {
     await open({ ask: async (input) => ok(input.benefitOn === undefined ? comparison() : answer) });
@@ -269,6 +329,16 @@ describe('View history', () => {
     expect(dates[1]).toHaveTextContent(/01-Sep-2026.*Changed to another date/);
     expect(within(panel).getByTestId('benefit-effective-row-2026-07-01')).toHaveTextContent('Annual Leave: Fictional JG2 Standard');
     expect(within(panel).getByTestId('benefit-effective-row-2025-01-01')).toHaveTextContent(/01-Jan-2025.*30-Jun-2026.*JG1.*Not recorded/);
+  });
+
+  it('a date in use that has not arrived is waiting for its date', async () => {
+    if (answer.status !== 'ok') throw new Error('no history');
+    const waiting: LeaveBenefitDateHistoryAnswer = { ...answer, dates: answer.dates.map((row, i) => ({ ...row, toCome: i === 0 })) };
+    await open({ history: async () => waiting });
+    await click(screen.getByTestId('benefit-effective-view-history'));
+    const row = await screen.findByTestId('benefit-effective-date-two');
+    expect(row).toHaveTextContent(w.history.toCome);
+    expect(row).not.toHaveTextContent(w.history.inUse);
   });
 
   it('says when it could not be read, and reads again when asked', async () => {

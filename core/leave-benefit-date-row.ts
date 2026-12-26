@@ -2,10 +2,12 @@
  * 7ee0135e revision 3 — THE LEAVE BENEFIT DATE ROW (`employment_leave_benefit_date`, migration 10700), and nothing else.
  *
  * HR can say that an employee's LEAVE starts to follow their current Job Grade on a day of its own. This module holds the
- * four things every other part needs about that row, so nobody else writes the table:
- *   · `countingLeaveBenefitDatesTx` — the live rows that COUNT, for the entitlement resolver (core/entitlement-template.ts);
- *   · `liveLeaveBenefitDateTx` — the live row of one employment, whether it counts or not;
- *   · `insertLeaveBenefitDateTx` / `endLeaveBenefitDateTx` — the only two writes, each with its domain event.
+ * things every other part needs about that row, so nobody else writes the table:
+ *   · `countingLeaveBenefitDatesTx` — the live rows that COUNT, for the entitlement resolver (core/entitlement-template.ts), and
+ *     `withLeaveBenefitDate` — the same rows for a caller that reads the employees anyway;
+ *   · `liveLeaveBenefitDateTx` — the live row of one employment, and whether it counts;
+ *   · `insertLeaveBenefitDateTx` / `endLeaveBenefitDateTx` — the only two writes, each with its domain event;
+ *   · `recordLeaveBenefitDateReachedTx` — the event that says a date has arrived. The row itself does not change.
  *
  * A LIVE ROW COUNTS ONLY WHILE THE EMPLOYEE'S JOB GRADE IS THE ROW'S OWN GRADE. The reader joins `employment` and compares,
  * so a writer of the grade that nobody thought of can never leave a stale date deciding somebody's leave. Every known writer
@@ -24,6 +26,7 @@ import { anyUuid } from '../db/sql-arrays';
 
 export const LEAVE_BENEFIT_DATE_SET_EVENT = 'employment.leave_benefit_date.set';
 export const LEAVE_BENEFIT_DATE_ENDED_EVENT = 'employment.leave_benefit_date.ended';
+export const LEAVE_BENEFIT_DATE_REACHED_EVENT = 'employment.leave_benefit_date.reached';
 
 /** The live row as every reader of the rule needs it. */
 export type LeaveBenefitDate = {
@@ -49,6 +52,21 @@ const columns = {
   benefitOn: employmentLeaveBenefitDate.benefitOn,
 };
 
+/** The live row of an `employment` row that counts: the one definition, as the condition of a join. */
+const countsForEmployment = and(
+  eq(employment.id, employmentLeaveBenefitDate.employmentId),
+  eq(employment.tenantId, employmentLeaveBenefitDate.tenantId),
+  eq(employment.gradeId, employmentLeaveBenefitDate.gradeId),
+  isNull(employmentLeaveBenefitDate.endedAt),
+);
+
+/** For a reader of `employment` that then asks the entitlement resolver: the counting date in its own statement, and none more.
+ *  `.select({ …, leaveBenefitDate: withLeaveBenefitDate.columns }).leftJoin(withLeaveBenefitDate.table, withLeaveBenefitDate.on)`,
+ *  and `benefitDatesOf(rows)` for `buildTemplateEntitlementResolver`. */
+export const withLeaveBenefitDate = { table: employmentLeaveBenefitDate, on: countsForEmployment, columns } as const;
+export const benefitDatesOf = (rows: readonly { leaveBenefitDate: LeaveBenefitDate | null }[]): Map<string, LeaveBenefitDate> =>
+  new Map(rows.flatMap(({ leaveBenefitDate: date }) => (date ? [[date.employmentId, date] as const] : [])));
+
 /** The live rows that count, among `employmentIds`: one statement, one bind parameter whatever the batch size (ADR 0181),
  *  the partial unique index for the live rows and the employment's own key for the grade. */
 export function countingLeaveBenefitDatesTx(tx: Tx, employmentIds: readonly string[]): Promise<LeaveBenefitDate[]> {
@@ -56,22 +74,21 @@ export function countingLeaveBenefitDatesTx(tx: Tx, employmentIds: readonly stri
   return tx
     .select(columns)
     .from(employmentLeaveBenefitDate)
-    .innerJoin(
-      employment,
-      and(
-        eq(employment.id, employmentLeaveBenefitDate.employmentId),
-        eq(employment.tenantId, employmentLeaveBenefitDate.tenantId),
-        eq(employment.gradeId, employmentLeaveBenefitDate.gradeId),
-      ),
-    )
-    .where(and(anyUuid(employmentLeaveBenefitDate.employmentId, employmentIds), isNull(employmentLeaveBenefitDate.endedAt)));
+    .innerJoin(employment, countsForEmployment)
+    .where(anyUuid(employmentLeaveBenefitDate.employmentId, employmentIds));
 }
 
-/** The live row of one employment, counting or not. */
-export async function liveLeaveBenefitDateTx(tx: Tx, tenantId: string, employmentId: string): Promise<LeaveBenefitDate | null> {
+/** The same rows by employment, for a caller that builds one resolver per day and hands each of them the dates. */
+export async function leaveBenefitDatesByEmploymentTx(tx: Tx, employmentIds: readonly string[]): Promise<Map<string, LeaveBenefitDate>> {
+  return new Map((await countingLeaveBenefitDatesTx(tx, employmentIds)).map((row) => [row.employmentId, row]));
+}
+
+/** The live row of one employment, and whether it counts. */
+export async function liveLeaveBenefitDateTx(tx: Tx, tenantId: string, employmentId: string): Promise<(LeaveBenefitDate & { counts: boolean }) | null> {
   const [row] = await tx
-    .select(columns)
+    .select({ ...columns, counts: sql<boolean>`${employment.gradeId} is not distinct from ${employmentLeaveBenefitDate.gradeId}` })
     .from(employmentLeaveBenefitDate)
+    .innerJoin(employment, and(eq(employment.id, employmentLeaveBenefitDate.employmentId), eq(employment.tenantId, employmentLeaveBenefitDate.tenantId)))
     .where(
       and(
         eq(employmentLeaveBenefitDate.tenantId, tenantId),
@@ -170,4 +187,21 @@ export async function insertLeaveBenefitDateTx(
     },
   });
   return row;
+}
+
+/** The date has arrived and the employee's leave was corrected for it: the memory of the nightly check. */
+export async function recordLeaveBenefitDateReachedTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: Pick<LeaveBenefitDate, 'id' | 'employmentId' | 'benefitOn'> & { today: string; corrected: number; days: number },
+): Promise<void> {
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'employment',
+    aggregateId: p.employmentId,
+    eventType: LEAVE_BENEFIT_DATE_REACHED_EVENT,
+    actor: actorOf(ctx),
+    subjectEmploymentId: p.employmentId,
+    payload: { leaveBenefitDateId: p.id, benefitOn: p.benefitOn, today: p.today, corrected: p.corrected, days: p.days },
+  });
 }
