@@ -190,6 +190,9 @@ export {
   type TableOverlapReport,
   type TableSelectionSummary,
 } from '../../core/entitlement-selection';
+// ef42c78b — the Entitlement Table step's coverage: the counts, one page of employees, one employee. Reads only; the types are
+// lib/entitlement-coverage.ts.
+export { entitlementCoverageDetail, entitlementCoveragePage, entitlementCoverageSummary } from '../../core/entitlement-coverage';
 // c8052ae3 — the read-only record of the leave_ledger rows the Medical / Hospitalization reset removes.
 // Same registration discipline as the two lines above (BOUNDARIES + ALWAYS_ALLOWED in
 // test/leave-pack-drift.test.ts, no allowlist entry): the only outside reader is app/admin/leave/, which
