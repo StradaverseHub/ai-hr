@@ -72,8 +72,17 @@ async function settled() {
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
 }
-/** Where everything HR can press or read as a heading is, against the top of the page's own content. The place beside the
- *  expiry unit changes from a number to a date, so its boxes are measured as the place itself. */
+/** Part of a pinned strip (the page's header, the bar with Save): it stays with the window while the page scrolls under it. */
+function pinned(el: HTMLElement, root: HTMLElement) {
+  for (let at: HTMLElement | null = el; at; at = at.parentElement) {
+    if (getComputedStyle(at).position === 'sticky') return true;
+    if (at === root) return false;
+  }
+  return false;
+}
+/** Where everything HR can press or read as a heading is, against the top of the page's own content, or against the window for
+ *  a pinned strip: a refusal scrolls to the box that is wrong. The place beside the expiry unit changes from a number to a date,
+ *  so its boxes are measured as the place itself. */
 function positions() {
   const root = screen.getByTestId('replacement-credit-configuration');
   const top = root.getBoundingClientRect().top;
@@ -85,7 +94,7 @@ function positions() {
     const r = el.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) continue;
     const key = `${el.tagName} ${name || el.dataset.testid || el.textContent?.slice(0, 30)}`;
-    out[key] = [r.left, r.top - top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(',');
+    out[key] = [r.left, pinned(el, root) ? r.top : r.top - top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(',');
   }
   return out;
 }

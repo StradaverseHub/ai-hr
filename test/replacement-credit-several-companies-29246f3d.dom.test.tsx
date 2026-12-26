@@ -124,7 +124,9 @@ describe('what the page shows', () => {
 
   it('who may ask is chosen one company at a time, with a link to each', () => {
     render(tree());
-    const links = within(screen.getByTestId('replacement-credit-one-at-a-time')).getAllByRole('link');
+    const section = screen.getByTestId('replacement-credit-section-requests');
+    fireEvent.click(within(section).getAllByRole('button')[0]);
+    const links = within(within(section).getByTestId('replacement-credit-one-at-a-time')).getAllByRole('link');
     expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual(THREE.map((c) => [c.name, `${PATH}?company=${c.id}`]));
     expect(screen.queryByTestId('replacement-credit-stop'), 'Stop is one company at a time').toBeNull();
     expect(screen.queryByTestId('replacement-credit-history-open')).toBeNull();

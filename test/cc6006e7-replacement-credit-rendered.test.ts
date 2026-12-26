@@ -345,6 +345,8 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   const of = async (companyId: string) => others((await owner.db.select().from(s.toilPolicy).where(eq(s.toilPolicy.companyId, companyId)))[0]);
   const picker = page.getByTestId('replacement-credit-company');
   await still('several: the company list opens', () => picker.getByRole('button').first().click());
+  // The list itself comes, over the page. Nothing that was there may move or go.
+  movements['several: the company list opens'] = movements['several: the company list opens'].filter((m) => !m.endsWith(' came'));
   await still('several: Select all', () => picker.getByRole('button', { name: words.companySelectAll, exact: true }).click());
   await shot('13-company-list');
   await picker.getByRole('button', { name: words.companyShow, exact: true }).click();

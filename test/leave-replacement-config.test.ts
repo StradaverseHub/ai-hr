@@ -316,7 +316,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     const src = read(PAGE_REL) + read(RULES_PAGE_REL);
     // The selection is a URL parameter. `getScopeIds` is still read — it stays the OUTER bound — but the
     // page must never WRITE `company_scope`, which would silently re-scope Roster, Payroll and the rest.
-    expect(src).toContain('resolveCompanyFilter');
+    // 29246f3d stage 2: the configuration page takes one company or several from the address.
+    expect(src).toContain('resolveCompaniesFilter');
     expect(src, 'the global scope is still the outer bound').toContain('getScopeIds');
     // Matched against CODE with comments stripped, for the same reason the `.raw` test below does it: the
     // page explains this trap in a comment that NAMES the cookie, and a naive negative match would force
