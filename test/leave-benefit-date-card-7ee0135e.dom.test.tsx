@@ -140,11 +140,11 @@ describe('a date still to come', () => {
     expect(message()).toHaveTextContent('Saving adds 4.00 days to the Medical Leave balance: 18.00 now, 22.00 after. On 01-Oct-2026, 4.00 days are taken off.');
   });
 
-  it('saved: the card says which table applies until when, and that the day itself needs nobody', async () => {
+  it('saved: the card says which table applies until when, and that the change on the day is automatic', async () => {
     await open({ inUse: '2026-10-01', ask: async () => ok(toComeInUse()) });
     expect(badge('ticked')).toBe('In use now');
     expect(screen.getByTestId('benefit-effective-to-come')).toHaveTextContent(APPLIES);
-    expect(message()).toHaveTextContent('Saved. The JG1 table applies until 30-Sep-2026, and the JG2 table from 01-Oct-2026. The change on that day is made automatically. There is nothing to save.');
+    expect(message()).toHaveTextContent('Saved. The JG1 table applies until 30-Sep-2026. From 01-Oct-2026 the JG2 table applies automatically.');
     expect(message()).not.toHaveTextContent(w.inUse);
     // Unticking says what comes back now, and nothing about a day that will no longer come.
     await click(box());

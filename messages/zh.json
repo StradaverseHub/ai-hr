@@ -2536,7 +2536,7 @@
         "working": "正在计算休假天数…",
         "notUsed": "方框未勾选，因此不使用此日期，也不会有任何变化。",
         "inUse": "休假目前按此日期计算。没有需要保存的内容。",
-        "inUseToCome": "已保存。{until} 及之前适用 {kept} 额度表，自 {date} 起适用 {grade} 额度表。届时系统会自动更改。没有需要保存的内容。",
+        "inUseToCome": "已保存。{until} 及之前适用 {kept} 额度表，自 {date} 起自动适用 {grade} 额度表。",
         "leaveTypeYear": "{leaveType}（{year}）",
         "takes": "保存后，{leaveType}余额减少 {days} 天：现在 {before}，之后 {after}。",
         "adds": "保存后，{leaveType}余额增加 {days} 天：现在 {before}，之后 {after}。",

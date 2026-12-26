@@ -278,12 +278,15 @@ describe('it fits', () => {
       const frame = line.parentElement!;
       expect([frame.scrollTop, line.getBoundingClientRect().top >= frame.getBoundingClientRect().top, line.getBoundingClientRect().bottom <= frame.getBoundingClientRect().bottom]).toEqual([0, true, true]);
       expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
+      // Annual and Medical Leave, each with what applies until the date and from it: read whole, without scrolling.
+      expect([frame.scrollHeight, frame.clientHeight], `${preview.benefitOn}`).toEqual([frame.clientHeight, frame.clientHeight]);
       // Every figure can be reached in its own box.
       frame.scrollTop = frame.scrollHeight;
       expect(frame.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(frame.getBoundingClientRect().bottom + 0.5);
       frame.scrollTop = 0;
     }
     const message = screen.getByTestId('benefit-effective-message');
+    if (width === 1360) expect(screen.getByTestId('benefit-effective-area').clientHeight).toBe(80);
     expect([message.scrollHeight, message.clientHeight], 'what is saved').toEqual([message.clientHeight, message.clientHeight]);
   });
 

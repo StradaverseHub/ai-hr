@@ -2536,7 +2536,7 @@
         "working": "Đang tính số ngày nghỉ phép…",
         "notUsed": "Ô không được đánh dấu nên ngày này không được dùng và không có gì thay đổi.",
         "inUse": "Nghỉ phép hiện theo ngày này. Không có gì cần lưu.",
-        "inUseToCome": "Đã lưu. Bảng {kept} áp dụng đến hết {until}, và bảng {grade} từ {date}. Thay đổi vào ngày đó được thực hiện tự động. Không có gì cần lưu.",
+        "inUseToCome": "Đã lưu. Bảng {kept} áp dụng đến hết {until}. Từ {date}, bảng {grade} tự động áp dụng.",
         "leaveTypeYear": "{leaveType} ({year})",
         "takes": "Khi lưu, số dư {leaveType} giảm {days} ngày: hiện tại {before}, sau đó {after}.",
         "adds": "Khi lưu, số dư {leaveType} tăng {days} ngày: hiện tại {before}, sau đó {after}.",

@@ -2536,7 +2536,7 @@
         "working": "Mengira hari cuti…",
         "notUsed": "Kotak tidak ditanda, jadi tarikh ini tidak digunakan dan tiada apa berubah.",
         "inUse": "Cuti mengikut tarikh ini sekarang. Tiada apa untuk disimpan.",
-        "inUseToCome": "Disimpan. Jadual {kept} digunakan hingga {until}, dan jadual {grade} dari {date}. Perubahan pada hari itu dibuat secara automatik. Tiada apa untuk disimpan.",
+        "inUseToCome": "Disimpan. Jadual {kept} digunakan hingga {until}. Mulai {date}, jadual {grade} digunakan secara automatik.",
         "leaveTypeYear": "{leaveType} ({year})",
         "takes": "Menyimpan akan menolak {days} hari daripada baki {leaveType}: {before} sekarang, {after} selepasnya.",
         "adds": "Menyimpan akan menambah {days} hari kepada baki {leaveType}: {before} sekarang, {after} selepasnya.",

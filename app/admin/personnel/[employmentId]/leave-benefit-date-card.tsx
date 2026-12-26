@@ -233,7 +233,7 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
                 <Notes figures={figures} tb={tb} />{' '}
                 <Link href={tablesHref} className="text-primary hover:underline" data-testid="benefit-effective-change-tables">{tb('changeTables')}</Link>
               </p>
-              <div className="flex h-25 flex-col gap-1.5 @2xl:h-16" data-testid="benefit-effective-area">
+              <div className="flex h-25 flex-col gap-1.5 @2xl:h-20" data-testid="benefit-effective-area">
                 <div className="min-h-0 flex-1 overflow-y-auto" data-testid="benefit-effective-message">
                   <Message problem={problem} working={stage === 'working'} figures={figures} ticked={ticked} planned={planned} tb={tb} onAgain={askAgain} />
                 </div>
@@ -301,10 +301,11 @@ function Comparison({ figures, ticked, live, stale, tb }: { figures: LeaveBenefi
   );
 }
 
+/** On a phone the ticked box is the taller one: only it has a line for each table, and says what applies until the date. */
 function Way({ testId, title, badge, chosen, children }: { testId: string; title: string; badge: string; chosen: boolean; children: ReactNode }) {
   return (
     <section data-testid={`benefit-effective-${testId}`} data-chosen={chosen} aria-label={title}
-      className={`flex h-64 flex-col rounded-lg border-2 md:h-56 ${chosen ? 'border-primary bg-primary/5' : 'border-border'}`}>
+      className={`flex ${testId === 'ticked' ? 'h-88' : 'h-64'} flex-col rounded-lg border-2 md:h-72 ${chosen ? 'border-primary bg-primary/5' : 'border-border'}`}>
       <div className="mx-3 flex shrink-0 items-start justify-between gap-2 border-b border-border pb-2 pt-2.5">
         <h4 className="font-medium">{title}</h4>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${chosen ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`} data-testid={`benefit-effective-${testId}-badge`}>{badge}</span>
@@ -341,24 +342,24 @@ function Figures({ figures, rows, tb }: { figures: LeaveBenefitDatePreview; rows
     // Within this leave year both figures are said together. A date in a later one leaves this year's figure alone.
     const steps = row.then?.thisYear ? row.then : undefined;
     return (
-    <div key={row.leaveTypeId} data-testid={`benefit-effective-figure-${row.leaveTypeId}`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="font-medium">{row.leaveType}</span>
-        <span className="text-right text-xs tabular-nums text-muted-foreground">
-          <Days days={row.days} then={steps?.days} className="text-xl font-bold text-foreground" />
-          {row.difference !== 0 && !steps && <span className={`ml-1 font-medium ${row.difference < 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{tb(row.difference < 0 ? 'fewer' : 'more', { days: days2(Math.abs(row.difference)) })}</span>}
-        </span>
+      <div key={row.leaveTypeId} data-testid={`benefit-effective-figure-${row.leaveTypeId}`}>
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="font-medium">{row.leaveType}</span>
+          <span className="text-right text-xs tabular-nums text-muted-foreground">
+            <Days days={row.days} then={steps?.days} className="text-xl font-bold text-foreground" />
+            {row.difference !== 0 && !steps && <span className={`ml-1 font-medium ${row.difference < 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{tb(row.difference < 0 ? 'fewer' : 'more', { days: days2(Math.abs(row.difference)) })}</span>}
+          </span>
+        </div>
+        <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+          {row.parts.map((part) => <p key={part.from}>{partLine(part, row, figures, locale, tb)}</p>)}
+          {row.then && <p>{tb('partFrom', { grade: tableNames(figures, tb).grade, tableDays: String(row.then.tableDays), date: formatDmy(row.then.on), days: days2(row.then.days) })}</p>}
+          {row.nextYear && <p>{isCalendarYear(row.nextYear)
+            ? tb('nextYear', { year: row.nextYear.from.slice(0, 4), days: days2(row.nextYear.days) })
+            : tb('nextPeriod', { from: formatDmy(row.nextYear.from), to: formatDmy(row.nextYear.to), days: days2(row.nextYear.days) })}</p>}
+          {row.byToday !== null && <p>{tb('byToday', { date: formatDmy(figures.asOf), days: days2(row.byToday) })}</p>}
+        </div>
+        <div className="mt-1.5 flex items-baseline justify-between gap-3 border-t border-border pt-1.5"><span>{tb('balanceLeft')}</span><span className="font-semibold tabular-nums">{days2(row.balance)}</span></div>
       </div>
-      <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-        {row.parts.map((part) => <p key={part.from}>{partLine(part, row, figures, locale, tb)}</p>)}
-        {row.then && <p>{tb('partFrom', { grade: tableNames(figures, tb).grade, tableDays: String(row.then.tableDays), date: formatDmy(row.then.on), days: days2(row.then.days) })}</p>}
-        {row.nextYear && <p>{isCalendarYear(row.nextYear)
-          ? tb('nextYear', { year: row.nextYear.from.slice(0, 4), days: days2(row.nextYear.days) })
-          : tb('nextPeriod', { from: formatDmy(row.nextYear.from), to: formatDmy(row.nextYear.to), days: days2(row.nextYear.days) })}</p>}
-        {row.byToday !== null && <p>{tb('byToday', { date: formatDmy(figures.asOf), days: days2(row.byToday) })}</p>}
-      </div>
-      <div className="mt-1.5 flex items-baseline justify-between gap-3 border-t border-border pt-1.5"><span>{tb('balanceLeft')}</span><span className="font-semibold tabular-nums">{days2(row.balance)}</span></div>
-    </div>
     );
   });
 }

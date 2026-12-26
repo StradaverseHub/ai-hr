@@ -2536,7 +2536,7 @@
         "working": "Working out the leave days…",
         "notUsed": "The box is not ticked, so this date is not used and nothing changes.",
         "inUse": "Leave follows this date now. There is nothing to save.",
-        "inUseToCome": "Saved. The {kept} table applies until {until}, and the {grade} table from {date}. The change on that day is made automatically. There is nothing to save.",
+        "inUseToCome": "Saved. The {kept} table applies until {until}. From {date} the {grade} table applies automatically.",
         "leaveTypeYear": "{leaveType} ({year})",
         "takes": "Saving takes {days} days off the {leaveType} balance: {before} now, {after} after.",
         "adds": "Saving adds {days} days to the {leaveType} balance: {before} now, {after} after.",
