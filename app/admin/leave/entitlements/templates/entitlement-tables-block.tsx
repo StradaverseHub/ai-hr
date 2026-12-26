@@ -56,6 +56,7 @@ import {
   EntitlementSaveModeSubmit,
 } from '@/components/leave/entitlement-save-mode';
 import { Card, Field, SectionHeader, btnGhost, inputCls } from '@/components/ui';
+import { cn } from '@/lib/utils';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import {
   EntitlementBandsEditor,
@@ -972,6 +973,8 @@ export async function EntitlementTablesBlock({
     `${ENTITLEMENT_TEMPLATES}?leaveType=${encodeURIComponent(leaveTypeId ?? '')}&table=${encodeURIComponent(lineageId)}#table-${lineageId}`;
   /** …and the same screen with its create form in view and this leave type already filled in. */
   const newTableHref = `${ENTITLEMENT_TEMPLATES}?leaveType=${encodeURIComponent(leaveTypeId ?? '')}&returnTo=${encodeURIComponent(leaveTypeId ?? '')}#new-entitlement-table`;
+  /** A box that only says something, beside one that is typed in. */
+  const readOnlyCls = cn(inputCls, 'bg-muted text-muted-foreground');
   /** The row's date box for Stop. `inputCls` is `w-full` and full height — a row control is neither. */
   const rowDateCls =
     'h-8 w-[8.5rem] rounded-md border border-input bg-card px-2 text-xs shadow-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20';
@@ -1603,7 +1606,7 @@ export async function EntitlementTablesBlock({
                             answer and one way to get it wrong. */}
                         {editingTemplate ? (
                           <input
-                            className={inputCls}
+                            className={readOnlyCls}
                             value={typeNameById.get(editingTemplate.leaveTypeId) ?? ''}
                             readOnly
                             aria-label={t('templateLeaveType')}
@@ -1617,7 +1620,7 @@ export async function EntitlementTablesBlock({
                              beside it names. */
                           <>
                             <input type="hidden" name="leaveTypeId" value={viewTypeId} />
-                            <input className={inputCls} value={scopedTypeName} readOnly aria-label={t('templateLeaveType')} />
+                            <input className={readOnlyCls} value={scopedTypeName} readOnly aria-label={t('templateLeaveType')} />
                           </>
                         ) : (
                           <select className={inputCls} name="leaveTypeId" required defaultValue="">

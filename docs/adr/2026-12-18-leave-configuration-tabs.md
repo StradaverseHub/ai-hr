@@ -190,7 +190,7 @@ Owner-approved plan. Screens only: no figure, rule, stored row or migration chan
   Review & Activate stays a section of Leave Policy; the header and the last step link to it.
 - **Employee Assignment is gone as a page.** Who a table selects and the default table are on the table's own row. The
   question "which table does this employee get, and why" is Employee Coverage: the employees counted as covered, uncovered
-  or to review, a list with filters, and a panel for one employee that also lists every rule checked. "Look up one
+  or to review, a list with filters, and a panel for one employee that also lists every rule checked. "Look up an
   employee" answers for every leave type at once. `/admin/leave-config/assignment` is a redirect that is never deleted
   (`leaveAssignmentForwardHref`): it keeps the leave type, the employee, the search and the day. It is on no permission
   screen, because it reads nothing.

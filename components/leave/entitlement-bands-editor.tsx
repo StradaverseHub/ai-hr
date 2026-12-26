@@ -240,7 +240,7 @@ export function EntitlementRangeDays() {
               {/* The second column says "No upper limit" in its box: it gets the room for that. */}
               <th className="w-[17%] py-2 font-medium">{t('bandFrom')}</th>
               <th className="w-[35%] py-2 font-medium">{t('bandTo')}</th>
-              <th className="w-[25%] py-2 font-medium">{t('bandDays')}</th>
+              <th className="w-[25%] py-2 font-medium">{t('entitledDays')}</th>
               <th className="py-2">
                 <span className="sr-only">{t('bandRemove')}</span>
               </th>
@@ -276,7 +276,7 @@ export function EntitlementRangeDays() {
                     />
                   </td>
                   <td className="border-0! align-top">
-                    <DayBox i={i} column="days" label={t('bandDays')} />
+                    <DayBox i={i} column="days" label={t('entitledDays')} />
                   </td>
                   <td className="border-0! text-right align-top">
                     <button
@@ -352,7 +352,7 @@ function RangeFigures({ column, heading, label, testId, note }: {
       <table className={tableCls} data-wrap-headings data-testid={testId}>
         <thead className={headCls}>
           <tr>
-            <th className="w-1/2 py-2 font-medium">{t('tierColService')}</th>
+            <th className="w-1/2 py-2 font-medium">{t('yearsOfService')}</th>
             <th className="py-2 font-medium">{heading}</th>
           </tr>
         </thead>

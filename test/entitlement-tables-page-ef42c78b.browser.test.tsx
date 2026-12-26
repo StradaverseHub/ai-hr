@@ -4,6 +4,7 @@
  * desktop of 1280 and on a phone of 390.
  *  - Nothing runs over the edge of the screen on a phone, and no word stands outside its cell on a desktop, where all ten
  *    columns of the table list fit, its actions included.
+ *  - Every row of the table list starts level, from the arrow to Edit, and the heading's icon stands beside its last word.
  *  - A figure, and a slow answer, move nothing outside the rows of the list, to half a pixel.
  *  - One employee's panel fits, and hands the keyboard back to the row without a scroll.
  *  - The form's carry forward fields fit their section, and another method or expiry moves none of them.
@@ -118,6 +119,19 @@ const outsideTheirCell = (table: HTMLElement) =>
   [...table.querySelectorAll('td, th')]
     .filter((cell) => cell.getBoundingClientRect().width > 0)
     .flatMap((cell) => [...cell.querySelectorAll('*:not(.sr-only)')].filter((el) => el.getBoundingClientRect().right > cell.getBoundingClientRect().right + 1).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`));
+/** Where the first line of a cell stands: the middle of its first words, or of the arrow where it has no words. */
+const firstLine = (cell: Element) => {
+  const words = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+  let first: DOMRect = cell.querySelector('svg')?.getBoundingClientRect() ?? cell.getBoundingClientRect();
+  while (words.nextNode()) {
+    if (!words.currentNode.textContent!.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(words.currentNode);
+    first = range.getClientRects()[0];
+    break;
+  }
+  return first.top + first.height / 2;
+};
 /** One thing drawn: its name, then its numbers. */
 type Place = { name: string; at: number[] };
 /** What stands elsewhere, or has another size, by more than half a pixel. Real distances: a rounded number can jump by half a
@@ -165,6 +179,24 @@ describe.each(LOCALES)('%s', (locale) => {
     expect(table.parentElement!.scrollWidth, 'no sideways scroll').toBeLessThanOrEqual(table.parentElement!.clientWidth + 1);
     for (const name of ['edit', 'stop']) for (const el of screen.getAllByTestId(name)) expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(table.parentElement!.getBoundingClientRect().right);
     expect(outsideTheirCell(table)).toEqual([]);
+    const rows = [...table.querySelectorAll('tr[data-testid^="entitlement-table-row-"]')];
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      const lines = [...row.children].map(firstLine);
+      expect(Math.max(...lines) - Math.min(...lines), `${row.getAttribute('data-testid')}: first lines at ${lines.join(', ')}`).toBeLessThanOrEqual(2);
+      expect(lines[0] - row.getBoundingClientRect().top, 'at the top of the row').toBeLessThanOrEqual(25);
+    }
+    const heading = screen.getByTestId('entitlement-list-employees');
+    const said = heading.querySelector('span')!.firstChild as Text;
+    const lastWord = document.createRange();
+    lastWord.setStart(said, said.data.lastIndexOf(' ') + 1);
+    lastWord.setEnd(said, said.length);
+    const wordLines = [...lastWord.getClientRects()].filter((r) => r.width > 0);
+    if (said.data.includes(' ')) expect(new Set(wordLines.map((r) => Math.round(r.top))).size, 'the last word is whole').toBe(1);
+    const word = wordLines.at(-1)!;
+    const icon = heading.querySelector('svg')!.getBoundingClientRect();
+    expect(icon.left, 'the icon is after the last word').toBeGreaterThanOrEqual(word.right);
+    expect(Math.abs(icon.top + icon.height / 2 - (word.top + word.height / 2)), 'and on its line').toBeLessThanOrEqual(4);
     const list = screen.getByTestId('coverage-table');
     expect(getComputedStyle(list.querySelector('tr')!).display).toBe('table-row');
     expect(outsideTheirCell(list)).toEqual([]);

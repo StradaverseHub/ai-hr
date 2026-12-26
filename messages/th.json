@@ -17049,6 +17049,8 @@
       "bandFrom": "ตั้งแต่ (ปี)",
       "bandTo": "ถึงน้อยกว่า (ปี)",
       "bandDays": "จำนวนวันที่ได้รับ",
+      "yearsOfService": "อายุงาน (ปี)",
+      "entitledDays": "จำนวนวันที่ได้รับ",
       "bandCarry": "จำนวนวันยกยอด",
       "bandMaxBalance": "ยอดคงเหลือสูงสุด",
       "bandMaxBalanceDays": "ยอดคงเหลือสูงสุด (วัน)",

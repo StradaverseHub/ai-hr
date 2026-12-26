@@ -90,7 +90,7 @@ function UnkeyedScreen({ editing }: { editing: { lineageId: string; bands: Edita
   );
 }
 
-const daysBox = () => screen.getByLabelText('Entitled days') as HTMLInputElement;
+const daysBox = () => screen.getByLabelText('Entitled Days') as HTMLInputElement;
 
 /** What the form would actually POST: the editor's one hidden field, parsed. */
 const posted = (): ServiceBand[] =>

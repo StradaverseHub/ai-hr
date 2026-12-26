@@ -44,12 +44,12 @@ const fill = (msg: string, values: Record<string, unknown>) => msg.replace(/\{(\
 const en = catalogue('en').admin.entitlementTemplates as Record<string, string>;
 
 describe('Service Duration in plain words', () => {
-  it('reads "0 to less than 2 years" … "10 years onwards"', () => {
+  it('reads "0 to less than 2 years" … "10 years and above"', () => {
     const labels = REPORTER.map((b) => {
       const m = serviceDurationMessage(b);
       return fill(en[m.key], m.values);
     });
-    expect(labels).toEqual(['0 to less than 2 years', '2 to less than 5 years', '5 to less than 10 years', '10 years onwards']);
+    expect(labels).toEqual(['0 to less than 2 years', '2 to less than 5 years', '5 to less than 10 years', '10 years and above']);
   });
 
   it('the line under From / To says who the range covers', () => {
@@ -235,6 +235,9 @@ describe('the words, in every catalogue', () => {
     'durationHelpRange',
     'durationHelpOpen',
     'tierColService',
+    'yearsOfService',
+    'entitledDays',
+    'editTemplateTitle',
     'tierColEmployees',
     'tierNoUpperLimit',
     'maxBalanceNote',

@@ -7,7 +7,8 @@
  *    and after a figure, a filter, a page of the list, an employee, the carry method and its expiry, and must be the same to
  *    half a pixel. Opening a table's ranges moves only what is under them, down. The browser draws real scrollbars here, so a
  *    panel that took one away would show.
- *  · All ten columns of the table list, Edit and Stop included, are on the screen at 1440 and at 1280.
+ *  · All ten columns of the table list, Edit and Stop included, are on the screen at 1440 and at 1280, every row starts level at
+ *    its top, and the icon of Employees Covered stands on the line of its last word.
  *  · The form posts what the old form posted; saving it unchanged stores exactly what was stored, the carry forward days and
  *    maximum balance of each range included; and Save keeps its width while it saves.
  *  · The keyboard: a figure, an employee and back to their row, where the page has not scrolled.
@@ -95,6 +96,32 @@ const outsideTheirCell = (page: Page, testId: string) =>
       .filter((cell) => cell.getBoundingClientRect().width > 0)
       .flatMap((cell) => [...cell.querySelectorAll('*:not(.sr-only)')].filter((el) => el.getBoundingClientRect().right > cell.getBoundingClientRect().right + 1).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`)),
   );
+/** Rows of the table list whose cells do not start level (the arrow, the words, Edit), and a heading whose icon left its line. */
+const notLevel = (page: Page) =>
+  page.getByTestId('entitlement-table-list').evaluate((root) => {
+    const middle = (r: DOMRect) => r.top + r.height / 2;
+    const texts = (cell: Element) => {
+      const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const out: DOMRect[] = [];
+      while (walk.nextNode()) {
+        if (!walk.currentNode.textContent!.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(walk.currentNode);
+        out.push(...range.getClientRects());
+      }
+      return out;
+    };
+    const rows = [...root.querySelectorAll('tr[data-testid^="entitlement-table-row-"]')].filter((row) => row.getClientRects().length > 0);
+    const out = rows.length < 5 ? [`only ${rows.length} rows`] : [];
+    for (const row of rows) {
+      const lines = [...row.children].map((cell) => middle(texts(cell)[0] ?? cell.querySelector('svg')!.getBoundingClientRect()));
+      if (Math.max(...lines) - Math.min(...lines) > 2 || lines[0] - row.getBoundingClientRect().top > 25) out.push(`${row.textContent?.slice(0, 30)}: ${lines.join(' ')}`);
+    }
+    const heading = root.querySelector('[data-testid="entitlement-list-employees"]')!;
+    const apart = Math.abs(middle(texts(heading).at(-1)!) - middle(heading.querySelector('svg')!.getBoundingClientRect()));
+    if (apart > 4) out.push(`the icon stands ${apart} px from its line`);
+    return out;
+  });
 
 it('the page holds still, says one number everywhere, and the form stores what it always stored', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
@@ -199,6 +226,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
     const scroller = page.getByTestId('entitlement-table-list').locator('table').first().locator('..');
     checks[`${width}: the table list scrolls sideways by`] = await scroller.evaluate((el) => el.scrollWidth - el.clientWidth);
     checks[`${width}: the page scrolls sideways by`] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    checks[`${width}: not level in the table list`] = await notLevel(page);
     checks[`${width}: words outside their cell in the table list`] = await outsideTheirCell(page, 'entitlement-table-list');
     checks[`${width}: words outside their cell in the coverage list`] = await outsideTheirCell(page, 'coverage-table');
     await shot(`02-tables-${width}`);
@@ -296,6 +324,10 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await page.waitForLoadState('networkidle');
   const unchanged = { tablesLeaveTypeId: type.id, lineageId: executives, name: 'Executives Table', serviceBands: JSON.stringify(RANGES), tableCarry: '1', carryMethod: 'fixed', carryDays: '', carryExpiryMode: 'months', carryExpiryMonths: '3', validFrom: start };
   expect(await posted()).toEqual(unchanged);
+  expect(await page.locator('#new-entitlement-table').innerText()).toBe('Edit Entitlement Table: Executives Table');
+  expect(await page.getByTestId('entitlement-form-carry').innerText()).toMatch(/Years of Service[^]*5 years and above/);
+  const ground = (box: string) => form.locator(box).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await ground('[data-testid="entitlement-form-table"] input[readonly]'), 'the leave type does not look like a box to type in').not.toBe(await ground('input[name="name"]'));
   await shot('06-form');
   const method = page.getByTestId('table-carry-method');
   const expiry = page.getByTestId('table-carry-expiry');
@@ -344,7 +376,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   // A new table: saved first, its employees afterwards.
   await page.getByTestId('add-entitlement-table').click();
   await form.locator('input[name="name"]').fill('Fictional New Table');
-  await page.getByTestId('entitlement-range-days').getByLabel(tt.bandDays, { exact: true }).fill('16');
+  await page.getByTestId('entitlement-range-days').getByLabel(tt.entitledDays, { exact: true }).fill('16');
   await page.getByTestId('entitlement-range-maximum').getByLabel(tt.bandMaxBalance, { exact: true }).fill('20');
   expect(await posted()).toMatchObject({ tablesLeaveTypeId: type.id, leaveTypeId: type.id, name: 'Fictional New Table', validFrom: today, tableCarry: '1', serviceBands: JSON.stringify([{ fromYears: 0, toYears: null, days: 16, maxBalanceDays: 20 }]) });
   expect(await page.getByTestId('entitlement-form-eligibility').innerText()).toContain(tt.form.saveFirst);
@@ -376,6 +408,11 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await page.getByTestId('coverage-row').first().getByRole('button').click();
   await dialog.getByTestId('coverage-drawer-result').waitFor();
   expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), 'the panel fits a phone').toBeLessThanOrEqual(0);
+  // It slides in: what counts, and what the picture shows, is where it comes to rest.
+  await page.waitForFunction(AT_REST);
+  const rest = (await dialog.boundingBox())!;
+  expect(rest.x, 'its left edge is on the screen').toBeGreaterThanOrEqual(0);
+  expect(rest.x + rest.width, 'and its right edge').toBeLessThanOrEqual(390);
   await shot('10-phone-panel');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });

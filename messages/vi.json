@@ -17049,6 +17049,8 @@
       "bandFrom": "Từ (năm)",
       "bandTo": "Đến dưới (năm)",
       "bandDays": "Số ngày được hưởng",
+      "yearsOfService": "Số năm làm việc",
+      "entitledDays": "Số ngày được hưởng",
       "bandCarry": "Số ngày chuyển tiếp",
       "bandMaxBalance": "Số dư tối đa",
       "bandMaxBalanceDays": "Số dư tối đa (ngày)",

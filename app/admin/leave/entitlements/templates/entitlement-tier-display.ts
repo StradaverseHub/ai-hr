@@ -27,7 +27,7 @@ export type { TableCarry, TableCarryMethod } from '@/core/leave-table-carry';
 
 type Range = { fromYears: number; toYears: number | null };
 
-/** The one "Service Duration" wording: "0 to less than 2 years", "10 years onwards". An i18n key and its values,
+/** The one "Service Duration" wording: "0 to less than 2 years", "10 years and above". An i18n key and its values,
  *  so each caller formats it through its own translator. */
 export function serviceDurationMessage(b: Range): { key: 'durationRange' | 'durationOpen'; values: { from: number; to?: number } } {
   return b.toYears == null
