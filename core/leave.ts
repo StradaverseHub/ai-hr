@@ -13611,7 +13611,10 @@ export async function readEntitlementPlanTx(
     // r299 (3de1453a): `role` rides along for the Earned Accrual boundary below.
     .select({ id: leaveType.id, name: leaveType.name, i18n: leaveType.i18n, code: leaveType.code, role: leaveType.role, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, ...leaveTypeRuleColumns })
     .from(leaveType)
-    .where(and(eq(leaveType.tenantId, ctx.tenantId), isNull(leaveType.archivedAt), opts.leaveTypeIds ? inArray(leaveType.id, [...opts.leaveTypeIds]) : undefined));
+    .where(and(eq(leaveType.tenantId, ctx.tenantId), isNull(leaveType.archivedAt), opts.leaveTypeIds ? inArray(leaveType.id, [...opts.leaveTypeIds]) : undefined))
+    // One order, whatever the database returns first: the Benefit Effective card shows the types in it, and Save compares the
+    // plan with the one HR saw (core/leave-benefit-date.ts).
+    .orderBy(leaveType.name, leaveType.id);
   if (types.length === 0) return nothing;
   const typeIds = types.map((t) => t.id);
 
