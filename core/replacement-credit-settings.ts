@@ -23,7 +23,7 @@ import { domainEvent, employment, leaveType, person, toilPolicy, type Replacemen
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { PERSONNEL_EMPLOYMENT_TYPES } from '../lib/personnel-choice-vocabulary';
-import { readReplacementCreditDraft, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
+import { checkReplacementCreditSettings, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
 import {
   REQUEST_SELECTION_AXES,
   REQUEST_SELECTION_ID_AXES,
@@ -134,7 +134,7 @@ export async function setReplacementCreditInUse(ctx: SessionContext, p: { compan
 // ── The page's Save ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * SAVE THE SETTINGS OF ONE COMPANY: the four sections, every setting at once, whichever section HR changed.
+ * SAVE THE SETTINGS OF ONE COMPANY: the three sections, every setting at once, whichever section HR changed.
  *
  * `setToilPolicy` stays the one writer and checks every value again. What this adds is the page's own rules: the company
  * must be one the administrator manages and must use Replacement Credit, and the save must be of the settings the page was
@@ -146,7 +146,7 @@ export async function saveReplacementCreditSettings(
   p: { companyId: string; settings: ReplacementCreditSettings; expectedVersion: string },
 ): Promise<{ version: string; premiumEquivalentWarning?: string }> {
   const own = administrator(ctx);
-  const read = readReplacementCreditDraft(p.settings);
+  const read = checkReplacementCreditSettings(p.settings);
   if (!read.ok) throw new Error('Some of these settings are missing or out of range, so nothing was saved. Reload the page and try again.');
   const companyId = await withTenant(own, async (tx) => {
     const { id } = await assertCompanyTx(tx, p.companyId);

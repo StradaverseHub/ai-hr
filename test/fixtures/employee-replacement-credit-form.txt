@@ -88,7 +88,7 @@
 <span class="font-medium text-foreground" data-testid="leave-credit-total-label">Total credit (from Replacement Credit rules)</span>
 <span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">0.00 day(s)</span>
 </div>
-<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4h = 0.5 day, 8h = 1 day, at most 1 day per date; break 30m and grace 15m are taken off first.</p>
+<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4 hours = 0.5 day, 8 hours = 1 day, at most 1 day per date; break 0.5 hours and grace 0.25 hours are taken off first.</p>
 </div>
 <div class="flex items-start gap-2">
 <span tabindex="0" title="Add a reason to continue." class="inline-flex flex-col gap-1">
@@ -150,7 +150,7 @@
 </div>
 </td>
 <td class="px-3 py-2">
-<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">8h15m</div>
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">8.25</div>
 </td>
 <td class="px-3 py-2">
 <div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">1.00 day(s)</div>
@@ -205,7 +205,7 @@
 </div>
 </td>
 <td class="px-3 py-2">
-<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">7h15m</div>
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">7.25</div>
 </td>
 <td class="px-3 py-2">
 <div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">0.50 day(s)</div>
@@ -322,8 +322,8 @@
 </div>
 </td>
 <td class="px-3 py-2">
-<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">17m</div>
-<p class="text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="leave-credit-below-threshold">Under 240 minutes. Not eligible for credit.</p>
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">0.28</div>
+<p class="text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="leave-credit-below-threshold">Under 4 hours. Not eligible for credit.</p>
 </td>
 <td class="px-3 py-2">
 <div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">0.00 day(s)</div>
@@ -369,7 +369,7 @@
 <span class="font-medium text-foreground" data-testid="leave-credit-total-label">Total credit (from Replacement Credit rules)</span>
 <span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">1.50 day(s)</span>
 </div>
-<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4h = 0.5 day, 8h = 1 day, at most 1 day per date; break 30m and grace 15m are taken off first.</p>
+<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4 hours = 0.5 day, 8 hours = 1 day, at most 1 day per date; break 0.5 hours and grace 0.25 hours are taken off first.</p>
 </div>
 <div class="flex items-start gap-2">
 <span tabindex="0" title="Complete the eligible rows to continue." class="inline-flex flex-col gap-1">
@@ -431,7 +431,7 @@
 </div>
 </td>
 <td class="px-3 py-2">
-<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">7h15m</div>
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">7.25</div>
 </td>
 <td class="px-3 py-2">
 <div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">0.50 day(s)</div>
@@ -482,7 +482,7 @@
 <td class="px-2 py-1">D1 · Day</td>
 <td class="px-2 py-1">08:52</td>
 <td class="px-2 py-1">02:00</td>
-<td class="px-2 py-1">8h</td>
+<td class="px-2 py-1">8</td>
 </tr>
 </tbody>
 </table>
@@ -514,7 +514,7 @@
 <span class="font-medium text-foreground" data-testid="leave-credit-total-label">Total credit (from Replacement Credit rules)</span>
 <span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">0.50 day(s)</span>
 </div>
-<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4h = 0.5 day, 8h = 1 day, at most 1 day per date; break 30m and grace 15m are taken off first.</p>
+<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4 hours = 0.5 day, 8 hours = 1 day, at most 1 day per date; break 0.5 hours and grace 0.25 hours are taken off first.</p>
 </div>
 <div class="flex items-start gap-2">
 <span tabindex="0" title="Add a reason to continue." class="inline-flex flex-col gap-1">
@@ -729,7 +729,7 @@
 <span class="font-medium text-foreground" data-testid="leave-credit-total-label">Total credit (from Replacement Credit rules)</span>
 <span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">Credit unavailable</span>
 </div>
-<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4h = 0.5 day, 8h = 1 day, at most 1 day per date; break 30m and grace 15m are taken off first.</p>
+<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4 hours = 0.5 day, 8 hours = 1 day, at most 1 day per date; break 0.5 hours and grace 0.25 hours are taken off first.</p>
 </div>
 <div class="flex items-start gap-2">
 <span tabindex="0" title="Add a reason to continue." class="inline-flex flex-col gap-1">
@@ -791,7 +791,7 @@
 </div>
 </td>
 <td class="px-3 py-2">
-<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">5h</div>
+<div class="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">5</div>
 </td>
 <td class="px-3 py-2">
 <div class="py-2 text-xs tabular-nums" data-testid="leave-credit-row-credit">0.50 நாட்கள்</div>
@@ -826,8 +826,8 @@
 <section aria-label="வேலை செய்த தேதி: 2026-08-09" class="min-w-0 max-w-full whitespace-normal rounded-md border border-border p-3 text-xs [overflow-wrap:anywhere]">
 <p class="mb-1 font-medium">வேலை செய்த தேதி: 2026-08-09</p>
 <div class="min-w-0 max-w-full space-y-1 whitespace-normal text-xs [overflow-wrap:anywhere]" role="status">
-<p>பதிவான சூத்திர வரம்பு: 300 நிமிடங்கள் · உள்ளிட்ட கோரிக்கை: 540 நிமிடங்கள்</p>
-<p>மதிப்பாய்வு செய்த காலம்: 300 நிமிடங்கள்</p>
+<p>பதிவான சூத்திர வரம்பு: 5 மணிநேரம் · உள்ளிட்ட கோரிக்கை: 9 மணிநேரம்</p>
+<p>மதிப்பாய்வு செய்த காலம்: 5 மணிநேரம்</p>
 <p>நேர அளவின் அடிப்படையிலான அடுக்கு மதிப்பீடு: 0.50 நாட்கள்</p>
 <p class="break-all text-muted-foreground">கணக்கீடு  · திருத்தம் </p>
 <p class="text-muted-foreground">நேர அளவும் அடுக்கும் மட்டுமே மதிப்பாய்வு செய்யப்பட்டுள்ளன. ஒப்புதலும் அனைத்து மாற்று வரவுச் சரிபார்ப்புகளும் தொடர்ந்து பொருந்தும்.</p>
@@ -852,7 +852,7 @@
 <span class="font-medium text-foreground" data-testid="leave-credit-total-label">மொத்த வரவு (மாற்று வரவு விதிகளிலிருந்து)</span>
 <span class="font-semibold tabular-nums text-foreground" data-testid="leave-credit-total">0.50 நாட்கள்</span>
 </div>
-<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4h = 0.5 நாள், 8h = 1 நாள், ஒரு தேதிக்கு அதிகபட்சம் 1 நாள்; இடைவேளை 30m, சலுகை நேரம் 15m முதலில் கழிக்கப்படும்.</p>
+<p class="text-xs text-muted-foreground" data-testid="leave-credit-rule">4 மணிநேரம் = 0.5 நாள், 8 மணிநேரம் = 1 நாள், ஒரு தேதிக்கு அதிகபட்சம் 1 நாள்; இடைவேளை 0.5 மணிநேரம், சலுகை நேரம் 0.25 மணிநேரம் முதலில் கழிக்கப்படும்.</p>
 </div>
 <div class="flex items-start gap-2">
 <span tabindex="0" title="தொடர காரணத்தைச் சேர்க்கவும்." class="inline-flex flex-col gap-1">

@@ -1,6 +1,6 @@
 'use client';
 
-/** cc6006e7 · a saved choice of who may ask, in words: section 4 of the page and Change history say it the same way. */
+/** cc6006e7 · a saved choice of who may ask, in words: section 3 of the page and Change history say it the same way. */
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import type { SelectionFilterField } from '@/components/employee-selection-drawer';

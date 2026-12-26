@@ -16,7 +16,7 @@ import {
   TOIL_EXPIRY_BASES,
 } from '../core/toil';
 import { hrGrantExpiry, isRealMonthDay, nextFixedDate, recordedExpiryRule, TOIL_EXPIRY_UNITS } from '../lib/replacement-credit-expiry';
-import { countReplacementCreditChanges, readReplacementCreditDraft, replacementCreditDraft, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
+import { checkReplacementCreditSettings, countReplacementCreditChanges, replacementCreditDraft, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
 
 const days = (n: number) => ({ expiryUnit: 'days' as const, expiryDays: n, expiryMonths: 3 });
 const months = (n: number) => ({ expiryUnit: 'months' as const, expiryDays: 90, expiryMonths: n });
@@ -165,17 +165,17 @@ describe('the settings as the page and its save read them (cc6006e7 stage 3)', (
   const STORED: ReplacementCreditSettings = {
     accrualBasis: 'hours_worked', extendedHoursEnabled: false, extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0,
     allowFirstScheduleEligible: false, expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 90, expiryMonths: 3, expiryFixedDay: null, expiryFixedMonth: null,
-    onExpiry: 'convert_to_pay', carryForwardAtYearEnd: false, employeeRequestEnabled: false,
+    onExpiry: 'convert_to_pay', employeeRequestEnabled: false,
   };
   const saved = replacementCreditDraft(STORED);
-  const read = (over: Record<string, unknown>) => readReplacementCreditDraft({ ...saved, ...over });
+  const read = (over: Record<string, unknown>) => checkReplacementCreditSettings({ ...STORED, ...over });
 
   it('keeps a day and a month only together with their own unit', () => {
     expect(read({ expiryUnit: 'fixed_date', expiryFixedMonth: 2, expiryFixedDay: 29 })).toEqual({ ok: true, settings: { ...STORED, expiryUnit: 'fixed_date', expiryFixedMonth: 2, expiryFixedDay: 29 } });
     expect(read({ expiryUnit: 'months', expiryFixedMonth: 12, expiryFixedDay: 31 })).toEqual({ ok: true, settings: { ...STORED, expiryUnit: 'months' } });
     // Not sent at all, and not needed.
-    const { expiryFixedDay: _d, expiryFixedMonth: _m, ...without } = saved;
-    expect(readReplacementCreditDraft(without)).toEqual({ ok: true, settings: STORED });
+    const { expiryFixedDay: _d, expiryFixedMonth: _m, ...without } = STORED;
+    expect(checkReplacementCreditSettings(without)).toEqual({ ok: true, settings: STORED });
   });
 
   it.each([[4, 31], [2, 30], [null, null], [12, null], [null, 31], ['12', '31'], [13, 1]])('month %s and day %s is one problem, at the day', (expiryFixedMonth, expiryFixedDay) => {
@@ -273,7 +273,7 @@ describe('the configuration form, the save action and the messages', () => {
   });
 
   it('a save that names no basis is refused by the page\'s reader, and a caller that omits it keeps the stored basis', () => {
-    const empty = readReplacementCreditDraft({});
+    const empty = checkReplacementCreditSettings({});
     expect(empty.ok ? [] : empty.problems).toContainEqual({ field: 'expiryBasis', code: 'choice' });
     expect(read('core/toil.ts')).toContain('...(p.expiryBasis !== undefined ? { expiryBasis: p.expiryBasis } : {}),');
   });

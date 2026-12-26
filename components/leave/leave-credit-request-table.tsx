@@ -16,8 +16,9 @@ import { claimCrossesMidnight, leaveCreditWindowCredit, type AttendanceClaim, ty
 // 4a1abc4a — every day figure a leave surface prints goes through ONE formatter, so 0.5 and 0.50 cannot
 // appear on two screens for the same balance.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
-import { formatMinutesToHM } from '@/lib/overtime-duration';
+import { hoursText } from '@/lib/replacement-credit-settings';
 import { attendanceConcern, type AttendanceRecordsView, type LeaveCreditGrantDayView, type LeaveCreditGrantFigure } from '@/lib/leave-credit-grant';
+import { useCreditHours } from './credit-hours';
 import { LeaveCreditGrantRows, type GrantRowView } from './leave-credit-grant-rows';
 import { useGrantReads } from './use-grant-reads';
 // The pure vocabulary and the per-row conditional, from the module BOTH sides read — never from
@@ -164,7 +165,7 @@ function AttendanceFacts({workedDate,view,footnote}: {workedDate:string;view:Lea
   const locale = useLocale();
   const weekday = workedDate ? new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(`${workedDate}T00:00:00Z`)) : DAY_DASH;
   return <div data-testid="leave-credit-attendance-panel" className="max-w-[calc(90vw-4rem)] space-y-2 py-2 sm:max-w-none">
-    {view?.attendanceRecordPresent === false ? <p data-testid="leave-credit-attendance-no-record">{t('table.noAttendanceRecord')}</p> : <table className="w-full text-xs"><thead><tr>{['workedDate','table.detailDay','table.detailSchedule','table.detailShift','table.attendanceClockIn','sectionB.actualClockOut','table.detailHours'].map((key) => <th key={key} className="px-2 py-1 text-left font-medium">{t(key)}</th>)}</tr></thead><tbody><tr><td className="px-2 py-1">{workedDate}</td><td className="px-2 py-1">{weekday}</td><td className="px-2 py-1">{view?.scheduleName ?? DAY_DASH}</td><td className="px-2 py-1">{[view?.shiftCode,view?.shiftName].filter(Boolean).join(' · ') || DAY_DASH}</td><td className="px-2 py-1">{hhmm(view?.actualClockIn ?? null) ?? DAY_DASH}</td><td className="px-2 py-1">{hhmm(view?.actualClockOut ?? null) ?? DAY_DASH}</td><td className="px-2 py-1">{view ? minutesHM(view.measuredExtendedMinutes) : DAY_DASH}</td></tr></tbody></table>}
+    {view?.attendanceRecordPresent === false ? <p data-testid="leave-credit-attendance-no-record">{t('table.noAttendanceRecord')}</p> : <table className="w-full text-xs"><thead><tr>{['workedDate','table.detailDay','table.detailSchedule','table.detailShift','table.attendanceClockIn','sectionB.actualClockOut','table.detailHours'].map((key) => <th key={key} className="px-2 py-1 text-left font-medium">{t(key)}</th>)}</tr></thead><tbody><tr><td className="px-2 py-1">{workedDate}</td><td className="px-2 py-1">{weekday}</td><td className="px-2 py-1">{view?.scheduleName ?? DAY_DASH}</td><td className="px-2 py-1">{[view?.shiftCode,view?.shiftName].filter(Boolean).join(' · ') || DAY_DASH}</td><td className="px-2 py-1">{hhmm(view?.actualClockIn ?? null) ?? DAY_DASH}</td><td className="px-2 py-1">{hhmm(view?.actualClockOut ?? null) ?? DAY_DASH}</td><td className="px-2 py-1">{view ? hoursText(view.measuredExtendedMinutes) : DAY_DASH}</td></tr></tbody></table>}
     {view?.approvedOtPlan && <p data-testid="leave-credit-attendance-ot-plan">{t('table.attendanceOtPlan')}: {view.approvedOtPlan.start && view.approvedOtPlan.end ? `${hhmm(view.approvedOtPlan.start)} – ${hhmm(view.approvedOtPlan.end)}` : t('table.attendanceOtPlanApproved')}</p>}
     <p className="whitespace-normal text-xs text-muted-foreground" data-testid="leave-credit-attendance-footnote">{footnote}</p>
   </div>;
@@ -180,8 +181,6 @@ function AttendanceTime({ value, source, testId }: { value: string | null; sourc
     </div>
   );
 }
-
-const minutesHM = formatMinutesToHM;
 
 function CreditSubmit({blocked, explanation}: {blocked:boolean;explanation:string}) {
   const {pending} = useFormStatus();
@@ -370,6 +369,7 @@ export function LeaveCreditRequestTable({
   initialRow?: Readonly<{ workedDate: string }>;
 }) {
   const t = useTranslations('replacementRequest');
+  const hours = useCreditHours();
   // r406 — HR mode: the rows stay closed until an employee is picked (the shell remounts this table per pick).
   const subjectMissing = hr != null && hr.employmentId === '';
   // The four statuses of the requests table below share the vocabulary every other leave surface prints.
@@ -819,7 +819,7 @@ export function LeaveCreditRequestTable({
     );
   }
 
-  const belowThresholdText = t('sectionB.belowThreshold', { minutes: tiers?.extendedHalfDayMinutes ?? 240 });
+  const belowThresholdText = t('sectionB.belowThreshold', { duration: hours(tiers?.extendedHalfDayMinutes ?? 240) });
   const disabledCell = `${inputCls} flex items-center bg-muted text-xs text-muted-foreground`;
   /**
    * ⚠️⚠️ r365 cbfa8b0b · THE REPORTER'S "TEXT OVERLAPPING" IS ARITHMETIC, AND THIS IS THE ARITHMETIC.
@@ -1058,7 +1058,7 @@ export function LeaveCreditRequestTable({
                     </td>
                     <td className="px-3 py-2">
                       <div className="py-2 text-xs tabular-nums" data-testid="leave-credit-eligible-minutes">
-                        {d?.minutes != null ? minutesHM(d.minutes) : DAY_DASH}
+                        {d?.minutes != null ? hoursText(d.minutes) : DAY_DASH}
                       </div>
                       {below && <p className="text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="leave-credit-below-threshold">{belowThresholdText}</p>}
                     </td>
@@ -1173,10 +1173,10 @@ export function LeaveCreditRequestTable({
         {tiers && (
           <p className="text-xs text-muted-foreground" data-testid="leave-credit-rule">
             {t('table.companyRule', {
-              half: minutesHM(tiers.extendedHalfDayMinutes),
-              full: minutesHM(tiers.extendedFullDayMinutes),
-              breakTime: minutesHM(tiers.extendedBreakMinutes),
-              graceTime: minutesHM(tiers.extendedGraceMinutes),
+              half: hours(tiers.extendedHalfDayMinutes),
+              full: hours(tiers.extendedFullDayMinutes),
+              breakTime: hours(tiers.extendedBreakMinutes),
+              graceTime: hours(tiers.extendedGraceMinutes),
             })}
           </p>
         )}

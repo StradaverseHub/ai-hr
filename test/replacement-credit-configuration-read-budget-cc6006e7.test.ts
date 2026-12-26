@@ -61,7 +61,6 @@ import ReplacementCreditConfigurationPage from '../app/admin/leave-config/leave-
 import type { ReplacementCreditConfigurationProps } from '../app/admin/leave-config/leave-credit/rules/configuration';
 import { ensureReplacementLeaveTypeForSweepTx } from '../core/toil';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { replacementCreditDraft } from '../lib/replacement-credit-settings';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { observeStatements } from './helpers/statement-observer';
@@ -203,7 +202,7 @@ describe('Replacement Credit Configuration at group scale (71 companies, 5,000 e
       async (companyId) => {
         await owner.db.update(schema.toilPolicy).set({ expiryDays: 90 });
         const { props } = await page(companyId);
-        return { version: props.version, settings: { ...replacementCreditDraft(props.settings), expiryDays: '45' } };
+        return { version: props.version, settings: { ...props.settings, expiryDays: 45 } };
       },
       (companyId, held) => saveReplacementCreditSettingsAction({ companyId, ...held }),
       async (value, companyId) => {

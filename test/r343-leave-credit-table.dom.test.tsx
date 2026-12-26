@@ -436,7 +436,7 @@ describe('r343 · the per-row conditional, as disabled cells on ONE row', () => 
     mount('en', { facts: clocked(REST_DAY, '18:00:00', '22:00:00') });
     await user.type(dateInput('en'), '2026-09-13');
     await awaitDayType('en', 'rest_day');
-    await waitFor(() => expect(screen.getAllByTestId('leave-credit-eligible-minutes')[0].textContent).toContain('4h'));
+    await waitFor(() => expect(screen.getAllByTestId('leave-credit-eligible-minutes')[0].textContent?.trim()).toBe('4'));
     expect(screen.getAllByTestId('leave-credit-row-credit')[0].textContent).toMatch(/0\.5/);
   });
 
@@ -670,7 +670,7 @@ describe('r378 · inline attendance details replace the View popup without chang
     await awaitDayType(locale, 'workday');
     await user.click(screen.getByTestId('leave-credit-details-toggle'));
     const panel=screen.getByTestId('leave-credit-attendance-panel');
-    for(const text of ['2026-09-16','Fixture schedule','FX · Fixture shift','08:52','02:00','8h',copy(locale).table.attendanceIsClaimed]) expect(panel).toHaveTextContent(text);
+    for(const text of ['2026-09-16','Fixture schedule','FX · Fixture shift','08:52','02:00','8',copy(locale).table.attendanceIsClaimed]) expect(panel).toHaveTextContent(text);
     expect(looksUnresolved(panel.textContent??'')).toBe(false);
   });
 
@@ -699,7 +699,7 @@ describe('r378 · inline attendance details replace the View popup without chang
     mountGrantRows({facts});
     await enterDate('2026-09-16');await awaitHrDayType(kind);
     await enterTimes('09:00','17:00');
-    await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('8h'));
+    await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes').textContent?.trim()).toBe('8'));
     expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('1.00');
     await waitFor(()=>expect(screen.getByTestId('leave-credit-submit')).not.toBeDisabled());
   });
@@ -707,7 +707,7 @@ describe('r378 · inline attendance details replace the View popup without chang
   it('a rest day that carries a rostered shift end is not floored by it on the employee’s form either',async()=>{
     const user=userEvent.setup();mount('en',{facts:REST_DAY_ROSTERED_SHIFT});
     await user.type(dateInput('en'),'2026-09-16');await awaitDayType('en','rest_day');
-    await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('9h'));
+    await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes').textContent?.trim()).toBe('9'));
     expect([timeText('start'),timeText('end')]).toEqual(['08:00','17:00']);
     expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('1.00');
   });
@@ -716,7 +716,7 @@ describe('r378 · inline attendance details replace the View popup without chang
     mountGrantRows({facts:CLOCKED_OUT_EARLY});
     await enterDate('2026-09-16');await awaitHrDayType('workday');
     await enterTimes('09:00','22:00');
-    await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('4h'));
+    await waitFor(()=>expect(screen.getByTestId('leave-credit-eligible-minutes').textContent?.trim()).toBe('4'));
     expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('0.50');
     // 3f49a779 — UPDATED: the warning stands under the date; it was behind a View button.
     await waitFor(()=>expect(screen.getByTestId('leave-credit-attendance-alert')).toHaveTextContent('20:00'));
@@ -1068,7 +1068,7 @@ describe('r362 · the night-shift note, and the credit it must not change', () =
     await waitFor(() => expect(note()).not.toBeNull());
     expect(note()!.textContent?.trim()).toBe(en.replacementRequest.table.crossesMidnight);
     // ⚠️ AND THE MONEY, UNCHANGED. A rest day has no scheduled shift end, so the whole rolled window counts.
-    expect(minutes(), 'the rolled window is four hours, as it was before this round').toBe('4h');
+    expect(minutes(), 'the rolled window is four hours, as it was before this round').toBe('4');
     expect(rowCredit()).toBe(en.replacementRequest.totalDays.replace('{days}', '0.50'));
     expect(screen.getByTestId('leave-credit-total').textContent?.trim()).toBe(
       en.replacementRequest.totalDays.replace('{days}', '0.50'),
@@ -1084,7 +1084,7 @@ describe('r362 · the night-shift note, and the credit it must not change', () =
     mount('en', { facts: clocked(REST_DAY, '09:00:00', '14:00:00') });
     await user.type(dateInput('en'), '2026-09-13');
     await awaitDayType('en', 'rest_day');
-    await waitFor(() => expect(minutes()).toBe('5h'));
+    await waitFor(() => expect(minutes()).toBe('5'));
     expect(note(), 'a forward window does not cross midnight').toBeNull();
     expect(rowCredit()).toBe(en.replacementRequest.totalDays.replace('{days}', '0.50'));
   });
@@ -1102,7 +1102,7 @@ describe('r362 · the night-shift note, and the credit it must not change', () =
     mount('en', { facts: clocked(WORKING_DAY, '08:52:00', '18:00:00') });
     await user.type(dateInput('en'), '2026-09-16');
     await awaitDayType('en', 'workday');
-    await waitFor(() => expect(minutes()).toBe('0m'));
+    await waitFor(() => expect(minutes()).toBe('0'));
     expect(note(), 'end === start is zero minutes, not twenty-four hours').toBeNull();
     expect(rowCredit()).toBe(en.replacementRequest.totalDays.replace('{days}', '0.00'));
     expect(screen.getByTestId('leave-credit-below-threshold')).not.toBeNull();
@@ -1122,7 +1122,7 @@ describe('r362 · the night-shift note, and the credit it must not change', () =
     await waitFor(() => expect(screen.queryByTestId('leave-credit-crosses-midnight')).not.toBeNull());
     expect(screen.getByTestId('leave-credit-crosses-midnight').textContent).toBe(en.replacementRequest.table.crossesMidnight);
     // 14:00 → 09:00 the next morning is nineteen hours, and the tier ladder still caps the day at 1.0.
-    expect(minutes()).toBe('19h');
+    expect(minutes()).toBe('19');
     expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('1.00');
     await waitFor(() => expect((screen.getByTestId('leave-credit-submit') as HTMLButtonElement).disabled, 'explained, not blocked').toBe(false));
   });

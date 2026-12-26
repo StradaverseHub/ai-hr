@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * cc6006e7 · section 4's "View list" and "Select Eligible Employees": the shared panel
+ * cc6006e7 · section 3's "View list" and "Select Eligible Employees": the shared panel
  * (components/employee-selection-drawer.tsx) for one company's choice of who may ask for a replacement credit.
  *
  * It opens on the choice in force. An older choice that says "these filters, and also these people" cannot be held by the

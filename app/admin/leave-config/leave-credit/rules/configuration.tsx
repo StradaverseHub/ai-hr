@@ -1,16 +1,19 @@
 'use client';
 
 /**
- * cc6006e7 stage 1 · LEAVE > SETTINGS > REPLACEMENT CREDIT CONFIGURATION for ONE company: four sections that open and
- * close, a summary on each, and one Save for all four in a bar that stays in view.
+ * cc6006e7 stage 1 · LEAVE > SETTINGS > REPLACEMENT CREDIT CONFIGURATION for ONE company: three sections that open and
+ * close, a summary on each, and one Save for all of them in a bar that stays in view.
+ *
+ * 29246f3d revision 3 · a length of time is typed in HOURS and sent in whole minutes; a box HR did not touch sends the stored
+ * minutes (`readReplacementCreditDraft`). Carry forward left the page: a credit ends on its own expiry date.
  *
  * EVERY SETTING IS SENT ON EVERY SAVE, from the draft held here, so a closed section saves exactly what it holds. Sections
  * stay mounted when closed (`hidden`). Three things are never part of Save, because each is an action or a panel of its own:
  * whether the company uses Replacement Credit, who may ask, and automatic credits on approval (no switch here any more; a
  * company that has it on keeps it).
  *
- * THE PAGE HOLDS STILL. A summary and the bar's status change their words inside a space of fixed size; a box's limits are
- * always written under it and only change colour when they are broken; what is said about the expiry unit stands in the space
+ * THE PAGE HOLDS STILL. A summary and the bar's status change their words inside a space of fixed size; the line under a box
+ * is always there, in the space of the longest thing it can say; what is said about the expiry unit stands in the space
  * of the longest thing it can say, so changing the unit moves nothing; a refusal is written on a note over the bar, which
  * takes no room; the bar stands at the foot of the window however short the sections are, so opening one never moves Save.
  * After a save the page below the frame is drawn again and this component keeps its state. Measured in a real browser:
@@ -28,6 +31,7 @@ import { FLOATING_BAR_ATTR } from '@/components/ui/fit-to-view';
 import { useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
 import { CompanyFilterSelect } from '@/components/company-filter-select';
 import type { SelectionFilterField } from '@/components/employee-selection-drawer';
+import { useCreditHours } from '@/components/leave/credit-hours';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDayAndMonth } from '@/lib/hr-date';
 import { isRealMonthDay } from '@/lib/replacement-credit-expiry';
@@ -36,7 +40,9 @@ import {
   REPLACEMENT_CREDIT_SECTIONS,
   countReplacementCreditChanges,
   effectiveReplacementCreditDraft,
-  hoursAndMinutes,
+  hoursText,
+  isReplacementCreditHours,
+  minutesFromHours,
   readReplacementCreditDraft,
   rebaseReplacementCreditDraft,
   replacementCreditDraft,
@@ -167,7 +173,7 @@ function useInUse(companyId: string) {
   };
 }
 
-// ── The four sections ──────────────────────────────────────────────────────────────────────────────────────────────
+// ── The three sections ──────────────────────────────────────────────────────────────────────────────────────────────
 
 type Phase = 'idle' | 'saving' | 'saved' | 'failed';
 
@@ -191,12 +197,13 @@ function Sections({
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   const choice = useChoiceText(filterFields);
+  const hours = useCreditHours();
 
   const drawn = useMemo(() => replacementCreditDraft(settings), [settings]);
-  const [saved, setSaved] = useState({ version, draft: drawn });
+  const [saved, setSaved] = useState({ version, settings, draft: drawn });
   const [draft, setDraft] = useState(drawn);
   const [seen, setSeen] = useState(version);
-  const [open, setOpen] = useState<Record<ReplacementCreditSection, boolean>>({ conversion: false, expiry: false, carryForward: false, requests: true });
+  const [open, setOpen] = useState<Record<ReplacementCreditSection, boolean>>({ conversion: false, expiry: false, requests: true });
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -210,7 +217,7 @@ function Sections({
     setSeen(version);
     if (version !== saved.version) {
       setDraft(rebaseReplacementCreditDraft(draft, saved.draft, drawn));
-      setSaved({ version, draft: drawn });
+      setSaved({ version, settings, draft: drawn });
     }
   }
 
@@ -250,7 +257,7 @@ function Sections({
 
   const save = async () => {
     if (phase === 'saving' || changed === 0) return;
-    const read = readReplacementCreditDraft(now);
+    const read = readReplacementCreditDraft(now, saved.settings);
     if (!read.ok) {
       refuse(t('errorCheckBoxes'), read.problems);
       return;
@@ -264,7 +271,7 @@ function Sections({
       return;
     }
     const stored = replacementCreditDraft(read.settings);
-    setSaved({ version: res.version, draft: stored });
+    setSaved({ version: res.version, settings: read.settings, draft: stored });
     // What HR typed while the save ran stays, as a new unsaved change.
     setDraft((d) => rebaseReplacementCreditDraft(d, now, stored));
     setProblems([]);
@@ -281,9 +288,8 @@ function Sections({
   };
 
   const duration = (typed: string) => {
-    if (!/^\d+$/.test(typed.trim())) return '—';
-    const { hours, minutes } = hoursAndMinutes(Number(typed));
-    return hours === 0 ? t('durationMinutes', { minutes }) : minutes === 0 ? t('durationHours', { hours }) : t('durationBoth', { hours, minutes });
+    const minutes = minutesFromHours(typed);
+    return minutes === null ? '—' : hours(minutes);
   };
   const basisNames = { approval_date: tf('expiryBasisApproval'), worked_date: tf('expiryBasisWorked'), applied_date: tf('expiryBasisApplied') };
   const basisName = basisNames[draft.expiryBasis];
@@ -326,13 +332,11 @@ function Sections({
   const summaries: Record<ReplacementCreditSection, string> = {
     conversion: t('summaryConversion', { half: duration(draft.extendedHalfDayMinutes), full: duration(draft.extendedFullDayMinutes) }),
     expiry: expirySummary(),
-    carryForward: draft.carryForwardAtYearEnd ? t('summaryCarryYes') : t('summaryCarryNo'),
     requests: draft.employeeRequestEnabled ? t('summaryRequestsOn', { count: mayAsk }) : t('summaryRequestsOff'),
   };
   const titles: Record<ReplacementCreditSection, [string, string]> = {
     conversion: [t('conversionTitle'), t('conversionBody')],
     expiry: [t('expiryTitle'), t('expiryBody')],
-    carryForward: [t('carryTitle'), t('carryBody')],
     requests: [t('requestsTitle'), t('requestsBody')],
   };
 
@@ -340,25 +344,50 @@ function Sections({
   const numberBox = (name: ReplacementCreditNumberName, label: string) => {
     const { min, max } = REPLACEMENT_CREDIT_NUMBERS[name];
     const problem = problemOf(name);
+    const inHours = isReplacementCreditHours(name);
+    const limits = inHours ? t('limits', { min: hoursText(min), max: hoursText(max) }) : t('limits', { min, max });
+    const minutes = inHours ? minutesFromHours(draft[name]) : null;
+    /** What a part of an hour means, in the place of the limits: "0.25 hours is 15 minutes". */
+    const inMinutes = (m: number) => t('hoursInMinutes', { duration: hours(m), minutes: m });
+    const line =
+      problem?.code === 'order' ? t('limitsOrder')
+      : problem?.code === 'hours' ? t('limitsHours')
+      : problem ? limits
+      : minutes !== null && minutes <= max && minutes % 60 !== 0 ? inMinutes(minutes)
+      : limits;
+    const longestLine = longest([limits, ...(inHours ? [t('limitsHours'), inMinutes(max - 1), ...(name === 'extendedFullDayMinutes' ? [t('limitsOrder')] : [])] : [])]);
     return (
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${formId}-${name}`} className="text-xs font-medium text-muted-foreground">
           {label}
         </label>
-        <input
-          id={`${formId}-${name}`}
-          name={name}
-          inputMode="numeric"
-          autoComplete="off"
-          value={draft[name]}
-          onChange={(e) => set(name, e.target.value)}
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={`${formId}-${name}-limits`}
-          className={cn(inputCls, 'scroll-my-40', problem && 'border-destructive')}
-        />
-        {/* Always here, so a problem changes the words and the colour, never the height. */}
-        <span id={`${formId}-${name}-limits`} className={cn('text-xs', problem ? 'text-destructive' : 'text-muted-foreground')}>
-          {problem?.code === 'order' ? t('limitsOrder') : t('limits', { min, max })}
+        <span className="relative block">
+          <input
+            id={`${formId}-${name}`}
+            name={name}
+            inputMode={inHours ? 'decimal' : 'numeric'}
+            autoComplete="off"
+            value={draft[name]}
+            onChange={(e) => set(name, e.target.value)}
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={`${inHours ? `${formId}-${name}-unit ` : ''}${formId}-${name}-limits`}
+            className={cn(inputCls, 'scroll-my-40', inHours && 'pr-20', problem && 'border-destructive')}
+          />
+          {inHours ? (
+            <span id={`${formId}-${name}-unit`} className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+              {t('hoursUnit')}
+            </span>
+          ) : null}
+        </span>
+        {/* Always here and as tall as the longest thing it can say (unseen under it), so another line or a problem changes the
+            words and the colour, never the height. */}
+        <span className="grid text-xs">
+          <span aria-hidden className="invisible [grid-area:1/1]">
+            {longestLine}
+          </span>
+          <span id={`${formId}-${name}-limits`} className={cn('[grid-area:1/1]', problem ? 'text-destructive' : 'text-muted-foreground')}>
+            {line}
+          </span>
         </span>
       </div>
     );
@@ -412,7 +441,7 @@ function Sections({
     </label>
   );
   const checkbox = (
-    name: 'extendedHoursEnabled' | 'allowFirstScheduleEligible' | 'carryForwardAtYearEnd' | 'employeeRequestEnabled',
+    name: 'extendedHoursEnabled' | 'allowFirstScheduleEligible' | 'employeeRequestEnabled',
     label: string,
     hint: string,
   ) => (
@@ -483,9 +512,11 @@ function Sections({
           <li>{tf('expiryBasisAppliedHint')}</li>
         </ul>
         <p className="text-xs text-muted-foreground">{tf('expiryHint')}</p>
+        <p className="text-xs text-muted-foreground" data-testid="replacement-credit-own-date">
+          {t('expiryOwnDate', { fixed: tf('expiryUnitFixed'), date: formatDayAndMonth(12, 31, locale) })}
+        </p>
       </div>
     ),
-    carryForward: checkbox('carryForwardAtYearEnd', tf('carryForwardLabel'), tf('carryForwardHint')),
     requests: (
       <div className="space-y-4">
         {checkbox('employeeRequestEnabled', t('requestsSwitch'), t('requestsSwitchHint'))}

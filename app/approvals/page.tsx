@@ -15,6 +15,7 @@ import { pendingRewardReviews } from '@/packs/rewards/service';
 import { probationTaskList } from '@/packs/probation/service';
 import { probationTaskLabel } from '@/lib/probation-task-labels';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
+import { hoursValues } from '@/lib/replacement-credit-settings';
 import { Fragment } from 'react';
 import Link from 'next/link';
 import { redirect,notFound } from 'next/navigation';
@@ -236,6 +237,7 @@ export default async function ApprovalsPage({
   const tResignation=await getTranslations('resignationJourney');
   // L5: the Probation category names each step the same way /tasks does (lib/probation-task-labels.ts).
   const tProbation = await getTranslations('probation');
+  const tCredit = await getTranslations('replacementRequest');
   const tCreditReview=await getTranslations('replacementRequest.formulaReview');
   const tClock = await getTranslations('attendance.clockData');
   const tHistory = await getTranslations('attendanceHistory');
@@ -963,7 +965,7 @@ export default async function ApprovalsPage({
                               {' · '}
                               {d.actualClockOut ? `${t('creditClockOut')} ${d.actualClockOut.slice(0, 5)}` : t('creditClockOutNone')}
                               {d.fromTime && d.toTime ? ` · ${d.fromTime.slice(0, 5)} → ${d.toTime.slice(0, 5)}` : ''}
-                              {d.eligibleMinutes != null ? ` · ${t('creditEligibleMinutes', { minutes: d.eligibleMinutes })}` : ''}
+                              {d.eligibleMinutes != null ? ` · ${t('creditEligibleMinutes', { duration: tCredit('hours', hoursValues(d.eligibleMinutes)) })}` : ''}
                               {/* ⚠️⚠️ r353 cbfa8b0b · MONEY · THE WARNING THAT REPLACED A KERNEL CONTROL.
                                   Until r353 `eligibleExtendedMinutes` CLIPPED the claim to this clock-out and
                                   CAPPED it at the attendance engine's measured figure, so a claim that ran past

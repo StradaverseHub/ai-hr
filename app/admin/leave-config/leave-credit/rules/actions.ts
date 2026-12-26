@@ -15,7 +15,7 @@
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
-import { readReplacementCreditDraft, type ReplacementCreditProblem } from '@/lib/replacement-credit-settings';
+import { checkReplacementCreditSettings, type ReplacementCreditProblem } from '@/lib/replacement-credit-settings';
 import {
   EntitlementSelectionError,
   ToilPolicyStaleError,
@@ -50,14 +50,15 @@ async function failure(e: unknown): Promise<Failure> {
   return { ok: false, error: publicErrorMessage(e) };
 }
 
-/** Save: every setting of the four sections, whichever one HR changed. A value out of range comes back with its box. */
+/** Save: every setting of the three sections, whichever one HR changed, lengths of time in whole minutes. A value out of range
+ *  comes back with its box. */
 export async function saveReplacementCreditSettingsAction(input: {
   companyId: string;
   version: string;
   settings: unknown;
 }): Promise<{ ok: true; version: string; warning: string | null } | (Failure & { problems?: ReplacementCreditProblem[] })> {
   const s = await requireAdmin();
-  const read = readReplacementCreditDraft(input?.settings);
+  const read = checkReplacementCreditSettings(input?.settings);
   if (!read.ok) {
     const t = await getTranslations('admin.replacementCreditConfig');
     return { ok: false, error: t('errorCheckBoxes'), problems: read.problems };

@@ -23,7 +23,7 @@ const PAGE = '/admin/leave-config/leave-credit/rules';
 /**
  * LEAVE › SETTINGS › REPLACEMENT CREDIT CONFIGURATION (`/admin/leave-config/leave-credit/rules`), one company at a time.
  *
- * cc6006e7 stage 1 replaced the stacked form of every company (3fb1a611, 75bdb706) with four sections for the company
+ * cc6006e7 stage 1 replaced the stacked form of every company (3fb1a611, 75bdb706) with sections for the company
  * chosen in the address (`?company=`). The list is the companies this administrator manages, inside the company scope of the
  * top bar; an id outside it opens the first of the list, and the services refuse it for themselves.
  *
@@ -99,7 +99,6 @@ export default async function ReplacementCreditConfigurationPage({ searchParams 
         expiryFixedDay: policy.expiryFixedDay,
         expiryFixedMonth: policy.expiryFixedMonth,
         onExpiry: policy.onExpiry,
-        carryForwardAtYearEnd: policy.carryForwardAtYearEnd,
         employeeRequestEnabled: policy.employeeRequestEnabled,
       }}
       version={policy.version}

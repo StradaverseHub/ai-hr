@@ -1,7 +1,7 @@
 import React from 'react';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
-import {NextIntlClientProvider} from 'next-intl';
+import {NextIntlClientProvider,createTranslator} from 'next-intl';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import zh from '../messages/zh.json';
@@ -10,6 +10,7 @@ import th from '../messages/th.json';
 import viMessages from '../messages/vi.json';
 import {LeaveCreditRequestTable} from '../components/leave/leave-credit-request-table';
 import {LeaveCreditClaimReviewNotice} from '../components/leave/leave-credit-claim-review';
+import {hoursValues} from '../lib/replacement-credit-settings';
 import {leaveCreditClaimReviewBlocks,type LeaveCreditClaimReview,type LeaveCreditClaimReviewAction} from '../lib/leave-credit-claim-review';
 import {HR_EMPLOYMENT_ID,REST_DATE,TIERS,at,dayFacts,enterDate,enterTimes,mountGrantRows,submitButton} from './helpers/replacement-credit-grant';
 const facts={kind:'rest_day' as const,shiftStart:null,shiftEnd:null,actualClockIn:'09:00',actualClockOut:'19:01',measuredExtendedMinutes:0,approvedOtPlan:null,
@@ -99,7 +100,10 @@ describe('formula bound never silently becomes a legacy promise',()=>{
  });
  it.each(Object.entries({en,ms,zh,ta,th,vi:viMessages}))('renders the duration/refusal without money or salary in %s',(locale,messages)=>{
   render(<NextIntlClientProvider locale={locale} messages={messages}><LeaveCreditClaimReviewNotice review={over}/></NextIntlClientProvider>);
-  expect(screen.getByRole('alert')).toHaveTextContent('601');expect(screen.getByRole('alert')).toHaveTextContent('60');expect(screen.getByRole('alert')).toHaveTextContent(messages.replacementRequest.formulaReview.errors.exceedsBound);
+  // 601 and 60 minutes, in hours (29246f3d).
+  const say=createTranslator({locale,messages:messages as typeof en,namespace:'replacementRequest'}),copy=messages.replacementRequest.formulaReview;
+  expect(say('hours',hoursValues(601))).toContain('10.02');
+  expect(screen.getByRole('alert')).toHaveTextContent(copy.claimed.replace('{duration}',say('hours',hoursValues(601))));expect(screen.getByRole('alert')).toHaveTextContent(copy.bound.replace('{duration}',say('hours',hoursValues(60))));expect(screen.getByRole('alert')).not.toHaveTextContent('601');expect(screen.getByRole('alert')).toHaveTextContent(messages.replacementRequest.formulaReview.errors.exceedsBound);
   expect(screen.getByRole('alert').textContent).not.toMatch(/MYR|basicSalary|amountMinorUnits/);
  });
  it.each(Object.entries({en,ms,zh,ta,th,vi:viMessages}))('shows each dated class and its own credit in %s',(locale,messages)=>{

@@ -165,7 +165,7 @@ describe('2af612d5 · View', () => {
     expect(within(panel).getByTestId('lch-drawer').textContent).toBe('Employee Request · 3F9A2C1DDate Worked 19-Dec-2026');
     expect(sections).toEqual([
       ['Request information', [EMPLOYEE, ['Request date', '20-Dec-2026'], ['Date Worked', '19-Dec-2026'], ['Day Type', 'Working day'], ['Extended Hours(eligible hours)', '18:00 – 22:00 · 4.0h'], ['Requested', '0.37 days'], ['Reason', 'Month-end payroll closing']]],
-      ['Attendance recorded with the request', [['Scheduled shift end', '18:00'], ['Actual clock-out', '22:05'], ['Eligible minutes', '240']]],
+      ['Attendance recorded with the request', [['Scheduled shift end', '18:00'], ['Actual clock-out', '22:05'], ['Eligible hours', '4']]],
       ['Approval information', [['Approval Status', 'Pending']]],
     ]);
   });

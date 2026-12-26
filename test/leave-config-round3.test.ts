@@ -575,7 +575,7 @@ const posted = (name: string): PostedField => ({
  * default (false, '') over whatever the company had, silently, on the next Save anyone presses.
  *
  * cc6006e7 — `setToilPolicyAction` LEFT THIS TABLE because it left the product. Replacement Credit Configuration sends every
- * setting as a value from one list, and a missing one is refused instead of read as a default (`readReplacementCreditDraft`,
+ * setting as a value from one list, and a missing one is refused instead of read as a default (`checkReplacementCreditSettings`,
  * lib/replacement-credit-settings.ts; driven in test/replacement-credit-configuration-75bdb706.test.ts).
  */
 const ACTION_FIELDS: Record<string, { mountedIn?: string[]; fields: PostedField[] }> = {

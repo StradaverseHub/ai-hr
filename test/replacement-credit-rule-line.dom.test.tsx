@@ -6,7 +6,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { NextIntlClientProvider, createTranslator } from 'next-intl';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
@@ -15,6 +15,7 @@ import viMessages from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { LeaveCreditRequestTable } from '../components/leave/leave-credit-request-table';
 import type { ExtendedHoursTiers } from '../lib/extended-hours';
+import { hoursValues } from '../lib/replacement-credit-settings';
 
 const CATALOGUES = { en, ms, ta, th, vi: viMessages, zh };
 const TIERS: ExtendedHoursTiers = { extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0 };
@@ -41,7 +42,7 @@ describe('the credit says where it comes from', () => {
     expect(screen.getByRole('columnheader', { name: 'Credit (from Replacement Credit rules)' })).toBeTruthy();
     expect(screen.getByTestId('leave-credit-total-label')).toHaveTextContent('Total credit (from Replacement Credit rules)');
     const rule = screen.getByTestId('leave-credit-rule');
-    expect(rule).toHaveTextContent('4h = 0.5 day, 8h = 1 day, at most 1 day per date; break 0m and grace 0m are taken off first.');
+    expect(rule).toHaveTextContent('4 hours = 0.5 day, 8 hours = 1 day, at most 1 day per date; break 0 hours and grace 0 hours are taken off first.');
     expect(screen.getByTestId('leave-credit-total').compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByTestId('leave-credit-rule')).toHaveLength(1);
   });
@@ -53,7 +54,7 @@ describe('the credit says where it comes from', () => {
     first.unmount();
     // 8 h 30 min less a 60 minute break and 15 minutes of grace is 7 h 15 min: under a 7 h 30 min full day, over a 5 h half.
     const second = mount({ extendedHalfDayMinutes: 300, extendedFullDayMinutes: 450, extendedBreakMinutes: 60, extendedGraceMinutes: 15 });
-    expect(screen.getByTestId('leave-credit-rule')).toHaveTextContent('5h = 0.5 day, 7h30m = 1 day, at most 1 day per date; break 1h and grace 15m are taken off first.');
+    expect(screen.getByTestId('leave-credit-rule')).toHaveTextContent('5 hours = 0.5 day, 7.5 hours = 1 day, at most 1 day per date; break 1 hour and grace 0.25 hours are taken off first.');
     await claimWholeDay(second.container);
     await waitFor(() => expect(screen.getByTestId('leave-credit-total')).toHaveTextContent('0.5'));
   });
@@ -66,7 +67,11 @@ describe('the credit says where it comes from', () => {
   it.each(Object.keys(CATALOGUES) as (keyof typeof CATALOGUES)[])('%s: every figure is in the sentence, in that language', (locale) => {
     mount({ extendedHalfDayMinutes: 300, extendedFullDayMinutes: 450, extendedBreakMinutes: 60, extendedGraceMinutes: 15 }, locale);
     const rule = screen.getByTestId('leave-credit-rule').textContent ?? '';
-    for (const figure of ['5h', '7h30m', '1h', '15m']) expect(rule).toContain(figure);
+    const say = createTranslator({ locale, messages: CATALOGUES[locale] as typeof en, namespace: 'replacementRequest' });
+    for (const [minutes, hours] of [[300, '5'], [450, '7.5'], [60, '1'], [15, '0.25']] as const) {
+      expect(say('hours', hoursValues(minutes))).toContain(hours);
+      expect(rule).toContain(say('hours', hoursValues(minutes)));
+    }
     expect(rule).not.toMatch(/[{}]|MISSING/);
     if (locale !== 'en') expect(CATALOGUES[locale].replacementRequest.creditFromRules).not.toBe(en.replacementRequest.creditFromRules);
   });

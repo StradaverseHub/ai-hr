@@ -9,8 +9,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Drawer } from '@/components/ui/drawer';
 import { selectionBtn, type SelectionFilterField } from '@/components/employee-selection-drawer';
+import { useCreditHours } from '@/components/leave/credit-hours';
 import { formatDmyTime } from '@/lib/date-display';
 import { formatDayAndMonth } from '@/lib/hr-date';
+import { isReplacementCreditHours } from '@/lib/replacement-credit-settings';
 import type { ReplacementCreditHistoryEntry } from '@/packs/leave/service';
 import { listReplacementCreditHistoryAction } from './actions';
 import { useChoiceText } from './choice-text';
@@ -131,7 +133,7 @@ function HistoryEntry({ entry, filterFields }: { entry: ReplacementCreditHistory
   );
 }
 
-/** A setting's name, in the words of the box that holds it. Two of them left the page and keep their old names here. */
+/** A setting's name, in the words of the box that holds it. The ones that left the page keep their old names here. */
 function useFieldLabel() {
   const tf = useTranslations('admin.replacementLeave');
   const labels: Record<string, string> = {
@@ -160,6 +162,7 @@ function useFieldLabel() {
 function useFieldValue() {
   const tf = useTranslations('admin.replacementLeave');
   const locale = useLocale();
+  const hours = useCreditHours();
   const words: Record<string, string> = {
     hours_worked: tf('basisHoursWorked'),
     premium_equivalent: tf('basisPremiumEquivalent'),
@@ -180,7 +183,7 @@ function useFieldValue() {
   return (field: string, v: Value) => {
     if (typeof v === 'boolean') return words[v ? 'on' : 'off'];
     if (v === null || v === undefined || v === '') return '—';
-    if (typeof v === 'number') return String(v);
+    if (typeof v === 'number') return isReplacementCreditHours(field) ? hours(v) : String(v);
     // The fixed calendar date arrives as one value, "12-31" (core/replacement-credit-settings.ts).
     const [month, day] = field === 'expiryFixedDate' ? v.split('-').map(Number) : [];
     return month && day ? formatDayAndMonth(month, day, locale) : (words[v] ?? v);

@@ -174,8 +174,9 @@ describe('an ordinary save', () => {
   it('ignores what the page does not hold, whatever a direct call sends', async () => {
     await setToilPolicy(ctx, input(b.companyId, { autoAccrueOnApproval: true, replacementLeaveFrom: 'working_hours', requestEligibility: { departmentIds: [b.deptA] } }));
     const before = await stored();
-    await save({ carryForwardAtYearEnd: true, enabled: false, autoAccrueOnApproval: false, replacementLeaveFrom: 'overtime', requestEligibility: null, companyId: other.companyId } as unknown as Partial<ReplacementCreditSettings>);
-    expect(await stored()).toEqual({ ...before, carryForwardAtYearEnd: true });
+    // 29246f3d: carry forward left the page too. What the company has stored stays, whatever is sent.
+    await save({ expiryDays: 45, carryForwardAtYearEnd: true, enabled: false, autoAccrueOnApproval: false, replacementLeaveFrom: 'overtime', requestEligibility: null, companyId: other.companyId } as unknown as Partial<ReplacementCreditSettings>);
+    expect(await stored()).toEqual({ ...before, expiryDays: 45 });
     expect(await policyRow(other.companyId)).toBeUndefined();
   });
 
@@ -269,7 +270,7 @@ describe('Change history', () => {
     const [one, two] = [await hire('First Listed'), await hire('Second Listed')];
     await setReplacementCreditInUse(hr, { companyId: b.companyId, inUse: true });
     await owner.db.update(schema.toilPolicy).set({ requestEligibility: { departmentIds: [b.deptA], employmentIds: [one.employmentId] } });
-    await save({ expiryDays: 45, carryForwardAtYearEnd: true, employeeRequestEnabled: true }, hr);
+    await save({ expiryDays: 45, extendedGraceMinutes: 15, employeeRequestEnabled: true }, hr);
     await saveReplacementRequestSelection(hr, { companyId: b.companyId, selection: { mode: 'criteria', criteria: { departmentIds: [b.deptB] } }, today: TODAY });
     await saveReplacementRequestSelection(hr, { companyId: b.companyId, selection: { mode: 'named', ops: [{ kind: 'add', employmentIds: [one.employmentId, two.employmentId] }] }, today: TODAY });
     await saveReplacementRequestSelection(hr, { companyId: b.companyId, selection: { mode: 'named', ops: [{ kind: 'remove', employmentIds: [one.employmentId] }] }, today: TODAY });
@@ -279,7 +280,7 @@ describe('Change history', () => {
     expect(more).toBe(false);
     expect(entries.map((e) => [e.kind, e.by])).toEqual([['stopped', 'Aina Fictional'], ['selection', 'Aina Fictional'], ['selection', 'Aina Fictional'], ['selection', 'Aina Fictional'], ['settings', 'Aina Fictional'], ['started', 'Aina Fictional']]);
     expect(entries.every((e) => !Number.isNaN(Date.parse(e.at)))).toBe(true);
-    expect(entries[4]).toMatchObject({ previousRecorded: true, selection: null, changes: [{ field: 'expiryDays', from: 90, to: 45 }, { field: 'carryForwardAtYearEnd', from: false, to: true }, { field: 'employeeRequestEnabled', from: false, to: true }] });
+    expect(entries[4]).toMatchObject({ previousRecorded: true, selection: null, changes: [{ field: 'expiryDays', from: 90, to: 45 }, { field: 'extendedGraceMinutes', from: 0, to: 15 }, { field: 'employeeRequestEnabled', from: false, to: true }] });
     expect(entries[3].selection).toEqual({
       from: { mode: 'earlier', criteria: { departmentIds: [b.deptA] }, namedCount: 1, otherCompanyOnly: false }, to: { mode: 'criteria', criteria: { departmentIds: [b.deptB] } },
       added: [], addedCount: 0, removed: [], removedCount: 0,

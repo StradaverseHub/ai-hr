@@ -39,7 +39,7 @@ const OPS = '00000000-0000-4000-8000-0000000000d1';
 const STORED: ReplacementCreditSettings = {
   accrualBasis: 'hours_worked', extendedHoursEnabled: true, extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 30, extendedGraceMinutes: 10,
   allowFirstScheduleEligible: false, expiryBasis: 'approval_date', expiryUnit: 'days', expiryDays: 90, expiryMonths: 3, expiryFixedDay: null, expiryFixedMonth: null, onExpiry: 'convert_to_pay',
-  carryForwardAtYearEnd: true, employeeRequestEnabled: true,
+  employeeRequestEnabled: true,
 };
 const FIELDS = REQUEST_SELECTION_AXES.map((name) => ({ name, label: name === 'departmentIds' ? 'Department' : name, options: name === 'departmentIds' ? [{ value: OPS, label: 'Operations' }] : [{ value: `${name}-1`, label: `${name} one` }] }));
 type Requests = NonNullable<ReplacementCreditConfigurationProps['requests']>;
@@ -62,6 +62,8 @@ const box = <T extends HTMLElement = HTMLInputElement>(name: string) => document
 const type = (name: string, value: string) => fireEvent.change(box(name), { target: { value } });
 const button = (name: string) => within(screen.getByTestId('replacement-credit-bar')).getByRole<HTMLButtonElement>('button', { name });
 const press = async (el: HTMLElement) => { await act(async () => { fireEvent.click(el); }); };
+/** The line under a number box. */
+const under = (name: string) => document.getElementById(box(name).getAttribute('aria-describedby')!.split(' ').at(-1)!)!;
 const status = () => screen.getByTestId('replacement-credit-status').textContent;
 const isOpen = (section: string) => !screen.getByTestId(`replacement-credit-section-${section}`).querySelector<HTMLElement>('[id$="' + section + '"]')!.hidden;
 const summary = (section: string) => screen.getByTestId(`replacement-credit-summary-${section}`).textContent;
@@ -81,13 +83,13 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-describe('four sections, one Save', () => {
+describe('three sections, one Save', () => {
   it('shows a summary on each section, opens and closes them, and has nothing to save before an edit', async () => {
     render(tree());
-    expect(['conversion', 'expiry', 'carryForward', 'requests'].map(summary)).toEqual([
-      '4 h = 0.5 day, 8 h = 1 day', '90 days from Approval Date, then paid out', 'Carried forward, own expiry date kept', 'On, 18 employees may ask',
+    expect(['conversion', 'expiry', 'requests'].map(summary)).toEqual([
+      '4 hours = 0.5 day, 8 hours = 1 day', '90 days from Approval Date, then paid out', 'On, 18 employees may ask',
     ]);
-    expect(['conversion', 'expiry', 'carryForward', 'requests'].map(isOpen)).toEqual([false, false, false, true]);
+    expect(['conversion', 'expiry', 'requests'].map(isOpen)).toEqual([false, false, true]);
     const toggle = within(screen.getByTestId('replacement-credit-section-expiry')).getByRole('button', { name: /Credit Expiry/ });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     await press(toggle);
@@ -101,11 +103,10 @@ describe('four sections, one Save', () => {
 
   it('one edit in one section sends every setting, closed sections as they are stored', async () => {
     render(tree());
-    fireEvent.click(box('carryForwardAtYearEnd'));
-    expect(summary('carryForward')).toBe(words.summaryCarryNo);
+    fireEvent.click(box('allowFirstScheduleEligible'));
     expect(status()).toBe('1 unsaved change.');
     await press(button('Save'));
-    expect(sent()).toEqual({ companyId: COMPANY, version: 'v1', settings: { ...STORED, carryForwardAtYearEnd: false } });
+    expect(sent()).toEqual({ companyId: COMPANY, version: 'v1', settings: { ...STORED, allowFirstScheduleEligible: true } });
     expect(Object.keys(sent().settings).sort()).toEqual([...REPLACEMENT_CREDIT_SETTING_NAMES].sort());
     expect(status()).toBe(words.saved);
     // The page below the frame is drawn again; the frame is not.
@@ -115,15 +116,16 @@ describe('four sections, one Save', () => {
 
   it('every box reaches its own setting and no other', async () => {
     const edits: Partial<Record<keyof ReplacementCreditSettings, string | boolean>> = {
-      accrualBasis: 'premium_equivalent', extendedHoursEnabled: false, extendedHalfDayMinutes: '200', extendedFullDayMinutes: '500', extendedBreakMinutes: '45',
-      extendedGraceMinutes: '0', allowFirstScheduleEligible: true, expiryBasis: 'applied_date', expiryDays: '120', onExpiry: 'lapse', carryForwardAtYearEnd: false, employeeRequestEnabled: false,
+      accrualBasis: 'premium_equivalent', extendedHoursEnabled: false, extendedHalfDayMinutes: '3.5', extendedFullDayMinutes: '8.25', extendedBreakMinutes: '0.75',
+      extendedGraceMinutes: '0', allowFirstScheduleEligible: true, expiryBasis: 'applied_date', expiryDays: '120', onExpiry: 'lapse', employeeRequestEnabled: false,
     };
+    const minutes: Record<string, number> = { extendedHalfDayMinutes: 210, extendedFullDayMinutes: 495, extendedBreakMinutes: 45, extendedGraceMinutes: 0 };
     render(tree());
     for (const [name, value] of Object.entries(edits)) {
       if (typeof value === 'boolean') fireEvent.click(box(name));
       else type(name, value);
       await press(button('Save'));
-      const expected = { ...sent().settings, [name]: typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value };
+      const expected = { ...sent().settings, [name]: minutes[name] ?? (typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value) };
       expect(sent().settings, name).toEqual(expected);
       const unedited = REPLACEMENT_CREDIT_SETTING_NAMES.filter((k) => !(k in edits) || Object.keys(edits).indexOf(k) > Object.keys(edits).indexOf(name));
       for (const k of unedited) expect(sent().settings[k], `${name} left ${k} alone`).toBe(STORED[k]);
@@ -131,15 +133,87 @@ describe('four sections, one Save', () => {
   });
 
   it('Cancel puts back what is stored, and "08" is the same number as "8"', async () => {
-    render(tree({ settings: { ...STORED, extendedGraceMinutes: 8 } }));
-    type('extendedGraceMinutes', '08');
-    expect(status()).toBe(words.noChanges);
-    type('extendedGraceMinutes', '15');
+    render(tree({ settings: { ...STORED, extendedGraceMinutes: 480 } }));
+    for (const same of ['08', '8.0', '8.00']) {
+      type('extendedGraceMinutes', same);
+      expect(status(), same).toBe(words.noChanges);
+    }
+    type('extendedGraceMinutes', '0.25');
     fireEvent.click(box('employeeRequestEnabled'));
     expect(status()).toBe('2 unsaved changes.');
     await press(button('Cancel'));
     expect([box('extendedGraceMinutes').value, box('employeeRequestEnabled').checked, status()]).toEqual(['8', true, words.noChanges]);
     expect(actions.saveReplacementCreditSettingsAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('lengths of time are in hours, and stored as whole minutes (29246f3d, revision 3)', () => {
+  const HOURS = ['extendedHalfDayMinutes', 'extendedFullDayMinutes', 'extendedBreakMinutes', 'extendedGraceMinutes'] as const;
+
+  it('draws the stored minutes as hours, names the unit in the box, and says what a part of an hour means', () => {
+    render(tree());
+    expect(HOURS.map((name) => box(name).value)).toEqual(['4', '8', '0.5', '0.17']);
+    expect(HOURS.map((name) => under(name).textContent)).toEqual(['From 0.02 to 24', 'From 0.02 to 24', '0.5 hours is 30 minutes', '0.17 hours is 10 minutes']);
+    const names = [en.admin.replacementLeave.extendedHalfDay, en.admin.replacementLeave.extendedFullDay, en.admin.replacementLeave.extendedBreak, en.admin.replacementLeave.extendedGrace];
+    expect(names).toEqual(['Half day from', 'Full day from', 'Break after shift end', 'Grace period before counting']);
+    for (const [i, name] of HOURS.entries()) {
+      expect(screen.getByLabelText(names[i])).toBe(box(name));
+      const [unit] = box(name).getAttribute('aria-describedby')!.split(' ');
+      expect(document.getElementById(unit)!.textContent).toBe('hours');
+    }
+    type('extendedGraceMinutes', '1.25');
+    expect(under('extendedGraceMinutes').textContent).toBe('1.25 hours is 75 minutes');
+    type('extendedGraceMinutes', '1');
+    expect(under('extendedGraceMinutes').textContent).toBe('From 0 to 24');
+  });
+
+  it.each([['0.01', 'range'], ['24.01', 'range'], ['4,5', 'hours'], ['1.234', 'hours'], ['', 'hours'], ['four', 'hours'], ['-1', 'hours']] as const)('"%s" is refused at the box, in words, and nothing is sent', async (typed, code) => {
+    render(tree());
+    type('extendedHalfDayMinutes', typed);
+    await press(button('Save'));
+    expect(actions.saveReplacementCreditSettingsAction).not.toHaveBeenCalled();
+    expect([box('extendedHalfDayMinutes').getAttribute('aria-invalid'), under('extendedHalfDayMinutes').textContent, box('extendedHalfDayMinutes').value]).toEqual(['true', code === 'range' ? 'From 0.02 to 24' : words.limitsHours, typed]);
+  });
+
+  it('a box nobody touched sends the stored minutes, whatever they are, also after an earlier save on the same page', async () => {
+    const odd = { extendedHalfDayMinutes: 239, extendedFullDayMinutes: 481, extendedBreakMinutes: 7, extendedGraceMinutes: 1 };
+    render(tree({ settings: { ...STORED, ...odd } }));
+    expect(HOURS.map((name) => box(name).value)).toEqual(['3.98', '8.02', '0.12', '0.02']);
+    type('expiryDays', '60');
+    await press(button('Save'));
+    expect(sent().settings).toEqual({ ...STORED, ...odd, expiryDays: 60 });
+    type('extendedBreakMinutes', '0.2');
+    await press(button('Save'));
+    expect(sent().settings).toEqual({ ...STORED, ...odd, expiryDays: 60, extendedBreakMinutes: 12 });
+    type('onExpiry', 'lapse');
+    await press(button('Save'));
+    expect(sent().settings).toEqual({ ...STORED, ...odd, expiryDays: 60, extendedBreakMinutes: 12, onExpiry: 'lapse' });
+  });
+
+  it('the line under a box always keeps the room of the longest thing it can say', () => {
+    render(tree());
+    for (const name of HOURS) {
+      const line = under(name);
+      const room = line.parentElement!.querySelector('[aria-hidden]')!;
+      expect(room.className, name).toContain('invisible');
+      const longest = room.textContent!.length;
+      for (const typed of ['4', '7.25', '23.98', '99', 'x', '0']) {
+        type(name, typed);
+        expect(under(name).textContent!.length, `${name} ${typed}`).toBeLessThanOrEqual(longest);
+        expect(line.parentElement!.querySelector('[aria-hidden]')!.textContent, `${name} ${typed}`).toHaveLength(longest);
+      }
+    }
+  });
+});
+
+describe('Credit Expiry: each credit ends on its own date (29246f3d, revision 3)', () => {
+  it('says so, names the choice that ends every credit at year end, and asks nothing about carry forward', () => {
+    render(tree());
+    expect(screen.getByTestId('replacement-credit-own-date').textContent).toBe('Each credit ends on its own expiry date. To end every credit at year end, choose Fixed calendar date and 31 December.');
+    expect(document.querySelector('[name="carryForwardAtYearEnd"]')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/carry|carried|lapse/i);
+    expect([...box<HTMLSelectElement>('onExpiry').options].map((o) => [o.value, o.textContent])).toEqual([['convert_to_pay', 'Convert to pay'], ['lapse', 'Forfeited']]);
+    expect(screen.getByLabelText('If not used by then')).toBe(box('onExpiry'));
   });
 });
 
@@ -194,7 +268,7 @@ describe('Credit Expiry: a fixed calendar date (stage 3)', () => {
     unit('fixed_date');
     type('expiryBasis', 'worked_date');
     type('onExpiry', 'lapse');
-    expect(summary('expiry')).toBe('Next 31 December from Overtime Date, then lapses');
+    expect(summary('expiry')).toBe('Next 31 December from Overtime Date, then forfeited');
     expect(life()).toBe('Shortest life: a credit with Overtime Date 31 December expires that same day, and one from the day before lasts one day. If approval comes after that date, no credit is given, because it has already expired.');
     type('expiryBasis', 'approval_date');
     type('expiryFixedMonth', '2');
@@ -237,22 +311,22 @@ describe('Credit Expiry: a fixed calendar date (stage 3)', () => {
 describe('a save that is refused', () => {
   it('a number out of range is refused in the page: the closed section opens at its box, and nothing typed is lost', async () => {
     render(tree());
-    type('extendedFullDayMinutes', '240');
-    fireEvent.click(box('carryForwardAtYearEnd'));
+    type('extendedFullDayMinutes', '4');
+    fireEvent.click(box('allowFirstScheduleEligible'));
     await press(button('Save'));
     expect(actions.saveReplacementCreditSettingsAction).not.toHaveBeenCalled();
     expect(isOpen('conversion')).toBe(true);
     await waitFor(() => expect(document.activeElement).toBe(box('extendedFullDayMinutes')));
     expect(box('extendedFullDayMinutes').getAttribute('aria-invalid')).toBe('true');
-    const limits = document.getElementById(box('extendedFullDayMinutes').getAttribute('aria-describedby')!)!;
+    const limits = under('extendedFullDayMinutes');
     expect(limits.textContent).toBe(words.limitsOrder);
     expect(within(screen.getByTestId('replacement-credit-note')).getByText(words.errorCheckBoxes)).toBeTruthy();
-    expect([box('extendedFullDayMinutes').value, box('carryForwardAtYearEnd').checked, status()]).toEqual(['240', false, '2 unsaved changes.']);
+    expect([box('extendedFullDayMinutes').value, box('allowFirstScheduleEligible').checked, status()]).toEqual(['4', true, '2 unsaved changes.']);
     // Correcting the box takes its message away; the other edit is still there and both are saved.
-    type('extendedFullDayMinutes', '241');
-    expect([limits.textContent, screen.queryByTestId('replacement-credit-note')]).toEqual(['From 1 to 1440', null]);
+    type('extendedFullDayMinutes', '5');
+    expect([limits.textContent, screen.queryByTestId('replacement-credit-note')]).toEqual(['From 0.02 to 24', null]);
     await press(button('Save'));
-    expect(sent().settings).toMatchObject({ extendedFullDayMinutes: 241, carryForwardAtYearEnd: false });
+    expect(sent().settings).toMatchObject({ extendedFullDayMinutes: 300, allowFirstScheduleEligible: true });
   });
 
   it('the server refuses: its words are shown, the edits stay, and the note closes', async () => {
@@ -297,7 +371,7 @@ describe('the settings change while the page is open', () => {
     const view = render(tree());
     type('expiryDays', '60');
     view.rerender(tree({ settings: { ...STORED, extendedGraceMinutes: 20, expiryDays: 45 }, version: 'v9' }));
-    expect([box('expiryDays').value, box('extendedGraceMinutes').value, status()]).toEqual(['60', '20', '1 unsaved change.']);
+    expect([box('expiryDays').value, box('extendedGraceMinutes').value, status()]).toEqual(['60', '0.33', '1 unsaved change.']);
     await press(button('Save'));
     expect(sent()).toMatchObject({ version: 'v9', settings: { ...STORED, extendedGraceMinutes: 20, expiryDays: 60 } });
   });
@@ -309,10 +383,10 @@ describe('the settings change while the page is open', () => {
     type('expiryDays', '60');
     await press(button('Save'));
     expect([status(), button('Save').disabled]).toEqual([words.saving, true]);
-    type('extendedGraceMinutes', '25');
+    type('extendedGraceMinutes', '0.25');
     expect(button('Save').disabled, 'a second save on the same version would be refused').toBe(true);
     await act(async () => { finish({ ok: true, version: 'v2', warning: null }); });
-    expect([box('expiryDays').value, box('extendedGraceMinutes').value, status()]).toEqual(['60', '25', '1 unsaved change.']);
+    expect([box('expiryDays').value, box('extendedGraceMinutes').value, status()]).toEqual(['60', '0.25', '1 unsaved change.']);
   });
 
   it('another company opens at once, and asks first while something is unsaved', () => {
@@ -458,7 +532,7 @@ describe('Change history', () => {
     const at = '2026-12-20T02:30:00.000Z';
     actions.listReplacementCreditHistoryAction
       .mockResolvedValueOnce({ ok: true, value: { more: true, entries: [
-        { id: '3', sequence: 30, at, by: 'Fictional Administrator', kind: 'settings', previousRecorded: true, selection: null, changes: [{ field: 'expiryDays', from: 90, to: 60 }, { field: 'onExpiry', from: 'convert_to_pay', to: 'lapse' }, { field: 'autoAccrueOnApproval', from: false, to: true }] },
+        { id: '3', sequence: 30, at, by: 'Fictional Administrator', kind: 'settings', previousRecorded: true, selection: null, changes: [{ field: 'expiryDays', from: 90, to: 60 }, { field: 'extendedGraceMinutes', from: 239, to: 60 }, { field: 'carryForwardAtYearEnd', from: true, to: false }, { field: 'onExpiry', from: 'convert_to_pay', to: 'lapse' }, { field: 'autoAccrueOnApproval', from: false, to: true }] },
         { id: '2', sequence: 20, at, by: 'Fictional Administrator', kind: 'selection', previousRecorded: true, changes: [], selection: { from: { mode: 'earlier', criteria: {}, namedCount: 0, otherCompanyOnly: false }, to: { mode: 'named', count: 7 }, added: ['Employee One', 'Employee Two'], addedCount: 7, removed: [], removedCount: 0 } },
       ] } })
       .mockResolvedValueOnce({ ok: true, value: { more: false, entries: [{ id: '1', sequence: 10, at, by: null, kind: 'settings', previousRecorded: false, selection: null, changes: [{ field: 'expiryUnit', to: 'months' }] }] } });
@@ -470,7 +544,9 @@ describe('Change history', () => {
     const label = en.admin.replacementLeave;
     expect(rows()).toEqual([
       [label.expiryDays, '90', '60'],
-      [label.onExpiry, label.expiryConvertToPay, label.expiryLapse],
+      [label.extendedGrace, '3.98 hours', '1 hour'],
+      [label.carryForwardLabel, label.on, label.off],
+      [label.onExpiry, label.expiryConvertToPay, 'Forfeited'],
       [label.autoAccrueLabel, label.off, label.on],
       [words.fieldWhoMayAsk, 'Everyone in this company', 'Only the employees ticked (7)'],
     ]);
