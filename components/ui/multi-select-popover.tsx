@@ -100,6 +100,8 @@ export function MultiSelectPopover({
   optionNote,
   optionDisabled,
   selectAllScope = 'visible',
+  triggerClassName,
+  panelClassName,
 }: {
   /** Translated caption shown above the trigger (owned by the component — no <Field> at the call site). */
   label: string;
@@ -146,6 +148,12 @@ export function MultiSelectPopover({
    * is unchanged: it still removes only the visible rows.
    */
   selectAllScope?: 'visible' | 'all';
+  /**
+   * ef42c78b — opt-in: classes for the button and for the list it opens, where the filters fill a grid (a button as wide as its
+   * column, a list that opens leftwards at the right edge). Omitted ⇒ the fixed 14rem button and a list from its left edge.
+   */
+  triggerClassName?: string;
+  panelClassName?: string;
 }) {
   const captionId = useId();
   const summaryId = useId();
@@ -249,6 +257,7 @@ export function MultiSelectPopover({
           className={cn(
             inputCls,
             'flex w-56 items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50',
+            triggerClassName,
           )}
         >
           <span id={summaryId} className="truncate">{triggerLabel}</span>
@@ -257,7 +266,7 @@ export function MultiSelectPopover({
           />
         </button>
         {open && (
-          <div id={panelId} ref={panelRef} className="absolute left-0 z-50 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg">
+          <div id={panelId} ref={panelRef} className={cn('absolute left-0 z-50 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg', panelClassName)}>
             <input
               type="text"
               value={search}

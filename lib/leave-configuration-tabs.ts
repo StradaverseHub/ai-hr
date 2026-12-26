@@ -203,6 +203,11 @@ export function leaveTypeForwardHref(loc: { pathname: string; search?: string; h
   return withLeaveType(`${loc.pathname}${q.size ? `?${q.toString()}` : ''}`, id);
 }
 
+/** ef42c78b — one table in the list of its leave type, marked. */
+export function entitlementTableHref(leaveTypeId: string, tableLineageId: string): string {
+  return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { table: tableLineageId })}#table-${tableLineageId}`;
+}
+
 /** ef42c78b — the anchor of the Employee Coverage section on the Entitlement Table step. */
 export const EMPLOYEE_COVERAGE_ID = 'employee-coverage';
 
