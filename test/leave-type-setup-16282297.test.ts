@@ -175,7 +175,7 @@ describe('A · a new leave type opens on its own screen', () => {
 });
 
 describe('B · a table saved from a set-up page that was still open', () => {
-  it('a table saved or refused returns to the leave type's Entitlement Table step; a forged return target is ignored; an in-use table is not deleted', async () => {
+  it('a table saved or refused returns to the Entitlement Table step of its leave type; a forged return target is ignored; an in-use table is not deleted', async () => {
     const { id } = await addNewLeave('Fictional Sabbatical');
     const added = await addTable(id, 'Fictional Finance table');
     expectTablesStep(added, id);

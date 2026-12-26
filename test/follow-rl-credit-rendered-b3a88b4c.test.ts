@@ -116,7 +116,7 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   await shot('01-table-in-the-way');
   await page.getByTestId('follow-rl-credit-blocked').getByRole('link').click();
   await page.waitForURL(/\/admin\/leave-config\/entitlement-tables\?/);
-  await page.getByText('Fictional RL Table').first().waitFor();
+  await page.getByTestId('entitlement-table-list').getByText('Fictional RL Table').first().waitFor();
   await retireEntitlementTemplate(w.ctx, { lineageId: table.lineageId, validTo: TODAY });
 
   // ── No table: the box is free, the settings of days are gone, the cycle and the application rules are there. ──
