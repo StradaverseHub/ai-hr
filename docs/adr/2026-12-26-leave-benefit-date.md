@@ -75,7 +75,8 @@ The grade itself is not wrong in these cases, and neither is its start date. Wha
     until the day before the date and today's grade's table from it, for the day the caller builds the resolver for. This is the
     default, so a reader cannot name the wrong table by forgetting to ask. Only the hire and import paths say `'none'`, because a new
     employee cannot have a date. The engines that split a leave year need both tables whatever the day, and ask `gradeBandFor` and
-    `keptBandFor`. Employee Coverage answers in one statement of its own, held to the resolver's answer by
+    `keptBandFor`. A reader that reads the employees anyway takes the date with them (`withLeaveBenefitDate`), so the look-up of one
+    employee, the carry comparison and the carry report send no statement more. Employee Coverage answers in one statement of its own, held to the resolver's answer by
     `test/entitlement-coverage-benefit-date-7ee0135e.test.ts`.
 12. **What is carried into a leave year follows the table in force on the day the year opened** (`carryPolicyInForceOnOpening`), also when
     the days of that year are split over two tables.
