@@ -244,7 +244,7 @@ describe('the original hire, corrected while a date is in use', () => {
     /** The file's one row: the Job Grade at hire, on the hire date she already has. */
     const importHireGrade = async (code: string, replaceHistory: boolean) => {
       await owner.db.update(schema.company).set({ companyLabel: 'ACME', country: 'MY' }).where(eq(schema.company.id, w.b.companyId));
-      const content = Buffer.from(toCsv([HEADER, ['ACME', code, '', JOINED, 'Hired', 'gradeId', '', 'JG3', '', '', 'Fictional letter']]));
+      const content = Buffer.from(toCsv([HEADER, ['ACME', code, '', JOINED, 'Hired', 'gradeId', '', 'JG3', '', '', '']]));
       const checked = await previewMovementUpload(w.ctx, { name: 'hired.csv', content, resolve, ...(replaceHistory ? { replaceHistory: true } : {}) });
       expect(checked.preview.employees.flatMap((employee) => employee.rows.flatMap((row) => row.errors))).toEqual([]);
       const result = await confirmMovementUpload(w.ctx, { attemptId: checked.attemptId, previewHash: checked.previewHash, employees: keysOf(checked.preview), acknowledgeExcluded: true, resolve, ...(replaceHistory ? { confirmReplace: 'REPLACE' } : {}) });
