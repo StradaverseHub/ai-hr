@@ -165,8 +165,8 @@ describe.each(THEMES)('%s', (theme) => {
       await userEvent.keyboard('{ArrowDown}');
       const row = (value: string) => listbox().querySelector(`[data-value="${value}"]`)!;
       const highlighted = () => field().getAttribute('aria-activedescendant');
-      // A pointer that moves does choose: the row it is on.
-      await userEvent.hover(row('hospital'));
+      // A pointer that moves does choose: the row it is on. It may have been lying on a row already, so it goes there and back.
+      for (const value of ['hospital', 'annual', 'hospital']) await userEvent.hover(row(value));
       await waitFor(() => expect(highlighted()).toBe(row('hospital').id));
       const top = listbox().scrollTop;
       await userEvent.keyboard('{End}');
