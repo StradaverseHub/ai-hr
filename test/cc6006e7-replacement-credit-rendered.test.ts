@@ -7,7 +7,8 @@
  * section moves only what is below it; its own heading and the Save bar stay.
  *
  * The journey: HR saves a change in each of the four sections (the database is read after each), sees a refusal beside its
- * box, chooses who may ask with the panel, reads the list and the change history, stops and starts the company; an employee
+ * box, chooses who may ask with the panel, reads the list and the change history, stops and starts the company, then opens both
+ * companies together, starts the second and saves one setting in both (29246f3d); an employee
  * outside the choice has no button on My Leave and one inside it has; one credit's details open on HR > Replacement Credit.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -190,7 +191,7 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
       await heading(section).evaluate((el) => el.scrollIntoView({ block: 'center' }));
       const all = await movement(page, () => heading(section).click());
       const below = order.slice(order.indexOf(section) + 1);
-      movements[`${label} ${section}`] = all.filter((m) => /^(replacement-credit-(bar|status|history-open|stop)|select:replacement-credit-company)#/.test(m) || order.some((o) => !below.includes(o) && m.startsWith(`replacement-credit-summary-${o}#`)));
+      movements[`${label} ${section}`] = all.filter((m) => /^replacement-credit-(bar|status|history-open|stop|company)#/.test(m) || order.some((o) => !below.includes(o) && m.startsWith(`replacement-credit-summary-${o}#`)));
       checks[`everything that moved: ${label} ${section}`] = all.length;
       expect(await heading(section).getAttribute('aria-expanded')).toBe(String(label === 'open'));
       const place = (await bar.boundingBox())!;
@@ -338,6 +339,43 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   await page.getByTestId('replacement-credit-not-in-use').waitFor();
   expect(await page.getByTestId('replacement-credit-not-in-use').innerText()).toContain('Fictional Services Sdn Bhd does not use Replacement Credit');
   expect(await owner.db.select().from(s.toilPolicy).where(eq(s.toilPolicy.companyId, second.id)), 'looking starts nothing').toEqual([]);
+
+  // ── 29246f3d stage 2: the two companies together. The list ticks them, the second starts, one setting is saved in both. ──
+  const others = ({ createdAt: _c, updatedAt: _u, ...settings }: Awaited<ReturnType<typeof stored>>) => settings;
+  const of = async (companyId: string) => others((await owner.db.select().from(s.toilPolicy).where(eq(s.toilPolicy.companyId, companyId)))[0]);
+  const picker = page.getByTestId('replacement-credit-company');
+  await still('several: the company list opens', () => picker.getByRole('button').first().click());
+  await still('several: Select all', () => picker.getByRole('button', { name: words.companySelectAll, exact: true }).click());
+  await shot('13-company-list');
+  await picker.getByRole('button', { name: words.companyShow, exact: true }).click();
+  await page.waitForURL(/company=all/);
+  await page.getByTestId('replacement-credit-bar').waitFor();
+  expect(await page.getByTestId('replacement-credit-not-in-use').innerText()).toContain('Not in use: Fictional Services Sdn Bhd');
+  await page.getByTestId('replacement-credit-start').click();
+  expect(await page.getByRole('alertdialog').getByTestId('replacement-credit-starting').innerText()).toBe('Fictional Services Sdn Bhd');
+  await page.getByRole('alertdialog').getByRole('button', { name: words.start, exact: true }).click();
+  await page.getByTestId('replacement-credit-not-in-use').waitFor({ state: 'detached' });
+  await page.waitForLoadState('networkidle');
+  const [firstBefore, secondBefore] = [await of(b.companyId), await of(second.id)];
+  expect([secondBefore.enabled, firstBefore.extendedHalfDayMinutes === secondBefore.extendedHalfDayMinutes]).toEqual([true, false]);
+  expect(await page.getByTestId('replacement-credit-section-conversion').innerText()).toMatch(/5.*4|4.*5/);
+  await shot('14-several');
+  await centre('extendedGraceMinutes');
+  await still('several: change a number', () => box('extendedGraceMinutes').fill('0.75'));
+  await bar.getByRole('button', { name: 'Save in 2 companies', exact: true }).click();
+  const plan = page.getByRole('alertdialog');
+  expect(await plan.innerText()).toMatch(/becomes 0\.75 hours[\s\S]*Fictional Services Sdn Bhd: was 0 hours/);
+  await shot('15-several-confirm');
+  expect([await of(b.companyId), await of(second.id)], 'nothing before the confirmation').toEqual([firstBefore, secondBefore]);
+  await still('several: save', async () => {
+    const redrawn = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().includes('/leave-credit/rules') && r.url().includes('_rsc='));
+    await plan.getByRole('button', { name: words.save, exact: true }).click();
+    await status.getByText(words.saved, { exact: true }).waitFor();
+    await (await redrawn).finished();
+    await page.waitForTimeout(700);
+  });
+  expect([await of(b.companyId), await of(second.id)], 'one setting, and nothing else').toEqual([{ ...firstBefore, extendedGraceMinutes: 45 }, { ...secondBefore, extendedGraceMinutes: 45 }]);
+  await shot('16-several-saved');
 
   // ── One credit's details, on HR > Replacement Credit. ──
   await open(page, `${origin}/admin/leave-config/leave-credit`);

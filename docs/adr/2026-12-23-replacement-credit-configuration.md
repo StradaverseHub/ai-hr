@@ -109,3 +109,25 @@ division or a grade without saying so.
   is shown while the person has such a credit in their care, and not after. The change history still names the old setting.
 - Before a production release, `scripts/count-companies-year-end-close-29246f3d.sql` counts the companies that close their year
   with carry forward off. A rollback of the web code is safe: the previous code reads the same columns.
+
+## Addendum, 26 December 2026: several companies at once (board 29246f3d, revision 3, stage 2)
+
+- **One page, one or more companies.** The address repeats `company=`, or says `company=all` when every company the person
+  manages is ticked. The server keeps only companies the person manages within the scope they work in, and drops the rest;
+  nothing left opens the first one. One company works as before.
+- **A setting shows the value the companies share, or "Different" with what each has.** Only the settings HR changed are sent.
+  Every other value stays as it is in each company, so a save can never copy one company's settings to another.
+- **One writer.** `saveReplacementCreditSettingsForCompanies` is the save; one company is its smallest case.
+  `writeToilPoliciesTx` in `core/toil.ts` is the only place that writes the settings: the two locks once, all rows read in one
+  statement, one upsert, one event for each company with its values before and after. Eighty companies take the statements two do.
+- **All or none.** The service compares the version of every company, and checks the merged settings of every company with the
+  rules a single save uses. A company the person does not manage, one that does not use Replacement Credit, one that somebody
+  else changed meanwhile, or one the new value does not suit, refuses the whole save and is named. A company that already holds
+  the new values is not written and gets no event.
+- **A length of time is one choice.** Changing the unit takes the number along when all the companies store the same one;
+  otherwise HR types it. A fixed calendar date needs its day and its month together.
+- **Starting several companies is one confirmation that names them**, and says where employee requests come back on at once,
+  because Start leaves that switch as it was stored. Replacement Leave that follows this configuration reads the same rows, so
+  nothing else is written. Stopping, the change history and who may ask stay with one company at a time: a list of named
+  employees belongs to one company.
+- Rolling the web code back is safe: nothing new is stored.
