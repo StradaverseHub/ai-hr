@@ -2093,7 +2093,8 @@ export type ResolverBenefitDate = Pick<LeaveBenefitDate, 'keptGradeId' | 'benefi
  *     core/leave-benefit-date-row.ts). It is the default so that a reader cannot name the wrong table by forgetting to ask;
  *   · 'none' — none, and no statement: the hire and import paths, whose new employee cannot have one;
  *   · a map — exactly these, and none for an employee the map does not name. The preview asks "what if" with it, so it runs
- *     the same planning function as the save without a row being written.
+ *     the same planning function as the save without a row being written. A reader that has the employees' rows in hand reads the
+ *     dates with them (`withLeaveBenefitDate`), and a run that builds one resolver per day reads them once.
  */
 export type ResolverBenefitDates = 'live' | 'none' | ReadonlyMap<string, ResolverBenefitDate>;
 

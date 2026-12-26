@@ -68,7 +68,7 @@ describe('R37 e5a158d3: same source, scoped to the viewer (no data change)', () 
     expect(myLeave).toMatch(/leaveBalances\(ctx, employmentId, locale, \{ includeArchived: false \}, existingTx, own\)/);
     // UPDATED BY r397: one BATCHED read for every card (leaveEntitlementBreakdowns, core/read.ts), whose items
     // run leaveEntitlementBreakdown's own body — the same source, per card and per year.
-    expect(myLeave).toMatch(/leaveEntitlementBreakdowns\(ctx, employmentId, shownPlans\.map\(\(p\) => \(\{ leaveTypeId: p\.storyId, asOf: p\.asOf \}\)\), locale, existingTx, own\)/);
+    expect(myLeave).toMatch(/leaveEntitlementBreakdowns\(ctx, employmentId, shownPlans\.map\(\(p\) => \(\{ leaveTypeId: p\.storyId, asOf: p\.asOf, on: today \}\)\), locale, existingTx, own\)/);
     // a7cbd895 (My Absence): the ENTIRE /me Leave tab has since moved to /leave, so /me reads no leave
     // sources at all anymore.
     expect(mePage.includes('leaveBalances(')).toBe(false);

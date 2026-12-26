@@ -3,7 +3,8 @@
  *
  * HR can say that an employee's LEAVE starts to follow their current Job Grade on a day of its own. This module holds the
  * things every other part needs about that row, so nobody else writes the table:
- *   · `countingLeaveBenefitDatesTx` — the live rows that COUNT, for the entitlement resolver (core/entitlement-template.ts);
+ *   · `countingLeaveBenefitDatesTx` — the live rows that COUNT, for the entitlement resolver (core/entitlement-template.ts), and
+ *     `withLeaveBenefitDate` — the same rows for a caller that reads the employees anyway;
  *   · `liveLeaveBenefitDateTx` — the live row of one employment, and whether it counts;
  *   · `insertLeaveBenefitDateTx` / `endLeaveBenefitDateTx` — the only two writes, each with its domain event;
  *   · `recordLeaveBenefitDateReachedTx` — the event that says a date has arrived. The row itself does not change.
@@ -51,6 +52,21 @@ const columns = {
   benefitOn: employmentLeaveBenefitDate.benefitOn,
 };
 
+/** The live row of an `employment` row that counts: the one definition, as the condition of a join. */
+const countsForEmployment = and(
+  eq(employment.id, employmentLeaveBenefitDate.employmentId),
+  eq(employment.tenantId, employmentLeaveBenefitDate.tenantId),
+  eq(employment.gradeId, employmentLeaveBenefitDate.gradeId),
+  isNull(employmentLeaveBenefitDate.endedAt),
+);
+
+/** For a reader of `employment` that then asks the entitlement resolver: the counting date in its own statement, and none more.
+ *  `.select({ …, leaveBenefitDate: withLeaveBenefitDate.columns }).leftJoin(withLeaveBenefitDate.table, withLeaveBenefitDate.on)`,
+ *  and `benefitDatesOf(rows)` for `buildTemplateEntitlementResolver`. */
+export const withLeaveBenefitDate = { table: employmentLeaveBenefitDate, on: countsForEmployment, columns } as const;
+export const benefitDatesOf = (rows: readonly { leaveBenefitDate: LeaveBenefitDate | null }[]): Map<string, LeaveBenefitDate> =>
+  new Map(rows.flatMap(({ leaveBenefitDate: date }) => (date ? [[date.employmentId, date] as const] : [])));
+
 /** The live rows that count, among `employmentIds`: one statement, one bind parameter whatever the batch size (ADR 0181),
  *  the partial unique index for the live rows and the employment's own key for the grade. */
 export function countingLeaveBenefitDatesTx(tx: Tx, employmentIds: readonly string[]): Promise<LeaveBenefitDate[]> {
@@ -58,15 +74,8 @@ export function countingLeaveBenefitDatesTx(tx: Tx, employmentIds: readonly stri
   return tx
     .select(columns)
     .from(employmentLeaveBenefitDate)
-    .innerJoin(
-      employment,
-      and(
-        eq(employment.id, employmentLeaveBenefitDate.employmentId),
-        eq(employment.tenantId, employmentLeaveBenefitDate.tenantId),
-        eq(employment.gradeId, employmentLeaveBenefitDate.gradeId),
-      ),
-    )
-    .where(and(anyUuid(employmentLeaveBenefitDate.employmentId, employmentIds), isNull(employmentLeaveBenefitDate.endedAt)));
+    .innerJoin(employment, countsForEmployment)
+    .where(anyUuid(employmentLeaveBenefitDate.employmentId, employmentIds));
 }
 
 /** The same rows by employment, for a caller that builds one resolver per day and hands each of them the dates. */

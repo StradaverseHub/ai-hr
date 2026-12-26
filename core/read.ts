@@ -142,6 +142,7 @@ import {
   // identical; the AS-OF is not — see mayAppearInApplyMenu.
   type ProbationEligibility,
 } from './leave';
+import { benefitDatesOf, withLeaveBenefitDate } from './leave-benefit-date-row';
 import { carryPolicyInForceOnOpening } from './leave-table-carry';
 import {
   buildTemplateEntitlementResolver,
@@ -2605,9 +2606,10 @@ export async function employeeAssignmentOverviewTx(
         .where(and(eq(leaveType.tenantId, tenantId), isNull(leaveType.archivedAt)))
         .orderBy(asc(leaveType.name)),
       tx
-        .select({ employmentId: employment.id, ...applyMenuEmpColumns })
+        .select({ employmentId: employment.id, ...applyMenuEmpColumns, leaveBenefitDate: withLeaveBenefitDate.columns })
         .from(employment)
         .innerJoin(person, eq(person.id, employment.personId))
+        .leftJoin(withLeaveBenefitDate.table, withLeaveBenefitDate.on)
         .where(and(eq(employment.tenantId, tenantId), eq(employment.id, p.employmentId)))
         .limit(1),
     ]);
@@ -2617,6 +2619,7 @@ export async function employeeAssignmentOverviewTx(
       employmentIds: [emp.employmentId],
       leaveTypeIds: types.map((t) => t.id),
       asOf: p.asOf,
+      benefitDates: benefitDatesOf([emp]),
     });
     return types.map((t) => {
       const baseElig = (t.eligibility ?? null) as LeaveEligibility | null;
