@@ -4,8 +4,9 @@
  * SELECT ELIGIBLE EMPLOYEES: the panel, once. 16282297 built it for entitlement tables; cc6006e7 stage 1 gave it a second
  * owner, the company's choice of who may ask for a replacement credit. This file is the panel and the list drawer; an OWNER
  * (`EmployeeSelectionOwner`) says whose selection it is: its title, its filters, and the three calls that search, save and
- * list. The two owners are app/admin/leave/entitlements/templates/entitlement-selection-panel.tsx and
- * app/admin/leave-config/leave-credit/rules/request-selection.tsx.
+ * list. The owners are app/admin/leave/entitlements/templates/entitlement-selection-panel.tsx,
+ * app/admin/leave-config/leave-credit/rules/request-selection.tsx and, for its filters alone (b0cdd1da),
+ * app/admin/attendance/settings/ot-claimable/template-form.tsx.
  *
  * NEVER EVERY EMPLOYEE IN THE BROWSER. The panel holds the filters, the search and a list of pending CHANGES
  * (`SelectionOp`), never the selected set. Each page of rows, its ticks and the two counts come from the server
@@ -51,6 +52,11 @@ export type EmployeeSelectionOwner = {
    * with the ID below, department, job grade and employment type, for a selection inside one company.
    */
   rows: 'company' | 'organisation';
+  /**
+   * b0cdd1da: the filters are the whole choice, and the form behind the panel saves them (OT Claimable Condition). The two ways to
+   * choose are not offered, `save` hands the filters to that form, and the page is not drawn again. The button then says this.
+   */
+  filtersOnly?: { saveLabel: string };
   /** The three must keep their identity between renders (useCallback): a new one reloads the list. */
   search: (input: { filter: { search: string; criteria: SelectionCriteria }; ops: SelectionOp[]; after: SelectionCursor | null }) => Promise<SelectionAnswer<SelectionSearchResult>>;
   save: (selection: SelectionToSave) => Promise<SelectionSaveAnswer>;
@@ -69,7 +75,7 @@ export function selectionCriteriaOf(raw: Record<string, unknown> | null | undefi
 }
 
 export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSelectionOwner; onClose: () => void }) {
-  const { id, title, mode: savedMode, criteria: savedCriteria, filterFields, note, search: searchOwner, save: saveOwner } = owner;
+  const { id, title, mode: savedMode, criteria: savedCriteria, filterFields, note, filtersOnly, search: searchOwner, save: saveOwner } = owner;
   const organisation = owner.rows === 'organisation';
   const t = useTranslations('admin.entitlementSelection');
   const router = useRouter();
@@ -147,7 +153,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
       return;
     }
     onClose();
-    redrawPageKeepingFrame(router);
+    if (!filtersOnly) redrawPageKeepingFrame(router);
   };
 
   const problem = error ? (
@@ -176,7 +182,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
                 {t('cancel')}
               </button>
               <button type="button" className={primaryBtn} onClick={save} disabled={busy}>
-                {organisation ? <SaveLabel saving={saving} /> : busy ? t('saving') : t('saveSelection')}
+                {filtersOnly ? filtersOnly.saveLabel : organisation ? <SaveLabel saving={saving} /> : busy ? t('saving') : t('saveSelection')}
               </button>
             </div>
           </div>
@@ -184,7 +190,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
       }
     >
       <div className="space-y-4">
-        <fieldset className={organisation ? 'grid gap-3 sm:grid-cols-2' : 'space-y-2'}>
+        {filtersOnly ? null : <fieldset className={organisation ? 'grid gap-3 sm:grid-cols-2' : 'space-y-2'}>
           {(['criteria', 'named'] as const).map((m) => (
             <label key={m} className="flex items-start gap-2 text-sm">
               <input type="radio" name={`selection-mode-${id}`} checked={mode === m} onChange={() => switchMode(m)} />
@@ -194,7 +200,7 @@ export function EmployeeSelectionDrawer({ owner, onClose }: { owner: EmployeeSel
               </span>
             </label>
           ))}
-        </fieldset>
+        </fieldset>}
         {note}
 
         <div className="space-y-2">

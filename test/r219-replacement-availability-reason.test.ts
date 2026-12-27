@@ -241,6 +241,7 @@ describe('r219: no reason can reach a screen without a sentence', () => {
       'hr_check_needed', // cc6006e7: no salary on record, so the statutory floor cannot be judged
       'module_off',
       'no_employment',
+      'not_claimable', // b0cdd1da: OT Claimable Condition closes Replacement Leave today
       'not_eligible',
       'not_enabled',
     ]);
@@ -269,6 +270,7 @@ describe('r219: no reason can reach a screen without a sentence', () => {
     expect(REPLACEMENT_UNAVAILABLE_COPY.not_eligible.bodyAdmin).toBeTruthy();
     expect(REPLACEMENT_UNAVAILABLE_COPY.first_schedule_protected.bodyAdmin).toBeTruthy();
     expect(REPLACEMENT_UNAVAILABLE_COPY.hr_check_needed.bodyAdmin).toBeTruthy(); // cc6006e7: only HR is told what is missing
+    expect(REPLACEMENT_UNAVAILABLE_COPY.not_claimable.bodyAdmin).toBeTruthy(); // b0cdd1da: only HR is told which page decides
     expect(REPLACEMENT_UNAVAILABLE_COPY.module_off.bodyAdmin).toBeUndefined();
     expect(REPLACEMENT_UNAVAILABLE_COPY.not_enabled.bodyAdmin).toBeUndefined();
     expect(REPLACEMENT_UNAVAILABLE_COPY.employee_requests_off.bodyAdmin).toBeUndefined();

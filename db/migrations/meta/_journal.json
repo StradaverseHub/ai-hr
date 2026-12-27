@@ -9269,6 +9269,13 @@
       "when": 1795495010770,
       "tag": "10770_movement_replace_postings",
       "breakpoints": true
+    },
+    {
+      "idx": 14180,
+      "version": "7",
+      "when": 1795495010780,
+      "tag": "10780_overtime_claim_condition",
+      "breakpoints": true
     }
   ]
 }

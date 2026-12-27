@@ -596,6 +596,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14160,version:'7',when:1795495010760,tag:'10760_payroll_txn_submission_cycle_by_hr',breakpoints:true},
  // 28 Dec 2026 (board af21d85f stage 1, 10770, PROVISIONAL) — app.movement_replace_postings(uuid): the waiting and applied Personnel Postings of one employment (source, type, status, movement id) for HR who holds workforce.maintain for it. One definer function and its grant. No table, column, policy or data change.
  {idx:14170,version:'7',when:1795495010770,tag:'10770_movement_replace_postings',breakpoints:true},
+ // 28 Dec 2026 (board b0cdd1da stage 1, 10780, PROVISIONAL) — OT Claimable Condition: overtime_claim_template, its versions and their salary range, and overtime_claim_decision, with their rules, guards and readers. Additive.
+ {idx:14180,version:'7',when:1795495010780,tag:'10780_overtime_claim_condition',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2498,6 +2500,21 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10770 (board af21d85f): what Personnel Postings say about one employment, for HR who may maintain it (PUBLIC revoked,
    // ai_hr_app executes; it checks the tenant and the caller itself).
    {fn:'app.movement_replace_postings(uuid)',app:true},
+   // 10780 (board b0cdd1da): OT Claimable Condition. The move, the readers and the in-use answer are the application's; the guards are triggers and the authority check is owner only.
+   {fn:'app.overtime_claim_template_guard()',app:false},
+   {fn:'app.overtime_claim_version_guard()',app:false},
+   {fn:'app.overtime_claim_whole()',app:false},
+   {fn:'app.overtime_claim_decision_guard()',app:false},
+   {fn:'app.overtime_claim_template_move(uuid,uuid,boolean)',app:true},
+   {fn:'app.overtime_claim_subject(uuid)',app:false},
+   {fn:'app.overtime_claim_candidates(uuid,uuid)',app:true},
+   {fn:'app.overtime_claim_salary_matches(uuid,uuid[],date[])',app:true},
+   {fn:'app.overtime_claim_keeps_pay(uuid,numeric[],date[])',app:true},
+   {fn:'app.overtime_claim_check_wages(uuid[],numeric[],numeric,numeric,text,date)',app:true},
+   {fn:'app.overtime_claim_application_keys(uuid[],date,date,date,uuid,integer)',app:true},
+   {fn:'app.overtime_claim_company_in_use(uuid)',app:true},
+   {fn:'app.overtime_claim_company_delete_guard()',app:false},
+   // 10780 end.
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3920,6 +3937,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'api_approval':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'api_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'api_run_batch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10780 (board b0cdd1da): OT Claimable Condition. Read and inserted, never deleted; only a template changes, by named column (approvedColumns).
+   'overtime_claim_template':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'overtime_claim_template_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'overtime_claim_version_salary':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'overtime_claim_decision':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10780 end.
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3956,6 +3979,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10710 (PR 718): what a super admin's correction may change.
    ...['csf_label','description','kpi_name','method','mid_year_target','position','unit','updated_at','weight','year_end_target'].map(col=>({rel:'onehr_kpi_line',col,acl:'{ai_hr_app=w/OWNER}'})),
    ...['education_10','experience_70','exposure_20','updated_at'].map(col=>({rel:'onehr_kpi_plan',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 10780 (board b0cdd1da): OT Claimable Condition. What the service changes on a template; never its place, its author or its tenant.
+   ...['active','all_companies','code','company_ids','current_version_id','deleted_at','deleted_by','updated_at','updated_by'].map(col=>({rel:'overtime_claim_template',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 10780 end.
    // 10440 (board 94b2edd0): a check is only ever stamped finished.
    {rel:'overtime_rules_comparison',col:'completed_at',acl:'{ai_hr_app=w/OWNER}'},
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
@@ -4528,6 +4554,17 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"api_run",name:"api_run_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND started_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
    {table:"api_run_batch",name:"api_run_batch_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id)",check:null},
    {table:"api_run_batch",name:"api_run_batch_write",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id AND r.started_by = (SELECT app.current_user_id()) AND r.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
+   // 10780 (board b0cdd1da): OT Claimable Condition. Templates are read by HR of one of their companies and written by HR of all of them, as they were and as they become.
+   {table:"overtime_claim_template",name:"overtime_claim_template_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND ((SELECT app.is_group_admin()) OR (all_companies AND cardinality((SELECT app.admin_company_ids())::uuid[]) > 0) OR company_ids && (SELECT app.admin_company_ids())::uuid[])",check:null},
+   {table:"overtime_claim_template",name:"overtime_claim_template_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND updated_by = (SELECT app.current_user_id()) AND ((SELECT app.is_group_admin()) OR (NOT all_companies AND company_ids <@ (SELECT app.admin_company_ids())::uuid[]))"},
+   {table:"overtime_claim_template",name:"overtime_claim_template_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND deleted_at IS NULL AND (SELECT app.principal_snapshot_current()) IS TRUE AND ((SELECT app.is_group_admin()) OR (NOT all_companies AND company_ids <@ (SELECT app.admin_company_ids())::uuid[]))",check:"tenant_id = (SELECT app.current_tenant_id()) AND updated_by = (SELECT app.current_user_id()) AND (deleted_by IS NULL OR deleted_by = (SELECT app.current_user_id())) AND ((SELECT app.is_group_admin()) OR (NOT all_companies AND company_ids <@ (SELECT app.admin_company_ids())::uuid[]))"},
+   {table:"overtime_claim_template_version",name:"overtime_claim_template_version_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND ((SELECT app.is_group_admin()) OR (all_companies AND cardinality((SELECT app.admin_company_ids())::uuid[]) > 0) OR company_ids && (SELECT app.admin_company_ids())::uuid[])",check:null},
+   {table:"overtime_claim_template_version",name:"overtime_claim_template_version_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND ((SELECT app.is_group_admin()) OR (NOT all_companies AND company_ids <@ (SELECT app.admin_company_ids())::uuid[])) AND EXISTS (SELECT 1 FROM public.overtime_claim_template t WHERE t.id = overtime_claim_template_version.template_id AND t.tenant_id = overtime_claim_template_version.tenant_id AND t.deleted_at IS NULL AND ((SELECT app.is_group_admin()) OR (NOT t.all_companies AND t.company_ids <@ (SELECT app.admin_company_ids())::uuid[])))"},
+   {table:"overtime_claim_version_salary",name:"overtime_claim_version_salary_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.overtime_claim_template_version v WHERE v.id = overtime_claim_version_salary.version_id AND v.tenant_id = overtime_claim_version_salary.tenant_id AND ((SELECT app.is_group_admin()) OR (NOT v.all_companies AND v.company_ids <@ (SELECT app.admin_company_ids())::uuid[])))",check:null},
+   {table:"overtime_claim_version_salary",name:"overtime_claim_version_salary_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.overtime_claim_template_version v WHERE v.id = overtime_claim_version_salary.version_id AND v.tenant_id = overtime_claim_version_salary.tenant_id AND v.has_salary_range AND v.created_by = (SELECT app.current_user_id()) AND ((SELECT app.is_group_admin()) OR (NOT v.all_companies AND v.company_ids <@ (SELECT app.admin_company_ids())::uuid[])))"},
+   {table:"overtime_claim_decision",name:"overtime_claim_decision_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.employment e WHERE e.id = overtime_claim_decision.employment_id AND e.tenant_id = overtime_claim_decision.tenant_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {table:"overtime_claim_decision",name:"overtime_claim_decision_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id())"},
+   // 10780 end.
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

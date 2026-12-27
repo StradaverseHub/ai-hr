@@ -75,12 +75,13 @@ export function confirmationDateSql(columns: EmploymentStatusColumns = statusCol
  * 2027 a blank Confirmation Date is on probation (7595a9c5); earlier joiners keep R81's fallbacks. The Leave Adjustments
  * "Confirmation Status" axis therefore says what the Employee Status badge says.
  */
-export function onProbationSql(asOf: string, columns: EmploymentStatusColumns = statusColumns): SQL<boolean> {
+/** `asOf` is a date the caller knows, or a date column of the statement (OT Claimable Condition judges many dates at once). */
+export function onProbationSql(asOf: string | SQL, columns: EmploymentStatusColumns = statusColumns): SQL<boolean> {
   return sql<boolean>`app.employment_status_probation_on((${columns.finalConfirmationDate})::date,(${columns.confirmationDate})::date,(${columns.probationEndDate})::date,(${columns.provisionalEndOn})::date,(${columns.hiredOn})::date,${asOf}::date)`;
 }
 
 export function employmentStatusSql(
-  today: string = todayInKualaLumpur(),
+  today: string | SQL = todayInKualaLumpur(),
   columns: EmploymentStatusColumns = statusColumns,
 ): SQL<EmploymentStatus> {
   return sql<EmploymentStatus>`app.employment_status_on((${columns.blacklistedAt})::timestamptz,(${columns.resignationDate})::date,(${columns.lastWorkingDate})::date,(${columns.terminatedOn})::date,(${columns.finalConfirmationDate})::date,(${columns.confirmationDate})::date,(${columns.probationEndDate})::date,(${columns.provisionalEndOn})::date,(${columns.hiredOn})::date,${today}::date)`;

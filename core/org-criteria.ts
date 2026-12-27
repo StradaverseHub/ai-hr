@@ -57,7 +57,7 @@
  * out. The original note is kept because its REASON still governs: these four are read from `person`, they
  * are PDPA s.40 sensitive demographics, and nothing here may quietly start defaulting them on.
  */
-import { and, gte, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, gt, gte, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 
 import type { Tx } from '../db/client';
 import { withTenant, type SessionContext } from '../db/client';
@@ -307,7 +307,7 @@ export function isUnrestrictedOrgCriteria(criteria: OrgCriteria | null | undefin
  * expressed where the filter has to run. `test/org-criteria-axes.test.ts` pins it against the boundary
  * cases (the day before an anniversary, and the anniversary itself).
  */
-function yearsOfServiceSql(asOf: string): SQL<number> {
+function yearsOfServiceSql(asOf: string | SQL): SQL<number> {
   return sql<number>`extract(year from age(${asOf}::date, ${employment.hiredOn}))`;
 }
 
@@ -363,7 +363,13 @@ export async function resolveOrgCriteriaTargetsBatch(tx: Tx, ps: readonly OrgCri
 /** One resolution's question: which employments match `criteria` as at `asOf`, optionally within `employmentIds`. */
 export type OrgCriteriaResolution = {
     criteria: OrgCriteria;
-    asOf: string;
+    /** An ISO date, or a date column of the caller's own statement: b0cdd1da judges every date of one application in one
+     *  statement. A string is bound exactly as before. */
+    asOf: string | SQL;
+    /** Assignments are kept half-open: the row that ends on a date gives way to the next one that day. The callers before
+     *  b0cdd1da read the ended row as covering that day too, and keep doing so; one that judges single days sets this, so on
+     *  the day of a transfer only the new assignment counts. */
+    endedOnDateExcluded?: true;
     /**
      * 6e9a126e — an OPTIONAL restriction to a known set of employments, applied ON TOP of the criteria.
      *
@@ -425,7 +431,7 @@ export function orgCriteriaConditions(p: OrgCriteriaResolution): (SQL | undefine
       // assignment reader (getAssignmentAsOf, the EA job title, analytics) already filters it.
       isNull(assignment.supersededAt),
       sql`${assignment.validFrom} <= ${p.asOf}`,
-      or(isNull(assignment.validTo), gte(assignment.validTo, p.asOf)),
+      or(isNull(assignment.validTo), p.endedOnDateExcluded ? gt(assignment.validTo, p.asOf) : gte(assignment.validTo, p.asOf)),
     ];
     if (departmentIds.length) asOfAssignment.push(inArray(assignment.departmentId, departmentIds));
     if (employmentTypes.length) asOfAssignment.push(inArray(assignment.employmentType, employmentTypes as never[]));
