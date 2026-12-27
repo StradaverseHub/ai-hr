@@ -510,6 +510,11 @@ describe('System Labels authenticated Excel browser journey',()=>{
    for(const [name,width,height]of [['desktop',1440,1050],['mobile',390,844]] as const){
     sampleCapacity?.('locale-'+locale+'-'+name+'-begin');
     await page.setViewportSize({width,height});
+    if(locale===locales[1]&&name==='mobile'){
+     // DIAGNOSTIC ONLY, never merge: the recorded panic text, then a server that is up but does not answer.
+     server!.stderr!.emit('data',Buffer.from("\nthread 'tokio-rt-worker' (4220) panicked at turbopack/crates/turbo-tasks-backend/src/backend/operation/aggregation_update.rs:2048:17:\n"));
+     process.kill(-server!.pid!,'SIGSTOP');
+    }
     try{await navigate(page,labelsPath,messages,locale);}
     catch(error){
      // One new server for the whole test, only after the bundler's own panic. The screen must then pass every check again.
