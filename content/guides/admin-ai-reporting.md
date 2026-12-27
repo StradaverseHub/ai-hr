@@ -1,8 +1,8 @@
-Use [AI Centre › Operations](/control-tower/teams) to review the teams and their loops, exceptions and record readiness. AI suggestions support a responsible reviewer; they are not authority to pay, terminate employment or change access.
+Use [AI Centre › Operations](/control-tower/teams) to review the teams, their loops and the payroll exceptions. Missing employee data is under People, in [Record readiness](/control-tower/readiness). AI suggestions support a responsible reviewer; they are not authority to pay, terminate employment or change access.
 
 ## Coordinate outstanding work
 
-[Record readiness](/control-tower/readiness) is the one list of missing employee data: each gap, the people it affects,
+[Record readiness](/control-tower/readiness), under People, is the one list of missing employee data: each gap, the people it affects,
 who acts (the employee, HR or group HR), the next action, and what the missing-data loop has already asked the employee.
 **Check current records** refreshes the queue from the HR engine without sending reminders. The scheduled review also refreshes
 it and runs readiness and claims passes when their tenant switches are enabled. Readiness can use fixed
@@ -13,8 +13,8 @@ the information itself. Ended employments are retired from the queue without bei
 If a gap returns, its case reopens and the reopen count is shown. The recorded check time identifies
 the observation behind the queue. Execution failures are shown separately from outstanding HR work.
 
-Use the Operations tabs (Teams, Exceptions and Record readiness) to move between them.
-How it works explains each capability. Insights holds HR capacity (time freed, the
+Use the Operations tabs (Teams and Exceptions) to move between them.
+How it works, a link in Ask, explains each capability. Insights holds HR capacity (time freed, the
 baseline, and where the work is) and AI quality, which includes the agreement and payroll-check figures. No screen shows
 a ratio of HR staff to employees. The employee links open the authoritative personnel record.
 
@@ -35,7 +35,7 @@ a ratio of HR staff to employees. The employee links open the authoritative pers
 - Who can use AI: the people who can use Ask. Search for a person to give or remove access. Limits for each person, company and feature wait behind their headings; a blank limit adds no limit of its own, and the other limits still apply.
 - What is on: each AI feature with its switch, the live chat conversation among them. The Ask button, how long chats are kept, which companies' names the AI never gets, and recurring work are below the features.
 - Spending: what AI has cost in total, and the limits for each month and each task. Group administrators only.
-- History: what AI did between two dates. The full technical list opens from here: every AI piece with its record, the provider's evaluation status and, for group administrators, the [Build list](/control-tower/agents/build-list) of agent capabilities ranked by the work they would take off HR, with its export.
+- History: what AI did between two dates. The full technical list opens from here: every AI piece with its record, and the provider's evaluation status.
 
 A company administrator sees the limits of the companies they administer and what is on; only a group administrator changes what is on.
 
@@ -47,7 +47,7 @@ You can attach a supported spreadsheet or CSV to ask for import mapping help whe
 
 ## Company policies (the Living Handbook)
 
-[AI Centre › Policies](/policies) keeps your company's own policies in your own words, with every version and the date it applies from. Administrators of every company a policy applies to write and edit it.
+[Policies](/policies), in the Knowledge Base, keeps your company's own policies in your own words, with every version and the date it applies from. Administrators of every company a policy applies to write and edit it.
 
 1. Write the policy with New policy: its title, area, the companies it applies to and the date it applies from.
 2. Use Read the values. AI Centre highlights the words it read and lists each value under What the system will enforce, beside what the system does now. It only proposes values for settings that already exist: the claims mileage rates, a claim type's submission window and a leave type's default entitlement table. Everything else stays text and is marked Not enforced yet.

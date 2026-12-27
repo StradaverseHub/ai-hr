@@ -111,7 +111,7 @@ export interface ScreenEntry {
  */
 export const SCREENS: readonly ScreenEntry[] = [
   // Shared authenticated shell; facts/effects additionally require current Assistant/native access.
-  // AI v2 Phase 2 P2-5: AI Centre › Policies (the Living Handbook). Every signed-in role reaches it; what each sees is decided by
+  // AI v2 Phase 2 P2-5: Knowledge Base › Policies (the Living Handbook). Every signed-in role reaches it; what each sees is decided by
   // migration 0971 (administrators: the companies they administer; everyone else: approved versions of their own company's policies).
   {screenKey:'aiCentrePolicies',href:'/policies',labelKey:'nav.policies',guard:'scopedSession',routes:['/policies'],hasScopeNote:true},
   {screenKey:'assistantWorkspace',href:'/assistant',labelKey:'nav.assistant',guard:'assistantSession',routes:['/assistant','/assistant/helpers','/assistant/leave','/assistant/notifications','/assistant/profile','/assistant/performance','/assistant/claims','/assistant/testing','/assistant/org','/assistant/knowledge-base','/assistant/lifecycle','/assistant/toil','/assistant/approvals','/assistant/hr','/assistant/attendance','/assistant/pay-codes','/assistant/rewards','/assistant/payroll-close','/assistant/statutory','/assistant/payroll-runs','/assistant/bank','/assistant/compensation','/assistant/cost-allocation','/assistant/day-schedule','/assistant/document-details','/assistant/emergency-contacts','/assistant/employee-code','/assistant/employee-draft-discard','/assistant/employee-drafts','/assistant/family','/assistant/fixed-item-archive','/assistant/offboarding-case-cancel','/assistant/offboarding-step','/assistant/offboarding-step-undo','/assistant/org-departments','/assistant/org-employee-id','/assistant/org-people-general','/assistant/org-positions','/assistant/passport','/assistant/payment-method','/assistant/payroll-reopen','/assistant/payroll-reset','/assistant/performance/checkins','/assistant/performance/checkins/complete','/assistant/performance/checkins/schedule','/assistant/performance/goals','/assistant/profile-request-rejection','/assistant/qualifications','/assistant/rewards/calendar','/assistant/rewards/cancel','/assistant/rewards/return','/assistant/schedule-group','/assistant/tp3-opening','/assistant/workforce-profile'],hasScopeNote:true},
@@ -1345,7 +1345,7 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/control-tower/agents/spending',
       '/control-tower/agents/orchestrator',
       '/control-tower/agents/runs',
-      // AI Centre restructure (4 Nov 2026): Administration › Build list, from the former Opportunities page. Same requireAdmin
+      // AI Centre restructure (4 Nov 2026): the Build list, from the former Opportunities page; no menu opens it. Same requireAdmin
       // guard as its siblings; the page sends anyone but a group administrator to AI settings, and its read owner refuses them.
       '/control-tower/agents/build-list',
       // ADR-0074 r245 — the cross-run exceptions queue. Same requireAdmin guard as its siblings and the

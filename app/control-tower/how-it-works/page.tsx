@@ -2,7 +2,7 @@ import { permanentRedirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/authz';
 
 /**
- * Issue 17 (owner: "Merge both entirely"): "How the Control Tower works" merged into AI Centre › How it works. Since
+ * Issue 17 (owner: "Merge both entirely"): "How the Control Tower works" merged into the AI Centre's How it works, a help link in Ask. Since
  * the AI Centre restructure (4 Nov 2026) that page is the explainer only; administrators get a link to Administration ›
  * Workers, the one list of AI pieces and their live state, instead of a second live list.
  *

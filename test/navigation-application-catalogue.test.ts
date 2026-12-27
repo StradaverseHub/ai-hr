@@ -24,6 +24,8 @@ describe('composed application navigation declarations, not permission or execut
   // Owner, 27 December 2026: Loops and Payroll cycle are part of Teams, so the two sections and Payroll cycle's own four
   // pages leave the menu (-6): 233.
   // Owner, 27 December 2026: AI settings is one page, so Workers, Setup, Spend and Build list leave the menu (-4): 229.
+  // Same day: Record readiness is a row of People and Policies a tab of the Knowledge Base (+3); Policies, How it works and
+  // Record readiness leave the AI Centre (-3): 229.
   expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(229);
   expect(app.declarations.slice(0,shell.declarations.length)).toEqual(shell.declarations);
   // Board 8fa0a31d: the overview row's binding is retired; the moved Security Center rows keep their identities, in the
@@ -43,7 +45,10 @@ describe('composed application navigation declarations, not permission or execut
   for(const registry of MODULE_SUBMENU_REGISTRIES)sources.push(...registry.items);
   expect(app.declarations.find(row=>row.id==='shell.myPayrollTransactionSubmission')).toMatchObject({declaredHref:'/payroll/my-transaction-submission'});
   expect(app.declarations.find(row=>row.id==='shell.payrollTransactionSubmission')).toMatchObject({declaredHref:'/payroll/transaction-submission'});
-  expect(sources).toHaveLength(53);
+  expect(app.declarations.find(row=>row.id==='shell.recordReadiness')).toMatchObject({sourceKey:'shell-slot:recordReadiness',declaredHref:'/control-tower/readiness'});
+  expect(app.declarations.filter(row=>row.id.startsWith('submenu.knowledgeBase.')).map(row=>row.declaredHref)).toEqual(['/knowledge-base','/policies']);
+  expect(app.declarations.filter(row=>row.id.startsWith('submenu.aiCentre.')).map(row=>row.id)).toEqual(['submenu.aiCentre.ask','submenu.aiCentre.operations','submenu.aiCentre.insights','submenu.aiCentre.administration','submenu.aiCentre.teams','submenu.aiCentre.exceptions']);
+  expect(sources).toHaveLength(52);
   for(const descriptor of sources)expect(app.declarations.filter(row=>row.descriptor===descriptor)).toHaveLength(1);
   expect(new Set(app.declarations.map(row=>row.id)).size).toBe(229);
   expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(229);

@@ -301,7 +301,7 @@ describe.each(ROLES)('Ask is chat-only for %s', (_role, session) => {
 
   it('reaches Your data and privacy within two clicks of any AI Centre page', async () => {
     // Click 1: the Ask tab is on every AI Centre page; click 2: the link on Ask (column on desktop, under the composer on phones).
-    const tabs = render(wrap(<AiCentreTabs active="how" isAdmin={session.roles[0] === 'hr_admin'} />));
+    const tabs = render(wrap(<AiCentreTabs active={null} isAdmin={session.roles[0] === 'hr_admin'} />));
     expect(screen.getByRole('link', { name: enWithAiCentre.aiCentre.tabs.ask }).getAttribute('href')).toBe('/assistant');
     tabs.unmount();
     await showAsk();
@@ -316,6 +316,17 @@ describe.each(ROLES)('Ask is chat-only for %s', (_role, session) => {
     cleanup();
     await showAsk({ historyPrivacy: 'retired', chatReset: 'x' });
     expect(document.querySelector('[data-ai-centre="privacy"]')).toBeTruthy();
+  });
+
+  it('opens How it works from a link in Ask, with a way back (owner, 27 December 2026: it is not a tab)', async () => {
+    await showAsk();
+    const how = enWithAiCentre.aiCentre.how.title;
+    expect(within(screen.getByRole('complementary', { name: ask.chats })).getByRole('link', { name: how }).getAttribute('href')).toBe('/assistant?view=how');
+    cleanup();
+    await showAsk({ view: 'how' });
+    expect(document.querySelector('[data-ai-centre="how"]')).toBeTruthy();
+    expect(document.querySelector('[data-ai-centre-tabs] a[aria-current="page"]')).toBeNull();
+    expect(screen.getByRole('link', { name: ask.backToAsk }).getAttribute('href')).toBe('/assistant');
   });
 
   it('moves the shortcuts and tools to More tools', async () => {

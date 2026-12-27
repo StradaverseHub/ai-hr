@@ -1,5 +1,11 @@
 {
+  "knowledgeTabs": {
+    "label": "அறிவுத் தளப் பிரிவுகள்",
+    "documents": "ஆவணங்கள்",
+    "policies": "கொள்கைகள்"
+  },
   "nav": {
+    "recordReadiness": "பதிவுத் தயார்நிலை",
     "aiCentre": "AI மையம்",
     "aiCentreAdmin": "AI மைய நிர்வாகம்",
     "aiCentreWorkers": "முகவர்கள்",
@@ -16,9 +22,7 @@
       "jobs": "ஒப்படைக்கப்பட்ட பணிகள்",
       "operations": "செயல்பாடுகள்",
       "administration": "AI அமைப்புகள்",
-      "insights": "நுண்ணறிவுகள்",
-      "how": "இது எப்படி வேலை செய்கிறது",
-      "policies": "கொள்கைகள்"
+      "insights": "நுண்ணறிவுகள்"
     },
     "inboxCount": "{count, plural, one {# உருப்படி காத்திருக்கிறது} other {# உருப்படிகள் காத்திருக்கின்றன}}",
     "backToToday": "இன்று பக்கத்துக்குத் திரும்பு",
@@ -26,7 +30,6 @@
     "sections": {
       "overview": "மேலோட்டம்",
       "exceptions": "விதிவிலக்குகள்",
-      "readiness": "பதிவுத் தயார்நிலை",
       "actions": "முன்மொழியப்பட்ட செயல்கள்",
       "opportunities": "வாய்ப்புகள்",
       "teams": "குழுக்கள்"

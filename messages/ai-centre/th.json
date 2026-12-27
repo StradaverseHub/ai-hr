@@ -1,5 +1,11 @@
 {
+  "knowledgeTabs": {
+    "label": "ส่วนต่าง ๆ ของฐานความรู้",
+    "documents": "เอกสาร",
+    "policies": "นโยบาย"
+  },
   "nav": {
+    "recordReadiness": "ความพร้อมของข้อมูล",
     "aiCentre": "ศูนย์ AI",
     "aiCentreAdmin": "การดูแลศูนย์ AI",
     "aiCentreWorkers": "เอเจนต์",
@@ -16,9 +22,7 @@
       "jobs": "งานที่มอบหมาย",
       "operations": "การดำเนินงาน",
       "administration": "การตั้งค่า AI",
-      "insights": "ข้อมูลเชิงลึก",
-      "how": "หลักการทำงาน",
-      "policies": "นโยบาย"
+      "insights": "ข้อมูลเชิงลึก"
     },
     "inboxCount": "{count, plural, one {รอดำเนินการ # รายการ} other {รอดำเนินการ # รายการ}}",
     "backToToday": "กลับไปที่วันนี้",
@@ -26,7 +30,6 @@
     "sections": {
       "overview": "ภาพรวม",
       "exceptions": "ข้อยกเว้น",
-      "readiness": "ความพร้อมของระเบียน",
       "actions": "การดำเนินการที่เสนอ",
       "opportunities": "โอกาส",
       "teams": "ทีม"

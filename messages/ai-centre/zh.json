@@ -1,5 +1,11 @@
 {
+  "knowledgeTabs": {
+    "label": "知识库栏目",
+    "documents": "文档",
+    "policies": "政策"
+  },
   "nav": {
+    "recordReadiness": "档案完备性",
     "aiCentre": "AI 中心",
     "aiCentreAdmin": "AI 中心管理",
     "aiCentreWorkers": "代理",
@@ -16,9 +22,7 @@
       "jobs": "委托任务",
       "operations": "日常运营",
       "administration": "AI 设置",
-      "insights": "洞察",
-      "how": "运作方式",
-      "policies": "政策"
+      "insights": "洞察"
     },
     "inboxCount": "{count, plural, one {# 项待处理} other {# 项待处理}}",
     "backToToday": "返回今日",
@@ -26,7 +30,6 @@
     "sections": {
       "overview": "概览",
       "exceptions": "异常",
-      "readiness": "记录完备度",
       "actions": "建议的操作",
       "opportunities": "改进机会",
       "teams": "团队"

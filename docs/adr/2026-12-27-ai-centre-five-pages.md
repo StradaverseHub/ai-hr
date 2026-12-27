@@ -1,7 +1,7 @@
 # The AI Centre goes from 23 pages to 5
 
 Date: 27 December 2026. Status: approved by the owner on 27 December 2026 ("Go ahead"); built on `claude/ai-teams-one-at-a-time`
-(Teams) and `claude/ai-settings-one-page` (AI settings), for review. No migration. This record grants no deployment authority.
+(Teams), `claude/ai-settings-one-page` (AI settings) and `claude/ai-menu-tidy-up` (decisions 8 to 11), for review. No migration. This record grants no deployment authority.
 
 ## Context
 
@@ -22,10 +22,18 @@ pages are needed. A read-only check of the real pages found very low use, and th
    not use is not offered.
 7. **Old addresses keep working.** They run the same guard and forward to the new place, with their filter.
 
-## Later, in this order
+8. **An empty Exceptions list says why it is empty.** When no payroll has ever been checked, the page says the checks have not run
+   and links to the payroll runs. Before, it read as if everything were clear.
+9. **Record readiness is a row of People,** for the administrators who could already open it. It is HR work, not AI.
+10. **Policies is the second tab of the Knowledge Base,** so there is one place to look for company rules. Everyone who signs in
+    could already open it; they now find it without the AI Centre. What each person sees is unchanged.
+11. **Five pages leave the menu.** How it works is a help link in Ask. Team efficiency is hidden until its wording is approved. The
+    Build list is our own planning tool. The Setup overview and Provider are inside AI settings. Their addresses still open.
 
-Record readiness moves to People and Policies to the Knowledge Base; How it works, Team efficiency, Setup overview and the Build
-list leave the menu; the Exceptions page says so when the payroll checks have never run; then the Home page is rebuilt.
+## Later
+
+The top menu keeps Ask, Operations, Insights and AI settings for now. Insights and the Home page are looked at together, when Home is
+rebuilt.
 
 ## How it is checked
 

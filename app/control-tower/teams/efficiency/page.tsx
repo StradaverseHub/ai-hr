@@ -8,7 +8,9 @@ import { EFFICIENCY_RANGES, MIN_ITEMS, readTeamEfficiency, type WorkRow } from '
 import { OperationsTabs } from '../../operations-tabs';
 import { StandardTime } from './standard-time';
 
-/** AI-native rebuild, phase 1 slice P1-7 — AI Centre › Operations › Teams › Efficiency.
+/** AI-native rebuild, phase 1 slice P1-7 — the Payroll team's efficiency.
+ *
+ * Hidden for now (owner, 27 December 2026): nothing in the menu opens it. It keeps its address and its guard.
  *
  * The Payroll team's people, as a group, beside its agents, on the same kinds of work (core/teams/efficiency.ts). Only a
  * holder of Workforce insights reads it; anyone else who may open Operations is told so and shown nothing. People's time

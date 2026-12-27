@@ -22,7 +22,7 @@ If the app says your login is not linked to an employee, ask HR to check the exa
 | Check onboarding tasks or request equipment | [Lifecycle](/lifecycle) |
 | Read messages and set delivery preferences | [Notifications](/me/notifications) |
 | Send payroll transactions to HR, if you were given access | [Management Transaction Submission](/payroll/my-transaction-submission) |
-| Read your company's approved policies | [AI Centre › Policies](/policies) |
+| Read your company's approved policies | [Knowledge Base › Policies](/policies) |
 
 Payslips and annual tax statements are available through your personal workspace when the relevant records and permissions are available. The directory and organization chart do not grant access to other people's private payroll data.
 

@@ -3,11 +3,10 @@
  * components and the real Exceptions page, per role, from the same isAdmin predicate the guards use.
  * Fictional data owners only; every expected value is written out.
  *
- *  - The tab bar per role: employee, manager, payroll partner and a read-only auditor get Ask · Policies · How it works;
- *    an HR administrator and a group administrator get Ask · Operations ▾ · Insights · Policies · Administration ▾ ·
- *    How it works. Delegated jobs is hidden for everyone.
- *  - Operations' second row: Teams · Exceptions · Record readiness (Exceptions only with payroll);
- *    Administration's: Workers · Setup · Spend and providers, plus Build list for a group administrator only.
+ *  - The tab bar per role (owner, 27 December 2026): employee, manager, payroll partner and a read-only auditor get Ask;
+ *    an HR administrator and a group administrator get Ask · Operations ▾ · Insights · AI settings. Policies is a tab of the
+ *    Knowledge Base and How it works a help link in Ask. Delegated jobs is hidden for everyone.
+ *  - Operations' second row: Teams · Exceptions, only with payroll. Record readiness is under People.
  *  - Exceptions, the one place an exception is resolved: the "cause already fixed" group (the former Proposed actions),
  *    the acknowledged blocks (moved from Salary payroll), and every open exception grouped in plain language (AI-native
  *    batch, 11 November 2026), with no verdict offered for a decision twice. */
@@ -102,9 +101,8 @@ const links=(nav:HTMLElement)=>within(nav).getAllByRole('link').map(link=>[link.
 const text=(el:Element|null)=>(el?.textContent??'').replace(/\s+/g,' ').trim();
 afterEach(()=>{cleanup();state.session=null;state.reads=[];state.payMonths=[];state.moreFixed=0;state.empty=null;});
 
-const EVERYONE=[['Ask','/assistant'],['Policies','/policies'],['How it works','/assistant?view=how']];
-const ADMIN=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],
- ['AI settings','/control-tower/agents'],['How it works','/assistant?view=how']];
+const EVERYONE=[['Ask','/assistant']];
+const ADMIN=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['AI settings','/control-tower/agents']];
 
 describe('each role\'s tab bar',()=>{
  it.each([['employee',false],['manager',false],['payroll',false],['hrAdmin',true],['groupAdmin',true],['auditor',false]] as const)('%s',(role:Role,admitted)=>{
@@ -120,13 +118,14 @@ describe('each role\'s tab bar',()=>{
 });
 
 describe('the second row under Operations',()=>{
- it('Operations is Teams · Exceptions · Record readiness',()=>{
+ it('Operations is Teams · Exceptions',()=>{
   wrap(<AiCentreGroupTabs group="operations" active="teams" payroll/>);
-  expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Teams','/control-tower/teams'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
+  expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Teams','/control-tower/teams'],['Exceptions','/control-tower/exceptions']]);
  });
- it('without payroll, Exceptions leaves the row',()=>{
-  wrap(<AiCentreGroupTabs group="operations" active="readiness" payroll={false}/>);
-  expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Teams','/control-tower/teams'],['Record readiness','/control-tower/readiness']]);
+ it('without payroll Teams is the only page, so there is no second row',()=>{
+  wrap(<AiCentreGroupTabs group="operations" active="teams" payroll={false}/>);
+  expect(screen.queryByRole('navigation',{name:'Operations sections'})).toBeNull();
+  expect(screen.getByRole('link',{current:'page'})).toHaveAttribute('href','/control-tower/teams');
  });
 });
 

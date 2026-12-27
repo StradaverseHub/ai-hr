@@ -1,5 +1,11 @@
 {
+  "knowledgeTabs": {
+    "label": "Các mục của Cơ sở tri thức",
+    "documents": "Tài liệu",
+    "policies": "Chính sách"
+  },
   "nav": {
+    "recordReadiness": "Mức sẵn sàng hồ sơ",
     "aiCentre": "Trung tâm AI",
     "aiCentreAdmin": "Quản trị trung tâm AI",
     "aiCentreWorkers": "Tác tử",
@@ -16,9 +22,7 @@
       "jobs": "Công việc ủy quyền",
       "operations": "Vận hành",
       "administration": "Cài đặt AI",
-      "insights": "Thông tin chi tiết",
-      "how": "Cách hoạt động",
-      "policies": "Chính sách"
+      "insights": "Thông tin chi tiết"
     },
     "inboxCount": "{count, plural, one {# mục đang chờ} other {# mục đang chờ}}",
     "backToToday": "Quay lại Hôm nay",
@@ -26,7 +30,6 @@
     "sections": {
       "overview": "Tổng quan",
       "exceptions": "Ngoại lệ",
-      "readiness": "Mức sẵn sàng hồ sơ",
       "actions": "Hành động đề xuất",
       "opportunities": "Cơ hội",
       "teams": "Nhóm"

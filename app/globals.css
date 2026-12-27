@@ -599,13 +599,14 @@ label[data-edited-field='true'] > span:first-child::after {
        well as the .75rem inset, so scrolled rows cannot peek through above the pinned header. */
     top: .75rem; background: var(--background); box-shadow: 0 -2.5rem 0 var(--background); animation: none;
   }
-  /* AI centre pages (components/ai-centre/centre-tabs.tsx): the tab bar is the page's top, so the title below it stays
+  /* AI centre pages (components/ai-centre/centre-tabs.tsx) and the Knowledge Base's two (components/knowledge-tabs.tsx):
+     the tab bar is the page's top, so the title below it stays
      in flow. Pinned, it painted over the tabs: Atelier's upward cover reached into the tab row before any scroll, and
      on scroll the title slid over it (staging acceptance, 3 November 2026). Higher specificity than both rules above. */
-  main :has([data-ai-centre-tabs]) [data-page-header],
-  main :has([data-ai-centre-tabs]) :has(> [data-page-header]:only-child),
-  :root[data-ui-theme='atelier'] main :has([data-ai-centre-tabs]) [data-page-header],
-  :root[data-ui-theme='atelier'] main :has([data-ai-centre-tabs]) :has(> [data-page-header]:only-child) {
+  main :has(:is([data-ai-centre-tabs], [data-knowledge-tabs])) [data-page-header],
+  main :has(:is([data-ai-centre-tabs], [data-knowledge-tabs])) :has(> [data-page-header]:only-child),
+  :root[data-ui-theme='atelier'] main :has(:is([data-ai-centre-tabs], [data-knowledge-tabs])) [data-page-header],
+  :root[data-ui-theme='atelier'] main :has(:is([data-ai-centre-tabs], [data-knowledge-tabs])) :has(> [data-page-header]:only-child) {
     position: static; box-shadow: none; animation: none;
   }
 }

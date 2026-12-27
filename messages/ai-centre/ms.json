@@ -1,5 +1,11 @@
 {
+  "knowledgeTabs": {
+    "label": "Bahagian Pusat Pengetahuan",
+    "documents": "Dokumen",
+    "policies": "Polisi"
+  },
   "nav": {
+    "recordReadiness": "Kesediaan rekod",
     "aiCentre": "Pusat AI",
     "aiCentreAdmin": "Pentadbiran pusat AI",
     "aiCentreWorkers": "Ejen",
@@ -16,9 +22,7 @@
       "jobs": "Tugas diwakilkan",
       "operations": "Operasi",
       "administration": "Tetapan AI",
-      "insights": "Wawasan",
-      "how": "Cara ia berfungsi",
-      "policies": "Polisi"
+      "insights": "Wawasan"
     },
     "inboxCount": "{count, plural, one {# item menunggu} other {# item menunggu}}",
     "backToToday": "Kembali ke Hari ini",
@@ -26,7 +30,6 @@
     "sections": {
       "overview": "Gambaran keseluruhan",
       "exceptions": "Pengecualian",
-      "readiness": "Kesediaan rekod",
       "actions": "Tindakan dicadangkan",
       "opportunities": "Peluang",
       "teams": "Pasukan"

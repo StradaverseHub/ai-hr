@@ -4,6 +4,7 @@ import { getSession } from '@/lib/session';
 import { canAuthor, listDocumentsPage, visibleAudiencesFor, type KbAudience } from '@/core/knowledge-base';
 import { Card, ErrorBanner, PageHeader, inputCls } from '@/components/ui';
 import { KbComposer } from '@/components/kb-composer';
+import { KnowledgeTabs } from '@/components/knowledge-tabs';
 import { Pager } from '@/components/pager';
 import { BookOpen, FileText, Paperclip, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -51,7 +52,8 @@ export default async function KnowledgeBasePage({
   };
 
   return (
-    <div data-tour="knowledge-base-library" className="mx-auto max-w-5xl space-y-5 px-1">
+    <div data-tour="knowledge-base-library" className="mx-auto max-w-6xl space-y-6">
+      <KnowledgeTabs active="documents" />
       <PageHeader title={t('title')} description={t('subtitle')} />
       <ErrorBanner message={sp.error} />
 

@@ -1,5 +1,11 @@
 {
+  "knowledgeTabs": {
+    "label": "Knowledge Base sections",
+    "documents": "Documents",
+    "policies": "Policies"
+  },
   "nav": {
+    "recordReadiness": "Record readiness",
     "aiCentre": "AI Centre",
     "aiCentreAdmin": "AI Centre administration",
     "aiCentreWorkers": "Workers",
@@ -16,9 +22,7 @@
       "jobs": "Delegated jobs",
       "operations": "Operations",
       "administration": "AI settings",
-      "insights": "Insights",
-      "how": "How it works",
-      "policies": "Policies"
+      "insights": "Insights"
     },
     "inboxCount": "{count, plural, one {# item waiting} other {# items waiting}}",
     "backToToday": "Back to Today",
@@ -26,7 +30,6 @@
     "sections": {
       "overview": "Overview",
       "exceptions": "Exceptions",
-      "readiness": "Record readiness",
       "actions": "Proposed actions",
       "opportunities": "Opportunities",
       "teams": "Teams"
