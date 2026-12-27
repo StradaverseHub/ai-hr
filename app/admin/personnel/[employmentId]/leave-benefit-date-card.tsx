@@ -375,13 +375,14 @@ function partLine(part: LeaveBenefitDatePart, row: LeaveBenefitDateFigure, figur
   return months.from === months.to ? tb('partMonth', { ...values, month: name(months.from) }) : tb('partMonths', { ...values, from: name(months.from), to: name(months.to) });
 }
 
-/** The leave types the two boxes leave out, and what the figures rest on. */
+/** The leave types the two boxes leave out, and what the figures rest on. Where nothing differs the boxes list every leave type
+ *  themselves, so only the reasons are left to say: without them HR reads "No difference" and not why. */
 function Notes({ figures, tb }: { figures: LeaveBenefitDatePreview | null; tb: Translate }) {
-  if (!figures?.ticked?.length) return null;
+  if (!figures?.ticked) return null;
   const list = (names: readonly string[]) => names.join(', ');
   const minimum = figures.ticked.filter((row) => row.legalMinimumUsed).map((row) => row.leaveType);
   return [
-    figures.same.length ? tb('sameToday', { list: list(figures.same.map((row) => tb('sameItem', { leaveType: row.leaveType, days: days2(row.days) }))) }) : null,
+    figures.ticked.length && figures.same.length ? tb('sameToday', { list: list(figures.same.map((row) => tb('sameItem', { leaveType: row.leaveType, days: days2(row.days) }))) }) : null,
     minimum.length ? tb('minimumUsed', { list: list(minimum) }) : null,
     figures.notSplit.length ? tb('notSplit', { list: list(figures.notSplit) }) : null,
     figures.frozen.length ? tb('frozen', { list: list(figures.frozen) }) : null,
