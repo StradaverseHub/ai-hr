@@ -46,5 +46,5 @@ export async function buildMovementPreviousWorkbook(p:{tenantId:string;source:Mo
    word('previousGuide','This file holds the movement records that “Overwrite All Existing Movement Records” replaced. To go back to them, upload it on the Movement Import page with that option ticked, and check it before you confirm.'),
    word('previousGuideLimits','A file takes at most 200 rows and 50 employees. If this file has more, split it and keep all the rows of one employee together.'),
    ...(corrections.length?[word('previousGuideCorrections','The Information Corrected sheet lists the corrections that were withdrawn. It is for reference only and is not imported.')]:[]),
-   ...(p.source.employees.some(employee=>employee.payHidden)?[word('previousGuidePay','The pay columns are blank for employees whose pay you may not see. Do not import the file back without them.')]:[])]}});
+   ...(p.source.employees.some(employee=>employee.payHidden)?[word('previousGuidePay','The pay columns are blank for employees whose pay you may not see. Do not import those employees back without their pay.')]:[])]}});
 }

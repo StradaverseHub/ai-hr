@@ -3076,6 +3076,8 @@
           "movement_replace_blocked_protected": "Bị loại trừ: không thể hoàn tác một biến động hoặc điều chỉnh hiện có: %detail%",
           "movement_replace_hire_required": "Nhân viên này không có dòng Tuyển dụng lần đầu trong tệp. Với “Ghi đè toàn bộ hồ sơ biến động hiện có”, hãy bắt đầu bằng một dòng Tuyển dụng lần đầu và nhập toàn bộ lịch sử.",
           "movement_replace_before_hire": "Dòng này có ngày trước dòng Tuyển dụng lần đầu của nhân viên (%date%). Hãy sửa ngày của dòng, hoặc đặt ngày sớm hơn cho Tuyển dụng lần đầu.",
+          "movement_replace_hire_detail": "Dòng Tuyển dụng lần đầu để trống trường này, và giá trị đang ghi nhận không dùng được trong [[legalEntity.oneLower]] đó. Hãy nhập giá trị có sẵn cho [[legalEntity.oneLower]] đó",
+          "movement_replace_hire_cost_center": "Bị loại ra: Trung tâm chi phí đang ghi nhận không dùng được trong [[legalEntity.oneLower]] của Tuyển dụng lần đầu, và tệp không có cột cho mục này. Hãy đổi trong hồ sơ nhân viên, hoặc cho phép [[legalEntity.oneLower]] đó dùng, rồi kiểm tra lại tệp.",
           "movement_confirmation_early": "Xác nhận chính thức này trước ngày kết thúc thử việc (%date%). Dòng được nhập đúng như trong tệp.",
           "movement_replace_blocked_finalCompany": "Bị loại ra: tệp không kết thúc ở [[legalEntity.oneLower]] hiện tại của nhân viên này. Hãy thêm dòng Điều chuyển pháp nhân còn thiếu.",
           "movement_replace_blocked_waitingDecision": "Bị loại ra: một quyết định về nhân viên này từ Thử việc, Thôi việc hoặc Nhân sự hợp đồng chưa hoàn tất. Hãy hoàn tất trước, rồi kiểm tra lại tệp.",

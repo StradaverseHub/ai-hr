@@ -12,6 +12,9 @@ import * as s from '../db/schema';
 import {createMovementEvent,movementCurrentState,MOVEMENT_HISTORY_REPLACED_EVENT} from '../core/movement';
 import {correctInformation,previewInformationCorrection} from '../core/information-correction';
 import {HIRE_CORRECTED_EVENT} from '../core/hire-correction';
+import {createBusinessUnit} from '../core/admin';
+import {companyOrganisationRunReport,decideCompanyOrganisationRun,prepareCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
+import {setLabelGlobal} from '../core/system-labels';
 import {setPayrollPolicyFixture} from './helpers/movement-overwrite-policy';
 import {saveEmploymentCostAllocations} from '../core/employment-cost-allocations';
 import {companyOnDate} from '../core/employment-company';
@@ -57,7 +60,7 @@ describe('Overwrite All Existing Movement Records: the reported example',()=>{
   const {before,after}=employee.replace!.today!;
   expect(before).toMatchObject({company:HOLD,basicSalary:'5000.00',firstHired:'2020-01-01',confirmationDate:'2020-07-01'});
   expect(after).toMatchObject({company:HOLD,basicSalary:'5000.00',status:before.status,firstHired:'2018-01-01',confirmationDate:'2018-06-01'});
-  expect(after.years-before.years).toBe(2);
+  expect(after.years!-before.years!).toBe(2);
   // The check saved nothing.
   expect(await recordsOf(a,id)).toEqual([['hired','2020-01-01',HOLD],['confirmation','2020-07-01',HOLD]]);
 
@@ -115,6 +118,36 @@ describe('Overwrite All Existing Movement Records: what the file must hold',()=>
   expect(result.failed).toBe(0);
   expect(await Promise.all(ids.slice(0,3).map(everythingOf))).toEqual(before.slice(0,3));
   expect(await recordsOf(a,ids[3])).toEqual([['hired','2018-01-01',FOODS],['confirmation','2018-06-01',FOODS],['entityTransfer','2020-01-01',HOLD]]);
+ },180_000);
+
+ it('leaves out an employee whose recorded details the First Hired company cannot use, naming what the row must give',async()=>{
+  const position=await f.hire('A007'),centre=await f.hire('A008');
+  await owner.db.update(s.assignment).set({costCenterId:b.costCenterId}).where(eq(s.assignment.employmentId,centre));
+  const before=await Promise.all([position,centre].map(everythingOf));
+  const [hired,...rest]=reportedRows('A007',{hired:{'Position':''}});
+  const checked=await upload(a,[hired,...rest,...reportedRows('A008')]);
+  // Position is blank on First Hired: the one recorded today belongs to Cendana Holdings, and the database would refuse it only at the save.
+  expect(employeeOf(checked.preview,'A007').rows[0].errors).toEqual(['movement_replace_hire_detail:positionId']);
+  expect(employeeOf(checked.preview,'A008').rows[0].errors).toEqual(['movement_replace_hire_cost_center']);
+  expect(keysOf(checked.preview)).toEqual([]);
+  expect(await Promise.all([position,centre].map(everythingOf))).toEqual(before);
+ },180_000);
+
+ it('gives each rebuilt period the Business Group of its own company',async()=>{
+  const checker:SessionContext={...a,userId:await createAppUser(b.tenantId,null,'hr_admin')};
+  const holdings=(await createBusinessUnit(a,{companyId:b.companyId,code:'BGH',name:'Fictional Holdings Group'})).id,foods=(await createBusinessUnit(a,{companyId:f.foods,code:'BGF',name:'Fictional Foods Group'})).id;
+  const run=await prepareCompanyOrganisationRun(a,{kind:'mapping',companyIds:[b.companyId,f.foods],effectiveOn:'2017-01-01',changes:[{companyId:b.companyId,businessUnitId:holdings,parentCompanyId:null},{companyId:f.foods,businessUnitId:foods,parentCompanyId:null}]});
+  await decideCompanyOrganisationRun(checker,{id:run,digest:(await companyOrganisationRunReport(checker,run)).run.digest,approve:true,reason:'Checked the fictional dated mapping'});
+  let state='staging';for(let i=0;state==='staging'&&i<20;i++)state=(await processCompanyOrganisationRun(a,run)).state;expect(state).toBe('published');
+  const id=await f.hire('A009');
+  // The department is one both companies use, so nothing on First Hired but the company itself changes the record.
+  await setLabelGlobal(a,{kind:'department',labelId:b.deptA,isGlobal:true});await setLabelGlobal(a,{kind:'position',labelId:b.positionId,isGlobal:true});
+  const [hired,confirmed,transfer]=reportedRows('A009',{hired:{'Department':'','Position':''}});
+  const checked=await upload(a,[hired,confirmed,transfer]);
+  expect(employeeOf(checked.preview,'A009').fingerprint,JSON.stringify(errorsOf(checked.preview,'A009'))).toBeTruthy();
+  expect((await confirm(a,checked)).failed).toBe(0);
+  const live=(await owner.db.select().from(s.assignment).where(and(eq(s.assignment.employmentId,id),isNull(s.assignment.supersededAt)))).filter(row=>row.validTo===null||row.validTo>row.validFrom).sort((x,y)=>x.validFrom.localeCompare(y.validFrom));
+  expect(live.map(row=>[row.validFrom,row.companyId,row.businessUnitId])).toEqual([['2018-01-01',f.foods,foods],['2020-01-01',b.companyId,holdings]]);
  },180_000);
 
  it('keeps the confirmation date of the employee import when the file has no Confirmation row, and says so',async()=>{

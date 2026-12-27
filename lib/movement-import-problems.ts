@@ -101,6 +101,7 @@ const CODES:Record<string,{column?:MovementColumn;correction?:MovementCorrection
  movement_replace_hire_required:{column:'eventType'},
  movement_replace_before_hire:{column:'effectiveDate'},
  movement_replace_blocked_finalCompany:{column:'companyId'},
+ movement_replace_hire_detail:{correction:'chooseReference'},
  system_field_required:{column:'systemField',correction:'systemField'},
  unknown_system_field:{column:'systemField',correction:'systemField'},
  not_applicable:{correction:'systemField'},

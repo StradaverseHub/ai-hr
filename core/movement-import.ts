@@ -46,7 +46,7 @@ import {deriveEmploymentStatus} from './employment-status';
 import {visibleLabelIdsCondition} from './system-labels';
 import {anyUuid,uuidArrayParam} from '../db/sql-arrays';
 import {reprojectEntitlementForEmployment} from '../packs/leave/service';
-import {correctHireFromImportTx,movementReplaceBaselineTx,movementReplaceHireReason,MovementReplaceBlocked,movementCompanyPeriodsTx,recordMovementHistoryReplacedTx,releaseCostAllocationsTx,removeMovementHistoryTx,setReplacedConfirmationTx,settleReplacedHistoryTx,type MovementEmploymentNow,type MovementHistoryRemoval,type MovementReplaceBaseline} from './movement-import-replace';
+import {assertHireDetailsUsableTx,correctHireFromImportTx,movementReplaceBaselineTx,movementReplaceHireReason,MovementReplaceBlocked,movementCompanyPeriodsTx,recordMovementHistoryReplacedTx,releaseCostAllocationsTx,removeMovementHistoryTx,setReplacedConfirmationTx,settleReplacedHistoryTx,type MovementEmploymentNow,type MovementHistoryRemoval,type MovementReplaceBaseline} from './movement-import-replace';
 import {previousCompanyIds,previousCompanyNamesTx,previousPayTx,previousRecordViews,type MovementPreviousHistory} from './movement-import-previous';
 import {isMovementPayField} from '../lib/movement-pending-input';
 import {serviceYearsAt} from '../lib/completed-years';
@@ -991,7 +991,7 @@ async function hireCorrectionInputTx(tx:Tx,ctx:SessionContext,record:MovementImp
   else if(field==='paymentMethod')paymentMethod=raw||null;
   else throw new Error('movement_hire_field_not_accepted:'+field);
  }
- return{employmentId,changes,hireInformation:information,...(basicSalary!==undefined?{basicSalary}:{}),...(paymentMethod!==undefined?{paymentMethod:paymentMethod as CorrectHireDetailsInput['paymentMethod']}:{}),...(Object.keys(endDates).length?{endDates}:{}),reason};
+ return{employmentId,changes,hireInformation:information,...(basicSalary!==undefined?{basicSalary}:{}),...(paymentMethod!==undefined?{paymentMethod:paymentMethod as CorrectHireDetailsInput['paymentMethod']}:{}),...(Object.keys(endDates).length?{endDates}:{}),...(overwrite?{organisationFollowsCompany:true}:{}),reason};
 }
 /** A refusal of the hire correction as the Hired row's issue: the owner's own sentence travels as the detail. */
 function hireRefusal(error:unknown):Error{
@@ -1072,6 +1072,8 @@ async function replaceEmployeeHistoryTx(tx:Tx,ctx:SessionContext,p:{employmentId
   input=await hireCorrectionInputTx(tx,ctx,hired,p.employmentId,before.companyId,reason,before,!!baseline);
   if(confirmation)input={...input,hireInformation:{...input.hireInformation,confirmationDate:confirmation.given,extendedConfirmationDate:null}};
   corrected=await correctHireFromImportTx(tx,ctx,input);
+  // What the file leaves blank on First Hired stays as recorded, and the corrected company may not be able to use it.
+  if(baseline&&(input.hireInformation?.companyId??before.companyId)!==before.companyId)await assertHireDetailsUsableTx(tx,ctx,p.employmentId);
   if(confirmation)await setReplacedConfirmationTx(tx,ctx,{employmentId:p.employmentId,confirmationDate:confirmation.given,effectiveDate:corrected.hiredOn??before.hiredOn??baseline!.now.hiredOn,reason});
  }catch(error){throw hireRefusal(error);}
  const after=corrected.changed||confirmation?await subjectStateTx(tx,p.employmentId):before;

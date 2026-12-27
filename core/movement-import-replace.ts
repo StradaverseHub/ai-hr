@@ -28,7 +28,7 @@
 import {randomUUID} from 'node:crypto';
 import {and,asc,desc,eq,gt,isNull,sql} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../db/client';
-import {assignment,domainEvent,employment,employmentCostAllocationHead,employmentCostAllocationRow,employmentCostAllocationSet} from '../db/schema';
+import {assignment,domainEvent,employment,employmentCostAllocationHead,employmentCostAllocationRow,employmentCostAllocationSet,location} from '../db/schema';
 import {appendEvent,actorOf} from '../db/events';
 import {MOVEMENT_HISTORY_REPLACED_EVENT,MovementNotCorrectableError,movementCurrentStateTx,movementLedgerMarkerTx,movementReplacementRecordsTx,reverseMovementForImportTx,type MovementReplacementPlan} from './movement';
 import {deriveEmploymentStatus} from './employment-status';
@@ -41,6 +41,7 @@ import {assignPolicy} from '../packs/payroll/service';
 import {setCostAllocation,setEmploymentInfo,type CostAllocationEntry} from './org';
 import {formatAllocationPercent,type AllocationSource} from '../lib/employment-cost-allocation';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {labelUsableByCompany} from './system-labels';
 import {withdrawInformationCorrectionTx} from './information-correction';
 import {correctHireDetails,HIRE_CORRECTED_EVENT,HireCorrectionNoChangeError,type CorrectHireDetailsInput} from './hire-correction';
 import type {MovementReplaceSummary} from '../lib/movement-import-contract';
@@ -217,6 +218,25 @@ export async function correctHireFromImportTx(tx:Tx,ctx:SessionContext,input:Cor
   if(error instanceof HireCorrectionNoChangeError)return{changed:false,eventId:null,hiredOn:null,closedPayrollPeriods:[]};
   throw error;
  }
+}
+/**
+ * Board af21d85f — after a First Hired row that names another company: every organisation detail the records still carry
+ * must be one their company can use. The database asks the same at commit (assignment_label_criteria_check), when it could
+ * only fail the save without saying why; asked here, the check leaves the employee out and names what First Hired must
+ * give. A Cost Centre has no column in the file, so it says to settle it in Personnel first.
+ */
+export async function assertHireDetailsUsableTx(tx:Tx,ctx:SessionContext,employmentId:string){
+ const rows=await tx.select().from(assignment).where(and(eq(assignment.tenantId,ctx.tenantId),eq(assignment.employmentId,employmentId),isNull(assignment.supersededAt)));
+ const issues=new Set<string>(),asked=new Set<string>();
+ for(const row of rows){
+  if(!row.companyId)continue;
+  for(const [kind,field]of [['department','departmentId'],['position','positionId'],['business_unit','businessUnitId'],['cost_center','costCenterId']] as const){
+   const id=row[field],key=[row.companyId,field,id].join(':');if(!id||asked.has(key))continue;asked.add(key);
+   if(!await labelUsableByCompany(tx,ctx.tenantId,kind,id,row.companyId))issues.add(field==='costCenterId'?'movement_replace_hire_cost_center':'movement_replace_hire_detail:'+field);
+  }
+  if(row.locationId){const [site]=await tx.select({companyId:location.companyId}).from(location).where(eq(location.id,row.locationId)).limit(1);if(site?.companyId!==row.companyId)issues.add('movement_replace_hire_detail:locationId');}
+ }
+ if(issues.size)throw new Error([...issues].join('; '));
 }
 /** Step 4: the marker Employment History folds by. Written once per replaced employee, after the owners' events. */
 export async function recordMovementHistoryReplacedTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;attemptId:string;removal:MovementHistoryRemoval;hireCorrectionEventId:string|null;created:number}){

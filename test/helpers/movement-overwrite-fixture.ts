@@ -7,7 +7,7 @@ import {randomUUID} from 'node:crypto';
 import {and,asc,eq,isNull} from 'drizzle-orm';
 import type {SessionContext} from '../../db/client';
 import * as s from '../../db/schema';
-import {createCompany,createDepartment} from '../../core/admin';
+import {createCompany,createDepartment,createPosition} from '../../core/admin';
 import {hireEmployee} from '../../core/org';
 import {setCompensation} from '../../core/comp';
 import {movementHistory} from '../../core/movement';
@@ -42,7 +42,7 @@ export async function overwriteFixture(b:Base,ctx:SessionContext):Promise<Overwr
  await owner.db.update(s.company).set({companyLabel:'HOLD',legalName:'Cendana Holdings Sdn Bhd',country:'MY'}).where(eq(s.company.id,b.companyId));
  const foods=(await createCompany(ctx,{legalName:'Cendana Foods Sdn Bhd',country:'MY'})).id as string;
  await owner.db.update(s.company).set({companyLabel:'FOODS'}).where(eq(s.company.id,foods));
- const foodsDepartment=(await createDepartment(ctx,{companyId:foods,name:'Kitchen'})).id as string;
+ const foodsDepartment=(await createDepartment(ctx,{companyId:foods,name:'Kitchen'})).id as string;await createPosition(ctx,{companyId:foods,title:'Cook'});
  return{b,ctx,foods,foodsDepartment,
   /** An employee of Cendana Holdings as an earlier employee import left them. */
   hire:async(code,{hiredOn='2020-01-01',salary=5000,name}={})=>{
@@ -58,9 +58,10 @@ export async function overwriteFixture(b:Base,ctx:SessionContext):Promise<Overwr
    return batch.id;
   }};
 }
-/** The reported file: First Hired in Cendana Foods at 3,500, Confirmation, Entity Transfer to Cendana Holdings at 5,000. */
+/** The reported file: First Hired in Cendana Foods at 3,500, Confirmation, Entity Transfer to Cendana Holdings at 5,000.
+ * Each company has its own departments and positions, so both rows that name a company name them too. */
 export const reportedRows=(code:string,p:{hire?:string;transfer?:string;hired?:Record<string,string>}={})=>[
- line(code,'2018-01-01','First Hired',{'Company':'FOODS','Department':'Kitchen','Basic salary':p.hire??'3500',...p.hired}),
+ line(code,'2018-01-01','First Hired',{'Company':'FOODS','Department':'Kitchen','Position':'Cook','Basic salary':p.hire??'3500',...p.hired}),
  line(code,'2018-06-01','Confirmation'),
- line(code,'2020-01-01','Entity Transfer',{'Company':'HOLD','Department':'Finance','Basic salary':p.transfer??'5000'}),
+ line(code,'2020-01-01','Entity Transfer',{'Company':'HOLD','Department':'Finance','Position':'Executive','Basic salary':p.transfer??'5000'}),
 ];

@@ -3076,6 +3076,8 @@
           "movement_replace_blocked_protected": "Excluded: an existing movement or correction could not be undone: %detail%",
           "movement_replace_hire_required": "This employee has no First Hired row in the file. With “Overwrite All Existing Movement Records”, start with one First Hired row and enter the complete history.",
           "movement_replace_before_hire": "This row is dated before the employee’s First Hired row (%date%). Correct its date, or give First Hired the earlier date.",
+          "movement_replace_hire_detail": "First Hired leaves this blank, and the value recorded now cannot be used in that [[legalEntity.oneLower]]. Enter a value available to that [[legalEntity.oneLower]]",
+          "movement_replace_hire_cost_center": "Left out: the Cost Centre recorded now cannot be used in the First Hired [[legalEntity.oneLower]], and the file has no column for it. Change it in the employee’s record, or make it available to that [[legalEntity.oneLower]], then check the file again.",
           "movement_confirmation_early": "This confirmation is before the probation end (%date%). It is imported as the file states it.",
           "movement_replace_blocked_finalCompany": "Left out: the file does not end in the [[legalEntity.oneLower]] this employee is in now. Add the missing Entity Transfer row.",
           "movement_replace_blocked_waitingDecision": "Left out: a decision about this employee from Probation, Offboarding or Contract Personnel is not completed yet. Complete it first, then check the file again.",

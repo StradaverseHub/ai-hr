@@ -3076,6 +3076,8 @@
           "movement_replace_blocked_protected": "已排除：无法撤销现有变动或更正：%detail%",
           "movement_replace_hire_required": "文件中没有该员工的首次入职行。使用“覆盖所有现有变动记录”时，请以一行首次入职开始，并填写完整历史。",
           "movement_replace_before_hire": "此行日期早于该员工的首次入职行（%date%）。请更正日期，或将首次入职改为更早的日期。",
+          "movement_replace_hire_detail": "首次入职行未填写此项，而目前记录的值不能用于该[[legalEntity.oneLower]]。请填写该[[legalEntity.oneLower]]可用的值",
+          "movement_replace_hire_cost_center": "未纳入：目前记录的成本中心不能用于首次入职的[[legalEntity.oneLower]]，而文件没有这一栏。请在员工记录中更改，或让该[[legalEntity.oneLower]]可以使用，然后重新检查文件。",
           "movement_confirmation_early": "此转正早于试用期结束日（%date%）。将按文件所示导入。",
           "movement_replace_blocked_finalCompany": "未纳入：文件最后所在的[[legalEntity.oneLower]]与该员工目前所在的不同。请补上缺少的法人实体调动行。",
           "movement_replace_blocked_waitingDecision": "未纳入：来自试用期、离职或合同人员的有关该员工的决定尚未完成。请先完成，然后重新检查文件。",

@@ -3076,6 +3076,8 @@
           "movement_replace_blocked_protected": "Dikecualikan: pergerakan atau pembetulan sedia ada tidak dapat dibatalkan: %detail%",
           "movement_replace_hire_required": "Pekerja ini tiada baris Pengambilan Pertama dalam fail. Dengan “Ganti Semua Rekod Pergerakan Sedia Ada”, mulakan dengan satu baris Pengambilan Pertama dan masukkan sejarah lengkap.",
           "movement_replace_before_hire": "Tarikh baris ini lebih awal daripada baris Pengambilan Pertama pekerja (%date%). Betulkan tarikhnya, atau berikan tarikh yang lebih awal kepada Pengambilan Pertama.",
+          "movement_replace_hire_detail": "Pengambilan Pertama membiarkan medan ini kosong, dan nilai yang direkodkan sekarang tidak boleh digunakan dalam [[legalEntity.oneLower]] itu. Masukkan nilai yang tersedia untuk [[legalEntity.oneLower]] itu",
+          "movement_replace_hire_cost_center": "Dikecualikan: Pusat Kos yang direkodkan sekarang tidak boleh digunakan dalam [[legalEntity.oneLower]] Pengambilan Pertama, dan fail tiada lajur untuknya. Ubah dalam rekod pekerja, atau jadikannya tersedia untuk [[legalEntity.oneLower]] itu, kemudian semak fail sekali lagi.",
           "movement_confirmation_early": "Pengesahan ini lebih awal daripada tamat percubaan (%date%). Ia diimport seperti yang dinyatakan dalam fail.",
           "movement_replace_blocked_finalCompany": "Dikecualikan: fail tidak berakhir di [[legalEntity.oneLower]] tempat pekerja ini berada sekarang. Tambah baris Pemindahan Entiti yang tertinggal.",
           "movement_replace_blocked_waitingDecision": "Dikecualikan: keputusan tentang pekerja ini daripada Percubaan, Pelepasan pekerja atau Kakitangan Kontrak belum selesai. Selesaikan dahulu, kemudian semak fail sekali lagi.",
