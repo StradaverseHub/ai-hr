@@ -32,6 +32,8 @@ const BLOCK_NOTE = {
   notClaimable: 'otRangeNotClaimable',
   leaveOnly: 'otRangeLeaveOnly',
 } as const;
+/** The same, said to somebody who files for the employee: these two sentences are about the reader. */
+const BLOCK_NOTE_BEHALF: Partial<Record<string, 'otRangeNotClaimableBehalf' | 'otRangeLeaveOnlyBehalf'>> = { notClaimable: 'otRangeNotClaimableBehalf', leaveOnly: 'otRangeLeaveOnlyBehalf' };
 
 const AREAS = "[grid-template-areas:'tick_date_pill'_'tick_day_day'_'tick_shift_shift'_'tick_time_time'_'tick_note_note'] gap-y-1 @3xl:[grid-template-areas:'tick_date_shift_time_check'_'tick_day_shift_time_check'] @3xl:grid-rows-[auto_1fr] @3xl:gap-y-0 @5xl:[grid-template-areas:'tick_date_day_shift_time_check'] @5xl:grid-rows-none";
 const COLUMNS = 'grid-cols-[1.5rem_minmax(0,1fr)_7.5rem] @3xl:grid-cols-[1.5rem_8.5rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)] @5xl:grid-cols-[1.5rem_8.5rem_9rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)]';
@@ -180,7 +182,7 @@ function CheckPill({ state, label }: { state: State; label: string }) {
 function verdict({ row, selectable, ticked, changed, followsShift, overlap }: ApplyDateItem, t: ReturnType<typeof useTranslations<'me'>>, onBehalf: boolean): { state: State; text: string } {
   const { check } = row;
   if (check.state === 'blocked' && !selectable) {
-    const text = check.reason === 'tooLate' ? t('otRecTooLateHelp', { date: row.backdate ? formatDmy(row.backdate.earliestDate) : '—' }) : t(onBehalf && check.reason === 'notClaimable' ? 'otRangeNotClaimableBehalf' : BLOCK_NOTE[check.reason]);
+    const text = check.reason === 'tooLate' ? t('otRecTooLateHelp', { date: row.backdate ? formatDmy(row.backdate.earliestDate) : '—' }) : t((onBehalf && BLOCK_NOTE_BEHALF[check.reason]) || BLOCK_NOTE[check.reason]);
     return { state: changed ? 'changed' : check.reason === 'notClaimable' || check.reason === 'leaveOnly' ? 'notClaimable' : 'notIncluded', text };
   }
   if (changed) return { state: 'changed', text: t('otRangeDayChanged') };

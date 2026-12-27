@@ -13,6 +13,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 const { router } = vi.hoisted(() => ({ router: { replace: (_href: string): void => {}, push: () => {}, refresh: () => {} } }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/attendance/plan-ot', useSearchParams: () => new URLSearchParams() }));
+vi.mock('next/link', async () => { const { createElement } = await import('react'); return { default: ({ prefetch: _prefetch, ...props }: Record<string, unknown>) => createElement('a', props) }; });
 vi.mock('../components/shell-approval-facts', () => ({ useShellApprovalFacts: () => undefined }));
 vi.mock('../components/ui/toast-trigger', () => ({ useActionFeedbackToast: () => () => false }));
 
@@ -44,7 +45,7 @@ type Screen = keyof typeof SCREENS;
 const CASES = (Object.keys(SCREENS) as Screen[]).flatMap((size) => LOCALES.map((locale) => [size, locale] as const));
 
 let server: Server, answer: Awaited<ReturnType<AttendanceSubmissionAction>>;
-async function mount(size: Screen, locale: Locale, over: { server?: Partial<Server>; from?: string; to?: string } = {}) {
+async function mount(size: Screen, locale: Locale, over: { server?: Partial<Server>; from?: string; to?: string; onBehalf?: boolean } = {}) {
   const { width, column, side } = SCREENS[size];
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
@@ -52,7 +53,7 @@ async function mount(size: Screen, locale: Locale, over: { server?: Partial<Serv
   server = createServer(over.server);
   render(
     <main data-testid="main" style={{ boxSizing: 'border-box', width: column, padding: `0 ${side}px` }}>
-      <OvertimeApplicationFormPage server={server} action={async () => answer} messages={CATALOGUES[locale]} locale={locale} from={over.from} to={over.to} />
+      <OvertimeApplicationFormPage server={server} action={async () => answer} messages={CATALOGUES[locale]} locale={locale} from={over.from} to={over.to} onBehalf={over.onBehalf} />
     </main>,
   );
   await document.fonts.ready;
@@ -191,6 +192,36 @@ describe('several dates', () => {
     type(field('dateTo'), '2027-01-21');
     await answered(3);
     expect(moved(one, kept)).toEqual([]);
+  });
+});
+
+/** Board b0cdd1da — a date that OT Claimable Condition does not let the employee claim says so inside the places that are there. */
+describe('OT Claimable Condition', () => {
+  const claim = (reason: 'notClaimable' | 'leaveOnly', dates: 'every date' | 'one date') => (from: string, to: string) =>
+    rowsOf(from, to).map((r) => (dates === 'every date' || r.date === '2027-01-20' ? rowOf(r.date, { kind: 'workday', onLeave: false, check: { state: 'blocked', reason } }) : r));
+  it.each(CASES)('%s, %s: a refused date, or every date refused, leaves every field, row and button where it is', async (size, locale) => {
+    const main = await mount(size, locale), free = places(), steps: Record<string, string[]> = {}, words: Record<string, string[]> = {};
+    for (const onBehalf of [false, true]) for (const reason of ['notClaimable', 'leaveOnly'] as const) for (const dates of ['one date', 'every date'] as const) {
+      cleanup();
+      await mount(size, locale, { onBehalf, server: { rows: claim(reason, dates) } });
+      expect(row('2027-01-20').dataset.check).toBe('notClaimable');
+      expect(!!document.querySelector('[data-claim-message]'), 'the sentence above Submit is for a range without any date').toBe(dates === 'every date');
+      const name = `${reason}, ${dates}${onBehalf ? ', on behalf' : ''}`;
+      steps[name] = moved(free);words[name] = tooBig();
+    }
+    expect(steps).toEqual(Object.fromEntries(Object.keys(steps).map((name) => [name, []])));
+    expect(words).toEqual(Object.fromEntries(Object.keys(words).map((name) => [name, []])));
+    expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
+  });
+  it.each(CASES)('%s, %s: a template switched on while the form is open refuses Submit, and nothing moves', async (size, locale) => {
+    await mount(size, locale);
+    type(field('plannedEnd'), '20:30');type(field('reason'), 'Fictional stock count');
+    const before = places(), rows = claim('notClaimable', 'every date')(FROM, '2027-02-01');
+    answer = { error: `${CATALOGUES[locale].me.otRangeDayChanged} 20-Jan-2027`, dates: { changed: ['2027-01-20'], rows } };
+    await submit();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(row('2027-01-20').dataset.check).toBe('changed');expect(row('2027-01-19').dataset.check).toBe('notClaimable');
+    expect(moved(before)).toEqual([]);expect(tooBig()).toEqual([]);
   });
 });
 

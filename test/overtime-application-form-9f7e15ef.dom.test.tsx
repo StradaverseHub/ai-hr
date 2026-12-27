@@ -30,9 +30,9 @@ const sent = (): { date: string; start: string; end: string; seen: string }[] =>
 const submit = () => act(async () => { fireEvent.submit(field('reason').form!); });
 const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(400); });
 let server: Server;
-const mount = (action: AttendanceSubmissionAction = none, over: { server?: Partial<Server>; from?: string; to?: string } = {}) => {
+const mount = (action: AttendanceSubmissionAction = none, over: { server?: Partial<Server>; from?: string; to?: string; onBehalf?: boolean } = {}) => {
   server = createServer(over.server);
-  return render(<OvertimeApplicationFormPage server={server} action={action} messages={en} from={over.from} to={over.to} />);
+  return render(<OvertimeApplicationFormPage server={server} action={action} messages={en} from={over.from} to={over.to} onBehalf={over.onBehalf} />);
 };
 beforeEach(() => { vi.useFakeTimers(); router.replace.mockImplementation((href: string) => server.open(href)); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
@@ -108,6 +108,32 @@ describe('the table', () => {
     expect(screen.getByRole('button', { name: 'Submit 6 dates' })).toBeEnabled();
     for (const date of ['2027-01-19', '2027-01-20', '2027-01-29']) fireEvent.click(box(date));
     expect(status.textContent).not.toContain('January 2027');
+  });
+});
+
+/** Board b0cdd1da — what the form says when OT Claimable Condition refuses a date; that it moves nothing is measured in the browser. */
+describe('OT Claimable Condition', () => {
+  const blocked = (reason: 'notClaimable' | 'leaveOnly', only?: string) => ({ rows: (from: string, to: string) => rowsOf(from, to).map((r) => (only && r.date !== only ? r : rowOf(r.date, { check: { state: 'blocked', reason } }))) });
+  const said = () => document.querySelector('[data-apply-message]')!.textContent;
+  it('a refused date says so on its line and cannot be sent; the others still can', () => {
+    mount(none, { server: blocked('notClaimable', '2027-01-20') });
+    expect(note('2027-01-20')).toBe(en.me.otRangeNotClaimable);
+    expect(row('2027-01-20').querySelector('[data-date-pill]')!.textContent).toBe(en.me.otRangeNotClaimablePill);
+    fireEvent.click(box('2027-01-20'));
+    expect(sent().map((d) => d.date)).toEqual(['2027-01-19', '2027-01-29', '2027-01-30', '2027-01-31', '2027-02-01']);
+    expect(said()).not.toContain(en.overtimeClaim.apply.none);
+  });
+  it('no date left: the sentence above Submit says why and Submit is off; for somebody else it speaks of the employee and gives no link', () => {
+    mount(none, { server: blocked('notClaimable') });
+    expect(said()).toBe(en.overtimeClaim.apply.none);
+    expect(sent()).toEqual([]);expect(screen.getByRole('button', { name: 'Submit 0 dates' })).toBeDisabled();
+    cleanup();mount(none, { server: blocked('notClaimable'), onBehalf: true });
+    expect(said()).toBe(en.overtimeClaim.apply.noneBehalf);expect(note('2027-01-20')).toBe(en.me.otRangeNotClaimableBehalf);
+    cleanup();mount(none, { server: blocked('leaveOnly') });
+    expect(said()).toBe(`${en.overtimeClaim.apply.leaveOnlyRange} ${en.overtimeClaim.apply.openMyLeave}`);
+    expect(screen.getByRole('link', { name: en.overtimeClaim.apply.openMyLeave }).getAttribute('href')).toBe('/leave/credit');
+    cleanup();mount(none, { server: blocked('leaveOnly'), onBehalf: true });
+    expect(said()).toBe(en.overtimeClaim.apply.leaveOnlyRangeBehalf);expect(note('2027-01-20')).toBe(en.me.otRangeLeaveOnlyBehalf);
   });
 });
 
@@ -215,6 +241,6 @@ describe('the stand-in is the page', () => {
     const classes = [...read('test/helpers/overtime-application-form.tsx').matchAll(/className="([^"]+)"/g)].map((m) => m[1]);
     expect(classes.length).toBeGreaterThanOrEqual(7);
     for (const c of classes) expect(panel, c).toContain(`className="${c}"`);
-    for (const piece of ['<PlanOtFields dateField={<ApplyDateField />} dateToField={<ApplyDateToField />} />', '<OvertimeDatesTable />', '<AttendanceSubmissionError>']) expect(panel).toContain(piece);
+    for (const piece of ['<PlanOtFields dateField={<ApplyDateField />} dateToField={<ApplyDateToField />} />', '<OvertimeDatesTable onBehalf={', '<ApplyClaimMessage onBehalf={', '<AttendanceSubmissionError>']) expect(panel).toContain(piece);
   });
 });

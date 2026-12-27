@@ -5,9 +5,12 @@
  * shares the Access lock with every other writer. It is exclusive in one case only, a company with Replacement Leave switched
  * on that has no replacement leave type yet, and that case is measured too. The hold is timed from the moment the Access lock
  * is asked for until the submission has returned, commit included, with a file of 1 MB, at a company group of 1,000
- * employments. Every figure is printed as one `OVERTIME_APPLICATION_LOCK_HOLD {json}` line. All names are invented. */
+ * employments. Every figure is printed as one `OVERTIME_APPLICATION_LOCK_HOLD {json}` line. All names are invented.
+ *
+ * b0cdd1da — every case runs behind 100 active OT Claimable Condition templates, the most there can be. Each asks for a shift, an
+ * employee filter and a salary, and only the last one matches: Replacement Leave Only, for an employee whose pay is kept. */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
-import {eq} from 'drizzle-orm';
+import {eq,sql} from 'drizzle-orm';
 import {client} from '../db/client';
 import * as s from '../db/schema';
 import {isModuleEnabled} from '../core/entitlements';
@@ -16,6 +19,7 @@ import {adminCtx,closeAll,migrateTestDb,owner,resetDb,setModule,type Base} from 
 import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
 import {buildScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {REASON,actor,corrections,applications,day,shifts,ticked,worker,type Actor} from './helpers/overtime-application-fixture';
+import {decisions,template} from './helpers/overtime-claim-fixture';
 
 /** The rule says about one second, for an exclusive hold. The same bound is kept for the shared one. */
 const HOLD_MS=1000,RUNS=5;
@@ -28,6 +32,8 @@ beforeAll(async()=>{
  await buildScaleFixture(b,{employments:1000,events:200});
  shiftId=(await shifts(b)).day.id;
  hr=await actor(b,'Fictional lock HR',{role:'hr_admin'});
+ for(let i=0;i<99;i++)await template(adminCtx(b),{entitlement:'none',criteria:{departmentIds:[b.deptA],employmentTypes:['full_time']},shiftIds:[shiftId],salaryFrom:'1000'});
+ await template(adminCtx(b),{entitlement:'leave'});
 },300_000);
 afterAll(closeAll);
 
@@ -91,6 +97,23 @@ describe('an application for 14 dates against the lock-hold budget',()=>{
   const all=await series('own, 14 dates, exclusive',async()=>{const who=await person();return held(who,who,14);});
   for(const run of all.runs)expect(new Set(run.access)).toEqual(new Set(['exclusive']));
   expect(all.max,'14 dates, exclusive').toBeLessThan(HOLD_MS);
+ },240_000);
+
+ it('b0cdd1da: what 100 templates add to a submission does not grow with its dates',async()=>{
+  const behind=await series('own, 14 dates, 100 templates',async()=>{const who=await person(),run=await held(who,who,14);
+   expect(new Set((await decisions(who.employmentId)).map(row=>`${row.entitlement} ${row.result}`))).toEqual(new Set(['leave pay_kept']));return run;});
+  const two=await series('own, 2 dates, 100 templates',async()=>{const who=await person();return held(who,who,2);});
+  await owner.db.execute(sql`update overtime_claim_template set active=false where active`);
+  const free=await series('own, 14 dates, no template on',async()=>{const who=await person();return held(who,who,14);});
+  const freeTwo=await series('own, 2 dates, no template on',async()=>{const who=await person();return held(who,who,2);});
+  const median=(runs:readonly {ms:number}[])=>runs.map(run=>run.ms).sort((x,y)=>x-y)[Math.floor(RUNS/2)];
+  const added={dates14:behind.runs[0].statements-free.runs[0].statements,dates2:two.runs[0].statements-freeTwo.runs[0].statements,medianMs:Math.round((median(behind.runs)-median(free.runs))*10)/10};
+  console.log('OVERTIME_CLAIM_ADDED '+JSON.stringify(added));
+  // The match, and for Replacement Leave Only the overtime limit of the dates and who keeps the pay.
+  expect(added.dates14,'the same for 14 dates as for 2').toBe(added.dates2);
+  expect(added.dates14).toBeLessThanOrEqual(3);
+  expect(behind.max).toBeLessThan(HOLD_MS);
+  await owner.db.execute(sql`update overtime_claim_template set active=true`);
  },240_000);
 
  it('a refused submission lets go of everything and leaves nothing',async()=>{
