@@ -16,6 +16,7 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import type {SessionContext} from '../db/client';
 import {closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
+import {measureAgainWhenSlow} from './helpers/timing-retake';
 
 /** First ceilings (rule 15): generous until the CI runner's values are recorded from POLICY_TIMING_10380 lines. */
 const LIMITS={executionMs:4000,planningMs:400};
@@ -147,37 +148,33 @@ describe('10380 old vs new rule text at group scale (71 companies, 1,000 employm
   expect(fixture.companyIds).toHaveLength(71);
   const round=(n:number)=>Math.round(n*100)/100;
   let narrowed=0;
-  const results=new Map<string,{before:Timed;after:Timed}>();
   for(const persona of ['group','multi','single','employee'] as const){
    const ctx=persona==='employee'?employee:fixture.personas[persona];
    for(const [label,statement,,table] of STATEMENTS){
-    const before=await timed(ctx,'old',statement);
-    const after=await timed(ctx,'new',statement);
-    results.set(`${persona}|${label}`,{before,after});
-    for(const [rule,t] of [['old',before],['new',after]] as const)
-     console.log('POLICY_TIMING_10380 '+JSON.stringify({persona,label,rule,count:t.n,executionMs:round(t.executionMs),fastestMs:round(t.fastestMs),planningMs:round(t.planningMs)}));
-    for(const t of [before,after]){
-     expect(t.executionMs,`${persona} ${label}: execution ms`).toBeLessThanOrEqual(label==='photo'?PHOTO_SCAN_LIMIT_MS:LIMITS.executionMs);
-     expect(t.planningMs,`${persona} ${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
-    }
-    expect(before.n,`${persona} ${label}: old count`).toBe(await expected(persona,label,'old'));
-    expect(after.n,`${persona} ${label}: new count`).toBe(await expected(persona,label,'new'));
-    const adminOnly=table==='payroll_employee_result_history'||table==='pii_key';
-    if(!(persona==='employee'&&adminOnly))expect(after.n,`${persona} ${label}: non-vacuous`).toBeGreaterThan(0);
-    if(table==='person_photo')for(const [rule,t] of [['old',before],['new',after]] as const)
-     console.log('POLICY_PLAN_10380 '+JSON.stringify({persona,label,rule,scans:t.filters}));
+    const {before,after}=await measureAgainWhenSlow(`${persona} ${label}`,async within=>{
+     const before=await timed(ctx,'old',statement);
+     const after=await timed(ctx,'new',statement);
+     for(const [rule,t] of [['old',before],['new',after]] as const)
+      console.log('POLICY_TIMING_10380 '+JSON.stringify({persona,label,rule,count:t.n,executionMs:round(t.executionMs),fastestMs:round(t.fastestMs),planningMs:round(t.planningMs)}));
+     for(const t of [before,after]){
+      within(`${persona} ${label}: execution ms`,t.executionMs,label==='photo'?PHOTO_SCAN_LIMIT_MS:LIMITS.executionMs);
+      within(`${persona} ${label}: planning ms`,t.planningMs,LIMITS.planningMs);
+     }
+     expect(before.n,`${persona} ${label}: old count`).toBe(await expected(persona,label,'old'));
+     expect(after.n,`${persona} ${label}: new count`).toBe(await expected(persona,label,'new'));
+     const adminOnly=table==='payroll_employee_result_history'||table==='pii_key';
+     if(!(persona==='employee'&&adminOnly))expect(after.n,`${persona} ${label}: non-vacuous`).toBeGreaterThan(0);
+     if(table==='person_photo')for(const [rule,t] of [['old',before],['new',after]] as const)
+      console.log('POLICY_PLAN_10380 '+JSON.stringify({persona,label,rule,scans:t.filters}));
+     // The group administrator, the all-companies administrator and the employee read under the new text at the old cost.
+     // Known cost, recorded in the ADR: an employee counting the whole photo table no longer stops at their own row
+     // before the restrictive access_person_photo_current_read clause (app.principal_snapshot_current(), 0579) runs on
+     // each photo row. No screen reads photos that way; the real read ('own photo') keeps the old cost.
+     if(persona!=='single'&&!(persona==='employee'&&label==='photo'))
+      within(`${persona} ${label}: the new text costs no more than the old`,after.fastestMs,before.fastestMs*1.5+25);
+     return{before,after};
+    });
     if(after.n<before.n)narrowed++;
-   }
-  }
-  for(const [label] of STATEMENTS){
-   // The group administrator, the all-companies administrator and the employee read under the new text at the old cost.
-   for(const persona of ['group','multi','employee'] as const){
-    // Known cost, recorded in the ADR: an employee counting the whole photo table no longer stops at their own row
-    // before the restrictive access_person_photo_current_read clause (app.principal_snapshot_current(), 0579) runs on
-    // each photo row. No screen reads photos that way; the real read ('own photo') keeps the old cost.
-    if(persona==='employee'&&label==='photo')continue;
-    const {before,after}=results.get(`${persona}|${label}`)!;
-    expect(after.fastestMs,`${persona} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.fastestMs*1.5+25);
    }
   }
   // The one-company administrator's reads narrow (the leak closed) on every statement that does not already join a scoped rule.

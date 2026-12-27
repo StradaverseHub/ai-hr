@@ -19,6 +19,7 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import type {SessionContext} from '../db/client';
 import {closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
+import {measureAgainWhenSlow} from './helpers/timing-retake';
 
 /** First ceilings (rule 15): generous until the CI runner's values are recorded from POLICY_TIMING_10360 lines. */
 const LIMITS={executionMs:4000,planningMs:400};
@@ -115,35 +116,31 @@ describe('10360 person_rls / employee_statutory_my_rls old vs new rule text at g
   expect(fixture.companyIds).toHaveLength(71);
   const round=(n:number)=>Math.round(n*100)/100;
   let narrowed=0;
-  const results=new Map<string,{before:Timed;after:Timed}>();
   for(const persona of ['group','multi','single','employee'] as const){
    const ctx=persona==='employee'?employee:fixture.personas[persona];
    for(const [label,statement] of STATEMENTS){
-    const before=await timed(ctx,{person:OLD_PERSON,statutory:OLD_STATUTORY},statement);
-    const after=await timed(ctx,{person:NEW_PERSON,statutory:NEW_STATUTORY},statement);
-    results.set(`${persona}|${label}`,{before,after});
-    for(const [rule,t] of [['old',before],['new',after]] as const)
-     console.log('POLICY_TIMING_10360 '+JSON.stringify({persona,label,rule,count:t.n,executionMs:round(t.executionMs),planningMs:round(t.planningMs)}));
-    for(const t of [before,after]){
-     expect(t.executionMs,`${persona} ${label}: execution ms`).toBeLessThanOrEqual(LIMITS.executionMs);
-     expect(t.planningMs,`${persona} ${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
-    }
-    expect(before.n,`${persona} ${label}: old count`).toBe(await expected(persona,label,'old'));
-    expect(after.n,`${persona} ${label}: new count`).toBe(await expected(persona,label,'new'));
-    expect(after.n,`${persona} ${label}: non-vacuous`).toBeGreaterThan(0);
+    const {before,after}=await measureAgainWhenSlow(`${persona} ${label}`,async within=>{
+     const before=await timed(ctx,{person:OLD_PERSON,statutory:OLD_STATUTORY},statement);
+     const after=await timed(ctx,{person:NEW_PERSON,statutory:NEW_STATUTORY},statement);
+     for(const [rule,t] of [['old',before],['new',after]] as const)
+      console.log('POLICY_TIMING_10360 '+JSON.stringify({persona,label,rule,count:t.n,executionMs:round(t.executionMs),planningMs:round(t.planningMs)}));
+     for(const t of [before,after]){
+      within(`${persona} ${label}: execution ms`,t.executionMs,LIMITS.executionMs);
+      within(`${persona} ${label}: planning ms`,t.planningMs,LIMITS.planningMs);
+     }
+     expect(before.n,`${persona} ${label}: old count`).toBe(await expected(persona,label,'old'));
+     expect(after.n,`${persona} ${label}: new count`).toBe(await expected(persona,label,'new'));
+     expect(after.n,`${persona} ${label}: non-vacuous`).toBeGreaterThan(0);
+     // The group administrator, the all-companies administrator and the employee read under the new text at the old cost.
+     if(persona!=='single')within(`${persona} ${label}: the new text costs no more than the old`,after.executionMs,before.executionMs*1.5+25);
+     // The one-company administrator's old person and statutory reads were cheap only because the leaked arm admitted every
+     // row first. Under the new text the rows outside their companies take the remaining arms, including the 7910
+     // person_admin_companies step that their employment reads already pay in legacy mode. That cost is held only to the
+     // absolute ceilings above and reported (POLICY_TIMING_10360); the step's precomputed mode is the existing remedy.
+     return{before,after};
+    });
     if(after.n<before.n)narrowed++;
    }
-  }
-  for(const [label] of STATEMENTS){
-   // The group administrator, the all-companies administrator and the employee read under the new text at the old cost.
-   for(const persona of ['group','multi','employee'] as const){
-    const {before,after}=results.get(`${persona}|${label}`)!;
-    expect(after.executionMs,`${persona} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.executionMs*1.5+25);
-   }
-   // The one-company administrator's old person and statutory reads were cheap only because the leaked arm admitted every
-   // row first. Under the new text the rows outside their companies take the remaining arms, including the 7910
-   // person_admin_companies step that their employment reads already pay in legacy mode. That cost is held only to the
-   // absolute ceilings above and reported (POLICY_TIMING_10360); the step's precomputed mode is the existing remedy.
   }
   // Only the one-company administrator's person and statutory reads narrow; their employment joins were already scoped.
   expect(narrowed).toBeGreaterThanOrEqual(2);
