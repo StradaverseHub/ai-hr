@@ -1021,9 +1021,11 @@ async function describeReplacementTx(tx:Tx,ctx:SessionContext,outcome:ReplaceOut
  const payVisible=baseline.payVisible,names=await previousCompanyNamesTx(tx,ctx,previousCompanyIds(baseline.previous));
  const pay=payVisible?await previousPayTx(tx,ctx,baseline.previous.records):new Map(),decisions=replaceDecisions(baseline.now,now);
  return{...summary,...(payVisible||!summary.hire?{}:{hire:{...summary.hire,before:withoutPayValues(summary.hire.before),after:withoutPayValues(summary.hire.after),payrollEffect:undefined}}),
-  previous:previousRecordViews(baseline.previous,names,pay),today:{before:employmentToday(baseline.now,outcome.catalog,payVisible),after:employmentToday(now,outcome.catalog,payVisible)},
+  previous:previousRecordViews(baseline.previous,names,pay,movementTypeNames(outcome.catalog)),today:{before:employmentToday(baseline.now,outcome.catalog,payVisible),after:employmentToday(now,outcome.catalog,payVisible)},
   ...(decisions.length?{needsDecision:decisions}:{}),...(payVisible?{}:{payHidden:true as const})};
 }
+/** The names an organisation gave its movement types; the shipped ones are translated on the page. */
+const movementTypeNames=(catalog:MovementImportCatalog)=>new Map(catalog.types.flatMap(type=>type.label?[[type.code,type.label] as const]:[]));
 const withoutPayValues=(values:Record<string,string|null>)=>Object.fromEntries(Object.entries(values).filter(([field])=>!isMovementPayField(field)));
 /** An overwrite's row for a viewer who may not see this employee's pay: the date its pay applies from stays, no figure does. */
 function rowWithoutPay(row:MovementImportRow):MovementImportRow{
@@ -1263,7 +1265,9 @@ async function checkEmployeeTx(tx:Tx,ctx:SessionContext,c:MovementCheckEmployee,
  // Board 0fa3eb53 step 1 — a replace check binds its mode into the employee's reviewed fingerprint: a commit that would
  // not replace (or would) can never match it.
  employee={...employee,fingerprint:invalid?null:digest({base:baseFingerprint,references,...(replace?{replace:true,...(today?{today:employmentNowDigest(today)}:{})}:{})}),...(replaced&&replace?{replace:!invalid&&today?await describeReplacementTx(tx,ctx,replaced,today):replaced.summary}:{})};
- return{...employee,rows:replaced?.baseline&&!replaced.baseline.payVisible?rows.map(rowWithoutPay):rows};
+ if(!replaced?.baseline)return{...employee,rows};
+ const names=movementTypeNames(replaced.catalog??await catalogTx(tx,ctx,companyId)),named=rows.map(row=>names.has(row.eventType)?{...row,typeLabel:names.get(row.eventType)!}:row);
+ return{...employee,rows:replaced.baseline.payVisible?named:named.map(rowWithoutPay)};
 }
 /** The background check's employee (core/movement-import-check-worker.ts): one employee of `previewMovementImport`,
  * in a savepoint of the chunk that always rolls back, with the chunk's reads. A transient database refusal is thrown

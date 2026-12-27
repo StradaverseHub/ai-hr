@@ -2,7 +2,7 @@
  * Board 0eb763ed — Direct Superior effective dates on Movement import. The Direct Superior is its own dated record:
  *  - an earlier-dated Direct Superior change entered after a later movement (the Employment tab writes it bounded by
  *    the next line and never re-applies the movements after it) no longer blocks rolling that movement back, by
- *    "Remove all existing Movement events" or by a manual Roll Back, and is kept with its own date;
+ *    "Overwrite All Existing Movement Records" or by a manual Roll Back, and is kept with its own date;
  *  - a rolled-back movement that changed the Direct Superior restores the superior in force before it by date;
  *  - a blank Direct Superior cell, or one repeating the superior in force, is no change and writes no Direct Superior
  *    event; a value replaces the superior from the row's date;
@@ -69,13 +69,14 @@ describe('Movement import: Direct Superior effective dates (0eb763ed)',()=>{
   await employmentTabSuperior(emp,m2,day(-160));
   expect(await lines(emp)).toEqual([[m1,day(-400),day(-160)],[m2,day(-160),null]]);
   const setsBefore=await superiorSets(emp);
-  const checked=await upload([create('CHF0043',day(-40),'Transfer','departmentId','Operations')],true);
+  // Board af21d85f — the file holds the complete history, First Hired included.
+  const checked=await upload([create('CHF0043',day(-400),'Hired','departmentId','Finance'),create('CHF0043',day(-40),'Transfer','departmentId','Operations')],true);
   const employee=employeeOf(checked.preview,'CHF0043');
   expect(employee.replace?.blocked,JSON.stringify(employee.replace)).toBeUndefined();
   expect(employee.fingerprint,JSON.stringify(rowErrors(checked.preview,'CHF0043'))).toBeTruthy();
   // Only the Transfer is rolled back: the Direct Superior change is kept.
   expect(employee.replace?.removedEvents?.map(row=>row.kind)).toEqual(['transfer']);
-  expect(employee.rows[0].superior).toEqual({name:'SUP002 · Fictional SUP002',since:day(-160),fromRow:false});
+  expect(employee.rows.find(row=>row.eventType==='transfer')?.superior).toEqual({name:'SUP002 · Fictional SUP002',since:day(-160),fromRow:false});
   expect((await confirm(checked,true)).failed).toBe(0);
   expect(await lines(emp)).toEqual([[m1,day(-400),day(-160)],[m2,day(-160),null]]);
   expect(await superiorSets(emp)).toBe(setsBefore);

@@ -3,10 +3,12 @@ import {NextIntlClientProvider,createTranslator} from 'next-intl';
 import * as XLSX from 'xlsx';
 import {importProblemSheetRows} from '../lib/import-problem-workbook';
 import {movementPreviewProblemLines,movementResultProblemLines} from '../lib/movement-import-problems';
+import {movementImportFieldLabel} from '../lib/movement-import-issues';
 import {beforeEach,afterEach,describe,it,expect,vi} from 'vitest';
 import en from '../messages/en.json';
 import {MovementImport} from '../app/admin/personnel/import/movement-import';
 import {ImportWorkbench} from '../app/admin/personnel/import/import-workbench';
+import {overwritePreview,overwritePreviewWithoutPay,overwriteResult} from './helpers/movement-overwrite-screen-fixture';
 const mocks=vi.hoisted(()=>({fetch:vi.fn(),jobs:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()})}));
 vi.mock('../app/admin/personnel/import/movement-actions',()=>({movementCatalogAction:vi.fn()}));
@@ -171,5 +173,103 @@ describe('company and Direct Superior on each row’s date (0eb763ed, 7117b03e)'
    'Direct Superior on this date: SUP2 · Fictional Superior (kept, since 01-Jul-2026)',
    'Direct Superior on this date: SUP3 · Fictional Next (from this row)',
    'Direct Superior on this date: none']);
+ });
+});
+
+// Board af21d85f — "Overwrite All Existing Movement Records": the check, the confirmation and the result.
+describe('overwriting all existing movement records (af21d85f)',()=>{
+ const m=en.people.import.movement,r=m.replace;
+ const option=()=>within(screen.getByTestId('movement-replace-option')).getByRole('checkbox');
+ const cards=()=>screen.getAllByTestId('movement-overwrite-employee');
+ const card=(code:string)=>cards().find(node=>node.textContent?.includes(code+' · '))!;
+ const included=(code:string)=>within(card(code)).getByRole<HTMLInputElement>('checkbox');
+ const word=()=>screen.getByLabelText('Type REPLACE to confirm');
+ const root=createTranslator({locale:'en',messages:en}) as unknown as {(k:string):string;has(k:string):boolean};
+ const field=(key:string)=>movementImportFieldLabel(key,(k,f)=>root.has(k)?root(k):f);
+ const texts=(table:HTMLElement)=>within(table).getAllByRole('row').slice(1).map(line=>[...line.children].map(node=>node.textContent));
+ async function check(preview:typeof overwritePreview=overwritePreview){
+  mocks.fetch.mockResolvedValueOnce(response({ok:true,attemptId:'attempt-1',previewHash:'hash-1',preview}));mount();choose();fireEvent.click(option());
+  fireEvent.click(screen.getByRole('button',{name:'Check file'}));await screen.findByTestId('movement-overwrite-review');
+  expect((mocks.fetch.mock.calls[0][1].body as FormData).get('replaceHistory')).toBe('true');
+ }
+ it('names the option as approved, and says what the check found for every employee',async()=>{
+  await check();
+  expect(r.option).toBe('Overwrite All Existing Movement Records');
+  expect(screen.getByTestId('movement-replace-on')).toHaveTextContent('Overwrite All Existing Movement Records is on');
+  expect(screen.getByText('1 employee ready, 1 needs your decision, 7 left out. Each employee is replaced completely or not at all.')).toBeInTheDocument();
+  expect(cards().map(node=>node.getAttribute('data-state'))).toEqual(['ready','decide',...Array(7).fill('left')]);
+  // Ready is ticked, the employee whose present salary would change is not, and one that is left out cannot be.
+  expect(included('100233')).toBeChecked();expect(included('100241')).not.toBeChecked();expect(included('100241')).toBeEnabled();
+  for(const code of ['100257','100260','100261','100262','100263','100264','100999'])expect(included(code),code).toBeDisabled();
+  expect(card('100241')).toHaveTextContent('Basic Salary would change from RM5,400.00 to RM4,800.00, from 01-Dec-2026.');
+  expect(card('100241')).toHaveTextContent('Add the later salary to the file, or tick this employee if RM4,800.00 is right.');
+  expect(card('100257')).toHaveTextContent('The file ends in Cendana Foods Sdn Bhd, but this employee is in Cendana Holdings Sdn Bhd now. Add the Entity Transfer row.');
+  expect(card('100260')).toHaveTextContent('A Confirmation from Probation is waiting for approval. Decide it first, then check the file again.');
+  expect(card('100261')).toHaveTextContent('A Resignation from Offboarding is approved for 31-Jan-2027 and is not in effect yet. Check the file again after that date.');
+  expect(card('100262')).toHaveTextContent(m.issues.movement_replace_blocked_companies);
+  expect(card('100263')).toHaveTextContent(m.issues.movement_replace_hire_required);
+  expect(card('100264')).toHaveTextContent('17: '+m.issues.movement_replace_before_hire.replace('%date%','01-Jan-2018'));
+  // The ordinary check's own list and its button are not on this page.
+  expect(screen.queryByRole('heading',{name:'Review movements before importing'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Confirm and import selected movements'})).toBeNull();
+ });
+ it('lists the old records with who recorded them, the new ones, and today\'s details before and after',async()=>{
+  await check();
+  const [now,after,today]=within(card('100233')).getAllByRole('table');
+  expect(card('100233')).toHaveTextContent('Now: 3 records to replace');expect(card('100233')).toHaveTextContent('After: 3 records from your file');
+  expect(texts(now)).toEqual([
+   ['01-Jan-2020','First HiredCendana Holdings Sdn Bhd, RM5,000.00','Employee import'],
+   ['01-Apr-2020','Confirmation'+field('confirmationDate'),'Probation'],
+   ['02-May-2023','Information corrected'+field('departmentId'),'Fictional Farid Osman']]);
+  expect(texts(after)).toEqual([
+   ['01-Jan-2018','First HiredCendana Foods Sdn Bhd, RM3,500.00','5'],
+   ['01-Jun-2018','Confirmation'+field('confirmationDate')+'Before the probation end, 01-Jul-2018','6'],
+   ['01-Jan-2020','Entity TransferTo Cendana Holdings Sdn Bhd, RM5,000.00','7']]);
+  expect(texts(today)).toEqual([
+   [field('companyId'),'Cendana Holdings Sdn Bhd','Cendana Holdings Sdn Bhd','No change'],
+   [field('basicSalary'),'RM5,000.00','RM5,000.00','No change'],
+   ['Employee Status','Active','Active','No change'],
+   ['First Hired','01-Jan-2020','01-Jan-2018','Changes'],
+   [field('confirmationDate'),'01-Apr-2020','01-Jun-2018','Changes'],
+   ['Completed years of service','6','8This year’s leave entitlement is worked out again.','Changes']]);
+  expect(card('100233')).toHaveTextContent('Payroll closed for January 2026 to November 2026 stays as issued.');
+ });
+ it('shows no pay figure to HR staff without access to that pay',async()=>{
+  await check(overwritePreviewWithoutPay);
+  expect(card('100233')).toHaveTextContent(r.payHidden);expect(card('100241')).toHaveTextContent(r.decide.payHidden);
+  expect(document.body.textContent).not.toMatch(/RM\s?\d|3,500|4,800|5,000|5,400/);
+ });
+ it('confirms with the closed-payroll box and the word REPLACE, names whose pay changes, and closes when the choice changes',async()=>{
+  await check();
+  expect(screen.queryByTestId('movement-replace-dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:r.review}));
+  const dialog=()=>screen.getByTestId('movement-replace-dialog');
+  expect(within(dialog()).getByRole('heading')).toHaveTextContent('Replace the complete movement history of 1 employee?');
+  expect(dialog()).toHaveTextContent('All 3 existing records of 100233 Aisyah Kamal, First Hired included, are replaced by 3 records from the file.');
+  expect(dialog()).toHaveTextContent('8 employees are left out and do not change.');
+  expect(dialog()).not.toHaveTextContent('Present pay or status changes for');
+  // Ticking another employee closes the confirmation: it described the first choice only.
+  fireEvent.change(word(),{target:{value:'REPLACE'}});fireEvent.click(included('100241'));
+  expect(screen.queryByTestId('movement-replace-dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:r.review}));
+  expect(word()).toHaveValue('');
+  expect(dialog()).toHaveTextContent('All 6 existing records of 2 employees, First Hired included, are replaced by 6 records from the file.');
+  expect(dialog()).toHaveTextContent('Present pay or status changes for: 100241 Daniel Lim.');
+  const save=within(dialog()).getByRole('button',{name:'Replace and import'}),closed=within(dialog()).getByRole('checkbox');
+  expect(save).toBeDisabled();fireEvent.change(word(),{target:{value:'replace'}});fireEvent.click(closed);expect(save).toBeDisabled();
+  fireEvent.change(word(),{target:{value:'REPLACE'}});expect(save).toBeEnabled();fireEvent.click(closed);expect(save).toBeDisabled();fireEvent.click(closed);
+  mocks.fetch.mockResolvedValueOnce(response({ok:true,result:overwriteResult}));fireEvent.click(save);
+  await screen.findByRole('heading',{name:'Import result'});
+  const body=mocks.fetch.mock.calls[1][1].body as FormData;
+  expect(body.get('confirmReplace')).toBe('REPLACE');expect(body.get('acknowledgeClosedPayroll')).toBe('true');expect(body.get('acknowledgeExcluded')).toBe('true');
+  expect(JSON.parse(String(body.get('employees')))).toEqual(['company-a|100233','company-a|100241']);
+  // The option is sealed in the check: the save never names it.
+  expect(body.has('replaceHistory')).toBe(false);
+  expect(cards().map(node=>node.getAttribute('data-state'))).toEqual(['replaced',...Array(8).fill('left')]);
+  expect(screen.getByRole('link',{name:m.sheet.viewImport})).toHaveAttribute('href','/admin/personnel/import/history/attempt-1');
+ });
+ it('an ordinary check asked with the option by an earlier worker says that nothing would be overwritten',async()=>{
+  mount();choose();fireEvent.click(option());fireEvent.click(screen.getByRole('button',{name:'Check file'}));await screen.findByRole('heading',{name:'Review movements before importing'});
+  expect(screen.getByText(r.notApplied)).toBeInTheDocument();expect(screen.queryByTestId('movement-overwrite-review')).toBeNull();
  });
 });

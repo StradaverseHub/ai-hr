@@ -54,7 +54,9 @@ export type MovementImportRow={row:number;employeeCode:string;eventType:string;e
   *  destination), as the Company drop-down names it. */
  companyOnDate?:string;
  /** Board 8753bcbc — what a "Historical records only" check says about the row. Names columns only; never a pay value. */
- historical?:MovementHistoricalRowResult};
+ historical?:MovementHistoricalRowResult;
+ /** Board af21d85f — an overwrite's check: the name the organisation gave this movement type, when it has its own. */
+ typeLabel?:string};
 /** Board 8753bcbc — one row of a "Historical records only" check. `skipped`: nothing to record (the hire, an event
  * already on record, or the same event earlier in the file). The rest is for a row that will be recorded: the details
  * kept as written, the pay columns kept in the protected pay store, the columns this type does not use, the expected

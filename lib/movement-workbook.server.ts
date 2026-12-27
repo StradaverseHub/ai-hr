@@ -122,7 +122,7 @@ export function movementReferenceSheet(p:{types:MovementWorkbookType[];companies
   for(const type of p.types){const columns=[...new Set(movementSystemFields(type,p.resolve).map(f=>f.key==='remarks'?null:captionOf(f.key)).filter((c):c is string=>!!c))];reference.push([movementTypeDisplay(p.types,type,p.resolve),type.code,columns.join(' · ')||wideWords('noColumns','No column change (fill only Employee ID, Effective Date, Movement Type and Remarks)')].map(business));}
  }else for(const field of movementHistorySystemFields(p.resolve))fieldLabels.set(field.key,field.label);
  // Board 0fa3eb53 step 1 — the "New events" template lists Hired first: its System Fields are the hire facts, and the
- // row is accepted only when "Remove all existing Movement events before import" is ticked on the import page.
+ // row is accepted only when "Overwrite All Existing Movement Records" is ticked on the import page.
  if(p.version===5&&!wide){const fields=movementHiredSystemFields(p.resolve);for(const f of fields)if(!fieldLabels.has(f.key))fieldLabels.set(f.key,f.label);reference.push([movementHiredListLabel(p.resolve),MOVEMENT_HIRED_TYPE,fields.map(f=>f.label).join(' · ')].map(business));}
  if(!wide)for(const type of p.types){const fields=movementSystemFields(type,p.resolve);for(const f of fields)if(!fieldLabels.has(f.key))fieldLabels.set(f.key,f.label);reference.push([movementTypeDisplay(p.types,type,p.resolve),type.code,fields.map(f=>f.label).join(' · ')||words('noFields','No field change (leave System Fields blank)')].map(business));}
  reference.push([],[words('referenceCompanies','Company ID to enter for each company')],[companyCaption,words('colCompany','Company')]);
@@ -196,6 +196,8 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
   [words('guideDates','Dates: DD-MMM-YYYY (for example 01-Jan-2027) or YYYY-MM-DD. Blacklist uses the current Kuala Lumpur day.')],
   [wideWords('guideRate','Rate (per day) / (per hours): the daily or hourly rate that applies from the Effective Date. An employee paid daily or hourly needs a rate greater than zero.')],
   [wideWords('guideHired','Hired (also New Hired or First Hired) updates the employee’s first Hired movement; it never adds a second one. Group Join Date (First Hired) and Join Date correct the hire dates, and the Effective Date must be the resulting Join Date or Group Join Date. Later movements keep the values they set themselves. Currency, Pay Mode, Payment Term and Rate cannot be changed on a Hired row: change them on the Payroll tab. One Hired row per employee.')],
+  // Board af21d85f — what a complete history needs, and where First Hired's own company goes.
+  [wideWords('guideOverwrite','To replace an employee’s complete history, tick “Overwrite All Existing Movement Records” on the import page. Enter every record of the employee, starting with one First Hired row. Fill Company on that row when the employee joined in a different company from the one they are in now, and enter each Entity Transfer after it.')],
   [wideWords('guideRemarks','Remarks: why the movement happened. It is required on a row dated before the employee’s later movements.')],
   [words('guideLimits','At most 200 rows and 50 employees per file, and 20 movements per employee. Each employee’s movements are saved together or not at all; other employees still go through.')],
   [words('guideCorrectTemplate','To correct or roll back a movement that is already recorded, download the Correct existing movements template.')],
@@ -209,7 +211,7 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
   [words('guideDates','Dates: DD-MMM-YYYY (for example 01-Jan-2027) or YYYY-MM-DD. Blacklist uses the current Kuala Lumpur day.')],
   [words('guideLimits','At most 200 rows and 50 employees per file, and 20 movements per employee. Each employee’s movements are saved together or not at all; other employees still go through.')],
   [words('guideNoRowNew','A movement with no field change (for example a Confirmation with no salary change) is one row with System Fields and New value left blank.')],
-  [words('guideHired','Hired: to set an employee’s hire again, enter Hired rows (one Effective Date per employee). The Effective Date is the hire date and each System Field is a hire detail. Hired rows are accepted only when you tick “Remove all existing movements before import” on the import page.')],  [words('guideReasonNew','Reason: why the movement happened. It is saved as the movement’s Remarks. Use the same Reason on every row of one movement, or fill it on one row only.')],
+  [words('guideHired','Hired: to set an employee’s hire again, enter Hired rows (one Effective Date per employee). The Effective Date is the hire date and each System Field is a hire detail. Hired rows are accepted only when you tick “Overwrite All Existing Movement Records” on the import page.')],  [words('guideReasonNew','Reason: why the movement happened. It is saved as the movement’s Remarks. Use the same Reason on every row of one movement, or fill it on one row only.')],
   [words('guideCorrectTemplate','To correct or roll back a movement that is already recorded, download the Correct existing movements template.')],
  ]:[
   [p.resolve('people.import.movement.title','Movement Import')],

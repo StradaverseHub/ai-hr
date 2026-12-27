@@ -1,5 +1,5 @@
 /**
- * Board 0fa3eb53 step 1 (ADR 2026-12-16 movement import replace) — "Remove all existing Movement events before import".
+ * Board 0fa3eb53 step 1 (ADR 2026-12-16 movement import replace) — "Overwrite All Existing Movement Records".
  *
  * "Remove" never deletes: domain_event is append-only and owner decision 9064cffb keeps Employment History as evidence
  * ("an employment history that can be silently emptied is no longer evidence"). For one employee, inside that
@@ -60,7 +60,8 @@ export class MovementReplaceBlocked extends Error{
 export type MovementEmploymentNow={state:Awaited<ReturnType<typeof movementCurrentStateTx>>;record:typeof employment.$inferSelect;status:string;salaryFrom:string|null;joinDate:string|null;confirmationDate:string|null;hiredOn:string};
 export async function movementEmploymentNowTx(tx:Tx,employmentId:string):Promise<MovementEmploymentNow>{
  const today=todayInKualaLumpur(),state=await movementCurrentStateTx(tx,employmentId);
- const [row]=await tx.select({record:employment,salaryFrom:sql<string|null>`(select max(c.valid_from)::text from compensation c where c.employment_id=${employment.id} and c.tenant_id=${employment.tenantId} and c.superseded_at is null and c.valid_from<=${today}::date and (c.valid_to is null or c.valid_to>${today}::date))`}).from(employment).where(eq(employment.id,employmentId)).limit(1);
+ // The outer row is named in full: a single-table selection renders its columns unqualified, which would bind inside.
+ const [row]=await tx.select({record:employment,salaryFrom:sql<string|null>`(select max(c.valid_from)::text from compensation c where c.employment_id=employment.id and c.tenant_id=employment.tenant_id and c.superseded_at is null and c.valid_from<=${today}::date and (c.valid_to is null or c.valid_to>${today}::date))`}).from(employment).where(eq(employment.id,employmentId)).limit(1);
  if(!row)throw new Error('employee_not_available');
  const record=row.record,confirmationDate=record.extendedConfirmationDate??record.confirmationDate;
  return{state,record,salaryFrom:row.salaryFrom,status:deriveEmploymentStatus({...record,finalConfirmationDate:confirmationDate},today),joinDate:record.joinDate,confirmationDate,hiredOn:record.hiredOn};

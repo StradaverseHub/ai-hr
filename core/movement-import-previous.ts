@@ -11,7 +11,7 @@
  */
 import {and,eq,inArray,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
-import {appUser,company,domainEvent,employment,importAttempt,importAttemptItem,person} from '../db/schema';
+import {appUser,company,domainEvent,employment,importAttempt,importAttemptItem,movementEventType,person} from '../db/schema';
 import {anyUuid,uuidArrayParam} from '../db/sql-arrays';
 import {getImportAttempt} from './import-history';
 import {movementHistoryPayEmploymentsTx} from './movement-history-pay';
@@ -139,11 +139,15 @@ export async function previousCompanyNamesTx(tx:Tx,ctx:SessionContext,ids:readon
  return new Map(wanted.length?(await tx.select({id:company.id,name:company.legalName}).from(company).where(and(eq(company.tenantId,ctx.tenantId),anyUuid(company.id,wanted)))).map(row=>[row.id,row.name] as const):[]);
 }
 const LISTED_APART:ReadonlySet<string>=new Set(['companyId','groupJoinDate','joinDate','remarks']);
+/** The names an organisation gave its movement types; a type without one shows the shipped translation. */
+async function movementTypeLabelsTx(tx:Tx,ctx:SessionContext):Promise<Map<string,string>>{
+ return new Map((await tx.select({code:movementEventType.code,label:movementEventType.label}).from(movementEventType).where(eq(movementEventType.tenantId,ctx.tenantId))).flatMap(row=>row.label?[[row.code,row.label] as const]:[]));
+}
 /** The records as a list shows them, oldest first (First Hired leads its own day). `pay`: empty when the reader may not see it. */
-export function previousRecordViews(history:MovementPreviousHistory,companies:ReadonlyMap<string,string>,pay:ReadonlyMap<MovementPreviousRecord,MovementPreviousPayCells>):MovementPreviousRecordView[]{
+export function previousRecordViews(history:MovementPreviousHistory,companies:ReadonlyMap<string,string>,pay:ReadonlyMap<MovementPreviousRecord,MovementPreviousPayCells>,labels:ReadonlyMap<string,string>):MovementPreviousRecordView[]{
  const views:MovementPreviousRecordView[]=[...history.records.map(record=>{
   const figures=pay.get(record),companyId=record.cells.companyId;
-  return{kind:record.kind,effectiveDate:record.effectiveDate,...(record.pending?{pending:true as const}:{}),recordedBy:record.recordedBy,
+  return{kind:record.kind,...(labels.has(record.kind)?{label:labels.get(record.kind)!}:{}),effectiveDate:record.effectiveDate,...(record.pending?{pending:true as const}:{}),recordedBy:record.recordedBy,
    // First Hired is described by its company and salary; any other record by the details it set.
    fields:record.kind==='hired'?[]:MOVEMENT_WIDE_KEYS.filter(column=>!LISTED_APART.has(column)&&(record.cells[column]!==undefined||(column!=='basicSalary'&&column!=='currency'&&figures?.[column as keyof MovementPreviousPayCells]!==undefined))),
    ...(companyId?{company:companies.get(companyId)??null}:{}),...(figures?.basicSalary?{basicSalary:figures.basicSalary,currency:figures.currency??null}:{})};
@@ -172,8 +176,8 @@ const withoutPay=(value:unknown)=>{
  * Import History of an overwrite: the replaced and the imported records of each employee, side by side. The items are the
  * ones row security already let this reader see. Pay is read by reference and shown only under the reader's OWN pay
  * permission for every company of that employee's history (compensation itself is readable by any HR admin); without it the
- * recorded values of every item of the employee lose their pay fields too. Three reads whatever the number of employees:
- * the names and permissions, the companies, the pay. `items` is returned as the page may show it.
+ * recorded values of every item of the employee lose their pay fields too. Five reads whatever the number of employees:
+ * the pay permissions, the names, the companies, the movement types' names, the pay. `items` is returned as the page may show it.
  */
 export async function movementOverwriteRecords<T extends OverwriteItem>(ctx:SessionContext,items:readonly T[]):Promise<{employees:MovementOverwrittenEmployee[];items:T[]}>{
  const replaced=replacedItems(items);if(!replaced.size)return{employees:[],items:[...items]};
@@ -183,18 +187,19 @@ export async function movementOverwriteRecords<T extends OverwriteItem>(ctx:Sess
   const allowed=await movementHistoryPayEmploymentsTx(tx,facts.map(entry=>({employmentId:entry.employmentId,companyIds:companiesOf(entry)})));
   const people=new Map((await tx.select({id:employment.id,name:person.fullName}).from(employment).innerJoin(person,eq(person.id,employment.personId)).where(and(eq(employment.tenantId,ctx.tenantId),anyUuid(employment.id,facts.map(entry=>entry.employmentId))))).map(row=>[row.id,row.name] as const));
   const names=await previousCompanyNamesTx(tx,ctx,facts.flatMap(entry=>[...entry.state.replaced!.hired?[entry.state.replaced!.hired.companyId]:[],...entry.state.replaced!.previous?previousCompanyIds(entry.state.replaced!.previous):[]]));
+  const labels=await movementTypeLabelsTx(tx,ctx);
   // The file's First Hired salary is read the way a replaced record's is: from the salary record it names.
   const hires=new Map(facts.map(entry=>[entry.employmentId,{movementId:null,kind:'hired',effectiveDate:entry.state.effectiveDate??'',recordedBy:{source:'movementImport' as const},cells:{},...(entry.state.replaced!.hired?.salaryId?{pay:{salaryId:entry.state.replaced!.hired.salaryId}}:{})} satisfies MovementPreviousRecord] as const));
   const pay=await previousPayTx(tx,ctx,facts.filter(entry=>allowed.has(entry.employmentId)).flatMap(entry=>[hires.get(entry.employmentId)!,...entry.state.replaced!.previous?.records??[]]));
   const imported=(employmentId:string,payHidden:boolean)=>items.filter(item=>item.employmentId===employmentId&&item.status==='applied'&&!stateOf(item.after).replaced).map(item=>stateOf(item.after))
    .sort((a,b)=>(a.effectiveDate??'').localeCompare(b.effectiveDate??'')||(a.sequence??0)-(b.sequence??0)).map((state):MovementImportedRecordView=>{
     const values=state.values??{},fields=Object.keys(values).filter(field=>field!=='companyId'&&field!=='currency'&&!(payHidden&&isMovementPayField(field)));
-    return{label:state.eventLabel??null,kind:state.eventType??'',effectiveDate:state.effectiveDate??'',fields,...(values.companyId?{company:values.companyId}:{}),...(!payHidden&&values.basicSalary?{basicSalary:values.basicSalary,currency:values.currency??null}:{})};
+    return{label:labels.get(state.eventType??'')??null,kind:state.eventType??'',effectiveDate:state.effectiveDate??'',fields,...(values.companyId?{company:values.companyId}:{}),...(!payHidden&&values.basicSalary?{basicSalary:values.basicSalary,currency:values.currency??null}:{})};
    });
   return{employees:facts.map(({employmentId,state})=>{
     const hire=hires.get(employmentId)!,figures=pay.get(hire),payHidden=!allowed.has(employmentId),record=state.replaced!;
     return{employmentId,employeeCode:state.employeeCode??'',name:people.get(employmentId)??null,payHidden,closedPayrollPeriods:record.closedPayrollPeriods??[],
-     previous:record.previous?previousRecordViews(record.previous,names,pay):null,
+     previous:record.previous?previousRecordViews(record.previous,names,pay,labels):null,
      imported:[...(record.hired?[{label:null,kind:'hired',effectiveDate:hire.effectiveDate,fields:[],company:names.get(record.hired.companyId)??null,...(figures?.basicSalary?{basicSalary:figures.basicSalary,currency:figures.currency??null}:{})}]:[]),...imported(employmentId,payHidden)]};}),
    items:items.map(item=>item.employmentId&&replaced.has(item.employmentId)&&!allowed.has(item.employmentId)?{...item,before:withoutPay(item.before),after:withoutPay(item.after)}:item)};
  });

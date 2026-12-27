@@ -47,7 +47,7 @@ export async function POST(request:Request){
    const file=data.get('file');if(!(file instanceof File))throw new Error('invalid_file');
    if(file.size>MOVEMENT_WORKBOOK_LIMITS.maxBytes)throw new Error('file_too_large');
    const operationKey=String(data.get('operationKey')??'')||undefined;
-   // Board 0fa3eb53 step 1 — "Remove all existing Movement events before import": exactly "true" or "false", or absent.
+   // Board 0fa3eb53 step 1 — "Overwrite All Existing Movement Records": exactly "true" or "false", or absent.
    // The check records it on the attempt; the save takes it from there, never from a later request.
    const replaceRaw=data.get('replaceHistory');if(replaceRaw!==null&&replaceRaw!=='true'&&replaceRaw!=='false')throw new Error('invalid_selection');
    // Board 8753bcbc — "Historical records only", read the same way. The two together are refused: a historical import
