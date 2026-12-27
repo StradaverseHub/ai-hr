@@ -47,7 +47,7 @@ Ask → Teams → Loops → Skills → Tools → Checkpoint → Records, with Au
 
 | Layer | What it is |
 |---|---|
-| Tools | Every module function declares a contract. A generator builds the catalogue. The model is given five fixed tools: find a tool, describe it, read, preview, run. |
+| Tools | A module function that an HR job needs declares a contract (decision 1). A generator builds the catalogue. The model is given five fixed tools: find a tool, describe it, read, preview, run. |
 | Skills | The written procedure for one stage of work. A skill names the tools it needs. |
 | Loops | A row of stages a team works through. Each stage runs one skill. The screen shows the real state of each run. |
 | Teams | Who owns the job. A team holds people, one or more agents, its loops, skills, one dial and one spend limit. |
@@ -83,7 +83,7 @@ record of an HR fact.
 
 | # | Decision | Status |
 |---|---|---|
-| 1 | Rebuild the AI on generated tools. Every module function gets a contract. The older layers are deleted as each module converts. | Approved |
+| 1 | Rebuild the AI on generated tools. **A function gets a contract when a real HR job needs it**, not because it exists. The older layers are deleted as the jobs they served convert. | Approved; changed by the owner, 27 December 2026 (see "Converting by job"). It first read "Every module function gets a contract" |
 | 2 | One checkpoint in place of the separate gates, with the always-a-person list above. | Approved |
 | 3 | AI teams finish routine work. "Ask first" is the default. "Do and tell me" is for low-risk work that can be undone, offered as trust is earned. | Approved |
 | 4 | Scheduled agents may use the model, under a named mandate (which agent, which skills, which companies, until when) and a monthly spend limit per company, re-checked at every step. | Approved |
@@ -99,6 +99,25 @@ record of an HR fact.
 | 14 | People are members of teams as approvers and exception handlers, which gives no new access. A restricted efficiency page compares people, as a group, with the agents on the same work. It never marks a named person as redundant. The owner's lawyer confirms the wording. | Approved |
 
 The targets in decision 12 and the measures in the roadmap are proposals until the first measurements exist.
+
+### Converting by job
+
+Owner decision, 27 December 2026 ("Change decision 1"), on the recommendation to convert by job and not every function.
+On that day 52 functions had a contract and 2,005 were on the packs' pending lists. By their names, a little under half of
+the 2,005 are helpers that no person would ask for, and the rest are roughly half reads and half changes.
+
+- **What converts.** A function gets a contract when a stage of a team's loop, or a question people ask and Ask cannot
+  answer, needs it. The slice names that job.
+- **What does not.** Helpers, set-up that is rarely changed, and anything on the always-a-person list. A function that is
+  decided against is moved from its pack's pending list to its internal list, with the reason.
+- **Why.** The model picks a tool by searching the catalogue, so many near-identical tools make a wrong pick more likely.
+  Each contract also needs its own tests, and the owner's approval of every new field it may send.
+- **What stays.** `core/tool-contract/coverage.ts` is unchanged: every function a converted pack's facade exports is
+  contracted, internal or pending, a new export needs a contract or an internal mark, and a pending list only shrinks.
+  A pending entry now means "not decided yet". It is no longer a promise to convert.
+- **Order.** First, prove the 52 with a real model. Then let the chat draw cards for the changes that already have a
+  contract and no card (Claims, Attendance, Payroll and Employees). Then the gaps in the pilot's payroll work. Then what
+  people ask for.
 
 ### The pilot
 
