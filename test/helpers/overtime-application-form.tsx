@@ -99,7 +99,7 @@ function Panel({ server, action, from, to, locale, onBehalf }: { server: Server;
             </Field>
           </div>
           <div className="contents lg:flex lg:items-center lg:justify-between lg:gap-3 lg:pt-3">
-            <div className="min-h-20 pb-3 text-[11px] text-muted-foreground sm:min-h-14 lg:min-h-12 lg:pb-0" data-apply-message>
+            <div className="min-h-20 pb-3 text-[11px] text-muted-foreground sm:min-h-14 lg:min-h-[3.25rem] lg:flex-1 lg:pb-0" data-apply-message>
               <AttendanceSubmissionError>
                 <ApplyClaimMessage onBehalf={onBehalf}>
                   <p>{oneDate ? t('otApplySubmitHelp') : t('otRangeSubmitHelp')}{onBehalf ? '' : ` ${t('otApplyThenList')}`}</p>

@@ -13,7 +13,6 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 const { router } = vi.hoisted(() => ({ router: { replace: (_href: string): void => {}, push: () => {}, refresh: () => {} } }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/attendance/plan-ot', useSearchParams: () => new URLSearchParams() }));
-vi.mock('next/link', async () => { const { createElement } = await import('react'); return { default: ({ prefetch: _prefetch, ...props }: Record<string, unknown>) => createElement('a', props) }; });
 vi.mock('../components/shell-approval-facts', () => ({ useShellApprovalFacts: () => undefined }));
 vi.mock('../components/ui/toast-trigger', () => ({ useActionFeedbackToast: () => () => false }));
 

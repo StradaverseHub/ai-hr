@@ -16,7 +16,6 @@ const { router, actions, feedback } = vi.hoisted(() => ({
   actions: { deleteOvertimeClaimTemplateAction: vi.fn(), moveOvertimeClaimTemplateAction: vi.fn(), setOvertimeClaimTemplateActiveAction: vi.fn() },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/admin/attendance/settings/ot-claimable', useSearchParams: () => new URLSearchParams() }));
-vi.mock('next/link', async () => { const { createElement } = await import('react'); return { default: ({ prefetch: _prefetch, ...props }: Record<string, unknown>) => createElement('a', props) }; });
 vi.mock('../components/ui/toast-trigger', () => ({ useActionFeedbackToast: () => feedback }));
 vi.mock('../app/admin/attendance/settings/ot-claimable/actions', () => actions);
 

@@ -260,7 +260,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
               wrapper dissolves on a phone (`contents`), so the bar still sticks within the whole form. */}
           <div className="contents lg:flex lg:items-center lg:justify-between lg:gap-3 lg:pt-3">
             {/* A refusal is said here, in the place of the sentence, so it moves nothing (9f7e15ef: the form holds still). */}
-            <div className="min-h-20 pb-3 text-[11px] text-muted-foreground sm:min-h-14 lg:min-h-12 lg:pb-0" data-apply-message>
+            <div className="min-h-20 pb-3 text-[11px] text-muted-foreground sm:min-h-14 lg:min-h-[3.25rem] lg:flex-1 lg:pb-0" data-apply-message>
               <AttendanceSubmissionError>
                 <ApplyClaimMessage onBehalf={!!behalfEmploymentId}>
                   <p>{oneDate ? t('otApplySubmitHelp') : t('otRangeSubmitHelp')}{behalfEmploymentId ? '' : ` ${t('otApplyThenList')}`}</p>
