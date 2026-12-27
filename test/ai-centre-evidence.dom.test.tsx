@@ -98,8 +98,8 @@ describe('AI centre screens', () => {
     state.locale = locale;
     const view = wrap(locale, <div className="mx-auto max-w-6xl space-y-6"><AiCentreTabs active="ask" isAdmin /></div>);
     const nav = view.container.querySelector('nav[data-ai-centre-tabs]') as HTMLElement;
-    // AI Centre restructure (owner decisions 27 and 29): Ask · Operations ▾ · Insights · Policies · AI settings · How it works.
-    expect(within(nav).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant', '/control-tower/teams', '/assistant?view=insights', '/policies', '/control-tower/agents', '/assistant?view=how']);
+    // Owner, 27 December 2026: Ask · Operations ▾ · Insights · AI settings.
+    expect(within(nav).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant', '/control-tower/teams', '/assistant?view=insights', '/control-tower/agents']);
     expect(within(nav).queryByRole('link', { name: new RegExp(messagesFor(locale).aiCentre.tabs.inbox) })).toBeNull();
     expect(within(nav).getByRole('link', { current: 'page' })).toHaveAttribute('href', '/assistant');
     await captureAiReviewScreenshots(aiReviewDomHtml(view.container), locale, 'ai-centre-tabs-without-inbox', FICTION, 'atelier');
@@ -111,9 +111,9 @@ describe('AI centre screens', () => {
     const view = wrap('en', tabs);
     expect(screen.queryByRole('link', { name: messagesFor('en').aiCentre.tabs.operations })).toBeNull();
     expect(screen.queryByRole('link', { name: messagesFor('en').aiCentre.tabs.administration })).toBeNull();
-    // Employees see Policies (their own company's approved policies, P2-5); Insights is for administrators (owner decision
+    // Policies is a tab of the Knowledge Base and How it works a link in Ask; Insights is for administrators (owner decision
     // 27: their own payroll readiness is its own page), and Delegated jobs is hidden until it works.
-    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant', '/policies', '/assistant?view=how']);
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant']);
     view.unmount();
   });
 
@@ -129,13 +129,14 @@ describe('AI centre screens', () => {
     await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-centre-settings-on', FICTION, 'atelier');
   }, 120000);
 
-  it('the full technical list shows the built-in checks, and leads to the scheduled jobs and the build list', async () => {
+  it('the full technical list shows the built-in checks, and leads to the scheduled jobs, not to the build list', async () => {
     state.locale = 'en';
     const view = wrap('en', await AiSettingsScreen({ session, searchParams: Promise.resolve({ show: 'list' }) }));
     const checks = view.container.querySelector('details#ai-built-in') as HTMLElement;
     expect(checks.querySelectorAll('li')).toHaveLength(4);
     expect(checks).toHaveTextContent(messagesFor('en').aiCentre.workers.byDesign);
-    for (const href of ['/admin/scheduled-actions', '/control-tower/agents/build-list']) expect(view.container.querySelector(`a[href="${href}"]`), href).not.toBeNull();
+    expect(view.container.querySelector('a[href="/admin/scheduled-actions"]')).not.toBeNull();
+    expect(view.container.querySelector('a[href="/control-tower/agents/build-list"]')).toBeNull();
     await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-centre-settings-technical-list', FICTION, 'atelier');
   }, 120000);
 
@@ -151,7 +152,7 @@ describe('AI centre screens', () => {
   it.each(Object.keys(copies) as Locale[])('%s How it works renders the clockwork figure and steps', async locale => {
     state.locale = locale;
     const how = messagesFor(locale).aiCentre.how;
-    const view = wrap(locale, <div className="mx-auto max-w-6xl space-y-6"><AiCentreTabs active="how" isAdmin /><HowItWorks /></div>);
+    const view = wrap(locale, <div className="mx-auto max-w-6xl space-y-6"><AiCentreTabs active={null} isAdmin /><HowItWorks /></div>);
     const step = within(screen.getByRole('tablist', { name: how.stepsLabel })).getAllByRole('tab').find(tab => tab.getAttribute('aria-selected') === 'true')!;
     step.focus(); fireEvent.keyDown(step, { key: 'ArrowRight' }); fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' }); fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
     expect(screen.getByRole('heading', { level: 2, name: how.steps.s3 })).toBeInTheDocument();

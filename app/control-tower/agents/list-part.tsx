@@ -64,7 +64,6 @@ export async function ListPart({session:s,view,search:sp,words}:PartInput) {
         </>}
     </div></Fold>
     {groupAdmin&&<Card className="p-4"><SectionHeader title={ts('list.more')}/><ul className="mt-1 text-sm">
-      <li><Link href="/admin/scheduled-actions" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">{tc('workers.systemJobsTitle')}</Link></li>
-      <li><Link href="/control-tower/agents/build-list" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">{tc('titles.buildList')}</Link></li></ul></Card>}
+      <li><Link href="/admin/scheduled-actions" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">{tc('workers.systemJobsTitle')}</Link></li></ul></Card>}
   </div>;
 }

@@ -8,8 +8,8 @@ import { Card, PageHeader, btnGhost, inputCls, pageWideCls } from '@/components/
 import { cn } from '@/lib/utils';
 import { RankedBuildList } from './build-list';
 
-/** The Build list, opened from the full technical list of AI settings: the ranked list of agent
- * capabilities to build next, from the former Opportunities page, with its complete export (./export/route.ts).
+/** The Build list: our own planning tool, so nothing in the menu opens it (owner, 27 December 2026); it keeps its
+ * address for group administrators. The ranked list of agent capabilities to build next, from the former Opportunities page, with its complete export (./export/route.ts).
  *
  * Group administrators only. requireAdmin opens the page (the guard of AI settings, listed in lib/permissions.ts);
  * a company HR administrator holds no tenant-wide authority, so they are sent to AI settings before anything is read, and

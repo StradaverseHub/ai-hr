@@ -1,5 +1,11 @@
 {
+  "knowledgeTabs": {
+    "label": "Các mục của Cơ sở tri thức",
+    "documents": "Tài liệu",
+    "policies": "Chính sách"
+  },
   "nav": {
+    "recordReadiness": "Mức sẵn sàng hồ sơ",
     "aiCentre": "Trung tâm AI",
     "aiCentreAdmin": "Quản trị trung tâm AI",
     "aiCentreWorkers": "Tác tử",
@@ -16,9 +22,7 @@
       "jobs": "Công việc ủy quyền",
       "operations": "Vận hành",
       "administration": "Cài đặt AI",
-      "insights": "Thông tin chi tiết",
-      "how": "Cách hoạt động",
-      "policies": "Chính sách"
+      "insights": "Thông tin chi tiết"
     },
     "inboxCount": "{count, plural, one {# mục đang chờ} other {# mục đang chờ}}",
     "backToToday": "Quay lại Hôm nay",
@@ -26,7 +30,6 @@
     "sections": {
       "overview": "Tổng quan",
       "exceptions": "Ngoại lệ",
-      "readiness": "Mức sẵn sàng hồ sơ",
       "actions": "Hành động đề xuất",
       "opportunities": "Cơ hội",
       "teams": "Nhóm"
@@ -3900,7 +3903,11 @@
     "controlTower": {
       "exceptions": {
         "help": "Khẩn cấp nhất trước: mọi thứ đang chặn một lần chạy, sau đó là những gì đã chờ lâu nhất. Đây là nơi duy nhất xử lý ngoại lệ; trang của từng lần chạy đều liên kết đến đây.",
-        "whyBody": "Chưa thể tính tần suất các kiểm tra sai và thời gian một ngoại lệ phải chờ cho đến khi có người quyết định các ngoại lệ này. Cho đến lúc đó, Thông tin chi tiết › Chất lượng AI cố ý hiển thị những gì còn thiếu thay vì một con số."
+        "whyBody": "Chưa thể tính tần suất các kiểm tra sai và thời gian một ngoại lệ phải chờ cho đến khi có người quyết định các ngoại lệ này. Cho đến lúc đó, Thông tin chi tiết › Chất lượng AI cố ý hiển thị những gì còn thiếu thay vì một con số.",
+        "emptyBody": "Mọi nhân viên bị gắn cờ trong các kỳ lương đã kiểm tra đều đã được quyết định.",
+        "neverTitle": "Chưa có kỳ lương nào được kiểm tra",
+        "neverBody": "Danh sách trống vì chưa chạy kiểm tra bảng lương, không phải vì mọi thứ đều ổn.",
+        "neverLink": "Mở bảng lương"
       }
     }
   }

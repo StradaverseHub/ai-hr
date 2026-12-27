@@ -1,5 +1,11 @@
 {
+  "knowledgeTabs": {
+    "label": "知识库栏目",
+    "documents": "文档",
+    "policies": "政策"
+  },
   "nav": {
+    "recordReadiness": "档案完备性",
     "aiCentre": "AI 中心",
     "aiCentreAdmin": "AI 中心管理",
     "aiCentreWorkers": "代理",
@@ -16,9 +22,7 @@
       "jobs": "委托任务",
       "operations": "日常运营",
       "administration": "AI 设置",
-      "insights": "洞察",
-      "how": "运作方式",
-      "policies": "政策"
+      "insights": "洞察"
     },
     "inboxCount": "{count, plural, one {# 项待处理} other {# 项待处理}}",
     "backToToday": "返回今日",
@@ -26,7 +30,6 @@
     "sections": {
       "overview": "概览",
       "exceptions": "异常",
-      "readiness": "记录完备度",
       "actions": "建议的操作",
       "opportunities": "改进机会",
       "teams": "团队"
@@ -3900,7 +3903,11 @@
     "controlTower": {
       "exceptions": {
         "help": "最紧急的排在前面：先是阻断运行的，再是等待最久的。这里是处理异常的唯一位置；每次运行的页面都链接到这里。",
-        "whyBody": "在有人对这些异常作出决定之前，无法算出检查出错的频率和异常等待的时长。在此之前，“洞察 › AI 质量”会特意显示缺少什么，而不是一个数字。"
+        "whyBody": "在有人对这些异常作出决定之前，无法算出检查出错的频率和异常等待的时长。在此之前，“洞察 › AI 质量”会特意显示缺少什么，而不是一个数字。",
+        "emptyBody": "已检查的发薪中，所有被标记的员工都已处理完毕。",
+        "neverTitle": "尚未检查任何发薪",
+        "neverBody": "列表为空是因为薪资检查尚未运行，并不代表一切正常。",
+        "neverLink": "打开发薪"
       }
     }
   }

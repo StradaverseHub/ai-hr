@@ -892,7 +892,7 @@
         "placement": "bottom",
         "text": {
           "title": "Review operational evidence",
-          "body": "Use AI Centre › Operations to inspect readiness and exceptions. Check the underlying facts before accepting an explanation or action.",
+          "body": "Use AI Centre › Operations to inspect the teams and their exceptions. Check the underlying facts before accepting an explanation or action.",
           "lang": "en"
         },
         "roles": [

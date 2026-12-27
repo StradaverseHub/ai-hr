@@ -14,7 +14,7 @@ import {
 } from '@/app/assistant/policy-actions';
 import { cn } from '@/lib/utils';
 
-/** AI v2 Phase 2, P2-5 — AI Centre › Policies, the Living Handbook (approved mock-up Handbook.dc.html).
+/** AI v2 Phase 2, P2-5 — Knowledge Base › Policies, the Living Handbook (approved mock-up Handbook.dc.html).
  *
  * The list of policies with their version, draft and drift marks; a policy's page: "Your policy, in your words" (the
  * text, with the words values were read from highlighted), "What the system will enforce" (setting, now, from your

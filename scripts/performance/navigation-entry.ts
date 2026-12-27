@@ -1,7 +1,7 @@
 /** Reviewed route/DOM addresses, never an access policy or alternate permission resolver. */
 import {CENTRE_TABS} from '../../lib/ai-centre/centre-nav';
 import type {NavigationScenario} from './navigation-protocol';
-const AI_TAB_KEYS:Readonly<Record<string,string>>={'submenu.aiCentre.ask':'ask','submenu.aiCentre.policies':'policies'};
+const AI_TAB_KEYS:Readonly<Record<string,string>>={'submenu.aiCentre.ask':'ask'};
 export const DIRECT_CONTENT_ROUTES:Readonly<Record<string,string>>={
  'shell.personnelAdmin':'/admin/personnel','shell.payrollProcess':'/payroll','shell.analytics':'/analytics','shell.rosterManager':'/roster',
 };

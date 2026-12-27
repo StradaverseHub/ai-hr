@@ -22,7 +22,7 @@ const pageFor = (href: string) => join(process.cwd(), 'app', href.split(/[?#]/)[
 // where threshold proposals are decided, and a person's own readiness is its own page.
 const FIXED = ['/control-tower/exceptions', '/control-tower/readiness', '/approvals', '/payroll/statutory-forms', '/payroll/setup',
   '/delegations', '/control-tower/how-it-works', '/admin/scheduled-actions', '/control-tower/loops/payroll-cycle/settings',
-  '/me/payroll-readiness', '/control-tower/agents/build-list'];
+  '/me/payroll-readiness', '/control-tower/agents/build-list', '/policies', '/knowledge-base'];
 
 describe('AI centre link targets', () => {
   it('REVIEW pass: every tab, part of AI settings and fixed link has a page', () => {
@@ -30,9 +30,9 @@ describe('AI centre link targets', () => {
     expect(hrefs.filter(href => !existsSync(pageFor(href === '/assistant' || href.startsWith('/assistant?') ? '/assistant' : href)))).toEqual([]);
   });
 
-  it('REVIEW pass: a non-administrator sees Ask, Policies and How it works only (Insights is for administrators, Delegated jobs hidden)', () => {
-    render(<NextIntlClientProvider locale="en" messages={enWithAiCentre as never}><AiCentreTabs active="how" isAdmin={false} /></NextIntlClientProvider>);
-    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant', '/policies', '/assistant?view=how']);
-    expect(screen.getByRole('link', { current: 'page' })).toHaveAttribute('href', '/assistant?view=how');
+  it('REVIEW pass: a non-administrator sees Ask only (Policies is in the Knowledge Base, How it works a link in Ask)', () => {
+    render(<NextIntlClientProvider locale="en" messages={enWithAiCentre as never}><AiCentreTabs active="ask" isAdmin={false} /></NextIntlClientProvider>);
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant']);
+    expect(screen.getByRole('link', { current: 'page' })).toHaveAttribute('href', '/assistant');
   });
 });

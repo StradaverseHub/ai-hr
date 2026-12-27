@@ -9,7 +9,7 @@ import {
 } from '@/core/handbook/policies';
 import { gatewayPolicyValueModel } from '@/core/handbook/provider-model';
 
-/** AI v2 Phase 2, P2-5 — AI Centre › Policies (the Living Handbook): the writes behind the page.
+/** AI v2 Phase 2, P2-5 — Knowledge Base › Policies (the Living Handbook): the writes behind the page.
  *
  * Each is a person's own action under their own login; the service checks the administrator or group administrator
  * again, and migration 2009's row-level security and triggers refuse anything else (a settings change approved by

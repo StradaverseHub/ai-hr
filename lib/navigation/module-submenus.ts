@@ -34,6 +34,11 @@ export const LEAVE_INQUIRY_SUBMENU = [
  {id:'submenu.leaveInquiry.balances',key:'balances',href:'/leave/employee-balances',labelKey:'employeeBalances'},
  {id:'submenu.leaveInquiry.records',key:'records',href:'/leave/employee-records',labelKey:'employeeLeaveRecord'},
 ] as const;
+/** Owner, 27 December 2026: one place to look for company rules. Policies kept its own address and guard. */
+export const KNOWLEDGE_SUBMENU = [
+ {id:'submenu.knowledgeBase.documents',key:'documents',href:'/knowledge-base',labelKey:'documents'},
+ {id:'submenu.knowledgeBase.policies',key:'policies',href:'/policies',labelKey:'policies'},
+] as const;
 
 /** Catalogue composition consumes these exact renderer-owned references. */
 export const MODULE_SUBMENU_REGISTRIES = [
@@ -43,4 +48,5 @@ export const MODULE_SUBMENU_REGISTRIES = [
  {id:'holidays',rendererOwner:'components/holiday-tabs.tsx',items:HOLIDAY_SUBMENU},
  {id:'statutory',rendererOwner:'components/statutory-tabs.tsx',items:STATUTORY_SUBMENU},
  {id:'leaveInquiry',rendererOwner:'components/leave/leave-inquiry-nav.tsx',items:LEAVE_INQUIRY_SUBMENU},
+ {id:'knowledgeBase',rendererOwner:'components/knowledge-tabs.tsx',items:KNOWLEDGE_SUBMENU},
 ] as const;

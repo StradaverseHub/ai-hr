@@ -29,16 +29,16 @@ describe('AI Centre tabs prefetch the whole destination on intent',()=>{
   // Same tabs, same targets, same order as before: only the prefetch behaviour is new.
   expect(tabs.map(link=>link.getAttribute('href'))).toEqual(centreTabsFor({isAdmin}).map(tab=>tab.href));
   for(const link of tabs)expect(link.getAttribute('data-prefetch'),link.getAttribute('href')??'').toBe('null');
-  // AI v2 Phase 1: no Inbox tab, so an employee has three tabs; the touch case gets its own render below.
-  const [ask,second]=tabs;
-  fireEvent.focus(second);expect(second.getAttribute('data-prefetch')).toBe('true');
+  // Owner, 27 December 2026: an employee has one tab, Ask; the focus and touch cases get their own render below.
+  const ask=tabs[0];
+  if(isAdmin){fireEvent.focus(tabs[1]);expect(tabs[1].getAttribute('data-prefetch')).toBe('true');}
+  // A pointer passing over without resting never asks for the full page.
+  fireEvent.pointerEnter(ask);act(()=>{vi.advanceTimersByTime(INTENT_DWELL_MS-30);});fireEvent.pointerLeave(ask);act(()=>{vi.advanceTimersByTime(1000);});
+  expect(ask.getAttribute('data-prefetch')).toBe('null');
   const last=tabs.at(-1)!;
   fireEvent.pointerEnter(last);expect(last.getAttribute('data-prefetch'),'not before the dwell').toBe('null');
   act(()=>{vi.advanceTimersByTime(INTENT_DWELL_MS);});
   expect(last.getAttribute('data-prefetch')).toBe('true');
-  // A pointer passing over without resting never asks for the full page.
-  fireEvent.pointerEnter(ask);act(()=>{vi.advanceTimersByTime(INTENT_DWELL_MS-30);});fireEvent.pointerLeave(ask);act(()=>{vi.advanceTimersByTime(1000);});
-  expect(ask.getAttribute('data-prefetch')).toBe('null');
   // The current-page marker is unchanged.
   expect(view.container.querySelectorAll('[data-ai-centre-tabs] a[aria-current="page"]')).toHaveLength(1);
   expect(ask.getAttribute('aria-current')).toBe('page');
@@ -55,8 +55,7 @@ describe('AI Centre tabs prefetch the whole destination on intent',()=>{
   expect(items.map(link=>link.getAttribute('href'))).toEqual(centreSectionsFor(group,{payroll:true}).map(section=>section.href));
   expect(items.length).toBeGreaterThan(1);
   for(const link of items)expect(link.getAttribute('data-prefetch'),link.getAttribute('href')??'').toBe('null');
-  fireEvent.focus(items[1]);expect(items[1].getAttribute('data-prefetch')).toBe('true');
-  fireEvent.touchStart(items[2]);expect(items[2].getAttribute('data-prefetch')).toBe('true');
+  fireEvent.touchStart(items[1]);expect(items[1].getAttribute('data-prefetch')).toBe('true');
   expect(items[0].getAttribute('data-prefetch')).toBe('null');
   expect(items[0].getAttribute('aria-current')).toBe('page');
  });

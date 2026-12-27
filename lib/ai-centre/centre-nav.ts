@@ -1,14 +1,14 @@
 /** The AI centre's information architecture (docs/design/ai-centre/PLAN.md), as data.
  *
  * NO NEW GUARD. Every tab is an existing, already-guarded page:
- *  - Ask, Insights and How it works are views of /assistant (its layout requires a signed-in login; the
- *    conversation keeps its own grant check).
+ *  - Ask and Insights are views of /assistant (its layout requires a signed-in login; the conversation keeps its own
+ *    grant check).
  *  - The Inbox tab is retired (AI v2 Phase 1): Today at `/` replaces it, and /assistant?view=inbox redirects
  *    there (app/assistant/page.tsx).
  *  - Operations is the former Control Tower (issue 17, owner: "Merge both entirely"): the /control-tower pages,
  *    each behind requireAdmin in app/control-tower/layout.tsx and on the page itself.
  *  - AI settings is one page, /control-tower/agents (the same requireAdmin): who can use AI, what is on, spending and
- *    history. The full technical list and the Build list open from it.
+ *    history. The full technical list opens from it.
  * lib/permissions.ts lists every route, and `adminOnly` below only hides a tab the page would refuse anyway; it is
  * never the gate.
  *
@@ -25,19 +25,22 @@
  * pay changes a person decides on Exceptions. Their list pages are guarded forward stubs; a loop's own page, the payroll
  * checks' settings and the Payroll audit open from Teams. Workers, Setup, Allowances, Spending, Provider and Recent runs
  * are parts of AI settings (app/control-tower/agents/sections.ts), so that tab has no second row; their addresses are
- * guarded forward stubs too. */
+ * guarded forward stubs too. Record readiness is a row of People (lib/navigation/shell-inventory.ts) and Policies a tab of
+ * the Knowledge Base (components/knowledge-tabs.tsx). How it works is a help link in Ask, still the view
+ * /assistant?view=how. Nothing in the menu opens Team efficiency (hidden until its wording is approved) or the Build list
+ * (our own planning tool). Every one of these pages kept its address and its guard. */
 
 export const CENTRE_VIEWS = ['jobs', 'how', 'insights'] as const;
 export type CentreView = (typeof CENTRE_VIEWS)[number];
 export const isCentreView = (value: unknown): value is CentreView =>
   typeof value === 'string' && (CENTRE_VIEWS as readonly string[]).includes(value);
 
-export type CentreTabKey = 'ask' | 'operations' | 'administration' | 'how' | 'insights' | 'policies';
+export type CentreTabKey = 'ask' | 'operations' | 'administration' | 'insights';
 
 /** `sections`: the tab is a group whose pages show a second tab row (CENTRE_SECTIONS). */
 export type CentreTab = Readonly<{ key: CentreTabKey; href: string; adminOnly: boolean; sections: boolean }>;
 
-/** The approved structure's order: Ask · Operations ▾ · Insights · Policies · AI settings · How it works. */
+/** The order: Ask · Operations ▾ · Insights · AI settings. */
 export const CENTRE_TABS: readonly CentreTab[] = [
   { key: 'ask', href: '/assistant', adminOnly: false, sections: false },
   { key: 'operations', href: '/control-tower/teams', adminOnly: true, sections: true },
@@ -45,12 +48,7 @@ export const CENTRE_TABS: readonly CentreTab[] = [
   // guarded again inside the view (components/ai-centre/insights.tsx) and by their services. A non-administrator who
   // opens it is forwarded to their own payroll readiness page.
   { key: 'insights', href: '/assistant?view=insights', adminOnly: true, sections: false },
-  // AI v2 Phase 2 P2-5: Policies, the Living Handbook, for every signed-in person. Its own linkable page, app/policies
-  // (a signed-in session), so Ask can link it. Administrators write and approve policies; everyone else reads the
-  // approved text of their own company's policies only (components/ai-centre/policies.tsx, migration 0971).
-  { key: 'policies', href: '/policies', adminOnly: false, sections: false },
   { key: 'administration', href: '/control-tower/agents', adminOnly: true, sections: false },
-  { key: 'how', href: '/assistant?view=how', adminOnly: false, sections: false },
 ];
 
 export function centreTabsFor(viewer: { isAdmin: boolean }): readonly CentreTab[] {
@@ -59,7 +57,7 @@ export function centreTabsFor(viewer: { isAdmin: boolean }): readonly CentreTab[
 
 /** The second tab row of a group tab. `payroll`: the page is a payroll queue, offered only while the tenant holds
  * payroll (the former sidebar rows were module-gated the same way, components/sidebar.tsx MODULE_OF_HREF). */
-export type OperationsSection = 'teams' | 'exceptions' | 'readiness';
+export type OperationsSection = 'teams' | 'exceptions';
 export type CentreSection = OperationsSection;
 export type CentreSectionTab = Readonly<{ key: CentreSection; href: string; payroll: boolean }>;
 export type CentreGroup = 'operations';
@@ -71,8 +69,6 @@ export const CENTRE_SECTIONS: Readonly<Record<CentreGroup, readonly CentreSectio
     { key: 'teams', href: '/control-tower/teams', payroll: false },
     // The one queue of payroll exceptions (decision 28: resolved here only), with the "cause already fixed" group.
     { key: 'exceptions', href: '/control-tower/exceptions', payroll: true },
-    // The one list of record gaps, with who acts, Refresh and what the missing-data loop asked.
-    { key: 'readiness', href: '/control-tower/readiness', payroll: false },
   ],
 };
 

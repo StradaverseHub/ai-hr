@@ -1,5 +1,11 @@
 {
+  "knowledgeTabs": {
+    "label": "Bahagian Pusat Pengetahuan",
+    "documents": "Dokumen",
+    "policies": "Polisi"
+  },
   "nav": {
+    "recordReadiness": "Kesediaan rekod",
     "aiCentre": "Pusat AI",
     "aiCentreAdmin": "Pentadbiran pusat AI",
     "aiCentreWorkers": "Ejen",
@@ -16,9 +22,7 @@
       "jobs": "Tugas diwakilkan",
       "operations": "Operasi",
       "administration": "Tetapan AI",
-      "insights": "Wawasan",
-      "how": "Cara ia berfungsi",
-      "policies": "Polisi"
+      "insights": "Wawasan"
     },
     "inboxCount": "{count, plural, one {# item menunggu} other {# item menunggu}}",
     "backToToday": "Kembali ke Hari ini",
@@ -26,7 +30,6 @@
     "sections": {
       "overview": "Gambaran keseluruhan",
       "exceptions": "Pengecualian",
-      "readiness": "Kesediaan rekod",
       "actions": "Tindakan dicadangkan",
       "opportunities": "Peluang",
       "teams": "Pasukan"
@@ -3900,7 +3903,11 @@
     "controlTower": {
       "exceptions": {
         "help": "Paling mendesak dahulu: apa-apa yang menyekat larian, kemudian yang paling lama menunggu. Di sinilah satu-satunya tempat pengecualian diselesaikan; halaman setiap larian memaut ke sini.",
-        "whyBody": "Kekerapan semakan tersilap dan berapa lama pengecualian menunggu tidak dapat dikira sehingga seseorang membuat keputusan mengenainya. Sehingga itu, Wawasan › Kualiti AI sengaja menunjukkan apa yang masih tiada dan bukannya angka."
+        "whyBody": "Kekerapan semakan tersilap dan berapa lama pengecualian menunggu tidak dapat dikira sehingga seseorang membuat keputusan mengenainya. Sehingga itu, Wawasan › Kualiti AI sengaja menunjukkan apa yang masih tiada dan bukannya angka.",
+        "emptyBody": "Setiap pekerja yang ditanda dalam larian gaji yang telah disemak sudah diputuskan.",
+        "neverTitle": "Belum ada gaji yang disemak",
+        "neverBody": "Senarai ini kosong kerana semakan gaji belum dijalankan, bukan kerana semuanya sudah jelas.",
+        "neverLink": "Buka larian gaji"
       }
     }
   }

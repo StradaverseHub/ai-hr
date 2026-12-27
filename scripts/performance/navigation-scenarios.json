@@ -649,7 +649,7 @@
       "destinationId": "submenu.aiCentre.ask",
       "role": "employee",
       "href": "/assistant",
-      "originHref": "/policies",
+      "originHref": "/assistant",
       "outcome": "usable",
       "readiness": "populated",
       "steps": [],
@@ -681,7 +681,7 @@
       "destinationId": "submenu.aiCentre.ask",
       "role": "manager",
       "href": "/assistant",
-      "originHref": "/policies",
+      "originHref": "/assistant",
       "outcome": "usable",
       "readiness": "controls",
       "steps": [],
@@ -700,7 +700,7 @@
       "destinationId": "submenu.aiCentre.ask",
       "role": "companyHR",
       "href": "/assistant",
-      "originHref": "/policies",
+      "originHref": "/control-tower/teams",
       "outcome": "usable",
       "readiness": "populated",
       "steps": [],
@@ -732,7 +732,7 @@
       "destinationId": "submenu.aiCentre.ask",
       "role": "groupHR",
       "href": "/assistant",
-      "originHref": "/policies",
+      "originHref": "/control-tower/teams",
       "outcome": "usable",
       "readiness": "controls",
       "steps": [],
@@ -747,11 +747,11 @@
       "entry": "ai-centre-tab"
     },
     {
-      "id": "submenu.aiCentre.policies.employee.usable",
-      "destinationId": "submenu.aiCentre.policies",
+      "id": "submenu.knowledgeBase.policies.employee.usable",
+      "destinationId": "submenu.knowledgeBase.policies",
       "role": "employee",
       "href": "/policies",
-      "originHref": "/assistant",
+      "originHref": "/knowledge-base",
       "outcome": "usable",
       "readiness": "controls",
       "steps": [],
@@ -769,15 +769,14 @@
           "selector": "main [data-policies-empty]",
           "expected": "Your company has not published any policies here yet."
         }
-      ],
-      "entry": "ai-centre-tab"
+      ]
     },
     {
-      "id": "submenu.aiCentre.policies.manager.usable",
-      "destinationId": "submenu.aiCentre.policies",
+      "id": "submenu.knowledgeBase.policies.manager.usable",
+      "destinationId": "submenu.knowledgeBase.policies",
       "role": "manager",
       "href": "/policies",
-      "originHref": "/assistant",
+      "originHref": "/knowledge-base",
       "outcome": "usable",
       "readiness": "controls",
       "steps": [],
@@ -795,15 +794,14 @@
           "selector": "main [data-policies-empty]",
           "expected": "Your company has not published any policies here yet."
         }
-      ],
-      "entry": "ai-centre-tab"
+      ]
     },
     {
-      "id": "submenu.aiCentre.policies.companyHR.usable",
-      "destinationId": "submenu.aiCentre.policies",
+      "id": "submenu.knowledgeBase.policies.companyHR.usable",
+      "destinationId": "submenu.knowledgeBase.policies",
       "role": "companyHR",
       "href": "/policies",
-      "originHref": "/assistant",
+      "originHref": "/knowledge-base",
       "outcome": "usable",
       "readiness": "controls",
       "steps": [],
@@ -827,15 +825,14 @@
           "selector": "main a[data-policy-new]",
           "tag": "a"
         }
-      ],
-      "entry": "ai-centre-tab"
+      ]
     },
     {
-      "id": "submenu.aiCentre.policies.groupHR.usable",
-      "destinationId": "submenu.aiCentre.policies",
+      "id": "submenu.knowledgeBase.policies.groupHR.usable",
+      "destinationId": "submenu.knowledgeBase.policies",
       "role": "groupHR",
       "href": "/policies",
-      "originHref": "/assistant",
+      "originHref": "/knowledge-base",
       "outcome": "usable",
       "readiness": "controls",
       "steps": [],
@@ -859,8 +856,7 @@
           "selector": "main a[data-policy-new]",
           "tag": "a"
         }
-      ],
-      "entry": "ai-centre-tab"
+      ]
     },
     {
       "id": "shell.personnelAdmin.companyHR.usable",

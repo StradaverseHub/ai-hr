@@ -222,9 +222,9 @@ describe('the Payroll team',()=>{
   expect([...fold.querySelectorAll('tbody tr')].map(row=>[...row.querySelectorAll('th,td')].map(text))).toEqual([
    ['October 2026','1 day before cut-off','9','Oct 26','0'],['September 2026','On cut-off day','6','Not closed','1'],['August 2026','Not measured','Not measured','No run','0']]);
  });
- it('links its efficiency page and the payroll check settings',async()=>{
+ it('links the payroll check settings, and not Team efficiency, which is hidden for now',async()=>{
   await show();
-  expect(screen.getByRole('link',{name:'Efficiency'})).toHaveAttribute('href','/control-tower/teams/efficiency');
+  expect(document.querySelector('a[href^="/control-tower/teams/efficiency"]')).toBeNull();
   expect(screen.getByRole('link',{name:'Payroll check settings'})).toHaveAttribute('href','/control-tower/loops/payroll-cycle/settings');
  });
 });

@@ -24,8 +24,8 @@ async function mount(width:number,height:number){
  const view=render(<NextIntlClientProvider locale="en" messages={messages}>
   <main style={{height:`${height-TOP_BAR}px`,marginTop:`${TOP_BAR}px`,overflowY:'auto'}}>
    <div className="mx-auto max-w-6xl space-y-6 px-4">
-    <AiCentreTabs active="how" isAdmin />
-    <PageHeader title="How Noveri works" description="Fictional description." />
+    <AiCentreTabs active={null} isAdmin />
+    <PageHeader title="How Noveri works" description="Fictional description." back={{href:'/assistant',label:'Back to Ask'}} />
     <HowItWorks />
    </div>
   </main>
@@ -43,7 +43,9 @@ describe('How it works fits the screen',()=>{
   expect(inside(figure!.getBoundingClientRect(),frame),'figure in view').toBe(true);
   expect(inside(controls.getBoundingClientRect(),frame),'controls in view').toBe(true);
   expect(inside(tabs.getBoundingClientRect(),frame),'tab row in view').toBe(true);
-  expect(tabs.querySelector('a[aria-current="page"]')).toHaveAttribute('href','/assistant?view=how');
+  // A help page opened from Ask: no tab is current, and the way back is on the page.
+  expect(tabs.querySelector('a[aria-current="page"]')).toBeNull();
+  expect(main.querySelector('[data-page-header] a[href="/assistant"]')).not.toBeNull();
  });
  it('390x844: the step controls are visible without scrolling, with the tab row', async()=>{
   const {main,controls,tabs}=await mount(390,844);

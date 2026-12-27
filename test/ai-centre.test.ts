@@ -63,19 +63,23 @@ describe('AI centre tabs keep every permission identical', () => {
     // calls requireAdmin itself; test/ai-centre-operations-guards.test.ts pins both).
     expect(read('app/control-tower/layout.tsx')).toContain('await requireAdminOrAuditReader();');
     // AI v2 Phase 1: the Inbox tab is retired; Today at / replaces it. AI Centre restructure (owner decision 29): the
-    // approved order, Ask · Operations ▾ · Insights · Policies · AI settings · How it works; Delegated jobs hidden.
-    expect(centreTabsFor({ isAdmin: false }).map(tab => tab.key)).toEqual(['ask', 'policies', 'how']);
-    expect(centreTabsFor({ isAdmin: true }).map(tab => tab.key)).toEqual(['ask', 'operations', 'insights', 'policies', 'administration', 'how']);
-    // Its own linkable page (app/policies, a signed-in session) inside the AI Centre tab bar, so Ask can link it.
+    // order; Delegated jobs hidden. Owner, 27 December 2026: Ask · Operations ▾ · Insights · AI settings.
+    expect(centreTabsFor({ isAdmin: false }).map(tab => tab.key)).toEqual(['ask']);
+    expect(centreTabsFor({ isAdmin: true }).map(tab => tab.key)).toEqual(['ask', 'operations', 'insights', 'administration']);
+    // Policies is its own linkable page (a signed-in session), so Ask can link it, and a tab of the Knowledge Base.
     expect(read('app/policies/page.tsx')).toContain('<AiCentrePolicies session={s} query={query} />');
-    expect(read('app/policies/page.tsx')).toContain('<AiCentreTabs active="policies" isAdmin={isAdmin(s)} />');
+    expect(read('app/policies/page.tsx')).toContain('<KnowledgeTabs active="policies" />');
+    expect(read('app/knowledge-base/page.tsx')).toContain('<KnowledgeTabs active="documents" />');
+    expect(read('app/policies/page.tsx')).not.toContain('AiCentreTabs');
   });
 
   it('every second-row tab is an existing /control-tower page behind requireAdmin, listed in the permission registry', () => {
     const permissions = read('lib/permissions.ts');
     const all = Object.values(CENTRE_SECTIONS).flat();
-    // Owner, 27 December 2026: Loops and Payroll cycle are part of Teams.
-    expect(CENTRE_SECTIONS.operations.map(section => section.key)).toEqual(['teams', 'exceptions', 'readiness']);
+    // Owner, 27 December 2026: Loops and Payroll cycle are part of Teams; Record readiness is a row of People.
+    expect(CENTRE_SECTIONS.operations.map(section => section.key)).toEqual(['teams', 'exceptions']);
+    expect(read('app/control-tower/readiness/page.tsx')).toContain('await requireAdmin()');
+    expect(read('app/control-tower/readiness/page.tsx')).not.toContain('OperationsTabs');
     expect(Object.keys(CENTRE_SECTIONS)).toEqual(['operations']);
     for (const section of all) {
       expect(section.href.startsWith('/control-tower'), section.href).toBe(true);
@@ -85,7 +89,7 @@ describe('AI centre tabs keep every permission identical', () => {
     // Each group tab opens its first section, and each page lights its own section tab.
     for (const tab of CENTRE_TABS.filter(tab => tab.sections)) expect(CENTRE_SECTIONS[tab.key as 'operations'][0].href).toBe(tab.href);
     for (const section of CENTRE_SECTIONS.operations) expect(read(pageOf(section.href)), section.href).toContain(`<OperationsTabs session={s} active="${section.key}" />`);
-    // AI settings and the page its full list opens light the same tab, with no second row.
+    // AI settings and the Build list light the same tab, with no second row.
     for (const file of ['app/control-tower/agents/screen.tsx', 'app/control-tower/agents/build-list/page.tsx'])
       expect(read(file), file).toMatch(/<AiCentreTabs active="administration" isAdmin ?\/>/);
     // The pages opened from a team light Teams.
@@ -94,17 +98,29 @@ describe('AI centre tabs keep every permission identical', () => {
     expect(read('app/control-tower/loops/loop_payroll_audit/page.tsx')).toContain('{!auditor && <OperationsTabs session={s} active="teams" />}');
   });
 
+  it('no page links to the Build list or Team efficiency; both keep their address and their guard (owner, 27 December 2026)', () => {
+    const sources = (dir: string): string[] => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap(entry =>
+      entry.isDirectory() ? sources(`${dir}/${entry.name}`) : /\.tsx?$/.test(entry.name) ? [`${dir}/${entry.name}`] : []);
+    const files = [...sources('app'), ...sources('components')];
+    expect(files.length).toBeGreaterThan(500);
+    for (const [address, own] of [['/control-tower/agents/build-list', 'app/control-tower/agents/build-list/'], ['/control-tower/teams/efficiency', 'app/control-tower/teams/efficiency/']]) {
+      expect(files.filter(file => !file.startsWith(own) && new RegExp(`href=.{0,3}${address}`).test(read(file))), address).toEqual([]);
+      expect(read(`${own}page.tsx`), address).toContain('await requireAdmin()');
+    }
+  });
+
   it('the payroll queues are offered only with payroll, as their former sidebar rows were', () => {
-    // Teams and Record readiness are not payroll queues: offered with or without payroll.
-    expect(centreSectionsFor('operations', { payroll: false }).map(section => section.key)).toEqual(['teams', 'readiness']);
-    expect(centreSectionsFor('operations', { payroll: true }).map(section => section.key)).toEqual(['teams', 'exceptions', 'readiness']);
+    // Teams is not a payroll queue: offered with or without payroll.
+    expect(centreSectionsFor('operations', { payroll: false }).map(section => section.key)).toEqual(['teams']);
+    expect(centreSectionsFor('operations', { payroll: true }).map(section => section.key)).toEqual(['teams', 'exceptions']);
   });
 
   it('the employee views live on /assistant, behind its unchanged session layout', () => {
-    for (const view of ['how', 'insights']) {
-      expect(isCentreView(view)).toBe(true);
-      expect(CENTRE_TABS.some(tab => tab.href === `/assistant?view=${view}`)).toBe(true);
-    }
+    for (const view of ['how', 'insights']) expect(isCentreView(view)).toBe(true);
+    expect(CENTRE_TABS.some(tab => tab.href === '/assistant?view=insights')).toBe(true);
+    // Owner, 27 December 2026: How it works is a help link in Ask, not a tab; its view, with a way back to Ask, stays.
+    expect(CENTRE_TABS.some(tab => tab.href.includes('view=how'))).toBe(false);
+    expect(read('components/ai-centre/ask-chats.tsx')).toContain('href="/assistant?view=how"');
     // Delegated jobs is hidden until it works: no tab, and its view forwards to Ask before any view renders.
     expect(CENTRE_TABS.some(tab => tab.href.includes('view=jobs'))).toBe(false);
     expect(read('app/assistant/page.tsx')).toContain("if (sp.view === 'jobs') redirect('/assistant');");

@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-/** AI v2 Phase 2, P2-5 — AI Centre › Policies (the Living Handbook), rendered from fictional reads (core/handbook/policies.ts
+/** AI v2 Phase 2, P2-5 — Knowledge Base › Policies (the Living Handbook), rendered from fictional reads (core/handbook/policies.ts
  * policiesView is replaced by fixtures; the real service is covered by test/handbook-policies.test.ts).
  *
  * Per role: the tab for everyone between Operations and Insights; an employee reads the approved text only (no values,
@@ -44,7 +44,7 @@ vi.mock('../app/assistant/policy-actions',()=>Object.fromEntries(['applySchedule
  'draftFromVersionAction','markTextOnlyAction','prepareFromDriftAction','readPolicyValuesAction','returnPolicyAction','saveDraftAction','submitPolicyAction'].map(name=>[name,vi.fn()])));
 vi.mock('../core/handbook/policies',()=>({policiesView:async(_session:unknown,input:unknown)=>{state.reads.push(input);return state.view;}}));
 import {AiCentrePolicies} from '../components/ai-centre/policies';
-import {AiCentreTabs} from '../components/ai-centre/centre-tabs';
+import {KnowledgeTabs} from '../components/knowledge-tabs';
 import {resolveServerTree} from './helpers/server-tree';
 import {typedCatalogues} from './helpers/message-catalogues';
 
@@ -81,15 +81,18 @@ const page=async(session:unknown,query:Record<string,string>={})=>resolveServerT
 afterEach(()=>{cleanup();state.locale='en';state.view=null;state.reads=[];});
 
 describe('the Policies tab',()=>{
- it.each([[false],[true]] as const)('is offered to everyone, between Operations and Insights (administrator %s)',(isAdmin)=>{
-  wrap('en',<AiCentreTabs active="policies" isAdmin={isAdmin} />);
-  const nav=screen.getByRole('navigation',{name:'AI Centre sections'});
-  const links=within(nav).getAllByRole('link').map(link=>[text(link),link.getAttribute('href')]);
-  expect(links).toEqual(isAdmin
-   ?[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],
-    ['AI settings','/control-tower/agents'],['How it works','/assistant?view=how']]
-   :[['Ask','/assistant'],['Policies','/policies'],['How it works','/assistant?view=how']]);
-  expect(within(nav).getByRole('link',{current:'page'})).toHaveAttribute('href','/policies');
+ it.each([['documents','/knowledge-base'],['policies','/policies']] as const)('is the Knowledge Base\'s second tab for everyone, and %s is current on its own page',async(active,href)=>{
+  wrap('en',await KnowledgeTabs({active}));
+  const nav=screen.getByRole('navigation',{name:'Knowledge Base sections'});
+  expect(within(nav).getAllByRole('link').map(link=>[text(link),link.getAttribute('href')])).toEqual([['Documents','/knowledge-base'],['Policies','/policies']]);
+  expect(within(nav).getByRole('link',{current:'page'})).toHaveAttribute('href',href);
+ });
+ it.each(['ms','zh','vi','ta','th'] as const)('%s: both tabs have their words',async locale=>{
+  state.locale=locale;
+  wrap(locale,await KnowledgeTabs({active:'policies'}));
+  const copy=(messagesFor(locale) as unknown as {knowledgeTabs:Record<string,string>}).knowledgeTabs;
+  expect(within(screen.getByRole('navigation',{name:copy.label})).getAllByRole('link').map(text)).toEqual([copy.documents,copy.policies]);
+  expect(copy.documents).not.toBe('Documents');
  });
 });
 

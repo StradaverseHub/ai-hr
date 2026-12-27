@@ -398,10 +398,20 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
       )}
 
       {view.total === 0 ? (
-        <Card className="p-8 text-center">
-          <p className="font-medium">{tx('emptyTitle')}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{tx('emptyBody')}</p>
-        </Card>
+        // An empty list is "all decided" only when a check has run. Before that, the page says that none has. With pay
+        // changes waiting above, it does not say that nothing is waiting.
+        !view.checked ? (
+          <Card className="p-8 text-center" data-exceptions-empty="never-checked">
+            <p className="font-medium">{tx('neverTitle')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{tx('neverBody')}</p>
+            <p className="mt-3 text-sm"><Link href="/payroll" className="font-medium text-primary hover:underline">{tx('neverLink')}</Link></p>
+          </Card>
+        ) : payChanges?.months.length ? null : (
+          <Card className="p-8 text-center" data-exceptions-empty="decided">
+            <p className="font-medium">{tx('emptyTitle')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{tx('emptyBody')}</p>
+          </Card>
+        )
       ) : focusKey ? (
         <section id="exceptions-group" aria-labelledby={focus ? `heading-${focus.key}` : undefined} data-exceptions-focus={sp.group}
           className={cn('scroll-mt-4 flex flex-col gap-2.5 rounded-xl border bg-card px-5 py-4', focus?.blocking ? 'border-destructive/40' : 'border-border')}>
@@ -424,7 +434,7 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
       {view.total > 0 && <p className="m-0 text-xs text-muted-foreground">{tg('footer')}</p>}
 
       {/* The honest reason this screen exists: their decisions are the only route to the checks' accuracy figures. */}
-      <Fold heading={tx('whyTitle')}><p className="p-4 text-sm text-muted-foreground">{tx('whyBody')}</p></Fold>
+      {view.checked && <Fold heading={tx('whyTitle')}><p className="p-4 text-sm text-muted-foreground">{tx('whyBody')}</p></Fold>}
     </div>
   );
 }

@@ -44,15 +44,16 @@ describe('r233 — the move out of the Payroll menu', () => {
     // One sidebar item: no Control Tower module in Ops, and the shared AI Centre row owns every /control-tower page.
     expect(navigationPlacement('/control-tower')).toEqual({area:'shared'});
     expect(NAVIGATION_MODULES.map(module=>module.id as string)).not.toContain('controlTower');
-    expect(side).not.toMatch(/href:\s*'\/control-tower/);
+    // Owner, 27 December 2026: Record readiness alone is a row of its own, under People.
+    expect(side.match(/href:\s*'\/control-tower[^']*'/g)).toEqual(["href: '/control-tower/readiness'"]);
+    expect(navigationPlacement('/control-tower/readiness')).toEqual({area:'ops',module:'people',section:'hr'});
     expect(side).toContain("{ href: '/assistant', labelKey: 'aiCentre', icon: Sparkles, ownedSubpaths: ['/control-tower'] }");
     // The payroll gate moved with the rows into the AI Centre's second tab row.
-    // AI Centre restructure (owner decisions 26–29) and the owner's five-page menu (27 December 2026): Teams, Exceptions, Record readiness.
+    // AI Centre restructure (owner decisions 26–29) and the owner's five-page menu (27 December 2026): Teams, Exceptions.
     const nav = read('lib/ai-centre/centre-nav.ts');
     expect(nav).toContain("{ key: 'teams', href: '/control-tower/teams', payroll: false }");
     expect(nav).toContain("{ key: 'exceptions', href: '/control-tower/exceptions', payroll: true }");
-    expect(nav).toContain("{ key: 'readiness', href: '/control-tower/readiness', payroll: false }");
-    expect(nav).not.toMatch(/key: '(overview|actions|opportunities|loops|payrollCycle)'/);
+    expect(nav).not.toMatch(/key: '(overview|actions|opportunities|loops|payrollCycle|readiness|policies|how)'/);
     // Phase 2 hardening: the layout also admits a read-only auditor, for the Audit loop page only (every other page
     // calls requireAdmin itself; test/ai-centre-operations-guards.test.ts pins both).
     expect(read('app/control-tower/layout.tsx')).toContain('await requireAdminOrAuditReader();');
