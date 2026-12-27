@@ -59,8 +59,9 @@ beforeAll(async()=>{
  await owner.client`insert into payroll_employee_result_history(tenant_id,batch_id,employment_id,action,actor_type)
   select ${t}::uuid,(select id from payroll_batch where tenant_id=${t}::uuid order by id limit 1),e.id,'reprocess','user' from employment e where e.tenant_id=${t}::uuid`;
  await owner.client`insert into pii_key(tenant_id,subject_employment_id,kid,wrapped_dek) select ${t}::uuid,e.id,'fictional-'||e.id::text,'fictional' from employment e where e.tenant_id=${t}::uuid`;
+ // Someone still employed: the fixture has leavers, whose sign-in is blocked, so the photo rule rightly shows them nothing.
  const [e]=await owner.client<{person:string}[]>`select e.person_id::text as person from employment e where e.tenant_id=${t}::uuid and e.company_id=${fixture.singleCompanyId}::uuid
-  and not exists(select 1 from app_user u where u.person_id=e.person_id) order by e.id limit 1`;
+  and e.terminated_on is null and not exists(select 1 from app_user u where u.person_id=e.person_id) order by e.id limit 1`;
  const userId=await createAppUser(t,e.person,'employee');
  employee={...fixture.personas.single,userId,personId:e.person,roles:['employee'],grants:[{role:'employee',companyId:null}]};
  const rules=await owner.client<{t:string;p:string;q:string}[]>`select tablename::text as t,policyname::text as p,qual as q from pg_policies where schemaname='public'
