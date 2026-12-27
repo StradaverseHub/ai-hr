@@ -176,7 +176,7 @@ export const AI_DATA_REGISTER:Readonly<Record<AiFeatureId,AiDataRegisterEntry>>=
 })) as Record<AiFeatureId,AiDataRegisterEntry>);
 
 // ── Run history range and paging ───────────────────────────────────────────────────────────────────────────
-export const AI_RUN_PAGE_SIZE=50;
+export const AI_RUN_PAGE_SIZE=20;
 export const AI_RUN_MAX_RANGE_DAYS=366;
 export const AI_RUN_DEFAULT_RANGE_DAYS=30;
 export type AiRunRange=Readonly<{from:string;to:string;page:number}>;

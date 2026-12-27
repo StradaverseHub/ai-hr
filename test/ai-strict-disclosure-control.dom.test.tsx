@@ -70,6 +70,12 @@ describe('S6b · Send no names to the AI, per company',()=>{
   expect([...owners.namespaces].sort()).toEqual(['aiCentre.controls','aiCentre.settings.on']);
  });
 
+ it('says all that is withheld: people, the names of leave, claim and pay item types, and an administrator\'s chats',async()=>{
+  owners.read.mockResolvedValue([NORTH]);await show();
+  expect(document.querySelector('#ai-strict-disclosure')!.textContent).toMatch(/no names of people, or of leave, claim and pay item types/);
+  expect(document.querySelector('#ai-strict-disclosure')!.textContent).toMatch(/administrator’s chats/);
+ });
+
  it('waits behind its heading until it is opened',async()=>{
   owners.read.mockResolvedValue([NORTH,SOUTH]);
   render(await AiStrictDisclosureControl({session}));

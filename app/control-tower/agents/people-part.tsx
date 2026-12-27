@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { bulkAssistantDepartments, previewBulkAssistantAccess, type AiAllowanceUse, type AiManagementAllowanceUser, type BulkAssistantPreview } from '@/core/ai-management';
@@ -43,13 +44,14 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
     </form>
   </li>;
   const userRow = (u:AiManagementAllowanceUser) => <li key={u.id} id={`ai-user-${u.id}`} className="flex scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
-    <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3"><input type="checkbox" form="ai-bulk-selected" name="bulkUser" value={u.id} aria-label={t('bulkSelect',{name:u.label})} className="size-4 shrink-0"/><span className="min-w-0 break-words font-medium">{u.label}</span></label>
+    <label className="flex min-w-0 flex-1 items-center gap-3 pointer-coarse:min-h-11"><input type="checkbox" form="ai-bulk-selected" name="bulkUser" value={u.id} aria-label={t('bulkSelect',{name:u.label})} className="size-4 shrink-0"/><span className="min-w-0 break-words font-medium">{u.label}</span></label>
     <form action={setAssistantPermissionAction} className="flex items-center gap-3">
-      <input type="hidden" name="userId" value={u.id}/><input type="hidden" name="q" value={query}/><input type="hidden" name="enabled" value={String(!u.assistantGranted)}/>
+      {/* Someone whose access is removed leaves this list, so the page returns searching for them: one press gives it back. */}
+      <input type="hidden" name="userId" value={u.id}/><input type="hidden" name="q" value={query||(u.assistantGranted?u.label:'')}/><input type="hidden" name="enabled" value={String(!u.assistantGranted)}/>
       <span className={u.assistantGranted?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}>{ts(u.assistantGranted?'people.can':'people.cannot')}</span>
       <ActionButton type="submit" className={btnGhost} aria-label={`${u.label} · ${ts(u.assistantGranted?'people.remove':'people.give')}`}>{ts(u.assistantGranted?'people.remove':'people.give')}</ActionButton>
     </form>
-    <details className="basis-full pl-7">
+    <details className="basis-full pl-7" open={sp.person===u.id}>
       <summary className="w-fit cursor-pointer text-xs text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:py-3">{ts('people.limits')}{u.source&&<> · {u.source==='group'&&u.group?t('sourceGroup',{group:groupLabel(u.group.scopeKey)}):t(u.source==='individual'?'sourceIndividual':'sourceDefault')}</>}</summary>
       {meters(u)}
       {/* A login following the default is prefilled with the default's values: saving it creates an individual copy, never an accidental "no cap". */}
@@ -91,28 +93,37 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
   const caps = capFeatures.filter(feature=>view.policies.some(p=>p.scopeKey===`feature:${feature.id}`&&(p.dailyRequests!==null||p.monthlyTokens!==null||p.maxConcurrent!==null))||feature.id===sp.cap), otherCaps = capFeatures.filter(feature=>!caps.includes(feature));
   const personLimits = view.groups.length+(view.userDefault?1:0);
   const picker = (name:'company'|'cap',fold:'company-limits'|'feature-limits',label:string,options:readonly {id:string;label:string}[]) => options.length>0&&<form method="get" action={`${AI_SETTINGS_PAGE}#${fold}`} className="flex flex-wrap items-end gap-3 py-3" data-limit-picker={name}>
-    <input type="hidden" name="show" value="people"/><input type="hidden" name="open" value={fold}/>
+    <input type="hidden" name="show" value="people"/><input type="hidden" name="open" value={fold}/>{query&&<input type="hidden" name="q" value={query}/>}
     <label className="min-w-0 text-xs">{label}<select name={name} required defaultValue="" className={`${inputCls} mt-1 min-w-56`}><option value="" disabled>{ts('people.choose')}</option>{options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select></label>
     <ActionButton type="submit" className={btnGhost}>{ts('people.open')}</ActionButton>
   </form>;
-  const pressing = attention.companies.length+attention.users.length+attention.blocked.length>0;
+  // The whole list is on the page and the administrator reading it is not on it.
+  const withoutAccess = !!s.userId&&!query&&!moreUsers&&!users.some(u=>u.id===s.userId);
+  const overall = view.allowances.legacyBudget;
+  const attentionRow = (key:string,label:string,href:string,why:ReactNode) => <li key={key} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2"><Link href={href} className="min-w-0 break-words text-primary hover:underline">{label}</Link>{why}</li>;
+  const attentionRows = [...attention.companies.map(c=>attentionRow('company-'+c.id,c.label,aiSettingsHref('people',{anchor:`#ai-company-${c.id}`}),meters(c))),
+    ...attention.users.map(u=>attentionRow('user-'+u.id,u.label,aiSettingsHref('people',{q:u.label,anchor:'#user-limits'}),meters(u))),
+    ...attention.blocked.map(b=>attentionRow('blocked-'+b.id,b.label,aiSettingsHref('people',{q:b.label,anchor:'#user-limits'}),<p className="text-xs text-muted-foreground">{t('blockedToday',{count:b.count})}{b.reason&&` · ${t(`reasons.${b.reason}`)}`}</p>))];
   return <div className="space-y-4" data-settings-part="people">
-    {pressing&&<Card id="ai-attention" className="p-4 text-sm"><h2 className="font-semibold">{t('attention')}</h2><ul className="mt-1 divide-y divide-border">
-      {attention.companies.map(c=><li key={c.id} className="py-2"><Link href={aiSettingsHref('people',{anchor:`#ai-company-${c.id}`})} className="break-words text-primary hover:underline">{c.label}</Link>{meters(c)}</li>)}
-      {attention.users.map(u=><li key={u.id} className="py-2"><Link href={aiSettingsHref('people',{q:u.label,anchor:'#user-limits'})} className="break-words text-primary hover:underline">{u.label}</Link>{meters(u)}</li>)}
-      {attention.blocked.map(b=><li key={b.id} className="py-2"><Link href={aiSettingsHref('people',{q:b.label,anchor:'#user-limits'})} className="break-words text-primary hover:underline">{b.label}</Link><p className="text-xs text-muted-foreground">{t('blockedToday',{count:b.count})}{b.reason&&` · ${t(`reasons.${b.reason}`)}`}</p></li>)}
-    </ul></Card>}
+    {attentionRows.length>0&&<Card id="ai-attention" className="p-4 text-sm"><h2 className="font-semibold">{t('attention')}</h2>
+      <ul className="mt-1 divide-y divide-border">{attentionRows.slice(0,5)}</ul>
+      {attentionRows.length>5&&<details><summary className="w-fit cursor-pointer text-xs text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:py-3">{ts('people.attentionMore',{count:attentionRows.length-5})}</summary><ul className="divide-y divide-border border-t border-border">{attentionRows.slice(5)}</ul></details>}
+    </Card>}
     {view.mayWriteUsers&&<Card id="user-limits" className="scroll-mt-4 p-4">
       <SectionHeader title={ts('people.title')}/>
       <p className="mt-1 text-sm text-muted-foreground" data-people-count>{query?ts('people.found',{count:matching,q:query}):ts('people.count',{count:matching})}</p>
       <form method="get" action={`${AI_SETTINGS_PAGE}#user-limits`} className="mt-3 flex max-w-lg flex-wrap items-center gap-2"><input type="hidden" name="show" value="people"/>
         <label className="min-w-40 flex-1"><span className="sr-only">{ts('people.search')}</span><input name="q" defaultValue={query} placeholder={ts('people.search')} className={inputCls}/></label><ActionButton className={btnGhost}>{t('search')}</ActionButton>
         {query&&<Link href={aiSettingsHref('people')} className="inline-flex min-h-11 items-center px-2 text-sm text-primary hover:underline">{ts('people.clear')}</Link>}</form>
+      {withoutAccess&&<form action={setAssistantPermissionAction} className="mt-3 flex flex-wrap items-center gap-3 text-sm" data-give-self>
+        <input type="hidden" name="userId" value={s.userId??''}/><input type="hidden" name="enabled" value="true"/>
+        <span>{ts('people.self')}</span><ActionButton type="submit" className={btnGhost}>{ts('people.giveSelf')}</ActionButton>
+      </form>}
       {users.length>0&&<ul className="mt-2 divide-y divide-border">{users.map(userRow)}</ul>}
       {moreUsers&&<p className="text-xs text-muted-foreground">{ts('people.more')}</p>}
       {users.length>1&&<form id="ai-bulk-selected" method="get" action={`${AI_SETTINGS_PAGE}#ai-bulk`} className="mt-3 flex flex-wrap items-end gap-3 text-xs">
         <input type="hidden" name="show" value="people"/><input type="hidden" name="open" value="ai-bulk"/>{query&&<input type="hidden" name="q" value={query}/>}
-        <label>{ts('people.ticked')}<select name="bulk" defaultValue="grant" className={`${inputCls} mt-1`}><option value="grant">{ts('people.give')}</option><option value="revoke">{ts('people.remove')}</option></select></label>
+        <label>{ts('people.ticked')}<select name="bulk" defaultValue={query?'grant':'revoke'} className={`${inputCls} mt-1`}><option value="grant">{ts('people.give')}</option><option value="revoke">{ts('people.remove')}</option></select></label>
         <ActionButton type="submit" className={btnGhost}>{t('bulkReviewButton')}</ActionButton>
         {query&&<ActionButton type="submit" name="bulkWho" value="search" className={btnGhost}>{t('bulkAllMatching',{q:query})}</ActionButton>}
       </form>}
@@ -178,6 +189,7 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
       {caps.length>0&&<ul className="divide-y divide-border">{caps.map(featureCapRow)}</ul>}
       {picker('cap','feature-limits',ts('people.pickFeature'),otherCaps.map(feature=>({id:feature.id,label:t(`features.${feature.id}`)})))}
     </div></Fold>}
-    <p className="text-xs text-muted-foreground">{ts('people.note')}</p>
+    {overall&&<p className="text-sm" data-overall-limit>{ts('people.overall',{daily:numbers(overall.daily),tokens:numbers(overall.monthly)})}</p>}
+    <p className="text-xs text-muted-foreground">{ts('people.note')} {ts('people.scope')}</p>
   </div>;
 }

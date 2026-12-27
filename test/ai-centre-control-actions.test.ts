@@ -27,6 +27,10 @@ describe('AI centre control commands',()=>{
   expect(await location(()=>setAiCentreStopAction(form({stopped:'false',generation:'1'})))).toBe('/control-tower/agents?error=saveFailed#ai-centre-stop');
   expect(owners.stop).toHaveBeenCalledOnce();
  });
+ it('stop and resume return to the part they were pressed on, and only to a real one',async()=>{
+  expect(await location(()=>setAiCentreStopAction(form({stopped:'true',generation:'0',show:'spending'})))).toBe('/control-tower/agents?show=spending&toast=saved#ai-centre-stop');
+  expect(await location(()=>setAiCentreStopAction(form({stopped:'true',generation:'0',show:'//example.test'})))).toBe('/control-tower/agents?toast=saved#ai-centre-stop');
+ });
  it('passes one child control and preserves the recurring-job ceilings',async()=>{
   await location(()=>setAiCentreFunctionAction(form({function:'read:explain_pay_difference',enabled:'false'})));
   expect(owners.function).toHaveBeenCalledWith(group,'read:explain_pay_difference',false);

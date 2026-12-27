@@ -29,6 +29,8 @@ const navigation=vi.hoisted(()=>({redirect:vi.fn((location:string)=>{throw Objec
 vi.mock('next/navigation',()=>({redirect:navigation.redirect,permanentRedirect:navigation.redirect}));
 vi.mock('../core/ai-centre-control',()=>({aiCentreControlState:async()=>({stopped:false,generation:0,pending:0})}));
 vi.mock('../app/control-tower/agents/centre-control-actions',()=>({setAiCentreFunctionAction:vi.fn(),setAiCentreJobAction:vi.fn(),setAiCentreStopAction:vi.fn()}));
+const switches=vi.hoisted(()=>({on:async():Promise<ReadonlySet<string>>=>new Set()}));
+vi.mock('../core/agent-registry/controls',()=>({SWITCHES_ON_SETTINGS:['conversation','explainers','approver_recommendation'],workerSwitchesOn:()=>switches.on()}));
 vi.mock('../components/ai-centre/centre-tabs-scroll',()=>({ScrollCurrentTabIntoView:()=>null}));
 import AiManagementProviderPage from '../app/control-tower/agents/provider/page';
 import { usdDisplay } from '../app/control-tower/agents/usd-display';
@@ -80,7 +82,7 @@ describe('AI settings, one part at a time',()=>{
       ['Spending','/control-tower/agents?show=spending'],['History','/control-tower/agents?show=history']]);
     expect(within(parts).getByRole('link',{current:'page'}).textContent).toBe('Who can use AI');
     const stop=container.querySelector('#ai-centre-stop') as HTMLElement;
-    expect(within(stop).getByRole('status').textContent).toBe('AI can run');
+    expect(within(stop).getByRole('status').textContent).toBe('Not stopped');
     expect(within(stop).getByRole('button',{name:'Stop all AI'}).closest('form')!.querySelector<HTMLInputElement>('input[name="stopped"]')!.value).toBe('true');
     expect(container.querySelector('[data-ai-provider]')!.textContent).toBe('AI is not set up yet, so nothing can run.');
   });
@@ -123,9 +125,9 @@ describe('Spending',()=>{
   const amounts=(container:HTMLElement)=>[...container.querySelectorAll('#ai-spend dl > div')].map(node=>[node.querySelector('dt')!.textContent,node.querySelector('dd')!.textContent]);
   it('shows USD amounts in dollars, keeps an unknown charge unknown, and never rounds a non-zero amount to zero',async()=>{
     const {container}=await show(NONE);
-    expect(amounts(container)).toEqual([['Charged so far','unknown'],['Waiting to be confirmed','US$0.00']]);
+    expect(amounts(container)).toEqual([['Charged in total','unknown'],['Waiting to be confirmed','US$0.00']]);
     expect(container.textContent).not.toContain('nano-USD');cleanup();
-    expect(amounts((await show({heldNanos:'1',confirmedNanos:'2500000000'})).container)).toEqual([['Charged so far','US$2.50'],['Waiting to be confirmed','less than US$0.01']]);
+    expect(amounts((await show({heldNanos:'1',confirmedNanos:'2500000000'})).container)).toEqual([['Charged in total','US$2.50'],['Waiting to be confirmed','less than US$0.01']]);
   });
   it('names both USD inputs through their labels',async()=>{
     await show(NONE);
@@ -190,6 +192,37 @@ describe('Who can use AI',()=>{
     data.view=view(NONE);
     expect((await open()).container.querySelector('[data-people-count]')!.textContent).toBe('Nobody can use Ask yet. Search for a person to give access.');
   });
+  it('an administrator without access gives it to themself, and is not offered it when they have it or a search is open',async()=>{
+    data.view=view(NONE);
+    const {container}=await open(),self=container.querySelector('[data-give-self]') as HTMLFormElement;
+    expect([new FormData(self).get('userId'),new FormData(self).get('enabled'),within(self).getByRole('button').textContent]).toEqual(['fixture-user','true','Give yourself access']);cleanup();
+    data.view={...view(NONE),users:[{id:'fixture-user',label:'Fictional Self',source:null,group:null,...use(null),assistantGranted:true}]};
+    expect((await open()).container.querySelector('[data-give-self]')).toBeNull();cleanup();
+    data.view=view(NONE);
+    expect((await open({q:'two'})).container.querySelector('[data-give-self]')).toBeNull();
+  });
+  it('removing access searches for the person, so one press gives it back; ticked people start on the change that fits the list',async()=>{
+    const person=(n:number,assistantGranted:boolean)=>({id:`55555555-5555-4555-8555-55555555550${n}`,label:`Fictional ${n}`,source:null,group:null,...use(null),assistantGranted});
+    data.view={...view(NONE),users:[person(1,true),person(2,true)]};
+    const {container}=await open();
+    expect(new FormData(screen.getByRole('button',{name:'Fictional 1 · Remove access'}).closest('form')!).get('q')).toBe('Fictional 1');
+    expect((container.querySelector('#ai-bulk-selected select') as HTMLSelectElement).value).toBe('revoke');cleanup();
+    data.view={...view(NONE),users:[person(1,false),person(2,false)]};
+    expect(((await open({q:'fict'})).container.querySelector('#ai-bulk-selected select') as HTMLSelectElement).value).toBe('grant');
+  });
+  it('shows the overall Ask limit that also applies, and says a blank limit is not the end of the limits',async()=>{
+    data.view={...view(NONE),legacyBudget:{daily:30,monthly:2000000,effectiveFrom:new Date('2026-01-01T00:00:00Z')}};
+    const {container}=await open();
+    expect(container.querySelector('[data-overall-limit]')!.textContent).toBe('Everyone also has an overall limit for Ask: 30 questions a day for each person, and 2,000,000 tokens a month in total.');
+    expect(container.textContent).toContain('Blank means no extra limit: the other limits still apply. 0 stops it.');cleanup();
+    data.view=view(NONE);expect((await open()).container.querySelector('[data-overall-limit]')).toBeNull();
+  });
+  it('names five that need attention, and the rest behind one press',async()=>{
+    data.view={...view(NONE),attention:{companies:[],users:[],blocked:Array.from({length:8},(_,n)=>({id:`b${n}`,label:`Fictional Blocked ${n}`,count:1,reason:'daily_limit'}))}};
+    const attention=(await open()).container.querySelector('#ai-attention') as HTMLElement,more=attention.querySelector('details') as HTMLDetailsElement;
+    expect(attention.querySelectorAll('li')).toHaveLength(8);expect(more.open).toBe(false);
+    expect(more.querySelector('summary')!.textContent).toBe('3 more');expect(more.querySelectorAll('li')).toHaveLength(3);
+  });
   it('names the group limit a person follows, and reviews a change for many people with its count before anything is written',async()=>{
     data.view={...view(NONE),users:[{id:'55555555-5555-4555-8555-555555555555',label:'Fictional Grouped Person',source:'group',group:{kind:'group_department',count:1,scopeKey:'group_department:44444444-4444-4444-8444-444444444444'},...use(10),assistantGranted:false}],
       groups:[{kind:'group_department',scopeKey:'group_department:44444444-4444-4444-8444-444444444444',subjectId:'44444444-4444-4444-8444-444444444444',enabled:true,dailyRequests:10,monthlyTokens:null,maxConcurrent:null}]};
@@ -216,6 +249,24 @@ describe('What is on',()=>{
     expect(new FormData(within(row('readiness_reminders')).getByRole('button',{name:/^Turn off · /}).closest('form')!).get('enabled')).toBe('false');
     // What a feature reads and does waits behind its own press.
     for(const detail of container.querySelectorAll<HTMLDetailsElement>('#ai-features details'))expect(detail.open).toBe(false);
+  });
+  it('the live chat, its explanations and the approver\'s recommendation are switched here too, for a group administrator',async()=>{
+    data.view=view(NONE);switches.on=async()=>new Set(['conversation']);
+    const {container}=await open({show:'on'});
+    const rows=()=>[...container.querySelectorAll('[data-worker-state]')].map(node=>[node.id,node.getAttribute('data-worker-state')]);
+    expect(rows()).toEqual([['ai-worker-conversation','on'],['ai-worker-explainers','off'],['ai-worker-approver_recommendation','off']]);
+    const posted=new FormData(within(container.querySelector('#ai-worker-conversation') as HTMLElement).getByRole('button',{name:'Turn off · Live chat conversation'}).closest('form')!);
+    expect([posted.get('worker'),posted.get('from'),posted.get('enabled')]).toEqual(['conversation','on','false']);cleanup();
+    switches.on=async()=>{throw Error('unavailable');};
+    const unread=(await open({show:'on'})).container;
+    expect([...unread.querySelectorAll('[data-worker-state]')].map(node=>node.getAttribute('data-worker-state'))).toEqual(['unknown','unknown','unknown']);
+    expect(unread.querySelector('[data-worker-state] form')).toBeNull();cleanup();
+    data.groupAdmin=false;expect((await open({show:'on'})).container.querySelector('[data-worker-state]')).toBeNull();
+    switches.on=async()=>new Set();
+  });
+  it('says that AI only suggests and people decide',async()=>{
+    await show(NONE,'on');
+    expect(screen.getByText(/AI only suggests\. People still decide pay, ratings, hiring and access\./)).toBeTruthy();
   });
   it('names the administrator an agent runs under, and says when an agent is on without one (ADR-0151 §4.5)',async()=>{
     data.view={...view(NONE),features:[

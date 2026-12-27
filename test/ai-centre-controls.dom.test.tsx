@@ -29,23 +29,28 @@ beforeEach(()=>{
 });
 describe('Stop all AI, at the top of AI settings',()=>{
  it('says AI can run, stops it in one press, and names the requests already sent',async()=>{
-  const {container}=render(await AiStopControl({session}));
+  const {container}=render(await AiStopControl({session,part:'on',ready:true}));
   expect(screen.getByRole('status').textContent).toBe('AI can run');
   const form=screen.getByRole('button',{name:'Stop all AI'}).closest('form')!;
-  expect([new FormData(form).get('stopped'),new FormData(form).get('generation')]).toEqual(['true','0']);
+  // The press returns to the part it was made on.
+  expect([new FormData(form).get('stopped'),new FormData(form).get('generation'),new FormData(form).get('show')]).toEqual(['true','0','on']);
   expect(screen.getByText(/Unsettled provider requests: 2/)).toBeInTheDocument();
   expect(container.querySelector('[data-ai-centre-state="running"]')).not.toBeNull();
  });
+ it('says only that nothing is stopped while there is no AI provider, and can still be stopped',async()=>{
+  render(await AiStopControl({session,part:'people',ready:false}));
+  expect(screen.getByRole('status').textContent).toBe('Not stopped');expect(screen.getByRole('button',{name:'Stop all AI'})).toBeInTheDocument();
+ });
  it('offers resume only after a confirmed stopped state',async()=>{
   owners.state.mockResolvedValue({stopped:true,generation:3,pending:0});
-  render(await AiStopControl({session}));
+  render(await AiStopControl({session,part:'people',ready:true}));
   expect(screen.getByRole('status').textContent).toBe('All AI is stopped');
   const form=screen.getByRole('button',{name:'Let AI run again'}).closest('form')!;
   expect([new FormData(form).get('stopped'),new FormData(form).get('generation')]).toEqual(['false','3']);
  });
  it('never presents an unreadable control as running or offers a stale resume',async()=>{
   owners.state.mockRejectedValue(Error('unavailable'));
-  const {container}=render(await AiStopControl({session}));
+  const {container}=render(await AiStopControl({session,part:'people',ready:true}));
   expect(screen.getByRole('status')).toHaveTextContent(/Control status could not be confirmed/);
   expect(container.querySelector('[data-ai-centre-state="unknown"]')).not.toBeNull();
   expect(container.querySelector('form,button')).toBeNull();

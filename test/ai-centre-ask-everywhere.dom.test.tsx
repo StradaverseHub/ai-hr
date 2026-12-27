@@ -92,6 +92,7 @@ vi.mock('../app/control-tower/agents/launcher-actions', () => ({ setAssistantLau
 vi.mock('../app/control-tower/agents/actions', () => ({ setAiFeatureAction: vi.fn() }));
 vi.mock('../app/control-tower/agents/centre-controls', () => ({ AiRecurringWork: async () => null }));
 vi.mock('../app/control-tower/agents/disclosure-control', () => ({ AiStrictDisclosureControl: async () => null }));
+vi.mock('../core/agent-registry/controls',()=>({SWITCHES_ON_SETTINGS:['conversation','explainers','approver_recommendation'],workerSwitchesOn:async()=>new Set()}));
 vi.mock('../app/control-tower/agents/helpers-section', () => ({ AiHelpersAdminCards: async () => null }));
 vi.mock('../core/entitlements', async original => ({ ...(await original<object>()), isModuleEnabledOrFalse: () => false }));
 vi.mock('../lib/scope', () => ({ getScopeIds: async (ids: string[]) => ids }));

@@ -16,6 +16,7 @@ vi.mock('../components/delegation-manager',()=>({DelegationManager:()=>null}));
 vi.mock('../lib/authz',()=>({isGroupAdmin:()=>true,isAdmin:()=>true}));
 vi.mock('../core/entitlements',()=>({isModuleEnabledOrFalse:()=>true,isModuleEnabled:()=>true}));
 vi.mock('../core/ai-management',()=>({AI_RUN_STATE_FILTERS:['blocked','failed'],aiManagementPageView: async(_ctx:unknown,section:string)=>{const full=await (async()=>({provider:null,mayWriteUsers:true,features:['clock_reminders','document_reminders','lifecycle_chasers'].map(id=>({id,module:'notifications',kind:'agent',enabled:false,state:'paused',mayWrite:true})),agentSwitches:{},usage:[],policies:[],userDefault:null,companies:[],companyUsage:[],users:[],moreUsers:false,groups:[],attention:{companies:[],users:[],blocked:[]},runs:[],runFilter:{},legacyBudget:null,spend:null}))();if(!full||typeof full!=='object'||!('users' in full)||!('moreUsers' in full)||!('legacyBudget' in full)||!('runs' in full)||!('runFilter' in full))throw new Error('AI management page fixture is missing');const {users,moreUsers,legacyBudget,runs:_runs,runFilter:_filter,...common}=full;return {...common,section,allowances:section==='allowances'?{users,moreUsers,legacyBudget}:null};},bulkAssistantDepartments:async()=>[],previewBulkAssistantAccess:async()=>({matched:0,changing:0})}));
+vi.mock('../core/agent-registry/controls',()=>({SWITCHES_ON_SETTINGS:['conversation','explainers','approver_recommendation'],workerSwitchesOn:async()=>new Set()}));
 vi.mock('../core/hr-orchestrator',()=>({orchestrationQueue:async()=>({})}));
 vi.mock('../app/control-tower/work-queue',()=>({OrchestrationWorkQueue:()=>null}));
 vi.mock('../app/control-tower/agents/actions',()=>({applyBulkAssistantAction:vi.fn(),clearGroupAllowanceAction:vi.fn(),setGroupAllowanceAction:vi.fn(),clearUserAllowanceAction:vi.fn(),setAiSpendBudgetAction:vi.fn(),setAiAllowanceAction:vi.fn(),setAiFeatureAction:vi.fn(),setAssistantPermissionAction:vi.fn()}));
@@ -30,7 +31,7 @@ describe('default-off scheduled reminder controls',()=>{
    expect(screen.getByText(copies[locale].aiManagement.features[id])).toBeTruthy();
    const row=view.container.querySelector('#ai-feature-'+id)!;expect(row.querySelector('input[name=feature]')?.getAttribute('value')).toBe(id);expect(row.querySelector('input[name=enabled]')?.getAttribute('value')).toBe('true');
   }
-  expect(screen.getAllByRole('button',{name:new RegExp('^'+(withAiCentre(locale,copies[locale] as any) as any).aiCentre.settings.on.turnOn+' · ')})).toHaveLength(3);
+  expect(screen.getAllByRole('button',{name:new RegExp('^'+(withAiCentre(locale,copies[locale] as any) as any).aiCentre.settings.on.turnOn+' · ')}).filter(button=>button.closest('form')!.querySelector('input[name=feature]'))).toHaveLength(3);
   await captureAiReviewScreenshots(aiReviewDomHtml(view.container),locale,'followup-features','real AI settings feature list; fictional default-off rows; no authenticated server journey');
  },120000);
 });

@@ -98,9 +98,9 @@ describe('where the AI is switched on (grp-ai-1, run 41838331387)',()=>{
  it('What is on holds the HR assistant switch and Who can use AI the access to it, as the purpose says',()=>{
   expect(AI_FEATURES.some(feature=>feature.id==='hr_assistant'&&feature.kind==='assistant')).toBe(true);
   const part=(name:string)=>readFileSync(join(process.cwd(),'app','control-tower','agents',name+'-part.tsx'),'utf8');
-  expect(part('on')).toContain('<form action={setAiFeatureAction}>');
+  expect(part('on')).toContain('<form action={setAiFeatureAction}>');expect(part('on')).toContain("conversation:'platform'");
   expect(part('people')).toContain('<form action={setAssistantPermissionAction}');expect(part('people')).toContain('<form action={applyBulkAssistantAction}>');
-  expect(readFileSync(join(process.cwd(),'app','control-tower','agents','screen.tsx'),'utf8')).toContain('AiStopControl({session:s})');
+  expect(readFileSync(join(process.cwd(),'app','control-tower','agents','screen.tsx'),'utf8')).toContain('AiStopControl({session:s,');
  });
 
 });

@@ -199,7 +199,7 @@ async function readAiManagement(ctx:SessionContext,search:string,runFilter:AiRun
         coalesce(sum(r.reserved_tokens) filter(where r.actual_tokens is null),0) as held_tokens
         from ai_model_run r where r.tenant_id=u.tenant_id and r.user_id=u.id and r.operation<>'probe' and r.state<>'blocked' and r.started_at>=${MONTH_START}) a on true
       where u.tenant_id=${ctx.tenantId}::uuid and(p.full_name ilike ${pattern} or u.workos_user_id ilike ${pattern})
-       and(not ${grantedOnly} or exists(select 1 from assistant_grant g where g.tenant_id=${ctx.tenantId}::uuid and g.app_user_id=u.id and g.revoked_at is null))
+       and(not ${grantedOnly} or(u.archived_at is null and exists(select 1 from assistant_grant g where g.tenant_id=${ctx.tenantId}::uuid and g.app_user_id=u.id and g.revoked_at is null)))
       order by coalesce(a.monthly_tokens+a.held_tokens,0) desc,coalesce(a.daily_requests,0) desc,p.full_name asc,u.id asc limit 51`)) : [];
     // Every login active this month, so attention is never limited to the visible page.
     const activity = isGroupAdmin(ctx) ? Array.from(await tx.execute<UserUsageRow>(sql`

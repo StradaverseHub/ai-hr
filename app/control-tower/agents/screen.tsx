@@ -2,7 +2,6 @@ import { getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
 import Link from '@/components/intent-link';
 import { AiCentreTabs } from '@/components/ai-centre/centre-tabs';
-import { ScrollCurrentTabIntoView } from '@/components/ai-centre/centre-tabs-scroll';
 import { ErrorBanner, PageHeader, pageWideCls } from '@/components/ui';
 import { isGroupAdmin } from '@/lib/authz';
 import { cn } from '@/lib/utils';
@@ -51,7 +50,7 @@ export async function AiSettingsScreen({session:s,searchParams}:{session:Session
       <ul className="mt-1 list-disc space-y-1 pl-5">{alerts.map(a=><li key={a.kind}><span className={a.level==='critical'?'font-semibold text-red-700 dark:text-red-300':''}>{t(`inv.alerts.${a.kind}`,{count:a.count,detail:a.detail??''})}</span></li>)}</ul>
     </section>}
     {banner.status==='unavailable'&&<p role="status" className="text-sm text-muted-foreground">{t('inv.alerts.unavailable')}</p>}
-    {groupAdmin&&await AiStopControl({session:s})}
+    {groupAdmin&&await AiStopControl({session:s,part,ready:!!view.provider})}
     <div className="grid gap-4 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-6">
       <PartList parts={settingsPartsFor(scope)} current={part==='list'?'history':part} label={ts('parts.label')} name={key=>ts(`parts.${key}`)}/>
       <div className="min-w-0">
@@ -65,13 +64,12 @@ export async function AiSettingsScreen({session:s,searchParams}:{session:Session
   </div>;
 }
 
-/** The parts, as links: a column beside the content, and on a phone one row that scrolls sideways. */
+/** The parts, as links: a column beside the content, and on a phone two rows of two, so every part is in view in any language. */
 function PartList({parts,current,label,name}:Readonly<{parts:readonly AiSettingsPart[];current:AiSettingsPart;label:string;name:(part:Exclude<AiSettingsPart,'list'>)=>string}>) {
-  return <nav id={LIST_ID} aria-label={label} className="-mx-1 overflow-x-auto lg:mx-0 lg:overflow-x-visible">
-    <ScrollCurrentTabIntoView navId={LIST_ID}/>
-    <ul className="flex min-w-max list-none gap-1 p-1 lg:sticky lg:top-4 lg:min-w-0 lg:flex-col lg:p-0">{parts.flatMap(part=>part==='list'?[]:[<li key={part} className="flex lg:block">
+  return <nav id={LIST_ID} aria-label={label}>
+    <ul className="grid list-none grid-cols-2 gap-1 sm:grid-cols-4 lg:sticky lg:top-4 lg:grid-cols-1">{parts.flatMap(part=>part==='list'?[]:[<li key={part} className="min-w-0">
       <Link href={aiSettingsHref(part)} aria-current={part===current?'page':undefined} data-settings-link={part}
-        className={cn('flex min-h-11 min-w-0 items-center rounded-lg px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        className={cn('flex h-full min-h-11 min-w-0 items-center break-words rounded-lg px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           part===current?'bg-accent font-semibold text-accent-foreground':'text-muted-foreground hover:bg-accent/60 hover:text-foreground')}>{name(part)}</Link>
     </li>])}</ul>
   </nav>;

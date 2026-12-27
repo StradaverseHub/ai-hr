@@ -2746,6 +2746,7 @@
       },
       "stop": {
         "running": "AI được phép chạy",
+        "notStopped": "Không bị dừng",
         "stopped": "Đã dừng mọi AI",
         "stop": "Dừng mọi AI",
         "resume": "Cho AI chạy lại",
@@ -2775,7 +2776,12 @@
         "pickFeature": "Tính năng khác",
         "choose": "Chọn",
         "open": "Đặt giới hạn",
-        "note": "Để trống là không giới hạn. 0 là dừng."
+        "note": "Để trống là không thêm giới hạn: các giới hạn khác vẫn áp dụng. 0 là dừng. Số đếm bắt đầu lại lúc nửa đêm và vào ngày 1, giờ Malaysia.",
+        "scope": "Hỏi chỉ cho mỗi người thấy những gì họ vốn được xem.",
+        "overall": "Mọi người còn có giới hạn chung cho Hỏi: {daily} câu hỏi mỗi ngày cho mỗi người, và tổng cộng {tokens} token mỗi tháng.",
+        "self": "Bạn chưa được dùng Hỏi.",
+        "giveSelf": "Cấp quyền cho chính bạn",
+        "attentionMore": "{count} mục khác"
       },
       "on": {
         "on": "Đang bật",
@@ -2791,25 +2797,27 @@
         "turnOff": "Tắt",
         "what": "Dùng để làm gì",
         "used": "{count, plural, =0 {Hôm nay chưa dùng} other {Hôm nay dùng # lần}} · tháng này {tokens} token",
+        "advice": "AI chỉ gợi ý. Con người vẫn quyết định lương, xếp hạng, tuyển dụng và quyền truy cập.",
         "launcher": "Nút Hỏi trên mọi trang",
         "recurring": "Công việc lặp lại và trợ lý",
         "strictCount": "{count, plural, =0 {tắt cho mọi [[legalEntity.oneLower]]} other {bật cho # [[legalEntity.oneLower]]}}",
-        "strictHelp": "AI không nhận tên nào từ các [[legalEntity.oneLower]] này. AI vẫn có thể giúp một cách chung.",
+        "strictHelp": "AI không nhận tên người, hoặc tên loại nghỉ phép, yêu cầu chi phí và khoản lương, từ các [[legalEntity.oneLower]] này. Điều này cũng áp dụng cho trò chuyện của quản trị viên có thể hiển thị người của họ.",
         "strictPick": "Thêm [[legalEntity.oneLower]]",
         "choose": "Chọn"
       },
       "spending": {
         "title": "Chi tiêu (đô la Mỹ)",
-        "confirmed": "Đã tính phí đến nay",
+        "confirmed": "Tổng đã tính phí",
         "waiting": "Đang chờ xác nhận",
         "month": "Giới hạn mỗi tháng",
         "task": "Giới hạn cho một tác vụ",
         "none": "Không giới hạn",
-        "blank": "Để trống là không giới hạn. 0 sẽ dừng AI tính phí.",
+        "blank": "Để trống là không giới hạn chi tiêu: các giới hạn khác vẫn áp dụng. 0 sẽ dừng AI tính phí.",
         "how": "Cách tính"
       },
       "history": {
         "title": "AI đã làm gì",
+        "note": "Nội dung hỏi và trả lời không bao giờ hiển thị ở đây.",
         "feature": "Tính năng",
         "allFeatures": "Tất cả tính năng",
         "none": "AI không được dùng từ {from} đến {to}.",

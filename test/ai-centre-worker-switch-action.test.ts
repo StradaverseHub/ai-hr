@@ -52,6 +52,15 @@ describe('registry worker switches',()=>{
     }
     expect(owners.worker).not.toHaveBeenCalled();
   });
+  it('returns to What is on when it was pressed there, and a refusal in the full list stays in the full list',async()=>{
+    const saved=await target(()=>setAiFeatureAction(form({worker:'conversation',enabled:'true',from:'on'})));
+    expect([saved.searchParams.get('show'),saved.hash,saved.searchParams.get('toast')]).toEqual(['on','#ai-worker-conversation','saved']);
+    for(const from of ['on','list'] as const){
+      owners.worker.mockRejectedValueOnce(new errors.WorkerControlRefused('module_not_enabled'));
+      const refused=await target(()=>setAiFeatureAction(form({worker:'conversation',enabled:'true',from})));
+      expect([refused.searchParams.get('show'),refused.searchParams.get('error'),refused.hash]).toEqual([from,'aiCentre.registry.switchModuleOff','']);
+    }
+  });
   it('refuses an unknown worker or value before reading the session, and never falls through to a feature',async()=>{
     for(const values of <Record<string,string>[]>[{worker:'invented',enabled:'true'},{worker:'approval_chasers',enabled:'true'},{worker:'daily_digest',enabled:'false'},{worker:'',enabled:'true'},
       {worker:'explainers',enabled:'yes'},{worker:'explainers',feature:'hr_assistant'}]){

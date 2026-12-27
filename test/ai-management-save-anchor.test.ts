@@ -44,6 +44,23 @@ describe('AI management saves return to the saved form',()=>{
     expect((await target(()=>setAiAllowanceAction(form({kind:'company',subjectId:'"><script>'})))).hash).toBe('#company-limits');
     expect((await target(()=>setAssistantPermissionAction(form({userId:'not-an-id'})))).hash).toBe('#user-limits');
   });
+  it('a refusal keeps the search and the form it came from open',async()=>{
+    const refuse=()=>owners.allowance.mockRejectedValueOnce(new errors.AiControlError('Owned validation sentence'));
+    refuse();const company=await target(()=>setAiAllowanceAction(form({kind:'company',subjectId:COMPANY})));
+    expect(Object.fromEntries(company.searchParams)).toEqual({show:'people',q:'fictional search',open:'company-limits',company:COMPANY,error:'Owned validation sentence'});
+    refuse();const everyone=await target(()=>setAiAllowanceAction(form({kind:'user_default'})));
+    expect(everyone.searchParams.get('open')).toBe('person-limits');
+    refuse();const person=await target(()=>setAiAllowanceAction(form({kind:'user',subjectId:USER})));
+    expect([person.searchParams.get('person'),person.searchParams.get('q'),person.hash]).toEqual([USER,'fictional search','']);
+    owners.permission.mockRejectedValueOnce(new errors.AiControlError('Owned validation sentence'));
+    expect((await target(()=>setAssistantPermissionAction(form({userId:USER})))).searchParams.get('q')).toBe('fictional search');
+    // Only a well-formed id is carried back.
+    refuse();expect((await target(()=>setAiAllowanceAction(form({kind:'user',subjectId:'"><script>'})))).searchParams.has('person')).toBe(false);
+  });
+  it('saving one person\'s limits leaves them open',async()=>{
+    expect((await target(()=>setAiAllowanceAction(form({kind:'user',subjectId:USER})))).searchParams.get('person')).toBe(USER);
+    expect((await target(()=>clearUserAllowanceAction(form({userId:USER})))).searchParams.get('person')).toBe(USER);
+  });
   it('keeps refusals at the top, beside the error banner',async()=>{
     owners.allowance.mockRejectedValueOnce(new errors.AiControlError('Owned validation sentence'));
     const url=await target(()=>setAiAllowanceAction(form({kind:'company',subjectId:COMPANY})));

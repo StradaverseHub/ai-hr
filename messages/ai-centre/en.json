@@ -2746,6 +2746,7 @@
       },
       "stop": {
         "running": "AI can run",
+        "notStopped": "Not stopped",
         "stopped": "All AI is stopped",
         "stop": "Stop all AI",
         "resume": "Let AI run again",
@@ -2775,7 +2776,12 @@
         "pickFeature": "Another feature",
         "choose": "Choose",
         "open": "Set a limit",
-        "note": "A blank limit means no limit. 0 stops it."
+        "note": "Blank means no extra limit: the other limits still apply. 0 stops it. Counts start again at midnight and on the 1st, Malaysia time.",
+        "scope": "Ask shows each person only what they may already see.",
+        "overall": "Everyone also has an overall limit for Ask: {daily} questions a day for each person, and {tokens} tokens a month in total.",
+        "self": "You cannot use Ask yet.",
+        "giveSelf": "Give yourself access",
+        "attentionMore": "{count} more"
       },
       "on": {
         "on": "On",
@@ -2791,25 +2797,27 @@
         "turnOff": "Turn off",
         "what": "What it does",
         "used": "{count, plural, =0 {Not used today} one {# use today} other {# uses today}} · {tokens} tokens this month",
+        "advice": "AI only suggests. People still decide pay, ratings, hiring and access.",
         "launcher": "Ask button on every page",
         "recurring": "Recurring work and helpers",
         "strictCount": "{count, plural, =0 {off for every [[legalEntity.oneLower]]} one {on for # [[legalEntity.oneLower]]} other {on for # [[legalEntity.otherLower]]}}",
-        "strictHelp": "The AI gets no names from these [[legalEntity.otherLower]]. It can still help in general terms.",
+        "strictHelp": "The AI gets no names of people, or of leave, claim and pay item types, from these [[legalEntity.otherLower]]. This also covers an administrator’s chats that could show their people.",
         "strictPick": "Add a [[legalEntity.oneLower]]",
         "choose": "Choose"
       },
       "spending": {
         "title": "Spending (US dollars)",
-        "confirmed": "Charged so far",
+        "confirmed": "Charged in total",
         "waiting": "Waiting to be confirmed",
         "month": "Limit each month",
         "task": "Limit for one task",
         "none": "No limit",
-        "blank": "Blank means no limit. 0 stops paid AI.",
+        "blank": "Blank means no spending limit: the other limits still apply. 0 stops paid AI.",
         "how": "How this is counted"
       },
       "history": {
         "title": "What AI did",
+        "note": "What was asked and answered is never shown here.",
         "feature": "Feature",
         "allFeatures": "All features",
         "none": "AI was not used from {from} to {to}.",

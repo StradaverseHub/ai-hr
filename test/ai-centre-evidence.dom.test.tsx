@@ -38,6 +38,7 @@ vi.mock('../core/ai-management', () => ({
     attention: { companies: [], users: [], blocked: [] }, runs: [], runFilter: {}, legacyBudget: null, spend: null }))();if(!full||typeof full!=='object'||!('users' in full)||!('moreUsers' in full)||!('legacyBudget' in full)||!('runs' in full)||!('runFilter' in full))throw new Error('AI management page fixture is missing');const {users,moreUsers,legacyBudget,runs:_runs,runFilter:_filter,...common}=full;return {...common,section,allowances:section==='allowances'?{users,moreUsers,legacyBudget}:null};},
   bulkAssistantDepartments: async () => [], previewBulkAssistantAccess: async () => ({ matched: 0, changing: 0 }),
 }));
+vi.mock('../core/agent-registry/controls',()=>({SWITCHES_ON_SETTINGS:['conversation','explainers','approver_recommendation'],workerSwitchesOn:async()=>new Set()}));
 vi.mock('../core/ai-inventory', () => ({ aiInventoryView: async () => ({ scope: 'registry', rows: [] }), aiManagementAlerts: async () => ({ status: 'ok', alerts: [] }), aiRunHistory: async () => null }));
 vi.mock('../core/hr-orchestrator', () => ({ orchestrationQueue: async () => ({}) }));
 vi.mock('../app/control-tower/work-queue', () => ({ OrchestrationWorkQueue: () => null }));
@@ -120,7 +121,7 @@ describe('AI centre screens', () => {
     state.locale = 'en';
     const view = wrap('en', await AiSettingsScreen({ session, searchParams: Promise.resolve({ show: 'on' }) }));
     const m = messagesFor('en').aiCentre.workers.families, changeable = AI_FEATURES.filter(feature => feature.kind !== 'platform');
-    for (const family of ['watcher', 'chaser', 'preparer', 'explainer']) expect(screen.getByRole('heading', { level: 2, name: m[family] })).toBeInTheDocument();
+    for (const family of ['watcher', 'chaser', 'preparer', 'explainer', 'platform']) expect(screen.getByRole('heading', { level: 2, name: m[family] })).toBeInTheDocument();
     for (const feature of changeable) expect(view.container.querySelector(`#ai-feature-${feature.id}`), feature.id).not.toBeNull();
     // Every switch posts one feature and the opposite of what it is now; what nobody here can change is in the technical list.
     expect([...view.container.querySelectorAll('input[name=feature]')].map(input => (input as HTMLInputElement).value).sort()).toEqual(changeable.map(feature => feature.id).sort());

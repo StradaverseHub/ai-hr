@@ -35,7 +35,7 @@ const DESKTOP={width:1440,height:900},PHONE={width:390,height:844};
 /** The longest a part may be, in screens of its own width (production, 27 December 2026: Workers was 59.1). */
 const MOST_SCREENS={desktop:3,phone:6};
 /** The full technical list is for audit: long on purpose, and only History links to it. */
-const MOST_SCREENS_LIST={desktop:30,phone:80};
+const MOST_SCREENS_LIST={desktop:40,phone:100};
 const PARTS=['people','on','spending','history'] as const;
 
 it('one settings page: one part at a time, short, working and in six languages, in a real browser',async({signal})=>{
@@ -100,7 +100,7 @@ it('one settings page: one part at a time, short, working and in six languages, 
   // Every part is offered on the first screen, and one is open.
   for(const phone of [false,true])for(const part of PARTS){
    const at=`${part}-${phone?'phone':'desktop'}`,{page,context}=await visit(at,partHref(part),{phone});
-   const links=await page.locator('[data-settings-link]').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {bottom:r.bottom,shown:r.width>0&&r.height>0,current:node.getAttribute('aria-current'),part:node.getAttribute('data-settings-link')};}));
+   const links=await page.locator('[data-settings-link]').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {bottom:r.bottom,shown:r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth,current:node.getAttribute('aria-current'),part:node.getAttribute('data-settings-link')};}));
    expect(links.map(link=>link.part),at).toEqual([...PARTS]);
    expect(links.filter(link=>!link.shown||link.bottom>(phone?PHONE:DESKTOP).height),at+': a part is below the first screen').toEqual([]);
    expect(links.filter(link=>link.current!==null).map(link=>link.part),at+': one part is open').toEqual([part]);

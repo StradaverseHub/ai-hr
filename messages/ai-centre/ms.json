@@ -2746,6 +2746,7 @@
       },
       "stop": {
         "running": "AI boleh berjalan",
+        "notStopped": "Tidak dihentikan",
         "stopped": "Semua AI dihentikan",
         "stop": "Hentikan semua AI",
         "resume": "Benarkan AI berjalan semula",
@@ -2775,7 +2776,12 @@
         "pickFeature": "Ciri lain",
         "choose": "Pilih",
         "open": "Tetapkan had",
-        "note": "Had kosong bermaksud tiada had. 0 menghentikannya."
+        "note": "Kosong bermaksud tiada had tambahan: had lain masih terpakai. 0 menghentikannya. Kiraan bermula semula pada tengah malam dan pada 1 hari bulan, waktu Malaysia.",
+        "scope": "Tanya hanya menunjukkan kepada setiap orang apa yang memang boleh mereka lihat.",
+        "overall": "Semua orang juga tertakluk pada had keseluruhan untuk Tanya: {daily} soalan sehari bagi setiap orang, dan {tokens} token sebulan secara keseluruhan.",
+        "self": "Anda belum boleh guna Tanya.",
+        "giveSelf": "Beri diri anda akses",
+        "attentionMore": "{count} lagi"
       },
       "on": {
         "on": "Hidup",
@@ -2791,25 +2797,27 @@
         "turnOff": "Matikan",
         "what": "Apa fungsinya",
         "used": "{count, plural, =0 {Tidak digunakan hari ini} other {# kali digunakan hari ini}} · {tokens} token bulan ini",
+        "advice": "AI hanya mencadangkan. Manusia masih memutuskan gaji, penilaian, pengambilan pekerja dan akses.",
         "launcher": "Butang Tanya pada setiap halaman",
         "recurring": "Kerja berulang dan pembantu",
         "strictCount": "{count, plural, =0 {mati untuk setiap [[legalEntity.oneLower]]} other {hidup untuk # [[legalEntity.oneLower]]}}",
-        "strictHelp": "AI tidak menerima sebarang nama daripada [[legalEntity.otherLower]] ini. AI masih boleh membantu secara umum.",
+        "strictHelp": "AI tidak menerima nama orang, atau nama jenis cuti, tuntutan dan butiran gaji, daripada [[legalEntity.otherLower]] ini. Ini juga meliputi sembang pentadbir yang mungkin memaparkan pekerja mereka.",
         "strictPick": "Tambah [[legalEntity.oneLower]]",
         "choose": "Pilih"
       },
       "spending": {
         "title": "Perbelanjaan (dolar AS)",
-        "confirmed": "Dicaj setakat ini",
+        "confirmed": "Jumlah dicaj",
         "waiting": "Menunggu pengesahan",
         "month": "Had setiap bulan",
         "task": "Had bagi satu tugas",
         "none": "Tiada had",
-        "blank": "Kosong bermaksud tiada had. 0 menghentikan AI berbayar.",
+        "blank": "Kosong bermaksud tiada had perbelanjaan: had lain masih terpakai. 0 menghentikan AI berbayar.",
         "how": "Cara ia dikira"
       },
       "history": {
         "title": "Apa yang AI buat",
+        "note": "Soalan dan jawapan tidak pernah dipaparkan di sini.",
         "feature": "Ciri",
         "allFeatures": "Semua ciri",
         "none": "AI tidak digunakan dari {from} hingga {to}.",

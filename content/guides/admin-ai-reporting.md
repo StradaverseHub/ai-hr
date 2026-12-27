@@ -32,9 +32,9 @@ a ratio of HR staff to employees. The employee links open the authoritative pers
 
 [AI settings](/control-tower/agents) is one page. The top says whether AI is set up and what needs attention, and a group administrator can stop all AI there. Below it, choose a part:
 
-- Who can use AI: the people who can use Ask. Search for a person to give or remove access. Limits for each person, company and feature wait behind their headings; a blank limit means no limit.
-- What is on: each AI feature with its switch. The Ask button, how long chats are kept, which companies' names the AI never gets, and recurring work are below the features.
-- Spending: what AI cost this month and its limit. Group administrators only.
+- Who can use AI: the people who can use Ask. Search for a person to give or remove access. Limits for each person, company and feature wait behind their headings; a blank limit adds no limit of its own, and the other limits still apply.
+- What is on: each AI feature with its switch, the live chat conversation among them. The Ask button, how long chats are kept, which companies' names the AI never gets, and recurring work are below the features.
+- Spending: what AI has cost in total, and the limits for each month and each task. Group administrators only.
 - History: what AI did between two dates. The full technical list opens from here: every AI piece with its record, the provider's evaluation status and, for group administrators, the [Build list](/control-tower/agents/build-list) of agent capabilities ranked by the work they would take off HR, with its export.
 
 A company administrator sees the limits of the companies they administer and what is on; only a group administrator changes what is on.

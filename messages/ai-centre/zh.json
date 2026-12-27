@@ -2746,6 +2746,7 @@
       },
       "stop": {
         "running": "AI 可以运行",
+        "notStopped": "未停止",
         "stopped": "所有 AI 已停止",
         "stop": "停止所有 AI",
         "resume": "恢复运行 AI",
@@ -2775,7 +2776,12 @@
         "pickFeature": "其他功能",
         "choose": "请选择",
         "open": "设置上限",
-        "note": "留空表示无上限，0 表示停用。"
+        "note": "留空表示没有额外上限，其他上限仍然适用。0 表示停用。计数在马来西亚时间每天午夜和每月 1 日重新开始。",
+        "scope": "提问只会向每个人显示其本来就能查看的内容。",
+        "overall": "所有人还受提问的总上限约束：每人每天 {daily} 个问题，全体每月共 {tokens} 个令牌。",
+        "self": "您还不能使用提问。",
+        "giveSelf": "为自己授予权限",
+        "attentionMore": "另外 {count} 项"
       },
       "on": {
         "on": "已开启",
@@ -2791,25 +2797,27 @@
         "turnOff": "关闭",
         "what": "有什么作用",
         "used": "{count, plural, =0 {今天未使用} other {今天使用 # 次}} · 本月 {tokens} 个 token",
+        "advice": "AI 只提供建议。薪酬、评级、招聘和权限仍由人决定。",
         "launcher": "每个页面上的提问按钮",
         "recurring": "重复性工作与助手",
         "strictCount": "{count, plural, =0 {所有[[legalEntity.oneLower]]均未开启} other {已为 # 家[[legalEntity.oneLower]]开启}}",
-        "strictHelp": "AI 不会收到这些[[legalEntity.oneLower]]的任何名称，但仍可提供一般性帮助。",
+        "strictHelp": "AI 不会收到这些[[legalEntity.oneLower]]的人员姓名，也不会收到假期、报销和薪资项目类型的名称。管理员的聊天若可能显示这些人员，同样适用。",
         "strictPick": "添加[[legalEntity.oneLower]]",
         "choose": "请选择"
       },
       "spending": {
         "title": "支出（美元）",
-        "confirmed": "目前已收费",
+        "confirmed": "累计已收费",
         "waiting": "待确认",
         "month": "每月上限",
         "task": "单个任务上限",
         "none": "无上限",
-        "blank": "留空表示无上限，0 会停止付费 AI。",
+        "blank": "留空表示没有支出上限，其他上限仍然适用。0 会停止付费 AI。",
         "how": "计算方式"
       },
       "history": {
         "title": "AI 做了什么",
+        "note": "这里从不显示问题和回答的内容。",
         "feature": "功能",
         "allFeatures": "所有功能",
         "none": "{from} 至 {to} 未使用 AI。",

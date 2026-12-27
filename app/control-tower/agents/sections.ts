@@ -36,17 +36,20 @@ function foldOf(anchor:string):SettingsFold|undefined{
 }
 /** Closed save outcomes; the page translates them. Free text from a query string is never displayed. */
 export type AiManagementToast='saved'|'default'|'bulk';
-type Extra={q?:string;toast?:AiManagementToast;error?:string;anchor?:string};
+/** `anchor` scrolls to a row and opens what it is under. `at` only opens it: a refusal stays at the top, beside its message,
+ * with the form it came from still open. `person` opens that person's limits. */
+type Extra={q?:string;toast?:AiManagementToast;error?:string;anchor?:string;at?:string;person?:string};
 export function aiSettingsHref(part:AiSettingsPart|null,extra:Extra={}):string{
-  const params=new URLSearchParams(),anchor=extra.anchor??'',fold=foldOf(anchor);
+  const params=new URLSearchParams(),anchor=extra.anchor??'',row=anchor||(extra.at??''),fold=foldOf(row);
   if(part)params.set('show',part);
   if(extra.q)params.set('q',extra.q.slice(0,100));
   if(fold)params.set('open',fold);
   // The saved company's own form stays on screen, even when the save removed its last limit.
-  const company=new RegExp(`^#ai-company-(${UUID})$`,'i').exec(anchor)?.[1];
+  const company=new RegExp(`^#ai-company-(${UUID})$`,'i').exec(row)?.[1];
   if(company)params.set('company',company);
-  const cap=/^#ai-feature-cap-([a-z0-9_]{1,64})$/.exec(anchor)?.[1];
+  const cap=/^#ai-feature-cap-([a-z0-9_]{1,64})$/.exec(row)?.[1];
   if(cap)params.set('cap',cap);
+  if(extra.person&&new RegExp(`^${UUID}$`,'i').test(extra.person))params.set('person',extra.person);
   if(extra.toast)params.set('toast',extra.toast);
   if(extra.error)params.set('error',extra.error);
   const query=params.toString();
