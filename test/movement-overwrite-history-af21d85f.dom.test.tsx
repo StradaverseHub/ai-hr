@@ -31,15 +31,16 @@ afterEach(()=>{cleanup();state.missing.length=0;});
 const ATTEMPT='00000000-0000-4000-8000-00000000af21';
 const item=(over:Record<string,unknown>={})=>({id:ATTEMPT,kind:'movement',sourceName:'movement-history-corrected.xlsx',canDownloadSource:true,createdAt:new Date('2026-12-28T02:30:00Z'),
  createdByActor:{kind:'person',name:'Farid Osman',employeeCode:null},events:[{kind:'confirmed',createdAt:new Date('2026-12-28T02:42:00Z')}],items:[],...over}) as unknown as ImportAttemptDetail;
+/** The shapes the reader gives (core/movement-import-previous.ts): the company is named apart, First Hired lists no fields. */
 const employee=(over:Partial<MovementOverwrittenEmployee>={}):MovementOverwrittenEmployee=>({employmentId:'employment-1',employeeCode:'100233',name:'Aisyah Kamal',payHidden:false,closedPayrollPeriods:[],
  previous:[
-  {kind:'hired',effectiveDate:'2020-01-01',company:'Cendana Holdings Sdn Bhd',basicSalary:'5000.00',currency:'MYR',fields:['companyId','basicSalary'],recordedBy:{source:'employeeImport'}},
+  {kind:'hired',effectiveDate:'2020-01-01',company:'Cendana Holdings Sdn Bhd',basicSalary:'5000.00',currency:'MYR',fields:[],recordedBy:{source:'employeeImport'}},
   {kind:'confirmation',effectiveDate:'2020-07-01',fields:['confirmationDate'],recordedBy:{source:'probation'}},
   {kind:'informationCorrected',correction:true,effectiveDate:'2023-03-01',fields:['departmentId'],recordedBy:{source:'person',name:'Farid Osman'}}],
  imported:[
-  {kind:'hired',effectiveDate:'2018-01-01',company:'Cendana Foods Sdn Bhd',basicSalary:'3500.00',currency:'MYR',fields:['companyId','basicSalary']},
+  {kind:'hired',effectiveDate:'2018-01-01',company:'Cendana Foods Sdn Bhd',basicSalary:'3500.00',currency:'MYR',fields:[]},
   {kind:'confirmation',effectiveDate:'2018-06-01',fields:['confirmationDate']},
-  {kind:'entityTransfer',effectiveDate:'2020-01-01',company:'Cendana Holdings Sdn Bhd',basicSalary:'5000.00',currency:'MYR',fields:['companyId','basicSalary']}] as MovementOverwrittenEmployee['imported'],...over});
+  {kind:'entityTransfer',effectiveDate:'2020-01-01',company:'Cendana Holdings Sdn Bhd',basicSalary:'5000.00',currency:'MYR',fields:['basicSalary']}] as MovementOverwrittenEmployee['imported'],...over});
 async function show(locale:Locale,attempt:ImportAttemptDetail,employees:MovementOverwrittenEmployee[]){
  state.locale=locale;state.messages=CATALOGUES[locale] as never;
  render(<NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={CATALOGUES[locale] as never}>{await ImportOverwriteRecords({item:attempt,employees})}</NextIntlClientProvider>);
