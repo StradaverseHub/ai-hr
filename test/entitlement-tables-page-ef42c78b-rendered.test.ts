@@ -458,6 +458,9 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await open(entitlementTableHref(type.id, standard));
   await inView(`#table-${standard}`);
   await page.setViewportSize({ width: 1280, height: 1000 });
+  // The employee list is read when it comes near the window. Its "Showing" line is empty until then, so it is here before anything is measured.
+  await page.getByTestId('employee-coverage').scrollIntoViewIfNeeded();
+  await listed();
   const saveDefault = page.getByRole('button', { name: tt.defaultTableSave, exact: true });
   expect(await saveDefault.isDisabled()).toBe(true);
   await still('1280, another default table is chosen', () => page.getByTestId('default-table-select').selectOption({ label: 'Standard Table' }));

@@ -15,6 +15,7 @@ import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {finished} from 'node:stream/promises';
+import type {Page,Response} from 'playwright';
 import {performance} from 'node:perf_hooks';
 import {setTimeout as delay} from 'node:timers/promises';
 
@@ -53,7 +54,7 @@ export class OwnedVisualPreview{
   const token=this.lockToken;if(!token)return;this.lockToken=undefined;
   try{const holder=JSON.parse(readFileSync(lockPath(),'utf8'));if(holder?.token===token)unlinkSync(lockPath());}catch{}
  }
- constructor(readonly origin:string,logPath:string,private signal:AbortSignal,private readonly evidenceDir:string){
+ constructor(readonly origin:string,private readonly logPath:string,private signal:AbortSignal,private readonly evidenceDir:string){
   const url=new URL(origin);
   if(process.platform!=='linux'||!['localhost','127.0.0.1'].includes(url.hostname)||url.protocol!=='http:')throw Error('Visual preview requires a Linux loopback fixture');
   this.log=createWriteStream(logPath);this.log.once('error',()=>{this.logFailed=true;});
@@ -92,6 +93,22 @@ export class OwnedVisualPreview{
    await delay(500);
   }
   throw Error('Visual preview readiness deadline exceeded');
+ }
+ /** Opens a page of this preview. `next dev` replaces its own server when its heap fills (the process start() spawned stays),
+  * and refuses connections for a moment. Only such a refusal is tried again, inside the one timeout and only while that
+  * process runs. Any failure says how the process stands and how its log ends: a gate keeps no other copy of it. */
+ async goto(page:Page,path:string,options:{waitUntil?:'domcontentloaded'|'load';timeout?:number}={}):Promise<Response|null>{
+  const deadline=performance.now()+(options.timeout??180000);
+  while(true){
+   this.signal.throwIfAborted();
+   try{return await page.goto(this.origin+path,{...options,timeout:Math.max(1000,deadline-performance.now())});}
+   catch(error){
+    const child=this.child,running=!!child&&!this.closed&&!this.failed&&child.exitCode===null&&child.signalCode===null;
+    if(running&&/ERR_CONNECTION_REFUSED/.test(String(error))&&performance.now()+750<deadline){await delay(750);continue;}
+    let tail='';try{tail=readFileSync(this.logPath,'utf8').slice(-4000);}catch{}
+    throw new Error(`${path} did not open. The preview process ${running?'is running':`has ended (code ${child?.exitCode}, signal ${child?.signalCode})`}. Its log ends:\n${tail}`,{cause:error});
+   }
+  }
  }
  async stop(){
   const child=this.child;if(!child){this.release();return;}

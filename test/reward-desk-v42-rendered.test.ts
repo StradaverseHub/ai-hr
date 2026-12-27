@@ -66,7 +66,7 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   await context.addCookies([{name:'dev_user',value:ctx.userId!,url:origin},{name:LOCALE_COOKIE,value:'en',url:origin}]);
   const page=await context.newPage();page.setDefaultTimeout(90000);
   // Home.
-  const response=await page.goto(origin+'/rewards',{waitUntil:'domcontentloaded',timeout:180000});
+  const response=await preview.goto(page,'/rewards',{waitUntil:'domcontentloaded',timeout:180000});
   expect(response?.status(),`${persona} /rewards`).toBe(200);
   await page.getByTestId('reward-home-eyebrow').waitFor();await settle(page);
   const main=await page.locator('main').innerText();
@@ -111,7 +111,7 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   await page.screenshot({path:join(evidence,`rd42-bell-${persona}.png`)});
   await page.keyboard.press('Escape');
   // Cycle readiness: Group Rewards sees the checklist; a CTRO with configuration authority sees the Companies tab only.
-  const readiness=await page.goto(origin+'/admin/rewards/cycle-readiness',{waitUntil:'domcontentloaded',timeout:180000});
+  const readiness=await preview.goto(page,'/admin/rewards/cycle-readiness',{waitUntil:'domcontentloaded',timeout:180000});
   if(want.readiness){
    expect(readiness?.status()).toBe(200);
    await page.getByRole('heading',{name:en.nav.rewardDeskCycleReadiness}).first().waitFor();await settle(page);
@@ -162,7 +162,7 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   const page=await context.newPage();page.setDefaultTimeout(90000);
   for(const link of OLD){
    signal.throwIfAborted();
-   await page.goto(origin+link.from,{waitUntil:'domcontentloaded',timeout:180000});
+   await preview.goto(page,link.from,{waitUntil:'domcontentloaded',timeout:180000});
    // Some old pages keep a loading boundary, so their redirect completes in the browser after the first response.
    await page.waitForURL(url=>url.pathname===link.path,{timeout:60000}).catch(()=>undefined);await settle(page);
    const at=new URL(page.url());
@@ -197,7 +197,7 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   const context=await browser.newContext({viewport:{width:1280,height:900}});
   await context.addCookies([{name:'dev_user',value:narrowed,url:origin},{name:LOCALE_COOKIE,value:'en',url:origin}]);
   const page=await context.newPage();page.setDefaultTimeout(90000);
-  await page.goto(origin+'/rewards',{waitUntil:'domcontentloaded',timeout:180000});await page.getByTestId('reward-home-eyebrow').waitFor();await settle(page);
+  await preview.goto(page,'/rewards',{waitUntil:'domcontentloaded',timeout:180000});await page.getByTestId('reward-home-eyebrow').waitFor();await settle(page);
   await page.getByRole('button',{name:nav.rewards,exact:true}).first().click();
   const panel=page.locator('[id^="nav-flyout-"],[id^="atelier-flyout-"]').filter({visible:true}).first();
   await panel.waitFor();await settle(page);
@@ -209,7 +209,7 @@ it('renders the Reward Desk v42 stage 1 screens for each of the seven users',asy
   const refusedAt:[string,string|null][]=[['/rewards/offcycle',en.rewardDeskOffcycle.noAccess],['/rewards/activity',en.rewardActivity.noAccess],
    ['/admin/rewards/change-log',en.rewardActivity.noAccess],['/rewards/budget',null]];
   for(const [address,text] of refusedAt){
-   const response=await page.goto(origin+address,{waitUntil:'domcontentloaded',timeout:180000});
+   const response=await preview.goto(page,address,{waitUntil:'domcontentloaded',timeout:180000});
    // The old change-log and history-upload addresses redirect in the browser (they keep a loading boundary).
    const lands=address==='/admin/rewards/change-log'?'/rewards/activity':address==='/rewards/history-upload'?'/admin/rewards/data-centre':address;
    await page.waitForURL(url=>url.pathname===lands,{timeout:60000}).catch(()=>undefined);
