@@ -26,7 +26,12 @@ vi.mock('../app/control-tower/agents/actions',()=>({applyBulkAssistantAction:vi.
 import { AiSettingsScreen } from '../app/control-tower/agents/screen';
 import type { AiSettingsPart } from '../app/control-tower/agents/sections';
 const navigation=vi.hoisted(()=>({redirect:vi.fn((location:string)=>{throw Object.assign(Error('fixture redirect'),{location});})}));
-vi.mock('next/navigation',()=>({redirect:navigation.redirect,permanentRedirect:navigation.redirect}));
+vi.mock('next/navigation',()=>({redirect:navigation.redirect,permanentRedirect:navigation.redirect,useRouter:()=>({refresh:vi.fn(),push:vi.fn()})}));
+// These read the database themselves; each has its own test. Unreachable here, their reads would only wait.
+vi.mock('../core/teras-chats',()=>({readChatRetention:async()=>({keepDays:30,version:null,changedAt:null})}));
+vi.mock('../app/control-tower/agents/disclosure-control',()=>({AiStrictDisclosureControl:async()=>null}));
+vi.mock('../app/control-tower/agents/helpers-section',()=>({AiHelpersAdminCards:async()=>null,AiHelperRunsSection:async()=>null}));
+vi.mock('../app/control-tower/agents/centre-controls',async original=>({...(await original<object>()),AiRecurringWork:async()=>null}));
 vi.mock('../core/ai-centre-control',()=>({aiCentreControlState:async()=>({stopped:false,generation:0,pending:0})}));
 vi.mock('../app/control-tower/agents/centre-control-actions',()=>({setAiCentreFunctionAction:vi.fn(),setAiCentreJobAction:vi.fn(),setAiCentreStopAction:vi.fn()}));
 const switches=vi.hoisted(()=>({on:async():Promise<ReadonlySet<string>>=>new Set()}));
