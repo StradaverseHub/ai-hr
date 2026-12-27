@@ -3278,7 +3278,8 @@ function TxnPrompt({
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.stopPropagation();
-            onClose();
+            // An open list inside the panel has already used this key to close itself, and marked it so (9d152a92).
+            if (!e.defaultPrevented) onClose();
           }
         }}
         className={`my-8 w-full ${wide ? 'max-w-5xl' : 'max-w-3xl'} rounded-lg border border-border bg-background shadow-lg`}
