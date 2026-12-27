@@ -4,6 +4,7 @@
  * desktop of 1280 and on a phone of 390.
  *  - Nothing runs over the edge of the screen on a phone, and no word stands outside its cell on a desktop, where all ten
  *    columns of the table list fit, its actions included.
+ *  - In Employee Coverage neither an employee ID nor a word of a Job Grade is split over two lines.
  *  - Every row of the table list starts level, from the arrow to Edit, and the heading's icon stands beside its last word.
  *  - A figure, and a slow answer, move nothing outside the rows of the list, to half a pixel.
  *  - One employee's panel fits, and hands the keyboard back to the row without a scroll.
@@ -45,9 +46,10 @@ const LOCALES = Object.keys(RAW) as Locale[];
 /** The app's own frame at these windows: its menu and margins on a desktop, margins alone on a phone. */
 const FRAME = { 390: { width: 390, padding: '0 16px' }, 1280: { width: 1032, padding: '0 32px' } } as const;
 const carry = (over: object) => ({ method: 'fixed', percent: null, days: null, expiryMode: 'months', expiryMonths: 3, expiryMonth: null, expiryDay: null, ...over }) as never;
-/** A Job Grade written the way HR writes one, with a long word in capitals. */
-const CAPITALS = rowOf(5, { gradeName: 'GRADE 15 (PERMANENT)' });
-const page1 = [COVERED, SEVERAL, MISSING, NOBODY, CAPITALS, ...Array.from({ length: 40 }, (_, i) => rowOf(100 + i))];
+/** A Job Grade written the way HR writes one, with a long word in capitals, and employee IDs of eight and nine wide characters. */
+const CAPITALS = rowOf(5, { gradeName: 'GRADE 15 (PERMANENT)', employeeCode: 'MMWW0088' });
+const NINE = rowOf(6, { employeeCode: 'WMHQM-088' });
+const page1 = [COVERED, SEVERAL, MISSING, NOBODY, CAPITALS, NINE, ...Array.from({ length: 40 }, (_, i) => rowOf(100 + i))];
 
 async function mount(window_: keyof typeof FRAME, locale: Locale) {
   await page.viewport(window_, 900);
@@ -223,6 +225,7 @@ describe.each(LOCALES)('%s', (locale) => {
     const grade = screen.getByText(CAPITALS.gradeName!);
     expect(brokenWords(grade), 'a Job Grade is not split inside a word').toEqual([]);
     expect(grade.getClientRects().length, 'it takes two lines, so a word could have been split').toBeGreaterThan(1);
+    for (const { employeeCode } of [CAPITALS, NINE]) expect(brokenWords(screen.getByText(employeeCode!)), `the employee ID ${employeeCode} is on one line`).toEqual([]);
   });
 
   it.each([1280, 390] as const)('at %d, a figure and a slow answer move nothing outside the rows', async (window_) => {

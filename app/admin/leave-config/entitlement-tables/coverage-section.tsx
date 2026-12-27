@@ -257,12 +257,13 @@ export function EmployeeCoverage({
 const CELL =
   'flex h-auto! min-w-0 items-baseline gap-3 px-3 py-1 [overflow-wrap:anywhere] @4xl:table-cell @4xl:px-2 @4xl:py-2 @4xl:align-top';
 const COLUMNS = [
-  ['employeeId', '@4xl:w-[9%]'],
-  ['employeeName', '@4xl:w-[14%]'],
+  // Wide enough for an ID of nine capitals and digits on one line from a 1280 pixel window with the side menu open.
+  ['employeeId', '@4xl:w-[11%]'],
+  ['employeeName', '@4xl:w-[13%]'],
   ['company', '@4xl:w-[13%]'],
   ['jobGrade', '@4xl:w-[12%]'],
   ['employmentType', '@4xl:w-[10%]'],
-  ['applicableTable', '@4xl:w-[11%]'],
+  ['applicableTable', '@4xl:w-[10%]'],
   ['yearsOfService', '@4xl:w-[8%]'],
   ['entitledDays', '@4xl:w-[8%]'],
   ['status', '@4xl:w-[15%]'],
