@@ -29,6 +29,7 @@ import { UncoveredEmployeesCard } from '../../leave/entitlements/templates/uncov
 import { CoverageCards } from './coverage-cards';
 import { EmployeeCoverage } from './coverage-section';
 import type { FollowingTypes } from './employee-tables';
+import { GoToLinkedPart } from './go-to-linked-part';
 import { EmployeeLookUp } from './look-up';
 import { OpenSelectionFromHash } from './open-selection-from-hash';
 import { ReplacementCreditAssignment } from './replacement-credit-assignment';
@@ -232,6 +233,7 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
           HARDCODED leave type. What `typeFilter` adds is the operator's own choice, read from the URL. */}
       <EntitlementTablesBlock data={data} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
       <OpenSelectionFromHash tables={openTables(data)} />
+      <GoToLinkedPart />
 
       {/* 9e2a89e9 — every employee no entitlement table reaches, whatever the leave type. It sweeps every active
           employee, so it is read when it is asked for. */}
@@ -328,6 +330,7 @@ async function oneLeaveType({
       {eventCycle ? null : <CoverageCards typeId={type.id} figures={summary} />}
       <EntitlementTablesBlock data={data} typeFilter={type.id} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} step={step} showConfigHealth={false} showBenefitSchemes={false} />
       <OpenSelectionFromHash tables={openTables(data, type.id)} />
+      <GoToLinkedPart />
     </>
   );
 }
