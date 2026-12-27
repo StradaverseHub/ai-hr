@@ -15,7 +15,7 @@ import {isAiPresentationPrincipalCurrentTx} from './ai-principal';
 import {createHash,randomUUID} from 'node:crypto';
 import {appendEvent,actorOf} from '../db/events';
 import {EMPLOYMENT_TEST_RECORD_EVENT,lockMovementImportReferenceAdmissionTx} from './movement-import-admission';
-import {movementImportRulesTx,recheckMovementManagerEvidenceTx,type MovementManagerEvidence} from './movement-import-rules';
+import {movementImportRulesTx,recheckMovementManagerEvidenceTx,type MovementManagerEvidence,type MovementRebuild} from './movement-import-rules';
 import {and,asc,eq,getTableName,gt,inArray,isNotNull,isNull,lte,ne,or,sql} from 'drizzle-orm';
 import {chooseEmployeeCodePeriod,EmployeeCodeIndex,employeeCodePeriodColumns,periodFactsOf} from './employee-code-subject';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
@@ -46,11 +46,14 @@ import {deriveEmploymentStatus} from './employment-status';
 import {visibleLabelIdsCondition} from './system-labels';
 import {anyUuid,uuidArrayParam} from '../db/sql-arrays';
 import {reprojectEntitlementForEmployment} from '../packs/leave/service';
-import {correctHireFromImportTx,movementReplaceHireReason,MovementReplaceBlocked,recordMovementHistoryReplacedTx,removeMovementHistoryTx,type MovementHistoryRemoval} from './movement-import-replace';
+import {correctHireFromImportTx,movementReplaceBaselineTx,movementReplaceHireReason,MovementReplaceBlocked,recordMovementHistoryReplacedTx,releaseCostAllocationsTx,removeMovementHistoryTx,setReplacedConfirmationTx,settleReplacedHistoryTx,type MovementEmploymentNow,type MovementHistoryRemoval,type MovementReplaceBaseline} from './movement-import-replace';
+import {previousCompanyIds,previousCompanyNamesTx,previousPayTx,previousRecordViews,type MovementPreviousHistory} from './movement-import-previous';
+import {isMovementPayField} from '../lib/movement-pending-input';
+import {serviceYearsAt} from '../lib/completed-years';
 import {MOVEMENT_HIRED_FIELDS} from '../lib/movement-import-rows';
 import type {CorrectHireDetailsInput} from './hire-correction';
 import type {HireEmploymentInformation} from './hire-employment-information';
-import type {MovementReplaceSummary} from '../lib/movement-import-contract';
+import type {MovementEmploymentToday,MovementReplaceDecision,MovementReplaceSummary} from '../lib/movement-import-contract';
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 /** One active type as the workbook and the import see it. 1d58019a Step 2 — with its controls (the reasons a
  * Termination type offers, a comparison type's Field Controls), which the catalogue fingerprint therefore binds. */
@@ -694,7 +697,7 @@ function recordOnlyImportInput(input:CreateMovementInput,behaviour:string|undefi
 /** With `reads` (lean path, no `resolvedInput` or `policy`): the subject's state as this employee's previous write left
  * it, the chunk's catalogues and organisation reads, and the subject's manager entry and state refreshed after the
  * write. The caller discards `reads` when the row's savepoint rolls back. */
-async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,id:string,rehearsal:boolean,resolvedInput?:CreateMovementInput,create?:MovementSequenceCreate,policy?:RehearsedRow,reads?:MovementChunkReads):Promise<RehearsedRow>{
+async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,id:string,rehearsal:boolean,resolvedInput?:CreateMovementInput,create?:MovementSequenceCreate,policy?:RehearsedRow,reads?:MovementChunkReads,rebuild?:MovementRebuild):Promise<RehearsedRow>{
  if(record.history)return applyHistoryRowTx(tx,ctx,record,id,reads);
  const cached=reads?.state?.employmentId===id?reads.state.value as SubjectState:null;
  const proposedDay=movementImportDate(record.cells.effectiveDate??'');
@@ -705,7 +708,7 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
  const prepared=resolvedInput?null:await inputTx(tx,ctx,record,id,rowCompany,false,reads,reads?before:undefined);
  const resolved=resolvedInput??prepared!.input;
  const behaviour=prepared?.behaviour??(await resolveMovementEventTypeTx(tx,ctx.tenantId,resolved.typeCode??resolved.kind))?.behaviourKind;
- const adapted=policy?{input:resolved,warnings:policy.view.warnings??[],references:policy.references,baselineDate:policy.view.baselineDate}:await movementImportRulesTx(tx,ctx,record,resolved,before,behaviour??'');
+ const adapted=policy?{input:resolved,warnings:policy.view.warnings??[],references:policy.references,baselineDate:policy.view.baselineDate}:await movementImportRulesTx(tx,ctx,record,resolved,before,behaviour??'',false,rebuild);
  if(policy){await recheckMovementManagerEvidenceTx(tx,ctx,policy.references);if(behaviour==='blacklist'&&resolved.effectiveDate!==todayInKualaLumpur())throw new Error('preview_stale_revalidate');}
  let input=adapted.input;
  // Board 4604dccc r3 — a join-date movement across closed payroll: the row lists the months, and the confirmation
@@ -749,6 +752,7 @@ async function applyRowTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,i
  const superior=!scheduled||rehearsal?await importSuperiorOnDateTx(tx,ctx,id,input.effectiveDate,changedFields.includes('managerEmploymentId')||(input.managerEmploymentId!==undefined&&behaviour==='reportingLineChange')):undefined;
  const companyLabel=catalogAfter.companies.find(option=>option.value===dateCompany)??catalogBefore.companies.find(option=>option.value===dateCompany);
  const view:MovementImportRow={...rowView(record),...(superior?{superior}:{}),...(companyLabel?{companyOnDate:companyLabel.label}:{}),...(closedPayrollPeriods.length?{closedPayrollPeriods}:{}),...(payrollEffect?{payrollEffect:recordOnly?{from:payrollEffect.from}:payrollEffect}:{}),...(record.sourceRows?{sourceRows:record.sourceRows}:{}),...(record.companyCode!==undefined?{companyCode:record.companyCode}:{}),eventType:input.kind,effectiveDate:input.effectiveDate,status:'valid',errors:[],warnings:[...(recordOnly?[MOVEMENT_RECORD_ONLY_WARNING]:[]),...adapted.warnings,...organisation.warnings],baselineDate:adapted.baselineDate,before:readable(before,catalogBefore),proposed:{...readable(after,catalogAfter),...extra},scheduled,payrollFlaggedPeriods:'payrollFlaggedPeriods' in result&&Array.isArray(result.payrollFlaggedPeriods)?result.payrollFlaggedPeriods:[]};
+ if(rebuild&&behaviour==='confirmation')rebuild.confirmed=true;
  return {view,input,changedFields,references:adapted.references,rawAfter:afterValues,organisationWarnings:organisation.warnings};
 }
 const ASSIGNMENT_FIELDS=['companyId','departmentId','positionId','businessUnitId','costCenterId','locationId','employmentType'] as const;
@@ -802,10 +806,14 @@ async function applyHistoryRowTx(tx:Tx,ctx:SessionContext,record:MovementImportR
   proposed:{...readable(v.after as Record<string,string|null>,labels),...Object.fromEntries(Object.entries(v.dates).map(([key,fact])=>[key,fact.after??null]))},history:{from:result.spanFrom,to:result.spanTo}};
  return{view,input:{employmentId:id,kind:v.typeCode,effectiveDate:v.effectiveDate},changedFields:result.fields.map(field=>'history:'+field),references:[],rawAfter:{}};
 }
-async function rehearseSequenceTx(tx:Tx,ctx:SessionContext,records:MovementImportRecord[],id:string,deadline:number){
+/** `replaced` (board af21d85f, an overwrite only): the employee's rebuilt history, settled once the rows that apply today
+ * have been rehearsed and before any row dated later. */
+async function rehearseSequenceTx(tx:Tx,ctx:SessionContext,records:MovementImportRecord[],id:string,deadline:number,replaced?:{rebuild:MovementRebuild;settle:(tx:Tx)=>Promise<void>}){
  return rehearseMovementSequenceTx(tx,ctx,async(rehearsalTx,create)=>{
-  const rows:RehearsedRow[]=[];
-  for(const record of sortSequence(records)){budget(deadline);const next=await applyRowTx(rehearsalTx,ctx,record,id,true,undefined,create);assertSequence(rows,next);rows.push(next);budget(deadline);}
+  const rows:RehearsedRow[]=[];let settled=!replaced;const today=todayInKualaLumpur();
+  const settle=async()=>{if(!settled){settled=true;await replaced!.settle(rehearsalTx);budget(deadline);}};
+  for(const record of sortSequence(records)){budget(deadline);if(recordDay(record)>today)await settle();const next=await applyRowTx(rehearsalTx,ctx,record,id,true,undefined,create,undefined,undefined,replaced?.rebuild);assertSequence(rows,next);rows.push(next);budget(deadline);}
+  await settle();
   return rows;
  });
 }
@@ -941,7 +949,7 @@ async function applyCorrectionTx(tx:Tx,ctx:SessionContext,record:MovementImportR
 const HIRE_CHANGE_FIELDS=['departmentId','positionId','businessUnitId','locationId','managerEmploymentId'] as const;
 /** Board 3d0e6c77 — the cells a Hired row may set (lib/movement-import-rows.ts MOVEMENT_HIRED_FIELDS). */
 const MOVEMENT_HIRED_FIELD_SET:ReadonlySet<string>=new Set(MOVEMENT_HIRED_FIELDS);
-async function hireCorrectionInputTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,employmentId:string,hireCompanyId:string,reason:string,current:{hiredOn?:string|null;joinDate?:string|null}={}):Promise<CorrectHireDetailsInput>{
+async function hireCorrectionInputTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,employmentId:string,hireCompanyId:string,reason:string,current:{hiredOn?:string|null;joinDate?:string|null}={},overwrite=false):Promise<CorrectHireDetailsInput>{
  // Board 3d0e6c77 — a version 6 Hired row: a cell the hire correction cannot set is no change when it repeats the value
  // in force, and refused by name otherwise.
  if(record.wide)record=await wideInForceTx(tx,ctx,record,employmentId,MOVEMENT_HIRED_FIELD_SET,'hired',field=>'movement_hire_field_not_accepted:'+field);
@@ -951,9 +959,11 @@ async function hireCorrectionInputTx(tx:Tx,ctx:SessionContext,record:MovementImp
  if(record.wide){
   // Group Join Date (First Hired) is the corrected Group Join Date (blank keeps it). The Hired event is dated by the hire,
   // so the row's Effective Date must be the Join Date or the Group Join Date the correction leaves: never guessed.
-  const group=record.hireGroupJoinDate!=null?movementImportDate(record.hireGroupJoinDate):current.hiredOn??null;
+  let group=record.hireGroupJoinDate!=null?movementImportDate(record.hireGroupJoinDate):current.hiredOn??null;
   if(!group)throw new Error('invalid_date:hiredOn');
   const join=record.hireJoinDate!=null?movementImportDate(record.hireJoinDate):current.joinDate??null;
+  // Board af21d85f — an overwrite's First Hired row starts the whole record: without a Group Join Date its own date is it.
+  if(overwrite&&record.hireGroupJoinDate==null&&!(effective===join&&group<=effective))group=effective;
   if(effective!==group&&effective!==join)throw new Error('movement_hire_date_mismatch');
   hiredOn=group;
  }
@@ -989,7 +999,40 @@ function hireRefusal(error:unknown):Error{
  const text=message(error);
  return new Error(text==='change_refused'||/^[a-z_]+(?::|$)/.test(text)?text:'movement_hire_refused:'+text);
 }
-type ReplaceOutcome={summary:MovementReplaceSummary;hiredRow:MovementImportRow|null;removal:MovementHistoryRemoval;hireEventId:string|null;hiredOn:string|null};
+type ReplaceOutcome={summary:MovementReplaceSummary;hiredRow:MovementImportRow|null;removal:MovementHistoryRemoval;hireEventId:string|null;hiredOn:string|null;
+ /** Board af21d85f — an overwrite only: the record before the removal, and what the rebuilt rows have said so far. */
+ baseline?:MovementReplaceBaseline;rebuild?:MovementRebuild;catalog?:MovementImportCatalog};
+/** The part of an employee's details a save must reproduce: every present value, the status and the salary's first day. */
+const employmentNowDigest=(now:MovementEmploymentNow)=>digest({state:now.state,status:now.status,salaryFrom:now.salaryFrom});
+function employmentToday(now:MovementEmploymentNow,catalog:MovementImportCatalog,payVisible:boolean):MovementEmploymentToday{
+ const shown=readable(now.state as unknown as Record<string,string|null>,catalog),day=now.record.terminatedOn??now.record.lastWorkingDate,today=todayInKualaLumpur();
+ return{company:now.state.companyName,...(payVisible?{basicSalary:now.state.basicSalary??null,currency:now.state.currency??null,basicSalaryFrom:now.salaryFrom,payMode:now.state.payMode??null,rateAmount:now.state.rateAmount??null}:{}),
+  status:now.status,department:shown.departmentId??null,position:shown.positionId??null,grade:shown.gradeId??null,superior:shown.managerEmploymentId??null,firstHired:now.hiredOn,confirmationDate:now.confirmationDate,years:serviceYearsAt(now.hiredOn,day&&day<today?day:today)};
+}
+/** What would change the employee's present pay or status: HR ticks such an employee, nobody else does. */
+function replaceDecisions(before:MovementEmploymentNow,after:MovementEmploymentNow):MovementReplaceDecision[]{
+ const amount=(now:MovementEmploymentNow)=>JSON.stringify([now.state.basicSalary??null,now.state.currency??null]);
+ return[...(amount(before)!==amount(after)?['basicSalary' as const]:[]),...((before.state.payMode??null)!==(after.state.payMode??null)?['payMode' as const]:[]),...((before.state.rateAmount??null)!==(after.state.rateAmount??null)?['rateAmount' as const]:[]),...(before.status!==after.status?['status' as const]:[])];
+}
+/** The summary an overwrite shows once the rebuilt history is settled: the replaced records and today's details, with every
+ * pay figure left out when the viewer may not see this employee's pay (compensation itself is readable by any HR admin). */
+async function describeReplacementTx(tx:Tx,ctx:SessionContext,outcome:ReplaceOutcome,now:MovementEmploymentNow):Promise<MovementReplaceSummary>{
+ const {baseline,summary}=outcome;if(!baseline||!outcome.catalog)return summary;
+ const payVisible=baseline.payVisible,names=await previousCompanyNamesTx(tx,ctx,previousCompanyIds(baseline.previous));
+ const pay=payVisible?await previousPayTx(tx,ctx,baseline.previous.records):new Map(),decisions=replaceDecisions(baseline.now,now);
+ return{...summary,...(payVisible||!summary.hire?{}:{hire:{...summary.hire,before:withoutPayValues(summary.hire.before),after:withoutPayValues(summary.hire.after),payrollEffect:undefined}}),
+  previous:previousRecordViews(baseline.previous,names,pay),today:{before:employmentToday(baseline.now,outcome.catalog,payVisible),after:employmentToday(now,outcome.catalog,payVisible)},
+  ...(decisions.length?{needsDecision:decisions}:{}),...(payVisible?{}:{payHidden:true as const})};
+}
+const withoutPayValues=(values:Record<string,string|null>)=>Object.fromEntries(Object.entries(values).filter(([field])=>!isMovementPayField(field)));
+/** An overwrite's row for a viewer who may not see this employee's pay: the date its pay applies from stays, no figure does. */
+function rowWithoutPay(row:MovementImportRow):MovementImportRow{
+ const effect=row.payrollEffect;
+ return{...row,...(row.before?{before:withoutPayValues(row.before)}:{}),...(row.proposed?{proposed:withoutPayValues(row.proposed)}:{}),...(effect&&'from' in effect?{payrollEffect:{from:effect.from}}:{}),
+  ...(row.warnings?{warnings:row.warnings.filter(warning=>warning!=='salary_rise_over_twenty_percent')}:{})};
+}
+/** The behaviours that state a confirmation of their own, so the date kept from the original employee import must go. */
+const CONFIRMATION_ROWS:ReadonlySet<string>=new Set(['confirmation','probationExtension']);
 /**
  * Board 0fa3eb53 step 1 — remove the employee's existing Movement events and correct the hire from the file's Hired row
  * (core/movement-import-replace.ts), in the employee's savepoint; the check and the commit run exactly this. The Hired
@@ -998,27 +1041,51 @@ type ReplaceOutcome={summary:MovementReplaceSummary;hiredRow:MovementImportRow|n
  * Board 3d0e6c77 — `keep` corrects the hire WITHOUT removing anything: a Hired row of an ordinary import updates the
  * first Hired event (Correct hire details' own rule: later events keep what they set themselves; only values they carried
  * over from the hire follow the correction) and never adds a second one.
+ *
+ * Board af21d85f — an overwrite (`keep` absent) first settles the baseline (movementReplaceBaselineTx: the refusals that need
+ * the record as it stands, the replaced records, today's details). When one of the chosen rows is
+ * a Confirmation or Probation Extension, or First Hired gives the Confirmation Date, the date left from the original employee
+ * import is cleared before the hire is corrected; otherwise it is kept and shown as kept.
  */
-async function replaceEmployeeHistoryTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;hired:MovementImportRecord|null;attemptId:string|null;budget:()=>void;keep?:boolean}):Promise<ReplaceOutcome>{
- const removal:MovementHistoryRemoval=p.keep?{reversed:[],withdrawn:[],closedPayrollPeriods:[]}:await removeMovementHistoryTx(tx,ctx,{employmentId:p.employmentId,attemptId:p.attemptId,budget:p.budget});
+async function replaceEmployeeHistoryTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;records:MovementImportRecord[];selection:number[];attemptId:string|null;budget:()=>void;keep?:boolean}):Promise<ReplaceOutcome>{
+ // An employee an overwrite can never replace says so first, whatever the file still lacks.
+ const baseline=p.keep?undefined:await movementReplaceBaselineTx(tx,ctx,{employmentId:p.employmentId});
+ const hiredRecord=replaceAdmission(p.records,p.selection,p.keep===true),chosen=p.records.filter(record=>p.selection.includes(record.row));
+ const removal:MovementHistoryRemoval=baseline?await removeMovementHistoryTx(tx,ctx,{employmentId:p.employmentId,attemptId:p.attemptId,plan:baseline.plan,budget:p.budget}):{reversed:[],withdrawn:[],closedPayrollPeriods:[]};
  const summary:MovementReplaceSummary={removed:removal.reversed.length,withdrawn:removal.withdrawn.length,removedEvents:removal.reversed.map(({kind,effectiveDate})=>({kind,effectiveDate})),hire:null,closedPayrollPeriods:removal.closedPayrollPeriods};
- if(!p.hired)return{summary,hiredRow:null,removal,hireEventId:null,hiredOn:null};
- const hired=p.hired;p.budget();
- const before=await subjectStateTx(tx,p.employmentId);
+ if(!hiredRecord)return{summary,hiredRow:null,removal,hireEventId:null,hiredOn:null};
+ const hired=hiredRecord;p.budget();
+ const before=await subjectStateTx(tx,p.employmentId),reason=movementReplaceHireReason(p.attemptId,hired.cells.remarks);
+ const catalogBefore=await catalogTx(tx,ctx,before.companyId);
+ let confirmation:{given:string|null}|null=null;
+ if(baseline){
+  // A split saved for a company would refuse the file's own Entity Transfer; settleReplacedHistoryTx puts it back.
+  await releaseCostAllocationsTx(tx,ctx,p.employmentId,chosen.some(row=>!!row.cells.companyId));
+  const behaviours=new Map(catalogBefore.types.map(type=>[type.code,type.behaviour])),given=hired.cells.confirmationDate?movementImportDate(hired.cells.confirmationDate):null;
+  if(given||chosen.some(row=>!row.hired&&CONFIRMATION_ROWS.has(behaviours.get(row.cells.kind??'')??'')))confirmation={given};
+  if(confirmation)await setReplacedConfirmationTx(tx,ctx,{employmentId:p.employmentId,confirmationDate:null,effectiveDate:baseline.previous.records[0].effectiveDate,reason});
+ }
  let corrected:Awaited<ReturnType<typeof correctHireFromImportTx>>,input:CorrectHireDetailsInput;
- try{input=await hireCorrectionInputTx(tx,ctx,hired,p.employmentId,before.companyId,movementReplaceHireReason(p.attemptId,hired.cells.remarks),before);corrected=await correctHireFromImportTx(tx,ctx,input);}
- catch(error){throw hireRefusal(error);}
- const after=corrected.changed?await subjectStateTx(tx,p.employmentId):before;
- const catalogBefore=await catalogTx(tx,ctx,before.companyId),catalogAfter=after.companyId===before.companyId?catalogBefore:await catalogTx(tx,ctx,after.companyId);
+ try{
+  input=await hireCorrectionInputTx(tx,ctx,hired,p.employmentId,before.companyId,reason,before,!!baseline);
+  if(confirmation)input={...input,hireInformation:{...input.hireInformation,confirmationDate:confirmation.given,extendedConfirmationDate:null}};
+  corrected=await correctHireFromImportTx(tx,ctx,input);
+  if(confirmation)await setReplacedConfirmationTx(tx,ctx,{employmentId:p.employmentId,confirmationDate:confirmation.given,effectiveDate:corrected.hiredOn??before.hiredOn??baseline!.now.hiredOn,reason});
+ }catch(error){throw hireRefusal(error);}
+ const after=corrected.changed||confirmation?await subjectStateTx(tx,p.employmentId):before;
+ const catalogAfter=after.companyId===before.companyId?catalogBefore:await catalogTx(tx,ctx,after.companyId);
  const beforeValues:Record<string,string|null>=before,afterValues:Record<string,string|null>=after;
  const keys=Object.keys(afterValues).filter(key=>key!=='companyName'&&(beforeValues[key]??null)!==(afterValues[key]??null));
  const hiredOn=after.hiredOn??movementImportDate(hired.cells.effectiveDate??'')??'';
- const payrollEffect:MovementImportRow['payrollEffect']|undefined=input.basicSalary!==undefined||input.paymentMethod!==undefined?{from:hiredOn,...(input.basicSalary!==undefined?{basicSalary:after.basicSalary??input.basicSalary.toFixed(2)}:{}),...(input.paymentMethod!==undefined?{paymentMethod:input.paymentMethod}:{})}:undefined;
+ const payrollEffect:MovementImportRow['payrollEffect']|undefined=input.basicSalary!==undefined||input.paymentMethod!==undefined?{from:hiredOn,...(input.basicSalary!==undefined?{basicSalary:baseline?input.basicSalary.toFixed(2):after.basicSalary??input.basicSalary.toFixed(2)}:{}),...(input.paymentMethod!==undefined?{paymentMethod:input.paymentMethod}:{})}:undefined;
  summary.hire={changed:corrected.changed,before:readable(pick(beforeValues,keys),catalogBefore),after:readable(pick(afterValues,keys),catalogAfter),...(payrollEffect?{payrollEffect}:{})};
  summary.closedPayrollPeriods=[...new Set([...removal.closedPayrollPeriods,...corrected.closedPayrollPeriods])].sort();
- const hiredRow:MovementImportRow={...rowView(hired),eventType:'hired',effectiveDate:hiredOn,status:'valid',errors:[],before:summary.hire.before,proposed:summary.hire.after,
+ if(baseline&&!confirmation){const kept=(afterValues.extendedConfirmationDate??afterValues.confirmationDate)??null;if(kept)summary.confirmationKept=kept;}
+ const hiredRow:MovementImportRow={...rowView(hired),...(baseline&&after.companyName?{companyOnDate:after.companyName}:{}),eventType:'hired',effectiveDate:hiredOn,status:'valid',errors:[],before:summary.hire.before,proposed:summary.hire.after,
   ...(payrollEffect?{payrollEffect}:{}),...(corrected.closedPayrollPeriods.length?{closedPayrollPeriods:corrected.closedPayrollPeriods}:{})};
- return{summary,hiredRow,removal,hireEventId:corrected.eventId,hiredOn:corrected.changed?corrected.hiredOn??hiredOn:null};
+ return{summary,hiredRow,removal,hireEventId:corrected.eventId,hiredOn:corrected.changed?corrected.hiredOn??hiredOn:null,
+  // The company before and after an overwrite is the same (settleReplacedHistoryTx), so one catalogue names both sides.
+  ...(baseline?{baseline,rebuild:{confirmed:false,hireMoved:after.hiredOn!==baseline.now.hiredOn},catalog:baseline.now.record.companyId===before.companyId?catalogBefore:baseline.now.record.companyId===after.companyId?catalogAfter:await catalogTx(tx,ctx,baseline.now.record.companyId)}:{})};
 }
 /** Board 0fa3eb53 step 1 — the replace refusals that come before any removal: Update and Delete rows (the import is
  * about to roll every event back) and more than one Hired movement for one employee. */
@@ -1028,7 +1095,22 @@ function replaceAdmission(records:MovementImportRecord[],selection:number[],keep
  if(!keep&&chosen.some(isCorrection))throw new Error('movement_replace_no_corrections');
  const hired=chosen.filter(record=>record.hired);
  if(hired.length>1)throw new Error('movement_hire_duplicate');
+ // Board af21d85f — an overwrite needs the complete history: exactly one First Hired row, and nothing dated before it.
+ if(!keep){
+  if(!hired.length)throw new Error('movement_replace_hire_required');
+  const hireDay=recordDay(hired[0]);
+  if(chosen.some(record=>!record.hired&&recordDay(record)<hireDay))throw new Error('movement_replace_before_hire:'+hireDay);
+ }
  return hired[0]??null;
+}
+/** The refusals of an overwrite that say something about the whole file, so every row of the employee names them. */
+const WHOLE_EMPLOYEE_ISSUES:ReadonlySet<string>=new Set(['movement_replace_no_corrections','movement_hire_duplicate','movement_replace_hire_required']);
+/** A chosen employee of an overwrite (or a hire correction) that is left out whole: every chosen row refused, nothing kept. */
+function refusedReplacement(error:unknown,employee:MovementImportEmployee,c:{records:MovementImportRecord[];selection:number[]},replace:boolean):MovementImportEmployee{
+ const issue=message(error),blocked=error instanceof MovementReplaceBlocked?error.blocked:null,beforeHire=issue.startsWith('movement_replace_before_hire:')?issue.slice('movement_replace_before_hire:'.length):null;
+ const named=(record:MovementImportRecord)=>!!blocked||WHOLE_EMPLOYEE_ISSUES.has(issue)||(beforeHire!==null?!record.hired&&recordDay(record)<beforeHire:record.hired===true);
+ const rows=c.records.map(record=>!c.selection.includes(record.row)?rowView(record):{...rowView(record),status:'invalid' as const,errors:[...new Set([...record.errors,named(record)?issue:'employee_sequence_invalid'])]});
+ return{...employee,fingerprint:null,rows,...(replace?{replace:{removed:0,withdrawn:0,hire:null,closedPayrollPeriods:[],blocked:blocked??{reason:'refused' as const,detail:issue}}}:{})};
 }
 class PreviewRollback extends Error{constructor(readonly employee:MovementImportEmployee){super('movement_preview_rollback');}}
 /** The employee a group of records names: its company (per record, or the legacy single company) and code. */
@@ -1126,19 +1208,20 @@ async function checkEmployeeTx(tx:Tx,ctx:SessionContext,c:MovementCheckEmployee,
  let replaced:ReplaceOutcome|null=null;
  if(!replace&&!correctHire)for(const record of hiredRows)rows.push(rowView(record));
  if(replace||correctHire){
-  try{const hired=replaceAdmission(c.records,selection,!replace);replaced=await tx.transaction(replaceTx=>replaceEmployeeHistoryTx(replaceTx,ctx,{employmentId:subject.id,hired,attemptId:null,budget:()=>budget(employeeDeadline),keep:!replace}));}
+  try{replaced=await tx.transaction(replaceTx=>replaceEmployeeHistoryTx(replaceTx,ctx,{employmentId:subject.id,records:c.records,selection,attemptId:null,budget:()=>budget(employeeDeadline),keep:!replace}));}
   catch(error){
    // A database refusal (a lock or serialization conflict among them) is the caller's to retry or report, as before.
    if(!(error instanceof Error)||['code','query','params','cause'].some(key=>key in error))throw error;
-   const issue=message(error),blocked=error instanceof MovementReplaceBlocked?error.blocked:null;
-   const refusedRows=c.records.map(record=>!selection.includes(record.row)?rowView(record):{...rowView(record),status:'invalid' as const,errors:[...new Set([...record.errors,blocked||record.hired||issue==='movement_replace_no_corrections'||issue==='movement_hire_duplicate'?issue:'employee_sequence_invalid'])]});
-   return{...employee,fingerprint:null,rows:refusedRows,...(replace?{replace:{removed:0,withdrawn:0,hire:null,closedPayrollPeriods:[],blocked:blocked??{reason:'refused' as const,detail:issue}}}:{})};
+   return refusedReplacement(error,employee,c,replace);
   }
   if(replaced.hiredRow)rows.push(replaced.hiredRow);
   for(const record of hiredRows)if(!selection.includes(record.row))rows.push(rowView(record));
  }
  // Board 154511c4 — the new rows are classified once the corrections have acted (history newest first).
  let ordered=employeeOrder(records),classified=false;
+ // Board af21d85f — an overwrite is settled once: after the last row that applies today, before any row dated later.
+ const settled:{today:MovementEmploymentNow|null}={today:null};
+ const settle=async(tx:Tx)=>{if(!replaced?.baseline||settled.today||rows.some(row=>row.status==='invalid'))return;settled.today=await settleReplacedHistoryTx(tx,ctx,{employmentId:subject.id,baseline:replaced.baseline});budget(employeeDeadline);};
  const checkRows=async(tx:Tx,create?:MovementSequenceCreate)=>{
  for(let index=0;index<ordered.length;index++){
   const record=ordered[index];
@@ -1151,6 +1234,7 @@ async function checkEmployeeTx(tx:Tx,ctx:SessionContext,c:MovementCheckEmployee,
    index--;continue;
   }
   if(!selection.includes(record.row)){rows.push(rowView(record));continue;}
+  if(replace&&recordDay(record)>todayInKualaLumpur())await settle(tx);
   if(isCorrection(record)){
    try{const next=await tx.transaction(rowTx=>applyCorrectionTx(rowTx,ctx,record,subject.id,companyId,true));corrected.push(next);rows.push(next.view);}
    catch(error){rows.push({...rowView(record),status:'invalid',errors:[message(error)]});}
@@ -1158,23 +1242,28 @@ async function checkEmployeeTx(tx:Tx,ctx:SessionContext,c:MovementCheckEmployee,
   }
   // A row's reads change with its writes; they are kept only when its savepoint commits.
   const own=reads?forkReads(reads):undefined;
-  try{const next=await tx.transaction(async rowTx=>{const value=await applyRowTx(rowTx,ctx,{...record,acknowledgeClosedPayroll:true},subject.id,true,undefined,create,undefined,own);assertSequence(previous,value);return value;});previous.push(next);rows.push(next.view);if(reads&&own)adoptReads(reads,own);}
+  try{const next=await tx.transaction(async rowTx=>{const value=await applyRowTx(rowTx,ctx,{...record,acknowledgeClosedPayroll:true},subject.id,true,undefined,create,undefined,own,replaced?.rebuild);assertSequence(previous,value);return value;});previous.push(next);rows.push(next.view);if(reads&&own)adoptReads(reads,own);}
   catch(error){rows.push({...rowView(record),status:'invalid',errors:[message(error)]});}
   budget(employeeDeadline);
  }
+ await settle(tx);
  };
  const hasFuture=records.some(record=>selection.includes(record.row)&&!isCorrection(record)&&recordDay(record)>todayInKualaLumpur());
  if(hasFuture){
   try{await rehearseMovementSequenceTx(tx,ctx,(shadow,create)=>checkRows(shadow,create));}
-  catch(error){if(!rows.some(row=>row.status==='invalid'))throw error;}
- }else await checkRows(tx);
+  catch(error){if(error instanceof MovementReplaceBlocked)return refusedReplacement(error,employee,c,replace);if(!rows.some(row=>row.status==='invalid'))throw error;}
+ }else{
+  try{await checkRows(tx);}
+  catch(error){if(error instanceof MovementReplaceBlocked)return refusedReplacement(error,employee,c,replace);throw error;}
+ }
  const invalid=rows.some(row=>row.status==='invalid');
  if(invalid)for(const row of rows)if(row.status==='valid'){row.status='invalid';row.errors.push('employee_sequence_invalid');}
  const references=[...corrected.flatMap(row=>row.references),...previous.flatMap(row=>row.references)];
+ const today=settled.today;
  // Board 0fa3eb53 step 1 — a replace check binds its mode into the employee's reviewed fingerprint: a commit that would
  // not replace (or would) can never match it.
- employee={...employee,fingerprint:invalid?null:digest({base:baseFingerprint,references,...(replace?{replace:true}:{})}),...(replaced&&replace?{replace:replaced.summary}:{})};
- return{...employee,rows};
+ employee={...employee,fingerprint:invalid?null:digest({base:baseFingerprint,references,...(replace?{replace:true,...(today?{today:employmentNowDigest(today)}:{})}:{})}),...(replaced&&replace?{replace:!invalid&&today?await describeReplacementTx(tx,ctx,replaced,today):replaced.summary}:{})};
+ return{...employee,rows:replaced?.baseline&&!replaced.baseline.payVisible?rows.map(rowWithoutPay):rows};
 }
 /** The background check's employee (core/movement-import-check-worker.ts): one employee of `previewMovementImport`,
  * in a savepoint of the chunk that always rolls back, with the chunk's reads. A transient database refusal is thrown
@@ -1301,9 +1390,8 @@ async function commitEmployeeTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmploye
     // Board 3d0e6c77 — a chosen Hired row of an ordinary import corrects the first hire here too, removing nothing.
     const correctHire=!replace&&records.some(row=>row.hired&&selection.includes(row.row));
     if(replace||correctHire){
-     const hired=replaceAdmission(records,selection,!replace);
      await tx.execute(sql`select app.access_configuration_write_lock()`);await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
-     replaced=await tx.transaction(replaceTx=>replaceEmployeeHistoryTx(replaceTx,ctx,{employmentId:subject.id,hired,attemptId,budget:()=>budget(employeeDeadline),keep:!replace}));
+     replaced=await tx.transaction(replaceTx=>replaceEmployeeHistoryTx(replaceTx,ctx,{employmentId:subject.id,records,selection,attemptId,budget:()=>budget(employeeDeadline),keep:!replace}));
      // Closed payroll the removal or the hire correction reaches is confirmed at save as at the check: a month that
      // closed after the check fails this employee (its removal and hire correction roll back) until it is confirmed.
      if(replaced.summary.closedPayrollPeriods.length&&p.acknowledgeClosedPayroll!==true)throw new Error('closed_payroll_acknowledgement_required:'+replaced.summary.closedPayrollPeriods.join(', '));
@@ -1317,18 +1405,25 @@ async function commitEmployeeTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmploye
     const settled=corrected.length||replaced?await fingerprintTx(tx,ctx,subject.id,companyId,inputHash,selection,records,employeeDeadline):fingerprint;
     const flags=new Map((await classifyHistoryTx(tx,ctx,records.filter(row=>!isCorrection(row)&&!row.hired&&selection.includes(row.row)),subject.id)).map(row=>[row.row,row.history===true]));
     const creates=records.filter(row=>!isCorrection(row)&&!row.hired).map(row=>({...(flags.get(row.row)?{...row,history:true}:row),acknowledgeClosedPayroll:p.acknowledgeClosedPayroll===true}));
-    const rehearsed=await rehearseSequenceTx(tx,ctx,creates,subject.id,employeeDeadline);
-    const combined=digest({base:fingerprint,references:[...corrected.flatMap(row=>row.references),...rehearsed.value.flatMap(row=>row.references)],...(replace?{replace:true}:{})});
+    // Board af21d85f — the details today after the rebuilt history are part of what was checked: the rehearsal's must equal
+    // the check's (the reviewed fingerprint), and the saved ones must equal the rehearsal's.
+    const baseline=replaced?.baseline,rebuild=replaced?.rebuild,settleToday=(settleTx:Tx)=>settleReplacedHistoryTx(settleTx,ctx,{employmentId:subject.id,baseline:baseline!});
+    const rehearsedToday:{now:MovementEmploymentNow|null}={now:null};let saved:MovementEmploymentNow|null=null;
+    const rehearsed=await rehearseSequenceTx(tx,ctx,creates,subject.id,employeeDeadline,baseline&&rebuild?{rebuild,settle:async shadow=>{rehearsedToday.now=await settleToday(shadow);}}:undefined);
+    const expected=rehearsedToday.now,nowDigest=(now:MovementEmploymentNow|null)=>now?employmentNowDigest(now):null;
+    const combined=digest({base:fingerprint,references:[...corrected.flatMap(row=>row.references),...rehearsed.value.flatMap(row=>row.references)],...(replace?{replace:true,...(expected?{today:nowDigest(expected)}:{})}:{})});
     if(!p.fingerprints||p.fingerprints[key]!==combined)throw new Error('preview_stale_revalidate');
     if(await fingerprintTx(tx,ctx,subject.id,companyId,inputHash,selection,records,employeeDeadline)!==settled)throw new Error('preview_stale_revalidate');
     const rows:MovementImportRow[]=[...(replaced?.hiredRow?[{...replaced.hiredRow,status:'imported' as const}]:[]),...corrected.map(row=>({...row.view,status:'imported' as const}))],applied:{record:MovementImportRecord;plan:RehearsedRow;row:RehearsedRow;movementIds:string[]}[]=[];
     for(const record of sortSequence(creates)){
      if(!selection.includes(record.row)){rows.push(rowView(record));continue;}
      budget(employeeDeadline);const plan=rehearsed.value.find(row=>row.view.row===record.row);if(!plan)throw new Error('movement_sequence_changed');
+     if(baseline&&!saved&&recordDay(record)>todayInKualaLumpur())saved=await settleToday(tx);
      const marker=p.history?await movementLedgerMarkerTx(tx,ctx,subject.id):0;
      const row=await applyRowTx(tx,ctx,record,subject.id,false,plan.input,rehearsed.replay,plan);rows.push({...plan.view,status:'imported',scheduled:row.view.scheduled,payrollFlaggedPeriods:row.view.payrollFlaggedPeriods});budget(employeeDeadline);
      if(p.history)applied.push({record,plan,row,movementIds:(await movementRowsAfterSequenceTx(tx,ctx,subject.id,marker)).map(created=>created.id)});
     }
+    if(baseline){saved??=await settleToday(tx);if(nowDigest(saved)!==nowDigest(expected))throw new Error('preview_stale_revalidate');}
     if(replaced){
      // The leave entitlement follows the corrected hire, as Correct hire details' own action recalculates it.
      if(replaced.hiredOn)await reprojectEntitlementForEmployment(ctx,{employmentId:subject.id,trigger:'hire_corrected',changeEffectiveOn:replaced.hiredOn},tx);
@@ -1340,8 +1435,8 @@ async function commitEmployeeTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmploye
      // back only the movements the import created; core/movement-import-history.ts skips this item).
      if(replaced){const summary=replaced.summary,state={employeeCode:code,eventType:'hired',eventLabel:'Hired',effectiveDate:replaced.hiredRow?.effectiveDate??'',sourceRows:records.filter(row=>row.hired).flatMap(row=>row.sourceRows??[row.row]),movementId:null,values:{}};
       await recordImportItemTx(tx,ctx,{attemptId:p.history.attemptId,companyId,employmentId:subject.id,itemKey:`replace|${subject.id}`,label:replace?`${code} · ${subject.name} · ${summary.removed} removed · ${summary.withdrawn} withdrawn${summary.hire?.changed?' · hire corrected':''}`:`${code} · ${subject.name} · ${summary.hire?.changed?'hire corrected':'hire unchanged'}`,ordinal:Math.min(...records.map(row=>row.row)),status:'applied',
-       before:{...state,values:summary.hire?.before??{}} satisfies MovementImportItemState,
-       after:{...state,values:summary.hire?.after??{},replaced:{removed:summary.removed,withdrawn:summary.withdrawn,reversedMovementIds:replaced.removal.reversed.map(row=>row.id),withdrawnCorrectionIds:replaced.removal.withdrawn,hireCorrectionEventId:replaced.hireEventId,closedPayrollPeriods:summary.closedPayrollPeriods}} satisfies MovementImportItemState});}
+       before:{...state,values:baseline?withoutPayValues(summary.hire?.before??{}):summary.hire?.before??{}} satisfies MovementImportItemState,
+       after:{...state,values:baseline?withoutPayValues(summary.hire?.after??{}):summary.hire?.after??{},replaced:{...(baseline?{previous:baseline.previous}:{}),removed:summary.removed,withdrawn:summary.withdrawn,reversedMovementIds:replaced.removal.reversed.map(row=>row.id),withdrawnCorrectionIds:replaced.removal.withdrawn,hireCorrectionEventId:replaced.hireEventId,closedPayrollPeriods:summary.closedPayrollPeriods}} satisfies MovementImportItemState});}
      // 646355e5 slice C — each Update or Delete is one item: the movement's values before and after, the
      // recorded input a revert re-applies (Update) or re-records (Delete), and the movement the Update left.
      for(const [sequence,row]of corrected.entries()){
@@ -1363,7 +1458,7 @@ async function commitEmployeeTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmploye
     await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'movement-import',aggregateId:result.batchId!,eventType:'movement-import.employee.applied',actor:actorOf(ctx),subjectEmploymentId:subject.id,payload:{companyId,eventCount:chosen.length,sourceRows:chosen.map(row=>({key:row.row,sheet:row.source?.sheet??'CSV',row:row.source?.row??row.row})),eventTypes:[...new Set(chosen.map(row=>row.cells.kind).filter(Boolean))],
      ...(corrected.length?{corrections:corrected.map(row=>({action:row.action,movementId:row.originalId,closedPayrollPeriods:row.closedPayrollPeriods})),closedPayrollProtected:true}:{}),
      ...(replaced?{replaced:{removed:replaced.summary.removed,withdrawn:replaced.summary.withdrawn,hireCorrectionEventId:replaced.hireEventId,closedPayrollPeriods:replaced.summary.closedPayrollPeriods},closedPayrollProtected:true}:{})}});
-    return {...employee,employmentId:subject.id,name:subject.name,rows,fingerprint:combined,...(replaced?{replace:replaced.summary}:{})};
+    return {...employee,employmentId:subject.id,name:subject.name,rows:baseline&&!baseline.payVisible?rows.map(rowWithoutPay):rows,fingerprint:combined,...(replaced?{replace:saved?await describeReplacementTx(tx,ctx,replaced,saved):replaced.summary}:{})};
 }
 /** An employee the lean path does not cover, raised before it wrote anything or inside its own savepoint. */
 class MovementLeanUnavailable extends Error{constructor(readonly reason:string){super('movement_lean_unavailable');}}
@@ -1442,7 +1537,9 @@ export type MovementImportItemState={employeeCode:string;eventType:string;eventL
  action?:'update'|'delete';reason?:string;originalMovementId?:string;original?:Record<string,unknown>;closedPayrollPeriods?:string[];
  /** Board 0fa3eb53 step 1 — present on the one item of an employee whose existing events the import removed: what it
   *  rolled back and withdrew, and the hire correction it made. A revert keeps all of it (ADR 2026-12-16). */
- replaced?:{removed:number;withdrawn:number;reversedMovementIds:string[];withdrawnCorrectionIds:string[];hireCorrectionEventId:string|null;closedPayrollPeriods:string[]}};
+ replaced?:{
+  /** Board af21d85f — the records an overwrite replaced (core/movement-import-previous.ts), pay by reference only. */
+  previous?:MovementPreviousHistory;removed:number;withdrawn:number;reversedMovementIds:string[];withdrawnCorrectionIds:string[];hireCorrectionEventId:string|null;closedPayrollPeriods:string[]}};
 /** Raw current state for the revert check (the same projection the import compares and writes through). */
 export async function movementImportStateTx(tx:Tx,employmentId:string):Promise<Record<string,string|null>>{return{...await movementCurrentStateTx(tx,employmentId),...await lifecycleTx(tx,employmentId)};}
 

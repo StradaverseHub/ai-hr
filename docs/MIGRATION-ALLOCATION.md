@@ -1,3 +1,20 @@
+# Waiting decisions for a movement overwrite (board af21d85f, stage 1), 28 December 2026
+
+Reserve `10770_movement_replace_postings`, journal index `14170`, timestamp `1795495010770`, SQL SHA-256
+`f0fd2f6db4d8005ab5b8176693b7b0d497b99819326e4e30790056a8bf932d5d`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on main `265bd2eeb8`, whose journal ends at `10700_leave_benefit_date` (index `14100`).
+10710 to 10760 ARE NOT IN THIS BRANCH: 10770 must never be installed before them if they ship, because a lower number arriving
+after a higher one is applied would be silently skipped. It needs none of them. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One definer function, `app.movement_replace_postings(uuid)`, executable by the application role only. For one employment it
+returns the source, event type and status of every waiting Personnel Posting and of every approved one that created a movement,
+with that movement's id; no value, reason or approver. The caller must hold `workforce.maintain` for the employment, otherwise it
+is refused (42501), never answered with an empty list. The movement import's "Overwrite All Existing Movement Records" asks it so
+that it leaves out an employee whose Probation, Offboarding or Contract Personnel decision is waiting for approval. No table,
+column, policy, index or data change, no backfill and no data script; the previous build never calls it. This record carries no
+deployment authority.
+
 # Leave benefit date (board 7ee0135e, revision 3, stage 1), 26 December 2026
 
 Reserve `10700_leave_benefit_date`, journal index `14100`, timestamp `1795495010700`, SQL SHA-256

@@ -12,7 +12,7 @@ import {createMovementEventTx,editMovementEventTx,movementCorrectionBaseTx,movem
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {readMovementSource,movementWorkbookCatalogue} from '../lib/movement-workbook.server';
 import {movementImportIssueText} from '../lib/movement-import-issues';
-import {movementEmployeeKey,type MovementImportEmployee,type MovementImportPreview,type MovementImportResult} from '../lib/movement-import-contract';
+import {movementEmployeeKey,type MovementReplaceDecision,type MovementImportEmployee,type MovementImportPreview,type MovementImportResult} from '../lib/movement-import-contract';
 import {movementImportFieldLabel} from '../lib/movement-import-issues';
 import {movementRecordedProblemRows,type MovementProblemRow} from '../lib/movement-import-problems';
 import {personnelImportLabelResolvers} from '../lib/personnel-import-labels.server';
@@ -28,6 +28,8 @@ export type MovementImportPlan=ImportPlanBase&{kind:'movement';inputHash:string;
   checked?:MovementProblemRow[];
   /** Board 0fa3eb53 step 1 — a replace check's employee: the closed payroll months its removal or hire correction reaches. */
   replaceClosedPayrollPeriods?:string[];
+  /** Board af21d85f — an overwrite's employee whose present pay or status would change: HR had to tick this employee. */
+  needsDecision?:MovementReplaceDecision[];
   /** Board 3d0e6c77 — an ordinary check's employee whose Hired row corrects the hire across closed payroll: those months. */
   hireClosedPayrollPeriods?:string[];
   /** Board 8753bcbc — historical records only, where each row stands alone: the rows the import will record and the rows
@@ -83,6 +85,7 @@ export async function recordMovementPreview(ctx:SessionContext,input:{name:strin
  const employees=preview.employees.map(e=>{const errors=e.rows.flatMap(r=>r.errors);return{key:movementEmployeeKey(e),employeeCode:e.employeeCode,companyId:e.companyId??null,name:e.name,rows:e.rows.map(r=>r.row),valid:!!e.fingerprint&&(historical?e.rows.some(r=>r.status==='valid'):e.rows.every(r=>r.status==='valid')),
   ...(historical?{ready:e.rows.filter(r=>r.status==='valid').map(r=>r.row),skipped:e.rows.filter(r=>r.status==='excluded').map(r=>r.row)}:{}),errors:errors.length?[describe(errors)]:[],...(errors.length?{checked:movementRecordedProblemRows(e.rows)}:{}),
   ...(replace&&e.replace?.closedPayrollPeriods.length?{replaceClosedPayrollPeriods:[...e.replace.closedPayrollPeriods]}:{}),
+  ...(replace&&e.replace?.needsDecision?.length?{needsDecision:[...e.replace.needsDecision]}:{}),
   ...(()=>{if(replace)return{};const periods=[...new Set(e.rows.filter(r=>r.eventType==='hired').flatMap(r=>r.closedPayrollPeriods??[]))].sort();return periods.length?{hireClosedPayrollPeriods:periods}:{};})()};});
  // Historical records are counted by row: ready ones are valid, refused ones invalid, and a skipped one is neither.
  const movements=preview.employees.reduce((n,e)=>n+e.rows.length,0),valid=historical?employees.reduce((n,e)=>n+(e.ready?.length??0),0):employees.filter(e=>e.valid).reduce((n,e)=>n+e.rows.length,0);

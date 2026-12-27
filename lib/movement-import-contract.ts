@@ -73,14 +73,43 @@ export type MovementImportEmployee={employeeCode:string;employmentId:string|null
  /** Board 0fa3eb53 step 1 — what removing this employee's existing Movement events does (replace checks only). */
  replace?:MovementReplaceSummary};
 /** Board 0fa3eb53 step 1 — one employee of a replace check: the live Movement events rolled back, the Information
- * Corrected records withdrawn, the Hired event before and after the file's Hired row (null: no Hired row, the hire is
- * kept), the closed payroll months the removal or the hire correction reaches, and, when the employee cannot be
- * replaced, why (`blocked`: the employee is excluded and left unchanged). */
+ * Corrected records withdrawn, the Hired event before and after the file's Hired row, the closed payroll months the
+ * removal or the hire correction reaches, and, when the employee cannot be replaced, why (`blocked`: the employee is
+ * excluded and left unchanged). */
 export type MovementReplaceSummary={removed:number;withdrawn:number;
  removedEvents?:{kind:string;effectiveDate:string}[];
  hire:{changed:boolean;before:Record<string,string|null>;after:Record<string,string|null>;payrollEffect?:MovementImportPayrollEffect}|null;
  closedPayrollPeriods:string[];
- blocked?:{reason:'rehired'|'contractPosting'|'notReversible'|'protected'|'refused';kind?:string;effectiveDate?:string;detail?:string}};
+ blocked?:MovementReplaceBlock;
+ /** Board af21d85f — the records the file replaces, First Hired and Information Corrected included, oldest first. */
+ previous?:MovementPreviousRecordView[];
+ /** Board af21d85f — the employee's details today, before the removal and after the file's last row that applies today.
+  *  The save refuses as stale when its own result differs from `after`. */
+ today?:{before:MovementEmploymentToday;after:MovementEmploymentToday};
+ /** Board af21d85f — the present pay or status would change: valid, but never selected until HR ticks the employee. */
+ needsDecision?:MovementReplaceDecision[];
+ /** Board af21d85f — the viewer may not see this employee's pay: every pay figure was left out by the server. */
+ payHidden?:true;
+ /** Board af21d85f — the file has no Confirmation or Probation Extension row: today's date is kept. */
+ confirmationKept?:string};
+/** `finalCompany`: the file ends in `company`, but the employee is in `currentCompany` now. `waitingDecision`: a decision
+ * of `source` (`kind`: its event type) waits for approval, or is approved for `effectiveDate` and not in effect yet.
+ * `companies`: HR may not maintain every company involved. `settings`: the payroll policy or cost sharing of the same
+ * company could not be put back. */
+export type MovementReplaceBlock={reason:'rehired'|'contractPosting'|'notReversible'|'protected'|'refused'|'finalCompany'|'waitingDecision'|'companies'|'settings';kind?:string;effectiveDate?:string;detail?:string;source?:MovementPostingSource;company?:string|null;currentCompany?:string|null};
+export type MovementPostingSource='probation'|'offboarding'|'contract_staff';
+/** What makes a replaced employee wait for HR's own tick (board af21d85f). */
+export const MOVEMENT_REPLACE_DECISIONS=['basicSalary','payMode','rateAmount','status'] as const;
+export type MovementReplaceDecision=(typeof MOVEMENT_REPLACE_DECISIONS)[number];
+/** An employee's details on the day of the check, as readable values. `basicSalaryFrom`: the first day of the salary record
+ * in force. Pay fields are absent (not null) when the viewer may not see pay. */
+export type MovementEmploymentToday={company:string|null;basicSalary?:string|null;currency?:string|null;basicSalaryFrom?:string|null;payMode?:string|null;rateAmount?:string|null;
+ status:string;department:string|null;position:string|null;grade:string|null;superior:string|null;firstHired:string|null;confirmationDate:string|null;years:number|null};
+/** Who recorded a previous record: the module whose decision it was, an import, or the person. */
+export type MovementRecordedBy={source:MovementPostingSource|'employeeImport'|'movementImport'|'person'|'system';name?:string|null};
+/** One previous record as a list shows it: `fields` are the details it set (their keys), `company` and the salary are the two
+ * whose value is shown. `correction`: an Information Corrected record. */
+export type MovementPreviousRecordView={kind:string;label?:string;effectiveDate:string;correction?:true;pending?:true;recordedBy:MovementRecordedBy;fields:string[];company?:string|null;basicSalary?:string|null;currency?:string|null};
 export type MovementImportPreview={inputHash:string;selection:number[];fileErrors:string[];employees:MovementImportEmployee[];excluded:number;valid:number;
  /** Board 0fa3eb53 step 1 — present only when the check itself removed each employee's existing events first. A check
   *  that did not (for example one read by a worker without this option) never claims it, and never leads to a replace. */
