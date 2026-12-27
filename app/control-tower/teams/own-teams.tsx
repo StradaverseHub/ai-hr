@@ -147,10 +147,11 @@ function OwnTeamForm({ initial, onClose }: { initial: OwnTeamDraft; onClose: (sa
   );
 }
 
-/** The "New team" control, for a group administrator while own teams are switched on. */
+/** The New team form, for a group administrator while own teams are switched on. Its place in the list of teams opens it,
+ * so it starts open; New team opens it again after a team is created or the form is cancelled. */
 export function NewOwnTeam() {
   const t = useTranslations('aiCentre.teams');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [created, setCreated] = useState(false);
   return (
     <div data-own-team-new className="space-y-3">
