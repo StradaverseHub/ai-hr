@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { inputCls } from '@/components/ui';
 import { ENTER_OWNER_ATTR } from '@/lib/tab-save-dom';
 import { useFitToView } from '@/components/ui/fit-to-view';
@@ -139,6 +139,8 @@ export function Combobox({
   const panelRef = useRef<HTMLDivElement>(null);
   /** The key that opened the list from the closed trigger; the open effect moves it into the search box. */
   const seedRef = useRef('');
+  /** Where the mouse pointer was last seen on this open list, null before it was: see `onPointer`. */
+  const pointerAt = useRef<{ x: number; y: number } | null>(null);
 
   const initial = value ?? '';
   const [localValue, setLocalValue] = useState(initial);
@@ -216,6 +218,7 @@ export function Combobox({
   // on the closed trigger opened it, put that key in the box and point at the first match.
   useEffect(() => {
     if (!open) return;
+    pointerAt.current = null;
     const seed = seedRef.current;
     seedRef.current = '';
     setQuery(seed);
@@ -235,6 +238,18 @@ export function Combobox({
     if (!open) return;
     optionRefs.current[activeIdx]?.scrollIntoView?.({ block: 'nearest' });
   }, [activeIdx, open]);
+
+  // A pointer that moves highlights the row it is on. One that only rests on the list does not when the rows change under it: the
+  // browser reports the row that came to lie there all the same, and Enter would then pick that one, not the keyboard's. So a row
+  // counts only when the pointer is somewhere else than it was last seen on this open list. Typing makes this list shorter and
+  // longer again, so a pointer that left it is forgotten: wherever it rests now, the list growing over it is not a move.
+  const onPointer = (e: ReactMouseEvent<HTMLUListElement>) => {
+    const last = pointerAt.current;
+    pointerAt.current = { x: e.clientX, y: e.clientY };
+    if (!last || (last.x === e.clientX && last.y === e.clientY)) return;
+    const index = optionRefs.current.findIndex((row) => row?.contains(e.target as Node));
+    if (index >= 0) setActiveIdx(index);
+  };
 
   /** Closes the list and hands focus back to the trigger, as a native <select> keeps focus after a pick. */
   const closeToTrigger = () => {
@@ -412,7 +427,17 @@ export function Combobox({
           </div>
           {/* tabIndex -1: a scrolling list with no focusable rows is otherwise a Tab stop in current Chrome,
               which would keep Tab inside the widget instead of moving on to the next field. */}
-          <ul id={listId} role="listbox" tabIndex={-1} className="max-h-60 min-h-0 overflow-y-auto p-1 text-sm">
+          <ul
+            id={listId}
+            role="listbox"
+            tabIndex={-1}
+            onMouseOver={onPointer}
+            onMouseMove={onPointer}
+            onMouseLeave={() => {
+              pointerAt.current = null;
+            }}
+            className="max-h-60 min-h-0 overflow-y-auto p-1 text-sm"
+          >
             {filtered.length === 0 ? (
               <li className="px-2 py-2 text-muted-foreground">{noResultsLabel}</li>
             ) : (
@@ -429,7 +454,6 @@ export function Combobox({
                     role="option"
                     aria-selected={isSelected}
                     aria-disabled={r.disabled || undefined}
-                    onMouseEnter={() => setActiveIdx(i)}
                     onMouseDown={(e) => {
                       // mousedown (not click) so we commit before the outside-click handler closes us.
                       e.preventDefault();
