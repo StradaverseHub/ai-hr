@@ -52,6 +52,11 @@ Replacement Credit request had its own settings, with no relation to overtime.
 
 - Submitting reads two statements more, for 1 to 14 dates together. When Replacement Leave Only decides, the overtime law is asked as
   well: the country pack's own reads of its rulesets (four for Malaysia) and one function, once for all those dates.
+- The matcher reads the employee's assignments once per statement, not once per template: with 100 templates the row rule of that table
+  took about 100 ms to plan. What a submission gains is measured by `test/overtime-application-lock-budget-9f7e15ef.test.ts`.
+- The Applications tab asks `app.overtime_claim_application_keys` which requests come next (ids and dates, of companies the caller
+  administers) and reads only the rows it shows under their own rules. The row rule of `attendance_correction` asks three functions per
+  row; asked for a month of a whole group's requests it took more than six seconds, now about 50 ms (`test/overtime-claim-10780-timing.test.ts`).
 - Overtime counted from clock times without an application is still paid. "Both" does not switch Replacement Leave on where it is unused.
   An employee with no salary on record never matches a template that has a salary range. The page and the guide say all three.
 - An automatic plan that is refused is not filed, and the run's result counts it. Plans already filed stay.
