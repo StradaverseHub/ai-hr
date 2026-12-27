@@ -19,6 +19,7 @@ import {LOCALE_COOKIE,locales} from '../i18n/config';
 import en from '../messages/en.json';
 let server:ChildProcess|undefined,browserLaunch:Promise<Browser>|undefined,serverLog:ReturnType<typeof createWriteStream>|undefined;
 let serverClosed=false,serverSpawnFailed=false,logFailed=false;
+let bundlerPanicked=false,panicRelaunches=0;
 let serverStartTicks:string|undefined;
 let publishResult:(()=>void)|undefined;
 let capacityTimer:ReturnType<typeof setInterval>|undefined;
@@ -362,6 +363,9 @@ describe('System Labels authenticated Excel browser journey',()=>{
   // hold it ("Another next dev server is already running"). Gate 45623795247 failed this way after locale-en-stopped.
   // Relaunch a server that exited before answering, a bounded number of times; a server that keeps exiting still fails,
   // now with its own output in the error.
+  // Turbopack can panic inside its own Rust code and leave the dev server running but never answering again (gate
+  // 52168942018: "inner_of_upper_lost_follower is not able to remove follower"). Only that printed panic sets this.
+  const BUNDLER_PANIC=/thread '[^']+'(?: \(\d+\))? panicked at turbopack\/crates\//;
   async function startOwnedNext(){
    for(let launch=1;;launch++){
     const early=await spawnOwnedNext();
@@ -373,7 +377,7 @@ describe('System Labels authenticated Excel browser journey',()=>{
   }
   async function spawnOwnedNext():Promise<string|undefined>{
    signal.throwIfAborted();
-   serverClosed=false;serverSpawnFailed=false;serverStartTicks=undefined;
+   serverClosed=false;serverSpawnFailed=false;serverStartTicks=undefined;bundlerPanicked=false;
    server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port',String(port)],{
     detached:true,cwd:process.cwd(),env:{...process.env,NODE_ENV:'development',NEXT_TELEMETRY_DISABLED:'1',AUTH_PROVIDER:'workos',ALLOW_DEMO_SESSION:'true',DEV_USER_ID:'',DATABASE_URL:process.env.TEST_DATABASE_URL!,MIGRATION_DATABASE_URL:process.env.TEST_MIGRATION_DATABASE_URL!,NODE_OPTIONS:`--max-old-space-size=${heapMiB} --require ${resolve('test/helpers/heap-peak-preload.cjs')}`,AIHR_HEAP_PEAK_DIR:heapEvidence},stdio:['ignore','pipe','pipe']});
    sampleCapacity?.('next-spawned');
@@ -382,6 +386,12 @@ describe('System Labels authenticated Excel browser journey',()=>{
    nextChild.once('error',()=>{if(server===nextChild)serverSpawnFailed=true;});
    nextChild.once('close',()=>{if(server===nextChild)serverClosed=true;});
    server.stdout?.pipe(stream,{end:false});server.stderr?.pipe(stream,{end:false});
+   // The panic and its place in Turbopack's own Rust code are printed together; keep the end of the last chunk in case they are split.
+   let errorTail='';
+   nextChild.stderr?.on('data',(chunk:Buffer)=>{
+    errorTail=(errorTail+chunk.toString('utf8')).slice(-4000);
+    if(server===nextChild&&BUNDLER_PANIC.test(errorTail))bundlerPanicked=true;
+   });
    // One patient request at a time inside the same 5 minutes as before (120 tries of 2 s plus 0.5 s). The first request compiles
    // the page; cut off every 2 s, a runner that needs longer for one answer never counted as ready (gate 51631675602).
    let ready=false;const readyBy=performance.now()+300_000;
@@ -396,13 +406,15 @@ describe('System Labels authenticated Excel browser journey',()=>{
    expect(ready,'Owned preview server is reachable').toBe(true);sampleCapacity?.('login-ready');
    return undefined;
   }
-  async function recycleNext(phase:string,currentPage:Page){
+  async function recycleNext(phase:string,currentPage:Page,clearBundlerCache=false){
    // Prevent the old page's hot-reload client from recompiling its route during the next phase.
    const browserContext=currentPage.context();
    await currentPage.close();
    const deadline=performance.now()+20000;
    await within(deadline,'phase server cleanup',()=>stopNext(deadline));
    sampleCapacity?.(phase+'-stopped');
+   // The next dev server would load the same task graph from Turbopack's disk cache; start without it after a panic.
+   if(clearBundlerCache)rmSync(join(process.cwd(),'.next','dev','cache','turbopack'),{recursive:true,force:true});
    await startOwnedNext();
    const nextPage=await browserContext.newPage();nextPage.setDefaultTimeout(90000);return nextPage;
   }
@@ -497,7 +509,16 @@ describe('System Labels authenticated Excel browser journey',()=>{
    await context.addCookies([{name:LOCALE_COOKIE,value:locale,url:origin}]);
    for(const [name,width,height]of [['desktop',1440,1050],['mobile',390,844]] as const){
     sampleCapacity?.('locale-'+locale+'-'+name+'-begin');
-    await page.setViewportSize({width,height});await navigate(page,labelsPath,messages,locale);
+    await page.setViewportSize({width,height});
+    try{await navigate(page,labelsPath,messages,locale);}
+    catch(error){
+     // One new server for the whole test, only after the bundler's own panic. The screen must then pass every check again.
+     if(signal.aborted||!bundlerPanicked||panicRelaunches>0)throw error;
+     panicRelaunches++;
+     console.log(`SYSTEM_LABEL_SERVER_RELAUNCH ${JSON.stringify({reason:'turbopack panic',locale,name})}`);
+     page=await recycleNext('turbopack-panic-'+locale+'-'+name,page,true);
+     await page.setViewportSize({width,height});await navigate(page,labelsPath,messages,locale);
+    }
     expect(await page.locator('body').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
     await page.screenshot({path:join(evidence,`system-label-exchange-${locale}-${name}.png`),fullPage:true});sampleCapacity?.('locale-'+locale+'-'+name+'-complete');
    }
