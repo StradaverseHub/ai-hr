@@ -328,7 +328,7 @@ describe.each(ROLES)('Ask is chat-only for %s', (_role, session) => {
     await showAsk({ view: 'how' });
     expect(document.querySelector('[data-ai-centre="how"] [data-how]')).toBeTruthy();
     expect(document.querySelector('[data-ai-centre-tabs] a[aria-current="page"]')).toBeNull();
-    expect(screen.getByRole('link', { name: ask.backToAsk }).getAttribute('href')).toBe('/assistant');
+    expect(screen.getByRole('link', { name: '← ' + ask.backToAsk }).getAttribute('href')).toBe('/assistant');
   });
 
   it('moves the shortcuts and tools to More tools', async () => {
