@@ -29,7 +29,7 @@ import {
 } from '@/lib/overtime-claim';
 import { cn } from '@/lib/utils';
 import type { OvertimeClaimCheck, OvertimeClaimCount, OvertimeClaimForm } from '@/packs/attendance/service';
-import { checkOvertimeClaimMatchesAction, overtimeClaimFilterFieldsAction, saveOvertimeClaimTemplateAction, searchOvertimeClaimEmployeesAction } from './actions';
+import { checkOvertimeClaimMatchesAction, listOvertimeClaimFiltersAction, saveOvertimeClaimTemplateAction, searchOvertimeClaimEmployeesAction } from './actions';
 import { OVERTIME_CLAIM_HREF } from './navigation';
 
 type Names = Record<string, Record<string, string>>;
@@ -102,7 +102,7 @@ export function TemplateForm({ form, filterNames }: { form: OvertimeClaimForm; /
   const openPanel = () => {
     if (!input.allCompanies && input.companyIds.length === 0) { refuse({ error: t('errors.invalid.companies'), field: 'companies' }); return; }
     startOpen(async () => {
-      const answer = await overtimeClaimFilterFieldsAction({ allCompanies: input.allCompanies, companyIds: input.companyIds });
+      const answer = await listOvertimeClaimFiltersAction({ allCompanies: input.allCompanies, companyIds: input.companyIds });
       if (!answer.ok) { refuse(answer); return; }
       // A value the companies no longer offer stays listed, so it can be taken out.
       const fields = answer.value.map((field) => {

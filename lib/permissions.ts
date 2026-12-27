@@ -1160,6 +1160,7 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/attendance-policy/rules/[ruleId]',
       // fcc2ea42 — independent OT formula workspace; existing permission identity and guard.
       '/admin/attendance/settings/overtime-patterns',
+      '/admin/attendance/settings/ot-claimable', // b0cdd1da
     ],
   },
   {

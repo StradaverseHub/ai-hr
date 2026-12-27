@@ -101,6 +101,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // 94b2edd0: the guide admin-attendance-engine links Schedule, so its guide gap is closed.
  'page:/admin/attendance/schedule',
  'page:/admin/attendance/file-mappings','page:/admin/attendance/schedule-assignment','page:/admin/attendance/settings',
+ // b0cdd1da (owner's standing "List like siblings"): OT Claimable Condition ships with its guide link (admin-attendance-engine); a
+ // semantic read of it would be a new AI guidance purpose.
+ 'page:/admin/attendance/settings/ot-claimable',
  'page:/admin/attendance/settings/overtime-patterns','page:/admin/audit','page:/admin/claims','page:/admin/claims/limits',
  'page:/admin/claims/mileage','page:/admin/claims/reimbursements','page:/admin/holidays','page:/admin/leave-config/adjustments',
  'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health','page:/admin/leave-config/company-rules',

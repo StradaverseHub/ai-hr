@@ -62,7 +62,7 @@ export async function checkOvertimeClaimMatchesAction(input: OvertimeClaimTempla
   return answer(() => checkOvertimeClaimMatches(s, input));
 }
 /** The choices of the Select Eligible Employees panel, read when it opens: they follow the companies on the form. */
-export async function overtimeClaimFilterFieldsAction(p: { allCompanies: boolean; companyIds: string[] }): Promise<Answer<SelectionFilterField[]>> {
+export async function listOvertimeClaimFiltersAction(p: { allCompanies: boolean; companyIds: string[] }): Promise<Answer<SelectionFilterField[]>> {
   const s = await requireAdmin();
   return answer(() => overtimeClaimFilterFields(s, p?.allCompanies === true ? null : (Array.isArray(p?.companyIds) ? p.companyIds : []).map(String)));
 }

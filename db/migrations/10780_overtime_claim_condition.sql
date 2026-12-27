@@ -35,6 +35,8 @@
 --  app.overtime_claim_keeps_pay: whether an employee keeps the right to Overtime Pay under Replacement Leave Only: true unless
 --    every salary that counts is above a PUBLISHED overtime ceiling. The wages (basic plus fixed allowance) and the proof of the
 --    ceiling are those of app.first_schedule_standing (10550), which answers NULL to an indirect superior and so cannot be used.
+-- The settings page asks a fourth one, app.overtime_claim_check_wages: for "Check matches" it answers yes or no per employee, never an
+--    amount, and only to HR of every company asked about.
 --
 -- Additive: no existing row, rule or function changes, and the previous web version keeps working. With no template every
 -- submission is decided as today. Locks: creating the foreign keys and the company trigger holds attendance_correction,
