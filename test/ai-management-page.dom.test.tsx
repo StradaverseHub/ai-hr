@@ -18,7 +18,7 @@ vi.mock('next-intl/server',()=>({
 vi.mock('../lib/authz',()=>({requireAdmin:async()=>({tenantId:'fixture-tenant',userId:'fixture-user',roles:['group_admin'],grants:[]}),isGroupAdmin:()=>data.groupAdmin,isAdmin:()=>true}));
 vi.mock('../core/entitlements',()=>({isModuleEnabledOrFalse:(_ctx:unknown,code:string)=>['employees','leave','payroll'].includes(code)}));
 vi.mock('../core/ai-inventory',()=>({aiInventoryView:async()=>({scope:'registry',rows:[]}),aiManagementAlerts:async()=>({status:'ok',alerts:[]}),aiRunHistory:async()=>({range:{from:'2026-10-01',to:'2026-10-30',page:1},hasMore:false,rows:[]})}));
-vi.mock('../core/ai-management',()=>({AI_RUN_STATE_FILTERS:['blocked','failed'],aiManagementPageView: async(_ctx:unknown,section:string)=>{const full=await (async()=>data.view)();if(!full||typeof full!=='object'||!('users' in full)||!('moreUsers' in full)||!('legacyBudget' in full)||!('runs' in full)||!('runFilter' in full))throw new Error('AI management page fixture is missing');const {users,moreUsers,matching,legacyBudget,runs:_runs,runFilter:_filter,...common}=full;return {...common,section,allowances:section==='allowances'?{users,moreUsers,matching:matching??(users as unknown[]).length,legacyBudget}:null};},bulkAssistantDepartments:async()=>[{id:'44444444-4444-4444-8444-444444444444',label:'Fictional Finance · Fictional Zero Cap Sdn Bhd'}],previewBulkAssistantAccess:async()=>({matched:3,changing:2})}));
+vi.mock('../core/ai-management',()=>({AI_RUN_STATE_FILTERS:['blocked','failed'],aiManagementPageView: async(_ctx:unknown,section:string)=>{const full=await (async()=>data.view)();if(!full||typeof full!=='object'||!('users' in full)||!('moreUsers' in full)||!('legacyBudget' in full)||!('runs' in full)||!('runFilter' in full))throw new Error('AI management page fixture is missing');const {users,moreUsers,matching,legacyBudget,runs:_runs,runFilter:_filter,...common}=full as typeof full&{matching?:number};return {...common,section,allowances:section==='allowances'?{users,moreUsers,matching:matching??(users as unknown[]).length,legacyBudget}:null};},bulkAssistantDepartments:async()=>[{id:'44444444-4444-4444-8444-444444444444',label:'Fictional Finance · Fictional Zero Cap Sdn Bhd'}],previewBulkAssistantAccess:async()=>({matched:3,changing:2})}));
 vi.mock('../core/hr-orchestrator',()=>({orchestrationQueue:async()=>({})}));
 vi.mock('../app/control-tower/work-queue',()=>({OrchestrationWorkQueue:()=>null}));
 vi.mock('../lib/ai/spend-allocation',()=>({nanosToUsd:(value:string)=>value}));
@@ -114,9 +114,9 @@ describe('AI settings, one part at a time',()=>{
     await expect(AiManagementProviderPage()).rejects.toMatchObject({location:expect.stringMatching(/^\/control-tower\/agents/)});
   });
   it('shows only closed save outcomes, never words carried in the address',async()=>{
-    const saved=await show(NONE,'spending',{toast:'saved'});
+    const saved=await show(NONE,'spending',{saved:'saved'});
     expect(screen.getAllByRole('status').map(node=>node.textContent)).toContain(en.aiManagement.saved);saved.unmount();
-    await show(NONE,'spending',{toast:'Your account is locked. Call 555-0100.'});
+    await show(NONE,'spending',{saved:'Your account is locked. Call 555-0100.'});
     expect(screen.queryByText(/account is locked/)).toBeNull();
   });
 });

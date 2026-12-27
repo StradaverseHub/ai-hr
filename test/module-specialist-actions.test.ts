@@ -8,7 +8,7 @@ vi.mock('next/cache',()=>({revalidatePath:state.refresh}));
 vi.mock('../core/module-agent-releases',()=>({createCanonicalSpecialistCandidate:state.create,evaluateCanonicalSpecialistCandidate:state.evaluate,promoteCanonicalSpecialistCandidate:state.promote,rollbackAssistantPromotion:state.rollback,runGovernedSpecialistJob:state.run}));
 import {createSpecialistCandidateAction,evaluateSpecialistCandidateAction,promoteSpecialistCandidateAction,rollbackSpecialistCandidateAction,runSpecialistJobAction} from '../app/assistant/specialist-review-actions';
 // The reviews are part of the full technical list on AI settings.
-const BACK='/control-tower/agents?show=list&open=ai-reviews#ai-reviews',FAILED='/control-tower/agents?show=list&open=ai-reviews&error=agent_review#ai-reviews';
+const BACK='/control-tower/agents?show=list&open=ai-reviews#ai-reviews',FAILED='/control-tower/agents?show=list&open=ai-reviews&refused=agent_review#ai-reviews';
 const ctx={tenantId:'actual-session-tenant',userId:'actual-session-user'};
 const form=(values:Record<string,string|string[]>)=>{const f=new FormData();for(const[key,value]of Object.entries(values))for(const v of Array.isArray(value)?value:[value])f.append(key,v);return f;};
 beforeEach(()=>{vi.resetAllMocks();state.session.mockResolvedValue(ctx);state.redirect.mockImplementation((path:string)=>{throw Error('FRAMEWORK_REDIRECT '+path);});state.run.mockResolvedValue({jobId:'owned-job'});});

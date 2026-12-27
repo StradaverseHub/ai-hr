@@ -37,7 +37,7 @@ describe('workspace browser command authentication',()=>{
     const parts=new Map<unknown,string>([[setAiFeatureAction,'on'],[setAiAllowanceAction,'people'],[setAssistantPermissionAction,'people'],[clearUserAllowanceAction,'people']]);
     for(const action of controls){
       const location=await locationOf(()=>action(form())),target=new URL(location,'https://fixture.test');
-      expect([target.pathname,target.searchParams.get('show')]).toEqual(['/control-tower/agents',parts.get(action)]);expect(target.searchParams.get('error')).toBe('assistant.denied_no_user');
+      expect([target.pathname,target.searchParams.get('show')]).toEqual(['/control-tower/agents',parts.get(action)]);expect(target.searchParams.get('refused')).toBe('assistant.denied_no_user');
       expect(location).not.toContain('selected%20browser');expect(location).not.toContain(base.adminUserId);
       if(action!==setAiFeatureAction)expect(target.searchParams.get('q')).toBe('fictional search');
     }
@@ -55,13 +55,13 @@ describe('workspace browser command authentication',()=>{
     owners.ask.mockRejectedValueOnce(Error(raw));
     expect(await locationOf(()=>askAssistantAction(form()))).toBe('/assistant?error=provider_error');
     for(const spy of [owners.feature,owners.allowance,owners.permission,owners.clear])spy.mockRejectedValueOnce(Error(raw));
-    for(const action of controls){const target=new URL(await locationOf(()=>action(form())),'https://fixture.test');expect(target.searchParams.get('error')).toBe('assistant.err_provider_error');expect(target.href).not.toContain('SECRET');}
+    for(const action of controls){const target=new URL(await locationOf(()=>action(form())),'https://fixture.test');expect(target.searchParams.get('refused')).toBe('assistant.err_provider_error');expect(target.href).not.toContain('SECRET');}
   });
   it('preserves closed assistant codes and owned control validation sentences',async()=>{
     browser.selected=base.adminUserId;
     owners.ask.mockRejectedValueOnce(new errors.AssistantError('budget_daily'));
     expect(await locationOf(()=>askAssistantAction(form()))).toBe('/assistant?error=budget_daily');
     owners.feature.mockRejectedValueOnce(new errors.AiControlError('Owned validation sentence'));
-    const location=await locationOf(()=>setAiFeatureAction(form()));expect(new URL(location,'https://fixture.test').searchParams.get('error')).toBe('Owned validation sentence');
+    const location=await locationOf(()=>setAiFeatureAction(form()));expect(new URL(location,'https://fixture.test').searchParams.get('refused')).toBe('Owned validation sentence');
   });
 });

@@ -137,7 +137,7 @@ describe('AI centre tabs keep every permission identical', () => {
 
   it('a save returns to its own row with the heading it waits behind open, and puts only well-formed ids in the address', () => {
     const company = '11111111-1111-4111-8111-111111111111';
-    expect(aiSettingsHref('people', { anchor: `#ai-company-${company}`, toast: 'saved' })).toBe(`/control-tower/agents?show=people&open=company-limits&company=${company}&toast=saved#ai-company-${company}`);
+    expect(aiSettingsHref('people', { anchor: `#ai-company-${company}`, toast: 'saved' })).toBe(`/control-tower/agents?show=people&open=company-limits&company=${company}&saved=saved#ai-company-${company}`);
     expect(aiSettingsHref('people', { anchor: '#ai-feature-cap-pay_rule_draft' })).toBe('/control-tower/agents?show=people&open=feature-limits&cap=pay_rule_draft#ai-feature-cap-pay_rule_draft');
     for (const anchor of ['#ai-groups', '#ai-user-default']) expect(aiSettingsHref('people', { anchor }), anchor).toBe(`/control-tower/agents?show=people&open=person-limits${anchor}`);
     expect(aiSettingsHref('on', { anchor: '#ai-features' })).toBe('/control-tower/agents?show=on#ai-features');

@@ -126,7 +126,7 @@ describe('AI centre screens', () => {
     // Every switch posts one feature and the opposite of what it is now; what nobody here can change is in the technical list.
     expect([...view.container.querySelectorAll('input[name=feature]')].map(input => (input as HTMLInputElement).value).sort()).toEqual(changeable.map(feature => feature.id).sort());
     expect(changeable.length).toBeGreaterThan(10);
-    await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-settings-on', FICTION, 'atelier');
+    await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-centre-settings-on', FICTION, 'atelier');
   }, 120000);
 
   it('the full technical list shows the built-in checks, and leads to the scheduled jobs and the build list', async () => {
@@ -136,7 +136,7 @@ describe('AI centre screens', () => {
     expect(checks.querySelectorAll('li')).toHaveLength(4);
     expect(checks).toHaveTextContent(messagesFor('en').aiCentre.workers.byDesign);
     for (const href of ['/admin/scheduled-actions', '/control-tower/agents/build-list']) expect(view.container.querySelector(`a[href="${href}"]`), href).not.toBeNull();
-    await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-settings-technical-list', FICTION, 'atelier');
+    await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-centre-settings-technical-list', FICTION, 'atelier');
   }, 120000);
 
   // Hidden until it works (AI Centre restructure): no tab, and its view forwards to Ask; the screen itself is kept.

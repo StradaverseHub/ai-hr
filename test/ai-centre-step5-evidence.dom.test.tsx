@@ -110,7 +110,7 @@ describe('AI centre step 5, rendered per role', () => {
     Object.assign(state, { admin: true, group: false });
     const refusal = enWithAiCentre.aiCentre.registry.switchRefused;
     // The action redirects a refused post here with the translated refusal (test/ai-centre-worker-switch-action.test.ts).
-    const view = wrap(await AiSettingsScreen({ session, searchParams: Promise.resolve({ show: 'list', error: refusal }) }));
+    const view = wrap(await AiSettingsScreen({ session, searchParams: Promise.resolve({ show: 'list', refused: refusal }) }));
     expect(screen.getByText(refusal)).toBeInTheDocument();
     expect(view.container.querySelector('#ai-registry')).toBeNull();
     expect(view.container.querySelector('[data-worker-switch]')).toBeNull();

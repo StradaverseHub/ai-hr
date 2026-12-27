@@ -33,7 +33,7 @@ describe('AI management saves return to the saved form',()=>{
     for(const [invoke,hash,part,toast,fold] of cases){
       const url=await target(invoke);
       expect(url.pathname).toBe('/control-tower/agents');expect(url.searchParams.get('show')).toBe(part);expect(url.hash).toBe(hash);
-      expect(url.searchParams.get('toast')).toBe(toast);expect(url.searchParams.get('open'),hash).toBe(fold);
+      expect(url.searchParams.get('saved')).toBe(toast);expect(url.searchParams.get('open'),hash).toBe(fold);
     }
     // The company just saved stays listed, even when the save removed its last limit.
     expect((await target(()=>setAiAllowanceAction(form({kind:'company',subjectId:COMPANY})))).searchParams.get('company')).toBe(COMPANY);
@@ -47,7 +47,7 @@ describe('AI management saves return to the saved form',()=>{
   it('a refusal keeps the search and the form it came from open',async()=>{
     const refuse=()=>owners.allowance.mockRejectedValueOnce(new errors.AiControlError('Owned validation sentence'));
     refuse();const company=await target(()=>setAiAllowanceAction(form({kind:'company',subjectId:COMPANY})));
-    expect(Object.fromEntries(company.searchParams)).toEqual({show:'people',q:'fictional search',open:'company-limits',company:COMPANY,error:'Owned validation sentence'});
+    expect(Object.fromEntries(company.searchParams)).toEqual({show:'people',q:'fictional search',open:'company-limits',company:COMPANY,refused:'Owned validation sentence'});
     refuse();const everyone=await target(()=>setAiAllowanceAction(form({kind:'user_default'})));
     expect(everyone.searchParams.get('open')).toBe('person-limits');
     refuse();const person=await target(()=>setAiAllowanceAction(form({kind:'user',subjectId:USER})));
@@ -64,9 +64,9 @@ describe('AI management saves return to the saved form',()=>{
   it('keeps refusals at the top, beside the error banner',async()=>{
     owners.allowance.mockRejectedValueOnce(new errors.AiControlError('Owned validation sentence'));
     const url=await target(()=>setAiAllowanceAction(form({kind:'company',subjectId:COMPANY})));
-    expect(url.searchParams.get('error')).toBe('Owned validation sentence');expect(url.hash).toBe('');expect([url.pathname,url.searchParams.get('show')]).toEqual(['/control-tower/agents','people']);
+    expect(url.searchParams.get('refused')).toBe('Owned validation sentence');expect(url.hash).toBe('');expect([url.pathname,url.searchParams.get('show')]).toEqual(['/control-tower/agents','people']);
     owners.spend.mockRejectedValueOnce(new errors.AiControlError('Owned spend sentence'));
     const spend=await target(()=>setAiSpendBudgetAction(form({monthlyUsd:'x',rootUsd:''})));
-    expect(spend.searchParams.get('error')).toBe('Owned spend sentence');expect(spend.hash).toBe('');expect([spend.pathname,spend.searchParams.get('show')]).toEqual(['/control-tower/agents','spending']);
+    expect(spend.searchParams.get('refused')).toBe('Owned spend sentence');expect(spend.hash).toBe('');expect([spend.pathname,spend.searchParams.get('show')]).toEqual(['/control-tower/agents','spending']);
   });
 });

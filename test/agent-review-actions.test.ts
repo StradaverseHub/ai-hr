@@ -9,7 +9,7 @@ vi.mock('../core/module-agent-releases',()=>({createPromptAgentCandidate:boundar
 import {createAgentCandidateAction,evaluateAgentCandidateAction,promoteAgentCandidateAction,rollbackAgentCandidateAction,tryAgentCandidateAction} from '../app/assistant/agent-review-actions';
 import {PROMPT_HOLDOUT_REQUEST_LIMIT} from '../lib/ai/module-agent-prompt-candidate';
 // The reviews are part of the full technical list on AI settings.
-const BACK='/control-tower/agents?show=list&open=ai-reviews#ai-reviews',FAILED='/control-tower/agents?show=list&open=ai-reviews&error=agent_review#ai-reviews';
+const BACK='/control-tower/agents?show=list&open=ai-reviews#ai-reviews',FAILED='/control-tower/agents?show=list&open=ai-reviews&refused=agent_review#ai-reviews';
 const actions=[createAgentCandidateAction,evaluateAgentCandidateAction,promoteAgentCandidateAction,rollbackAgentCandidateAction,tryAgentCandidateAction];
 const ctx={tenantId:'test-tenant',userId:'test-reviewer'};
 beforeEach(()=>{for(const mock of Object.values(boundary))mock.mockReset();boundary.session.mockResolvedValue(ctx);});

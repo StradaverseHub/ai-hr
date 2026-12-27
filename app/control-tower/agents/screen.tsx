@@ -36,13 +36,13 @@ export async function AiSettingsScreen({session:s,searchParams}:{session:Session
   if(part!==wanted)view = await aiManagementPageView(s,PART_READS[part],search.q,runFilterOf(search));
   const banner = await aiManagementAlerts(s,view), alerts = banner.status==='ok'?banner.alerts:[];
   const input:PartInput = {session:s,view,search,words};
-  const toast = search.toast==='saved'?t('saved'):search.toast==='default'?t('usesDefault'):search.toast==='bulk'?t('bulkDone'):search.planning==='evaluated'?tAll('assistant.workspace.planning.evaluated'):undefined;
-  const code = CODES[search.error as keyof typeof CODES], error = code?tAll(code):search.planning==='unavailable'?tAll('assistant.workspace.planning.unavailable'):search.error;
+  const toast = search.saved==='saved'?t('saved'):search.saved==='default'?t('usesDefault'):search.saved==='bulk'?t('bulkDone'):search.planning==='evaluated'?tAll('assistant.workspace.planning.evaluated'):undefined;
+  const code = CODES[search.refused as keyof typeof CODES], error = code?tAll(code):search.planning==='unavailable'?tAll('assistant.workspace.planning.unavailable'):search.refused;
   return <div className={pageWideCls} data-tour="ai-settings">
     <AiCentreTabs active="administration" isAdmin/>
     <PageHeader title={tc('titles.administration')} description={tc('descriptions.administration')}/>
-    <ErrorBanner message={error}/>
-    {/* Sticky: a save scrolls to its own row, and the outcome must stay in view there. */}
+    {/* Sticky: a save or a refusal can scroll to its own row, and the outcome must stay in view there. */}
+    {error&&<div role="alert" className="sticky top-2 z-10 rounded-lg bg-background shadow-sm"><ErrorBanner message={error}/></div>}
     {toast&&<p role="status" className="sticky top-2 z-10 rounded-md border border-border bg-background p-3 text-sm shadow-sm">{toast}</p>}
     <p className="text-sm" data-ai-provider={view.provider?'ready':'none'}>{view.provider?t('provider',{provider:view.provider.provider,model:view.provider.model}):ts('noProvider')}{view.provider&&!operatorChatAvailable()&&<> {ts('chatOff')}</>}</p>
     {alerts.length>0&&<section role="alert" aria-labelledby="ai-alerts-heading" className="rounded-xl border border-amber-500/50 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">

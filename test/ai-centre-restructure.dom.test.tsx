@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 /** AI Centre restructure (owner decisions 26–29, 4 November 2026): each fact in one place. Rendered with the real tab
- * components and the real Exceptions page, per role, from the same isAdmin and isGroupAdmin predicates the guards use.
+ * components and the real Exceptions page, per role, from the same isAdmin predicate the guards use.
  * Fictional data owners only; every expected value is written out.
  *
  *  - The tab bar per role: employee, manager, payroll partner and a read-only auditor get Ask · Policies · How it works;
@@ -79,7 +79,7 @@ vi.mock('../core/payroll-learning/evidence',()=>({swingFlagEvidence:async()=>new
 vi.mock('../core/read',()=>({allowedCompanies:async()=>[{id:COMPANY}]}));
 import ExceptionsPage from '../app/control-tower/exceptions/page';
 import {AiCentreGroupTabs,AiCentreTabs} from '../components/ai-centre/centre-tabs';
-import {isAdmin,isGroupAdmin} from '../lib/authz-model';
+import {isAdmin} from '../lib/authz-model';
 
 const TENANT='00000000-0000-4000-8000-0000000000aa';
 const SESSIONS={
@@ -116,8 +116,8 @@ describe('each role\'s tab bar',()=>{
 });
 
 describe('the second row under Operations',()=>{
- it.each([['hrAdmin'],['groupAdmin']] as const)('%s: Operations is Teams · Exceptions · Record readiness',(role:Role)=>{
-  wrap(<AiCentreGroupTabs group="operations" active="teams" payroll groupAdmin={isGroupAdmin(SESSIONS[role] as never)}/>);
+ it('Operations is Teams · Exceptions · Record readiness',()=>{
+  wrap(<AiCentreGroupTabs group="operations" active="teams" payroll/>);
   expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Teams','/control-tower/teams'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
  });
  it('without payroll, Exceptions leaves the row',()=>{

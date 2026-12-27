@@ -50,8 +50,10 @@ export function aiSettingsHref(part:AiSettingsPart|null,extra:Extra={}):string{
   const cap=/^#ai-feature-cap-([a-z0-9_]{1,64})$/.exec(row)?.[1];
   if(cap)params.set('cap',cap);
   if(extra.person&&new RegExp(`^${UUID}$`,'i').test(extra.person))params.set('person',extra.person);
-  if(extra.toast)params.set('toast',extra.toast);
-  if(extra.error)params.set('error',extra.error);
+  // Not `toast` and `error`: the app-wide pop-up (components/ui/toast-trigger.tsx) shows those words as they are, here a bare
+  // code, and takes them out of the address, so the page's own message would appear and vanish.
+  if(extra.toast)params.set('saved',extra.toast);
+  if(extra.error)params.set('refused',extra.error);
   const query=params.toString();
   return `${AI_SETTINGS_PAGE}${query?'?'+query:''}${anchor}`;
 }

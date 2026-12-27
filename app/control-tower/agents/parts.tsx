@@ -7,7 +7,7 @@ import { Badge, btnPrimary, inputCls } from '@/components/ui';
 import { usdDisplay } from './usd-display';
 import type { SettingsFold } from './sections';
 
-export type AiManagementSearch = {show?:string;open?:string;company?:string;cap?:string;person?:string;error?:string;toast?:string;q?:string;refresh?:string;runs?:string;feature?:string;planning?:string;bulk?:string;bulkWho?:string;bulkUser?:string|string[];from?:string;to?:string;page?:string;worker?:string;
+export type AiManagementSearch = {show?:string;open?:string;company?:string;cap?:string;person?:string;refused?:string;saved?:string;q?:string;refresh?:string;runs?:string;feature?:string;planning?:string;bulk?:string;bulkWho?:string;bulkUser?:string|string[];from?:string;to?:string;page?:string;worker?:string;
   /** AI-native S7: the helper runs list on History (./helpers-section.tsx): its company filter and keyset cursor. */
   helperCompany?:string|string[];helpersBefore?:string|string[];helpersBeforeId?:string|string[]};
 

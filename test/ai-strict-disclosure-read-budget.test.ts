@@ -59,8 +59,8 @@ async function measure(key:Key,session:SessionContext,form:FormData){
 }
 const formOf=(companyId:string,strict:string)=>{const form=new FormData();form.set('companyId',companyId);form.set('strict',strict);form.set(ACTION_NAVIGATION_FIELD,'client');return form;};
 const strictCompanies=async(ctx:SessionContext)=>[...await withTenant(ctx,tx=>readStrictDisclosureCompaniesTx(tx,null))];
-const SAVED='/control-tower/agents?show=on&open=ai-strict-disclosure&toast=saved#ai-strict-disclosure';
-const FAILED='/control-tower/agents?show=on&open=ai-strict-disclosure&error='+encodeURIComponent('aiCentre.controls.saveFailed')+'#ai-strict-disclosure';
+const SAVED='/control-tower/agents?show=on&open=ai-strict-disclosure&saved=saved#ai-strict-disclosure';
+const FAILED='/control-tower/agents?show=on&open=ai-strict-disclosure&refused='+encodeURIComponent('aiCentre.controls.saveFailed')+'#ai-strict-disclosure';
 
 beforeAll(async()=>{await migrateTestDb();},600_000);
 afterAll(async()=>{console.log('S6B_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});

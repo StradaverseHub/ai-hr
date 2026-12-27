@@ -178,8 +178,9 @@ describe('AI centre catalogue completeness', () => {
       instruction: 'Which leave requests wait for a decision this week?', tools: 'Leave to approve, Who is away',
       // Payroll check settings (27 Dec 2026): whether reminders are on, in a company's one line (aiCentre.payrollCycle.settings.*).
       reminders: 'on',
-      // AI settings (27 Dec 2026): the searched name, and a feature's tokens this month (aiCentre.settings.people.found, on.used).
-      q: 'Aminah', tokens: '1.2K' };
+      // AI settings (27 Dec 2026): the searched name, and a feature's tokens this month (aiCentre.settings.people.found, on.used),
+      // and the overall Ask limit (people.overall).
+      q: 'Aminah', tokens: '1.2K', daily: '30' };
     for (const key of Object.keys(flat(messages))) t(key as never, values as never);
     expect(errors).toEqual([]);
   });
