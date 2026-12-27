@@ -8556,8 +8556,10 @@ export const payrollTxnSubmission = pgTable(
     cutoffOn: date('cutoff_on'),
     importJobId: uuid('import_job_id'),
     purgedAt: timestamp('purged_at', { withTimezone: true }),
-    // 10480: the payroll cycle the rows are meant for. Null is the regular payroll, as every earlier submission.
+    // 10480: the payroll cycle the rows are meant for. Null is the regular payroll, unless none is chosen yet (cyclePending).
     payrollCycleId: uuid('payroll_cycle_id').references(() => payrollCycle.id),
+    // 10760 (c464e05a): HR has not chosen the payroll cycle yet. Ask it before payrollCycleId, whose null is the regular payroll.
+    cyclePending: boolean('cycle_pending').notNull().default(false),
     // 10490: the rows left over after a partial transfer were closed (each line says why); nothing changes after it.
     restClosedAt: timestamp('rest_closed_at', { withTimezone: true }),
     // 10690: the one configuration it is entered and sent under. Null while an older one still has to choose.
@@ -8760,6 +8762,8 @@ export const payrollTxnSubmissionAction = pgTable(
     round: integer('round').notNull().default(0),
     reason: text('reason'),
     counts: jsonb('counts'),
+    // 10760: of a 'cycle_chosen' action, what the payroll cycle was called then. Null is the regular payroll.
+    cycleName: text('cycle_name'),
     createdAt: createdAt(),
   },
   (t) => [

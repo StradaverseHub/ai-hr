@@ -24,7 +24,7 @@ import {
   submissionEligibility,
   submissionEntry,
   submissionEntryRows,
-  submissionPeriodChoices,
+  submissionMonthOpen,
   submitSubmission,
   updateSubmissionLine,
   withdrawSubmission,
@@ -38,7 +38,7 @@ import {
   type ListedEmployee,
   type SubmissionEntry,
 } from '@/packs/payroll/service';
-import { safeFileName, type AfterCutoff, type LineProblem, type SubmissionPeriodChoices } from '@/lib/payroll-txn-submission-model';
+import { safeFileName, type AfterCutoff, type LineProblem } from '@/lib/payroll-txn-submission-model';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 
 /**
@@ -46,7 +46,7 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
  * review) and Payroll > Settings > Transaction Submission Settings. Every write and lookup goes through its ONE owner
  * (core/payroll-txn-submission.ts and core/payroll-txn-submission-config.ts, through the payroll pack), which re-checks
  * the caller's own access itself: the one configuration of a submission for its submitter, payroll administration of the
- * company for a reviewer, and of every company in a configuration. Row security and the status guard (10690) refuse again.
+ * company for a reviewer, and of every company in a configuration. Row security and the status guard (10760) refuse again.
  * The Payroll module must be on. VALUE-RETURNING (ADR 0181 decision 4): no revalidatePath, refresh or redirect; the
  * islands redraw the page below the frame themselves, or show what came back. A refusal answers with a stable code the screen
  * translates. Nothing a submitter calls here writes an Individual Transaction: only the transfer HR starts does.
@@ -55,6 +55,8 @@ export type SubmissionActionResult =
   | { ok: true; version?: number; navigate?: string; added?: number; errors?: ImportRowError[]; jobId?: string; duplicates?: number; late?: boolean;
       /** After a change of rows: the submission as the entry page shows it, and whether the change started it. */
       state?: EntryState | null; started?: boolean;
+      /** The imported file names pay cycles, as older templates did: they were not used, HR chooses the cycle. */
+      cycleIgnored?: boolean;
       /** The file that was attached, by the name it is kept under. */
       attachment?: { id: string; fileName: string } }
   | { ok: false; code: string; problems?: LineProblem[]; columns?: string[]; rows?: BlockedRow[]; cutoffOn?: string };
@@ -76,12 +78,12 @@ function refused(e: unknown): SubmissionActionResult {
 }
 
 /** What the screens look up. For a submitter: what Enter Transactions opens with for the choices at the top of the page, a page or a
- *  search of the configuration's employees, one employee's rows in their own submission, and the payroll cycles of a company and
- *  month. On the settings page: people to name, and who matches the chosen fields. */
-export async function submissionLookupAction(input: { kind: 'entry'; configId: string; companyId: string; payPeriod: string; cycle: string }
+ *  search of the configuration's employees, one employee's rows in their own submission, and whether a month of a company still
+ *  takes transactions. On the settings page: people to name, and who matches the chosen fields. */
+export async function submissionLookupAction(input: { kind: 'entry'; configId: string; companyId: string; payPeriod: string }
   | { kind: 'employees'; configId: string; companyId: string; payPeriod: string; term?: string; after?: string | null; submissionId?: string | null } | { kind: 'rows'; id: string; employmentId: string }
-  | { kind: 'periods'; companyId: string; payPeriod: string } | { kind: 'people'; term: string } | { kind: 'eligible'; companyIds: string[]; criteria: unknown }):
-  Promise<{ ok: true; entry?: SubmissionEntry; employees?: ListedEmployee[]; state?: EntryState; periods?: SubmissionPeriodChoices | null; people?: ConfigPerson[];
+  | { kind: 'month'; companyId: string; payPeriod: string } | { kind: 'people'; term: string } | { kind: 'eligible'; companyIds: string[]; criteria: unknown }):
+  Promise<{ ok: true; entry?: SubmissionEntry; employees?: ListedEmployee[]; state?: EntryState; monthOpen?: boolean | null; people?: ConfigPerson[];
       eligible?: { count: number; employees: EligibleEmployee[] } }
     | { ok: false; code: string }> {
   const s = await payrollSession();
@@ -90,7 +92,7 @@ export async function submissionLookupAction(input: { kind: 'entry'; configId: s
     if (input.kind === 'entry') { const entry = await submissionEntry(s, input); return entry ? { ok: true, entry } : { ok: false, code: 'forbidden' }; }
     if (input.kind === 'employees') return { ok: true, employees: await searchSubmitterEmployees(s, input) };
     if (input.kind === 'rows') { const state = await submissionEntryRows(s, input); return state ? { ok: true, state } : { ok: false, code: 'notFound' }; }
-    if (input.kind === 'periods') return { ok: true, periods: await submissionPeriodChoices(s, input) };
+    if (input.kind === 'month') return { ok: true, monthOpen: await submissionMonthOpen(s, input) };
     if (input.kind === 'people') return { ok: true, people: await searchSubmissionPeople(s, String(input.term ?? '')) };
     if (input.kind === 'eligible' && Array.isArray(input.companyIds)) return { ok: true, eligible: await submissionEligibility(s, { companyIds: input.companyIds, criteria: input.criteria, today: todayInKualaLumpur() }) };
     return { ok: false, code: 'invalid' };
@@ -100,7 +102,7 @@ export async function submissionLookupAction(input: { kind: 'entry'; configId: s
   }
 }
 
-/** The submitter's edits to a draft or returned submission (its rows, configuration, month, cycle and description), and Submit /
+/** The submitter's edits to a draft or returned submission (its rows, configuration, month and description), and Submit /
  *  Withdraw. A new row and a file go into the submission named, or with `header` into the open draft for what was chosen: the
  *  first one starts it. */
 export async function submissionEditAction(input:
@@ -110,7 +112,7 @@ export async function submissionEditAction(input:
   | { op: 'removeLines'; id: string; expectedVersion: number; lineIds: string[]; employmentId?: string }
   | { op: 'import'; id: string; expectedVersion: number; csvText: string; employmentId?: string }
   | { op: 'import'; header: EntryHeader; csvText: string; employmentId?: string }
-  | { op: 'header'; id: string; expectedVersion: number; configId?: string; payPeriod: string; payrollCycleId: string | null; description: string }
+  | { op: 'header'; id: string; expectedVersion: number; configId?: string; payPeriod: string; description: string }
   | { op: 'submit' | 'withdraw'; id: string; expectedVersion: number }
   | { op: 'removeAttachment'; id: string; attachmentId: string }): Promise<SubmissionActionResult> {
   const s = await payrollSession();
@@ -146,10 +148,11 @@ export async function submissionAttachmentAction(formData: FormData): Promise<Su
   }
 }
 
-/** A payroll administrator's Start review, Return, Reject and Confirm, then Check before transfer, Transfer (every row, or
+/** A payroll administrator's Start review, Return, Reject and Confirm, then Check before transfer in the payroll cycle they
+ *  chose (REGULAR_PAYROLL for the regular payroll), Transfer (every row, or
  *  knowingly only the valid ones) and Close the remaining rows. */
 export async function submissionReviewAction(input: { op: 'start' | 'return' | 'reject' | 'confirm' | 'check' | 'transfer' | 'closeRest'; id: string; expectedVersion: number; reason?: string;
-  checkId?: string; validOnly?: boolean }):
+  payrollCycleId?: string; checkId?: string; validOnly?: boolean }):
   Promise<SubmissionActionResult> {
   const s = await payrollSession();
   if (!s) return { ok: false, code: 'module' };

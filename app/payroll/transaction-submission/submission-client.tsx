@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { inAppHref, redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
 import { periodAcceptsTransactions } from '@/lib/payroll-collecting-run';
-import { PAY_PERIOD_RE, REGULAR_PAYROLL, cycleOptions, cycleShown, cycleState, isLateSubmission, submissionCutoffDate, type AfterCutoff,
+import { PAY_PERIOD_RE, REGULAR_PAYROLL, cycleOptions, cycleShown, isLateSubmission, submissionCutoffDate, type AfterCutoff,
   type SubmissionPeriodChoices } from '@/lib/payroll-txn-submission-model';
 import { inputCls } from '@/components/ui';
 import { Button } from '@/components/ui/button';
@@ -39,72 +39,44 @@ export function useRefusal() {
   };
 }
 
-/** Until when a configuration takes a new submission for a payroll month: a line of its own under the fields, which keeps its
- *  place (`className`) when there is nothing to say. */
-export function SubmitBy({ config, payPeriod, today, className: place = 'min-h-8 text-xs sm:col-span-2 sm:min-h-4 lg:col-span-5' }: { config: ConfigChoice | undefined; payPeriod: string; today: string; className?: string }) {
+/** Until when a configuration takes a new submission for a payroll month. The form it stands in keeps its place. */
+export function SubmitBy({ config, payPeriod, today }: { config: ConfigChoice | undefined; payPeriod: string; today: string }) {
   const t = useTranslations('payroll.transactionSubmission');
   const cutoffOn = submissionCutoffDate(payPeriod, config?.cutoffDay ?? null);
-  if (!config || !cutoffOn) return <p className={place} />;
+  if (!config || !cutoffOn) return null;
   const date = formatDmy(cutoffOn);
-  if (!isLateSubmission(today, cutoffOn)) return <p className={`${place} text-muted-foreground`} data-submit-by={cutoffOn}>{t('submitBy', { date })}</p>;
+  if (!isLateSubmission(today, cutoffOn)) return <p className="text-muted-foreground" data-submit-by={cutoffOn}>{t('submitBy', { date })}</p>;
   return config.afterCutoff === 'refuse'
-    ? <p role="alert" className={`${place} text-destructive`} data-submit-by={cutoffOn} data-cutoff-passed>{t('submitByPassed', { date })}</p>
-    : <p className={`${place} text-muted-foreground`} data-submit-by={cutoffOn}>{t('submitByLate', { date })}</p>;
+    ? <p role="alert" className="text-destructive" data-submit-by={cutoffOn} data-cutoff-passed>{t('submitByPassed', { date })}</p>
+    : <p className="text-muted-foreground" data-submit-by={cutoffOn}>{t('submitByLate', { date })}</p>;
 }
 /** A first submission for that month would be refused today. */
 export const takesNoMore = (config: ConfigChoice | undefined, payPeriod: string, today: string): boolean =>
   config?.afterCutoff === 'refuse' && isLateSubmission(today, submissionCutoffDate(payPeriod, config.cutoffDay));
 
-/** The payroll cycles of a company and month, asked again when either changes. */
-function usePeriodChoices(companyId: string, payPeriod: string, initial: SubmissionPeriodChoices | null) {
-  const [choices, setChoices] = useState<SubmissionPeriodChoices | null>(initial);
+/** Whether any payroll of a company's month still takes transactions, asked again when either changes; null while it is not known. */
+function useMonthOpen(companyId: string, payPeriod: string, initial: boolean) {
+  const [open, setOpen] = useState<boolean | null>(initial);
   const [loading, start] = useTransition();
-  const shown = useRef(initial ? `${companyId}|${payPeriod}` : '');
+  const shown = useRef(`${companyId}|${payPeriod}`);
   useEffect(() => {
     const wanted = `${companyId}|${payPeriod}`;
     if (shown.current === wanted) return;
     shown.current = wanted;
-    if (!companyId || !PAY_PERIOD_RE.test(payPeriod)) { setChoices(null); return; }
+    if (!companyId || !PAY_PERIOD_RE.test(payPeriod)) { setOpen(null); return; }
     start(async () => {
-      const r = await submissionLookupAction({ kind: 'periods', companyId, payPeriod });
-      if (shown.current === wanted) setChoices(r.ok ? r.periods ?? null : null);
+      const r = await submissionLookupAction({ kind: 'month', companyId, payPeriod });
+      if (shown.current === wanted) setOpen(r.ok ? r.monthOpen ?? null : null);
     });
   }, [companyId, payPeriod]);
-  return { choices, loading };
+  return { open, loading };
 }
 
-/** Payroll cycle, with whether that payroll still takes transactions said below it. */
-function CycleField({ choices, loading, value, onChange }: { choices: SubmissionPeriodChoices | null; loading: boolean; value: string; onChange: (id: string) => void }) {
-  const t = useTranslations('payroll.transactionSubmission');
-  const options = cycleOptions(choices, t('regularPayroll'));
-  const state = cycleState(choices, value);
-  return (
-    <div className="space-y-1 text-sm">
-      <label className="block space-y-1">
-        <span>{t('payCycle')}</span>
-        {choices && !choices.cycles.length
-          ? <select name="payrollCycleId" className={inputCls} value="" disabled><option value="">{t('regularPayroll')}</option></select>
-          : (
-            <select name="payrollCycleId" className={inputCls} value={options.some((c) => c.id === value) ? value : ''} required disabled={loading || !choices} onChange={(e) => onChange(e.target.value)}>
-              <option value="">{t('choose')}</option>
-              {options.map((c) => <option key={c.id} value={c.id}>{periodAcceptsTransactions(c.state) ? c.name : `${c.name} (${t(`period.${c.state}` as never)})`}</option>)}
-            </select>
-          )}
-      </label>
-      {state && (periodAcceptsTransactions(state)
-        ? <p className="text-xs text-muted-foreground" data-period-state={state}>{t('periodAccepts')}</p>
-        : <p role="alert" className="text-xs text-destructive" data-period-state={state}>{t('error.periodClosed')}</p>)}
-    </div>
-  );
-}
-const canUse = (choices: SubmissionPeriodChoices | null, cycleId: string) => { const state = cycleState(choices, cycleId); return state !== undefined && periodAcceptsTransactions(state); };
-
-/** The draft's configuration, payroll month, cycle and description. Its rows stay as they are and are checked again when it is
+/** The draft's configuration, payroll month and description. Its rows stay as they are and are checked again when it is
  *  sent. Without a configuration (it was started before submissions had one, or that one no longer gives access) one is chosen here. */
-export function HeaderEditor({ id, version, company, companyId, configs, configId: savedConfig, payPeriod: savedPeriod, cycleId: savedCycle, description: savedDescription, choices: firstChoices,
-  importing, today }: {
-  id: string; version: number; company: string; companyId: string; configs: ConfigChoice[]; configId: string | null; payPeriod: string; cycleId: string | null; description: string | null;
-  choices: SubmissionPeriodChoices | null; importing: boolean;
+export function HeaderEditor({ id, version, company, companyId, configs, configId: savedConfig, payPeriod: savedPeriod, monthOpen: firstOpen, description: savedDescription, importing, today }: {
+  id: string; version: number; company: string; companyId: string; configs: ConfigChoice[]; configId: string | null; payPeriod: string; monthOpen: boolean; description: string | null;
+  importing: boolean;
   /** The HR date while it was never sent, so its cut-off day applies; null for one HR returned. */
   today: string | null;
 }) {
@@ -115,13 +87,11 @@ export function HeaderEditor({ id, version, company, companyId, configs, configI
   const [message, setMessage] = useState<string | null>(null);
   const [configId, setConfigId] = useState(savedConfig ?? '');
   const [payPeriod, setPayPeriod] = useState(savedPeriod);
-  const [picked, setPicked] = useState(savedCycle ?? REGULAR_PAYROLL);
   const [description, setDescription] = useState(savedDescription ?? '');
-  const { choices, loading } = usePeriodChoices(companyId, payPeriod, firstChoices);
-  const cycleId = cycleShown(choices, picked);
-  const changed = configId !== (savedConfig ?? '') || payPeriod !== savedPeriod || (cycleId || REGULAR_PAYROLL) !== (savedCycle ?? REGULAR_PAYROLL) || description !== (savedDescription ?? '');
+  const { open, loading } = useMonthOpen(companyId, payPeriod, firstOpen);
+  const changed = configId !== (savedConfig ?? '') || payPeriod !== savedPeriod || description !== (savedDescription ?? '');
   return (
-    <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5" disabled={pending || importing} data-header-editor>
+    <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" disabled={pending || importing} data-header-editor>
       <label className="space-y-1 text-sm"><span>{t('configuration')}</span>
         <select className={inputCls} required value={configId} onChange={(e) => setConfigId(e.target.value)} data-header-config>
           {!savedConfig && <option value="">{t('choose')}</option>}
@@ -130,13 +100,16 @@ export function HeaderEditor({ id, version, company, companyId, configs, configI
       <label className="space-y-1 text-sm"><span>{t('company')}</span><input className={inputCls} value={company} readOnly disabled /></label>
       <label className="space-y-1 text-sm"><span>{t('payMonth')}</span>
         <input type="month" className={inputCls} required value={payPeriod} onChange={(e) => setPayPeriod(e.target.value)} /></label>
-      <CycleField choices={choices} loading={loading} value={cycleId} onChange={setPicked} />
       <label className="space-y-1 text-sm"><span>{t('descriptionLabel')}</span>
         <input className={inputCls} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-      {today && <SubmitBy config={configs.find((c) => c.id === configId)} payPeriod={payPeriod} today={today} />}
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-5">
-        <Button type="button" variant="outline" disabled={!changed || !configId || loading || !canUse(choices, cycleId)} onClick={() => start(async () => {
-          const r = await submissionEditAction({ op: 'header', id, expectedVersion: version, configId, payPeriod, payrollCycleId: cycleId || null, description });
+      {/* That the month takes no more, or until when: a place that is kept, whatever stands in it. */}
+      <div className="h-[4.5rem] overflow-y-auto text-xs sm:col-span-2 sm:h-9 lg:col-span-4" data-header-status>
+        {open === false ? <p role="alert" className="text-destructive" data-month-closed>{t('error.periodClosed')}</p>
+          : today && <SubmitBy config={configs.find((c) => c.id === configId)} payPeriod={payPeriod} today={today} />}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
+        <Button type="button" variant="outline" disabled={!changed || !configId || loading || open !== true} onClick={() => start(async () => {
+          const r = await submissionEditAction({ op: 'header', id, expectedVersion: version, configId, payPeriod, description });
           const refused = refusal(r);
           setMessage(refused ?? t('saved'));
           if (!refused) redrawPageKeepingFrame(router);
@@ -212,9 +185,9 @@ export function WithdrawButton({ id, version, draft }: { id: string; version: nu
   );
 }
 
-/** A payroll administrator's decisions on one submission. Confirm only while its payroll takes transactions. One that is with
+/** A payroll administrator's decisions on one submission. Confirm only while a payroll of the month takes transactions. One that is with
  *  its submitter for correction can only be rejected (the submitter may have left). */
-export function ReviewPanel({ id, version, status, periodOpen }: { id: string; version: number; status: string; periodOpen: boolean }) {
+export function ReviewPanel({ id, version, status, monthOpen }: { id: string; version: number; status: string; monthOpen: boolean }) {
   const t = useTranslations('payroll.transactionSubmission');
   const router = useRouter();
   const refusal = useRefusal();
@@ -240,7 +213,7 @@ export function ReviewPanel({ id, version, status, periodOpen }: { id: string; v
           </label>
           <div className="flex flex-wrap gap-2">
             {status === 'in_review' && <>
-              <Button type="button" disabled={pending || !periodOpen} onClick={() => act('confirm', t('confirmed'))}>{t('confirm')}</Button>
+              <Button type="button" disabled={pending || !monthOpen} onClick={() => act('confirm', t('confirmed'))}>{t('confirm')}</Button>
               <Button type="button" variant="outline" disabled={pending || !reason.trim()} onClick={() => act('return', t('returned'))}>{t('return')}</Button>
             </>}
             <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-reject onClick={() => { if (window.confirm(t('rejectConfirm'))) act('reject', t('rejected')); }}>{t('reject')}</Button>
@@ -255,12 +228,19 @@ export function ReviewPanel({ id, version, status, periodOpen }: { id: string; v
 type CheckView = { id: string; finished: boolean; checkedBy: string | null; checkedAt: string | null; rows: number; employees: number; total: string; valid: { rows: number; employees: number; total: string };
   invalid: { rows: number; total: string }; problems: { problem: string; rows: number }[]; same: number };
 
-/** Send to Individual Transaction: every row is checked first and what was found is shown; then a payroll administrator
- *  transfers all the rows, or knowingly only the valid ones. Nothing transferred yet: it can still be returned. Some rows
- *  transferred: the rest can be closed with a reason. */
-export function TransferPanel({ id, version, periodOpen, company, payMonth, cycle, check, checkRunning, transferRunning, openRows, transferredRows }: {
-  id: string; version: number; periodOpen: boolean; company: string; payMonth: string; cycle: string | null; check: CheckView | null; checkRunning: boolean; transferRunning: boolean;
-  openRows: number; transferredRows: number;
+/** Send to Individual Transaction: the payroll cycle is chosen, every row is checked against it and what was found is shown; then
+ *  a payroll administrator transfers all the rows, or knowingly only the valid ones. Another cycle can be chosen while rows are
+ *  left: what was found is then no longer about it, so it is greyed out and the rows are checked again first. Nothing transferred
+ *  yet: it can still be returned. Some rows transferred: the rest can be closed with a reason.
+ *
+ *  Nothing moves: every line of words has a place of its own height, both buttons are always there (off while they cannot be
+ *  used) in two looks of the same size, and what the check found stands last, where its length pushes nothing down. */
+export function TransferPanel({ id, version, company, payMonth, choices, savedCycle, cycle, check, checkRunning, transferRunning, openRows, transferredRows }: {
+  id: string; version: number; company: string; payMonth: string;
+  /** What to choose from, and the choice on the submission: a cycle's id, REGULAR_PAYROLL, or null while none is chosen. */
+  choices: SubmissionPeriodChoices; savedCycle: string | null;
+  /** What the choice on the submission is called. */
+  cycle: string; check: CheckView | null; checkRunning: boolean; transferRunning: boolean; openRows: number; transferredRows: number;
 }) {
   const t = useTranslations('payroll.transactionSubmission');
   const router = useRouter();
@@ -268,28 +248,71 @@ export function TransferPanel({ id, version, periodOpen, company, payMonth, cycl
   const [pending, start] = useTransition();
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-  const act = (input: { op: 'check' | 'return' | 'closeRest' } | { op: 'transfer'; checkId: string; validOnly: boolean }, ok: string | null) => start(async () => {
+  /** What was picked here; until then the choice on the submission shows. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const act = (input: { op: 'check'; payrollCycleId?: string } | { op: 'return' | 'closeRest' } | { op: 'transfer'; checkId: string; validOnly: boolean }, ok: string | null) => start(async () => {
     const r = await submissionReviewAction({ ...input, id, expectedVersion: version, reason: reason.trim() || undefined });
     const refused = refusal(r);
     setMessage(refused ?? ok);
-    if (!refused) { setReason(''); redrawPageKeepingFrame(router); }
+    if (!refused) { if (input.op !== 'check') setReason(''); redrawPageKeepingFrame(router); }
   });
   const money = (v: string) => Number(v).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const busy = checkRunning || transferRunning;
   // Every row went through, but the transfer stopped before that was recorded: the next press records it.
   const unrecorded = !busy && openRows === 0 && transferredRows > 0;
-  const found = !busy && check?.finished ? check : null;
-  const facts = found ? [['company', company], ['payMonth', payMonth], ['payCycle', cycle ?? t('regularPayroll')], ['employees', String(found.employees)], ['rows', String(found.rows)],
+  const options = cycleOptions(choices, t('regularPayroll')), shown = cycleShown(choices, picked ?? savedCycle ?? '');
+  const state = options.find((c) => c.id === shown)?.state, takes = state !== undefined && periodAcceptsTransactions(state);
+  const found = !busy && check?.finished ? check : null, sendable = found && found.valid.rows > 0 ? found : null, changed = shown !== (savedCycle ?? '');
+  const facts = found ? [['company', company], ['payMonth', payMonth], ['payCycle', cycle], ['employees', String(found.employees)], ['rows', String(found.rows)],
     ['total', money(found.total)]] as const : [];
+  // One height whatever the words, the look and the theme (Atelier's own rule lets a main button grow with them).
+  const wide = 'h-9! monolith:h-11! w-full whitespace-normal px-3 py-0! leading-tight lg:mt-6';
   return (
     <div className="space-y-4" data-transfer-panel>
       <h2 className="text-base font-semibold">{t('sendTitle')}</h2>
-      {message && <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">{message}</p>}
-      {checkRunning && <p role="status" className="text-sm" data-check-running>{t('checkProgress', { done: check?.rows ?? 0, total: openRows })}</p>}
-      {transferRunning && <p role="status" className="text-sm" data-transfer-running>{t('transferProgress')}</p>}
-      {!busy && !found && <p className="text-sm text-muted-foreground">{t(unrecorded ? 'outcomeMissing' : check ? 'checkUnfinished' : 'checkIntro')}</p>}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,20rem)_minmax(0,17rem)_minmax(0,17rem)]" data-send-row>
+        <div className="space-y-1 text-sm sm:col-span-2 lg:col-span-1">
+          <label className="block space-y-1">
+            <span className="block h-5">{t('payCycle')}</span>
+            {/* Safari lets the longest name stick out of the field and makes a phone's page wider: kept inside, with room for the focus ring. */}
+            <span className="-m-1 block overflow-hidden p-1">
+              <select className={inputCls} value={shown} disabled={pending || busy || unrecorded} data-cycle-select onChange={(e) => { setPicked(e.target.value); setMessage(null); }}>
+                {!shown && <option value="">{t('choose')}</option>}
+                {options.map((c) => <option key={c.id} value={c.id} disabled={!periodAcceptsTransactions(c.state)}>{`${c.name} (${t(`period.${c.state}` as never)})`}</option>)}
+              </select>
+            </span>
+          </label>
+          {!unrecorded && <p className={`h-12 overflow-y-auto text-xs sm:h-8 ${shown && !takes ? 'text-destructive' : 'text-muted-foreground'}`} data-cycle-state={state ?? (savedCycle && !shown ? 'cycleEnded' : 'none')}>
+            {!shown ? t(savedCycle ? 'error.cycle' : 'cycleHint') : t(takes ? 'periodAccepts' : 'cycleClosed')}</p>}
+        </div>
+        <Button type="button" className={wide} variant={found && !changed ? 'secondary' : undefined} disabled={pending || busy || !(unrecorded || takes)} data-check={unrecorded ? 'record' : 'check'}
+          onClick={() => act(unrecorded ? { op: 'check' } : { op: 'check', payrollCycleId: shown }, null)}>{t(unrecorded ? 'recordOutcome' : found && !changed ? 'checkAgain' : 'checkBefore')}</Button>
+        {!unrecorded && <Button type="button" className={wide} disabled={pending || !sendable || changed || !takes} data-transfer={!sendable ? 'off' : sendable.invalid.rows ? 'valid' : 'all'} onClick={() => {
+          if (sendable && window.confirm(t(sendable.invalid.rows ? 'transferValidConfirm' : 'transferConfirm', { left: sendable.invalid.rows }))) act({ op: 'transfer', checkId: sendable.id, validOnly: sendable.invalid.rows > 0 }, null);
+        }}>{sendable ? t(sendable.invalid.rows ? 'transferValid' : 'transferAll', { count: sendable.valid.rows }) : t('transfer')}</Button>}
+      </div>
+      <div className="h-20 overflow-y-auto text-sm sm:h-10" data-send-status>
+        {message ? <p role="status">{message}</p>
+          : checkRunning ? <p role="status" data-check-running>{t('checkProgress', { done: check?.rows ?? 0, total: openRows })}</p>
+            : transferRunning ? <p role="status" data-transfer-running>{t('transferProgress')}</p>
+              : found && changed ? <p role="status" data-check-again>{t('cycleChangedCheckAgain')}</p>
+                : found ? found.checkedBy && found.checkedAt && <p className="text-muted-foreground">{t('checkedBy', { name: found.checkedBy, at: formatDmyTime(found.checkedAt) })}</p>
+                  : <p className="text-muted-foreground">{t(unrecorded ? 'outcomeMissing' : check ? 'checkUnfinished' : 'checkIntro')}</p>}
+      </div>
+      {!unrecorded && (
+        <fieldset className="min-w-0 space-y-2 border-t border-border pt-3" disabled={busy} data-send-reason>
+          <label className="block space-y-1 text-sm">
+            <span>{t(transferredRows ? 'closeReason' : 'returnReason')}</span>
+            <textarea className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={2} />
+          </label>
+          {transferredRows > 0
+            ? <Button type="button" variant="outline" disabled={pending || busy || !reason.trim()} data-close-rest onClick={() => {
+                if (window.confirm(t('closeRestConfirm', { count: openRows }))) act({ op: 'closeRest' }, t('restClosedDone')); }}>{t('closeRest', { count: openRows })}</Button>
+            : <Button type="button" variant="outline" disabled={pending || busy || !reason.trim()} data-return onClick={() => act({ op: 'return' }, t('returned'))}>{t('return')}</Button>}
+        </fieldset>
+      )}
       {found && (
-        <div className="space-y-3" data-check-result>
+        <div className={`space-y-3 border-t border-border pt-3 ${changed ? 'opacity-50' : ''}`} data-check-result={changed ? 'old' : 'current'}>
           <dl className="grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6" data-check-facts>
             {facts.map(([key, value]) => <div key={key}><dt className="text-xs text-muted-foreground">{t(key)}</dt><dd className="font-medium tabular-nums">{value}</dd></div>)}
           </dl>
@@ -301,30 +324,6 @@ export function TransferPanel({ id, version, periodOpen, company, payMonth, cycl
             </ul>}
             {found.same > 0 && <p className="mt-1" data-check-same>{t('checkSame', { count: found.same })}</p>}
           </div>
-          {found.checkedBy && found.checkedAt && <p className="text-xs text-muted-foreground">{t('checkedBy', { name: found.checkedBy, at: formatDmyTime(found.checkedAt) })}</p>}
-        </div>
-      )}
-      {!busy && (
-        <div className="flex flex-wrap gap-2">
-          {found && found.valid.rows > 0 && (
-            <Button type="button" disabled={pending || !periodOpen} data-transfer={found.invalid.rows ? 'valid' : 'all'} onClick={() => {
-              if (window.confirm(t(found.invalid.rows ? 'transferValidConfirm' : 'transferConfirm', { left: found.invalid.rows }))) act({ op: 'transfer', checkId: found.id, validOnly: found.invalid.rows > 0 }, null);
-            }}>{t(found.invalid.rows ? 'transferValid' : 'transferAll', { count: found.valid.rows })}</Button>
-          )}
-          <Button type="button" variant={found ? 'outline' : undefined} disabled={pending || !(periodOpen || unrecorded)} data-check={unrecorded ? 'record' : 'check'} onClick={() => act({ op: 'check' }, null)}>
-            {t(unrecorded ? 'recordOutcome' : found ? 'checkAgain' : 'checkBefore')}</Button>
-        </div>
-      )}
-      {!busy && !unrecorded && (
-        <div className="space-y-2 border-t border-border pt-3">
-          <label className="block space-y-1 text-sm">
-            <span>{t(transferredRows ? 'closeReason' : 'returnReason')}</span>
-            <textarea className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} rows={2} />
-          </label>
-          {transferredRows > 0
-            ? <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-close-rest onClick={() => {
-                if (window.confirm(t('closeRestConfirm', { count: openRows }))) act({ op: 'closeRest' }, t('restClosedDone')); }}>{t('closeRest', { count: openRows })}</Button>
-            : <Button type="button" variant="outline" disabled={pending || !reason.trim()} data-return onClick={() => act({ op: 'return' }, t('returned'))}>{t('return')}</Button>}
         </div>
       )}
     </div>

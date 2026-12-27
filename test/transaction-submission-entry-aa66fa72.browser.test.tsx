@@ -70,7 +70,7 @@ const stateOf = (d: Draft, employmentId: string | null) => {
 const counted = (list: Employee[], d: Draft | undefined) => list.map((e) => ({ ...e, rows: d?.rows.filter((r) => r.employmentId === e.employmentId).length ?? 0 }));
 const entryOf = (p: { configId: string; companyId: string; payPeriod: string }) => {
   const d = drafts.get(place(p));
-  return { choices: { cycles: [], regular: 'open', offersRegular: false }, payItems: p.configId === 'cfg-sales' ? PAY_ITEMS : PAY_ITEMS.slice(0, 1), cycle: 'regular', returned: null,
+  return { monthOpen: true, payItems: p.configId === 'cfg-sales' ? PAY_ITEMS : PAY_ITEMS.slice(0, 1), returned: null,
     employees: counted(p.configId === 'cfg-sales' ? PEOPLE : STORE.slice(0, 51), d), draft: d ? { ...stateOf(d, null), attachments: [...d.files], importing: false } : null };
 };
 const lookup = async (p: { kind: string; configId: string; companyId: string; payPeriod: string; term?: string; after?: string | null; id: string; employmentId: string }) => {
@@ -144,8 +144,9 @@ describe('entering transactions', () => {
     fits(main);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Management Transaction Submission');
     expect([...main.querySelectorAll('[data-submission-tab]')].map((x) => [x.textContent, x.getAttribute('aria-current')])).toEqual([['Enter Transactions', 'page'], ['My Submissions', null]]);
-    // The only company of the configuration, the month and the only cycle are chosen already.
-    expect([field('company'), field('month'), field('cycle')].map((x) => x.value)).toEqual(['c-a', '2026-11', 'regular']);
+    // The only company of the configuration and the month are chosen already. The payroll cycle is HR's to choose (c464e05a).
+    expect([field('company'), field('month')].map((x) => x.value)).toEqual(['c-a', '2026-11']);
+    expect(main.textContent).not.toMatch(/cycle|Regular payroll/i);
     expect(one('[data-entry-status]').textContent).toBe(`Submit by 20-Nov-2026.${T.draftNone}`);
     expect(one('[data-employee-count]').textContent).toContain('4 eligible employees');
     expect(one<HTMLButtonElement>('[data-employee="e-3"]').disabled).toBe(true);
@@ -176,7 +177,7 @@ describe('entering transactions', () => {
 
     await click(one('[data-row-save]'));
     await says('[data-row-message]', 'TS-2026-00007');
-    expect(server.edit).toHaveBeenLastCalledWith({ op: 'addLine', header: { configId: 'cfg-sales', companyId: 'c-a', payPeriod: '2026-11', payrollCycleId: 'regular' },
+    expect(server.edit).toHaveBeenLastCalledWith({ op: 'addLine', header: { configId: 'cfg-sales', companyId: 'c-a', payPeriod: '2026-11' },
       line: { employmentId: 'e-1', componentId: 'p-comm', txnDate: '2026-11-05', unit: null, quantity: null, amount: '1500', remarks: 'Fictional target met' } });
     await editor('closed');
     expect(rows()).toEqual([['Fictional Commission | COMM', '05-Nov-2026', 'Amount', '—', '1,500.00', 'Fictional target met']]);
@@ -255,14 +256,14 @@ describe('entering transactions', () => {
     const main = await enter(theme, width, { config: 'cfg-sales' });
     const at = (selector: string) => one(selector).getBoundingClientRect(), tops = (selector: string) => new Set([...main.querySelectorAll(selector)].map((x) => Math.round(x.getBoundingClientRect().top))).size;
     const labels = (root: string) => [...main.querySelectorAll(`${root} label`)].map((x) => (x.querySelector('span')?.firstChild?.textContent ?? '').trim());
-    expect(labels('[data-entry-header]')).toEqual(['Configuration', 'Company', 'Payroll Month / Year', 'Payroll cycle']);
+    expect(labels('[data-entry-header]')).toEqual(['Configuration', 'Company', 'Payroll Month / Year']);
     expect(labels('[data-row-editor]')).toEqual(['Pay Item', 'Effective date', 'Input type', 'Quantity', 'Amount (RM)', 'Remark']);
     expect([...main.querySelectorAll('[data-entry-rows] th')].map((x) => x.textContent)).toEqual(['Pay Item', 'Effective date', 'Input type', 'Quantity', 'Amount (RM)', 'Remark', 'Action']);
     expect([...main.querySelectorAll('[data-row-editor] button')].slice(-3).map((x) => x.textContent)).toEqual(['Cancel', 'Save & add another', 'Save']);
     // The Pay Item can be read: its column is not squeezed by the others.
     expect(one('[data-entry-rows] th').getBoundingClientRect().width).toBeGreaterThanOrEqual(112);
     if (width === 'desktop') {
-      expect(tops('[data-entry-header] select, [data-entry-header] input'), 'the four choices in one line').toBe(1);
+      expect(tops('[data-entry-header] select, [data-entry-header] input'), 'the three choices in one line').toBe(1);
       expect(tops('[data-entry-item], [data-entry-date], [data-entry-unit]'), 'three fields in one line').toBe(1);
       const table = one('[data-entry-rows]');
       expect(table.scrollWidth, 'every column in sight').toBeLessThanOrEqual(table.clientWidth);
@@ -292,7 +293,7 @@ describe('entering transactions', () => {
       expect(one('[data-submit-to-hr]').textContent).toBe(words.submit);
       fits(main);
       if (width === 'desktop') {
-        expect(tops('[data-entry-header] select, [data-entry-header] input'), 'the four choices in one line').toBe(1);
+        expect(tops('[data-entry-header] select, [data-entry-header] input'), 'the three choices in one line').toBe(1);
         expect(tops('[data-entry-item], [data-entry-date], [data-entry-unit]'), 'three fields in one line').toBe(1);
         expect(tops('[data-entry-quantity], [data-entry-amount], [data-entry-remarks]'), 'and the other three').toBe(1);
       }
@@ -328,7 +329,7 @@ describe('entering transactions', () => {
     expect(document.querySelectorAll('[data-employee]')).toHaveLength(50);
     await watch.still('a company chosen');
     // The address keeps the choice.
-    expect(window.location.search).toBe('?config=cfg-store&company=c-b&month=2026-11&cycle=regular');
+    expect(window.location.search).toBe('?config=cfg-store&company=c-b&month=2026-11');
     await click(button(one('[data-employee-panel]'), T.nextPage)!);
     await says('[data-employee-count]', 'Employees 51–60');
     expect([...document.querySelectorAll('[data-employee]')].map((x) => x.getAttribute('data-employee'))).toEqual(STORE.slice(50).map((e) => e.employmentId));
@@ -405,21 +406,21 @@ describe('entering transactions', () => {
 });
 
 const listed = (id: string, status: string, over: Record<string, unknown> = {}) => ({ id, reference: `TS-2026-0000${id.slice(-1)}`, companyId: 'c-a', company: COMPANIES[0].name, configuration: 'Sales incentives', payPeriod: '2026-11', description: null,
-  status, cycle: null, submittedBy: 'Fictional Clerk', submittedByMe: true, submittedAt: '2026-11-18T06:12:00Z', createdAt: '2026-11-18T01:00:00Z', employees: 2, rows: 3, keyedTotal: '1930.00', pricedRows: 0, transferred: 0, failed: 0,
+  status, cyclePending: null, cycle: null, submittedBy: 'Fictional Clerk', submittedByMe: true, submittedAt: '2026-11-18T06:12:00Z', createdAt: '2026-11-18T01:00:00Z', employees: 2, rows: 3, keyedTotal: '1930.00', pricedRows: 0, transferred: 0, failed: 0,
   decisionReason: null, late: false, cutoffOn: null, duplicates: 0, restClosed: false, ...over });
 
 describe('My Submissions', () => {
   it.each(SIZES)('%s on a %s: each with its configuration, its status and what can be done with it', async (theme, width) => {
-    server.list.mockResolvedValue({ rows: [listed('sub-7', 'draft', { submittedAt: null }), listed('sub-6', 'returned'), listed('sub-5', 'transferred', { configuration: 'Store allowances', cycle: 'Fictional Commission run' })], total: { count: 3, capped: false }, anchorFound: true, hasNext: false, hasPrevious: false });
+    server.list.mockResolvedValue({ rows: [listed('sub-7', 'draft', { submittedAt: null }), listed('sub-6', 'returned'), listed('sub-5', 'transferred', { configuration: 'Store allowances' })], total: { count: 3, capped: false }, anchorFound: true, hasNext: false, hasPrevious: false });
     const main = await enter(theme, width, { tab: 'submissions' });
     fits(main);
     expect([...main.querySelectorAll('[data-submission-tab]')].map((x) => x.getAttribute('aria-current'))).toEqual([null, 'page']);
-    expect([...main.querySelectorAll('thead th')].map((x) => x.textContent)).toEqual(['Reference', 'Configuration', 'Company', 'Payroll month', 'Payroll cycle', 'Rows', 'Submitted', 'Status', 'Action']);
+    expect([...main.querySelectorAll('thead th')].map((x) => x.textContent)).toEqual(['Reference', 'Configuration', 'Company', 'Payroll month', 'Rows', 'Submitted', 'Status', 'Action']);
     const reads = [...main.querySelectorAll('[data-submission-id]')].map((tr) => [...tr.children].map((c) => (c as HTMLElement).innerText.trim().toLowerCase()));
     expect(reads).toEqual([
-      ['ts-2026-00007', 'sales incentives', COMPANIES[0].name.toLowerCase(), 'november 2026', 'regular payroll', '3', '—', 'draft', 'continue'],
-      ['ts-2026-00006', 'sales incentives', COMPANIES[0].name.toLowerCase(), 'november 2026', 'regular payroll', '3', '18-nov-2026 14:12', 'returned', 'correct'],
-      ['ts-2026-00005', 'store allowances', COMPANIES[0].name.toLowerCase(), 'november 2026', 'fictional commission run', '3', '18-nov-2026 14:12', 'transferred', 'view']]);
+      ['ts-2026-00007', 'sales incentives', COMPANIES[0].name.toLowerCase(), 'november 2026', '3', '—', 'draft', 'continue'],
+      ['ts-2026-00006', 'sales incentives', COMPANIES[0].name.toLowerCase(), 'november 2026', '3', '18-nov-2026 14:12', 'returned', 'correct'],
+      ['ts-2026-00005', 'store allowances', COMPANIES[0].name.toLowerCase(), 'november 2026', '3', '18-nov-2026 14:12', 'transferred', 'view']]);
     expect(one('[data-submission-open="transferred"]').getAttribute('href')).toBe('/payroll/my-transaction-submission/sub-5');
     expect(one('[data-submission-open="transferred"]').getAttribute('aria-label')).toBe('View TS-2026-00005');
   });
@@ -429,9 +430,9 @@ const line = (n: number, over: Record<string, unknown> = {}) => ({ id: `line-${n
   txnDate: '2026-11-05', unit: null, quantity: null, amount: '1500.00', remarks: n === 1 ? 'Fictional target met' : null, txnId: null, txnRemoved: false, transferredAt: null, transferError: null, closedReason: null, check: null, duplicateOf: null, ...over });
 const submission = (over: Record<string, unknown> = {}) => ({ id: 'sub-7', reference: 'TS-2026-00007', companyId: 'c-a', company: COMPANIES[0].name, currency: 'MYR', configuration: 'Sales incentives', payPeriod: '2026-11', description: null, status: 'draft', version: 4, round: 0,
   submittedById: 'fixture', submittedBy: 'Fictional Clerk', submittedAt: null, createdAt: '2026-11-18T01:00:00Z', decisionReason: null, decidedAt: null, confirmedAt: null, transferredAt: null, transferJobId: null, mine: true, ownSubmission: true, reviewer: false,
-  canReview: false, ownPay: false, cycleId: null, cycle: null, periodState: 'open', choices: { cycles: [], regular: 'open', offersRegular: false }, submitterHasAccess: true, blockedPayItems: [], blockedEmployees: [], config: CONFIGS[0], configChoices: CONFIGS,
+  canReview: false, ownPay: false, cyclePending: null, cycleId: null, cycle: null, periodState: 'open', monthOpen: true, choices: null, submitterHasAccess: true, blockedPayItems: [], blockedEmployees: [], config: CONFIGS[0], configChoices: CONFIGS,
   payItems: PAY_ITEMS, entryEmployees: PEOPLE, submitBy: '2026-11-20', lines: [line(1), line(2)], lineCount: 2, employees: 2, keyedTotal: '3000.00', pricedRows: 0, lineFrom: 1, nextLineFrom: null, prevLineFrom: null, duplicates: 0, late: false, cutoffOn: null,
-  purged: false, importJob: null, attachments: [], history: [{ action: 'created', actor: 'Fictional Clerk', at: '2026-11-18T01:00:00Z', reason: null, round: 0, counts: null }], versions: [], transferredRows: 0, openRows: 2, restClosedAt: null,
+  purged: false, importJob: null, attachments: [], history: [{ action: 'created', actor: 'Fictional Clerk', at: '2026-11-18T01:00:00Z', reason: null, round: 0, counts: null, cycleName: null }], versions: [], transferredRows: 0, openRows: 2, restClosedAt: null,
   transferRunning: false, checkRunning: false, check: null, sentUnder: [], ...over });
 const openOne = async (theme: string, width: Width, x: Record<string, unknown>, search: Record<string, string> = {}) => {
   server.submission.mockResolvedValue(x);
@@ -440,11 +441,12 @@ const openOne = async (theme: string, width: Width, x: Record<string, unknown>, 
 
 describe('one submission', () => {
   it.each(SIZES)('%s on a %s: once HR has transferred it, it says so and there is nothing to fill in or press', async (theme, width) => {
-    const main = await openOne(theme, width, submission({ status: 'transferred', submittedAt: '2026-11-18T06:12:00Z', round: 1, periodState: 'closed', entryEmployees: [], payItems: [], attachments: [{ id: 'file-1', fileName: 'fictional-timesheet.pdf', sizeBytes: 2048, uploadedAt: '2026-11-18T02:00:00Z', uploadedBy: 'Fictional Clerk' }],
+    const main = await openOne(theme, width, submission({ status: 'transferred', submittedAt: '2026-11-18T06:12:00Z', round: 1, periodState: 'closed', monthOpen: false, entryEmployees: [], payItems: [], attachments: [{ id: 'file-1', fileName: 'fictional-timesheet.pdf', sizeBytes: 2048, uploadedAt: '2026-11-18T02:00:00Z', uploadedBy: 'Fictional Clerk' }],
       lines: [line(1, { txnId: 'txn-1' }), line(2, { txnId: 'txn-2' })], transferredRows: 2, openRows: 0 }));
     fits(main);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('TS-2026-00007 · Sales incentives');
-    expect(one('[data-page-header]').textContent).toContain(`${COMPANIES[0].name} · November 2026 · Regular payroll`);
+    expect(one('[data-page-header]').textContent).toContain(`${COMPANIES[0].name} · November 2026`);
+    expect(main.textContent).not.toMatch(/cycle|Regular payroll/i);
     expect(one('[data-view-only]').textContent).toBe('HR has sent this submission to Individual Transaction. You can view it, but not change it.');
     expect(main.querySelectorAll('button, input, select, textarea, [data-submission-workspace], [data-line-edit]')).toHaveLength(0);
     expect([...main.querySelectorAll('thead th')].map((x) => x.textContent)).toEqual(['#', 'Employee', 'Pay Item', 'Effective date', 'Input type', 'Quantity', 'Amount (RM)', 'Remark', 'Processing']);

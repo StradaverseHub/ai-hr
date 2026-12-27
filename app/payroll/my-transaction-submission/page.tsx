@@ -12,19 +12,19 @@ import { EnterTransactions } from './submission-workspace';
 
 /**
  * Boards 6e7d2d2f and aa66fa72 — Payroll > Management Transaction Submission: the one page of a Master Employee, someone a
- * payroll administrator named in a configuration. Two tabs: Enter Transactions (the configuration, company, payroll month and
- * cycle at the top, its employees and their rows below) and My Submissions, drafts and past; never anyone else's, also of the
+ * payroll administrator named in a configuration. Two tabs: Enter Transactions (the configuration, company and payroll
+ * month at the top, its employees and their rows below) and My Submissions, drafts and past; never anyone else's, also of the
  * same configuration (plan aa66fa72, D7). The list stays available to read after the access ends, while there is a submission
  * of one's own.
  *
- * READS (ADR 0181): the caller's access (one statement), then one tab: what the four choices open (submissionEntry, one
+ * READS (ADR 0181): the caller's access (one statement), then one tab: what the three choices open (submissionEntry, one
  * transaction of two statements, one page of the employees), or one keyset page of submissions with its capped count. GUARD:
  * any signed-in session with the Payroll module; the content is the caller's own, and every write re-checks.
  */
 const BASE = '/payroll/my-transaction-submission';
 
 export default async function MyTransactionSubmissionPage({ searchParams }: {
-  searchParams: Promise<{ tab?: string; config?: string; company?: string; cycle?: string; status?: string; month?: string; q?: string; page?: string; size?: string; after?: string; before?: string; last?: string; count?: string }>;
+  searchParams: Promise<{ tab?: string; config?: string; company?: string; status?: string; month?: string; q?: string; page?: string; size?: string; after?: string; before?: string; last?: string; count?: string }>;
 }) {
   const { s } = await scopedSession();
   await requireModule('payroll', s);
@@ -46,11 +46,11 @@ export default async function MyTransactionSubmissionPage({ searchParams }: {
     return <Link href={href} aria-current={active ? 'page' : undefined} data-submission-tab={key}
       className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors ${active ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{label}</Link>;
   };
-  /** What was chosen before (?config=, ?company=, ?month=, ?cycle=), else the only configuration and the only company there is. */
+  /** What was chosen before (?config=, ?company=, ?month=), else the only configuration and the only company there is. */
   const entering = async () => {
     const today = todayInKualaLumpur();
     const config = access.configs.find((c) => c.id === sp.config) ?? (access.configs.length === 1 ? access.configs[0] : null), companies = config?.companyIds ?? [];
-    const choice = { configId: config?.id ?? '', companyId: companies.find((id) => id === sp.company) ?? (companies.length === 1 ? companies[0] : ''), payPeriod: month ?? today.slice(0, 7), cycle: sp.cycle ?? '' };
+    const choice = { configId: config?.id ?? '', companyId: companies.find((id) => id === sp.company) ?? (companies.length === 1 ? companies[0] : ''), payPeriod: month ?? today.slice(0, 7) };
     const entry = choice.configId && choice.companyId ? await submissionEntry(s, choice) : null;
     return <EnterTransactions configs={access.configs} companies={access.submitCompanies} today={today} choice={choice} entry={entry} />;
   };

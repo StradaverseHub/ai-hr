@@ -106,7 +106,8 @@ describe('6e7d2d2f stage 2: the check says what Individual Transaction would', (
     const version = await versionOf(id);
     expect(await check(hr, id)).toMatchObject({ state: 'completed' });
     expect(await byRow((l) => l.check)).toEqual(Object.fromEntries(rows.map((r, i) => [r.name, { problem: null, amount: `${10 + i}.00`, sameTxnId: null }])));
-    expect([await money(), await versionOf(id), await statusOf(id)]).toEqual([0, version, 'confirmed']);
+    // Only the choice of the payroll itself was saved with the first check (c464e05a).
+    expect([await money(), await versionOf(id), await statusOf(id)]).toEqual([0, version + 1, 'confirmed']);
 
     // The transfer is admitted, and then each row but one stops being valid in its own way before the writer reaches it.
     const { jobId } = await start(hr, id);
@@ -185,8 +186,11 @@ describe('6e7d2d2f stage 2: the check says what Individual Transaction would', (
 describe('6e7d2d2f stage 2: transferring', () => {
   it('leaves the rows with a problem behind only when HR chooses that, and says how many and how much', async () => {
     const id = await oneGoodOneBad();
-    expect(await codeOf(start(hr, id))).toBe('checkFirst');
-    expect(await codeOf(start(hr, id, true))).toBe('checkFirst');
+    // Its payroll is chosen with the check (c464e05a).
+    expect([await codeOf(start(hr, id)), await codeOf(start(hr, id, true))]).toEqual(['cycleRequired', 'cycleRequired']);
+    // One sent when its submitter still chose the payroll, and never checked.
+    await asFixture((tx) => tx`update payroll_txn_submission set cycle_pending = false where id = ${id}::uuid`);
+    expect([await codeOf(start(hr, id)), await codeOf(start(hr, id, true))]).toEqual(['checkFirst', 'checkFirst']);
     await check(hr, id);
     expect((await detail(id)).check).toEqual({ id: await checkIdOf(id), finished: true, checkedBy: hr.name, checkedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), rows: 2, employees: 2, total: '1500.00',
       valid: { rows: 1, employees: 1, total: '1000.00' }, invalid: { rows: 1, total: '500.00' }, problems: [{ problem: 'afterLastDay', rows: 1 }], same: 0 });
@@ -207,6 +211,8 @@ describe('6e7d2d2f stage 2: transferring', () => {
     const other = await w.login('Fictional Second Administrator', 'hr_admin');
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
     await w.confirm(hr, id);
+    // The payroll is chosen already; two who choose at the same moment are in the c464e05a test.
+    await check(hr, id);
     const expectedVersion = await versionOf(id);
     const checks = await Promise.all([hr, other].map((who) => startSubmissionCheck(who, { id, expectedVersion })));
     expect(new Set(checks.map((c) => c.jobId)).size).toBe(1);
@@ -419,12 +425,12 @@ describe('6e7d2d2f stage 2: the amount that is written', () => {
     expect(await same()).toBe(keyed);
   });
 
-  it('checks and transfers a deduction for the payroll cycle it was sent for', async () => {
+  it('checks and transfers a deduction for the payroll cycle HR chose', async () => {
     const deduction = await w.payItem('TC_DEDUCT', 'deduction'), bonus = await w.cycle('Fictional Bonus', 'bonus');
     await permit(deduction);
-    const { id } = await w.send(clerk, { payrollCycleId: bonus, lines: [lineOf(worker.id, deduction, '40.00')] });
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, deduction, '40.00')] });
     await w.confirm(hr, id);
-    await check(hr, id);
+    await check(hr, id, bonus);
     expect(await checks(id)).toEqual([[null, '40.00']]);
     await runTransfer((await start(hr, id)).jobId);
     expect(await statusOf(id)).toBe('transferred');

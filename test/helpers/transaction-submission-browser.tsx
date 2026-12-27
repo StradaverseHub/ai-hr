@@ -23,15 +23,17 @@ export async function resolved(node: ReactNode): Promise<ReactNode> {
 
 export type Width = 'phone' | 'desktop';
 export const SIZES: [string, Width][] = [['atelier', 'desktop'], ['atelier', 'phone'], ['classic', 'desktop'], ['classic', 'phone'], ['monolith', 'desktop'], ['monolith', 'phone']];
-/** The page column with the shell's own margins: the whole screen on a phone, the room beside the sidebar on a desktop. */
-export async function mount(theme: string, width: Width, node: ReactNode, locale = 'en', messages: unknown = en): Promise<HTMLElement> {
-  await page.viewport(width === 'phone' ? 375 : 1360, 900);
+/** The page column with the shell's own margins: the whole screen on a phone, the room beside the sidebar on a desktop. A number
+ *  is the exact width of the screen. */
+export async function mount(theme: string, width: Width | number, node: ReactNode, locale = 'en', messages: unknown = en): Promise<HTMLElement> {
+  const screenWidth = typeof width === 'number' ? width : width === 'phone' ? 375 : 1360, phone = screenWidth < 768;
+  await page.viewport(screenWidth, 900);
   document.documentElement.setAttribute('data-ui-theme', theme);
   document.body.style.margin = '0';
   await act(async () => {
     render(
       <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={messages as never}>
-        <main data-testid="main" style={{ boxSizing: 'border-box', height: 900, width: width === 'phone' ? 375 : 1112, padding: width === 'phone' ? '0 16px' : '0 32px', overflowX: 'hidden', overflowY: 'auto' }}>{node}</main>
+        <main data-testid="main" style={{ boxSizing: 'border-box', height: 900, width: phone ? screenWidth : screenWidth - 248, padding: phone ? '0 16px' : '0 32px', overflowX: 'hidden', overflowY: 'auto' }}>{node}</main>
       </NextIntlClientProvider>,
     );
   });
