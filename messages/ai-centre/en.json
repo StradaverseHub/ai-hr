@@ -2060,7 +2060,8 @@
           "unnamed": "Unnamed person",
           "runClosed": "This payroll run is already closed, so nothing is held up. Deciding it keeps the record straight.",
           "runClosedShort": "Run already closed",
-          "ackCapped": "Showing {shown} of {total}. Resolve some and the rest appear."
+          "ackCapped": "Showing {shown} of {total}. Resolve some and the rest appear.",
+          "showMore": "Show {count} more"
         },
         "bulk": {
           "title": "Mark these as expected",

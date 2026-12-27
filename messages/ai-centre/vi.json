@@ -2060,7 +2060,8 @@
           "unnamed": "Người chưa có tên",
           "runClosed": "Kỳ lương này đã đóng, nên không có gì bị trì hoãn. Quyết định mục này giúp hồ sơ luôn chính xác.",
           "runClosedShort": "Kỳ lương đã đóng",
-          "ackCapped": "Đang hiển thị {shown} trên {total}. Xử lý một số mục thì các mục còn lại sẽ hiện ra."
+          "ackCapped": "Đang hiển thị {shown} trên {total}. Xử lý một số mục thì các mục còn lại sẽ hiện ra.",
+          "showMore": "Xem thêm {count}"
         },
         "bulk": {
           "title": "Đánh dấu các mục này là bình thường",

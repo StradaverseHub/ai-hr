@@ -2060,7 +2060,8 @@
           "unnamed": "未命名人员",
           "runClosed": "该次发薪已关闭，因此不会耽误任何事。作出决定可以让记录保持准确。",
           "runClosedShort": "该次发薪已关闭",
-          "ackCapped": "显示 {total} 项中的 {shown} 项。处理部分后，其余项目会显示出来。"
+          "ackCapped": "显示 {total} 项中的 {shown} 项。处理部分后，其余项目会显示出来。",
+          "showMore": "再显示 {count} 项"
         },
         "bulk": {
           "title": "将这些标记为预期情况",

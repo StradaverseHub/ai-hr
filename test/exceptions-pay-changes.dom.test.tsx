@@ -109,6 +109,15 @@ describe('unusual changes in net pay, on Exceptions',()=>{
   expect([...fold.querySelectorAll('[data-disposition]')].map(row=>[row.getAttribute('data-disposition'),text(row)])).toEqual([['expected','Fictional 4 · Up 31%Fictional A Sdn BhdExpected · By Siti Fictional']]);
   expect(fold.querySelector('form')).toBeNull();
  });
+ it('opens its groups by themselves only while there are few people to decide',async()=>{
+  const groups=(view:{container:HTMLElement})=>([...view.container.querySelectorAll('[data-swing-group]')] as HTMLDetailsElement[]).map(group=>group.open);
+  state.flags=[1,2,3,4,5].map(n=>flag(n));
+  expect(groups((await show())!)).toEqual([true]);cleanup();
+  state.flags=[1,2,3,4,5,6].map(n=>flag(n));
+  const view=(await show())!;
+  expect(groups(view)).toEqual([false]);
+  expect(text(view.container.querySelector('[data-swing-group] summary'))).toBe('Salary change: 6 people · Fictional A Sdn Bhd');
+ });
  it('a month asked for with nothing left says so, and where others wait',async()=>{
   state.flags=[FLAGS[3]];state.months=[{period:'2026-09',open:1}];
   const view=(await show({payMonth:'2026-10',paySaved:'grouped'}))!;

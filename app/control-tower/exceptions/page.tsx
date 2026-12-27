@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { ActionButton } from '@/components/ui/action-button';
+import { Fold } from '@/components/ai-centre/fold';
 import Link from 'next/link';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
@@ -53,6 +55,8 @@ const BULK_ERRORS = ['not_administrator', 'invalid', 'blocking', 'too_many', 'no
 /** Months whose acknowledged blocks are read, newest first, and how many acknowledged blocks are listed. */
 const ACK_PERIODS = 6;
 const ACK_SHOWN = 50;
+/** Rows of a list on show before the rest wait behind "Show N more": the page opens short however long its lists are. */
+const ROWS_FIRST = 3;
 /** A payroll figure reads the same for everyone: the shared formatter, with ringgit labelled as people write it. */
 const money = (amount: number, currency: string | null) => formatMoney(amount, currency === 'MYR' ? 'RM' : currency);
 const target = 'pointer-coarse:min-h-11';
@@ -333,14 +337,14 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
             <SectionHeader title={ta(`type.${p.type.id}`)} count={p.count} subtitle={ta(`does.${p.type.id}`)} />
             <div className="p-4">
               <p className="text-xs text-muted-foreground">{ta('reversibleNote')}</p>
-              <ul className="mt-3 divide-y divide-border rounded-md border border-border">
+              <ShortList className="mt-3 rounded-md border border-border" more={count => tg('list.showMore', { count })}>
                 {p.subjects.map(sub => (
                   <li key={sub.verdictId} data-fix-subject={sub.verdictId} className="px-3 py-2 text-sm">
                     <p className="font-medium">{sub.name}{periodOf.get(sub.verdictId) && <span className="ml-2 text-xs font-normal text-muted-foreground">{month(periodOf.get(sub.verdictId)!)}</span>}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">{tg(checkCopy(sub.detectorId, null).title)} · {ta(`cause.${sub.cause}`)}</p>
                   </li>
                 ))}
-              </ul>
+              </ShortList>
               {p.overCap && <p className="mt-2 text-xs text-muted-foreground">{ta('overCap', { cap: p.type.blastRadiusCap, total: p.count })}</p>}
               <form action={approveAgentActionAction} className="mt-4">
                 <input type="hidden" name="typeId" value={p.type.id} />
@@ -361,7 +365,7 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
         {sp.acknowledged === 'resolved' && <p role="status" className="rounded-lg border border-border bg-muted/50 p-3 text-sm">{tc('saved.resolved')}</p>}
         {acknowledged.length > 0 && <Card className="overflow-hidden" data-acknowledged-blocks>
           <p className="px-4 pt-4 text-xs text-muted-foreground">{tc('acknowledgedBlocks.help')}</p>
-          <ul className="m-0 mt-3 flex list-none flex-col divide-y divide-border border-t border-border p-0">
+          <ShortList className="mt-3 border-t border-border" more={count => tg('list.showMore', { count })}>
             {acknowledged.slice(0, ACK_SHOWN).map(block => (
               <li key={block.verdictId} data-acknowledged-block={block.verdictId} className="flex flex-col gap-2 px-4 py-3 text-sm">
                 <p className="m-0 font-medium">{block.personName ?? tc('flags.unnamed')}
@@ -375,7 +379,7 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
                 </form>
               </li>
             ))}
-          </ul>
+          </ShortList>
           {acknowledged.length > ACK_SHOWN && <p className="px-4 pb-3 text-xs text-muted-foreground">{tg('list.ackCapped', { shown: ACK_SHOWN, total: acknowledged.length })}</p>}
         </Card>}
       </section>
@@ -418,12 +422,25 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
 
       {view.total > 0 && <p className="m-0 text-xs text-muted-foreground">{tg('footer')}</p>}
 
-      <Card className="p-5">
-        <SectionHeader title={tx('whyTitle')} />
-        {/* The honest reason this screen exists: their decisions are the only route to the checks' accuracy figures. */}
-        <p className="mt-1 text-sm text-muted-foreground">{tx('whyBody')}</p>
-      </Card>
+      {/* The honest reason this screen exists: their decisions are the only route to the checks' accuracy figures. */}
+      <Fold heading={tx('whyTitle')}><p className="p-4 text-sm text-muted-foreground">{tx('whyBody')}</p></Fold>
     </div>
   );
 }
 
+/** The first rows of a list, and the rest behind one press. Nothing is left out: a decision taken for the whole list is
+ * taken for rows that can all be seen here. */
+function ShortList({ children, more, className }: Readonly<{ children: readonly ReactNode[]; more: (count: number) => string; className?: string }>) {
+  const list = 'm-0 list-none divide-y divide-border p-0';
+  // One row more than fits is shown instead of a press that reveals a single row.
+  const first = children.length <= ROWS_FIRST + 1 ? children : children.slice(0, ROWS_FIRST), rest = children.slice(first.length);
+  return (
+    <div className={className}>
+      <ul className={list}>{first}</ul>
+      {rest.length > 0 && <details data-more-rows={rest.length} className="border-t border-border">
+        <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11">{more(rest.length)}</summary>
+        <ul className={cn(list, 'border-t border-border')}>{rest}</ul>
+      </details>}
+    </div>
+  );
+}
