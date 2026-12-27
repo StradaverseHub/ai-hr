@@ -156,7 +156,7 @@ const under=(route:string,area:string)=>route===area||route.startsWith(area+'/')
 export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/control-tower/actions','/control-tower/opportunities',
  '/control-tower/loops','/control-tower/loops/payroll-cycle','/control-tower/loops/payroll-cycle/salary','/payroll/reports',
  '/control-tower/agents/inventory','/control-tower/agents/orchestrator','/control-tower/agents/features','/control-tower/agents/assistant',
- '/control-tower/agents/allowances','/control-tower/agents/spending','/control-tower/agents/provider','/control-tower/agents/runs','/admin/rewards',
+ '/control-tower/agents/allowances','/control-tower/agents/spending','/control-tower/agents/provider','/control-tower/agents/runs','/admin/ai','/admin/rewards',
  '/admin/attendance/settings/formula-builder','/admin/attendance/settings/formula-builder/new',
  // Board a7d320fa: removed; its overtime rates are /payroll/configuration/ot, its shift pay is on each shift's page.
  '/admin/attendance/settings/work-schedule-overtime',
@@ -268,7 +268,7 @@ export function classifyPage(route:string,source:string):Readonly<{audience:Dest
  * [path, audience, module]. Pages the classifier cannot place are not linkable. */
 type PageRow=readonly [string,DestinationAudience,string|null];
 export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
- ['/','admin',null],['/admin','admin',null],['/admin/ai','admin',null],['/admin/attendance','admin',null],
+ ['/','admin',null],['/admin','admin',null],['/admin/attendance','admin',null],
  ['/admin/attendance-allowance','admin',null],['/admin/attendance-allowance/new','admin',null],['/admin/attendance-policy','admin',null],
  ['/admin/attendance-policy/rules/new','admin',null],['/admin/attendance-policy/schedule','admin',null],
  ['/admin/attendance/approval-workflow','admin',null],['/admin/attendance/approval-workflow/new','admin',null],

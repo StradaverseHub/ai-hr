@@ -94,7 +94,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:attendance.missing_clock.remind','action:employees.import','action:employees.passport_expiry.remind',
  'action:employees.review_overdue.remind','action:leave.edit','action:lifecycle.acknowledgement.submit','action:lifecycle.step.chase',
  'action:org.employee_id_template.status','action:performance.checkin.cancel','action:performance.checkin.complete',
- 'action:performance.checkin.schedule','action:rewards.cancel_review','action:toil.credit.grant','page:/admin/ai',
+ 'action:performance.checkin.schedule','action:rewards.cancel_review','action:toil.credit.grant',
  // 94b2edd0: the guide admin-attendance-engine links Schedule, so its guide gap is closed.
  'page:/admin/attendance/schedule',
  'page:/admin/attendance/file-mappings','page:/admin/attendance/schedule-assignment','page:/admin/attendance/settings',
