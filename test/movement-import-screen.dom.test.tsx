@@ -201,8 +201,8 @@ describe('overwriting all existing movement records (af21d85f)',()=>{
   // Ready is ticked, the employee whose present salary would change is not, and one that is left out cannot be.
   expect(included('100233')).toBeChecked();expect(included('100241')).not.toBeChecked();expect(included('100241')).toBeEnabled();
   for(const code of ['100257','100260','100261','100262','100263','100264','100999'])expect(included(code),code).toBeDisabled();
-  expect(card('100241')).toHaveTextContent('Basic Salary would change from RM5,400.00 to RM4,800.00, from 01-Dec-2026.');
-  expect(card('100241')).toHaveTextContent('Add the later salary to the file, or tick this employee if RM4,800.00 is right.');
+  expect(card('100241')).toHaveTextContent('Basic Salary would change from RM 5,400.00 to RM 4,800.00, from 01-Dec-2026.');
+  expect(card('100241')).toHaveTextContent('Add the later salary to the file, or tick this employee if RM 4,800.00 is right.');
   expect(card('100257')).toHaveTextContent('The file ends in Cendana Foods Sdn Bhd, but this employee is in Cendana Holdings Sdn Bhd now. Add the Entity Transfer row.');
   expect(card('100260')).toHaveTextContent('A Confirmation from Probation is waiting for approval. Decide it first, then check the file again.');
   expect(card('100261')).toHaveTextContent('A Resignation from Offboarding is approved for 31-Jan-2027 and is not in effect yet. Check the file again after that date.');
@@ -218,16 +218,16 @@ describe('overwriting all existing movement records (af21d85f)',()=>{
   const [now,after,today]=within(card('100233')).getAllByRole('table');
   expect(card('100233')).toHaveTextContent('Now: 3 records to replace');expect(card('100233')).toHaveTextContent('After: 3 records from your file');
   expect(texts(now)).toEqual([
-   ['01-Jan-2020','First HiredCendana Holdings Sdn Bhd, RM5,000.00','Employee import'],
+   ['01-Jan-2020','First HiredCendana Holdings Sdn Bhd, RM 5,000.00','Employee import'],
    ['01-Apr-2020','Confirmation'+field('confirmationDate'),'Probation'],
    ['02-May-2023','Information corrected'+field('departmentId'),'Fictional Farid Osman']]);
   expect(texts(after)).toEqual([
-   ['01-Jan-2018','First HiredCendana Foods Sdn Bhd, RM3,500.00','5'],
+   ['01-Jan-2018','First HiredCendana Foods Sdn Bhd, RM 3,500.00','5'],
    ['01-Jun-2018','Confirmation'+field('confirmationDate')+'Before the probation end, 01-Jul-2018','6'],
-   ['01-Jan-2020','Entity TransferTo Cendana Holdings Sdn Bhd, RM5,000.00','7']]);
+   ['01-Jan-2020','Entity TransferTo Cendana Holdings Sdn Bhd, RM 5,000.00','7']]);
   expect(texts(today)).toEqual([
    [field('companyId'),'Cendana Holdings Sdn Bhd','Cendana Holdings Sdn Bhd','No change'],
-   [field('basicSalary'),'RM5,000.00','RM5,000.00','No change'],
+   [field('basicSalary'),'RM 5,000.00','RM 5,000.00','No change'],
    ['Employee Status','Active','Active','No change'],
    ['First Hired','01-Jan-2020','01-Jan-2018','Changes'],
    [field('confirmationDate'),'01-Apr-2020','01-Jun-2018','Changes'],

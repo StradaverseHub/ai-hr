@@ -43,7 +43,7 @@ const HOLD='Cendana Holdings Sdn Bhd',FOODS='Cendana Foods Sdn Bhd',UNKNOWN='000
 /** A salary of these tests as a stored value (never part of an id). */
 const FIGURES=/[":](?:3500|4500|5000)(?:\.0+)?[",}]/;
 /** The download route's recorded cost, whatever the number of employees in the import. */
-const BUDGET={transactions:12,statements:60};
+const BUDGET={transactions:3,statements:29};
 let b:Base,a:SessionContext,f:Overwrite;
 beforeAll(migrateTestDb);afterAll(closeAll);afterEach(()=>vi.unstubAllEnvs());
 beforeEach(async()=>{
@@ -156,7 +156,6 @@ describe('Download previous records (Excel)',()=>{
   await employeeWithHistory('B001');const one=await measure(await overwritten('B001'));
   for(const code of ['B002','B003','B004'])await employeeWithHistory(code);
   const three=await measure(await overwritten('B002','B003','B004'));
-  console.log('OVERWRITE_DOWNLOAD_BUDGET '+JSON.stringify({one,three}));
   expect(three).toEqual(one);
   expect(one.transactions).toBeLessThanOrEqual(BUDGET.transactions);expect(one.statements).toBeLessThanOrEqual(BUDGET.statements);
  },400_000);
