@@ -103,7 +103,7 @@ export function MovementOverwriteReview({preview,result,selected,onSelect,busy,r
    <p role="status" className="text-sm">{result?m('resultCounts',{imported:result.imported,failed:result.failed,excluded:result.excluded}):t('summary',{ready:count('ready'),decide:count('decide'),left:count('left')})} {t('whole')}</p>
   </Card>
   {employees.map(employee=>{const key=movementEmployeeKey(employee),state=stateOf(employee),replace=employee.replace,known=!!replace?.today;
-   return <Card key={key} className={'space-y-3 p-4'+(state==='decide'?' border-amber-500/70':'')} data-testid="movement-overwrite-employee" data-state={state}>
+   return <Card key={key} className={'space-y-3 p-4'+(state==='decide'?' border-amber-500/70!':'')} data-testid="movement-overwrite-employee" data-state={state}>
     <div className="flex flex-wrap items-center justify-between gap-2">
      <label className="flex min-w-0 items-center gap-3 text-sm">{!result&&<input type="checkbox" disabled={busy||state==='left'} checked={selected.includes(key)} aria-label={t('include',{employee:named(employee)})} onChange={event=>{onSelect(event.target.checked?[...selected,key]:selected.filter(other=>other!==key));close();}}/>}
       <span className="min-w-0 break-words font-semibold">{employee.employeeCode} · {employee.name??m('notFound')}{employee.companyName?` · ${employee.companyName}`:''}</span></label>
@@ -114,7 +114,7 @@ export function MovementOverwriteReview({preview,result,selected,onSelect,busy,r
     {result&&employee.employmentId&&<Link className="text-sm underline" href={movementPageHref(employee.employmentId,'history')}>{m('viewHistory')}</Link>}
    </Card>;})}
   {result?<Card className="flex flex-wrap items-center justify-between gap-3 p-4">{result.attemptId?<Link className="text-sm text-primary underline" href={`${HISTORY}/${result.attemptId}`}>{m('sheet.viewImport')}</Link>:<span/>}<Button type="button" variant="secondary" onClick={onStartAgain}>{m('startAgain')}</Button></Card>
-  :confirming?<div role="dialog" aria-labelledby="movement-replace-title" className="space-y-4 rounded-xl border border-destructive/60 bg-card p-5" data-testid="movement-replace-dialog">
+  :confirming?<div role="dialog" aria-labelledby="movement-replace-title" className="space-y-4 rounded-xl border border-destructive/60! bg-card p-5" data-testid="movement-replace-dialog">
     <h3 id="movement-replace-title" className="font-semibold">{t('dialogTitle',{count:chosen.length})}</h3>
     <ul className="list-disc space-y-1 pl-5 text-sm">
      <li>{chosen.length===1?t('dialogOne',{removed,added,employee:named(chosen[0])}):t('dialogMany',{removed,added,count:chosen.length})}</li>
@@ -123,7 +123,7 @@ export function MovementOverwriteReview({preview,result,selected,onSelect,busy,r
      <li>{t('dialogKept')}</li><li>{t('dialogUnchanged')}</li><li>{t('dialogRevert')}</li>
     </ul>
     {closedPeriods.length>0&&<label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" disabled={busy} checked={closed} onChange={event=>setClosed(event.target.checked)}/>{t('dialogClosed',{periods:months(closedPeriods)})}</label>}
-    <Field label={t('typeLabel',{word:OVERWRITE_WORD})}><input className={inputCls} value={typed} disabled={busy} autoComplete="off" spellCheck={false} onChange={event=>setTyped(event.target.value)}/></Field>
+    <div className="max-w-xs"><Field label={t('typeLabel',{word:OVERWRITE_WORD})}><input className={inputCls} value={typed} disabled={busy} autoComplete="off" spellCheck={false} onChange={event=>setTyped(event.target.value)}/></Field></div>
     <div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" disabled={busy} onClick={close}>{t('cancel')}</Button>
      <SteadyButton aria-busy={busy} type="button" variant="destructive" disabled={busy||!canImport} onClick={()=>onImport({typed:typed.trim(),closed})} label={t('confirm')}/></div>
    </div>
