@@ -79,14 +79,14 @@ describe('operations_status',()=>{
    expect(await off.run({topic}),topic).toMatchObject({ok:false,refusal:'not_permitted',content:{ok:false,refusal:'not_permitted'}});
   const loops=await off.run({topic:'loops'});
   expect(loops.ok).toBe(true);expect(Array.isArray((loops.content as {loops:unknown[]}).loops)).toBe(true);
-  expect((loops.content as {provenance:{page:string}}).provenance.page).toBe('/control-tower/loops');
+  expect((loops.content as {provenance:{page:string}}).provenance.page).toBe('/control-tower/teams');
   expect(await off.run({topic:'ai_quality'})).toMatchObject({ok:true,content:{ok:true}});
   await setModule(base.tenantId,'payroll','active');
   const on=await named(await again(hr),'operations_status');
   const cycle=await on.run({topic:'payroll_cycle',period:'2026-07'});
   expect(cycle).toMatchObject({ok:true,content:{ok:true,period:'2026-07'}});
-  // Its own page link, as the payroll cycle page.
-  expect(JSON.stringify(cycle.content)).toContain('/control-tower/loops/payroll-cycle');
+  // Its own page link: the Payroll team.
+  expect(JSON.stringify(cycle.content)).toContain('/control-tower/teams?team=payroll');
   // Payroll history learning (P2): its own topic, with learning off as seeded: the mode and zero counts, never an amount.
   const learning=await on.run({topic:'payroll_learning',period:'2026-07'});
   expect(learning).toMatchObject({ok:true,content:{ok:true,period:'2026-07'}});
