@@ -141,7 +141,7 @@ describe('the template form', () => {
     expect(screen.queryByRole('alert')).toBeNull();step('typed on after a refusal');
     expect(steps).toEqual(Object.fromEntries(Object.keys(steps).map((name) => [name, []])));
     expect(main.scrollWidth, 'nothing is wider than the screen').toBeLessThanOrEqual(main.clientWidth);
-    expect(router.push).not.toHaveBeenCalled();
+    for (const leave of [router.push, router.replace]) expect(leave).not.toHaveBeenCalled();
   });
 
   it.each(CASES)('%s, %s: many companies, shifts and filters stay inside their places', async (size, locale) => {
@@ -171,7 +171,8 @@ describe('the template form', () => {
     await save();
     expect(actions.saveOvertimeClaimTemplateAction).toHaveBeenLastCalledWith({ template: { id: 't1', versionId: 'v3', active: true },
       input: expect.objectContaining({ code: 'SENIOR', companyIds: ['c1'], entitlement: 'none', legalNoteChecked: true, salaryFrom: '5000', salaryTo: '', salaryCurrency: 'MYR' }) });
-    await vi.waitFor(() => expect(router.push).toHaveBeenCalledWith('/admin/attendance/settings/ot-claimable'));
+    // Once, back to the list; `replace` when the back guard has put an entry of its own in the history.
+    await vi.waitFor(() => expect([...router.push.mock.calls, ...router.replace.mock.calls]).toEqual([['/admin/attendance/settings/ot-claimable']]));
     expect(feedback).toHaveBeenCalledTimes(1);
   });
 

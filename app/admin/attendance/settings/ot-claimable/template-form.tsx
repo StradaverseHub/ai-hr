@@ -234,7 +234,7 @@ export function TemplateForm({ form, filterNames }: { form: OvertimeClaimForm; /
       </fieldset>
 
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-h-10 min-w-0 flex-1 basis-64 text-sm" data-claim-message>
+        <div className="min-h-[3.75rem] min-w-0 flex-1 basis-64 text-sm sm:min-h-10" data-claim-message>
           {refused ? <p role="alert" className="line-clamp-3 text-destructive">{refused.error}</p>
             : <p className="text-muted-foreground">{template ? t('form.versions', { next: template.version + 1 }) : t('form.firstVersion')}</p>}
         </div>
@@ -261,7 +261,8 @@ function legalNotes(t: Translate, check: OvertimeClaimCheck | null, countText: (
   const limit = (check?.ceilings ?? []).map((ceiling) => formatMoney(ceiling.amount, ceiling.currency, locale)).join(' / ');
   const who = check === null ? t('legal.uncounted') : check.ceilings.length === 0 ? t('legal.unknownLimit')
     : check.mayBeProtected.count === 0 ? t('legal.nobody', { limit }) : t('legal.counted', { count: countText(check.mayBeProtected), limit });
-  const every = [t('legal.uncounted'), t('legal.unknownLimit'), t('legal.nobody', { limit: limit || 'MYR 00,000.00' }), t('legal.counted', { count: countText({ count: 10_000, capped: true }), limit: limit || 'MYR 00,000.00' })];
+  // The room does not follow the answer of Check matches: always the widest limit and count, whatever is shown.
+  const every = [t('legal.uncounted'), t('legal.unknownLimit'), t('legal.nobody', { limit: 'MYR 00,000.00' }), t('legal.counted', { count: countText({ count: 10_000, capped: true }), limit: 'MYR 00,000.00' })];
   const of = (entitlement: 'leave' | 'none') => {
     const whole = (first: string) => `${t('legal.title')} ${first} ${t(`legal.effect.${entitlement}`)} ${t('legal.anyWage')}`;
     return { text: whole(who), room: every.map(whole) };
