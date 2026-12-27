@@ -31,6 +31,8 @@ export const SCREEN_SWEEP_CASES:Readonly<Record<string,string>>={
  performanceHome:'getPerformanceHome (packs/performance/onehr/performance-home-service)',
  onehrAssignments:'performanceWorkspace (packs/performance/onehr/service)',
  performanceTabs:'performanceWorkspace (packs/performance/onehr/service), the same reader the tab route composes',
+ performanceCore:'intakeForSession for every reach (packs/performance/onehr/core-intake-store): the people resolver the My KPIs, team and leader pages read through',
+ performanceCoreKpiList:'adminKpiList (packs/performance/onehr/core-read-service): refuses a session without a Group People admin grant',
  attendanceRequestOnBehalf:'canActOnBehalf + attendanceOnBehalfSubject for the colleague (core/attendance-on-behalf)',
  attendanceApproveOnBehalf:'canActOnBehalf(approve) + attendanceOnBehalfSubject for the colleague (core/attendance-on-behalf)',
  attendanceVisibleApplications:'listAttendanceCorrections (core/attendance)',

@@ -170,6 +170,8 @@ const ALL_TABLES = [
   'benefit_period_snapshot',
   // 7ee0135e revision 3 (10700) — the day an employee's leave follows their current Job Grade.
   'employment_leave_benefit_date',
+  // PR 718 (10710) — Performance Core: the KPI record, its corrections and the released results.
+  'onehr_kpi_correction', 'onehr_kpi_line', 'onehr_kpi_plan', 'onehr_result_history',
   // 94b2edd0 (10440) — the overtime rules check, its rows and reasons, and the switch.
   'overtime_rules_switch', 'overtime_rules_comparison_group_acceptance', 'overtime_rules_comparison_acceptance', 'overtime_rules_comparison_amount', 'overtime_rules_comparison_line',
   'overtime_rules_comparison',

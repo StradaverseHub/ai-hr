@@ -9248,6 +9248,13 @@
       "when": 1795495010700,
       "tag": "10700_leave_benefit_date",
       "breakpoints": true
+    },
+    {
+      "idx": 14110,
+      "version": "7",
+      "when": 1795495010710,
+      "tag": "10710_performance_core_record",
+      "breakpoints": true
     }
   ]
 }

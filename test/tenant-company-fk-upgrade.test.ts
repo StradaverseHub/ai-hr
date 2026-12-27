@@ -590,6 +590,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14090,version:'7',when:1795495010690,tag:'10690_payroll_txn_submission_one_config',breakpoints:true},
  // 26 Dec 2026 (board 7ee0135e revision 3 stage 1, 10700, PROVISIONAL) — employment_leave_benefit_date: the day an employee's leave starts to follow their current Job Grade. One new table, two indexes, its policies and grants (no DELETE). Additive.
  {idx:14100,version:'7',when:1795495010700,tag:'10700_leave_benefit_date',breakpoints:true},
+ // 27 Dec 2026 (PR 718, 10710, PROVISIONAL) — Performance Core: four new tables (onehr_kpi_line, onehr_kpi_plan, onehr_kpi_correction, onehr_result_history), two functions, their policies and grants (no DELETE). Additive.
+ {idx:14110,version:'7',when:1795495010710,tag:'10710_performance_core_record',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2485,6 +2487,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.api_builder_housekeeping()',app:false},
    {fn:'app.api_builder_company_in_use(uuid)',app:true},
    {fn:'app.api_builder_company_delete_guard()',app:false},
+   // 10710 (PR 718): Performance Core. Whether the session is the tenant-wide super admin, and the employments of the companies it
+   // is the performance and compensation partner of (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.onehr_core_corrector()',app:true},
+   {fn:'app.onehr_core_partner_employment_ids()',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2589,6 +2595,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_txn_submission_record_use(uuid,uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_coordinates()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_my_page_available()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.onehr_core_corrector()","owner":"OWNER","definer":false,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.onehr_core_partner_employment_ids()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_master_submissions(uuid,uuid,text,text,text[],uuid,boolean,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_same_person(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_payroll_admin_users(uuid,uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
@@ -3860,6 +3868,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'benefit_period_snapshot':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10700 (7ee0135e revision 3): a leave benefit date; read and inserted, only ended later (three columns below), never deleted.
    'employment_leave_benefit_date':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10710 (PR 718): Performance Core. Read by the application; a correction updates named columns only (below) and adds its audit row; no DELETE.
+   'onehr_kpi_line':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
+   'onehr_kpi_plan':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
+   'onehr_kpi_correction':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'onehr_result_history':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
    // 10460 (cd72cebb Stage 2): a shift's Auto Pre-Planned Overtime setting; append-only, so inserted and read, never changed or deleted.
    'shift_auto_overtime':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10460 (cd72cebb Stage 2): what each run of its job did; append-only as well.
@@ -3933,6 +3946,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    ...['ended_at','ended_by','ended_kind'].map(col=>({rel:'employment_leave_benefit_date',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
    ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 10710 (PR 718): what a super admin's correction may change.
+   ...['csf_label','description','kpi_name','method','mid_year_target','position','unit','updated_at','weight','year_end_target'].map(col=>({rel:'onehr_kpi_line',col,acl:'{ai_hr_app=w/OWNER}'})),
+   ...['education_10','experience_70','exposure_20','updated_at'].map(col=>({rel:'onehr_kpi_plan',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 10440 (board 94b2edd0): a check is only ever stamped finished.
    {rel:'overtime_rules_comparison',col:'completed_at',acl:'{ai_hr_app=w/OWNER}'},
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
@@ -4347,6 +4363,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"employment_leave_benefit_date",name:"employment_leave_benefit_date_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
    {table:"employment_leave_benefit_date",name:"employment_leave_benefit_date_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND ended_at IS NULL AND EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employment_leave_benefit_date.employment_id AND e.tenant_id = employment_leave_benefit_date.tenant_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))"},
    {table:"employment_leave_benefit_date",name:"employment_leave_benefit_date_end",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND ended_at IS NULL AND EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employment_leave_benefit_date.employment_id AND e.tenant_id = employment_leave_benefit_date.tenant_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:"tenant_id = (SELECT app.current_tenant_id()) AND ended_at IS NOT NULL"},
+   // 10710 (PR 718): read wherever the employment is visible, or by its companies' performance and compensation partner; corrected by the tenant-wide super admin.
+   {table:"onehr_kpi_line",name:"onehr_kpi_line_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[]) OR employment_id = ANY ((SELECT app.onehr_core_partner_employment_ids())::uuid[]))",check:null},
+   {table:"onehr_kpi_line",name:"onehr_kpi_line_correct",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_core_corrector())",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_core_corrector())"},
+   {table:"onehr_kpi_plan",name:"onehr_kpi_plan_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[]) OR employment_id = ANY ((SELECT app.onehr_core_partner_employment_ids())::uuid[]))",check:null},
+   {table:"onehr_kpi_plan",name:"onehr_kpi_plan_correct",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_core_corrector())",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_core_corrector())"},
+   {table:"onehr_kpi_correction",name:"onehr_kpi_correction_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_core_corrector())",check:null},
+   {table:"onehr_kpi_correction",name:"onehr_kpi_correction_add",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.onehr_core_corrector()) AND actor_user_id = (SELECT app.current_user_id())"},
+   {table:"onehr_result_history",name:"onehr_result_history_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[]) OR employment_id = ANY ((SELECT app.onehr_core_partner_employment_ids())::uuid[]))",check:null},
    // 10440 (board 94b2edd0): the overtime rules check and switch: the company's current administrators, as themselves; its
    // money only by its payroll administrators.
    {table:"overtime_rules_comparison",name:"overtime_rules_comparison_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},

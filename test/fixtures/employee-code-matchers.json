@@ -124,6 +124,11 @@
   "routed": false,
   "reason": "Client-side preview carry-over: an earlier preview row is reused only when exactly one has this Employee ID; otherwise identity is dropped, never guessed."
  },
+ "packs/performance/onehr/core-intake.ts": {
+  "sites": 1,
+  "routed": false,
+  "reason": "employmentOfCode matches the exact code held in the OneHR extract; employeeIdIndex drops a code two employments hold, so it names nobody and the row is held for a person to place."
+ },
  "packs/performance/onehr/reminder-service.ts": {
   "sites": 1,
   "routed": false,
