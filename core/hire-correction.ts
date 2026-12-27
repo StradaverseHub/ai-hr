@@ -1000,7 +1000,7 @@ export async function correctHireDetails(
       if (fields.length) perVersion.push({ v, fields });
     });
     if (input.organisationFollowsCompany && informationChange?.fields.includes('companyId')) {
-      const moved = new Set(informationChange.assignment.filter((row) => row.fields.includes('companyId')).map((row) => row.insertedId));
+      const moved = new Set<string>(informationChange.assignment.filter((row) => row.fields.includes('companyId')).map((row) => row.insertedId));
       for (const v of plan.chain) {
         if (!moved.has(v.row.id) || perVersion.some((entry) => entry.v === v)) continue;
         if ((await deriveCompanyOrganisationTx(tx, ctx, { companyId: v.companyId, asOf: v.row.validFrom })).status !== 'legacy') perVersion.push({ v, fields: [] });

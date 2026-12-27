@@ -54,6 +54,8 @@ function unmoved(before:Place[],after:Place[],what:string){
  expect(after.length,what).toBe(before.length);
  before.forEach((place,index)=>{expect(after[index][0],what).toBe(place[0]);for(let side=1;side<5;side++)expect(Math.abs((after[index][side] as number)-(place[side] as number)),`${what}: ${place[0]} ${index}`).toBeLessThan(0.5);});
 }
+/** The same for distances: engines keep fractions of a pixel, and round them differently after a scroll. */
+const held=(before:readonly number[],after:readonly number[])=>{expect(after.length).toBe(before.length);before.forEach((top,index)=>expect(Math.abs(after[index]-top),`employee ${index}`).toBeLessThan(0.5));};
 async function capture(name:string,element:HTMLElement,width:number){
  await page.viewport(width,Math.max(900,Math.min(6000,Math.ceil(element.getBoundingClientRect().height)+40)));
  await page.screenshot({element,animations:'disabled',scale:'css',path:`../.vitest-attachments/movement-overwrite-${name}-${width}.png`});
@@ -95,7 +97,7 @@ describe.each(WIDTHS)('overwriting all existing movement records at %i px',width
   const above=cards.map(card=>places(card)),tops=()=>cards.map(card=>card.getBoundingClientRect().top-review.getBoundingClientRect().top),before=tops();
   fireEvent.click([...review.querySelectorAll('button')].find(node=>node.textContent===words.replace.review)!);
   const dialog=screen.getByTestId('movement-replace-dialog');
-  expect(tops()).toEqual(before);cards.forEach((card,index)=>unmoved(above[index],places(card),'the confirmation open'));
+  held(before,tops());cards.forEach((card,index)=>unmoved(above[index],places(card),'the confirmation open'));
   expect(dialog.getBoundingClientRect().top).toBeGreaterThanOrEqual(cards.at(-1)!.getBoundingClientRect().bottom);
   fits(main,'the confirmation');expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth+1);
   // Typing the word, the closed-payroll box and saving: the confirmation keeps its size and every control its place.
@@ -107,7 +109,7 @@ describe.each(WIDTHS)('overwriting all existing movement records at %i px',width
   if(locale==='en')await capture('3-confirm',dialog,width);
   await act(async()=>{fireEvent.click(save);});
   expect(save.getAttribute('aria-busy')).toBe('true');
-  unmoved(inside,places(dialog),'saving');expect(dialog.getBoundingClientRect().height).toBe(size.height);expect(tops()).toEqual(before);
+  unmoved(inside,places(dialog),'saving');held([size.height],[dialog.getBoundingClientRect().height]);held(before,tops());
   await act(async()=>{release();});
   await waitFor(()=>expect(within(screen.getByTestId('movement-overwrite-review')).getAllByTestId('movement-overwrite-employee')[0].getAttribute('data-state')).toBe('replaced'));
   fits(main,'the result');
