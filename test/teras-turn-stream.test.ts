@@ -240,7 +240,10 @@ describe('a streamed turn through the route',()=>{
   state.session=people.hr_admin;
   expect(await renderStreamedTurnAction({card:done.data.card})).toEqual({ok:false,message:expect.any(String)});
   state.session=people.employee;
-  expect(await renderStreamedTurnAction({card:String(done.data.card).slice(0,-2)+'AA'})).toEqual({ok:false,message:expect.any(String)});
+  // The last byte of the seal is changed for certain: one card in 256 ends in 'AA' already.
+  const sealed=String(done.data.card),changed=sealed.slice(0,-2)+(sealed.endsWith('AA')?'BA':'AA');
+  expect(changed).not.toBe(sealed);
+  expect(await renderStreamedTurnAction({card:changed})).toEqual({ok:false,message:expect.any(String)});
  },120_000);
 
  it('S6a and S6b: a typed name and a strict company\'s names never reach the provider, stream restored, and the card flags the notice',async()=>{
