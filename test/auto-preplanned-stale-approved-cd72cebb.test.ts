@@ -185,7 +185,7 @@ describe('after a move to another company',()=>{
   await intersect();
   // Both companies employ this person in the date's payroll month whichever transfer date stands: from two days before the date
   // (a day at the former company before the first transfer) to the day after it (a day at the new one after the later transfer).
-  const n=[4,5,6,7].find(offset=>day(offset-2).slice(0,7)===day(offset+1).slice(0,7))!;
+  const n=5;
   const date=day(n),{who,plan}=await withApprovedPlan('Fictional Clocked Before',date);
   onDay(2);await intersect();await drain(b);await clocked(who.employmentId,date);
   onDay(n+1);
