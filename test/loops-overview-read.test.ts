@@ -132,7 +132,7 @@ describe('loops_overview',()=>{
   expect(loop(all,'loop_missed_clock_outs')).toEqual({loop:'loop_missed_clock_outs',ceiling:'prepare',levels:[{company:firstName,level:'prepare'},{company:secondName,level:'watch'}],
    on:false,stopped:false,running:false,lastRun:null,openNow:0,waitingNow:0,pausedIn:[]});
   expect(loop(all,'loop_salary_payroll')).toEqual({loop:'loop_salary_payroll',ceiling:'prepare',levels:both,on:false,stopped:false,running:false,lastRun:null,openNow:0,waitingNow:0,pausedIn:[]});
-  expect(all.provenance).toMatchObject({owner:'core/loops/views.ts#loopsOverview',page:'/control-tower/loops'});
+  expect(all.provenance).toMatchObject({owner:'core/loops/views.ts#loopsOverview',page:'/control-tower/teams'});
   // The second company's administrator: its own card and run, its own pause, never the first company's pause.
   const mine=await overview(scoped);
   expect(mine.canSwitch).toBe(false);

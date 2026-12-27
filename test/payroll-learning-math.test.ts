@@ -253,7 +253,7 @@ const walk=(fields:readonly SemanticField[]):SemanticField[]=>fields.flatMap(fie
 describe('the AI read\'s declaration',()=>{
  it('declares counts, states and dates only: no amount, no range, no person and no id, every count banded',()=>{
   const entity=PAYROLL_LEARNING_ENTITIES[0];
-  expect(entity).toMatchObject({id:'payroll_learning',module:'payroll',audience:'admin',rls:'administered_scope',page:'/control-tower/loops/payroll-cycle'});
+  expect(entity).toMatchObject({id:'payroll_learning',module:'payroll',audience:'admin',rls:'administered_scope',page:'/control-tower/loops/payroll-cycle/settings'});
   const fields=walk(entity.fields);
   expect(fields.map(field=>field.name).filter(name=>/amount|net|gross|median|p10|p90|range|low|high|employ|person|name|id$/i.test(name))).toEqual([]);
   const people=fields.find(field=>field.name==='people')!;
