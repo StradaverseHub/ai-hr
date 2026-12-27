@@ -265,7 +265,8 @@ export function TransferPanel({ id, version, company, payMonth, choices, savedCy
   const found = !busy && check?.finished ? check : null, sendable = found && found.valid.rows > 0 ? found : null, changed = shown !== (savedCycle ?? '');
   const facts = found ? [['company', company], ['payMonth', payMonth], ['payCycle', cycle], ['employees', String(found.employees)], ['rows', String(found.rows)],
     ['total', money(found.total)]] as const : [];
-  const wide = 'h-9 w-full whitespace-normal px-3 py-0 leading-tight lg:mt-6';
+  // One height whatever the words, the look and the theme (Atelier's own rule lets a main button grow with them).
+  const wide = 'h-9! monolith:h-11! w-full whitespace-normal px-3 py-0! leading-tight lg:mt-6';
   return (
     <div className="space-y-4" data-transfer-panel>
       <h2 className="text-base font-semibold">{t('sendTitle')}</h2>
