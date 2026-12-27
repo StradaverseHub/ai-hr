@@ -5,7 +5,6 @@
  * its action figures for the window, and at Level 3 each company's weekly sample for HR to review.
  * loopPromotion: for one loop and company, the certificate for the next level (computed from the loop's own records),
  * a sample of recent cases with their outcomes, and the limits.
- * loopLevelSummaries: for the Loops overview, how many of the viewer's companies stand at each level, per loop.
  * loopCompanyLevels: for AI Centre's loops overview read, each loop's level in each company the viewer administers.
  * Group or HR administrators only (the pages' requireAdmin, checked again here); every read runs under the viewer's
  * row-level security (migrations 0960 and 0963). Only a group administrator may change a level (canChange). */
@@ -139,24 +138,6 @@ export async function loopPromotion(ctx:SessionContext,workerId:unknown,companyI
    certificate:targetLevel!==null&&targetLevel>=2?certificateFor(workerId,evidence):null,evidence,
    sample:Object.freeze(sample.map(row=>Object.freeze({...row,personName:row.personName??null}))),limits:stored?.limits??DEFAULT_LIMITS,
    limitsStored:!!stored&&stored.level>=2,version:stored?.version??null,conditionSetByName:chooser,conditionSetAt:stored?.conditionSetAt??null});
- });
-}
-
-export type LoopLevelSummary=Readonly<{level:AutonomyLevel;count:number}>;
-/** Per loop, how many of the companies the viewer administers stand at each level, highest first. */
-export async function loopLevelSummaries(ctx:SessionContext):Promise<Readonly<Record<LoopId,readonly LoopLevelSummary[]>>>{
- requireAdmin(ctx);
- return withTenant(ctx,async tx=>{
-  const companies=Array.from(await tx.execute(sql`select c.id from public.company c where c.tenant_id=${ctx.tenantId}::uuid and app.is_admin_for(c.id)`) as unknown as {id:string}[]);
-  const out={} as Record<LoopId,readonly LoopLevelSummary[]>;
-  // Every loop's levels in one statement, not one per loop.
-  const byLoop=await loopLevelsByLoopTx(tx,ctx.tenantId,LOOP_IDS);
-  for(const id of LOOP_IDS){
-   const levels=byLoop.get(id)!,counts=new Map<AutonomyLevel,number>();
-   for(const item of companies){const level=levelIn(levels,item.id);counts.set(level,(counts.get(level)??0)+1);}
-   out[id]=Object.freeze([...counts].sort((a,b)=>b[0]-a[0]).map(([level,count])=>Object.freeze({level,count})));
-  }
-  return Object.freeze(out);
  });
 }
 

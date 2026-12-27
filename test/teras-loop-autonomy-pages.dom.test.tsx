@@ -19,8 +19,7 @@ type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
 const CATALOGUES=typedCatalogues({en,ms,zh,vi:vi_,ta,th});
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as typeof en & {aiCentre:Record<string,any>;today:Record<string,any>};
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,reads:[] as string[],canChange:false,certificateMet:true,
- sponsorLost:false,undo:{posts:[] as unknown[],result:{kind:'undone',by:'employee'} as unknown},levelA:2,conditionA:'roster_end',promoteLevel:1,promoteUndo:3,
- summaries:{} as Record<string,unknown>}));
+ sponsorLost:false,undo:{posts:[] as unknown[],result:{kind:'undone',by:'employee'} as unknown},levelA:2,conditionA:'roster_end',promoteLevel:1,promoteUndo:3}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',async()=>{
  const {createTranslator:translator,createFormatter:formatter}=await import('next-intl');
@@ -33,7 +32,7 @@ vi.mock('next-intl/server',async()=>{
 vi.mock('next/navigation',()=>({
  redirect:vi.fn((url:string)=>{throw Object.assign(Error('NEXT_REDIRECT'),{url});}),
  notFound:vi.fn(()=>{throw Object.assign(Error('NEXT_NOT_FOUND'),{notFound:true});}),
- usePathname:()=>'/control-tower/loops',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({refresh:vi.fn(),push:vi.fn()}),
+ usePathname:()=>'/control-tower/loops/loop_missed_clock_outs',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({refresh:vi.fn(),push:vi.fn()}),
 }));
 vi.mock('../lib/session',()=>({getSession:async()=>state.session}));
 vi.mock('../core/entitlements',()=>({isModuleEnabled:()=>true,isModuleEnabledOrFalse:()=>true}));
@@ -58,16 +57,10 @@ const fx=vi.hoisted(()=>{
  return {LoopViewRefused,FUTURE,PAST,row,detail,company,action};
 });
 vi.mock('../core/loops/views',()=>({LoopViewRefused:fx.LoopViewRefused,
- loopsOverview:async()=>({rows:['loop_probation_ending','loop_payroll_inputs','loop_missing_employee_data','loop_missed_clock_outs','loop_document_expiry'].map(fx.row),canSwitch:false,windowDays:30}),
  loopDetail:async(_s:unknown,id:string)=>{state.reads.push('detail:'+id);if(!['loop_missed_clock_outs','loop_probation_ending','loop_payroll_inputs','loop_missing_employee_data'].includes(id))throw new fx.LoopViewRefused('not_found');
   const out=fx.detail(id);if(state.sponsorLost)out.row.lastRun={...out.row.lastRun,status:'sponsor_lost'};return out;}}));
 vi.mock('../core/loops/autonomy-views',()=>({
  // Fixtures represent the reader's effective projection, not its obsolete stored configuration.
- loopLevelSummaries:async()=>Object.fromEntries(Object.entries(state.summaries).map(([id,raw])=>{
-  if(id!=='loop_missed_clock_outs')return[id,raw];
-  const counts=new Map<number,number>();for(const row of raw as {level:number;count:number}[]){const level=Math.min(row.level,1);counts.set(level,(counts.get(level)??0)+row.count);}
-  return[id,[...counts].sort((a,b)=>b[0]-a[0]).map(([level,count])=>({level,count}))];
- })),
  loopAutonomyDetail:async(_s:unknown,id:string)=>{state.reads.push('autonomy:'+id);
   // Payroll inputs (pay) stay capped at Prepare; probation and passports became request-only steps (13 November 2026).
   if(id==='loop_payroll_inputs')return {workerId:id,maxLevel:1,promotableTo:1,capped:true,hasActor:false,canChange:state.canChange,usesCondition:false,siteExitRecorded:false,windowDays:30,
@@ -98,10 +91,6 @@ vi.mock('../core/loops/autonomy-views',()=>({
    limits:{maxActionsPerNight:50,undoDays:state.promoteUndo,condition:'roster_end'},limitsStored:state.promoteLevel>=2};},
 }));
 import LoopPage from '../app/control-tower/loops/[loop]/page';
-// AI Centre navigation (4 Nov 2026): the Loops list also reads the payroll loops' statuses (ai-centre-loops-payroll-list.dom.test.tsx).
-vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async()=>null}));
-import LoopsPage from '../app/control-tower/loops/page';
-import {resolveServerTree} from './helpers/server-tree';
 import PromoteLoopPage from '../app/control-tower/loops/[loop]/promote/page';
 import {LoopCards} from '../components/today/loop-cards';
 import {typedCatalogues} from './helpers/message-catalogues';
@@ -122,7 +111,7 @@ const promote=(loop:string,query:Record<string,string>)=>PromoteLoopPage({params
 const parts=(el:Element|null|undefined):string=>el?[...el.childNodes].map(node=>node.nodeType===1?parts(node as Element):text(node)).filter(Boolean).join(' '):'';
 const inputs=(form:Element)=>[...form.querySelectorAll('input[type=hidden]')].map(input=>`${input.getAttribute('name')}=${input.getAttribute('value')}`);
 afterEach(()=>{cleanup();Object.assign(state,{locale:'en',session:null,reads:[],canChange:false,certificateMet:true,sponsorLost:false,undo:{posts:[],result:{kind:'undone',by:'employee'}},
- levelA:2,conditionA:'roster_end',promoteLevel:1,promoteUndo:3,summaries:{}});});
+ levelA:2,conditionA:'roster_end',promoteLevel:1,promoteUndo:3});});
 
 describe('loop pages preserve review-only attendance and the remaining acting loop',()=>{
  it.each(['employee','manager'] as const)('%s is refused before any read',async role=>{
@@ -136,7 +125,7 @@ describe('loop pages preserve review-only attendance and the remaining acting lo
   const view=wrap('en',await detail('loop_missed_clock_outs'));
   expect(state.reads).toEqual(['detail:loop_missed_clock_outs','autonomy:loop_missed_clock_outs']);
   expect(view.container.querySelector('[data-page-header] [data-loop-level]')).toBeNull();
-  expect(view.container.querySelector('[data-loop-company-settings]')?.nextElementSibling).toBeNull();
+  expect((view.container.querySelector('[data-loop-company-settings]') as HTMLDetailsElement).open).toBe(false);
   expect([...view.container.querySelectorAll('[data-loop-level-company] [data-loop-level]')].map(text)).toEqual(['Level 1 · Prepare','Level 1 · Prepare']);
   expect(view.container.querySelectorAll('[data-loop-level-company] a')).toHaveLength(0);
   expect(text(view.container.querySelector('[data-loop-autonomy-help]'))).toBe(messagesFor('en').aiCentre.autonomy.clockOutReviewOnly);
@@ -278,14 +267,6 @@ describe('level pages distinguish Prepare-only attendance from acting data reque
   expect(text(sample)).toContain('1 of 12 actions in the week of Nov 2, 2026');
   expect(inputs(sample.querySelector('form')!)).toEqual(['loop=loop_missing_employee_data',`company=${A}`,'week=2026-11-02']);
   expect(sample.querySelector('button')).toHaveAttribute('aria-label','Mark the sample reviewed · Fictional A Sdn Bhd');
- });
- it("shows effective capped missed-clockout overview summaries and preserves other loops' Act summaries",async()=>{
-  state.session=SESSIONS.groupAdmin;state.summaries={loop_missed_clock_outs:[{level:3,count:1},{level:2,count:1},{level:1,count:3}],loop_missing_employee_data:[{level:2,count:1},{level:1,count:4}],loop_probation_ending:[{level:1,count:5}]};
-  const view=wrap('en',await resolveServerTree(await LoopsPage({searchParams:Promise.resolve({})})));
-  const cell=(id:string)=>text(view.container.querySelector(`[data-loop-row="${id}"] [data-loop-level-summary]`));
-  expect(cell('loop_missed_clock_outs')).toBe('Prepare');
-  expect(cell('loop_missing_employee_data')).toBe('Act within limits · 1 company · Prepare · 4 companies');
-  expect(cell('loop_probation_ending')).toBe('Prepare');
  });
 });
 

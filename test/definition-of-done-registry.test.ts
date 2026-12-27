@@ -118,7 +118,10 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Combined in batch 35 (25 Dec 2026), both boards' changes kept: 384/373/232/4/367.
 // Board ef42c78b: Employee Assignment is part of Entitlement Table, so page:/admin/leave-config/assignment is gone, and the leave
 // guide links page:/admin/leave-config/entitlement-tables, closing its guide gap: 383/372/230/4/366.
-const CEILING={entries:383,semantic:372,guide:230,readiness:4,corpus:366} as const;
+// Owner, 27 Dec 2026 (Loops, Payroll cycle and Salary payroll are part of Teams and Exceptions): the loops' existing reads and
+// corpus turns now describe page:/control-tower/teams and page:/control-tower/exceptions, so both entries close:
+// 381/370/230/4/364.
+const CEILING={entries:381,semantic:370,guide:230,readiness:4,corpus:364} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

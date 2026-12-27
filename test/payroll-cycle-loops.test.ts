@@ -12,7 +12,8 @@ import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixt
  *     a proposal that never applies itself, an administrator's approval or rejection, recorded, applied from the next run.
  *  6. The group pipeline is filtered to the companies each administrator may see; another tenant sees nothing and can
  *     change nothing, even naming this tenant's company id (pauses, settings and decisions).
- *  7. No model is called (the gateway is replaced by one that counts and refuses).
+ *  7. One change for every company an administrator holds, in one step: each company keeps what the change does not name.
+ *  8. No model is called (the gateway is replaced by one that counts and refuses).
  * Expected values are written out from the fixtures or read from the payroll service's own stored figures, never
  * re-derived through the loops' helpers. */
 import {randomUUID} from 'node:crypto';
@@ -48,9 +49,9 @@ import {setLoopPause} from '../core/loops/controls';
 import {readLoopCards} from '../core/loops/cards';
 import {preSalaryChecks} from '../core/loops/pre-salary-checks';
 import {preSalaryWindows} from '../core/loops/payroll-inputs';
-import {PayrollLoopRefused,decideThresholdProposal,setPayrollLoopSetting} from '../core/loops/payroll-loop-settings';
+import {PayrollLoopRefused,decideThresholdProposal,setPayrollLoopSetting,setPayrollLoopSettingForAll} from '../core/loops/payroll-loop-settings';
 import {recordSwingDisposition} from '../core/loops/salary-swing-service';
-import {PayrollCycleRefused,payrollCycleOverview,payrollLoopSettingsPage,salaryLoopPage} from '../core/loops/payroll-cycle-views';
+import {PayrollCycleRefused,openPayChangeMonths,payrollCycleOverview,payrollLoopSettingsPage,salaryLoopPage} from '../core/loops/payroll-cycle-views';
 import type {LoopId} from '../core/loops/types';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
@@ -197,7 +198,7 @@ describe('the Pre-salary loop',()=>{
   expect((await readLoopCards(group,{scopeIds:[b.companyId],admin:true,today:TODAY})).filter(card=>card.kind==='payroll')).toEqual([]);
   expect((await readLoopCards(group,{scopeIds:[b.companyId],admin:true,today:'2026-07-25'})).filter(card=>card.kind==='payroll')).toEqual([
    {kind:'payroll',caseId:(await caseOf('loop_payroll_inputs',key))!.id,companyName:'Acme Sdn Bhd',payPeriod:JULY,cutOff:'2026-07-31',missing:expect.arrayContaining(['payrollCycle']),
-    checks:[],blockers:expect.any(Number),href:`/control-tower/loops/payroll-cycle?company=${b.companyId}&period=${JULY}`}]);
+    checks:[],blockers:expect.any(Number),href:`/control-tower/teams?team=payroll&company=${b.companyId}&period=${JULY}`}]);
   // Every change is versioned and attributed.
   expect((await withTenant(group,tx=>tx.select().from(terasPayrollLoopSetting).where(eq(terasPayrollLoopSetting.companyId,second.id)))).map(row=>[row.version,row.checkInterval,row.changedByUserId]))
    .toEqual([[1,'hourly',group.userId]]);
@@ -415,6 +416,8 @@ describe('the Salary payroll loop',()=>{
   await setPayrollLoopSetting(group,{companyId:b.companyId,thresholdBp:1500});
   expect(await run('loop_salary_payroll')).toMatchObject({totals:{reopened:underCap}});
   swingsNow=await swings();
+  // Exceptions asks which months still hold a change nobody has decided, before it reads any month.
+  expect(await openPayChangeMonths(group)).toEqual([{period:JUNE,open:flagged.length}]);
   // Payroll HR records each flag: the housing allowances were expected, the bonus a real problem. Nobody else may.
   const caseFor=(employmentId:string)=>swingsNow.find(row=>row.employmentId===employmentId)!.id;
   const [other]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Other Sdn Bhd'}).returning();
@@ -422,8 +425,11 @@ describe('the Salary payroll loop',()=>{
   await expect(recordSwingDisposition({...(await entitledCtx(b,['employee'])),userId:await createAppUser(b.tenantId,null,'employee'),roles:['employee'],grants:[{role:'employee',companyId:null}]},
    {caseId:caseFor(raises[0].employmentId),disposition:'expected'})).rejects.toBeInstanceOf(PayrollLoopRefused);
   for(const e of raises)await recordSwingDisposition(group,{caseId:caseFor(e.employmentId),disposition:'expected'});
+  expect(await openPayChangeMonths(group)).toEqual([{period:JUNE,open:flagged.length-raises.length}]);
   await recordSwingDisposition(group,{caseId:caseFor(bonusPerson.employmentId),disposition:'problem'});
   await expect(recordSwingDisposition(group,{caseId:caseFor(bonusPerson.employmentId),disposition:'expected'})).rejects.toMatchObject({reason:'already'});
+  // Decided, though no run has closed the flags yet: no month waits.
+  expect(await openPayChangeMonths(group)).toEqual([]);
   expect((await withTenant(group,tx=>tx.select().from(terasPayrollSwingDisposition))).map(row=>[row.employmentId,row.disposition,row.pattern,row.swingBp,row.decidedByUserId]).sort())
    .toEqual([...raises.map(e=>[e.employmentId,'expected',raisePattern,fx.swing[e.employmentId],group.userId]),
     [bonusPerson.employmentId,'problem',pattern(bonusPerson.employmentId),fx.swing[bonusPerson.employmentId],group.userId]].sort());
@@ -524,6 +530,7 @@ describe('the group pipeline and isolation',()=>{
   expect((own.audit?.companies??[]).map(c=>c.companyId)).not.toContain(b.companyId);
   expect((await payrollCycleOverview(branch,{period:JUNE,companyId:b.companyId,today:TODAY})).companies.map(c=>c.companyName)).toEqual(['Fictional Branch Sdn Bhd']);
   expect((await salaryLoopPage(branch,{period:JUNE,today:TODAY})).flags).toEqual([]);
+  expect(await openPayChangeMonths(branch)).toEqual([]);expect(await openPayChangeMonths(group)).toEqual([{period:JUNE,open:6}]);
   // The branch employs nobody, so it has no salary run to start; and the group company's runs and flags are not its to read.
   expect((await withTenant(branch,tx=>tx.select().from(terasLoopCase).where(eq(terasLoopCase.workerId,'loop_salary_payroll'))))).toEqual([]);
   // The group administrator sees the group company's flags, by name, and filters to one company.
@@ -535,6 +542,7 @@ describe('the group pipeline and isolation',()=>{
   const employee:SessionContext={...(await entitledCtx(b,['employee'])),userId:await createAppUser(b.tenantId,null,'employee'),roles:['employee'],grants:[{role:'employee',companyId:null}]};
   await expect(payrollCycleOverview(employee)).rejects.toBeInstanceOf(PayrollCycleRefused);
   await expect(salaryLoopPage(employee)).rejects.toBeInstanceOf(PayrollCycleRefused);
+  await expect(openPayChangeMonths(employee)).rejects.toBeInstanceOf(PayrollCycleRefused);
   await expect(payrollLoopSettingsPage(employee)).rejects.toBeInstanceOf(PayrollCycleRefused);
   // Another tenant: its administrator's pipeline holds its own company only, and none of these rows.
   await setPayrollLoopSetting(group,{companyId:b.companyId,thresholdBp:2000});
@@ -543,6 +551,7 @@ describe('the group pipeline and isolation',()=>{
   const theirs=await payrollCycleOverview(outsider,{period:JUNE,today:TODAY});
   expect(theirs.allowed.map(c=>c.companyId)).toEqual([second.companyId]);
   expect(await withTenant(outsider,tx=>tx.select().from(terasLoopCase))).toEqual([]);
+  expect(await openPayChangeMonths(outsider)).toEqual([]);
   expect(await withTenant(outsider,tx=>tx.select().from(terasPayrollLoopSetting))).toEqual([]);
   expect(await withTenant(outsider,tx=>tx.select().from(terasPayrollSwingDisposition))).toEqual([]);
   await expect(setPayrollLoopSetting(outsider,{companyId:b.companyId,thresholdBp:3000})).rejects.toMatchObject({reason:'not_administrator'});
@@ -551,6 +560,39 @@ describe('the group pipeline and isolation',()=>{
   await expect(setLoopPause(outsider,{workerId:'loop_salary_payroll',companyId:b.companyId,paused:true})).rejects.toMatchObject({reason:'not_administrator'});
   await setLoopPause(group,{workerId:'loop_salary_payroll',companyId:b.companyId,paused:true});
   expect((await withTenant(group,tx=>tx.select().from(terasLoopPause))).map(row=>[row.tenantId,row.companyId,row.changedByUserId])).toEqual([[b.tenantId,b.companyId,group.userId]]);
+ });
+
+ it('changes the settings of every company an administrator holds in one step, and only what the change names',async()=>{
+  await setup(['payroll']);
+  const add=async(legalName:string)=>(await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName}).returning())[0].id;
+  const second=await add('Fictional Second Sdn Bhd'),third=await add('Fictional Third Sdn Bhd');
+  const companies=[b.companyId,second,third].sort();
+  // One company has its own settings already: hourly, 20% and no reminders.
+  await setPayrollLoopSetting(group,{companyId:second,interval:'hourly',thresholdBp:2000,remindersEnabled:false});
+  const rows=async()=>(await withTenant(group,tx=>tx.select().from(terasPayrollLoopSetting).where(inArray(terasPayrollLoopSetting.companyId,companies))))
+   .map(row=>[row.companyId,row.version,row.checkInterval,row.swingThresholdBp,row.remindersEnabled,row.source,row.changedByUserId]).sort();
+  const own=await rows();expect(own).toEqual([[second,1,'hourly',2000,false,'admin',group.userId]]);
+  // Hourly everywhere: the company already hourly is left alone, and the others keep the standard limit and reminders.
+  expect(await setPayrollLoopSettingForAll(group,{interval:'hourly'})).toEqual({changed:2});
+  expect(await rows()).toEqual([...own,...[b.companyId,third].map(id=>[id,1,'hourly',1500,true,'admin',group.userId])].sort());
+  await expect(setPayrollLoopSettingForAll(group,{interval:'hourly'})).rejects.toMatchObject({reason:'already'});
+  // An administrator of two companies changes those two, and never the third.
+  const branch=await companyAdministrator(b,second);
+  await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:branch.userId!,companyId:third,role:'hr_admin'});
+  const two:SessionContext={...branch,grants:[{role:'hr_admin',companyId:second},{role:'hr_admin',companyId:third}]};
+  expect(await setPayrollLoopSettingForAll(two,{thresholdBp:2500,remindersEnabled:true})).toEqual({changed:2});
+  expect(await rows()).toEqual([[second,1,'hourly',2000,false,'admin',group.userId],[b.companyId,1,'hourly',1500,true,'admin',group.userId],[third,1,'hourly',1500,true,'admin',group.userId],
+   [second,2,'hourly',2500,true,'admin',two.userId],[third,2,'hourly',2500,true,'admin',two.userId]].sort());
+  // Refused whole: nothing named, a limit above 50%, a word that is no interval, a company named, a person who is no administrator.
+  for(const change of [{},{thresholdBp:5001},{interval:'every_minute'},{companyId:third,interval:'daily'}])
+   await expect(setPayrollLoopSettingForAll(group,change),JSON.stringify(change)).rejects.toMatchObject({reason:'invalid'});
+  const employee:SessionContext={...(await entitledCtx(b,['employee'])),userId:await createAppUser(b.tenantId,null,'employee'),roles:['employee'],grants:[{role:'employee',companyId:null}]};
+  await expect(setPayrollLoopSettingForAll(employee,{interval:'daily'})).rejects.toMatchObject({reason:'not_administrator'});
+  // Another tenant's administrator changes their own company only.
+  const elsewhere=await seedBase();
+  const before=await rows();
+  expect(await setPayrollLoopSettingForAll(adminCtx(elsewhere),{interval:'daily',thresholdBp:4000})).toEqual({changed:1});
+  expect(await rows()).toEqual(before);
  });
 
  it('a company the loops no longer cover: its cases are retired out of scope, and the pipeline shows them neither as a miss nor as runs in progress',async()=>{

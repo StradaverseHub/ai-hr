@@ -533,7 +533,7 @@ describe('separate fixed native shell baseline data and driver controls',()=>{
 });
 
 
-it('retains all 77 group primary documents and refuses a 78th or an unlisted actor',async()=>{
+it('retains all 75 group primary documents and refuses a 76th or an unlisted actor',async()=>{
  const id=(index:number)=>'12345678-1234-4234-8234-'+String(index).padStart(12,'0');
  async function observe(count:number){
   const fixture=retirementPage();
@@ -550,11 +550,11 @@ it('retains all 77 group primary documents and refuses a 78th or an unlisted act
   observer.requireSettled(count);
   return observer.facts();
  }
- // 77 since AI-native P1-4: the plan's Group HR actor now opens /control-tower/teams too, and the observer's capacity is that
- // actor's own row count, so the new page is a retired document like every other and a 78th is still refused.
+ // 75 since Loops and Payroll cycle became part of /control-tower/teams (27 December 2026): the observer's capacity is the
+ // plan's Group HR actor's own row count, so every page is a retired document and a 76th is refused.
  expect(nativePreflightRoutePlan().filter(row=>row.actorIndex===0&&row.requested==='/control-tower/teams')).toHaveLength(1);
- expect(await observe(77)).toMatchObject({admitted:77,retired:77,finalBlank:true});
- await expect(observe(78)).rejects.toThrow(/snapshot identity differs/);
+ expect(await observe(75)).toMatchObject({admitted:75,retired:75,finalBlank:true});
+ await expect(observe(76)).rejects.toThrow(/snapshot identity differs/);
  await expect(installNativePrimaryFailureObserver(retirementPage().page,3)).rejects.toThrow(/Unknown primary route retirement actor/);
 });
 
@@ -569,8 +569,8 @@ it('seals the separate development route union only with exact route, hidden and
   observations:Array.from({length:48},()=>old.observations[0])};
  const rows=nativePreflightRoutePlan().map(row=>({...row,status:200,accountObserved:true,elapsedMs:10,failureCount:0,
   readiness:nativePreflightReadiness(row.witness)}));
- // Each actor's own plan rows: Group HR 77 and Company HR 74 since /control-tower/teams joined both HR pools (AI-native P1-4).
- const primary=[{actorIndex:0,documents:77},{actorIndex:1,documents:74},{actorIndex:2,documents:16},{actorIndex:4,documents:28}]
+ // Each actor's own plan rows: Group HR 75 and Company HR 72 since Loops and Payroll cycle became part of Teams.
+ const primary=[{actorIndex:0,documents:75},{actorIndex:1,documents:72},{actorIndex:2,documents:16},{actorIndex:4,documents:28}]
   .map(({actorIndex,documents})=>({actorIndex,admitted:documents,retired:documents,refusals:0,finalBlank:true,pageFailures:0,
    markerDocuments:{busy:0,unavailable:0,alerts:0}}));
  const tiles=[{phase:'baseline',role:'groupHR',open:2,pending:1},{phase:'baseline',role:'companyHR',open:1,pending:1}];
@@ -590,7 +590,7 @@ it('seals the separate development route union only with exact route, hidden and
   expect(seal).toEqual({sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length});
   const actual=JSON.parse(bytes.toString('utf8'));
   expect(actual).toMatchObject({kind:'DEVELOPMENT_RENDERED_ROUTE_UNION_V1',complete:true,releaseEligible:false,protectedNative:false,
-   dynamicNavigationComplete:false,counts:{total:195,urls:94,usable:17,scopedDenials:1,renderedOnly:177},hiddenShell:{count:4,retiredDocuments:8},
+   dynamicNavigationComplete:false,counts:{total:191,urls:92,usable:17,scopedDenials:1,renderedOnly:173},hiddenShell:{count:4,retiredDocuments:8},
    candidateSha:source.sha,controllerSha:source.sha,runId:123,runAttempt:1});
   expect(actual.observations).toEqual(rows);expect(actual.primaryRetirement).toEqual(primary);
   expect(()=>writeDevelopmentRenderedRouteUnion(output,baseline,rows,hidden,primary,tiles)).toThrow(/EEXIST/);

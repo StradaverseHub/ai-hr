@@ -78,7 +78,7 @@ describe('AI centre screens', () => {
     const view = wrap(locale, <div className="mx-auto max-w-6xl space-y-6"><AiCentreTabs active="ask" isAdmin /></div>);
     const nav = view.container.querySelector('nav[data-ai-centre-tabs]') as HTMLElement;
     // AI Centre restructure (owner decisions 27 and 29): Ask · Operations ▾ · Insights · Policies · Administration ▾ · How it works.
-    expect(within(nav).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant', '/control-tower/loops', '/assistant?view=insights', '/policies', '/control-tower/agents/features', '/assistant?view=how']);
+    expect(within(nav).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant', '/control-tower/teams', '/assistant?view=insights', '/policies', '/control-tower/agents/features', '/assistant?view=how']);
     expect(within(nav).queryByRole('link', { name: new RegExp(messagesFor(locale).aiCentre.tabs.inbox) })).toBeNull();
     expect(within(nav).getByRole('link', { current: 'page' })).toHaveAttribute('href', '/assistant');
     await captureAiReviewScreenshots(aiReviewDomHtml(view.container), locale, 'ai-centre-tabs-without-inbox', FICTION, 'atelier');

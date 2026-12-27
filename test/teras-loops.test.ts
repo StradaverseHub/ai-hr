@@ -274,7 +274,7 @@ describe('loop 2: payroll inputs',()=>{
   expect((await cards(group,true,[b.companyId,co.id])).filter(item=>item.kind==='payroll').map(item=>item.kind==='payroll'?item.companyName:null)).toEqual(['Fictional Payroll Sdn Bhd']);
   const card=(await cards(group,true,[b.companyId,co.id])).find(item=>item.kind==='payroll');
   expect(card).toMatchObject({kind:'payroll',companyName:'Fictional Payroll Sdn Bhd',payPeriod:'2026-07',cutOff:'2026-07-04',
-   href:`/control-tower/loops/payroll-cycle?company=${co.id}&period=2026-07`});
+   href:`/control-tower/teams?team=payroll&company=${co.id}&period=2026-07`});
   expect(await cards(p,false,[b.companyId,co.id])).toEqual([]);
   // The loop created no payroll configuration of its own.
   expect(await owner.db.select().from(schema.payrollCycle).where(eq(schema.payrollCycle.companyId,co.id))).toEqual([]);

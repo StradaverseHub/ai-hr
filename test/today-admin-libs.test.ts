@@ -42,7 +42,7 @@ describe('Needs you: one list',()=>{
   prepared:[{kind:'leaveDecision',expiresAt:'2026-11-13T15:00:00Z',href:'/assistant/approvals?review=one'}],
   findings:[{key:'readiness',count:12,href:'/control-tower/readiness'},{key:'setup',count:0,href:'/payroll/setup'}],
   loops:[{kind:'probation',endDate:'2026-11-19',overdue:false,href:'/admin/personnel/e1'},{kind:'probation',endDate:'2026-11-17',overdue:false,href:'/admin/personnel/e2'},
-   {kind:'payroll',cutOff:'2026-11-24',blockers:0,href:'/control-tower/loops/payroll-cycle?company=co-a&period=2026-11'},
+   {kind:'payroll',cutOff:'2026-11-24',blockers:0,href:'/control-tower/teams?team=payroll&company=co-a&period=2026-11'},
    {kind:'passports',count:3,first:'2026-12-01',href:'/personnel'},
    {kind:'acted',workerId:'loop_missed_clock_outs',href:'/control-tower/loops/loop_missed_clock_outs'},{kind:'acted',workerId:'loop_missed_clock_outs',href:'/control-tower/loops/loop_missed_clock_outs'},
    // The viewer's own cards belong to "Your own record", not here.
@@ -63,7 +63,7 @@ describe('Needs you: one list',()=>{
   expect(by.get('task:noticeAcknowledgement')).toMatchObject({consequence:4,href:'/approvals?category=noticeAcknowledgement&requestId=n1#row-n1'});
   expect(by.get('prepared:leaveDecision')).toMatchObject({count:1,due:'2026-11-13',href:'/assistant/approvals?review=one'});
   expect(by.get('loop:probation')).toMatchObject({count:2,due:'2026-11-17',href:'/control-tower/loops/loop_probation_ending'});
-  expect(by.get('loop:payrollInputs')).toMatchObject({count:1,due:'2026-11-24',blocksPayroll:false,href:'/control-tower/loops/payroll-cycle?company=co-a&period=2026-11'});
+  expect(by.get('loop:payrollInputs')).toMatchObject({count:1,due:'2026-11-24',blocksPayroll:false,href:'/control-tower/teams?team=payroll&company=co-a&period=2026-11'});
   expect(by.get('loop:passports')).toMatchObject({count:3,due:'2026-12-01'});
   expect(by.get('loop:acted:loop_missed_clock_outs')).toMatchObject({count:2,consequence:4});
  });

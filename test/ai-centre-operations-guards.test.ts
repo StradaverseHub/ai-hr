@@ -19,6 +19,9 @@ vi.mock('../core/entitlements',()=>({isModuleEnabled:()=>{throw Error('not read 
 import ControlTowerLayout from '../app/control-tower/layout';
 import HowItWorksPage from '../app/control-tower/how-it-works/page';
 import OverviewStub from '../app/control-tower/page';
+import LoopsStub from '../app/control-tower/loops/page';
+import PayrollCycleStub from '../app/control-tower/loops/payroll-cycle/page';
+import SalaryPayrollStub from '../app/control-tower/loops/payroll-cycle/salary/page';
 import ProposedActionsStub from '../app/control-tower/actions/page';
 import OpportunitiesStub from '../app/control-tower/opportunities/page';
 import InventoryStub from '../app/control-tower/agents/inventory/page';
@@ -137,7 +140,9 @@ describe('guards are unchanged by the merge',()=>{
  // unchanged requireAdmin first (a non-administrator, and an auditor, is refused exactly as before and never learns the new
  // address) and forwards an administrator, permanently, to the one page that owns the fact now. None of them reads.
  const STUBS=[
-  ['/control-tower (Overview)',OverviewStub,'/control-tower/loops','308'],
+  ['/control-tower (Overview)',OverviewStub,'/control-tower/teams','308'],
+  // Owner, 27 December 2026: the Loops list is part of Teams.
+  ['/control-tower/loops',LoopsStub,'/control-tower/teams','308'],
   ['/control-tower/actions (Proposed actions)',ProposedActionsStub,'/control-tower/exceptions#fixed-causes','308'],
   ['/control-tower/opportunities',OpportunitiesStub,'/assistant?view=insights#hr-capacity','308'],
   ['/control-tower/agents/inventory',InventoryStub,'/control-tower/agents/features#ai-inventory','308'],
@@ -152,11 +157,30 @@ describe('guards are unchanged by the merge',()=>{
   for(const role of ['hrAdmin','groupAdmin'] as const){state.session=SESSIONS[role];expect(await redirectOf(()=>page())).toEqual({url,status});}
  });
  it('each stub reads nothing: its code is the guard and the forward',()=>{
-  for(const file of ['app/control-tower/page.tsx','app/control-tower/actions/page.tsx','app/control-tower/opportunities/page.tsx','app/control-tower/agents/inventory/page.tsx','app/control-tower/agents/orchestrator/page.tsx']){
+  for(const file of ['app/control-tower/page.tsx','app/control-tower/loops/page.tsx','app/control-tower/actions/page.tsx','app/control-tower/opportunities/page.tsx','app/control-tower/agents/inventory/page.tsx','app/control-tower/agents/orchestrator/page.tsx']){
    const code=read(file).replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
    expect(code.match(/^import .*$/gm),file).toEqual([expect.stringMatching(/next\/navigation/),"import { requireAdmin } from '@/lib/authz';"]);
    expect(code,file).toMatch(/await requireAdmin\(\);\s*(permanentRedirect|redirect)\('/);
   }
+ });
+ // Owner, 27 December 2026: Payroll cycle is the Payroll team, and Salary payroll's one decision is on Exceptions. Both old
+ // addresses keep the month and company they were opened with, and take nothing else along.
+ it('Payroll cycle and Salary payroll: refused first, then forwarded with their month and company, reading nothing',async()=>{
+  const ask=(query:Record<string,string>)=>({searchParams:Promise.resolve(query)});
+  for(const role of ['employee','manager'] as const){
+   state.session=SESSIONS[role];
+   for(const page of [PayrollCycleStub,SalaryPayrollStub])expect(await redirectOf(()=>page(ask({period:'2026-10'})))).toEqual({url:'/',status:'307'});
+  }
+  for(const role of ['hrAdmin','groupAdmin'] as const){
+   state.session=SESSIONS[role];
+   expect(await redirectOf(()=>PayrollCycleStub(ask({})))).toEqual({url:'/control-tower/teams?team=payroll',status:'308'});
+   expect(await redirectOf(()=>PayrollCycleStub(ask({period:'2026-10',company:COMPANY})))).toEqual({url:`/control-tower/teams?team=payroll&period=2026-10&company=${COMPANY}`,status:'308'});
+   expect(await redirectOf(()=>SalaryPayrollStub(ask({})))).toEqual({url:'/control-tower/exceptions#pay-changes',status:'308'});
+   expect(await redirectOf(()=>SalaryPayrollStub(ask({period:'2026-10'})))).toEqual({url:'/control-tower/exceptions?payMonth=2026-10#pay-changes',status:'308'});
+   expect(await redirectOf(()=>SalaryPayrollStub(ask({period:'//elsewhere'})))).toEqual({url:'/control-tower/exceptions#pay-changes',status:'308'});
+  }
+  for(const file of ['app/control-tower/loops/payroll-cycle/page.tsx','app/control-tower/loops/payroll-cycle/salary/page.tsx'])
+   expect(read(file).match(/^import .*$/gm),file).toEqual([expect.stringMatching(/next\/navigation/),"import { requireAdmin } from '@/lib/authz';",expect.stringMatching(/(team-choice|pay-changes-href)'/)]);
  });
  it('Build list: a company HR administrator is sent to Workers before anything is read; employees are refused',async()=>{
   state.session=SESSIONS.hrAdmin;

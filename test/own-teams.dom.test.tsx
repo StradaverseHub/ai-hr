@@ -2,9 +2,9 @@
 /** AI-native rebuild P4-3 — a customer's own teams on AI Centre › Operations › Teams, rendered from a fictional view (the
  * read is replaced by a fixture; the service and the table are test/own-teams-db.test.ts).
  *
- *  1. Off: no own team and no "New team".
- *  2. On: each own team is drawn like our teams, with its job, autonomy choice, people and its loops' stages as descriptions.
- *     A group administrator gets Edit, Archive and New team; a one-company administrator gets none.
+ *  1. Off: no own team and no "New team" in the list, and an address that names one shows the first team.
+ *  2. On: each own team is in the list and is drawn like our teams, with its job, autonomy choice, people and its loops'
+ *     stages as descriptions. A group administrator gets Edit, Archive and New team; a one-company administrator gets none.
  *  3. The form lists our loops by their names under their team's name, checks what it can before posting, posts the team,
  *     and says inline why the service refused. Archive asks once more.
  *  4. Every locale renders the teams and the form with every message, says AI Centre and never Noveri. */
@@ -19,6 +19,7 @@ import zh from '../messages/zh.json';
 import vi_ from '../messages/vi.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
+import {loopsFixture,payrollOverview} from './helpers/teams-page-fixture';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
 const LOCALES=['en','ms','zh','vi','ta','th'] as const;
@@ -41,7 +42,9 @@ vi.mock('next/navigation',()=>({
 }));
 vi.mock('../lib/session',()=>({getSession:async()=>state.session}));
 vi.mock('../core/entitlements',()=>({isModuleEnabled:()=>true,isModuleEnabledOrFalse:()=>true}));
-vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async()=>({period:'2026-11',companies:[],audit:null})}));
+vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async()=>payrollOverview([])}));
+vi.mock('../core/loops/views',()=>({loopsOverview:async()=>loopsFixture()}));
+vi.mock('../app/control-tower/loops/actions',()=>({setLoopSwitchAction:vi.fn()}));
 vi.mock('../core/teams/settings',()=>({readTeam:async()=>({dial:'ask_first',members:[]})}));
 vi.mock('../core/teams/own-teams',()=>({readOwnTeams:async()=>state.own}));
 vi.mock('../app/control-tower/teams/own-teams-scope',()=>({ownTeamsCompanyIds:async()=>['00000000-0000-4000-8000-0000000000c1'],savedAskRunCompany:async()=>null}));
@@ -52,27 +55,32 @@ vi.mock('../app/control-tower/teams/actions',()=>({prepareStartRunAction:vi.fn()
  createSavedAskAction:vi.fn(),editSavedAskAction:vi.fn(),removeSavedAskAction:vi.fn(),runSavedAskAction:vi.fn()}));
 import TeamsPage from '../app/control-tower/teams/page';
 
-async function show(locale:Locale='en',companyId:string|null=null){
+async function show(locale:Locale='en',companyId:string|null=null,team:string=TEAM){
  state.locale=locale;state.session={tenantId:'t',userId:'u',personId:'p',roles:['hr_admin'],grants:[{role:'hr_admin',companyId}]};
- const node=await TeamsPage({searchParams:Promise.resolve({period:'2026-11'})}) as ReactNode;
+ const node=await TeamsPage({searchParams:Promise.resolve({period:'2026-11',team})}) as ReactNode;
  return render(<NextIntlClientProvider locale={locale} messages={messagesFor(locale) as any} timeZone="Asia/Kuala_Lumpur" onError={error=>{throw error;}}>{node}</NextIntlClientProvider>);
 }
 afterEach(()=>{cleanup();state.own={enabled:false};for(const post of [...Object.values(posts),...Object.values(router)])post.mockReset();});
 const ownTeam=()=>document.querySelector(`[data-own-team="${TEAM}"]`) as HTMLElement;
 const form=()=>document.querySelector('[data-own-team-form]') as HTMLElement;
+const teamLinks=()=>[...document.querySelectorAll('[data-team-link]')].map(link=>link.getAttribute('data-team-link'));
 
 describe('a customer\'s own teams on the Teams page',()=>{
- it('draws nothing while off: no own team and no New team',async()=>{
-  await show();
-  expect(document.querySelectorAll('[data-own-team]')).toHaveLength(0);
-  expect(screen.queryByRole('button',{name:'New team'})).toBeNull();
+ it('draws nothing while off: no own team and no New team, and their addresses show the first team',async()=>{
+  for(const team of [TEAM,'new']){
+   await show('en',null,team);
+   expect(document.querySelectorAll('[data-own-team],[data-own-team-new]')).toHaveLength(0);
+   expect(teamLinks()).toEqual(['payroll','employee-service','compliance','joiners-leavers']);
+   expect(document.querySelector('[data-team="payroll"]')).not.toBeNull();
+   cleanup();
+  }
  });
  it('draws each own team like ours: its job, autonomy choice, people and its loops\' stages, with no state',async()=>{
   state.own={enabled:true,teams:[OWN]};await show();
   const team=within(ownTeam());
   expect(team.getByRole('heading',{name:'Month-end checks'})).toBeInTheDocument();
   expect(team.getByText('Catch missing claims before payroll closes')).toBeInTheDocument();
-  expect(team.getByTestId('own-team-note')).toHaveTextContent('Built by your group from AI Centre\'s own loops. It runs nothing yet, and being on it gives no new access.');
+  expect(team.getByTestId('own-team-note')).toHaveTextContent('Built by your group. It does not run yet, and membership gives no extra access.');
   expect(team.getByText('Suggest')).toBeInTheDocument();
   expect(within(team.getByRole('list',{name:'Members of Month-end checks'})).getAllByRole('listitem').map(item=>item.textContent))
    .toEqual(['Fictional Aisha Approves','A person you do not have access to Handles exceptions']);
@@ -88,22 +96,32 @@ describe('a customer\'s own teams on the Teams page',()=>{
   expect(ownTeam().querySelectorAll('[data-stage-state]')).toHaveLength(0);
   expect(team.getByRole('button',{name:'Edit Month-end checks'})).toBeInTheDocument();
   expect(team.getByRole('button',{name:'Archive Month-end checks'})).toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'New team'})).toBeInTheDocument();
+  // The team is one of the list, after ours, and New team is the list's last entry.
+  expect(teamLinks()).toEqual(['payroll','employee-service','compliance','joiners-leavers',TEAM,'new']);
+  const mine=document.querySelector(`[data-team-link="${TEAM}"]`)!;
+  expect(mine).toHaveAttribute('aria-current','page');expect(mine).toHaveTextContent('Your team');
+  expect(screen.getByRole('link',{name:'New team'})).toHaveAttribute('href','/control-tower/teams?team=new&period=2026-11');
+  expect(document.querySelectorAll('[data-team]')).toHaveLength(1);
  });
  it('gives a one-company administrator the teams they are on, with no Edit, Archive or New team',async()=>{
   state.own={enabled:true,teams:[OWN]};await show('en','00000000-0000-4000-8000-0000000000c1');
   expect(within(ownTeam()).getByRole('heading',{name:'Month-end checks'})).toBeInTheDocument();
   expect(within(ownTeam()).queryAllByRole('button')).toEqual([]);
-  expect(screen.queryByRole('button',{name:'New team'})).toBeNull();
+  expect(teamLinks()).toEqual(['payroll','employee-service','compliance','joiners-leavers',TEAM]);
+  // The form's address, and a team that is not theirs, are the first team for them.
+  for(const team of ['new','00000000-0000-4000-8000-0000000000f9']){
+   cleanup();await show('en','00000000-0000-4000-8000-0000000000c1',team);
+   expect(document.querySelector('[data-own-team-new],[data-own-team]')).toBeNull();
+   expect(document.querySelector('[data-team="payroll"]')).not.toBeNull();
+  }
  });
 });
 
 describe('the New team form',()=>{
  it('lists our loops under their team, checks before posting, and posts the team',async()=>{
-  state.own={enabled:true,teams:[]};await show();
+  state.own={enabled:true,teams:[]};await show('en',null,'new');
   posts.search.mockResolvedValue({kind:'found',logins:[{appUserId:WORKER,name:'Fictional Worker',employeeCode:'F001'}]});
   posts.create.mockResolvedValue({kind:'saved'});
-  fireEvent.click(screen.getByRole('button',{name:'New team'}));
   const f=within(form());
   expect(f.getByRole('heading',{name:'New team'})).toBeInTheDocument();
   const groups=[...form().querySelectorAll('[data-own-team-source]')] as HTMLElement[];
@@ -140,9 +158,8 @@ describe('the New team form',()=>{
   expect(document.querySelector('[data-own-team-form]')).toBeNull();
  });
  it('says inline why the service refused, and keeps what was written',async()=>{
-  state.own={enabled:true,teams:[]};await show();
+  state.own={enabled:true,teams:[]};await show('en',null,'new');
   posts.create.mockResolvedValue({kind:'refused',reason:'duplicate'});
-  fireEvent.click(screen.getByRole('button',{name:'New team'}));
   const f=within(form());
   fireEvent.change(f.getByLabelText('Name'),{target:{value:'Month-end checks'}});
   fireEvent.change(f.getByLabelText('Job'),{target:{value:'Checks'}});
@@ -180,7 +197,7 @@ describe('editing and archiving an own team',()=>{
   state.own={enabled:true,teams:[OWN]};await show();
   posts.archive.mockResolvedValueOnce({kind:'refused',reason:'notFound'}).mockResolvedValueOnce({kind:'saved'});
   fireEvent.click(screen.getByRole('button',{name:'Archive Month-end checks'}));
-  expect(within(ownTeam()).getByText('Archive Month-end checks? It is no longer shown here. Its loops and their records do not change.')).toBeInTheDocument();
+  expect(within(ownTeam()).getByText('Archive Month-end checks? Its loops and records stay.')).toBeInTheDocument();
   expect(posts.archive).not.toHaveBeenCalled();
   fireEvent.click(within(ownTeam()).getByRole('button',{name:'Archive team'}));
   expect(await within(ownTeam()).findByRole('alert')).toHaveTextContent('This team was archived or changed. Reload the page.');
@@ -194,11 +211,12 @@ describe('every language',()=>{
  it.each(LOCALES)('renders the teams and the form in %s with every message, never naming Noveri',async locale=>{
   state.own={enabled:true,teams:[OWN]};await show(locale);
   fireEvent.click(within(ownTeam()).getAllByRole('button')[1]);
-  fireEvent.click(screen.getAllByRole('button').find(button=>button.closest('[data-own-team-new]'))!);
+  expect(ownTeam().querySelectorAll('[data-own-team-loop] [data-team-stage]')).toHaveLength(10);
+  expect(document.body.textContent).not.toMatch(/Noveri|aiCentre\./);
+  cleanup();await show(locale,null,'new');
   expect(form().querySelectorAll('input[type="checkbox"]')).toHaveLength(8);
   fireEvent.click(within(form()).getAllByRole('button').find(button=>button.getAttribute('type')==='submit')!);
   expect(within(form()).getByRole('alert').textContent).toBe(messagesFor(locale).aiCentre.teams.own.refused.name);
-  expect(ownTeam().querySelectorAll('[data-own-team-loop] [data-team-stage]')).toHaveLength(10);
   expect(document.body.textContent).not.toMatch(/Noveri|aiCentre\./);
  });
  it('has words for every refusal in every language',()=>{

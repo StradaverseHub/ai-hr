@@ -44,10 +44,10 @@ describe('one place per fact',()=>{
   expect(code('app/control-tower/exceptions/page.tsx')).toContain('groupedExceptions(s, { focus: focusKey, page: pageNo })');
  });
 
- it('decision 28: an exception is resolved on Exceptions only; the Salary payroll and run pages link there',()=>{
+ it('decision 28: an exception is resolved on Exceptions only; the Payroll team and run pages link there',()=>{
   const forms=walk('app').filter(file=>/action=\{resolveAnomalyAction\}|action=\{resolveAcknowledgedBlockAction\}|action=\{approveAgentActionAction\}/.test(code(file)));
   expect(forms).toEqual([path.join('app','control-tower','exceptions','page.tsx')]);
-  expect(code('app/control-tower/loops/payroll-cycle/salary/page.tsx')).toContain('/control-tower/exceptions#acknowledged-blocks');
+  expect(code('core/teams/payroll-stages.ts')).toContain("hold:'/control-tower/exceptions'");
   expect(code('app/payroll/[batchId]/anomalies/page.tsx')).toContain('href="/control-tower/exceptions"');
  });
 

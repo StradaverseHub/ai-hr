@@ -14,7 +14,7 @@ import {currentWeekStart,weeklySampleTx} from '../../core/loops/samples';
 import {LOOP_IDS} from '../../core/loops/types';
 import {latestLevelChangesTx,levelIn,loopLevelsTx} from '../../core/loops/levels';
 import {LoopViewRefused} from '../../core/loops/views';
-import type {AutonomyActionView,AutonomySample,LoopAutonomyDetail,LoopCompanyLevel,LoopLevelSummary} from '../../core/loops/autonomy-views';
+import type {AutonomyActionView,AutonomySample,LoopAutonomyDetail,LoopCompanyLevel} from '../../core/loops/autonomy-views';
 import {acknowledgedBlocks} from '../../core/loops/grouped-dispositions';
 import * as schema from '../../db/schema';
 import type {OpenExceptionRow,QueueRow,SkippedDetector} from '../../core/payroll-anomaly';
@@ -84,20 +84,6 @@ export async function legacyLoopAutonomyDetail(ctx:SessionContext,workerId:unkno
    actions:Object.freeze(rows.map(view)),samples:Object.freeze(samples),
    figures:Object.freeze({applied:applied.length,corrected,undoneByEmployee:applied.filter(row=>row.undoneBy==='employee').length,
     correctedShare:applied.length>0?corrected/applied.length:null})});
- });
-}
-
-export async function legacyLoopLevelSummaries(ctx:SessionContext):Promise<Readonly<Record<LoopId,readonly LoopLevelSummary[]>>>{
- requireAdmin(ctx);
- return withTenant(ctx,async tx=>{
-  const companies=Array.from(await tx.execute(sql`select c.id from public.company c where c.tenant_id=${ctx.tenantId}::uuid and app.is_admin_for(c.id)`) as unknown as {id:string}[]);
-  const out={} as Record<LoopId,readonly LoopLevelSummary[]>;
-  for(const id of LOOP_IDS){
-   const levels=await loopLevelsTx(tx,ctx.tenantId,id),counts=new Map<AutonomyLevel,number>();
-   for(const item of companies){const level=levelIn(levels,item.id);counts.set(level,(counts.get(level)??0)+1);}
-   out[id]=Object.freeze([...counts].sort((a,b)=>b[0]-a[0]).map(([level,count])=>Object.freeze({level,count})));
-  }
-  return Object.freeze(out);
  });
 }
 

@@ -1,7 +1,7 @@
 /** AI Centre restructure, owner decision 28: payroll exceptions are resolved on Operations › Exceptions only.
  *
- * A source-level guard beside the rendered Salary payroll page (test/payroll-cycle-page.dom.test.tsx, which links to
- * Exceptions and posts no verdict) and the service (test/payroll-loops-hardening.test.ts B5, where a group's "expected"
+ * A source-level guard beside the rendered pay changes section (test/exceptions-pay-changes.dom.test.tsx, which posts no
+ * verdict) and the service (test/payroll-loops-hardening.test.ts B5, where a group's "expected"
  * leaves every verdict open): the server actions that resolve an anomaly verdict are posted from the Exceptions page alone,
  * and the anomaly owner's resolve is called only by those actions' services, never by the Salary payroll loop's group
  * disposition. Reads source only; no database. */
@@ -44,10 +44,10 @@ describe('owner decision 28: exceptions are resolved on Exceptions only',()=>{
   for(const action of Object.keys(RESOLVING_ACTIONS))expect(page,action).toContain(`action={${action}}`);
  });
 
- it('keeps the Salary payroll page free of any resolver, and the group disposition calls none',()=>{
-  const salary=read('app/control-tower/loops/payroll-cycle/salary/page.tsx');
-  for(const action of Object.keys(RESOLVING_ACTIONS))expect(mentions(salary,action),action).toBe(false);
-  expect(salary).toContain('href="/control-tower/exceptions"');
+ it('keeps the pay changes section free of any resolver, and the group disposition calls none',()=>{
+  const changes=read('app/control-tower/exceptions/pay-changes.tsx');
+  for(const action of Object.keys(RESOLVING_ACTIONS))expect(mentions(changes,action),action).toBe(false);
+  expect(changes).toContain('action={disposeSwingGroupAction}');
   // The anomaly owner's single resolve is named only by its owner, the run action module and the two services the
   // Exceptions page posts to; its bulk "Mark as expected" uses the owner's batch resolve (resolveAnomalyVerdicts).
   const callers=[...sources('core'),...sources('lib'),...sources('app'),...sources('components')]
