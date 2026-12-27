@@ -38,6 +38,15 @@ const SWITCHED_MODULE:Readonly<Record<TerasSwitchedWorker,string>>=Object.freeze
  loop_payroll_audit:'payroll'});
 /** AI v2 W8: the module a loop's work belongs to; the loop runs only while it is enabled for the tenant. */
 export const workerModule=(workerId:TerasSwitchedWorker):string=>SWITCHED_MODULE[workerId];
+/** The registry-controlled switches AI settings shows under What is on. A loop's switch is on its own page, opened from Teams. */
+export const SWITCHES_ON_SETTINGS=Object.freeze(['conversation','explainers','approver_recommendation'] as const satisfies readonly TerasSwitchedWorker[]);
+/** Which of them are on for the tenant, in one statement. Display only; the run gate below decides whether a worker runs. */
+export async function workerSwitchesOn(ctx:SessionContext):Promise<ReadonlySet<string>>{
+ if(!isGroupAdmin(ctx))throw new WorkerControlRefused('not_administrator');
+ const rows=await withTenant(ctx,tx=>tx.select({workerId:terasWorkerControl.workerId}).from(terasWorkerControl)
+  .where(and(eq(terasWorkerControl.tenantId,ctx.tenantId),eq(terasWorkerControl.enabled,true),inArray(terasWorkerControl.workerId,[...SWITCHES_ON_SETTINGS]))));
+ return new Set(rows.map(row=>row.workerId));
+}
 /** The outcome-record identity of an administrator's switch change. It is not a worker run, so the outcome
  * summary leaves it out of the run counts (./export.ts). */
 export const WORKER_SWITCH_IDENTITY='worker-control.switch';

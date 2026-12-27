@@ -128,14 +128,14 @@ export async function verifyNativePreflightContent(page:Page,witness:string,fact
     for(const selector of ['input[name="from"]','input[name="to"]','select[name="runs"]','select[name="feature"]','button[type="submit"]']){
      await enabled(form.locator(selector),remaining);
     }
-    await visible(history.getByText('No model calls recorded yet.',{exact:true}),remaining);
+    await visible(history.getByText(/^AI was not used from .+ to .+\.$/),remaining);
     break;
    }
    case 'ai-runs-company-scope': {
     assert(facts.actorIndex===1,'Native company runs fixture differs');
-    const history=main.locator('#ai-runs');
-    await visible(history.getByText('Company totals appear above. Detailed run history is available to group administrators.',{exact:true}),remaining);
-    assert(await history.evaluate(root=>!root.querySelector('form,table'),undefined,{timeout:remaining()}),
+    const history=main.locator('[data-settings-part="history"]');
+    await visible(history,remaining);
+    assert(await history.evaluate(root=>!root.querySelector('#ai-runs,[data-ai-run]'),undefined,{timeout:remaining()}),
      'Native company runs exposes private history');
     break;
    }

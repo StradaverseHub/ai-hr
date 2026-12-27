@@ -111,7 +111,7 @@ export interface ScreenEntry {
  */
 export const SCREENS: readonly ScreenEntry[] = [
   // Shared authenticated shell; facts/effects additionally require current Assistant/native access.
-  // AI v2 Phase 2 P2-5: AI Centre › Policies (the Living Handbook). Every signed-in role reaches it; what each sees is decided by
+  // AI v2 Phase 2 P2-5: Knowledge Base › Policies (the Living Handbook). Every signed-in role reaches it; what each sees is decided by
   // migration 0971 (administrators: the companies they administer; everyone else: approved versions of their own company's policies).
   {screenKey:'aiCentrePolicies',href:'/policies',labelKey:'nav.policies',guard:'scopedSession',routes:['/policies'],hasScopeNote:true},
   {screenKey:'assistantWorkspace',href:'/assistant',labelKey:'nav.assistant',guard:'assistantSession',routes:['/assistant','/assistant/helpers','/assistant/leave','/assistant/notifications','/assistant/profile','/assistant/performance','/assistant/claims','/assistant/testing','/assistant/org','/assistant/knowledge-base','/assistant/lifecycle','/assistant/toil','/assistant/approvals','/assistant/hr','/assistant/attendance','/assistant/pay-codes','/assistant/rewards','/assistant/payroll-close','/assistant/statutory','/assistant/payroll-runs','/assistant/bank','/assistant/compensation','/assistant/cost-allocation','/assistant/day-schedule','/assistant/document-details','/assistant/emergency-contacts','/assistant/employee-code','/assistant/employee-draft-discard','/assistant/employee-drafts','/assistant/family','/assistant/fixed-item-archive','/assistant/offboarding-case-cancel','/assistant/offboarding-step','/assistant/offboarding-step-undo','/assistant/org-departments','/assistant/org-employee-id','/assistant/org-people-general','/assistant/org-positions','/assistant/passport','/assistant/payment-method','/assistant/payroll-reopen','/assistant/payroll-reset','/assistant/performance/checkins','/assistant/performance/checkins/complete','/assistant/performance/checkins/schedule','/assistant/performance/goals','/assistant/profile-request-rejection','/assistant/qualifications','/assistant/rewards/calendar','/assistant/rewards/cancel','/assistant/rewards/return','/assistant/schedule-group','/assistant/tp3-opening','/assistant/workforce-profile'],hasScopeNote:true},
@@ -1341,16 +1341,16 @@ export const SCREENS: readonly ScreenEntry[] = [
       // administrator sees the full inventory and may pause one agent action; a company HR administrator sees the
       // read-only registry/tier view (core/ai-inventory.ts decides the scope from fresh database authority).
       '/control-tower/agents/inventory',
-      // AI management sub-menu: each section is its own page behind the same requireAdmin guard. The
-      // Provider page sits in the aiConfig column below, because it is the screen that column governs.
+      // The former AI management pages, now parts of /control-tower/agents: guarded forward stubs (the Provider one is in the
+      // aiConfig column below).
       '/control-tower/agents/assistant',
       '/control-tower/agents/features',
       '/control-tower/agents/allowances',
       '/control-tower/agents/spending',
       '/control-tower/agents/orchestrator',
       '/control-tower/agents/runs',
-      // AI Centre restructure (4 Nov 2026): Administration › Build list, from the former Opportunities page. Same requireAdmin
-      // guard as its siblings; the page sends anyone but a group administrator to Workers, and its read owner refuses them.
+      // AI Centre restructure (4 Nov 2026): the Build list, from the former Opportunities page; no menu opens it. Same requireAdmin
+      // guard as its siblings; the page sends anyone but a group administrator to AI settings, and its read owner refuses them.
       '/control-tower/agents/build-list',
       // ADR-0074 r245 — the cross-run exceptions queue. Same requireAdmin guard as its siblings and the
       // per-run queue it complements, so it needs a column here or test/function-access.test.ts fails.
@@ -1773,7 +1773,7 @@ export const SCREENS: readonly ScreenEntry[] = [
   { screenKey: 'dataPrivacy', href: '/admin/privacy', labelKey: 'nav.dataPrivacy', guard: 'requireAdmin', routes: ['/admin/privacy'] },
   // AI v2 W11 (ADR-0173): designating private case handlers; designating someone reads no case.
   { screenKey: 'privateCaseHandlers', href: '/admin/privacy/case-handlers', labelKey: 'privateCases.admin.title', guard: 'requireAdmin', routes: ['/admin/privacy/case-handlers'] },
-  // Provider setup moved to AI management › Provider; /admin/ai is now a redirect-only segment.
+  // AI settings says who provides the AI; the Provider address and /admin/ai only forward there.
   { screenKey: 'aiConfig', href: '/control-tower/agents/provider', labelKey: 'nav.aiConfig', guard: 'requireAdmin', routes: ['/admin/ai', '/control-tower/agents/provider'] },
   // AI v2 Phase 2 P2-6: the linkable address of AI Centre › Insights › AI quality (HR and group administrators); it reads no
   // data and forwards to the section, which checks again.

@@ -13,7 +13,7 @@ const isPaused = (r:Row) => ('runtime' in r ? r.runtime.actionPaused : r.actionP
 const rowAnchor = (key:string) => `ai-component-${key.replace(/[^a-z0-9_-]/gi,'-')}`;
 
 export async function AiInventorySection({inventory,mayPause}:{inventory:AiInventoryView;mayPause:boolean}) {
-  const t = await getTranslations('aiManagement');
+  const [t, ts] = await Promise.all([getTranslations('aiManagement'), getTranslations('aiCentre.settings')]);
   const f = await getFormatter();
   const full = inventory.scope==='full';
   const n = (v:number) => f.number(v);
@@ -59,7 +59,7 @@ export async function AiInventorySection({inventory,mayPause}:{inventory:AiInven
   const pausedRows = (inventory.rows as readonly Row[]).filter(r=>r.kind==='action'&&isPaused(r));
   const groups = AI_COMPONENT_KINDS.map(kind=>({kind,rows:(inventory.rows as readonly Row[]).filter(r=>r.kind===kind)})).filter(g=>g.rows.length>0);
   return <>
-    <Card id="ai-inventory" className="scroll-mt-4 overflow-hidden">
+    <Card id="ai-inventory" className="scroll-mt-24 overflow-hidden">
       <div className="p-5"><SectionHeader title={t('inv.title')}/><p className="mt-1 max-w-4xl text-sm text-muted-foreground">{t('inv.intro')}</p>
         {!full&&<p className="mt-2 max-w-4xl text-sm text-muted-foreground" role="note">{t('inv.registryNotice')}</p>}
         {full&&<p className="mt-2 max-w-4xl text-xs text-muted-foreground">{t('inv.costHelp')}</p>}</div>
@@ -73,7 +73,7 @@ export async function AiInventorySection({inventory,mayPause}:{inventory:AiInven
           <h3 id={`ai-kind-${kind}`} className="bg-muted/40 px-5 py-2 text-sm font-semibold">{t(`inv.kinds.${kind as AiComponentKind}`)} <span className="font-normal text-muted-foreground">({n(rows.length)})</span></h3>
           <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><caption className="sr-only">{t(`inv.kinds.${kind as AiComponentKind}`)}</caption>
             <thead className="border-b border-border"><tr>{cols.map(c=><th key={c} scope="col" className="px-5 py-2 text-xs font-medium text-muted-foreground">{t(`inv.cols.${c}`)}</th>)}</tr></thead>
-            <tbody className="divide-y divide-border">{rows.map(r=><tr key={r.key} id={rowAnchor(r.key)} className="scroll-mt-4 align-top">{cols.map(c=><td key={c} className="px-5 py-3">{cell(r,c)}</td>)}</tr>)}</tbody>
+            <tbody className="divide-y divide-border">{rows.map(r=><tr key={r.key} id={rowAnchor(r.key)} className="scroll-mt-24 align-top">{cols.map(c=><td key={c} className="px-5 py-3">{cell(r,c)}</td>)}</tr>)}</tbody>
           </table></div>
         </div>
         <details className="group md:hidden">
@@ -81,7 +81,7 @@ export async function AiInventorySection({inventory,mayPause}:{inventory:AiInven
             <span>{t(`inv.kinds.${kind as AiComponentKind}`)} <span className="font-normal text-muted-foreground">({n(rows.length)})</span></span>
             {rows.some(isPaused)&&<Badge className="whitespace-nowrap" variant="danger">{t('inv.actionPaused')}</Badge>}
           </summary>
-          <ul className="divide-y divide-border">{[...rows].sort((a,b)=>Number(isPaused(b))-Number(isPaused(a))).map(r=><li key={r.key} id={`${rowAnchor(r.key)}-card`} className="scroll-mt-4">
+          <ul className="divide-y divide-border">{[...rows].sort((a,b)=>Number(isPaused(b))-Number(isPaused(a))).map(r=><li key={r.key} id={`${rowAnchor(r.key)}-card`} className="scroll-mt-24">
             <details>
               <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm">
                 <span className="min-w-0 break-all font-medium">{name(r)}</span>{r.tier&&tier(r)}{r.kind==='action'&&isPaused(r)&&pausedState(r)}
@@ -95,9 +95,9 @@ export async function AiInventorySection({inventory,mayPause}:{inventory:AiInven
         </details>
       </section>)}
     </Card>
-    {inventory.scope==='full'&&<Card id="ai-data-register" className="scroll-mt-4 overflow-hidden">
+    {inventory.scope==='full'&&<Card id="ai-data-register" className="scroll-mt-24 overflow-hidden">
       <div className="p-5"><SectionHeader title={t('inv.register.title')}/><p className="mt-1 max-w-4xl text-sm text-muted-foreground">{t('inv.register.intro')}</p>
-        <p className="mt-2 text-sm">{inventory.provider?t('provider',{provider:inventory.provider.provider,model:inventory.provider.model}):t('noProvider')}</p>
+        <p className="mt-2 text-sm">{inventory.provider?t('provider',{provider:inventory.provider.provider,model:inventory.provider.model}):ts('noProvider')}</p>
         <p className="mt-1 max-w-4xl text-xs text-muted-foreground">{t('inv.register.namesNote')}</p></div>
       <div className="hidden md:block overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><caption className="sr-only">{t('inv.register.title')}</caption>
         <thead className="border-y border-border bg-muted/40"><tr>{(['feature','fields','redaction','images'] as const).map(c=><th key={c} scope="col" className="px-5 py-2 text-xs font-medium">{t(`inv.register.cols.${c}`)}</th>)}</tr></thead>

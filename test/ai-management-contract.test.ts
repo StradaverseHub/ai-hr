@@ -420,7 +420,10 @@ describe('complete AI management inventory and boundary',()=>{
    // The features screen prints each feature's privacy line; a missing one renders the raw key on staging.
    for(const feature of AI_FEATURES)expect(data.privateFeatures[feature.id],`${locale}:privateFeatures.${feature.id}`).toBeTruthy();
    for(const [section,keys] of Object.entries({states:['ready','paused','module','provider','restricted'],runStates:['pending','completed','failed','blocked'],kinds:['assistant','agent','feature','platform'],operations:['draft','conversation','image'],reasons:['paused','daily_limit','monthly_limit'],levels:['near','at']}))for(const key of keys)expect(data[section][key],`${locale}:${section}.${key}`).toBeTruthy();
-   expect(data.reservationHelp.length).toBeGreaterThan(30);expect(data.attribution.length).toBeGreaterThan(30);
+   // AI settings says, with the company limits, that a shared question counts for every company, and what reserved tokens are.
+   const people=JSON.parse(read(`messages/ai-centre/${locale}.json`)).aiCentre.settings.people;
+   expect(people.shared.length,locale).toBeGreaterThan(15);expect(people.reserved.length,locale).toBeGreaterThan(15);
   }
+  expect(read('app/control-tower/agents/people-part.tsx')).toContain("{ts('people.shared')} {ts('people.reserved')}");
  });
 });

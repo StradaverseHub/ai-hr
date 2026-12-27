@@ -16,7 +16,8 @@ import zh from '../../messages/ai-centre/zh.json';
 import vi from '../../messages/ai-centre/vi.json';
 import ta from '../../messages/ai-centre/ta.json';
 import th from '../../messages/ai-centre/th.json';
-import { ADMIN_GROUPS, CENTRE_SECTIONS, CENTRE_TABS } from '../../lib/ai-centre/centre-nav';
+import { CENTRE_SECTIONS, CENTRE_TABS } from '../../lib/ai-centre/centre-nav';
+import { settingsPartsFor } from '../../app/control-tower/agents/sections';
 import { BUILT_IN_PLACEMENT, FEATURE_PLACEMENT, WORKER_FAMILIES } from '../../lib/ai-centre/worker-families';
 import { RECOMMENDATION_CHECKS, RECOMMENDATION_VERDICTS } from '../../core/semantic-model/entities-recommend';
 
@@ -176,7 +177,10 @@ describe('AI centre catalogue completeness', () => {
       // AI-native P4-4: a saved ask's instruction and its tools' titles (aiCentre.teams.asks.*Named and toolsList).
       instruction: 'Which leave requests wait for a decision this week?', tools: 'Leave to approve, Who is away',
       // Payroll check settings (27 Dec 2026): whether reminders are on, in a company's one line (aiCentre.payrollCycle.settings.*).
-      reminders: 'on' };
+      reminders: 'on',
+      // AI settings (27 Dec 2026): the searched name, and a feature's tokens this month (aiCentre.settings.people.found, on.used),
+      // and the overall Ask limit (people.overall).
+      q: 'Aminah', tokens: '1.2K', daily: '30' };
     for (const key of Object.keys(flat(messages))) t(key as never, values as never);
     expect(errors).toEqual([]);
   });
@@ -185,8 +189,8 @@ describe('AI centre catalogue completeness', () => {
     const need = [
       ...CENTRE_TABS.map(tab => `aiCentre.tabs.${tab.key}`),
       ...Object.values(CENTRE_SECTIONS).flat().map(section => `aiCentre.sections.${section.key}`), 'aiCentre.sectionsLabel',
-      ...Object.values(ADMIN_GROUPS).flat().map(item => `aiCentre.subnav.${item.label}`),
-      ...(['workers', 'setup', 'spend'] as const).flatMap(group => [`aiCentre.titles.${group}`, `aiCentre.descriptions.${group}`]),
+      ...settingsPartsFor({ spend: true }).map(part => `aiCentre.settings.parts.${part}`), 'aiCentre.titles.administration', 'aiCentre.descriptions.administration',
+      ...['provider', 'scheduled', 'templates', 'module', 'restricted'].map(state => `aiCentre.settings.on.states.${state}`),
       ...WORKER_FAMILIES.flatMap(family => [`aiCentre.workers.families.${family}`, `aiCentre.workers.families.${family}Help`]),
       ...[...Object.values(FEATURE_PLACEMENT), ...Object.values(BUILT_IN_PLACEMENT)].flatMap(p => [`aiCentre.workers.triggers.${p.trigger}`, `aiCentre.workers.effects.${p.effect}`]),
       ...RECOMMENDATION_CHECKS.map(check => `aiCentre.recommendation.check.${check}`),

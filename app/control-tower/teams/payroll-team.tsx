@@ -55,9 +55,7 @@ export function PayrollTeam({ view, team, loops, editable, ...text }: Text & Rea
   const others = TEAM_CHECKS.payroll.filter(id => !LOOP_KEYS.has(id)).flatMap(id => checkOf(loops, id) ?? []);
   return (
     <section aria-labelledby="team-payroll" data-team="payroll" className="space-y-4">
-      <TeamHeading id="team-payroll" name={t('payroll.name')} job={t('payroll.job', { month: month(view.period) })}>
-        <Link href="/control-tower/teams/efficiency" className={LINK}>{t('efficiency.open')}</Link>
-      </TeamHeading>
+      <TeamHeading id="team-payroll" name={t('payroll.name')} job={t('payroll.job', { month: month(view.period) })} />
       <MonthFilter view={view} {...text} />
       {ready.length > 0 && team.dial === 'ask_first' && <StartRunCard companies={ready} period={view.period} />}
       {ready.length > 0 && team.dial === 'suggest' && (

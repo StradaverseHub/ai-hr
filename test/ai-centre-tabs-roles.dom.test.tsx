@@ -1,8 +1,9 @@
 /** @vitest-environment jsdom */
 /** Issue 17 (owner: "Merge both entirely", 3 November 2026; mock-ups Operations.dc.html and Ask.dc.html) and the AI Centre
- * restructure (owner decisions 26–29, 4 November 2026): the AI Centre tab row is Ask · Operations ▾ · Insights · Policies ·
- * Administration ▾ · How it works (Delegated jobs hidden until it works; Insights for administrators only), and the former
- * Control Tower pages render inside it with Operations' second row (Teams, Exceptions, Record readiness). Rendered with the real tab components and the real Record readiness page, per role, from the
+ * restructure (owner decisions 26–29, 4 November 2026; five pages, 27 December 2026): the AI Centre tab row is Ask ·
+ * Operations ▾ · Insights · AI settings (Delegated jobs hidden until it works; Insights for administrators only), with
+ * Operations' second row (Teams, Exceptions). Record readiness is a page of People: its address and its guard are the former
+ * ones, and it no longer shows the AI Centre's tabs. Rendered with the real tab components and the real page, per role, from the
  * same isAdmin predicate requireAdmin uses. Fictional data owners only. In CI the rendered page is also captured at
  * desktop (1440px) and phone (390px) width in Chrome, which fails on any horizontal page overflow. */
 import {afterEach,describe,expect,it,vi} from 'vitest';
@@ -68,11 +69,9 @@ const linksOf=(nav:HTMLElement)=>within(nav).getAllByRole('link').map(link=>[lin
 afterEach(()=>{cleanup();state.locale='en';state.payroll=true;state.session=null;state.reads=0;});
 
 describe('AI Centre tabs per role',()=>{
- // AI v2 Phase 2 (P2-5): Policies, the Living Handbook, for every role (employees read approved text only), between Operations
- // and Insights as in the approved mock-ups.
  // AI v2 Phase 2 (P2-3): Insights, for every role. Its HR capacity ledger section (P2-4) is admin-only inside the view.
  // AI Centre restructure: the approved order; Delegated jobs is hidden, and Insights is an administrator tab.
- const ALL=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],['Administration','/control-tower/agents/features'],['How it works','/assistant?view=how']];
+ const ALL=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['AI settings','/control-tower/agents']];
  it.each([['employee',false],['manager',false],['hrAdmin',true],['groupAdmin',true]] as const)('%s sees exactly the tabs whose guard admits them',(role,admitted)=>{
   expect(isAdmin(SESSIONS[role] as never)).toBe(admitted);
   wrap('en',<AiCentreTabs active="ask" isAdmin={isAdmin(SESSIONS[role] as never)} />);
@@ -80,39 +79,31 @@ describe('AI Centre tabs per role',()=>{
   // No Inbox tab for anyone: what waits on the person is on Today.
   expect(within(nav).queryByRole('link',{name:/Inbox/})).toBeNull();
   expect(nav.querySelector('a[href*="view=inbox"]')).toBeNull();
-  expect(linksOf(nav)).toEqual(admitted?ALL:ALL.filter(([label])=>label!=='Operations'&&label!=='Insights'&&label!=='Administration'));
+  expect(linksOf(nav)).toEqual(admitted?ALL:ALL.filter(([label])=>label!=='Operations'&&label!=='Insights'&&label!=='AI settings'));
   expect(nav.querySelector('a[href*="view=jobs"]')).toBeNull();
-  // The two group tabs carry the ▾ mark of the approved mock-up; no other tab does.
-  expect(nav.querySelectorAll('[data-centre-group-mark]')).toHaveLength(admitted?2:0);
+  // The one tab with a second row carries the ▾ mark; no other tab does.
+  expect(nav.querySelectorAll('[data-centre-group-mark]')).toHaveLength(admitted?1:0);
   expect(within(nav).getByRole('link',{current:'page'})).toHaveAttribute('href','/assistant');
  });
 });
 
-describe('an Operations page renders inside AI Centre',()=>{
+describe('Record readiness, a page of People',()=>{
  it.each(['employee','manager'] as const)('%s requesting Record readiness is refused before any read',async role=>{
   state.session=SESSIONS[role];
   await expect(ReadinessPage()).rejects.toMatchObject({url:'/'});
   expect(state.reads).toBe(0);
  });
 
- it.each(['hrAdmin','groupAdmin'] as const)('%s: both tab rows, Operations and Record readiness current, then the page',async role=>{
+ it.each(['hrAdmin','groupAdmin'] as const)('%s: the page\'s own heading and content, with no AI Centre tabs above them',async role=>{
   state.session=SESSIONS[role];
   const view=wrap('en',await ReadinessPage());
   expect(state.reads).toBe(1);
-  const top=screen.getByRole('navigation',{name:'AI Centre sections'}),second=screen.getByRole('navigation',{name:'Operations sections'});
-  expect(within(top).getByRole('link',{current:'page'})).toHaveAttribute('href','/control-tower/teams');
-  expect(within(top).getByRole('link',{current:'page'}).textContent).toBe('Operations');
-  expect(linksOf(second)).toEqual([['Teams','/control-tower/teams'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
-  expect(within(second).getByRole('link',{current:'page'})).toHaveAttribute('href','/control-tower/readiness');
-  // Order: the AI Centre row, its second row, then the page's own heading and content.
-  const heading=screen.getByRole('heading',{level:1,name:en.controlTower.readinessScreen.title});
-  expect(top.compareDocumentPosition(second)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(second.compareDocumentPosition(heading)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByRole('navigation')).toBeNull();
+  expect(screen.getByRole('heading',{level:1,name:en.controlTower.readinessScreen.title})).toBeInTheDocument();
   expect(screen.getByRole('link',{name:'Aina Fictional'})).toHaveAttribute('href','/admin/personnel/00000000-0000-4000-8000-00000000e001');
-  // The way back is the tab row; the old "Back to the Control Tower" link and the name are gone.
+  // The way back is the sidebar; the old "Back to the Control Tower" link and the name are gone.
   expect(screen.queryByRole('link',{name:en.controlTower.readinessScreen.backToTower})).toBeNull();
-  // The Operations tab and its Teams section both open Teams; no link leads to the forwarded Overview.
-  expect(view.container.querySelectorAll('a[href="/control-tower/teams"]')).toHaveLength(2);
+  // No link leads to the forwarded Overview.
   expect(view.container.querySelectorAll('a[href="/control-tower"]')).toHaveLength(0);
   // The former Overview's queue, merged in: who acts and what the loop asked, on the person; Refresh above.
   const aina=view.container.querySelector('[data-readiness-person="00000000-0000-4000-8000-00000000e001"]')!;
@@ -121,28 +112,20 @@ describe('an Operations page renders inside AI Centre',()=>{
   expect(view.container.querySelector('[data-readiness-person="00000000-0000-4000-8000-00000000e002"] [data-readiness-who]')!.textContent).toBe('Not yet checked by the HR engine');
   expect(screen.getByRole('button',{name:'Check current records'})).toBeTruthy();
   expect(view.container.textContent).not.toMatch(/control tower/i);
-  // Phone width: both rows scroll sideways inside themselves (from sm they wrap), with 44px targets.
-  for(const nav of [top,second]){
-   expect(nav.className).toContain('overflow-x-auto');expect(nav.className).toContain('sm:overflow-x-visible');
-   for(const link of within(nav).getAllByRole('link'))expect(link.className).toContain('min-h-11');
-  }
-  if(role==='hrAdmin')await captureAiReviewScreenshots(aiReviewDomHtml(view.container),'en','ai-centre-operations-readiness','real tab components and Record readiness page; fictional readiness owner; no authenticated server journey','atelier');
+  if(role==='hrAdmin')await captureAiReviewScreenshots(aiReviewDomHtml(view.container),'en','ai-centre-record-readiness','the real Record readiness page; fictional readiness owner; no authenticated server journey','atelier');
  },120000);
 
- it('without payroll the payroll queues leave the second row, as their sidebar rows did',async()=>{
+ it('opens the same without payroll',async()=>{
   state.session=SESSIONS.hrAdmin;state.payroll=false;
   wrap('en',await ReadinessPage());
-  expect(linksOf(screen.getByRole('navigation',{name:'Operations sections'})).map(([,href])=>href)).toEqual(['/control-tower/teams','/control-tower/readiness']);
+  expect(screen.getByRole('link',{name:'Aina Fictional'})).toBeInTheDocument();
  });
 
- it.each(['ms','zh','vi','ta','th'] as const)('%s: both rows render translated, with no missing message and no Control Tower',async locale=>{
+ it.each(['ms','zh','vi','ta','th'] as const)('%s: the page renders translated, with no missing message and no Control Tower',async locale=>{
   state.locale=locale;state.session=SESSIONS.groupAdmin;
   const copy=messagesFor(locale);
   const view=wrap(locale,await ReadinessPage());
-  const sectionsName=String(copy.aiCentre.sectionsLabel).replace('{tab}',String(copy.aiCentre.tabs.operations));
-  const second=screen.getByRole('navigation',{name:sectionsName});
-  expect(within(second).getByRole('link',{current:'page'}).textContent).toBe(copy.aiCentre.sections.readiness);
-  expect(screen.getByRole('link',{name:copy.aiCentre.tabs.operations})).toHaveAttribute('aria-current','page');
+  expect(screen.getByRole('heading',{level:1}).textContent).toBe(copy.controlTower.readinessScreen.title);
   for(const word of [/control tower/i,/menara kawalan/i,/控制塔/,/tháp điều khiển/i,/கோபுர/,/หอควบคุม/])expect(view.container.textContent).not.toMatch(word);
  });
 });

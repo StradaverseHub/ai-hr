@@ -110,9 +110,9 @@ describe('the Insights tab',()=>{
   const nav=screen.getByRole('navigation',{name:'AI Centre sections'});
   const links=within(nav).getAllByRole('link').map(link=>[text(link),link.getAttribute('href')]);
   expect(links).toEqual(admitted
-   ?[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],
-    ['Administration','/control-tower/agents/features'],['How it works','/assistant?view=how']]
-   :[['Ask','/assistant'],['Policies','/policies'],['How it works','/assistant?view=how']]);
+   ?[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],
+    ['AI settings','/control-tower/agents']]
+   :[['Ask','/assistant']]);
   expect(within(nav).getByRole('link',{current:'page'})).toHaveAttribute('href',admitted?'/assistant?view=insights':'/assistant');
   for(const link of within(nav).getAllByRole('link'))expect(link.className).toContain('min-h-11');
  });

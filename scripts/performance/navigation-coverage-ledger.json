@@ -247,6 +247,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.recordReadiness",
+      "sourceOwner": "lib/navigation/shell-inventory.ts",
+      "sourceKey": "shell-slot:recordReadiness",
+      "declaredHref": "/control-tower/readiness",
+      "status": "uncovered",
+      "owner": "lib/navigation/shell-inventory.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.people",
       "sourceOwner": "lib/navigation/shell-inventory.ts",
       "sourceKey": "shell-slot:people",
@@ -1777,6 +1786,24 @@
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
     },
     {
+      "id": "submenu.knowledgeBase.documents",
+      "sourceOwner": "lib/navigation/module-submenus.ts",
+      "sourceKey": "submenu.knowledgeBase.documents",
+      "declaredHref": "/knowledge-base",
+      "status": "uncovered",
+      "owner": "lib/navigation/module-submenus.ts",
+      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
+    },
+    {
+      "id": "submenu.knowledgeBase.policies",
+      "sourceOwner": "lib/navigation/module-submenus.ts",
+      "sourceKey": "submenu.knowledgeBase.policies",
+      "declaredHref": "/policies",
+      "status": "uncovered",
+      "owner": "lib/navigation/module-submenus.ts",
+      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
+    },
+    {
       "id": "submenu.aiCentre.ask",
       "sourceOwner": "lib/ai-centre/centre-nav.ts",
       "sourceKey": "ai/tab/ask",
@@ -1804,28 +1831,10 @@
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
     },
     {
-      "id": "submenu.aiCentre.policies",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/tab/policies",
-      "declaredHref": "/policies",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
       "id": "submenu.aiCentre.administration",
       "sourceOwner": "lib/ai-centre/centre-nav.ts",
       "sourceKey": "ai/tab/administration",
-      "declaredHref": "/control-tower/agents/features",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.how",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/tab/how",
-      "declaredHref": "/assistant?view=how",
+      "declaredHref": "/control-tower/agents",
       "status": "uncovered",
       "owner": "lib/ai-centre/centre-nav.ts",
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
@@ -1844,51 +1853,6 @@
       "sourceOwner": "lib/ai-centre/centre-nav.ts",
       "sourceKey": "ai/operations/exceptions",
       "declaredHref": "/control-tower/exceptions",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.readiness",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/operations/readiness",
-      "declaredHref": "/control-tower/readiness",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.workers",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/administration/workers",
-      "declaredHref": "/control-tower/agents/features",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.setup",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/administration/setup",
-      "declaredHref": "/control-tower/agents",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.spend",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/administration/spend",
-      "declaredHref": "/control-tower/agents/allowances",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.buildList",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/administration/buildList",
-      "declaredHref": "/control-tower/agents/build-list",
       "status": "uncovered",
       "owner": "lib/ai-centre/centre-nav.ts",
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."

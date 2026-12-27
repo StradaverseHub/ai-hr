@@ -191,7 +191,6 @@ describe('six-locale copy', () => {
   it('translates every kind, tier, field, redaction, alert, job and step in each locale', () => {
     for (const locale of locales) {
       const m = JSON.parse(read(`messages/${locale}.json`)), inv = m.aiManagement.inv;
-      expect(typeof m.nav.aiManagementInventory, locale).toBe('string');
       for (const k of AI_COMPONENT_KINDS) expect(inv.kinds[k], `${locale} ${k}`).toBeTruthy();
       for (const k of ['automatic', 'confirm', 'approve', 'handoff']) expect(inv.tiers[k]).toBeTruthy();
       for (const k of AI_DATA_FIELDS) expect(inv.register.fields[k], `${locale} ${k}`).toBeTruthy();
@@ -244,17 +243,16 @@ describe('static wiring', () => {
     expect(src).toContain("PERFORM pg_advisory_xact_lock(hashtext('ai-control'),hashtext(tid::text));");
     expect(src).toContain('REFERENCES app.assistant_action_kind(id)');
   });
-  it('lists the inventory page in the permission registry and under Workers, the first AI Centre Administration section', () => {
+  it('keeps the inventory address in the permission registry and shows the inventory in AI settings, one tab of the AI Centre', () => {
     expect(read('lib/permissions.ts')).toContain("'/control-tower/agents/inventory'");
     expect(read('app/control-tower/agents/inventory/page.tsx')).toContain('requireAdmin');
-    // Issue 17: the sidebar's AI management rows became AI Centre › Administration; the AI Centre row owns every
-    // /control-tower page, Workers groups the inventory section, and Workers comes before Setup.
+    // Issue 17: the sidebar's AI management rows became one AI Centre tab; the AI Centre row owns every /control-tower page.
     expect(read('lib/navigation/shell-inventory.ts')).toContain("{ href: '/assistant', labelKey: 'aiCentre', icon: Sparkles, ownedSubpaths: ['/control-tower'] }");
     const nav = read('lib/ai-centre/centre-nav.ts');
-    // AI Centre restructure: Workers is one list, the inventory section part of it; the Inventory page forwards there.
-    expect(nav).toContain("workers: [{ section: 'features', label: 'workers' }],");
-    expect(read('app/control-tower/agents/inventory/page.tsx')).toContain("permanentRedirect('/control-tower/agents/features#ai-inventory');");
-    expect(nav.indexOf("{ key: 'workers', href: '/control-tower/agents/features', payroll: false, groupAdmin: false }")).toBeGreaterThan(-1);
-    expect(nav.indexOf("{ key: 'workers', href: '/control-tower/agents/features'")).toBeLessThan(nav.indexOf("{ key: 'setup', href: '/control-tower/agents'"));
+    // Owner, 27 December 2026: AI settings is one page. Its full technical list holds the inventory; the Inventory page
+    // forwards there.
+    expect(nav).toContain("{ key: 'administration', href: '/control-tower/agents', adminOnly: true, sections: false }");
+    expect(read('app/control-tower/agents/inventory/page.tsx')).toContain("permanentRedirect(aiSettingsHref('list',{anchor:'#ai-inventory'}));");
+    expect(read('app/control-tower/agents/list-part.tsx')).toContain('await AiInventorySection({inventory,mayPause:groupAdmin})');
   });
 });

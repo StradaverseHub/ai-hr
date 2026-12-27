@@ -4,7 +4,7 @@
  *  - Ask is chat-only (issue 14): the Chats column (search, New chat, Today / Yesterday / Earlier, a withheld chat as
  *    "Passed to HR · no words kept"), reopen, per-chat Delete with confirmation, the "Chats are kept for N days" footer
  *    and Your data and privacy within two clicks; the old tools moved to More tools; phones get a Chats drawer.
- *  - "Keep chats for" under Administration › Setup: a group administrator can set it, others read it only.
+ *  - "Keep chats for" under AI settings › What is on: a group administrator can set it, others read it only.
  *  - The command bar: ⌘K / Ctrl+K, "Ask AI Centre" with the page's area, the answer in the side panel continuing its
  *    chat, nothing run from the words; on Ask itself the open chat takes the question.
  *  - Isolation: the page reads chats for the session only and shows nothing else.
@@ -42,9 +42,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: state.push, refresh: state.refresh, replace: vi.fn() }),
 }));
 vi.mock('next-intl/server', async () => {
-  const { createTranslator: translator } = await import('next-intl');
+  const { createTranslator: translator, createFormatter } = await import('next-intl');
   const { enWithAiCentre: messages } = await import('./helpers/ai-centre-messages');
-  return { getLocale: async () => 'en', getTranslations: async (namespace: any) => translator({ locale: 'en', messages: messages as never, namespace, onError: error => { throw error; } }) };
+  return { getLocale: async () => 'en', getFormatter: async () => createFormatter({ locale: 'en', timeZone: 'Asia/Kuala_Lumpur' }), getTranslations: async (namespace: any) => translator({ locale: 'en', messages: messages as never, namespace, onError: error => { throw error; } }) };
 });
 vi.mock('../lib/session', () => ({ getSession: async () => state.session, getBrowserCommandSession: async () => state.session }));
 vi.mock('../lib/authz', () => ({ isGroupAdmin: () => state.groupAdmin, isAdmin: (ctx: any) => (ctx.roles ?? []).some((role: string) => role === 'hr_admin' || role === 'super_admin') }));
@@ -80,6 +80,8 @@ vi.mock('../components/assistant/assistant-home-tabs', () => ({ AssistantHomeTab
 vi.mock('../components/employee-home/tasks-card', () => ({ HomeTasksCard: () => null }));
 vi.mock('../components/employee-home/calendar-card', () => ({ HomeCalendarCard: () => null }));
 vi.mock('../components/ai-centre/delegated-jobs', () => ({ AiCentreDelegatedJobs: () => null }));
+// The explainer has its own tests (ai-centre-how-it-works.dom, ai-centre-how-it-works-fit.browser); here, only the way in and back.
+vi.mock('../components/ai-centre/how-it-works', () => ({ HowItWorks: () => <p data-how>How it works</p> }));
 vi.mock('../app/assistant/agent-review-actions', () => ({ eraseConversationMetadataAction: vi.fn() }));
 vi.mock('../app/assistant/module-plan-actions', () => ({ eraseModuleProposalsAction: vi.fn() }));
 vi.mock('../app/assistant/job-feedback-actions', () => ({ eraseGovernedJobFeedbackAction: vi.fn() }));
@@ -88,11 +90,18 @@ vi.mock('../app/delegations/actions', () => ({ loadDelegationContextAction: vi.f
 vi.mock('../components/delegation-manager', () => ({ DelegationManager: () => null }));
 vi.mock('../core/assistant-launcher', async original => ({ ...(await original<object>()), readLauncherSettings: () => ({ enabled: false, position: 'bottom-right', hiddenAreas: [] }) }));
 vi.mock('../app/control-tower/agents/launcher-actions', () => ({ setAssistantLauncherAction: vi.fn() }));
+// The rest of What is on has its own tests.
+vi.mock('../app/control-tower/agents/actions', () => ({ setAiFeatureAction: vi.fn() }));
+vi.mock('../app/control-tower/agents/centre-controls', () => ({ AiRecurringWork: async () => null }));
+vi.mock('../app/control-tower/agents/disclosure-control', () => ({ AiStrictDisclosureControl: async () => null }));
+vi.mock('../core/agent-registry/controls',()=>({SWITCHES_ON_SETTINGS:['conversation','explainers','approver_recommendation'],workerSwitchesOn:async()=>new Set()}));
+vi.mock('../app/control-tower/agents/helpers-section', () => ({ AiHelpersAdminCards: async () => null }));
 vi.mock('../core/entitlements', async original => ({ ...(await original<object>()), isModuleEnabledOrFalse: () => false }));
 vi.mock('../lib/scope', () => ({ getScopeIds: async (ids: string[]) => ids }));
 
 import AssistantPage from '../app/assistant/page';
-import { AiAssistantSection } from '../app/control-tower/agents/assistant-section';
+import { OnPart } from '../app/control-tower/agents/on-part';
+import { settingsWords, type PartInput } from '../app/control-tower/agents/parts';
 import { AiCentreTabs } from '../components/ai-centre/centre-tabs';
 import { ChatRetentionControl, KEEP_CHAT_OPTIONS } from '../components/ai-centre/chat-retention-control';
 import { AiAskAvailability } from '../components/ai-centre/ask-availability';
@@ -294,7 +303,7 @@ describe.each(ROLES)('Ask is chat-only for %s', (_role, session) => {
 
   it('reaches Your data and privacy within two clicks of any AI Centre page', async () => {
     // Click 1: the Ask tab is on every AI Centre page; click 2: the link on Ask (column on desktop, under the composer on phones).
-    const tabs = render(wrap(<AiCentreTabs active="how" isAdmin={session.roles[0] === 'hr_admin'} />));
+    const tabs = render(wrap(<AiCentreTabs active={null} isAdmin={session.roles[0] === 'hr_admin'} />));
     expect(screen.getByRole('link', { name: enWithAiCentre.aiCentre.tabs.ask }).getAttribute('href')).toBe('/assistant');
     tabs.unmount();
     await showAsk();
@@ -311,6 +320,17 @@ describe.each(ROLES)('Ask is chat-only for %s', (_role, session) => {
     expect(document.querySelector('[data-ai-centre="privacy"]')).toBeTruthy();
   });
 
+  it('opens How it works from a link in Ask, with a way back (owner, 27 December 2026: it is not a tab)', async () => {
+    await showAsk();
+    const how = enWithAiCentre.aiCentre.how.title;
+    expect(within(screen.getByRole('complementary', { name: ask.chats })).getByRole('link', { name: how }).getAttribute('href')).toBe('/assistant?view=how');
+    cleanup();
+    await showAsk({ view: 'how' });
+    expect(document.querySelector('[data-ai-centre="how"] [data-how]')).toBeTruthy();
+    expect(document.querySelector('[data-ai-centre-tabs] a[aria-current="page"]')).toBeNull();
+    expect(screen.getByRole('link', { name: '← ' + ask.backToAsk }).getAttribute('href')).toBe('/assistant');
+  });
+
   it('moves the shortcuts and tools to More tools', async () => {
     await showAsk({ view: 'tools' });
     expect(state.readChatRetention).not.toHaveBeenCalled();
@@ -322,15 +342,15 @@ describe.each(ROLES)('Ask is chat-only for %s', (_role, session) => {
   });
 });
 
-describe('Keep chats for (Administration › Setup › Assistant)', () => {
+describe('Keep chats for (AI settings › What is on)', () => {
   it('uses the owner\'s list of values', () => {
     expect(KEEP_CHAT_OPTIONS).toEqual([1, 7, 30, 90, 180, 365]);
     expect(readFileSync('core/teras-chats.ts', 'utf8')).toContain('export const CHAT_KEEP_DAYS=Object.freeze([1,7,30,90,180,365] as const);');
   });
 
-  it.each([['group administrator', true], ['HR administrator who is not a group administrator', false]] as const)('renders in Setup for a %s', async (_who, groupAdmin) => {
+  it.each([['group administrator', true], ['HR administrator who is not a group administrator', false]] as const)('renders for a %s', async (_who, groupAdmin) => {
     state.groupAdmin = groupAdmin; state.readChatRetention.mockResolvedValue({ keepDays: 30, version: null, changedAt: null });
-    render(wrap(await AiAssistantSection({ session: sessionFor('hr_admin', 3) as never, searchParams: Promise.resolve({}) })));
+    render(wrap(await OnPart({ session: sessionFor('hr_admin', 3), view: { features: [], usage: [], agentSwitches: {} }, search: { show: 'on', open: 'ai-chat-retention' }, words: await settingsWords() } as unknown as PartInput)));
     const card = document.getElementById('ai-chat-retention')!;
     expect(within(card).getByText(ask.retention.title)).toBeTruthy();
     if (groupAdmin) {

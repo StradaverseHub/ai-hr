@@ -65,10 +65,10 @@ export function presentCanonicalModuleData(module:AgentModuleCode,data:unknown):
     {field:'backgroundAgentSwitchesOn',value:count('switchesOn'),format:'number'},
     {field:'backgroundAgentEffectiveSwitchesOn',value:count('effectiveSwitchesOn'),format:'number'}]:[];
    if(status&&(count('effectiveSwitchesOn')>count('switchesOn')||count('switchesOn')>count('total')||
-    status.managementHref!==undefined&&status.managementHref!=='/control-tower/agents/features#ai-features'))throw Error('Canonical scheduled-agent summary unavailable.');
+    status.managementHref!==undefined&&status.managementHref!=='/control-tower/agents?show=on#ai-features'))throw Error('Canonical scheduled-agent summary unavailable.');
    list(source.capabilities).map(object).forEach(row=>{if(!isAgentModuleCode(row.module))throw Error('Unknown canonical capability.');
     push({title:{kind:'module',module:row.module},facts:row.module==='assistant'?facts:[],
-     ...(row.module==='assistant'&&status?.managementHref?{href:'/control-tower/agents/features#ai-features',linkPurpose:'human_review' as const}:{})});});break;}
+     ...(row.module==='assistant'&&status?.managementHref?{href:'/control-tower/agents?show=on#ai-features',linkPurpose:'human_review' as const}:{})});});break;}
 
   // Counts only: a company name plus whole-number counts. A non-count value refuses rather than renders.
   case 'recruitment':rows(data).forEach((row,index)=>{const count=(key:string,field:JobFactField):JobFact=>{const n=row[key];if(typeof n!=='number'||!Number.isSafeInteger(n)||n<0)throw Error('Canonical recruitment count unavailable.');return{field,value:n,format:'number'};};

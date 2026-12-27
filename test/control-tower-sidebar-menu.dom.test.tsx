@@ -35,10 +35,13 @@ const ROLES:readonly Role[]=['employee','manager','hrAdmin','groupAdmin'];
 afterEach(()=>{cleanup();state.path='/';});
 
 describe('AI Centre is the one sidebar item for Operations and Administration',()=>{
- it.each(ROLES)('%s: no Control Tower module and no /control-tower row; Today on /; the AI Centre row is offered',role=>{
+ it.each(ROLES)('%s: no Control Tower module; Record readiness under People for administrators only; Today on /; the AI Centre row is offered',role=>{
   rail(role);
   expect(screen.queryByRole('button',{name:'Control Tower'})).toBeNull();
-  expect(document.querySelector('a[href^="/control-tower"]')).toBeNull();
+  // Owner, 27 December 2026: Record readiness is a People page, for the administrators its requireAdmin admits.
+  const people=screen.queryByRole('button',{name:nav.modulePeople});if(people&&people.getAttribute('aria-expanded')!=='true')fireEvent.click(people);
+  expect([...document.querySelectorAll('a[href^="/control-tower"]')].map(link=>[link.textContent,link.getAttribute('href')]))
+   .toEqual(role==='hrAdmin'||role==='groupAdmin'?[['Record readiness','/control-tower/readiness']]:[]);
   expect(document.body.textContent).not.toMatch(/control tower/i);
   expect(nav.dashboard).toBe('Today');
   expect(screen.getByRole('link',{name:'Today'})).toHaveAttribute('href','/');
@@ -58,7 +61,7 @@ describe('AI Centre is the one sidebar item for Operations and Administration',(
  });
 
  it.each([
-  '/control-tower','/control-tower/exceptions','/control-tower/readiness','/control-tower/actions','/control-tower/opportunities',
+  '/control-tower','/control-tower/exceptions','/control-tower/actions','/control-tower/opportunities',
   '/control-tower/agents','/control-tower/agents/features','/control-tower/agents/inventory','/control-tower/agents/allowances','/control-tower/agents/provider',
   // AI Centre restructure: Operations' Loops and Payroll cycle, and Administration › Build list.
   '/control-tower/loops','/control-tower/loops/payroll-cycle','/control-tower/teams','/control-tower/agents/build-list',
@@ -66,6 +69,13 @@ describe('AI Centre is the one sidebar item for Operations and Administration',(
   state.path=path;rail('groupAdmin');
   const current=[...document.querySelectorAll('a[aria-current="page"]')];
   expect(current.map(link=>link.getAttribute('href'))).toEqual(['/assistant']);
+ });
+
+ it.each([['/control-tower/readiness','/control-tower/readiness'],['/policies','/knowledge-base']])('on %s the current row is %s, not the AI Centre row',(path,row)=>{
+  state.path=path;rail('groupAdmin');
+  // Record readiness is inside People, which opens on a press.
+  const people=screen.getByRole('button',{name:nav.modulePeople});if(row==='/control-tower/readiness'&&people.getAttribute('aria-expanded')!=='true')fireEvent.click(people);
+  expect([...document.querySelectorAll('a[aria-current="page"]')].map(link=>link.getAttribute('href'))).toEqual([row]);
  });
 
  it('an HR administrator keeps the AI Centre row without the Assistant grant or module, because Operations lives there',()=>{

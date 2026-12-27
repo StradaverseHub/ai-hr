@@ -2,6 +2,7 @@
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {getBrowserCommandSession} from '@/lib/session';
+import {aiSettingsHref} from '@/app/control-tower/agents/sections';
 import {resolveOwnNotificationServerIdentity} from '@/core/assistant-actions/own-notification-preferences-source';
 import {isAgentModuleCode} from '@/lib/ai/module-agents';
 import {createCanonicalSpecialistCandidate,evaluateCanonicalSpecialistCandidate,promoteCanonicalSpecialistCandidate,rollbackAssistantPromotion,runGovernedSpecialistJob} from '@/core/module-agent-releases';
@@ -9,9 +10,9 @@ import {isAgentPromotionScope} from '@/lib/ai/agent-promotion-scope';
 
 // Specialist candidate review lives on AI management › Assistant; running a specialist job stays on the
 // employee Assistant page.
-const REVIEW_PAGE='/control-tower/agents/assistant';
-const fail=():never=>redirect(REVIEW_PAGE+'?error=agent_review');
-const finish=():never=>{revalidatePath(REVIEW_PAGE);revalidatePath('/assistant');redirect(REVIEW_PAGE);};
+const REVIEW_PAGE='/control-tower/agents',back=(error?:string)=>aiSettingsHref('list',{error,anchor:'#ai-reviews'});
+const fail=():never=>redirect(back('agent_review'));
+const finish=():never=>{revalidatePath(REVIEW_PAGE);revalidatePath('/assistant');redirect(back());};
 const jobFail=():never=>redirect('/assistant?error=agent_review');
 /** Posted choices nominate a closed module only. Every owner rechecks actual current authority. */
 export async function createSpecialistCandidateAction(form:FormData){

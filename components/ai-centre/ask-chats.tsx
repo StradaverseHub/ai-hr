@@ -165,6 +165,7 @@ function labelOf(chat: AskChatSummary, t: (key: string) => string): string {
 /** The column's content: used in the desktop column and in the phone drawer. */
 function ChatsPanel({ onNavigate }: { onNavigate?: () => void }) {
   const t = useTranslations('aiAsk');
+  const how = useTranslations('aiCentre.how');
   const s = useAskChats();
   const label = (chat: AskChatSummary) => labelOf(chat, key => t(key));
   const shown = s.chats.filter(chat => matchesChatSearch(label(chat), s.query));
@@ -205,6 +206,7 @@ function ChatsPanel({ onNavigate }: { onNavigate?: () => void }) {
     </div>
     <div className="shrink-0 border-t border-border pt-2">
       <CentreNavigationLink intent={false} href={s.toolsHref} onClick={onNavigate} className="flex min-h-11 items-center px-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('moreTools')}</CentreNavigationLink>
+      <CentreNavigationLink intent={false} href="/assistant?view=how" onClick={onNavigate} className="flex min-h-11 items-center px-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{how('title')}</CentreNavigationLink>
       <AskChatsFooter onNavigate={onNavigate}/>
     </div>
   </div>;

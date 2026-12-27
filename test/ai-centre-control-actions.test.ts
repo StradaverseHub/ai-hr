@@ -13,19 +13,23 @@ async function location(action:()=>Promise<unknown>){try{await action();throw Er
 beforeEach(()=>{Object.values(owners).forEach(spy=>spy.mockReset());owners.session.mockResolvedValue(group);});
 describe('AI centre control commands',()=>{
  it('binds stop and resume to the reviewed generation',async()=>{
-  expect(await location(()=>setAiCentreStopAction(form({stopped:'true',generation:'7'})))).toContain('toast=saved');
+  expect(await location(()=>setAiCentreStopAction(form({stopped:'true',generation:'7'})))).toContain('saved=saved');
   expect(owners.stop).toHaveBeenCalledWith(group,true,{expectedGeneration:7,reason:'Administrator stopped AI Centre'});
   await location(()=>setAiCentreStopAction(form({stopped:'false',generation:'8'})));
   expect(owners.stop).toHaveBeenLastCalledWith(group,false,{expectedGeneration:8,reason:'Administrator resumed AI Centre'});
  });
  it.each(['-1','NaN','1.5','9007199254740992',''])('refuses invalid generation %s',async generation=>{
-  expect(await location(()=>setAiCentreStopAction(form({stopped:'false',generation})))).toContain('error=saveFailed');
+  expect(await location(()=>setAiCentreStopAction(form({stopped:'false',generation})))).toContain('refused=saveFailed');
   expect(owners.stop).not.toHaveBeenCalled();
  });
  it('does not retry a rejected stale resume or expose its internal error',async()=>{
   owners.stop.mockRejectedValue(Error('private SQL fixture detail'));
-  expect(await location(()=>setAiCentreStopAction(form({stopped:'false',generation:'1'})))).toBe('/control-tower/agents/features?error=saveFailed');
+  expect(await location(()=>setAiCentreStopAction(form({stopped:'false',generation:'1'})))).toBe('/control-tower/agents?refused=saveFailed#ai-centre-stop');
   expect(owners.stop).toHaveBeenCalledOnce();
+ });
+ it('stop and resume return to the part they were pressed on, and only to a real one',async()=>{
+  expect(await location(()=>setAiCentreStopAction(form({stopped:'true',generation:'0',show:'spending'})))).toBe('/control-tower/agents?show=spending&saved=saved#ai-centre-stop');
+  expect(await location(()=>setAiCentreStopAction(form({stopped:'true',generation:'0',show:'//example.test'})))).toBe('/control-tower/agents?saved=saved#ai-centre-stop');
  });
  it('passes one child control and preserves the recurring-job ceilings',async()=>{
   await location(()=>setAiCentreFunctionAction(form({function:'read:explain_pay_difference',enabled:'false'})));
@@ -36,7 +40,7 @@ describe('AI centre control commands',()=>{
  it('refuses company HR, employees and agent contexts at every browser command',async()=>{
   for(const session of [{...group,grants:[{role:'hr_admin',companyId:'fixture-company'}]}, {...group,roles:['employee'],grants:[{role:'employee',companyId:null}]},{...group,agent:{principalId:'fixture-agent'}}]){
    owners.session.mockResolvedValue(session);
-   for(const action of [()=>setAiCentreStopAction(form({stopped:'true',generation:'0'})),()=>setAiCentreFunctionAction(form({function:'read:explain_pay_difference',enabled:'false'})),()=>setAiCentreJobAction(form({jobType:'daily_digest',enabled:'false',maxValidityDays:'90',maxRunsPerDay:'1'}))])expect(await location(action)).toContain('error=saveFailed');
+   for(const action of [()=>setAiCentreStopAction(form({stopped:'true',generation:'0'})),()=>setAiCentreFunctionAction(form({function:'read:explain_pay_difference',enabled:'false'})),()=>setAiCentreJobAction(form({jobType:'daily_digest',enabled:'false',maxValidityDays:'90',maxRunsPerDay:'1'}))])expect(await location(action)).toContain('refused=saveFailed');
   }
   expect(owners.stop).not.toHaveBeenCalled();expect(owners.function).not.toHaveBeenCalled();expect(owners.job).not.toHaveBeenCalled();
  });

@@ -161,7 +161,7 @@ export function ClockworkFigure({ active, labels, title, caption, mark, reduced,
 
   return (
     // Sized to the screen so the figure and the step controls beside it are visible together (1280x800 upwards).
-    <div ref={figure} data-clockwork-figure className="relative h-[clamp(420px,calc(100dvh-19rem),620px)] overflow-hidden rounded-2xl border border-[#1d1f23] bg-[#0c0d0f]">
+    <div ref={figure} data-clockwork-figure className="relative h-[clamp(420px,calc(100dvh-21rem),620px)] overflow-hidden rounded-2xl border border-[#1d1f23] bg-[#0c0d0f]">
       <div className="absolute left-6 top-5"><p className="text-[19px] font-semibold tracking-tight text-[#f2f2f3]">{title}</p><p className="mt-1.5 text-[11px] uppercase tracking-[0.12em] text-[#878c94]">{caption}</p></div>
       <p className="absolute right-6 top-6 text-[11px] uppercase tracking-[0.12em] text-[#878c94]">{mark}</p>
       <svg viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet" role="img" aria-label={label} className="absolute inset-0 size-full">

@@ -6,16 +6,15 @@ import {AGENT_SKILL_CEILINGS,listAgents,readAgentRunsAdmin,readAgentSkillEnablem
 import {Card,SectionHeader,btnGhost,inputCls} from '@/components/ui';
 import {AdminRunsList,AgentSkillsCard,LeaveAgentCard,type LeaveAgentView} from '@/components/agent-helpers/admin-panel';
 import {HELPER_RUNS_PAGE,LEAVE_AGENT_KEY,helperRunCompanyChoices,runViewOf,runsCursorOf} from '@/components/agent-helpers/reads';
-import {aiManagementHref} from './sections';
-import type {AiManagementSearch} from './screen';
+import {AI_SETTINGS_PAGE} from './sections';
+import type {AiManagementSearch} from './parts';
 
-/** AI-native S7 (ADR 2026-12-14, S7 addendum section 5): AI helpers in AI Centre's existing administration pages, under
- * their requireAdmin guard. No new page: key 1 for agent skills is a row beside the other job types' keys (Workers), and
- * helper runs sit on Runs.
- *  - AiHelpersAdminCards (Workers, group administrators only, as the AI controls beside it): key 1 with its limits, and
+/** AI-native S7 (ADR 2026-12-14, S7 addendum section 5): AI helpers in AI settings, under its requireAdmin guard. Key 1 for
+ * agent skills is beside the other job types' keys (What is on, recurring work), and helper runs sit on History.
+ *  - AiHelpersAdminCards (What is on, group administrators only, as the AI controls beside it): key 1 with its limits, and
  *    the Leave agent set up or retired. Two reads side by side, one statement each. Each action checks again
  *    (./helper-actions.ts), and so does its owner.
- *  - AiHelperRunsSection (Runs, any administrator): one page of helper runs, newest first, filtered by company. The runs
+ *  - AiHelperRunsSection (History, any administrator): one page of helper runs, newest first, filtered by company. The runs
  *    reader (`ai_agent_run_admin`) decides which runs each administrator sees; the filter only narrows. Two reads side by
  *    side, one statement each.
  * A read that fails shows a plain "unavailable" note: the page around it still draws. */
@@ -27,12 +26,12 @@ export async function AiHelpersAdminCards({session}:{session:SessionContext}){
  if(!isGroupAdmin(session))return null;
  const [t,read]=await Promise.all([getTranslations('agentHelpers'),
   Promise.all([readAgentSkillEnablement(session),listAgents(session)]).catch(()=>null)]);
- if(!read)return <Card id="ai-helpers" className="scroll-mt-4 p-5"><SectionHeader title={t('admin.title')}/>
+ if(!read)return <Card id="ai-helpers" className="scroll-mt-24 p-5"><SectionHeader title={t('admin.title')}/>
   <p role="status" className="mt-2 text-sm text-muted-foreground">{t('admin.unavailable')}</p></Card>;
  const [skills,agents]=read;
  const leave=agents.find(agent=>agent.key===LEAVE_AGENT_KEY);
  const agent:LeaveAgentView={state:!leave?.agentId?'none':leave.retired?'retired':'active'};
- return <div id="ai-helpers" className="scroll-mt-4 space-y-4" data-agent-helpers-admin>
+ return <div id="ai-helpers" className="scroll-mt-24 space-y-4" data-agent-helpers-admin>
   <AgentSkillsCard mayChange bounds={AGENT_SKILL_CEILINGS}
    skills={{enabled:skills.enabled,maxValidityDays:skills.maxValidityDays,maxRunsPerDay:skills.maxRunsPerDay,maxStepsPerRun:skills.maxStepsPerRun,
     maxChangesPerDay:skills.maxChangesPerDay}}/>
@@ -40,13 +39,12 @@ export async function AiHelpersAdminCards({session}:{session:SessionContext}){
  </div>;
 }
 
-/** The address of a page of helper runs on Runs: the company filter, then the keyset cursor. */
+/** The address of a page of helper runs on History: the company filter, then the keyset cursor. */
 export function helperRunsHref(companyId:string|null,cursor:AgentRunsCursor|null):string{
- const query=new URLSearchParams();
+ const query=new URLSearchParams({show:'history'});
  if(companyId)query.set('helperCompany',companyId);
  if(cursor){query.set('helpersBefore',cursor.createdAt);query.set('helpersBeforeId',cursor.id);}
- const text=query.toString();
- return `${aiManagementHref('runs')}${text?`?${text}`:''}#ai-helper-runs`;
+ return `${AI_SETTINGS_PAGE}?${query}#ai-helper-runs`;
 }
 
 export async function AiHelperRunsSection({session,searchParams}:{session:SessionContext;searchParams:Promise<AiManagementSearch>}){
@@ -63,11 +61,11 @@ export async function AiHelperRunsSection({session,searchParams}:{session:Sessio
   }),
  ]).catch(()=>null)]);
  const names=new Map((read?.[0]??[]).map(company=>[company.companyId,company.name]));
- return <Card id="ai-helper-runs" className="scroll-mt-4 space-y-3 p-5" data-agent-runs-admin-section>
+ return <Card id="ai-helper-runs" className="scroll-mt-24 space-y-3 p-5" data-agent-runs-admin-section>
   <SectionHeader title={t('admin.runs.title')}/>
-  <p className="text-sm text-muted-foreground">{t('admin.runs.help')}</p>
   {!read?<p role="status" className="text-sm text-muted-foreground">{t('admin.unavailable')}</p>:<>
-   <form method="get" action={aiManagementHref('runs',{anchor:'#ai-helper-runs'})} className="flex flex-wrap items-end gap-2" data-agent-runs-filter>
+   <form method="get" action={`${AI_SETTINGS_PAGE}#ai-helper-runs`} className="flex flex-wrap items-end gap-2" data-agent-runs-filter>
+    <input type="hidden" name="show" value="history"/>
     <label className="flex flex-col gap-1.5 text-sm">
      <span className="font-medium text-muted-foreground">{t('admin.runs.company')}</span>
      <select name="helperCompany" defaultValue={companyId??''} className={`${inputCls} min-w-56 pointer-coarse:min-h-11`}>

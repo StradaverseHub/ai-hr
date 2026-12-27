@@ -60,7 +60,7 @@ describe('Ops and Strata placement never grants authority',()=>{
  });
  // Issue 17 (owner: "Merge both entirely"): every /control-tower page renders inside AI Centre, so it is placed with the
  // shared AI Centre row, and that row (ownedSubpaths ['/control-tower'], components/sidebar.tsx) owns each of them.
- const CONTROL_TOWER_PAGES=['/control-tower','/control-tower/readiness','/control-tower/exceptions','/control-tower/actions','/control-tower/opportunities',
+ const CONTROL_TOWER_PAGES=['/control-tower','/control-tower/exceptions','/control-tower/actions','/control-tower/opportunities',
   '/control-tower/how-it-works','/control-tower/agents','/control-tower/agents/features','/control-tower/agents/inventory','/control-tower/agents/assistant',
   '/control-tower/agents/allowances','/control-tower/agents/spending','/control-tower/agents/provider','/control-tower/agents/runs','/control-tower/agents/orchestrator',
   // AI v2 W8: Operations › Loops and each loop's page.
@@ -81,12 +81,22 @@ describe('Ops and Strata placement never grants authority',()=>{
   expect(navigationRouteOwner(path,'',links)?.destination.href).toBe('/assistant');
   expect(navigationRouteOwner(path,'',links)?.placement).toEqual({area:'shared'});
  });
+ it('Record readiness is People\'s, and its own row owns it, not the AI Centre row (owner, 27 December 2026)',()=>{
+  expect(navigationPlacement('/control-tower/readiness')).toEqual({area:'ops',module:'people',section:'hr'});
+  const links=[{href:'/assistant',ownedSubpaths:['/control-tower']},{href:'/admin/personnel'},{href:'/control-tower/readiness'}];
+  expect(navigationRouteOwner('/control-tower/readiness','',links)?.destination.href).toBe('/control-tower/readiness');
+  expect(navigationRouteOwner('/control-tower/exceptions','',links)?.destination.href).toBe('/assistant');
+ });
+ it('the Knowledge Base row owns Policies, its second tab',()=>{
+  const links=[{href:'/assistant',ownedSubpaths:['/control-tower']},{href:'/knowledge-base',ownedSubpaths:['/policies']}];
+  expect(navigationRouteOwner('/policies','',links)?.destination.href).toBe('/knowledge-base');
+ });
  it('covers every /control-tower page on disk',()=>{
   const found:string[]=[];const walk=(dir:string,route:string)=>{for(const entry of readdirSync(dir,{withFileTypes:true})){
    if(entry.isDirectory())walk(join(dir,entry.name),route+'/'+entry.name);else if(entry.name==='page.tsx')found.push(route);}};
   walk(join(process.cwd(),'app','control-tower'),'/control-tower');
   expect(found.length).toBeGreaterThanOrEqual(15);
-  expect(found.filter(route=>!CONTROL_TOWER_PAGES.includes(route))).toEqual([]);
+  expect(found.filter(route=>!CONTROL_TOWER_PAGES.includes(route))).toEqual(['/control-tower/readiness']);
   // A neighbouring address is not swallowed by the prefix.
   expect(navigationPlacement('/control-towers')).toBeUndefined();
   expect(NAVIGATION_MODULES.some(module=>(module.id as string)==='controlTower')).toBe(false);

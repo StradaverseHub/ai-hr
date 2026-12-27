@@ -5,7 +5,6 @@ import { recordReadiness, PEOPLE_PER_GAP } from '@/core/record-readiness';
 import { orchestrationQueue } from '@/core/hr-orchestrator';
 import { readinessLoopAsks, type ReadinessAsk } from '@/core/loops/readiness-asks';
 import { Card, EmployeeCode, PageHeader, SectionHeader, pageWideCls } from '@/components/ui';
-import { OperationsTabs } from '../operations-tabs';
 import { OrchestrationWorkQueue } from '../work-queue';
 
 /**
@@ -14,6 +13,9 @@ import { OrchestrationWorkQueue } from '../work-queue';
  * acts (the employee, HR or group HR, from the HR engine's last check), the way to act where it is a review waiting on
  * the viewer, and what the missing-employee-data loop has asked them; with the queue's Refresh. Elsewhere (Today, the
  * Assistant, the Pre-salary loop) a record gap is a count or a link to this page.
+ *
+ * WHERE IT IS (owner, 27 December 2026): People › Record readiness, in the sidebar. It is HR work, so it left the AI
+ * Centre's tabs. Its address is unchanged, so old links and the notifications that open it still do.
  *
  * THE PAGE IS A FIX LIST, NOT A FINDING LIST. It is built around the gap, with the people inside it, rather than around
  * the person with their gaps listed: a fix is permanent, a review recurs every cycle.
@@ -66,7 +68,6 @@ export default async function ReadinessPage({ searchParams }: { searchParams?: P
 
   return (
     <div className={pageWideCls}>
-      <OperationsTabs session={s} active="readiness" />
       <PageHeader title={t('title')} description={t('description')} />
 
       <Card className="p-5">

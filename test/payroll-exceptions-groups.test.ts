@@ -294,3 +294,21 @@ describe('bulk "Mark as expected"', () => {
     expect(view.total).toBe(specs.filter(s => s.open).length - closable.length);
   }, 120_000);
 });
+
+describe('an empty list says whether any check has run', () => {
+  it('is "not checked" while no run has a verdict, and "checked" once one has, even with everybody clear', async () => {
+    const [company] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Fictional Unchecked Sdn Bhd' }).returning({ id: schema.company.id });
+    const [period] = await owner.db.insert(schema.payPeriod).values({ tenantId: b.tenantId, companyId: company.id, period: OCT, status: 'open' }).returning({ id: schema.payPeriod.id });
+    const [batch] = await owner.db.insert(schema.payrollBatch).values({ tenantId: b.tenantId, companyId: company.id, payPeriodId: period.id, payPeriod: OCT, batchDate: `${OCT}-28`,
+      status: 'processed' }).returning({ id: schema.payrollBatch.id });
+    const [person] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Person Unchecked', primaryEmail: `unchecked_${randomUUID()}@fictional.test` }).returning({ id: schema.person.id });
+    const [employment] = await owner.db.insert(schema.employment).values({ tenantId: b.tenantId, personId: person.id, companyId: company.id, hiredOn: '2020-01-01' }).returning({ id: schema.employment.id });
+    const only: SessionContext = { ...all, grants: [{ role: 'hr_admin', companyId: company.id }] };
+    // Other companies' checks do not make this company's payroll checked.
+    expect(await groupedExceptions(only)).toMatchObject({ total: 0, checked: false });
+    await owner.db.insert(schema.payrollAnomalyVerdict).values({ tenantId: b.tenantId, batchId: batch.id, employmentId: employment.id, disposition: 'auto_clear', detectorsRun: ['negative-net'], detectorsSkipped: [] });
+    expect(await groupedExceptions(only)).toMatchObject({ total: 0, checked: true });
+    // A list with something on it was, by definition, checked.
+    expect(await groupedExceptions(one)).toMatchObject({ checked: true });
+  }, 120_000);
+});

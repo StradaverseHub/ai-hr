@@ -39,7 +39,7 @@ function scheduledAgentFeatureStatus(ctx:SessionContext,feature:ScheduledAgentFe
   feature.id==='readiness_reminders'?'templates' as const:'scheduled' as const;
  return {enabled,effective:effective&&moduleHeld,state};
 }
-export const ASSISTANT_AGENT_MANAGEMENT_HREF='/control-tower/agents/features#ai-features' as const;
+export const ASSISTANT_AGENT_MANAGEMENT_HREF='/control-tower/agents?show=on#ai-features' as const;
 /** Minimal administrator-only read. Deliberately never resolves provider configuration, keys, usage,
  * policies or user labels. Runs inside the caller's existing read-only Assistant transaction. */
 export async function assistantAgentStatusTx(tx:Tx,supplied:SessionContext){
@@ -99,9 +99,9 @@ export async function aiManagementView(ctx: SessionContext, search = '', runFilt
 }
 
 type FullManagementView=Awaited<ReturnType<typeof aiManagementView>>;
-type SharedManagementView=Omit<FullManagementView,'users'|'moreUsers'|'legacyBudget'|'runs'|'runFilter'>;
+type SharedManagementView=Omit<FullManagementView,'users'|'moreUsers'|'matching'|'legacyBudget'|'runs'|'runFilter'>;
 export type AiManagementPageView=SharedManagementView&(
- | {section:'allowances';allowances:Pick<FullManagementView,'users'|'moreUsers'|'legacyBudget'>}
+ | {section:'allowances';allowances:Pick<FullManagementView,'users'|'moreUsers'|'matching'|'legacyBudget'>}
  | {section:Exclude<AiManagementSection,'allowances'>;allowances:null}
 );
 
@@ -111,8 +111,8 @@ export type AiManagementPageView=SharedManagementView&(
 export async function aiManagementPageView(ctx:SessionContext,section:AiManagementSection,search='',runFilter:AiRunFilter={}):Promise<AiManagementPageView>{
   if(!AI_MANAGEMENT_SECTIONS.some(value=>value===section))throw new AiControlError('Unknown AI management section.');
   const full=await readAiManagement(ctx,search,{...runFilter},section==='allowances'?'allowances':'status');
-  const {users,moreUsers,legacyBudget,runs:_runs,runFilter:_runFilter,...common}=full;
-  if(section==='allowances')return {...common,section,allowances:{users,moreUsers,legacyBudget}};
+  const {users,moreUsers,matching,legacyBudget,runs:_runs,runFilter:_runFilter,...common}=full;
+  if(section==='allowances')return {...common,section,allowances:{users,moreUsers,matching,legacyBudget}};
   return {...common,section,allowances:null};
 }
 export type AiManagementAllowanceUser=FullManagementView['users'][number];
@@ -187,9 +187,11 @@ async function readAiManagement(ctx:SessionContext,search:string,runFilter:AiRun
     };
     const toUser = (r:UserUsageRow) => {const {source,policy,group}=effectiveUserPolicy(r.id);return {id:r.id,label:r.label,source,group,...allowanceUse(Number(r.daily_requests),Number(r.monthly_tokens),Number(r.held_tokens),policy)};};
     const pattern = `%${search.trim().slice(0,100).replace(/[\\%_]/g, '\\$&')}%`;
-    // Heaviest users first, computed over every matching login rather than an alphabetical first page.
-    const userRows = purpose!=='status' && isGroupAdmin(ctx) ? Array.from(await tx.execute<UserUsageRow & {assistant_granted:boolean}>(sql`
-      select u.id,coalesce(p.full_name,u.workos_user_id) as label,
+    // Heaviest users first, computed over every matching login rather than an alphabetical first page. AI settings lists
+    // the people who can use Ask until somebody is searched for, and says how many match.
+    const grantedOnly = purpose==='allowances' && !search.trim();
+    const userRows = purpose!=='status' && isGroupAdmin(ctx) ? Array.from(await tx.execute<UserUsageRow & {assistant_granted:boolean;matching:number}>(sql`
+      select u.id,count(*) over()::int as matching,coalesce(p.full_name,u.workos_user_id) as label,
       exists(select 1 from assistant_grant g where g.tenant_id=${ctx.tenantId}::uuid and g.app_user_id=u.id and g.revoked_at is null) as assistant_granted,
       coalesce(a.daily_requests,0) as daily_requests,coalesce(a.monthly_tokens,0) as monthly_tokens,coalesce(a.held_tokens,0) as held_tokens,0 as blocked_today,null as last_reason
       from app_user u left join person p on p.id=u.person_id
@@ -197,6 +199,7 @@ async function readAiManagement(ctx:SessionContext,search:string,runFilter:AiRun
         coalesce(sum(r.reserved_tokens) filter(where r.actual_tokens is null),0) as held_tokens
         from ai_model_run r where r.tenant_id=u.tenant_id and r.user_id=u.id and r.operation<>'probe' and r.state<>'blocked' and r.started_at>=${MONTH_START}) a on true
       where u.tenant_id=${ctx.tenantId}::uuid and(p.full_name ilike ${pattern} or u.workos_user_id ilike ${pattern})
+       and(not ${grantedOnly} or(u.archived_at is null and exists(select 1 from assistant_grant g where g.tenant_id=${ctx.tenantId}::uuid and g.app_user_id=u.id and g.revoked_at is null)))
       order by coalesce(a.monthly_tokens+a.held_tokens,0) desc,coalesce(a.daily_requests,0) desc,p.full_name asc,u.id asc limit 51`)) : [];
     // Every login active this month, so attention is never limited to the visible page.
     const activity = isGroupAdmin(ctx) ? Array.from(await tx.execute<UserUsageRow>(sql`
@@ -242,7 +245,7 @@ async function readAiManagement(ctx:SessionContext,search:string,runFilter:AiRun
       blocked: activity.filter(r=>Number(r.blocked_today)>0).map(r=>({id:r.id,label:r.label,count:Number(r.blocked_today),reason:r.last_reason}))
         .sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label)),
     };
-    return {spend:await aiSpendPresentationStatusTx(tx,ctx),features,agentSwitches,policies,userDefault,companies,companyUsage,usage:Array.from(usage),users,moreUsers:userRows.length>50,attention,groups:isGroupAdmin(ctx)?groups:[],runs,runFilter,provider:selectedProvider,mayWriteUsers:isGroupAdmin(ctx),legacyBudget:legacyBudgets[0]??null};
+    return {spend:await aiSpendPresentationStatusTx(tx,ctx),features,agentSwitches,policies,userDefault,companies,companyUsage,usage:Array.from(usage),users,moreUsers:userRows.length>50,matching:Number(userRows[0]?.matching??0),attention,groups:isGroupAdmin(ctx)?groups:[],runs,runFilter,provider:selectedProvider,mayWriteUsers:isGroupAdmin(ctx),legacyBudget:legacyBudgets[0]??null};
   }, {readOnlySnapshot:true});
 }
 

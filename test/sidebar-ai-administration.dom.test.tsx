@@ -26,10 +26,12 @@ describe('AI administration navigation',()=>{
   render(<NextIntlClientProvider locale="en" messages={messages} onError={error=>{throw error;}}>
    <Sidebar isAdmin={rail} canAdministerAi={ai} canConfigureAiProvider={provider} enabledModules={null} defaultCollapsed={false}/>
   </NextIntlClientProvider>);
-  // Issue 17: the former Control Tower menu is gone from the rail for everyone; its pages are AI Centre tabs, shown
+  // Issue 17: the former Control Tower menu is gone from the rail for everyone; its pages are AI Centre tabs (Record
+  // readiness, a People row since 27 December 2026, is in test/control-tower-sidebar-menu.dom.test.tsx), shown
   // only to a viewer whose requireAdmin admits them (test/ai-centre-tabs-roles.dom.test.tsx).
   expect(screen.queryByRole('button',{name:'Control Tower'})).toBeNull();
-  expect(document.querySelector('a[href^="/control-tower"]')).toBeNull();
+  const people=screen.queryByRole('button',{name:nav.modulePeople});if(people&&people.getAttribute('aria-expanded')!=='true')fireEvent.click(people);
+  expect([...document.querySelectorAll('a[href^="/control-tower"]')].map(link=>link.getAttribute('href'))).toEqual(ai?['/control-tower/readiness']:[]);
   const system=screen.queryByRole('button',{name:nav.systemConfiguration});
   // The partner keeps its other administration rows; only the AI screens are withheld.
   if(rail)expect(system).not.toBeNull();

@@ -1,15 +1,10 @@
-import { redirect } from 'next/navigation';
-import { isGroupAdmin, requireAdmin } from '@/lib/authz';
+import { permanentRedirect } from 'next/navigation';
+import { requireAdmin } from '@/lib/authz';
 import { aiManagementHref } from '../sections';
-import { AiProviderScreen } from '@/app/admin/ai/provider-screen';
-import { AiManagementScreen, type AiManagementSearch } from '../screen';
 
-/** The AI provider page, moved here from Administration › AI (which now forwards to this page). Since AI-native S8 it
- * shows that AI HR provides the AI and asks for no key; the group-administrator guard is unchanged. */
-export default async function AiManagementProviderPage({searchParams}:{searchParams:Promise<AiManagementSearch>}) {
-  const session = await requireAdmin();
-  // A company administrator passes requireAdmin but holds no tenant-wide provider authority; the
-  // configuration read would refuse, so go to the Overview as an unavailable section does.
-  if(!isGroupAdmin(session)) redirect(aiManagementHref('overview'));
-  return AiManagementScreen({session,section:'provider',searchParams,children:await AiProviderScreen({searchParams})});
+/** Provider is part of AI settings (owner, 27 December 2026). This address stays for old links and for lib/permissions.ts
+ * (test/function-access.test.ts needs every registered route on disk as a guarded route). It reads nothing. */
+export default async function AiManagementProviderForward() {
+  await requireAdmin();
+  permanentRedirect(aiManagementHref('provider'));
 }

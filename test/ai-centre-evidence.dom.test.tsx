@@ -34,10 +34,11 @@ vi.mock('../core/ai-management', () => ({
   AI_RUN_STATE_FILTERS: ['blocked', 'failed'],
   aiManagementPageView: async(_ctx:unknown,section:string)=>{const full=await (async () => ({ provider: { provider: 'fictional', model: 'fictional/model' }, mayWriteUsers: true,
     features: AI_FEATURES.map(feature => ({ ...feature, enabled: feature.setting === null, state: feature.setting === null ? 'ready' : 'paused', mayWrite: feature.kind !== 'platform' })),
-    agentSwitches: {}, usage: [], policies: [], userDefault: null, companies: [], companyUsage: [], users: [], moreUsers: false, groups: [],
+    agentSwitches: {}, usage: [], policies: [], userDefault: null, companies: [], companyUsage: [], users: [], moreUsers: false, matching: 0, groups: [],
     attention: { companies: [], users: [], blocked: [] }, runs: [], runFilter: {}, legacyBudget: null, spend: null }))();if(!full||typeof full!=='object'||!('users' in full)||!('moreUsers' in full)||!('legacyBudget' in full)||!('runs' in full)||!('runFilter' in full))throw new Error('AI management page fixture is missing');const {users,moreUsers,legacyBudget,runs:_runs,runFilter:_filter,...common}=full;return {...common,section,allowances:section==='allowances'?{users,moreUsers,legacyBudget}:null};},
   bulkAssistantDepartments: async () => [], previewBulkAssistantAccess: async () => ({ matched: 0, changing: 0 }),
 }));
+vi.mock('../core/agent-registry/controls',()=>({SWITCHES_ON_SETTINGS:['conversation','explainers','approver_recommendation'],workerSwitchesOn:async()=>new Set()}));
 vi.mock('../core/ai-inventory', () => ({ aiInventoryView: async () => ({ scope: 'registry', rows: [] }), aiManagementAlerts: async () => ({ status: 'ok', alerts: [] }), aiRunHistory: async () => null }));
 vi.mock('../core/hr-orchestrator', () => ({ orchestrationQueue: async () => ({}) }));
 vi.mock('../app/control-tower/work-queue', () => ({ OrchestrationWorkQueue: () => null }));
@@ -48,11 +49,31 @@ vi.mock('../components/assistant/bank-maintenance-panel', () => ({ BankMaintenan
 vi.mock('../app/assistant/launcher-actions', () => ({ askFromLauncherAction: vi.fn() }));
 vi.mock('../core/digest/daily-digest', () => ({ digestPreview: async () => { throw Error('fixture: digest not part of this screen'); }, latestDailyDigest: async () => null }));
 vi.mock('../app/assistant/centre/recommendation', () => ({ readLeaveRecommendation: vi.fn() }));
+vi.mock('../core/agent-registry/views', () => ({ listWorkers: async () => [], workerDetail: async () => null }));
+vi.mock('../core/agent-registry/export', () => ({ outcomeSummary: async () => null }));
+vi.mock('../core/ai-config', () => ({ getAiConfigView: async () => ({ operator: { provider: 'fictional', label: 'Fictional', model: 'fictional/model', chatAvailable: true }, legacyKeyStored: false }) }));
+vi.mock('../core/ai-provider-snapshot', () => ({ operatorChatAvailable: () => true }));
+vi.mock('../core/ai-workspace', () => ({ loadAiGovernance: async () => ({ access: { allowed: false, reason: 'no_grant' } }) }));
+vi.mock('../core/control-domains', () => ({ agentStatuses: async () => [
+  { id: 'detectors', kind: 'deterministic', active: true, reasonKey: 'detectorsOn' }, { id: 'sweep', kind: 'deterministic', active: true, reasonKey: 'sweepOn' },
+  { id: 'actions', kind: 'deterministic', active: true, reasonKey: 'actionsOn' }, { id: 'autonomy', kind: 'deterministic', active: false, reasonKey: 'autonomyByDesign', offByDesign: true }] }));
+vi.mock('../core/teras-chats', () => ({ readChatRetention: async () => ({ keepDays: 30, version: null, changedAt: null }) }));
+// The floating chat test below renders the launcher itself; only its settings are read here.
+vi.mock('../core/assistant-launcher', async original => ({ ...(await original<object>()), readLauncherSettings: () => ({ enabled: true, position: 'bottom-right', hiddenAreas: [] }) }));
+vi.mock('../components/ai-centre/chat-retention-control', () => ({ ChatRetentionControl: () => null }));
+vi.mock('../components/assistant/module-agent-review', () => ({ ModuleAgentReview: () => null }));
+vi.mock('../components/assistant/module-specialist-review', () => ({ ModuleSpecialistReview: () => null }));
+vi.mock('../components/assistant/module-plan', () => ({ HumanPlannerEvaluation: () => null }));
+vi.mock('../components/ai-centre/centre-tabs-scroll', () => ({ ScrollCurrentTabIntoView: () => null }));
+vi.mock('../app/control-tower/agents/launcher-actions', () => ({ setAssistantLauncherAction: vi.fn() }));
+vi.mock('../app/control-tower/agents/centre-controls', () => ({ AiStopControl: async () => null, AiRecurringWork: async () => null, AiCentreFunctions: async () => null }));
+vi.mock('../app/control-tower/agents/disclosure-control', () => ({ AiStrictDisclosureControl: async () => null }));
+vi.mock('../app/control-tower/agents/helpers-section', () => ({ AiHelpersAdminCards: async () => null, AiHelperRunsSection: async () => null }));
 
 import { AiCentreTabs } from '../components/ai-centre/centre-tabs';
 import { AiCentreDelegatedJobs } from '../components/ai-centre/delegated-jobs';
 import { HowItWorks } from '../components/ai-centre/how-it-works';
-import { AiManagementScreen } from '../app/control-tower/agents/screen';
+import { AiSettingsScreen } from '../app/control-tower/agents/screen';
 import AssistantBankPage from '../app/assistant/bank/page';
 import { AssistantLauncher } from '../components/assistant/assistant-launcher';
 import {typedCatalogues} from './helpers/message-catalogues';
@@ -77,8 +98,8 @@ describe('AI centre screens', () => {
     state.locale = locale;
     const view = wrap(locale, <div className="mx-auto max-w-6xl space-y-6"><AiCentreTabs active="ask" isAdmin /></div>);
     const nav = view.container.querySelector('nav[data-ai-centre-tabs]') as HTMLElement;
-    // AI Centre restructure (owner decisions 27 and 29): Ask · Operations ▾ · Insights · Policies · Administration ▾ · How it works.
-    expect(within(nav).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant', '/control-tower/teams', '/assistant?view=insights', '/policies', '/control-tower/agents/features', '/assistant?view=how']);
+    // Owner, 27 December 2026: Ask · Operations ▾ · Insights · AI settings.
+    expect(within(nav).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant', '/control-tower/teams', '/assistant?view=insights', '/control-tower/agents']);
     expect(within(nav).queryByRole('link', { name: new RegExp(messagesFor(locale).aiCentre.tabs.inbox) })).toBeNull();
     expect(within(nav).getByRole('link', { current: 'page' })).toHaveAttribute('href', '/assistant');
     await captureAiReviewScreenshots(aiReviewDomHtml(view.container), locale, 'ai-centre-tabs-without-inbox', FICTION, 'atelier');
@@ -90,25 +111,33 @@ describe('AI centre screens', () => {
     const view = wrap('en', tabs);
     expect(screen.queryByRole('link', { name: messagesFor('en').aiCentre.tabs.operations })).toBeNull();
     expect(screen.queryByRole('link', { name: messagesFor('en').aiCentre.tabs.administration })).toBeNull();
-    // Employees see Policies (their own company's approved policies, P2-5); Insights is for administrators (owner decision
+    // Policies is a tab of the Knowledge Base and How it works a link in Ask; Insights is for administrators (owner decision
     // 27: their own payroll readiness is its own page), and Delegated jobs is hidden until it works.
-    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant', '/policies', '/assistant?view=how']);
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/assistant']);
     view.unmount();
   });
 
-  it('Workers groups every AI feature by family, keeps each switch form, and shows the built-in checks', async () => {
+  it('AI settings shows what is on, one line for each AI feature by what it does, each with its own switch', async () => {
     state.locale = 'en';
-    const page = await AiManagementScreen({ session, section: 'features', searchParams: Promise.resolve({}), builtInChecks: [
-      { id: 'detectors', kind: 'deterministic', active: true, reasonKey: 'detectorsOn' }, { id: 'sweep', kind: 'deterministic', active: true, reasonKey: 'sweepOn' },
-      { id: 'actions', kind: 'deterministic', active: true, reasonKey: 'actionsOn' }, { id: 'autonomy', kind: 'deterministic', active: false, reasonKey: 'autonomyByDesign', offByDesign: true }] });
-    const view = wrap('en', page);
-    const m = messagesFor('en').aiCentre.workers.families;
-    for (const family of ['watcher', 'chaser', 'preparer', 'explainer', 'platform']) expect(screen.getByRole('columnheader', { name: new RegExp(m[family]) })).toBeInTheDocument();
-    for (const feature of AI_FEATURES) expect(view.container.querySelector(`#ai-feature-${feature.id}`)).not.toBeNull();
-    expect(view.container.querySelectorAll('input[name=feature]').length).toBeGreaterThan(10);
-    expect(screen.getByText(messagesFor('en').aiCentre.workers.byDesign)).toBeInTheDocument();
+    const view = wrap('en', await AiSettingsScreen({ session, searchParams: Promise.resolve({ show: 'on' }) }));
+    const m = messagesFor('en').aiCentre.workers.families, changeable = AI_FEATURES.filter(feature => feature.kind !== 'platform');
+    for (const family of ['watcher', 'chaser', 'preparer', 'explainer', 'platform']) expect(screen.getByRole('heading', { level: 2, name: m[family] })).toBeInTheDocument();
+    for (const feature of changeable) expect(view.container.querySelector(`#ai-feature-${feature.id}`), feature.id).not.toBeNull();
+    // Every switch posts one feature and the opposite of what it is now; what nobody here can change is in the technical list.
+    expect([...view.container.querySelectorAll('input[name=feature]')].map(input => (input as HTMLInputElement).value).sort()).toEqual(changeable.map(feature => feature.id).sort());
+    expect(changeable.length).toBeGreaterThan(10);
+    await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-centre-settings-on', FICTION, 'atelier');
+  }, 120000);
+
+  it('the full technical list shows the built-in checks, and leads to the scheduled jobs, not to the build list', async () => {
+    state.locale = 'en';
+    const view = wrap('en', await AiSettingsScreen({ session, searchParams: Promise.resolve({ show: 'list' }) }));
+    const checks = view.container.querySelector('details#ai-built-in') as HTMLElement;
+    expect(checks.querySelectorAll('li')).toHaveLength(4);
+    expect(checks).toHaveTextContent(messagesFor('en').aiCentre.workers.byDesign);
     expect(view.container.querySelector('a[href="/admin/scheduled-actions"]')).not.toBeNull();
-    await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-centre-workers', FICTION, 'atelier');
+    expect(view.container.querySelector('a[href="/control-tower/agents/build-list"]')).toBeNull();
+    await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-centre-settings-technical-list', FICTION, 'atelier');
   }, 120000);
 
   // Hidden until it works (AI Centre restructure): no tab, and its view forwards to Ask; the screen itself is kept.
@@ -123,7 +152,7 @@ describe('AI centre screens', () => {
   it.each(Object.keys(copies) as Locale[])('%s How it works renders the clockwork figure and steps', async locale => {
     state.locale = locale;
     const how = messagesFor(locale).aiCentre.how;
-    const view = wrap(locale, <div className="mx-auto max-w-6xl space-y-6"><AiCentreTabs active="how" isAdmin /><HowItWorks /></div>);
+    const view = wrap(locale, <div className="mx-auto max-w-6xl space-y-6"><AiCentreTabs active={null} isAdmin /><HowItWorks /></div>);
     const step = within(screen.getByRole('tablist', { name: how.stepsLabel })).getAllByRole('tab').find(tab => tab.getAttribute('aria-selected') === 'true')!;
     step.focus(); fireEvent.keyDown(step, { key: 'ArrowRight' }); fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' }); fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
     expect(screen.getByRole('heading', { level: 2, name: how.steps.s3 })).toBeInTheDocument();
@@ -145,7 +174,7 @@ describe('AI centre screens', () => {
     expect(back).toHaveTextContent(messagesFor('en').aiCentre.backToToday);
     expect(shell.querySelector('a[href*="view=inbox"]')).toBeNull();
     expect(screen.getByText(en.assistant.denied_no_grant)).toBeInTheDocument();
-    expect(shell.querySelector('a[href="/control-tower/agents/allowances#user-limits"]')).not.toBeNull();
+    expect(shell.querySelector('a[href="/control-tower/agents?show=people#user-limits"]')).not.toBeNull();
     await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-centre-review-shell', FICTION, 'atelier');
   }, 120000);
 

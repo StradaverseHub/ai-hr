@@ -275,8 +275,8 @@ export const MODULE_OF_HREF: ReadonlyMap<string, string> = new Map([
 // Reports node (c440b365) — the single "Report" parent that centralises all reporting. Its six children
 // map to the reporter's categories; each opens the Reports hub filtered to that category, where the
 // predefined reports AND the custom report builder live. Admin-only (every report surface is admin-gated).
-// Issue 17 (owner: "Merge both entirely"): the AI management pages under /control-tower/agents are AI Centre ›
-// Administration, reached through the AI Centre row and its tab rows. Every page keeps its address and its
+// Issue 17 (owner: "Merge both entirely"): AI settings, /control-tower/agents, is a tab of the AI Centre,
+// reached through the AI Centre row. Every page keeps its address and its
 // requireAdmin guard.
 const REPORTS_NODE: CollapsibleGroupItem = {
   collapsible: true,
@@ -407,7 +407,8 @@ export const GROUPS: Group[] = [
       // AI centre: Ask, Inbox, Delegated jobs and How it works are views of /assistant (one row, same gate).
       // Issue 17: Operations and Administration (/control-tower/*) are AI Centre tabs, so this row owns them.
       { href: '/assistant', labelKey: 'aiCentre', icon: Sparkles, ownedSubpaths: ['/control-tower'] },
-      { href: '/knowledge-base', labelKey: 'knowledgeBase', icon: BookOpen, tour: 'nav-knowledge-base' },
+      // Policies is the second tab of the Knowledge Base (components/knowledge-tabs.tsx), so this row owns its address.
+      { href: '/knowledge-base', labelKey: 'knowledgeBase', icon: BookOpen, tour: 'nav-knowledge-base', ownedSubpaths: ['/policies'] },
       // ca2f2fef: standalone design-preview of the future mobile app (visible to all roles).
       { href: '/mobile-preview', labelKey: 'mobilePreview', icon: Smartphone },
     ],
@@ -422,6 +423,9 @@ export const GROUPS: Group[] = [
       { href: '/tasks', labelKey: 'myTasks', icon: ListChecks },
       { href: '/admin/personnel', labelKey: 'personnelAdmin', icon: Users, adminOnly: true },
       { href: '/admin/job-descriptions', labelKey: 'jobDescriptions', icon: BookOpen, adminOnly: true },
+      // Owner, 27 December 2026: Record readiness is HR work, so it left the AI Centre's tabs for People › HR. Its address
+      // and its requireAdmin guard are unchanged; canSeeChild offers it to the administrators that guard admits.
+      { href: '/control-tower/readiness', labelKey: 'recordReadiness', icon: ListChecks, adminOnly: true },
       ONBOARDING_NODE,
       ONBOARDING_REQUISITIONS_NODE,
       ...LIFECYCLE_LINKS.filter(link=>link.group==='manage'&&link.href!=='/lifecycle/requisitions/onboarding'),

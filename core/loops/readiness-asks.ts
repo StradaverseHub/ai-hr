@@ -1,5 +1,5 @@
 /** AI Centre restructure (owner decision 29, 4 November 2026) — what the missing-employee-data loop has asked, for
- * Operations › Record readiness, the one list of record gaps.
+ * People › Record readiness, the one list of record gaps.
  *
  * For the employments a readiness screen lists, the loop's current case per employment: `open` (the loop prepared the
  * employee's self-service request card and it waits on them) or `waiting` (the employee sent their request and it waits

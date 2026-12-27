@@ -54,7 +54,9 @@ import {RECOMMENDER_WORKER} from '../core/recommenders/leave-decision';
 import {orchestrationQueue} from '../core/hr-orchestrator';
 import {agreementView,controlTowerView} from '../core/control-tower';
 import {aiManagementView,aiManagementPageView} from '../core/ai-management';
-import {aiCentreControlReads} from '../app/control-tower/agents/centre-controls';
+import {aiCentreFunctionRead,aiCentreStopRead} from '../app/control-tower/agents/centre-controls';
+import {getAiConfigView} from '../core/ai-config';
+import {loadAiGovernance} from '../core/ai-workspace';
 import {aiInventoryView,aiManagementAlerts} from '../core/ai-inventory';
 import {agentStatuses} from '../core/control-domains';
 import {listWorkers,workerDetail} from '../core/agent-registry/views';
@@ -135,8 +137,8 @@ const controlTower:readonly Page[]=[
   {label:'outcomeSummary',stage:1,run:ctx=>outcomeSummary(ctx).catch(()=>null)},
   {label:'aiManagementView',stage:2,run:ctx=>aiManagementView(ctx,'',{})},
   {label:'aiManagementAlerts',stage:3,deps:['aiManagementView'],run:(ctx,got)=>aiManagementAlerts(ctx,got.get('aiManagementView') as Awaited<ReturnType<typeof aiManagementView>>)}]},
- {id:'control-tower.agents.overview',persona:'admin',firstPaint:true,reads:[
-  {label:'aiManagementPageView',stage:0,run:ctx=>aiManagementPageView(ctx,'overview','',{})},
+ {id:'control-tower.agents.people',persona:'admin',firstPaint:true,reads:[
+  {label:'aiManagementPageView',stage:0,run:ctx=>aiManagementPageView(ctx,'allowances','',{})},
   {label:'aiManagementAlerts',stage:1,deps:['aiManagementPageView'],run:(ctx,got)=>aiManagementAlerts(ctx,got.get('aiManagementPageView') as Awaited<ReturnType<typeof aiManagementPageView>>)}]},
  {id:'control-tower.agents.inventory.r8-baseline',persona:'admin',firstPaint:false,historical:true,reads:[
   {label:'aiManagementView',stage:0,run:ctx=>aiManagementView(ctx,'',{})},
@@ -150,19 +152,23 @@ const controlTower:readonly Page[]=[
   {label:'assistantOutcomes',stage:1,run:ctx=>assistantOutcomes(ctx,90)}]},
  {id:'control-tower.how-it-works',persona:'admin',firstPaint:true,reads:[{label:'agentStatuses',stage:0,run:ctx=>agentStatuses(ctx)}]},
 ];
-/** Current features/page.tsx then screen.tsx. Controls' exact read tuple is the SAME owner the
- * component awaits after translations. Translation work/JSX/session/RSC/network remain excluded.
- * Registry Promise.all is measured as one actual cohort, including contention, not the maximum of
+/** AI settings, its longest part (app/control-tower/agents/screen.tsx then list-part.tsx, the full technical list): the same
+ * read owners the components await after translations. Translation work/JSX/session/RSC/network remain excluded.
+ * The registry's Promise.all is measured as one actual cohort, including contention, not the maximum of
  * independently timed calls. The selected-worker course exercises the conditional valid worker query. */
-const currentWorkers=(selected:boolean):Page=>({id:'control-tower.agents.features'+(selected?'.selected-worker':''),persona:'admin',firstPaint:true,reads:[
- {label:'agentStatuses',stage:0,run:ctx=>agentStatuses(ctx).catch(()=>null)},
- {label:'registry',stage:1,run:ctx=>Promise.all([listWorkers(ctx),outcomeSummary(ctx).catch(()=>null),selected?workerDetail(ctx,RECOMMENDER_WORKER).catch(()=>null):Promise.resolve(null)]).then(([rows,summary,detail])=>({rows,summary,detail})).catch(()=>null)},
- {label:'aiCentreControlReads',stage:2,run:ctx=>aiCentreControlReads(ctx)},
- {label:'aiManagementPageView',stage:3,run:ctx=>aiManagementPageView(ctx,'features','',{})},
- {label:'aiInventoryView',stage:4,deps:['aiManagementPageView'],run:(ctx,got)=>aiInventoryView(ctx,got.get('aiManagementPageView') as Awaited<ReturnType<typeof aiManagementPageView>>).catch(()=>null)},
- {label:'aiManagementAlerts',stage:5,deps:['aiManagementPageView'],run:(ctx,got)=>aiManagementAlerts(ctx,got.get('aiManagementPageView') as Awaited<ReturnType<typeof aiManagementPageView>>)},
+type PageView=Awaited<ReturnType<typeof aiManagementPageView>>;
+const technicalList=(selected:boolean):Page=>({id:'control-tower.agents.list'+(selected?'.selected-worker':''),persona:'admin',firstPaint:true,reads:[
+ {label:'aiManagementPageView',stage:0,run:ctx=>aiManagementPageView(ctx,'features','',{})},
+ {label:'aiManagementAlerts',stage:1,deps:['aiManagementPageView'],run:(ctx,got)=>aiManagementAlerts(ctx,got.get('aiManagementPageView') as PageView)},
+ {label:'aiCentreStopRead',stage:2,run:ctx=>aiCentreStopRead(ctx)},
+ {label:'getAiConfigView',stage:3,run:ctx=>getAiConfigView(ctx).catch(()=>null)},
+ {label:'agentStatuses',stage:3,run:ctx=>agentStatuses(ctx).catch(()=>null)},
+ {label:'registry',stage:3,run:ctx=>Promise.all([listWorkers(ctx),outcomeSummary(ctx).catch(()=>null),selected?workerDetail(ctx,RECOMMENDER_WORKER).catch(()=>null):Promise.resolve(null)]).then(([rows,summary,detail])=>({rows,summary,detail})).catch(()=>null)},
+ {label:'aiInventoryView',stage:3,deps:['aiManagementPageView'],run:(ctx,got)=>aiInventoryView(ctx,got.get('aiManagementPageView') as PageView).catch(()=>null)},
+ {label:'loadAiGovernance',stage:3,run:ctx=>loadAiGovernance(ctx).catch(()=>null)},
+ {label:'aiCentreFunctionRead',stage:4,run:ctx=>aiCentreFunctionRead(ctx)},
 ]});
-const PAGES:readonly Page[]=[rootLayout('admin'),rootLayout('employee'),ask('admin'),ask('employee'),inbox('admin'),inbox('employee'),...controlTower,currentWorkers(false),currentWorkers(true)];
+const PAGES:readonly Page[]=[rootLayout('admin'),rootLayout('employee'),ask('admin'),ask('employee'),inbox('admin'),inbox('employee'),...controlTower,technicalList(false),technicalList(true)];
 
 let b:Base;const people={} as Record<'admin'|'employee',SessionContext>;
 async function hire(base:Base,name:string,role:'employee'|'manager'|'hr_admin'){

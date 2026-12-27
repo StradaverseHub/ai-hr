@@ -2,14 +2,15 @@
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {getBrowserCommandSession} from '@/lib/session';
+import {aiSettingsHref} from '@/app/control-tower/agents/sections';
 import {createPromptAgentCandidate,evaluatePromptAgentCandidate,promotePromptAgentCandidate,rollbackAssistantPromotion,runPromptPlannedSyntheticJob,createConversationAgentCandidate,evaluateConversationAgentCandidate,promoteConversationAgentCandidate,eraseOwnConversationStrategyMetadata} from '@/core/module-agent-releases';
 import {resolveOwnNotificationServerIdentity} from '@/core/assistant-actions/own-notification-preferences-source';
 import {MODULE_AGENT_SOURCE_DIGEST} from '@/lib/ai/module-agent-source-manifest';
 import {PROMPT_HOLDOUT_REQUEST_LIMIT} from '@/lib/ai/module-agent-prompt-candidate';
-// Candidate review lives on AI management › Assistant (group administrators), not on the employee page.
-const REVIEW_PAGE='/control-tower/agents/assistant';
-const failed=()=>redirect(REVIEW_PAGE+'?error=agent_review');
-const finish=()=>{revalidatePath(REVIEW_PAGE);revalidatePath('/assistant');redirect(REVIEW_PAGE);};
+// Candidate review is part of the full technical list of AI settings (group administrators), not of the employee page.
+const REVIEW_PAGE='/control-tower/agents',back=(error?:string)=>aiSettingsHref('list',{error,anchor:'#ai-reviews'});
+const failed=()=>redirect(back('agent_review'));
+const finish=()=>{revalidatePath(REVIEW_PAGE);revalidatePath('/assistant');redirect(back());};
 export async function createAgentCandidateAction(form:FormData){
  const version=Number(form.get('version')),variant=String(form.get('variant')??''),signalIds=form.getAll('signalId').map(value=>String(value)),nativeSignalId=String(form.get('nativeSignalId')??''),nativeSignalIds=nativeSignalId?[nativeSignalId]:[];
  try{const ctx=await getBrowserCommandSession(),input={version,configuration:{kind:'read_plan_prompt_v1',variant},signalIds,...(nativeSignalIds.length?{nativeSignalIds}:{})};

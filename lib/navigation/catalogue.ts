@@ -40,6 +40,7 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/manage/myTasks": {"id": "shell.myTasks", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:myTasks", "status": "declared"},
   "audience/manage/personnelAdmin": {"id": "shell.personnelAdmin", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:personnelAdmin", "status": "declared"},
   "audience/manage/jobDescriptions": {"id": "shell.jobDescriptions", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:jobDescriptions", "status": "declared"},
+  "audience/manage/recordReadiness": {"id": "shell.recordReadiness", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:recordReadiness", "status": "declared"},
   "audience/manage/people": {"id": "shell.people", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:people", "status": "declared"},
   "audience/manage/approvals": {"id": "shell.approvals", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:approvals", "status": "declared"},
   "audience/manage/onboardingV31/newJoiners": {"id": "shell.legacyNewJoiners", "sourceOwner": "packs/lifecycle/index.ts", "sourceKey": "shell-slot:legacyNewJoiners", "status": "replaced"},
@@ -242,12 +243,10 @@ export function declaredNavigationCatalogue():NavigationCatalogue {
  * registry key cannot silently acquire an identity derived from its URL. */
 const PUBLISHED_SUBMENU_IDS:Readonly<Record<string,string>>={
  'ai/tab/ask':'submenu.aiCentre.ask','ai/tab/operations':'submenu.aiCentre.operations',
- 'ai/tab/insights':'submenu.aiCentre.insights','ai/tab/policies':'submenu.aiCentre.policies',
- 'ai/tab/administration':'submenu.aiCentre.administration','ai/tab/how':'submenu.aiCentre.how',
+ 'ai/tab/insights':'submenu.aiCentre.insights',
+ 'ai/tab/administration':'submenu.aiCentre.administration',
  'ai/operations/teams':'submenu.aiCentre.teams',
- 'ai/operations/exceptions':'submenu.aiCentre.exceptions','ai/operations/readiness':'submenu.aiCentre.readiness',
- 'ai/administration/workers':'submenu.aiCentre.workers','ai/administration/setup':'submenu.aiCentre.setup',
- 'ai/administration/spend':'submenu.aiCentre.spend','ai/administration/buildList':'submenu.aiCentre.buildList',
+ 'ai/operations/exceptions':'submenu.aiCentre.exceptions',
  'security/permissions':'submenu.security.permissions','security/functions':'submenu.security.functions',
  'security/create':'submenu.security.create','security/invite':'submenu.security.invite',
  'security/users':'submenu.security.users','security/passwordPolicy':'submenu.security.passwordPolicy',

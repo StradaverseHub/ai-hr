@@ -89,7 +89,9 @@ export function navigationPlacement(href:string):NavigationPlacement | undefined
   // not gated on the attendance entitlement, and its canAccessTeam gate and address are unchanged.
   if(path==='/manage/my-team')return modulePlacement('attendance','team');
   if(path.startsWith('/admin/personnel')||path.startsWith('/admin/job-descriptions')||path==='/admin/notice-board')return modulePlacement('people','hr');
-  // Issue 17: every /control-tower page (Operations, and Administration under /control-tower/agents) renders inside
+  // Owner, 27 December 2026: Record readiness is a People page. It kept its address, so it is placed before the rule below.
+  if(path==='/control-tower/readiness')return modulePlacement('people','hr');
+  // Issue 17: every other /control-tower page (Operations, and Administration under /control-tower/agents) renders inside
   // AI Centre, so it is placed with the shared AI Centre row, which owns these addresses in the sidebar.
   if(path==='/control-tower'||path.startsWith('/control-tower/'))return {area:'shared'};
   if(path.startsWith('/admin/lifecycle'))return modulePlacement('onboarding','config');

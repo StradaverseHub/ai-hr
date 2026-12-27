@@ -1,6 +1,7 @@
 import {existsSync,readFileSync} from 'node:fs';
 import {expect,it,vi} from 'vitest';
 import {validateNavigationScenarioPlan,type NavigationFixtureRole,type NavigationScenario} from '../scripts/performance/navigation-protocol';
+import {aiSettingsHref} from '../app/control-tower/agents/sections';
 import {CENTRE_TABS,CENTRE_SECTIONS} from '../lib/ai-centre/centre-nav';
 import {isNativeOwnPayslipPdfPath,requireNativePreflightFixtureDay} from '../scripts/performance/native-preflight-content';
 import {readRouteForMeasurement,routePools,wholeSystemRouteCount,additionalBrowserRoutes,nativePreflightRoutePlan,
@@ -20,15 +21,16 @@ const nativeRenderedRows=()=>nativePreflightRoutePlan().map(row=>({...row,status
  elapsedMs:100,failureCount:0,readiness:nativePreflightReadiness(row.witness)}));
 
 it('requires the complete current native role union on exactly the four primary actors',()=>{
- const plan=nativePreflightRoutePlan(),byRole=[['employee',4,28],['manager',2,16],['companyHR',1,72],['groupHR',0,75]]as const;
+ const plan=nativePreflightRoutePlan(),byRole=[['employee',4,28],['manager',2,16],['companyHR',1,71],['groupHR',0,73]]as const;
  // AI-native P1-4: Operations › Teams joins both HR pools. Owner, 27 December 2026: Loops and Payroll cycle are part of it, so
- // both leave both pools (four rows, two requested routes).
- expect(plan).toHaveLength(191);expect(new Set(plan.map(row=>row.requested)).size).toBe(92);
+ // both leave both pools. AI settings is one page, measured by part: What is on, History and the technical list for both HR
+ // roles, Spending for a group administrator only.
+ expect(plan).toHaveLength(188);expect(new Set(plan.map(row=>row.requested)).size).toBe(90);
  for(const [role,actor,count]of byRole){
   const rows=plan.filter(row=>row.role===role);expect(rows).toHaveLength(count);
   expect(rows.map(row=>row.requested)).toEqual(routePools[role]);expect(rows.every(row=>row.actorIndex===actor)).toBe(true);
  }
- const observed=nativeRenderedRows();expect(requireNativeRenderedUnion(observed)).toEqual({total:191,usable:17,scopedDenials:1,renderedOnly:173});
+ const observed=nativeRenderedRows();expect(requireNativeRenderedUnion(observed)).toEqual({total:188,usable:17,scopedDenials:1,renderedOnly:170});
  expect(observed.filter(row=>row.view!==null)).toHaveLength(14);
  // Board ab2ec873: /rewards/reviews joins the compatibility redirects (companyHR and groupHR).
  expect(observed.filter(row=>row.redirectStatus!==null)).toHaveLength(12);
@@ -36,7 +38,7 @@ it('requires the complete current native role union on exactly the four primary 
  expect(()=>requireNativeRenderedUnion([...observed,observed[0]])).toThrow(/incomplete/);
  expect(()=>requireNativeRenderedUnion([observed[1],...observed.slice(1)])).toThrow(/Duplicate/);
  expect(()=>nativePreflightRouteFor('employee',254,'/assistant')).toThrow(/actor\/route/);
- expect(()=>nativePreflightRouteFor('companyHR',1,'/control-tower/agents/provider')).toThrow(/actor\/route/);
+ expect(()=>nativePreflightRouteFor('companyHR',1,'/control-tower/agents?show=spending')).toThrow(/actor\/route/);
 });
 
 it('refuses route substitution, silent redirect and usability without an actual reviewed witness',()=>{
@@ -73,8 +75,8 @@ it('binds cross-module content and the explicit AI scope denial to the existing 
   ['employee',4,'/me/payslip','own-released-payslip','usable-content'],
   ['employee',4,'/leave','own-annual-leave-controls','usable-content'],
   ['employee',4,'/attendance/individual','own-individual-attendance-picker','usable-content'],
-  ['groupHR',0,'/control-tower/agents/runs','ai-runs-group-history-controls','usable-content'],
-  ['companyHR',1,'/control-tower/agents/runs','ai-runs-company-scope','scope-denial'],
+  ['groupHR',0,'/control-tower/agents?show=history','ai-runs-group-history-controls','usable-content'],
+  ['companyHR',1,'/control-tower/agents?show=history','ai-runs-company-scope','scope-denial'],
   ['groupHR',0,'/admin/rewards/review-plans','rewards-shared-company-scope','usable-content'],
   ['companyHR',1,'/admin/rewards/review-plans','rewards-shared-draft-grids','usable-content'],
   ['employee',4,'/me','own-profile-identity','usable-content'],
@@ -194,14 +196,14 @@ it('covers the installed AI Centre tabs and administrator sections without grant
  for(const tab of CENTRE_TABS){expect(routePools.companyHR).toContain(tab.href);if(!tab.adminOnly)expect(routePools.employee).toContain(tab.href);else expect(routePools.employee).not.toContain(tab.href);}
  for(const section of Object.values(CENTRE_SECTIONS).flat()){
   expect(routePools.groupHR).toContain(section.href);
-  if(section.groupAdmin)expect(routePools.companyHR).not.toContain(section.href);
-  else expect(routePools.companyHR).toContain(section.href);
+  expect(routePools.companyHR).toContain(section.href);
   expect(routePools.employee).not.toContain(section.href);
  }
- expect(routePools.companyHR).not.toContain('/control-tower/agents/spending');
- expect(routePools.groupHR).toContain('/control-tower/agents/spending');
- expect(routePools.companyHR).not.toContain('/control-tower/agents/provider');
- expect(routePools.groupHR).toContain('/control-tower/agents/provider');
+ // Every part of AI settings a role is offered; Spending and the Build list are a group administrator's.
+ for(const part of ['on','history','list'] as const){expect(routePools.companyHR).toContain(aiSettingsHref(part));expect(routePools.groupHR).toContain(aiSettingsHref(part));}
+ for(const href of [aiSettingsHref('spending'),'/control-tower/agents/build-list']){expect(routePools.companyHR).not.toContain(href);expect(routePools.groupHR).toContain(href);}
+ // The former pages only forward, so none of them is measured.
+ for(const old of ['features','assistant','allowances','spending','provider','runs','inventory'])for(const pool of Object.values(routePools))expect(pool).not.toContain('/control-tower/agents/'+old);
 });
 
 it('includes the default Home in every role workload',()=>{

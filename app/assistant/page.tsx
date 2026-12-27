@@ -93,13 +93,13 @@ export default async function AssistantPage({
     const tc = sp.view === 'how' ? await getTranslations('aiCentre.how') : null;
     return (
       <div data-ai-centre={sp.view} className="mx-auto max-w-6xl space-y-6">
-        <AiCentreTabs active={sp.view === 'jobs' ? null : sp.view} isAdmin={admin} />
+        <AiCentreTabs active={sp.view === 'insights' ? 'insights' : null} isAdmin={admin} />
         {/* AI v2 Phase 2: Insights, HR and group administrators only: HR capacity and AI quality, each guarded again
             inside the view and by its service. */}
         {sp.view === 'insights' && <AiCentreInsights session={s} isAdmin={admin} payroll={isModuleEnabledOrFalse(s, 'payroll')} capacityQuery={sp as Readonly<Record<string, string | undefined>>} qualityQuery={sp as Readonly<Record<string, string | undefined>>} />}
-        {/* How it works is the explainer. Administrators get a link to Workers, the one list of AI pieces, instead of a
+        {/* How it works is the explainer, opened from a help link in Ask (owner, 27 December 2026). Administrators get a link to Workers, the one list of AI pieces, instead of a
             second live list here. */}
-        {tc && <><PageHeader title={AI_PRODUCT_NAME ? tc('titleNamed', { name: AI_PRODUCT_NAME }) : tc('title')} description={AI_ARCHITECTURE_LABEL ? tc('taglineNamed', { osName: AI_ARCHITECTURE_LABEL }) : tc('description')} /><HowItWorks adminHref={admin ? '/control-tower/agents/features' : undefined} /></>}
+        {tc && <><PageHeader title={AI_PRODUCT_NAME ? tc('titleNamed', { name: AI_PRODUCT_NAME }) : tc('title')} description={AI_ARCHITECTURE_LABEL ? tc('taglineNamed', { osName: AI_ARCHITECTURE_LABEL }) : tc('description')} back={{ href: '/assistant', label: (await getTranslations('aiAsk'))('backToAsk') }} /><HowItWorks adminHref={admin ? '/control-tower/agents?show=on' : undefined} /></>}
       </div>
     );
   }
@@ -177,7 +177,8 @@ export default async function AssistantPage({
           <section aria-labelledby="assistant-access-heading" className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <h2 id="assistant-access-heading" className="text-base font-semibold">{t('home.accessTitle')}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t(`denied_${access.reason}`)}</p>
-            {mayGrant && <Link href="/control-tower/agents/allowances#user-limits" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{t('home.grantSelf')}</Link>}
+            {mayGrant && <Link href="/control-tower/agents?show=people#user-limits" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{t('home.grantSelf')}</Link>}
+            <p><Link href="/assistant?view=how" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground hover:underline">{(await getTranslations('aiCentre.how'))('title')}</Link></p>
           </section>
           {homeTabs}
           <PersonnelReviewNavigation ctx={s}/>
