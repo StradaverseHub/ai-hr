@@ -164,7 +164,8 @@ describe('old AI management addresses', () => {
     for (const section of ['provider', 'assistant', 'features', 'allowances', 'spending', 'runs']) {
       const page = read(`app/control-tower/agents/${section}/page.tsx`);
       expect(page.indexOf('await requireAdmin()'), section).toBeGreaterThan(-1);
-      expect(page.indexOf('await requireAdmin()'), section).toBeLessThan(page.indexOf(`permanentRedirect(aiManagementHref('${section}'`));
+      expect(page.indexOf('await requireAdmin()'), section).toBeLessThan(page.indexOf('permanentRedirect('));
+      expect(page.slice(page.indexOf('permanentRedirect(')), section).toContain(`aiManagementHref('${section}'`);
     }
   });
 });

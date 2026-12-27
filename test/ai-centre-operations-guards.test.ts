@@ -160,13 +160,15 @@ describe('guards are unchanged by the merge',()=>{
   ['/control-tower/agents/runs',RunsStub,'/control-tower/agents?show=history','308'],
   ['/control-tower/agents/orchestrator',OrchestratorStub,'/control-tower/readiness','307'],
  ] as const;
+ /** Opened with nothing asked for in the address, as the plain old link. */
+ const plain=(page:unknown)=>(page as (props:{searchParams:Promise<Record<string,string>>})=>unknown)({searchParams:Promise.resolve({})});
  it.each(STUBS)('%s refuses employees, managers and auditors before forwarding',async(_name,page)=>{
-  for(const role of ['employee','manager'] as const){state.session=SESSIONS[role];expect(await redirectOf(()=>page())).toEqual({url:'/',status:'307'});}
+  for(const role of ['employee','manager'] as const){state.session=SESSIONS[role];expect(await redirectOf(()=>plain(page))).toEqual({url:'/',status:'307'});}
   state.session=SESSIONS.employee;state.auditor=true;
-  expect(await redirectOf(()=>page())).toEqual({url:'/',status:'307'});
+  expect(await redirectOf(()=>plain(page))).toEqual({url:'/',status:'307'});
  });
  it.each(STUBS)('%s forwards an HR or group administrator to its single source',async(_name,page,url,status)=>{
-  for(const role of ['hrAdmin','groupAdmin'] as const){state.session=SESSIONS[role];expect(await redirectOf(()=>page())).toEqual({url,status});}
+  for(const role of ['hrAdmin','groupAdmin'] as const){state.session=SESSIONS[role];expect(await redirectOf(()=>plain(page))).toEqual({url,status});}
  });
  it('each stub reads nothing: its code is the guard and the forward',()=>{
   for(const file of ['app/control-tower/page.tsx','app/control-tower/loops/page.tsx','app/control-tower/actions/page.tsx','app/control-tower/opportunities/page.tsx','app/control-tower/agents/orchestrator/page.tsx']){
@@ -178,8 +180,15 @@ describe('guards are unchanged by the merge',()=>{
   for(const name of ['features','assistant','spending','provider','runs','inventory','allowances']){
    const file=`app/control-tower/agents/${name}/page.tsx`,code=read(file).replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
    expect(code.match(/^import .*$/gm),file).toEqual([expect.stringMatching(/next\/navigation/),"import { requireAdmin } from '@/lib/authz';",expect.stringMatching(/from '\.\.\/sections';$/)]);
-   expect(code,file).toMatch(/await requireAdmin\(\);\s*(const \{q\} = await searchParams;\s*)?permanentRedirect\(/);
+   // The guard first, then at most what the old link asked for, then the forward.
+   expect(['await requireAdmin','await requireAdmin,await searchParams'],file).toContain((code.match(/\bawait \w+/g)??[]).join());
+   expect(code,file).toMatch(/permanentRedirect\([^\n]*\);\s*\}\s*$/);
   }
+ });
+ it('an old link to one worker or to a filtered list of runs keeps what it asked for, and nothing else',async()=>{
+  state.session=SESSIONS.groupAdmin;
+  expect((await redirectOf(()=>FeaturesStub({searchParams:Promise.resolve({worker:'daily_digest'})})))!.url).toBe('/control-tower/agents?show=list&worker=daily_digest');
+  expect((await redirectOf(()=>RunsStub({searchParams:Promise.resolve({from:'2026-10-01',feature:'hr_assistant',next:'//example.test'})})))!.url).toBe('/control-tower/agents?show=history&from=2026-10-01&feature=hr_assistant');
  });
  // Owner, 27 December 2026: Payroll cycle is the Payroll team, and Salary payroll's one decision is on Exceptions. Both old
  // addresses keep the month and company they were opened with, and take nothing else along.

@@ -150,7 +150,7 @@ describe('what the screen refuses to let an admin believe', () => {
   it('a read-only admin is told the switch is not theirs, rather than handed one that fails', () => {
     const p = code(PAGE);
     expect(p).toContain("groupAdmin = isGroupAdmin(s)");
-    expect(p).toContain("{!groupAdmin&&<p className=\"text-sm text-muted-foreground\">{t('launcherReadOnly')}</p>}");
+    expect(p).toContain("{!groupAdmin&&<> {t('launcherReadOnly')}</>}");
     expect(p, 'feature controls require permission').toContain('{feature.mayWrite&&<form action={setAiFeatureAction}>');
     expect(code(read('core/ai-management.ts'))).toContain("mayWrite:isGroupAdmin(ctx)&&f.kind!=='platform'");
   });
