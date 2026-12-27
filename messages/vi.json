@@ -34501,7 +34501,7 @@
     "moreUsers": "Đang hiển thị 50 kết quả có mức dùng cao nhất. Hãy tìm kiếm để thấy người dùng khác.",
     "noCompanies": "Không có [[legalEntity.otherLower]] trong phạm vi quản trị.",
     "spendOptionalPolicy": "Hạn mức USD là tùy chọn. Khi không có hạn mức áp dụng, không cam kết trần chi phí USD. Các kiểm soát quyền truy cập, yêu cầu, token, đồng thời và thời gian vẫn áp dụng. Mọi hạn mức USD, kể cả số không, đều yêu cầu thực thi tài chính đã xác minh.",
-    "spendUnpricedUnknown": "Lệnh gọi có chi phí USD chưa định giá và chưa biết: {count}. Các chi phí này vẫn là chưa biết và có thể chặn lệnh gọi theo hạn mức USD đặt sau cho đến khi được xem xét.",
+    "spendUnpricedUnknown": "Lệnh gọi chưa rõ chi phí: {count}. Khi có giới hạn chi tiêu, các lệnh gọi này có thể làm AI trả phí dừng lại cho đến khi được kiểm tra.",
     "spendSemantics": "Chỉ áp dụng cho suy luận của ứng dụng. Không gồm việc dùng khóa ở nơi khác, phí mua tín dụng, thuế và chênh lệch hóa đơn. Phí chưa xác nhận vẫn được giữ chỗ.",
     "spendUnknown": "chưa rõ",
     "spendUsd": "US${amount}",

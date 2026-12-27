@@ -34501,7 +34501,7 @@
     "moreUsers": "Memaparkan 50 padanan dengan penggunaan tertinggi. Cari untuk menemui pengguna lain.",
     "noCompanies": "Tiada [[legalEntity.otherLower]] dalam skop pentadbiran anda.",
     "spendOptionalPolicy": "Had USD adalah pilihan. Tanpa had yang terpakai, tiada siling USD dijanjikan. Kawalan kebenaran, permintaan, token, serentak dan masa masih berkuat kuasa. Sebarang had USD, termasuk sifar, memerlukan penguatkuasaan kewangan yang disahkan.",
-    "spendUnpricedUnknown": "Panggilan dengan kos USD yang belum diketahui atau ditentukan: {count}. Kos ini kekal tidak diketahui dan boleh menyekat had USD kemudian sehingga disemak.",
+    "spendUnpricedUnknown": "Panggilan yang kosnya belum diketahui: {count}. Selagi had perbelanjaan ditetapkan, panggilan ini boleh menghentikan AI berbayar sehingga disemak.",
     "spendSemantics": "Peruntukan inferens aplikasi sahaja. Tidak termasuk penggunaan lain kunci anda, yuran pembelian kredit, cukai dan perbezaan bil penyedia. Caj belum disahkan kekal diperuntukkan.",
     "spendUnknown": "tidak diketahui",
     "spendUsd": "US${amount}",

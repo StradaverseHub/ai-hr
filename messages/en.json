@@ -34501,7 +34501,7 @@
     "moreUsers": "Showing the 50 highest-usage matches. Search to find another user.",
     "noCompanies": "No [[legalEntity.otherLower]] in your administrative scope.",
     "spendOptionalPolicy": "USD caps are optional. Without an applicable cap, no USD ceiling is promised. Authorization and request, token, concurrency and time controls still apply. Any USD cap, including zero, requires verified monetary enforcement.",
-    "spendUnpricedUnknown": "Calls with unknown, unpriced USD cost: {count}. These remain unknown and can block later USD caps pending review.",
+    "spendUnpricedUnknown": "Calls with no known cost: {count}. While a spending limit is set, they can stop paid AI until they are checked.",
     "spendSemantics": "Application inference allocation only. It excludes other uses of your key, credit purchase fees, taxes and provider billing differences. Unconfirmed charges remain reserved.",
     "spendUnknown": "unknown",
     "spendUsd": "US${amount}",

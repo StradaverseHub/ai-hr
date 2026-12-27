@@ -44,11 +44,12 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
     </form>
   </li>;
   const userRow = (u:AiManagementAllowanceUser) => <li key={u.id} id={`ai-user-${u.id}`} className="flex scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
-    <label className="flex min-w-0 flex-1 items-center gap-3 pointer-coarse:min-h-11"><input type="checkbox" form="ai-bulk-selected" name="bulkUser" value={u.id} aria-label={t('bulkSelect',{name:u.label})} className="size-4 shrink-0"/><span className="min-w-0 break-words font-medium">{u.label}</span></label>
-    <form action={setAssistantPermissionAction} className="flex items-center gap-3">
+    <label className="flex min-w-0 flex-1 basis-40 items-center gap-3 pointer-coarse:min-h-11"><input type="checkbox" form="ai-bulk-selected" name="bulkUser" value={u.id} aria-label={t('bulkSelect',{name:u.label})} className="size-4 shrink-0"/><span className="min-w-0 break-words font-medium">{u.label}</span></label>
+    <form action={setAssistantPermissionAction} className="ml-auto flex items-center gap-3">
       {/* Someone whose access is removed leaves this list, so the page returns searching for them: one press gives it back. */}
       <input type="hidden" name="userId" value={u.id}/><input type="hidden" name="q" value={query||(u.assistantGranted?u.label:'')}/><input type="hidden" name="enabled" value={String(!u.assistantGranted)}/>
-      <span className={u.assistantGranted?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}>{ts(u.assistantGranted?'people.can':'people.cannot')}</span>
+      {/* Without a search everyone here can use Ask, as the heading says. */}
+      {query&&<span className={u.assistantGranted?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}>{ts(u.assistantGranted?'people.can':'people.cannot')}</span>}
       <ActionButton type="submit" className={btnGhost} aria-label={`${u.label} · ${ts(u.assistantGranted?'people.remove':'people.give')}`}>{ts(u.assistantGranted?'people.remove':'people.give')}</ActionButton>
     </form>
     <details className="basis-full pl-7" open={sp.person===u.id}>

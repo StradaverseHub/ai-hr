@@ -34501,7 +34501,7 @@
     "moreUsers": "显示用量最高的 50 个匹配项。请搜索以查找其他用户。",
     "noCompanies": "您的管理范围内没有[[legalEntity.otherLower]]。",
     "spendOptionalPolicy": "USD 额度为可选项。没有适用额度时，不承诺 USD 支出上限。授权、请求数、令牌数、并发和时间控制仍然有效。任何 USD 额度（包括零）都需要经过验证的金额控制。",
-    "spendUnpricedUnknown": "USD 成本未知且未定价的调用：{count}。这些成本仍为未知，可能阻止之后设置的 USD 额度下的调用，直至完成审核。",
+    "spendUnpricedUnknown": "费用未知的调用：{count}。设有支出上限时，在核查之前，这些调用可能使付费 AI 停止。",
     "spendSemantics": "仅为应用推理额度。不包括密钥的其他用途、购买积分费用、税款或供应商账单差异。未确认费用保持预留。",
     "spendUnknown": "未知",
     "spendUsd": "US${amount}",

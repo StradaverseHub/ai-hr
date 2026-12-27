@@ -182,7 +182,7 @@ describe('Who can use AI',()=>{
     const person=(id:string,label:string,assistantGranted:boolean)=>({id,label,source:'default',group:null,...use(null),assistantGranted});
     data.view={...view(NONE),users:[person('55555555-5555-4555-8555-555555555501','Fictional One',true)]};
     const {container}=await open();
-    expect(container.querySelector('[data-people-count]')!.textContent).toBe('1 person');
+    expect(container.querySelector('[data-people-count]')!.textContent).toBe('1 person');expect(screen.queryByText('Can use Ask')).toBeNull();
     const form=screen.getByRole('button',{name:'Fictional One · Remove access'}).closest('form')!;
     expect([new FormData(form).get('userId'),new FormData(form).get('enabled')]).toEqual(['55555555-5555-4555-8555-555555555501','false']);cleanup();
     data.view={...view(NONE),users:[person('55555555-5555-4555-8555-555555555502','Fictional Two',false)],matching:1};
