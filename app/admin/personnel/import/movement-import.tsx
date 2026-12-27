@@ -4,6 +4,7 @@ import {useTranslations} from 'next-intl';
 import Link from 'next/link';
 import {movementPageHref} from '@/lib/personnel-movement-navigation';
 import {Button,Card,Field,inputCls} from '@/components/ui';
+import {SteadyButton} from './steady-button';
 import {movementImportFieldLabel,movementImportIssueText,movementIssueDate} from '@/lib/movement-import-issues';
 import {movementEmployeeKey,type MovementImportEmployee,type MovementImportPayrollEffect,type MovementImportPreview,type MovementImportResult,type MovementImportRow,type MovementReplaceSummary} from '@/lib/movement-import-contract';
 import {formatMoney} from '@/lib/money';
@@ -193,11 +194,11 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
     <div className="mt-2 flex gap-3 text-xs"><button type="button" className="text-primary underline" disabled={busy} onClick={()=>setReferenceCompanies(companies.map(co=>co.id))}>{word('selectAllCompanies','Select all')}</button><button type="button" className="text-primary underline" disabled={busy} onClick={()=>setReferenceCompanies([])}>{word('clearCompanies','Clear')}</button></div>
     <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">{companies.map(co=><li key={co.id}><label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={referenceCompanies.includes(co.id)} onChange={e=>setReferenceCompanies(current=>e.target.checked?[...current,co.id]:current.filter(id=>id!==co.id))}/>{co.name}</label></li>)}</ul>
    </details>}
-   <div className="flex flex-wrap items-center gap-2"><Button aria-busy={busy} type="button" disabled={busy||companies.length>1&&!referenceCompanies.length} onClick={()=>void run('download')}>{word('downloadTemplate','Download template')}</Button><Link className="text-sm text-primary underline" href={`${HISTORY}?kind=movement`}>{word('history','Import history')}</Link></div>
+   <div className="flex flex-wrap items-center gap-2"><SteadyButton aria-busy={busy} type="button" disabled={busy||companies.length>1&&!referenceCompanies.length} onClick={()=>void run('download')} label={word('downloadTemplate','Download template')}/><Link className="text-sm text-primary underline" href={`${HISTORY}?kind=movement`}>{word('history','Import history')}</Link></div>
    <Field label={t('file')}><input ref={input} type="file" accept=".xlsx,.csv" disabled={busy||!!result||!!job||!!check} className={inputCls} onChange={e=>{reset();setFile(e.target.files?.[0]??null);}}/></Field>
    {/* Board af21d85f — the form holds still: the file name and the busy text keep their place before they are shown. */}
    <p className="truncate text-xs text-muted-foreground" title={file?.name}>{file?.name??'\u00a0'}</p>
-   <div className="flex flex-wrap items-center gap-3"><Button aria-busy={busy} type="button" disabled={busy||!file||!!result||!!job||!!check} onClick={()=>void run('preview')}>{t('check')}</Button><span aria-live="polite" aria-hidden={!busy} className={'text-sm text-muted-foreground'+(busy?'':' invisible')}>{t('working')}</span></div>
+   <div className="flex flex-wrap items-center gap-3"><SteadyButton aria-busy={busy} type="button" disabled={busy||!file||!!result||!!job||!!check} onClick={()=>void run('preview')} label={t('check')}/><span aria-live="polite" aria-hidden={!busy} className={'text-sm text-muted-foreground'+(busy?'':' invisible')}>{t('working')}</span></div>
   </Card>
   {check&&!preview&&<MovementImportJobPanel kind="check" job={check} onFinished={checked}/>}
   {!overwriteListed&&saving}

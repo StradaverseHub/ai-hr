@@ -10,6 +10,7 @@ import {movementPageHref} from '@/lib/personnel-movement-navigation';
 import {movementEarlyConfirmation,movementMonthRanges,movementOverwriteMoney,movementOverwriteState,movementRecordDetail,movementRowDetail,movementTodayLines,type MovementOverwriteState,type MovementTodayLine} from '@/lib/movement-overwrite-view';
 import type {ImportProblemLine} from '@/lib/import-problem-lines';
 import {ImportErrorLogButton} from './import-error-log';
+import {SteadyButton} from './steady-button';
 
 const HISTORY='/admin/personnel/import/history';
 /** The word HR types; the server compares it again (core/movement-import-replace.ts MOVEMENT_REPLACE_CONFIRMATION). */
@@ -124,7 +125,7 @@ export function MovementOverwriteReview({preview,result,selected,onSelect,busy,r
     {closedPeriods.length>0&&<label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" disabled={busy} checked={closed} onChange={event=>setClosed(event.target.checked)}/>{t('dialogClosed',{periods:months(closedPeriods)})}</label>}
     <Field label={t('typeLabel',{word:OVERWRITE_WORD})}><input className={inputCls} value={typed} disabled={busy} autoComplete="off" spellCheck={false} onChange={event=>setTyped(event.target.value)}/></Field>
     <div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" disabled={busy} onClick={close}>{t('cancel')}</Button>
-     <Button aria-busy={busy} type="button" variant="destructive" disabled={busy||!canImport} onClick={()=>onImport({typed:typed.trim(),closed})}>{t('confirm')}</Button></div>
+     <SteadyButton aria-busy={busy} type="button" variant="destructive" disabled={busy||!canImport} onClick={()=>onImport({typed:typed.trim(),closed})} label={t('confirm')}/></div>
    </div>
   :<Card className="flex justify-end p-4"><Button type="button" variant="destructive" disabled={busy||!ready||!chosen.length} onClick={()=>{setTyped('');setClosed(false);setConfirming(true);}}>{t('review')}</Button></Card>}
  </div>;
