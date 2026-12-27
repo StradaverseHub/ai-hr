@@ -2487,6 +2487,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.api_builder_housekeeping()',app:false},
    {fn:'app.api_builder_company_in_use(uuid)',app:true},
    {fn:'app.api_builder_company_delete_guard()',app:false},
+   // 10770 (board af21d85f): what Personnel Postings say about one employment, for HR who may maintain it (PUBLIC revoked,
+   // ai_hr_app executes; it checks the tenant and the caller itself).
+   {fn:'app.movement_replace_postings(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
