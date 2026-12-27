@@ -73,6 +73,8 @@ describe('AI Centre is the one sidebar item for Operations and Administration',(
 
  it.each([['/control-tower/readiness','/control-tower/readiness'],['/policies','/knowledge-base']])('on %s the current row is %s, not the AI Centre row',(path,row)=>{
   state.path=path;rail('groupAdmin');
+  // Record readiness is inside People, which opens on a press.
+  const people=screen.getByRole('button',{name:nav.modulePeople});if(row==='/control-tower/readiness'&&people.getAttribute('aria-expanded')!=='true')fireEvent.click(people);
   expect([...document.querySelectorAll('a[aria-current="page"]')].map(link=>link.getAttribute('href'))).toEqual([row]);
  });
 

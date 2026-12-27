@@ -152,7 +152,7 @@ describe('AI centre screens', () => {
   it.each(Object.keys(copies) as Locale[])('%s How it works renders the clockwork figure and steps', async locale => {
     state.locale = locale;
     const how = messagesFor(locale).aiCentre.how;
-    const view = wrap(locale, <div className="mx-auto max-w-6xl space-y-6"><AiCentreTabs active="how" isAdmin /><HowItWorks /></div>);
+    const view = wrap(locale, <div className="mx-auto max-w-6xl space-y-6"><AiCentreTabs active={null} isAdmin /><HowItWorks /></div>);
     const step = within(screen.getByRole('tablist', { name: how.stepsLabel })).getAllByRole('tab').find(tab => tab.getAttribute('aria-selected') === 'true')!;
     step.focus(); fireEvent.keyDown(step, { key: 'ArrowRight' }); fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' }); fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
     expect(screen.getByRole('heading', { level: 2, name: how.steps.s3 })).toBeInTheDocument();

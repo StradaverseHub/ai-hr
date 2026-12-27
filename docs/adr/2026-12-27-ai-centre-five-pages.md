@@ -40,3 +40,5 @@ rebuilt.
 `test/ai-teams-rendered.test.ts` and `test/ai-settings-rendered.test.ts` open the pages in a real browser on a fictional group of 71
 companies. They hold the length of each page, that every team and part is on the first screen at desktop and phone width, that
 nothing scrolls sideways, that old addresses open the new place, and that no words are missing in six languages.
+`test/ai-menu-rendered.test.ts` does the same for the menu: Record readiness opened from People, Policies from the Knowledge Base, How it
+works from Ask and back, Exceptions before any payroll was checked, and every address that left the menu.

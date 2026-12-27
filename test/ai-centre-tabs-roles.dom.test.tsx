@@ -112,7 +112,7 @@ describe('Record readiness, a page of People',()=>{
   expect(view.container.querySelector('[data-readiness-person="00000000-0000-4000-8000-00000000e002"] [data-readiness-who]')!.textContent).toBe('Not yet checked by the HR engine');
   expect(screen.getByRole('button',{name:'Check current records'})).toBeTruthy();
   expect(view.container.textContent).not.toMatch(/control tower/i);
-  if(role==='hrAdmin')await captureAiReviewScreenshots(aiReviewDomHtml(view.container),'en','people-record-readiness','the real Record readiness page; fictional readiness owner; no authenticated server journey','atelier');
+  if(role==='hrAdmin')await captureAiReviewScreenshots(aiReviewDomHtml(view.container),'en','ai-centre-record-readiness','the real Record readiness page; fictional readiness owner; no authenticated server journey','atelier');
  },120000);
 
  it('opens the same without payroll',async()=>{

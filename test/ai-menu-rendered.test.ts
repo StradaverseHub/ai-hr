@@ -89,8 +89,9 @@ it('the AI menu is short, and the pages that left it open where people look for 
   }
   const own=await visit('ask-employee','/assistant',{persona:'employee'});
   expect(await row(own.page,TABS)).toEqual([['Ask','/assistant']]);
-  // How it works: from Ask, and back to it.
-  await own.page.locator('aside').getByRole('link',{name:'How it works',exact:true}).click();
+  // How it works: from Ask, and back to it. This company has no AI provider, so Ask shows its "not enabled yet" page with the
+  // link on it; the link under the list of chats is pinned in test/ai-centre-ask-everywhere.dom.test.tsx.
+  await own.page.locator('main a[href="/assistant?view=how"]').click();
   await own.page.waitForURL('**/assistant?view=how');await arrived(own.page,'how');await picture(own.page,'how-from-ask');
   await own.page.getByRole('link',{name:'Back to Ask',exact:true}).click();
   await own.page.waitForURL(url=>url.pathname==='/assistant'&&url.search==='');await own.context.close();
