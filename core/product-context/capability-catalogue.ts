@@ -164,6 +164,12 @@ export const IMPORT_SUPPORT_FILES:Readonly<Record<string,string>>=Object.freeze(
  'core/semantic-model/entities-imports.ts':'Semantic declaration of the chat import result the model is shown (counts and reasons only).',
  // Performance Core: the pure half of a developer extract, not an import a person can run.
  'packs/performance/onehr/core-intake-import.ts':'Performance Core extract: turns a read-only OneHR file into the Core import file; a developer tool\'s pure half, run by no person.',
+ 'packs/performance/onehr/midyear-kpi-import-apply.ts':'Mid-Year KPI targets import: apply step inside one cycle, admitted per cycle; on no page yet, not listed.',
+ 'packs/performance/onehr/midyear-kpi-import-classify.ts':'Mid-Year KPI targets import: classify step inside one cycle; reads only.',
+ 'packs/performance/onehr/midyear-kpi-import-columns.ts':'Mid-Year KPI targets file columns (the headings); data only.',
+ 'packs/performance/onehr/midyear-kpi-import-model.ts':'Mid-Year KPI targets import model: pure row rules and step machine inside one cycle; writes nothing.',
+ 'packs/performance/onehr/midyear-kpi-import-quality.ts':'Mid-Year KPI targets import: quality step inside one cycle; reads only.',
+ 'packs/performance/onehr/midyear-kpi-import-view.ts':'Mid-Year KPI targets import: views inside one cycle; reads only.',
  'packs/attendance/policy-import-input.ts':'Attendance policy routing inside the clocking import.',
  'packs/job-architecture/imports.ts':'Parses and previews workbooks and builds templates. The Job Architecture owner checks the current seat and company before committing a preview.',
  'packs/performance/onehr/import-model.ts':'Record-scoped: KPI and panel imports inside one OneHR cycle, admitted per cycle by its owner; not listed.',
