@@ -1,3 +1,23 @@
+# Transaction Submission: HR chooses the payroll cycle (board c464e05a, revision 1), 28 December 2026
+
+Reserve `10760_payroll_txn_submission_cycle_by_hr`, journal index `14160`, timestamp `1795495010760`, SQL SHA-256
+`6ebd9de911c003b78c94e52889a7fe5765042b0fe688bf33f9f63babed8e9089`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on main `265bd2eeb8`, whose journal ends at `10700_leave_benefit_date`
+(index `14100`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10760 may be
+installed after it: the numbers between 10700 and 10760 belong to other work and go first or are given up. It needs none of them.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+`payroll_txn_submission.cycle_pending` (NOT NULL DEFAULT false, a constant, so no row is rewritten) with a CHECK that a pending
+submission names no cycle; `payroll_txn_submission_action.cycle_name` with a CHECK, and the action `cycle_chosen` in the list of
+actions. Two existing row rules of the action table are narrowed: a submitter neither reads nor writes a `cycle_chosen` entry.
+`app.payroll_txn_submission_guard` is restated from 10690's text; what differs is listed in the migration's header. No table, key,
+index, grant or data script.
+
+DATA: none changed. Every existing submission keeps its payroll cycle and reads as chosen. The previous web version keeps working
+against this schema: what it inserts is chosen by its submitter as before, and it cannot send a submission whose cycle is not
+chosen. This entry gives no deployment authority.
+
 # Leave benefit date (board 7ee0135e, revision 3, stage 1), 26 December 2026
 
 Reserve `10700_leave_benefit_date`, journal index `14100`, timestamp `1795495010700`, SQL SHA-256

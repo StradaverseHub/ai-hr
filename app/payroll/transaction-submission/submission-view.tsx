@@ -16,7 +16,8 @@ export const stillOpen = (x: Pick<SubmissionDetail, 'status' | 'restClosedAt' | 
  * files and its history. Server-rendered from the ONE read (getSubmission); no read of its own.
  */
 
-/** Status, late mark and whether the payroll month and cycle still takes transactions, beside the page title. */
+/** Status, late mark and whether the payroll still takes transactions, beside the page title: for HR the cycle they chose, for its
+ *  submitter (and while none is chosen) the month. */
 export async function SubmissionBadges({ x, own = false }: { x: SubmissionDetail; own?: boolean }) {
   const t = await getTranslations('payroll.transactionSubmission');
   // A payroll that was processed but not closed still takes transactions; only HR is told it was processed.
@@ -40,7 +41,7 @@ export async function SubmissionNotices({ x }: { x: SubmissionDetail }) {
   const open = stillOpen(x);
   return (
     <>
-      {open && (x.periodState === 'closed' || x.periodState === 'processing') && (
+      {open && x.periodState !== null && !x.monthOpen && (
         <Card role="alert" className="border-destructive/50 p-4 text-sm text-destructive" data-period-closed>{t('error.periodClosed')}</Card>
       )}
       {open && x.periodState === 'cycleEnded' && <Card role="alert" className="border-destructive/50 p-4 text-sm text-destructive" data-cycle-ended>{t('error.cycle')}</Card>}
@@ -185,7 +186,7 @@ export async function SubmissionRecord({ x, files = true }: { x: SubmissionDetai
       <section className="space-y-2">
         <h2 className="text-base font-semibold">{t('history')}</h2>
         <ul className="space-y-1 text-sm" data-submission-history>
-          {x.history.map((h, i) => <li key={i}>{formatDmyTime(h.at)} · {t(`action.${h.action}` as never)} · {h.actor}{h.reason ? ` — ${h.reason}` : ''}
+          {x.history.map((h, i) => <li key={i}>{formatDmyTime(h.at)} · {t(`action.${h.action}` as never, { cycle: h.cycleName ?? t('regularPayroll') } as never)} · {h.actor}{h.reason ? ` — ${h.reason}` : ''}
             {h.action === 'checked' && h.counts ? ` (${t('checkedCounts', { rows: Number(h.counts.rows ?? 0), invalid: Number(h.counts.invalid ?? 0) })})` : ''}</li>)}
         </ul>
         {x.versions.length > 0 && <p className="text-xs text-muted-foreground">{t('versions', { list: x.versions.map((v) => t('versionItem', { round: v.round, rows: v.rows })).join(', ') })}</p>}

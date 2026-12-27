@@ -106,7 +106,8 @@ describe('6e7d2d2f stage 2: the check says what Individual Transaction would', (
     const version = await versionOf(id);
     expect(await check(hr, id)).toMatchObject({ state: 'completed' });
     expect(await byRow((l) => l.check)).toEqual(Object.fromEntries(rows.map((r, i) => [r.name, { problem: null, amount: `${10 + i}.00`, sameTxnId: null }])));
-    expect([await money(), await versionOf(id), await statusOf(id)]).toEqual([0, version, 'confirmed']);
+    // Only the choice of the payroll itself was saved with the first check (c464e05a).
+    expect([await money(), await versionOf(id), await statusOf(id)]).toEqual([0, version + 1, 'confirmed']);
 
     // The transfer is admitted, and then each row but one stops being valid in its own way before the writer reaches it.
     const { jobId } = await start(hr, id);
@@ -207,6 +208,8 @@ describe('6e7d2d2f stage 2: transferring', () => {
     const other = await w.login('Fictional Second Administrator', 'hr_admin');
     const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
     await w.confirm(hr, id);
+    // The payroll is chosen already; two who choose at the same moment are in the c464e05a test.
+    await check(hr, id);
     const expectedVersion = await versionOf(id);
     const checks = await Promise.all([hr, other].map((who) => startSubmissionCheck(who, { id, expectedVersion })));
     expect(new Set(checks.map((c) => c.jobId)).size).toBe(1);
@@ -419,12 +422,12 @@ describe('6e7d2d2f stage 2: the amount that is written', () => {
     expect(await same()).toBe(keyed);
   });
 
-  it('checks and transfers a deduction for the payroll cycle it was sent for', async () => {
+  it('checks and transfers a deduction for the payroll cycle HR chose', async () => {
     const deduction = await w.payItem('TC_DEDUCT', 'deduction'), bonus = await w.cycle('Fictional Bonus', 'bonus');
     await permit(deduction);
-    const { id } = await w.send(clerk, { payrollCycleId: bonus, lines: [lineOf(worker.id, deduction, '40.00')] });
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, deduction, '40.00')] });
     await w.confirm(hr, id);
-    await check(hr, id);
+    await check(hr, id, bonus);
     expect(await checks(id)).toEqual([[null, '40.00']]);
     await runTransfer((await start(hr, id)).jobId);
     expect(await statusOf(id)).toBe('transferred');

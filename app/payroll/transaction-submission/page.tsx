@@ -18,6 +18,8 @@ import { SubmissionTable } from './submission-list';
  * READS (ADR 0181): the filters (one statement) and one keyset page with its capped count. Row security limits every read.
  */
 const BASE = '/payroll/transaction-submission';
+/** The Payroll cycle filter: submissions for which HR has not chosen one yet. */
+const NOT_CHOSEN = 'none';
 
 export default async function TransactionSubmissionPage({ searchParams }: {
   searchParams: Promise<{ company?: string; month?: string; cycle?: string; q?: string; by?: string; status?: string; page?: string; size?: string; after?: string; before?: string; last?: string; count?: string }>;
@@ -38,12 +40,12 @@ export default async function TransactionSubmissionPage({ searchParams }: {
   }
   const pq = parseKeysetPageQuery(sp);
   const company = offered.companies.find((c) => c.id === sp.company)?.id ?? null;
-  const cycle = offered.cycles.find((c) => c === sp.cycle) ?? null;
+  const cyclePending = sp.cycle === NOT_CHOSEN, cycle = cyclePending ? NOT_CHOSEN : offered.cycles.find((c) => c === sp.cycle) ?? null;
   const status = sp.status === 'all' ? 'all' : sp.status && isSubmissionStatus(sp.status) ? sp.status : null;
   const month = sp.month && PAY_PERIOD_RE.test(sp.month) ? sp.month : null;
   const q = (sp.q ?? '').trim().slice(0, 60), by = (sp.by ?? '').trim().slice(0, 100);
   const statuses = status === 'all' ? null : status ? [status] : [...REVIEW_QUEUE_STATUSES];
-  const { rows, ...read } = await listSubmissions(s, { scope: 'review', companyIds: company ? [company] : undefined, payPeriod: month, cycleName: cycle, q, submittedBy: by, statuses, openOnly: !status, page: pq });
+  const { rows, ...read } = await listSubmissions(s, { scope: 'review', companyIds: company ? [company] : undefined, payPeriod: month, cycleName: cyclePending ? null : cycle, cyclePending, q, submittedBy: by, statuses, openOnly: !status, page: pq });
   const state = keysetPageState(pq, read, rows.map((r) => r.id));
   const params: Record<string, string> = { ...(company ? { company } : {}), ...(month ? { month } : {}), ...(cycle ? { cycle } : {}), ...(q ? { q } : {}), ...(by ? { by } : {}), ...(status ? { status } : {}) };
 
@@ -66,6 +68,7 @@ export default async function TransactionSubmissionPage({ searchParams }: {
         <Field label={t('payCycle')}>
           <select name="cycle" className={inputCls} defaultValue={cycle ?? ''}>
             <option value="">{t('allCycles')}</option>
+            <option value={NOT_CHOSEN}>{t('cycleNotChosen')}</option>
             {offered.cycles.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </Field>

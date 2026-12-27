@@ -43,6 +43,20 @@ Stage 2, the submitter's page (Management Transaction Submission, still at `/pay
     month, cycle), into the caller's newest open draft for them, and only without one a draft is started. A lock per person and
     choice makes two quick saves meet in one draft. A row that is refused starts nothing. Once a draft was sent, the next saved
     row starts another submission. A submission that HR returned is corrected on its own page.
+
+    *Amended 28 December 2026 (board c464e05a, migration 10760).* The choices at the top are the configuration, company and
+    month. The payroll cycle is HR's: a payroll administrator who may review the submission chooses it when they check the rows
+    before the transfer, and may choose another one for rows that are still open.
+    - `payroll_cycle_id` null keeps its one meaning, the regular payroll. "Not chosen yet" is a column of its own,
+      `cycle_pending`, which every reader and writer asks first. Existing submissions keep their cycle and are not pending.
+    - The status guard refuses to start a transfer while it is pending. That also stops the web version before this one, which
+      does not know the column and would have sent the rows into the regular payroll.
+    - Choosing another cycle raises the submission's version, so the earlier check can no longer be transferred from, and writes
+      the history action `cycle_chosen` with the cycle's name at that time. Its submitter is shown neither (two row rules).
+    - A submitter can start and send a submission while any payroll of the month takes transactions.
+    - An older draft with a cycle is continued: of several for the same choices, the newest.
+    - To remove in a later release, when the previous web version can no longer run: the guard's branch that lets a submitter
+      name a cycle, and a submitter's answer from `app.payroll_txn_submission_cycle_names`.
 11. **The employee list is a page of 50 of `app.payroll_txn_config_employees`,** in Employee ID order, or a search. It has no
     total beyond the first page: counting everybody would evaluate the eligibility of a whole company on each opening.
 12. **What was saved comes back with the save** (rows of that employee, totals, version), so the page is not read again after

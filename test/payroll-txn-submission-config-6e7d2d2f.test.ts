@@ -23,7 +23,7 @@ import {
   addSubmissionAttachment, addSubmissionLine, addSubmissionReviewer, createSubmission, decideSubmission, deleteSubmissionConfig, getSubmission, importSubmissionLines,
   listSubmissions, readSubmissionAttachment, saveSubmissionConfig, saveSubmissionHeader,
   searchSubmissionPeople, searchSubmitterEmployees, setSubmissionConfigActive, startSubmissionTransfer, submissionAccess, submissionCompanySettings, submissionConfig,
-  submissionConfigChoices, submissionConfigs, submissionPeriodChoices, submitSubmission, submitterPayItems, updateSubmissionLine, withdrawSubmission, type SubmissionConfigInput,
+  submissionConfigChoices, submissionConfigs, submissionMonthOpen, submitSubmission, submitterPayItems, updateSubmissionLine, withdrawSubmission, type SubmissionConfigInput,
 } from '../packs/payroll/service';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
 import { PERIOD, TODAY, accessInput, codeOf, giveSubmissionAccess, lineOf, sqlStateOf, statusOf, submissionWorld, transfer, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
@@ -121,7 +121,7 @@ describe('6e7d2d2f: only the chosen companies', () => {
     expect(await statusOf(sent.id)).toBe('submitted');
     // Company A: no employee, no cycle, no payroll state, no Pay Item and no submission.
     expect(await searchSubmitterEmployees(clerk, { configId, companyId: w.companyA, payPeriod: PERIOD, term: 'Fictional' })).toEqual([]);
-    expect(await submissionPeriodChoices(clerk, { companyId: w.companyA, payPeriod: PERIOD })).toBeNull();
+    expect(await submissionMonthOpen(clerk, { companyId: w.companyA, payPeriod: PERIOD })).toBeNull();
     expect(await direct(clerk, sql`select * from app.payroll_txn_submission_cycles(${w.companyA}::uuid, ${PERIOD})`)).toHaveLength(0);
     expect(await submitterPayItems(clerk, { configId, companyId: w.companyA })).toEqual([]);
     expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY }))).toBe('forbidden');
