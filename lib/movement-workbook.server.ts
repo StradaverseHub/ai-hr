@@ -31,6 +31,9 @@ export const MOVEMENT_WORKBOOK_LIMITS={maxBytes:5_000_000,maxExpandedBytes:64_00
  * workbook_columns_changed. The archive byte, expanded, entry and cell budgets apply to the whole file.
  */
 export const MOVEMENT_WORKBOOK_STANDARD_SHEET_ROWS=10_005;
+/** Board af21d85f — the second sheet of "Download previous records": the Information Corrected records, for reference. The
+ * upload accepts the sheet, under the standard bound, and never reads it. The name is fixed, like the other sheet names. */
+export const MOVEMENT_CORRECTIONS_SHEET='Information Corrected';
 export const MOVEMENT_WORKBOOK_SHEET_ROWS={Instructions:MOVEMENT_WORKBOOK_STANDARD_SHEET_ROWS,[MOVEMENT_SHEET]:MOVEMENT_WORKBOOK_STANDARD_SHEET_ROWS,Reference:50_000,Lists:MOVEMENT_WORKBOOK_STANDARD_SHEET_ROWS,_meta:MOVEMENT_WORKBOOK_STANDARD_SHEET_ROWS} as const;
 const sheetRowBound=(name:string)=>Object.hasOwn(MOVEMENT_WORKBOOK_SHEET_ROWS,name)?MOVEMENT_WORKBOOK_SHEET_ROWS[name as keyof typeof MOVEMENT_WORKBOOK_SHEET_ROWS]:MOVEMENT_WORKBOOK_STANDARD_SHEET_ROWS;
 /** SheetJS must see every row the inspection admitted, so a formula below a truncation point cannot hide. */
@@ -60,7 +63,7 @@ export function movementWorkbookCatalogueCurrent(signed:string,downloadedAt:stri
  return removed&&signed===movementWorkbookCatalogue({types:before});
 }
 const col=(n:number)=>{let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;};
-const ALLOWED_SHEETS=Object.keys(MOVEMENT_WORKBOOK_SHEET_ROWS);
+const ALLOWED_SHEETS=[...Object.keys(MOVEMENT_WORKBOOK_SHEET_ROWS),MOVEMENT_CORRECTIONS_SHEET];
 export type MovementTemplateCompany={code:string;name:string;catalog:MovementImportCatalog;companyId:string};
 /** Board 0fa3eb53 — `version` 5 is the "New events" template (the screen's default), 4 "Correct existing events"
  * (today's layout). `companies` are the companies HR picked for the Reference sheet. `tooMany` names lists the
@@ -68,7 +71,10 @@ export type MovementTemplateCompany={code:string;name:string;catalog:MovementImp
 /** Board 7117b03e — `allCompanies`: every company the actor may import for (the Company drop-down and the Company ID
  * table); `companies` are the ones whose detailed values the Reference lists. Absent: the same as `companies`. */
 export type MovementTemplateCompanyCode={code:string;name:string};
-export type MovementTemplateInput={tenantId:string;types:MovementWorkbookType[];companies:MovementTemplateCompany[];allCompanies?:MovementTemplateCompanyCode[];resolve:PersonnelLabelResolver;version?:4|5|6;tooMany?:MovementFormField[]};
+export type MovementTemplateInput={tenantId:string;types:MovementWorkbookType[];companies:MovementTemplateCompany[];allCompanies?:MovementTemplateCompanyCode[];resolve:PersonnelLabelResolver;version?:4|5|6;tooMany?:MovementFormField[];
+ /** Board af21d85f — "Download previous records": the version 6 template with these rows already entered (values as an
+  * upload accepts them), a sheet listing the Information Corrected records, and instructions of its own. */
+ filled?:{rows:readonly Partial<Record<MovementWideColumn,string>>[];corrections:readonly (readonly string[])[];instructions:readonly string[]}};
 const optionCode=(option:MovementImportOption)=>option.codes?.[0]??(UUID.test(option.value)?'':option.value);
 /** Board 0fa3eb53 — Direct Superior is no longer listed person by person (production had 3,498 entries): HR enters the
  * superior's Employee ID, which the check resolves and validates (core/movement-import.ts, movementImportRulesTx). */
@@ -175,6 +181,7 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
  const captions=(version===6?movementWideCaptions(p.resolve):movementColumnCaptions(p.resolve,version)).map(business),now=new Date();
  const meta=signMovementTemplate({tenantId:p.tenantId,downloadedAt:now.toISOString(),catalogue:movementWorkbookCatalogue({types:p.types}),captions,version});
  const wb=XLSX.utils.book_new();
+ if(p.filled&&!wide)throw new Error('workbook_layout_invalid');
  const superior=[words('guideSuperior','Direct Superior: enter the superior’s Employee ID, as shown in People Management. Check file confirms the superior exists and may be chosen.')];
  const wideWords=(key:string,fallback:string)=>p.resolve('people.import.movement.wide.'+key,fallback);
  // Board 3d0e6c77 — version 6, one row per event.
@@ -221,9 +228,11 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
   [words('guideUpdate','Update: enter one row for each field to correct, with the new value in After. Blank cells keep the recorded value, including a blank Effective Date or Movement Type; nothing is cleared. Delete: one row with System Fields, Before and After left blank.')],
   [words('guideReason','Reason: why the movement is being corrected or rolled back. It is required for Update and Delete and is kept in the audit history. Where payroll for the period is already closed, you confirm that on screen before saving.')],
  ];
+ if(p.filled)instructions.splice(1,0,...p.filled.instructions.map(text=>[text]));
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(instructions.map(row=>row.map(business))),'Instructions');
- const rows=MOVEMENT_IMPORT_LIMITS.rows;
- const data:string[][]=[captions,...Array.from({length:rows},()=>captions.map(()=>''))];
+ const filled=(p.filled?.rows??[]).map(row=>MOVEMENT_WIDE_KEYS.map(column=>business(row[column]??'')));
+ const rows=Math.max(MOVEMENT_IMPORT_LIMITS.rows,filled.length);
+ const data:string[][]=[captions,...filled,...Array.from({length:rows-filled.length},()=>captions.map(()=>''))];
  const sheet=XLSX.utils.aoa_to_sheet(data);
  for(let r=1;r<=rows;r++)for(let c=0;c<captions.length;c++){const address=col(c)+(r+1),cell=sheet[address]??={t:'s',v:''};cell.z='@';}
  sheet['!cols']=wide?MOVEMENT_WIDE_KEYS.map(column=>({wch:column==='employeeName'||column==='remarks'?30:column==='rateAmount'||column==='groupJoinDate'?26:18})):columnsOf.map(column=>({wch:column==='employeeName'||column==='systemField'?26:column==='before'||column==='after'||column==='reason'?30:column==='movementId'?38:18}));
@@ -247,6 +256,7 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
  columns.forEach((values,c)=>values.forEach((value,r)=>{lists[r+1]??=[];lists[r+1][c]=business(value);}));
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(lists),'Lists');
  wb.Workbook??={};wb.Workbook.Names=columns.map((values,c)=>({Name:'AIHR_Movement_List_'+c,Ref:`'Lists'!$${col(c)}$2:$${col(c)}$${Math.max(2,values.length+1)}`}));
+ if(p.filled?.corrections.length){const corrections=XLSX.utils.aoa_to_sheet(p.filled.corrections.map(row=>row.map(business)));corrections['!cols']=[{wch:18},{wch:30},{wch:18},{wch:28},{wch:28},{wch:28}];XLSX.utils.book_append_sheet(wb,corrections,MOVEMENT_CORRECTIONS_SHEET);}
  const json=JSON.stringify(meta);XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(Array.from({length:Math.ceil(json.length/16000)},(_,i)=>[json.slice(i*16000,(i+1)*16000)])),'_meta');
  wb.Workbook.Sheets=wb.SheetNames.map(name=>({name,Hidden:name==='Lists'||name==='_meta'?1:0}));
  const zip=await JSZip.loadAsync(XLSX.write(wb,{type:'buffer',bookType:'xlsx',compression:true}));
@@ -259,9 +269,9 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
  if(validated.length)text=text.slice(0,at)+validation+text.slice(at);
  zip.file(path,text);
  const bytes=await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE'});
- // The download must pass its own upload check unchanged: a blank template reads as zero entered rows.
+ // The download must pass its own upload check unchanged: a blank template reads as zero entered rows, a filled one as its own.
  // A catalogue beyond the shared bounds fails here explicitly rather than producing a refused file.
- try{if((await readMovementWorkbookRows(bytes,{tenantId:p.tenantId,types:p.types})).length)throw new Error('workbook_layout_invalid');}
+ try{if((await readMovementWorkbookRows(bytes,{tenantId:p.tenantId,types:p.types})).length!==filled.length)throw new Error('workbook_layout_invalid');}
  catch(error){const code=error instanceof Error?error.message:'';if(code==='workbook_too_large'||code==='file_too_large')throw new Error('movement_template_too_large');throw error;}
  return bytes;
 }

@@ -82,7 +82,7 @@ async function recordAllocationTx(tx:Tx,ctx:SessionContext,p:{employmentId:strin
 }
 type CompanyPeriod={companyId:string;from:string;to:string|null};
 /** The dated history as periods in one company, in order. */
-async function companyPeriodsTx(tx:Tx,ctx:SessionContext,employmentId:string):Promise<CompanyPeriod[]>{
+export async function movementCompanyPeriodsTx(tx:Tx,ctx:SessionContext,employmentId:string):Promise<CompanyPeriod[]>{
  const rows=await tx.select({companyId:assignment.companyId,from:assignment.validFrom,to:assignment.validTo}).from(assignment).where(and(eq(assignment.tenantId,ctx.tenantId),eq(assignment.employmentId,employmentId),isNull(assignment.supersededAt))).orderBy(asc(assignment.validFrom),asc(assignment.id));
  const periods:CompanyPeriod[]=[];
  for(const row of rows){
@@ -105,7 +105,7 @@ export async function movementReplaceBaselineTx(tx:Tx,ctx:SessionContext,p:{empl
  const {plan,records}=await movementReplacementRecordsTx(tx,ctx,p.employmentId);
  if(plan.blocker)throw new MovementReplaceBlocked({reason:plan.blocker.reason,kind:plan.blocker.kind,effectiveDate:plan.blocker.effectiveDate});
  const now=await movementEmploymentNowTx(tx,p.employmentId);
- const {rows,maintained}=await companyMaintenanceTx(tx,ctx,[now.record.companyId,...(await companyPeriodsTx(tx,ctx,p.employmentId)).map(period=>period.companyId)]);
+ const {rows,maintained}=await companyMaintenanceTx(tx,ctx,[now.record.companyId,...(await movementCompanyPeriodsTx(tx,ctx,p.employmentId)).map(period=>period.companyId)]);
  if(!maintained)throw new MovementReplaceBlocked({reason:'companies'});
  const postings=await movementPostingsTx(tx,p.employmentId),waiting=postings.find(posting=>posting.status==='pending');
  if(waiting)throw new MovementReplaceBlocked({reason:'waitingDecision',source:waiting.source,kind:waiting.eventType});
@@ -122,7 +122,7 @@ export async function movementReplaceBaselineTx(tx:Tx,ctx:SessionContext,p:{empl
  * settleReplacedHistoryTx puts back every split that still applies. */
 export async function releaseCostAllocationsTx(tx:Tx,ctx:SessionContext,employmentId:string,moves:boolean){
  const live=await liveAllocationsTx(tx,ctx,employmentId);if(!live.length)return;
- const periods=await companyPeriodsTx(tx,ctx,employmentId);
+ const periods=await movementCompanyPeriodsTx(tx,ctx,employmentId);
  const elsewhere=(set:AllocationSet)=>periods.some(period=>period.companyId!==set.companyId&&(set.validTo===null||period.from<set.validTo)&&(period.to===null||period.to>set.validFrom));
  for(const set of live)if(moves||elsewhere(set))await recordAllocationTx(tx,ctx,{employmentId,date:set.validFrom,set:null});
 }
@@ -160,7 +160,7 @@ export async function settleReplacedHistoryTx(tx:Tx,ctx:SessionContext,p:{employ
  return after;
 }
 async function restoreAllocationsTx(tx:Tx,ctx:SessionContext,employmentId:string,saved:readonly AllocationSet[]){
- const periods=await companyPeriodsTx(tx,ctx,employmentId),earlier=(a:string|null,b:string|null)=>a===null?b:b===null?a:a<b?a:b;
+ const periods=await movementCompanyPeriodsTx(tx,ctx,employmentId),earlier=(a:string|null,b:string|null)=>a===null?b:b===null?a:a<b?a:b;
  const wanted=saved.flatMap(set=>periods.flatMap(period=>{
   const from=set.validFrom>period.from?set.validFrom:period.from,to=earlier(set.validTo,period.to);
   return period.companyId===set.companyId&&(to===null||from<to)?[{set,from,to}]:[];
@@ -202,14 +202,16 @@ export async function removeMovementHistoryTx(tx:Tx,ctx:SessionContext,p:{employ
 }
 /** Step 3: the file's Hired row through Correct hire details, in the caller's transaction. `changed` false: every value
  * already matched the hire. The event id and the closed months the correction reaches come from its own event. */
-export async function correctHireFromImportTx(tx:Tx,ctx:SessionContext,input:CorrectHireDetailsInput):Promise<{changed:boolean;eventId:string|null;hiredOn:string|null;closedPayrollPeriods:string[]}>{
+export async function correctHireFromImportTx(tx:Tx,ctx:SessionContext,input:CorrectHireDetailsInput):Promise<{changed:boolean;eventId:string|null;hiredOn:string|null;closedPayrollPeriods:string[];salaryId?:string}>{
  const marker=await movementLedgerMarkerTx(tx,ctx,input.employmentId);
  try{
   // A refusal inside the owner must not leave half a correction in the employee's savepoint.
   const result=await tx.transaction(correction=>correctHireDetails(ctx,input,correction));
   const [event]=await tx.select({id:domainEvent.id,payload:domainEvent.payload}).from(domainEvent).where(and(eq(domainEvent.tenantId,ctx.tenantId),eq(domainEvent.subjectEmploymentId,input.employmentId),eq(domainEvent.eventType,HIRE_CORRECTED_EVENT),gt(domainEvent.sequence,marker))).orderBy(desc(domainEvent.sequence)).limit(1);
   const periods=(event?.payload as {payrollAdjustmentReview?:{periods?:unknown}}|null)?.payrollAdjustmentReview?.periods;
-  return{changed:true,eventId:event?.id??null,hiredOn:result.hiredOn,closedPayrollPeriods:Array.isArray(periods)?periods.filter((period):period is string=>typeof period==='string'):[]};
+  // Board af21d85f — the record that holds the corrected hire salary, for Import History (a reference, never the figure).
+  const [salary]=input.basicSalary===undefined?[]:await tx.select({id:domainEvent.aggregateId}).from(domainEvent).where(and(eq(domainEvent.tenantId,ctx.tenantId),eq(domainEvent.subjectEmploymentId,input.employmentId),eq(domainEvent.eventType,'compensation.hire-corrected'),gt(domainEvent.sequence,marker))).orderBy(desc(domainEvent.sequence)).limit(1);
+  return{...(salary?{salaryId:salary.id}:{}),changed:true,eventId:event?.id??null,hiredOn:result.hiredOn,closedPayrollPeriods:Array.isArray(periods)?periods.filter((period):period is string=>typeof period==='string'):[]};
  }catch(error){
   if(error instanceof HireCorrectionNoChangeError)return{changed:false,eventId:null,hiredOn:null,closedPayrollPeriods:[]};
   throw error;

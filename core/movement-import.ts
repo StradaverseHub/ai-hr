@@ -46,7 +46,7 @@ import {deriveEmploymentStatus} from './employment-status';
 import {visibleLabelIdsCondition} from './system-labels';
 import {anyUuid,uuidArrayParam} from '../db/sql-arrays';
 import {reprojectEntitlementForEmployment} from '../packs/leave/service';
-import {correctHireFromImportTx,movementReplaceBaselineTx,movementReplaceHireReason,MovementReplaceBlocked,recordMovementHistoryReplacedTx,releaseCostAllocationsTx,removeMovementHistoryTx,setReplacedConfirmationTx,settleReplacedHistoryTx,type MovementEmploymentNow,type MovementHistoryRemoval,type MovementReplaceBaseline} from './movement-import-replace';
+import {correctHireFromImportTx,movementReplaceBaselineTx,movementReplaceHireReason,MovementReplaceBlocked,movementCompanyPeriodsTx,recordMovementHistoryReplacedTx,releaseCostAllocationsTx,removeMovementHistoryTx,setReplacedConfirmationTx,settleReplacedHistoryTx,type MovementEmploymentNow,type MovementHistoryRemoval,type MovementReplaceBaseline} from './movement-import-replace';
 import {previousCompanyIds,previousCompanyNamesTx,previousPayTx,previousRecordViews,type MovementPreviousHistory} from './movement-import-previous';
 import {isMovementPayField} from '../lib/movement-pending-input';
 import {serviceYearsAt} from '../lib/completed-years';
@@ -1001,7 +1001,7 @@ function hireRefusal(error:unknown):Error{
 }
 type ReplaceOutcome={summary:MovementReplaceSummary;hiredRow:MovementImportRow|null;removal:MovementHistoryRemoval;hireEventId:string|null;hiredOn:string|null;
  /** Board af21d85f — an overwrite only: the record before the removal, and what the rebuilt rows have said so far. */
- baseline?:MovementReplaceBaseline;rebuild?:MovementRebuild;catalog?:MovementImportCatalog};
+ baseline?:MovementReplaceBaseline;rebuild?:MovementRebuild;catalog?:MovementImportCatalog;hiredCompanyId?:string;hiredSalaryId?:string};
 /** The part of an employee's details a save must reproduce: every present value, the status and the salary's first day. */
 const employmentNowDigest=(now:MovementEmploymentNow)=>digest({state:now.state,status:now.status,salaryFrom:now.salaryFrom});
 function employmentToday(now:MovementEmploymentNow,catalog:MovementImportCatalog,payVisible:boolean):MovementEmploymentToday{
@@ -1085,7 +1085,7 @@ async function replaceEmployeeHistoryTx(tx:Tx,ctx:SessionContext,p:{employmentId
   ...(payrollEffect?{payrollEffect}:{}),...(corrected.closedPayrollPeriods.length?{closedPayrollPeriods:corrected.closedPayrollPeriods}:{})};
  return{summary,hiredRow,removal,hireEventId:corrected.eventId,hiredOn:corrected.changed?corrected.hiredOn??hiredOn:null,
   // The company before and after an overwrite is the same (settleReplacedHistoryTx), so one catalogue names both sides.
-  ...(baseline?{baseline,rebuild:{confirmed:false,hireMoved:after.hiredOn!==baseline.now.hiredOn},catalog:baseline.now.record.companyId===before.companyId?catalogBefore:baseline.now.record.companyId===after.companyId?catalogAfter:await catalogTx(tx,ctx,baseline.now.record.companyId)}:{})};
+  ...(baseline?{baseline,hiredCompanyId:after.companyId,...(corrected.salaryId?{hiredSalaryId:corrected.salaryId}:{}),rebuild:{confirmed:false,hireMoved:after.hiredOn!==baseline.now.hiredOn},catalog:baseline.now.record.companyId===before.companyId?catalogBefore:baseline.now.record.companyId===after.companyId?catalogAfter:await catalogTx(tx,ctx,baseline.now.record.companyId)}:{})};
 }
 /** Board 0fa3eb53 step 1 — the replace refusals that come before any removal: Update and Delete rows (the import is
  * about to roll every event back) and more than one Hired movement for one employee. */
@@ -1433,10 +1433,10 @@ async function commitEmployeeTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmploye
      const labels=new Map(catalog.types.map(type=>[type.code,type.label??type.code])),label=(code:string)=>labels.get(code)??code;
      // Board 0fa3eb53 step 1 — one item records the removal and the hire correction. A revert keeps both (it rolls
      // back only the movements the import created; core/movement-import-history.ts skips this item).
-     if(replaced){const summary=replaced.summary,state={employeeCode:code,eventType:'hired',eventLabel:'Hired',effectiveDate:replaced.hiredRow?.effectiveDate??'',sourceRows:records.filter(row=>row.hired).flatMap(row=>row.sourceRows??[row.row]),movementId:null,values:{}};
+     if(replaced){const summary=replaced.summary,companies=baseline?[...new Set([...baseline.companies.keys(),...(await movementCompanyPeriodsTx(tx,ctx,subject.id)).map(period=>period.companyId)])]:[],state={employeeCode:code,eventType:'hired',eventLabel:'Hired',effectiveDate:replaced.hiredRow?.effectiveDate??'',sourceRows:records.filter(row=>row.hired).flatMap(row=>row.sourceRows??[row.row]),movementId:null,values:{}};
       await recordImportItemTx(tx,ctx,{attemptId:p.history.attemptId,companyId,employmentId:subject.id,itemKey:`replace|${subject.id}`,label:replace?`${code} · ${subject.name} · ${summary.removed} removed · ${summary.withdrawn} withdrawn${summary.hire?.changed?' · hire corrected':''}`:`${code} · ${subject.name} · ${summary.hire?.changed?'hire corrected':'hire unchanged'}`,ordinal:Math.min(...records.map(row=>row.row)),status:'applied',
        before:{...state,values:baseline?withoutPayValues(summary.hire?.before??{}):summary.hire?.before??{}} satisfies MovementImportItemState,
-       after:{...state,values:baseline?withoutPayValues(summary.hire?.after??{}):summary.hire?.after??{},replaced:{...(baseline?{previous:baseline.previous}:{}),removed:summary.removed,withdrawn:summary.withdrawn,reversedMovementIds:replaced.removal.reversed.map(row=>row.id),withdrawnCorrectionIds:replaced.removal.withdrawn,hireCorrectionEventId:replaced.hireEventId,closedPayrollPeriods:summary.closedPayrollPeriods}} satisfies MovementImportItemState});}
+       after:{...state,values:baseline?withoutPayValues(summary.hire?.after??{}):summary.hire?.after??{},replaced:{...(baseline?{previous:baseline.previous,companies,hired:{companyId:replaced.hiredCompanyId??companyId,...(replaced.hiredSalaryId?{salaryId:replaced.hiredSalaryId}:{})}}:{}),removed:summary.removed,withdrawn:summary.withdrawn,reversedMovementIds:replaced.removal.reversed.map(row=>row.id),withdrawnCorrectionIds:replaced.removal.withdrawn,hireCorrectionEventId:replaced.hireEventId,closedPayrollPeriods:summary.closedPayrollPeriods}} satisfies MovementImportItemState});}
      // 646355e5 slice C — each Update or Delete is one item: the movement's values before and after, the
      // recorded input a revert re-applies (Update) or re-records (Delete), and the movement the Update left.
      for(const [sequence,row]of corrected.entries()){
@@ -1539,7 +1539,10 @@ export type MovementImportItemState={employeeCode:string;eventType:string;eventL
   *  rolled back and withdrew, and the hire correction it made. A revert keeps all of it (ADR 2026-12-16). */
  replaced?:{
   /** Board af21d85f — the records an overwrite replaced (core/movement-import-previous.ts), pay by reference only. */
-  previous?:MovementPreviousHistory;removed:number;withdrawn:number;reversedMovementIds:string[];withdrawnCorrectionIds:string[];hireCorrectionEventId:string|null;closedPayrollPeriods:string[]}};
+  previous?:MovementPreviousHistory;
+  /** Every company of the history before and after, whose pay permission a reader needs to see a figure; and where the
+   *  file's First Hired is and which record holds its salary. */
+  companies?:string[];hired?:{companyId:string;salaryId?:string};removed:number;withdrawn:number;reversedMovementIds:string[];withdrawnCorrectionIds:string[];hireCorrectionEventId:string|null;closedPayrollPeriods:string[]}};
 /** Raw current state for the revert check (the same projection the import compares and writes through). */
 export async function movementImportStateTx(tx:Tx,employmentId:string):Promise<Record<string,string|null>>{return{...await movementCurrentStateTx(tx,employmentId),...await lifecycleTx(tx,employmentId)};}
 
@@ -1551,12 +1554,13 @@ export async function movementImportStateTx(tx:Tx,employmentId:string):Promise<R
  * company or forty-two; the superior list is not read (the template asks for the superior's Employee ID). The company
  * list itself is the permission read: movementImportCompaniesTx applies the same administrator and Workforce
  * view/maintain predicates assertPresentationCompany checks one company at a time. */
-export async function movementImportTemplateData(ctx:SessionContext,p:{companyIds?:readonly string[]}={}){
+export async function movementImportTemplateData(ctx:SessionContext,p:{companyIds?:readonly string[];skipUnavailable?:boolean}={}){
  const wanted=p.companyIds?.length?[...new Set(p.companyIds)]:null;
  if(wanted&&(wanted.length>MOVEMENT_IMPORT_LIMITS.referenceRows||wanted.some(id=>!UUID.test(id))))throw new Error('company_not_available');
  return withMovementImportPresentation(ctx,async(tx,captured)=>{
   const permitted=await movementImportCompaniesTx(tx,captured);
-  if(wanted&&wanted.some(id=>!permitted.some(c=>c.id===id)))throw new Error('company_not_available');
+  // `skipUnavailable` (board af21d85f, the previous-records file): a company the reader may not import for has no list.
+  if(!p.skipUnavailable&&wanted&&wanted.some(id=>!permitted.some(c=>c.id===id)))throw new Error('company_not_available');
   const chosen=wanted?permitted.filter(c=>wanted.includes(c.id)):permitted;
   const shared=await sharedCatalogRowsTx(tx,captured,{managers:false});
   // Board 7117b03e — the Company drop-down and the "Company ID to enter" table always list every company the actor may
