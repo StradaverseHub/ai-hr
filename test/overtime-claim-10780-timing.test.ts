@@ -60,10 +60,10 @@ afterAll(closeAll);
 async function timed(label:string,work:()=>Promise<unknown>,about:RegExp){
  const seen=await observeStatements(work);
  await measureAgainWhenSlow(label,async within=>{
-  const reads=await explainStatements(seen.statements.filter(one=>isIdentityStatement(one.sql)||about.test(one.sql)));
+  const reads=await explainStatements(seen.statements.filter(one=>isIdentityStatement(one.sql)||about.test(one.sql)),40);
   expect(reads.length,`${label}: the statements timed`).toBeGreaterThan(0);
   for(const read of reads){
-   print({label,executionMs:read.executionMs,planningMs:read.planningMs,hotspots:read.hotspots.slice(0,4)});
+   print({label,executionMs:read.executionMs,planningMs:read.planningMs,hotspots:read.hotspots.slice(0,read.executionMs!>LIMITS.readMs?40:4)});
    expect(read.error,label).toBeUndefined();
    expect(read.hotspots.filter(spot=>spot.subplan?.startsWith('InitPlan')&&spot.loops>1),`${label}: the access answers are asked once`).toEqual([]);
    within(`${label}: execution ms`,read.executionMs!,LIMITS.readMs);within(`${label}: planning ms`,read.planningMs!,LIMITS.planningMs);
