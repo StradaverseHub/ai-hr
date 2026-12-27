@@ -119,7 +119,7 @@ describe('issue 17 â€” "How the Control Tower works" answers 308 to AI Centre â€
 
   it('AI Centre restructure: How it works is the explainer; administrators get a link to AI settings instead of a live list', () => {
     const ask = read('app/assistant/page.tsx');
-    expect(ask).toContain("<HowItWorks adminHref={admin ? '/control-tower/agents' : undefined} />");
+    expect(ask).toContain("<HowItWorks adminHref={admin ? '/control-tower/agents?show=on' : undefined} />");
     expect(ask).not.toMatch(/AiCentreLiveStatus/);
     expect(fs.existsSync(path.join(ROOT, 'components/ai-centre/live-status.tsx'))).toBe(false);
     expect(ask).toContain('const admin = isAdmin(s);');

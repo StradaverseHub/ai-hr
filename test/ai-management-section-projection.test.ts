@@ -56,6 +56,9 @@ function common(view:Full){return {spend:view.spend,features:view.features,agent
  groups:view.groups,provider:view.provider,mayWriteUsers:view.mayWriteUsers};}
 function expectedPage(view:Full,section:AiManagementSection){return {...common(view),section,
  allowances:section==='allowances'?{users:view.users,moreUsers:view.moreUsers,matching:view.matching,legacyBudget:view.legacyBudget}:null};}
+/** Until somebody is searched for, the people part lists only the people who can use Ask: here, nobody has access yet. */
+const nobodyGranted=(view:Full,section:AiManagementSection)=>{const page=expectedPage(view,section);
+ return page.allowances?{...page,allowances:{users:[],moreUsers:false,matching:0,legacyBudget:view.legacyBudget}}:page;};
 const classify=(text:string)=>text.includes('left join lateral(select count(*) filter')?'top-users'
  :text.includes('"assistant_budget"')?'legacy-budget'
  :text.includes('"ai_model_run"')&&text.includes('"finished_at"')?'legacy-recent-runs'
@@ -93,9 +96,7 @@ it('preserves all eight group-admin page projections and removes only their unus
  expect(classes(baseline.probe.queries).filter(c=>c!=='shared')).toEqual(['top-users','user-memberships','legacy-recent-runs','legacy-budget']);
  for(const section of AI_MANAGEMENT_SECTIONS){
   const result=await observed(()=>aiManagementPageView(group,section));
-  // Until somebody is searched for, the people part lists only the people who can use Ask. Nobody has access yet.
-  if(section==='allowances')expect(result.value).toEqual({...expectedPage(baseline.value,section),allowances:{users:[],moreUsers:false,matching:0,legacyBudget:baseline.value.legacyBudget}});
-  else expect(result.value).toEqual(expectedPage(baseline.value,section));
+  expect(result.value).toEqual(nobodyGranted(baseline.value,section));
   expect(result.value).not.toHaveProperty('runs');expect(result.value).not.toHaveProperty('runFilter');expect(result.value).not.toHaveProperty('users');
   expect(classes(result.probe.queries)).not.toContain('legacy-recent-runs');
   expect(classes(result.probe.queries).filter(c=>c==='top-users')).toHaveLength(section==='allowances'?1:0);
@@ -302,10 +303,10 @@ it('shows only the operator account, never a stored company key, and no provider
  await owner.db.insert(schema.aiProviderConfig).values({tenantId:b.tenantId,provider:'anthropic',model:'fictional-stored-model',providerOptions:{},apiKeyCiphertext:'invalid-fictional-ciphertext',keyLast4:'-key',isActive:true});
  stubOperatorAiAccount({provider:'openai',model:'fictional-projection-model',apiKey:'fictional-projection-key-never-sent'});
  let full=await aiManagementView(group);expect(full.provider).toEqual({provider:'openai',model:'fictional-projection-model'});
- for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page).toEqual(expectedPage(full,section));expect(JSON.stringify(page)).not.toContain('fictional-projection-key-never-sent');}
+ for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page).toEqual(nobodyGranted(full,section));expect(JSON.stringify(page)).not.toContain('fictional-projection-key-never-sent');}
  clearOperatorAiAccount();
  full=await aiManagementView(group);expect(full.provider).toBeNull();
- for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page.provider).toBeNull();expect(page).toEqual(expectedPage(full,section));expect(JSON.stringify(page)).not.toContain('fictional-stored-model');}
+ for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page.provider).toBeNull();expect(page).toEqual(nobodyGranted(full,section));expect(JSON.stringify(page)).not.toContain('fictional-stored-model');}
 });
 
 it('preserves optional USD allocation data including a configured zero cap',async()=>{

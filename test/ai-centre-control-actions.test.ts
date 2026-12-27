@@ -24,7 +24,7 @@ describe('AI centre control commands',()=>{
  });
  it('does not retry a rejected stale resume or expose its internal error',async()=>{
   owners.stop.mockRejectedValue(Error('private SQL fixture detail'));
-  expect(await location(()=>setAiCentreStopAction(form({stopped:'false',generation:'1'})))).toBe('/control-tower/agents?error=saveFailed');
+  expect(await location(()=>setAiCentreStopAction(form({stopped:'false',generation:'1'})))).toBe('/control-tower/agents?error=saveFailed#ai-centre-stop');
   expect(owners.stop).toHaveBeenCalledOnce();
  });
  it('passes one child control and preserves the recurring-job ceilings',async()=>{
