@@ -183,11 +183,14 @@ describe('after a move to another company',()=>{
 
  it('clocked before the backdated transfer was entered: both runs say to change the transfer, no step that is refused, and that step frees the day',async()=>{
   await intersect();
-  const date=day(4),{who,plan}=await withApprovedPlan('Fictional Clocked Before',date);
+  // The day before, the date and the day after share one payroll month: a transfer in the month before leaves the former
+  // company's run of this month without the employee, and one in the month after leaves the new company's run without them.
+  const n=[4,5,6].find(offset=>day(offset-1).slice(0,7)===day(offset+1).slice(0,7))!;
+  const date=day(n),{who,plan}=await withApprovedPlan('Fictional Clocked Before',date);
   onDay(2);await intersect();await drain(b);await clocked(who.employmentId,date);
-  onDay(5);
+  onDay(n+1);
   const transfer={employmentId:who.employmentId,kind:'entityTransfer',companyId:next.companyId,departmentId:next.departmentId};
-  await createMovementEvent(ctx,{...transfer,effectiveDate:day(3)});
+  await createMovementEvent(ctx,{...transfer,effectiveDate:day(n-1)});
   const runs=[await runOf(date),await runOf(date,next.companyId)];
   for(const run of runs)expect(await heldBy(run)).toEqual([['Fictional Clocked Before',date,['moved']]]);
   expect(await effectOf(plan.id)).toEqual({outcome:'movedAway',tooOld:null});
@@ -196,7 +199,7 @@ describe('after a move to another company',()=>{
   await expect(steps.saveDay(who.employmentId,date)).rejects.toMatchObject({code:'stale'});
   // HR changes the date of the transfer to the day after. The day belongs to the former company again, and is freed like any other.
   const moved=(await movementHistory(ctx,who.employmentId)).find(row=>row.kind==='entityTransfer')!;
-  await editMovementEvent(ctx,{...transfer,movementId:moved.id,effectiveDate:day(5),reason:'Fictional later date'});
+  await editMovementEvent(ctx,{...transfer,movementId:moved.id,effectiveDate:day(n+1),reason:'Fictional later date'});
   expect(await heldBy(runs[0])).toEqual([['Fictional Clocked Before',date,['withdraw']]]);
   expect(await effectOf(plan.id)).toEqual({outcome:'newRequest',tooOld:null});
   await withdraw(plan.id);await approveBy(next.approver,await requestOvertime(b,who,date));

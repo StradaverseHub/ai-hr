@@ -127,6 +127,13 @@ CREATE FUNCTION app.onehr_core_partner_employment_ids() RETURNS uuid[] LANGUAGE 
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app.onehr_core_partner_employment_ids() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.onehr_core_partner_employment_ids() TO ai_hr_app;--> statement-breakpoint
+-- 9520's guard, as on every decision table: an approved KPI record is corrected by a person, never by an AI agent's acting step.
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.onehr_kpi_line
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.onehr_kpi_plan
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.onehr_kpi_correction
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');--> statement-breakpoint
 CREATE POLICY onehr_kpi_line_read ON public.onehr_kpi_line FOR SELECT
   USING (tenant_id = (SELECT app.current_tenant_id()) AND (employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[]) OR employment_id = ANY ((SELECT app.onehr_core_partner_employment_ids())::uuid[])));--> statement-breakpoint
 CREATE POLICY onehr_kpi_line_correct ON public.onehr_kpi_line FOR UPDATE
