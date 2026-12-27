@@ -1,0 +1,2687 @@
+{
+ "comment": "Hand-written cases for slice 11c; the first 18 moved from slice 11b where their keys were not yet ported.",
+ "cases": [
+  {
+   "id": "gate-learning-on-unported",
+   "msg": "show me my training",
+   "ctx": {},
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "gate-history-off-unported",
+   "msg": "open my history drawer",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "gate-history-on-unported",
+   "msg": "open my history drawer",
+   "ctx": {
+    "history_on": true
+   },
+   "w": {}
+  },
+  {
+   "id": "gate-gradeh-aud",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "gate-gradeh-held",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehHeld": "held words"
+   }
+  },
+  {
+   "id": "gate-heldsay-gradeh-long",
+   "msg": "I would like to see my appraisal for this year please",
+   "ctx": {},
+   "w": {
+    "gradehHeld": "held words"
+   }
+  },
+  {
+   "id": "un-kpis27",
+   "msg": "my 2027 kpis",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-setting",
+   "msg": "kpi setting",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-targets",
+   "msg": "my kpis",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-comps",
+   "msg": "my competencies",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-report",
+   "msg": "360 report",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-plan",
+   "msg": "my plan",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-card",
+   "msg": "report card",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-records",
+   "msg": "my record",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-team",
+   "msg": "team review",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-dept",
+   "msg": "my department review",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-calib",
+   "msg": "my calibration",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "un-led",
+   "msg": "my people",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "k27-flow-wait",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "2027"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-flow-wait-mail",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "2027"
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "k27-flow-complete",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "2027",
+     "complete": true,
+     "record27": "r1",
+     "record27_label": "Read them"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-flow-complete-nolabel",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "2027",
+     "complete": true,
+     "record27": "r1"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-complete-norec",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "2027",
+     "complete": true
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-rec-notcomplete",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "2027",
+     "record27": "r1"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-year-bad",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "soon",
+     "complete": true,
+     "record27": "r1"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-year-short",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "27",
+     "complete": true,
+     "record27": "r1"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-year-empty",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": ""
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-year-none",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-noflow-targets",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": false
+    },
+    "mode": "running",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-noflow-notargets",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": {}
+   },
+   "w": {}
+  },
+  {
+   "id": "k27-nopanel",
+   "msg": "my 2027 kpis",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "k27-panel-bad",
+   "msg": "my 2027 kpis",
+   "ctx": {
+    "panel": 5
+   },
+   "w": {}
+  },
+  {
+   "id": "set-open",
+   "msg": "kpi setting",
+   "ctx": {
+    "panel": {
+     "early_year": true,
+     "button": "Start",
+     "url": "/ks"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "set-open-nourl",
+   "msg": "kpi setting",
+   "ctx": {
+    "panel": {
+     "early_year": true,
+     "button": "Start"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "set-done-title",
+   "msg": "kpi setting",
+   "ctx": {
+    "panel": {
+     "early_year": true,
+     "title": "All set."
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "set-done",
+   "msg": "kpi setting",
+   "ctx": {
+    "panel": {
+     "early_year": true
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "set-closed",
+   "msg": "kpi setting",
+   "ctx": {
+    "panel": {
+     "button": "Start"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "set-closed-empty",
+   "msg": "set my kpis",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "set-button-only-no-early",
+   "msg": "set kpis",
+   "ctx": {
+    "panel": {
+     "button": "x",
+     "title": "t"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "rep-tool",
+   "msg": "360 report",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "report",
+      "line1": "Released 3 Nov"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "rep-tool-noline",
+   "msg": "360 report",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "report"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "rep-tool-other",
+   "msg": "360 report",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "Career"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "rep-none",
+   "msg": "360 report",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "rep-badcard",
+   "msg": "360 report",
+   "ctx": {
+    "tool_cards": [
+     5
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "rep-nokey",
+   "msg": "360 report",
+   "ctx": {
+    "tool_cards": [
+     {
+      "line1": "x"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "rep-reverse",
+   "msg": "reports of my 360",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "report",
+      "line1": "L"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "targets-details",
+   "msg": "my kpis",
+   "ctx": {
+    "awaiting": {
+     "details": true
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "targets-running",
+   "msg": "my kpis",
+   "ctx": {
+    "mode": "running",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "targets-running-notstanding",
+   "msg": "my kpis",
+   "ctx": {
+    "mode": "running"
+   },
+   "w": {}
+  },
+  {
+   "id": "targets-standing-notrunning",
+   "msg": "my kpis",
+   "ctx": {
+    "mode": "early",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "targets-none",
+   "msg": "my kpis",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "targets-aw-none",
+   "msg": "my kpis",
+   "ctx": {
+    "awaiting": null
+   },
+   "w": {}
+  },
+  {
+   "id": "targets-aw-empty",
+   "msg": "my kpis",
+   "ctx": {
+    "awaiting": {
+     "details": 0
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "comps-details",
+   "msg": "my competencies",
+   "ctx": {
+    "awaiting": {
+     "details": true
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "comps-running",
+   "msg": "my competencies",
+   "ctx": {
+    "mode": "running",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "comps-running-notstanding",
+   "msg": "my competencies",
+   "ctx": {
+    "mode": "running"
+   },
+   "w": {}
+  },
+  {
+   "id": "comps-standing-notrunning",
+   "msg": "my competencies",
+   "ctx": {
+    "mode": "early",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "comps-none",
+   "msg": "my competencies",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "comps-aw-none",
+   "msg": "my competencies",
+   "ctx": {
+    "awaiting": null
+   },
+   "w": {}
+  },
+  {
+   "id": "comps-aw-empty",
+   "msg": "my competencies",
+   "ctx": {
+    "awaiting": {
+     "details": 0
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "targets-kpi-lines",
+   "msg": "kpi lines",
+   "ctx": {
+    "awaiting": {
+     "details": 1
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "comps-list",
+   "msg": "competencies for my job",
+   "ctx": {
+    "awaiting": {
+     "details": 1
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "gh-staff",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "staff"
+    ]
+   }
+  },
+  {
+   "id": "gh-staff-offline",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "staff",
+     "offline"
+    ]
+   }
+  },
+  {
+   "id": "gh-offline",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "offline"
+    ]
+   }
+  },
+  {
+   "id": "gh-lm-about",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "gh-lm-noabout",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "gh-lm-appraise",
+   "msg": "appraise",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "gh-lm-appraising",
+   "msg": "appraising",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "gh-hod-about-nouser",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "hod"
+    ]
+   }
+  },
+  {
+   "id": "gh-hod-user-noviews",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "hod"
+    ],
+    "user": {
+     "id": 1
+    }
+   }
+  },
+  {
+   "id": "gh-hod-user-dept",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "hod"
+    ],
+    "user": {
+     "id": 1
+    },
+    "leaderViews": [
+     "dept",
+     "bu"
+    ]
+   }
+  },
+  {
+   "id": "gh-hod-user-other",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "hod"
+    ],
+    "user": {
+     "id": 1
+    },
+    "leaderViews": [
+     "bu"
+    ]
+   }
+  },
+  {
+   "id": "gh-hod-nouser-dept",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "hod"
+    ],
+    "leaderViews": [
+     "dept"
+    ]
+   }
+  },
+  {
+   "id": "gh-hod-noabout",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "hod"
+    ]
+   }
+  },
+  {
+   "id": "gh-buceo",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "buceo"
+    ]
+   }
+  },
+  {
+   "id": "gh-buceo-noabout",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "buceo"
+    ]
+   }
+  },
+  {
+   "id": "gh-lm-hod",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "lm",
+     "hod"
+    ]
+   }
+  },
+  {
+   "id": "gh-hod-buceo",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "hod",
+     "buceo"
+    ]
+   }
+  },
+  {
+   "id": "gh-none-empty",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": []
+   }
+  },
+  {
+   "id": "gh-held-only",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [],
+    "gradehHeld": "Held words."
+   }
+  },
+  {
+   "id": "gh-held-after-aud",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "lm"
+    ],
+    "gradehHeld": "Held words."
+   }
+  },
+  {
+   "id": "gh-held-with-aboutlm",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "lm"
+    ],
+    "gradehHeld": "Held words."
+   }
+  },
+  {
+   "id": "gh-held-only-aud-none",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehHeld": "Held words."
+   }
+  },
+  {
+   "id": "gh-aud-none-nothld",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": null
+   }
+  },
+  {
+   "id": "gh-aud-none-held-bytes",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": null,
+    "gradehHeld": "held"
+   }
+  },
+  {
+   "id": "gh-aud-str",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": "staff offline"
+   }
+  },
+  {
+   "id": "gh-aud-str-hod",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": "hod"
+   }
+  },
+  {
+   "id": "gh-aud-dict",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": {
+     "staff": 1
+    }
+   }
+  },
+  {
+   "id": "gh-aud-int",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": 7
+   }
+  },
+  {
+   "id": "gh-aud-true",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": true
+   }
+  },
+  {
+   "id": "gh-heldsay-nonstr-ignored-nongh",
+   "msg": "my kpis",
+   "ctx": {
+    "awaiting": {
+     "details": 1
+    }
+   },
+   "w": {
+    "gradehAud": [
+     "staff"
+    ],
+    "gradehHeld": "h"
+   }
+  },
+  {
+   "id": "gh-penilaian",
+   "msg": "penilaian",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "staff"
+    ]
+   }
+  },
+  {
+   "id": "gh-aud-nested",
+   "msg": "grade h",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     [
+      "staff"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "lrn-team",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "team"
+       },
+       {
+        "key": "x"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-team-nominate",
+   "msg": "nominate for the course",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "team"
+       },
+       {
+        "key": "x"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-team-nominate-cap",
+   "msg": "Nominate someone to the training",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "team"
+       },
+       {
+        "key": "x"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-team-approve",
+   "msg": "approve training requests",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "team"
+       },
+       {
+        "key": "x"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-team-requests",
+   "msg": "requests waiting on my courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "team"
+       },
+       {
+        "key": "x"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-dept",
+   "msg": "my department courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "dept"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-dept-nominate",
+   "msg": "nominate to the programme",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "dept"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-both",
+   "msg": "my team learning",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "dept"
+       },
+       {
+        "key": "team"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-both-nominate",
+   "msg": "nominate for the course",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "dept"
+       },
+       {
+        "key": "team"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-nolead-team",
+   "msg": "approve my courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-nolead-other",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "x"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-team-then-cal",
+   "msg": "my team course calendar",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": "team"
+       },
+       {
+        "key": "x"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-cal",
+   "msg": "course calendar",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-cal-month",
+   "msg": "courses next month",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-cal-january",
+   "msg": "courses in january",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-cal-may",
+   "msg": "courses in may",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-cert",
+   "msg": "course certificate",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-badge",
+   "msg": "my training badges",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-check",
+   "msg": "course check-in",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-check-3m",
+   "msg": "training 3 month",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-check-rate",
+   "msg": "rate the course",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-check-clock",
+   "msg": "courses clock in",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-reg",
+   "msg": "register for a course",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-reg-signup",
+   "msg": "sign up for training",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-reg-book",
+   "msg": "book a training",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-reg-withdraw",
+   "msg": "withdraw from course",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-reg-before-tool",
+   "msg": "register course",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    },
+    "tool_cards": [
+     {
+      "key": "learning"
+     }
+    ]
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-order-cal-cert",
+   "msg": "course calendar certificate",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-order-cert-check",
+   "msg": "course certificate check-in",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-order-check-reg",
+   "msg": "course check-in register",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tool-only",
+   "msg": "my learning",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "learning"
+     }
+    ]
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tool-lrn",
+   "msg": "my learning",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    },
+    "tool_cards": [
+     {
+      "key": "learning"
+     }
+    ]
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tool-lrn-empty",
+   "msg": "my learning",
+   "ctx": {
+    "learn": {},
+    "tool_cards": [
+     {
+      "key": "learning"
+     }
+    ]
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-lrn-empty-cal",
+   "msg": "course calendar",
+   "ctx": {
+    "learn": {}
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-lrn-none",
+   "msg": "course calendar",
+   "ctx": {
+    "learn": null
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-lrn-none-tool",
+   "msg": "my learning",
+   "ctx": {
+    "learn": null,
+    "tool_cards": [
+     {
+      "key": "learning"
+     }
+    ]
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-nothing",
+   "msg": "my learning",
+   "ctx": {},
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-nothing-lrn",
+   "msg": "my learning",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-off",
+   "msg": "my learning",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "learning"
+     }
+    ]
+   },
+   "w": {
+    "lmsOn": false
+   }
+  },
+  {
+   "id": "lrn-lrn-nocard",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "x": 1
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-card-none",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "card": null
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tabs-none",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": null
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tabs-str",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": "team"
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tabs-int",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": 3
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tab-nondict",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       "team"
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tab-nokey",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "name": "team"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tab-unhashable",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "key": [
+         "team"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tab-nokey-nomatch",
+   "msg": "course calendar",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       {
+        "name": "t"
+       }
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tab-nondict-nomatch",
+   "msg": "course calendar",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": [
+       5
+      ]
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-tabs-dict",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": {
+     "card": {
+      "tabs": {
+       "team": 1
+      }
+     }
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-lrn-str",
+   "msg": "my team courses",
+   "ctx": {
+    "learn": "x"
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-lrn-list",
+   "msg": "course calendar",
+   "ctx": {
+    "learn": [
+     1
+    ]
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-lrn-empty-list",
+   "msg": "course calendar",
+   "ctx": {
+    "learn": []
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-card-empty-dict",
+   "msg": "course calendar",
+   "ctx": {
+    "learn": {
+     "card": {}
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "lrn-card-str",
+   "msg": "course calendar",
+   "ctx": {
+    "learn": {
+     "card": "x"
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "card-both",
+   "msg": "report card",
+   "ctx": {
+    "rec": {
+     "card": {
+      "title": "2025/26 report card"
+     }
+    },
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "card-all-only",
+   "msg": "report card",
+   "ctx": {
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "card-card-only",
+   "msg": "report card",
+   "ctx": {
+    "rec": {
+     "card": {
+      "title": "2025/26 report card"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "card-none",
+   "msg": "report card",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "card-year",
+   "msg": "my 2025/26",
+   "ctx": {
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "card-year-sp",
+   "msg": "2025 / 26 report",
+   "ctx": {
+    "rec": {
+     "card": {
+      "title": "2025/26 report card"
+     }
+    },
+    "record_all": 1
+   },
+   "w": {}
+  },
+  {
+   "id": "card-notitle",
+   "msg": "report card",
+   "ctx": {
+    "rec": {
+     "card": {
+      "x": 1
+     }
+    },
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "card-rec-bad",
+   "msg": "report card",
+   "ctx": {
+    "rec": 5,
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "plan-idp",
+   "msg": "my plan",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "Your IDP check-in"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "plan-idp-70",
+   "msg": "my 70-20-10 plan",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "Your IDP check-in"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "plan-70-notool",
+   "msg": "my 70-20-10",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "plan-70-career",
+   "msg": "my 70 20 10 plan",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "Career Plan"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "plan-70-nospace",
+   "msg": "my 70-20-10 plan",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "Career Plan"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "plan-career",
+   "msg": "career plan",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "Career Plan"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "plan-career-noname",
+   "msg": "career plan",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "plan"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "plan-none",
+   "msg": "career plan",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "plan-idp-word",
+   "msg": "my idp",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "plan-70-idp-word",
+   "msg": "idp 70-20-10",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "plan-tool-other",
+   "msg": "my plan",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "report"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "hist-on",
+   "msg": "open my history drawer",
+   "ctx": {
+    "history_on": true
+   },
+   "w": {}
+  },
+  {
+   "id": "hist-off",
+   "msg": "open my history drawer",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "hist-on-closed",
+   "msg": "closed cycles",
+   "ctx": {
+    "history_on": 1
+   },
+   "w": {}
+  },
+  {
+   "id": "hist-view",
+   "msg": "view my history",
+   "ctx": {
+    "history_on": true
+   },
+   "w": {}
+  },
+  {
+   "id": "hist-on-records",
+   "msg": "my history",
+   "ctx": {
+    "history_on": true,
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "hist-off-records",
+   "msg": "my history",
+   "ctx": {
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "hist-off-records-none",
+   "msg": "my history",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "hist-past-cycles",
+   "msg": "past cycles",
+   "ctx": {
+    "history_on": true
+   },
+   "w": {}
+  },
+  {
+   "id": "hist-past-cycles-off",
+   "msg": "past cycles",
+   "ctx": {
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "hist-open-long",
+   "msg": "please open my history drawer for me now",
+   "ctx": {
+    "history_on": true
+   },
+   "w": {}
+  },
+  {
+   "id": "hist-open-long-off",
+   "msg": "please open my history drawer for me now",
+   "ctx": {
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "rec-all",
+   "msg": "my record",
+   "ctx": {
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "rec-none",
+   "msg": "my record",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "rec-full",
+   "msg": "full record",
+   "ctx": {
+    "record_all": 1
+   },
+   "w": {}
+  },
+  {
+   "id": "rec-zero",
+   "msg": "full record",
+   "ctx": {
+    "record_all": 0
+   },
+   "w": {}
+  },
+  {
+   "id": "team-yes",
+   "msg": "team review",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "team-nourl",
+   "msg": "team review",
+   "ctx": {
+    "team": {
+     "x": 1
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "team-no",
+   "msg": "team review",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "team-empty",
+   "msg": "team review",
+   "ctx": {
+    "team": {}
+   },
+   "w": {}
+  },
+  {
+   "id": "team-str",
+   "msg": "team review",
+   "ctx": {
+    "team": "x"
+   },
+   "w": {}
+  },
+  {
+   "id": "dept-row",
+   "msg": "my department review",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "dept_review",
+      "url": "/hod"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "dept-row-dept",
+   "msg": "my dept review",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "dept_review",
+      "url": "/hod"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "dept-dept-dot",
+   "msg": "my dept. review",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "dept_review",
+      "url": "/hod"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "dept-norow",
+   "msg": "my department review",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "dept-nourl",
+   "msg": "my department review",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "dept_review"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "dept-wrongkey",
+   "msg": "my department review",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "dept-talentbox-url",
+   "msg": "my department review",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "dept_review",
+      "url": "/x?stage=talent_box"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "dept-second",
+   "msg": "my department review",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     },
+     {
+      "key": "dept_review",
+      "url": "/hod"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "dept-nokey-row",
+   "msg": "my department review",
+   "ctx": {
+    "leaders": [
+     {
+      "url": "/u"
+     },
+     {
+      "key": "dept_review",
+      "url": "/hod"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "dept-leaders-none",
+   "msg": "my department review",
+   "ctx": {
+    "leaders": null
+   },
+   "w": {}
+  },
+  {
+   "id": "dept-row-nondict",
+   "msg": "my department review",
+   "ctx": {
+    "leaders": [
+     5
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-bu",
+   "msg": "my calibration",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-bu-norow",
+   "msg": "my calibration",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "calib-bu-talenturl",
+   "msg": "my calibration",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bg?stage=talent_box"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-bg-msg",
+   "msg": "my talent box",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bg?stage=talent_box"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-bg-msg-nobg",
+   "msg": "my talent box",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-bg-norow",
+   "msg": "my talent box",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "calib-offcurve",
+   "msg": "off curve",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-offcurve-the",
+   "msg": "off the curve",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-offcurve-bg",
+   "msg": "off the curve",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bg?stage=talent_box"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-suggest",
+   "msg": "suggest with ai",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bg?stage=talent_box"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-suggest-bu",
+   "msg": "suggest with ai",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-with-ai",
+   "msg": "calibrate with ai",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-fit",
+   "msg": "fit the unit to the curve",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-fit-talentbox",
+   "msg": "fit them to the curve talent box",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bg?stage=talent_box"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-calibration-and-box",
+   "msg": "my calibration talent box",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bg?stage=talent_box"
+     },
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-rows-both-bu",
+   "msg": "my calibration",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bg?stage=talent_box"
+     },
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-rows-both-bg",
+   "msg": "my talent box",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     },
+     {
+      "key": "calibration",
+      "url": "/bg?stage=talent_box"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-wrongkey-bg",
+   "msg": "my talent box",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/x?stage=talent_box"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-uppercase-box",
+   "msg": "MY TALENT BOX",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bg?stage=talent_box"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "calib-nourl",
+   "msg": "my calibration",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "led-yes",
+   "msg": "what i led",
+   "ctx": {
+    "rec": {
+     "led": {
+      "x": 1
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "led-people",
+   "msg": "my people",
+   "ctx": {
+    "rec": {
+     "led": true
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "led-no",
+   "msg": "what you led",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "led-empty",
+   "msg": "what i led",
+   "ctx": {
+    "rec": {
+     "led": {}
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "led-none",
+   "msg": "what i led",
+   "ctx": {
+    "rec": {
+     "led": null
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "led-rec-bad",
+   "msg": "what i led",
+   "ctx": {
+    "rec": 5
+   },
+   "w": {}
+  },
+  {
+   "id": "gate-learning-before-targets",
+   "msg": "my kpis courses",
+   "ctx": {
+    "awaiting": {
+     "details": 1
+    }
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "order-approve-before-kpis27",
+   "msg": "approve my 2027 kpis",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "approvals": {
+      "waiting": 1,
+      "url": "/a"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "order-report-vs-learning",
+   "msg": "360 report training",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "report",
+      "line1": "L"
+     }
+    ]
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "go-card-long",
+   "msg": "I would like to open my report card for the year please",
+   "ctx": {
+    "rec": {
+     "card": {
+      "title": "T"
+     }
+    },
+    "record_all": true
+   },
+   "w": {}
+  },
+  {
+   "id": "go-team-long",
+   "msg": "I would like to know about my team review please now",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "go-led-long",
+   "msg": "I would like to know what I led in the past please",
+   "ctx": {
+    "rec": {
+     "led": 1
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "go-learning-long",
+   "msg": "I would like to see my training courses please",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "learning"
+     }
+    ]
+   },
+   "w": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "go-targets-long",
+   "msg": "I would like to see my kpi targets please",
+   "ctx": {
+    "awaiting": {
+     "details": 1
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "go-calib-long",
+   "msg": "I would like to open my calibration please",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "go-show-calib-long",
+   "msg": "please show me my calibration right now",
+   "ctx": {
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/bu?stage=calibrate"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "go-gradeh-long-aud",
+   "msg": "I would like to see my appraisal for this year please",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "staff"
+    ]
+   }
+  },
+  {
+   "id": "go-gradeh-long-open",
+   "msg": "please open my appraisal for this year now",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     "staff"
+    ]
+   }
+  }
+ ]
+}

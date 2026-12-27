@@ -1,0 +1,9072 @@
+{
+ "comment": "Mid-Year slice 12a cases: synthetic worlds only. The fixture is derived by slice_midyear_12a.py.",
+ "cases": [
+  {
+   "id": "pm_full",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_no_period",
+   "kind": "pm",
+   "w": {
+    "period": null,
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_out_of_performance",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": false,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_out_no_remark",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": false,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": []
+   }
+  },
+  {
+   "id": "pm_remark_applies_off",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": false,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_same_overall_band",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 4,
+     "label": "AE"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_self_prev_none",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": null,
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_mine_prev_none",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": null,
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_self_prev_empty",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {},
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_self_prev_unknown_band",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 1,
+     "label": "ZZ"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_mine_prev_unknown_band",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 1,
+     "label": null
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_no_manager_remark_row",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": null,
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_empty_manager_remark",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_no_summary",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": null,
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_no_lines",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": null,
+    "selfPrev": null,
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_my_locked",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_acted_other",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 4
+       }
+      ]
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_acted_one_left",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_acted_none_approvals",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": null
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": " Mine "
+     }
+    ]
+   }
+  },
+  {
+   "id": "pm_draft_remark_private",
+   "kind": "pm",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "takesPart": true,
+    "mine": [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 50
+      },
+      "self_score": {
+       "label": "UA",
+       "value": 1
+      },
+      "score": {
+       "label": "AE",
+       "value": 4
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 3,
+      "kpi_name": "KPI 3",
+      "unit": "%",
+      "result": {},
+      "self_score": null,
+      "score": {
+       "label": "BE",
+       "value": 2
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": true
+     },
+     {
+      "id": 4,
+      "kpi_name": "KPI 4",
+      "unit": "%",
+      "result": {
+       "actual_value": null
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "OU",
+       "value": 5
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 5,
+      "kpi_name": "KPI 5",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": null,
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "kpi_name": "KPI 6",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 2
+      },
+      "approvals": []
+     },
+     {
+      "id": 7,
+      "kpi_name": "KPI 7",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "XX"
+      },
+      "score": {
+       "label": "ME"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 8,
+      "kpi_name": "KPI 8",
+      "unit": null,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "nr": {
+       "reason": "seasonal"
+      }
+     },
+     {
+      "id": 9,
+      "kpi_name": "KPI 9",
+      "unit": "%",
+      "result": {
+       "actual_value": 0
+      },
+      "self_score": {
+       "label": "OU"
+      },
+      "score": {
+       "label": "UA"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 10,
+      "kpi_name": "KPI 10",
+      "unit": "%",
+      "result": {},
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "AE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [],
+      "on_behalf": false
+     },
+     {
+      "id": 11,
+      "kpi_name": "KPI 11",
+      "unit": "%",
+      "result": {
+       "actual_value": 70
+      },
+      "self_score": {},
+      "score": null,
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 12,
+      "kpi_name": "Sales",
+      "unit": "",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "AE"
+      },
+      "score": {
+       "label": "BE"
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 13,
+      "kpi_name": "KPI 13",
+      "unit": 0,
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": null,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     },
+     {
+      "id": 14,
+      "kpi_name": "KPI 14",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": 1,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ],
+    "ratingIds": [
+     2,
+     8
+    ],
+    "managerRemark": "Good year",
+    "aiSummary": "Steady",
+    "remarkApplies": true,
+    "minePrev": {
+     "value": 3.2,
+     "label": "ME"
+    },
+    "selfPrev": {
+     "value": 4.1,
+     "label": "AE"
+    },
+    "remarkRows": [
+     {
+      "draft": 1,
+      "remark": "secret draft"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm_none",
+   "kind": "remark",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "remarkRows": []
+   }
+  },
+  {
+   "id": "rm_no_period",
+   "kind": "remark",
+   "w": {
+    "period": null,
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": "x"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm_draft_only",
+   "kind": "remark",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "remarkRows": [
+     {
+      "draft": 1,
+      "remark": "draft words"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm_blank_then_real",
+   "kind": "remark",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": "   "
+     },
+     {
+      "draft": 0,
+      "remark": " Real one "
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm_draft_then_real",
+   "kind": "remark",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "remarkRows": [
+     {
+      "draft": 1,
+      "remark": "d"
+     },
+     {
+      "draft": 0,
+      "remark": "s"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm_newline_only",
+   "kind": "remark",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": "\n"
+     },
+     {
+      "draft": 0,
+      "remark": "later"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm_null_remark",
+   "kind": "remark",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": null
+     },
+     {
+      "draft": 0,
+      "remark": "b"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm_null_draft",
+   "kind": "remark",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "remarkRows": [
+     {
+      "draft": null,
+      "remark": "n"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm_tab_kept_by_sql",
+   "kind": "remark",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": "\t\t"
+     },
+     {
+      "draft": 0,
+      "remark": "z"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm_unicode_ws",
+   "kind": "remark",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "remarkRows": [
+     {
+      "draft": 0,
+      "remark": "\u00a0hi\u3000"
+     }
+    ]
+   }
+  },
+  {
+   "id": "h_dist_0",
+   "kind": "helper",
+   "fn": "band_distance",
+   "args": [
+    "UA",
+    "OU"
+   ]
+  },
+  {
+   "id": "h_dist_1",
+   "kind": "helper",
+   "fn": "band_distance",
+   "args": [
+    "OU",
+    "UA"
+   ]
+  },
+  {
+   "id": "h_dist_2",
+   "kind": "helper",
+   "fn": "band_distance",
+   "args": [
+    "ME",
+    "AE"
+   ]
+  },
+  {
+   "id": "h_dist_3",
+   "kind": "helper",
+   "fn": "band_distance",
+   "args": [
+    "ME",
+    "ME"
+   ]
+  },
+  {
+   "id": "h_dist_4",
+   "kind": "helper",
+   "fn": "band_distance",
+   "args": [
+    "XX",
+    "ME"
+   ]
+  },
+  {
+   "id": "h_dist_5",
+   "kind": "helper",
+   "fn": "band_distance",
+   "args": [
+    "ME",
+    null
+   ]
+  },
+  {
+   "id": "h_dist_6",
+   "kind": "helper",
+   "fn": "band_distance",
+   "args": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "h_dist_7",
+   "kind": "helper",
+   "fn": "band_distance",
+   "args": [
+    "BE",
+    "OU"
+   ]
+  },
+  {
+   "id": "h_act_0",
+   "kind": "helper",
+   "fn": "actionable",
+   "args": [
+    {
+     "id": 1,
+     "kpi_name": "KPI 1",
+     "unit": "%",
+     "result": {
+      "actual_value": 80
+     },
+     "self_score": {
+      "label": "ME",
+      "value": 3
+     },
+     "score": {
+      "label": "ME",
+      "value": 3
+     },
+     "locked": false,
+     "next_approver": {
+      "approver_id": 1
+     },
+     "approvals": []
+    },
+    1
+   ]
+  },
+  {
+   "id": "h_act_1",
+   "kind": "helper",
+   "fn": "actionable",
+   "args": [
+    {
+     "id": 1,
+     "kpi_name": "KPI 1",
+     "unit": "%",
+     "result": {
+      "actual_value": 80
+     },
+     "self_score": {
+      "label": "ME",
+      "value": 3
+     },
+     "score": {
+      "label": "ME",
+      "value": 3
+     },
+     "locked": false,
+     "next_approver": {
+      "approver_id": 1
+     },
+     "approvals": []
+    },
+    2
+   ]
+  },
+  {
+   "id": "h_act_2",
+   "kind": "helper",
+   "fn": "actionable",
+   "args": [
+    {
+     "id": 1,
+     "kpi_name": "KPI 1",
+     "unit": "%",
+     "result": {
+      "actual_value": 80
+     },
+     "self_score": {
+      "label": "ME",
+      "value": 3
+     },
+     "score": {
+      "label": "ME",
+      "value": 3
+     },
+     "locked": true,
+     "next_approver": {
+      "approver_id": 1
+     },
+     "approvals": []
+    },
+    1
+   ]
+  },
+  {
+   "id": "h_act_3",
+   "kind": "helper",
+   "fn": "actionable",
+   "args": [
+    {
+     "id": 1,
+     "kpi_name": "KPI 1",
+     "unit": "%",
+     "result": {
+      "actual_value": 80
+     },
+     "self_score": {
+      "label": "ME",
+      "value": 3
+     },
+     "score": {
+      "label": "ME",
+      "value": 3
+     },
+     "locked": false,
+     "next_approver": null,
+     "approvals": []
+    },
+    1
+   ]
+  },
+  {
+   "id": "h_act_4",
+   "kind": "helper",
+   "fn": "actionable",
+   "args": [
+    {
+     "id": 1,
+     "kpi_name": "KPI 1",
+     "unit": "%",
+     "result": {
+      "actual_value": 80
+     },
+     "self_score": {
+      "label": "ME",
+      "value": 3
+     },
+     "score": {
+      "label": "ME",
+      "value": 3
+     },
+     "locked": false,
+     "next_approver": {},
+     "approvals": []
+    },
+    1
+   ]
+  },
+  {
+   "id": "h_act_5",
+   "kind": "helper",
+   "fn": "actionable",
+   "args": [
+    {
+     "id": 1,
+     "kpi_name": "KPI 1",
+     "unit": "%",
+     "result": {},
+     "self_score": {
+      "label": "ME",
+      "value": 3
+     },
+     "score": {
+      "label": "ME",
+      "value": 3
+     },
+     "locked": false,
+     "next_approver": {
+      "approver_id": 1
+     },
+     "approvals": []
+    },
+    1
+   ]
+  },
+  {
+   "id": "h_act_6",
+   "kind": "helper",
+   "fn": "actionable",
+   "args": [
+    {
+     "id": 1,
+     "kpi_name": "KPI 1",
+     "unit": "%",
+     "result": {},
+     "self_score": {
+      "label": "ME",
+      "value": 3
+     },
+     "score": {
+      "label": "ME",
+      "value": 3
+     },
+     "locked": false,
+     "next_approver": {
+      "approver_id": 1
+     },
+     "approvals": [],
+     "on_behalf": true
+    },
+    1
+   ]
+  },
+  {
+   "id": "h_act_7",
+   "kind": "helper",
+   "fn": "actionable",
+   "args": [
+    {
+     "id": 1,
+     "kpi_name": "KPI 1",
+     "unit": "%",
+     "result": null,
+     "self_score": {
+      "label": "ME",
+      "value": 3
+     },
+     "score": {
+      "label": "ME",
+      "value": 3
+     },
+     "locked": false,
+     "next_approver": {
+      "approver_id": 1
+     },
+     "approvals": [],
+     "on_behalf": 1
+    },
+    1
+   ]
+  },
+  {
+   "id": "h_act_8",
+   "kind": "helper",
+   "fn": "actionable",
+   "args": [
+    {
+     "id": 1,
+     "kpi_name": "KPI 1",
+     "unit": "%",
+     "result": {
+      "actual_value": null
+     },
+     "self_score": {
+      "label": "ME",
+      "value": 3
+     },
+     "score": {
+      "label": "ME",
+      "value": 3
+     },
+     "locked": false,
+     "next_approver": {
+      "approver_id": 1
+     },
+     "approvals": []
+    },
+    1
+   ]
+  },
+  {
+   "id": "h_act_9",
+   "kind": "helper",
+   "fn": "actionable",
+   "args": [
+    {
+     "id": 1,
+     "kpi_name": "KPI 1",
+     "unit": "%",
+     "result": {
+      "actual_value": 80
+     },
+     "self_score": {
+      "label": "ME",
+      "value": 3
+     },
+     "score": {
+      "label": "ME",
+      "value": 3
+     },
+     "locked": 1,
+     "next_approver": {
+      "approver_id": 1
+     },
+     "approvals": []
+    },
+    1
+   ]
+  },
+  {
+   "id": "h_done_0",
+   "kind": "helper",
+   "fn": "approver_done",
+   "args": [
+    1,
+    []
+   ]
+  },
+  {
+   "id": "h_done_1",
+   "kind": "helper",
+   "fn": "approver_done",
+   "args": [
+    1,
+    [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "h_done_2",
+   "kind": "helper",
+   "fn": "approver_done",
+   "args": [
+    1,
+    [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [
+       {
+        "acted_by": 2
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "h_done_3",
+   "kind": "helper",
+   "fn": "approver_done",
+   "args": [
+    1,
+    [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": false,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "h_done_4",
+   "kind": "helper",
+   "fn": "approver_done",
+   "args": [
+    1,
+    [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [
+       {
+        "acted_by": 1
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "kpi_name": "KPI 2",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": []
+     }
+    ]
+   ]
+  },
+  {
+   "id": "h_done_5",
+   "kind": "helper",
+   "fn": "approver_done",
+   "args": [
+    1,
+    [
+     {
+      "id": 1,
+      "kpi_name": "KPI 1",
+      "unit": "%",
+      "result": {
+       "actual_value": 80
+      },
+      "self_score": {
+       "label": "ME",
+       "value": 3
+      },
+      "score": {
+       "label": "ME",
+       "value": 3
+      },
+      "locked": true,
+      "next_approver": {
+       "approver_id": 1
+      },
+      "approvals": [
+       {}
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "h_vis_0",
+   "kind": "helper",
+   "fn": "idp_visible",
+   "args": [
+    null
+   ]
+  },
+  {
+   "id": "h_vis_1",
+   "kind": "helper",
+   "fn": "idp_visible",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "id": "h_vis_2",
+   "kind": "helper",
+   "fn": "idp_visible",
+   "args": [
+    {
+     "status": "shared"
+    }
+   ]
+  },
+  {
+   "id": "h_vis_3",
+   "kind": "helper",
+   "fn": "idp_visible",
+   "args": [
+    {
+     "status": "draft",
+     "shared_at": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "h_vis_4",
+   "kind": "helper",
+   "fn": "idp_visible",
+   "args": [
+    {
+     "status": "closed"
+    }
+   ]
+  },
+  {
+   "id": "h_vis_5",
+   "kind": "helper",
+   "fn": "idp_visible",
+   "args": [
+    {
+     "status": "closed",
+     "shared_at": "2026-05-01"
+    }
+   ]
+  },
+  {
+   "id": "h_vis_6",
+   "kind": "helper",
+   "fn": "idp_visible",
+   "args": [
+    {
+     "status": "closed",
+     "shared_at": ""
+    }
+   ]
+  },
+  {
+   "id": "h_vis_7",
+   "kind": "helper",
+   "fn": "idp_visible",
+   "args": [
+    {
+     "status": "SHARED"
+    }
+   ]
+  },
+  {
+   "id": "tm_submitted",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_submitted_all_eff",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "A",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "B",
+        "answer": "no",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_submitted_same_band",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "AE",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_submitted_no_band",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": null,
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_submitted_pot_req",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": {
+     "remark_required": true
+    },
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_submitted_pot_noreq",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": {
+     "remark_required": false
+    },
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_submitted_no_user",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": false,
+    "potential": {
+     "remark_required": true
+    },
+    "bands": {
+     "self": "AE",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_reviewed",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "reviewed",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "A",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "B",
+        "answer": "no",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_reviewed_behalf_none",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "reviewed",
+     "on_behalf": 0
+    },
+    "behalfWhy": null,
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "A",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "B",
+        "answer": "no",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_reviewed_on_behalf",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "reviewed",
+     "on_behalf": 1
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "A",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "B",
+        "answer": "no",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_none_closed",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": null,
+    "behalfWhy": "window open",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": null,
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_none_behalf_open",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": null,
+    "behalfWhy": null,
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": null,
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_draft_private",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "draft",
+     "on_behalf": 0
+    },
+    "behalfWhy": "still open",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_draft_behalf_open",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "draft",
+     "on_behalf": 0
+    },
+    "behalfWhy": null,
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_draft_behalf_open_all_mgr",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "draft"
+    },
+    "behalfWhy": null,
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "A",
+        "answer": "yes",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": null
+       },
+       {
+        "assignment_id": 2,
+        "title": "B",
+        "answer": null,
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_draft_behalf_open_bad_mgr",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "draft"
+    },
+    "behalfWhy": null,
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "A",
+        "answer": "yes",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": null
+       },
+       {
+        "assignment_id": 2,
+        "title": "B",
+        "answer": null,
+        "manager_answer": "maybe",
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_draft_saved_on_behalf",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "draft",
+     "on_behalf": 1
+    },
+    "behalfWhy": "done",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_submitted_on_behalf",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 1
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_submitted_no_rows",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_behalf_open_no_rows",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": null,
+    "behalfWhy": null,
+    "groups": [],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_null_remarks",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": null,
+     "manager_overall_remark": null
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_no_summary",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": {
+     "id": 40,
+     "status": "submitted",
+     "on_behalf": 0
+    },
+    "behalfWhy": "closed",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": null,
+     "data": null
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "tm_pending_pot_none_unshared",
+   "kind": "tm",
+   "w": {
+    "cid": 3,
+    "assessment": null,
+    "behalfWhy": "x",
+    "groups": [
+     {
+      "rows": [
+       {
+        "assignment_id": 1,
+        "title": "Cost Analysis",
+        "answer": "yes",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": "yes"
+       },
+       {
+        "assignment_id": 2,
+        "title": "Cost Analysis",
+        "answer": "no",
+        "manager_answer": "yes",
+        "remark": "own words",
+        "effective": "yes"
+       }
+      ]
+     },
+     {
+      "rows": [
+       {
+        "assignment_id": 3,
+        "title": null,
+        "answer": "maybe",
+        "manager_answer": "no",
+        "remark": "own words",
+        "effective": "no"
+       },
+       {
+        "assignment_id": 4,
+        "title": "Coaching",
+        "answer": "toString",
+        "manager_answer": null,
+        "remark": "own words",
+        "effective": null
+       }
+      ]
+     }
+    ],
+    "remarks": {
+     "overall_remark": "My remark",
+     "manager_overall_remark": "Mgr"
+    },
+    "summary": {
+     "summary": "S",
+     "data": {
+      "verdict": "strong",
+      "verdict_why": "why"
+     }
+    },
+    "reportUser": true,
+    "potential": null,
+    "bands": {
+     "self": "ME",
+     "effective": "AE"
+    }
+   }
+  },
+  {
+   "id": "plan_shared",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_no_period",
+   "kind": "plan",
+   "w": {
+    "period": null,
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_year_zero",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 0,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_no_idp",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": null,
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_draft_private",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "draft",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ]
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_draft_missed",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "draft",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ]
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": true
+   }
+  },
+  {
+   "id": "plan_none_missed",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": null,
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": true
+   }
+  },
+  {
+   "id": "plan_shared_closed_window",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": true
+   }
+  },
+  {
+   "id": "plan_closed_shared",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "closed",
+     "shared_at": "2026-06-01",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ]
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": true
+   }
+  },
+  {
+   "id": "plan_closed_unshared",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "closed",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ]
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_owner_other",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 9,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_owner_not_reviewer",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 9,
+    "isReviewer": false,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_no_line_manager",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": null,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_owner_other_no_period",
+   "kind": "plan",
+   "w": {
+    "period": null,
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 9,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_mobility_unknown",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "moon",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_mobility_none",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": null,
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_mobility_each",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "relocate",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_no_career",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": null,
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_summary_empty_data",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": null,
+     "data": {}
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_summary_none",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": null,
+     "data": null
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_summary_partial",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": [
+      {
+       "area": "Negotiation",
+       "target_date": "2026-12-31",
+       "action_experience": "Lead a deal",
+       "action_exposure": null,
+       "action_education": "Course"
+      },
+      {
+       "area": null
+      }
+     ],
+     "manager_comment": "Ok"
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "x",
+     "data": {
+      "verdict_label": "Partial"
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_null_comment",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {
+     "status": "shared",
+     "goals": null,
+     "manager_comment": null
+    },
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "plan_idp_empty",
+   "kind": "plan",
+   "w": {
+    "period": {
+     "id": 11
+    },
+    "planYear": 2026,
+    "idp": {},
+    "career": {
+     "aspiration_now": "Grow",
+     "aspiration_mid": null,
+     "aspiration_long": "",
+     "strengths": "Analysis",
+     "mobility": "within_bg",
+     "mobility_note": "n",
+     "preferences": null,
+     "mentor": "Person B",
+     "manager_comment": "Fine"
+    },
+    "summary": {
+     "summary": "Plan S",
+     "data": {
+      "verdict_label": "Good fit",
+      "verdict_why": "w",
+      "scores": "3/5",
+      "discuss": [
+       "a",
+       "b"
+      ]
+     }
+    },
+    "lineManagerId": 1,
+    "isReviewer": true,
+    "behalfClosed": false
+   }
+  },
+  {
+   "id": "pf_with_direct",
+   "kind": "profiles",
+   "reportIds": [
+    7,
+    "3"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     4,
+     3
+    ],
+    "rows": [
+     {
+      "full_name": "Person A",
+      "employee_id": "P0001",
+      "job_title": "ENGINEER",
+      "job_grade": 14,
+      "department": "Ops",
+      "company": "",
+      "business_group": null,
+      "employment_type": null,
+      "joined_date": null,
+      "confirmation_date": null,
+      "years_of_service": 6,
+      "position_start_date": null,
+      "work_location": null,
+      "line_manager": "Person M"
+     },
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_without_direct",
+   "kind": "profiles",
+   "reportIds": [
+    7,
+    "3"
+   ],
+   "withDirect": false,
+   "w": {
+    "direct": [
+     4,
+     3
+    ],
+    "rows": [
+     {
+      "full_name": "Person A",
+      "employee_id": "P0001",
+      "job_title": "ENGINEER",
+      "job_grade": 14,
+      "department": "Ops",
+      "company": "",
+      "business_group": null,
+      "employment_type": null,
+      "joined_date": null,
+      "confirmation_date": null,
+      "years_of_service": 6,
+      "position_start_date": null,
+      "work_location": null,
+      "line_manager": "Person M"
+     },
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_empty",
+   "kind": "profiles",
+   "reportIds": [],
+   "withDirect": true,
+   "w": {
+    "direct": [],
+    "rows": [
+     {
+      "full_name": "Person A",
+      "employee_id": "P0001",
+      "job_title": "ENGINEER",
+      "job_grade": 14,
+      "department": "Ops",
+      "company": "",
+      "business_group": null,
+      "employment_type": null,
+      "joined_date": null,
+      "confirmation_date": null,
+      "years_of_service": 6,
+      "position_start_date": null,
+      "work_location": null,
+      "line_manager": "Person M"
+     },
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_none_ids_direct",
+   "kind": "profiles",
+   "reportIds": null,
+   "withDirect": true,
+   "w": {
+    "direct": [
+     2
+    ],
+    "rows": [
+     {
+      "full_name": "Person A",
+      "employee_id": "P0001",
+      "job_title": "ENGINEER",
+      "job_grade": 14,
+      "department": "Ops",
+      "company": "",
+      "business_group": null,
+      "employment_type": null,
+      "joined_date": null,
+      "confirmation_date": null,
+      "years_of_service": 6,
+      "position_start_date": null,
+      "work_location": null,
+      "line_manager": "Person M"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_none_ids_no_direct",
+   "kind": "profiles",
+   "reportIds": null,
+   "withDirect": false,
+   "w": {
+    "direct": [
+     2
+    ],
+    "rows": [
+     {
+      "full_name": "Person A",
+      "employee_id": "P0001",
+      "job_title": "ENGINEER",
+      "job_grade": 14,
+      "department": "Ops",
+      "company": "",
+      "business_group": null,
+      "employment_type": null,
+      "joined_date": null,
+      "confirmation_date": null,
+      "years_of_service": 6,
+      "position_start_date": null,
+      "work_location": null,
+      "line_manager": "Person M"
+     },
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_dupes",
+   "kind": "profiles",
+   "reportIds": [
+    5,
+    5,
+    12,
+    2
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_empty",
+   "kind": "profiles",
+   "reportIds": [
+    ""
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_float_str",
+   "kind": "profiles",
+   "reportIds": [
+    "5.0"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_none",
+   "kind": "profiles",
+   "reportIds": [
+    null
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_abc",
+   "kind": "profiles",
+   "reportIds": [
+    "abc"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_nan_str",
+   "kind": "profiles",
+   "reportIds": [
+    "nan"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_lead_us",
+   "kind": "profiles",
+   "reportIds": [
+    "_1"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_dbl_us",
+   "kind": "profiles",
+   "reportIds": [
+    "1__0"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_trail_us",
+   "kind": "profiles",
+   "reportIds": [
+    "1_"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_list",
+   "kind": "profiles",
+   "reportIds": [
+    [
+     1
+    ]
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_spaces",
+   "kind": "profiles",
+   "reportIds": [
+    " 7 "
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_plus",
+   "kind": "profiles",
+   "reportIds": [
+    "+3"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_us",
+   "kind": "profiles",
+   "reportIds": [
+    "1_0"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_float",
+   "kind": "profiles",
+   "reportIds": [
+    5.0,
+    5.9
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_bool",
+   "kind": "profiles",
+   "reportIds": [
+    true
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_unicode_ws",
+   "kind": "profiles",
+   "reportIds": [
+    "\u00a07\u3000"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "constants",
+   "kind": "constants"
+  }
+ ]
+}

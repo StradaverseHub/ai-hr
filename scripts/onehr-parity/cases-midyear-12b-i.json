@@ -1,0 +1,1621 @@
+{
+ "comment": "Mid-Year slice 12b-i cases: synthetic facts only. The fixture is derived by slice_midyear_12b_i.py.",
+ "cases": [
+  {
+   "id": "fits_basic",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "fits_covered",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "Supplier negotiations"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "fits_covered_two",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations"
+     },
+     {
+      "area": "Cost analysis",
+      "text": "Cost analysis: build a cost model for the plant"
+     },
+     {
+      "area": "",
+      "text": "Presenting to the board"
+     },
+     {
+      "area": "Coaching",
+      "text": "Coaching juniors"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "Cost modelling",
+     "supplier negotiations",
+     "Board presenting"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "no_goals",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "no_goals_other_signals",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [],
+    "no_action": [],
+    "direction": "",
+    "step_text": "",
+    "developing": [
+     "X"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": true,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "no_action_one",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [
+     "Negotiation"
+    ],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "no_action_three",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [
+     "A goal",
+     "B goal",
+     "C goal"
+    ],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "need_not_covered",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "Business continuity planning"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "need_half_words",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "supplier quality audits"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "need_half_exact",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "supplier audits"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "need_weak_kpi",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [
+     "Inventory turnover days"
+    ],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "need_stopwords_regex_hit",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "OEE",
+      "text": "Raise OEE on line 3"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "OEE"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "need_stopwords_regex_miss",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "PBT"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "need_team_development",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Team",
+      "text": "team development plan"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "Team Development"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "need_blank",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "   "
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "need_blank_no_words",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "",
+      "text": "..."
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "  "
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "need_regex_special",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "C++",
+      "text": "learn c++ for tooling"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "C++"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "no_direction",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "step_up_low_mod",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "I want to become a senior manager",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "BE",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "step_up_ua",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "head of procurement",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "UA",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "step_up_good_mod",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "head of procurement",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "step_up_team_lead_not",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "the lead time on orders",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "BE",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "step_up_promotion",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "up",
+    "step_text": "a promotion next year",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "BE",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "step_up_no_direction",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "",
+    "step_text": "head of procurement",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "BE",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "self_ahead_mine",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": true,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "self_ahead_not_mine",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": true,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": false
+  },
+  {
+   "id": "self_ahead_after_not_yet",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "director",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "BE",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": true,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "kpis_not_in",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": []
+   },
+   "mine": true
+  },
+  {
+   "id": "kpis_none_at_all",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": false,
+    "pm_lines": []
+   },
+   "mine": true
+  },
+  {
+   "id": "many_whys",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [
+     "A"
+    ],
+    "direction": "",
+    "step_text": "",
+    "developing": [
+     "Zebra husbandry"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": true,
+    "has_kpis": true,
+    "pm_lines": []
+   },
+   "mine": true
+  },
+  {
+   "id": "scores_none",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": null,
+    "pm_mod": "ME",
+    "tm_self": null,
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "scores_pm_only_not_yet",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "AE",
+    "pm_mod": null,
+    "tm_self": null,
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "scores_tm_not_yet",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": null,
+    "pm_mod": "ME",
+    "tm_self": "High",
+    "tm_mod": null,
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "scores_not_mine",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "OU",
+    "pm_mod": "BE",
+    "tm_self": "Low",
+    "tm_mod": "High",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": false
+  },
+  {
+   "id": "plain_long_direction",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Move into a plant leadership role over time, Move into a plant leadership role over time, Move into a plant leadership role over time, Move into a plant leadership role over time, Move into a plant leadership role over time, ; .",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "plain_direction_trailing",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Lead the region. ;,",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "plain_developing_many",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "Alpha",
+     "Bravo",
+     "Charlie",
+     "Delta"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "plain_goal_one",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Excel",
+      "text": "Excel pivot tables"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "plain_goals_many",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations"
+     },
+     {
+      "area": "Cost analysis",
+      "text": "Cost analysis: build a cost model for the plant"
+     },
+     {
+      "area": "",
+      "text": "Presenting to the board"
+     },
+     {
+      "area": "Coaching",
+      "text": "Coaching juniors"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "plain_goals_four",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Alpha",
+      "text": "Alpha"
+     },
+     {
+      "area": "Bravo",
+      "text": "Bravo"
+     },
+     {
+      "area": "Charlie",
+      "text": "Charlie"
+     },
+     {
+      "area": "Delta",
+      "text": "Delta"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "words_stop_matters",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Site",
+      "text": "development of the site"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "Development planning"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "words_three_letters",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "ERP",
+      "text": "ERP system go-live"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [
+     "ERP rollout"
+    ],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "plain_nothing_known",
+   "kind": "fit",
+   "rname": "Person A Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "",
+      "text": "x"
+     }
+    ],
+    "no_action": [],
+    "direction": "",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "first_lower",
+   "kind": "fit",
+   "rname": "person b example",
+   "facts": {
+    "goals": [],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "first_apostrophe",
+   "kind": "fit",
+   "rname": "o'neil person",
+   "facts": {
+    "goals": [],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "first_empty",
+   "kind": "fit",
+   "rname": "",
+   "facts": {
+    "goals": [],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "first_none",
+   "kind": "fit",
+   "rname": null,
+   "facts": {
+    "goals": [],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "first_spaces",
+   "kind": "fit",
+   "rname": "   person   c  ",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": true,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "first_mixed",
+   "kind": "fit",
+   "rname": "mcDONALD-smith Example",
+   "facts": {
+    "goals": [
+     {
+      "area": "Negotiation",
+      "text": "Negotiation: lead supplier negotiations with a mentor by June"
+     }
+    ],
+    "no_action": [
+     "X"
+    ],
+    "direction": "Grow into a regional buyer role",
+    "step_text": "",
+    "developing": [],
+    "weak_kpis": [],
+    "pm_self": "ME",
+    "pm_mod": "ME",
+    "tm_self": "Mid",
+    "tm_mod": "Mid",
+    "self_ahead": false,
+    "has_kpis": true,
+    "pm_lines": [
+     {
+      "kpi": "Cost saving",
+      "self": "ME",
+      "mod": "ME"
+     }
+    ]
+   },
+   "mine": true
+  },
+  {
+   "id": "no_source",
+   "kind": "fit",
+   "rname": "Person A",
+   "facts": null,
+   "mine": true
+  },
+  {
+   "id": "constants",
+   "kind": "constants"
+  }
+ ]
+}

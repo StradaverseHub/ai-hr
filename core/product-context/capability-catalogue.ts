@@ -146,6 +146,14 @@ export const IMPORT_SUPPORT_FILES:Readonly<Record<string,string>>=Object.freeze(
  'core/system-label-import-job.ts':'Background admission and progress of the system label import.',
  'core/system-label-import-worker.ts':'Background worker of the staged system label import.',
  // AI v2 slice 3 (issue 16b): imports prepared in chat run the owners above; they own no import of their own.
+ // Performance Core and Mid-Year (merge of 13 Dec 2026): record-scoped KPI imports inside one OneHR cycle, admitted per cycle; not listed.
+ 'packs/performance/onehr/core-intake-import.ts':'Performance Core extract: turns a read-only OneHR file into the Core import file; a developer tool\'s pure half, run by no person.',
+ 'packs/performance/onehr/midyear-kpi-import-apply.ts':'Mid-Year KPI targets import apply step inside one cycle, admitted per cycle; not listed.',
+ 'packs/performance/onehr/midyear-kpi-import-classify.ts':'Mid-Year KPI targets import classify step inside one cycle; reads only.',
+ 'packs/performance/onehr/midyear-kpi-import-columns.ts':'Mid-Year KPI targets file columns (the template\'s headings); data only.',
+ 'packs/performance/onehr/midyear-kpi-import-model.ts':'Mid-Year KPI targets import model: pure row rules and step machine inside one cycle; writes nothing.',
+ 'packs/performance/onehr/midyear-kpi-import-quality.ts':'Mid-Year KPI targets import quality step inside one cycle; reads only.',
+ 'packs/performance/onehr/midyear-kpi-import-view.ts':'Mid-Year KPI targets import views inside one cycle; reads only.',
  'core/proposals/chat-import.ts':'AI Centre chat import preparer: runs the listed owners\' own previews and signs the card; imports nothing.',
  'core/semantic-model/entities-imports.ts':'Semantic declaration of the chat import result the model is shown (counts and reasons only).',
  'packs/attendance/policy-import-input.ts':'Attendance policy routing inside the clocking import.',

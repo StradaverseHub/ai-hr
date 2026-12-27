@@ -174,6 +174,13 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  '/rewards/offcycle/settings',
  '/rewards/promotions',
  '/rewards/rules',
+ // Performance Core: record-scoped KPI pages whose service (not a page guard) decides who sees whom, like the Rewards ones above;
+ // kpi-list refuses a non-admin in its service, so it must never be offered to an employee. Native navigation only; listing them
+ // as linkable would need a semantic entry, guide link and corpus turn each (test/definition-of-done-registry.test.ts).
+ '/performance/core/kpi-list',
+ '/performance/core/leader',
+ '/performance/core/my-kpis',
+ '/performance/core/team',
 ]);
 export function classifyPage(route:string,source:string):Readonly<{audience:DestinationAudience;module:string|null}>|null{
  if(NOT_LINKABLE.some(area=>under(route,area))||FORWARD_STUBS.has(route)||NATIVE_SCOPE_ONLY_PAGES.has(route))return null;

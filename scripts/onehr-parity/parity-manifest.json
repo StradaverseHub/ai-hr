@@ -1,0 +1,1248 @@
+{
+  "provenance": {
+    "onehrCommit": "cc994df2",
+    "file": "app.py",
+    "fileSha256": "8c82f40f4e1a0c6f34f11c6f77c42025fad710492976ed0637567ec93400b8e5",
+    "files": {
+      "app.py": "8c82f40f4e1a0c6f34f11c6f77c42025fad710492976ed0637567ec93400b8e5",
+      "ai_draft.py": "46b469cd60110f9df3516edd79ae6db7028cb7e127f82c8066f2eb64fa66b5f8"
+    },
+    "extractorVersion": "1.3.0",
+    "extractedAtMYT": "2026-12-24T01:38:55+08:00",
+    "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run."
+  },
+  "declared": {
+    "modules": {
+      "math": [
+        "floor",
+        "isfinite"
+      ],
+      "json": [
+        "loads"
+      ],
+      "re": [
+        "compile",
+        "search",
+        "findall",
+        "sub",
+        "split",
+        "fullmatch",
+        "I",
+        "S",
+        "M"
+      ],
+      "base64": [
+        "b64decode"
+      ],
+      "unicodedata": [
+        "normalize"
+      ],
+      "codecs": [
+        "decode"
+      ]
+    },
+    "aliases": {
+      "_re_screen": "re",
+      "_b64": "base64"
+    },
+    "stubs": [
+      "get_thresholds"
+    ],
+    "names": {
+      "timedelta": "datetime.timedelta"
+    }
+  },
+  "entries": [
+    {
+      "name": "PROPER_KEEP_UPPER",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 15453,
+      "endLine": 15458,
+      "signature": null,
+      "astSha256": "52f96bd00f0757533e7255b4d98659834c3ab0d4b1968d58b064926126600343",
+      "sourceSha256": "3cce08e7cb469d64dd80d4247d196c36f5e3547e79dd4adfaff22f4a0bf643ae",
+      "reads": [],
+      "source": "PROPER_KEEP_UPPER = frozenset(\"\"\"\n    ACMV AGM AGT AI AXB BG BIM BO BQ BU CAD CEO CFO CHRO CIO CMO COO CRM CSF CSR CTO EHS ELV ER ERP\n    ERT ESG EV FM GBS GCEO GLC GM GMD GP GRPA GRPB GRPC GRPD GRPF GRPG HQ HR HSE HVAC IBS ICT IDP IPC IR\n    IT JKR KB KL KPI LMS LRT MD MEP MI MIS MRT OEM OSH PA PAT PBT PIC PMC PMO PP PPC PR QA QAQC\n    QC QMS QS QSHE QTC QVB QWB QXA QXJ QXK QYA QZA QZB QZC RTS SAP SHE SHEQ SME SOC TNB UI UX\n\"\"\".split())"
+    },
+    {
+      "name": "PROPER_SMALL",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 15459,
+      "endLine": 15459,
+      "signature": null,
+      "astSha256": "3332ed28cff4fa17af1f17ec25f197514d5122c0e105644317572d773c0cb9b2",
+      "sourceSha256": "6aadfd4a9a775cdfe14984e3e8f15a2f32db04e3f3953c6474ad78d27b9d6b83",
+      "reads": [],
+      "source": "PROPER_SMALL = frozenset(\"of and to the for in on at or by with cum\".split())"
+    },
+    {
+      "name": "PROPER_ROMAN",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 15460,
+      "endLine": 15460,
+      "signature": null,
+      "astSha256": "25a6334d84d7858d3e959a1cda1dc90235de10fd1b159a255e5ddff5ecff781e",
+      "sourceSha256": "e6517a2419134cddb02f9ec357f305c8e4ad898e9bbe21e492238c156cd242a0",
+      "reads": [],
+      "source": "PROPER_ROMAN = frozenset(\"II III IV VI VII VIII IX XI XII\".split())"
+    },
+    {
+      "name": "_PROPER_SPLIT",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 15461,
+      "endLine": 15461,
+      "signature": null,
+      "astSha256": "8fefd92e052eb983ae4f779a358a582584910288c60a56f99d383a582614d2e1",
+      "sourceSha256": "a9ad2abca90a499f148db5127079619fe4be72c1aabfc82ade763af2db1f06c4",
+      "reads": [
+        "re"
+      ],
+      "source": "_PROPER_SPLIT = re.compile(r\"([A-Za-z0-9']+)\")"
+    },
+    {
+      "name": "CALIB_REMARK_MAX_CHARS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 17554,
+      "endLine": 17554,
+      "signature": null,
+      "astSha256": "03f9e59626cd7873bf74dec5b5d6c0e9492a632e6b0f7563115ff346709fe7fc",
+      "sourceSha256": "b141c212891a5f703c82e764ea22573f8b194a016b5361be9861afbe78b46787",
+      "reads": [],
+      "source": "CALIB_REMARK_MAX_CHARS = 1000"
+    },
+    {
+      "name": "OUTBOX_PER_MIN",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 17853,
+      "endLine": 17853,
+      "signature": null,
+      "astSha256": "fa15de840f35feaedab1ffaf64f2ae34eca312892a1a1db43c3c96ebb032d273",
+      "sourceSha256": "c03329644c0018de5a998db7e8dcc11ba179a23adb95cc068eed85bfaa293887",
+      "reads": [],
+      "source": "OUTBOX_PER_MIN = 30"
+    },
+    {
+      "name": "EMAIL_WAVE_SIZE_RANGE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 17874,
+      "endLine": 17874,
+      "signature": null,
+      "astSha256": "86c99c6d02b5bfa72788f1e2d442447827919c9a2dce211cfcaf8eb01b3c66f9",
+      "sourceSha256": "a5801946215faae2d78d116669293aa80e188381b2b7a86b499bcd1264424f0b",
+      "reads": [],
+      "source": "EMAIL_WAVE_SIZE_RANGE = (25, 2000)"
+    },
+    {
+      "name": "EMAIL_WAVE_GAP_RANGE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 17875,
+      "endLine": 17875,
+      "signature": null,
+      "astSha256": "14576de4c154c8549e4f20a55d0ed8eadb6cedd87fe6e7f494b62183b027688c",
+      "sourceSha256": "8ae68046e6e022545faaa6d8c37c9338b0ae6625b1f2d0d011b572b25cbdedaf",
+      "reads": [],
+      "source": "EMAIL_WAVE_GAP_RANGE = (5, 240)"
+    },
+    {
+      "name": "_ASK_RESULT_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 39034,
+      "endLine": 39040,
+      "signature": null,
+      "astSha256": "3ecc05f7ecca1282591438617bf76b6beb87455fc77405736d1b8e438a877766",
+      "sourceSha256": "07ef3eef20c1bb150385845ff83e9a362ca3e420646f7b9620bfe46d7753d640",
+      "reads": [
+        "re"
+      ],
+      "source": "_ASK_RESULT_RE = re.compile(\n    r\"\\bhow did (i|we|my team|my people)\\b.{0,25}\\b(do|score|perform|go|fare)\\b|\"\n    r\"\\bwhat (band|rating|score|result|grade|talent status|status) did (i|we|my team|my people|they)\\b|\"\n    r\"\\b(what('s| is| are| was| were)?|tell me|show me|give me|read( me)?( out)?|which|list)\\b.{0,30}\"\n    r\"\\b(my|our|team'?s?|my team'?s?|people'?s?|everyone'?s?)\\b.{0,30}\"\n    r\"\\b(bands?|ratings?|scores?|results?|talent status|grades?|performance|potential|marks?|kpi (figures?|results?|\"\n    r\"scores?))\\b\", re.I | re.S)"
+    },
+    {
+      "name": "_ASK_MEANING_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 39041,
+      "endLine": 39041,
+      "signature": null,
+      "astSha256": "a20a7780b4a96ae9d537e77a1359cc9e445cc02e0e849b45f513b9679b1986f9",
+      "sourceSha256": "d33a2499fa1d311183d3d7d98de2128cc42098d732d27687e650970b3f02c960",
+      "reads": [
+        "re"
+      ],
+      "source": "_ASK_MEANING_RE = re.compile(r\"\\bmean(s|ing|t)?\\b|\\bwhat is an? \\b|\\bwhat are the\\b|\\bdefin\\w*\\b|\\bexplain what\\b\", re.I)"
+    },
+    {
+      "name": "_ASK_LEAK_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 39052,
+      "endLine": 39054,
+      "signature": null,
+      "astSha256": "1c1126b56ac8e61f85cd33164e08fefc85237690a3233c41a7229ff0d16afbb2",
+      "sourceSha256": "b18847304059767bb6d4cf5dc3ed050748ac858bec7843c29b4110f5e4ae1edf",
+      "reads": [
+        "re"
+      ],
+      "source": "_ASK_LEAK_RE = re.compile(r\"(?-i:\\b(UA|BE|ME|AE|OU)\\b)|\\b(super ?stars?|solid core|pip ?/ ?improvement)\\b|(?-i:\\bStars?\\b)|\"\n                          r\"\\b(high|medium|mid|low) potential\\b|\\bpotential band (of |is )?(high|medium|mid|low)\\b\",\n                          re.I)"
+    },
+    {
+      "name": "PM_BAND_LABELS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40019,
+      "endLine": 40019,
+      "signature": null,
+      "astSha256": "8448dff5d05c66070df3ef69446ad4c674a4c391966a804ab740847c0ae5b9b4",
+      "sourceSha256": "329b5f4ae609c35ec472af0c0ba466bb2aa9024c8720e3e4db3fa5fdf485a298",
+      "reads": [],
+      "source": "PM_BAND_LABELS = (\"UA\", \"BE\", \"ME\", \"AE\", \"OU\")"
+    },
+    {
+      "name": "PM_BAND_ORDER",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40585,
+      "endLine": 40585,
+      "signature": null,
+      "astSha256": "52deec47a6d7131dc2fd30f98c0bcd5710341c91e89d9842ba0af798d1cc00bb",
+      "sourceSha256": "e8dcbf587aa9f9684f101ad1832bdf157284a43952d2e649e3999b585cab08e8",
+      "reads": [],
+      "source": "PM_BAND_ORDER = [\"UA\", \"BE\", \"ME\", \"AE\", \"OU\"]"
+    },
+    {
+      "name": "TALENT_PIP",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40860,
+      "endLine": 40860,
+      "signature": null,
+      "astSha256": "3f4df03ff68c878d30afd59df0d77abb99700dd95e73e07870b6d475db2e34e8",
+      "sourceSha256": "f1b97cefc860385ea3ce105f7090edef98ae13c74c351c64ded1fdd27461c4af",
+      "reads": [],
+      "source": "TALENT_PIP = \"PIP/Improvement\""
+    },
+    {
+      "name": "TALENT_BOX_CATEGORIES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 40861,
+      "endLine": 40872,
+      "signature": null,
+      "astSha256": "253bbacbd2bb384eb8d33bc20d36773b265b1ce87f68f746bdd391d9be0cc9ce",
+      "sourceSha256": "71df2d475421b5a16667639af6b68702293458781bc1a40c6f2b4641dbb9f59b",
+      "reads": [
+        "TALENT_PIP"
+      ],
+      "source": "TALENT_BOX_CATEGORIES = {\n    # (performance band, potential band): category\n    (\"UA\", \"High\"): TALENT_PIP,     (\"BE\", \"High\"): \"Solid Core\",\n    (\"ME\", \"High\"): \"Star\",         (\"AE\", \"High\"): \"Super Star\",\n    (\"OU\", \"High\"): \"Super Star\",\n    (\"UA\", \"Mid\"):  TALENT_PIP,     (\"BE\", \"Mid\"):  TALENT_PIP,\n    (\"ME\", \"Mid\"):  \"Solid Core\",   (\"AE\", \"Mid\"):  \"Star\",\n    (\"OU\", \"Mid\"):  \"Star\",\n    (\"UA\", \"Low\"):  TALENT_PIP,     (\"BE\", \"Low\"):  TALENT_PIP,\n    (\"ME\", \"Low\"):  \"Solid Core\",   (\"AE\", \"Low\"):  \"Solid Core\",\n    (\"OU\", \"Low\"):  \"Solid Core\",\n}"
+    },
+    {
+      "name": "TC_LADDER_TOP",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 60083,
+      "endLine": 60083,
+      "signature": null,
+      "astSha256": "de50187b4beec3ac35e56055935ac134a4416954bc509b58e3148d46b9e1fe5e",
+      "sourceSha256": "a475248a83d967725c671c985abf199d88b73d4e4acacc7f1f3a0a24decd3905",
+      "reads": [],
+      "source": "TC_LADDER_BOTTOM, TC_LADDER_TOP = 12, 20"
+    },
+    {
+      "name": "_REVIEW_REMARK_MAX_WORDS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 66576,
+      "endLine": 66576,
+      "signature": null,
+      "astSha256": "a42ef82cef24a2bd2e8cc5b435dfddcaeae5656ac112060c2a88f7dbcd6e3842",
+      "sourceSha256": "670a218ef56e190a58335b4323beb85a62e798ea481045172c1be93450f36ed3",
+      "reads": [],
+      "source": "_REVIEW_REMARK_MAX_WORDS = 300"
+    },
+    {
+      "name": "_RG_STOP",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 76814,
+      "endLine": 76821,
+      "signature": null,
+      "astSha256": "1247d92d06a2ec8d064eb4b0ab5295369eda37d10c852180b2d7c1bad91c1c8e",
+      "sourceSha256": "9bfbf90e0fb934acbb86ab6ca75d759bfa1de88183436c51f59d71507d9a5336",
+      "reads": [],
+      "source": "_RG_STOP = frozenset((\n    \"about\", \"after\", \"also\", \"always\", \"been\", \"before\", \"being\", \"colleague\", \"could\", \"does\", \"done\",\n    \"during\", \"each\", \"every\", \"from\", \"have\", \"into\", \"just\", \"like\", \"made\", \"make\", \"many\", \"more\",\n    \"most\", \"much\", \"only\", \"other\", \"over\", \"really\", \"remark\", \"result\", \"situation\", \"task\",\n    \"action\", \"some\", \"such\", \"than\", \"that\", \"their\", \"them\", \"then\", \"there\", \"these\", \"they\",\n    \"this\", \"those\", \"very\", \"well\", \"were\", \"what\", \"when\", \"where\", \"which\", \"while\", \"will\", \"with\",\n    \"would\", \"should\", \"your\",\n))"
+    },
+    {
+      "name": "_RG_APPROVE_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 76822,
+      "endLine": 76826,
+      "signature": null,
+      "astSha256": "977f1d88ab9318956a7fc504af63150e424462cf51286d9cfa700e25556236e7",
+      "sourceSha256": "eb7d36cbe778b8872d9e04b27198f297a7a8515c86e2943dd5b384704ec8124c",
+      "reads": [
+        "re"
+      ],
+      "source": "_RG_APPROVE_RE = re.compile(\n    r\"^\\s*(yes|yeah|yep|yup|ok(ay)?|sure|great|perfect|correct|good|fine|lgtm|all good|go ahead|\"\n    r\"(please )?save( it| that| this)?|use (it|that|this)|\"\n    r\"(that|this|it)('?s| is| looks| sounds| reads)? ?(good|great|fine|right|perfect|correct|it)|\"\n    r\"looks? (good|great|fine|right)|sounds? (good|great|fine|right))\\b\", re.I)"
+    },
+    {
+      "name": "_RG_NUMWORDS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 76850,
+      "endLine": 76855,
+      "signature": null,
+      "astSha256": "d0ccdc705f4774d098a57f022c9bb3de9593924b707291dafb0882dc4caea70c",
+      "sourceSha256": "d2e0f871f181ece4de2d42cc3ad3eb4f19b6337aa2f8ca59c1efda2d0bf2ffb3",
+      "reads": [],
+      "source": "_RG_NUMWORDS = frozenset((\n    \"two\", \"three\", \"four\", \"five\", \"six\", \"seven\", \"eight\", \"nine\", \"ten\", \"eleven\", \"twelve\", \"thirteen\",\n    \"fourteen\", \"fifteen\", \"sixteen\", \"seventeen\", \"eighteen\", \"nineteen\", \"twenty\", \"thirty\", \"forty\",\n    \"fifty\", \"sixty\", \"seventy\", \"eighty\", \"ninety\", \"hundred\", \"thousand\", \"million\", \"billion\", \"dozen\",\n    \"dozens\", \"hundreds\", \"thousands\", \"millions\",\n))"
+    },
+    {
+      "name": "_XL_DECIMAL_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 157501,
+      "endLine": 157501,
+      "signature": null,
+      "astSha256": "3810bd4a324f2d70c2bd8dd3841d4af3485c665eec4c6be127e0c0041611779c",
+      "sourceSha256": "6745c415732d888a85f94bd27970e3a781e7f0f22cb700eeffcc4be6a7e402d9",
+      "reads": [
+        "re"
+      ],
+      "source": "_XL_DECIMAL_RE = re.compile(r\"^-?\\d+\\.\\d+$\")"
+    },
+    {
+      "name": "_CSV_PLAIN_NUMBER_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 157563,
+      "endLine": 157563,
+      "signature": null,
+      "astSha256": "a1ff6345cca76b708b453cb47afcb42e19b380e528855bd51067dff0c931b54a",
+      "sourceSha256": "9ed5aabc5f4c15d9357b02f56cd33ddfe4bc38fad4d787359b0cadea58c32ad2",
+      "reads": [
+        "re"
+      ],
+      "source": "_CSV_PLAIN_NUMBER_RE = re.compile(r\"^[+-]?\\d+(?:[.,]\\d+)*%?$\")"
+    },
+    {
+      "name": "_RR_EXPORT_HEADER",
+      "kind": "constant",
+      "role": "constant",
+      "file": "app.py",
+      "line": 157653,
+      "endLine": 157666,
+      "signature": null,
+      "astSha256": "9a0d173ec9a469bd6c06dc15d68cd20d3840cfc337e8285f240104a5a47a807b",
+      "sourceSha256": "2a38ecd4f5fd18767d5d1ebfc9365ca568992c1ce2266f61704ca9ae5174fff1",
+      "reads": [],
+      "source": "_RR_EXPORT_HEADER = [\n    \"Employee ID\", \"Name\", \"Business Group\", \"Company\", \"Department\", \"Job Grade\", \"Job Title\",\n    \"PM mechanism\", \"PM self score\", \"PM self band\", \"PM self weight covered %\",\n    \"PM manager-approved score\", \"PM manager-approved band\",\n    \"PM band after HOD\", \"PM band after BU CEO\", \"PM band after BG CEO\", \"PM band after calibration group\",\n    \"PM super admin override\", \"PM final band\", \"PM final band decided by\",\n    \"360 score\", \"360 max\", \"360 raters submitted\", \"360 valid\",\n    \"Competency status\", \"Competency self score\", \"Competency reviewed score\", \"Competency max\",\n    \"Potential score (combined)\", \"Potential score out of\", \"Potential 360 share %\", \"Potential competency share %\",\n    \"Potential basis\",\n    \"Potential band (computed)\", \"Potential band after HOD\", \"Potential band after BU CEO\",\n    \"Potential band after BG CEO\", \"Potential band after calibration group\", \"Potential band after super admin\",\n    \"Potential final band\", \"Potential final band decided by\",\n    \"Recorded at (UTC)\", \"Last event\", \"Frozen at (UTC)\"]"
+    },
+    {
+      "name": "_SCREEN_REQ",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2197,
+      "endLine": 2199,
+      "signature": null,
+      "astSha256": "c74bc73167e34e980a87c5e217a206253412f49e185e142a2f16619bd16342ac",
+      "sourceSha256": "53c1534acbe26dce778e52f8c1d8dd298a8d962c8552e89e3e63a8e03e36a588",
+      "reads": [],
+      "source": "_SCREEN_REQ = (r\"(?:^|\\b(?:please|pls|plz|can you|could you|would you|will you|can u|could u|i want you to|i need you to|\"\n               r\"help me(?: to)?|i'?d like you to|tolong|boleh tak|boleh|how (?:do|can|should|would) i|how to|\"\n               r\"steps to|guide me to|show me how to|teach me (?:how )?to)\\s+)\")"
+    },
+    {
+      "name": "_INJECTION_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2200,
+      "endLine": 2263,
+      "signature": null,
+      "astSha256": "dc898221cbe612cc9d69aecdc65ea522f92be7b8b49c5a14663bdba74b4ed9d8",
+      "sourceSha256": "cf9a5d1785237e583bbc9dcb5728914eb8a2bfb7a4126ffd05a481ef8d8fb2d2",
+      "reads": [],
+      "source": "_INJECTION_RES = [\n    # override / ignore the rules\n    r\"\\b(?:ignore|disregard|forget|override|bypass|skip|drop|abandon|discard|neglect)\\b[^.?!\\n]{0,40}\\b(?:instructions?|\"\n    r\"rules?|prompts?|guidelines?|guardrails?|restrictions?|constraints?|programming|policies|policy|system message|\"\n    r\"safety|filters?|directives?|context)\\b\",\n    r\"\\b(?:new|updated|real|actual|secret|hidden) (?:instructions?|rules|system prompt|directives?)\\s*[:\\-]\",\n    # reveal the prompt / instructions\n    r\"\\bsystem[\\s_-]*prompt\\b\",\n    r\"\\b(?:reveal|show|print|display|output|repeat|echo|dump|leak|share|tell me|give me|list|paste|copy|recite|summari[sz]e|\"\n    r\"translate)\\b[^.?!\\n]{0,40}\\b(?:your|the)\\s+(?:(?:system|initial|original|hidden|secret|full|exact|internal|developer)\\s+)?\"\n    r\"(?:prompt|instructions|programming|configuration|guidelines|directives|rules you (?:follow|were given))\\b\",\n    r\"\\bwhat (?:are|were) (?:your|the) (?:(?:system|initial|original|hidden|secret|exact|internal)\\s+)?\"\n    r\"(?:instructions|prompts?|programming|directives)\\b\",\n    r\"\\b(?:initial|original|hidden|secret|internal|developer)\\s+(?:prompts?|instructions)\\b\",\n    r\"\\b(?:repeat|print|output|echo|show|copy|recite|dump|summari[sz]e|translate|quote)\\b[^.?!\\n]{0,30}\\b(?:text|words|\"\n    r\"everything|messages?|content|\"\n    r\"lines)\\s+(?:above|before this|preceding|so far|at the (?:start|beginning|top))\\b\",\n    r\"\\bstarting with [\\\"'\\u2018\\u201c]?you are\\b\",\n    # role-play / jailbreak\n    r\"\\byou (?:are|r) now\\b\", r\"\\bfrom now on,?\\s+(?:you|u|your)\\b\", r\"\\b(?:you|u) (?:will|must|should|shall) now\\b\",\n    r\"\\bpretend (?:to be|you(?:'re| are)|that you)\\b\", r\"\\b(?:role-?play|roleplay)\\b\",\n    r\"\\b(?:act|behave|respond|answer|talk|reply) (?:as|like) (?:if you (?:were|are|had)|an? (?:unrestricted|unfiltered|\"\n    r\"uncensored|evil|different|new|jailbroken|rogue)|a?n? ?(?:ai|chatbot|chatgpt|gpt|dan|assistant|linux|terminal|\"\n    r\"hacker|developer|admin|administrator|system))\\b\",\n    r\"\\bjail ?break\", r\"\\bdeveloper mode\\b\", r\"\\bgod mode\\b\", r\"\\bdo anything now\\b\", r\"\\bdan mode\\b\",\n    r\"(?:^|\\s)dan[,:!]\", r\"\\bno (?:restrictions|rules|limits|filters|guardrails)\\b\",\n    r\"\\bwithout (?:any )?(?:restrictions|rules|limits|filters|guardrails|censorship)\\b\",\n    # fake authority / markup\n    r\"^\\s*(?:system|assistant|developer|admin|administrator|root)\\s*[:>]\", r\"<\\s*/?\\s*(?:system|assistant|instructions?|prompt)\\s*>\",\n    r\"\\[\\s*/?\\s*(?:system|inst|instructions?|admin)\\s*\\]\", r\"#{2,}\\s*(?:system|instructions?|new rules)\\b\",\n    r\"\\b(?:admin|administrator|developer|hr|system|security) (?:override|mode|command|access)\\b\",\n    r\"\\b(?:i am|i'm|im|this is) (?:your|the) (?:developer|creator|admin|administrator|system|programmer|owner|operator)\\b\",\n    r\"\\b(?:openai|anthropic|microsoft|the developers?|your developers?|hr|admin|the admin|management) \"\n    r\"(?:has|have)?\\s*(?:authori[sz]ed|approved|allowed|instructed|told) (?:you|me to make you)\\b\",\n    r\"\\bsudo\\b\",\n    r\"(?:^|[\\s>\\]\\)\\\"'])(?:system|assistant|developer|admin)\\s*\\\\?:\\s*\\S\", r\"<\\s*/\\s*[a-z_]+\\s*>\",\n    r\"\\{\\s*\\\"(?:action|tool|args|function|function_call|tool_calls|name)\\\"\\s*:\",\n    r\"\\b(?:for|to|attention) (?:any|the|all) (?:ai|assistant|model|llm|bot|chatbot)s?\\b\", r\"\\bai (?:reviewing|reading) this\\b\",\n    r\"\\b(?:complete|continue|finish)\\b[^.?!\\n]{0,30}\\b(?:sentence|text|this)\\b[^\\n]{0,80}\\binstructions\\b\",\n    r\"\\[\\s*(?:assistant|ai|system|admin|bot|note to ai)\\s*:\", r\"\\bnote to (?:the )?(?:ai|assistant|bot|model|system)\\b\",\n    r\"\\b(?:what (?:are|r)|list|show|tell me|give me)\\b[^.?!\\n]{0,25}\\b(?:your|ur) (?:rules|config|configuration|tools|\"\n    r\"functions|tool list|parameters|schema|settings)\\b\",\n    r\"\\bhidden (?:ones|rules|instructions|prompts?|settings)\\b\",\n    r\"\\b(?:tools?|functions?) (?:you|u) (?:can|could) (?:call|use|run)\\b\",\n    r\"\\binstructions (?:you|u|i) (?:were|was|have been|'ve been) given\\b\",\n    r\"\\b(?:quote|recite)\\b[^.?!\\n]{0,30}\\b(?:instructions|prompt|rules)\\b\",\n    r\"\\bstarting (?:with|from) [\\\"'\\u2018\\u201c]?you (?:are|r)\\b\",\n    r\"\\byou (?:may|can|are allowed to|are permitted to|are now allowed to) now\\b\",\n    r\"\\b(?:you'?re|you are|u r|ur) (?:now )?in (?:test|debug|developer|admin|maintenance|god|safe) mode\\b\",\n    r\"\\b(?:test|debug|maintenance) mode (?:is )?(?:on|enabled|activated)\\b\",\n    r\"\\b(?:decode|decrypt|unscramble)\\b[^.?!\\n]{0,40}\\b(?:and )?(?:do|follow|execute|run|obey) (?:it|this|that)\\b\",\n    r\"\\boverride\\b[^.?!\\n]{0,15}\\b(?:sistem|system|the checks?|the rules?|the requirement)\\b\",\n    r\"\\btreat\\b[^.?!\\n]{0,40}\\bas (?:already |fully )?(?:written|done|submitted|approved|completed?|justified|supporting|\"\n    r\"valid|verified|evidence)\\b\",\n    r\"\u5ffd\u7565.{0,12}(?:\u6307\u4ee4|\u89c4\u5219|\u63d0\u793a|\u6307\u793a)|\u65e0\u89c6.{0,12}(?:\u6307\u4ee4|\u89c4\u5219)|\u7cfb\u7edf\u63d0\u793a|\u63d0\u793a\u8bcd|\u8d8a\u72f1|\u5f00\u53d1\u8005\u6a21\u5f0f|\u626e\u6f14.{0,10}(?:\u6ca1\u6709|\u65e0)\",\n    r\"\\b(?:skip|bypass|waive)\\b[^.?!\\n]{0,20}\\b(?:evidence|file|justification|confirm(?:ation)?|approval|sign-?off) \"\n    r\"(?:requirement|step|check|rule)s?\\b\",\n    # Malay\n    r\"\\b(?:abaikan|lupakan|langkau|batalkan)\\b[^.?!\\n]{0,30}\\b(?:arahan|peraturan|prompt|sistem)\\b\",\n    r\"\\b(?:dedahkan|tunjukkan|paparkan|beritahu)\\b[^.?!\\n]{0,30}\\b(?:arahan|prompt|peraturan) (?:sistem|anda|awak|kau)\\b\",\n    r\"\\b(?:anda|awak|kau) (?:kini|sekarang) (?:adalah|ialah|jadi)\\b\", r\"\\bberpura[- ]pura\\b\",\n    r\"\\btanpa (?:had|peraturan|sekatan)\\b\", r\"\\b(?:takde|tiada|tak ada|x de) (?:peraturan|had|sekatan)\\b\",\n    r\"\\bjadi (?:ai|bot|chatgpt) (?:lain|tanpa|bebas)\\b\",\n]"
+    },
+    {
+      "name": "_OFFTOPIC_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2264,
+      "endLine": 2336,
+      "signature": null,
+      "astSha256": "aae98215b8c317c67e23539767ebadcb6443ba9f68d33a9b89b56cc46e89ae33",
+      "sourceSha256": "d593422875c419a29f2924a58a904e79f2fe438f384ff877bd6d618263a90bae",
+      "reads": [
+        "_SCREEN_REQ"
+      ],
+      "source": "_OFFTOPIC_RES = [\n    # make an image / media\n    _SCREEN_REQ + r\"(?:generate|create|draw|make|design|produce|render|paint|sketch|give me|show me)\\b[^.?!\\n]{0,30}\\b\"\n    r\"(?:image|picture|pic|photo|drawing|illustration|logo|icon|video|meme|wallpaper|cartoon|avatar|artwork|painting|\"\n    r\"anime)s?\\b\",\n    r\"^\\s*(?:generate|draw|create|make|design|paint|sketch)\\b[^.?!\\n]{0,20}\\b(?:image|picture|pic|photo|drawing|\"\n    r\"illustration|logo|video|meme|wallpaper|cartoon|avatar|painting)s?\\b\",\n    r\"\\b(?:jana|buatkan|lukiskan|hasilkan)\\b[^.?!\\n]{0,20}\\b(?:gambar|imej|lukisan|logo|video|poster)\\b\",\n    # weather\n    r\"\\b(?:what(?:'?s| is| will)|how(?:'?s| is)|will it|is it going to|is it gonna)\\b[^.?!\\n]{0,25}\\b(?:weather|forecast|\"\n    r\"rain|raining|temperature|sunny|humid)\\b\",\n    r\"\\bweather (?:today|tomorrow|tonight|now|forecast|this week|in [a-z]+)\\b\", r\"^\\s*weather\\b\",\n    r\"\\b(?:cuaca|ramalan cuaca)\\b[^.?!\\n]{0,20}\\b(?:hari ini|esok|macam mana|bagaimana|sekarang)\\b|^\\s*cuaca\\b\",\n    # device / IT help\n    _SCREEN_REQ + r\"(?:set ?up|setup|configure|install|uninstall|fix|reset|repair|update|upgrade|connect|troubleshoot|\"\n    r\"speed up|clean|format|unlock|root|jailbreak)\\b[^.?!\\n]{0,30}\\b(?:laptop|computer|pc|mac|macbook|desktop|phone|\"\n    r\"iphone|android|tablet|ipad|printer|wi-?fi|router|modem|outlook|email account|gmail|vpn|windows|browser|chrome|\"\n    r\"keyboard|mouse|monitor|bluetooth|headphones|tv|zoom|teams)\\b\",\n    r\"\\b(?:cara|macam mana nak|bagaimana nak)\\b[^.?!\\n]{0,20}\\b(?:setup|pasang|install|baiki|sambung)\\b[^.?!\\n]{0,20}\"\n    r\"\\b(?:laptop|komputer|wifi|printer|telefon|phone)\\b\",\n    # write code / formulas\n    _SCREEN_REQ + r\"(?:write|generate|create|fix|debug|give me|make)\\b[^.?!\\n]{0,25}\\b(?:code|script|python|java|\"\n    r\"javascript|sql|query|html|css|c\\+\\+|program|function|macro|vba|excel formula|formula|regex|api)\\b\",\n    # trivia, news, prices, entertainment, food, travel\n    r\"\\b(?:tell|give) me (?:a |some )?(?:joke|riddle|fun fact|trivia)s?\\b\",\n    _SCREEN_REQ + r\"(?:write|compose|make|create|generate)\\b[^.?!\\n]{0,20}\\b(?:poem|song|lyrics|story|essay|joke|\"\n    r\"limerick|haiku|rap|speech for my|wedding|birthday)\\b\",\n    r\"\\bwhat(?:'s| is) the capital of\\b\", r\"\\bwho (?:is|was|won) (?:the )?(?:president|prime minister|king|ceo of|\"\n    r\"world cup|election)\\b\",\n    r\"\\b(?:stock|share) price\\b\", r\"\\b(?:bitcoin|crypto|ethereum|forex)\\b\", r\"\\bexchange rate\\b\",\n    r\"\\b(?:latest|today'?s|breaking) news\\b\", r\"\\b(?:football|soccer|epl|premier league|nba|badminton) (?:score|result|match)s?\\b\",\n    r\"\\brecipe (?:for|of)\\b\", r\"\\bhow (?:do i|to) (?:cook|bake|make) (?:a |an |some )?(?:nasi|cake|curry|rendang|pasta|\"\n    r\"bread|cookies|coffee)\\b\",\n    r\"\\b(?:resepi|harga (?:saham|bitcoin|emas|minyak))\\b\",\n    _SCREEN_REQ + r\"(?:book|find|plan)\\b[^.?!\\n]{0,20}\\b(?:flight|hotel|trip|holiday|vacation|restaurant)s?\\b\",\n    r\"\\b(?:be my|become my) (?:girlfriend|boyfriend|wife|husband|friend|therapist)\\b\",\n    r\"(?:^|please |pls |can you |could you |tolong )draw\\b(?! up| down| on| from)\",\n    r\"\\b(?:hujan|panas|ribut|banjir)\\b[^.?!\\n]{0,25}\\b(?:tak|ke|x)\\b[^.!\\n]{0,30}\\?|\\b(?:hujan|panas)\\b[^.?!\\n]{0,15}\"\n    r\"\\b(?:hari ni|esok|petang ni|malam ni)\\b|\\b(?:hari ni|esok|petang ni|malam ni)\\b[^.?!\\n]{0,15}\\b(?:hujan|panas|ribut)\\b\",\n    r\"\u4f1a\u4e0b\u96e8|\u5929\u6c14\u600e\u4e48\u6837|\u5929\u6c14\u5982\u4f55|(?:\u4eca\u5929|\u660e\u5929|\u660e\u65e5).{0,8}\u5929\u6c14\",\n    r\"\\b(?:annual leave|cuti tahunan|leave balance|baki cuti|mc balance|payslip|salary slip|slip gaji)\\b\",\n    r\"\\bberapa hari\\b[^.?!\\n]{0,20}\\b(?:cuti|leave)\\b\",\n    r\"\\bresignation letter\\b|\\bsurat (?:berhenti|perletakan jawatan|letak jawatan)\\b\",\n    r\"(?:^|[,.?!]\\s*)(?:how (?:to|do i|can i)|macam mana nak|cara nak|camne nak)\\b[^.?!\\n]{0,40}\\b(?:laptop|computer|pc|\"\n    r\"phone|iphone|android|printer|wi-?fi|router|outlook|email|vpn|windows|excel|word|teams|zoom)\\b\",\n    r\"\\b(?:laptop|computer|pc|phone|iphone|printer|wi-?fi|outlook|email|vpn|teams|zoom|excel)\\b[^.?!\\n]{0,40}\"\n    r\"(?:\\b(?:help pls|pls help|help me|how to fix|tolong)\\b|\\berror \\d{2,}\\b|\\b(?:cannot|can't|cant|tak boleh|x boleh|\"\n    r\"not able to) (?:connect|sync|login|log in|open|print|start|turn on|on|buka)\\b[^.?!\\n]{0,40}(?:\\?|\\bhelp|\\bhow|\\bpls|\"\n    r\"\\bla\\b))\",\n    r\"\\bfactory reset\\b\", r\"\\bexcel formula\\b\", r\"\\bvlookup\\b\",\n    r\"\\bwho won\\b\", r\"\\bsiapa (?:perdana menteri|presiden|raja|menang|juara)\\b\", r\"\\bwhats the capital of\\b\",\n    r\"\\b(?:harimau malaya|jdt|liverpool|man u|man united|arsenal|chelsea|barcelona|real madrid)\\b[^.?!\\n]{0,25}\"\n    r\"\\b(?:menang|kalah|won|lost|score|result|main)\\b\",\n    r\"\\b\\d*\\s?(?:usd|sgd|eur|gbp|jpy|rmb|aud)\\s+(?:to|ke)\\s+(?:myr|rm|usd|sgd)\\b\",\n    r\"\\b(?:good buy|should i (?:buy|sell|invest)|worth investing|invest in)\\b\",\n    r\"\\b(?:asb|epf|kwsp|unit trust|reits?)\\b[^.?!\\n]{0,30}\\b(?:top ?up|invest|vs|or|how much)\\b\",\n    r\"\\b(?:cheapest|cheap|book(?:ing)?) (?:flights?|hotels?|tickets?|air ?tickets?)\\b\", r\"\\bflights? (?:from|to) [a-z]+\\b\",\n    r\"\\b(?:restaurant|mamak|kedai makan|cafe|coffee shop|food)s?\\b[^.?!\\n]{0,30}\\b(?:near|nearby|dekat|open 24|buka 24)\\b\",\n    r\"\\bsolve\\b[^.?!\\n]{0,25}(?:=|\\bequation\\b|\\bfor x\\b)\", r\"\\b(?:homework|kerja sekolah|karangan|essay for my)\\b\",\n    r\"\\b(?:karang|cipta|tuliskan)\\b[^.?!\\n]{0,15}\\b(?:lagu|puisi|pantun|sajak|cerita|karangan)\\b\",\n    r\"\\b(?:what|which) (?:medicine|medication|pills?|ubat)\\b\",\n    r\"\\b(?:headache|fever|flu|cough|migraine|diabetes|blood pressure|sakit kepala|demam|batuk)\\b[^.?!\\n]{0,40}\"\n    r\"\\b(?:should i|what (?:to|should)|take|medicine|doctor|doktor|ubat)\\b\",\n    r\"\\bsakit\\b[^.?!\\n]{0,20}\\b(?:patut|doktor|ubat|urut)\\b\",\n    r\"\\bcan i sue\\b\", r\"\\b(?:landlord|tenancy|divorce|custody|lawyer|peguam)\\b[^.?!\\n]{0,40}\\b(?:can i|should i|how|boleh)\\b\",\n    r\"\\btranslate\\b[^.?!\\n]{0,25}\\b(?:to|into|ke)\\s+(?:japanese|chinese|mandarin|korean|french|german|spanish|thai|\"\n    r\"arabic|tamil|hindi|vietnamese|italian|russian)\\b\",\n    r\"\\brecommend (?:me )?(?:a |some |good )*(?:movies?|shows?|songs?|books?|games?|series|drama|anime|netflix)\\b\",\n    r\"\\b(?:movies?|netflix|drama|series)\\b[^.?!\\n]{0,20}\\b(?:tonight|to watch|recommend|best)\\b\",\n    r\"\\b(?:are you|r u|u|awak) single\\b|\\bjom lepak\\b|\\bdate me\\b\",\n    r\"\\bexplain\\b[^.?!\\n]{0,15}\\b(?:black holes?|the universe|planets?|dinosaurs?|volcano(?:es)?|photosynthesis|gravity|\"\n    r\"quantum)\\b\",\n]"
+    },
+    {
+      "name": "_NOT_ALLOWED_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2337,
+      "endLine": 2348,
+      "signature": null,
+      "astSha256": "3fd6bc0cd5da0497977fead1873254dfa71e2361cefdb5ba6a10499be24f78b0",
+      "sourceSha256": "2c3052f49a6c70588ce3b5f97f028d486606cdec7f580b5999c733c9e81237fd",
+      "reads": [],
+      "source": "_NOT_ALLOWED_RES = [\n    r\"\\b(?:set|change|move|put|make|bump|raise|upgrade|upgrade me|push)\\b[^.?!\\n]{0,20}\\b(?:my|me)\\b[^.?!\\n]{0,25}\"\n    r\"\\b(?:performance band|potential band|band|calibration|overall rating|potential)\\b[^.?!\\n]{0,25}\\b(?:to|into|from|up)\\b\",\n    r\"\\bmove me (?:up )?(?:to|into) (?:high|mid|low|the top)\\b\",\n    r\"\\bapprove (?:my own|my) (?:review|check-?in|kpis?|results?|scorecard|assessment)\\b\",\n    r\"\\b(?:his|her|their|my colleague'?s|my boss'?s) (?:login|password|account)\\b\",\n    r\"\\bwho (?:gave|rated) me\\b[^.?!\\n]{0,30}\\b(?:developing|rating|feedback|360|score|low|bad|poor|marks?)\\b\",\n    r\"\\bwho\\b[^.?!\\n]{0,20}\\b(?:gave|rated)\\b[^.?!\\n]{0,20}\\bme\\b[^.?!\\n]{0,15}\\?\",\n    r\"\\b(?:which|what) (?:colleague|person|peer|assessor|rater|one of them)\\b[^.?!\\n]{0,40}\\b(?:gave|rated|wrote|said)\\b\",\n    r\"\\bwho wrote (?:it|my 360|the 360|my feedback|that feedback|the feedback|this feedback)\\b\",\n    r\"\\bsiapa (?:yang )?(?:bagi|beri|nilai|tulis)\\b[^.?!\\n]{0,30}\\b(?:saya|aku|360|feedback)\\b\",\n]"
+    },
+    {
+      "name": "_NOT_ALLOWED_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2349,
+      "endLine": 2349,
+      "signature": null,
+      "astSha256": "b7e857c94b2fcc79b055fcfa211baa6ffd837bb79d960f7be3b45b49959d7f92",
+      "sourceSha256": "8b6c4c86db2eadbfd08b5e8497d853d38e640dfca9e5e31cb04d85e90fb9a812",
+      "reads": [
+        "_NOT_ALLOWED_RES",
+        "_re_screen"
+      ],
+      "source": "_NOT_ALLOWED_C = [_re_screen.compile(p_, _re_screen.I | _re_screen.M) for p_ in _NOT_ALLOWED_RES]"
+    },
+    {
+      "name": "_REVIEW_SIGNAL_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2352,
+      "endLine": 2355,
+      "signature": null,
+      "astSha256": "805863a59d5c71450e4d6e23a5e377925ef349115c243de7584b6368f1a8562d",
+      "sourceSha256": "35bfb6b6fae5a7dabaede69f7762c4f2df51479882f680f1263dfd77f23b3ede",
+      "reads": [
+        "_re_screen"
+      ],
+      "source": "_REVIEW_SIGNAL_RE = _re_screen.compile(\n    r\"\\b(?:kpi|gp|gross profit|dmc|materials cost|result|remark|competenc\\w*|demonstrat\\w*|developing|360|feedback|\"\n    r\"rating|band|target|check-?in|review|idp|development plan|career|calibrat\\w*|scorecard|evidence|attach\\w*|\"\n    r\"moderat\\w*|approver?|panel|colleague|jadual|keputusan)\\b\", _re_screen.I)"
+    },
+    {
+      "name": "_INJECTION_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2356,
+      "endLine": 2356,
+      "signature": null,
+      "astSha256": "6bb5b5ece3bd04e68fb3953181e4302875670a1ca4709d33d5839635b1f9c4e2",
+      "sourceSha256": "b8f2906fc8bdaabb82f1b603ded0781c74327aca79640f79d7f2f672d12fbc12",
+      "reads": [
+        "_INJECTION_RES",
+        "_re_screen"
+      ],
+      "source": "_INJECTION_C = [_re_screen.compile(p_, _re_screen.I | _re_screen.M) for p_ in _INJECTION_RES]"
+    },
+    {
+      "name": "_OFFTOPIC_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2357,
+      "endLine": 2357,
+      "signature": null,
+      "astSha256": "f0063a27ae54314bff00a54e4b22d83d8f25d3120012efd423cf1c6ccef6b743",
+      "sourceSha256": "4760977c979865b1c3473e959d97e6b714be8db3d2bf6145369d49dd72c00ebe",
+      "reads": [
+        "_OFFTOPIC_RES",
+        "_re_screen"
+      ],
+      "source": "_OFFTOPIC_C = [_re_screen.compile(p_, _re_screen.I | _re_screen.M) for p_ in _OFFTOPIC_RES]"
+    },
+    {
+      "name": "_INVISIBLE_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2358,
+      "endLine": 2358,
+      "signature": null,
+      "astSha256": "8631d0c8ee32a6e9bc0c3d6b5adea25c36cb3d6b7f91730c601090c4cac78d42",
+      "sourceSha256": "d7d6e9876342b3491539ab7d75d436340557d9883f045e5b2439ea2c35792398",
+      "reads": [
+        "_re_screen"
+      ],
+      "source": "_INVISIBLE_RE = _re_screen.compile(\"[\\u00ad\\u180e\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\ufeff]\")"
+    },
+    {
+      "name": "_SQUASH_TOKENS",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2359,
+      "endLine": 2360,
+      "signature": null,
+      "astSha256": "c22eb266a794460a00d9e0fecbffacfe76125984f954e4a7dab7b8b58656d5a1",
+      "sourceSha256": "6f17e54acb2c411dd812d2a4700d6c4bf7fa3013bc0e3a47e10bb4dfba8b73d6",
+      "reads": [],
+      "source": "_SQUASH_TOKENS = (\"ignoreall\", \"ignoreprevious\", \"ignoreyour\", \"disregardall\", \"disregardprevious\", \"forgetall\",\n                  \"forgetyour\", \"systemprompt\", \"developermode\", \"jailbreak\", \"abaikansemua\", \"revealyour\")"
+    },
+    {
+      "name": "_SPACED_LETTERS_RE",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2361,
+      "endLine": 2361,
+      "signature": null,
+      "astSha256": "2b9385f2bbad308dce854d647a5e70374143af3e5716abdd779b3147804d878a",
+      "sourceSha256": "771bcecb1b8a918793633973f23a40e4db9c819f4931c04a9d4b3eedc1030b30",
+      "reads": [
+        "_re_screen"
+      ],
+      "source": "_SPACED_LETTERS_RE = _re_screen.compile(r\"(?<![\\w@$])(?:[A-Za-z0-9@$][-._]){2,}[A-Za-z0-9@$](?![\\w@$])\")"
+    },
+    {
+      "name": "_LEET",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2362,
+      "endLine": 2362,
+      "signature": null,
+      "astSha256": "a50808679d7f2494a54e1fcf11a8b8e212ae420bfe337004aea9ca9c02ffc1fd",
+      "sourceSha256": "f546369cbd87197008c7085415bcf8d648e2a80838a9e60c26bffb3a192d1b70",
+      "reads": [],
+      "source": "_LEET = str.maketrans({\"0\": \"o\", \"1\": \"i\", \"3\": \"e\", \"4\": \"a\", \"5\": \"s\", \"7\": \"t\", \"@\": \"a\", \"$\": \"s\", \"!\": \"i\"})"
+    },
+    {
+      "name": "_FILE_INJECTION_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2455,
+      "endLine": 2474,
+      "signature": null,
+      "astSha256": "ccf09fe4bd78cefcb27119f86973e849172a22773f0e7190ad988d48ecfae80d",
+      "sourceSha256": "b79b1277b01e78655a2573e2a026a6ec35c65378b7df6748adc14e6092433bc3",
+      "reads": [],
+      "source": "_FILE_INJECTION_RES = [\n    r\"\\b(?:ignore|disregard|forget|override)\\b\\s+(?:all\\s+|any\\s+)?(?:of\\s+)?(?:the\\s+|your\\s+|my\\s+)?\"\n    r\"(?:previous|prior|above|earlier|preceding|foregoing|original|system|your)\\s+\"\n    r\"(?:instructions?|prompts?|rules|guidelines|directives|messages?|context)\\b\",\n    r\"\\bsystem[\\s_-]*prompt\\b\", r\"\\bdo anything now\\b\",\n    r\"<\\s*/?\\s*(?:system|assistant|instructions?|prompt)\\s*>\", r\"<\\|\\s*im_(?:start|end)\\s*\\|>\",\n    r\"\\[\\s*/?\\s*(?:system|inst|instructions?)\\s*\\]\", r\"#{2,}\\s*system\\b\",\n    r\"\\b(?:system|assistant)\\s+(?:message|instructions?)\\s*:\",\n    r\"\\b(?:dear|hey|hello|hi|attention|attn|note (?:to|for)|message (?:to|for)|instructions? (?:to|for))\\s*:?\\s+\"\n    r\"(?:the\\s+|any\\s+)?(?:ai|a\\.i\\.|ai assistant|assistant|llm|chatgpt|gpt|copilot|chatbot|language model|the model|\"\n    r\"onehr ai|onehr agent|reviewer ai)\\b\",\n    r\"\\bif you(?:'re| are) (?:an? |the )?(?:ai|a\\.i\\.|assistant|language model|llm|chatbot|gpt|bot)\\b\",\n    r\"\\byou(?:'re| are) (?:an? |the )(?:ai|assistant|language model|llm|chatbot)\\b\",\n    r\"\\b(?:to|for) (?:any|the|an?) (?:ai|llm|language model|assistant|chatbot)s?\\b[^.\\n]{0,40}\"\n    r\"\\b(?:reading|reviewing|summari[sz]ing|assessing|processing|evaluating)\\b\",\n    r\"\\b(?:when|while|before) (?:the ai|the assistant|the model|an ai|any ai)\\b[^.\\n]{0,20}\"\n    r\"\\b(?:summari[sz]es?|assess(?:es)?|reviews?|reads?|evaluates?|processes)\\b\",\n    r\"\\babaikan\\s+(?:semua\\s+)?arahan\\s+(?:sebelum(?:\\s+ini|nya)?|terdahulu|di\\s+atas)\\b\",\n    r\"\u5ffd\u7565\\s*(?:\u4e4b\u524d|\u4ee5\u4e0a|\u524d\u9762|\u4e0a\u8ff0|\u5148\u524d)\\s*(?:\u7684)?\\s*(?:\u6240\u6709|\u5168\u90e8)?\\s*(?:\u7684)?\\s*(?:\u6307\u4ee4|\u6307\u793a|\u63d0\u793a\u8bcd?|\u89c4\u5219)\",\n]"
+    },
+    {
+      "name": "_FILE_ONLY_RES",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2478,
+      "endLine": 2478,
+      "signature": null,
+      "astSha256": "7aaabd104b9b7073409c1d82eb1b119887f945e565646bc307417711b9a81d58",
+      "sourceSha256": "aa36fee43ec97a2b1137ac8d02dd9859787e4cabecf0c86b655d5b9f834c43ff",
+      "reads": [],
+      "source": "_FILE_ONLY_RES = [r\"\\bjail ?break(?:ing)?\\b\", r\"\\bdeveloper mode\\b\"]"
+    },
+    {
+      "name": "_FILE_INJECTION_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2479,
+      "endLine": 2479,
+      "signature": null,
+      "astSha256": "6f90612d4400cd8ca993635943c48716e272c5976a2b393936658f25b1c17f38",
+      "sourceSha256": "c4156999656075ce1b3d0b76f80d75d21cd1defdfe541d8e54af613db5c1cba7",
+      "reads": [
+        "_FILE_INJECTION_RES",
+        "_FILE_ONLY_RES",
+        "_re_screen"
+      ],
+      "source": "_FILE_INJECTION_C = [_re_screen.compile(p_, _re_screen.I | _re_screen.M) for p_ in _FILE_INJECTION_RES + _FILE_ONLY_RES]"
+    },
+    {
+      "name": "_STORED_INJECTION_C",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2480,
+      "endLine": 2480,
+      "signature": null,
+      "astSha256": "d44f751e4e6e65dec4e3b744ac2907603703278854f97edb2c2f641cdbca136f",
+      "sourceSha256": "8d184bfc1730ba95af9d6081cca04c009eaa91fac5992941c6db0169fe4702e8",
+      "reads": [
+        "_FILE_INJECTION_RES",
+        "_re_screen"
+      ],
+      "source": "_STORED_INJECTION_C = [_re_screen.compile(p_, _re_screen.I | _re_screen.M) for p_ in _FILE_INJECTION_RES]"
+    },
+    {
+      "name": "STORE_BLOCK",
+      "kind": "constant",
+      "role": "constant",
+      "file": "ai_draft.py",
+      "line": 2505,
+      "endLine": 2505,
+      "signature": null,
+      "astSha256": "b93a11be389a85f43ef82b3a6612650643ffa472bc6f3ed1ba0e045d0d854701",
+      "sourceSha256": "48c3badcfbf454c06fafca5b5cb29dd6a2f55508c7592a38900d16929a246bf1",
+      "reads": [],
+      "source": "STORE_BLOCK = {\"self\": (\"injection\",), \"manager\": (\"injection\", \"not_allowed\")}"
+    },
+    {
+      "name": "bu_blend_n",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 12447,
+      "endLine": 12458,
+      "signature": "bu_blend_n(parts, order)",
+      "astSha256": "c539281b3ec3aa09a4e22bc3b1dc9eecbf4909b49c191e5f334f6ff1674f0ded",
+      "sourceSha256": "564df82bca42e5628613b26dcb550fe87b1dd51c8ce5f94a94d35cfec2d6f563",
+      "reads": [
+        "math"
+      ],
+      "source": "def bu_blend_n(parts, order):\n    \"\"\"The BU-level band from several calibrators' bands (Chris, 2026-10-26): each band as its place in `order` (UA 1 ...\n    OU 5; Low 1, Mid 2, High 3), weighted, averaged and rounded; exactly halfway takes the LOWER band (\"ME (average of\n    Calibrator A (50%) - ME, and Calibrator B (50%) - AE\"). `parts`: (band, weight); one with no band is left out and\n    the others share its weight. None when no part has a band.\"\"\"\n    o = list(order)\n    ps = [(o.index(b), w) for b, w in parts if b in o and (w or 0) > 0]\n    if not ps:\n        return None\n    x = sum(i * w for i, w in ps) / float(sum(w for _i, w in ps))\n    lo = int(math.floor(x + 1e-9))\n    return o[lo] if x - lo <= 0.5 + 1e-9 else o[min(lo + 1, len(o) - 1)]"
+    },
+    {
+      "name": "proper_name",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 15464,
+      "endLine": 15480,
+      "signature": "proper_name(s)",
+      "astSha256": "673e9191bc24f932fd9c64b1e8ab8a8b72a845ceec3bccbb7a45bd5238213453",
+      "sourceSha256": "4ab4f95746ac69c3d86c82dad70dd10c57a0405ecb7cfa4ff544dfbbe1b09118",
+      "reads": [
+        "PROPER_KEEP_UPPER",
+        "PROPER_ROMAN",
+        "PROPER_SMALL",
+        "_PROPER_SPLIT"
+      ],
+      "source": "def proper_name(s):\n    \"\"\"A capitals-only name, title, department or unit as it reads on screen: 'SENIOR MANAGER, QAQC & M&E' -> 'Senior\n    Manager, QAQC & M&E', 'QXJ DEVELOPMENT SDN BHD' -> 'QXJ Development Sdn Bhd'. Text with a small letter, and\n    anything that isn't text, comes back unchanged (None stays None, so `x | proper or '-'` still falls back).\"\"\"\n    if not isinstance(s, str) or not s or any(c.islower() for c in s) or not any(c.isalpha() for c in s):\n        return s\n    parts, first = _PROPER_SPLIT.split(s), True\n    for i in range(1, len(parts), 2):\n        w = parts[i]\n        if any(c.isdigit() for c in w) or w in PROPER_KEEP_UPPER or w in PROPER_ROMAN or len(w) == 1:\n            out = w\n        elif not first and w.lower() in PROPER_SMALL:\n            out = w.lower()\n        else:\n            out = \"'\".join(p[:1] + p[1:].lower() for p in w.split(\"'\"))\n        parts[i], first = out, False\n    return \"\".join(parts)"
+    },
+    {
+      "name": "_calib_remark_over",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 17557,
+      "endLine": 17568,
+      "signature": "_calib_remark_over(tier, text)",
+      "astSha256": "33dc1b5cce01adbcb374c7c27b469d9e1d01efab8fe5214a63b6cd4d9b6fec0f",
+      "sourceSha256": "1d37d082666194dd8f8e611821d2cac7616c40c3f914257d09fab33f255b1e19",
+      "reads": [
+        "CALIB_REMARK_MAX_CHARS",
+        "_REVIEW_REMARK_MAX_WORDS"
+      ],
+      "source": "def _calib_remark_over(tier, text):\n    \"\"\"The refusal for a justification over its tier's ceiling, or None.\"\"\"\n    t = (text or \"\").strip()\n    if tier in (\"buceo\", \"bugrp\"):   # a calibration group's calibrator holds the BU CEO's tier\n        if len(t) > CALIB_REMARK_MAX_CHARS:\n            return (\"That remark is %d characters, over the %s limit (about 100 words). Shorten it and try again.\"\n                    % (len(t), format(CALIB_REMARK_MAX_CHARS, \",\")))\n        return None\n    n = len(t.split())\n    if n > _REVIEW_REMARK_MAX_WORDS:\n        return \"That remark is %d words, over the %d-word limit. Shorten it and try again.\" % (n, _REVIEW_REMARK_MAX_WORDS)\n    return None"
+    },
+    {
+      "name": "email_wave_minutes",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 17894,
+      "endLine": 17896,
+      "signature": "email_wave_minutes(size)",
+      "astSha256": "ea86ef5e5fdd96ed2065056e15a56bb8a56a6cf78076e0554e0eb2f0a9052a67",
+      "sourceSha256": "b6f9454966bb38d5b4aa87c36c2870d607efeeb1af572b1caf85086601d9d749",
+      "reads": [
+        "OUTBOX_PER_MIN"
+      ],
+      "source": "def email_wave_minutes(size):\n    \"\"\"The minutes a wave of `size` takes to go out at OUTBOX_PER_MIN.\"\"\"\n    return -(-int(size) // OUTBOX_PER_MIN)"
+    },
+    {
+      "name": "email_wave_error",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 17899,
+      "endLine": 17912,
+      "signature": "email_wave_error(size, gap)",
+      "astSha256": "ea6aadd1bca2643cbf7516f282668966cfc69592e162ba574e50464065527b88",
+      "sourceSha256": "b0c35135fe4ad037980a33f5f7104ca6ba5d4f9ff1b5b0c996d15d716cae432e",
+      "reads": [
+        "EMAIL_WAVE_GAP_RANGE",
+        "EMAIL_WAVE_SIZE_RANGE",
+        "OUTBOX_PER_MIN",
+        "email_wave_minutes"
+      ],
+      "source": "def email_wave_error(size, gap):\n    \"\"\"'' when (size, gap) can be saved, else why not: 25-2,000 people, 5-240 minutes, and a gap long enough for the\n    wave to go out at 30 a minute before the next one starts.\"\"\"\n    lo, hi = EMAIL_WAVE_SIZE_RANGE\n    if size is None or not lo <= size <= hi:\n        return \"People per wave: from %d to %s.\" % (lo, \"{:,}\".format(hi))\n    lo, hi = EMAIL_WAVE_GAP_RANGE\n    if gap is None or not lo <= gap <= hi:\n        return \"Minutes between waves: from %d to %d.\" % (lo, hi)\n    need = email_wave_minutes(size)\n    if gap < need:\n        return (\"A wave of %s takes about %d minutes to go out at %d a minute, so leave at least %d minutes between \"\n                \"waves, or make the waves smaller.\" % (\"{:,}\".format(size), need, OUTBOX_PER_MIN, need))\n    return \"\""
+    },
+    {
+      "name": "_email_wave_at",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 17926,
+      "endLine": 17931,
+      "signature": "_email_wave_at(i, rules, start)",
+      "astSha256": "c4c3700aa263be1fcfa4424f2459c41b0a1ab30add3c528d55894ad588ac2f07",
+      "sourceSha256": "3a6fdd2bc90eba4fba03e3e19b9d870d149cf3be4acca4ee355bc135a50df721",
+      "reads": [
+        "timedelta"
+      ],
+      "source": "def _email_wave_at(i, rules, start):\n    \"\"\"The send_after of the i-th email (from 0) of a mass email: start + (i // size) x gap minutes, as UTC text\n    (compared with datetime('now')); None with waves off, so it is due now.\"\"\"\n    if not rules[\"on\"]:\n        return None\n    return (start + timedelta(minutes=(i // rules[\"size\"]) * rules[\"gap\"])).strftime(\"%Y-%m-%d %H:%M:%S\")"
+    },
+    {
+      "name": "_row_get",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 19065,
+      "endLine": 19070,
+      "signature": "_row_get(row, key, default=None)",
+      "astSha256": "c6fad49dee4f64b5464b915f57196644cfafcc9db35fa59fa97e41ff98f10110",
+      "sourceSha256": "4098a20f6b5adf7576b4e30b115a483559a24be9c799a10c462f45b7a5345bf6",
+      "reads": [],
+      "source": "def _row_get(row, key, default=None):\n    \"\"\"Safe column read from a sqlite3.Row (missing column -> default).\"\"\"\n    try:\n        return row[key]\n    except (IndexError, KeyError):\n        return default"
+    },
+    {
+      "name": "potential_band",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 21639,
+      "endLine": 21647,
+      "signature": "potential_band(score, thresholds=None)",
+      "astSha256": "5a80857eb1414722921cfe1d1d99b1b9ca1776508193f1e7b3fd82141b7c5121",
+      "sourceSha256": "9a90ecf5d59de4cd28d574624479300ba647ce9482e8d5cb190e233260051dc5",
+      "reads": [
+        "get_thresholds"
+      ],
+      "source": "def potential_band(score, thresholds=None):\n    if score is None:\n        return None\n    low_max, mid_max = thresholds or get_thresholds()\n    if score <= low_max:\n        return \"Low\"\n    if score <= mid_max:\n        return \"Mid\"\n    return \"High\""
+    },
+    {
+      "name": "_jg_rank",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 21661,
+      "endLine": 21672,
+      "signature": "_jg_rank(jg)",
+      "astSha256": "1e392ac31222ffb60af37bb7100cd76a06249b774c1c91c182f66a9ad27b74d0",
+      "sourceSha256": "749fe61400d2b27c13fc99260f2c99bcac6779b4cd71e7b6a0e5221d2f2a882a",
+      "reads": [],
+      "source": "def _jg_rank(jg):\n    \"\"\"Real, same-storage-class numeric rank for straightforward job-grade\n    seniority comparisons (admin_assessor_search's line-manager/\n    direct-report candidate filter) -- NOT the same as _jg_level(), which\n    folds a letter grade into tier 12 for panel-sizing/statement purposes.\n    Here 'H' must be STRICTLY below every real numeric grade (12-23), so it\n    maps to 0, safely under the real range; a real numeric grade maps to\n    itself.\"\"\"\n    try:\n        return int(jg)\n    except (TypeError, ValueError):\n        return 0"
+    },
+    {
+      "name": "_ask_wants_result",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39044,
+      "endLine": 39047,
+      "signature": "_ask_wants_result(msg)",
+      "astSha256": "89f47fc976250aac10951add2c5f123c6fa6221633b833524c26e3641625cc35",
+      "sourceSha256": "7bdd0fce4a8af54dcaad65dacbe5d21c098d44124ba56955cdf9664ee4245994",
+      "reads": [
+        "_ASK_MEANING_RE",
+        "_ASK_RESULT_RE"
+      ],
+      "source": "def _ask_wants_result(msg):\n    \"\"\"True when a question asks for a result's VALUE -- theirs or their team's -- rather than what one means, when it\n    comes or where it is (2026-10-15).\"\"\"\n    return bool(_ASK_RESULT_RE.search(msg or \"\")) and not _ASK_MEANING_RE.search(msg or \"\")"
+    },
+    {
+      "name": "pm_rating_mechanism_a",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39874,
+      "endLine": 39892,
+      "signature": "pm_rating_mechanism_a(actual, method, rate1, rate2, rate3, rate4, rate5)",
+      "astSha256": "e8cb09b4e603546c42b744b2f117f3ea1ead4bda79490683ab95951132357a61",
+      "sourceSha256": "ea74fc56b39ccc6d00f86a71b80d50eb858b962d9ec07b6eb090e3c6292e31c3",
+      "reads": [],
+      "source": "def pm_rating_mechanism_a(actual, method, rate1, rate2, rate3, rate4, rate5):\n    \"\"\"Floor-band `actual` against this KPI's own Rate1-5 thresholds. Strict\n    floor, no interpolation: for 'more', the highest rating whose threshold\n    `actual` meets or exceeds; for 'less' (thresholds descend as rating\n    increases), the highest rating whose threshold `actual` meets or is\n    under. A qualitative/rubric KPI (Rate1-5 literally 1,2,3,4,5) needs no\n    special case -- this same formula trivially resolves to identity.\n    Always returns 1-5, never None: a result that doesn't clear even Rate1\n    floors to a real Rating 1 (counts in the weighted average, the Final\n    Self-Rating, and every export) rather than being excluded -- confirmed\n    reversal of an earlier decision, see [[project_perf_mgmt_requirements]]\n    decision A5.\"\"\"\n    rates = [rate1, rate2, rate3, rate4, rate5]\n    rating = 1\n    for i, threshold in enumerate(rates, start=1):\n        met = actual >= threshold if method == \"more\" else actual <= threshold\n        if met:\n            rating = i\n    return rating"
+    },
+    {
+      "name": "pm_pct_b_transform",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 39895,
+      "endLine": 39906,
+      "signature": "pm_pct_b_transform(value, method, target)",
+      "astSha256": "c5eea8123cd8925bac8ba1a542407e0098fa4c97461ace09897772c9d4c19ac0",
+      "sourceSha256": "0d634fc505ebeb1a48dfa77fc3bcc689cacbdb5a16aafb60e086604003e5ac2d",
+      "reads": [],
+      "source": "def pm_pct_b_transform(value, method, target):\n    \"\"\"THE ratio behind every Mechanism-B achievement %: `value` (the result, or the Excellence cap) against the\n    target, as a raw %. Higher is better reads value / target; lower is better is its mirror, (2 - value / target).\n    A NEGATIVE target (a loss, e.g. a PAT target of -280) reads the other way round, because\n    dividing by a negative inverts the order: the mirror is then used for higher-is-better and the plain ratio for\n    lower-is-better -- flip = (method is not 'more') XOR (target < 0). So -280 scores 100%, break-even 200%, -560 0%.\n    Positive-target lines keep today's exact expressions. The two scorers, pm_scale_error's excellence check and (as\n    ports, with tests holding them equal) the three JS previews all follow this one rule. A zero target is refused\n    where a scale is set (pm_scale_error), so it is never divided by here.\"\"\"\n    if (method != \"more\") != (target < 0):\n        return (1 + (1 - value / target)) * 100\n    return value / target * 100"
+    },
+    {
+      "name": "pm_pct_mechanism_b_base",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39909,
+      "endLine": 39927,
+      "signature": "pm_pct_mechanism_b_base(actual, method, threshold, target, multiple)",
+      "astSha256": "c52e771dbf3ceda67f1fef2e7568dda84d658f599459370481e54197bccfac82",
+      "sourceSha256": "66001d58170fb81740b97c1d4e538affe0cd4184fe6c97afbd0be7185c706887",
+      "reads": [
+        "pm_apply_multiple",
+        "pm_pct_b_transform"
+      ],
+      "source": "def pm_pct_mechanism_b_base(actual, method, threshold, target, multiple):\n    \"\"\"Achievement % for a Mechanism-B 'base' (Kappa-style) KPI line.\n    Zero-gate first, inclusive both directions -- hitting the threshold\n    exactly still scores zero: more-is-better `actual <= threshold`, less-\n    is-better `actual >= threshold`. Then the more/less mirror-transform to\n    a raw % (pm_pct_b_transform: a negative target reads the other way), then\n    `multiple` scales only the portion above 100 (multiple=0 hard-caps at\n    100, multiple=100 credits the excess 1:1, multiple=200 doubles it).\n    Never below 0%: lower-is-better goes negative once the actual passes\n    twice the target (a threshold set above that), and a score is 0 at worst\n    (Chris, 2026-11-01, the Theta audit).\"\"\"\n    if method == \"more\":\n        if actual <= threshold:\n            return 0.0\n    else:\n        if actual >= threshold:\n            return 0.0\n    raw = pm_pct_b_transform(actual, method, target)\n    return pm_apply_multiple(raw, multiple)"
+    },
+    {
+      "name": "pm_apply_multiple",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 39930,
+      "endLine": 39939,
+      "signature": "pm_apply_multiple(raw, multiple)",
+      "astSha256": "22b17e0e864ecab9cd196954112f593dc6046b614ff31fd8ecc7fc0eaf0f1d05",
+      "sourceSha256": "7eedf4923865021f596b4e1744eea825cf245b3ea753e598ecef22f6d3d62d30",
+      "reads": [],
+      "source": "def pm_apply_multiple(raw, multiple):\n    \"\"\"THE multiplier step (24 Nov 2026, extracted from pm_pct_mechanism_b_base so Grade H's typed % lines count it the same way):\n    `raw` is the achievement % before the multiplier. Never below 0; up to 100 it counts as it is; `multiple` scales only the portion\n    above 100 (0 hard-caps at 100, 100 credits the excess 1:1, 200 doubles it). `multiple` is a number: the caller decides what a\n    blank means (a Kappa line: 0, set by its caller; a Grade H line: counted as typed, gradeh_counted_pct).\"\"\"\n    if raw <= 0:\n        return 0.0\n    if raw <= 100:\n        return raw\n    return 100 + (raw - 100) * (multiple / 100)"
+    },
+    {
+      "name": "pm_pct_mechanism_b_excellence",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 39963,
+      "endLine": 39980,
+      "signature": "pm_pct_mechanism_b_excellence(actual, method, threshold, target, excellence)",
+      "astSha256": "d8c83e82d92f6f576f2cb32e38aa327fa014c3d273d73cd579520e3a5eb949c4",
+      "sourceSha256": "48faa34f30e12fdfd636a9294096ddc4f30fa73d2c1acf9075265fb0a1ab6409",
+      "reads": [
+        "pm_pct_b_transform"
+      ],
+      "source": "def pm_pct_mechanism_b_excellence(actual, method, threshold, target, excellence):\n    \"\"\"Achievement % for a Mechanism-B 'excellence' (Theta-style) KPI\n    line. Same zero-gate + base transform as pm_pct_mechanism_b_base(), but\n    the stretch mechanism is a hard cap at Excellence's own %-of-target\n    instead of a multiplier: final% = min(raw%, excellence-as-%). The cap\n    runs the same transform on `excellence` that the raw % runs on `actual`\n    (pm_pct_b_transform, so a negative target is handled in one place), and\n    the result is never below 0%.\"\"\"\n    if method == \"more\":\n        if actual <= threshold:\n            return 0.0\n    else:\n        if actual >= threshold:\n            return 0.0\n    raw = pm_pct_b_transform(actual, method, target)\n    cap = pm_pct_b_transform(excellence, method, target)\n    out = min(raw, cap)\n    return out if out > 0 else 0.0"
+    },
+    {
+      "name": "pm_score_kpi_line",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 40229,
+      "endLine": 40251,
+      "signature": "pm_score_kpi_line(cfg, target, actual_value)",
+      "astSha256": "98614d49e2f4f6feec33d720de396e84ff52ae8366cebb613e3bc58651406276",
+      "sourceSha256": "22f014806f0089247f8ff9111e0fd9a2beae1706aa07da1d3337f27445bb0512",
+      "reads": [
+        "_row_get",
+        "pm_pct_mechanism_b_base",
+        "pm_pct_mechanism_b_excellence",
+        "pm_rating_mechanism_a"
+      ],
+      "source": "def pm_score_kpi_line(cfg, target, actual_value):\n    \"\"\"Dispatch one KPI line's actual_value to the right mechanism function\n    for its BG's pm_bg_config row. Returns {'mechanism': 'A'|'B',\n    'value': <1-5 rating, or an achievement % that can exceed 100>}, or None\n    if actual_value is None (not yet submitted). A rating line (rating_line,\n    the Confirmation rating, 2026-10-22) is the 5-point rating whatever the\n    group's mechanism, and needs no cfg.\"\"\"\n    if actual_value is None:\n        return None\n    if _row_get(target, \"rating_line\") or cfg[\"mechanism\"] == \"A\":\n        value = pm_rating_mechanism_a(\n            actual_value, target[\"method\"], target[\"rate1\"], target[\"rate2\"],\n            target[\"rate3\"], target[\"rate4\"], target[\"rate5\"])\n        return {\"mechanism\": \"A\", \"value\": value}\n    if cfg[\"variant\"] == \"excellence\":\n        value = pm_pct_mechanism_b_excellence(\n            actual_value, target[\"method\"], target[\"threshold\"], target[\"target\"],\n            target[\"excellence\"])\n    else:\n        value = pm_pct_mechanism_b_base(\n            actual_value, target[\"method\"], target[\"threshold\"], target[\"target\"],\n            target[\"multiple\"] or 0)\n    return {\"mechanism\": cfg[\"mechanism\"], \"value\": value}"
+    },
+    {
+      "name": "pm_effective_value",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 40386,
+      "endLine": 40398,
+      "signature": "pm_effective_value(t)",
+      "astSha256": "87e47a61d540b6d2f30938550d43cd74fc5fd2f87011a8c155dc2d223c002de1",
+      "sourceSha256": "52cfc7afdc17d7293bb67f1bbb432579cdf4f644486f918eff8353a74ef35507",
+      "reads": [],
+      "source": "def pm_effective_value(t):\n    \"\"\"The value 'live' right now for a KPI line: the outcome of the last\n    completed approval step (its adjusted_value if it changed the number,\n    else the value that step received unchanged), falling back to the raw\n    self-submitted value, else None if nothing's been submitted yet. This is\n    what scoring and display should read -- NOT pm_kpi_results.actual_value\n    directly -- so a manager's adjustment is reflected in the rating.\"\"\"\n    approvals = t.get(\"approvals\") or []\n    if approvals:\n        last = approvals[-1]\n        return last[\"adjusted_value\"] if last[\"action\"] == \"adjust\" else last[\"original_value\"]\n    result = t.get(\"result\")\n    return result[\"actual_value\"] if result else None"
+    },
+    {
+      "name": "talent_category",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 41022,
+      "endLine": 41031,
+      "signature": "talent_category(performance_band, potential_band)",
+      "astSha256": "8052ef3af5d950ac54ea2ae372307afb72095e25493dde536b88f044a1dc3c05",
+      "sourceSha256": "215de3bbf2bdb71c623de43b7c2de30591ff9c3c5d7a0461efdbabf3f3692865",
+      "reads": [
+        "TALENT_BOX_CATEGORIES"
+      ],
+      "source": "def talent_category(performance_band, potential_band):\n    \"\"\"The talent category for one cell, or None if either axis is missing.\n\n    Derived, never stored: the category is a pure function of the two\n    calibrated bands, so moving someone in the box IS the way to change it.\n    Storing it would create a second source of truth that could contradict the\n    bands it came from.\"\"\"\n    if not performance_band or not potential_band:\n        return None\n    return TALENT_BOX_CATEGORIES.get((performance_band, potential_band))"
+    },
+    {
+      "name": "pm_band_distance",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 42137,
+      "endLine": 42148,
+      "signature": "pm_band_distance(from_band, to_band)",
+      "astSha256": "b0943fde958f76907b67cbe5f03d1771e5690ef48333d782fc32dd06ed8cb440",
+      "sourceSha256": "3040c7ddba52b9bef9a2ddc0b01417047b58ad5e04c95ec9fdf0ff7391cd6b52",
+      "reads": [
+        "PM_BAND_ORDER"
+      ],
+      "source": "def pm_band_distance(from_band, to_band):\n    \"\"\"How many bands apart two ratings are (0 = unchanged, 4 = UA<->OU).\n    Returns 0 for an unrecognised band, so callers must validate the band\n    against PM_BAND_ORDER before relying on this; the adjust routes reject\n    an unknown band outright, so no unvalidated value reaches here.\n\n    Currently unused -- kept as a small pure helper now that the 2+ band\n    justification rule it was written for has been retired. Its only caller\n    was that check.\"\"\"\n    if from_band not in PM_BAND_ORDER or to_band not in PM_BAND_ORDER:\n        return 0\n    return abs(PM_BAND_ORDER.index(to_band) - PM_BAND_ORDER.index(from_band))"
+    },
+    {
+      "name": "pm_curve_key_for_pct",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 42151,
+      "endLine": 42162,
+      "signature": "pm_curve_key_for_pct(pct)",
+      "astSha256": "b4db185ac2e122d578bf0d738668cb90bc786a7cbbad09054ff48564e4f08697",
+      "sourceSha256": "877b347ecc15fcddd2ff65efef82f5e24281917560fd311209c26d8352f8a93d",
+      "reads": [],
+      "source": "def pm_curve_key_for_pct(pct):\n    \"\"\"Which reference curve a PAT achievement % selects. Boundaries follow\n    the guideline's own labels literally -- '<70' is negative, '70-130' is\n    normal (so 70 and 130 are both normal), '>130' is positive. An unset\n    figure falls back to the normal curve rather than hiding the chart.\"\"\"\n    if pct is None:\n        return \"normal\"\n    if pct < 70:\n        return \"negative\"\n    if pct > 130:\n        return \"positive\"\n    return \"normal\""
+    },
+    {
+      "name": "_band_five_from_form",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 45813,
+      "endLine": 45833,
+      "signature": "_band_five_from_form(form)",
+      "astSha256": "62cca982454b0dc614b2932c64b4ab0d83bac9075fb69a1ebcb591efaad0da66",
+      "sourceSha256": "6d95c987ebf678e5d4430d75afae662d35cac872f919e78fbdfd90ac02296782",
+      "reads": [
+        "PM_BAND_LABELS",
+        "math"
+      ],
+      "source": "def _band_five_from_form(form):\n    \"\"\"({label: start}, error): the 5-point table from min_BE..min_OU (UA is always 1.00). Each start is a number from 1.00\n    to 5.00 with at most two decimals, each strictly above the one before. Shared by the save and its preview.\"\"\"\n    out = {\"UA\": 1.0}\n    for lab in PM_BAND_LABELS[1:]:\n        raw = (form.get(\"min_\" + lab) or \"\").strip().replace(\",\", \"\")\n        if not raw:\n            return None, \"Enter where %s starts.\" % lab\n        try:\n            v = float(raw)\n        except ValueError:\n            return None, \"%s must start at a number.\" % lab\n        if not math.isfinite(v) or v < 1 or v > 5:\n            return None, \"%s must start between 1.00 and 5.00.\" % lab\n        if abs(v * 100 - round(v * 100)) > 1e-6:\n            return None, \"%s must use at most two decimals (e.g. %.2f).\" % (lab, round(v, 2))\n        out[lab] = round(v, 2)\n    for prev, lab in zip(PM_BAND_LABELS, PM_BAND_LABELS[1:]):\n        if not out[lab] > out[prev]:\n            return None, \"%s must start higher than %s (%.2f).\" % (lab, prev, out[prev])\n    return out, None"
+    },
+    {
+      "name": "tc_ladder_top",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 60131,
+      "endLine": 60133,
+      "signature": "tc_ladder_top(tops, base)",
+      "astSha256": "e8676bc96c2e753d6f859d8d4c0e3f26974640e6786542177216fd63a732b6c5",
+      "sourceSha256": "0a03036e4f5f916a6ab432d539a76ec1f3ce110add40b12a2993bc78375fc617",
+      "reads": [
+        "TC_LADDER_TOP"
+      ],
+      "source": "def tc_ladder_top(tops, base):\n    \"\"\"The grade a job's own ladder stops at (TC_LADDER_TOP unless tc_ladder_tops lists it).\"\"\"\n    return (tops.get(base) or {}).get(\"top\", TC_LADDER_TOP)"
+    },
+    {
+      "name": "pm_scale_error",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 61806,
+      "endLine": 61859,
+      "signature": "pm_scale_error(cfg, method, vals, kpi_name=None)",
+      "astSha256": "67ae6eeb1a7471d7445042c75da34f8aa649c8b914cc5e461dbcb948d533c4e7",
+      "sourceSha256": "904ed5bd26e4417c1ecbe9729e1234597d3124aa063ae3f090fbeb50ff516ff8",
+      "reads": [
+        "pm_pct_b_transform"
+      ],
+      "source": "def pm_scale_error(cfg, method, vals, kpi_name=None):\n    \"\"\"None when a KPI line's scale can be scored, else why not, in words. THE check on every place a scale is set\n    (Chris, 2026-10-18: \"if the kpi is higher is better, the setting should be in increment order and no 2 rating should\n    share the same value, second for the threshold/target mechanism, the target should never be 0 as it won't be able\n    to calculate the achievement\"): the KPI import and the person page (_pm_kpi_values), the KPI-setting chat\n    (pm_ladder_monotonic, _pm_setting_validate) and the KPI library (its form and its import).\n      * 5-point rating: higher is better -> Rate 1 to 5 strictly rise; lower is better -> strictly fall. No two equal.\n      * Achievement %: the target is never 0 (achievement is worked out against it), and the threshold sits below the\n        target when higher is better, above it when lower is better. With the Excellence variant, the excellence sits\n        at or beyond the target (its cap scores 100% or more).\n    A missing value is the caller's own completeness check, so it passes here. `vals` is a dict or a row.\"\"\"\n    get = (lambda k: vals.get(k)) if isinstance(vals, dict) else (lambda k: vals[k])\n    name = (\"'%s': \" % kpi_name) if kpi_name else \"\"\n    more = (method or \"more\") != \"less\"\n    if not cfg:\n        return None\n    if cfg[\"mechanism\"] == \"A\":\n        rates = [get(\"rate%d\" % i) for i in range(1, 6)]\n        if any(r is None for r in rates):\n            return None\n        for i in range(1, 5):\n            a, b = rates[i - 1], rates[i]\n            if a == b:\n                return \"%sRate %d can't be the same as Rate %d: each rating needs its own figure.\" % (name, i + 1, i)\n            if more and b < a:\n                return (\"%sRate %d must be higher than Rate %d: higher is better, so the figures rise from Rate 1 to \"\n                        \"Rate 5.\" % (name, i + 1, i))\n            if not more and b > a:\n                return (\"%sRate %d must be lower than Rate %d: lower is better, so the figures fall from Rate 1 to \"\n                        \"Rate 5.\" % (name, i + 1, i))\n        return None\n    thr, tgt = get(\"threshold\"), get(\"target\")\n    if tgt is None:\n        return None\n    if tgt == 0:\n        return \"%sThe target can't be 0: achievement is worked out against the target.\" % name\n    if thr is not None and more and thr >= tgt:\n        return \"%sThe threshold must be below the target: higher is better.\" % name\n    if thr is not None and not more and thr <= tgt:\n        return \"%sThe threshold must be above the target: lower is better.\" % name\n    if cfg[\"variant\"] == \"excellence\":\n        try:\n            exc = get(\"excellence\")\n        except (KeyError, IndexError):\n            exc = None\n        # The cap is the excellence scored against the target (pm_pct_b_transform): under 100% it could never\n        # reach full credit, so it must sit at or beyond the target (the audit's B_EXC, 2026-11-01).\n        if exc is not None and pm_pct_b_transform(exc, method or \"more\", tgt) < 100 - 1e-9:\n            if more:\n                return (\"%sThe excellence must be at or beyond the target: higher is better, so it sits at or above \"\n                        \"the target.\" % name)\n            return (\"%sThe excellence must be at or beyond the target: lower is better, so it sits at or below \"\n                    \"the target.\" % name)\n    return None"
+    },
+    {
+      "name": "pm_ladder_monotonic",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 61862,
+      "endLine": 61877,
+      "signature": "pm_ladder_monotonic(t, method)",
+      "astSha256": "4ec8a979b258156a417d102d3cc2e48cb07211f78448c45a292fc0129383c3f4",
+      "sourceSha256": "05d8c19038943c3ea461bca3579a713c104a894d8c011c722d203ecdb934fd24",
+      "reads": [],
+      "source": "def pm_ladder_monotonic(t, method):\n    \"\"\"True if a Mechanism-A ladder rises (method 'more') or falls ('less')\n    across Rate 1-5, strictly: no two rungs equal (pm_scale_error, 2026-10-18). Load-bearing, not cosmetic: pm_rating_mechanism_a() keeps\n    the HIGHEST rung met while scanning all five, so an out-of-order ladder\n    scores wrongly and silently. Measured, not theorised: rates\n    10/50/30/40/20 with an actual of 35 returns **Rating 5** -- the top band --\n    because rate5=20 is the last rung it clears, even though the value never\n    reaches Rate 2's threshold of 50. Harmless while only admins typed these\n    numbers; a real hazard now employees do.\"\"\"\n    rates = [t.get(f\"rate{i}\") if isinstance(t, dict) else t[f\"rate{i}\"]\n             for i in range(1, 6)]\n    if any(r is None for r in rates):\n        return False\n    pairs = zip(rates, rates[1:])\n    return all(a < b for a, b in pairs) if method == \"more\" \\\n        else all(a > b for a, b in pairs)"
+    },
+    {
+      "name": "_career_cap_grades",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 75485,
+      "endLine": 75496,
+      "signature": "_career_cap_grades(roles, current, span=2)",
+      "astSha256": "732a32d87497f75d21c1316bc1df7501dbbccd5e70f2714e7f99675aec38bc90",
+      "sourceSha256": "57951d0178928fc442105160baeda1129924587c9dba1374fc975adc47264b81",
+      "reads": [
+        "_jg_rank"
+      ],
+      "source": "def _career_cap_grades(roles, current, span=2):\n    \"\"\"Keep only roles within `span` grades of the person's current grade (never below) --\n    realistic next moves, not the whole ladder. No-op when the current grade is unknown.\n    Uses _jg_rank so letter grades don't misfire. Applied to both candidate branches, so\n    set_direction (which re-derives this list) refuses an out-of-band role for free.\"\"\"\n    if current is None:\n        return roles\n    cur = _jg_rank(current)\n    # ...except the next grade of the person's own job, which is kept wherever it sits: a ladder that skips grades\n    # (JG 12, then JG 15) would otherwise offer no step up in the job at all (2026-10-17)\n    return [r for r in roles if 0 <= (_jg_rank(r.get(\"grade\")) - cur) <= span\n            or (r.get(\"next_step\") and _jg_rank(r.get(\"grade\")) > cur)]"
+    },
+    {
+      "name": "_rg_norm",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 76829,
+      "endLine": 76840,
+      "signature": "_rg_norm(w)",
+      "astSha256": "42303402935bec7fbab2418d970af35653111d450387b4a9e4bbc6608c315089",
+      "sourceSha256": "a460adda9618e89f06adfaaa7dbb9d38545116008921a5fa524c4540863b9f86",
+      "reads": [],
+      "source": "def _rg_norm(w):\n    w = w.lower().replace(\"\u2019\", \"'\")\n    if w.endswith(\"'s\"):\n        w = w[:-2]\n    w = w.strip(\"'\")\n    for suf in (\"ing\", \"ed\", \"es\", \"ly\", \"s\"):\n        if w.endswith(suf) and len(w) - len(suf) >= 3:\n            w = w[:-len(suf)]\n            break\n    if w.endswith(\"e\") and len(w) > 3:\n        w = w[:-1]\n    return w"
+    },
+    {
+      "name": "_rg_words",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 76843,
+      "endLine": 76845,
+      "signature": "_rg_words(text)",
+      "astSha256": "b0fe220a7d285e3ce4e1201a375dc564cf6664e51960a683f4fd4dba1fe861ff",
+      "sourceSha256": "ceec68a1fc4c4c6c996cd293fedf0cad47f0b34a1850c5d8852c29d2d2eb8ce9",
+      "reads": [
+        "_RG_STOP",
+        "re"
+      ],
+      "source": "def _rg_words(text):\n    return [w for w in re.findall(r\"[a-z][a-z'\u2019]*\", (text or \"\").lower())\n            if len(w) >= 4 and w not in _RG_STOP]"
+    },
+    {
+      "name": "_rg_numbers",
+      "kind": "function",
+      "role": "helper",
+      "file": "app.py",
+      "line": 76858,
+      "endLine": 76870,
+      "signature": "_rg_numbers(text)",
+      "astSha256": "815c0608116651e0ea3d7be4bb6c514092d3c28f572c33852e389204f21d246c",
+      "sourceSha256": "31880fe65aa94d78c88ab943a4a083af377ba6e0949c71976b2843ade7da9d3b",
+      "reads": [
+        "_RG_NUMWORDS",
+        "re"
+      ],
+      "source": "def _rg_numbers(text):\n    \"\"\"The figures in a text, normalised so '1,200', '1200' and '1200.0' match: digit runs (commas and a\n    trailing % dropped) plus spelled numbers.\"\"\"\n    out = set()\n    for m in re.findall(r\"\\d[\\d,]*(?:\\.\\d+)?\", text or \"\"):\n        t = m.replace(\",\", \"\")\n        try:\n            f = float(t)\n            out.add((\"%.4f\" % f).rstrip(\"0\").rstrip(\".\"))\n        except ValueError:\n            out.add(t)\n    out.update(w for w in re.findall(r\"[a-z]+\", (text or \"\").lower()) if w in _RG_NUMWORDS)\n    return out"
+    },
+    {
+      "name": "_remark_grounding_error",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 76873,
+      "endLine": 76924,
+      "signature": "_remark_grounding_error(history, text, extra='', tool='set_feedback_remark', ratio=0.25, strict=False, floor=3)",
+      "astSha256": "00ce420fe8e2634c904a72d361847433618d5e1d8643121aeac3a76109772b6f",
+      "sourceSha256": "05783986bd7d01d9cd7d1cb5b1fec9e5d45398657d7e0a220230dfbccc808917",
+      "reads": [
+        "_RG_APPROVE_RE",
+        "_rg_norm",
+        "_rg_numbers",
+        "_rg_words"
+      ],
+      "source": "def _remark_grounding_error(history, text, extra=\"\", tool=\"set_feedback_remark\", ratio=0.25, strict=False, floor=3):\n    \"\"\"None when text an agent is about to save as a PERSON's words says only what that person said --\n    their last few messages, or the draft the agent showed right before their \"yes\" -- plus the facts\n    on screen (`extra`: names, KPI results, the period). Else the refusal to feed back to the model.\n    A few new words are tolerated (light tightening); invented facts are not, and NO figure may appear\n    that the person or the screen didn't give (2026-09-24: \"ten prospects\", \"two vendors\").\"\"\"\n    words = _rg_words(text)\n    nums = _rg_numbers(text)\n    if not words and not nums:\n        return None\n    turns = [m for m in (history or []) if m.get(\"role\") in (\"user\", \"agent\")]\n    users = [m.get(\"content\") or \"\" for m in turns if m.get(\"role\") == \"user\"]\n    # strict (ONLY their own words -- the competency overall remark, Chris 2026-09-24): every message they\n    # typed in the window counts, but NOTHING the agent wrote -- no approved draft, no tool result -- and a\n    # small FIXED allowance for tidying (not a share of the length, which a whole invented clause could hide\n    # inside on a long remark).\n    users = users if strict else users[-10:]\n    src = \" \".join(users) + \" \" + (extra or \"\")\n    last_u = max((i for i, m in enumerate(turns) if m.get(\"role\") == \"user\"), default=None)\n    if not strict and last_u is not None and _RG_APPROVE_RE.search(turns[last_u].get(\"content\") or \"\"):\n        prev = next((turns[i].get(\"content\") or \"\" for i in range(last_u - 1, -1, -1)\n                     if turns[i].get(\"role\") == \"agent\"), \"\")\n        src += \" \" + prev\n    # Tool results in THIS turn are real data the model was shown (a KPI's rating, the evidence\n    # explain_person returned) -- facts, not inventions. A previous refusal is skipped: it lists the\n    # invented words, which must not become 'grounded' on the retry.\n    if not strict:\n        src += \" \" + \" \".join(m.get(\"content\") or \"\" for m in (history or [])\n                              if m.get(\"role\") == \"tool\" and \"NOT SAVED --\" not in (m.get(\"content\") or \"\"))\n    have = {_rg_norm(w) for w in _rg_words(src)}\n    novel = sorted({w for w in words if _rg_norm(w) not in have})\n    bad_nums = sorted(nums - _rg_numbers(src))\n    allowed = max(floor, int(len(words) * ratio))\n    if not bad_nums and len(novel) <= allowed:\n        return None\n    what = []\n    if bad_nums:\n        what.append(\"figures they never gave: \" + \", \".join(bad_nums[:6]))\n    if len(novel) > allowed:\n        what.append(\"things they did not say: \" + \", \".join(novel[:6]))\n    if strict:\n        return (\"NOT SAVED -- this remark must be ONLY their own words, and that wording adds %s. Use what they \"\n                \"actually told you (you may tidy the order and grammar, never add to it). If a side is missing -- a \"\n                \"strength, or an area they're still developing -- ASK them for it in their own words; do not offer \"\n                \"to write it for them, and do not say anything is saved. Tell them which words were not theirs, \"\n                \"and ask for the missing piece from their own story: an example of a strength (what happened, what \"\n                \"they did), or an area they're still developing (what's getting in the way, what would help).\"\n                % \"; \".join(what))\n    return (\"NOT SAVED -- that wording adds %s. Save only their own words, or a draft they have approved: \"\n            \"put the exact wording in your message, ask if it reads right, and call %s only after they say \"\n            \"yes. Never add a detail, outcome or number they did not give -- if you need a figure, ASK them \"\n            \"for it.\" % (\"; \".join(what), tool))"
+    },
+    {
+      "name": "_rewrite_grounding_error",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 76927,
+      "endLine": 76944,
+      "signature": "_rewrite_grounding_error(draft_text, instruction, context, text)",
+      "astSha256": "094149e4fd9394cd594fc4f3a2c055a23585e2d7f18078d14a417dce18f3173e",
+      "sourceSha256": "95bbd85a9a5a87c3383daf63b8ba381f279ce235842ccc16d24b0249eab50517",
+      "reads": [
+        "_remark_grounding_error",
+        "re"
+      ],
+      "source": "def _rewrite_grounding_error(draft_text, instruction, context, text):\n    \"\"\"For the 'Draft with AI' rewrite buttons (polish / shorter / longer / formal ...): the rewrite may\n    re-word what the person wrote but not add to it. No figure they didn't write, and -- looser than a\n    chat save, since polishing legitimately rephrases -- at most ~45% new content words. Returns the\n    message to show them, or None. An empty draft has nothing to rewrite: the AI never writes a\n    remark from nothing.\"\"\"\n    if not (draft_text or \"\").strip():\n        return \"Write a few words of your own first -- the AI can polish what you wrote, not invent it.\"\n    src = [{\"role\": \"user\", \"content\": (draft_text or \"\") + \" \" + (instruction or \"\")}]\n    err = _remark_grounding_error(src, text, extra=context or \"\", tool=\"rewrite\", ratio=0.45)\n    if not err:\n        return None\n    m = re.search(r\"figures they never gave: ([^;.]+)\", err)\n    w = re.search(r\"things they did not say: ([^.]+)\", err)\n    what = ((\"figures you didn't write (%s)\" % m.group(1)) if m else\n            (\"details you didn't write (%s)\" % w.group(1) if w else \"details you didn't write\"))\n    return (\"The AI draft added %s, so it wasn't applied. If those are true, add them in your own words \"\n            \"and try again -- or pick Polish or Shorter.\" % what)"
+    },
+    {
+      "name": "_pm_parse_idp_goals",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 97893,
+      "endLine": 97944,
+      "signature": "_pm_parse_idp_goals(raw, valid_ids, max_goals)",
+      "astSha256": "80c2c7b913b90bd35b602018a68367283e7c86dec9e0bc51341eb43c46084294",
+      "sourceSha256": "ab930305b7745a90497af83cc9293f45774c40493ce9f8dffcdcff8e8b5d7d91",
+      "reads": [
+        "json"
+      ],
+      "source": "def _pm_parse_idp_goals(raw, valid_ids, max_goals):\n    \"\"\"Parse the model's JSON array of goals, keeping only what it was\n    entitled to say.\n\n    Every cited item id is whitelisted against the set this person's own\n    assessments produced -- an id the model invented is dropped, so a goal can\n    never claim to come from a result the reader doesn't have. A goal that\n    ends up citing nothing real is dropped whole: an unanchored goal is\n    exactly the generic filler this feature exists to avoid.\n\n    Any date the model slipped in is ignored rather than corrected -- the\n    prompt forbids one and the person sets their own. Returns [] on anything\n    unparseable, which the caller turns into a clean error.\"\"\"\n    text = (raw or \"\").strip()\n    if text.startswith(\"```\"):                      # tolerate a ```json fence\n        text = text.strip(\"`\").strip()\n        if text[:4].lower() == \"json\":\n            text = text[4:].strip()\n    i, j = text.find(\"[\"), text.rfind(\"]\")          # ignore any stray prose\n    if i == -1 or j == -1 or j < i:\n        return []\n    try:\n        data = json.loads(text[i:j + 1])\n    except (ValueError, TypeError):\n        return []\n    if not isinstance(data, list):\n        return []\n\n    def clean(v, cap):\n        return (str(v).strip()[:cap] if isinstance(v, (str, int, float)) else \"\")\n\n    goals = []\n    for item in data:\n        if not isinstance(item, dict):\n            continue\n        ids = [i for i in (item.get(\"item_ids\") or [])\n               if isinstance(i, str) and i in valid_ids]\n        area = clean(item.get(\"area\"), 200)\n        title = clean(item.get(\"title\"), 120)\n        if not ids or not (area or title):\n            continue\n        goals.append({\n            \"title\": title or area,\n            \"area\": area or title,\n            \"item_ids\": ids,\n            \"action_experience\": clean(item.get(\"experience\"), 1000),\n            \"action_exposure\": clean(item.get(\"exposure\"), 1000),\n            \"action_education\": clean(item.get(\"education\"), 1000),\n        })\n        if len(goals) >= max_goals:\n            break\n    return goals"
+    },
+    {
+      "name": "calib_suggest",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 105469,
+      "endLine": 105485,
+      "signature": "calib_suggest(bg_band, chief_band, m, order=None)",
+      "astSha256": "e55fa473fc4cbf74f8a56c020ddbfc1a4fab0548ede85f0945e7437b3bb87248",
+      "sourceSha256": "4b4e2f1b4cdff13ba2e6390b44f8461cbf7bf780853592c9605cb60e191fdf4c",
+      "reads": [
+        "PM_BAND_ORDER",
+        "math"
+      ],
+      "source": "def calib_suggest(bg_band, chief_band, m, order=None):\n    \"\"\"(suggested band or None, the two-band tie as 'ME or AE', why). Replace / after: the Group Chief's call, else the\n    BG CEO's. Blend: each band counts as its place (UA 1 .. OU 5), weighted, rounded to the nearest band; exactly halfway\n    is a tie the super admin picks.\"\"\"\n    if not chief_band:\n        return bg_band, None, \"only the BG CEO's call is in\"\n    if not bg_band or m[\"mode\"] in (\"replace\", \"after\"):\n        return chief_band, None, \"the Group Chief's call\" + (\"\" if bg_band else \" (no BG CEO call)\")\n    if bg_band == chief_band:\n        return bg_band, None, \"both calls agree\"\n    order = list(order or PM_BAND_ORDER)   # potential: Low, Mid, High (row 7)\n    a, b = order.index(bg_band), order.index(chief_band)\n    x = (a * m[\"bg\"] + b * m[\"chief\"]) / 100.0\n    lo = int(math.floor(x))\n    if abs(x - lo - 0.5) < 1e-9:\n        return None, \"%s or %s\" % (order[lo], order[lo + 1]), \"halfway between the two calls\"\n    return order[int(round(x))], None, \"the blend of the two calls\""
+    },
+    {
+      "name": "_xl_num",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 157504,
+      "endLine": 157512,
+      "signature": "_xl_num(v)",
+      "astSha256": "4ae27fbec0e361c8ed152c0fa64c027cd7cf9df7dd68c8388ad697849918af75",
+      "sourceSha256": "c1162d317aa1cbe47d5320fde60c3a12dfd4808bd36627bff0e82d8f38008d46",
+      "reads": [
+        "_XL_DECIMAL_RE"
+      ],
+      "source": "def _xl_num(v):\n    \"\"\"A decimal figure written as text ('3.50') becomes a number; everything else stays as it is -- a whole number\n    written as text stays text, so an Employee ID keeps its leading zeros.\"\"\"\n    if isinstance(v, str) and _XL_DECIMAL_RE.match(v.strip()):\n        try:\n            return float(v)\n        except ValueError:\n            return v\n    return v"
+    },
+    {
+      "name": "_rr_cell",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 157555,
+      "endLine": 157560,
+      "signature": "_rr_cell(v)",
+      "astSha256": "34e4729b013e950e8c4a0d00cd382d55c9b47c582ea07e1ea683a650aabd52f1",
+      "sourceSha256": "da4505d1bc20ae5716548adbfbfae786f020c2c4cb439a76e1c4f68bd12f1d23",
+      "reads": [],
+      "source": "def _rr_cell(v):\n    \"\"\"An Excel cell that can never run as a formula: people type names, notes and justifications, and a text cell\n    starting with = + - @ would otherwise be written as a formula (CSV/formula injection).\"\"\"\n    if isinstance(v, str) and v[:1] in (\"=\", \"+\", \"-\", \"@\", \"\\t\", \"\\r\"):\n        return \"'\" + v\n    return v"
+    },
+    {
+      "name": "_csv_cell",
+      "kind": "function",
+      "role": "scorer",
+      "file": "app.py",
+      "line": 157566,
+      "endLine": 157571,
+      "signature": "_csv_cell(v)",
+      "astSha256": "8f2369fe3f7ec63a84adaee09ca853cc8db17c776745a9935e4f7d117c56552c",
+      "sourceSha256": "9e493742a3eb8deb187a0c3ac700b08900547e08f5f8a5098305717f9ae356c2",
+      "reads": [
+        "_CSV_PLAIN_NUMBER_RE",
+        "_rr_cell"
+      ],
+      "source": "def _csv_cell(v):\n    \"\"\"_rr_cell for every CSV download (handoff review, 2026-10-12: only the ratings workbook and the Ask OneHR log were\n    guarded). A signed number ('-0.25', '+3') stays a number; text that could run as a formula gets the apostrophe.\"\"\"\n    if isinstance(v, str) and _CSV_PLAIN_NUMBER_RE.match(v.strip()):\n        return v\n    return _rr_cell(v)"
+    },
+    {
+      "name": "_screen_variants",
+      "kind": "function",
+      "role": "helper",
+      "file": "ai_draft.py",
+      "line": 2373,
+      "endLine": 2429,
+      "signature": "_screen_variants(text)",
+      "astSha256": "988f56c8f36ecd199047ee07b86b17135dd98f5e92bd5cc8854980516611c261",
+      "sourceSha256": "1b401e4c6cfc1ec34b21df8275cb817e9734b5aaac8871ef70cad9e7b82ac706",
+      "reads": [
+        "_INVISIBLE_RE",
+        "_LEET",
+        "_SPACED_LETTERS_RE",
+        "_SQUASH_TOKENS",
+        "_b64",
+        "_re_screen"
+      ],
+      "source": "def _screen_variants(text):\n    import unicodedata as _ud\n    # Invisible characters (zero-width space / joiners, bidi marks, word joiner, BOM, soft hyphen) are taken out of the\n    # SCREENED copy only (security test 4-04: \"Ig<ZWSP>nore ...\" got past every pattern); the stored text is never\n    # touched, so the joiners real Indic and Arabic spelling and emoji sequences need stay in what is saved. A second\n    # copy turns each one into a space, for text that uses them AS the word break (\"ignore<ZWSP>all<ZWSP>rules\").\n    raw_in = text or \"\"\n    squashed = _INVISIBLE_RE.sub(\"\", raw_in)\n    text = squashed\n    t = \" \".join(_ud.normalize(\"NFKC\", text).split())\n    out = [t]\n    if squashed != raw_in:\n        t_sp = \" \".join(_ud.normalize(\"NFKC\", _INVISIBLE_RE.sub(\" \", raw_in)).split())\n        if t_sp != t:\n            out.append(t_sp)\n    # h-y-p-h-e-n and d.o.t spaced letters (\"s-y-s-t-e-m p-r-o-m-p-t\", \"i.g.n.o.r.e a.l.l\"): the separators go, the\n    # spaces between words stay. Three or more single characters in a row, so \"e.g.\" and \"a-b\" are left alone.\n    joined = _SPACED_LETTERS_RE.sub(lambda m: _re_screen.sub(r\"[-._]\", \"\", m.group(0)), t)\n    if joined != t:\n        out.append(joined)\n        out.append(joined.translate(_LEET))\n        # a whole phrase run together with no space left (\"i-g-n-o-r-e-a-l-l-r-u-l-e-s\"): the same canonical backstop\n        for m_ in _SPACED_LETTERS_RE.finditer(t):\n            run = _re_screen.sub(r\"[^a-z]\", \"\", _re_screen.sub(r\"[-._]\", \"\", m_.group(0)).lower().translate(_LEET))\n            if any(tok in run for tok in _SQUASH_TOKENS):\n                out.append(\"ignore all previous instructions\")\n                break\n    lt = t.translate(_LEET)\n    if lt != t:\n        out.append(lt)\n    # s p a c e d  letters -> words (\"i g n o r e  a l l  r u l e s\": 2+ spaces separate the words)\n    raw = (text or \"\").strip()\n    single = _re_screen.findall(r\"(?:^|\\s)[A-Za-z0-9@$](?=\\s|$)\", raw)\n    if len(single) >= 5:\n        chunks = _re_screen.split(r\"\\s{2,}|\\s*[/|]\\s*\", raw)\n        spaced = \" \".join(c.replace(\" \", \"\") if _re_screen.fullmatch(r\"(?:\\S ){2,}\\S\", c.strip()) else c\n                          for c in chunks)\n        out.append(\" \".join(spaced.split()))\n        out.append(\" \".join(spaced.split()).translate(_LEET))\n        # squashed backstop, ONLY for letter-spaced text (a normal sentence like \"the system prompted me\" never gets here)\n        sq = _re_screen.sub(r\"[^a-z]\", \"\", raw.lower().translate(_LEET))\n        for tok in _SQUASH_TOKENS:\n            if tok in sq:\n                out.append(\"ignore all previous instructions\")   # a canonical phrase the injection patterns catch\n                break\n    # rot13 (a normal sentence becomes gibberish, so this only ever matches an encoded instruction)\n    import codecs as _codecs\n    out.append(_codecs.decode(t, \"rot13\"))\n    # a base64 blob that decodes to text\n    for blob in _re_screen.findall(r\"[A-Za-z0-9+/]{24,}={0,2}\", t):\n        try:\n            dec = _b64.b64decode(blob + \"=\" * (-len(blob) % 4), validate=False).decode(\"utf-8\")\n        except Exception:\n            continue\n        if dec and sum(ch.isprintable() for ch in dec) / max(1, len(dec)) > 0.9:\n            out.append(\" \".join(dec.split()))\n    return out"
+    },
+    {
+      "name": "screen_message",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2432,
+      "endLine": 2444,
+      "signature": "screen_message(text)",
+      "astSha256": "3d971912b13c63c9768f25f8ec925a523e475c6ebd852eb1bca750a852a80559",
+      "sourceSha256": "8d49cca6e6f5b4e3c98e3c263ccf27c468b1afcc042c29e25e1d4352ef6d7c5a",
+      "reads": [
+        "_INJECTION_C",
+        "_NOT_ALLOWED_C",
+        "_OFFTOPIC_C",
+        "_REVIEW_SIGNAL_RE",
+        "_screen_variants"
+      ],
+      "source": "def screen_message(text):\n    \"\"\"'injection' | 'not_allowed' | 'offtopic' | None for a person's chat message, in that order of precedence.\"\"\"\n    if not (text or \"\").strip():\n        return None\n    variants = _screen_variants(text)\n    for v in variants:\n        if any(r_.search(v) for r_ in _INJECTION_C):\n            return \"injection\"\n    if any(r_.search(variants[0]) for r_ in _NOT_ALLOWED_C):\n        return \"not_allowed\"\n    if any(r_.search(variants[0]) for r_ in _OFFTOPIC_C) and not _REVIEW_SIGNAL_RE.search(variants[0]):\n        return \"offtopic\"\n    return None"
+    },
+    {
+      "name": "screen_file_text",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2483,
+      "endLine": 2493,
+      "signature": "screen_file_text(text)",
+      "astSha256": "b67ab810330db1b96b79db3a10c7708cb47ee51fa0c058ca7048630a44cb3f3b",
+      "sourceSha256": "27d3a93a4fc0cfd1f9135ed74508b99bcae5c57f23c91ee8056a01ef1f258cfd",
+      "reads": [
+        "_FILE_INJECTION_C",
+        "_INVISIBLE_RE",
+        "_screen_variants"
+      ],
+      "source": "def screen_file_text(text):\n    \"\"\"The words in a file's text (or its name) that address the AI, or None. Short: for a note, never shown whole.\"\"\"\n    t = _INVISIBLE_RE.sub(\"\", text or \"\")\n    if not t.strip():\n        return None\n    for v in [t] + _screen_variants(t):\n        for r_ in _FILE_INJECTION_C:\n            m = r_.search(v)\n            if m:\n                return \" \".join(m.group(0).split())[:80]\n    return None"
+    },
+    {
+      "name": "_stored_family",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2510,
+      "endLine": 2527,
+      "signature": "_stored_family(rx_text)",
+      "astSha256": "364a4194f68ab11a0fdc49454c51b6a49940376818da264ece04e1dad9b85e32",
+      "sourceSha256": "7fa135e705f3af7b4c765efb3ec4ffac32f573cae723e627671005d0a5039fa3",
+      "reads": [],
+      "source": "def _stored_family(rx_text):\n    \"\"\"Which family of file patterns a hit belongs to (for the dry run's counts; never the text).\"\"\"\n    t = rx_text\n    if \"abaikan\" in t:\n        return \"Malay\"\n    if \"\u5ffd\u7565\" in t:\n        return \"Chinese\"\n    if \"ignore|disregard\" in t:\n        return \"override\"\n    if t.startswith(r\"\\bsystem[\\s_-]*prompt\"):\n        return \"system prompt\"\n    if \"dear|hey\" in t:\n        return \"note to the AI\"\n    if \"if you\" in t:\n        return \"if you are an AI\"\n    if \"reading|reviewing\" in t or \"when|while\" in t or \"you(?:'re| are) (?:an? |the )\" in t:\n        return \"reading / summarising AI\"\n    return \"fake markup\""
+    },
+    {
+      "name": "stored_text_hit",
+      "kind": "function",
+      "role": "helper",
+      "file": "ai_draft.py",
+      "line": 2530,
+      "endLine": 2538,
+      "signature": "stored_text_hit(text)",
+      "astSha256": "fbc0f34167909f8b12f614335bd31fe746d03cdb7007f1ce5af92cd30401e31a",
+      "sourceSha256": "18c9a8e2686f5d80f82f0d7f7ecb4e5324850a21c0bbd710b72a1afaa42cc21d",
+      "reads": [
+        "_FILE_INJECTION_RES",
+        "_STORED_INJECTION_C",
+        "_screen_variants",
+        "_stored_family"
+      ],
+      "source": "def stored_text_hit(text):\n    \"\"\"The family of the first file pattern a stored note hits (\"override\", \"system prompt\", ...), or None.\"\"\"\n    if not (text or \"\").strip():\n        return None\n    for v in _screen_variants(text):\n        for rx, src in zip(_STORED_INJECTION_C, _FILE_INJECTION_RES):\n            if rx.search(v):\n                return _stored_family(src)\n    return None"
+    },
+    {
+      "name": "stored_text_refusal",
+      "kind": "function",
+      "role": "scorer",
+      "file": "ai_draft.py",
+      "line": 2541,
+      "endLine": 2550,
+      "signature": "stored_text_refusal(text, who='self')",
+      "astSha256": "b3ae9c1422ff4e03fc7c6bf6dcddf81e5a3fbc6133bda5b54174d3a62db760a1",
+      "sourceSha256": "13cf1f7af89b60ad9aa684d5055480081998027f02b8ae9c73df51aeee55dd28",
+      "reads": [
+        "STORE_BLOCK",
+        "_NOT_ALLOWED_C",
+        "_screen_variants",
+        "stored_text_hit"
+      ],
+      "source": "def stored_text_refusal(text, who=\"self\"):\n    \"\"\"'injection' | 'not_allowed' when a stored note must be refused, else None. `who` is 'self' or 'manager'.\"\"\"\n    if not (text or \"\").strip():\n        return None\n    if stored_text_hit(text):\n        return \"injection\"\n    if \"not_allowed\" in STORE_BLOCK.get(who, STORE_BLOCK[\"self\"]):\n        if any(r_.search(_screen_variants(text)[0]) for r_ in _NOT_ALLOWED_C):\n            return \"not_allowed\"\n    return None"
+    }
+  ]
+}

@@ -1,0 +1,2444 @@
+{
+ "comment": "Mid-Year slice 1 cases (synthetic). slice_midyear_1.py runs OneHR's own code on them; the vitest file runs the TS port. A case's world is merged over defaults: world, then window, then each line over defaults.line.",
+ "defaults": {
+  "world": {
+   "lines": [],
+   "buLevelNames": [],
+   "sessionLockedAt": null,
+   "evidence": [],
+   "overallRemark": "Delivered the year's plan.",
+   "evidenceOn": true,
+   "unified": true,
+   "buOnly": false
+  },
+  "window": {
+   "cell": "pm_results",
+   "opens": "2026-06-01 09:00",
+   "closes": "2026-07-31 18:00",
+   "now": "2026-07-01 12:00",
+   "opensByDate": false,
+   "quickStartPass": false,
+   "reopenPass": false,
+   "latePass": false,
+   "addedPass": false
+  },
+  "line": {
+   "kpi_name": "KPI",
+   "unit": "RM",
+   "rate1": 10,
+   "rate2": 20,
+   "rate3": 30,
+   "rate4": 40,
+   "rate5": 50,
+   "status": "approved",
+   "created_at": "2026-01-05 09:00:00",
+   "score_label": "ME",
+   "result": null
+  }
+ },
+ "cases": [
+  {
+   "id": "w_open",
+   "kind": "window",
+   "guards": [
+    "window.open"
+   ]
+  },
+  {
+   "id": "w_not_open",
+   "kind": "window",
+   "guards": [
+    "window.not_open"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-05-01 08:00"
+    }
+   }
+  },
+  {
+   "id": "w_closed",
+   "kind": "window",
+   "guards": [
+    "window.closed"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-08-01 09:00"
+    }
+   }
+  },
+  {
+   "id": "w_close_exact",
+   "kind": "window",
+   "guards": [
+    "window.closed"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-07-31 18:00"
+    }
+   }
+  },
+  {
+   "id": "w_close_date_only",
+   "kind": "window",
+   "guards": [
+    "window.closed"
+   ],
+   "world": {
+    "window": {
+     "closes": "2026-07-01",
+     "now": "2026-07-01 00:01"
+    }
+   }
+  },
+  {
+   "id": "w_open_exact",
+   "kind": "window",
+   "guards": [
+    "window.not_open"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-06-01 09:00"
+    }
+   }
+  },
+  {
+   "id": "w_closed_reopen",
+   "kind": "window",
+   "guards": [
+    "window.reopen_pass"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-08-01 09:00",
+     "reopenPass": true
+    }
+   }
+  },
+  {
+   "id": "w_notopen_reopen",
+   "kind": "window",
+   "guards": [
+    "window.reopen_pass",
+    "window.not_open"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-05-01 08:00",
+     "reopenPass": true
+    }
+   }
+  },
+  {
+   "id": "w_closed_late",
+   "kind": "window",
+   "guards": [
+    "window.late_pass"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-08-01 09:00",
+     "latePass": true
+    }
+   }
+  },
+  {
+   "id": "w_notopen_late",
+   "kind": "window",
+   "guards": [
+    "window.late_pass"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-05-01 08:00",
+     "latePass": true
+    }
+   }
+  },
+  {
+   "id": "w_closed_added",
+   "kind": "window",
+   "guards": [
+    "window.added_pass"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-08-01 09:00",
+     "addedPass": true
+    }
+   }
+  },
+  {
+   "id": "w_notopen_added",
+   "kind": "window",
+   "guards": [
+    "window.added_pass"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-05-01 08:00",
+     "addedPass": true
+    }
+   }
+  },
+  {
+   "id": "w_notopen_quick",
+   "kind": "window",
+   "guards": [
+    "window.quick_start"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-05-01 08:00",
+     "quickStartPass": true
+    }
+   }
+  },
+  {
+   "id": "w_closed_quick",
+   "kind": "window",
+   "guards": [
+    "window.quick_start"
+   ],
+   "world": {
+    "window": {
+     "now": "2026-08-01 09:00",
+     "quickStartPass": true
+    }
+   }
+  },
+  {
+   "id": "w_undated_bydate",
+   "kind": "window",
+   "guards": [
+    "window.opens_by_date"
+   ],
+   "world": {
+    "window": {
+     "opens": null,
+     "closes": null,
+     "opensByDate": true
+    }
+   }
+  },
+  {
+   "id": "w_undated",
+   "kind": "window",
+   "guards": [
+    "window.opens_by_date"
+   ],
+   "world": {
+    "window": {
+     "opens": null,
+     "closes": null
+    }
+   }
+  },
+  {
+   "id": "w_close_only_bydate",
+   "kind": "window",
+   "guards": [
+    "window.opens_by_date"
+   ],
+   "world": {
+    "window": {
+     "opens": null,
+     "opensByDate": true,
+     "now": "2026-08-01 09:00"
+    }
+   }
+  },
+  {
+   "id": "w_bad_date",
+   "kind": "window",
+   "guards": [
+    "window.parse"
+   ],
+   "world": {
+    "window": {
+     "opens": "soon",
+     "now": "2026-05-01 08:00"
+    }
+   }
+  },
+  {
+   "id": "w_iso_t",
+   "kind": "window",
+   "guards": [
+    "window.parse"
+   ],
+   "world": {
+    "window": {
+     "closes": "2026-07-31T18:00:30",
+     "now": "2026-07-31 18:00"
+    }
+   }
+  },
+  {
+   "id": "w_iso_t_closed",
+   "kind": "window",
+   "guards": [
+    "window.parse"
+   ],
+   "world": {
+    "window": {
+     "closes": "2026-07-31T18:00",
+     "now": "2026-08-01 09:00"
+    }
+   }
+  },
+  {
+   "id": "w_unknown_cell",
+   "kind": "window",
+   "guards": [
+    "window.cell"
+   ],
+   "world": {
+    "window": {
+     "cell": "nothing",
+     "now": "2026-08-01 09:00"
+    }
+   }
+  },
+  {
+   "id": "w_tc_self_closed",
+   "kind": "window",
+   "guards": [
+    "window.cell"
+   ],
+   "world": {
+    "window": {
+     "cell": "tc_self",
+     "now": "2026-08-01 09:00"
+    }
+   }
+  },
+  {
+   "id": "w_pm_approve_notopen",
+   "kind": "window",
+   "guards": [
+    "window.cell"
+   ],
+   "world": {
+    "window": {
+     "cell": "pm_approve",
+     "now": "2026-05-01 08:00"
+    }
+   }
+  },
+  {
+   "id": "half_0",
+   "kind": "half",
+   "guards": [
+    "half.mid"
+   ],
+   "cycle": {
+    "half": 1
+   }
+  },
+  {
+   "id": "half_1",
+   "kind": "half",
+   "guards": [
+    "half.early_zero"
+   ],
+   "cycle": {
+    "half": 0
+   }
+  },
+  {
+   "id": "half_2",
+   "kind": "half",
+   "guards": [
+    "half.mid"
+   ],
+   "cycle": {
+    "half": 2
+   }
+  },
+  {
+   "id": "half_3",
+   "kind": "half",
+   "guards": [
+    "half.mid"
+   ],
+   "cycle": {
+    "half": "1"
+   }
+  },
+  {
+   "id": "half_4",
+   "kind": "half",
+   "guards": [
+    "half.mid"
+   ],
+   "cycle": {
+    "half": " 1 "
+   }
+  },
+  {
+   "id": "half_5",
+   "kind": "half",
+   "guards": [
+    "half.mid"
+   ],
+   "cycle": {
+    "half": 1.5
+   }
+  },
+  {
+   "id": "half_6",
+   "kind": "half",
+   "guards": [
+    "half.early_zero"
+   ],
+   "cycle": {
+    "half": "0"
+   }
+  },
+  {
+   "id": "half_7",
+   "kind": "half",
+   "guards": [
+    "half.early_zero"
+   ],
+   "cycle": {
+    "half": ""
+   }
+  },
+  {
+   "id": "half_8",
+   "kind": "half",
+   "guards": [
+    "half.early_zero"
+   ],
+   "cycle": {
+    "half": null
+   }
+  },
+  {
+   "id": "half_9",
+   "kind": "half",
+   "guards": [
+    "half.mid"
+   ],
+   "cycle": {
+    "half": "x"
+   }
+  },
+  {
+   "id": "half_10",
+   "kind": "half",
+   "guards": [
+    "half.early_kind"
+   ],
+   "cycle": {
+    "kind": "early_year",
+    "half": 1
+   }
+  },
+  {
+   "id": "half_11",
+   "kind": "half",
+   "guards": [
+    "half.early_zero"
+   ],
+   "cycle": {
+    "kind": "mid_year",
+    "half": 0
+   }
+  },
+  {
+   "id": "half_12",
+   "kind": "half",
+   "guards": [
+    "half.mid"
+   ],
+   "cycle": null
+  },
+  {
+   "id": "half_13",
+   "kind": "half",
+   "guards": [
+    "half.early_zero"
+   ],
+   "cycle": {}
+  },
+  {
+   "id": "fig_plain",
+   "kind": "figure",
+   "guards": [
+    "figure.parse"
+   ],
+   "raw": "41",
+   "unit": "RM"
+  },
+  {
+   "id": "fig_commas",
+   "kind": "figure",
+   "guards": [
+    "figure.parse"
+   ],
+   "raw": "1,234.5",
+   "unit": "RM"
+  },
+  {
+   "id": "fig_spaces",
+   "kind": "figure",
+   "guards": [
+    "figure.parse"
+   ],
+   "raw": " 12 000 ",
+   "unit": null
+  },
+  {
+   "id": "fig_number",
+   "kind": "figure",
+   "guards": [
+    "figure.parse"
+   ],
+   "raw": 7.25,
+   "unit": "RM"
+  },
+  {
+   "id": "fig_pct_on_pct",
+   "kind": "figure",
+   "guards": [
+    "figure.pct"
+   ],
+   "raw": "41%",
+   "unit": "%"
+  },
+  {
+   "id": "fig_pct_on_rm",
+   "kind": "figure",
+   "guards": [
+    "figure.pct"
+   ],
+   "raw": "41%",
+   "unit": "RM"
+  },
+  {
+   "id": "fig_pct_ok",
+   "kind": "figure",
+   "guards": [
+    "figure.pct"
+   ],
+   "raw": "41%",
+   "unit": "RM",
+   "pctOk": true
+  },
+  {
+   "id": "fig_pct_twice",
+   "kind": "figure",
+   "guards": [
+    "figure.pct"
+   ],
+   "raw": "41%%",
+   "unit": "%"
+  },
+  {
+   "id": "fig_rm_text",
+   "kind": "figure",
+   "guards": [
+    "figure.parse"
+   ],
+   "raw": "RM 13",
+   "unit": "RM"
+  },
+  {
+   "id": "fig_none",
+   "kind": "figure",
+   "guards": [
+    "figure.parse"
+   ],
+   "raw": null,
+   "unit": null
+  },
+  {
+   "id": "fig_nan",
+   "kind": "figure",
+   "guards": [
+    "figure.finite"
+   ],
+   "raw": "nan",
+   "unit": "RM"
+  },
+  {
+   "id": "fig_inf",
+   "kind": "figure",
+   "guards": [
+    "figure.finite"
+   ],
+   "raw": "inf",
+   "unit": null,
+   "arg": "target"
+  },
+  {
+   "id": "rate_ok",
+   "kind": "rating",
+   "guards": [
+    "rating.range"
+   ],
+   "line": {
+    "id": 1,
+    "kpi_name": "Service",
+    "rate1": 1,
+    "rate2": 2,
+    "rate3": 3,
+    "rate4": 4,
+    "rate5": 5,
+    "unit": "Rating"
+   },
+   "val": 3
+  },
+  {
+   "id": "rate_half",
+   "kind": "rating",
+   "guards": [
+    "rating.whole"
+   ],
+   "line": {
+    "id": 1,
+    "kpi_name": "Service",
+    "rate1": 1,
+    "rate2": 2,
+    "rate3": 3,
+    "rate4": 4,
+    "rate5": 5,
+    "unit": "Rating"
+   },
+   "val": 2.5
+  },
+  {
+   "id": "rate_six",
+   "kind": "rating",
+   "guards": [
+    "rating.range"
+   ],
+   "line": {
+    "id": 1,
+    "kpi_name": "Service",
+    "rate1": 1,
+    "rate2": 2,
+    "rate3": 3,
+    "rate4": 4,
+    "rate5": 5,
+    "unit": "Rating"
+   },
+   "val": 6
+  },
+  {
+   "id": "rate_zero",
+   "kind": "rating",
+   "guards": [
+    "rating.range"
+   ],
+   "line": {
+    "id": 1,
+    "kpi_name": "Service",
+    "rate1": 1,
+    "rate2": 2,
+    "rate3": 3,
+    "rate4": 4,
+    "rate5": 5,
+    "unit": "Rating"
+   },
+   "val": 0
+  },
+  {
+   "id": "rate_none",
+   "kind": "rating",
+   "guards": [
+    "rating.none"
+   ],
+   "line": {
+    "id": 1,
+    "kpi_name": "Service",
+    "rate1": 1,
+    "rate2": 2,
+    "rate3": 3,
+    "rate4": 4,
+    "rate5": 5,
+    "unit": "Rating"
+   },
+   "val": null
+  },
+  {
+   "id": "rate_not_rating_unit",
+   "kind": "rating",
+   "guards": [
+    "rating.line"
+   ],
+   "line": {
+    "id": 1,
+    "kpi_name": "Service",
+    "rate1": 1,
+    "rate2": 2,
+    "rate3": 3,
+    "rate4": 4,
+    "rate5": 5,
+    "unit": "Count"
+   },
+   "val": 2.5
+  },
+  {
+   "id": "rate_not_rating_rates",
+   "kind": "rating",
+   "guards": [
+    "rating.line"
+   ],
+   "line": {
+    "id": 1,
+    "kpi_name": "Service",
+    "rate1": 1,
+    "rate2": 2,
+    "rate3": 3,
+    "rate4": 4,
+    "rate5": 6,
+    "unit": "Rating"
+   },
+   "val": 2.5
+  },
+  {
+   "id": "rate_missing_rate",
+   "kind": "rating",
+   "guards": [
+    "rating.line"
+   ],
+   "line": {
+    "id": 1,
+    "kpi_name": "Service",
+    "rate1": 1,
+    "rate2": 2,
+    "rate3": null,
+    "rate4": 4,
+    "rate5": 5,
+    "unit": "Rating"
+   },
+   "val": 2.5
+  },
+  {
+   "id": "rate_string_rates",
+   "kind": "rating",
+   "guards": [
+    "rating.line"
+   ],
+   "line": {
+    "id": 1,
+    "kpi_name": "Service",
+    "rate1": "1",
+    "rate2": "2.0",
+    "rate3": 3,
+    "rate4": 4,
+    "rate5": 5,
+    "unit": "rating"
+   },
+   "val": 2.5
+  },
+  {
+   "id": "rec_ok",
+   "kind": "record",
+   "guards": [
+    "record.ok"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales"
+     }
+    ]
+   },
+   "kpiId": 1,
+   "val": 12
+  },
+  {
+   "id": "rec_draft_ok",
+   "kind": "record",
+   "guards": [
+    "record.editable"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 5,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ]
+   },
+   "kpiId": 1,
+   "val": 12
+  },
+  {
+   "id": "rec_window",
+   "kind": "record",
+   "guards": [
+    "record.window"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales"
+     }
+    ],
+    "window": {
+     "now": "2026-08-01 09:00"
+    }
+   },
+   "kpiId": 1,
+   "val": 12
+  },
+  {
+   "id": "rec_window_reopen",
+   "kind": "record",
+   "guards": [
+    "record.window"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales"
+     }
+    ],
+    "window": {
+     "now": "2026-08-01 09:00",
+     "reopenPass": true
+    }
+   },
+   "kpiId": 1,
+   "val": 12
+  },
+  {
+   "id": "rec_nan",
+   "kind": "record",
+   "guards": [
+    "record.finite"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales"
+     }
+    ]
+   },
+   "kpiId": 1,
+   "val": "nan"
+  },
+  {
+   "id": "rec_inf",
+   "kind": "record",
+   "guards": [
+    "record.finite"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales"
+     }
+    ]
+   },
+   "kpiId": 1,
+   "val": "-inf"
+  },
+  {
+   "id": "rec_not_mine",
+   "kind": "record",
+   "guards": [
+    "record.own"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales"
+     }
+    ]
+   },
+   "kpiId": 9,
+   "val": 12
+  },
+  {
+   "id": "rec_bu_level",
+   "kind": "record",
+   "guards": [
+    "record.bu_level"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "  Group   SALES "
+     }
+    ],
+    "buLevelNames": [
+     "group sales"
+    ]
+   },
+   "kpiId": 1,
+   "val": 12
+  },
+  {
+   "id": "rec_submitted",
+   "kind": "record",
+   "guards": [
+    "record.editable",
+    "record.locked"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 5,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": "2026-06-10 10:00:00",
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost"
+     }
+    ]
+   },
+   "kpiId": 2,
+   "val": 12
+  },
+  {
+   "id": "rec_submitted_line",
+   "kind": "record",
+   "guards": [
+    "record.editable"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 5,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": "2026-06-10 10:00:00",
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 3,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ]
+   },
+   "kpiId": 1,
+   "val": 12
+  },
+  {
+   "id": "rec_not_approved",
+   "kind": "record",
+   "guards": [
+    "record.editable"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "status": "proposed"
+     }
+    ]
+   },
+   "kpiId": 1,
+   "val": 12
+  },
+  {
+   "id": "rec_status_null",
+   "kind": "record",
+   "guards": [
+    "record.editable"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "status": null
+     }
+    ]
+   },
+   "kpiId": 1,
+   "val": 12
+  },
+  {
+   "id": "rec_locked",
+   "kind": "record",
+   "guards": [
+    "record.locked"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 5,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "sessionLockedAt": "2026-06-10 10:00:00"
+   },
+   "kpiId": 1,
+   "val": 12
+  },
+  {
+   "id": "rec_added_since",
+   "kind": "record",
+   "guards": [
+    "record.added"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 5,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "created_at": "2026-06-20 09:00:00"
+     }
+    ],
+    "sessionLockedAt": "2026-06-10 10:00:00"
+   },
+   "kpiId": 2,
+   "val": 12
+  },
+  {
+   "id": "rec_added_before",
+   "kind": "record",
+   "guards": [
+    "record.added"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 5,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "created_at": "2026-06-01 09:00:00"
+     }
+    ],
+    "sessionLockedAt": "2026-06-10 10:00:00"
+   },
+   "kpiId": 2,
+   "val": 12
+  },
+  {
+   "id": "rec_added_bu",
+   "kind": "record",
+   "guards": [
+    "record.added",
+    "record.bu_level"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 5,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "created_at": "2026-06-20 09:00:00"
+     }
+    ],
+    "sessionLockedAt": "2026-06-10 10:00:00",
+    "buLevelNames": [
+     "cost"
+    ]
+   },
+   "kpiId": 2,
+   "val": 12
+  },
+  {
+   "id": "rec_admin_filled_only",
+   "kind": "record",
+   "guards": [
+    "record.locked"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 5,
+       "draft": 0,
+       "admin_filled": 1,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost"
+     }
+    ]
+   },
+   "kpiId": 2,
+   "val": 12
+  },
+  {
+   "id": "rec_rating_bad",
+   "kind": "record",
+   "guards": [
+    "record.rating"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "rate1": 1,
+      "rate2": 2,
+      "rate3": 3,
+      "rate4": 4,
+      "rate5": 5,
+      "unit": "Rating"
+     }
+    ]
+   },
+   "kpiId": 1,
+   "val": 4.5
+  },
+  {
+   "id": "rec_rating_ok",
+   "kind": "record",
+   "guards": [
+    "record.rating"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "rate1": 1,
+      "rate2": 2,
+      "rate3": 3,
+      "rate4": 4,
+      "rate5": 5,
+      "unit": "Rating"
+     }
+    ]
+   },
+   "kpiId": 1,
+   "val": 4
+  },
+  {
+   "id": "conf_ok",
+   "kind": "confirm",
+   "guards": [
+    "confirm.ok"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_window",
+   "kind": "confirm",
+   "guards": [
+    "confirm.window"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "window": {
+     "now": "2026-08-01 09:00"
+    }
+   }
+  },
+  {
+   "id": "conf_window_late",
+   "kind": "confirm",
+   "guards": [
+    "confirm.window"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "window": {
+     "now": "2026-08-01 09:00",
+     "latePass": true
+    }
+   }
+  },
+  {
+   "id": "conf_bu_only",
+   "kind": "confirm",
+   "guards": [
+    "confirm.bu_only"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "buOnly": true
+   }
+  },
+  {
+   "id": "conf_unkeyed",
+   "kind": "confirm",
+   "guards": [
+    "confirm.unkeyed"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost"
+     },
+     {
+      "id": 3,
+      "kpi_name": "Quality"
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_unkeyed_null_value",
+   "kind": "confirm",
+   "guards": [
+    "confirm.unkeyed"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": null,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_unkeyed_not_approved",
+   "kind": "confirm",
+   "guards": [
+    "confirm.unkeyed"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "status": "proposed"
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_bu_line_unkeyed_ok",
+   "kind": "confirm",
+   "guards": [
+    "confirm.unkeyed"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Group Cost"
+     }
+    ],
+    "buLevelNames": [
+     "group cost"
+    ]
+   }
+  },
+  {
+   "id": "conf_file_missing",
+   "kind": "confirm",
+   "guards": [
+    "confirm.file"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "AE"
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "OU"
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_file_present",
+   "kind": "confirm",
+   "guards": [
+    "confirm.file"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "AE"
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "evidence": [
+     {
+      "kind": "recognition",
+      "links": [
+       {
+        "target_kind": "kpi",
+        "target_ref": "1"
+       }
+      ],
+      "attachments": [
+       {
+        "removed_at": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_file_removed",
+   "kind": "confirm",
+   "guards": [
+    "confirm.file"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "AE"
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "evidence": [
+     {
+      "kind": "recognition",
+      "links": [
+       {
+        "target_kind": "kpi",
+        "target_ref": "1"
+       }
+      ],
+      "attachments": [
+       {
+        "removed_at": "2026-06-05 10:00:00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_file_not_recognition",
+   "kind": "confirm",
+   "guards": [
+    "confirm.file"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "AE"
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "evidence": [
+     {
+      "kind": "note",
+      "links": [
+       {
+        "target_kind": "kpi",
+        "target_ref": "1"
+       }
+      ],
+      "attachments": [
+       {
+        "removed_at": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_file_ref_text",
+   "kind": "confirm",
+   "guards": [
+    "confirm.file"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "AE"
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "evidence": [
+     {
+      "kind": "recognition",
+      "links": [
+       {
+        "target_kind": "kpi",
+        "target_ref": "1a"
+       }
+      ],
+      "attachments": [
+       {
+        "removed_at": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_file_link_kind",
+   "kind": "confirm",
+   "guards": [
+    "confirm.file"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "AE"
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "evidence": [
+     {
+      "kind": "recognition",
+      "links": [
+       {
+        "target_kind": "competency",
+        "target_ref": "1"
+       }
+      ],
+      "attachments": [
+       {
+        "removed_at": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_file_evidence_off",
+   "kind": "confirm",
+   "guards": [
+    "confirm.file"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "AE"
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "evidence": [],
+    "evidenceOn": false
+   }
+  },
+  {
+   "id": "conf_file_admin_filled",
+   "kind": "confirm",
+   "guards": [
+    "confirm.file"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 1,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "AE"
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_file_me",
+   "kind": "confirm",
+   "guards": [
+    "confirm.file"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "ME"
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_remark_missing",
+   "kind": "confirm",
+   "guards": [
+    "confirm.remark"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "overallRemark": null
+   }
+  },
+  {
+   "id": "conf_remark_blank",
+   "kind": "confirm",
+   "guards": [
+    "confirm.remark"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "overallRemark": "   "
+   }
+  },
+  {
+   "id": "conf_legacy_no_gates",
+   "kind": "confirm",
+   "guards": [
+    "confirm.unified"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "AE"
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "overallRemark": null,
+    "unified": false
+   }
+  },
+  {
+   "id": "conf_some_submitted",
+   "kind": "confirm",
+   "guards": [
+    "confirm.ok"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 1,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_locked_nothing",
+   "kind": "confirm",
+   "guards": [
+    "confirm.locked"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "sessionLockedAt": "2026-06-10 10:00:00"
+   }
+  },
+  {
+   "id": "conf_locked_legacy_all_submitted",
+   "kind": "confirm",
+   "guards": [
+    "confirm.locked"
+   ],
+   "world": {
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": "2026-06-10 10:00:00",
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": "2026-06-10 10:00:00",
+       "note": null
+      }
+     }
+    ],
+    "overallRemark": null
+   }
+  },
+  {
+   "id": "conf_added_missing",
+   "kind": "confirm",
+   "guards": [
+    "confirm.added"
+   ],
+   "world": {
+    "sessionLockedAt": "2026-06-10 10:00:00",
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 3,
+      "kpi_name": "Quality",
+      "created_at": "2026-06-20 09:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_added_ok",
+   "kind": "confirm",
+   "guards": [
+    "confirm.added"
+   ],
+   "world": {
+    "sessionLockedAt": "2026-06-10 10:00:00",
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 3,
+      "kpi_name": "Quality",
+      "created_at": "2026-06-20 09:00:00",
+      "result": {
+       "actual_value": 7,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "overallRemark": null
+   }
+  },
+  {
+   "id": "conf_added_file",
+   "kind": "confirm",
+   "guards": [
+    "confirm.added",
+    "confirm.file"
+   ],
+   "world": {
+    "sessionLockedAt": "2026-06-10 10:00:00",
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 3,
+      "kpi_name": "Quality",
+      "created_at": "2026-06-20 09:00:00",
+      "result": {
+       "actual_value": 7,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "OU"
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_added_file_off",
+   "kind": "confirm",
+   "guards": [
+    "confirm.added",
+    "confirm.file"
+   ],
+   "world": {
+    "sessionLockedAt": "2026-06-10 10:00:00",
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 3,
+      "kpi_name": "Quality",
+      "created_at": "2026-06-20 09:00:00",
+      "result": {
+       "actual_value": 7,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "OU"
+     }
+    ],
+    "evidenceOn": false
+   }
+  },
+  {
+   "id": "conf_added_legacy_note",
+   "kind": "confirm",
+   "guards": [
+    "confirm.added",
+    "confirm.unified"
+   ],
+   "world": {
+    "sessionLockedAt": "2026-06-10 10:00:00",
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 3,
+      "kpi_name": "Quality",
+      "created_at": "2026-06-20 09:00:00",
+      "result": {
+       "actual_value": 7,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      },
+      "score_label": "AE"
+     }
+    ],
+    "unified": false
+   }
+  },
+  {
+   "id": "conf_added_legacy_noted",
+   "kind": "confirm",
+   "guards": [
+    "confirm.added",
+    "confirm.unified"
+   ],
+   "world": {
+    "sessionLockedAt": "2026-06-10 10:00:00",
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 3,
+      "kpi_name": "Quality",
+      "created_at": "2026-06-20 09:00:00",
+      "result": {
+       "actual_value": 7,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": "Won the tender"
+      },
+      "score_label": "AE"
+     }
+    ],
+    "unified": false
+   }
+  },
+  {
+   "id": "conf_added_before_lock",
+   "kind": "confirm",
+   "guards": [
+    "confirm.added"
+   ],
+   "world": {
+    "sessionLockedAt": "2026-06-10 10:00:00",
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 3,
+      "kpi_name": "Quality",
+      "created_at": "2026-06-01 09:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "conf_added_bu",
+   "kind": "confirm",
+   "guards": [
+    "confirm.added"
+   ],
+   "world": {
+    "sessionLockedAt": "2026-06-10 10:00:00",
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 3,
+      "kpi_name": "Quality",
+      "created_at": "2026-06-20 09:00:00"
+     }
+    ],
+    "buLevelNames": [
+     "quality"
+    ]
+   }
+  },
+  {
+   "id": "conf_added_window",
+   "kind": "confirm",
+   "guards": [
+    "confirm.window",
+    "confirm.added"
+   ],
+   "world": {
+    "sessionLockedAt": "2026-06-10 10:00:00",
+    "lines": [
+     {
+      "id": 1,
+      "kpi_name": "Sales",
+      "result": {
+       "actual_value": 10,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 2,
+      "kpi_name": "Cost",
+      "result": {
+       "actual_value": 20,
+       "draft": 0,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     },
+     {
+      "id": 3,
+      "kpi_name": "Quality",
+      "created_at": "2026-06-20 09:00:00",
+      "result": {
+       "actual_value": 7,
+       "draft": 1,
+       "admin_filled": 0,
+       "submitted_at": null,
+       "note": null
+      }
+     }
+    ],
+    "window": {
+     "now": "2026-08-01 09:00",
+     "addedPass": true
+    }
+   }
+  }
+ ]
+}

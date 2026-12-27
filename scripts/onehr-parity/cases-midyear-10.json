@@ -1,0 +1,4570 @@
+{
+ "comment": "Cases for slice_midyear_10.py; `w` is the case's hook data (stubs read it on both sides).",
+ "cases": [
+  {
+   "id": "plain",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "plain-no-welcome-no-company",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "welcome": {
+     "first_name": "Ana",
+     "subtitle": "Analyst"
+    }
+   },
+   "w": {
+    "dispCompany": "",
+    "dispBg": ""
+   }
+  },
+  {
+   "id": "about-bg-only",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "welcome": {
+     "first_name": "Ana",
+     "subtitle": "Analyst"
+    }
+   },
+   "w": {
+    "dispCompany": "",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "about-null-company",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": null,
+    "dispBg": null
+   }
+  },
+  {
+   "id": "flag-chat-history",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "chatHistory": true
+   }
+  },
+  {
+   "id": "flag-career27",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "career27": true
+   }
+  },
+  {
+   "id": "flag-career27-throws",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "career27": "throw"
+   }
+  },
+  {
+   "id": "flag-lms",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "lms": true
+   }
+  },
+  {
+   "id": "parts-late-note",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": [
+      {
+       "parts": [
+        {
+         "name": "KPI Check-In",
+         "late": true,
+         "note": "Open for you until 5 Dec 2026, 18:00"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "parts-late-no-note-until",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": [
+      {
+       "parts": [
+        {
+         "name": "Competency",
+         "late": true,
+         "until": "6 Dec 2026"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "parts-until",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": [
+      {
+       "parts": [
+        {
+         "name": "360",
+         "until": "7 Dec 2026"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "parts-until-no-name",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": [
+      {
+       "parts": [
+        {
+         "until": "7 Dec 2026"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "parts-late-note-no-name",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": [
+      {
+       "parts": [
+        {
+         "late": true,
+         "note": "Open for you until 8 Dec"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "parts-neither",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": [
+      {
+       "parts": [
+        {
+         "name": "KPI",
+         "late": true
+        },
+        {
+         "name": "x"
+        }
+       ]
+      },
+      {}
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "parts-empty-panel-modules",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": []
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "cycle-awaiting",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Mid-Year"
+    },
+    "awaiting_open": true
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "cycle-open-plain",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Mid-Year"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "cycle-open-early-year",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Early Year"
+    },
+    "panel": {
+     "early_year": true
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "cycle-open-ends-days",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    },
+    "ends_on": "31 Dec 2026",
+    "days_left": 5
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "cycle-open-days-zero",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    },
+    "days_left": 0
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "cycle-open-days-none",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    },
+    "days_left": null,
+    "ends_on": ""
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "oneway-lines",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "oneway": [
+     "ONE WAY: a line",
+     "ONE WAY: another"
+    ]
+   }
+  },
+  {
+   "id": "here-full",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {
+     "head": "Your KPI check-in",
+     "acts": [
+      {
+       "tag": "Your AI check-in",
+       "button": "Open check-in",
+       "title": "KPI check-in",
+       "url": "/review",
+       "due": "5 Dec 2026",
+       "sub": "3 left"
+      },
+      {
+       "tag": "Your KPI setting",
+       "button": "Set KPIs",
+       "title": "KPI setting",
+       "url": "/kpi",
+       "due": "due 6 Dec"
+      },
+      {
+       "tag": "Team review",
+       "title": "Your team",
+       "url": "/team",
+       "due": "Was Due 1 Dec"
+      },
+      {
+       "tag": "Calibration",
+       "title": "Unit",
+       "url": "/review",
+       "due": "closes 9 Dec"
+      },
+      {
+       "tag": "Other",
+       "title": "No url",
+       "due": "Closes soon"
+      },
+      {
+       "tag": "Your AI check-in",
+       "title": "Fallback",
+       "url": "/fb",
+       "due": "dueish"
+      },
+      {
+       "tag": "Other",
+       "title": "Empty due",
+       "url": "/e",
+       "due": ""
+      },
+      {
+       "tag": "Other",
+       "title": "No due key",
+       "url": "/n"
+      }
+     ],
+     "waits": [
+      "your line manager",
+      "Bob"
+     ],
+     "not_required": "Competency is not required for you",
+     "done": "KPI check-in submitted",
+     "summary": {
+      "button": "Open summary",
+      "url": "/summary"
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "here-empty-dict",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {}
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "here-minimal",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {
+     "head": "H"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "here-no-head",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {
+     "waits": [
+      "x"
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "here-done-no-summary",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {
+     "head": "H",
+     "done": "Done"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "here-done-summary-no-url",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {
+     "head": "H",
+     "done": "Done",
+     "summary": {
+      "button": "Btn"
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "here-done-summary-no-button",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {
+     "head": "H",
+     "done": "Done",
+     "summary": {
+      "url": "/s"
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "here-act-no-title-no-button",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {
+     "head": "H",
+     "acts": [
+      {
+       "tag": "Your AI check-in",
+       "url": "/u"
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "here-act-dedupe-url",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {
+     "head": "H",
+     "acts": [
+      {
+       "tag": "A",
+       "title": "T1",
+       "url": "/same"
+      },
+      {
+       "tag": "B",
+       "title": "T2",
+       "url": "/same"
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "here-act-no-tag",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {
+     "head": "H",
+     "acts": [
+      {
+       "title": "T",
+       "url": "/x",
+       "sub": "s"
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rail-plain",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rail": {
+     "title": "Year-End",
+     "done": 1,
+     "total": 3,
+     "steps": [
+      {
+       "who": "You",
+       "name": "Check-in",
+       "state": "done",
+       "word": "Done",
+       "url": "/a",
+       "line": "by 5 Dec"
+      },
+      {
+       "who": "Line manager",
+       "name": "Review",
+       "state": "open",
+       "url": "/b"
+      },
+      {
+       "who": "HOD",
+       "name": "Dept review",
+       "state": "not_open"
+      },
+      {
+       "who": "BU CEO",
+       "name": "Calibration",
+       "state": "open",
+       "word": "",
+       "line": ""
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rail-running",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rail": {
+     "title": "Year-End",
+     "done": 1,
+     "total": 3,
+     "steps": [
+      {
+       "who": "You",
+       "name": "Check-in",
+       "state": "done",
+       "word": "Done",
+       "url": "/a",
+       "line": "by 5 Dec"
+      },
+      {
+       "who": "Line manager",
+       "name": "Review",
+       "state": "open",
+       "url": "/b"
+      },
+      {
+       "who": "HOD",
+       "name": "Dept review",
+       "state": "not_open"
+      },
+      {
+       "who": "BU CEO",
+       "name": "Calibration",
+       "state": "open",
+       "word": "",
+       "line": ""
+      }
+     ]
+    },
+    "mode": "running"
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rail-no-steps",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rail": {
+     "title": "T",
+     "done": 0,
+     "total": 0,
+     "steps": []
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rail-no-title-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rail": {
+     "done": 0,
+     "total": 0,
+     "steps": []
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rail-step-no-state-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rail": {
+     "title": "T",
+     "done": 0,
+     "total": 1,
+     "steps": [
+      {
+       "who": "a",
+       "name": "b"
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rail-step-no-who-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rail": {
+     "title": "T",
+     "done": 0,
+     "total": 1,
+     "steps": [
+      {
+       "name": "b",
+       "state": "s",
+       "url": "/x"
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rail-same-url-twice",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rail": {
+     "title": "T",
+     "done": 0,
+     "total": 2,
+     "steps": [
+      {
+       "who": "a",
+       "name": "b",
+       "state": "s",
+       "url": "/x"
+      },
+      {
+       "who": "c",
+       "name": "d",
+       "state": "s",
+       "url": "/x"
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "not-in-plain",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "not_in": {
+     "why": "You joined after the cutoff"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "not-in-no-why",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "not_in": {
+     "x": 1
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "not-in-empty",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "not_in": {}
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "team-full",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "team": {
+     "url": "/team",
+     "parts": [
+      {
+       "name": "KPI",
+       "turn": [
+        {
+         "name": "Ann"
+        },
+        {
+         "name": "Bo"
+        }
+       ],
+       "wait": [
+        {
+         "name": "Cy"
+        }
+       ],
+       "url": "/t/kpi"
+      },
+      {
+       "name": "Competency",
+       "turn": [],
+       "wait": []
+      },
+      {
+       "name": "360",
+       "wait": [
+        {
+         "name": "Di"
+        },
+        {
+         "name": "Ed"
+        }
+       ]
+      },
+      {
+       "name": "Plan",
+       "turn": [
+        {
+         "name": "Fay"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "team-no-url-no-parts",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "team": {
+     "x": 1
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "team-empty",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "team": {}
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "scope27-bg",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "scope27": {
+     "scope": "bg",
+     "counts": {
+      "total": 10,
+      "draft": 2,
+      "final": 6,
+      "viewed": 3
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "scope27-bu",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "scope27": {
+     "scope": "bu",
+     "counts": {
+      "total": 10,
+      "draft": 2,
+      "final": 6,
+      "viewed": 3
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "scope27-dept",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "scope27": {
+     "scope": "dept",
+     "counts": {
+      "total": 10,
+      "draft": 2,
+      "final": 6,
+      "viewed": 3
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "scope27-other",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "scope27": {
+     "scope": "other",
+     "counts": {
+      "total": 10,
+      "draft": 2,
+      "final": 6,
+      "viewed": 3
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "scope27-no-counts",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "scope27": {
+     "scope": "bg"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "scope27-empty-counts",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "scope27": {
+     "scope": "bg",
+     "counts": {}
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "scope27-count-missing-key",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "scope27": {
+     "scope": "bg",
+     "counts": {
+      "total": 1
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "leaders-ready-off",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "leaders": [
+     {
+      "button": "Open Department Review",
+      "dest": "AI+ Dept Review",
+      "name": "Dept",
+      "sub": "4 ready",
+      "url": "/dr"
+     },
+     {
+      "name": "Calib",
+      "dest": "AI+ Calibration",
+      "url": "/c"
+     },
+     {
+      "name": "Raw name",
+      "dest": "Unknown dest"
+     },
+     {
+      "name": "NoDest"
+     },
+     {
+      "dest": "",
+      "sub": ""
+     },
+     {}
+    ]
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "leaders-ready-on",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "leaders": [
+     {
+      "button": "Open Department Review",
+      "dest": "AI+ Dept Review",
+      "name": "Dept",
+      "sub": "4 ready",
+      "url": "/dr"
+     },
+     {
+      "name": "Calib",
+      "dest": "AI+ Calibration",
+      "url": "/c"
+     },
+     {
+      "name": "Raw name",
+      "dest": "Unknown dest"
+     },
+     {
+      "name": "NoDest"
+     },
+     {
+      "dest": "",
+      "sub": ""
+     },
+     {}
+    ]
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "ready": true
+   }
+  },
+  {
+   "id": "leaders-empty-ready-on",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "leaders": []
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "ready": true
+   }
+  },
+  {
+   "id": "run-stand-empty",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running"
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-stand-own",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "own_view": true
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-stand-rows",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "standing": [
+     {
+      "label": "KPI",
+      "band": "x"
+     },
+     {
+      "label": "Comp",
+      "value": 3
+     },
+     {
+      "label": "360",
+      "text": "t"
+     },
+     {
+      "label": "Plan",
+      "pending": "waiting"
+     },
+     {
+      "label": "Z"
+     }
+    ]
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-not-in",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "not_in": {
+     "why": "w"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-bu-status",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bu_status": {
+     "units": [
+      "a",
+      "b"
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-bu-status-no-units",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bu_status": {
+     "x": 1
+    },
+    "own_view": true
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-bu-tbox-named-scopes",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bu_status": {
+     "x": 1
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "tboxNamed": true,
+    "tboxScopes": [
+     "s1"
+    ]
+   }
+  },
+  {
+   "id": "run-bu-tbox-named-no-scopes",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bu_status": {
+     "x": 1
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "tboxNamed": true,
+    "tboxScopes": []
+   }
+  },
+  {
+   "id": "run-bu-tbox-not-named",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bu_status": {
+     "x": 1
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "tboxNamed": false,
+    "tboxScopes": [
+     "s1"
+    ]
+   }
+  },
+  {
+   "id": "run-group",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bu_status": {
+     "group": true
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "tboxNamed": true,
+    "tboxScopes": [
+     "s"
+    ]
+   }
+  },
+  {
+   "id": "run-group-bgcfo",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bu_status": {
+     "group": true,
+     "group_tag": "BGCFO"
+    },
+    "own_view": true
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-group-other-tag",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bu_status": {
+     "group": true,
+     "group_tag": "CG"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-bg-status-unit-scope",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": ""
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "bu"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-bg-status-group-scope",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "group"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-bg-status-no-scope-no-bgceo",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": null
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {}
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-bg-status-both-bu-and-bg",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "group"
+    },
+    "bu_status": {
+     "x": 1
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-subs",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "subs": {
+     "scopes": [
+      {
+       "key": "dept-1"
+      },
+      {
+       "key": "dept-2"
+      }
+     ],
+     "kinds": [
+      "lm"
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-subs-hod",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "subs": {
+     "scopes": [
+      {
+       "key": "dept-1"
+      }
+     ],
+     "kinds": [
+      "lm",
+      "hod"
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-subs-hod-tuple-like",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ],
+     "kinds": []
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-subs-no-kinds",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-subs-empty-scopes-indexerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "subs": {
+     "scopes": []
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-subs-no-scopes-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "subs": {
+     "kinds": [
+      "hod"
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-subs-scope-no-key-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "subs": {
+     "scopes": [
+      {}
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "run-subs-empty-dict",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "subs": {}
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "bgceo-no-period",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "bu"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "pmPeriod": null,
+    "ratioUnits": [],
+    "ratio": {
+     "BG-A|": {
+      "on": false,
+      "ticks": {
+       "pip": true,
+       "core": false,
+       "star": false,
+       "super": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "bgceo-period-none-pushed",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "bu"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "pmPeriod": {
+     "id": 7
+    },
+    "pushed": [],
+    "ratioUnits": [],
+    "ratio": {
+     "BG-A|": {
+      "on": false,
+      "ticks": {
+       "pip": true,
+       "core": false,
+       "star": false,
+       "super": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "bgceo-pushed-open",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "bu"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "pmPeriod": {
+     "id": 7
+    },
+    "pushed": [
+     {
+      "state": "open"
+     },
+     {
+      "state": "locked"
+     },
+     {
+      "state": "open"
+     }
+    ],
+    "ratioUnits": [],
+    "ratio": {
+     "BG-A|": {
+      "on": false,
+      "ticks": {
+       "pip": true,
+       "core": false,
+       "star": false,
+       "super": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "bgceo-pushed-none-open",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "bu"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "pmPeriod": {
+     "id": 7
+    },
+    "pushed": [
+     {
+      "state": "locked"
+     }
+    ],
+    "ratioUnits": [],
+    "ratio": {
+     "BG-A|": {
+      "on": false,
+      "ticks": {
+       "pip": true,
+       "core": false,
+       "star": false,
+       "super": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "bgceo-ratio-group-on",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "bu"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "pmPeriod": null,
+    "ratioUnits": [],
+    "ratio": {
+     "BG-A|": {
+      "on": true,
+      "ticks": {
+       "pip": false,
+       "core": true,
+       "star": false,
+       "super": true
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "bgceo-ratio-unit-on",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "bu"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "pmPeriod": null,
+    "ratioUnits": [
+     [
+      "BG-A",
+      "U1"
+     ],
+     [
+      "BG-B",
+      "U9"
+     ],
+     [
+      "BG-A",
+      "U2"
+     ]
+    ],
+    "ratio": {
+     "BG-A|": {
+      "on": false,
+      "ticks": {
+       "pip": true,
+       "core": false,
+       "star": false,
+       "super": false
+      }
+     },
+     "BG-A|U1": {
+      "on": true,
+      "ticks": {
+       "pip": false,
+       "core": false,
+       "star": true,
+       "super": false
+      }
+     },
+     "BG-A|U2": {
+      "on": true,
+      "ticks": {
+       "pip": false,
+       "core": false,
+       "star": false,
+       "super": true
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "bgceo-ratio-unit-off",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "bu"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "pmPeriod": null,
+    "ratioUnits": [
+     [
+      "BG-A",
+      "U1"
+     ]
+    ],
+    "ratio": {
+     "BG-A|": {
+      "on": false,
+      "ticks": {
+       "pip": true,
+       "core": false,
+       "star": false,
+       "super": false
+      }
+     },
+     "BG-A|U1": {
+      "on": false,
+      "ticks": {
+       "pip": true,
+       "core": true,
+       "star": true,
+       "super": true
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "bgceo-ratio-all-ticks-off",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "bu"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "pmPeriod": null,
+    "ratioUnits": [],
+    "ratio": {
+     "BG-A|": {
+      "on": true,
+      "ticks": {
+       "pip": false,
+       "core": false,
+       "star": false,
+       "super": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "group-scope-pushed-ignored",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "group"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "pmPeriod": {
+     "id": 7
+    },
+    "pushed": [
+     {
+      "state": "open"
+     }
+    ],
+    "ratioUnits": [],
+    "ratio": {
+     "BG-A|": {
+      "on": true,
+      "ticks": {
+       "pip": true,
+       "core": true,
+       "star": true,
+       "super": true
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "no-bgceo-bg-pushed-ignored",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": ""
+   },
+   "ctx": {
+    "mode": "running",
+    "bg_status": {
+     "scope": "bu"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "pmPeriod": {
+     "id": 7
+    },
+    "pushed": [
+     {
+      "state": "open"
+     }
+    ],
+    "ratioUnits": [],
+    "ratio": {
+     "BG-A|": {
+      "on": false,
+      "ticks": {
+       "pip": true,
+       "core": false,
+       "star": false,
+       "super": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "rec-card-title",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "last": {
+      "own": true,
+      "name": "2026 Mid-Year"
+     },
+     "card": {
+      "title": "Mid-Year report card"
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rec-card-no-title",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "last": {
+      "own": true
+     },
+     "card": {
+      "x": 1
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rec-card-empty-dict",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "last": {
+      "own": true,
+      "name": "Y"
+     },
+     "card": {}
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rec-own-no-card",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "last": {
+      "own": true,
+      "name": "2026 Year-End"
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rec-own-no-card-no-name",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "last": {
+      "own": true
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rec-card-not-own",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "last": {},
+     "card": {
+      "title": "T"
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rec-led",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "led": true
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rec-plan-checkins-on",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "plan": {
+      "year": 2027
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "planEnded": false
+   }
+  },
+  {
+   "id": "rec-plan-ended",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "plan": {
+      "year": 2027
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "planEnded": true
+   }
+  },
+  {
+   "id": "rec-plan-no-year",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "plan": {
+      "x": 1
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "rec-everything",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "rec": {
+     "last": {
+      "own": true,
+      "name": "N"
+     },
+     "card": {
+      "title": "RC"
+     },
+     "led": true,
+     "plan": {
+      "year": 2027
+     }
+    },
+    "record_all": [
+     {
+      "y": 2025
+     },
+     {
+      "y": 2024
+     }
+    ]
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "hist-two",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "record_all": [
+     {
+      "y": 1
+     },
+     {
+      "y": 2
+     }
+    ]
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "hist-running",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "record_all": [
+     {
+      "y": 1
+     }
+    ],
+    "mode": "running"
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "hist-running-empty",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running"
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "history-on",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "history_on": true
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "tools-not-running",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "tool_cards": [
+     {
+      "name": "My Career Plan",
+      "key": "plan",
+      "line1": "1 open",
+      "line2": "due soon"
+     },
+     {
+      "name": "Reports",
+      "key": "xyz"
+     },
+     {
+      "name": "My KPI",
+      "key": "tools",
+      "line1": "",
+      "line2": ""
+     },
+     {
+      "name": "My IDP",
+      "key": "report",
+      "line1": "x"
+     }
+    ]
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "tools-running",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "tool_cards": [
+     {
+      "name": "My Career Plan",
+      "key": "plan",
+      "line1": "1 open",
+      "line2": "due soon"
+     },
+     {
+      "name": "Reports",
+      "key": "xyz"
+     },
+     {
+      "name": "My KPI",
+      "key": "tools",
+      "line1": "",
+      "line2": ""
+     },
+     {
+      "name": "My IDP",
+      "key": "report",
+      "line1": "x"
+     }
+    ]
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "tools-missing-key-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "tool_cards": [
+     {
+      "name": "A"
+     }
+    ]
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "tools-missing-name-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "plan"
+     }
+    ]
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "learn-full",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "learn": {
+     "card": {
+      "title": "AI+ Learning",
+      "tabs": [
+       {
+        "label": "For you"
+       },
+       {
+        "label": "Catalogue"
+       }
+      ]
+     },
+     "stand": {
+      "text": "2 courses done"
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "learn-running",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "mode": "running",
+    "learn": {
+     "card": {
+      "title": "AI+ Learning",
+      "tabs": [
+       {
+        "label": "For you"
+       },
+       {
+        "label": "Catalogue"
+       }
+      ]
+     },
+     "stand": {
+      "text": "2 courses done"
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "learn-no-tabs-no-stand",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "learn": {
+     "card": {
+      "title": "L",
+      "tabs": []
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "learn-no-card",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "learn": {
+     "card": null
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "learn-empty",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "learn": {}
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "learn-tab-no-label-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "learn": {
+     "card": {
+      "title": "L",
+      "tabs": [
+       {}
+      ]
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "gh-staff",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "staff"
+    ]
+   }
+  },
+  {
+   "id": "gh-offline",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "offline"
+    ]
+   }
+  },
+  {
+   "id": "gh-staff-and-offline",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "offline",
+     "staff"
+    ]
+   }
+  },
+  {
+   "id": "gh-lm-no-ctx",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "gh-ctx-no-lm",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "gradeh": {
+     "url": "/gh"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "hod"
+    ],
+    "leaderViews": [
+     "dept"
+    ]
+   }
+  },
+  {
+   "id": "gh-lm-closes",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "gradeh": {
+     "url": "/gh",
+     "closes_full": "20 Dec 2026"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "gh-lm-no-closes",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "gradeh": {
+     "url": "/gh"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "gh-lm-no-url-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "gradeh": {
+     "closes_full": "x"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "gh-hod-dept",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "hod"
+    ],
+    "leaderViews": [
+     "bu",
+     "dept"
+    ]
+   }
+  },
+  {
+   "id": "gh-hod-no-dept",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "hod"
+    ],
+    "leaderViews": [
+     "bu"
+    ]
+   }
+  },
+  {
+   "id": "gh-buceo",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "buceo"
+    ]
+   }
+  },
+  {
+   "id": "gh-all",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "gradeh": {
+     "url": "/gh"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "gh": [
+     "staff",
+     "lm",
+     "hod",
+     "buceo"
+    ],
+    "leaderViews": [
+     "dept"
+    ]
+   }
+  },
+  {
+   "id": "chair-full",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "chair": {
+     "steps": [
+      {
+       "url": "/s0"
+      },
+      {
+       "url": "/s1"
+      }
+     ],
+     "insight": true,
+     "box_url": "/box",
+     "ratings": {
+      "url": "/r"
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "chair-bare",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "chair": {
+     "steps": [
+      {},
+      {}
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "chair-step1-none",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "chair": {
+     "steps": [
+      {},
+      null
+     ],
+     "ratings": {}
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "chair-ratings-no-url",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "chair": {
+     "steps": [
+      {},
+      {
+       "url": "/s1"
+      }
+     ],
+     "ratings": {
+      "x": 1
+     },
+     "insight": false
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "chair-short-steps-indexerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "chair": {
+     "steps": [
+      {}
+     ]
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "chair-no-steps-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "chair": {
+     "x": 1
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "chair-empty-dict",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "chair": {}
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "views-on",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": []
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "reviewOn": true,
+    "views": [
+     "self",
+     "lm",
+     "chairlead",
+     "bu"
+    ],
+    "viewTitles": {
+     "self": "Your own review",
+     "lm": "Team review",
+     "chairlead": "Leaders",
+     "bu": "Calibration"
+    },
+    "viewNotOpen": [
+     "chairlead"
+    ]
+   }
+  },
+  {
+   "id": "views-chairlead-open",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": []
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "reviewOn": true,
+    "views": [
+     "chairlead",
+     "lm"
+    ],
+    "viewTitles": {
+     "lm": "Team review",
+     "chairlead": "Leaders"
+    },
+    "viewNotOpen": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "views-empty",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": []
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "reviewOn": true,
+    "views": []
+   }
+  },
+  {
+   "id": "views-review-off",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": []
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "reviewOn": false,
+    "views": [
+     "self"
+    ],
+    "viewTitles": {
+     "self": "S"
+    }
+   }
+  },
+  {
+   "id": "views-early-year",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "early_year": true
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "reviewOn": true,
+    "views": [
+     "self"
+    ],
+    "viewTitles": {
+     "self": "S"
+    }
+   }
+  },
+  {
+   "id": "views-no-panel",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "reviewOn": true,
+    "views": [
+     "self"
+    ],
+    "viewTitles": {
+     "self": "S"
+    }
+   }
+  },
+  {
+   "id": "views-title-missing-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "panel": {
+     "modules": []
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "reviewOn": true,
+    "views": [
+     "self"
+    ],
+    "viewTitles": {}
+   }
+  },
+  {
+   "id": "cal-no-cid",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": null,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "KPI check-in"
+     ]
+    ],
+    "states": {
+     "c1": "open"
+    }
+   }
+  },
+  {
+   "id": "cal-cid-no-cycle",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 5,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "KPI check-in"
+     ]
+    ],
+    "states": {
+     "c1": "open"
+    }
+   }
+  },
+  {
+   "id": "cal-cid-zero",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 0,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "KPI check-in"
+     ]
+    ],
+    "states": {
+     "c1": "open"
+    }
+   }
+  },
+  {
+   "id": "cal-empty-cells",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 5,
+    "cells": []
+   }
+  },
+  {
+   "id": "cal-all-unused",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 5,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "360"
+     ]
+    ],
+    "unused": [
+     "c1"
+    ]
+   }
+  },
+  {
+   "id": "cal-states",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 5,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "KPI check-in"
+     ],
+     [
+      "c2",
+      "Line manager",
+      "Review"
+     ],
+     [
+      "c3",
+      "HOD",
+      "Department Review"
+     ],
+     [
+      "c4",
+      "BU CEO",
+      "Calibration"
+     ],
+     [
+      "c5",
+      "You",
+      "360"
+     ],
+     [
+      "c6",
+      "You",
+      "Plan"
+     ],
+     [
+      "c7",
+      "You",
+      "Odd"
+     ],
+     [
+      "c8",
+      "BG CEO",
+      "Talent Box"
+     ]
+    ],
+    "unused": [
+     "c5"
+    ],
+    "states": {
+     "c1": "open",
+     "c2": "closed",
+     "c3": "not_open",
+     "c4": "not_open",
+     "c6": "not_open",
+     "c7": "open",
+     "c8": "closed"
+    },
+    "dates": {
+     "c1": [
+      "2026-12-01 09:00",
+      "2026-12-20 18:00"
+     ],
+     "c2": [
+      "2026-12-02",
+      "2026-12-21"
+     ],
+     "c3": [
+      "2026-12-22 08:30",
+      "2026-12-30"
+     ],
+     "c4": [
+      "",
+      "2026-12-31 23:59:59"
+     ],
+     "c6": [
+      "soon",
+      "later"
+     ],
+     "c7": [
+      null,
+      null
+     ],
+     "c8": [
+      "2026-12-05",
+      null
+     ]
+    },
+    "held": [
+     "c4"
+    ]
+   }
+  },
+  {
+   "id": "cal-early-with-opens",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 5,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "KPI"
+     ]
+    ],
+    "states": {
+     "c1": "not_open"
+    },
+    "dates": {
+     "c1": [
+      "2026-12-22",
+      "2026-12-30"
+     ]
+    },
+    "held": [
+     "c1"
+    ]
+   }
+  },
+  {
+   "id": "cal-held-but-open",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 5,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "KPI"
+     ]
+    ],
+    "states": {
+     "c1": "open"
+    },
+    "dates": {
+     "c1": [
+      "2026-12-22",
+      "2026-12-30"
+     ]
+    },
+    "held": [
+     "c1"
+    ]
+   }
+  },
+  {
+   "id": "cal-not-open-no-dates",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 5,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "KPI"
+     ]
+    ],
+    "states": {
+     "c1": "not_open"
+    }
+   }
+  },
+  {
+   "id": "cal-unknown-state-keyerror",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 5,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "KPI"
+     ]
+    ],
+    "states": {
+     "c1": "weird"
+    }
+   }
+  },
+  {
+   "id": "cal-unknown-state-early-ok",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "cycle": {
+     "name": "Year-End"
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 5,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "KPI"
+     ]
+    ],
+    "states": {
+     "c1": "not_open"
+    },
+    "held": [
+     "c1"
+    ]
+   }
+  },
+  {
+   "id": "links-dedupe-mark",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "here": {
+     "head": "H"
+    },
+    "rail": {
+     "title": "T",
+     "done": 0,
+     "total": 0,
+     "steps": []
+    },
+    "mode": "running",
+    "own_view": true,
+    "record_all": []
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "everything",
+   "kind": "facts",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "ctx": {
+    "welcome": {
+     "first_name": "Ana",
+     "subtitle": "BG CEO"
+    },
+    "cycle": {
+     "name": "Year-End"
+    },
+    "ends_on": "31 Dec 2026",
+    "days_left": 5,
+    "panel": {
+     "modules": [
+      {
+       "parts": [
+        {
+         "name": "KPI",
+         "late": true,
+         "note": "Open for you until x"
+        }
+       ]
+      }
+     ]
+    },
+    "here": {
+     "head": "Your KPI check-in",
+     "acts": [
+      {
+       "tag": "Your AI check-in",
+       "button": "Open check-in",
+       "title": "KPI check-in",
+       "url": "/review",
+       "due": "5 Dec 2026",
+       "sub": "3 left"
+      },
+      {
+       "tag": "Your KPI setting",
+       "button": "Set KPIs",
+       "title": "KPI setting",
+       "url": "/kpi",
+       "due": "due 6 Dec"
+      },
+      {
+       "tag": "Team review",
+       "title": "Your team",
+       "url": "/team",
+       "due": "Was Due 1 Dec"
+      },
+      {
+       "tag": "Calibration",
+       "title": "Unit",
+       "url": "/review",
+       "due": "closes 9 Dec"
+      },
+      {
+       "tag": "Other",
+       "title": "No url",
+       "due": "Closes soon"
+      },
+      {
+       "tag": "Your AI check-in",
+       "title": "Fallback",
+       "url": "/fb",
+       "due": "dueish"
+      },
+      {
+       "tag": "Other",
+       "title": "Empty due",
+       "url": "/e",
+       "due": ""
+      },
+      {
+       "tag": "Other",
+       "title": "No due key",
+       "url": "/n"
+      }
+     ],
+     "waits": [
+      "your line manager",
+      "Bob"
+     ],
+     "not_required": "Competency is not required for you",
+     "done": "KPI check-in submitted",
+     "summary": {
+      "button": "Open summary",
+      "url": "/summary"
+     }
+    },
+    "rail": {
+     "title": "Year-End",
+     "done": 1,
+     "total": 3,
+     "steps": [
+      {
+       "who": "You",
+       "name": "Check-in",
+       "state": "done",
+       "word": "Done",
+       "url": "/a",
+       "line": "by 5 Dec"
+      },
+      {
+       "who": "Line manager",
+       "name": "Review",
+       "state": "open",
+       "url": "/b"
+      },
+      {
+       "who": "HOD",
+       "name": "Dept review",
+       "state": "not_open"
+      },
+      {
+       "who": "BU CEO",
+       "name": "Calibration",
+       "state": "open",
+       "word": "",
+       "line": ""
+      }
+     ]
+    },
+    "team": {
+     "url": "/team",
+     "parts": [
+      {
+       "name": "KPI",
+       "turn": [
+        {
+         "name": "Ann"
+        },
+        {
+         "name": "Bo"
+        }
+       ],
+       "wait": [
+        {
+         "name": "Cy"
+        }
+       ],
+       "url": "/t/kpi"
+      },
+      {
+       "name": "Competency",
+       "turn": [],
+       "wait": []
+      },
+      {
+       "name": "360",
+       "wait": [
+        {
+         "name": "Di"
+        },
+        {
+         "name": "Ed"
+        }
+       ]
+      },
+      {
+       "name": "Plan",
+       "turn": [
+        {
+         "name": "Fay"
+        }
+       ]
+      }
+     ]
+    },
+    "leaders": [
+     {
+      "button": "Open Department Review",
+      "dest": "AI+ Dept Review",
+      "name": "Dept",
+      "sub": "4 ready",
+      "url": "/dr"
+     },
+     {
+      "name": "Calib",
+      "dest": "AI+ Calibration",
+      "url": "/c"
+     },
+     {
+      "name": "Raw name",
+      "dest": "Unknown dest"
+     },
+     {
+      "name": "NoDest"
+     },
+     {
+      "dest": "",
+      "sub": ""
+     },
+     {}
+    ],
+    "mode": "running",
+    "own_view": true,
+    "bg_status": {
+     "scope": "bu"
+    },
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ],
+     "kinds": [
+      "hod"
+     ]
+    },
+    "tool_cards": [
+     {
+      "name": "My Career Plan",
+      "key": "plan",
+      "line1": "1 open",
+      "line2": "due soon"
+     },
+     {
+      "name": "Reports",
+      "key": "xyz"
+     },
+     {
+      "name": "My KPI",
+      "key": "tools",
+      "line1": "",
+      "line2": ""
+     },
+     {
+      "name": "My IDP",
+      "key": "report",
+      "line1": "x"
+     }
+    ],
+    "learn": {
+     "card": {
+      "title": "AI+ Learning",
+      "tabs": [
+       {
+        "label": "For you"
+       },
+       {
+        "label": "Catalogue"
+       }
+      ]
+     },
+     "stand": {
+      "text": "2 courses done"
+     }
+    },
+    "chair": {
+     "steps": [
+      {
+       "url": "/s0"
+      },
+      {
+       "url": "/s1"
+      }
+     ],
+     "insight": true,
+     "box_url": "/box",
+     "ratings": {
+      "url": "/r"
+     }
+    },
+    "history_on": true,
+    "record_all": [
+     {
+      "y": 1
+     }
+    ],
+    "scope27": {
+     "scope": "bu",
+     "counts": {
+      "total": 1,
+      "draft": 0,
+      "final": 1,
+      "viewed": 0
+     }
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "cid": 5,
+    "cells": [
+     [
+      "c1",
+      "You",
+      "KPI check-in"
+     ],
+     [
+      "c2",
+      "Line manager",
+      "Review"
+     ]
+    ],
+    "states": {
+     "c1": "open",
+     "c2": "closed"
+    },
+    "dates": {
+     "c1": [
+      "2026-12-01",
+      "2026-12-20"
+     ]
+    },
+    "reviewOn": true,
+    "views": [
+     "self"
+    ],
+    "viewTitles": {
+     "self": "S"
+    },
+    "ready": true,
+    "gh": [
+     "staff",
+     "hod",
+     "buceo"
+    ],
+    "leaderViews": [],
+    "pmPeriod": {
+     "id": 1
+    },
+    "pushed": [
+     {
+      "state": "open"
+     }
+    ],
+    "ratioUnits": [
+     [
+      "BG-A",
+      "U1"
+     ]
+    ],
+    "ratio": {
+     "BG-A|": {
+      "on": false,
+      "ticks": {
+       "pip": true,
+       "core": false,
+       "star": false,
+       "super": false
+      }
+     },
+     "BG-A|U1": {
+      "on": true,
+      "ticks": {
+       "pip": true,
+       "core": true,
+       "star": false,
+       "super": false
+      }
+     }
+    },
+    "chatHistory": true,
+    "career27": true,
+    "lms": true,
+    "oneway": [
+     "ONE WAY: x"
+    ]
+   }
+  },
+  {
+   "id": "csf-none-off",
+   "kind": "csf",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "lines": [
+    "a"
+   ],
+   "links": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group"
+   }
+  },
+  {
+   "id": "csf-none-on",
+   "kind": "csf",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "lines": [
+    "a"
+   ],
+   "links": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "csfOn": true
+   }
+  },
+  {
+   "id": "csf-line-only",
+   "kind": "csf",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "lines": [
+    "a"
+   ],
+   "links": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "csfLine": "CSF SCORECARD: it is at [CSFLINK]."
+   }
+  },
+  {
+   "id": "csf-line-existing-links",
+   "kind": "csf",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "lines": [],
+   "links": {
+    "L1": {
+     "label": "x",
+     "source": "s",
+     "href": "/h",
+     "panel": null,
+     "arg": null,
+     "mark": null
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "csfLine": "CSF: [CSFLINK] and [CSFLINK]"
+   }
+  },
+  {
+   "id": "csf-commit-on",
+   "kind": "csf",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "lines": [],
+   "links": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "csfOn": true,
+    "csfCommit": "SIGNING: go to [SIGNLINK]."
+   }
+  },
+  {
+   "id": "csf-commit-off-flag",
+   "kind": "csf",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "lines": [
+    "a"
+   ],
+   "links": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "csfOn": false,
+    "csfCommit": "SIGNING: go to [SIGNLINK]."
+   }
+  },
+  {
+   "id": "csf-both",
+   "kind": "csf",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "lines": [
+    "a"
+   ],
+   "links": {
+    "L1": {
+     "label": "x",
+     "source": "s",
+     "href": "/h",
+     "panel": null,
+     "arg": null,
+     "mark": null
+    }
+   },
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "csfOn": true,
+    "csfLine": "CSF [CSFLINK]",
+    "csfCommit": "SIGN [SIGNLINK]"
+   }
+  },
+  {
+   "id": "csf-line-empty-string",
+   "kind": "csf",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "lines": [
+    "a"
+   ],
+   "links": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "csfOn": true,
+    "csfLine": "",
+    "csfCommit": ""
+   }
+  },
+  {
+   "id": "csf-no-placeholder",
+   "kind": "csf",
+   "u": {
+    "id": "U-100",
+    "business_group": "BG-A",
+    "company": "Co-A",
+    "bgceo_bg": "BG-A"
+   },
+   "lines": [],
+   "links": {},
+   "w": {
+    "dispCompany": "Alpha Co",
+    "dispBg": "Alpha Group",
+    "csfOn": true,
+    "csfLine": "plain",
+    "csfCommit": "plain"
+   }
+  }
+ ]
+}

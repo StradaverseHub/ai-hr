@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { parseCsvRecords } from '../../../lib/csv';
 import { draftScoringSchema, scoringSchema, type Scoring } from './model';
+import { KPI_TARGETS_IMPORT_COLUMNS } from './midyear-kpi-import-columns';
 export type ImportRecord=Record<string,string>;
 export function importValue(row:ImportRecord,...names:string[]):string {return names.map(n=>row[n.replace(/\s+/g,'_').toLowerCase()]).find(v=>v?.trim())?.trim()??'';}
 export function assessmentImportRecords(csv:string):ImportRecord[]{
@@ -32,7 +33,8 @@ export function importKpiDefinition(row:ImportRecord,mechanism:'A'|'B',variant:'
  const spread=mechanism==='A'?(rates.every(n=>n!=null)?{rate:rates as number[]}:null):{threshold:positive('Spread Threshold'),excellence:variant==='excellence'?positive('Spread Excellence'):null};
  return {title,category:importValue(row,'Strategic Thrust / Category','category','strategic thrust'),description:importValue(row,'KPI Description','description'),unit:importValue(row,'Unit of Measure','unit'),weightBp:weight==null?null:Math.round(weight*100),scoring,spread};
 }
-export const kpiTargetImportHeaders=['Employee ID','KPI','Strategic Thrust / Category','KPI Description','Unit of Measure','Weightage','Method','Rate 1','Rate 2','Rate 3','Rate 4','Rate 5','Threshold','Target','Multiple','Excellence','Matrix manager ID'];
+/** The targets template's columns: OneHR's 18 (Focus third), one list with the Mid-Year import (slice 9 retired the old 17). */
+export const kpiTargetImportHeaders:string[]=[...KPI_TARGETS_IMPORT_COLUMNS];
 export const kpiLibraryImportHeaders=['Business Group','Company','Department','Tier','Job Grade','KPI','Strategic Thrust / Category','KPI Description','Unit of Measure','Method','Rate 1','Rate 2','Rate 3','Rate 4','Rate 5','Threshold','Target','Multiple','Excellence','Weightage Default','Spread Rate 1','Spread Rate 2','Spread Rate 3','Spread Rate 4','Spread Rate 5','Spread Threshold','Spread Excellence'];
 
 export const kpiLibraryTemplateSchema=z.object({title:z.string().min(1).max(300),category:z.string().max(4000),description:z.string().max(4000),unit:z.string().max(80),weightBp:z.number().finite().nullable(),scoring:draftScoringSchema,spread:z.object({rate:z.array(z.number()).length(5).optional(),threshold:z.number().nullable().optional(),excellence:z.number().nullable().optional()}).nullable()});
