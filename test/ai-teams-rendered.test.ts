@@ -71,8 +71,11 @@ it('one team at a time, short pages and working old addresses, in a real browser
     facts:{payPeriod:period,swingBp:1800+n*250,direction:n%3?'up':'down',pattern:n<4?'cause:salary_change':'cause:overtime_hours',thresholdBp:1500,causes:[n<4?'salary_change':'overtime_hours']}});
  }
  await owner.db.insert(terasLoopCase).values(cases);
- await owner.db.insert(terasLoopRun).values((['loop_payroll_inputs','loop_salary_payroll','loop_document_expiry'] as const).flatMap(workerId=>companies.map(companyId=>({tenantId:b.tenantId,runId:run,workerId,companyId,
-  status:'ran' as const,sponsorUserId:b.adminUserId,loopVersion:workerId+'@v1',startedAt:now,finishedAt:now,checks:[],reads:[]}))));
+ await owner.db.insert(terasLoopRun).values((['loop_payroll_inputs','loop_salary_payroll','loop_document_expiry'] as const).flatMap((workerId,i)=>{
+  const runId=i?randomUUID():run; // one run is one loop's, over its companies
+  return companies.map(companyId=>({tenantId:b.tenantId,runId,workerId,companyId,status:'ran' as const,sponsorUserId:b.adminUserId,loopVersion:workerId+'@v1',
+   startedAt:now,finishedAt:now,checks:[],reads:[]}));
+ }));
 
  const origin='http://127.0.0.1:3199';preview=new OwnedVisualPreview(origin,join(evidence,'ai-teams-preview.log'),signal,evidence);
  browser=await chromium.launch({channel:'chrome',headless:true});
