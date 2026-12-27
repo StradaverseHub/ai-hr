@@ -7,7 +7,7 @@
  * Real database and RLS, fictional fixtures only.
  */
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {eq} from 'drizzle-orm';
 import * as XLSX from 'xlsx';
 
@@ -45,8 +45,10 @@ const FIGURES=/[":](?:3500|4500|5000)(?:\.0+)?[",}]/;
 /** The download route's recorded cost, whatever the number of employees in the import. */
 const BUDGET={transactions:12,statements:60};
 let b:Base,a:SessionContext,f:Overwrite;
-beforeAll(migrateTestDb);afterAll(closeAll);
-beforeEach(async()=>{await resetDb();state.payHidden=false;b=await seedBase();a=adminCtx(b);state.session=a;f=await overwriteFixture(b,a);});
+beforeAll(migrateTestDb);afterAll(closeAll);afterEach(()=>vi.unstubAllEnvs());
+beforeEach(async()=>{
+ vi.stubEnv('MOVEMENT_IMPORT_WORKBOOK_KEY',Buffer.alloc(32,9).toString('base64url'));vi.stubEnv('MOVEMENT_IMPORT_WORKBOOK_KEY_ID','public-fixture-only');
+ await resetDb();state.payHidden=false;b=await seedBase();a=adminCtx(b);state.session=a;f=await overwriteFixture(b,a);});
 
 /** An employee with a confirmation, a salary adjustment and one Information Corrected record. */
 async function employeeWithHistory(code:string){
