@@ -72,7 +72,7 @@ const several=(sender:Actor):Door=>async dates=>{
 };
 const mobile=(locale:'en'|'ms'):Door=>async([date])=>{
  const answer=await requestOwnOvertimePlanV2(me.ctx,me.employmentId,{requestId:randomUUID(),date,plannedStart:'17:30',plannedEnd:'19:30',reason:REASON},locale);
- return answer.outcome==='submitted'?null:`${answer.outcome==='refused'?answer.code:answer.outcome}: ${'message' in answer?answer.message:''}`;
+ return answer.outcome==='submitted'?null:`${answer.code}: ${answer.message}`;
 };
 const native=(date:string)=>({employmentId:me.employmentId,date,plannedStartTime:'17:30',plannedEndTime:'19:30',requestedOtMinutes:120,reason:REASON,requestKind:'self_overtime' as const});
 /** The assistant's own-request card: prepared, reviewed, confirmed. */

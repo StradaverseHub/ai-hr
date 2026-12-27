@@ -62,7 +62,7 @@ describe('the records of the overtime date',()=>{
   await template(hr,{entitlement:'none',allCompanies:false,companyIds:[second.companyId]});
   // The transfer as the dated record holds it: closed for the first company, open for the second from that day.
   const [open]=await owner.db.update(s.assignment).set({validTo:from}).where(and(eq(s.assignment.employmentId,me.employmentId),sql`${s.assignment.validTo} is null`)).returning();
-  await owner.db.insert(s.assignment).values({tenantId:b.tenantId,employmentId:me.employmentId,companyId:second.companyId,departmentId:second.departmentId,employmentType:'full_time',validFrom:from,reason:'Fictional transfer'} as typeof s.assignment.$inferInsert);
+  await owner.db.insert(s.assignment).values({tenantId:b.tenantId,employmentId:me.employmentId,companyId:second.companyId,departmentId:second.departmentId,employmentType:'full_time',validFrom:from});
   await owner.db.update(s.employment).set({companyId:second.companyId}).where(eq(s.employment.id,me.employmentId));
   expect(open.companyId).toBe(b.companyId);
   const claims=await claimsOf(me.ctx,me.employmentId,day(11),day(12),day(13));

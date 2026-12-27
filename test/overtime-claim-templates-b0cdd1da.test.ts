@@ -59,7 +59,7 @@ describe('who may write, in the service',()=>{
   const made=await template(hr),manager=await actor(b,'Fictional manager',{role:'manager'});
   for(const {ctx} of [employee,manager])for(const attempt of [()=>listOvertimeClaimTemplates(ctx),()=>overtimeClaimForm(ctx,made.id),()=>save(ctx,made,{}),()=>checkOvertimeClaimMatches(ctx,claimInput()),
    ()=>searchOvertimeClaimEmployees(ctx,{allCompanies:true,companyIds:[],filter:{}}),()=>listOvertimeClaimApplications(ctx,{kind:'overtime',companyIds:[b.companyId],from:day(-10)})])
-   expect(await refusal(Promise.resolve().then(attempt))).toBe('permission');
+   expect(await refusal(Promise.resolve().then(attempt as ()=>Promise<unknown>))).toBe('permission');
  },60_000);
 });
 

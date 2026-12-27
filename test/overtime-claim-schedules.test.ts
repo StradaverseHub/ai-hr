@@ -31,6 +31,8 @@ const expected:Record<string,[string|null,string][]>={
  'their own group':DATES.map(()=>['Day','Own group']),
  'a roster, a rest day and an adjustment':[['Night','Night group'],['Day','Standard'],['Night','Night group'],['Day','Standard'],['Day','Standard']],
  'a dated arrangement':[['Day','Standard'],['Day','Standard'],['Night','Night group'],['Night','Night group'],['Night','Night group']],
+ // The product's own rule for a date before the first recorded arrangement: the earliest one answers (core/shift-arrangement-resolve.ts).
+ 'an arrangement that starts later':DATES.map(()=>['Night','Night group']),
  'a rotation':[['Early','Rotating group'],['Late','Rotating group'],['Early','Rotating group'],['Early','Rotating group'],['Early','Rotating group']],
 };
 
@@ -56,7 +58,10 @@ beforeAll(async()=>{
  await assignShift(hr,{employmentId:rostered,shiftDate:DATES[0],shiftId:nightShift});
  await setRestDay(hr,{employmentId:rostered,shiftDate:DATES[1]});
  await owner.db.insert(s.attendanceDayAdjustment).values({tenantId:b.tenantId,employmentId:rostered,attendanceDate:DATES[2],shiftId:nightShift,reason:'Fictional change of shift',updatedBy:'fixture'});
- await assignEmployeeShiftDated(hr,{employmentId:await hire('a dated arrangement',dayShift),shiftId:nightShift,shiftType:'fixed',effectiveFrom:DATES[2]});
+ const arranged=await hire('a dated arrangement',null);
+ await assignEmployeeShiftDated(hr,{employmentId:arranged,shiftId:dayShift,shiftType:'fixed',effectiveFrom:day(-30)});
+ await assignEmployeeShiftDated(hr,{employmentId:arranged,shiftId:nightShift,shiftType:'fixed',effectiveFrom:DATES[2]});
+ await assignEmployeeShiftDated(hr,{employmentId:await hire('an arrangement that starts later',dayShift),shiftId:nightShift,shiftType:'fixed',effectiveFrom:DATES[2]});
  const turning=await hire('a rotation',early);
  await owner.db.update(s.employment).set({attendanceRuleId:rotating}).where(eq(s.employment.id,turning));
  await saveScheduleRotation(hr,{ruleId:rotating,expectedRevision:(await getScheduleRotation(hr,rotating)).revision,allowedShiftIds:[early,late],
