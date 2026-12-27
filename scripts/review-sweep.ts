@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 // r83b 941c9dac: the same pass also APPLIES FUTURE-DATED MOVEMENTS (sweepDueMovements) — a promotion or
 // transfer keyed with a future effective date is held Pending and takes effect on the morning of that
 // date. Same job for the same reason: a second cron line is a second thing to forget to install.
+// They run FIRST, before the reviews, so a leaver whose date has passed never gets a review the same night.
 // Board 7ee0135e: straight after them, a LEAVE BENEFIT DATE that has arrived gives the days of today's Job Grade's table.
 // r237 (ADR-0084 §2.5): the SAME nightly pass also runs the READINESS NUDGE AGENT, and folding it in
 // rather than adding a cron line is a deliberate reading of this file's own advice — "a second cron line
@@ -115,6 +116,7 @@ async function main() {
   for (const line of describeSkips(scope)) console.log(line);
 
   let totalOpened = 0;
+  let totalEndedEarlier = 0;
   let totalReminders = 0;
   let totalEscalated = 0;
   let totalAttendanceEscalated = 0;
@@ -176,7 +178,15 @@ async function main() {
       const entitlements = await owner.db.transaction((tx) => resolveEntitlementsTx(tx, t.id));
       const ctx: SessionContext = { tenantId: t.id, roles: ['hr_admin'], entitlements };
       let autoOvertimeFailed = false;
-      const { opened } = await sweepDueReviews(ctx, { today });
+      // 941c9dac — put every future-dated movement whose effective date has arrived into effect. Safe to
+      // run twice on the same day: due-ness is read from the ledger, and applying appends the record that
+      // removes the movement from the due set (migration 0329 makes that unique).
+      // FIRST, before the reviews: an employee whose termination arrived while the job was off must be closed off
+      // before the opener looks, or a leaver gets a review and its notices minutes before leaving.
+      const { applied: movementsApplied, failed: movementsFailed } = await sweepDueMovements(ctx, { today }, owner.withTenant);
+      const { opened, endedEarlier } = await sweepDueReviews(ctx, { today });
+      totalEndedEarlier += endedEarlier;
+      if (endedEarlier > 0) console.log(`  · Reviews: ${endedEarlier} not opened, their end date passed more than a month ago; HR can start them by hand.`);
       // 6522d26a Fn 2 — chase still-open reviews at the configured cadence (default 30/14/7 days before
       // the end date). Idempotent per (review, offset); runs AFTER the opener so a just-opened review is
       // eligible on the same day when already inside a window.
@@ -189,10 +199,6 @@ async function main() {
       // Before dispatch so the next approver's notice is projected in this pass.
       const attendanceEscalation = await sweepAttendanceWorkflowEscalations(ctx, { today });
       if (attendanceEscalation.cappedOut) console.error('  ⚠ attendance escalation reached the per-run cap; more remain.');
-      // 941c9dac — put every future-dated movement whose effective date has arrived into effect. Safe to
-      // run twice on the same day: due-ness is read from the ledger, and applying appends the record that
-      // removes the movement from the due set (migration 0329 makes that unique).
-      const { applied: movementsApplied, failed: movementsFailed } = await sweepDueMovements(ctx, { today }, owner.withTenant);
       // Board 7ee0135e: leave that HR set to follow a benefit effective date steps to today's Job Grade's table on that day. After
       // the movements, because a grade that changed this morning has ended its date. Safe to run twice, a missed night is caught
       // up, and nothing it does stops the rest of the sweep.
@@ -440,6 +446,7 @@ async function main() {
       tenantsSkipped: scope.skipped.length,
       result: {
         opened: totalOpened,
+        reviewsEndedEarlier: totalEndedEarlier,
         reminders: totalReminders,
         escalated: totalEscalated,
         attendanceEscalated: totalAttendanceEscalated,

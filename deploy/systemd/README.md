@@ -41,6 +41,27 @@ it stood before they mutate it.
 `aihr-apply-dunning.service` intentionally omits `--apply`, so enabling the timer gives you a nightly
 REPORT and suspends nobody. Adding `--apply` is a second, separate decision.
 
+## Production: one job at a time
+
+A customer-managed installation carries its own units (`User=aihr-sweeps`, a protected `EnvironmentFile`, `/opt/node24`).
+Those written on 1 November 2026 run a **pinned copy of that day's code** and were left disabled. Never enable such a timer
+as it stands: it would run old code against the current database. After the owner approves a job **by name**, root runs:
+
+    sudo bash /opt/ai-hr/deploy/systemd/production-job.sh check review-sweep   # changes nothing
+    sudo bash /opt/ai-hr/deploy/systemd/production-job.sh on    review-sweep   # next run at its own time
+    sudo bash /opt/ai-hr/deploy/systemd/production-job.sh off   review-sweep
+
+`on` checks that the job's account can read the installed release and that the code loads with the job's own settings and
+no database, writes one drop-in (`<unit>.d/10-installed-release.conf`) that runs the job from `/opt/ai-hr`, confirms
+systemd reads it back, and only then enables the timer. The drop-in follows every later release. `off` only disables the
+timer; it does not undo what a run did. Jobs: `usage-capture`, `entitlement-alarm`, `anomaly-sweep`, `review-sweep`,
+`payroll-loop-tick` (installed from `production/` on first use), `child-relief`, `accrue-earned`, `expire-carry`,
+`notification-email`. `ai-retention` keeps its own runbook ([AI-RETENTION.md](AI-RETENTION.md)).
+
+The first `review-sweep` on an installation where it was off applies every overdue dated change on its **real** date,
+leaves closed payroll untouched (`test/overdue-termination-catch-up.test.ts`), and opens reviews only for end dates in the
+last month or the next; older ones are counted as `reviewsEndedEarlier` in the run log for HR to start by hand.
+
 ## The payroll loops' tick (AI v2 P2-2a; Phase 2 hardening, 4 November 2026)
 
 **`aihr-payroll-loop-tick`** runs every 15 minutes after the previous tick finishes (`OnUnitInactiveSec=15min`, first

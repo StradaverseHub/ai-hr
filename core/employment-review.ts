@@ -658,7 +658,13 @@ export function pendingManagerReviewsFor(
 /**
  * §2.6 — open a review for every active employment whose computed due_date <= today AND that has no open
  * review for that type. Excludes leavers (terminated / open resignation / future-dated termination) so we
- * don't auto-open + notify for someone on their way out. Idempotent on re-run. Returns { opened }.
+ * don't auto-open + notify for someone on their way out. Idempotent on re-run. Returns { opened, endedEarlier }.
+ *
+ * An end date more than REVIEW_LEAD (one month) in the past is not opened: it is counted in `endedEarlier` and left to
+ * HR, who can still start that review by hand. Without the limit, the first run on an installation whose nightly job was
+ * off (or whose records were imported) opens a review and its notices for every old end date at once, and because an
+ * employment has one review per type for life, each of those uses up the review the employee's renewed contract needs.
+ * A job that missed up to a month of nights still catches up on every review.
  *
  * Bounded transactions (core/operator-chunks.ts): the sweep walks the employments in id order, a chunk of about
  * OPERATOR_CHUNK_BUDGET_MS per transaction under the same writer lock, instead of holding the tenant's lock for
@@ -668,15 +674,16 @@ export function pendingManagerReviewsFor(
 export async function sweepDueReviews(
   ctx: SessionContext,
   opts: { today?: string; chunkRows?: number } = {},
-): Promise<{ opened: number }> {
+): Promise<{ opened: number; endedEarlier: number }> {
   const today = opts.today ?? todayInKualaLumpur();
+  const oldestEndDate = subtractReviewLead(today);
   const limit = chunkRows(opts.chunkRows);
-  let opened = 0;
+  let opened = 0, endedEarlier = 0;
   type Cursor = { employmentId: string; assignmentId: string };
   let after: Cursor | null = null;
   for (;;) {
     const cursor: Cursor | null = after;
-    const chunk = await withTenant(ctx, async (tx): Promise<{ opened: number; last: Cursor | null; done: boolean }> => {
+    const chunk = await withTenant(ctx, async (tx): Promise<{ opened: number; endedEarlier: number; last: Cursor | null; done: boolean }> => {
       await lockOperatorChunkTx(tx, ctx.tenantId);
       const overBudget = chunkDeadline();
       // Enumerate active employments left-joined to the current open assignment row, the next chunk in id order.
@@ -707,7 +714,7 @@ export async function sweepDueReviews(
         .orderBy(employment.id, assignment.id)
         .limit(limit);
 
-      let opened = 0, handled = 0;
+      let opened = 0, endedEarlier = 0, handled = 0;
       let last: Cursor | null = null;
       for (const r of rows) {
         if (handled > 0 && overBudget()) break;
@@ -747,6 +754,7 @@ export async function sweepDueReviews(
           )
           .limit(1);
         if (existing) continue;
+        if (window.endDate < oldestEndDate) { endedEarlier += 1; continue; } // HR's to start by hand; reported, not dropped
 
         try {
           await startReviewTx(tx, ctx, { employmentId: r.employmentId, auto: true });
@@ -757,13 +765,14 @@ export async function sweepDueReviews(
           if (!/already/i.test((e as Error).message)) throw e;
         }
       }
-      return { opened, last, done: handled === rows.length && rows.length < limit };
+      return { opened, endedEarlier, last, done: handled === rows.length && rows.length < limit };
     });
     opened += chunk.opened;
+    endedEarlier += chunk.endedEarlier;
     if (chunk.done || !chunk.last) break;
     after = chunk.last;
   }
-  return { opened };
+  return { opened, endedEarlier };
 }
 
 // ─── AI v2 W8: the probation-ending loop's facts ────────────────────────────────────────────────────

@@ -1,0 +1,41 @@
+# Production form of ../aihr-payroll-loop-tick.service: the dedicated job account, its own protected settings file and the
+# same limits as the other production sweeps. Installed only by ../production-job.sh "on payroll-loop-tick", after the
+# owner approves that job; the timer is ../aihr-payroll-loop-tick.timer. Writes loop cases, run records and notices only.
+[Unit]
+Description=AI HR production runner: payroll-loop-tick
+After=network-online.target aihr.service
+Wants=network-online.target
+ConditionPathExists=/etc/aihr/sweeps.env
+
+[Service]
+Type=oneshot
+User=aihr-sweeps
+Group=aihr-workers
+WorkingDirectory=/opt/ai-hr
+EnvironmentFile=/etc/aihr/sweeps.env
+Environment=NODE_ENV=production TZ=Asia/Kuala_Lumpur
+Environment=AIHR_DB_PROCESS_ROLE=worker
+Environment=AIHR_DB_POOL_MAX=2
+UnsetEnvironment=NODE_OPTIONS NODE_PATH LD_PRELOAD LD_LIBRARY_PATH PYTHONPATH
+ExecStart=/opt/node24/bin/node --import tsx scripts/payroll-loop-tick.ts
+TimeoutStartSec=10min
+TimeoutStopSec=30s
+KillMode=control-group
+Restart=no
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=true
+UMask=0077
+MemoryHigh=1G
+MemoryMax=2G
+TasksMax=128
