@@ -155,7 +155,8 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
       <>
         <div className="flex flex-wrap items-center gap-2.5">
           <span data-group-tag={tag} className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', TAG_TONE[tag])}>{tg(`tag.${tag}`)}</span>
-          <h2 id={`heading-${group.key}`} className="m-0 min-w-0 flex-1 text-base font-semibold">
+          {/* On a phone the title has a line of its own, instead of a narrow column between the tag and the button. */}
+          <h2 id={`heading-${group.key}`} className="m-0 min-w-0 grow basis-full text-base font-semibold sm:basis-0">
             {titleOf(group)} <span className="font-normal text-muted-foreground">· {tg('size.people', { people: group.people })}</span>
           </h2>
           {!focused && groupAction(group)}
