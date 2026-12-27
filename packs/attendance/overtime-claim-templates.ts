@@ -409,7 +409,7 @@ export type OvertimeClaimCheck = {
   mayBeProtected: OvertimeClaimCount;
   /** Employees who meet every other condition and have no salary on record: they never match a range. */
   noSalary: OvertimeClaimCount;
-  /** The ceilings behind `mayBeProtected`, in the currency of the companies. */
+  /** The ceilings behind `mayBeProtected`, in the currency of the law. Recorded wages in another currency count as well: nobody can say they are above. */
   ceilings: { amount: string; currency: string }[];
   /** The companies where employees cannot ask for Replacement Credit. */
   withoutCredit: { names: string[]; count: number };
@@ -442,7 +442,7 @@ export async function checkOvertimeClaimMatches(session: SessionContext, input: 
             ${wanted.shiftIds.length > 0 ? sql`and ${day!.shiftId}=any(${uuidArrayParam(wanted.shiftIds)})` : sql``}
             ${wanted.scheduleGroupIds.length > 0 ? sql`and ${day!.scheduleGroupId}=any(${uuidArrayParam(wanted.scheduleGroupIds)})` : sql``})
       select count(*) filter (where matched)::int as matched,count(*) filter (where matched and may_be_protected)::int as protected,count(*) filter (where not recorded)::int as no_salary from met`);
-    const shown = companies.flatMap((company) => { const amount = ceilingOf.get(company.country); return amount ? [{ amount, currency: company.currency ?? '' }] : []; });
+    const shown = companies.flatMap((company) => { const amount = ceilingOf.get(company.country); return amount ? [{ amount, currency: packFor(company.country)!.payroll.overtimeCeilingCurrency }] : []; });
     return { companies, row, ceilings: [...new Map(shown.map((ceiling) => [`${ceiling.currency} ${ceiling.amount}`, ceiling] as const)).values()] };
   }, { readOnlySnapshot: true }).catch(explained);
   const policies = new Map((await listToilPolicies(who.ctx, found.companies.map((company) => company.id))).map((policy) => [policy.companyId, policy]));

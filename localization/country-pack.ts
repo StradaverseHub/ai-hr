@@ -743,6 +743,8 @@ export interface CountryPack {
     loadRuleset: (tx: Tx, p: { asOf: string }) => Promise<StatutoryRuleset>;
     /** loadRuleset for several dates from one set of reads (b0cdd1da: every date of one overtime application). */
     loadRulesets: (tx: Tx, asOfs: readonly string[]) => Promise<ReadonlyMap<string, StatutoryRuleset>>;
+    /** The currency of the ruleset's `ot.wageCeiling`: the law's, whatever a company or a salary is kept in. */
+    overtimeCeilingCurrency: string;
     /** Same resolution + pack provenance (ADR-0020 §7) for payslip snapshotting. */
     loadRulesetResolved: (tx: Tx, p: { asOf: string }) => Promise<ActiveResolution>;
     /**

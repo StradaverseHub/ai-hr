@@ -58222,12 +58222,12 @@
     },
     "legal": {
       "title": "Please check this with your legal adviser.",
-      "uncounted": "Matched employees may have a legal right to overtime pay. Press Check matches to count those whose recorded wages are at or below the overtime limit.",
+      "uncounted": "Matched employees may have a legal right to overtime pay. Press Check matches to count those whose recorded wages are at or below the overtime limit or in another currency.",
       "unknownLimit": "The overtime limit is not known here, so nobody could be counted. Matched employees may have a legal right to overtime pay.",
-      "nobody": "No matched employee has recorded monthly wages (basic and fixed allowances) at or below {limit}.",
-      "counted": "{count} matched employees have recorded monthly wages (basic and fixed allowances) at or below {limit}, so they may have a legal right to overtime pay.",
+      "nobody": "No matched employee has recorded monthly wages (basic and fixed allowances) at or below {limit} or in another currency.",
+      "counted": "{count} matched employees have recorded monthly wages (basic and fixed allowances) at or below {limit} or in another currency, so they may have a legal right to overtime pay.",
       "effect": {
-        "leave": "Overtime Pay stays open for employees at or below the limit and for those with no salary on record.",
+        "leave": "Overtime Pay stays open for employees at or below the limit, paid in another currency, or with no salary on record.",
         "none": "With Not Entitled, their overtime applications are refused too."
       },
       "anyWage": "Some kinds of work may be protected at any wage. This page cannot see who does them.",

@@ -58222,12 +58222,12 @@
     },
     "legal": {
       "title": "Vui lòng kiểm tra điều này với cố vấn pháp lý của bạn.",
-      "uncounted": "Nhân viên khớp có thể có quyền hợp pháp về tiền tăng ca. Bấm Kiểm tra khớp để đếm những người có tiền lương ghi nhận bằng hoặc dưới mức giới hạn tăng ca.",
+      "uncounted": "Nhân viên khớp có thể có quyền hợp pháp về tiền tăng ca. Bấm Kiểm tra khớp để đếm những người có tiền lương ghi nhận bằng hoặc dưới mức giới hạn tăng ca hoặc tính theo loại tiền khác.",
       "unknownLimit": "Ở đây không biết mức giới hạn tăng ca nên không đếm được ai. Nhân viên khớp có thể có quyền hợp pháp về tiền tăng ca.",
-      "nobody": "Không có nhân viên khớp nào có tiền lương tháng ghi nhận (cơ bản và phụ cấp cố định) bằng hoặc dưới {limit}.",
-      "counted": "{count} nhân viên khớp có tiền lương tháng ghi nhận (cơ bản và phụ cấp cố định) bằng hoặc dưới {limit}, nên có thể có quyền hợp pháp về tiền tăng ca.",
+      "nobody": "Không có nhân viên khớp nào có tiền lương tháng ghi nhận (cơ bản và phụ cấp cố định) bằng hoặc dưới {limit} hoặc tính theo loại tiền khác.",
+      "counted": "{count} nhân viên khớp có tiền lương tháng ghi nhận (cơ bản và phụ cấp cố định) bằng hoặc dưới {limit} hoặc tính theo loại tiền khác, nên có thể có quyền hợp pháp về tiền tăng ca.",
       "effect": {
-        "leave": "Tiền tăng ca vẫn mở cho nhân viên bằng hoặc dưới mức giới hạn và cho người chưa có lương trong hồ sơ.",
+        "leave": "Tiền tăng ca vẫn mở cho nhân viên bằng hoặc dưới mức giới hạn, người được trả lương theo loại tiền khác và người chưa có lương trong hồ sơ.",
         "none": "Với Không được hưởng, đơn tăng ca của họ cũng bị từ chối."
       },
       "anyWage": "Một số loại công việc có thể được bảo vệ ở mọi mức lương. Trang này không biết ai làm những việc đó.",

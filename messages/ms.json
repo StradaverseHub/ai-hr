@@ -58222,12 +58222,12 @@
     },
     "legal": {
       "title": "Sila semak perkara ini dengan penasihat undang-undang anda.",
-      "uncounted": "Pekerja yang sepadan mungkin mempunyai hak undang-undang kepada bayaran kerja lebih masa. Tekan Semak padanan untuk mengira mereka yang gaji direkodkannya berada pada atau di bawah had kerja lebih masa.",
+      "uncounted": "Pekerja yang sepadan mungkin mempunyai hak undang-undang kepada bayaran kerja lebih masa. Tekan Semak padanan untuk mengira mereka yang gaji direkodkannya berada pada atau di bawah had kerja lebih masa atau dalam mata wang lain.",
       "unknownLimit": "Had kerja lebih masa tidak diketahui di sini, jadi tiada sesiapa dapat dikira. Pekerja yang sepadan mungkin mempunyai hak undang-undang kepada bayaran kerja lebih masa.",
-      "nobody": "Tiada pekerja yang sepadan mempunyai gaji bulanan direkodkan (asas dan elaun tetap) pada atau di bawah {limit}.",
-      "counted": "{count} pekerja yang sepadan mempunyai gaji bulanan direkodkan (asas dan elaun tetap) pada atau di bawah {limit}, jadi mereka mungkin mempunyai hak undang-undang kepada bayaran kerja lebih masa.",
+      "nobody": "Tiada pekerja yang sepadan mempunyai gaji bulanan direkodkan (asas dan elaun tetap) pada atau di bawah {limit} atau dalam mata wang lain.",
+      "counted": "{count} pekerja yang sepadan mempunyai gaji bulanan direkodkan (asas dan elaun tetap) pada atau di bawah {limit} atau dalam mata wang lain, jadi mereka mungkin mempunyai hak undang-undang kepada bayaran kerja lebih masa.",
       "effect": {
-        "leave": "Bayaran Kerja Lebih Masa kekal terbuka untuk pekerja pada atau di bawah had dan untuk mereka yang tiada gaji dalam rekod.",
+        "leave": "Bayaran Kerja Lebih Masa kekal terbuka untuk pekerja pada atau di bawah had, yang dibayar dalam mata wang lain, atau yang tiada gaji dalam rekod.",
         "none": "Dengan Tidak Layak, permohonan kerja lebih masa mereka juga ditolak."
       },
       "anyWage": "Sesetengah jenis kerja mungkin dilindungi pada sebarang gaji. Halaman ini tidak dapat melihat siapa yang melakukannya.",

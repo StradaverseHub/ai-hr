@@ -35,6 +35,9 @@
 --  app.overtime_claim_keeps_pay: whether an employee keeps the right to Overtime Pay under Replacement Leave Only: true unless
 --    every salary that counts is above a PUBLISHED overtime ceiling. The wages (basic plus fixed allowance) and the proof of the
 --    ceiling are those of app.first_schedule_standing (10550), which answers NULL to an indirect superior and so cannot be used.
+--    Unlike 10550 it also looks at the currency: the ceilings are Malaysian law and in ringgit, so a salary in another currency
+--    is not shown to be above one and keeps the pay. The currency is written here and never passed in, and only a ceiling
+--    published for Malaysia is accepted. test/overtime-claim-matching-b0cdd1da.test.ts ties it to the country pack.
 -- The settings page asks a fourth one, app.overtime_claim_check_wages: for "Check matches" it answers yes or no per employee, never an
 --    amount, and only to HR of every company asked about.
 -- Its Applications tab asks a fifth one, app.overtime_claim_application_keys: which overtime requests come next, ids and dates only, of
@@ -437,22 +440,23 @@ END;
 $$;
 --> statement-breakpoint
 -- p_ceilings and p_dates go in pairs. The salary covering the date and the present one (the row the overtime law check reads)
--- must both be above the date's ceiling; no salary on record keeps the right.
+-- must both be in ringgit and above the date's ceiling; no salary on record keeps the right.
 CREATE FUNCTION app.overtime_claim_keeps_pay(p_employment uuid,p_ceilings numeric[],p_dates date[]) RETURNS TABLE(on_date date,keeps boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.overtime_claim_subject(p_employment);
 BEGIN
  RETURN QUERY SELECT a.day,NOT coalesce(
    (a.ceiling=4000
-    OR EXISTS(SELECT 1 FROM public.statutory_component_override o WHERE o.tenant_id=t AND o.body='ot'
+    OR EXISTS(SELECT 1 FROM public.statutory_component_override o WHERE o.tenant_id=t AND o.country='MY' AND o.body='ot'
       AND o.archived_at IS NULL AND o.effective_from<=a.day AND o.data->'wageCeiling'=to_jsonb(a.ceiling))
-    OR EXISTS(SELECT 1 FROM public.statutory_ruleset r WHERE r.tenant_id=t
+    OR EXISTS(SELECT 1 FROM public.statutory_ruleset r WHERE r.tenant_id=t AND r.country='MY'
       AND r.archived_at IS NULL AND r.effective_from<=a.day AND r.data->'ot'->'wageCeiling'=to_jsonb(a.ceiling))
-    OR EXISTS(SELECT 1 FROM public.statutory_pack s WHERE s.effective_from<=a.day AND s.data->'ot'->'wageCeiling'=to_jsonb(a.ceiling)))
-   AND pay.covered AND pay.present AND pay.lowest>a.ceiling,false)
+    OR EXISTS(SELECT 1 FROM public.statutory_pack s WHERE s.country='MY' AND s.effective_from<=a.day AND s.data->'ot'->'wageCeiling'=to_jsonb(a.ceiling)))
+   AND pay.covered AND pay.present AND pay.ringgit AND pay.lowest>a.ceiling,false)
   FROM unnest(p_ceilings,p_dates) a(ceiling,day)
   CROSS JOIN LATERAL (SELECT min(k.basic_salary+coalesce(k.monthly_allowance,0)) AS lowest,
-    bool_or(k.valid_from<=a.day AND (k.valid_to IS NULL OR k.valid_to>a.day)) AS covered,bool_or(k.valid_to IS NULL) AS present
+    bool_or(k.valid_from<=a.day AND (k.valid_to IS NULL OR k.valid_to>a.day)) AS covered,bool_or(k.valid_to IS NULL) AS present,
+    bool_and(k.currency='MYR') AS ringgit
    FROM public.compensation k WHERE k.employment_id=p_employment AND k.tenant_id=t AND k.superseded_at IS NULL
     AND (k.valid_to IS NULL OR (k.valid_from<=a.day AND k.valid_to>a.day))) pay
   WHERE a.day IS NOT NULL;
@@ -461,7 +465,7 @@ $$;
 --> statement-breakpoint
 -- "Check matches" on the page, for HR of EVERY company asked about; anybody else gets an error. Which employees have a salary on
 -- record for the date, whether it is inside the range being typed, and whether their wages are at or below the company's overtime
--- ceiling, on the basis of app.overtime_claim_keeps_pay. No amount comes back. These people may read the salaries themselves; row
+-- ceiling or in another currency than ringgit, on the basis of app.overtime_claim_keeps_pay. No amount comes back. These people may read the salaries themselves; row
 -- security asks who may, for every salary of every employee, which takes seconds in a large group.
 CREATE FUNCTION app.overtime_claim_check_wages(p_companies uuid[],p_ceilings numeric[],p_min numeric,p_max numeric,p_currency text,p_as_of date)
 RETURNS TABLE(employee uuid,recorded boolean,in_range boolean,may_be_protected boolean)
@@ -472,7 +476,7 @@ BEGIN
    SELECT 1 FROM public.company c WHERE c.id=x AND c.tenant_id=t AND coalesce((held ? 'all') OR (held->'ids') ? c.id::text,false))) THEN
   RAISE EXCEPTION 'Only an administrator of every company checks who matches an OT Claimable Condition template' USING ERRCODE='42501'; END IF;
  RETURN QUERY SELECT e.id,bool_or(k.covers),bool_or(k.covers AND k.currency=p_currency AND (p_min IS NULL OR k.basic_salary>=p_min)
-    AND (p_max IS NULL OR k.basic_salary<=p_max)),coalesce(min(k.wages)<=min(a.ceiling),false)
+    AND (p_max IS NULL OR k.basic_salary<=p_max)),coalesce(min(a.ceiling) IS NOT NULL AND (min(k.wages)<=min(a.ceiling) OR bool_or(k.currency<>'MYR')),false)
   FROM unnest(p_companies,p_ceilings) a(company,ceiling)
   JOIN public.employment e ON e.company_id=a.company AND e.tenant_id=t AND e.voided_at IS NULL
   JOIN LATERAL (SELECT s.basic_salary,s.currency,s.basic_salary+coalesce(s.monthly_allowance,0) AS wages,

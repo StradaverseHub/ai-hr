@@ -65,7 +65,7 @@ Open [OT Claimable Condition](/admin/attendance/settings/ot-claimable) from Atte
 3. For **Replacement Leave Only** and **Not Entitled**, read the legal note, check it with your legal adviser and tick the box. You can save without the tick; the list then says **Legal check not confirmed**.
 4. Choose **Save**. A new template starts inactive and last. Use the arrows on the list to set its place, then **Enable** it.
 
-Under **Replacement Leave Only**, Overtime Pay stays open for employees whose recorded wages are at or below the overtime limit, and for those with no salary on record. Under **Not Entitled** neither can be requested.
+Under **Replacement Leave Only**, Overtime Pay stays open for employees whose recorded wages are at or below the overtime limit or in another currency, and for those with no salary on record. Under **Not Entitled** neither can be requested.
 
 A change adds a version and applies to new applications only; approval and payroll do not judge an application again. The check covers applications from the web, the mobile app, the assistant, a superior or HR on behalf, automatic overtime plans and Replacement Credit requests. It does not cover [Add Replacement Credit](/admin/leave-config/leave-credit/new), and overtime counted from clock times without an application is still paid. It does not switch Replacement Leave on where it is not used.
 

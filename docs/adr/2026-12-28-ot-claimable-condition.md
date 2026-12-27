@@ -28,11 +28,14 @@ Replacement Credit request had its own settings, with no relation to overtime.
 5. **A later rule can only take an option away.** The order is: today's date checks, OT Claimable Condition, then the Replacement Credit
    settings and the overtime law check.
 6. **Except that Replacement Leave Only never removes Overtime Pay from somebody the overtime law may protect.** Pay stays open unless
-   both the salary of the date and the current one are on record, in the currency of a published ceiling, and above it. No salary, or no
-   ceiling, keeps the pay. The answer comes from a database function that may be asked by whoever may file, so an indirect superior who
+   both the salary of the date and the current one are on record, in the currency of a published ceiling, and above it. No salary, a salary
+   in another currency, or no ceiling, keeps the pay. The ceilings are Malaysian law, so their currency is ringgit, whatever currency the
+   company or the salary is kept in: the function holds it beside the built-in ceiling and accepts only ceilings published for Malaysia,
+   and the country pack states the same currency for the page. No amount is converted. The older check of a Replacement Credit,
+   `app.first_schedule_standing` (10550), is unchanged and compares amounts only. The answer comes from a database function that may be asked by whoever may file, so an indirect superior who
    cannot read the salary receives the same decision and not an unknown one. The record says "pay kept".
 7. **The D4 note warns and does not refuse.** For Replacement Leave Only and Not Entitled the page counts the matched employees with
-   recorded wages at or below the ceiling, and HR ticks that this was checked. Name and date are kept with the version. A version without
+   recorded wages at or below the ceiling or in another currency, and HR ticks that this was checked. Name and date are kept with the version. A version without
    the tick can be used; the list says so. Every changed version needs the tick again. **The wording is provisional until the owner's legal
    check, and no production package may carry it before that.**
 8. **A salary range cannot be probed.** The range has a table of its own that only HR who may change the version can read. The salary

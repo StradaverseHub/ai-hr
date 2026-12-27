@@ -14,6 +14,7 @@ import * as s from '../db/schema';
 import {assignShift,setRestDay} from '../core/roster';
 import {OvertimeClaimUnavailableError} from '../lib/overtime-claim';
 import {pgSqlState} from '../lib/db-error';
+import {countryPacks} from '../localization/registry';
 import {deleteOvertimeClaimTemplate,ensureStandardRule,moveOvertimeClaimTemplate,setOvertimeClaimTemplateActive} from '../packs/attendance/service';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
 import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
@@ -131,6 +132,31 @@ describe('Replacement Leave Only and the overtime law (D3)',()=>{
   await salary(b,me,3000);await salary(b,me,6000,day(20));
   expect(await kept(),'the date still has the low salary').toBe(true);
   expect(await kept(me.ctx,day(20))).toBe(false);
+ },60_000);
+ it('a salary in another currency keeps the pay whatever its number, on the date or now; only ringgit above the limit takes it',async()=>{
+  const later=day(20);
+  for(const [name,rows,expected] of [
+   ['foreign, number below the limit',[[3000,'2020-01-01','THB']],true],['foreign, number above the limit',[[20_000,'2020-01-01','THB']],true],
+   ['ringgit at the limit',[[4000,'2020-01-01','MYR']],true],['ringgit above the limit',[[4000.01,'2020-01-01','MYR']],false],
+   ['ringgit on the date, foreign now',[[9000,'2020-01-01','MYR'],[20_000,later,'THB']],true],['foreign on the date, ringgit now',[[20_000,'2020-01-01','THB'],[9000,later,'MYR']],true],
+  ] as [string,[number,string,string][],boolean][]){
+   const who=await worker(b,`Fictional ${name}`,kit.day.id);
+   for(const [amount,from,currency] of rows)await salary(b,who,amount,from,{currency});
+   expect((await claimsOf(who.ctx,who.employmentId,DATE)).get(DATE)?.payKept,name).toBe(expected);
+  }
+  // The limit is the law's. A Malaysian company kept in another currency does not turn it into that currency.
+  await owner.db.update(s.company).set({currency:'THB'}).where(eq(s.company.id,b.companyId));
+  const abroad=await worker(b,'Fictional company in another currency',kit.day.id);await salary(b,abroad,20_000,'2020-01-01',{currency:'THB'});
+  expect((await claimsOf(abroad.ctx,abroad.employmentId,DATE)).get(DATE)?.payKept).toBe(true);
+  expect(countryPacks().map(pack=>pack.payroll.overtimeCeilingCurrency),'10780 knows the ceilings of these packs').toEqual(['MYR']);
+ },120_000);
+ it('a figure that is not a limit published for Malaysia keeps the pay, so asking with one tells nothing',async()=>{
+  await salary(b,me,9000);
+  const asked=()=>withTenant(me.ctx,async tx=>Array.from(await tx.execute<{keeps:boolean}>(sql`select k.keeps from app.overtime_claim_keeps_pay(${me.employmentId}::uuid,array[100]::numeric[],array[${DATE}]::date[]) k`)));
+  const publish=(country:string)=>owner.db.insert(s.statutoryComponentOverride).values({tenantId:b.tenantId,country,body:'ot',version:`fictional-${country}`,effectiveFrom:'2020-01-01',data:{wageCeiling:100}});
+  expect(await asked(),'published nowhere').toEqual([{keeps:true}]);
+  await publish('SG');expect(await asked(),'published for another country').toEqual([{keeps:true}]);
+  await publish('MY');expect(await asked(),'published for Malaysia').toEqual([{keeps:false}]);
  },60_000);
  it('gives HR, the superior and an indirect superior the employee\'s own answer, for a protected and an unprotected employee',async()=>{
   const direct=await actor(b,'Fictional superior',{role:'manager'}),indirect=await actor(b,'Fictional superior above',{role:'manager'});

@@ -232,6 +232,16 @@ describe('Check matches and the record',()=>{
   }
   expect(await sqlAs(one,sql`select * from app.overtime_claim_check_wages(array[${second.companyId}]::uuid[],array[4000]::numeric[],null,null,null,current_date)`)).toBe('42501');
  },120_000);
+ it('counts wages in another currency as well, as the rule keeps their pay, and names the limit in the currency of the law',async()=>{
+  const paid=async(name:string,...rows:[number,string,string][])=>{const who=await worker(b,`Fictional ${name}`,kit.day.id,{departmentId:b.deptB});for(const [amount,from,currency] of rows)await salary(b,who,amount,from,{currency});};
+  const start='2020-01-01',counted=()=>checkOvertimeClaimMatches(one,claimInput({criteria:{departmentIds:[b.deptB]},...mine(b.companyId)}));
+  await paid('ringgit above the limit',[9000,start,'MYR']);
+  expect(await counted()).toMatchObject({matched:{count:1},mayBeProtected:{count:0},noSalary:{count:0}});
+  await paid('foreign below',[3000,start,'THB']);await paid('foreign above',[20_000,start,'THB']);await paid('ringgit at the limit',[4000,start,'MYR']);
+  await paid('foreign later',[9000,start,'MYR'],[20_000,day(20),'THB']);await paid('ringgit later',[20_000,start,'THB'],[9000,day(20),'MYR']);
+  await owner.db.update(s.company).set({currency:'THB'}).where(eq(s.company.id,b.companyId));
+  expect(await counted()).toMatchObject({matched:{count:6},mayBeProtected:{count:5},noSalary:{count:0},ceilings:[{amount:'4000.00',currency:'MYR'}]});
+ },120_000);
  it('lists each request with what decided it, older ones as not recorded, and only the administrator\'s companies',async()=>{
   const request=(who:Actor,date:string)=>requestAttendanceCorrection(who.ctx,{employmentId:who.employmentId,date,plannedStartTime:'18:00',plannedEndTime:'19:00',requestedOtMinutes:60,reason:'Fictional stock count',requestKind:'self_overtime'});
   await request(employee,day(5));

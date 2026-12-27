@@ -237,6 +237,7 @@ export const myPack: CountryPack = {
     // calls this once per run and threads the result into the calculators above.
     loadRuleset: getActiveStatutoryMY,
     loadRulesets: getActiveStatutoryRulesetsMY,
+    overtimeCeilingCurrency: 'MYR',
     // Resolved loader (ADR-0020 §7): same resolution + pack provenance (packVersion/signedKeyId) so the
     // kernel can snapshot which vendor pack + key produced each payslip.
     loadRulesetResolved: getActiveStatutoryResolvedMY,
