@@ -244,6 +244,11 @@ describe('Check matches and the record',()=>{
   expect(rows.map(row=>[row.workedDate,row.employee,row.decision?.template??null,row.decision?.entitlement??null])).toEqual([
    [day(6),'Fictional employee',{code:'ALL_PAY',name:'Fictional pay for all',version:1},'pay'],[day(5),'Fictional employee',null,null]]);
   expect((await page(one,[second.companyId])).rows).toEqual([]);
+  // The reader of the next requests, asked directly: nothing outside the companies the caller administers, and nothing for an employee.
+  const keys=(ctx:SessionContext,of:string)=>withTenant(ctx,async tx=>Array.from(await tx.execute<{worked:string}>(sql`select k.worked::text as worked from app.overtime_claim_application_keys(array[${of}]::uuid[],${day(-1)}::date,null,null,null,50) k`)).map(row=>row.worked));
+  expect(await keys(one,employee.employmentId)).toEqual([day(6),day(5)]);
+  const elsewhere=await scopedHr(b,await actor(b,'Fictional HR of the other company',{role:'hr_admin'}),[second.companyId]);
+  expect(await keys(elsewhere,employee.employmentId)).toEqual([]);expect(await keys(employee.ctx,employee.employmentId)).toEqual([]);
   expect((await page(hr,[b.companyId],{search:'nobody'})).rows).toEqual([]);
   expect((await page(hr,[b.companyId],{after:{date:rows[0].workedDate,id:rows[0].id}})).rows.map(row=>row.workedDate)).toEqual([day(5)]);
  },60_000);

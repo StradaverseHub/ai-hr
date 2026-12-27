@@ -1,7 +1,7 @@
 # OT Claimable Condition (board b0cdd1da, stage 1), 28 December 2026
 
 Reserve `10780_overtime_claim_condition`, journal index `14180`, timestamp `1795495010780`, SQL SHA-256
-`a5887975f897d9742dd9b22ac7327daf542f4312a7553876577c224a8a81dc2a`. PROVISIONAL: allocated by the release
+`b9c81428e407021a4dd10e27163cc2827e0c7d828c18065e1799f2ab31bcee9c`. PROVISIONAL: allocated by the release
 coordinator on 28 December 2026. Built on main `265bd2eeb8`, whose journal ends at `10700_leave_benefit_date`
 (index `14100`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10780 may be
 installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes

@@ -2498,6 +2498,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.overtime_claim_salary_matches(uuid,uuid[],date[])',app:true},
    {fn:'app.overtime_claim_keeps_pay(uuid,numeric[],date[])',app:true},
    {fn:'app.overtime_claim_check_wages(uuid[],numeric[],numeric,numeric,text,date)',app:true},
+   {fn:'app.overtime_claim_application_keys(uuid[],date,date,date,uuid,integer)',app:true},
    {fn:'app.overtime_claim_company_in_use(uuid)',app:true},
    {fn:'app.overtime_claim_company_delete_guard()',app:false},
    // 10780 end.

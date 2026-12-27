@@ -37,6 +37,10 @@
 --    ceiling are those of app.first_schedule_standing (10550), which answers NULL to an indirect superior and so cannot be used.
 -- The settings page asks a fourth one, app.overtime_claim_check_wages: for "Check matches" it answers yes or no per employee, never an
 --    amount, and only to HR of every company asked about.
+-- Its Applications tab asks a fifth one, app.overtime_claim_application_keys: which overtime requests come next, ids and dates only, of
+--    employees in the companies the caller administers. The read rules of attendance_correction ask three functions for each row, about
+--    0.3 ms, which over a month of a whole group's requests is seconds. The page reads the 51 requests it shows under those rules as
+--    before, so nothing is shown that they do not allow (the way of app.attendance_pending_visible_headers, 2503).
 --
 -- Additive: no existing row, rule or function changes, and the previous web version keeps working. With no template every
 -- submission is decided as today. Locks: creating the foreign keys and the company trigger holds attendance_correction,
@@ -482,6 +486,23 @@ $$;
 REVOKE ALL ON FUNCTION app.overtime_claim_check_wages(uuid[],numeric[],numeric,numeric,text,date) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.overtime_claim_check_wages(uuid[],numeric[],numeric,numeric,text,date) TO ai_hr_app;
+--> statement-breakpoint
+CREATE FUNCTION app.overtime_claim_application_keys(p_employments uuid[],p_from date,p_to date,p_before date,p_before_id uuid,p_limit integer)
+RETURNS TABLE(request uuid,worked date)
+LANGUAGE sql STABLE SECURITY DEFINER ROWS 51 SET search_path=pg_catalog,public,pg_temp AS $$
+ WITH held AS MATERIALIZED (SELECT app.current_tenant_id() AS tenant,app.admin_company_ids() AS companies)
+ SELECT q.id,q.attendance_date
+ FROM held CROSS JOIN unnest(p_employments) x(id)
+ JOIN public.employment e ON e.id=x.id AND e.tenant_id=held.tenant AND e.company_id=ANY(held.companies)
+ JOIN public.attendance_correction q ON q.employment_id=e.id AND q.tenant_id=held.tenant
+ WHERE q.requested_ot_minutes IS NOT NULL AND q.attendance_date>=p_from AND (p_to IS NULL OR q.attendance_date<=p_to)
+  AND (p_before IS NULL OR (q.attendance_date,q.id)<(p_before,p_before_id))
+ ORDER BY q.attendance_date DESC,q.id DESC LIMIT least(p_limit,200)
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.overtime_claim_application_keys(uuid[],date,date,date,uuid,integer) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.overtime_claim_application_keys(uuid[],date,date,date,uuid,integer) TO ai_hr_app;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.overtime_claim_candidates(uuid,uuid),app.overtime_claim_salary_matches(uuid,uuid[],date[]),
  app.overtime_claim_keeps_pay(uuid,numeric[],date[]) FROM PUBLIC;

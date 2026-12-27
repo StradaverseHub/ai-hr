@@ -5,7 +5,7 @@
  * text is timed alone with EXPLAIN ANALYZE, for the group administrator, the administrator granted all 71 companies one by one and
  * an administrator of one company:
  *   list          the page's own list of templates;
- *   applications  the page's own list of decided requests, first page of the newest;
+ *   applications  the page's own list of decided requests, first page of the newest, and the page after it;
  *   decisions     every decision the session may read, which no screen asks for: the rule itself.
  * Each finds exactly the rows an independent owner count expects, and the helpers behind the rules run once per statement, never
  * once per row. Then the readers of a submission: the whole answer for 14 dates of one employee, every one of them past 100
@@ -85,6 +85,10 @@ describe('10780: the rules of OT Claimable Condition at group scale',()=>{
    const seen=await timed(`applications ${persona}`,()=>listOvertimeClaimApplications(fixture.personas[persona],{kind:'overtime',companyIds:[...fixture.companyIds],from:day(-30)}),/overtime_claim_decision/);
    const {rows}=seen.result as Awaited<ReturnType<typeof listOvertimeClaimApplications>>;
    expect(rows,persona).toHaveLength(50);expect(rows.every(row=>row.decision?.matched),persona).toBe(true);
+   const {next}=seen.result as Awaited<ReturnType<typeof listOvertimeClaimApplications>>;
+   const later=(await timed(`applications ${persona}, second page`,()=>listOvertimeClaimApplications(fixture.personas[persona],{kind:'overtime',companyIds:[...fixture.companyIds],from:day(-30),after:next}),/overtime_claim_decision/)).result as typeof seen.result as Awaited<ReturnType<typeof listOvertimeClaimApplications>>;
+   expect(later.rows,persona).toHaveLength(50);expect(new Set([...rows,...later.rows].map(row=>row.id)).size,persona).toBe(100);
+   expect([...rows,...later.rows].map(row=>row.workedDate),persona).toEqual([...rows,...later.rows].map(row=>row.workedDate).sort().reverse());
   }
  },300_000);
  it('every decision the session may read',async()=>{

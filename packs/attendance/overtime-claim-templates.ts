@@ -479,8 +479,8 @@ export type OvertimeClaimApplicationRow = {
 export type OvertimeClaimApplicationPage = { rows: OvertimeClaimApplicationRow[]; next: { date: string; id: string } | null };
 
 /** Overtime requests or Replacement Credit requests of `from` and later, newest worked date first, with what decided each. One statement;
- *  the employees come from the companies asked for that this administrator manages. The page is cut first and its decisions are looked up
- *  after: joined before the cut, the row rule of the decisions is asked for every request of the period, not for the rows shown. */
+ *  the employees come from the companies asked for that this administrator manages. The page is cut first and its rows
+ *  and their decisions are read after: the row rules of an overtime request cost too much to ask for every request of the period. */
 export function listOvertimeClaimApplications(session: SessionContext, p: {
   kind: OvertimeClaimApplicationKind; companyIds: readonly string[]; from: string; to?: string | null; search?: string; after?: { date: string; id: string } | null;
 }): Promise<OvertimeClaimApplicationPage> {
@@ -489,33 +489,34 @@ export function listOvertimeClaimApplications(session: SessionContext, p: {
   return withAttendanceTenant(who.ctx, async (tx) => {
     const administered = await adminCompaniesTx(tx), asked = administered.filter((company) => p.companyIds.includes(company.id)).map((company) => company.id);
     if (asked.length === 0) return { rows: [], next: null };
-    const overtime = p.kind !== 'replacement';
-    const when = overtime ? sql`q.attendance_date` : sql`q.worked_date`;
-    const source = overtime
-      ? sql`attendance_correction q`
-      : sql`replacement_leave_request_date q join replacement_leave_request rr on rr.id=q.request_id`;
+    const overtime = p.kind !== 'replacement', after = p.after ?? null;
+    const shown = overtime
+      ? sql`keys as materialized (select k.request from app.overtime_claim_application_keys(array(select people.id from people),${p.from}::date,${p.to || null}::date,
+            ${after?.date ?? null}::date,${after?.id ?? null}::uuid,${PAGE + 1}) k),
+        page as materialized (select q.id,null::uuid as request_id,q.attendance_date as on_date,q.created_at,q.status::text as status,people.full_name,people.employee_code,people.legal_name
+          from keys join attendance_correction q on q.id=keys.request join people on people.id=q.employment_id)`
+      : sql`page as materialized (select q.id,q.request_id,q.worked_date as on_date,rr.created_at,rr.status::text as status,people.full_name,people.employee_code,people.legal_name
+          from people join replacement_leave_request_date q on q.subject_employment_id=people.id join replacement_leave_request rr on rr.id=q.request_id
+          where q.worked_date>=${p.from}::date ${p.to ? sql`and q.worked_date<=${p.to}::date` : sql``} ${after ? sql`and (q.worked_date,q.id)<(${after.date}::date,${after.id}::uuid)` : sql``}
+          order by q.worked_date desc,q.id desc limit ${PAGE + 1})`;
     const rows = Array.from(await tx.execute<{
       id: string; worked_date: string; submitted_at: string; status: string; employee: string; code: string | null; company: string; decided: boolean; entitlement: OvertimeClaimEntitlement;
-      result: 'allowed' | 'pay_kept'; version_id: string | null; template_code: string | null; template_name: string | null; number: number | null; shift: string | null; schedule_group: string | null;
+      result: 'allowed' | 'pay_kept'; version_id: string | null; template_code: string | null; template_name: string | null; number: number | null; shift: string | null; schedule_group: string | null; found: number;
     }>(sql`
       with people as materialized (select e.id,e.employee_code,p.full_name,c.legal_name from employment e join person p on p.id=e.person_id join company c on c.id=e.company_id
           where e.company_id=any(${uuidArrayParam(asked)}) ${search ? sql`and (p.full_name ilike ${like(search)} or e.employee_code ilike ${like(search)})` : sql``}),
-        page as materialized (select q.id,${overtime ? sql`null::uuid` : sql`q.request_id`} as request_id,${when} as on_date,${overtime ? sql`q.created_at` : sql`rr.created_at`} as created_at,${overtime ? sql`q.status::text` : sql`rr.status::text`} as status,
-            people.full_name,people.employee_code,people.legal_name
-          from people join ${source} on ${overtime ? sql`q.employment_id` : sql`q.subject_employment_id`}=people.id
-          where ${when}>=${p.from}::date ${p.to ? sql`and ${when}<=${p.to}::date` : sql``} ${overtime ? sql`and q.requested_ot_minutes is not null` : sql``}
-            ${p.after ? sql`and (${when},q.id)<(${p.after.date}::date,${p.after.id}::uuid)` : sql``}
-          order by ${when} desc,q.id desc limit ${PAGE + 1})
+        ${shown}
       select page.id::text,page.on_date::text as worked_date,to_char(page.created_at at time zone 'Asia/Kuala_Lumpur','YYYY-MM-DD') as submitted_at,page.status,page.full_name as employee,page.employee_code as code,
         page.legal_name as company,d.id is not null as decided,d.entitlement,d.result,d.version_id::text,t.code as template_code,v.name as template_name,v.number,
-        s.name as shift,coalesce(nullif(btrim(g.label),''),g.name) as schedule_group
+        s.name as shift,coalesce(nullif(btrim(g.label),''),g.name) as schedule_group,
+        (select count(*)::int from ${overtime ? sql`keys` : sql`page`}) as found
       from page left join overtime_claim_decision d on ${overtime ? sql`d.attendance_correction_id=page.id` : sql`d.replacement_request_id=page.request_id and d.worked_date=page.on_date`}
         left join overtime_claim_template_version v on v.id=d.version_id left join overtime_claim_template t on t.id=v.template_id
         left join shift s on s.id=d.shift_id left join attendance_rule g on g.id=d.schedule_group_id
       order by page.on_date desc,page.id desc`));
     const page = rows.slice(0, PAGE), last = page[page.length - 1];
     return {
-      next: rows.length > PAGE ? { date: last.worked_date, id: last.id } : null,
+      next: last && last.found > PAGE ? { date: last.worked_date, id: last.id } : null,
       rows: page.map((row) => ({
         id: row.id, workedDate: row.worked_date, submittedAt: row.submitted_at, status: row.status, employee: row.employee, employeeCode: row.code, company: row.company,
         decision: row.decided ? {
