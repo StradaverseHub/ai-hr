@@ -71,7 +71,12 @@ beforeAll(async()=>{
 afterAll(closeAll);
 
 type PlanNode={'Node Type':string;'Relation Name'?:string;Filter?:string;'Index Cond'?:string;Plans?:PlanNode[]};
-type Timed={n:number;executionMs:number;planningMs:number;filters:string[]};
+/** executionMs and planningMs are one warm sample, held to the absolute ceilings. fastestMs is the fastest of SAMPLES warm
+ * samples, used only to compare the old text with the new. */
+type Timed={n:number;executionMs:number;planningMs:number;fastestMs:number;filters:string[]};
+/** One sample of a statement of a few milliseconds also measures the runner: on batch 38 (run 52020281073) one slow moment
+ * gave 33 ms where earlier gates gave 10 to 17 ms. The fastest sample is the statement's own cost; a dearer rule is dearer in all. */
+const SAMPLES=5;
 /** Every scan's relation, index condition and filter, in plan order: shows which row-security clause runs first. */
 function filters(node:PlanNode):string[]{
  const own=node['Relation Name']?[`${node['Node Type']} ${node['Relation Name']}${node['Index Cond']?' index '+node['Index Cond']:''}${node.Filter?' filter '+node.Filter:''}`]:[];
@@ -91,9 +96,14 @@ async function timed(ctx:SessionContext,rule:'old'|'new',template:string):Promis
    await tx.unsafe('set local role ai_hr_app');
    const [count]=await tx.unsafe(statement) as unknown as {n:number}[];
    for(let warm=0;warm<2;warm++)await tx.unsafe(`explain (analyze, format json) ${statement}`);
-   const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement}`);
-   const plan=((rows[0] as Record<string,unknown>)['QUERY PLAN'] as [{'Execution Time':number;'Planning Time':number;Plan:PlanNode}])[0];
-   out={n:count.n,executionMs:plan['Execution Time'],planningMs:plan['Planning Time'],filters:filters(plan.Plan)};
+   const plans:{'Execution Time':number;'Planning Time':number;Plan:PlanNode}[]=[];
+   for(let sample=0;sample<SAMPLES;sample++){
+    const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement}`);
+    plans.push(((rows[0] as Record<string,unknown>)['QUERY PLAN'] as typeof plans)[0]);
+   }
+   const plan=plans[0];
+   out={n:count.n,executionMs:plan['Execution Time'],planningMs:plan['Planning Time'],
+    fastestMs:Math.min(...plans.map(p=>p['Execution Time'])),filters:filters(plan.Plan)};
    throw ROLLBACK;
   });
  }catch(error){if(error!==ROLLBACK)throw error;}
@@ -145,7 +155,7 @@ describe('10380 old vs new rule text at group scale (71 companies, 1,000 employm
     const after=await timed(ctx,'new',statement);
     results.set(`${persona}|${label}`,{before,after});
     for(const [rule,t] of [['old',before],['new',after]] as const)
-     console.log('POLICY_TIMING_10380 '+JSON.stringify({persona,label,rule,count:t.n,executionMs:round(t.executionMs),planningMs:round(t.planningMs)}));
+     console.log('POLICY_TIMING_10380 '+JSON.stringify({persona,label,rule,count:t.n,executionMs:round(t.executionMs),fastestMs:round(t.fastestMs),planningMs:round(t.planningMs)}));
     for(const t of [before,after]){
      expect(t.executionMs,`${persona} ${label}: execution ms`).toBeLessThanOrEqual(label==='photo'?PHOTO_SCAN_LIMIT_MS:LIMITS.executionMs);
      expect(t.planningMs,`${persona} ${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
@@ -167,7 +177,7 @@ describe('10380 old vs new rule text at group scale (71 companies, 1,000 employm
     // each photo row. No screen reads photos that way; the real read ('own photo') keeps the old cost.
     if(persona==='employee'&&label==='photo')continue;
     const {before,after}=results.get(`${persona}|${label}`)!;
-    expect(after.executionMs,`${persona} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.executionMs*1.5+25);
+    expect(after.fastestMs,`${persona} ${label}: the new text costs no more than the old`).toBeLessThanOrEqual(before.fastestMs*1.5+25);
    }
   }
   // The one-company administrator's reads narrow (the leak closed) on every statement that does not already join a scoped rule.
