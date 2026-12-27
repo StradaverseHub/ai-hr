@@ -1318,14 +1318,16 @@ async function main(){
    requireCleanDriver();
   }
  }
- // Tenant-wide AI spend and provider configuration keep their group-administrator guards.
+ // Tenant-wide AI spending stays with group administrators: neither the old address nor the part itself shows it.
  {
   const ctx=await context(hr);
-  await withContext(ctx,async()=>{const page=await ctx.newPage();for(const path of ['/control-tower/agents/spending','/control-tower/agents/provider']){
+  await withContext(ctx,async()=>{const page=await ctx.newPage();for(const path of ['/control-tower/agents/spending','/control-tower/agents?show=spending']){
    requireNativeBusiness();
    await page.goto(base+path,{waitUntil:'networkidle',timeout:90000});
    await page.waitForURL(url=>url.pathname==='/control-tower/agents',{timeout:90000});
-   report.boundaries.push({kind:'AI group-administrator-only route',role:hr.role,path,redirectDenied:true});save();
+   await page.locator('[data-settings-part="people"]').waitFor({state:'visible',timeout:90000});
+   assert.equal(await page.locator('#ai-spend').count(),0,'AI spending is shown to a company administrator');
+   report.boundaries.push({kind:'AI group-administrator-only part',role:hr.role,path,redirectDenied:true});save();
   }
   if(suite==='whole-system'||strictRenderedPreflight){
    requireNativeBusiness();

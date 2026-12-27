@@ -13,7 +13,7 @@ const isPaused = (r:Row) => ('runtime' in r ? r.runtime.actionPaused : r.actionP
 const rowAnchor = (key:string) => `ai-component-${key.replace(/[^a-z0-9_-]/gi,'-')}`;
 
 export async function AiInventorySection({inventory,mayPause}:{inventory:AiInventoryView;mayPause:boolean}) {
-  const t = await getTranslations('aiManagement');
+  const [t, ts] = await Promise.all([getTranslations('aiManagement'), getTranslations('aiCentre.settings')]);
   const f = await getFormatter();
   const full = inventory.scope==='full';
   const n = (v:number) => f.number(v);
@@ -97,7 +97,7 @@ export async function AiInventorySection({inventory,mayPause}:{inventory:AiInven
     </Card>
     {inventory.scope==='full'&&<Card id="ai-data-register" className="scroll-mt-4 overflow-hidden">
       <div className="p-5"><SectionHeader title={t('inv.register.title')}/><p className="mt-1 max-w-4xl text-sm text-muted-foreground">{t('inv.register.intro')}</p>
-        <p className="mt-2 text-sm">{inventory.provider?t('provider',{provider:inventory.provider.provider,model:inventory.provider.model}):t('noProvider')}</p>
+        <p className="mt-2 text-sm">{inventory.provider?t('provider',{provider:inventory.provider.provider,model:inventory.provider.model}):ts('noProvider')}</p>
         <p className="mt-1 max-w-4xl text-xs text-muted-foreground">{t('inv.register.namesNote')}</p></div>
       <div className="hidden md:block overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><caption className="sr-only">{t('inv.register.title')}</caption>
         <thead className="border-y border-border bg-muted/40"><tr>{(['feature','fields','redaction','images'] as const).map(c=><th key={c} scope="col" className="px-5 py-2 text-xs font-medium">{t(`inv.register.cols.${c}`)}</th>)}</tr></thead>

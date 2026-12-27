@@ -12,7 +12,7 @@ import { setAgentActionPause } from '@/core/ai-inventory';
 import { isAgentActionId } from '@/lib/ai/agent-action-registry';
 import { isGroupAdmin } from '@/lib/authz-model';
 import { setWorkerSwitch, WorkerControlRefused } from '@/core/agent-registry/controls';
-import { aiManagementHref, type AiManagementSection } from './sections';
+import { aiManagementHref, aiSettingsHref, type AiManagementSection } from './sections';
 import { applyBulkAssistantAccess, clearGroupAllowance, setGroupAllowance, AiControlError, clearUserAllowance, parseAiAllowance, setAiAllowance, setAiFeature, setAiFeatureCap, setAssistantPermission } from '@/core/ai-management';
 
 const PAGE = '/control-tower/agents';
@@ -60,7 +60,7 @@ async function setRegistryWorkerSwitch(formData: FormData) {
     redirect(failedAt('features', e instanceof WorkerControlRefused ? t(e.reason === 'module_not_enabled' ? 'switchModuleOff' : e.reason === 'attestation_not_applicable' ? 'switchAttestation' : 'switchRefused') : await commandError(e)));
   }
   revalidatePath(PAGE, 'layout');
-  redirect(aiManagementHref('features', {toast:'saved', anchor:`#worker-${worker}`}));
+  redirect(aiSettingsHref('list', {toast:'saved', anchor:`#worker-${worker}`}));
 }
 
 export async function setAiFeatureAction(formData: FormData) {
@@ -177,7 +177,7 @@ export async function setAgentActionPauseAction(formData: FormData) {
   } catch (e) { redirect(failedAt('features', await commandError(e))); }
   revalidatePath(PAGE, 'layout');
   // Workers is the one list of AI pieces: the inventory is a section of it (the Inventory page forwards there).
-  redirect(aiManagementHref('features', {toast:'saved', anchor:isAgentActionId(action) ? `#ai-component-action-${String(action).replace(/[^a-z0-9_-]/gi,'-')}` : '#ai-inventory'}));
+  redirect(aiSettingsHref('list', {toast:'saved', anchor:isAgentActionId(action) ? `#ai-component-action-${String(action).replace(/[^a-z0-9_-]/gi,'-')}` : '#ai-inventory'}));
 }
 
 /** WP14 / R19 — a tenant-wide cap on one AI feature (group administrators; the owner re-checks). */

@@ -55,7 +55,7 @@ export const RECOMMEND_ENTITIES:readonly SemanticEntity[]=freeze([
   meaning:'One registered automated worker: its family, trigger, read scope, declared effect, authority, per-tenant switch, stop switch, last run, and acceptance and reversal rates where they are measurable.',
   module:null,sensitivity:'ordinary',audience:'admin',rls:'administered_scope',
   owners:['core/agent-registry/views.ts#listWorkers','core/agent-registry/views.ts#workerDetail','core/agent-registry/export.ts#exportAgentRegistry'],
-  ruleVersion:null,relations:[],page:'/control-tower/agents/features',
+  ruleVersion:null,relations:[],page:'/control-tower/agents',
   fields:[f('id','label','full','Worker key.'),f('family','enum','full','Worker family.',{values:WORKER_FAMILIES}),f('effect','enum','full','Declared effect.',{values:WORKER_EFFECTS}),
    f('trigger','label','full','What starts it.'),f('readScope','list','full','Semantic entities it reads.'),f('enabled','boolean','full','Its tenant switch.'),
    f('stopped','boolean','full','The tenant-wide stop switch.'),f('lastRunAt','datetime','full','When it last ran.'),

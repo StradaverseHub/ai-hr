@@ -37,14 +37,11 @@ export const DESTINATION_PURPOSE:Readonly<Record<string,string>>=Object.freeze({
  '/payroll/individual-payslip':'Payroll staff: the payslip of any employee they administer, run by run. Not the signed-in person\'s own payslips (those are on /me/payslip).',
  '/payroll/transaction-view':'Payroll staff: the pay transactions of any employee they administer. Not the signed-in person\'s own payslips.',
  '/payroll':'Payroll staff: the payroll runs of the companies they administer.',
- // grp-ai-1 (run 41838331387): after the AI Centre restructure "how do I turn on the AI for everyone in the group?" was sent
- // to Operations, now the Loops page and labelled "Operations". The switches are on AI Centre › Administration › Workers
- // (app/control-tower/agents/features: setAiFeatureAction -> core/ai-management.ts setAiFeature, one tenant-wide switch per
- // feature, group administrators only); each person's Assistant access is on Allowances (setAssistantPermission, bulk too).
- '/control-tower/agents/features':'AI Centre › Administration › Workers: where the AI is switched on or off. Each AI feature and agent has its own switch here, the HR assistant (the AI conversation) among them; a switch applies to the whole group and only a group administrator changes it. The AI provider must be set up first, and each person also needs Assistant access (Allowances).',
- '/control-tower/agents/allowances':'AI Centre › Spend and providers › Allowances: AI usage limits for each company and person, and each person\'s HR assistant access, granted one by one or for many people at once. A group administrator changes a person\'s access.',
- '/control-tower/agents/provider':'AI Centre › Spend and providers › Provider: where a group administrator sets up the AI provider every AI feature needs.',
- '/control-tower/teams':'AI Centre › Operations › Teams: each team of AI agents with its loops, the steps they take, their switches and, for the Payroll team, the month\'s payroll; a loop never calls an AI model. Not where the AI or the HR assistant is switched on: that is Workers (Features and agents).',
+ // grp-ai-1 (run 41838331387): "how do I turn on the AI for everyone in the group?" must reach the page that switches it.
+ // The switches (setAiFeatureAction -> core/ai-management.ts setAiFeature, one tenant-wide switch per feature, group
+ // administrators only) and each person's Assistant access (setAssistantPermission, bulk too) are both on AI settings.
+ '/control-tower/agents':'AI Centre › AI settings: where the AI is switched on or off, who can use it, and its limits, spending and history. Each AI feature and agent has its own switch under What is on, the HR assistant (the AI conversation) among them; a switch applies to the whole group and only a group administrator changes it. Each person also needs access, given under Who can use AI one by one or for many people at once. Stop all AI is at the top of the page.',
+ '/control-tower/teams':'AI Centre › Operations › Teams: each team of AI agents with its loops, the steps they take, their switches and, for the Payroll team, the month\'s payroll; a loop never calls an AI model. Not where the AI or the HR assistant is switched on: that is AI settings.',
 });
 /** Spec v20: what each pay-view page shows, for the conversation's turn note about another person's pay (the
  * conversation's payViewNoteFor reads it from here; this file names nothing of the conversation's own). Every
@@ -75,15 +72,12 @@ const SIDEBAR:readonly (readonly [string,string,DestinationAudience,string|null]
  ['/admin/audit','auditTrail','admin',null],['/reports','reports','admin',null],
  // AI Centre restructure (owner decisions 26–29, 4 Nov 2026): Operations opens on Teams, and the removed pages (the
  // Overview, Proposed actions, Opportunities, the Inventory page, the orchestrator page and, since 27 December 2026, the
- // Loops list, Payroll cycle and Salary payroll, which are part of Teams and Exceptions) are forward stubs, not
+ // Loops list, Payroll cycle and Salary payroll, which are part of Teams and Exceptions, and Workers, Assistant,
+ // Allowances, Spending, Provider and Recent runs, which are parts of AI settings) are forward stubs, not
  // destinations (FORWARD_STUBS below), so the model is offered the page that owns each fact.
  ['/control-tower/teams','aiControlTower','admin',null],['/control-tower/readiness','controlTowerReadiness','admin',null],
  ['/control-tower/exceptions','controlTowerExceptions','admin',null],['/control-tower/how-it-works','controlTowerHow','admin',null],
- ['/control-tower/agents','aiManagementOverview','admin',null],
- ['/control-tower/agents/provider','aiManagementProvider','admin',null],['/control-tower/agents/assistant','aiManagementAssistant','admin',null],
- ['/control-tower/agents/features','aiManagementFeatures','admin',null],['/control-tower/agents/allowances','aiManagementAllowances','admin',null],
- ['/control-tower/agents/spending','aiManagementSpending','admin',null],
- ['/control-tower/agents/runs','aiManagementRuns','admin',null],
+ ['/control-tower/agents','aiManagement','admin',null],
  ['/reports?cat=master','reportMaster','admin',null],['/reports?cat=attendance','reportAttendance','admin',null],['/reports?cat=leave','reportLeave','admin',null],
  ['/reports?cat=payroll','reportPayroll','admin',null],['/reports?cat=claim','reportClaim','admin',null],['/reports?cat=performance','reportPerformance','admin',null],
  // 82748f92: the six People setup pages are cards on People › Settings now; they stay in the linkable-pages index below.
@@ -161,7 +155,8 @@ const under=(route:string,area:string)=>route===area||route.startsWith(area+'/')
  * its guard and forwards to the page that owns the fact now, so it is not a link target; a reply links the owner. */
 export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/control-tower/actions','/control-tower/opportunities',
  '/control-tower/loops','/control-tower/loops/payroll-cycle','/control-tower/loops/payroll-cycle/salary','/payroll/reports',
- '/control-tower/agents/inventory','/control-tower/agents/orchestrator','/admin/rewards',
+ '/control-tower/agents/inventory','/control-tower/agents/orchestrator','/control-tower/agents/features','/control-tower/agents/assistant',
+ '/control-tower/agents/allowances','/control-tower/agents/spending','/control-tower/agents/provider','/control-tower/agents/runs','/admin/rewards',
  '/admin/attendance/settings/formula-builder','/admin/attendance/settings/formula-builder/new',
  // Board a7d320fa: removed; its overtime rates are /payroll/configuration/ot, its shift pay is on each shift's page.
  '/admin/attendance/settings/work-schedule-overtime',
@@ -335,9 +330,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/attendance/plan-ot/apply','everyone','attendance'],['/attendance/recompute','admin','attendance'],
  ['/attendance/request-status','everyone','attendance'],['/attendance/requests','everyone','attendance'],['/cases','everyone',null],['/claims','everyone','claims'],
  ['/control-tower/agents','admin',null],
- ['/control-tower/agents/allowances','admin',null],['/control-tower/agents/assistant','admin',null],['/control-tower/agents/build-list','admin',null],
- ['/control-tower/agents/features','admin',null],['/control-tower/agents/provider','admin',null],
- ['/control-tower/agents/runs','admin',null],['/control-tower/agents/spending','admin',null],['/control-tower/exceptions','admin',null],
+ ['/control-tower/agents/build-list','admin',null],['/control-tower/exceptions','admin',null],
  ['/control-tower/how-it-works','admin',null],['/control-tower/loops/loop_payroll_audit','admin',null],
  ['/control-tower/loops/payroll-cycle/settings','admin',null],
  ['/control-tower/readiness','admin',null],['/control-tower/teams','admin',null],['/control-tower/teams/efficiency','admin',null],

@@ -7,8 +7,8 @@
  *    there (app/assistant/page.tsx).
  *  - Operations is the former Control Tower (issue 17, owner: "Merge both entirely"): the /control-tower pages,
  *    each behind requireAdmin in app/control-tower/layout.tsx and on the page itself.
- *  - Administration groups Workers, Setup, Spend and providers and the Build list: the existing AI management pages
- *    under /control-tower/agents (the same requireAdmin; Provider and the Build list also need a group administrator).
+ *  - AI settings is one page, /control-tower/agents (the same requireAdmin): who can use AI, what is on, spending and
+ *    history. The full technical list and the Build list open from it.
  * lib/permissions.ts lists every route, and `adminOnly` below only hides a tab the page would refuse anyway; it is
  * never the gate.
  *
@@ -23,7 +23,9 @@
  * Owner, 27 December 2026 (the AI menu goes from 23 pages to 5): Loops and Payroll cycle are part of Teams. Each loop shows
  * in its team (app/control-tower/teams/team-choice.ts TEAM_CHECKS), the month by company in the Payroll team, and the net
  * pay changes a person decides on Exceptions. Their list pages are guarded forward stubs; a loop's own page, the payroll
- * checks' settings and the Payroll audit open from Teams. */
+ * checks' settings and the Payroll audit open from Teams. Workers, Setup, Allowances, Spending, Provider and Recent runs
+ * are parts of AI settings (app/control-tower/agents/sections.ts), so that tab has no second row; their addresses are
+ * guarded forward stubs too. */
 
 export const CENTRE_VIEWS = ['jobs', 'how', 'insights'] as const;
 export type CentreView = (typeof CENTRE_VIEWS)[number];
@@ -35,7 +37,7 @@ export type CentreTabKey = 'ask' | 'operations' | 'administration' | 'how' | 'in
 /** `sections`: the tab is a group whose pages show a second tab row (CENTRE_SECTIONS). */
 export type CentreTab = Readonly<{ key: CentreTabKey; href: string; adminOnly: boolean; sections: boolean }>;
 
-/** The approved structure's order: Ask · Operations ▾ · Insights · Policies · Administration ▾ · How it works. */
+/** The approved structure's order: Ask · Operations ▾ · Insights · Policies · AI settings · How it works. */
 export const CENTRE_TABS: readonly CentreTab[] = [
   { key: 'ask', href: '/assistant', adminOnly: false, sections: false },
   { key: 'operations', href: '/control-tower/teams', adminOnly: true, sections: true },
@@ -47,7 +49,7 @@ export const CENTRE_TABS: readonly CentreTab[] = [
   // (a signed-in session), so Ask can link it. Administrators write and approve policies; everyone else reads the
   // approved text of their own company's policies only (components/ai-centre/policies.tsx, migration 0971).
   { key: 'policies', href: '/policies', adminOnly: false, sections: false },
-  { key: 'administration', href: '/control-tower/agents/features', adminOnly: true, sections: true },
+  { key: 'administration', href: '/control-tower/agents', adminOnly: true, sections: false },
   { key: 'how', href: '/assistant?view=how', adminOnly: false, sections: false },
 ];
 
@@ -56,51 +58,24 @@ export function centreTabsFor(viewer: { isAdmin: boolean }): readonly CentreTab[
 }
 
 /** The second tab row of a group tab. `payroll`: the page is a payroll queue, offered only while the tenant holds
- * payroll (the former sidebar rows were module-gated the same way, components/sidebar.tsx MODULE_OF_HREF).
- * `groupAdmin`: the page refuses anyone but a group administrator, so only they are offered it. */
+ * payroll (the former sidebar rows were module-gated the same way, components/sidebar.tsx MODULE_OF_HREF). */
 export type OperationsSection = 'teams' | 'exceptions' | 'readiness';
-export type AdministrationSection = 'workers' | 'setup' | 'spend' | 'buildList';
-export type CentreSection = OperationsSection | AdministrationSection;
-export type CentreSectionTab = Readonly<{ key: CentreSection; href: string; payroll: boolean; groupAdmin: boolean }>;
-export type CentreGroup = 'operations' | 'administration';
+export type CentreSection = OperationsSection;
+export type CentreSectionTab = Readonly<{ key: CentreSection; href: string; payroll: boolean }>;
+export type CentreGroup = 'operations';
 
 export const CENTRE_SECTIONS: Readonly<Record<CentreGroup, readonly CentreSectionTab[]>> = {
   operations: [
     // The teams, each with the loops it runs: the landing page of Operations. The Payroll team is shown only while the
     // tenant holds payroll (app/control-tower/teams/team-choice.ts ourTeamsFor), so the page itself is offered to everyone.
-    { key: 'teams', href: '/control-tower/teams', payroll: false, groupAdmin: false },
+    { key: 'teams', href: '/control-tower/teams', payroll: false },
     // The one queue of payroll exceptions (decision 28: resolved here only), with the "cause already fixed" group.
-    { key: 'exceptions', href: '/control-tower/exceptions', payroll: true, groupAdmin: false },
+    { key: 'exceptions', href: '/control-tower/exceptions', payroll: true },
     // The one list of record gaps, with who acts, Refresh and what the missing-data loop asked.
-    { key: 'readiness', href: '/control-tower/readiness', payroll: false, groupAdmin: false },
-  ],
-  administration: [
-    { key: 'workers', href: '/control-tower/agents/features', payroll: false, groupAdmin: false },
-    { key: 'setup', href: '/control-tower/agents', payroll: false, groupAdmin: false },
-    { key: 'spend', href: '/control-tower/agents/allowances', payroll: false, groupAdmin: false },
-    // From the former Opportunities page: the ranked build list and its export, which only a group administrator reads.
-    { key: 'buildList', href: '/control-tower/agents/build-list', payroll: false, groupAdmin: true },
+    { key: 'readiness', href: '/control-tower/readiness', payroll: false },
   ],
 };
 
-export function centreSectionsFor(group: CentreGroup, viewer: { payroll: boolean; groupAdmin?: boolean }): readonly CentreSectionTab[] {
-  return CENTRE_SECTIONS[group].filter(section => (!section.payroll || viewer.payroll) && (!section.groupAdmin || viewer.groupAdmin === true));
-}
-
-/** The AI management sections grouped under the Administration sections. Orchestrator is not listed: its work queue
- * is Record readiness's, and that page forwards there. Workers is one list (the former All workers and Inventory and
- * audit), so it has no in-section row; the Inventory page forwards to it. */
-export type AdminSection = 'features' | 'overview' | 'assistant' | 'allowances' | 'spending' | 'provider' | 'runs';
-export type AdminSubnavItem = Readonly<{ section: AdminSection; label: 'workers' | 'overview' | 'assistant' | 'allowances' | 'spending' | 'provider' | 'runs' }>;
-
-export const ADMIN_GROUPS: Readonly<Record<Exclude<AdministrationSection, 'buildList'>, readonly AdminSubnavItem[]>> = {
-  workers: [{ section: 'features', label: 'workers' }],
-  setup: [{ section: 'overview', label: 'overview' }, { section: 'assistant', label: 'assistant' }],
-  spend: [{ section: 'allowances', label: 'allowances' }, { section: 'spending', label: 'spending' }, { section: 'provider', label: 'provider' }, { section: 'runs', label: 'runs' }],
-};
-
-export function adminGroupOf(section: string): Exclude<AdministrationSection, 'buildList'> | null {
-  for (const [group, items] of Object.entries(ADMIN_GROUPS) as [Exclude<AdministrationSection, 'buildList'>, readonly AdminSubnavItem[]][])
-    if (items.some(item => item.section === section)) return group;
-  return null;
+export function centreSectionsFor(group: CentreGroup, viewer: { payroll: boolean }): readonly CentreSectionTab[] {
+  return CENTRE_SECTIONS[group].filter(section => !section.payroll || viewer.payroll);
 }

@@ -10,16 +10,12 @@
   "aiCentre": {
     "genericName": "Trung tâm AI",
     "tabsLabel": "Các mục của {name}",
-    "subnavLabel": "Trong mục này",
     "tabs": {
       "ask": "Hỏi",
       "inbox": "Hộp thư công việc",
       "jobs": "Công việc ủy quyền",
-      "workers": "Tác tử",
-      "setup": "Thiết lập",
-      "spend": "Chi tiêu và nhà cung cấp",
       "operations": "Vận hành",
-      "administration": "Quản trị",
+      "administration": "Cài đặt AI",
       "insights": "Thông tin chi tiết",
       "how": "Cách hoạt động",
       "policies": "Chính sách"
@@ -33,10 +29,6 @@
       "readiness": "Mức sẵn sàng hồ sơ",
       "actions": "Hành động đề xuất",
       "opportunities": "Cơ hội",
-      "workers": "Tác tử",
-      "setup": "Thiết lập",
-      "spend": "Chi tiêu và nhà cung cấp",
-      "buildList": "Danh sách xây dựng",
       "teams": "Nhóm"
     },
     "loops": {
@@ -322,27 +314,13 @@
         "setBaseline": "Đặt mức cơ sở cho {company}"
       }
     },
-    "subnav": {
-      "workers": "Tất cả tác tử",
-      "inventory": "Danh mục và kiểm toán",
-      "overview": "Tổng quan",
-      "assistant": "Trợ lý",
-      "allowances": "Hạn mức",
-      "spending": "Chi tiêu",
-      "provider": "Nhà cung cấp",
-      "runs": "Lượt chạy gần đây"
-    },
     "titles": {
-      "workers": "Tác tử",
-      "setup": "Thiết lập",
-      "spend": "Chi tiêu và nhà cung cấp",
+      "administration": "Cài đặt AI",
       "buildList": "Danh sách xây dựng"
     },
     "descriptions": {
-      "workers": "Mọi tác tử tự động, được nhóm theo việc chúng làm, kèm công tắc và việc gần nhất chúng đã làm.",
-      "setup": "AI có thể chạy cho [[legalEntity.oneLower]] bạn hay không, và trợ lý được cung cấp như thế nào.",
-      "spend": "Hạn mức, chi tiêu, nhà cung cấp mô hình và các lượt gọi mô hình gần đây.",
-      "buildList": "Các năng lực tác tử được xếp hạng theo khối lượng xử lý có thể giảm cho HR, đo từ hồ sơ của bạn, kèm bản xuất đầy đủ. Dành cho quản trị viên tập đoàn."
+      "administration": "Ai được dùng AI, đang bật gì và chi phí.",
+      "buildList": "Nên xây gì tiếp theo để giảm việc cho HR, hữu ích nhất trước."
     },
     "inbox": {
       "title": "Hộp thư công việc",
@@ -469,16 +447,10 @@
         "decide": "Tự hoàn tất"
       },
       "builtInTitle": "Kiểm tra và quyết định có sẵn",
-      "builtInHelp": "Những mục này chạy theo quy tắc của chính hệ thống. Trạng thái của chúng được đọc từ hệ thống, không phải do khai báo.",
       "on": "Bật",
       "off": "Tắt",
       "byDesign": "Tắt theo thiết kế",
-      "deciderNone": "Không bộ quyết định nào có thể chạy. Quyết định tự động bị tắt theo thiết kế, và công việc quyết định cần được rà soát pháp lý và có bằng chứng nghiệm thu trước.",
-      "systemJobsTitle": "Tác vụ hệ thống theo lịch",
-      "systemJobsHelp": "Quy tắc nghiệp vụ chạy qua đêm, không phải AI: cộng thêm và hết hạn ngày phép, rà soát thử việc và hợp đồng, ghi nhận mức sử dụng và các việc tương tự. Chúng chạy theo lịch của máy chủ và không thể bật tắt tại đây.",
-      "systemJobsLink": "Mở tác vụ theo lịch",
-      "stopAllTitle": "Tạm dừng tác tử",
-      "stopAllHelp": "Mỗi tác tử có công tắc riêng bên dưới. Tác tử ban đầu ở trạng thái tắt, và tác tử bị tạm dừng sẽ dừng ở lượt chạy tiếp theo."
+      "systemJobsTitle": "Tác vụ hệ thống theo lịch"
     },
     "how": {
       "title": "Cách hoạt động",
@@ -2293,18 +2265,11 @@
       }
     },
     "controls": {
-      "stopTitle": "Dừng mọi hoạt động AI",
-      "running": "Hoạt động AI được cho phép. Mỗi chức năng vẫn cần quyền truy cập và cài đặt riêng.",
-      "stopped": "Hoạt động AI đã dừng.",
       "unknown": "Không thể xác nhận trạng thái kiểm soát. Hãy tải lại trước khi thay đổi.",
       "stopHelp": "Dừng yêu cầu AI mới, hành động tự động và lời nhắc AI chưa gửi. Công việc nhân sự thông thường, kiểm tra bắt buộc, quyền riêng tư và kiểm toán vẫn khả dụng.",
       "pending": "Yêu cầu nhà cung cấp chưa quyết toán: {count}. Không phải yêu cầu đã gửi nào cũng thu hồi được; kết quả không thể cho phép hành động mới sau khi dừng.",
-      "stop": "Dừng mọi hoạt động AI",
-      "resume": "Tiếp tục hoạt động AI đủ điều kiện",
       "resumeHelp": "Tiếp tục giữ nguyên cài đặt từng chức năng. Công việc trước khi dừng phải được kiểm tra lại; lời nhắc cũ không được gửi lại.",
       "inventoryTitle": "Danh mục chức năng đầy đủ",
-      "inventoryHelp": "{count} chức năng và dịch vụ hỗ trợ, liên kết với các kiểm soát hiện có.",
-      "allFunctions": "Xem và cấu hình chức năng",
       "off": "Tắt",
       "on": "Được kiểm soát này cho phép",
       "enable": "Bật",
@@ -2313,13 +2278,9 @@
       "platform": "Do nền tảng quản lý",
       "required": "Dịch vụ bắt buộc",
       "parentHelp": "Cho phép một chức năng không cấp quyền truy cập. Dừng tất cả, công tắc cấp trên, phạm vi [[legalEntity.oneLower]], quyền và giới hạn vẫn áp dụng. Không thể tắt dịch vụ bắt buộc tại đây.",
-      "jobsTitle": "Loại công việc định kỳ",
       "jobsHelp": "Bật một loại công việc định kỳ. Người dùng vẫn phải cấp ủy quyền hợp lệ trước khi chạy.",
       "saveFailed": "Không thể lưu thay đổi. Hãy tải lại cài đặt hiện tại và thử lại.",
       "strictTitle": "Không gửi bất kỳ tên nào cho AI",
-      "strictOn": "Đang bật. Không có tên nào được gửi cho AI: cả tên người lẫn tên loại nghỉ phép, loại khoản chi hay khoản mục lương. Cuộc trò chuyện sẽ báo cho người dùng khi tên bị ẩn.",
-      "strictOff": "Đang tắt. Tên được xử lý theo quy tắc dữ liệu thông thường, và các loại nghỉ phép, khoản chi hoặc khoản mục lương được đánh dấu không cho AI biết tên vẫn được ẩn.",
-      "strictHelp": "Thiết lập cho từng [[legalEntity.oneLower]]. Cuộc trò chuyện trong [[legalEntity.oneLower]] đã bật sẽ không gửi tên nào, và cuộc trò chuyện của quản trị viên có thể hiển thị người của [[legalEntity.oneLower]] đó cũng vậy. AI vẫn có thể hỗ trợ nhưng sẽ nhắc đến người và các loại một cách chung chung.",
       "strictNoCompanies": "Không có [[legalEntity.otherLower]] đang hoạt động nào để thiết lập.",
       "strictTurnOn": "Bật",
       "strictTurnOff": "Tắt"
@@ -2770,6 +2731,97 @@
       },
       "companies": {
         "attention": "{count} trong {total} cần xem lại"
+      }
+    },
+    "settings": {
+      "noProvider": "AI chưa được thiết lập nên chưa thể chạy.",
+      "chatOff": "Hỏi chưa được bật.",
+      "parts": {
+        "label": "Cài đặt AI",
+        "people": "Ai được dùng AI",
+        "on": "Đang bật gì",
+        "spending": "Chi tiêu",
+        "history": "Lịch sử"
+      },
+      "stop": {
+        "running": "AI được phép chạy",
+        "stopped": "Đã dừng mọi AI",
+        "stop": "Dừng mọi AI",
+        "resume": "Cho AI chạy lại",
+        "what": "Việc này làm gì"
+      },
+      "people": {
+        "title": "Những người được dùng Hỏi",
+        "count": "{count, plural, =0 {Chưa ai được dùng Hỏi. Hãy tìm một người để cấp quyền.} other {# người}}",
+        "found": "{count, plural, =0 {Không ai khớp với “{q}”} other {# người khớp với “{q}”}}",
+        "search": "Tìm một người",
+        "clear": "Xóa",
+        "more": "Chỉ hiển thị 50 người đầu. Hãy tìm để thấy người khác.",
+        "can": "Được dùng Hỏi",
+        "cannot": "Chưa có quyền",
+        "give": "Cấp quyền",
+        "remove": "Gỡ quyền",
+        "limits": "Giới hạn",
+        "ticked": "Cho mọi người đã chọn",
+        "many": "Cấp hoặc gỡ quyền cho nhiều người",
+        "eachPerson": "Giới hạn cho mỗi người",
+        "set": "{count, plural, =0 {chưa đặt} other {đã đặt #}}",
+        "noLimit": "không giới hạn",
+        "order": "Áp dụng giới hạn riêng trước, rồi của nhóm, rồi giới hạn chung.",
+        "company": "Giới hạn theo [[legalEntity.oneLower]]",
+        "pickCompany": "[[legalEntity.one]] khác",
+        "feature": "Giới hạn theo tính năng",
+        "pickFeature": "Tính năng khác",
+        "choose": "Chọn",
+        "open": "Đặt giới hạn",
+        "note": "Để trống là không giới hạn. 0 là dừng."
+      },
+      "on": {
+        "on": "Đang bật",
+        "off": "Đang tắt",
+        "states": {
+          "provider": "Đang bật, chờ thiết lập AI",
+          "scheduled": "Đang bật, chưa chạy được",
+          "templates": "Đang bật, chỉ gửi tin nhắn soạn sẵn",
+          "module": "Phân hệ chưa có",
+          "restricted": "Đang bật, bị nền tảng giữ lại"
+        },
+        "turnOn": "Bật",
+        "turnOff": "Tắt",
+        "what": "Dùng để làm gì",
+        "used": "{count, plural, =0 {Hôm nay chưa dùng} other {Hôm nay dùng # lần}} · tháng này {tokens} token",
+        "launcher": "Nút Hỏi trên mọi trang",
+        "recurring": "Công việc lặp lại và trợ lý",
+        "strictCount": "{count, plural, =0 {tắt cho mọi [[legalEntity.oneLower]]} other {bật cho # [[legalEntity.oneLower]]}}",
+        "strictHelp": "AI không nhận tên nào từ các [[legalEntity.oneLower]] này. AI vẫn có thể giúp một cách chung.",
+        "strictPick": "Thêm [[legalEntity.oneLower]]",
+        "choose": "Chọn"
+      },
+      "spending": {
+        "title": "Chi tiêu (đô la Mỹ)",
+        "confirmed": "Đã tính phí đến nay",
+        "waiting": "Đang chờ xác nhận",
+        "month": "Giới hạn mỗi tháng",
+        "task": "Giới hạn cho một tác vụ",
+        "none": "Không giới hạn",
+        "blank": "Để trống là không giới hạn. 0 sẽ dừng AI tính phí.",
+        "how": "Cách tính"
+      },
+      "history": {
+        "title": "AI đã làm gì",
+        "feature": "Tính năng",
+        "allFeatures": "Tất cả tính năng",
+        "none": "AI không được dùng từ {from} đến {to}.",
+        "noMatch": "Không có gì khớp từ {from} đến {to}.",
+        "details": "Chi tiết"
+      },
+      "list": {
+        "open": "Danh sách kỹ thuật đầy đủ, để kiểm toán",
+        "title": "Danh sách kỹ thuật đầy đủ",
+        "description": "Để kiểm toán. Công việc hằng ngày không cần đến.",
+        "back": "Quay lại Lịch sử",
+        "provider": "Nhà cung cấp AI và dữ liệu",
+        "more": "Khác"
       }
     }
   },

@@ -7,16 +7,16 @@ import {getBrowserCommandSession} from '@/lib/session';
 import {isGroupAdmin} from '@/lib/authz-model';
 import {setMandateStopSwitch,setJobTypeEnablement} from '@/core/mandates/mandates';
 import {setAiCentreReadControl} from '@/core/ai-centre-inventory';
+import {aiSettingsHref,type AiSettingsPart} from './sections';
 
-const PAGE='/control-tower/agents/features';
 async function administrator(){
  const ctx=await getBrowserCommandSession();
  if(!ctx.userId||ctx.agent||!isGroupAdmin(ctx))throw Error('refused');
  return ctx;
 }
-async function failure():Promise<never>{
+async function failure(part:AiSettingsPart|null,anchor:string):Promise<never>{
  const t=await getTranslations('aiCentre.controls');
- redirect(PAGE+'?error='+encodeURIComponent(t('saveFailed')));
+ redirect(aiSettingsHref(part,{error:t('saveFailed'),anchor}));
 }
 function boolean(form:FormData,key:string):boolean{
  const value=form.get(key);if(value!=='true'&&value!=='false')throw Error('invalid');return value==='true';
@@ -26,18 +26,18 @@ export async function setAiCentreStopAction(form:FormData){
   const ctx=await administrator(),stopped=boolean(form,'stopped'),raw=form.get('generation');
   if(typeof raw!=='string'||!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw)))throw Error('invalid');
   await setMandateStopSwitch(ctx,stopped,{expectedGeneration:Number(raw),reason:stopped?'Administrator stopped AI Centre':'Administrator resumed AI Centre'});
- }catch{return failure();}
+ }catch{return failure(null,'#ai-centre-stop');}
  revalidatePath('/control-tower','layout');revalidatePath('/assistant');
- redirect(PAGE+'?toast=saved#ai-centre-stop');
+ redirect(aiSettingsHref(null,{toast:'saved',anchor:'#ai-centre-stop'}));
 }
 export async function setAiCentreFunctionAction(form:FormData){
- try{await setAiCentreReadControl(await administrator(),form.get('function'),boolean(form,'enabled'));}catch{return failure();}
+ try{await setAiCentreReadControl(await administrator(),form.get('function'),boolean(form,'enabled'));}catch{return failure('list','#ai-centre-functions');}
  revalidatePath('/control-tower','layout');revalidatePath('/assistant');
- redirect(PAGE+'?toast=saved#ai-centre-functions');
+ redirect(aiSettingsHref('list',{toast:'saved',anchor:'#ai-centre-functions'}));
 }
 export async function setAiCentreJobAction(form:FormData){
  try{await setJobTypeEnablement(await administrator(),{jobType:form.get('jobType'),enabled:boolean(form,'enabled'),
-  maxValidityDays:Number(form.get('maxValidityDays')),maxRunsPerDay:Number(form.get('maxRunsPerDay'))});}catch{return failure();}
+  maxValidityDays:Number(form.get('maxValidityDays')),maxRunsPerDay:Number(form.get('maxRunsPerDay'))});}catch{return failure('on','#ai-centre-jobs');}
  revalidatePath('/control-tower','layout');
- redirect(PAGE+'?toast=saved#ai-centre-jobs');
+ redirect(aiSettingsHref('on',{toast:'saved',anchor:'#ai-centre-jobs'}));
 }

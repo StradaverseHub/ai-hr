@@ -5,10 +5,10 @@ import type { WorkerDetail, WorkerRow } from '@/core/agent-registry/views';
 import type { OutcomeSummary } from '@/core/agent-registry/export';
 import { Card, SectionHeader, btnGhost } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import { aiManagementHref } from './sections';
+import { aiSettingsHref } from './sections';
 import { setAiFeatureAction } from './actions';
 
-/** AI centre › Workers for a group administrator: the registered workers (ADR-0170 §3.13) as the step 5
+/** AI settings › the full technical list, for a group administrator: the registered workers (ADR-0170 §3.13) as the step 5
  * registry reports them (core/agent-registry/views.ts listWorkers). Every value is read from the system;
  * an unmeasured rate is shown with its reason, never as 0. Every worker links to where its existing switch lives (a job-type worker links to its enablement control); the two
  * registry-controlled switches (approver recommendations, explainers) are changed here (see switchControl). Company administrators never
@@ -28,8 +28,8 @@ function switchControl(t: ReturnType<typeof useTranslations>, row: WorkerRow) {
     </form>
   );
   // Job-type enablement is managed here; each person still needs a valid mandate.
-  if (row.switch.owner === 'job_type') return <Link href="#ai-centre-jobs" className="text-sm font-medium text-primary hover:underline">{t('switchOwner.job_type')}</Link>;
-  const href = aiManagementHref('features', { anchor: '#ai-features' });
+  if (row.switch.owner === 'job_type') return <Link href={aiSettingsHref('on', { anchor: '#ai-centre-jobs' })} className="text-sm font-medium text-primary hover:underline">{t('switchOwner.job_type')}</Link>;
+  const href = aiSettingsHref('on', { anchor: '#ai-features' });
   return <Link href={href} className="text-sm font-medium text-primary hover:underline">{t(`switchOwner.${row.switch.owner}`)}</Link>;
 }
 
@@ -54,7 +54,7 @@ export function WorkerRegistry({ rows, summary, detail, chatHeld = false }: { ro
                 <td className="px-5 py-4">
                   <p className="font-medium">{name}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{tw(`families.${row.family}`)} · {t(`trigger.${row.trigger.kind}`)} · {t(`effect.${row.effect}`)}</p>
-                  <Link href={`${aiManagementHref('features')}?worker=${encodeURIComponent(row.id)}#worker-detail`} className="mt-1 inline-flex min-h-9 items-center text-xs font-medium text-primary hover:underline" aria-label={`${t('details')} · ${name}`}>{t('details')}</Link>
+                  <Link href={`${aiSettingsHref('list')}&worker=${encodeURIComponent(row.id)}#worker-detail`} className="mt-1 inline-flex min-h-9 items-center text-xs font-medium text-primary hover:underline" aria-label={`${t('details')} · ${name}`}>{t('details')}</Link>
                 </td>
                 <td className="px-5 py-4 text-xs">
                   <p>{row.authority.kind === 'mandate' ? t('authority.mandate') : t(`authority.${row.authority.actsAs}`)}</p>
@@ -94,7 +94,7 @@ export function WorkerRegistry({ rows, summary, detail, chatHeld = false }: { ro
           </li>)}</ul>
           <p className="mt-2 text-xs text-muted-foreground">{t('mandateGrantors')}</p>
         </>}
-        <Link href={aiManagementHref('features', { anchor: `#worker-${detail.worker.id}` })} className="mt-3 inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline">{t('closeDetail')}</Link>
+        <Link href={aiSettingsHref('list', { anchor: `#worker-${detail.worker.id}` })} className="mt-3 inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline">{t('closeDetail')}</Link>
       </Card>}
       {summary && <Card id="ai-outcomes" className="scroll-mt-4 p-5">
         <SectionHeader title={t('summaryTitle')} /><p className="mt-1 max-w-4xl text-sm text-muted-foreground">{t('summaryHelp', { count: summary.records })}</p>

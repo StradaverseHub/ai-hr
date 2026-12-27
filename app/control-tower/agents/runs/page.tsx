@@ -1,10 +1,10 @@
+import { permanentRedirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/authz';
-import { AiManagementScreen, type AiManagementSearch } from '../screen';
-import { AiHelperRunsSection } from '../helpers-section';
+import { aiManagementHref } from '../sections';
 
-export default async function AiManagementRunsPage({searchParams}:{searchParams:Promise<AiManagementSearch>}) {
-  const session = await requireAdmin();
-  // AI-native S7: helper runs below the model runs, for any administrator (the runs reader decides whose runs they see).
-  // An element, not an awaited call: it reads only when the screen draws it.
-  return AiManagementScreen({session,section:'runs',searchParams,children:<AiHelperRunsSection session={session} searchParams={searchParams}/>});
+/** Recent runs is part of AI settings (owner, 27 December 2026). This address stays for old links and for lib/permissions.ts
+ * (test/function-access.test.ts needs every registered route on disk as a guarded route). It reads nothing. */
+export default async function AiManagementRunsForward() {
+  await requireAdmin();
+  permanentRedirect(aiManagementHref('runs'));
 }

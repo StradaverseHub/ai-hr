@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 export const aiCentreRoutes=Object.freeze(['/assistant','/policies','/assistant?view=how','/assistant?view=privacy','/assistant?view=tools']);
 export const attendanceReadRoutes=Object.freeze(['/attendance','/attendance/daily']);
 export const architectureHrReadRoutes=Object.freeze(['/analytics','/roster','/admin/job-descriptions']);
-const aiAdminRoutes=['/assistant?view=insights','/control-tower/exceptions','/control-tower/readiness','/control-tower/agents','/control-tower/agents/features','/control-tower/agents/assistant','/control-tower/agents/allowances','/control-tower/agents/runs','/control-tower/teams'];
+const aiAdminRoutes=['/assistant?view=insights','/control-tower/exceptions','/control-tower/readiness','/control-tower/agents','/control-tower/agents?show=on','/control-tower/agents?show=history','/control-tower/agents?show=list','/control-tower/teams'];
 export const employeeRoutes=Object.freeze([
  ...aiCentreRoutes,...attendanceReadRoutes,
  '/','/me','/claims','/leave','/attendance/individual','/me/payslip','/notices','/performance/home','/lifecycle',
@@ -23,7 +23,7 @@ export const managerRoutes=Object.freeze([
  ...aiCentreRoutes,...attendanceReadRoutes,
  '/','/approvals','/approvals/history','/performance/home','/claims','/tasks','/org','/delegations','/leave/tracker',
 ]);
-export const routePools=Object.freeze({employee:employeeRoutes,manager:managerRoutes,companyHR:hrRoutes,groupHR:Object.freeze([...hrRoutes,'/control-tower/agents/spending','/control-tower/agents/provider','/control-tower/agents/build-list'])});
+export const routePools=Object.freeze({employee:employeeRoutes,manager:managerRoutes,companyHR:hrRoutes,groupHR:Object.freeze([...hrRoutes,'/control-tower/agents?show=spending','/control-tower/agents/build-list'])});
 const concreteReadRoutes=new Set(Object.values(routePools).flat());
 export const wholeSystemRouteCount=concreteReadRoutes.size;
 /** Keep known static views distinct; discard arbitrary query values from measurement labels. */
@@ -32,7 +32,7 @@ export const additionalBrowserRoutes=Object.freeze({
  employee:[...aiCentreRoutes,'/tasks','/org','/me/calendar','/me/letters','/me/notifications'],
  manager:['/tasks','/delegations','/leave/tracker'],
  companyHR:['/lifecycle',...aiAdminRoutes,...architectureHrReadRoutes,'/admin/claims','/admin/attendance/schedule','/roster/import'],
- groupHR:['/lifecycle',...architectureHrReadRoutes,'/control-tower/agents/spending','/control-tower/agents/provider','/control-tower/agents/build-list','/letters/templates','/letters/settings','/admin/rewards','/admin/notice-board'],
+ groupHR:['/lifecycle',...architectureHrReadRoutes,'/control-tower/agents?show=spending','/control-tower/agents/build-list','/letters/templates','/letters/settings','/admin/rewards','/admin/notice-board'],
 });
 
 const primaryActor=Object.freeze({employee:4,manager:2,companyHR:1,groupHR:0});
@@ -59,8 +59,8 @@ const roleContentWitness=new Map([
  ['employee:/me/payslip','own-released-payslip'],
  ['employee:/leave','own-annual-leave-controls'],
  ['employee:/attendance/individual','own-individual-attendance-picker'],
- ['groupHR:/control-tower/agents/runs','ai-runs-group-history-controls'],
- ['companyHR:/control-tower/agents/runs',scopedDenialWitness],
+ ['groupHR:/control-tower/agents?show=history','ai-runs-group-history-controls'],
+ ['companyHR:/control-tower/agents?show=history',scopedDenialWitness],
  // Keep the existing substantive verifier mandatory. It deliberately refuses the retired
  // benchmark fixture until its separate native grid/worker migration is completed.
  ['groupHR:/admin/rewards/review-plans','rewards-shared-company-scope'],
@@ -70,7 +70,7 @@ const roleContentWitness=new Map([
 export function nativePreflightContentWitness(role,requested){
  return roleContentWitness.get(role+':'+requested)??null;
 }
-const expectedCounts=Object.freeze({employee:28,manager:16,companyHR:72,groupHR:75});
+const expectedCounts=Object.freeze({employee:28,manager:16,companyHR:71,groupHR:73});
 const nativeRoutes=Object.freeze(Object.entries(routePools).flatMap(([role,routes])=>
  routes.map(requested=>{
   const compatibility=compatibilityRoutes.get(requested);

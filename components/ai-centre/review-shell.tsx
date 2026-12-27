@@ -39,7 +39,7 @@ export function ReviewAccessDenied({ id, reason, mayGrant }: { id: string; reaso
     <section aria-labelledby={id}>
       <h2 id={id} className="text-base font-semibold">{t('home.accessTitle')}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{t(`denied_${reason}`)}</p>
-      {mayGrant && <Link href="/control-tower/agents/allowances#user-limits" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{t('home.grantSelf')}</Link>}
+      {mayGrant && <Link href="/control-tower/agents?show=people#user-limits" className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">{t('home.grantSelf')}</Link>}
     </section>
   );
 }

@@ -1,7 +1,10 @@
+import { permanentRedirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/authz';
-import { AiManagementScreen, type AiManagementSearch } from '../screen';
+import { aiManagementHref } from '../sections';
 
-export default async function AiManagementSpendingPage({searchParams}:{searchParams:Promise<AiManagementSearch>}) {
-  const session = await requireAdmin();
-  return AiManagementScreen({session,section:'spending',searchParams});
+/** Spending is part of AI settings (owner, 27 December 2026). This address stays for old links and for lib/permissions.ts
+ * (test/function-access.test.ts needs every registered route on disk as a guarded route). It reads nothing. */
+export default async function AiManagementSpendingForward() {
+  await requireAdmin();
+  permanentRedirect(aiManagementHref('spending'));
 }
