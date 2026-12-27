@@ -46,7 +46,7 @@ describe('workspace browser command authentication',()=>{
   it('uses the actual explicitly selected actor for the provider ask and every control mutation',async()=>{
     browser.selected=base.adminUserId;
     expect(await locationOf(()=>askAssistantAction(form()))).toBe('/assistant?e=fixture-exchange');
-    for(const action of controls){const location=await locationOf(()=>action(form()));expect(new URL(location,'https://fixture.test').searchParams.has('toast')).toBe(true);}
+    for(const action of controls){const location=await locationOf(()=>action(form()));expect(new URL(location,'https://fixture.test').searchParams.has('saved')).toBe(true);}
     for(const spy of Object.values(owners)){expect(spy).toHaveBeenCalledTimes(1);expect(spy.mock.calls[0][0]).toMatchObject({tenantId:base.tenantId,userId:base.adminUserId});}
   });
   it('keeps unknown provider/auth/internal text out of assistant and management redirects',async()=>{
