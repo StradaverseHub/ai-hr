@@ -55,8 +55,10 @@ describe('the order',()=>{
 });
 
 describe('the records of the overtime date',()=>{
- it('a transfer between companies inside the range: each date follows the company of that date',async()=>{
+ it('a transfer between companies inside the range: each date follows the company and the department of that date',async()=>{
   const second=await otherCompany(b),from=day(12);
+  // First in the list, so that a department counted on the day it ended would decide the day of the transfer.
+  await template(hr,{entitlement:'pay',criteria:{departmentIds:[b.deptA]}});
   await template(hr,{entitlement:'none',allCompanies:false,companyIds:[second.companyId]});
   // The transfer as the dated record holds it: closed for the first company, open for the second from that day.
   const [open]=await owner.db.update(s.assignment).set({validTo:from}).where(and(eq(s.assignment.employmentId,me.employmentId),sql`${s.assignment.validTo} is null`)).returning();
@@ -64,7 +66,7 @@ describe('the records of the overtime date',()=>{
   await owner.db.update(s.employment).set({companyId:second.companyId}).where(eq(s.employment.id,me.employmentId));
   expect(open.companyId).toBe(b.companyId);
   const claims=await claimsOf(me.ctx,me.employmentId,day(11),day(12),day(13));
-  expect([day(11),day(12),day(13)].map(date=>claims.get(date)?.entitlement)).toEqual(['both','none','none']);
+  expect([day(11),day(12),day(13)].map(date=>claims.get(date)?.entitlement)).toEqual(['pay','none','none']);
  },60_000);
  it('the shift of the date decides, the usual shift on a rest day, and the Schedule Group is the employee\'s own or the shift\'s',async()=>{
   const [group]=await owner.db.insert(s.attendanceRule).values({tenantId:b.tenantId,name:'Fictional night group',status:'active'} as typeof s.attendanceRule.$inferInsert).returning();

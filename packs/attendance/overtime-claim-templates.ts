@@ -52,11 +52,11 @@ const like = (text: string) => '%' + text.replace(/[\\%_]/g, '\\$&') + '%';
 
 // ── Who ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-type Administrator = { ctx: SessionContext; everywhere: boolean };
+type Administrator = { ctx: SessionContext & { userId: string }; everywhere: boolean };
 function administrator(session: SessionContext): Administrator {
   const ctx = withEffectiveGrants({ ...session, roles: session.roles?.slice(), grants: session.grants?.map((grant) => ({ ...grant })) });
-  if (!isAdmin({ ...ctx, roles: ctx.roles ?? (ctx.grants ?? []).map((grant) => grant.role) })) throw new OvertimeClaimTemplateError('permission');
-  return { ctx, everywhere: isGroupAdmin(ctx) };
+  if (!ctx.userId || !isAdmin({ ...ctx, roles: ctx.roles ?? (ctx.grants ?? []).map((grant) => grant.role) })) throw new OvertimeClaimTemplateError('permission');
+  return { ctx: { ...ctx, userId: ctx.userId }, everywhere: isGroupAdmin(ctx) };
 }
 type Scope = { allCompanies: boolean; companyIds: readonly string[] };
 const mayChange = (who: Administrator, administered: ReadonlySet<string>, scope: Scope) =>

@@ -99,7 +99,7 @@ export { setEmploymentCardId } from '../../core/attendance-card';
 export {
   OvertimeClaimTemplateError, checkOvertimeClaimMatches, deleteOvertimeClaimTemplate, listOvertimeClaimApplications, listOvertimeClaimTemplates,
   moveOvertimeClaimTemplate, overtimeClaimForm, saveOvertimeClaimTemplate, searchOvertimeClaimEmployees, setOvertimeClaimTemplateActive,
-  type OvertimeClaimApplicationKind, type OvertimeClaimApplicationPage, type OvertimeClaimApplicationRow, type OvertimeClaimCheck, type OvertimeClaimCompany,
+  type OvertimeClaimApplicationKind, type OvertimeClaimApplicationPage, type OvertimeClaimApplicationRow, type OvertimeClaimCheck, type OvertimeClaimCompany, type OvertimeClaimCount,
   type OvertimeClaimForm, type OvertimeClaimLabels, type OvertimeClaimSalaryView, type OvertimeClaimTemplateDetail, type OvertimeClaimTemplateErrorCode,
   type OvertimeClaimTemplateList, type OvertimeClaimTemplateRow,
 } from './overtime-claim-templates';
