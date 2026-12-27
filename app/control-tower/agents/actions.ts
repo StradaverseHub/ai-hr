@@ -12,12 +12,12 @@ import { setAgentActionPause } from '@/core/ai-inventory';
 import { isAgentActionId } from '@/lib/ai/agent-action-registry';
 import { isGroupAdmin } from '@/lib/authz-model';
 import { setWorkerSwitch, WorkerControlRefused } from '@/core/agent-registry/controls';
-import { aiManagementHref, type AiManagementSection } from './sections';
+import { aiManagementHref, aiSettingsHref, type AiManagementSection } from './sections';
 import { applyBulkAssistantAccess, clearGroupAllowance, setGroupAllowance, AiControlError, clearUserAllowance, parseAiAllowance, setAiAllowance, setAiFeature, setAiFeatureCap, setAssistantPermission } from '@/core/ai-management';
 
 const PAGE = '/control-tower/agents';
-/** Refusals return to the section the admin was on, beside its error banner. */
-const failedAt = (section:AiManagementSection, message:string, q?:string) => aiManagementHref(section,{q,error:message});
+/** Refusals return to the part the admin was on, beside its error banner, with the search and the form they used still open. */
+const failedAt = (section:AiManagementSection, message:string, kept:{q?:string;at?:string;person?:string} = {}) => aiManagementHref(section,{...kept,error:message});
 const ROW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A successful save returns to the saved row (or its section) on its own sub-menu tab, with a closed
  *  toast code the page translates. Refusals stay at the top of that tab, beside the error banner. Only a well-formed id ever reaches the fragment. */
@@ -45,11 +45,11 @@ const REGISTRY_SWITCHES: readonly string[] = Object.freeze(['approver_recommenda
   'loop_payroll_audit']);
 
 /** A group administrator turns approver recommendations, explainers or the Noveri conversation on or off from AI
- *  centre › Workers. The action checks the closed list and the group-administrator role; the service checks the
+ *  settings: What is on, or the full technical list. It returns to the one it was pressed on. The action checks the closed list and the group-administrator role; the service checks the
  *  role again, the worker's module, and writes the audit event and the outcome record. */
 async function setRegistryWorkerSwitch(formData: FormData) {
   const t = await getTranslations('aiCentre.registry');
-  const worker = formData.get('worker');
+  const worker = formData.get('worker'), part = formData.get('from') === 'on' ? 'on' as const : 'list' as const;
   try {
     if (typeof worker !== 'string' || !REGISTRY_SWITCHES.includes(worker) || !['true','false'].includes(String(formData.get('enabled')))) throw new AiControlError(t('switchInvalid'));
     const s = await getBrowserCommandSession();
@@ -57,10 +57,10 @@ async function setRegistryWorkerSwitch(formData: FormData) {
     // S8: the provider account's terms are the operator's server setting; a company administrator no longer attests them.
     await setWorkerSwitch(s, { workerId: worker, enabled: formData.get('enabled') === 'true' });
   } catch (e) {
-    redirect(failedAt('features', e instanceof WorkerControlRefused ? t(e.reason === 'module_not_enabled' ? 'switchModuleOff' : e.reason === 'attestation_not_applicable' ? 'switchAttestation' : 'switchRefused') : await commandError(e)));
+    redirect(aiSettingsHref(part, {error: e instanceof WorkerControlRefused ? t(e.reason === 'module_not_enabled' ? 'switchModuleOff' : e.reason === 'attestation_not_applicable' ? 'switchAttestation' : 'switchRefused') : await commandError(e)}));
   }
   revalidatePath(PAGE, 'layout');
-  redirect(aiManagementHref('features', {toast:'saved', anchor:`#worker-${worker}`}));
+  redirect(aiSettingsHref(part, {toast:'saved', anchor:`#${part==='on'?'ai-worker':'worker'}-${worker}`}));
 }
 
 export async function setAiFeatureAction(formData: FormData) {
@@ -83,21 +83,20 @@ export async function setAiFeatureAction(formData: FormData) {
 export async function setAiAllowanceAction(formData: FormData) {
   const t = await getTranslations('aiManagement');
   const search = String(formData.get('q') ?? '').slice(0,100);
-  const section:AiManagementSection = 'allowances';
+  const section:AiManagementSection = 'allowances', kind = String(formData.get('kind'));
+  const anchor = kind === 'company' ? savedAt('ai-company', formData.get('subjectId'), 'company-limits')
+    : kind === 'user' ? savedAt('ai-user', formData.get('subjectId'), 'user-limits') : '#ai-user-default';
+  const person = kind === 'user' ? String(formData.get('subjectId') ?? '') : undefined;
   try {
     const s = await getBrowserCommandSession();
-    const kind = String(formData.get('kind'));
     if (kind !== 'company' && kind !== 'user' && kind !== 'user_default') throw new AiControlError(t('invalid'));
     await setAiAllowance(s, {kind,subjectId:kind==='user_default'?null:String(formData.get('subjectId')),enabled:formData.get('enabled')==='true',
       dailyRequests:parseAiAllowance(String(formData.get('dailyRequests')??''),1000000),
       monthlyTokens:parseAiAllowance(String(formData.get('monthlyTokens')??''),1000000000000),
       maxConcurrent:parseAiAllowance(String(formData.get('maxConcurrent')??''),1000000)});
-  } catch (e) { redirect(failedAt(section, await commandError(e), search)); }
+  } catch (e) { redirect(failedAt(section, await commandError(e), {q:search,at:anchor,person})); }
   revalidatePath(PAGE);
-  const kind = String(formData.get('kind'));
-  const anchor = kind === 'company' ? savedAt('ai-company', formData.get('subjectId'), 'company-limits')
-    : kind === 'user' ? savedAt('ai-user', formData.get('subjectId'), 'user-limits') : '#ai-user-default';
-  redirect(aiManagementHref(section, {q:search, toast:'saved', anchor}));
+  redirect(aiManagementHref(section, {q:search, toast:'saved', anchor, person}));
 }
 
 
@@ -108,7 +107,7 @@ export async function setAssistantPermissionAction(formData:FormData){
   const s=await getBrowserCommandSession();
   const enabled=formData.get('enabled');if(enabled!=='true'&&enabled!=='false')throw new AiControlError(t('invalid'));
   await setAssistantPermission(s,String(formData.get('userId')??''),enabled==='true');
- }catch(e){redirect(failedAt('allowances',await commandError(e),search));}
+ }catch(e){redirect(failedAt('allowances',await commandError(e),{q:search}));}
  revalidatePath(PAGE);revalidatePath('/assistant');
  redirect(aiManagementHref('allowances',{q:search,toast:'saved',anchor:savedAt('ai-user',formData.get('userId'),'user-limits')}));
 }
@@ -116,9 +115,9 @@ export async function setAssistantPermissionAction(formData:FormData){
 export async function clearUserAllowanceAction(formData:FormData){
  const search=String(formData.get('q')??'').slice(0,100);
  try{const s=await getBrowserCommandSession();await clearUserAllowance(s,String(formData.get('userId')??''));}
- catch(e){redirect(failedAt('allowances',await commandError(e),search));}
+ catch(e){redirect(failedAt('allowances',await commandError(e),{q:search,person:String(formData.get('userId')??'')}));}
  revalidatePath(PAGE);
- redirect(aiManagementHref('allowances',{q:search,toast:'default',anchor:savedAt('ai-user',formData.get('userId'),'user-limits')}));
+ redirect(aiManagementHref('allowances',{q:search,toast:'default',anchor:savedAt('ai-user',formData.get('userId'),'user-limits'),person:String(formData.get('userId')??'')}));
 }
 
 export async function setAiSpendBudgetAction(formData:FormData){
@@ -137,7 +136,7 @@ export async function applyBulkAssistantAction(formData: FormData) {
     let scope: unknown;
     try { scope = JSON.parse(String(formData.get('scope') ?? '')); } catch { throw new AiControlError('Review the change again.'); }
     await applyBulkAssistantAccess(s, scope, enabled === 'true', Number(formData.get('confirmed')));
-  } catch (e) { redirect(failedAt('allowances', await commandError(e))); }
+  } catch (e) { redirect(failedAt('allowances', await commandError(e), {at:'#ai-bulk'})); }
   revalidatePath(PAGE, 'layout'); revalidatePath('/assistant');
   redirect(aiManagementHref('allowances', { toast: 'bulk', anchor: '#ai-bulk' }));
 }
@@ -151,7 +150,7 @@ export async function setGroupAllowanceAction(formData: FormData) {
       dailyRequests: parseAiAllowance(String(formData.get('dailyRequests') ?? ''), 1000000),
       monthlyTokens: parseAiAllowance(String(formData.get('monthlyTokens') ?? ''), 1000000000000),
       maxConcurrent: parseAiAllowance(String(formData.get('maxConcurrent') ?? ''), 1000000) });
-  } catch (e) { redirect(failedAt('allowances', await commandError(e))); }
+  } catch (e) { redirect(failedAt('allowances', await commandError(e), {at:'#ai-groups'})); }
   revalidatePath(PAGE, 'layout');
   redirect(aiManagementHref('allowances', { toast: 'saved', anchor: '#ai-groups' }));
 }
@@ -160,7 +159,7 @@ export async function clearGroupAllowanceAction(formData: FormData) {
     const s = await getBrowserCommandSession();
     const [kind, subject] = String(formData.get('group') ?? '').split('|');
     await clearGroupAllowance(s, { kind, subject });
-  } catch (e) { redirect(failedAt('allowances', await commandError(e))); }
+  } catch (e) { redirect(failedAt('allowances', await commandError(e), {at:'#ai-groups'})); }
   revalidatePath(PAGE, 'layout');
   redirect(aiManagementHref('allowances', { toast: 'saved', anchor: '#ai-groups' }));
 }
@@ -174,16 +173,15 @@ export async function setAgentActionPauseAction(formData: FormData) {
     const s = await getBrowserCommandSession();
     if (!isAgentActionId(action) || !['true','false'].includes(paused)) throw new AiControlError(t('invalid'));
     await setAgentActionPause(s, action, paused === 'true');
-  } catch (e) { redirect(failedAt('features', await commandError(e))); }
+  } catch (e) { redirect(aiSettingsHref('list', {error:await commandError(e)})); }
   revalidatePath(PAGE, 'layout');
-  // Workers is the one list of AI pieces: the inventory is a section of it (the Inventory page forwards there).
-  redirect(aiManagementHref('features', {toast:'saved', anchor:isAgentActionId(action) ? `#ai-component-action-${String(action).replace(/[^a-z0-9_-]/gi,'-')}` : '#ai-inventory'}));
+  redirect(aiSettingsHref('list', {toast:'saved', anchor:isAgentActionId(action) ? `#ai-component-action-${String(action).replace(/[^a-z0-9_-]/gi,'-')}` : '#ai-inventory'}));
 }
 
 /** WP14 / R19 — a tenant-wide cap on one AI feature (group administrators; the owner re-checks). */
 export async function setAiFeatureCapAction(formData: FormData) {
   const t = await getTranslations('aiManagement');
-  const feature = formData.get('feature');
+  const feature = formData.get('feature'), anchor = isAiFeature(feature) ? `#ai-feature-cap-${feature}` : '#feature-limits';
   try {
     const s = await getBrowserCommandSession();
     if (!isAiFeature(feature)) throw new AiControlError(t('invalid'));
@@ -191,7 +189,7 @@ export async function setAiFeatureCapAction(formData: FormData) {
       dailyRequests: parseAiAllowance(String(formData.get('dailyRequests') ?? ''), 1000000),
       monthlyTokens: parseAiAllowance(String(formData.get('monthlyTokens') ?? ''), 1000000000000),
       maxConcurrent: parseAiAllowance(String(formData.get('maxConcurrent') ?? ''), 1000000) });
-  } catch (e) { redirect(failedAt('allowances', await commandError(e))); }
+  } catch (e) { redirect(failedAt('allowances', await commandError(e), {at:anchor})); }
   revalidatePath(PAGE, 'layout');
-  redirect(aiManagementHref('allowances', { toast: 'saved', anchor: isAiFeature(feature) ? `#ai-feature-cap-${feature}` : '#feature-limits' }));
+  redirect(aiManagementHref('allowances', { toast: 'saved', anchor }));
 }

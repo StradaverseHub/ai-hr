@@ -69,9 +69,7 @@ import TeamsPage from '../app/control-tower/teams/page';
 import TeamEfficiencyPage from '../app/control-tower/teams/efficiency/page';
 import ExceptionsPage from '../app/control-tower/exceptions/page';
 import ReadinessPage from '../app/control-tower/readiness/page';
-import WorkersPage from '../app/control-tower/agents/features/page';
-import SetupPage from '../app/control-tower/agents/page';
-import SpendPage from '../app/control-tower/agents/allowances/page';
+import SettingsPage from '../app/control-tower/agents/page';
 import PoliciesPage from '../app/policies/page';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,seedEntitlement,setModule,type Base} from './harness';
 
@@ -97,9 +95,8 @@ const ROUTES:readonly Route[]=[
  {id:'/control-tower/teams/efficiency',personas:['admin'],group:'control-tower',page:page(TeamEfficiencyPage)},
  {id:'/control-tower/exceptions',personas:['admin'],group:'control-tower',page:page(ExceptionsPage)},
  {id:'/control-tower/readiness',personas:['admin'],group:'control-tower',page:page(ReadinessPage)},
- {id:'/control-tower/agents/features (Administration)',personas:['admin'],group:'control-tower',page:page(WorkersPage)},
- {id:'/control-tower/agents (Setup)',personas:['admin'],group:'control-tower',page:page(SetupPage)},
- {id:'/control-tower/agents/allowances (Spend)',personas:['admin'],group:'control-tower',page:page(SpendPage)},
+ {id:'/control-tower/agents (AI settings)',personas:['admin'],group:'control-tower',page:page(SettingsPage)},
+ ...(['on','spending','history','list'] as const).map(show=>({id:'/control-tower/agents?show='+show,personas:['admin'] as const,group:'control-tower' as const,page:page(SettingsPage),searchParams:{show}})),
 ];
 const LAYOUTS={assistant:AssistantLayout as (props:{children:ReactNode})=>Promise<unknown>,'control-tower':ControlTowerLayout as (props:{children:ReactNode})=>Promise<unknown>};
 

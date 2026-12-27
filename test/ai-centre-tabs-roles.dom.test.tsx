@@ -72,7 +72,7 @@ describe('AI Centre tabs per role',()=>{
  // and Insights as in the approved mock-ups.
  // AI v2 Phase 2 (P2-3): Insights, for every role. Its HR capacity ledger section (P2-4) is admin-only inside the view.
  // AI Centre restructure: the approved order; Delegated jobs is hidden, and Insights is an administrator tab.
- const ALL=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],['Administration','/control-tower/agents/features'],['How it works','/assistant?view=how']];
+ const ALL=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],['AI settings','/control-tower/agents'],['How it works','/assistant?view=how']];
  it.each([['employee',false],['manager',false],['hrAdmin',true],['groupAdmin',true]] as const)('%s sees exactly the tabs whose guard admits them',(role,admitted)=>{
   expect(isAdmin(SESSIONS[role] as never)).toBe(admitted);
   wrap('en',<AiCentreTabs active="ask" isAdmin={isAdmin(SESSIONS[role] as never)} />);
@@ -80,10 +80,10 @@ describe('AI Centre tabs per role',()=>{
   // No Inbox tab for anyone: what waits on the person is on Today.
   expect(within(nav).queryByRole('link',{name:/Inbox/})).toBeNull();
   expect(nav.querySelector('a[href*="view=inbox"]')).toBeNull();
-  expect(linksOf(nav)).toEqual(admitted?ALL:ALL.filter(([label])=>label!=='Operations'&&label!=='Insights'&&label!=='Administration'));
+  expect(linksOf(nav)).toEqual(admitted?ALL:ALL.filter(([label])=>label!=='Operations'&&label!=='Insights'&&label!=='AI settings'));
   expect(nav.querySelector('a[href*="view=jobs"]')).toBeNull();
-  // The two group tabs carry the ▾ mark of the approved mock-up; no other tab does.
-  expect(nav.querySelectorAll('[data-centre-group-mark]')).toHaveLength(admitted?2:0);
+  // The one tab with a second row carries the ▾ mark; no other tab does.
+  expect(nav.querySelectorAll('[data-centre-group-mark]')).toHaveLength(admitted?1:0);
   expect(within(nav).getByRole('link',{current:'page'})).toHaveAttribute('href','/assistant');
  });
 });

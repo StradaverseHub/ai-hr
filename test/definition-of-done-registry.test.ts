@@ -121,7 +121,10 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Owner, 27 Dec 2026 (Loops, Payroll cycle and Salary payroll are part of Teams and Exceptions): the loops' existing reads and
 // corpus turns now describe page:/control-tower/teams and page:/control-tower/exceptions, so both entries close:
 // 381/370/230/4/364.
-const CEILING={entries:381,semantic:370,guide:230,readiness:4,corpus:364} as const;
+// Owner, 27 Dec 2026 (AI settings is one page): the six former settings pages forward to page:/control-tower/agents, which stays
+// listed as it was, so their entries and the inventory page's go: 373/362/223/4/356. page:/admin/ai only forwards there
+// too, so it is no longer a page a reply links: 372/361/223/4/355.
+const CEILING={entries:372,semantic:361,guide:223,readiness:4,corpus:355} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

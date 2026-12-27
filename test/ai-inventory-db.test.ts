@@ -198,9 +198,9 @@ describe('review fixes: stale principal, narrow pause view, fail-closed scope', 
 });
 
 describe('run history paging and date range', () => {
-  it('pages 50 newest-first within the default 30 days and widens to an explicit range', async () => {
+  it('pages newest-first within the default 30 days and widens to an explicit range', async () => {
     await runs(base.tenantId, [
-      ...Array.from({ length: 120 }, (_, i) => ({ minutesAgo: 60 * 25 + i })),
+      ...Array.from({ length: 2 * AI_RUN_PAGE_SIZE + 7 }, (_, i) => ({ minutesAgo: 60 * 25 + i })),
       ...Array.from({ length: 3 }, (_, i) => ({ minutesAgo: 60 * 24 * 40 + i })),
     ]);
     const first = await aiRunHistory(group, {});
@@ -209,12 +209,12 @@ describe('run history paging and date range', () => {
     const times = first.rows.map(r => r.startedAt.getTime());
     expect(times).toEqual([...times].sort((a, b) => b - a));
     const third = await aiRunHistory(group, { page: '3' });
-    expect(third.rows.length).toBe(20); expect(third.hasMore).toBe(false);
+    expect(third.rows.length).toBe(7); expect(third.hasMore).toBe(false);
     const all = [...first.rows, ...(await aiRunHistory(group, { page: '2' })).rows, ...third.rows];
-    expect(new Set(all.map(r => r.id)).size).toBe(120);
+    expect(new Set(all.map(r => r.id)).size).toBe(2 * AI_RUN_PAGE_SIZE + 7);
     const from = new Date(Date.now() - 45 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
     const wide = await aiRunHistory(group, { from, page: '3' });
-    expect(wide.rows.length).toBe(23);
+    expect(wide.rows.length).toBe(10);
     const to = new Date(Date.now() - 35 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
     const old = await aiRunHistory(group, { from, to });
     expect(old.rows.length).toBe(3); expect(old.hasMore).toBe(false);

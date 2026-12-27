@@ -246,8 +246,6 @@ const PUBLISHED_SUBMENU_IDS:Readonly<Record<string,string>>={
  'ai/tab/administration':'submenu.aiCentre.administration','ai/tab/how':'submenu.aiCentre.how',
  'ai/operations/teams':'submenu.aiCentre.teams',
  'ai/operations/exceptions':'submenu.aiCentre.exceptions','ai/operations/readiness':'submenu.aiCentre.readiness',
- 'ai/administration/workers':'submenu.aiCentre.workers','ai/administration/setup':'submenu.aiCentre.setup',
- 'ai/administration/spend':'submenu.aiCentre.spend','ai/administration/buildList':'submenu.aiCentre.buildList',
  'security/permissions':'submenu.security.permissions','security/functions':'submenu.security.functions',
  'security/create':'submenu.security.create','security/invite':'submenu.security.invite',
  'security/users':'submenu.security.users','security/passwordPolicy':'submenu.security.passwordPolicy',

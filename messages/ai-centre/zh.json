@@ -10,16 +10,12 @@
   "aiCentre": {
     "genericName": "AI 中心",
     "tabsLabel": "{name} 栏目",
-    "subnavLabel": "本栏目内容",
     "tabs": {
       "ask": "提问",
       "inbox": "收件箱",
       "jobs": "委托任务",
-      "workers": "代理",
-      "setup": "设置",
-      "spend": "支出与服务提供方",
       "operations": "日常运营",
-      "administration": "管理",
+      "administration": "AI 设置",
       "insights": "洞察",
       "how": "运作方式",
       "policies": "政策"
@@ -33,10 +29,6 @@
       "readiness": "记录完备度",
       "actions": "建议的操作",
       "opportunities": "改进机会",
-      "workers": "代理",
-      "setup": "设置",
-      "spend": "支出与服务提供方",
-      "buildList": "构建清单",
       "teams": "团队"
     },
     "loops": {
@@ -322,27 +314,13 @@
         "setBaseline": "为 {company} 设置基线"
       }
     },
-    "subnav": {
-      "workers": "全部代理",
-      "inventory": "清单与审计",
-      "overview": "概览",
-      "assistant": "助手",
-      "allowances": "额度",
-      "spending": "支出",
-      "provider": "服务提供方",
-      "runs": "最近运行"
-    },
     "titles": {
-      "workers": "代理",
-      "setup": "设置",
-      "spend": "支出与服务提供方",
+      "administration": "AI 设置",
       "buildList": "构建清单"
     },
     "descriptions": {
-      "workers": "所有自动化代理，按职能分组，并显示各自的开关和最近一次执行的内容。",
-      "setup": "AI 能否为贵[[legalEntity.oneLower]]运行，以及助手的提供方式。",
-      "spend": "额度、支出、模型服务提供方和最近的模型调用。",
-      "buildList": "按可为 HR 分担的处理工作排序的代理能力，依据您的记录衡量，并附完整导出。仅限集团管理员。"
+      "administration": "谁可以使用 AI、已开启的功能和费用。",
+      "buildList": "接下来应构建哪些功能来减轻 HR 工作，最有用的排在最前。"
     },
     "inbox": {
       "title": "收件箱",
@@ -469,16 +447,10 @@
         "decide": "自行完成"
       },
       "builtInTitle": "内置检查与决定",
-      "builtInHelp": "这些依据系统自身规则运行。其状态从系统读取，而非人工声明。",
       "on": "开",
       "off": "关",
       "byDesign": "按设计关闭",
-      "deciderNone": "没有决定者可以运行。自主决定按设计关闭，决定类任务须先经过法律审查并具备验收证据。",
-      "systemJobsTitle": "系统计划任务",
-      "systemJobsHelp": "夜间运行的业务规则，而非 AI：假期补充与过期、试用期和合同审查、用量记录等。它们按服务器计划运行，无法在此开关。",
-      "systemJobsLink": "打开计划任务",
-      "stopAllTitle": "暂停代理",
-      "stopAllHelp": "每个代理在下方都有自己的开关。代理初始为关闭状态，暂停的代理会在下次运行时停止。"
+      "systemJobsTitle": "系统计划任务"
     },
     "how": {
       "title": "运作方式",
@@ -2294,18 +2266,11 @@
       }
     },
     "controls": {
-      "stopTitle": "停止所有 AI 活动",
-      "running": "允许 AI 活动。每项功能仍须满足自身的权限和设置。",
-      "stopped": "AI 活动已停止。",
       "unknown": "无法确认控制状态。请刷新后再更改。",
       "stopHelp": "停止新的 AI 请求、自动操作及尚未发送的 AI 提醒。常规人事工作、必要检查、隐私和审计服务继续可用。",
       "pending": "尚未结算的供应商请求：{count}。已发送的请求不一定能够撤回；停止后，其结果不能授权新的操作。",
-      "stop": "停止所有 AI 活动",
-      "resume": "恢复符合条件的 AI 活动",
       "resumeHelp": "恢复时保留各功能设置。停止前的工作必须重新检查；旧提醒不会重新发送。",
       "inventoryTitle": "完整功能清单",
-      "inventoryHelp": "共 {count} 项功能和支持服务，链接至其现有控制。",
-      "allFunctions": "查看和配置功能",
       "off": "已关闭",
       "on": "此控制允许",
       "enable": "开启",
@@ -2314,13 +2279,9 @@
       "platform": "由平台管理",
       "required": "必要服务",
       "parentHelp": "允许功能并不授予访问权限。全部停止、上级开关、[[legalEntity.oneLower]]范围、权限和限额仍然适用。此处不能关闭必要服务。",
-      "jobsTitle": "定期工作类型",
       "jobsHelp": "启用一种定期工作。运行前仍须由用户授予有效的委托。",
       "saveFailed": "无法保存更改。请刷新当前设置后重试。",
       "strictTitle": "不向 AI 发送任何名称",
-      "strictOn": "已开启。不会向 AI 发送任何名称：既不发送人员姓名，也不发送休假类型、报销类型或薪资项目的名称。名称被隐藏时，聊天会告知用户。",
-      "strictOff": "已关闭。名称按常规数据规则处理，已标记为不向 AI 透露名称的休假、报销或薪资项目类型仍会被隐藏。",
-      "strictHelp": "按[[legalEntity.oneLower]]分别设置。在已开启该设置的[[legalEntity.oneLower]]中进行的对话不会发送任何名称；可以显示此类[[legalEntity.oneLower]]人员的管理员对话也不会发送。AI 仍可提供帮助，但会以笼统的方式提及人员和类型。",
       "strictNoCompanies": "没有可设置的在用[[legalEntity.otherLower]]。",
       "strictTurnOn": "开启",
       "strictTurnOff": "关闭"
@@ -2771,6 +2732,105 @@
       },
       "companies": {
         "attention": "{total} 家中有 {count} 家需要查看"
+      }
+    },
+    "settings": {
+      "noProvider": "AI 尚未设置，因此无法运行。",
+      "chatOff": "提问尚未开启。",
+      "parts": {
+        "label": "AI 设置",
+        "people": "谁可以使用 AI",
+        "on": "已开启的功能",
+        "spending": "支出",
+        "history": "历史记录"
+      },
+      "stop": {
+        "running": "AI 可以运行",
+        "notStopped": "未停止",
+        "stopped": "所有 AI 已停止",
+        "stop": "停止所有 AI",
+        "resume": "恢复运行 AI",
+        "what": "有什么影响"
+      },
+      "people": {
+        "title": "可以使用提问的人员",
+        "count": "{count, plural, =0 {目前无人可以使用提问。请搜索人员并授予权限。} other {# 人}}",
+        "found": "{count, plural, =0 {没有人符合} other {# 人符合}}“{q}”",
+        "search": "搜索人员",
+        "clear": "清除",
+        "more": "仅显示前 50 人。请搜索以查找某人。",
+        "can": "可使用提问",
+        "cannot": "无权限",
+        "give": "授予权限",
+        "remove": "移除权限",
+        "limits": "上限",
+        "ticked": "对所有勾选的人员",
+        "many": "批量授予或移除权限",
+        "eachPerson": "每人上限",
+        "set": "{count, plural, =0 {未设置} other {已设置 # 项}}",
+        "noLimit": "无上限",
+        "order": "先按个人上限，其次按所属群组，最后按全员上限。",
+        "company": "[[legalEntity.oneLower]]上限",
+        "pickCompany": "其他[[legalEntity.oneLower]]",
+        "feature": "功能上限",
+        "pickFeature": "其他功能",
+        "choose": "请选择",
+        "open": "设置上限",
+        "note": "留空表示没有额外上限，其他上限仍然适用。0 表示停用。计数在马来西亚时间每天午夜和每月 1 日重新开始。",
+        "scope": "提问只会向每个人显示其本来就能查看的内容。",
+        "overall": "所有人还受提问的总上限约束：每人每天 {daily} 个问题，全体每月共 {tokens} 个令牌。",
+        "self": "您还不能使用提问。",
+        "giveSelf": "为自己授予权限",
+        "attentionMore": "另外 {count} 项"
+      },
+      "on": {
+        "on": "已开启",
+        "off": "已关闭",
+        "states": {
+          "provider": "已开启，等待设置 AI",
+          "scheduled": "已开启，暂时无法运行",
+          "templates": "已开启，仅发送固定消息",
+          "module": "模块不可用",
+          "restricted": "已开启，被平台限制"
+        },
+        "turnOn": "开启",
+        "turnOff": "关闭",
+        "what": "有什么作用",
+        "used": "{count, plural, =0 {今天未使用} other {今天使用 # 次}} · 本月 {tokens} 个 token",
+        "advice": "AI 只提供建议。薪酬、评级、招聘和权限仍由人决定。",
+        "launcher": "每个页面上的提问按钮",
+        "recurring": "重复性工作与助手",
+        "strictCount": "{count, plural, =0 {所有[[legalEntity.oneLower]]均未开启} other {已为 # 家[[legalEntity.oneLower]]开启}}",
+        "strictHelp": "AI 不会收到这些[[legalEntity.oneLower]]的人员姓名，也不会收到假期、报销和薪资项目类型的名称。管理员的聊天若可能显示这些人员，同样适用。",
+        "strictPick": "添加[[legalEntity.oneLower]]",
+        "choose": "请选择"
+      },
+      "spending": {
+        "title": "支出（美元）",
+        "confirmed": "累计已收费",
+        "waiting": "待确认",
+        "month": "每月上限",
+        "task": "单个任务上限",
+        "none": "无上限",
+        "blank": "留空表示没有支出上限，其他上限仍然适用。0 会停止付费 AI。",
+        "how": "计算方式"
+      },
+      "history": {
+        "title": "AI 做了什么",
+        "note": "这里从不显示问题和回答的内容。",
+        "feature": "功能",
+        "allFeatures": "所有功能",
+        "none": "{from} 至 {to} 未使用 AI。",
+        "noMatch": "{from} 至 {to} 没有匹配的记录。",
+        "details": "详情"
+      },
+      "list": {
+        "open": "完整技术清单（供审计）",
+        "title": "完整技术清单",
+        "description": "供审计使用，日常工作不需要。",
+        "back": "返回历史记录",
+        "provider": "AI 服务商与数据",
+        "more": "更多"
       }
     }
   },

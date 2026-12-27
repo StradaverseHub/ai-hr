@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 /** AI Centre restructure (owner decisions 26–29, 4 November 2026): each fact in one place. Rendered with the real tab
- * components and the real Exceptions page, per role, from the same isAdmin and isGroupAdmin predicates the guards use.
+ * components and the real Exceptions page, per role, from the same isAdmin predicate the guards use.
  * Fictional data owners only; every expected value is written out.
  *
  *  - The tab bar per role: employee, manager, payroll partner and a read-only auditor get Ask · Policies · How it works;
@@ -79,7 +79,7 @@ vi.mock('../core/payroll-learning/evidence',()=>({swingFlagEvidence:async()=>new
 vi.mock('../core/read',()=>({allowedCompanies:async()=>[{id:COMPANY}]}));
 import ExceptionsPage from '../app/control-tower/exceptions/page';
 import {AiCentreGroupTabs,AiCentreTabs} from '../components/ai-centre/centre-tabs';
-import {isAdmin,isGroupAdmin} from '../lib/authz-model';
+import {isAdmin} from '../lib/authz-model';
 
 const TENANT='00000000-0000-4000-8000-0000000000aa';
 const SESSIONS={
@@ -100,7 +100,7 @@ afterEach(()=>{cleanup();state.session=null;state.reads=[];state.payMonths=[];st
 
 const EVERYONE=[['Ask','/assistant'],['Policies','/policies'],['How it works','/assistant?view=how']];
 const ADMIN=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],
- ['Administration','/control-tower/agents/features'],['How it works','/assistant?view=how']];
+ ['AI settings','/control-tower/agents'],['How it works','/assistant?view=how']];
 
 describe('each role\'s tab bar',()=>{
  it.each([['employee',false],['manager',false],['payroll',false],['hrAdmin',true],['groupAdmin',true],['auditor',false]] as const)('%s',(role:Role,admitted)=>{
@@ -110,26 +110,19 @@ describe('each role\'s tab bar',()=>{
   expect(links(nav)).toEqual(admitted?ADMIN:EVERYONE);
   // Delegated jobs is hidden until it works, for everyone; nobody is linked to the forwarded Overview.
   expect(nav.querySelector('a[href*="view=jobs"],a[href="/control-tower"]')).toBeNull();
-  expect(nav.querySelectorAll('[data-centre-group-mark]')).toHaveLength(admitted?2:0);
+  expect(nav.querySelectorAll('[data-centre-group-mark]')).toHaveLength(admitted?1:0);
   for(const link of within(nav).getAllByRole('link'))expect(link.className).toContain('min-h-11');
  });
 });
 
-describe('the group tabs\' second rows',()=>{
- it.each([['hrAdmin'],['groupAdmin']] as const)('%s: Operations is Teams · Exceptions · Record readiness',(role:Role)=>{
-  wrap(<AiCentreGroupTabs group="operations" active="teams" payroll groupAdmin={isGroupAdmin(SESSIONS[role] as never)}/>);
+describe('the second row under Operations',()=>{
+ it('Operations is Teams · Exceptions · Record readiness',()=>{
+  wrap(<AiCentreGroupTabs group="operations" active="teams" payroll/>);
   expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Teams','/control-tower/teams'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
  });
  it('without payroll, Exceptions leaves the row',()=>{
   wrap(<AiCentreGroupTabs group="operations" active="readiness" payroll={false}/>);
   expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Teams','/control-tower/teams'],['Record readiness','/control-tower/readiness']]);
- });
- it.each([['hrAdmin',false],['groupAdmin',true]] as const)('%s: Administration, with the Build list only for a group administrator',(role:Role,group)=>{
-  expect(isGroupAdmin(SESSIONS[role] as never)).toBe(group);
-  wrap(<AiCentreGroupTabs group="administration" active="workers" payroll={false} groupAdmin={isGroupAdmin(SESSIONS[role] as never)}/>);
-  const row=links(screen.getByRole('navigation',{name:'Administration sections'}));
-  expect(row).toEqual([['Workers','/control-tower/agents/features'],['Setup','/control-tower/agents'],['Spend and providers','/control-tower/agents/allowances'],
-   ...(group?[['Build list','/control-tower/agents/build-list']]:[])]);
  });
 });
 

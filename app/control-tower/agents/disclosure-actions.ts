@@ -6,8 +6,9 @@ import {getBrowserCommandSession} from '@/lib/session';
 import {isGroupAdmin} from '@/lib/authz-model';
 import {setAiStrictDisclosure} from '@/core/ai-sensitivity';
 import {requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
+import {aiSettingsHref} from './sections';
 
-const PAGE='/control-tower/agents/features';
+const back=(result:{toast:'saved'}|{error:string})=>aiSettingsHref('on',{...result,anchor:'#ai-strict-disclosure'});
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -31,7 +32,7 @@ export async function setAiStrictDisclosureAction(form:FormData):Promise<ActionN
  }
  if(!saved){
   const t=await getTranslations('aiCentre.controls');
-  return go(PAGE+'?error='+encodeURIComponent(t('saveFailed'))+'#ai-strict-disclosure');
+  return go(back({error:t('saveFailed')}));
  }
- return go(PAGE+'?toast=saved#ai-strict-disclosure');
+ return go(back({toast:'saved'}));
 }

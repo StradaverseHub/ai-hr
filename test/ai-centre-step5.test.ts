@@ -1,6 +1,6 @@
 /** AI centre step 5 UI: the rules the screens must keep while rendering the step 5 read services.
- *  - The worker registry is read only for a group administrator; a company administrator keeps the feature
- *    table, and the page adds no authority (the services refuse anyone else anyway).
+ *  - The worker registry is read only for a group administrator; a company administrator keeps the read-only
+ *    list, and the page adds no authority (the services refuse anyone else anyway).
  *  - The recommendation runs only when the approver opens it, through the recommender's own assignment
  *    check; the Inbox render never calls it.
  *  - There is no reject verdict anywhere on screen; failed rules are named; a rule version is shown as its
@@ -29,9 +29,12 @@ describe('rule version labels', () => {
 
 describe('worker registry gate', () => {
   it('reads the registry only for a group administrator, behind the unchanged requireAdmin', () => {
-    const page = read('app/control-tower/agents/features/page.tsx');
-    expect(page.indexOf('await requireAdmin()')).toBeLessThan(page.indexOf('listWorkers(session)'));
-    expect(page).toMatch(/isGroupAdmin\(session\) \? await Promise\.all\(\[\s*listWorkers\(session\)/);
+    // The registry is in AI settings' full technical list; the page asks for an administrator before it renders a part.
+    expect(read('app/control-tower/agents/page.tsx')).toContain('const session = await requireAdmin();\n  return AiSettingsScreen({session,searchParams});');
+    const list = read('app/control-tower/agents/list-part.tsx');
+    expect(list).toContain('groupAdmin = isGroupAdmin(s)');
+    expect(list).toMatch(/groupAdmin\?Promise\.all\(\[listWorkers\(s\)/);
+    expect(list.match(/listWorkers\(/g)).toHaveLength(1);
     expect(read('core/agent-registry/views.ts')).toContain("if(!ctx.userId||ctx.agent||!isGroupAdmin(ctx))throw new WorkerRegistryRefused('not_administrator')");
   });
   it('adds no server action export: every export must be in the ADR-0151 inventory, which is inside the approved digest', () => {

@@ -33,11 +33,11 @@ describe('workspace browser command authentication',()=>{
   it.each(['absent','unknown'] as const)('refuses %s selected cookie with bounded existing redirects and no owner calls',async mode=>{
     if(mode==='absent')expect((await getSession()).userId).toBe(base.adminUserId);else browser.selected=randomUUID();
     expect(await locationOf(()=>askAssistantAction(form()))).toBe('/assistant?error=ai_control');
-    // Each refusal returns to the AI management sub-menu page that owns the control.
-    const pages=new Map<unknown,string>([[setAiFeatureAction,'/control-tower/agents/features'],[setAiAllowanceAction,'/control-tower/agents/allowances'],[setAssistantPermissionAction,'/control-tower/agents/allowances'],[clearUserAllowanceAction,'/control-tower/agents/allowances']]);
+    // Each refusal returns to the part of AI settings that owns the control.
+    const parts=new Map<unknown,string>([[setAiFeatureAction,'on'],[setAiAllowanceAction,'people'],[setAssistantPermissionAction,'people'],[clearUserAllowanceAction,'people']]);
     for(const action of controls){
       const location=await locationOf(()=>action(form())),target=new URL(location,'https://fixture.test');
-      expect(target.pathname).toBe(pages.get(action));expect(target.searchParams.get('error')).toBe('assistant.denied_no_user');
+      expect([target.pathname,target.searchParams.get('show')]).toEqual(['/control-tower/agents',parts.get(action)]);expect(target.searchParams.get('refused')).toBe('assistant.denied_no_user');
       expect(location).not.toContain('selected%20browser');expect(location).not.toContain(base.adminUserId);
       if(action!==setAiFeatureAction)expect(target.searchParams.get('q')).toBe('fictional search');
     }
@@ -46,7 +46,7 @@ describe('workspace browser command authentication',()=>{
   it('uses the actual explicitly selected actor for the provider ask and every control mutation',async()=>{
     browser.selected=base.adminUserId;
     expect(await locationOf(()=>askAssistantAction(form()))).toBe('/assistant?e=fixture-exchange');
-    for(const action of controls){const location=await locationOf(()=>action(form()));expect(new URL(location,'https://fixture.test').searchParams.has('toast')).toBe(true);}
+    for(const action of controls){const location=await locationOf(()=>action(form()));expect(new URL(location,'https://fixture.test').searchParams.has('saved')).toBe(true);}
     for(const spy of Object.values(owners)){expect(spy).toHaveBeenCalledTimes(1);expect(spy.mock.calls[0][0]).toMatchObject({tenantId:base.tenantId,userId:base.adminUserId});}
   });
   it('keeps unknown provider/auth/internal text out of assistant and management redirects',async()=>{
@@ -55,13 +55,13 @@ describe('workspace browser command authentication',()=>{
     owners.ask.mockRejectedValueOnce(Error(raw));
     expect(await locationOf(()=>askAssistantAction(form()))).toBe('/assistant?error=provider_error');
     for(const spy of [owners.feature,owners.allowance,owners.permission,owners.clear])spy.mockRejectedValueOnce(Error(raw));
-    for(const action of controls){const target=new URL(await locationOf(()=>action(form())),'https://fixture.test');expect(target.searchParams.get('error')).toBe('assistant.err_provider_error');expect(target.href).not.toContain('SECRET');}
+    for(const action of controls){const target=new URL(await locationOf(()=>action(form())),'https://fixture.test');expect(target.searchParams.get('refused')).toBe('assistant.err_provider_error');expect(target.href).not.toContain('SECRET');}
   });
   it('preserves closed assistant codes and owned control validation sentences',async()=>{
     browser.selected=base.adminUserId;
     owners.ask.mockRejectedValueOnce(new errors.AssistantError('budget_daily'));
     expect(await locationOf(()=>askAssistantAction(form()))).toBe('/assistant?error=budget_daily');
     owners.feature.mockRejectedValueOnce(new errors.AiControlError('Owned validation sentence'));
-    const location=await locationOf(()=>setAiFeatureAction(form()));expect(new URL(location,'https://fixture.test').searchParams.get('error')).toBe('Owned validation sentence');
+    const location=await locationOf(()=>setAiFeatureAction(form()));expect(new URL(location,'https://fixture.test').searchParams.get('refused')).toBe('Owned validation sentence');
   });
 });

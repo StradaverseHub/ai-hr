@@ -49,9 +49,9 @@ describe('r233 — the move out of the Payroll menu', () => {
     // The payroll gate moved with the rows into the AI Centre's second tab row.
     // AI Centre restructure (owner decisions 26–29) and the owner's five-page menu (27 December 2026): Teams, Exceptions, Record readiness.
     const nav = read('lib/ai-centre/centre-nav.ts');
-    expect(nav).toContain("{ key: 'teams', href: '/control-tower/teams', payroll: false, groupAdmin: false }");
-    expect(nav).toContain("{ key: 'exceptions', href: '/control-tower/exceptions', payroll: true, groupAdmin: false }");
-    expect(nav).toContain("{ key: 'readiness', href: '/control-tower/readiness', payroll: false, groupAdmin: false }");
+    expect(nav).toContain("{ key: 'teams', href: '/control-tower/teams', payroll: false }");
+    expect(nav).toContain("{ key: 'exceptions', href: '/control-tower/exceptions', payroll: true }");
+    expect(nav).toContain("{ key: 'readiness', href: '/control-tower/readiness', payroll: false }");
     expect(nav).not.toMatch(/key: '(overview|actions|opportunities|loops|payrollCycle)'/);
     // Phase 2 hardening: the layout also admits a read-only auditor, for the Audit loop page only (every other page
     // calls requireAdmin itself; test/ai-centre-operations-guards.test.ts pins both).
@@ -117,9 +117,9 @@ describe('issue 17 — "How the Control Tower works" answers 308 to AI Centre �
     expect(page).not.toMatch(/\bredirect\(/);
   });
 
-  it('AI Centre restructure: How it works is the explainer; administrators get a link to Workers instead of a live list', () => {
+  it('AI Centre restructure: How it works is the explainer; administrators get a link to AI settings instead of a live list', () => {
     const ask = read('app/assistant/page.tsx');
-    expect(ask).toContain("<HowItWorks adminHref={admin ? '/control-tower/agents/features' : undefined} />");
+    expect(ask).toContain("<HowItWorks adminHref={admin ? '/control-tower/agents?show=on' : undefined} />");
     expect(ask).not.toMatch(/AiCentreLiveStatus/);
     expect(fs.existsSync(path.join(ROOT, 'components/ai-centre/live-status.tsx'))).toBe(false);
     expect(ask).toContain('const admin = isAdmin(s);');
@@ -128,8 +128,8 @@ describe('issue 17 — "How the Control Tower works" answers 308 to AI Centre �
 });
 
 describe('ADR-0083 — the one list of AI pieces states what does NOT run', () => {
-  // The built-in checks' live states, once the explainer's, are on Administration › Workers, the one list of AI pieces.
-  const page = read('app/control-tower/agents/screen.tsx');
+  // The built-in checks' live states, once the explainer's, are in AI settings' full technical list.
+  const page = read('app/control-tower/agents/list-part.tsx');
   const en = JSON.parse(read('messages/en.json')).controlTower as Record<string, Record<string, string> | string>;
 
   it('renders the autonomy row rather than omitting it', () => {

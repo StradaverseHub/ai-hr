@@ -1,5 +1,5 @@
 import {captureAiReviewScreenshots} from './helpers/ai-review-screenshots';
-/** WP12 (R8, R20, R21): the actual AI management screen's Inventory section, alert banner and paged run history,
+/** WP12 (R8, R20, R21): the inventory in AI settings' full technical list, the alert banner and the paged history,
  *  in six locales, for a group administrator (full inventory, pause control, data register) and a company HR
  *  administrator (read-only registry/tier view). Fictional data owners; on the selected GitHub runner it also
  *  captures desktop and mobile screenshots (test/helpers/ai-review-screenshots.ts). */
@@ -19,7 +19,7 @@ const copies=typedCatalogues({en,ms,zh,vi:viCopy,th,ta});
 const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'th'|'ta',group:true,alertsUnavailable:false}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:any)=>createTranslator({locale:state.locale,messages:withAiCentre(state.locale,copies[state.locale] as any),namespace}),getFormatter:async()=>createFormatter({locale:state.locale,timeZone:'Asia/Kuala_Lumpur'})}));
-vi.mock('next/navigation',()=>({redirect:vi.fn(),usePathname:()=>'/control-tower/agents/inventory',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({refresh:vi.fn(),push:vi.fn()})}));
+vi.mock('next/navigation',()=>({redirect:vi.fn(),usePathname:()=>'/control-tower/agents',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({refresh:vi.fn(),push:vi.fn()})}));
 vi.mock('../lib/authz',()=>({isGroupAdmin:()=>state.group,isAdmin:()=>true}));
 vi.mock('../core/entitlements',()=>({isModuleEnabledOrFalse:()=>true,isModuleEnabled:()=>true}));
 vi.mock('../core/ai-management',()=>({AI_RUN_STATE_FILTERS:['blocked','failed'],aiManagementPageView: async(_ctx:unknown,section:string)=>{const full=await (async()=>({provider:{provider:'openrouter',model:'fictional/model'},mayWriteUsers:true,features:[],usage:[],policies:[],userDefault:null,companies:[],companyUsage:[],users:[],moreUsers:false,groups:[],attention:{companies:[],users:[],blocked:[]},runs:[],runFilter:{},legacyBudget:null,spend:null}))();if(!full||typeof full!=='object'||!('users' in full)||!('moreUsers' in full)||!('legacyBudget' in full)||!('runs' in full)||!('runFilter' in full))throw new Error('AI management page fixture is missing');const {users,moreUsers,legacyBudget,runs:_runs,runFilter:_filter,...common}=full;return {...common,section,allowances:section==='allowances'?{users,moreUsers,legacyBudget}:null};},bulkAssistantDepartments:async()=>[],previewBulkAssistantAccess:async()=>({matched:0,changing:0})}));
@@ -44,19 +44,19 @@ vi.mock('../core/ai-inventory',async()=>{
   aiRunHistory:async()=>({range:{from:'2026-10-01',to:'2026-10-30',page:2},hasMore:true,rows:Array.from({length:3},(_,i)=>({id:`fictional-run-${i}`,actor:'Fictional reviewer',feature:'hr_assistant',operation:'conversation',provider:'openrouter',model:'fictional/model',state:i===1?'failed':'completed',reason:null,actual:120,reserved:400,startedAt:new Date(at.getTime()-i*60000),reportedCredits:'0.001',roundTripMs:900,observationStatus:'reported'}))}),
  };
 });
-import {AiManagementScreen} from '../app/control-tower/agents/screen';
+import {AiSettingsScreen} from '../app/control-tower/agents/screen';
 import {typedCatalogues} from './helpers/message-catalogues';
 afterEach(()=>{cleanup();state.group=true;state.alertsUnavailable=false;});
 const session={tenantId:'fictional',userId:'fictional',roles:['hr_admin']} as never;
-const renderPage=async(locale:keyof typeof copies,section:'features'|'runs',searchParams={})=>{
- const page=await AiManagementScreen({session,section,searchParams:Promise.resolve(searchParams)});
+const renderPage=async(locale:keyof typeof copies,show:'list'|'history',searchParams={})=>{
+ const page=await AiSettingsScreen({session,searchParams:Promise.resolve({show,...searchParams})});
  return render(<NextIntlClientProvider locale={locale} messages={withAiCentre(locale,copies[locale] as any)}><main className="min-w-0 p-4">{page}</main></NextIntlClientProvider>);
 };
 
 describe('AI inventory in six rendered locales',()=>{
  it.each(Object.keys(copies) as (keyof typeof copies)[])('%s: group administrator sees every component group, the pause control, alerts and the data register',async locale=>{
   state.locale=locale;state.group=true;const inv=copies[locale].aiManagement.inv;
-  await renderPage(locale,'features');
+  await renderPage(locale,'list');
   expect(screen.getByRole('alert')).toHaveTextContent(inv.alerts.title);
   for(const kind of Object.keys(inv.kinds) as (keyof typeof inv.kinds)[])expect(screen.getByRole('heading',{level:3,name:new RegExp(inv.kinds[kind].replace(/[()]/g,'\\$&'))})).toBeInTheDocument();
   expect(screen.getAllByText('hr_assistant:leave.cancel').length).toBeGreaterThan(0);
@@ -81,7 +81,7 @@ describe('AI inventory in six rendered locales',()=>{
 
  it.each(Object.keys(copies) as (keyof typeof copies)[])('%s: company HR sees the read-only registry and tier view only',async locale=>{
   state.locale=locale;state.group=false;const inv=copies[locale].aiManagement.inv;
-  await renderPage(locale,'features');
+  await renderPage(locale,'list');
   expect(screen.getByRole('note')).toHaveTextContent(inv.registryNotice);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button',{name:new RegExp(inv.pauseAction)})).toBeNull();
@@ -95,17 +95,17 @@ describe('AI inventory in six rendered locales',()=>{
 
  it.each(Object.keys(copies) as (keyof typeof copies)[])('%s: a failed alert check is shown as not checked, never as all clear',async locale=>{
   state.locale=locale;state.group=true;state.alertsUnavailable=true;const inv=copies[locale].aiManagement.inv;
-  await renderPage(locale,'features');
+  await renderPage(locale,'list');
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getAllByRole('status').some(node=>node.textContent===inv.alerts.unavailable)).toBe(true);
  },60000);
 
  it.each(Object.keys(copies) as (keyof typeof copies)[])('%s: run history shows the date range and pages',async locale=>{
   state.locale=locale;state.group=true;const inv=copies[locale].aiManagement.inv;
-  await renderPage(locale,'runs',{page:'2'});
+  await renderPage(locale,'history',{page:'2'});
   const nav=screen.getByRole('navigation',{name:inv.paging});
-  expect(within(nav).getByRole('link',{name:inv.previous}).getAttribute('href')).toBe('/control-tower/agents/runs?from=2026-10-01&to=2026-10-30#ai-runs');
-  expect(within(nav).getByRole('link',{name:inv.next}).getAttribute('href')).toBe('/control-tower/agents/runs?from=2026-10-01&to=2026-10-30&page=3#ai-runs');
+  expect(within(nav).getByRole('link',{name:inv.previous}).getAttribute('href')).toBe('/control-tower/agents?show=history&from=2026-10-01&to=2026-10-30#ai-runs');
+  expect(within(nav).getByRole('link',{name:inv.next}).getAttribute('href')).toBe('/control-tower/agents?show=history&from=2026-10-01&to=2026-10-30&page=3#ai-runs');
   expect(screen.getByLabelText(inv.rangeFrom)).toHaveValue('2026-10-01');
   expect(screen.getByLabelText(inv.rangeTo)).toHaveValue('2026-10-30');
   expect(screen.getAllByText('Fictional reviewer').length).toBe(3);

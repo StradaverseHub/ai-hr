@@ -1341,8 +1341,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       // administrator sees the full inventory and may pause one agent action; a company HR administrator sees the
       // read-only registry/tier view (core/ai-inventory.ts decides the scope from fresh database authority).
       '/control-tower/agents/inventory',
-      // AI management sub-menu: each section is its own page behind the same requireAdmin guard. The
-      // Provider page sits in the aiConfig column below, because it is the screen that column governs.
+      // The former AI management pages, now parts of /control-tower/agents: guarded forward stubs (the Provider one is in the
+      // aiConfig column below).
       '/control-tower/agents/assistant',
       '/control-tower/agents/features',
       '/control-tower/agents/allowances',
@@ -1350,7 +1350,7 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/control-tower/agents/orchestrator',
       '/control-tower/agents/runs',
       // AI Centre restructure (4 Nov 2026): Administration › Build list, from the former Opportunities page. Same requireAdmin
-      // guard as its siblings; the page sends anyone but a group administrator to Workers, and its read owner refuses them.
+      // guard as its siblings; the page sends anyone but a group administrator to AI settings, and its read owner refuses them.
       '/control-tower/agents/build-list',
       // ADR-0074 r245 — the cross-run exceptions queue. Same requireAdmin guard as its siblings and the
       // per-run queue it complements, so it needs a column here or test/function-access.test.ts fails.
@@ -1773,7 +1773,7 @@ export const SCREENS: readonly ScreenEntry[] = [
   { screenKey: 'dataPrivacy', href: '/admin/privacy', labelKey: 'nav.dataPrivacy', guard: 'requireAdmin', routes: ['/admin/privacy'] },
   // AI v2 W11 (ADR-0173): designating private case handlers; designating someone reads no case.
   { screenKey: 'privateCaseHandlers', href: '/admin/privacy/case-handlers', labelKey: 'privateCases.admin.title', guard: 'requireAdmin', routes: ['/admin/privacy/case-handlers'] },
-  // Provider setup moved to AI management › Provider; /admin/ai is now a redirect-only segment.
+  // AI settings says who provides the AI; the Provider address and /admin/ai only forward there.
   { screenKey: 'aiConfig', href: '/control-tower/agents/provider', labelKey: 'nav.aiConfig', guard: 'requireAdmin', routes: ['/admin/ai', '/control-tower/agents/provider'] },
   // AI v2 Phase 2 P2-6: the linkable address of AI Centre › Insights › AI quality (HR and group administrators); it reads no
   // data and forwards to the section, which checks again.

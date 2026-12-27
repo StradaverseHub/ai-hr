@@ -1,6 +1,7 @@
 /** Original M12 review found a job-type link with no usable destination. The AI Centre now
  * owns actual enablement forms. Verify both switch directions at the registry's real anchor,
  * retaining the original refusal of the empty delegated-jobs destination. */
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
@@ -18,7 +19,8 @@ vi.mock('next-intl/server', () => ({ getTranslations: async (namespace: any) => 
 vi.mock('../../app/control-tower/agents/actions', () => ({ setAiFeatureAction: vi.fn() }));
 
 import { WorkerRegistry } from '../../app/control-tower/agents/worker-registry';
-import { AiCentreControls } from '../../app/control-tower/agents/centre-controls';
+import { AiRecurringWork } from '../../app/control-tower/agents/centre-controls';
+import { SETTINGS_FOLDS } from '../../app/control-tower/agents/sections';
 
 afterEach(cleanup);
 const wrap = (node: React.ReactNode) => render(<NextIntlClientProvider locale="en" messages={enWithAiCentre as never} timeZone="Asia/Kuala_Lumpur">{node}</NextIntlClientProvider>);
@@ -32,12 +34,15 @@ const digestRow = {
 describe('Worker registry job-type switch', () => {
   it.each([false,true])('links the registry to a real job-type control (enabled: %s)',async enabled=>{
     control.enabled=enabled;
-    const controls=await AiCentreControls({session:{tenantId:'fictional-control-tenant'}});
-    wrap(<><WorkerRegistry rows={[digestRow]} summary={null} detail={null}/>{controls}</>);
+    // What is on shows recurring work under the heading the link opens (app/control-tower/agents/on-part.tsx).
+    const controls=await AiRecurringWork({session:{tenantId:'fictional-control-tenant'}} as never);
+    wrap(<><WorkerRegistry rows={[digestRow]} summary={null} detail={null}/><section id="ai-centre-jobs">{controls}</section></>);
     const link=screen.getByRole('link',{name:enWithAiCentre.aiCentre.registry.switchOwner.job_type});
-    expect(link).toHaveAttribute('href','#ai-centre-jobs');
+    expect(link).toHaveAttribute('href','/control-tower/agents?show=on&open=ai-centre-jobs#ai-centre-jobs');
+    expect(SETTINGS_FOLDS).toContain('ai-centre-jobs');
+    expect(readFileSync('app/control-tower/agents/on-part.tsx','utf8')).toContain('<Fold id="ai-centre-jobs"');
     expect(document.querySelector('#worker-daily_digest a[href="/assistant?view=jobs"]')).toBeNull();
-    const destination=document.querySelector<HTMLElement>(link.getAttribute('href')!);
+    const destination=document.querySelector<HTMLElement>(new URL(link.getAttribute('href')!,'https://fixture.test').hash);
     expect(destination).not.toBeNull();
     const button=within(destination!).getByRole('button',{name:`${enabled?'Turn off':'Turn on'} · daily digest`});
     const form=button.closest('form');

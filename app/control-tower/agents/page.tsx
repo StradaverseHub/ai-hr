@@ -1,7 +1,9 @@
 import { requireAdmin } from '@/lib/authz';
-import { AiManagementScreen, type AiManagementSearch } from './screen';
+import type { AiManagementSearch } from './parts';
+import { AiSettingsScreen } from './screen';
 
-export default async function AiManagementOverviewPage({searchParams}:{searchParams:Promise<AiManagementSearch>}) {
+/** AI settings: who can use AI, what is on, spending and history (./screen.tsx). */
+export default async function AiSettingsPage({searchParams}:{searchParams:Promise<AiManagementSearch>}) {
   const session = await requireAdmin();
-  return AiManagementScreen({session,section:'overview',searchParams});
+  return AiSettingsScreen({session,searchParams});
 }

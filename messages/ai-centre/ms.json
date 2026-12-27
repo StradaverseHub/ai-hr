@@ -10,16 +10,12 @@
   "aiCentre": {
     "genericName": "Pusat AI",
     "tabsLabel": "Bahagian {name}",
-    "subnavLabel": "Dalam bahagian ini",
     "tabs": {
       "ask": "Tanya",
       "inbox": "Peti masuk",
       "jobs": "Tugas diwakilkan",
-      "workers": "Ejen",
-      "setup": "Persediaan",
-      "spend": "Perbelanjaan dan penyedia",
       "operations": "Operasi",
-      "administration": "Pentadbiran",
+      "administration": "Tetapan AI",
       "insights": "Wawasan",
       "how": "Cara ia berfungsi",
       "policies": "Polisi"
@@ -33,10 +29,6 @@
       "readiness": "Kesediaan rekod",
       "actions": "Tindakan dicadangkan",
       "opportunities": "Peluang",
-      "workers": "Ejen",
-      "setup": "Persediaan",
-      "spend": "Perbelanjaan dan penyedia",
-      "buildList": "Senarai bina",
       "teams": "Pasukan"
     },
     "loops": {
@@ -322,27 +314,13 @@
         "setBaseline": "Tetapkan garis dasar untuk {company}"
       }
     },
-    "subnav": {
-      "workers": "Semua ejen",
-      "inventory": "Inventori dan audit",
-      "overview": "Gambaran keseluruhan",
-      "assistant": "Pembantu",
-      "allowances": "Peruntukan",
-      "spending": "Perbelanjaan",
-      "provider": "Penyedia",
-      "runs": "Larian terkini"
-    },
     "titles": {
-      "workers": "Ejen",
-      "setup": "Persediaan",
-      "spend": "Perbelanjaan dan penyedia",
+      "administration": "Tetapan AI",
       "buildList": "Senarai bina"
     },
     "descriptions": {
-      "workers": "Setiap ejen automatik, dikumpulkan mengikut tugasnya, dengan suisnya dan perkara terakhir yang dilakukannya.",
-      "setup": "Sama ada AI boleh berjalan untuk [[legalEntity.oneLower]] anda, dan cara pembantu ditawarkan.",
-      "spend": "Peruntukan, perbelanjaan, penyedia model dan panggilan model terkini.",
-      "buildList": "Keupayaan ejen disusun mengikut kerja pengendalian yang boleh diambil alih daripada HR, diukur daripada rekod anda, dengan eksport lengkap. Untuk pentadbir kumpulan."
+      "administration": "Siapa boleh guna AI, apa yang hidup dan kosnya.",
+      "buildList": "Apa yang patut dibina seterusnya untuk meringankan kerja HR, yang paling berguna dahulu."
     },
     "inbox": {
       "title": "Peti masuk",
@@ -469,16 +447,10 @@
         "decide": "Menyelesaikan sendiri"
       },
       "builtInTitle": "Semakan dan keputusan terbina dalam",
-      "builtInHelp": "Ini berjalan daripada peraturan sistem sendiri. Keadaannya dibaca daripada sistem, bukan diisytiharkan.",
       "on": "Hidup",
       "off": "Mati",
       "byDesign": "Dimatikan mengikut reka bentuk",
-      "deciderNone": "Tiada pemutus boleh berjalan. Keputusan autonomi dimatikan mengikut reka bentuk, dan tugas keputusan memerlukan semakan undang-undang dan bukti penerimaan terlebih dahulu.",
-      "systemJobsTitle": "Tugas sistem berjadual",
-      "systemJobsHelp": "Peraturan perniagaan semalaman, bukan AI: tambahan dan luput cuti, semakan percubaan dan kontrak, rekod penggunaan dan seumpamanya. Ia berjalan mengikut jadual pelayan dan tidak boleh ditukar di sini.",
-      "systemJobsLink": "Buka tugas berjadual",
-      "stopAllTitle": "Menjeda ejen",
-      "stopAllHelp": "Setiap ejen mempunyai suisnya sendiri di bawah. Ejen bermula dalam keadaan mati, dan ejen yang dijeda berhenti pada larian seterusnya."
+      "systemJobsTitle": "Tugas sistem berjadual"
     },
     "how": {
       "title": "Cara ia berfungsi",
@@ -2294,18 +2266,11 @@
       }
     },
     "controls": {
-      "stopTitle": "Hentikan semua aktiviti AI",
-      "running": "Aktiviti AI dibenarkan. Setiap fungsi masih tertakluk pada akses dan tetapannya.",
-      "stopped": "Aktiviti AI dihentikan.",
       "unknown": "Status kawalan tidak dapat disahkan. Muat semula sebelum membuat perubahan.",
       "stopHelp": "Menghentikan permintaan AI baharu, tindakan automatik dan peringatan AI yang belum dihantar. Kerja HR biasa, semakan wajib, privasi dan audit kekal tersedia.",
       "pending": "Permintaan penyedia belum selesai: {count}. Permintaan yang telah dihantar mungkin tidak dapat ditarik balik; hasilnya tidak boleh membenarkan tindakan baharu selepas dihentikan.",
-      "stop": "Hentikan semua aktiviti AI",
-      "resume": "Sambung aktiviti AI yang layak",
       "resumeHelp": "Menyambung mengekalkan tetapan setiap fungsi. Kerja sebelum penghentian mesti disemak semula; peringatan lama tidak dihantar semula.",
       "inventoryTitle": "Inventori fungsi lengkap",
-      "inventoryHelp": "{count} fungsi dan perkhidmatan sokongan, dipautkan kepada kawalan sedia ada.",
-      "allFunctions": "Lihat dan konfigurasi fungsi",
       "off": "Dimatikan",
       "on": "Dibenarkan oleh kawalan ini",
       "enable": "Hidupkan",
@@ -2314,13 +2279,9 @@
       "platform": "Diurus oleh platform",
       "required": "Perkhidmatan wajib",
       "parentHelp": "Membenarkan fungsi tidak memberikan akses. Henti semua, suis induk, skop [[legalEntity.oneLower]], kebenaran dan had masih terpakai. Perkhidmatan wajib tidak boleh dimatikan di sini.",
-      "jobsTitle": "Jenis kerja berulang",
       "jobsHelp": "Membolehkan jenis kerja berulang. Seseorang masih perlu memberikan delegasi yang sah sebelum ia berjalan.",
       "saveFailed": "Perubahan tidak dapat disimpan. Muat semula tetapan semasa dan cuba lagi.",
       "strictTitle": "Jangan hantar sebarang nama kepada AI",
-      "strictOn": "Hidup. Tiada nama dihantar kepada AI: bukan nama orang, dan bukan nama jenis cuti, jenis tuntutan atau item gaji. Sembang memberitahu pengguna apabila nama ditahan.",
-      "strictOff": "Mati. Nama mengikut peraturan data biasa, dan mana-mana jenis cuti, tuntutan atau item gaji yang ditanda supaya namanya dirahsiakan daripada AI kekal dirahsiakan.",
-      "strictHelp": "Ditetapkan bagi setiap [[legalEntity.oneLower]]. Perbualan dalam [[legalEntity.oneLower]] yang menghidupkannya tidak menghantar sebarang nama, begitu juga perbualan pentadbir yang boleh menunjukkan orang dari [[legalEntity.oneLower]] sedemikian. AI masih boleh membantu, tetapi ia merujuk kepada orang dan jenis secara umum.",
       "strictNoCompanies": "Tiada [[legalEntity.otherLower]] aktif untuk ditetapkan.",
       "strictTurnOn": "Hidupkan",
       "strictTurnOff": "Matikan"
@@ -2771,6 +2732,105 @@
       },
       "companies": {
         "attention": "{count} daripada {total} perlu dilihat"
+      }
+    },
+    "settings": {
+      "noProvider": "AI belum disediakan, jadi tiada apa-apa boleh berjalan.",
+      "chatOff": "Tanya belum dihidupkan.",
+      "parts": {
+        "label": "Tetapan AI",
+        "people": "Siapa boleh guna AI",
+        "on": "Apa yang hidup",
+        "spending": "Perbelanjaan",
+        "history": "Sejarah"
+      },
+      "stop": {
+        "running": "AI boleh berjalan",
+        "notStopped": "Tidak dihentikan",
+        "stopped": "Semua AI dihentikan",
+        "stop": "Hentikan semua AI",
+        "resume": "Benarkan AI berjalan semula",
+        "what": "Apa kesannya"
+      },
+      "people": {
+        "title": "Orang yang boleh guna Tanya",
+        "count": "{count, plural, =0 {Belum ada sesiapa boleh guna Tanya. Cari seseorang untuk memberi akses.} other {# orang}}",
+        "found": "{count, plural, =0 {Tiada sesiapa sepadan dengan} other {# orang sepadan dengan}} “{q}”",
+        "search": "Cari seseorang",
+        "clear": "Kosongkan",
+        "more": "Hanya 50 yang pertama ditunjukkan. Cari untuk menemui seseorang.",
+        "can": "Boleh guna Tanya",
+        "cannot": "Tiada akses",
+        "give": "Beri akses",
+        "remove": "Buang akses",
+        "limits": "Had",
+        "ticked": "Untuk semua yang ditanda",
+        "many": "Beri atau buang akses untuk ramai orang",
+        "eachPerson": "Had bagi setiap orang",
+        "set": "{count, plural, =0 {tiada ditetapkan} other {# ditetapkan}}",
+        "noLimit": "tiada had",
+        "order": "Had seseorang sendiri diutamakan, kemudian had kumpulannya, kemudian had untuk semua.",
+        "company": "Had [[legalEntity.oneLower]]",
+        "pickCompany": "[[legalEntity.one]] lain",
+        "feature": "Had ciri",
+        "pickFeature": "Ciri lain",
+        "choose": "Pilih",
+        "open": "Tetapkan had",
+        "note": "Kosong bermaksud tiada had tambahan: had lain masih terpakai. 0 menghentikannya. Kiraan bermula semula pada tengah malam dan pada 1 hari bulan, waktu Malaysia.",
+        "scope": "Tanya hanya menunjukkan kepada setiap orang apa yang memang boleh mereka lihat.",
+        "overall": "Semua orang juga tertakluk pada had keseluruhan untuk Tanya: {daily} soalan sehari bagi setiap orang, dan {tokens} token sebulan secara keseluruhan.",
+        "self": "Anda belum boleh guna Tanya.",
+        "giveSelf": "Beri diri anda akses",
+        "attentionMore": "{count} lagi"
+      },
+      "on": {
+        "on": "Hidup",
+        "off": "Mati",
+        "states": {
+          "provider": "Hidup, menunggu AI disediakan",
+          "scheduled": "Hidup, belum boleh berjalan",
+          "templates": "Hidup, hantar mesej tetap sahaja",
+          "module": "Modul tidak tersedia",
+          "restricted": "Hidup, ditahan oleh platform"
+        },
+        "turnOn": "Hidupkan",
+        "turnOff": "Matikan",
+        "what": "Apa fungsinya",
+        "used": "{count, plural, =0 {Tidak digunakan hari ini} other {# kali digunakan hari ini}} · {tokens} token bulan ini",
+        "advice": "AI hanya mencadangkan. Manusia masih memutuskan gaji, penilaian, pengambilan pekerja dan akses.",
+        "launcher": "Butang Tanya pada setiap halaman",
+        "recurring": "Kerja berulang dan pembantu",
+        "strictCount": "{count, plural, =0 {mati untuk setiap [[legalEntity.oneLower]]} other {hidup untuk # [[legalEntity.oneLower]]}}",
+        "strictHelp": "AI tidak menerima nama orang, atau nama jenis cuti, tuntutan dan butiran gaji, daripada [[legalEntity.otherLower]] ini. Ini juga meliputi sembang pentadbir yang mungkin memaparkan pekerja mereka.",
+        "strictPick": "Tambah [[legalEntity.oneLower]]",
+        "choose": "Pilih"
+      },
+      "spending": {
+        "title": "Perbelanjaan (dolar AS)",
+        "confirmed": "Jumlah dicaj",
+        "waiting": "Menunggu pengesahan",
+        "month": "Had setiap bulan",
+        "task": "Had bagi satu tugas",
+        "none": "Tiada had",
+        "blank": "Kosong bermaksud tiada had perbelanjaan: had lain masih terpakai. 0 menghentikan AI berbayar.",
+        "how": "Cara ia dikira"
+      },
+      "history": {
+        "title": "Apa yang AI buat",
+        "note": "Soalan dan jawapan tidak pernah dipaparkan di sini.",
+        "feature": "Ciri",
+        "allFeatures": "Semua ciri",
+        "none": "AI tidak digunakan dari {from} hingga {to}.",
+        "noMatch": "Tiada yang sepadan dari {from} hingga {to}.",
+        "details": "Butiran"
+      },
+      "list": {
+        "open": "Senarai teknikal penuh, untuk audit",
+        "title": "Senarai teknikal penuh",
+        "description": "Untuk audit. Kerja harian tidak memerlukannya.",
+        "back": "Kembali ke Sejarah",
+        "provider": "Penyedia AI dan data",
+        "more": "Lagi"
       }
     }
   },

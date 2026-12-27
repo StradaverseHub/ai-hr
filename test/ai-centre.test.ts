@@ -14,7 +14,8 @@ import { describe, expect, it } from 'vitest';
 import {messagesForLocale} from '../i18n/catalogs';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ADMIN_GROUPS, CENTRE_SECTIONS, CENTRE_TABS, adminGroupOf, centreSectionsFor, centreTabsFor, isCentreView } from '../lib/ai-centre/centre-nav';
+import { PART_OF_SECTION, SETTINGS_FOLDS, aiManagementHref, aiSettingsHref, settingsPartAsked, settingsPartsFor } from '../app/control-tower/agents/sections';
+import { CENTRE_SECTIONS, CENTRE_TABS, centreSectionsFor, centreTabsFor, isCentreView } from '../lib/ai-centre/centre-nav';
 import { BUILT_IN_PLACEMENT, BUILT_IN_SHOWN_AS_FEATURE, FEATURE_PLACEMENT, WORKER_FAMILIES, groupByFamily } from '../lib/ai-centre/worker-families';
 import { AI_FEATURES } from '../lib/ai/features';
 import { AI_MANAGEMENT_SECTIONS } from '../app/control-tower/agents/sections';
@@ -48,10 +49,11 @@ describe('AI centre tabs keep every permission identical', () => {
 
   it('administrator tabs are the former Control Tower pages behind requireAdmin, and only administrators see them', () => {
     const admin = CENTRE_TABS.filter(tab => tab.adminOnly);
-    // Issue 17 (owner: "Merge both entirely"): Operations and Administration, each a group with a second tab row.
+    // Issue 17 (owner: "Merge both entirely"): Operations is a group with a second tab row. Owner, 27 December 2026: AI
+    // settings, the former Administration, is one page.
     // AI Centre restructure (owner decision 27): Insights is an administrator tab too (a view of /assistant, guarded inside
     // the view and by its services); Operations opens on Teams.
-    expect(admin.map(tab => [tab.key, tab.href, tab.sections])).toEqual([['operations', '/control-tower/teams', true], ['insights', '/assistant?view=insights', false], ['administration', '/control-tower/agents/features', true]]);
+    expect(admin.map(tab => [tab.key, tab.href, tab.sections])).toEqual([['operations', '/control-tower/teams', true], ['insights', '/assistant?view=insights', false], ['administration', '/control-tower/agents', false]]);
     for (const tab of admin.filter(tab => tab.href.startsWith('/control-tower'))) expect(read(pageOf(tab.href))).toContain('requireAdmin');
     expect(read('app/assistant/page.tsx')).toContain("if (sp.view === 'insights' && !admin) redirect('/me/payroll-readiness');");
     expect(read('app/assistant/page.tsx')).toContain("{sp.view === 'insights' && <AiCentreInsights session={s} isAdmin={admin} ");
@@ -61,7 +63,7 @@ describe('AI centre tabs keep every permission identical', () => {
     // calls requireAdmin itself; test/ai-centre-operations-guards.test.ts pins both).
     expect(read('app/control-tower/layout.tsx')).toContain('await requireAdminOrAuditReader();');
     // AI v2 Phase 1: the Inbox tab is retired; Today at / replaces it. AI Centre restructure (owner decision 29): the
-    // approved order, Ask · Operations ▾ · Insights · Policies · Administration ▾ · How it works; Delegated jobs hidden.
+    // approved order, Ask · Operations ▾ · Insights · Policies · AI settings · How it works; Delegated jobs hidden.
     expect(centreTabsFor({ isAdmin: false }).map(tab => tab.key)).toEqual(['ask', 'policies', 'how']);
     expect(centreTabsFor({ isAdmin: true }).map(tab => tab.key)).toEqual(['ask', 'operations', 'insights', 'policies', 'administration', 'how']);
     // Its own linkable page (app/policies, a signed-in session) inside the AI Centre tab bar, so Ask can link it.
@@ -74,17 +76,18 @@ describe('AI centre tabs keep every permission identical', () => {
     const all = Object.values(CENTRE_SECTIONS).flat();
     // Owner, 27 December 2026: Loops and Payroll cycle are part of Teams.
     expect(CENTRE_SECTIONS.operations.map(section => section.key)).toEqual(['teams', 'exceptions', 'readiness']);
-    expect(CENTRE_SECTIONS.administration.map(section => section.key)).toEqual(['workers', 'setup', 'spend', 'buildList']);
+    expect(Object.keys(CENTRE_SECTIONS)).toEqual(['operations']);
     for (const section of all) {
       expect(section.href.startsWith('/control-tower'), section.href).toBe(true);
       expect(read(pageOf(section.href)), section.href).toContain('requireAdmin()');
       expect(permissions, section.href).toContain(`'${section.href}'`);
     }
     // Each group tab opens its first section, and each page lights its own section tab.
-    for (const tab of CENTRE_TABS.filter(tab => tab.sections)) expect(CENTRE_SECTIONS[tab.key as 'operations' | 'administration'][0].href).toBe(tab.href);
+    for (const tab of CENTRE_TABS.filter(tab => tab.sections)) expect(CENTRE_SECTIONS[tab.key as 'operations'][0].href).toBe(tab.href);
     for (const section of CENTRE_SECTIONS.operations) expect(read(pageOf(section.href)), section.href).toContain(`<OperationsTabs session={s} active="${section.key}" />`);
-    expect(read('app/control-tower/agents/screen.tsx')).toContain('<AiCentreGroupTabs group="administration" active={group} payroll={false} groupAdmin={isGroupAdmin(s)} />');
-    expect(read('app/control-tower/agents/build-list/page.tsx')).toContain('<AiCentreGroupTabs group="administration" active="buildList" payroll={false} groupAdmin />');
+    // AI settings and the page its full list opens light the same tab, with no second row.
+    for (const file of ['app/control-tower/agents/screen.tsx', 'app/control-tower/agents/build-list/page.tsx'])
+      expect(read(file), file).toMatch(/<AiCentreTabs active="administration" isAdmin ?\/>/);
     // The pages opened from a team light Teams.
     for (const file of ['app/control-tower/loops/[loop]/page.tsx', 'app/control-tower/loops/[loop]/promote/page.tsx', 'app/control-tower/loops/payroll-cycle/settings/page.tsx'])
       expect(read(file), file).toContain('<OperationsTabs session={s} active="teams" />');
@@ -95,9 +98,6 @@ describe('AI centre tabs keep every permission identical', () => {
     // Teams and Record readiness are not payroll queues: offered with or without payroll.
     expect(centreSectionsFor('operations', { payroll: false }).map(section => section.key)).toEqual(['teams', 'readiness']);
     expect(centreSectionsFor('operations', { payroll: true }).map(section => section.key)).toEqual(['teams', 'exceptions', 'readiness']);
-    // The Build list is offered to a group administrator only, as its page admits only them.
-    expect(centreSectionsFor('administration', { payroll: false }).map(section => section.key)).toEqual(['workers', 'setup', 'spend']);
-    expect(centreSectionsFor('administration', { payroll: false, groupAdmin: true }).map(section => section.key)).toEqual(['workers', 'setup', 'spend', 'buildList']);
   });
 
   it('the employee views live on /assistant, behind its unchanged session layout', () => {
@@ -123,21 +123,33 @@ describe('AI centre tabs keep every permission identical', () => {
     expect(read('app/assistant/page.tsx')).toContain('if (!access.allowed)');
   });
 
-  it('groups every AI management section under one administrator tab, except the forwarded orchestrator', () => {
-    const grouped = Object.values(ADMIN_GROUPS).flat().map(item => item.section);
-    expect([...grouped].sort()).toEqual(AI_MANAGEMENT_SECTIONS.filter(section => section !== 'orchestrator').sort());
-    expect(adminGroupOf('provider')).toBe('spend');
-    // Workers is one list: the inventory is part of it, so it is no section of its own (its page forwards to Workers).
-    expect(AI_MANAGEMENT_SECTIONS).not.toContain('inventory');
-    expect(ADMIN_GROUPS.workers.map(item => item.section)).toEqual(['features']);
-    expect(read('app/control-tower/agents/screen.tsx')).toContain("const inventory = section==='features' ? await aiInventoryView(s, view).catch(() => null) : null;");
-    expect(read('app/control-tower/agents/screen.tsx')).toContain("{section==='features'&&(inventorySection ?? <p role=\"status\" data-inventory-unavailable");
-    expect(adminGroupOf('orchestrator')).toBeNull();
+  it('every former AI management section opens its own part of AI settings, and a part is offered only to whom it is for', () => {
+    expect(Object.keys(PART_OF_SECTION).sort()).toEqual([...AI_MANAGEMENT_SECTIONS].sort());
+    expect(AI_MANAGEMENT_SECTIONS.map(section => [section, aiManagementHref(section)])).toEqual(expect.arrayContaining([
+      ['overview', '/control-tower/agents'], ['provider', '/control-tower/agents'], ['features', '/control-tower/agents?show=on'], ['assistant', '/control-tower/agents?show=on'],
+      ['allowances', '/control-tower/agents?show=people'], ['spending', '/control-tower/agents?show=spending'], ['runs', '/control-tower/agents?show=history']]));
+    // Spending needs the spend policy (group administrators); the technical list is never in the list of parts.
+    expect(settingsPartsFor({ spend: true })).toEqual(['people', 'on', 'spending', 'history']);
+    expect(settingsPartsFor({ spend: false })).toEqual(['people', 'on', 'history']);
+    expect(settingsPartAsked('spending', { spend: false })).toBe('people');
+    for (const part of ['orchestrator', '', undefined, ['on']]) expect(settingsPartAsked(part, { spend: true }), String(part)).toBe('people');
   });
 
-  it('the provider section stays limited to group administrators by the screen, not by the sidebar', () => {
-    expect(read('app/control-tower/agents/provider/page.tsx')).toContain('if(!isGroupAdmin(session)) redirect');
-    expect(read('app/control-tower/agents/screen.tsx')).toContain('availableAiManagementSections({spend:!!view.spend,provider:isGroupAdmin(s)})');
+  it('a save returns to its own row with the heading it waits behind open, and puts only well-formed ids in the address', () => {
+    const company = '11111111-1111-4111-8111-111111111111';
+    expect(aiSettingsHref('people', { anchor: `#ai-company-${company}`, toast: 'saved' })).toBe(`/control-tower/agents?show=people&open=company-limits&company=${company}&saved=saved#ai-company-${company}`);
+    expect(aiSettingsHref('people', { anchor: '#ai-feature-cap-pay_rule_draft' })).toBe('/control-tower/agents?show=people&open=feature-limits&cap=pay_rule_draft#ai-feature-cap-pay_rule_draft');
+    for (const anchor of ['#ai-groups', '#ai-user-default']) expect(aiSettingsHref('people', { anchor }), anchor).toBe(`/control-tower/agents?show=people&open=person-limits${anchor}`);
+    expect(aiSettingsHref('on', { anchor: '#ai-features' })).toBe('/control-tower/agents?show=on#ai-features');
+    // Every heading a save can open is a real one on the page.
+    const parts = ['people-part', 'on-part', 'list-part', 'disclosure-control'].map(name => read(`app/control-tower/agents/${name}.tsx`)).join('\n');
+    for (const fold of SETTINGS_FOLDS) expect(parts, fold).toContain(`id="${fold}"`);
+  });
+
+  it('provider details are shown to group administrators only, in the technical list', () => {
+    const list = read('app/control-tower/agents/list-part.tsx');
+    expect(list).toContain('groupAdmin?getAiConfigView(s).catch(()=>null):null');
+    expect(list).toContain('{config&&<Fold id="ai-provider"');
   });
 });
 
@@ -148,11 +160,12 @@ describe('old AI management addresses', () => {
     expect(page.indexOf('await requireAdmin()')).toBeLessThan(page.indexOf("redirect('/control-tower/readiness')"));
   });
 
-  it('every other AI management page still renders its section under requireAdmin', () => {
+  it('every other old AI management address forwards to its part of AI settings, after the same guard', () => {
     for (const section of ['provider', 'assistant', 'features', 'allowances', 'spending', 'runs']) {
       const page = read(`app/control-tower/agents/${section}/page.tsx`);
-      expect(page, section).toContain('requireAdmin');
-      expect(page, section).toContain(`section:'${section}'`);
+      expect(page.indexOf('await requireAdmin()'), section).toBeGreaterThan(-1);
+      expect(page.indexOf('await requireAdmin()'), section).toBeLessThan(page.indexOf('permanentRedirect('));
+      expect(page.slice(page.indexOf('permanentRedirect(')), section).toContain(`aiManagementHref('${section}'`);
     }
   });
 });

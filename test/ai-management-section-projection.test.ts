@@ -55,7 +55,10 @@ function common(view:Full){return {spend:view.spend,features:view.features,agent
  userDefault:view.userDefault,companies:view.companies,companyUsage:view.companyUsage,usage:view.usage,attention:view.attention,
  groups:view.groups,provider:view.provider,mayWriteUsers:view.mayWriteUsers};}
 function expectedPage(view:Full,section:AiManagementSection){return {...common(view),section,
- allowances:section==='allowances'?{users:view.users,moreUsers:view.moreUsers,legacyBudget:view.legacyBudget}:null};}
+ allowances:section==='allowances'?{users:view.users,moreUsers:view.moreUsers,matching:view.matching,legacyBudget:view.legacyBudget}:null};}
+/** Until somebody is searched for, the people part lists only the people who can use Ask: here, nobody has access yet. */
+const nobodyGranted=(view:Full,section:AiManagementSection)=>{const page=expectedPage(view,section);
+ return page.allowances?{...page,allowances:{users:[],moreUsers:false,matching:0,legacyBudget:view.legacyBudget}}:page;};
 const classify=(text:string)=>text.includes('left join lateral(select count(*) filter')?'top-users'
  :text.includes('"assistant_budget"')?'legacy-budget'
  :text.includes('"ai_model_run"')&&text.includes('"finished_at"')?'legacy-recent-runs'
@@ -92,7 +95,8 @@ it('preserves all eight group-admin page projections and removes only their unus
  expect(baseline.value.legacyBudget).toMatchObject({monthly:12345,daily:7});
  expect(classes(baseline.probe.queries).filter(c=>c!=='shared')).toEqual(['top-users','user-memberships','legacy-recent-runs','legacy-budget']);
  for(const section of AI_MANAGEMENT_SECTIONS){
-  const result=await observed(()=>aiManagementPageView(group,section));expect(result.value).toEqual(expectedPage(baseline.value,section));
+  const result=await observed(()=>aiManagementPageView(group,section));
+  expect(result.value).toEqual(nobodyGranted(baseline.value,section));
   expect(result.value).not.toHaveProperty('runs');expect(result.value).not.toHaveProperty('runFilter');expect(result.value).not.toHaveProperty('users');
   expect(classes(result.probe.queries)).not.toContain('legacy-recent-runs');
   expect(classes(result.probe.queries).filter(c=>c==='top-users')).toHaveLength(section==='allowances'?1:0);
@@ -105,6 +109,17 @@ it('preserves all eight group-admin page projections and removes only their unus
   expect(result.probe.state).toEqual({active:0,maxActive:1});
  }
  expect(baseline.value.attention.users.map(u=>u.id)).toEqual([f.heavy,f.quiet]);
+ // Access given: that person only, counted, with the same row the full view has. A search still finds everyone, access or not.
+ await grantAssistant(group,{appUserId:f.heavy});
+ const granted=await aiManagementPageView(group,'allowances');
+ expect(granted.allowances).toMatchObject({moreUsers:false,matching:1});
+ expect(granted.allowances?.users).toEqual([{...baseline.value.users.find(u=>u.id===f.heavy)!,assistantGranted:true}]);
+ const searched=await aiManagementPageView(group,'allowances','projection-');
+ expect(searched.allowances).toMatchObject({moreUsers:true});expect(searched.allowances!.users).toHaveLength(50);
+ expect(searched.allowances!.matching).toBeGreaterThanOrEqual(62);expect(searched.allowances!.matching).toBeLessThanOrEqual(63);
+ // Access removed: off the list again, still found by a search.
+ await revokeAssistant(group,{appUserId:f.heavy});
+ expect((await aiManagementPageView(group,'allowances')).allowances).toMatchObject({users:[],matching:0});
  expect(baseline.value.attention.companies.map(c=>c.id)).toContain(b.companyId);
 });
 
@@ -242,7 +257,7 @@ it('loads an enabled shell launcher while Access is locked and preserves visibil
 
 it('keeps zero and null caps, quiet zero-capped users, held tokens and switch attribution exact',async()=>{
  const f=await populated();await setModule(b.tenantId,'claims','active');await setAiFeature(group,'claims_triage',true);
- const page=await aiManagementPageView(group,'allowances');expect(page.section).toBe('allowances');
+ const page=await aiManagementPageView(group,'allowances','projection-heavy');expect(page.section).toBe('allowances');
  if(page.section!=='allowances')throw new Error('Wrong page-purpose result');
  expect(page.allowances.users.find(u=>u.id===f.heavy)).toMatchObject({source:'individual',daily:{used:3,limit:10,level:null},tokens:{used:1000,limit:1000,level:'at'},recorded:700,held:300});
  expect(page.attention.users.find(u=>u.id===f.quiet)).toMatchObject({daily:{used:0,limit:0,level:'at'},tokens:{used:0,limit:null,level:null}});
@@ -259,7 +274,10 @@ it('preserves default, role, company, department and individual allowance preced
  const check=async(source:'default'|'group'|'individual',limit:number,kind?:string)=>{
   const full=await aiManagementView(group),row=full.users.find(u=>u.id===id)!;expect(row.source).toBe(source);expect(row.tokens.limit).toBe(limit);
   if(kind)expect(row.group?.kind).toBe(kind);
-  for(const section of ['overview','features','allowances'] as const)expect(await aiManagementPageView(group,section)).toEqual(expectedPage(full,section));
+  for(const section of ['overview','features'] as const)expect(await aiManagementPageView(group,section)).toEqual(expectedPage(full,section));
+  // This person has no access, so the people part finds them by a search, with the same row.
+  const found=await aiManagementPageView(group,'allowances','projection-tier'),searched=await aiManagementView(group,'projection-tier');
+  expect(found).toEqual(expectedPage(searched,'allowances'));expect(found.allowances).toMatchObject({users:[row],matching:1});
  };
  await check('default',100);
  await setGroupAllowance(group,{kind:'group_role',subject:'employee',dailyRequests:null,monthlyTokens:90,enabled:true});await check('group',90,'group_role');
@@ -285,10 +303,10 @@ it('shows only the operator account, never a stored company key, and no provider
  await owner.db.insert(schema.aiProviderConfig).values({tenantId:b.tenantId,provider:'anthropic',model:'fictional-stored-model',providerOptions:{},apiKeyCiphertext:'invalid-fictional-ciphertext',keyLast4:'-key',isActive:true});
  stubOperatorAiAccount({provider:'openai',model:'fictional-projection-model',apiKey:'fictional-projection-key-never-sent'});
  let full=await aiManagementView(group);expect(full.provider).toEqual({provider:'openai',model:'fictional-projection-model'});
- for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page).toEqual(expectedPage(full,section));expect(JSON.stringify(page)).not.toContain('fictional-projection-key-never-sent');}
+ for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page).toEqual(nobodyGranted(full,section));expect(JSON.stringify(page)).not.toContain('fictional-projection-key-never-sent');}
  clearOperatorAiAccount();
  full=await aiManagementView(group);expect(full.provider).toBeNull();
- for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page.provider).toBeNull();expect(page).toEqual(expectedPage(full,section));expect(JSON.stringify(page)).not.toContain('fictional-stored-model');}
+ for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page.provider).toBeNull();expect(page).toEqual(nobodyGranted(full,section));expect(JSON.stringify(page)).not.toContain('fictional-stored-model');}
 });
 
 it('preserves optional USD allocation data including a configured zero cap',async()=>{

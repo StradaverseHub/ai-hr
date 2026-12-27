@@ -94,7 +94,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:attendance.missing_clock.remind','action:employees.import','action:employees.passport_expiry.remind',
  'action:employees.review_overdue.remind','action:leave.edit','action:lifecycle.acknowledgement.submit','action:lifecycle.step.chase',
  'action:org.employee_id_template.status','action:performance.checkin.cancel','action:performance.checkin.complete',
- 'action:performance.checkin.schedule','action:rewards.cancel_review','action:toil.credit.grant','page:/admin/ai',
+ 'action:performance.checkin.schedule','action:rewards.cancel_review','action:toil.credit.grant',
  // 94b2edd0: the guide admin-attendance-engine links Schedule, so its guide gap is closed.
  'page:/admin/attendance/schedule',
  'page:/admin/attendance/file-mappings','page:/admin/attendance/schedule-assignment','page:/admin/attendance/settings',
@@ -205,9 +205,6 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/users/invitations/batch',
  'page:/admin/work-locations','page:/admin/work-locations/clocking/new','page:/admin/work-locations/new','page:/attendance/application-history',
  'page:/attendance/application-history/visible','page:/attendance/daily','page:/attendance/individual','page:/attendance/plan-ot/apply',
- 'page:/control-tower/agents/allowances','page:/control-tower/agents/assistant','page:/control-tower/agents/features',
- 'page:/control-tower/agents/provider',
- 'page:/control-tower/agents/runs','page:/control-tower/agents/spending',
  'page:/leave/employee-records',
  // Board 60c7dca0 (Leave › Request on Behalf / Approve on Behalf): listed beside the other Leave pages with the same three
  // gaps, pending the owner's choice between this listing and closing them with AI reads as 96a54ed2 later did. Filing and

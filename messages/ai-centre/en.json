@@ -10,16 +10,12 @@
   "aiCentre": {
     "genericName": "AI Centre",
     "tabsLabel": "{name} sections",
-    "subnavLabel": "In this section",
     "tabs": {
       "ask": "Ask",
       "inbox": "Inbox",
       "jobs": "Delegated jobs",
-      "workers": "Workers",
-      "setup": "Setup",
-      "spend": "Spend and providers",
       "operations": "Operations",
-      "administration": "Administration",
+      "administration": "AI settings",
       "insights": "Insights",
       "how": "How it works",
       "policies": "Policies"
@@ -33,10 +29,6 @@
       "readiness": "Record readiness",
       "actions": "Proposed actions",
       "opportunities": "Opportunities",
-      "workers": "Workers",
-      "setup": "Setup",
-      "spend": "Spend and providers",
-      "buildList": "Build list",
       "teams": "Teams"
     },
     "loops": {
@@ -322,27 +314,13 @@
         "setBaseline": "Set the baseline for {company}"
       }
     },
-    "subnav": {
-      "workers": "All workers",
-      "inventory": "Inventory and audit",
-      "overview": "Overview",
-      "assistant": "Assistant",
-      "allowances": "Allowances",
-      "spending": "Spending",
-      "provider": "Provider",
-      "runs": "Recent runs"
-    },
     "titles": {
-      "workers": "Workers",
-      "setup": "Setup",
-      "spend": "Spend and providers",
+      "administration": "AI settings",
       "buildList": "Build list"
     },
     "descriptions": {
-      "workers": "Every automated worker, grouped by what it does, with its switch and what it did last.",
-      "setup": "Whether the AI can run for your [[legalEntity.oneLower]], and how the assistant is offered.",
-      "spend": "Allowances, spending, the model provider and recent model calls.",
-      "buildList": "Agent capabilities ranked by the handling they would take off HR, measured from your records, with the complete export. For group administrators."
+      "administration": "Who can use AI, what is on, and what it costs.",
+      "buildList": "What to build next to take work off HR, most useful first."
     },
     "inbox": {
       "title": "Inbox",
@@ -469,16 +447,10 @@
         "decide": "Complete on its own"
       },
       "builtInTitle": "Built-in checks and decisions",
-      "builtInHelp": "These run from the system's own rules. Their state is read from the system, not declared.",
       "on": "On",
       "off": "Off",
       "byDesign": "Off by design",
-      "deciderNone": "No decider can run. Autonomous decisions are off by design, and decision jobs need a legal review and acceptance evidence first.",
-      "systemJobsTitle": "Scheduled system jobs",
-      "systemJobsHelp": "Overnight business rules, not AI: leave top-up and expiry, probation and contract reviews, usage capture and similar. They run on the server schedule and cannot be switched here.",
-      "systemJobsLink": "Open scheduled actions",
-      "stopAllTitle": "Pausing workers",
-      "stopAllHelp": "Each worker has its own switch below. Workers start switched off, and a paused worker stops at its next run."
+      "systemJobsTitle": "Scheduled system jobs"
     },
     "how": {
       "title": "How it works",
@@ -2294,18 +2266,11 @@
       }
     },
     "controls": {
-      "stopTitle": "Stop all AI activity",
-      "running": "AI activity is allowed. Each function still needs its own access and settings.",
-      "stopped": "AI activity is stopped.",
       "unknown": "Control status could not be confirmed. Refresh before making a change.",
       "stopHelp": "Stops new AI requests, automated actions and unsent AI reminders. Normal HR work, required checks, privacy and audit services stay available.",
       "pending": "Unsettled provider requests: {count}. Requests already sent cannot always be recalled; their results cannot authorise new actions after stopping.",
-      "stop": "Stop all AI activity",
-      "resume": "Resume eligible AI activity",
       "resumeHelp": "Resuming keeps each function’s settings. Work from before the stop must be checked again; old reminders are not replayed.",
       "inventoryTitle": "Complete function inventory",
-      "inventoryHelp": "{count} functions and supporting services, linked to their existing controls.",
-      "allFunctions": "View and configure functions",
       "off": "Off",
       "on": "Allowed by this control",
       "enable": "Turn on",
@@ -2314,13 +2279,9 @@
       "platform": "Managed by the platform",
       "required": "Required service",
       "parentHelp": "Allowing a function does not grant access. Stop-all, parent switches, [[legalEntity.oneLower]] scope, permissions and limits still apply. Required services cannot be disabled here.",
-      "jobsTitle": "Recurring work types",
       "jobsHelp": "Enables a type of recurring work. A person must still grant a valid delegation before it runs.",
       "saveFailed": "The change could not be saved. Refresh the current settings and try again.",
       "strictTitle": "Send no names to the AI",
-      "strictOn": "On. The AI is sent no names: not people's names, and not the names of leave types, claim types or pay items. The chat tells people when names were held back.",
-      "strictOff": "Off. Names follow the usual data rules, and any leave, claim or pay item type marked to keep its name from the AI stays withheld.",
-      "strictHelp": "Set for each [[legalEntity.oneLower]]. A conversation in a [[legalEntity.oneLower]] that has it on sends no names, and neither does an administrator's conversation that can show people of such a [[legalEntity.oneLower]]. The AI can still help, but it refers to people and types in general terms.",
       "strictNoCompanies": "There are no active [[legalEntity.otherLower]] to set this for.",
       "strictTurnOn": "Turn on",
       "strictTurnOff": "Turn off"
@@ -2771,6 +2732,105 @@
       },
       "companies": {
         "attention": "{count} of {total} need a look"
+      }
+    },
+    "settings": {
+      "noProvider": "AI is not set up yet, so nothing can run.",
+      "chatOff": "Ask is not turned on yet.",
+      "parts": {
+        "label": "AI settings",
+        "people": "Who can use AI",
+        "on": "What is on",
+        "spending": "Spending",
+        "history": "History"
+      },
+      "stop": {
+        "running": "AI can run",
+        "notStopped": "Not stopped",
+        "stopped": "All AI is stopped",
+        "stop": "Stop all AI",
+        "resume": "Let AI run again",
+        "what": "What this does"
+      },
+      "people": {
+        "title": "People who can use Ask",
+        "count": "{count, plural, =0 {Nobody can use Ask yet. Search for a person to give access.} one {# person} other {# people}}",
+        "found": "{count, plural, =0 {Nobody matches} one {# person matches} other {# people match}} “{q}”",
+        "search": "Search a person",
+        "clear": "Clear",
+        "more": "Only the first 50 are shown. Search to find someone.",
+        "can": "Can use Ask",
+        "cannot": "No access",
+        "give": "Give access",
+        "remove": "Remove access",
+        "limits": "Limits",
+        "ticked": "For everyone ticked",
+        "many": "Give or remove access for many people",
+        "eachPerson": "Limits for each person",
+        "set": "{count, plural, =0 {none set} other {# set}}",
+        "noLimit": "no limit",
+        "order": "A person’s own limit comes first, then their group’s, then the one for everyone.",
+        "company": "[[legalEntity.one]] limits",
+        "pickCompany": "Another [[legalEntity.oneLower]]",
+        "feature": "Feature limits",
+        "pickFeature": "Another feature",
+        "choose": "Choose",
+        "open": "Set a limit",
+        "note": "Blank means no extra limit: the other limits still apply. 0 stops it. Counts start again at midnight and on the 1st, Malaysia time.",
+        "scope": "Ask shows each person only what they may already see.",
+        "overall": "Everyone also has an overall limit for Ask: {daily} questions a day for each person, and {tokens} tokens a month in total.",
+        "self": "You cannot use Ask yet.",
+        "giveSelf": "Give yourself access",
+        "attentionMore": "{count} more"
+      },
+      "on": {
+        "on": "On",
+        "off": "Off",
+        "states": {
+          "provider": "On, waiting for AI to be set up",
+          "scheduled": "On, cannot run yet",
+          "templates": "On, sends fixed messages only",
+          "module": "Module not available",
+          "restricted": "On, held by the platform"
+        },
+        "turnOn": "Turn on",
+        "turnOff": "Turn off",
+        "what": "What it does",
+        "used": "{count, plural, =0 {Not used today} one {# use today} other {# uses today}} · {tokens} tokens this month",
+        "advice": "AI only suggests. People still decide pay, ratings, hiring and access.",
+        "launcher": "Ask button on every page",
+        "recurring": "Recurring work and helpers",
+        "strictCount": "{count, plural, =0 {off for every [[legalEntity.oneLower]]} one {on for # [[legalEntity.oneLower]]} other {on for # [[legalEntity.otherLower]]}}",
+        "strictHelp": "The AI gets no names of people, or of leave, claim and pay item types, from these [[legalEntity.otherLower]]. This also covers an administrator’s chats that could show their people.",
+        "strictPick": "Add a [[legalEntity.oneLower]]",
+        "choose": "Choose"
+      },
+      "spending": {
+        "title": "Spending (US dollars)",
+        "confirmed": "Charged in total",
+        "waiting": "Waiting to be confirmed",
+        "month": "Limit each month",
+        "task": "Limit for one task",
+        "none": "No limit",
+        "blank": "Blank means no spending limit: the other limits still apply. 0 stops paid AI.",
+        "how": "How this is counted"
+      },
+      "history": {
+        "title": "What AI did",
+        "note": "What was asked and answered is never shown here.",
+        "feature": "Feature",
+        "allFeatures": "All features",
+        "none": "AI was not used from {from} to {to}.",
+        "noMatch": "Nothing matches from {from} to {to}.",
+        "details": "Details"
+      },
+      "list": {
+        "open": "Full technical list, for audit",
+        "title": "Full technical list",
+        "description": "For audit. Daily work does not need it.",
+        "back": "Back to History",
+        "provider": "AI provider and data",
+        "more": "More"
       }
     }
   },

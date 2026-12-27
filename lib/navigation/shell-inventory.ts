@@ -275,8 +275,8 @@ export const MODULE_OF_HREF: ReadonlyMap<string, string> = new Map([
 // Reports node (c440b365) — the single "Report" parent that centralises all reporting. Its six children
 // map to the reporter's categories; each opens the Reports hub filtered to that category, where the
 // predefined reports AND the custom report builder live. Admin-only (every report surface is admin-gated).
-// Issue 17 (owner: "Merge both entirely"): the AI management pages under /control-tower/agents are AI Centre ›
-// Administration, reached through the AI Centre row and its tab rows. Every page keeps its address and its
+// Issue 17 (owner: "Merge both entirely"): AI settings, /control-tower/agents, is a tab of the AI Centre,
+// reached through the AI Centre row. Every page keeps its address and its
 // requireAdmin guard.
 const REPORTS_NODE: CollapsibleGroupItem = {
   collapsible: true,
