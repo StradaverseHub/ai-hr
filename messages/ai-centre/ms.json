@@ -2032,7 +2032,8 @@
           "unnamed": "Orang tanpa nama",
           "runClosed": "Larian gaji ini sudah ditutup, jadi tiada apa-apa yang tertangguh. Memutuskannya memastikan rekod kekal tepat.",
           "runClosedShort": "Larian sudah ditutup",
-          "ackCapped": "Memaparkan {shown} daripada {total}. Selesaikan sebahagian dan selebihnya akan dipaparkan."
+          "ackCapped": "Memaparkan {shown} daripada {total}. Selesaikan sebahagian dan selebihnya akan dipaparkan.",
+          "showMore": "Tunjukkan {count} lagi"
         },
         "bulk": {
           "title": "Tandakan ini sebagai dijangka",

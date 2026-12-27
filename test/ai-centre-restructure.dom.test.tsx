@@ -18,7 +18,7 @@ import {NextIntlClientProvider} from 'next-intl';
 import {withAiCentre} from './helpers/ai-centre-messages';
 import en from '../messages/en.json';
 
-const state=vi.hoisted(()=>({session:null as unknown,reads:[] as string[],payMonths:[] as {period:string;open:number}[]}));
+const state=vi.hoisted(()=>({session:null as unknown,reads:[] as string[],payMonths:[] as {period:string;open:number}[],moreFixed:0}));
 vi.mock('next/link',()=>({default:({children,prefetch:_prefetch,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',async()=>{
  const getLocale=async()=>'en';
@@ -64,8 +64,10 @@ vi.mock('../app/control-tower/exceptions/data',async()=>{
    return {total:3,blocking:2,buckets:{check:0,missing:2,setup:1},bucketsPartial:false,groups,groupsCapped:false,items:map,blockPeriods:['2026-10']};
   }};
 });
-vi.mock('../core/agent-actions',()=>({proposeActions:async()=>{state.reads.push('proposals');return [{type:{id:'close_fixed_upstream',blastRadiusCap:25},count:1,overCap:false,
- subjects:[{verdictId:V.fixed,name:'Aina Fictional',detectorId:'missing-bank-profile',cause:'no_bank_account'}]}];}}));
+vi.mock('../core/agent-actions',()=>({proposeActions:async()=>{state.reads.push('proposals');
+ const subjects=[{verdictId:V.fixed,name:'Aina Fictional',detectorId:'missing-bank-profile',cause:'no_bank_account'},
+  ...Array.from({length:state.moreFixed},(_,n)=>({verdictId:`00000000-0000-4000-8000-0000000001${String(n).padStart(2,'0')}`,name:`Fictional ${n}`,detectorId:'missing-bank-profile',cause:'no_bank_account'}))];
+ return [{type:{id:'close_fixed_upstream',blastRadiusCap:25},count:subjects.length,overCap:false,subjects}];}}));
 // Exceptions reads every month's acknowledged blocks in one call (core/loops/grouped-dispositions.ts acknowledgedBlocksForPeriods).
 vi.mock('../core/loops/grouped-dispositions',async importOriginal=>({...(await importOriginal<typeof import('../core/loops/grouped-dispositions')>()),acknowledgedBlocksForPeriods:async(_s:unknown,input:{companyIds:string[];payPeriods:string[]})=>{state.reads.push(`acknowledged:${input.payPeriods.join('+')}:${input.companyIds.join(',')}`);
  return input.payPeriods.map(payPeriod=>({verdictId:V.acked,batchId:'b-1',companyId:COMPANY,employmentId:'e-a2',personName:'Ben Fictional',detectors:['missing-bank-profile'],acknowledgementId:'ack-1',reason:'Paid in cash at the site office',payPeriod}));}}));
@@ -94,7 +96,7 @@ const messages=withAiCentre('en',en as Record<string,unknown>);
 const wrap=(node:ReactNode)=>render(<NextIntlClientProvider locale="en" messages={messages as never} onError={error=>{throw error;}} timeZone="Asia/Kuala_Lumpur">{node}</NextIntlClientProvider>);
 const links=(nav:HTMLElement)=>within(nav).getAllByRole('link').map(link=>[link.textContent,link.getAttribute('href')]);
 const text=(el:Element|null)=>(el?.textContent??'').replace(/\s+/g,' ').trim();
-afterEach(()=>{cleanup();state.session=null;state.reads=[];state.payMonths=[];});
+afterEach(()=>{cleanup();state.session=null;state.reads=[];state.payMonths=[];state.moreFixed=0;});
 
 const EVERYONE=[['Ask','/assistant'],['Policies','/policies'],['How it works','/assistant?view=how']];
 const ADMIN=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],
@@ -136,6 +138,22 @@ describe('Exceptions, the one place an exception is resolved (owner decision 28)
   state.session=SESSIONS[role];
   await expect(ExceptionsPage({searchParams:Promise.resolve({})})).rejects.toMatchObject({url:'/'});
   expect(state.reads).toEqual([]);
+ });
+
+ it('a long list of fixed causes opens at three, with the rest one press away and every one of them in the approval',async()=>{
+  state.session=SESSIONS.groupAdmin;state.moreFixed=6;
+  const fixed=wrap(await ExceptionsPage({searchParams:Promise.resolve({})})).container.querySelector('#fixed-causes') as HTMLElement;
+  const rest=fixed.querySelector('details[data-more-rows]') as HTMLDetailsElement;
+  expect([rest.open,rest.getAttribute('data-more-rows'),text(rest.querySelector('summary'))]).toEqual([false,'4','Show 4 more']);
+  expect([...fixed.querySelectorAll('[data-fix-subject]')].filter(row=>!rest.contains(row))).toHaveLength(3);
+  expect(rest.querySelectorAll('[data-fix-subject]')).toHaveLength(4);
+  expect(fixed.querySelectorAll('input[name="verdictId"]')).toHaveLength(7);
+  expect(within(fixed).getByRole('button').textContent).toBe('Approve and close 7');
+  cleanup();
+  // One row over the three is shown, not hidden behind a press.
+  state.moreFixed=3;
+  const short=wrap(await ExceptionsPage({searchParams:Promise.resolve({})})).container.querySelector('#fixed-causes') as HTMLElement;
+  expect([short.querySelectorAll('[data-fix-subject]').length,short.querySelector('details')]).toEqual([4,null]);
  });
 
  it.each(['hrAdmin','groupAdmin'] as const)('%s: the counts over every open exception, the two groups, then every pattern in plain words',async role=>{

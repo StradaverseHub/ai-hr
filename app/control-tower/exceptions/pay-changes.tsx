@@ -27,8 +27,8 @@ const ERRORS = ['invalid', 'refused', 'changed', 'already', 'failed', 'own'] as 
 const SAVED = ['disposition', 'grouped', 'acknowledged'] as const;
 const DECISIONS = ['expected', 'problem'] as const;
 const TARGET = 'pointer-coarse:min-h-11';
-/** Groups open by themselves while there are few enough to read at a glance. */
-const OPEN_GROUPS = 2;
+/** Groups open by themselves while there are few enough groups and people to read at a glance. */
+const OPEN_GROUPS = 2, OPEN_PEOPLE = 5;
 
 export type PayChangesQuery = Readonly<{ payMonth?: string; payError?: string; paySaved?: string }>;
 export type PayChangesView = Readonly<{ months: Awaited<ReturnType<typeof openPayChangeMonths>>; page: SalaryLoopPage; evidence: ReadonlyMap<string, Evidence> }>;
@@ -47,6 +47,7 @@ export async function readPayChanges(s: SessionContext, query: PayChangesQuery):
 type Shown = Readonly<{ t: Words; tc: Words; tn: Words; f: Awaited<ReturnType<typeof getFormatter>>; locale: Awaited<ReturnType<typeof getLocale>> }>;
 export function PayChanges({ view, query, t, tc, tn, f, locale }: Shown & Readonly<{ view: PayChangesView; query: PayChangesQuery }>) {
   const { page, months, evidence } = view, groups = swingFlagGroups(page.flags), flags = new Map(page.flags.map(flag => [flag.caseId, flag]));
+  const waiting = groups.reduce((sum, group) => sum + group.members.length, 0);
   const decided = page.flags.filter(flag => flag.disposition), others = months.filter(item => item.period !== page.period);
   const error = ERRORS.find(code => code === query.payError), saved = SAVED.find(code => code === query.paySaved);
   const month = (period: string) => formatPayPeriodMonth(period, locale);
@@ -68,7 +69,7 @@ export function PayChanges({ view, query, t, tc, tn, f, locale }: Shown & Readon
           {others.map((item, index) => <span key={item.period}>{index > 0 && ' · '}<Link href={payChangesHref(item.period)} className="text-primary hover:underline">{month(item.period)} ({item.open})</Link></span>)}</span>}</p>
 
       {groups.map(group => (
-        <Fold key={`${group.companyId}:${group.pattern}`} data-swing-group={group.pattern} open={groups.length <= OPEN_GROUPS}
+        <Fold key={`${group.companyId}:${group.pattern}`} data-swing-group={group.pattern} open={groups.length <= OPEN_GROUPS && waiting <= OPEN_PEOPLE}
           heading={tc('groups.heading', { pattern: pattern(group.pattern), count: group.members.length })} note={group.companyName}>
           <ul data-group-evidence className="m-0 list-none divide-y divide-border p-0">
             {group.members.map(member => {
