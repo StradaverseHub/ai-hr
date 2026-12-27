@@ -1042,7 +1042,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10680_movement_historical_records':'cde284ffbdc084ee291df806f8fe960268343534a16f9bc48c0f7f2462136cb1',
  '10690_payroll_txn_submission_one_config':'8891b58a9e7a4f767edeaf67d544a4303b7ce1719a38d195088a17148d801032',
  '10700_leave_benefit_date':'907616dea1d764dd4b14223b940121d8749928e4aa637ac8414a91c0f65dbb8b',
- '10780_overtime_claim_condition':'b9c81428e407021a4dd10e27163cc2827e0c7d828c18065e1799f2ab31bcee9c',
+ '10780_overtime_claim_condition':'51e47cca44f5b5ea2e02234389b056ad331f02b6fdaf0de2847fdc350c6b7da4',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -490,10 +490,12 @@ GRANT EXECUTE ON FUNCTION app.overtime_claim_check_wages(uuid[],numeric[],numeri
 CREATE FUNCTION app.overtime_claim_application_keys(p_employments uuid[],p_from date,p_to date,p_before date,p_before_id uuid,p_limit integer)
 RETURNS TABLE(request uuid,worked date)
 LANGUAGE sql STABLE SECURITY DEFINER ROWS 51 SET search_path=pg_catalog,public,pg_temp AS $$
- WITH held AS MATERIALIZED (SELECT app.current_tenant_id() AS tenant,app.admin_company_ids() AS companies)
+ WITH held AS MATERIALIZED (SELECT app.current_tenant_id() AS tenant,app.employment_admin_maps(true)->'a' AS admin),
+  administered AS MATERIALIZED (SELECT c.id FROM held JOIN public.company c ON c.tenant_id=held.tenant
+   AND coalesce((held.admin ? 'all') OR (held.admin->'ids') ? c.id::text,false))
  SELECT q.id,q.attendance_date
  FROM held CROSS JOIN unnest(p_employments) x(id)
- JOIN public.employment e ON e.id=x.id AND e.tenant_id=held.tenant AND e.company_id=ANY(held.companies)
+ JOIN public.employment e ON e.id=x.id AND e.tenant_id=held.tenant JOIN administered ON administered.id=e.company_id
  JOIN public.attendance_correction q ON q.employment_id=e.id AND q.tenant_id=held.tenant
  WHERE q.requested_ot_minutes IS NOT NULL AND q.attendance_date>=p_from AND (p_to IS NULL OR q.attendance_date<=p_to)
   AND (p_before IS NULL OR (q.attendance_date,q.id)<(p_before,p_before_id))
