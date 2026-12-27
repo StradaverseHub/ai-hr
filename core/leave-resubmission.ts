@@ -228,6 +228,9 @@ export async function resubmitLeave(ctx: SessionContext, p: ResubmitLeaveInput):
 /** Why the earlier application's leave type is not chosen when the form opens. */
 export type LeaveResubmissionTypeState = 'offered' | 'archived' | 'not_offered' | 'split';
 
+export type LeaveResubmissionTypeSettings = Pick<typeof leaveType.$inferSelect,
+  'id' | 'code' | 'role' | 'paid' | 'allowNegativeBalance' | 'maxNegativeBalance' | 'allowUnpaidLeave' | 'overrideRules' | 'balanceSourceTypeId'>;
+
 /** What the form opens with. No consent, no approver and no decision of the earlier application is in it. */
 export type LeaveResubmissionForm = {
   originalId: string;
@@ -242,6 +245,9 @@ export type LeaveResubmissionForm = {
   /** The types Apply for Leave offers this person today, in its order; `splits` ones are applied for there only. */
   types: (Awaited<ReturnType<typeof listEligibleLeaveTypesFor>>[number] & {
     splits: boolean;
+    /** The type's own settings the days beside it are worded from (c507f512 revision 5, lib/leave-type-offer.ts). They stay
+     *  on the server. */
+    settings: LeaveResubmissionTypeSettings;
     eventQuota: { daysPerEvent: number; maxEvents: number | null; maxTotalDays: number | null } | null;
   })[];
   /** Emergency Leave is split into paid and unpaid parts here, so a rule that would turn this application into it cannot
@@ -275,6 +281,8 @@ export function leaveResubmissionForm(ctx: SessionContext, originalId: string, p
       .select({
         id: leaveType.id, name: leaveType.name, i18n: leaveType.i18n, code: leaveType.code, role: leaveType.role, archivedAt: leaveType.archivedAt,
         balanceSourceTypeId: leaveType.balanceSourceTypeId, allowedMimeTypes: leaveType.allowedMimeTypes, maxDocBytes: leaveType.maxDocBytes,
+        paid: leaveType.paid, allowNegativeBalance: leaveType.allowNegativeBalance, maxNegativeBalance: leaveType.maxNegativeBalance,
+        allowUnpaidLeave: leaveType.allowUnpaidLeave, overrideRules: leaveType.overrideRules,
         yearCycleOverride: leaveType.yearCycleOverride, eventDaysPerEvent: leaveType.eventDaysPerEvent,
         eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
       })
@@ -284,16 +292,22 @@ export function leaveResubmissionForm(ctx: SessionContext, originalId: string, p
       const t = catalogue.get(id);
       return leaveTypeIs(t, 'emergency') && t?.balanceSourceTypeId == null;
     };
-    const types = offered.map((t) => {
+    // Both reads are of one transaction, so every offered type is in the catalogue.
+    const types = offered.flatMap((t) => {
       const c = catalogue.get(t.id);
-      const event = c?.yearCycleOverride === 'event' && c.eventDaysPerEvent != null;
-      return {
+      if (!c) return [];
+      const event = c.yearCycleOverride === 'event' && c.eventDaysPerEvent != null;
+      return [{
         ...t,
         splits: splits(t.id),
+        settings: {
+          id: c.id, code: c.code, role: c.role, paid: c.paid, allowNegativeBalance: c.allowNegativeBalance, maxNegativeBalance: c.maxNegativeBalance,
+          allowUnpaidLeave: c.allowUnpaidLeave, overrideRules: c.overrideRules, balanceSourceTypeId: c.balanceSourceTypeId,
+        },
         eventQuota: event
           ? { daysPerEvent: Number(c.eventDaysPerEvent), maxEvents: c.eventMaxEvents ?? null, maxTotalDays: c.eventMaxTotalDays == null ? null : Number(c.eventMaxTotalDays) }
           : null,
-      };
+      }];
     });
     const earlier = catalogue.get(row.leaveTypeId);
     const typeState: LeaveResubmissionTypeState = earlier?.archivedAt != null ? 'archived'

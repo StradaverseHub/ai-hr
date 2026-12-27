@@ -1,6 +1,5 @@
 'use client';
 
-import { ActionButton } from '@/components/ui/action-button';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 
@@ -9,7 +8,10 @@ import {
   entitlementInPlaceChangesThePast,
   type EntitlementEditMode,
 } from '@/lib/entitlement-edit-mode';
-import { Field, btnPrimary, inputCls } from '@/components/ui';
+import { DateField } from '@/components/ui/date-field';
+import { SteadySubmit } from '@/components/ui/steady-submit';
+import { btnPrimary, inputCls } from '@/components/ui';
+import { formatDmy } from '@/lib/date-display';
 
 /**
  * r224 — THE SAVE BUTTON SAYS WHICH OF THE TWO WRITES IT IS ABOUT TO MAKE, AND THE DATE BOX STOPS
@@ -95,7 +97,7 @@ export function useEntitlementSaveMode(p: {
     mode === 'supersede'
       ? t('supersedeNote')
       : mode === 'refuse'
-        ? t('refuseNote', { from: p.openValidFrom })
+        ? t('refuseNote', { from: formatDmy(p.openValidFrom) })
         : changesThePast
           ? t('inPlaceInForceNote')
           : t('editInPlaceNote');
@@ -104,7 +106,7 @@ export function useEntitlementSaveMode(p: {
     changesThePast,
     label,
     note,
-    warning: changesThePast ? t('inPlaceStartedWarning', { from: p.openValidFrom }) : null,
+    warning: changesThePast ? t('inPlaceStartedWarning', { from: formatDmy(p.openValidFrom) }) : null,
   };
 }
 
@@ -195,45 +197,38 @@ export function EntitlementEffectiveFromField() {
   const c = useCtx();
   const fallback = c.openValidFrom ?? c.today;
   const [scheduling, setScheduling] = useState(c.validFrom !== fallback);
-  if (!scheduling) {
-    return (
-      <div className="flex items-end">
-        <input type="hidden" name="validFrom" value={c.validFrom} data-testid="entitlement-valid-from-hidden" />
-        <button
-          type="button"
-          onClick={() => setScheduling(true)}
-          aria-expanded={false}
-          data-testid="entitlement-schedule-later"
-          className="text-xs font-medium text-primary underline-offset-2 hover:underline"
-        >
-          {t('scheduleLater')}
-        </button>
-      </div>
-    );
-  }
+  // ef42c78b — the date that applies is always in words, in the place the box takes when it is opened.
   return (
-    <div className="space-y-1">
-      <Field label={t('effectiveFrom')}>
-        <input
-          className={inputCls}
-          type="date"
+    <div className="space-y-1 text-sm">
+      <span className="block text-muted-foreground">{t('effectiveFrom')}</span>
+      {scheduling ? (
+        <DateField
+          className={`${inputCls} max-w-56`}
+          label={t('effectiveFrom')}
           name="validFrom"
           value={c.validFrom}
           onChange={(e) => c.setValidFrom(e.target.value)}
           required
         />
-      </Field>
+      ) : (
+        <>
+          <input type="hidden" name="validFrom" value={c.validFrom} data-testid="entitlement-valid-from-hidden" />
+          <span className="flex h-9 items-center font-medium tabular-nums" data-testid="entitlement-valid-from-text">
+            {formatDmy(c.validFrom)}
+          </span>
+        </>
+      )}
       <button
         type="button"
         onClick={() => {
-          c.setValidFrom(fallback);
-          setScheduling(false);
+          if (scheduling) c.setValidFrom(fallback);
+          setScheduling(!scheduling);
         }}
-        aria-expanded
-        data-testid="entitlement-schedule-cancel"
-        className="text-xs text-muted-foreground underline-offset-2 hover:underline"
+        aria-expanded={scheduling}
+        data-testid={scheduling ? 'entitlement-schedule-cancel' : 'entitlement-schedule-later'}
+        className="text-xs font-medium text-primary underline-offset-2 hover:underline"
       >
-        {t('scheduleLaterCancel')}
+        {t(scheduling ? 'scheduleLaterCancel' : 'scheduleLater')}
       </button>
     </div>
   );
@@ -246,13 +241,15 @@ export function EntitlementSaveModeNote() {
   return <EntitlementSaveModeCaption save={save} />;
 }
 
-/** The template form's submit, labelled with the write it is about to make. */
+/** The template form's submit, labelled with the write it is about to make. The label follows the date typed; the button
+ *  keeps the width of the widest (components/ui/steady-submit.tsx). */
 export function EntitlementSaveModeSubmit({ createLabel }: { createLabel: string }) {
+  const t = useTranslations('admin.entitlementTemplates');
   const c = useCtx();
   const save = useEntitlementSaveMode({ ...c, createLabel });
   return (
-    <ActionButton actionKind="saving" type="submit" className={btnPrimary}>
+    <SteadySubmit className={btnPrimary} labels={c.openValidFrom == null ? [] : [t('saveThisVersion'), t('saveNewVersion'), t('saveDateRefused')]}>
       {save.label}
-    </ActionButton>
+    </SteadySubmit>
   );
 }

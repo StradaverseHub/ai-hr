@@ -1,13 +1,13 @@
 /**
  * Board a4c7243d, STAGE 1 — the Entitlement Table editor, rendered.
  *
- * From and To stay two boxes in one Service Duration cell, with a "No upper limit" tick and a line saying who the range
+ * From and To stay two boxes (two columns since ef42c78b), with a "No upper limit" tick and a line saying who the range
  * covers; the reporter's messages appear while typing; Maximum Balance below the entitled days is warned about; the
  * "Not used yet" notice appears only where the engine ignores the tier values. And NO FIGURE MOVES: a saved table
  * opened and posted untouched posts exactly what it stored.
  */
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '../messages/en.json';
@@ -30,15 +30,20 @@ function Screen({ initial = SAVED, own = null }: { initial?: EditableBand[]; own
 }
 
 const posted = (): ServiceBand[] => JSON.parse((document.querySelector('input[name="serviceBands"]') as HTMLInputElement).value);
-const toBoxes = () => screen.getAllByLabelText('To year(s)') as HTMLInputElement[];
-const fromBoxes = () => screen.getAllByLabelText('From year(s)') as HTMLInputElement[];
+const toBoxes = () => screen.getAllByLabelText('To less than (years)') as HTMLInputElement[];
+const fromBoxes = () => screen.getAllByLabelText('From (years)') as HTMLInputElement[];
 const ticks = () => screen.queryAllByRole('checkbox', { name: 'No upper limit' }) as HTMLInputElement[];
 
 describe('a4c7243d stage 1 · the tier editor', () => {
-  it('shows the reporter\'s column names and one Service Duration column', () => {
+  it('shows the reporter\'s column names: the ranges with their days, then the carry forward and the maximum of each', () => {
     render(<Screen />);
-    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent);
-    expect(heads.slice(0, 4)).toEqual(['Service duration', 'Entitled days', 'Carry Forward Days', 'Maximum Balance']);
+    // ef42c78b — three parts of one editor, for sections 3, 4 and 5 of the form.
+    const heads = (id: string) => within(screen.getByTestId(id)).getAllByRole('columnheader').map((h) => h.textContent);
+    expect(heads('entitlement-range-days')).toEqual(['From (years)', 'To less than (years)', 'Entitled Days', 'Remove']);
+    expect(heads('entitlement-range-carry')).toEqual(['Years of Service', 'Carry Forward Days']);
+    expect(heads('entitlement-range-maximum')).toEqual(['Years of Service', 'Maximum Balance (days)']);
+    // Each figure of sections 4 and 5 says which range it belongs to.
+    expect(screen.getAllByLabelText('Maximum Balance')[1]).toHaveAccessibleDescription('2 to less than 5 years');
     expect(screen.getByText('Maximum Balance is a separate limit on the leave balance. It is not Entitled Days plus Carry Forward Days.')).toBeTruthy();
   });
 
@@ -123,11 +128,11 @@ describe('a4c7243d stage 1 · the tier editor', () => {
 
   it('"Not used yet" appears only for a leave type whose own setting applies to everyone', () => {
     const view = render(<Screen own={null} />);
-    expect(screen.queryByTestId('tier-not-used-editor')).toBeNull();
+    expect(screen.queryByTestId(/^tier-not-used-editor/)).toBeNull();
     view.rerender(<Screen own={{ carry: { kind: 'days', days: 5 }, maxBalanceDays: null }} />);
-    const note = screen.getByTestId('tier-not-used-editor');
-    expect(note.textContent).toContain("Not used yet: this leave type's own carry forward setting applies to everyone (5.00 days).");
-    expect(note.textContent).toContain("Not used yet: this leave type's own maximum balance applies to everyone (no maximum balance).");
+    // ef42c78b — each half beside the figures it is about.
+    expect(screen.getByTestId('tier-not-used-editor-carry').textContent).toBe("Not used yet: this leave type's own carry forward setting applies to everyone (5.00 days).");
+    expect(screen.getByTestId('tier-not-used-editor-max').textContent).toBe("Not used yet: this leave type's own maximum balance applies to everyone (no maximum balance).");
   });
 
   it('…and says nothing when no tier holds a carry forward or maximum balance', () => {
@@ -137,6 +142,6 @@ describe('a4c7243d stage 1 · the tier editor', () => {
         own={{ carry: { kind: 'days', days: 5 }, maxBalanceDays: null }}
       />,
     );
-    expect(screen.queryByTestId('tier-not-used-editor')).toBeNull();
+    expect(screen.queryByTestId(/^tier-not-used-editor/)).toBeNull();
   });
 });

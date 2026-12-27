@@ -95,6 +95,9 @@ function findingText(t: T, h: LeaveConfigHealth, f: LeaveConfigFinding): string 
     // 16282297 — drift: employees inside two or more tables' selections of this type.
     case 'employees_in_several_tables':
       return t('healthEmployeesInSeveralTables', { count: h.employeesInSeveralTables });
+    // b3a88b4c — Replacement Leave follows Replacement Credit, and no company uses it.
+    case 'no_company_uses_replacement_credit':
+      return t('healthNoCompanyUsesReplacementCredit');
   }
 }
 

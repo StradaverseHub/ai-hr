@@ -654,7 +654,7 @@ export const AGENT_ACTIONS=Object.freeze([
   outcome:'canonical_receipt_required',semantics:'hr_leave_credit_banked_overtime_on_date_not_paid',humanInputs:['employmentId','subjectId','workedDate','claimStart','claimEnd','reason','firstScheduleConsent'],
   permission:{actor:'hr_admin',guard:'core/assistant-actions/hr-prepared-sources.ts#withHrLeaveCreditSubjectTx'},subject:'other_employment',blastRadius:{max:1,unit:'leave_credit_accrual_one_date'},
   idempotencyKey:'review_action_id',policy:{tier:'approve',category:'approvals'},reversal:{kind:'entry_point',by:'app/admin/leave-config/leave-credit/actions.ts#reverseLeaveCreditAction'},evaluationCases:[],
-  screen:{native:'app/admin/leave-config/leave-credit/page.tsx',entryPoints:['app/admin/leave-config/leave-credit/actions.ts#grantLeaveCreditRowsAction']},review:{route:'/assistant/hr?flow=credit',handoff:'none'},
+  screen:{native:'app/admin/leave-config/leave-credit/new/page.tsx',entryPoints:['app/admin/leave-config/leave-credit/actions.ts#grantLeaveCreditRowsAction']},review:{route:'/assistant/hr?flow=credit',handoff:'none'},
   store:'generic_assigned',browserOwner:'leaveCredit',pauseKey:'hr_assistant'}),
  /** WP13 (R18; ADR-0151 §4.4-4.5, owner decisions 1-2 of 29 Oct 2026): the first Automatic entries. The tenant's agent
   * principal runs them nightly behind an administrator's attributed switch-on, from templates only (no model, no

@@ -2,7 +2,7 @@
  * Only the authenticated session is supplied by the test. No owner, input, settlement, refusal,
  * authorization, subject lookup or result projection is mocked. This does not claim browser coverage.
  */
-import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {asc,eq,sql} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
 import {withTenant,type SessionContext} from '../db/client';
@@ -15,7 +15,9 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import type {OvertimePattern} from '../lib/overtime-pattern-model';
 import {checkIn,checkOut,setAttendancePolicy,saveOvertimePatternDraft,validateOvertimePatternActivation,activateOvertimePattern,saveOvertimePatternAssignment,createOvertimeCalculationOwner,canonicalOvertimeInputTx,readOvertimeCalculationTx,reserveOvertimeSettlementTx,readOvertimeSettlementForDayTx} from '../packs/attendance/service';
 import {createBatch,createPayComponent} from '../packs/payroll/service';
-import {extendedHoursDayForEmployment,leaveCreditGrantDayFacts,ToilNotEligibleError,ToilSweepForbiddenError} from '../packs/leave/service';
+import {extendedHoursDayForEmployment,grantLeaveCreditRows,leaveCreditGrantDayFacts,ToilNotEligibleError,ToilSweepForbiddenError} from '../packs/leave/service';
+import {setToilPolicy} from '../core/toil';
+import {breakAttendance,restoreAttendance} from './helpers/unreadable-attendance';
 
 const session=vi.hoisted(()=>({get:vi.fn()}));
 vi.mock('../lib/session',()=>({getSession:session.get}));
@@ -25,6 +27,7 @@ import {leaveCreditGrantDayFactsAction} from '../app/admin/leave-config/leave-cr
 let b:Base;
 beforeAll(migrateTestDb);
 afterAll(closeAll);
+afterEach(restoreAttendance);
 beforeEach(async()=>{
   session.get.mockReset();
   await resetDb();b=await seedBase();
@@ -133,5 +136,37 @@ describe('canonical Leave Credit day-fact refusals reach both actual action cont
     session.get.mockResolvedValue(f.employeeCtx);
     await expect(leaveCreditDayFactsAction(f.date)).resolves.toEqual({state:'unavailable',reason:'unavailable'});
     expect(await unchangedFacts()).toEqual(before);
+  });
+});
+
+/** 3f49a779 (owner decisions D3 and D9): HR's save goes on without attendance only where no calculated overtime or reservation stands behind the day. */
+describe('a day with calculated overtime or a cash reservation is never credited unread',()=>{
+  const save=(f:Awaited<ReturnType<typeof fixture>>)=>grantLeaveCreditRows(f.hrCtx,{employmentId:f.employee.employmentId,reason:'Fictional reason',today:f.date,
+    rows:[{workedDate:f.date,dayType:'workday',claimStart:'17:00',claimEnd:'22:00',shownDays:0.5}]});
+  const allowed=(f:Awaited<ReturnType<typeof fixture>>)=>setToilPolicy(f.hrCtx,{companyId:b.companyId,enabled:true,accrualBasis:'hours_worked',expiryDays:90,onExpiry:'convert_to_pay',allowFirstScheduleEligible:true,
+    autoAccrueOnApproval:false,carryForwardAtYearEnd:false,employeeRequestEnabled:true,extendedHoursEnabled:true,extendedHalfDayMinutes:60,extendedFullDayMinutes:480,extendedBreakMinutes:0,extendedGraceMinutes:0});
+  const refusedBothWays=async(f:Awaited<ReturnType<typeof fixture>>,reason:string)=>{
+    await allowed(f);
+    const before=await unchangedFacts();
+    await expect(save(f)).rejects.toMatchObject({name:'ToilNotEligibleError',formulaReason:reason});
+    // The same day with its attendance row unreadable: the calculation or the reservation behind it still decides.
+    await breakAttendance([f.date]);
+    await expect(save(f)).rejects.toThrow();
+    await restoreAttendance();
+    expect(await unchangedFacts()).toEqual(before);
+  };
+  it('reserved for cash',async()=>{
+    const f=await fixture(true);
+    const batch=await createBatch(f.hrCtx,{companyId:b.companyId,payPeriod:f.date.slice(0,7),scope:{employmentIds:[f.employee.employmentId]}});
+    await withTenant(f.hrCtx,tx=>reserveOvertimeSettlementTx(tx,f.hrCtx,{employmentId:f.employee.employmentId,date:f.date,mode:'cash',calculationId:f.calculation.calculationId,payrollBatchId:batch.batchId}));
+    await refusedBothWays(f,'cashConflict');
+  });
+  it('calculated, but its attendance changed since',async()=>{
+    const f=await fixture(true);
+    await withTenant(f.hrCtx,tx=>tx.update(s.attendance).set({workedMinutes:119}).where(eq(s.attendance.employmentId,f.employee.employmentId)));
+    await refusedBothWays(f,'stale');
+  });
+  it('calculated, but incomplete',async()=>{
+    await refusedBothWays(await fixture(false),'unavailable');
   });
 });

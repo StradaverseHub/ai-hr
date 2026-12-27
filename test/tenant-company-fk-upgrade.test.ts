@@ -576,6 +576,20 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
  // 23 Dec 2026 (board 85115f2d, 10630, PROVISIONAL) — hiring_default_template: Hiring Default Templates per company or for all companies (forced row security, grants, a validated company/tenant key), and employee_draft_hiring_template, one row for a draft that a template filled in (its rows follow the draft). employee_draft itself gets no column. No backfill.
  {idx:14030,version:'7',when:1795495010630,tag:'10630_hiring_default_template',breakpoints:true},
+ // 23 Dec 2026 (board 9f7e15ef stage 2, 10640, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months.
+ {idx:14040,version:'7',when:1795495010640,tag:'10640_overtime_application',breakpoints:true},
+ // 24 Dec 2026 (who may delete a row, 10650) — one restrictive DELETE rule for the application role on each of 65 set-up, employee and payroll tables. No table, column, index, grant, function or data.
+ {idx:14050,version:'7',when:1795495010650,tag:'10650_delete_admin_rules',breakpoints:true},
+ // 23 Dec 2026 (board 4972accf, 10660) — API Builder stage 1: three permissions held by nobody, eight tables, the secret definers and a job kind. Additive.
+ {idx:14060,version:'7',when:1795495010660,tag:'10660_api_builder',breakpoints:true},
+ // 24 Dec 2026 (board b3a88b4c, 10670, PROVISIONAL) — leave_type.follow_replacement_credit (NOT NULL DEFAULT false, so every existing type reads false) and one CHECK: true only on a Replacement Leave type. No backfill, grant, policy, function or index.
+ {idx:14070,version:'7',when:1795495010670,tag:'10670_leave_type_follow_replacement_credit',breakpoints:true},
+ // 24 Dec 2026 (board 8753bcbc, 10680, PROVISIONAL) — the movement_check job may carry historicalRecords (one bulk_job_kind input_shape key, a one-row UPDATE), and app.movement_history_pay_evidence also accepts the pay of a historical record (an ALTER POLICY of its insert rule). No table, column or grant.
+ {idx:14080,version:'7',when:1795495010680,tag:'10680_movement_historical_records',breakpoints:true},
+ // 24 Dec 2026 (board aa66fa72 stage 1, 10690, PROVISIONAL) — Transaction Submission, one configuration: its employees, cut-off day and what happens after it (payroll_txn_submission_config), the configuration of a submission (payroll_txn_submission.config_id, NULL where an older one must choose), one database rule for who may be entered, restated guards; configurations split by their companies so that every login keeps exactly its company and Pay Item pairs.
+ {idx:14090,version:'7',when:1795495010690,tag:'10690_payroll_txn_submission_one_config',breakpoints:true},
+ // 26 Dec 2026 (board 7ee0135e revision 3 stage 1, 10700, PROVISIONAL) — employment_leave_benefit_date: the day an employee's leave starts to follow their current Job Grade. One new table, two indexes, its policies and grants (no DELETE). Additive.
+ {idx:14100,version:'7',when:1795495010700,tag:'10700_leave_benefit_date',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2396,7 +2410,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_txn_submission_cycle_names(uuid[])',app:true},
    {fn:'app.payroll_txn_config_facts()',app:true},
    {fn:'app.payroll_txn_config_ids(boolean)',app:true},
-   {fn:'app.payroll_txn_submission_record_use(uuid)',app:true},
+   {fn:'app.payroll_txn_submission_record_use(uuid,uuid)',app:true},
    {fn:'app.payroll_txn_coordinates()',app:true},
    {fn:'app.payroll_txn_my_page_available()',app:true},
    {fn:'app.payroll_txn_master_submissions(uuid,uuid,text,text,text[],uuid,boolean,integer)',app:true},
@@ -2410,6 +2424,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.payroll_txn_submission_jobs(uuid)',app:true},
    // …and the transferred rows whose payroll transaction was deleted since, for its submitter and those administrators.
    {fn:'app.payroll_txn_submission_removed(uuid,uuid[])',app:true},
+   // 10690 (board aa66fa72): the caller's own configurations, the Pay Items and employees one of them gives for a company and
+   // month, the one rule for eligibility by employment details (caller's own rights), and record_use above with the
+   // configuration it records; the guard that gives a new submission its configuration is the owner's.
+   {fn:'app.payroll_txn_submit_configs()',app:true},
+   {fn:'app.payroll_txn_config_items(uuid,uuid)',app:true},
+   {fn:'app.payroll_txn_criteria_employments(jsonb,date,date,uuid[])',app:true},
+   {fn:'app.payroll_txn_config_employees(uuid,uuid,text,text,text[],uuid[],uuid,integer)',app:true},
+   {fn:'app.payroll_txn_submission_new_guard()',app:false},
    // 10520 (P3-5 follow-up): the companies whose joiner cases the caller's access covers, and whether a settings change
    // reaches open joiner work outside them.
    {fn:'app.onboarding_company_ids()',app:true},
@@ -2443,6 +2465,26 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10590 (board cc6006e7 stage 3): refuses a credit under a fixed calendar expiry date that does not name its rule, which is
    // how the earlier web version is stopped. A trigger function; no grant.
    {fn:'app.guard_toil_accrual_expiry_rule()',app:false},
+   // 10640 (board 9f7e15ef stage 2): the closed pay months around some dates for one employment the caller can see, with the
+   // cut-off settings and never an amount (PUBLIC revoked, ai_hr_app executes; it checks the tenant and the caller itself).
+   {fn:'app.overtime_closed_pay_months(uuid,date,date)',app:true},
+   // 10660 (board 4972accf): API Builder. The permission's companies, the secret seal/unseal/slots, the run records and the in-use
+   // answer are the application's; the guards are triggers, and closing a run and housekeeping are owner only.
+   {fn:'app.api_builder_company_ids(text)',app:true},
+   {fn:'app.api_builder_companies_guard()',app:false},
+   {fn:'app.api_connection_secret_put(uuid,uuid,text,text)',app:true},
+   {fn:'app.api_connection_secrets(uuid)',app:true},
+   {fn:'app.api_connection_secret_slots(uuid)',app:true},
+   {fn:'app.api_connection_version_guard()',app:false},
+   {fn:'app.api_approval_guard()',app:false},
+   {fn:'app.api_action_approval_guard()',app:false},
+   {fn:'app.api_run_history_guard()',app:false},
+   {fn:'app.api_run_batch_record(uuid,integer,boolean,integer,text)',app:true},
+   {fn:'app.api_run_close(uuid,text,text,integer,uuid)',app:false},
+   {fn:'app.api_run_finish(uuid,text,text,integer)',app:true},
+   {fn:'app.api_builder_housekeeping()',app:false},
+   {fn:'app.api_builder_company_in_use(uuid)',app:true},
+   {fn:'app.api_builder_company_delete_guard()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2544,7 +2586,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_txn_submission_cycle_names(uuid[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_config_facts()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_config_ids(boolean)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
-   {"fn":"app.payroll_txn_submission_record_use(uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submission_record_use(uuid,uuid)","owner":"OWNER","definer":true,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_coordinates()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_my_page_available()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_master_submissions(uuid,uuid,text,text,text[],uuid,boolean,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
@@ -2555,6 +2597,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {"fn":"app.payroll_txn_own_logins()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_submission_jobs(uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_txn_submission_removed(uuid,uuid[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submit_configs()","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_config_items(uuid,uuid)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_criteria_employments(jsonb,date,date,uuid[])","owner":"OWNER","definer":false,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_config_employees(uuid,uuid,text,text,text[],uuid[],uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
+   {"fn":"app.payroll_txn_submission_new_guard()","owner":"OWNER","definer":false,"volatility":"v","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.payroll_tax_basis_source_digest(uuid,integer)","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, app, pg_temp"]},
    {"fn":"app.v9_document_shared_routing_row(jsonb,jsonb)","owner":"OWNER","definer":false,"volatility":"i","strict":false,"language":"sql","config":["search_path=pg_catalog, public, pg_temp"]},
    {"fn":"app.v9_offboarding_document_routings(uuid,integer,text[])","owner":"OWNER","definer":true,"volatility":"s","strict":false,"language":"plpgsql","config":["search_path=pg_catalog, public, pg_temp"]},
@@ -3811,6 +3858,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'ai_team_member':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
    // 10330 (7ee0135e Stage 2): write-once period tables; administrators read and insert, only replaced_at changes, never deleted.
    'benefit_period_snapshot':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10700 (7ee0135e revision 3): a leave benefit date; read and inserted, only ended later (three columns below), never deleted.
+   'employment_leave_benefit_date':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10460 (cd72cebb Stage 2): a shift's Auto Pre-Planned Overtime setting; append-only, so inserted and read, never changed or deleted.
    'shift_auto_overtime':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10460 (cd72cebb Stage 2): what each run of its job did; append-only as well.
@@ -3839,6 +3888,18 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10630 (board 85115f2d): Hiring Default Templates, kept, changed and deleted by an administrator.
    'hiring_default_template':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arwd/OWNER}'},
    'employee_draft_hiring_template':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10640 (board 9f7e15ef stage 2): one Self Overtime application of several dates; inserted and read, never changed or deleted.
+   'overtime_application':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 10660 (board 4972accf): API Builder. Row security for the application, not forced (the owner-run secret definers and
+   // company guard see every row); no DELETE; UPDATE by named column only (approvedColumns); the sealed secrets have no application grant at all.
+   'api_connection':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'api_connection_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'api_connection_secret':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'api_action':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'api_action_version':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'api_approval':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'api_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'api_run_batch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3859,10 +3920,17 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const exclusionAcl=(snapshot:typeof afterPerformancePrivileges)=>snapshot.relations.find(row=>row.rel==='payroll_exclusion')?.acl;
   expect(exclusionAcl(await privileges())).toBe(exclusionAcl(afterPerformancePrivileges));
   const approvedColumns=[
+   // 10660 (4972accf): what the API Builder services change; never an author, a digest, a salt or a run's outcome.
+   ...['approved_connection_version_id','approved_version_id','company_ids','current_version_id','deleted_at','name','paused_at','updated_at'].map(col=>({rel:'api_action',col,acl:'{ai_hr_app=w/OWNER}'})),
+   ...['decided_at','decided_by','decision_note','outcome'].map(col=>({rel:'api_approval',col,acl:'{ai_hr_app=w/OWNER}'})),
+   ...['archived_at','company_ids','current_version_id','name','updated_at'].map(col=>({rel:'api_connection',col,acl:'{ai_hr_app=w/OWNER}'})),
+   ...['batches','bulk_job_id','records','started_at','state'].map(col=>({rel:'api_run',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 8300 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 10330 (7ee0135e Stage 2): a recorded period is only ever stamped replaced.
    {rel:'benefit_period_snapshot',col:'replaced_at',acl:'{ai_hr_app=w/OWNER}'},
+   // 10700 (7ee0135e revision 3): a leave benefit date is only ever ended.
+   ...['ended_at','ended_by','ended_kind'].map(col=>({rel:'employment_leave_benefit_date',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
    ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 10440 (board 94b2edd0): a check is only ever stamped finished.
@@ -4275,6 +4343,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin())"},
    {table:"benefit_period_snapshot",name:"benefit_period_snapshot_replace",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND replaced_at IS NOT NULL"},
+   // 10700 (7ee0135e revision 3): read wherever the employment is visible; inserted and ended by an administrator of the employee's company.
+   {table:"employment_leave_benefit_date",name:"employment_leave_benefit_date_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
+   {table:"employment_leave_benefit_date",name:"employment_leave_benefit_date_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND ended_at IS NULL AND EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employment_leave_benefit_date.employment_id AND e.tenant_id = employment_leave_benefit_date.tenant_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))"},
+   {table:"employment_leave_benefit_date",name:"employment_leave_benefit_date_end",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND ended_at IS NULL AND EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employment_leave_benefit_date.employment_id AND e.tenant_id = employment_leave_benefit_date.tenant_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:"tenant_id = (SELECT app.current_tenant_id()) AND ended_at IS NOT NULL"},
    // 10440 (board 94b2edd0): the overtime rules check and switch: the company's current administrators, as themselves; its
    // money only by its payroll administrators.
    {table:"overtime_rules_comparison",name:"overtime_rules_comparison_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.attendance_policy_principal_current()) IS TRUE AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
@@ -4334,6 +4406,97 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // The line beside a draft: seen where its draft is, written once for a template of the draft's company or of all.
    {table:"employee_draft_hiring_template",name:"employee_draft_hiring_template_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.employee_draft d WHERE d.id = employee_draft_hiring_template.draft_id AND d.tenant_id = employee_draft_hiring_template.tenant_id)",check:null},
    {table:"employee_draft_hiring_template",name:"employee_draft_hiring_template_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.current_agent_principal()) IS NULL AND EXISTS (SELECT 1 FROM public.employee_draft d JOIN public.hiring_default_template t ON t.tenant_id = d.tenant_id AND (t.company_id IS NULL OR t.company_id = d.company_id) WHERE d.id = employee_draft_hiring_template.draft_id AND d.tenant_id = employee_draft_hiring_template.tenant_id AND t.id = employee_draft_hiring_template.hiring_template_id)"},
+   // 10640 (board 9f7e15ef stage 2): an application is read and sent by whoever can see the employment, the sender naming only
+   // themselves; its one file is read by whoever can read at least one of its dates.
+   {table:"overtime_application",name:"overtime_application_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
+   {table:"overtime_application",name:"overtime_application_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[]) AND submitted_by_user_id = (SELECT app.current_user_id())"},
+   {table:"attendance_correction_attachment",name:"overtime_application_attachment_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND overtime_application_id IS NOT NULL AND (SELECT true FROM public.attendance_correction c WHERE c.overtime_application_id = attendance_correction_attachment.overtime_application_id AND c.tenant_id = attendance_correction_attachment.tenant_id LIMIT 1)",check:null},
+   // 10650 (who may delete a row): restrictive, DELETE only, for the application role; every answer runs once per statement.
+   {restrictive:true,table:"attendance_rule",name:"attendance_rule_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"attendance_rule_ot_row",name:"attendance_rule_ot_row_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"claim_form_field",name:"claim_form_field_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"claim_item",name:"claim_item_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"claim_mileage_rate",name:"claim_mileage_rate_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"claim_policy",name:"claim_policy_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"claim_type",name:"claim_type_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"dashboard_card_config",name:"dashboard_card_config_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"entitlement_template",name:"entitlement_template_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"holiday",name:"holiday_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"holiday_group",name:"holiday_group_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"holiday_group_holiday",name:"holiday_group_holiday_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"leave_approval_template",name:"leave_approval_template_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"leave_entitlement_recalc_audit",name:"leave_entitlement_recalc_audit_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"leave_generation_run",name:"leave_generation_run_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"leave_generation_run_item",name:"leave_generation_run_item_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"leave_shared_group",name:"leave_shared_group_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"leave_shared_group_member",name:"leave_shared_group_member_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"leave_shared_group_reset_archive",name:"leave_shared_group_reset_archive_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"movement_event_type",name:"movement_event_type_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"pay_component",name:"pay_component_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"payroll_import_code",name:"payroll_import_code_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"shift",name:"shift_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"shift_ot_window",name:"shift_ot_window_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"tenant_counter",name:"tenant_counter_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"entitlement_eligibility_rule",name:"entitlement_eligibility_rule_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"attendance_allowance_policy",name:"attendance_allowance_policy_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"company_logo",name:"company_logo_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"company_statutory_my",name:"company_statutory_my_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"leave_encashment_policy",name:"leave_encashment_policy_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"payroll_policy",name:"payroll_policy_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"toil_policy",name:"toil_policy_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"business_unit",name:"business_unit_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"cost_center",name:"cost_center_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"department",name:"department_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"position",name:"position_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"leave_approval_policy",name:"leave_approval_policy_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) OR (leave_type_id IS NOT NULL AND (SELECT app.is_admin()))",check:null},
+   {restrictive:true,table:"employee_id_config",name:"employee_id_config_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(company_id IS NULL AND (SELECT app.is_admin())) OR company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"attendance_policy",name:"attendance_policy_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"payroll_cycle",name:"payroll_cycle_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"pay_period",name:"pay_period_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"payroll_batch",name:"payroll_batch_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {restrictive:true,table:"reporting_line_scope",name:"reporting_line_scope_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"reporting_line",name:"reporting_line_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_admin())",check:null},
+   {restrictive:true,table:"ea_override",name:"ea_override_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = ea_override.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"employee_clocking_location",name:"employee_clocking_location_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employee_clocking_location.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"employee_cp38",name:"employee_cp38_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employee_cp38.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"employee_loan",name:"employee_loan_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employee_loan.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"loan_repayment",name:"loan_repayment_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = loan_repayment.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"employee_qualification",name:"employee_qualification_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employee_qualification.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"employment_pay_component",name:"employment_pay_component_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employment_pay_component.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"employment_review_reminder",name:"employment_review_reminder_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employment_review_reminder.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"employment_shift_arrangement",name:"employment_shift_arrangement_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = employment_shift_arrangement.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"leave_encashment_snapshot",name:"leave_encashment_snapshot_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = leave_encashment_snapshot.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"review_document",name:"review_document_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = review_document.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"attendance_day_adjustment",name:"attendance_day_adjustment_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = attendance_day_adjustment.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) AND NOT EXISTS (SELECT 1 FROM public.employment e JOIN public.app_user u ON u.person_id = e.person_id AND u.tenant_id = e.tenant_id WHERE e.id = attendance_day_adjustment.employment_id AND u.id = (SELECT app.current_user_id()))",check:null},
+   {restrictive:true,table:"employee_dependent",name:"employee_dependent_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM public.employment e WHERE e.person_id = employee_dependent.person_id AND e.tenant_id = (SELECT app.current_tenant_id()) AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (employee_dependent.person_id IN (SELECT unnest((SELECT app.employed_person_ids()))))))",check:null},
+   {restrictive:true,table:"person_emergency_contact",name:"person_emergency_contact_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM public.employment e WHERE e.person_id = person_emergency_contact.person_id AND e.tenant_id = (SELECT app.current_tenant_id()) AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (person_emergency_contact.person_id IN (SELECT unnest((SELECT app.employed_person_ids()))))))",check:null},
+   {restrictive:true,table:"person_photo",name:"person_photo_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM public.employment e WHERE e.person_id = person_photo.person_id AND e.tenant_id = (SELECT app.current_tenant_id()) AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (person_photo.person_id IN (SELECT unnest((SELECT app.employed_person_ids()))))))",check:null},
+   {restrictive:true,table:"employee_statutory_my",name:"employee_statutory_my_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM public.employment e WHERE e.person_id = employee_statutory_my.person_id AND e.tenant_id = (SELECT app.current_tenant_id()) AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (employee_statutory_my.person_id IN (SELECT unnest((SELECT app.employed_person_ids()))))))",check:null},
+   {restrictive:true,table:"person",name:"person_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_group_admin()) OR ((SELECT app.is_admin()) AND (EXISTS (SELECT 1 FROM public.employment e WHERE e.person_id = person.id AND e.tenant_id = (SELECT app.current_tenant_id()) AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[])) OR NOT (person.id IN (SELECT unnest((SELECT app.employed_person_ids()))))))",check:null},
+   {restrictive:true,table:"app_user",name:"app_user_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"(SELECT app.is_group_admin())",check:null},
+   {restrictive:true,table:"payslip",name:"payslip_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = payslip.employment_id AND e.company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"assignment",name:"assignment_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"EXISTS (SELECT 1 FROM public.employment e WHERE e.id = assignment.employment_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
+   {restrictive:true,table:"employment",name:"employment_delete_admin",cmd:"DELETE",role:"ai_hr_app",using:"company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:null},
+   // 10660 (board 4972accf): API Builder. A person reaches a connection, action or run only with the permission in every one
+   // of its companies (app.api_builder_company_ids, once per statement); versions, approvals and batches through their parent.
+   {table:"api_connection",name:"api_connection_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_view'))",check:null},
+   {table:"api_connection",name:"api_connection_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_connection",name:"api_connection_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_connection_version",name:"api_connection_version_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_connection c WHERE c.id = api_connection_version.connection_id)",check:null},
+   {table:"api_connection_version",name:"api_connection_version_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.api_connection c WHERE c.id = api_connection_version.connection_id AND c.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
+   {table:"api_action",name:"api_action_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_view'))",check:null},
+   {table:"api_action",name:"api_action_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND approved_version_id IS NULL AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_action",name:"api_action_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND (company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')) OR company_ids <@ (SELECT app.api_builder_company_ids('integration.api_approve')))",check:"tenant_id = (SELECT app.current_tenant_id()) AND (company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')) OR company_ids <@ (SELECT app.api_builder_company_ids('integration.api_approve')))"},
+   {table:"api_action_version",name:"api_action_version_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_action_version.action_id)",check:null},
+   {table:"api_action_version",name:"api_action_version_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND created_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_action_version.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))) AND EXISTS (SELECT 1 FROM public.api_connection c WHERE c.id = api_action_version.connection_id AND c.archived_at IS NULL AND c.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
+   {table:"api_approval",name:"api_approval_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id)",check:null},
+   {table:"api_approval",name:"api_approval_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND requested_by = (SELECT app.current_user_id()) AND outcome = 'pending' AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
+   {table:"api_approval",name:"api_approval_decide",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND outcome = 'pending'",check:"tenant_id = (SELECT app.current_tenant_id()) AND decided_by = (SELECT app.current_user_id()) AND ( (outcome IN ('approved','rejected') AND requested_by <> (SELECT app.current_user_id()) AND version_author <> (SELECT app.current_user_id()) AND connection_author <> (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_approve')))) OR (outcome = 'withdrawn' AND requested_by = (SELECT app.current_user_id()) AND EXISTS (SELECT 1 FROM public.api_action a WHERE a.id = api_approval.action_id AND a.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))))"},
+   {table:"api_run",name:"api_run_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_view'))",check:null},
+   {table:"api_run",name:"api_run_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.principal_snapshot_current()) IS TRUE AND started_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_run",name:"api_run_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND started_by = (SELECT app.current_user_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage'))"},
+   {table:"api_run_batch",name:"api_run_batch_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id)",check:null},
+   {table:"api_run_batch",name:"api_run_batch_write",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.api_run r WHERE r.id = api_run_batch.run_id AND r.started_by = (SELECT app.current_user_id()) AND r.company_ids <@ (SELECT app.api_builder_company_ids('integration.api_manage')))"},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
@@ -4553,7 +4716,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    and exists(select from public.domain_event event where event.id=event_id
     and event.tenant_id=app.current_tenant_id() and event.subject_employment_id=employment_id
     and event.actor_id=app.current_user_id() and event.payload->>'hasPayEvidence'='true'
-    and event.event_type in ('employment.history.recorded','employment.history.edited'))`;
+    and (event.event_type in ('employment.history.recorded','employment.history.edited')
+     -- 10680 (board 8753bcbc): or a historical record of the Movement import, which is record-only and names its import.
+     or (event.event_type='employment.movement.recorded' and event.payload->>'recordOnly'='true'
+      and jsonb_typeof(event.payload->'historicalImport')='object')))`;
   const sixItemPolicies=await storage.client.begin(async tx=>{
    await tx.unsafe('create policy upgrade_expected_pay_insert on app.movement_history_pay_evidence for insert to ai_hr_app with check ('+payEvidenceInsert+')');
    await tx.unsafe('create policy upgrade_expected_pay_select on app.movement_history_pay_evidence for select to ai_hr_app using ('+payEvidenceScope+')');

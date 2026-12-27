@@ -124,7 +124,7 @@ const posting=(over:Partial<PostingTableRow>):PostingTableRow=>({id:'00000000-00
 describe('Personnel postings in the prototype layout',()=>{
  it('has the prototype columns, the From pill, status pills and Approve before Edit',()=>{
   wrap(<PostingsTable approveAction={vi.fn()} rows={[posting({}),posting({id:'00000000-0000-4000-8000-000000001040',label:'PP-1040',displayStatus:'approved',approvedBy:{name:'Fictional Siteng'},approvedAt:'2026-11-03T08:00:00Z'})]}/>);
-  expect(screen.getAllByRole('columnheader').map(th=>th.textContent)).toEqual(['Posting','Employee','From','Event type','Change','Created','Status',en.personnelPostings.columns.actions]);
+  expect(screen.getAllByRole('columnheader').map(th=>th.textContent)).toEqual(['Posting','Employee','From','Movement type','Change','Created','Status',en.personnelPostings.columns.actions]);
   const pending=document.querySelector('tr[data-posting="PP-1041"]') as HTMLElement,approved=document.querySelector('tr[data-posting="PP-1040"]') as HTMLElement;
   expect(within(pending).getByText('Probation')).toHaveClass('pct-pill');
   expect(within(pending).getByText('Pending')).toHaveAttribute('data-tone','warn');

@@ -62,12 +62,15 @@ export type DrawerWidth = keyof typeof WIDTHS;
  * it only closed the list. When focus sits in an expanded control (`aria-expanded="true"`, which is how the
  * shared comboboxes announce an open list) or inside an open listbox, the drawer ignores that Escape and the
  * control closes its own list; the next Escape, with the list closed, is the drawer's again.
+ *
+ * ef42c78b — a part of the body that folds open is no popup, and has no use for the key: its button carries `data-disclosure`,
+ * and Escape on it closes the drawer.
  */
 function escapeBelongsToOpenPopup(): boolean {
   if (typeof document === 'undefined') return false;
   const active = document.activeElement;
   if (!(active instanceof Element)) return false;
-  return active.closest('[aria-expanded="true"], [role="listbox"]') !== null;
+  return active.closest('[aria-expanded="true"]:not([data-disclosure]), [role="listbox"]') !== null;
 }
 
 function prefersReducedMotion(): boolean {

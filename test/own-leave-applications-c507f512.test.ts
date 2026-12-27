@@ -70,7 +70,7 @@ function propsOf<P>(node: ReactNode, type: unknown): P | null {
 async function screen(ctx: SessionContext, sp: OwnLeaveSearch) {
   const leaveTypes = await listLeaveTypes(ctx, { locale: 'en', includeArchived: false });
   const data = loadOwnLeaveHistory({ session: ctx, sp, locale: 'en' });
-  const tree = await OwnLeaveHistory({ data, session: ctx, locale: 'en', leaveTypes, eligibleTypeIds: new Set(leaveTypes.map((t) => t.id)), leaveReasons: null, keep: [] });
+  const tree = await OwnLeaveHistory({ data, session: ctx, locale: 'en', leaveTypes, eligibleTypeIds: new Set(leaveTypes.map((t) => t.id)), offerFacts: new Map(), offerEmploymentId: '', leaveReasons: null, keep: [] });
   const cards = propsOf<{ entries: LeaveHistoryEntry[]; openEntry: LeaveHistoryEntry | null }>(tree, LeaveHistoryCards)!;
   const filter = propsOf<{ fields: { name: string; options?: { value: string; label: string }[] }[] }>(tree, OwnListFilter)!;
   return { entries: cards.entries, openEntry: cards.openEntry, statuses: filter.fields.find((f) => f.name === 'hStatus')!.options!.map((o) => o.label) };

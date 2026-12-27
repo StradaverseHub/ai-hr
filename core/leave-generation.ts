@@ -93,10 +93,7 @@ import {
   leaveType,
   person
 } from '../db/schema';
-import {
-  countTemplatesForLeaveType,
-  resolveEntitlementForEmployment,
-} from './entitlement-template';
+import { buildTemplateEntitlementResolver, countTemplatesForLeaveType } from './entitlement-template';
 import {
   accrueEarnedLeave,
   asOfForLeaveYear,
@@ -575,7 +572,7 @@ export async function completeLeaveGeneration(
   dryRun: boolean,
   logTx?: (tx: Tx, runId: string, result: LeaveGenerationResult) => Promise<void>,
 ): Promise<LeaveGenerationResult> {
-  const { year, leaveTypeIds, targetMode, criteria, givenIds, targets, asOf } = plan;
+  const { year, leaveTypeIds, targetMode, criteria, givenIds, targets, asOf, today } = plan;
   const earnedAnnualTypeIds = new Set(plan.earnedAnnualTypeIds);
   // Which engine lines the accrual reached. Only an Annual Leave `earned_method` line can be — the accrual was
   // scoped to exactly those pairs — and the guard says so rather than trusting the scope to have held.
@@ -622,7 +619,7 @@ export async function completeLeaveGeneration(
   const employeesNotIncluded = employees.filter((e) => e.status === 'not_included').length;
 
   const decidedBy = await withTenant(ctx, (tx) =>
-    resolveDecidedBy(tx, { employmentIds: [...reached].sort(), leaveTypeId: leaveTypeIds[0], asOf }),
+    resolveDecidedBy(tx, { employmentIds: [...reached].sort(), leaveTypeId: leaveTypeIds[0], asOf, on: today < asOf ? asOf : plan.asOfLate }),
   );
 
   const result: LeaveGenerationResult = {
@@ -701,25 +698,23 @@ export async function completeLeaveGeneration(
 }
 
 /**
- * 6e9a126e's resolver, asked per employment for ONE leave type.
+ * 6e9a126e's resolver, asked once for every employment of the run and ONE leave type.
  *
- * Short-circuits to [] when the type carries no entitlement template — which is every tenant today, so
- * this costs one COUNT and nothing else until the layer is populated. Without that guard it would be one
- * membership query per employment per run, for an answer that is uniformly "nothing configured".
+ * Short-circuits to [] when the type carries no entitlement template, so an unconfigured type costs one COUNT.
+ * 7ee0135e revision 3 — the tables are those of `asOf`, the opening day. Of an employee with a leave benefit date the one in
+ * force `on` the day the run works out is named, as in the line beside it.
  */
 async function resolveDecidedBy(
   tx: Tx,
-  p: { employmentIds: string[]; leaveTypeId: string | undefined; asOf: string },
+  p: { employmentIds: string[]; leaveTypeId: string | undefined; asOf: string; on: string },
 ): Promise<LeaveGenerationResult['decidedBy']> {
   if (!p.leaveTypeId || p.employmentIds.length === 0) return [];
   if ((await countTemplatesForLeaveType(tx, p.leaveTypeId)) === 0) return [];
+  const { leaveTypeId } = p;
+  const resolver = await buildTemplateEntitlementResolver(tx, { employmentIds: p.employmentIds, leaveTypeIds: [leaveTypeId], asOf: p.asOf });
   const out: LeaveGenerationResult['decidedBy'] = [];
   for (const employmentId of p.employmentIds) {
-    const resolved = await resolveEntitlementForEmployment(tx, {
-      employmentId,
-      leaveTypeId: p.leaveTypeId,
-      asOf: p.asOf,
-    });
+    const resolved = resolver.winnerFor(employmentId, leaveTypeId, p.on);
     if (!resolved) continue;
     out.push({
       employmentId,

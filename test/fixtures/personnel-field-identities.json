@@ -295,6 +295,8 @@
   "leave.grade_and_benefit_scheme.pickedupby",
   "leave.grade_and_benefit_scheme.days",
   "leave.grade_and_benefit_scheme.unmatchedleavetypes",
+  "leave.grade_and_benefit_scheme.benefiteffectivedate",
+  "leave.grade_and_benefit_scheme.followsbenefitdate",
   "leave.leave_balance_and_breakdown.leavetypename",
   "leave.leave_balance_and_breakdown.asof",
   "leave.leave_balance_and_breakdown.entitlement",

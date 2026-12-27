@@ -53,6 +53,9 @@ import { applyMaxBalance, applyRounding, composeEntitlement, creditRoundingFor, 
 // 6e9a126e RELEASE TWO — the entitlement TEMPLATE resolver. Imported from its own module rather than
 // re-exported through core/leave, which core/org.ts already imports: one hop, no cycle either way.
 import { buildTemplateEntitlementResolver } from './entitlement-template';
+import { followingLeaveTypeIdsTx } from './replacement-leave-link';
+import { endLeaveBenefitDateTx } from './leave-benefit-date-row';
+import type { LeaveBenefitDateEndedKind } from '../db/schema';
 import { packFor } from '../localization/registry';
 import { lockLabelCriteriaTx, labelUsableByCompany } from './system-labels';
 import { deriveEmploymentStatus } from './employment-status';
@@ -151,7 +154,7 @@ export class ReportingLineAfterTerminationError extends Error {
 }
 /** The English sentence naming the first blocking line (logs, imports and any screen that does not translate it). */
 function reportingLineBlockerSentence(b: ReportingLineBlocker, total: number): string {
-  const source = b.kind === 'hire' ? 'set when they were hired' : b.kind === 'directSuperiorChange' ? 'a Changed Direct Superior event' : 'a Direct Superior correction';
+  const source = b.kind === 'hire' ? 'set when they were hired' : b.kind === 'directSuperiorChange' ? 'a Changed Direct Superior movement' : 'a Direct Superior correction';
   const who = [b.otherCode, b.otherName].filter(Boolean).join(' ');
   const what = b.role === 'own'
     ? `this employee’s own Direct Superior change (${b.kind === 'hire' ? 'set when this employee was hired' : source})`
@@ -610,6 +613,8 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
           employmentIds: [emp.id],
           leaveTypeIds: p.grantLeaveTypes.map((t) => t.id),
           asOf: p.hiredOn,
+          // 7ee0135e: somebody hired in this transaction has no leave benefit date to read.
+          benefitDates: 'none',
         });
         // Feedback 9816a5ad step 2 — the hire grant is a GRANTING ENGINE and must resolve its rules from
         // the same place openLeaveYear / accrueEarnedLeave / the recalc kernel do, or a new hire's opening
@@ -619,13 +624,16 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
         // and a caller that forgot to populate them would silently fall back to the policy's rules.
         const typeRuleRows = await tx
           // 2e1666ba Part 3 — `yearCycleOverride` rides along so an Event / Lifetime Quota type is skipped below.
-          .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, ...leaveTypeRuleColumns })
+          .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, ...leaveTypeRuleColumns })
           .from(leaveType)
           .where(inArray(leaveType.id, p.grantLeaveTypes.map((t) => t.id)));
         const typeRulesById = new Map(typeRuleRows.map((r) => [r.id, r]));
+        // b3a88b4c — nor is a type that follows Replacement Credit: only an approved credit gives its days.
+        const followingCredit = await followingLeaveTypeIdsTx(tx, ctx, typeRuleRows);
         for (const lt of p.grantLeaveTypes) {
           // 2e1666ba Part 3 — an Event / Lifetime Quota type is never granted at hire: its days come per event.
           if (typeRulesById.get(lt.id)?.yearCycleOverride === EVENT_CYCLE_OVERRIDE) continue;
+          if (followingCredit.has(lt.id)) continue;
           const grant = hireOpeningGrantDays({ pack, leaveType: lt, templateBand: templates.bandFor(emp.id, lt.id, 0), rules: typeRulesById.get(lt.id), hiredOn: p.hiredOn });
           if (grant === null) continue;
           await tx.insert(leaveLedger).values({
@@ -2327,10 +2335,12 @@ export async function employmentGradeId(ctx: SessionContext, employmentId: strin
  *  matching this writer's long-documented contract at its call sites); accepts an optional caller tx
  *  (the exact run(outerTx) pattern of core/comp.ts setCompensation) so a Promotion/Demotion can change
  *  assignment + grade atomically in ONE transaction; and takes an optional movement classification tag
- *  merged into the event payload. Existing callers pass neither — behaviour unchanged for real edits. */
+ *  merged into the event payload. Existing callers pass neither — behaviour unchanged for real edits.
+ *  7ee0135e revision 3 — a new grade ends the employee's leave benefit date in the same transaction, however the
+ *  grade was changed: a movement, an import, Rewards. `leaveBenefitDateEnds` names why; a rollback says 'grade_corrected'. */
 export async function setEmploymentGrade(
   ctx: SessionContext,
-  p: { employmentId: string; gradeId: string | null; movement?: MovementTag },
+  p: { employmentId: string; gradeId: string | null; movement?: MovementTag; leaveBenefitDateEnds?: LeaveBenefitDateEndedKind },
   outerTx?: Tx,
 ) {
   p=structuredClone(p);
@@ -2352,6 +2362,7 @@ export async function setEmploymentGrade(
       return { id: p.employmentId, changed: false as const };
     }
     await tx.update(employment).set({ gradeId: p.gradeId }).where(eq(employment.id, p.employmentId));
+    await endLeaveBenefitDateTx(tx, ctx, { employmentId: p.employmentId, kind: p.leaveBenefitDateEnds ?? 'grade_changed' });
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'employment',
@@ -3984,7 +3995,7 @@ export async function reverseEmploymentBlacklistTx(tx:Tx,ctx:SessionContext,p:{e
   const before=payload?.before,after=payload?.after;
   if(!valid(before)||!valid(after))throw new Error('The original blacklist values require review before correction.');
   const [current]=await tx.select({blacklistedAt:employment.blacklistedAt,blacklistReason:employment.blacklistReason}).from(employment).where(eq(employment.id,p.employmentId)).for('update');
-  if(!current||current.blacklistedAt!==after.blacklistedAt||current.blacklistReason!==after.reason)throw new Error('A later blacklist change conflicts with this event. Review the latest event first.');
+  if(!current||current.blacklistedAt!==after.blacklistedAt||current.blacklistReason!==after.reason)throw new Error('A later blacklist change conflicts with this movement. Review the latest movement first.');
   await tx.update(employment).set({blacklistedAt:before.blacklistedAt,blacklistReason:before.reason}).where(eq(employment.id,p.employmentId));
   await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'employment',aggregateId:p.employmentId,eventType:'employment.blacklist.corrected',actor:actorOf(ctx),subjectEmploymentId:p.employmentId,payload:{before:after,after:before,reversalOf:p.eventId,reason:p.reason.trim()}});
 }
@@ -4120,7 +4131,7 @@ async function reverseEmploymentPaymentMethodBodyTx(tx:Tx,ctx:SessionContext,p:{
  const [subject]=await tx.select({personId:employment.personId}).from(employment).where(eq(employment.id,p.employmentId)).for('update');
  if(!subject)throw new Error('Employment not found');
  const [source]=await tx.execute<{id:string;effective_on:string;payment_method:PaymentMethod|null;superseded_at:Date|null}>(sql`select id,effective_on::text,payment_method,superseded_at from employment_payment_method_history where id=${p.revisionId}::uuid and tenant_id=${ctx.tenantId}::uuid and employment_id=${p.employmentId}::uuid for update`);
- if(!source||source.superseded_at)throw new Error('A later payment-method decision must be reviewed before this event can be changed.');
+ if(!source||source.superseded_at)throw new Error('A later payment-method decision must be reviewed before this movement can be changed.');
  const [prior]=p.previousRevisionId?await tx.execute<{id:string;effective_on:string;payment_method:PaymentMethod|null}>(sql`select id,effective_on::text,payment_method from employment_payment_method_history where id=${p.previousRevisionId}::uuid and tenant_id=${ctx.tenantId}::uuid and employment_id=${p.employmentId}::uuid for update`):[];
  if(p.previousRevisionId&&!prior)throw new Error('The previous payment-method decision cannot be verified.');
  await preserveMovementPayrollTx(tx,p.employmentId,message=>new Error(message));

@@ -50,7 +50,10 @@ export async function POST(request:Request){
    // Board 0fa3eb53 step 1 — "Remove all existing Movement events before import": exactly "true" or "false", or absent.
    // The check records it on the attempt; the save takes it from there, never from a later request.
    const replaceRaw=data.get('replaceHistory');if(replaceRaw!==null&&replaceRaw!=='true'&&replaceRaw!=='false')throw new Error('invalid_selection');
-   const started=await startMovementCheckJob(ctx,{name:file.name,content:Buffer.from(await file.arrayBuffer()),operationKey,locale:await getLocale(),...(replaceRaw==='true'?{replaceHistory:true}:{})});
+   // Board 8753bcbc — "Historical records only", read the same way. The two together are refused: a historical import
+   // never removes an event.
+   const historicalRaw=data.get('historicalRecords');if(historicalRaw!==null&&historicalRaw!=='true'&&historicalRaw!=='false'||historicalRaw==='true'&&replaceRaw==='true')throw new Error('invalid_selection');
+   const started=await startMovementCheckJob(ctx,{name:file.name,content:Buffer.from(await file.arrayBuffer()),operationKey,locale:await getLocale(),...(replaceRaw==='true'?{replaceHistory:true}:{}),...(historicalRaw==='true'?{historicalRecords:true}:{})});
    return reply({ok:true,...started},202);
   }
   if(operation==='apply'){

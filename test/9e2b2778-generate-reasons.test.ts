@@ -35,6 +35,8 @@ const OUTCOMES: LeaveYearGrantOutcome[] = [
   'no_entitlement',
   'pack_blocked',
   'not_eligible',
+  // b3a88b4c — Replacement Leave that follows Replacement Credit.
+  'follows_replacement_credit',
 ];
 
 const line = (over: Partial<LeaveGenerationLine>): LeaveGenerationLine => ({
@@ -84,6 +86,7 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
       'generateOutcome_no_entitlement',
       'generateOutcome_pack_blocked',
       'generateOutcome_not_eligible',
+      'generateOutcome_follows_replacement_credit',
       'generateReason_no_band',
       'generateReason_prorated_to_zero',
       'generateOutcomeEarnedMethodNotAnnualLeave',

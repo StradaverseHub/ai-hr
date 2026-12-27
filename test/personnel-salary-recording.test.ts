@@ -106,7 +106,7 @@ describe('salary recording choices share deterministic owners',()=>{
   await createMovementEvent(ctx,{employmentId:id,kind:'increment',effectiveDate:'2026-02-01',basicSalary:3500});
   const older=(await movementHistory(ctx,id)).find(row=>row.kind==='increment')!;
   await createMovementEvent(ctx,{employmentId:id,kind:'increment',effectiveDate:'2026-06-01',basicSalary:3700});
-  await expect(recordPersonnelSalary(ctx,{employmentId:id,choice:'updateLatest',movementId:older.id,effectiveDate:'2026-02-01',basicSalary:3600,reason:'Fictional stale target'})).rejects.toThrow(/latest applicable event changed/);
+  await expect(recordPersonnelSalary(ctx,{employmentId:id,choice:'updateLatest',movementId:older.id,effectiveDate:'2026-02-01',basicSalary:3600,reason:'Fictional stale target'})).rejects.toThrow(/latest applicable movement changed/);
   const latest=(await movementHistory(ctx,id)).find(row=>row.kind==='increment'&&row.effectiveDate==='2026-06-01')!;
   await expect(recordPersonnelSalary(ctx,{employmentId:id,choice:'updateLatest',movementId:latest.id,effectiveDate:'2026-07-01',basicSalary:3600,reason:'Fictional date mismatch'})).rejects.toThrow(/Keep that date/);
   expect(await movementCurrentState(ctx,id)).toMatchObject({basicSalary:'3700.00'});

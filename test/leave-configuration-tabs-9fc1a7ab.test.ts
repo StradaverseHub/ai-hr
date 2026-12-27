@@ -11,6 +11,7 @@ import {
   LEAVE_PAYROLL_IMPACT_HREF,
   LEAVE_POLICY_HREF,
   LEAVE_WORKSPACE_STEPS,
+  leaveAssignmentForwardHref,
   leaveConfigTabHref,
   leaveTypeForwardHref,
   leaveWorkspaceStacked,
@@ -34,26 +35,31 @@ const ID = '0b6c3a52-4d1e-4a39-9e51-7f1c2d3e4f50';
 describe('9fc1a7ab · the Leave Configuration tab row', () => {
   // a32e894e Stage 1 — a fifth tab, Payroll Impact, after Employee Assignment: the types page's payroll view (no new
   // route, so the same leaveConfig permission and guard).
-  it('is five tabs in the approved order, under the one leaveConfig permission', () => {
+  // ef42c78b — four steps: Employee Assignment is part of Entitlement Table, and its address is a redirect, which is no
+  // screen and so in no permission.
+  it('is four steps in the approved order, under the one leaveConfig permission', () => {
     const group = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!;
     expect(group.navKey).toBe('leaveEntitlements');
     expect(group.items.map((i) => [i.id, i.href])).toEqual([
       ['leaveTypes', '/admin/leave-config/types'],
       ['leavePolicy', LEAVE_POLICY_HREF],
       ['entitlementTables', '/admin/leave-config/entitlement-tables'],
-      ['employeeAssignment', LEAVE_ASSIGNMENT_HREF],
       ['leavePayrollImpact', LEAVE_PAYROLL_IMPACT_HREF],
     ]);
     expect(LEAVE_PAYROLL_IMPACT_HREF).toBe('/admin/leave-config/types?view=payroll');
     const owners = SCREENS.filter((s) => s.routes.includes(LEAVE_POLICY_HREF) || s.routes.includes(LEAVE_ASSIGNMENT_HREF));
     expect(owners.map((s) => s.screenKey)).toEqual(['leaveConfig']);
-    expect(owners[0].routes).toEqual(expect.arrayContaining(['/admin/leave-config/types', LEAVE_POLICY_HREF, LEAVE_ASSIGNMENT_HREF]));
+    expect(owners[0].routes).toEqual(expect.arrayContaining(['/admin/leave-config/types', LEAVE_POLICY_HREF, '/admin/leave-config/entitlement-tables']));
+    expect(owners[0].routes).not.toContain(LEAVE_ASSIGNMENT_HREF);
   });
 
-  it('both new pages are guarded by requireAdmin before any read', () => {
+  it('both pages are guarded by requireAdmin before any read, and the old address reads nothing', () => {
+    const tablesPage = read('app/admin/leave-config/entitlement-tables/page.tsx');
+    expect(tablesPage.indexOf('await requireAdmin()')).toBeGreaterThan(-1);
+    expect(tablesPage.indexOf('await requireAdmin()')).toBeLessThan(tablesPage.indexOf('loadEntitlementTablesData(s'));
     const assignment = read('app/admin/leave-config/assignment/page.tsx');
-    expect(assignment.indexOf('await requireAdmin()')).toBeGreaterThan(-1);
-    expect(assignment.indexOf('await requireAdmin()')).toBeLessThan(assignment.indexOf('loadEntitlementTablesData(s)'));
+    expect(assignment).toContain('redirect(leaveAssignmentForwardHref(');
+    expect(assignment.match(/^import .*$/gm)).toHaveLength(2);
     // The policy page draws the leave type page, whose first line of work is requireAdmin.
     const types = read('app/admin/leave-config/types/page.tsx');
     expect(read('app/admin/leave-config/policy/page.tsx')).toContain('return LeaveTypesPage(');
@@ -123,7 +129,6 @@ describe('9fc1a7ab · the leave type is kept when moving between tabs', () => {
 
   it('carries it to every tab, as the query every tab reads on the server (a32e894e revision 4)', () => {
     expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID)).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}`);
-    expect(leaveConfigTabHref(LEAVE_ASSIGNMENT_HREF, ID)).toBe(`${LEAVE_ASSIGNMENT_HREF}?leaveType=${ID}`);
     expect(leaveConfigTabHref('/admin/leave-config/types?view=payroll', ID)).toBe(`/admin/leave-config/types?view=payroll&leaveType=${ID}`);
     // A message beside it is a value, never a second parameter or a fragment.
     expect(leaveConfigTabHref(LEAVE_POLICY_HREF, ID, { error: 'A & B #1?' })).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&error=A+%26+B+%231%3F`);
@@ -139,6 +144,53 @@ describe('9fc1a7ab · the leave type is kept when moving between tabs', () => {
     // The address already names one, or the fragment names none.
     expect(at(`?leaveType=${ID}`, `#type-${ID}`)).toBeNull();
     for (const hash of ['', '#', '#type-', '#type-../../x', '#type-javascript:alert(1)', '#leave-type-1']) expect(at('', hash), hash).toBeNull();
+  });
+});
+
+describe('ef42c78b · an Employee Assignment address opens Entitlement Table with its question', () => {
+  const EMP = '7c1d2e3f-4a5b-4c6d-8e7f-a32e894eaa02';
+  const TYPE = '5a0b1c2d-3e4f-4a5b-8c6d-ef42c78baa03';
+  const TABLES = '/admin/leave-config/entitlement-tables';
+
+  it('keeps `explainEmployment` and `explainAsOf`, with or without a leave type', () => {
+    expect(leaveAssignmentForwardHref({ explainEmployment: EMP, explainAsOf: '2026-02-28' })).toBe(`${TABLES}?employee=${EMP}&asOf=2026-02-28`);
+    expect(leaveAssignmentForwardHref({ explainEmployment: EMP })).toBe(`${TABLES}?employee=${EMP}`);
+    expect(leaveAssignmentForwardHref({ explainEmployment: EMP, explainAsOf: '2026-02-28', explainLeaveType: ID })).toBe(
+      `${TABLES}?leaveType=${ID}&employee=${EMP}&asOf=2026-02-28`,
+    );
+    expect(leaveAssignmentForwardHref({ leaveType: ID, explainEmployment: EMP, explainAsOf: '2026-02-28', explainQ: 'Fictional' })).toBe(
+      `${TABLES}?leaveType=${ID}&employee=${EMP}&q=Fictional&asOf=2026-02-28`,
+    );
+  });
+
+  it('the leave type explained wins over the tab it was asked on', () => {
+    expect(leaveAssignmentForwardHref({ leaveType: ID, explainLeaveType: TYPE, explainEmployment: EMP })).toBe(`${TABLES}?leaveType=${TYPE}&employee=${EMP}`);
+  });
+
+  it('a search opens the coverage list of its leave type, or the look-up across leave types', () => {
+    expect(leaveAssignmentForwardHref({ leaveType: ID, explainQ: ' Fictional & Co ' })).toBe(`${TABLES}?leaveType=${ID}&coverage=1&q=Fictional+%26+Co#employee-coverage`);
+    expect(leaveAssignmentForwardHref({ explainQ: 'Fictional', explainAsOf: '2026-02-28' })).toBe(`${TABLES}?lookup=1&q=Fictional&asOf=2026-02-28`);
+  });
+
+  it('a leave type, a refusal or nothing opens the tables; a value that is no id is dropped; a bad date is passed on to be reported', () => {
+    expect(leaveAssignmentForwardHref({ leaveType: ID })).toBe(`${TABLES}?leaveType=${ID}`);
+    expect(leaveAssignmentForwardHref({ leaveType: ID, error: 'Refused' })).toBe(`${TABLES}?leaveType=${ID}&error=Refused`);
+    expect(leaveAssignmentForwardHref({})).toBe(TABLES);
+    expect(leaveAssignmentForwardHref({ leaveType: '//elsewhere.example', explainEmployment: '../../x' })).toBe(TABLES);
+    expect(leaveAssignmentForwardHref({ explainEmployment: EMP, explainAsOf: '2026-13-45' })).toBe(`${TABLES}?employee=${EMP}&asOf=2026-13-45`);
+  });
+
+  it('goes one way: the address it gives is never one that is sent on again', () => {
+    for (const p of [{}, { leaveType: ID }, { explainQ: 'x' }, { leaveType: ID, explainQ: 'x' }, { explainEmployment: EMP, explainAsOf: '2026-02-28', explainLeaveType: ID, error: 'e' }]) {
+      const to = new URL(leaveAssignmentForwardHref(p), 'http://app.test');
+      expect(to.pathname).toBe(TABLES);
+      expect([...to.searchParams.keys()].filter((k) => k.startsWith('explain'))).toEqual([]);
+    }
+    // The Entitlement Table page sends an address on only for an `explain…` name, and to the same place.
+    const page = read('app/admin/leave-config/entitlement-tables/page.tsx');
+    expect(page.match(/redirect\(/g)).toHaveLength(1);
+    expect(page).toContain('redirect(leaveAssignmentForwardHref(sp0));');
+    expect(page).not.toContain('LEAVE_ASSIGNMENT_HREF');
   });
 });
 
@@ -225,10 +277,12 @@ describe('9fc1a7ab · Review & Activate checks', () => {
       const m = JSON.parse(read(`messages/${loc}.json`));
       for (const c of codes) expect(typeof m.admin.leaveConfigTypes.review.checkText[c], `${loc} ${c}`).toBe('string');
       expect(typeof m.admin.leaveConfigTypes.review.row.minDays, `${loc} row.minDays`).toBe('string');
-      for (const k of ['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment'])
+      for (const k of ['leaveTypes', 'leavePolicy', 'entitlementTables', 'leavePayrollImpact']) {
         expect(typeof m.admin.leaveConfigMap.item[k], `${loc} ${k}`).toBe('string');
-      expect(typeof m.admin.leaveAssignment.overviewTitle, loc).toBe('string');
-      expect(typeof m.admin.leaveAssignment.invalidAsOf, loc).toBe('string');
+        expect(typeof m.admin.leaveConfigMap.stepDescription[k], `${loc} step ${k}`).toBe('string');
+      }
+      expect(typeof m.admin.entitlementCoverage.lookUp, loc).toBe('string');
+      expect(m.admin.entitlementCoverage.invalidAsOf, loc).toContain('{value}');
       expect(typeof m.admin.leaveConfigTypes.duplicate.sharedBalance, loc).toBe('string');
       expect(typeof m.admin.leaveConfigTypes.duplicate.earnedNotCopied, loc).toBe('string');
     }
@@ -253,11 +307,11 @@ describe('9fc1a7ab · Review & Activate checks', () => {
 });
 
 describe('9fc1a7ab · saves return to the tab they were made on', () => {
-  it('the table actions return to Employee Assignment or the Leave Policy step when posted from there', () => {
+  it('the table actions return to the Leave Policy step when posted from there, and to Entitlement Table otherwise', () => {
     const actions = read('app/admin/leave/entitlements/templates/actions.ts');
-    expect(actions).toContain("fd.get('assignmentLeaveTypeId')");
     expect(actions).toContain("fd.get('embeddedReturnView') === 'policy'");
-    expect(read('app/admin/leave-config/assignment/page.tsx')).toContain('name="assignmentLeaveTypeId"');
+    // ef42c78b — a form opened on Employee Assignment before it went still returns to the same leave type's tables.
+    expect(actions).toContain("idIn(fd, 'assignmentLeaveTypeId')");
     expect(read('app/admin/leave-config/types/page.tsx')).toContain('embeddedReturnView="policy"');
   });
 

@@ -13,7 +13,7 @@ import { readTypeSensitivity } from '@/core/ai-sensitivity';
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
-import { eventCycleRefusedFor } from '@/core/leave';
+import { eventCycleRefusedFor, isEarnedMethod } from '@/core/leave';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { ErrorBanner } from '@/components/ui';
@@ -27,30 +27,35 @@ import { leaveConfigScreenHref } from '@/components/leave-config-map';
 // it with the LEAVE_POLICY_VIEW mark (a symbol key no URL can carry), and everything below follows `view`.
 import { LEAVE_POLICY_VIEW } from './leave-configuration-view';
 import {
-  LEAVE_ASSIGNMENT_HREF,
   LEAVE_PAYROLL_VIEW_PARAM,
   LEAVE_PAYROLL_VIEW_VALUE,
   LEAVE_POLICY_HREF,
+  employeeCoverageHref,
   leaveConfigTabHref,
   leavePolicyPlaceFor,
   leavePolicySectionHref,
   leaveTypeIdFrom,
   leaveTypeScreenHref,
+  leaveTypeSetupMovedHref,
   leaveWorkspaceMovedHref,
   leaveWorkspaceSectionsFor,
   type LeaveWorkspaceSection,
 } from '@/lib/leave-configuration-tabs';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
 import { leavePolicyFindings, type LeavePolicyStep } from '@/core/leave-policy-review';
+import { leaveTypeConfigHealth } from '@/lib/leave-config-health';
+import { followsReplacementCredit } from '@/packs/leave/service';
 import { leaveTypeIdForRuleLineage } from '@/core/entitlement-template';
 import { LeavePolicyReview } from '../policy/policy-review';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
-import { LeaveTypeSetup } from './setup/leave-type-setup';
-import { leaveTypeMetadata, leaveTypeOfAddress } from './leave-type-identity';
+import { leaveTypeMetadata, leaveTypeOfAddress, replacementSetupOf } from './leave-type-identity';
+import type { ReplacementLeaveCardData } from './follow-replacement-credit';
+import { checkFollowReplacementCreditAction } from './leave-type-check-actions';
 import { LeaveTypeListScreen } from './leave-type-list-screen';
 import { LeaveTypeScreenHeader } from './leave-type-screen-header';
+import { LeaveTypeStepLinks } from './leave-type-steps';
 import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
 import { LEAVE_APPROVAL_FALLBACK_CHAIN, leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
 import { listApprovalTemplates } from '@/core/leave-approval-template';
@@ -176,18 +181,10 @@ export default async function LeaveConfigTypesPage({
   // Nothing is read before this, and the destination is guarded by the same requireAdmin.
   const moved = leaveWorkspaceMovedHref(view, sp.openType ?? sp.leaveType, sp.openStep);
   if (moved) redirect(moved);
-  // 16282297 phase B — "+ Add Leave" continues into the new type's three-step set-up, drawn here instead of the
-  // workspace while the address names it (`?setup=<id>&step=…`, lib/leave-type-setup.ts). Asked before the workspace's
-  // reads, so a set-up step costs only its own (setup/leave-type-setup.tsx).
-  const setupParams = sp;
-  if (view === 'type' && setupParams.setup) {
-    return (
-      <LeaveTypeSetup
-        s={s}
-        params={{ setup: setupParams.setup, step: setupParams.step, edit: setupParams.edit, error: setupParams.error }}
-      />
-    );
-  }
+  // ef42c78b — the three-step set-up of a new leave type (16282297 phase B) is retired: a new leave type opens on these
+  // same screens. An address of the old set-up opens the screen that holds its step now.
+  const setupMoved = view === 'type' ? leaveTypeSetupMovedHref(sp) : null;
+  if (setupMoved) redirect(setupMoved);
   // a32e894e revision 4 — WHICH LEAVE TYPE. `openType` and `duplicate` name one on older links. Asked for before anything
   // else is read: an address that names none, or one that no longer exists, is the list, which reads its own rows only.
   const asked = [sp.leaveType, sp.openType, sp.duplicate].find((value) => leaveTypeIdFrom(value));
@@ -253,6 +250,28 @@ export default async function LeaveConfigTypesPage({
     companies,
   );
   const companyOptions = companies.map((c) => ({ id: c.id, name: c.name }));
+
+  // b3a88b4c — "Follow RL Credit", and whether Replacement Leave still has settings of its own to show; null for any other
+  // type. A setting that still acts is shown whatever the box says: a table that gives days, an earning method Review &
+  // Activate refuses, a negative balance or a shared balance the application check still uses.
+  const setup = await replacementSetupOf(type);
+  const ownTables = !!setup && setup.tables.length > 0;
+  const replacement: ReplacementLeaveCardData | null = setup && {
+    follows: setup.follows,
+    inUse: setup.inUse,
+    companies: setup.companies,
+    tables: setup.tables.map((x) => ({
+      ...x,
+      href: `${leaveConfigTabHref(ENTITLEMENT_TEMPLATES, lt.id, { table: x.lineageId })}#table-${x.lineageId}`,
+    })),
+    configurationHref: leaveConfigScreenHref('leaveCreditRules'),
+    shows: {
+      tables: ownTables,
+      earning: ownTables || (!setup.follows && isEarnedMethod(lt.accrualMethod)),
+      negativeBalance: ownTables || lt.allowNegativeBalance === true,
+      balanceSource: ownTables || lt.balanceSourceTypeId != null,
+    },
+  };
 
   // The Leave Policy tab's tables block and Review & Activate read this; the other two tabs draw no table.
   const entitlementTablesData = view === 'policy' ? await loadEntitlementTablesData(s) : null;
@@ -358,12 +377,15 @@ export default async function LeaveConfigTypesPage({
 
   // 69d66f90 Stage 1 — the Leave Cycle, carry forward and the application rules are edited on the Leave Policy page
   // itself now, so each Fix / Edit link opens its place on that page (in place, without reloading, when the reader is
-  // already on it: policy-review.tsx marks the link with the place). Tables and Employee Assignment keep their tabs.
-  const policyStepHref = (step: LeavePolicyStep) => {
+  // already on it: policy-review.tsx marks the link with the place). The tables are fixed on the Entitlement Table step,
+  // and ef42c78b: a check about employees opens its Employee Coverage on the employees it counted.
+  const policyStepHref = (step: LeavePolicyStep, finding?: string) => {
     const place = leavePolicyPlaceFor(step);
     return place
       ? leavePolicySectionHref(lt.id, place)
-      : leaveConfigTabHref(step === 'assignment' ? LEAVE_ASSIGNMENT_HREF : ENTITLEMENT_TEMPLATES, lt.id);
+      : step === 'assignment'
+        ? employeeCoverageHref(lt.id, { status: finding === 'employeesUncovered' ? 'uncovered' : finding === 'employeesInTwoTables' ? 'review' : null })
+        : leaveConfigTabHref(ENTITLEMENT_TEMPLATES, lt.id);
   };
   // 69d66f90 — a link names a section of this tab, or a place inside one (`?openStep=`); the page scrolls to it. The
   // benefit scheme editor (`?editRule=`) is among the tables, so an address that opens it scrolls there.
@@ -380,7 +402,12 @@ export default async function LeaveConfigTypesPage({
     );
     /** PR 575 — the most days a year any band of a table in force gives, from the tables already read (no read). */
     const bandDays = inForce.flatMap((x) => x.serviceBands.map((b) => Number(b.days))).filter((d) => Number.isFinite(d));
-    const hasDefault = lt.defaultEntitlementTemplateLineageId != null;
+    // ef42c78b — WHO IS LEFT WITHOUT A TABLE, AS THE RESOLVER HAS IT: a table a rule selects them for, else the only table
+    // when nothing selects, else the default table while a version of it is in force. A default whose table has stopped
+    // reaches nobody, so naming one is not enough.
+    const health = tables.leaveTypes.find((x) => x.id === lt.id);
+    const reach = health && leaveTypeConfigHealth({ leaveType: health, templates: tables.templates.filter((x) => x.leaveTypeId === lt.id), rules: tables.rules, grades: tables.activeGrades, today: tables.today });
+    const everyoneReached = reach?.soleTableApplies === true || reach?.defaultTableApplies === true;
     // 0a9934e0 stage 1 — the minimum comes from the application-rules read above (not a listLeaveTypes column).
     const minDaysPerApplication = applicationRule?.minDaysPerApplication == null ? null : Number(applicationRule.minDaysPerApplication);
     const maxConsecutiveDays = lt.maxConsecutiveDays == null ? null : Number(lt.maxConsecutiveDays);
@@ -405,12 +432,13 @@ export default async function LeaveConfigTypesPage({
         allowUnpaidLeave: lt.allowUnpaidLeave ?? null,
         balanceSourceTypeId: lt.balanceSourceTypeId ?? null,
         overrideRules: lt.overrideRules ?? null,
+        followsReplacementCredit: setup?.follows === true,
       },
       {
+        daysFromCredits: setup != null,
         tablesInForce: inForce.length,
-        // Measured for active leave types only (the overlap report's own scope). With a default table, nobody is
-        // left uncovered: the default reaches everyone no table selects.
-        uncoveredEmployees: hasDefault ? 0 : Number(tables.selection.uncoveredByType[lt.id] ?? 0),
+        // Measured for active leave types only (the overlap report's own scope).
+        uncoveredEmployees: everyoneReached ? 0 : Number(tables.selection.uncoveredByType[lt.id] ?? 0),
         employeesInTwoTables: Number(tables.selection.conflictCountByType[lt.id] ?? 0),
         highestTableDays: bandDays.length ? Math.max(...bandDays) : null,
       },
@@ -443,6 +471,7 @@ export default async function LeaveConfigTypesPage({
           requiresDocument: lt.requiresDocument,
           employeeRemarkRequired: lt.employeeRemarkRequired,
           tablesInForce: inForce.length,
+          replacement: replacement && { follows: replacement.follows, shows: replacement.shows },
         }}
         findings={findings}
         stepHref={policyStepHref}
@@ -578,13 +607,15 @@ export default async function LeaveConfigTypesPage({
                produce a rejected save. */
             balanceSourceOptions={types
               .filter((x) => x.id !== lt.id && !x.archivedAt && x.balanceSourceTypeId == null)
+              // b3a88b4c — days that come only from credits are not shared (the service refuses it).
+              .filter((x) => !followsReplacementCredit(x, s))
               .map((x) => ({ id: x.id, name: x.name }))}
             /* 9fc1a7ab — each tab draws (and so renders on the server) only its own steps' nodes. */
             view={view}
             entitlementTablesSection={entitlementTablesSection}
             /* r270 (995387c6) — the schemes editor is only here now, so a link carrying either edit
                parameter means "open tab 3", whatever tab this reader last left open. 9fc1a7ab: those
-               parameters redirect to the Entitlement Table / Employee Assignment tabs now; Review &
+               parameters redirect to the Entitlement Table step now; Review &
                Activate's "Fix" links open a Leave Policy step the same way. */
             openTab={openStep}
             accrualPointer={accrualPointer}
@@ -604,11 +635,19 @@ export default async function LeaveConfigTypesPage({
                 readout={approvalReadoutNode}
               />
             }
+            replacement={replacement}
+            checkFollowAction={checkFollowReplacementCreditAction}
             updateTypeAction={updateLeaveTypeAction}
             setTypeRulesAction={setLeaveTypeRulesAction}
             saveTabAction={saveLeaveTypeTabAction}
           />
         </div>
+        {/* ef42c78b — Back and Next, at the foot of every step. */}
+        <LeaveTypeStepLinks
+          type={type}
+          current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}
+          className="lg:shrink-0"
+        />
       </div>
     </LeaveTypeUnsavedGuard>
   );

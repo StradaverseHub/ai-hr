@@ -1,7 +1,7 @@
 /**
  * Board 69d66f90 Stage 1 — the addresses and the guard, without a database.
  *
- *   · Review & Activate's links name a place on the Leave Policy page (or keep their own tab for tables/assignment).
+ *   · Review & Activate's links name a place on the Leave Policy page (or open Entitlement Table for tables and assignment).
  *   · An old or saved `?openStep=` address opens the tab that draws that section now, with the same leave type; a bad id,
  *     an unknown step, or a step this tab draws is not redirected.
  *   · Permissions are unchanged: the same routes under the one leaveConfig screen, both workspace pages behind
@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SCREENS } from '../lib/permissions';
 import {
-  LEAVE_ASSIGNMENT_HREF,
+  LEAVE_TABLES_HREF,
   LEAVE_POLICY_HREF,
   LEAVE_POLICY_PLACES,
   LEAVE_TYPE_HREF,
@@ -47,7 +47,7 @@ describe('69d66f90 · sections and places', () => {
     expect(leaveWorkspaceSectionId('applicationLimits', ID)).toBe(`section-applicationLimits-${ID}`);
   });
 
-  it('each Review & Activate step maps to its place on Leave Policy, or keeps its own tab', () => {
+  it('each Review & Activate step maps to its place on Leave Policy, or opens Entitlement Table', () => {
     expect(leavePolicyPlaceFor('cycle')).toBe('cycle');
     expect(leavePolicyPlaceFor('earning')).toBe('earning');
     expect(leavePolicyPlaceFor('carry')).toBe('carry');
@@ -55,15 +55,17 @@ describe('69d66f90 · sections and places', () => {
     expect(leavePolicyPlaceFor('applicationLimits')).toBe('applicationLimits');
     expect(leavePolicyPlaceFor('application')).toBe('application');
     expect(leavePolicyPlaceFor('tables'), 'fixed on the Entitlement Table tab').toBeNull();
-    expect(leavePolicyPlaceFor('assignment'), 'fixed on the Employee Assignment tab').toBeNull();
+    expect(leavePolicyPlaceFor('assignment'), 'fixed on Entitlement Table too (ef42c78b)').toBeNull();
     expect(leavePolicyPlaceFor('identity')).toBeNull();
     expect(leavePolicySectionHref(ID, 'carry')).toBe(`${LEAVE_POLICY_HREF}?leaveType=${ID}&openStep=carry`);
   });
 
-  it('the page builds each link from the place (in-page), the tables tab, or Employee Assignment', () => {
+  it('the page builds each link from the place (in-page), the tables, or the employees the finding is about', () => {
     const page = read('app/admin/leave-config/types/page.tsx');
     expect(page).toContain('? leavePolicySectionHref(lt.id, place)');
-    expect(page).toContain("leaveConfigTabHref(step === 'assignment' ? LEAVE_ASSIGNMENT_HREF : ENTITLEMENT_TEMPLATES, lt.id)");
+    // ef42c78b — "who receives it" opens Employee Coverage with the finding's own employees.
+    expect(page).toContain("employeeCoverageHref(lt.id, { status: finding === 'employeesUncovered' ? 'uncovered' : finding === 'employeesInTwoTables' ? 'review' : null })");
+    expect(page).toContain(': leaveConfigTabHref(ENTITLEMENT_TEMPLATES, lt.id);');
     expect(page).toContain('stepPlace={leavePolicyPlaceFor}');
     const review = read('app/admin/leave-config/policy/policy-review.tsx');
     expect(review.match(/data-leave-section=\{stepPlace\?\.\(/g) ?? []).toHaveLength(2);
@@ -99,9 +101,9 @@ describe('69d66f90 · old step addresses open the tab that draws the step now', 
 
 describe('69d66f90 · permissions unchanged', () => {
   it('the same routes sit under the one leaveConfig screen', () => {
-    const owners = SCREENS.filter((s) => [LEAVE_TYPE_HREF, LEAVE_POLICY_HREF, LEAVE_ASSIGNMENT_HREF].some((r) => s.routes.includes(r)));
+    const owners = SCREENS.filter((s) => [LEAVE_TYPE_HREF, LEAVE_POLICY_HREF, LEAVE_TABLES_HREF].some((r) => s.routes.includes(r)));
     expect(owners.map((s) => s.screenKey)).toEqual(['leaveConfig']);
-    expect(owners[0].routes).toEqual(expect.arrayContaining([LEAVE_TYPE_HREF, LEAVE_POLICY_HREF, LEAVE_ASSIGNMENT_HREF]));
+    expect(owners[0].routes).toEqual(expect.arrayContaining([LEAVE_TYPE_HREF, LEAVE_POLICY_HREF, LEAVE_TABLES_HREF]));
   });
 
   it('the workspace page checks requireAdmin before the redirect and before any read', () => {

@@ -83,7 +83,8 @@ export const COMPANY_REFERRERS: readonly CompanyRef[] = [
   // Board 6e7d2d2f (migration 10180) — who may submit payroll transactions for the company (with which Pay Items) and who reviews.
   {table:'payroll_txn_submitter_grant',column:'company_id',disposition:'other',note:'A submitter grant for the company: its submissions name it, so the company keeps its access history.'},
   {table:'payroll_txn_submission_reviewer',column:'company_id',disposition:'other',note:'A reviewer of the company\'s Transaction Submissions: retained with the review history it explains.'},
-  // Board 6e7d2d2f (migration 10210) — the company's monthly cut-off day for Transaction Submissions.
+  // Board 6e7d2d2f (migration 10210) — the company's monthly cut-off day for Transaction Submissions, until aa66fa72 (10690)
+  // moved it into the configurations. The rows stay as history.
   {table:'payroll_txn_submission_setting',column:'company_id',disposition:'other',note:'The company\'s Transaction Submission cut-off day: a setting kept with the submissions it marked late.'},
   {table:'contract_system_digest',column:'company_id',disposition:'other',existsFunction:'app.replan_retained_company_in_use',note:'Retain private Contract digest provenance without exposing its content.'},
   {table:'contract_posting_producer',column:'company_id',disposition:'other',existsFunction:'app.replan_retained_company_in_use',note:'Retain the first actual Contract posting producer through its actual retained Contract case and immutable workflow provenance.'},
@@ -135,6 +136,8 @@ export const COMPANY_REFERRERS: readonly CompanyRef[] = [
   // model was asked, and they leave only through their own expiry/retention owners.
   {table:'pay_component',column:'applied_company_ids',referenceKind:'uuid-array',disposition:'other',existsFunction:'app.pay_component_company_in_use',note:'Selected-company Pay Items retain their configured company identities.'},
   {table:'leave_approval_rule',column:'company_ids',referenceKind:'uuid-array',disposition:'other',existsFunction:'app.leave_approval_rule_company_in_use',note:'Leave type approval rules (8990, d2736b4c part 2): a company a current rule names is kept until the rule is changed on the leave type\'s Who approves it tab; superseded versions are history and do not hold it.'},
+  {table:'api_connection',column:'company_ids',referenceKind:'uuid-array',disposition:'other',existsFunction:'app.api_builder_company_in_use',note:'API Builder (4972accf, 10660): a company a live connection names is kept until the connection is archived or changed (app.api_builder_company_delete_guard).'},
+  {table:'api_action',column:'company_ids',referenceKind:'uuid-array',disposition:'other',existsFunction:'app.api_builder_company_in_use',note:'API Builder (4972accf, 10660): a company a live action sends from is kept until the action is deleted or changed; run history keeps its company list as history and does not hold it.'},
   {table:'ai_agent_promotion',column:'company_id',disposition:'other',existsFunction:'app.ai_assistance_company_in_use',note:'Company-scoped promotion history retains its company without exposing private candidate or promotion rows.'},
   {table:'assistant_own_leave_review',column:'allocation_effective_company_id',disposition:'other',existsFunction:'app.ai_assistance_company_in_use',note:'A retained cost-allocation review preserves its effective-dated company as well as its original company; expose only a scoped retention boolean.'},
   {table:'assistant_own_leave_review',column:'company_id',disposition:'other',existsFunction:'app.ai_assistance_company_in_use',note:'A reviewed Assistant action custody record scoped to this company is retained audit; expose only a scoped retention boolean.'},

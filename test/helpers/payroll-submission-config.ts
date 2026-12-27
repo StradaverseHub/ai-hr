@@ -1,10 +1,11 @@
-/** Board 6e7d2d2f, plan revision 2 (migration 10480) — test helpers for Payroll Transaction Submission: access given the
+/** Boards 6e7d2d2f (migration 10480) and aa66fa72 (10690) — test helpers for Payroll Transaction Submission: access given the
  * only way it can be, through a configuration, and a small fictional world of companies, logins, employees and Pay Items.
  * Every name is invented. */
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import * as schema from '../../db/schema';
 import type { SessionContext } from '../../db/client';
+import type { AfterCutoff } from '../../lib/payroll-txn-submission-model';
 import { runBulkJobTick } from '../../core/bulk-job-worker';
 import {
   SubmissionError, addSubmissionLine, createSubmission, decideSubmission, payrollTxnSubmissionCheckJobHandler, payrollTxnSubmissionTransferJobHandler, saveSubmissionConfig,
@@ -15,12 +16,14 @@ import { entitledCtx, owner, seedBase, setModule, setSetting, type Base } from '
 
 let seq = 0;
 
-/** One new configuration with one submitter, by default of one company. */
-export function giveSubmissionAccess(admin: SessionContext, p: { appUserId: string | undefined; companyIds: string[]; componentIds: string[]; masterIds?: string[]; name?: string; active?: boolean }):
-  Promise<{ id: string; version: number }> {
-  return saveSubmissionConfig(admin, { name: p.name ?? `Fictional configuration ${++seq}`, description: null, active: p.active ?? true, masterIds: p.masterIds ?? [],
-    submitters: [{ appUserId: p.appUserId, companyIds: p.companyIds }], componentIds: p.componentIds } satisfies SubmissionConfigInput);
-}
+type AccessGiven = { appUserId?: string; appUserIds?: string[]; companyIds: string[]; componentIds: string[]; name?: string; active?: boolean; criteria?: Record<string, unknown>;
+  cutoffDay?: number | null; afterCutoff?: AfterCutoff };
+/** What the form sends: by default every employee of the companies, no cut-off day. */
+export const accessInput = (p: AccessGiven): SubmissionConfigInput => ({ name: p.name ?? `Fictional configuration ${++seq}`, description: null, active: p.active ?? true,
+  masterEmployeeIds: p.appUserIds ?? [p.appUserId], companyIds: p.companyIds, componentIds: p.componentIds, criteria: p.criteria ?? {}, cutoffDay: p.cutoffDay ?? null,
+  afterCutoff: p.afterCutoff ?? 'late' });
+/** One new configuration, by default with one Master Employee and every employee of the companies. */
+export const giveSubmissionAccess = (admin: SessionContext, p: AccessGiven): Promise<{ id: string; version: number }> => saveSubmissionConfig(admin, accessInput(p));
 
 export const PERIOD = '2026-11', TODAY = '2026-11-20';
 export type SubmissionLogin = SessionContext & { userId: string; personId: string; employmentId: string; code: string; name: string };
@@ -98,9 +101,9 @@ export async function submissionWorld() {
     select id, amount::text as amount, batch_id, intended_cycle_id, source, source_ref, component_id from payroll_individual_txn where employment_id = ${employmentId}::uuid
     order by created_at, payroll_individual_txn.amount, id`;
 
-  /** A submission of one company with these rows, sent by `by`. */
-  const send = async (by: SessionContext, p: { companyId?: string; payrollCycleId?: string | null; period?: string; lines: ReturnType<typeof lineOf>[] }): Promise<{ id: string; reference: string }> => {
-    const made = await createSubmission(by, { companyId: p.companyId ?? companyA, payPeriod: p.period ?? PERIOD, payrollCycleId: p.payrollCycleId, today: TODAY });
+  /** A submission of one company with these rows, sent by `by`, under the configuration named when there are several. */
+  const send = async (by: SessionContext, p: { configId?: string; companyId?: string; payrollCycleId?: string | null; period?: string; lines: ReturnType<typeof lineOf>[] }): Promise<{ id: string; reference: string }> => {
+    const made = await createSubmission(by, { configId: p.configId, companyId: p.companyId ?? companyA, payPeriod: p.period ?? PERIOD, payrollCycleId: p.payrollCycleId, today: TODAY });
     for (const line of p.lines) await addSubmissionLine(by, { id: made.id, expectedVersion: await versionOf(made.id), line });
     await submitSubmission(by, { id: made.id, expectedVersion: await versionOf(made.id), today: TODAY });
     return made;

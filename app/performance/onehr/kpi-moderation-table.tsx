@@ -25,7 +25,7 @@ export function KpiModerationTable({reviewId,kpis,editableIds,draft,files,bands,
  const figure=(value:number|null)=>value==null?'—':sourceFigure(value,2)+(mechanism==='B'?'%':'');
  return <div className="space-y-5">
   <PerformanceInsight reviewId={reviewId} onResult={setInsight}/>
-  <div role="region" aria-label={t('moderationTable.title')} tabIndex={0} className="max-w-full overflow-x-auto rounded-lg border border-border outline-offset-2">
+  <div role="region" aria-label={t('moderationTable.title')} tabIndex={0} className="relative max-w-full overflow-x-auto rounded-lg border border-border outline-offset-2">
    <table className="w-full min-w-[54rem] border-collapse text-sm"><caption className="sr-only">{t('moderationTable.title')}</caption>
     <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th rowSpan={2} scope="col" className="w-[28%] px-3 py-3 text-left">{t('kpi')}</th><th rowSpan={2} scope="col" className="whitespace-nowrap px-2 text-right">{t('weight')}</th><th colSpan={scaleCount} scope="colgroup" className="whitespace-nowrap px-2 pt-3">{t('ratingScale')}</th><th rowSpan={2} scope="col" className="px-3 text-left">{t('moderationTable.theirResult')}</th>{mechanism==='B'&&<th rowSpan={2} scope="col" className="px-2">{t('moderationTable.theirRating')}</th>}<th rowSpan={2} scope="col" className="px-2">{t('moderationTable.justified')}</th><th rowSpan={2} scope="col" className="min-w-36 px-3 text-left">{t('moderationTable.moderate')}</th></tr><tr>{headings.map(heading=><th key={heading} scope="col" className="whitespace-nowrap px-2 py-2 font-medium">{heading}</th>)}</tr></thead>
     <tbody>{kpis.map(k=>{

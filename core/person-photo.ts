@@ -166,7 +166,12 @@ export async function removePersonPhoto(ctx: SessionContext, p: { personId: stri
     await assertWorkforcePersonTx(tx,ctx,p.personId,'maintain');
     await lockProfileEditPolicyTx(tx,ctx.tenantId);
     await lockPersonPhotoTx(tx,ctx,p.personId);
-    await tx.delete(personPhoto).where(eq(personPhoto.personId, p.personId));
+    const gone = await tx.delete(personPhoto).where(eq(personPhoto.personId, p.personId)).returning({ id: personPhoto.id });
+    if (gone.length === 0) {
+      // Nothing to remove, or row security refused it (migration 10650), which is never reported as removed.
+      const [left] = await tx.select({ id: personPhoto.id }).from(personPhoto).where(eq(personPhoto.personId, p.personId)).limit(1);
+      if (left) throw new EssProfileError('permission');
+    }
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'person',

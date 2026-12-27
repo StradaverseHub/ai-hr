@@ -195,7 +195,12 @@ export function GenerateForm({
         /* storage blocked: the step is not remembered after a reload */
       }
     }
-    setTimeout(() => focus()?.focus(), 0);
+    // The new step may be shorter than the last: its heading, with the bar above it, comes out from under the pinned title.
+    setTimeout(() => {
+      const heading = focus();
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: 'nearest' });
+    }, 0);
   };
   const showNotGranted = () => {
     setFilter('to_review');
@@ -266,7 +271,7 @@ export function GenerateForm({
 
       <Card className="space-y-5 p-4 sm:p-5 monolith:px-0">
         <div>
-          <h2 ref={introRef} tabIndex={-1} className="text-base font-semibold outline-none">{heads[step].title}</h2>
+          <h2 ref={introRef} tabIndex={-1} className="scroll-mt-52 text-base font-semibold outline-none">{heads[step].title}</h2>
           <div className="mt-1 grid text-sm text-muted-foreground">
             <p className="col-start-1 row-start-1">{heads[step].intro}</p>
             {heads[step].spare ? <p aria-hidden className="invisible col-start-1 row-start-1">{heads[step].spare}</p> : null}

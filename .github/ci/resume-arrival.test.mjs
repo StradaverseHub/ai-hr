@@ -7,11 +7,13 @@ import {join} from 'node:path';
 import {installationFixture} from './staging-install-test-fixture.mjs';
 import {installHash,installJson} from './ci-install-grant.mjs';
 import {STAGING} from './staging-transport.mjs';
+import {hash} from './manifest.mjs';
+import {DB_UNIT_RECOVERY_KIND} from './db-unit-recovery-policy.mjs';
 import {stagingInstallerCommand} from './staging-ci-promotion.mjs';
 import {CHECKSUM_TIMEOUT_MS,sourceChecksumDryRun,requireSuccessfulBuild} from './operator-release.mjs';
 import {leaseAssert,guardCommand} from '../../scripts/staging/lease.mjs';
 import {resumeArrival,requireResumeStatusInstaller,findResumeEvidenceDirectory,readResumeEvidence,splitDeployFollow,validateActivationLog,admitRetainedEvidence,
- RESUME_ARRIVAL_POLICY,RESUME_REQUIRED_EVIDENCE,RESUME_REFUSING_EVIDENCE,WORKER_FAILURE_MARKER,IMPORT_WORKER_CHECK_COMMAND,SERVICE_HEALTH_COMMAND,DEPLOY_FINISH_COMMAND} from './resume-arrival.mjs';
+ admitEvidenceRoute,RESUME_EVIDENCE_ROUTES,RESUME_ARRIVAL_POLICY,RESUME_REQUIRED_EVIDENCE,RESUME_REFUSING_EVIDENCE,WORKER_FAILURE_MARKER,IMPORT_WORKER_CHECK_COMMAND,SERVICE_HEALTH_COMMAND,DEPLOY_FINISH_COMMAND} from './resume-arrival.mjs';
 
 const UUID='12345678-1234-4234-9234-123456789abc';
 const expectedLedger=[{tag:'0001_fixture',hash:'f'.repeat(64),created_at:'1'},{tag:'0002_fixture',hash:'e'.repeat(64),created_at:'2'}];
@@ -177,6 +179,60 @@ test('a finish that does not yield the exact successful record never claims arri
   await assert.rejects(resumeArrival(s.options(true)));assert(s.events.includes('finish'));assert(!s.events.some(Array.isArray));
   assert.equal(attempt(s.saved).checks.deployRecordOk.result,'FAIL');assert.equal(s.saved['resume-arrival.json'],undefined);
  }
+});
+
+/** The fixture's deploy, made on one of the recovery routes: its own directory name and verified certificate. */
+function recovered({prefix,certificate}){
+ const s=fixture(),directory='/private/operator/scratchpad/'+prefix+'123-'+UUID,p=s.evidence.preflight;
+ const recovery={kind:certificate,sha:s.grant.source,runId:123,originalConclusion:'failure'};
+ s.evidence.directory=directory;Object.assign(p,{evidenceDirectory:directory,result:'PASS',recovery,fingerprint:hash(recovery)});
+ return s;
+}
+const RECOVERIES=RESUME_EVIDENCE_ROUTES.filter(r=>r.certificate);
+
+test('a deploy made on the focused or DB-unit recovery resumes under its own label',async()=>{
+ assert.deepEqual(RESUME_EVIDENCE_ROUTES.map(r=>[r.route,r.prefix,r.certificate]),[['deploy','validated-ci-',null],
+  ['deploy-recovery','validated-recovery-','AUTHENTICATED_FOCUSED_RECOVERY'],['deploy-db-unit-recovery','validated-db-unit-recovery-',DB_UNIT_RECOVERY_KIND]]);
+ for(const route of RECOVERIES){
+  const s=recovered(route),out=await resumeArrival(s.options(true));
+  assert.equal(out.result,'ARRIVED');assert.equal(out.checks.retainedEvidence.route,route.route);
+  assert.deepEqual(out.checks.retainedEvidence.recovery,{kind:route.certificate,fingerprint:s.evidence.preflight.fingerprint,originalConclusion:'failure'});
+ }
+ const s=fixture(),out=await resumeArrival(s.options(false));
+ assert.equal(out.checks.retainedEvidence.route,'deploy');assert.equal(out.checks.retainedEvidence.recovery,null);
+});
+
+test('a relabelled, foreign or altered recovery refuses before any staging read',async()=>{
+ const named=(e,prefix)=>{e.directory=e.preflight.evidenceDirectory='/private/operator/scratchpad/'+prefix+'123-'+UUID;};
+ for(const route of RECOVERIES){
+  const other=RECOVERIES.find(r=>r!==route);
+  const cases={
+   relabelledAsPassedGate:e=>named(e,'validated-ci-'),relabelledAsOtherRecovery:e=>named(e,other.prefix),
+   repairName:e=>named(e,'validated-repair-'),browserName:e=>named(e,'validated-browser-recovery-'),buildName:e=>named(e,'validated-build-recovery-'),
+   noCertificate:e=>{delete e.preflight.recovery;},otherKind:e=>e.preflight.recovery.kind=other.certificate,
+   otherCandidate:e=>{e.preflight.recovery.sha='c'.repeat(40);e.preflight.fingerprint=hash(e.preflight.recovery);},
+   otherRun:e=>{e.preflight.recovery.runId=124;e.preflight.fingerprint=hash(e.preflight.recovery);},
+   altered:e=>e.preflight.recovery.extra=true,noFingerprint:e=>{delete e.preflight.fingerprint;},notPassed:e=>e.preflight.result='FAIL',
+  };
+  for(const [name,mutate]of Object.entries(cases)){
+   const s=recovered(route);mutate(s.evidence);
+   await assert.rejects(resumeArrival(s.options(true)),Error,route.route+' '+name);
+   assert.deepEqual(s.events.filter(e=>e!=='frozen'),[],name);assert.equal(attempt(s.saved).checks.retainedEvidence.result,'FAIL',name);
+  }
+ }
+ const s=fixture();named(s.evidence,'validated-db-unit-recovery-');
+ assert.throws(()=>admitEvidenceRoute({directory:s.evidence.directory,preflight:s.evidence.preflight,candidate:s.grant.source,runId:'123'}),/certificate differs/);
+});
+
+test('discovery counts launched directories across the admitted routes and ignores the others',()=>{
+ const root=mkdtempSync(join(tmpdir(),'resume-routes-'));
+ try{
+  const launched=prefix=>{const dir=join(root,prefix+'123-'+UUID);mkdirSync(dir,{mode:0o700});writeFileSync(join(dir,'launch.json'),'{}',{mode:0o600});return dir;};
+  for(const prefix of ['validated-repair-','validated-browser-recovery-','validated-build-recovery-'])launched(prefix);
+  assert.throws(()=>findResumeEvidenceDirectory(root,'123'),/found 0/);
+  const dir=launched('validated-db-unit-recovery-');assert.equal(findResumeEvidenceDirectory(root,'123'),dir);
+  launched('validated-ci-');assert.throws(()=>findResumeEvidenceDirectory(root,'123'),/found 2/);
+ }finally{rmSync(root,{recursive:true,force:true});}
 });
 
 test('evidence discovery needs exactly one private launched directory and no prior arrival',()=>{

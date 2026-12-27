@@ -122,6 +122,8 @@ import {
   type OrgCriteria,
 } from './org-criteria';
 import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
+import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
+import { countingLeaveBenefitDatesTx, type LeaveBenefitDate } from './leave-benefit-date-row';
 
 /**
  * The eligibility axes that CANNOT be resolved as at a past date, because the columns behind them carry no
@@ -303,6 +305,9 @@ export async function createEntitlementTemplate(
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
+    // b3a88b4c — a Replacement Leave type that follows Replacement Credit takes no table. Asked of every writer that could
+    // give it one, or a rule or a default for one; ending and deleting stay allowed.
+    await assertDaysNotFromCreditsOnlyTx(tx, ctx, [p.leaveTypeId]);
     const carry = postedCarry ?? (await leaveTypeSeedCarryTx(tx, p.leaveTypeId));
     const [row] = await tx
       .insert(entitlementTemplate)
@@ -561,6 +566,7 @@ export async function updateEntitlementTemplateTx(
     .where(eq(entitlementTemplate.lineageId, p.lineageId));
   const open = versions.find((v) => v.validTo === null);
   if (!open) throw new Error('That entitlement table has no running version to edit.');
+  await assertDaysNotFromCreditsOnlyTx(tx, ctx, [open.leaveTypeId]);
 
   const mode = entitlementEditMode({ openValidFrom: open.validFrom, newValidFrom: p.validFrom, today });
   if (mode === 'refuse') {
@@ -722,6 +728,7 @@ export async function createEligibilityRule(
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
     await assertTemplateLineageExists(tx, p.templateLineageId);
+    await assertTableMayGiveDaysTx(tx, ctx, p.templateLineageId);
     const [row] = await tx
       .insert(entitlementEligibilityRule)
       .values({
@@ -780,6 +787,7 @@ export async function updateEligibilityRule(
       .where(eq(entitlementEligibilityRule.lineageId, p.lineageId));
     const open = versions.find((v) => v.validTo === null);
     if (!open) throw new Error('That eligibility rule has no running version to edit.');
+    await assertTableMayGiveDaysTx(tx, ctx, p.templateLineageId ?? open.templateLineageId);
     // 16282297 — a NAMED rule's employees and companies are owned by the table's selection
     // (core/entitlement-selection.ts `saveEntitlementTableSelection`), which writes the rule and its members
     // together. Editing its criteria here would leave the member list and the company scope disagreeing.
@@ -2027,10 +2035,18 @@ export function eligibilityNoticeFrom(
  * therefore matched at today's value however far back `asOf` reaches (`UNDATED_ELIGIBILITY_AXES`).
  */
 export type TemplateEntitlementResolver = {
-  /** The winning template's band for this employee/type at this service length, or null (no template). */
-  bandFor: (employmentId: string, leaveTypeId: string, serviceYears: number) => ServiceBand | null;
-  /** The full explain record — which rule won, how specific it was, and what else matched. */
-  winnerFor: (employmentId: string, leaveTypeId: string) => ResolvedEntitlement | null;
+  /**
+   * The band at this service length of the table IN FORCE for this employee and type, or null (no template).
+   *
+   * 7ee0135e revision 3 — "in force" on `on`, which is `asOf` unless the caller names another day: until the day before a
+   * leave benefit date that is the table of the Job Grade the employee came from, and from the date today's grade's. A year's
+   * carry forward is therefore asked for the day the leave year opened. Everybody without a benefit date has one table,
+   * whatever the day. A grade without a table (or without a range for these years) changes nothing: the other one answers.
+   */
+  bandFor: (employmentId: string, leaveTypeId: string, serviceYears: number, on?: string) => ServiceBand | null;
+  /** The full explain record of the table in force on that day — which rule won, how specific it was, and what else matched.
+   *  `on: null` = today's Job Grade's own table, as if there were no benefit date. */
+  winnerFor: (employmentId: string, leaveTypeId: string, on?: string | null) => ResolvedEntitlement | null;
   /**
    * r209 — DOES THIS LEAVE TYPE HAVE ANY ENTITLEMENT TABLE IN FORCE AT `asOf`, for anybody?
    *
@@ -2046,14 +2062,48 @@ export type TemplateEntitlementResolver = {
    * the short-circuits so a resolver that returned `empty` still answers truthfully. No extra query.
    */
   hasTemplatesFor: (leaveTypeId: string) => boolean;
+  /**
+   * 7ee0135e revision 3 — THE TWO TABLES OF A LEAVE BENEFIT DATE, for the engines that split a leave year over them
+   * (`splitEntitlement`, core/leave.ts) and so need both, whatever the day. Everybody else asks `bandFor`.
+   *
+   * `gradeBandFor` — today's Job Grade's own table. When that grade has no table for the type there is nothing to change to:
+   * until the day before the date the kept table answers here as well. `on: null` = as if there were no benefit date.
+   */
+  gradeBandFor: (employmentId: string, leaveTypeId: string, serviceYears: number, on?: string | null) => ServiceBand | null;
+  /**
+   * null = no benefit date counts for this employee, which is every employee but a few: the caller works out the leave
+   * exactly as it always has. Otherwise the band the table of the grade they came FROM gives at this service length, resolved
+   * by the same rules, ranking, sole table and default table as today's with nothing but the grade replaced. `band: null` =
+   * that grade has no table for this leave type, so its days cannot be split.
+   */
+  keptBandFor: (employmentId: string, leaveTypeId: string, serviceYears: number) => KeptTableBand | null;
   /** True when nothing was configured at all: the caller may skip every template branch. */
   isEmpty: boolean;
 };
+
+/** What `keptBandFor` answers for an employee with a counting benefit date. */
+export type KeptTableBand = { benefitOn: string; band: ServiceBand | null };
+
+/** The part of a benefit date the resolver matches with. */
+export type ResolverBenefitDate = Pick<LeaveBenefitDate, 'keptGradeId' | 'benefitOn'>;
+
+/**
+ * Which benefit dates the resolver uses:
+ *   · 'live', and when the caller says nothing — the counting rows of these employees (one statement for the batch;
+ *     core/leave-benefit-date-row.ts). It is the default so that a reader cannot name the wrong table by forgetting to ask;
+ *   · 'none' — none, and no statement: the hire and import paths, whose new employee cannot have one;
+ *   · a map — exactly these, and none for an employee the map does not name. The preview asks "what if" with it, so it runs
+ *     the same planning function as the save without a row being written. A reader that has the employees' rows in hand reads the
+ *     dates with them (`withLeaveBenefitDate`), and a run that builds one resolver per day reads them once.
+ */
+export type ResolverBenefitDates = 'live' | 'none' | ReadonlyMap<string, ResolverBenefitDate>;
 
 const emptyWith = (hasTemplatesFor: (leaveTypeId: string) => boolean): TemplateEntitlementResolver => ({
   bandFor: () => null,
   winnerFor: () => null,
   hasTemplatesFor,
+  gradeBandFor: () => null,
+  keptBandFor: () => null,
   isEmpty: true,
 });
 /** The resolver `buildTemplateEntitlementResolver` returns when no table version is in force on `asOf` for any of
@@ -2075,6 +2125,8 @@ export type TemplateResolverInputs = {
   leaveTypeIdsWithRulesAt(asOf: string, leaveTypeIds: readonly string[]): Set<string>;
   defaultLineages(leaveTypeIds: readonly string[]): { id: string; lineageId: string | null }[];
   rulesAt(asOf: string): RuleSelect[];
+  /** 7ee0135e revision 3 — `countingLeaveBenefitDatesTx`'s rows among these employments. */
+  countingBenefitDates(employmentIds: readonly string[]): LeaveBenefitDate[];
 };
 
 /**
@@ -2102,7 +2154,7 @@ async function namedRuleMembersIn(
 
 export async function buildTemplateEntitlementResolver(
   tx: Tx,
-  p: { employmentIds: string[]; leaveTypeIds: string[]; asOf: string },
+  p: { employmentIds: string[]; leaveTypeIds: string[]; asOf: string; benefitDates?: ResolverBenefitDates },
   pre?: TemplateResolverInputs,
 ): Promise<TemplateEntitlementResolver> {
   const empty = emptyTemplateEntitlementResolver();
@@ -2248,18 +2300,62 @@ export async function buildTemplateEntitlementResolver(
       else matchedByEmp.set(id, [rule]);
     }
   }
-  if (matchedByEmp.size === 0 && soleTemplateByType.size === 0 && defaultTemplateByType.size === 0) {
+
+  // 7ee0135e revision 3 — THE SAME QUESTION WITH THE GRADE THEY CAME FROM, for the employees whose benefit date counts.
+  // Only a rule that NAMES grades can answer it differently, and its other conditions are asked of the same employment row
+  // as before: the grade is compared here, and the rest of the criteria goes to `resolveOrgCriteriaTargets`' own predicate
+  // with the grade condition taken out. So `resolveOrgCriteriaTargets` keeps one meaning for every caller, no employment
+  // row is pretended to say something it does not, and nobody without a benefit date costs a rule query.
+  const benefitDates = new Map<string, ResolverBenefitDate>();
+  if (p.benefitDates === undefined || p.benefitDates === 'live') {
+    const rows = pre ? pre.countingBenefitDates(empIds) : await countingLeaveBenefitDatesTx(tx, empIds);
+    for (const row of rows) benefitDates.set(row.employmentId, row);
+  } else if (p.benefitDates !== 'none') {
+    for (const id of empIds) {
+      const row = p.benefitDates.get(id);
+      if (row) benefitDates.set(id, row);
+    }
+  }
+  const keptMatchedByEmp = new Map<string, EligibilityRuleRow[]>();
+  if (benefitDates.size > 0) {
+    const asks: { rule: EligibilityRuleRow; employmentIds: string[] }[] = [];
+    for (const rule of ruleRows) {
+      const gradeIds = rule.criteria.gradeIds ?? [];
+      if (gradeIds.length === 0) continue;
+      const ids = (candidateIds(rule) ?? []).filter((id) => gradeIds.includes(benefitDates.get(id)?.keptGradeId ?? ''));
+      if (ids.length > 0) asks.push({ rule, employmentIds: ids });
+    }
+    const answers = await resolveOrgCriteriaTargetsBatch(
+      tx,
+      asks.map((ask) => ({ criteria: { ...ask.rule.criteria, gradeIds: [] }, asOf: p.asOf, employmentIds: ask.employmentIds })),
+    );
+    const keptHits = new Map(asks.map((ask, i) => [ask.rule.id, new Set(answers[i])]));
+    for (const id of benefitDates.keys()) {
+      const matched = new Set((matchedByEmp.get(id) ?? []).map((rule) => rule.id));
+      // In `ruleRows` order, which is what makes an undecided tie repeatable (r270 above).
+      keptMatchedByEmp.set(
+        id,
+        ruleRows.filter((rule) =>
+          (rule.criteria.gradeIds ?? []).length > 0 ? keptHits.get(rule.id)?.has(id) === true : matched.has(rule.id),
+        ),
+      );
+    }
+  }
+
+  if (matchedByEmp.size === 0 && ![...keptMatchedByEmp.values()].some((rules) => rules.length > 0) && soleTemplateByType.size === 0 && defaultTemplateByType.size === 0) {
     return emptyWith(hasTemplatesFor);
   }
 
   // Ranked once per (employment, leave type) and memoised — the grant loops ask for the same pair at
   // several service lengths (the anniversary re-resolution in projectExpectedEntitlement asks twice for
   // the same employee), and ranking is pure.
+  // 7ee0135e revision 3 — ONE ranking, asked of either set of matched rules: today's grade's, or the kept grade's.
   const winners = new Map<string, ResolvedEntitlement | null>();
-  const winnerFor = (employmentId: string, leaveTypeId: string): ResolvedEntitlement | null => {
-    const key = `${employmentId}|${leaveTypeId}`;
+  const answerFor = (grade: 'current' | 'kept', employmentId: string, leaveTypeId: string): ResolvedEntitlement | null => {
+    const matched = grade === 'kept' ? keptMatchedByEmp : matchedByEmp;
+    const key = `${grade}|${employmentId}|${leaveTypeId}`;
     if (winners.has(key)) return winners.get(key)!;
-    const candidates = (matchedByEmp.get(employmentId) ?? []).filter(
+    const candidates = (matched.get(employmentId) ?? []).filter(
       (r) => templates.get(r.templateLineageId)?.leaveTypeId === leaveTypeId,
     );
     let out: ResolvedEntitlement | null = null;
@@ -2332,17 +2428,28 @@ export async function buildTemplateEntitlementResolver(
     winners.set(key, out);
     return out;
   };
+  // `bandFor` from core/leave-compute is the SAME defensive resolver leave_policy and the benefit
+  // schemes go through: a malformed table resolves to null (⇒ fall through to scheme/policy) rather
+  // than throwing inside an overnight sweep.
+  const bandOf = (won: ResolvedEntitlement | null, serviceYears: number) =>
+    won ? bandFor({ serviceBands: won.serviceBands } as AccrualConfig, serviceYears) : null;
+  const current = (employmentId: string, leaveTypeId: string) => answerFor('current', employmentId, leaveTypeId);
+  /** The kept table while it still counts on that day, or null. */
+  const keptOn = (employmentId: string, leaveTypeId: string, on: string | null) => {
+    const date = benefitDates.get(employmentId);
+    return date && on !== null && on < date.benefitOn ? answerFor('kept', employmentId, leaveTypeId) : null;
+  };
 
   return {
-    winnerFor,
+    winnerFor: (employmentId, leaveTypeId, on = p.asOf) => keptOn(employmentId, leaveTypeId, on) ?? current(employmentId, leaveTypeId),
     hasTemplatesFor,
-    bandFor: (employmentId, leaveTypeId, serviceYears) => {
-      const won = winnerFor(employmentId, leaveTypeId);
-      if (!won) return null;
-      // `bandFor` from core/leave-compute is the SAME defensive resolver leave_policy and the benefit
-      // schemes go through: a malformed table resolves to null (⇒ fall through to scheme/policy) rather
-      // than throwing inside an overnight sweep.
-      return bandFor({ serviceBands: won.serviceBands } as AccrualConfig, serviceYears);
+    bandFor: (employmentId, leaveTypeId, serviceYears, on = p.asOf) =>
+      bandOf(keptOn(employmentId, leaveTypeId, on), serviceYears) ?? bandOf(current(employmentId, leaveTypeId), serviceYears),
+    gradeBandFor: (employmentId, leaveTypeId, serviceYears, on = p.asOf) =>
+      bandOf(current(employmentId, leaveTypeId), serviceYears) ?? bandOf(keptOn(employmentId, leaveTypeId, on), serviceYears),
+    keptBandFor: (employmentId, leaveTypeId, serviceYears) => {
+      const date = benefitDates.get(employmentId);
+      return date ? { benefitOn: date.benefitOn, band: bandOf(answerFor('kept', employmentId, leaveTypeId), serviceYears) } : null;
     },
     isEmpty: false,
   };
@@ -2591,6 +2698,7 @@ export async function setLeaveTypeDefaultTemplate(
       .limit(1);
     if (!type) throw new Error('That leave type does not exist.');
     if (lineageId) {
+      await assertDaysNotFromCreditsOnlyTx(tx, ctx, [p.leaveTypeId]);
       await assertTemplateLineageExists(tx, lineageId);
       const [owned] = await tx
         .select({ id: entitlementTemplate.id })
@@ -2757,6 +2865,16 @@ async function assertTemplateLineageExists(tx: Tx, lineageId: string): Promise<v
   // is checked here. Without this, a rule can point at nothing and simply never resolve, which reads on
   // screen as "this employee is not eligible" rather than as the configuration error it is.
   if (!row) throw new Error('That entitlement table does not exist.');
+}
+
+/** b3a88b4c — refuse a rule for a table of a leave type whose days come from Replacement Credit only. */
+async function assertTableMayGiveDaysTx(tx: Tx, ctx: SessionContext, lineageId: string): Promise<void> {
+  const [table] = await tx
+    .select({ leaveTypeId: entitlementTemplate.leaveTypeId })
+    .from(entitlementTemplate)
+    .where(eq(entitlementTemplate.lineageId, lineageId))
+    .limit(1);
+  await assertDaysNotFromCreditsOnlyTx(tx, ctx, [table?.leaveTypeId]);
 }
 
 export type TemplateSelect = typeof entitlementTemplate.$inferSelect;

@@ -36,7 +36,7 @@ const RENAMED: Record<string, readonly string[]> = {
   messages: [
     'nav.leaveCredit', 'nav.leaveCreditHistory',
     'leave.breakdown.replacement.empty', 'leave.breakdown.explain.creditItem', 'leave.breakdown.explain.takenOtherItem',
-    'admin.replacementLeave.extendedEnabledHint', 'admin.entitlementTemplates.healthReplacementLeaveHasEntitlementTable',
+    'admin.entitlementTemplates.healthReplacementLeaveHasEntitlementTable',
     'admin.leaveCredit.addButton', 'admin.leaveCredit.moduleOffTitle', 'admin.leaveCredit.moduleOffBody', 'admin.leaveCredit.windDown',
     'admin.leaveCredit.empty', 'admin.leaveCredit.reverse.title', 'admin.leaveCredit.banner.granted', 'admin.leaveCredit.banner.reversed',
     'admin.leaveCredit.add.title', 'admin.leaveCredit.add.workingDay', 'admin.leaveCredit.add.alreadyCredited', 'admin.leaveCredit.add.policyOff',
@@ -120,7 +120,7 @@ describe('29246f3d — Replacement Credit in every catalogue', () => {
     expect(en['leaveCreditHistory.title']).toBe('Replacement Credit Request');
     expect(en['nav.leaveCreditDetails']).toBeUndefined();
     expect(en['admin.leaveCredit.addButton']).toBe('+ Add Replacement Credit');
-    expect(en['replacementRequest.trigger']).toBe('Apply Credit'); // 2af612d5
+    expect(en['replacementRequest.trigger']).toBe('Request Credit'); // c507f512 revision 5, decision D2
     expect(en['replacementRequest.title']).toBe('Replacement Credit request');
     // Mid-sentence lower case stays lower case.
     expect(en['leaveCreditHistory.empty']).toBe('You have no replacement credit records yet.');

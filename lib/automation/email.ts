@@ -115,7 +115,7 @@ export function probationStepParamProblems(workflow: AutomationWorkflow, refs: P
       if (!id) problems.push(at + 'choose a letter template.');
       else if (refs.letterTemplateIds && !refs.letterTemplateIds.includes(id)) problems.push(at + 'the chosen letter template no longer exists.');
     }
-    if (step.type === 'createPosting' && !(PROBATION_POSTING_EVENTS as readonly string[]).includes(text(step.params.eventType))) problems.push(at + 'choose the event type for the posting.');
+    if (step.type === 'createPosting' && !(PROBATION_POSTING_EVENTS as readonly string[]).includes(text(step.params.eventType))) problems.push(at + 'choose the movement type for the posting.');
     if (step.type === 'notify') {
       if (!text(step.params.subject).trim()) problems.push(at + 'write a subject.');
       if (!step.to.length) problems.push(at + 'choose who is notified.');

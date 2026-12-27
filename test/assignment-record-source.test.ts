@@ -91,7 +91,7 @@ describe('the named refusal',()=>{
   }
   const t=translator('en',en,'people.detail');
   expect(assignmentBlockedMessage(record,'2026-11-02',t,f=>({departmentId:'Department',positionId:'Position'} as Record<string,string>)[f],dmy))
-   .toBe('An Information-Only Correction (Department, Position) dated 12-Nov-2026 starts after 02-Nov-2026. Move its Effective Date to on or before 02-Nov-2026, or check what it changed, then record this event again.');
+   .toBe('An Information-Only Correction (Department, Position) dated 12-Nov-2026 starts after 02-Nov-2026. Move its Effective Date to on or before 02-Nov-2026, or check what it changed, then record this movement again.');
  });
  it('carries the record id to the New Event screen and back out, never shown as text',()=>{
   const marked=withMovementRecordMarker('Named refusal.',record.versionId);

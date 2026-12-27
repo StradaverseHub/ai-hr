@@ -68,6 +68,7 @@ import {
   resolveLeaveYearCycle,
 } from '../packs/leave/service';
 import { leaveBalances, leaveEntitlementBreakdowns, listLeaveRequestsPage, type LeaveEntitlementBreakdown } from './read';
+import { yearEntitlementDays } from '../lib/leave-benefit-date';
 import { balanceStoryTypeId, type SharedLeaveBalanceInfo } from '../lib/shared-leave-balance';
 import { PRIMARY_CODES, SECONDARY_GROUPS, resolveSecondaryGroup } from '../lib/leave-groups';
 import type { EntitlementStatus } from '../lib/entitlement-status';
@@ -92,7 +93,7 @@ export type MyLeaveCard = {
   asOf: string;
   /** The cycle contains today. Only then is "You can apply for" shown: it is a figure about applying now. */
   isCurrentCycle: boolean;
-  /** Full-year entitlement (`eligibleDays`). */
+  /** The year's entitlement (`yearEntitlementDays`). */
   entitlement: number | null;
   /** Granted/earned in the cycle so far, through the leave type's Rounding Method
    *  (`currentYearEntitlementRounded`). r335 (6af80f5d): it follows the Employee Balances grid on purpose —
@@ -123,6 +124,9 @@ export type MyLeaveCard = {
   /** No entitlement table, nothing granted, carried or adjusted in the cycle — e.g. Unpaid Leave: the card
    *  shows how much has been taken and nothing else. */
   takenOnly: boolean;
+  /** b3a88b4c — Replacement Leave that follows Replacement Credit: its days come only from approved credits, so its card
+   *  shows the balance even at 0.00 and says so. Absent on every other card. */
+  fromCredits?: true;
   entitlementStatus: EntitlementStatus;
   sharedBalance: SharedLeaveBalanceInfo | null;
   essView: Record<string, boolean>;
@@ -433,7 +437,7 @@ async function buildMyLeaveDashboard(
   });
   const shownPlans = plans.filter((p) => p.shown);
   const [breakdowns, applyByType] = await Promise.all([
-    leaveEntitlementBreakdowns(ctx, employmentId, shownPlans.map((p) => ({ leaveTypeId: p.storyId, asOf: p.asOf })), locale, existingTx, own),
+    leaveEntitlementBreakdowns(ctx, employmentId, shownPlans.map((p) => ({ leaveTypeId: p.storyId, asOf: p.asOf, on: today })), locale, existingTx, own),
     leaveTypeApplySummaries(ctx, employmentId, shownPlans.filter((p) => p.isCurrentCycle).map((p) => p.b.leaveTypeId), existingTx, own),
   ]);
   const breakdownByPlan = new Map(shownPlans.map((p, i) => [p, breakdowns[i]] as const));
@@ -448,9 +452,9 @@ async function buildMyLeaveDashboard(
       const apply = isCurrentCycle ? (applyByType.get(b.leaveTypeId) ?? null) : null;
       const view = b.essView as Record<string, boolean>;
       const shows = (k: string) => view[k] !== false;
-      const hasEntitlement = bd != null && bd.entitlementStatus !== 'no_entitlement_table';
+      const hasEntitlement = bd != null && bd.entitlementStatus !== 'no_entitlement_table' && bd.entitlementStatus !== 'from_credits';
       const takenOnly =
-        bd != null && !hasEntitlement && bd.eligibleDays === 0 && bd.totalEntitlement <= 0;
+        !b.fromCredits && bd != null && !hasEntitlement && bd.eligibleDays === 0 && bd.totalEntitlement <= 0;
       // Gated on Available AND Taken, as deriveBalanceRow gates the grid's Balance: the two together would
       // otherwise let a hidden figure be recovered by subtraction.
       const balanceShown = bd != null && !takenOnly && shows('available') && shows('taken');
@@ -471,7 +475,7 @@ async function buildMyLeaveDashboard(
         cycleEnd,
         asOf,
         isCurrentCycle,
-        entitlement: bd && hasEntitlement && shows('eligible') ? bd.eligibleDays : null,
+        entitlement: bd && hasEntitlement && shows('eligible') ? yearEntitlementDays(bd) : null,
         // r335 (6af80f5d): the ROUNDED figure, exactly as deriveBalanceRow's `ytdEntitled` picks it. The ESS
         // gate is unchanged — `ytdEntitled` is a STORED ess_view_config key and was deliberately not renamed.
         earnedSoFar: bd && hasEntitlement && shows('ytdEntitled') ? bd.currentYearEntitlementRounded : null,
@@ -485,6 +489,7 @@ async function buildMyLeaveDashboard(
         expiringSoon: apply && shows('available') ? apply.expiringSoon : null,
         hasEntitlement,
         takenOnly,
+        ...(b.fromCredits ? { fromCredits: true as const } : {}),
         entitlementStatus: bd ? bd.entitlementStatus : 'not_configured',
         sharedBalance: b.sharedBalance ?? null,
         essView: view,

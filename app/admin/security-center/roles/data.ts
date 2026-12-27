@@ -4,7 +4,7 @@ import {getTranslations} from 'next-intl/server';
 import {requireAccessConfiguration} from '@/lib/access-configuration-authz';
 import {ROLE_MATRIX_EXCLUDED,roleGroupDeletable,roleGroupKind} from '@/lib/access-role-matrix';
 
-const capabilityKeys:Record<string,string>={'access.system_admin':'systemAdministrator','access.configure':'configure','workforce.view':'workforceView','workforce.maintain':'workforceMaintain','workforce.movement.delete':'movementDelete','profile.review':'profileReview','probation.module':'probationModule','support.ticket.answer':'supportTicketAnswer','ai.workforce_insights':'workforceInsights'};
+const capabilityKeys:Record<string,string>={'access.system_admin':'systemAdministrator','access.configure':'configure','workforce.view':'workforceView','workforce.maintain':'workforceMaintain','workforce.movement.delete':'movementDelete','profile.review':'profileReview','probation.module':'probationModule','support.ticket.answer':'supportTicketAnswer','ai.workforce_insights':'workforceInsights','integration.api_view':'apiBuilderView','integration.api_manage':'apiBuilderManage','integration.api_approve':'apiBuilderApprove'};
 
 /** The caller page runs requireAccessConfiguration() itself, so the route's guard is visible where the page is declared. */
 export async function readRoleGroups({session,data}:Awaited<ReturnType<typeof requireAccessConfiguration>>){

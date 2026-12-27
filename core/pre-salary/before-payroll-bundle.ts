@@ -88,7 +88,7 @@ export type BeforePayrollBundle=Readonly<{
  loopCards:BundleAnswer<readonly LoopCard[]>;
  days:BundleAnswer<AttendanceRangeRow[]>;
  leaveRequests:BundleAnswer<ReturnType<typeof leaveRequestsChecklistFromBundle>>;
- leaveTypes:BundleAnswer<ReturnType<typeof eligibleLeaveTypesFromBundle>>;
+ leaveTypes:BundleAnswer<NonNullable<ReturnType<typeof eligibleLeaveTypesFromBundle>>>;
  claims:BundleAnswer<OpenClaimChecklistRow[]>;
  claimRules:BundleAnswer<ReturnType<typeof claimTypeReceiptRulesFromBundle>>;
  toil:BundleAnswer<OwnReplacementChecklistRow[]>;
@@ -197,6 +197,7 @@ export async function readBeforePayrollBundle(ctx:SessionContext,read:BeforePayr
     loopCards:answer('loopCards',value=>readLoopCardsFromBundle(ctx,value)),
     days,
     leaveRequests:answer('leaveRequests',value=>leaveRequestsChecklistFromBundle(value,locale)),
+    // Null while Replacement Leave follows Replacement Credit (b3a88b4c): its audience is the owner's own read.
     leaveTypes:answer('leaveTypes',value=>eligibleLeaveTypesFromBundle(value,locale)),
     claims:answer('claims',openClaimsChecklistFromBundle),
     claimRules:answer('claimRules',claimTypeReceiptRulesFromBundle),

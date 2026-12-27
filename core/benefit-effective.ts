@@ -1,12 +1,15 @@
 /**
- * 7ee0135e — "Benefit Effective" on the administrator's Profile > Leave tab, DERIVED AND NEVER STORED.
+ * 7ee0135e — the Job Grade periods behind "Benefit Effective" on the administrator's Profile > Leave tab, DERIVED AND NEVER
+ * STORED. Since revision 3 the card itself holds one field (core/leave-benefit-date.ts) and these rows open from its
+ * "View history" link.
  *
  * Each row is one Job Grade period read from Employment History, and the current row names the entitlement table the
  * leave engine gives this employee today for every leave type that has tables. Nothing here is typed in or saved:
  *   • the grade periods come from the canonical movement projection (`movementReportFactsTx`) and its one grade
  *     replay (`movementGradeEvidence`, placed on the hire date and on every row's own Effective Date);
- *   • the current tables come from `employeeAssignmentOverviewTx` — the answer Leave Configuration > Employee
- *     Assignment shows, which is the engine's own batched resolver (`buildTemplateEntitlementResolver`).
+ *   • the current tables come from `employeeAssignmentOverviewTx` — the answer the look-up of one employee on
+ *     Leave Configuration > Entitlement Table shows (ef42c78b), which is the engine's own batched resolver
+ *     (`buildTemplateEntitlementResolver`).
  * So this module stores nothing and decides nothing, for the reason core/entitlement-scheme-view.ts gives: a saved
  * "benefit" copy could disagree with the rules that actually give the days.
  *
@@ -19,8 +22,8 @@
  *   • Where the replay cannot tell which grade applied (`gradeKnown: false`), the grade is null ("Not recorded"),
  *     never today's grade.
  *
- * r2 — each period also carries the Employment History event that started it and whether its date may be corrected from
- * the card. The correction itself is Employment History's (core/benefit-start-date.ts); this module still only reads.
+ * Revision 3 — `leaveBenefitDatePeriodTx` answers from the same periods which Job Grade the employee is in, since when, and
+ * which one came before it: the facts a leave benefit date is checked against, so the date and the history cannot disagree.
  *
  * Cost: one tenant transaction, READ ONLY. One movement projection for this one employment (its four set reads), one
  * job-grade name read for the grades the periods name, one batched resolver read for the current period and one read
@@ -31,7 +34,6 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { benefitPeriodSnapshot, jobGrade, leaveType } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { addCalendarDays } from '../lib/hr-date-calendar';
-import type { BenefitStartDateAlsoChange, BenefitStartDateLock } from '../lib/benefit-start-date';
 import { movementReportFactsTx } from './movement';
 import { employeeAssignmentOverviewTx } from './read';
 
@@ -54,14 +56,6 @@ export type BenefitEffectivePeriod = {
   gradeName: string | null;
   /** The current period: today's answer. A past period: what was recorded as it ended (Stage 2), or null = Not recorded. */
   tables: BenefitEffectiveTable[] | null;
-  /** r2 — the Employment History event that started this period; null for the first period, or when none can be named. */
-  movementId: string | null;
-  /** r2 — why this start date cannot be corrected from the card; null = Employment History can correct it in place
-   *  (the viewer's own right to correct this employee is the caller's to add, and the service checks it on save). */
-  startDateLock: BenefitStartDateLock | null;
-  /** r2 — what else the event behind a start date the card can correct also changed, because that moves with it. Empty
-   *  for a grade-only event and for every row the card does not correct. */
-  alsoChanges: BenefitStartDateAlsoChange[];
 };
 
 /** A Job Grade period as Employment History dates it. */
@@ -99,56 +93,39 @@ export function buildBenefitEffectivePeriods(
   }));
 }
 
-type OpeningRow = PeriodRow & { id: string; behaviourKind: string; events: readonly { eventType: string; payload: unknown }[]; inPlaceCorrection?: { editable: boolean; laterEvent: boolean } };
-
-/** The grade leg itself, and the two records that only say an event was scheduled or took effect (its own legs follow). */
-const NOT_ANOTHER_CHANGE = new Set(['employment.grade.changed', 'employment.movement.scheduled', 'employment.movement.applied']);
-
-/** Pure (r2): the kinds of change one event recorded besides the grade. The writer records a leg only for a value that
- * really changed, so the legs are the answer. Anything not recognised counts as another detail, never as nothing. */
-export function alsoChangedBy(events: readonly { eventType: string }[]): BenefitStartDateAlsoChange[] {
-  const others = events.filter((event) => !NOT_ANOTHER_CHANGE.has(event.eventType));
-  const salary = others.filter((event) => event.eventType === 'compensation.set').length;
-  return [...(salary ? ['salary' as const] : []), ...(others.length > salary ? ['otherDetails' as const] : [])];
-}
-
-/**
- * Pure (r2): which event started each period, and whether its date may be corrected from the card. The event is the
- * applied row on the period's start date whose own grade change moved the employee to that period's grade. Only the
- * CURRENT period can be corrected here, and only while that row is the most recent event that changed the employee's
- * details; the first period is the Group Join Date, which has its own correction (owner decision D3). A Confirmation
- * that also moved the grade stays with Employment History: its Effective Date IS the Confirmation Date, which can change
- * leave days, and a correction from this card never does.
- */
-export function withPeriodOpenings<T extends BenefitPeriodSpan>(periods: readonly T[], rows: readonly OpeningRow[], currentIndex: number):
-  (T & Pick<BenefitEffectivePeriod, 'movementId' | 'startDateLock' | 'alsoChanges'>)[] {
-  return periods.map((period, i) => {
-    if (i === 0) return { ...period, movementId: null, startDateLock: 'firstPeriod' as const, alsoChanges: [] };
-    const opening = period.gradeKnown ? rows.findLast((row) => row.status === 'applied' && row.effectiveDate === period.startDate
-      && row.events.some((event) => event.eventType === 'employment.grade.changed'
-        && ((event.payload as { after?: string | null } | null)?.after ?? null) === period.gradeId)) : undefined;
-    const lock: BenefitStartDateLock | null = i < currentIndex || opening?.inPlaceCorrection?.laterEvent ? 'laterEvent'
-      : i === currentIndex && opening?.inPlaceCorrection?.editable && opening.behaviourKind !== 'confirmation' ? null : 'otherSource';
-    return { ...period, movementId: opening?.id ?? null, startDateLock: lock, alsoChanges: opening && !lock ? alsoChangedBy(opening.events) : [] };
-  });
-}
-
-/** One employment's grade periods, OLDEST FIRST, with the event behind each start date and the index of the current one
- * (-1 when the employee has not started). One movement projection; null when the employment is not visible. The card and
- * the start-date correction (core/benefit-start-date.ts) read it through here, so they cannot disagree. */
-export async function benefitPeriodSpansTx(tx: Tx, tenantId: string, employmentId: string, asOf: string) {
-  const [facts] = await movementReportFactsTx(tx, tenantId, [employmentId], [], { placeAtRowDates: true, inPlaceCorrection: true });
+/** One employment's grade periods, OLDEST FIRST, and the index of the current one (-1 when the employee has not started). One
+ * movement projection; null when the employment is not visible. The history panel and the leave benefit date read it through
+ * here, so they cannot disagree. */
+async function benefitPeriodSpansTx(tx: Tx, tenantId: string, employmentId: string, asOf: string) {
+  const [facts] = await movementReportFactsTx(tx, tenantId, [employmentId], [], { placeAtRowDates: true });
   if (!facts) return null;
-  const spans = buildBenefitEffectivePeriods(facts.hireDate, facts.rows, facts.placements);
-  const currentIndex = spans.findLastIndex((p) => p.startDate <= asOf);
-  return { periods: withPeriodOpenings(spans, facts.rows, currentIndex), currentIndex };
+  const periods = buildBenefitEffectivePeriods(facts.hireDate, facts.rows, facts.placements);
+  return { periods, currentIndex: periods.findLastIndex((p) => p.startDate <= asOf) };
+}
+
+/** Revision 3 — the current Job Grade period as a leave benefit date needs it. */
+export type LeaveBenefitDatePeriod = {
+  /** The grade Employment History places the employee in today; null = none, or it cannot tell. */
+  gradeId: string | null;
+  startedOn: string;
+  /** false = the employee has been in this grade since they joined. */
+  hasEarlier: boolean;
+  /** The grade of the period before; null with `hasEarlier` = it was never recorded. */
+  keptGradeId: string | null;
+};
+export async function leaveBenefitDatePeriodTx(tx: Tx, tenantId: string, employmentId: string, asOf: string): Promise<LeaveBenefitDatePeriod | null> {
+  const spans = await benefitPeriodSpansTx(tx, tenantId, employmentId, asOf);
+  if (!spans || spans.currentIndex < 0) return null;
+  const current = spans.periods[spans.currentIndex];
+  const earlier = spans.periods[spans.currentIndex - 1];
+  return { gradeId: current.gradeId, startedOn: current.startDate, hasEarlier: !!earlier, keptGradeId: earlier?.gradeId ?? null };
 }
 
 type RecordedRow = { periodEnd: string; gradeId: string | null; leaveTypeId: string; leaveTypeName: string | null; tableName: string | null; viaDefault: boolean };
 
 /** Stage 2 — the live recorded period tables of one employment, newest record first (core/benefit-period-snapshot.ts).
  * One statement under the caller's row security (administrators, for the employments they may see); the leave type's
- * name is read now, as Employee Assignment reads it. Bounded. */
+ * name is read now, as the Entitlement Table look-up reads it. Bounded. */
 export function recordedBenefitPeriodsTx(tx: Tx, tenantId: string, employmentId: string): Promise<RecordedRow[]> {
   return tx
     .select({
@@ -170,7 +147,7 @@ export function recordedBenefitPeriodsTx(tx: Tx, tenantId: string, employmentId:
  * Pure: a past period's recorded tables, or null ("Not recorded"). A recorded set belongs to the period that ENDS on its
  * period_end and, where Employment History knows the period's grade, was recorded for that same grade; anything else
  * (a period re-dated since, or no record from before Stage 2) stays Not recorded rather than borrowing another
- * period's answer. Newest record per leave type wins; listed by leave type name, as Employee Assignment lists them.
+ * period's answer. Newest record per leave type wins; listed by leave type name, as the Entitlement Table look-up lists them.
  */
 export function recordedTablesFor(
   period: { endDate: string | null; gradeId: string | null; gradeKnown: boolean },
@@ -211,9 +188,9 @@ export async function benefitEffectivePeriodsFor(
               .from(jobGrade)
               .where(and(eq(jobGrade.tenantId, ctx.tenantId), inArray(jobGrade.id, gradeIds)))
           : Promise.resolve([] as { id: string; name: string }[]),
-        currentIndex >= 0 ? employeeAssignmentOverviewTx(tx, { tenantId: ctx.tenantId, employmentId, asOf }) : Promise.resolve(null),
+        currentIndex >= 0 ? employeeAssignmentOverviewTx(tx, ctx, { employmentId, asOf }) : Promise.resolve(null),
         // Stage 2 — the tables recorded as each past period ended (core/benefit-period-snapshot.ts). One read of this
-        // employment's live rows; the leave type's name is read now, as Employee Assignment reads it.
+        // employment's live rows; the leave type's name is read now, as the Entitlement Table look-up reads it.
         periods.length > 1
           ? recordedBenefitPeriodsTx(tx, ctx.tenantId, employmentId)
           : Promise.resolve([]),

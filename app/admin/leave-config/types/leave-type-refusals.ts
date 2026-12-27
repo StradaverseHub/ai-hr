@@ -19,6 +19,7 @@ import {
 import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
 import { LeavePolicyActivationError } from '@/core/leave-policy-review';
 import { publicErrorMessage } from '@/lib/public-error';
+import { ReplacementLeaveLinkError } from '@/packs/leave/service';
 
 /** The reason a delete is refused, or null when the verdict allows it. */
 export async function leaveTypeDeleteReason(verdict: LeaveTypeDeleteVerdict): Promise<string | null> {
@@ -32,8 +33,17 @@ export async function leaveTypeDeleteReason(verdict: LeaveTypeDeleteVerdict): Pr
   return t(first);
 }
 
+/** b3a88b4c — why "Follow RL Credit" cannot be ticked, or what a type that follows Replacement Credit refuses. */
+export async function followRefusalText(e: ReplacementLeaveLinkError): Promise<string> {
+  const t = await getTranslations('admin.followReplacementCredit.refused');
+  return e.reason === 'entitlement_table'
+    ? t('entitlement_table', { count: e.tables.length, tables: e.tables.map((x) => `“${x.name}”`).join(', ') })
+    : t(e.reason);
+}
+
 export async function leaveTypeRefusalText(e: unknown): Promise<string> {
   const t = await getTranslations('admin.leaveTypeList.reason');
+  if (e instanceof ReplacementLeaveLinkError) return followRefusalText(e);
   if (e instanceof LeaveTypeDeleteBlockedError) return (await leaveTypeDeleteReason(e.verdict)) ?? t('busy');
   if (e instanceof LeaveTypeGoneError) return t('gone');
   if (e instanceof LeaveTypeJustUsedError) return t('justUsed');

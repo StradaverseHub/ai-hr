@@ -152,7 +152,7 @@ describe('1d58019a Step 2 — a custom Termination type runs the built-in Termin
         endDate: PAST,
         terminationReasonCode: 'misconduct',
       }),
-    ).rejects.toThrow(/not offered for this event type/i);
+    ).rejects.toThrow(/not offered for this movement type/i);
 
     await createMovementEvent(adminCtx(b), {
       employmentId: custom.employmentId,

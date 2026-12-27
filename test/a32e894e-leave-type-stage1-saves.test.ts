@@ -45,6 +45,7 @@ import { decideLeave, requestLeave } from '../core/leave';
 import { unpaidLeaveDaysForPeriod } from '../core/payroll';
 import { deleteLeaveType } from '../core/admin';
 import { isLeaveCategory } from '../lib/leave-category';
+import { leaveTypeScreenHref } from '../lib/leave-configuration-tabs';
 import {
   archiveLeaveTypeAction,
   createLeaveTypeAction,
@@ -196,7 +197,8 @@ describe('§2 a32e894e · "+ Add Leave" asks for no category', () => {
       .from(schema.leaveType)
       .where(and(eq(schema.leaveType.tenantId, b.tenantId), eq(schema.leaveType.code, c)));
     expect(created, 'the type was created').toBeTruthy();
-    expect(to).toContain(`setup=${created.id}`);
+    // ef42c78b: a new leave type opens on the screens every leave type has. The set-up of its own is retired.
+    expect(to).toBe(leaveTypeScreenHref(created.id));
     expect(created.paid).toBe(true);
     expect(isLeaveCategory(created.category), `category ${String(created.category)}`).toBe(true);
   });

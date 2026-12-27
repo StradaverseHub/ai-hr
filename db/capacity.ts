@@ -18,7 +18,7 @@
  * renderer. Each DEDICATED lane process an installation runs beside it is counted on top, so a fleet without lanes is
  * budgeted exactly as before and turning lanes on can never silently overdraw the server:
  *
- *   L  AIHR_WORKER_LANES, the dedicated lanes (comma separated: payroll, tax, import, export), each
+ *   L  AIHR_WORKER_LANES, the dedicated lanes (comma separated: payroll, tax, import, export, integration), each
  *      queue owner 1 + app pool AIHR_DB_POOL_MAX 2 = 3 connections. Only the default service opens
  *      the probation owner pool, so it holds 4.
  *   C + B + 3L + R <= max_connections - superuser_reserved_connections

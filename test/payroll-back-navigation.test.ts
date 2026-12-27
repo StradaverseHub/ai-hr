@@ -65,8 +65,8 @@ const NO_BACK_ALLOWLIST = new Set([
   // 6c833a14 — Payroll Exclusion is a flyout entry of its own (packs/payroll navLinks). The run page's count opens it
   // filtered to that company and month, as a list to manage, not as a screen below the run, so Back has no parent.
   'app/payroll/exclusion/page.tsx',
-  // 6e7d2d2f — two menu entries of their own: Transaction Submission (HR's review list) and My Payroll Transaction
-  // Submission (the people named in a configuration). Their detail pages go Back to the list they belong to.
+  // 6e7d2d2f — two menu entries of their own: Transaction Submission (HR's review list) and Management
+  // Transaction Submission (the people named in a configuration). Their detail pages go Back to the list they belong to.
   'app/payroll/transaction-submission/page.tsx',
   'app/payroll/my-transaction-submission/page.tsx',
 ]);

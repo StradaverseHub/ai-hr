@@ -1829,6 +1829,14 @@ export const leaveType = pgTable('leave_type', {
    */
   role: text('role').$type<LeaveTypeRoleValue>(),
   /**
+   * b3a88b4c (migration 10670) — "Follow RL Credit", Replacement Leave only. True, and the account has the Replacement
+   * Credit add-on: this type's days come only from approved replacement credits, and who sees it follows each company's
+   * Replacement Credit assignment instead of the eligibility above, which stays stored and unused. Never branch on the
+   * column alone: core/replacement-leave-link.ts `followsReplacementCredit` is the one resolver. NOT NULL DEFAULT false;
+   * a DB CHECK allows true only on a row that is Replacement Leave by its role, or by its code when it has no role.
+   */
+  followReplacementCredit: boolean('follow_replacement_credit').notNull().default(false),
+  /**
    * 030d6d8d (migration 10030) — the category the Leave types panel groups this type under: statutory,
    * operational, special_event or extended (lib/leave-category.ts). Set once, when the type is created from a
    * category's "+ Add New Leave"; no app path changes it afterwards (docs/adr/2026-12-17-leave-type-category.md).
@@ -4929,6 +4937,38 @@ export const attendanceAttentionReview = pgTable('attendance_attention_review', 
   createdAt: timestamp('created_at', {withTimezone:true}).notNull().defaultNow(),
 }, t => [uniqueIndex('attendance_attention_review_observation').on(t.tenantId,t.attendanceId,t.reviewerUserId,t.fingerprint)]);
 
+/**
+ * 9f7e15ef stage 2 (migration 10640): one Self Overtime application of up to 14 dates. Inserted together with its dates in one
+ * transaction and never changed. Each date is its own `attendanceCorrection` row, with its own workflow and decision; this row
+ * only says they were sent together. Read by whoever can see the employment. A screen for an approver outside the reporting
+ * line must be built from the dates that approver can read, never from `fromDate`/`toDate` here.
+ */
+export const overtimeApplication = pgTable(
+  'overtime_application',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    employmentId: uuid('employment_id').notNull(),
+    fromDate: date('from_date').notNull(),
+    toDate: date('to_date').notNull(),
+    reason: text('reason').notNull(),
+    remark: text('remark'),
+    submittedByUserId: uuid('submitted_by_user_id').notNull(),
+    onBehalf: boolean('on_behalf').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'overtime_application_employment_fk',
+      columns: [t.employmentId, t.tenantId],
+      foreignColumns: [employment.id, employment.tenantId],
+    }).onDelete('cascade'),
+    unique('overtime_application_subject_uq').on(t.id, t.tenantId, t.employmentId),
+    index('overtime_application_employment_idx').on(t.tenantId, t.employmentId),
+    check('overtime_application_dates_ck', sql`to_date >= from_date and to_date - from_date < 14`),
+  ],
+);
+
 export const attendanceCorrection = pgTable(
   'attendance_correction',
   {
@@ -5017,8 +5057,18 @@ export const attendanceCorrection = pgTable(
      *  application before 10460). Written at insert by core/attendance.ts fileAutoPreplannedOvertimeTx only, never from a
      *  request's input. No writer changes it later (0592's guard refuses it on participant routing). Screens read it as the plan's Source. */
     autoPreplannedShiftId: uuid('auto_preplanned_shift_id'),
+    /** 9f7e15ef stage 2 (10640): the application of several dates this date was sent in. NULL = an application of its own (every
+     *  row before 10640, and every row the phone, the assistant and the auto pre-planned job write). Written at insert by
+     *  core/attendance.ts submitOvertimeDatesTx only; no form or API can post it. */
+    overtimeApplicationId: uuid('overtime_application_id'),
   },
   (t) => [
+    foreignKey({
+      name: 'attendance_correction_overtime_application_fk',
+      columns: [t.overtimeApplicationId, t.tenantId, t.employmentId],
+      foreignColumns: [overtimeApplication.id, overtimeApplication.tenantId, overtimeApplication.employmentId],
+    }),
+    index('attendance_correction_overtime_application_idx').on(t.overtimeApplicationId).where(sql`overtime_application_id is not null`),
     index('attendance_correction_employment_idx').on(t.employmentId, t.attendanceDate),
     // cd72cebb (10460): one auto pre-planned plan per employee and date unless it was cancelled. Auto rows only: a plan or
     // correction filed by a person is never constrained by it.
@@ -5076,8 +5126,19 @@ export const attendanceCorrectionAttachment = pgTable(
     sizeBytes: integer('size_bytes').notNull(),
     uploadedByUserId: uuid('uploaded_by_user_id'),
     createdAt: createdAt(),
+    /** 9f7e15ef stage 2 (10640): set on the one file of an application of several dates. The file hangs on the application's first
+     *  date and is opened from any of its dates by whoever can read one of them. */
+    overtimeApplicationId: uuid('overtime_application_id'),
   },
-  (t) => [index('attendance_correction_attachment_request_idx').on(t.attendanceCorrectionId)],
+  (t) => [
+    index('attendance_correction_attachment_request_idx').on(t.attendanceCorrectionId),
+    foreignKey({
+      name: 'attendance_correction_attachment_application_fk',
+      columns: [t.overtimeApplicationId, t.tenantId, t.employmentId],
+      foreignColumns: [overtimeApplication.id, overtimeApplication.tenantId, overtimeApplication.employmentId],
+    }),
+    index('attendance_correction_attachment_application_idx').on(t.overtimeApplicationId).where(sql`overtime_application_id is not null`),
+  ],
 );
 
 // ADR-0069 Attendance Request Management — Travel Request. An approved date-range record marking that an
@@ -8334,8 +8395,9 @@ export const payrollIndividualTxn = pgTable(
 // company's reviewers return, reject or confirm them, and a confirmed submission is transferred into
 // payroll_individual_txn (source 'submission', source_ref = line id) by core/payroll-txn-submission-transfer.ts. The one
 // owner of every write is core/payroll-txn-submission.ts. Row security and the status guard are in the migration.
-// 10480 (plan revision 2): a grant belongs to a named configuration, which holds the permitted Pay Items and the Master
-// Persons (core/payroll-txn-submission-config.ts).
+// 10480 (plan revision 2): a grant belongs to a named configuration, which holds the permitted Pay Items
+// (core/payroll-txn-submission-config.ts). 10690 (board aa66fa72): the configuration also holds which employees and until
+// when, every person in it has every company of it, and a submission belongs to one configuration.
 export const payrollTxnSubmissionConfig = pgTable(
   'payroll_txn_submission_config',
   {
@@ -8349,6 +8411,13 @@ export const payrollTxnSubmissionConfig = pgTable(
     createdAt: createdAt(),
     updatedBy: uuid('updated_by').references(() => appUser.id),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    // 10690: employee eligibility (OrgCriteria without the company and the personal fields; {} = every employee of its
+    // companies), its cut-off day of the payroll month and what happens to a new submission after it. The database rule
+    // app.payroll_txn_criteria_employments reads the criteria. What the conversion left for HR to look at, until it is saved.
+    criteria: jsonb('criteria').notNull().default({}).$type<import('../core/org-criteria').OrgCriteria>(),
+    cutoffDay: smallint('cutoff_day'),
+    afterCutoff: text('after_cutoff').notNull().default('late').$type<import('../lib/payroll-txn-submission-model').AfterCutoff>(),
+    reviewNotes: jsonb('review_notes').$type<{ splitFrom?: string; formerMasters?: boolean; cutoffDays?: { companyId: string; day: number | null }[] }>(),
   },
   (t) => [
     unique('payroll_txn_submission_config_identity_uq').on(t.id, t.tenantId),
@@ -8491,8 +8560,12 @@ export const payrollTxnSubmission = pgTable(
     payrollCycleId: uuid('payroll_cycle_id').references(() => payrollCycle.id),
     // 10490: the rows left over after a partial transfer were closed (each line says why); nothing changes after it.
     restClosedAt: timestamp('rest_closed_at', { withTimezone: true }),
+    // 10690: the one configuration it is entered and sent under. Null while an older one still has to choose.
+    configId: uuid('config_id'),
   },
   (t) => [
+    foreignKey({ name: 'payroll_txn_submission_config_fk', columns: [t.configId, t.tenantId], foreignColumns: [payrollTxnSubmissionConfig.id, payrollTxnSubmissionConfig.tenantId] }),
+    index('payroll_txn_submission_config_idx').on(t.configId, t.tenantId).where(sql`config_id is not null`),
     foreignKey({ name: 'payroll_txn_submission_company_tenant_fk', columns: [t.companyId, t.tenantId], foreignColumns: [company.id, company.tenantId] }),
     unique('payroll_txn_submission_reference_uq').on(t.tenantId, t.refYear, t.refSeq),
     unique('payroll_txn_submission_identity_uq').on(t.id, t.tenantId, t.companyId, t.submittedBy),
@@ -8503,7 +8576,8 @@ export const payrollTxnSubmission = pgTable(
   ],
 );
 
-/** 10210 (owner, 19 Dec 2026, Q3): a company's optional monthly cut-off day, kept by its payroll administrators. */
+/** 10210 (owner, 19 Dec 2026, Q3): a company's optional monthly cut-off day. History since 10690: each configuration holds its
+ *  own (cutoff_day), and nothing reads or writes this any more. */
 export const payrollTxnSubmissionSetting = pgTable(
   'payroll_txn_submission_setting',
   {
@@ -8526,8 +8600,8 @@ const submissionChild = (t: { submissionId: AnyPgColumn; tenantId: AnyPgColumn; 
   foreignKey({ name, columns: [t.submissionId, t.tenantId, t.companyId, t.submitterUserId],
     foreignColumns: [payrollTxnSubmission.id, payrollTxnSubmission.tenantId, payrollTxnSubmission.companyId, payrollTxnSubmission.submittedBy] });
 
-/** 10480: the configurations a submission was sent under, once per round, with their name, Master Persons and permitted Pay
- *  Items at that moment. Written only by the status guard while sending (app.payroll_txn_submission_record_use). */
+/** 10480: the configuration a submission was sent under, once per round, with its name and permitted Pay Items at that moment
+ *  (before 10690 there could be several, each with its Master Persons). Written only by the status guard while sending (app.payroll_txn_submission_record_use). */
 export const payrollTxnSubmissionConfigUse = pgTable(
   'payroll_txn_submission_config_use',
   {
@@ -9736,6 +9810,38 @@ export const benefitPeriodSnapshot = pgTable(
     index('benefit_period_snapshot_movement_idx').on(t.tenantId, t.employmentId, t.movementId),
   ],
 );
+
+// 7ee0135e revision 3 (migration 10700) — LEAVE BENEFIT DATE: the day an employee's leave starts to follow their current Job
+// Grade, when HR ticks "Leave follows this benefit effective date". One live row (ended_at null) per employment at most; it
+// counts only while the employment's grade is still `gradeId`. A changed date ends the old row and inserts a new one. No live
+// row = every leave figure is worked out exactly as without this table. Written through core/leave-benefit-date-row.ts only;
+// read by the entitlement resolver (core/entitlement-template.ts) and the Profile > Leave card. No foreign keys beyond the
+// tenant (see the migration). The reason HR typed is on the event, because this row is readable wherever the leave is.
+export const LEAVE_BENEFIT_DATE_ENDED_KINDS = ['unticked', 'replaced', 'grade_changed', 'grade_corrected'] as const;
+export type LeaveBenefitDateEndedKind = (typeof LEAVE_BENEFIT_DATE_ENDED_KINDS)[number];
+export const employmentLeaveBenefitDate = pgTable(
+  'employment_leave_benefit_date',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    employmentId: uuid('employment_id').notNull(),
+    gradeId: uuid('grade_id').notNull(),
+    keptGradeId: uuid('kept_grade_id').notNull(),
+    gradeStartedOn: date('grade_started_on').notNull(),
+    benefitOn: date('benefit_on').notNull(),
+    setBy: uuid('set_by'),
+    setAt: timestamp('set_at', { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    endedBy: uuid('ended_by'),
+    endedKind: text('ended_kind').$type<LeaveBenefitDateEndedKind>(),
+  },
+  (t) => [
+    uniqueIndex('employment_leave_benefit_date_live_uq').on(t.tenantId, t.employmentId).where(sql`ended_at is null`),
+    index('employment_leave_benefit_date_history_idx').on(t.tenantId, t.employmentId, t.setAt),
+    check('employment_leave_benefit_date_not_before_grade', sql`${t.benefitOn} >= ${t.gradeStartedOn}`),
+  ],
+);
+export type LeaveBenefitDateRow = typeof employmentLeaveBenefitDate.$inferSelect;
 
 // 93249794 — GENERATE ENTITLEMENT: the processing log (0399 / 0400).
 //

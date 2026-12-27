@@ -18,7 +18,8 @@ import {isTransientBulkJobError,type BulkJobHandler,type BulkJobStep} from './bu
 import type {BulkJobRow} from './bulk-job';
 import {ImportHistoryError,recordImportFailure} from './import-history';
 import {beginMovementChunkTx,commitMovementEmployee,movementCommitCounts,movementExcludedEmployee,movementRefusedEmployee,planMovementCommit,type MovementChunkReads,type MovementCommitEmployee,type MovementEmployeeOutcome} from './movement-import';
-import {chosenMovementEmployees,confirmableMovementAttemptTx,movementAttemptSource,movementCommitFailure,movementConfirmCommitInput,recordMovementConfirmation,type MovementImportPlan,type MovementUploadResult} from './movement-import-history';
+import {beginHistoricalCommitTx,commitHistoricalEmployee,historicalExcludedEmployee,historicalImportResult,historicalRefusedEmployee,planHistoricalCommit,type HistoricalChunkReads,type HistoricalCommitEmployee,type HistoricalSubject} from './movement-import-historical';
+import {chosenMovementEmployees,confirmableMovementAttemptTx,historicalConfirmCommitInput,movementAttemptSource,movementCommitFailure,movementConfirmCommitInput,recordMovementConfirmation,type MovementImportPlan,type MovementUploadResult} from './movement-import-history';
 import {MOVEMENT_IMPORT_KIND,type MovementImportJobInput} from './movement-import-job';
 import {defaultLocale,isLocale} from '../i18n/config';
 import {messagesForLocale} from '../i18n/catalogs';
@@ -29,12 +30,16 @@ import type {PersonnelLabelResolver} from '../lib/personnel-import-contract';
 /** Wall-clock step work per chunk before it commits. One employee's commit (checks, rehearsal and the movements)
  * is usually longer than this, so a chunk normally holds the Access lock for exactly one employee. */
 export const MOVEMENT_IMPORT_CHUNK_BUDGET_MS=Number(process.env.MOVEMENT_IMPORT_CHUNK_BUDGET_MS??100);
-type StepPayload={key:string;records:MovementImportRecord[]};
+type StepPayload={key:string;records:MovementImportRecord[];
+ /** Board 8753bcbc — a historical import's step: the employment period its rows name. */
+ subject?:HistoricalSubject|null};
 /** What the job keeps between units (no movement values: those stay in the step payloads, removed at the end). */
 export type MovementImportStoredPlan={sourceName:string;attemptId:string;attemptPlan?:MovementImportPlan;selection?:number[];total?:number;names?:[string,string][];
  commit?:{inputHash:string;fingerprints:Record<string,string>;catalogueHash?:string;acknowledgeClosedPayroll:boolean;
   /** Board 0fa3eb53 step 1 — from the attempt's sealed plan only (movementConfirmCommitInput). */
-  replaceHistory?:true};
+  replaceHistory?:true;
+  /** Board 8753bcbc — from the attempt's sealed plan only: each step records historical records, never movements. */
+  historicalRecords?:true};
  /** File order: an employee with no chosen row is kept as read; the others point at their step. */
  order?:{key:string;seq?:number;excluded?:MovementImportEmployee}[];
  /** A confirmed attempt answers with its recorded counts, as the synchronous confirmation did. */
@@ -74,8 +79,12 @@ function stepEmployee(plan:MovementImportStoredPlan,payload:StepPayload,names:Ma
  return{key:payload.key,records:payload.records,names,selection:plan.selection!,inputHash:commit.inputHash,fingerprints:commit.fingerprints,catalogueHash:commit.catalogueHash,
   history:{attemptId:plan.attemptId},acknowledgeClosedPayroll:commit.acknowledgeClosedPayroll,batchId:plan.attemptId,...(commit.replaceHistory===true?{replaceHistory:true}:{})};
 }
+function historicalStep(plan:MovementImportStoredPlan,payload:StepPayload):HistoricalCommitEmployee{
+ const commit=plan.commit!;
+ return{group:{key:payload.key,records:payload.records,subject:payload.subject??null},selection:plan.selection!,inputHash:commit.inputHash,fingerprint:commit.fingerprints[payload.key],attemptId:plan.attemptId};
+}
 /** The reads of the chunk transaction now open for a job (replaced at every chunk start, never kept across one). */
-const chunkReads=new Map<string,MovementChunkReads>();
+const chunkReads=new Map<string,MovementChunkReads>(),historicalReads=new Map<string,HistoricalChunkReads>();
 const namesOf=(plan:MovementImportStoredPlan,cache:Map<string,unknown>)=>{let names=cache.get('names') as Map<string,string>|undefined;if(!names){names=new Map(plan.names??[]);cache.set('names',names);}return names;};
 
 export const movementImportJobHandler:BulkJobHandler<StepPayload>={
@@ -103,6 +112,19 @@ export const movementImportJobHandler:BulkJobHandler<StepPayload>={
   try{source=await movementAttemptSource(ctx,held,{resolve});}catch(error){return refuse(error,error instanceof ImportHistoryError);}
   let selected:MovementImportPlan['employees'];
   try{selected=chosenMovementEmployees(held.plan,input.employees);}catch(error){return refuse(error,false);}
+  if(held.plan.historicalRecords===true){
+   // Board 8753bcbc — the ready rows of the chosen employees, each employee one step of its own kind.
+   const commitInput=historicalConfirmCommitInput(held.plan,source,selected,input);
+   let planned:Awaited<ReturnType<typeof planHistoricalCommit>>;
+   try{planned=await planHistoricalCommit(ctx,commitInput);}catch(error){if(isTransient(error))throw error;return refuse(movementCommitFailure(error,resolve),true);}
+   const order:NonNullable<MovementImportStoredPlan['order']>=[],steps:{kind:string;rowNum:number;payload:StepPayload}[]=[];
+   for(const group of planned.groups){
+    const excluded=historicalExcludedEmployee({group,selection:planned.selection});
+    if(excluded){order.push({key:group.key,excluded});continue;}
+    order.push({key:group.key,seq:steps.length});steps.push({kind:'employee',rowNum:Math.min(...group.records.map(r=>r.row)),payload:{key:group.key,records:group.records,subject:group.subject}});
+   }
+   return{steps,plan:{...base,attemptPlan:held.plan,selection:planned.selection,total:planned.total,order,commit:{inputHash:commitInput.inputHash,fingerprints:commitInput.fingerprints,acknowledgeClosedPayroll:false,historicalRecords:true as const}},counters:{employees:steps.length,movements:planned.selection.length}};
+  }
   const commitInput=movementConfirmCommitInput(held.plan,source,selected,input);
   let planned:Awaited<ReturnType<typeof planMovementCommit>>;
   try{planned=await planMovementCommit(ctx,commitInput);}catch(error){if(isTransient(error))throw error;return refuse(movementCommitFailure(error,resolve),true);}
@@ -127,30 +149,42 @@ export const movementImportJobHandler:BulkJobHandler<StepPayload>={
  },
  /** Every lock an employee transaction takes, once for the chunk, and the reads its employees share (see
   * MovementChunkReads): one employee's commit then runs about a third of the statements it ran alone. */
- async beginChunkTx(tx,ctx,job){chunkReads.set(job.id,await beginMovementChunkTx(tx,ctx));},
+ async beginChunkTx(tx,ctx,job){
+  if(planOf(job).commit?.historicalRecords===true){historicalReads.set(job.id,await beginHistoricalCommitTx(tx,ctx));return;}
+  chunkReads.set(job.id,await beginMovementChunkTx(tx,ctx));
+ },
  /** One employee, all or nothing, in a savepoint of the chunk; a refusal is that employee's failed rows. */
  async applyStepTx(tx,ctx,job,step,cache){
   const plan=planOf(job);
+  if(plan.commit?.historicalRecords===true){
+   const reads=historicalReads.get(job.id)!;
+   const outcome=await commitHistoricalEmployee(ctx,historicalStep(plan,step.payload),body=>tx.transaction(own=>body(own,reads)),isTransient);
+   const failed=outcome.employee.rows.filter(row=>row.status==='failed').length,imported=outcome.employee.rows.filter(row=>row.status==='imported').length;
+   const counters:Record<string,number>={...(imported?{imported}:{}),...(failed?{refused:failed}:{})};
+   return{result:outcome,counters};
+  }
   const outcome=await commitMovementEmployee(ctx,stepEmployee(plan,step.payload,namesOf(plan,cache)),Number.POSITIVE_INFINITY,body=>tx.transaction(body),isTransient,chunkReads.get(job.id));
   const counters:Record<string,number>={...(outcome.status==='imported'?{imported:outcome.count}:outcome.status==='failed'?{refused:outcome.count}:{}),...(outcome.path?{[outcome.path+'Employees']:1}:{})};
   return{result:outcome,counters};
  },
  /** The result in file order, then the confirmation in one short transaction fenced on the lease. */
  async finalize(ctx,job,unit){
-  chunkReads.delete(job.id);
+  chunkReads.delete(job.id);historicalReads.delete(job.id);
   const plan=planOf(job);
   if(plan.already)return{result:plan.already};
   const steps=await withTenant(ctx,tx=>tx.execute<{seq:number;state:string;payload:StepPayload;result:MovementEmployeeOutcome|null}>(sql`select seq,state,payload,result from bulk_job_step where job_id=${job.id}::uuid order by seq`));
   const bySeq=new Map([...steps].map(s=>[s.seq,s]));const names=new Map(plan.names??[]);
-  const result:MovementImportResult={employees:[],imported:0,failed:0,excluded:(plan.total??0)-(plan.selection?.length??0),byEventType:[],batchId:plan.attemptId,attemptId:plan.attemptId};
+  const historical=plan.commit?.historicalRecords===true;
+  let result:MovementImportResult={employees:[],imported:0,failed:0,excluded:(plan.total??0)-(plan.selection?.length??0),byEventType:[],batchId:plan.attemptId,attemptId:plan.attemptId};
   for(const entry of plan.order??[]){
    if(entry.excluded){result.employees.push(entry.excluded);continue;}
    const step=bySeq.get(entry.seq!);if(!step)throw new Error('Movement import step unavailable.');
-   const outcome=step.state==='applied'&&step.result?step.result:movementRefusedEmployee(stepEmployee(plan,step.payload,names));
+   const outcome=step.state==='applied'&&step.result?step.result:historical?historicalRefusedEmployee(historicalStep(plan,step.payload)):movementRefusedEmployee(stepEmployee(plan,step.payload,names));
    if(outcome.status==='imported')result.imported+=outcome.count;else if(outcome.status==='failed')result.failed+=outcome.count;
    result.employees.push(outcome.employee);
   }
-  result.byEventType=movementCommitCounts(result.employees);
+  if(historical)result=historicalImportResult(plan.attemptId,result.employees);
+  else result.byEventType=movementCommitCounts(result.employees);
   const resolve=await movementImportResolver(inputOf(job)?.locale??defaultLocale);
   if(plan.confirmed)return{result:{...result,attemptId:plan.attemptId,alreadyCommitted:false} satisfies MovementUploadResult};
   const started=performance.now();
@@ -164,7 +198,7 @@ export const movementImportJobHandler:BulkJobHandler<StepPayload>={
  },
  /** Import History for a job that stopped before its confirmation, under the creator's authority (best effort). */
  async afterTerminal(ctx,job){
-  chunkReads.delete(job.id);
+  chunkReads.delete(job.id);historicalReads.delete(job.id);
   if(job.state==='completed'||!ctx)return;
   const plan=planOf(job),attemptId=job.attempt_id??plan.attemptId;
   if(!attemptId||plan.confirmed)return;

@@ -12,13 +12,14 @@ import type { EmployeeMasterSpec, MasterCell, MasterOwnerRecord, MasterSubject }
 import { draftFamily, draftProvisionalEndOn, withSameAsPermanent, type EmployeeDraftData } from '../lib/employee-draft-schema';
 import { completedYearsAt } from '../lib/completed-years';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { yearEntitlementDays } from '../lib/leave-benefit-date';
 import { companyOnDate, companySegmentsForPeriodBulk, dayBefore, provenCompanySegmentsForPeriodBulkTx, employedByCompanyDuring, provenCompanyDatesTx } from './employment-company';
 import { deriveEmploymentStatus } from './employment-status';
 import { hireCorrectionViewTx } from './hire-correction';
 import { movementHistoryTx, movementDetailTx } from './movement';
 import { isChildReliefEligible, qualifyingChildReliefFor, qualifyingChildReliefReaderTx, type QualifyingChildRelief } from './dependents';
 import { packFor } from '../localization/registry';
-import { benefitSchemeViewTx, encashmentSnapshotForEmploymentTx, encashmentSnapshotsForEmploymentsTx, leaveBalancesTx, leaveEntitlementBreakdownTx, serviceYearsMonthsDaysAt, STANDARD_LEAVE_EXPLANATIONS, type EncashmentSnapshotView } from '../packs/leave/service';
+import { benefitSchemeViewTx, encashmentSnapshotForEmploymentTx, encashmentSnapshotsForEmploymentsTx, leaveBalancesTx, leaveEntitlementBreakdownTx, serviceYearsMonthsDaysAt, sharedReplacementLeaveAudience, STANDARD_LEAVE_EXPLANATIONS, type EncashmentSnapshotView } from '../packs/leave/service';
 
 const nextDay=(value:unknown):string|null=>{const v=date(value);if(!v)return null;const d=new Date(v+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);};
 /**
@@ -232,6 +233,8 @@ export async function employeeMasterSubjectsTx(tx:Tx,ctx:SessionContext,spec:Emp
     return [...(groups.get(value)??[])];
   };
   const results:MasterSubject[]=[...unknownScope];
+  // b3a88b4c: who may see a Replacement Leave type that follows Replacement Credit, read once for every subject if at all.
+  const replacementAudience=sharedReplacementLeaveAudience(ids);
   let visited=0;
   for(const employment of employments){
     if(Date.now()-started>TIME_LIMIT_MS*slices)throw new Error('This report took too long. Narrow its companies/conditions before running it again.');
@@ -348,13 +351,13 @@ export async function employeeMasterSubjectsTx(tx:Tx,ctx:SessionContext,spec:Emp
       install('benefitScheme',view.perType.map(type=>({id:type.leaveTypeId,gradeName:ref(4,employment.gradeId),schemeName:view.schemeName,effectiveFrom:view.effectiveFrom,serviceYears:view.serviceYears,leaveTypeName:type.leaveTypeName,pickedUpBy:type.ruleName??type.templateName,days:type.daysAtService,unmatchedLeaveTypes:view.unmatched.map(type=>type.leaveTypeName).join(', ')})));
     }
     if(needed.has('leaveBalance')||needed.has('leaveEligibility')||needed.has('leaveFormula')){
-      const balances=await leaveBalancesTx(tx,ctx,employment.id,undefined,{includeHidden:true,includeArchived:true,includeIneligible:true,asOf:spec.asAt});
+      const balances=await leaveBalancesTx(tx,ctx,employment.id,undefined,{includeHidden:true,includeArchived:true,includeIneligible:true,asOf:spec.asAt,replacementAudience});
       const balanceRows:Row[]=[],explanations:Row[]=[];
       for(const balance of balances){
-        const breakdown=await leaveEntitlementBreakdownTx(tx,employment.id,balance.leaveTypeId,spec.asAt,undefined,{derivation:needed.has('leaveFormula')});
+        const breakdown=await leaveEntitlementBreakdownTx(tx,ctx,employment.id,balance.leaveTypeId,spec.asAt,undefined,{derivation:needed.has('leaveFormula')});
         if(!breakdown)continue;
         const raw=breakdown as unknown as Row;
-        balanceRows.push({...raw,id:balance.leaveTypeId,leaveTypeName:breakdown.leaveType,asOf:spec.asAt,entitlement:breakdown.eligibleDays,earnedToDate:breakdown.currentYearEntitlement,roundedEarnedToDate:breakdown.currentYearEntitlementRounded,taken:breakdown.takenThisCycle,broughtForwardForfeited:breakdown.forfeitedThisCycle,expiryDate:breakdown.carryForwardExpiryDate,total:raw.totalEntitlement,availableBalance:raw.totalAvailable,entitlementTable:raw.entitlementTemplateName,sharedBalanceSource:object(object(balance).sharedBalance).sourceLeaveTypeName});
+        balanceRows.push({...raw,id:balance.leaveTypeId,leaveTypeName:breakdown.leaveType,asOf:spec.asAt,entitlement:yearEntitlementDays(breakdown),earnedToDate:breakdown.currentYearEntitlement,roundedEarnedToDate:breakdown.currentYearEntitlementRounded,taken:breakdown.takenThisCycle,broughtForwardForfeited:breakdown.forfeitedThisCycle,expiryDate:breakdown.carryForwardExpiryDate,total:raw.totalEntitlement,availableBalance:raw.totalAvailable,entitlementTable:raw.entitlementTemplateName,sharedBalanceSource:object(object(balance).sharedBalance).sourceLeaveTypeName});
         const eligibility=object(raw.eligibility);
         const rules=Array.isArray(eligibility.rules)?eligibility.rules:[];
         for(const [index,rule]of rules.entries())explanations.push({...object(rule),id:balance.leaveTypeId+':rule:'+index,ruleName:object(rule).name,nonMatchReason:object(rule).failsOnCombination?'Criteria do not match the same assignment record':object(rule).failingAxisValue??object(rule).failingAxis});
@@ -375,7 +378,8 @@ export async function employeeMasterSubjectsTx(tx:Tx,ctx:SessionContext,spec:Emp
       const history=await movementHistoryTx(tx,ctx,employment.id);
       const movementRows:Row[]=[],comparisons:Row[]=[],corrections:Row[]=[];
       for(const movement of history){
-        if(movement.effectiveDate>spec.asAt)continue;
+        // Board 8753bcbc — a historical record says nothing about the employee's details, so it is no movement here.
+        if(movement.effectiveDate>spec.asAt||movement.historicalImport)continue;
         const detail=await movementDetailTx(tx,ctx,employment.id,movement.id);
         const exit=movement.recordedExit;
         const exitCell=(value:{known:boolean;value:string|number|null}|undefined):MasterCell=>value?.known?{value:value.value,...(exit?{recordedKind:exit.source.role}:{})}:{value:null,unavailable:'not-recorded',...(exit?{recordedKind:exit.source.role}:{})};

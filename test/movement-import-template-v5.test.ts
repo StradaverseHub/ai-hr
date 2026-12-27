@@ -16,7 +16,7 @@ import type {MovementImportCatalog,MovementImportOption} from '../core/movement-
 const tenant='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',department='33333333-3333-4333-8333-333333333333';
 const types=[{code:'transfer',label:'Transfer',behaviour:'transfer'},{code:'salaryadjustment',label:'Salary Adjustment',behaviour:'salaryAdjustment'},{code:'reportinglinechange',label:'Reporting Line Change',behaviour:'reportingLineChange'}];
 const resolve=(_key:string,fallback:string)=>fallback;
-const V5=['Employee ID','Employee Name','Effective Date','Event Type','System Fields','New value','Reason'];
+const V5=['Employee ID','Employee Name','Effective Date','Movement Type','System Fields','New value','Reason'];
 const managers:MovementImportOption[]=[{value:'m1',codes:['MGR-1'],label:'MGR-1 · Fictional Superior',companyId:tenant,eligible:true,isTestRecord:false}];
 const catalog:MovementImportCatalog={types,companies:[{value:tenant,label:'Fictional A'}],fields:{departmentId:[{value:department,codes:['FIN'],label:'Finance'}],managerEmploymentId:managers}};
 const company={companyId:tenant,code:'FICA',name:'Fictional A',catalog};
@@ -28,7 +28,7 @@ beforeEach(()=>{vi.stubEnv('MOVEMENT_IMPORT_WORKBOOK_KEY',Buffer.alloc(32,9).toS
 afterEach(()=>{vi.unstubAllEnvs();});
 
 describe('New events template (version 5)',()=>{
- it('has the seven columns, a signed version 5 _meta and drop-downs on Event Type and System Fields only',async()=>{
+ it('has the seven columns, a signed version 5 _meta and drop-downs on Movement Type and System Fields only',async()=>{
   const bytes=await make(),wb=XLSX.read(bytes,{type:'buffer'}),zip=await JSZip.loadAsync(bytes);
   expect(wb.SheetNames).toEqual(['Instructions','Movements','Reference','Lists','_meta']);
   expect(V5.map((_,c)=>wb.Sheets.Movements[XLSX.utils.encode_cell({r:0,c})]?.v)).toEqual(V5);
@@ -85,7 +85,7 @@ describe('New events template (version 5)',()=>{
   expect(v3.fileErrors).toEqual([]);expect(v3.records[0]).toMatchObject({companyCode:'FICA',errors:[]});
   // A value beyond the seventh column, or a changed version 5 header, is a changed layout.
   const wider=await source('m.csv',Buffer.from(toCsv([V5,['E1001','','2026-12-01','Transfer',dept,'FIN','','extra']])));expect(wider.fileErrors).toEqual(['workbook_columns_changed']);
-  expect(movementHeaderIssue(['Employee ID','Effective Date','Event Type','System Fields','New value'],[resolve])).toBe('workbook_columns_changed');
+  expect(movementHeaderIssue(['Employee ID','Effective Date','Movement Type','System Fields','New value'],[resolve])).toBe('workbook_columns_changed');
   expect(movementHeaderVersion(V5,[resolve])).toBe(5);
  });
 

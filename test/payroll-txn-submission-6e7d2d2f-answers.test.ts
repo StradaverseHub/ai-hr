@@ -29,11 +29,11 @@ import { dispatchNotifications } from '../core/notifications';
 import { sweepPayrollTxnSubmissionRetention, submissionRetentionCutoff } from '../core/payroll-txn-submission-retention';
 import {
   SubmissionError, addSubmissionAttachment, addSubmissionLine, addSubmissionReviewer, createSubmission, decideSubmission, getSubmission, importSubmissionLines,
-  listSubmissions, payrollTxnSubmissionCheckJobHandler, payrollTxnSubmissionImportJobHandler, payrollTxnSubmissionTransferJobHandler, saveSubmissionCutoff, startSubmissionCheck,
+  listSubmissions, payrollTxnSubmissionCheckJobHandler, payrollTxnSubmissionImportJobHandler, payrollTxnSubmissionTransferJobHandler, saveSubmissionConfig, startSubmissionCheck,
   startSubmissionTransfer,
-  submissionCompanySettings, submitSubmission, withdrawSubmission,
+  submissionConfig, submitSubmission, withdrawSubmission,
 } from '../packs/payroll/service';
-import { giveSubmissionAccess } from './helpers/payroll-submission-config';
+import { accessInput, giveSubmissionAccess } from './helpers/payroll-submission-config';
 import { closeAll, entitledCtx, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, setModule, setSetting, type Base } from './harness';
 
 const PERIOD = '2026-11';
@@ -44,6 +44,7 @@ let base: Base;
 let admin: SessionContext;
 let seq = 0;
 let allowanceId: string;
+let access: { id: string; version: number };
 let submitter: Login, reviewer: Login;
 
 async function login(name: string, role: 'employee' | 'hr_admin' = 'employee'): Promise<Login> {
@@ -102,18 +103,21 @@ beforeEach(async () => {
   allowanceId = c.id;
   submitter = await login('Fictional Site Clerk');
   reviewer = await login('Fictional Payroll Reviewer', 'hr_admin');
-  await giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: submitter.userId, componentIds: [allowanceId] });
+  access = await giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: submitter.userId, componentIds: [allowanceId] });
   await addSubmissionReviewer(admin, { companyId: base.companyId, appUserId: reviewer.userId });
 });
 
-describe('6e7d2d2f answers A: the company cut-off day', () => {
+describe('6e7d2d2f answers A: the cut-off day, on the configuration since aa66fa72', () => {
+  /** Save the configuration again with this cut-off day, accepting what is sent after it. */
+  const saveCutoff = async (by: SessionContext, cutoffDay: number | null) => {
+    access = await saveSubmissionConfig(by, { ...accessInput({ companyIds: [base.companyId], appUserId: submitter.userId, componentIds: [allowanceId], cutoffDay, afterCutoff: 'late' }), id: access.id, expectedVersion: access.version });
+  };
   it('lets only a payroll administrator save it and marks a later send Late without refusing it', async () => {
     const worker = await employee('Fictional Worker Ah Kow');
-    expect(await codeOf(saveSubmissionCutoff(submitter, { companyId: base.companyId, cutoffDay: 15 }))).toBe('forbidden');
-    expect(await codeOf(saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: 0 }))).toBe('invalid');
-    expect(await codeOf(saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: 32 }))).toBe('invalid');
-    await saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: 15 });
-    expect((await submissionCompanySettings(admin, base.companyId)).cutoffDay).toBe(15);
+    expect(await codeOf(saveCutoff(submitter, 15))).toBe('forbidden');
+    for (const day of [0, 32, 1.5]) expect(await codeOf(saveCutoff(admin, day)), String(day)).toBe('configCutoff');
+    await saveCutoff(admin, 15);
+    expect(await submissionConfig(admin, access.id)).toMatchObject({ cutoffDay: 15, afterCutoff: 'late' });
 
     // On the cut-off day: not late.
     const onTime = await draftWith([{ employmentId: worker.id, amount: '10.00' }]);
@@ -135,10 +139,10 @@ describe('6e7d2d2f answers A: the company cut-off day', () => {
     // Returned and resubmitted after the cut-off with no cut-off any more: no longer late.
     await decideSubmission(reviewer, { id: late.id, expectedVersion: await versionOf(late.id), decision: 'start' });
     await decideSubmission(reviewer, { id: late.id, expectedVersion: await versionOf(late.id), decision: 'return', reason: 'Fictional reason' });
-    await saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: null });
+    await saveCutoff(admin, null);
     expect(await sent(late.id, '2026-11-28')).toMatchObject({ status: 'resubmitted', late: false });
     // A day past the month's end clamps to its last day.
-    await saveSubmissionCutoff(admin, { companyId: base.companyId, cutoffDay: 31 });
+    await saveCutoff(admin, 31);
     const monthEnd = await draftWith([{ employmentId: worker.id, amount: '12.00' }]);
     expect(await sent(monthEnd.id, '2026-12-01')).toMatchObject({ late: true });
     expect((await getSubmission(submitter, monthEnd.id))!.cutoffOn).toBe('2026-11-30');

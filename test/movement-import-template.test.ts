@@ -12,9 +12,9 @@ const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222
 const types=[{code:'increment',label:'Increment',behaviour:'increment'},{code:'custom_increment',label:'Increment',behaviour:'increment'},{code:'promotion',label:'Promotion',behaviour:'promotion'},{code:'transfer',label:'Transfer',behaviour:'transfer'},{code:'blacklist',label:'Blacklist',behaviour:'blacklist'}];
 const catalog:MovementImportCatalog={types,companies:[{value:a,label:'Fictional A'}],fields:{departmentId:[{value:department,codes:['FIN'],label:'Finance'}],gradeId:[{value:grade,codes:['G8'],label:'G8 · Grade 8'}]}};
 const resolve=(_key:string,fallback:string)=>fallback;
-const HEADER=['Company ID','Employee ID','Employee Name','Effective Date','Event Type','System Fields','Before','After'];
+const HEADER=['Company ID','Employee ID','Employee Name','Effective Date','Movement Type','System Fields','Before','After'];
 // 646355e5 slice C — version 4 appends three columns; version 3 (HEADER) still reads as Create only.
-const HEADER4=[...HEADER,'Action','Movement Event ID','Reason'];
+const HEADER4=[...HEADER,'Action','Movement ID','Reason'];
 const make=()=>buildMovementWorkbook({tenantId:a,types,companies:[{companyId:a,code:'EXT',name:'Fictional A',catalog}],resolve});
 const rows=(bytes:Buffer,tenantId=a,list=types)=>readMovementWorkbookRows(bytes,{tenantId,types:list});
 async function edit(bytes:Buffer,patch:(wb:XLSX.WorkBook)=>void){const wb=XLSX.read(bytes,{type:'buffer',cellFormula:true});patch(wb);return Buffer.from(XLSX.write(wb,{type:'buffer',bookType:'xlsx',compression:true}));}

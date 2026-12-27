@@ -85,6 +85,9 @@ const BOUNDARIES = [
   // 864b2f2d — the reads beside it (the list, one adjustment's details, the review). BOTH lists, no allowlist entry, for the
   // same reason; outside callers reach them through packs/leave/service.
   'core/leave-adjustment-reads',
+  // 7ee0135e revision 3 — the leave benefit date's service (Profile > Leave). BOTH lists, no allowlist entry, for the same
+  // reason; the page and its actions reach it through packs/leave/service.
+  'core/leave-benefit-date',
   'core/toil',
   // 296fc027 — the replacement-leave eligibility resolver. In BOTH lists for the reason the notes above
   // give: as a BOUNDARY it is guarded like its siblings, so a future file importing it directly is caught;
@@ -92,6 +95,9 @@ const BOUNDARIES = [
   // debt on the leave allowlist for importing core/leave itself, so this adds no entry — the list only
   // shrinks.
   'core/replacement-eligibility',
+  // b3a88b4c — Replacement Leave follows Replacement Credit: the one resolver, the audience read and the refusals. BOTH
+  // lists, no allowlist entry, for the reason the notes above give; outside callers reach it through packs/leave/service.
+  'core/replacement-leave-link',
   // cc6006e7 (23 December 2026) — the shared employee selection engine (moved out of core/entitlement-selection, below),
   // Replacement Credit Configuration's service and the credit details read. BOTH lists, no allowlist entry, for the reason
   // the notes above give; outside callers reach them through packs/leave/service.
@@ -143,6 +149,9 @@ const BOUNDARIES = [
   // (always allowed) and core/leave-type-tab-save (pack implementation); everything else reaches it through
   // packs/leave/service.
   'core/entitlement-selection',
+  // ef42c78b — who is covered by which entitlement table (the Entitlement Table step's counts, list and one employee). In
+  // BOTH lists for the reason every note above gives. No allowlist entry: the screens reach it through packs/leave/service.
+  'core/entitlement-coverage',
   // 60c7dca0 — Request on Behalf / Approve on Behalf (permission, picker, approver queue, acting label). In BOTH lists
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
@@ -188,8 +197,10 @@ const ALWAYS_ALLOWED = [
   'core/leave-override.ts', // 56910869 — see the BOUNDARIES note above
   'core/leave-adjustment.ts', // 491c499f — see the BOUNDARIES note above
   'core/leave-adjustment-reads.ts', // 864b2f2d — see the BOUNDARIES note above
+  'core/leave-benefit-date.ts', // 7ee0135e — see the BOUNDARIES note above
   'core/toil.ts',
   'core/replacement-eligibility.ts', // 296fc027 — see the BOUNDARIES note above
+  'core/replacement-leave-link.ts', // b3a88b4c — see the BOUNDARIES note above
   'core/employee-selection.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-settings.ts', // cc6006e7 — see the BOUNDARIES note above
   'core/replacement-credit-details.ts', // cc6006e7 — see the BOUNDARIES note above
@@ -207,6 +218,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-team-minimum.ts', // 12 November 2026 — see the BOUNDARIES note above
   'core/leave-type-tab-save.ts', // 3ac01b97 — see the BOUNDARIES note above
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
+  'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above

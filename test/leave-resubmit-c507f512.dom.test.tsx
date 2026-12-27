@@ -41,7 +41,7 @@ const opening = (over: Partial<LeaveResubmissionOpening> = {}, values: Partial<L
     { id: STUDY, label: 'Study Leave', code: 'STUDY', durations: ['full_day', 'half_day_am'], applyNotice: 'Attach your exam slip.' },
     { id: WHOLE, label: 'Whole Days Leave', code: 'WHOLE', durations: null },
   ],
-  was: { start: 'Was 28-Dec-2026', end: 'Was 31-Dec-2026' }, reasons: [], reason: 'Family trip', remark: 'Flights are booked', document: { fileName: 'travel-booking.pdf' },
+  replacementCredits: null, was: { start: 'Was 28-Dec-2026', end: 'Was 31-Dec-2026' }, reasons: [], reason: 'Family trip', remark: 'Flights are booked', document: { fileName: 'travel-booking.pdf' },
   notes: { type: null, splitTypes: null, duration: null, dates: null, reason: null, document: null },
   ...over,
   values: { typeId: ANNUAL, durationType: 'full_day', startDate: '2026-12-28', endDate: '2026-12-31', halfDayEdge: null, fromTime: '', toTime: '', eventDate: '', confinementDate: '',

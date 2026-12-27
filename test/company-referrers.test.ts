@@ -222,7 +222,7 @@ describe('§1 the declared referrer set is the live schema', () => {
   });
 
   it('declares exactly the separately guarded company UUID-array reference',async()=>{
-    expect(COMPANY_REFERRERS.filter(r=>r.referenceKind==='uuid-array').map(({table,column,disposition,existsFunction})=>({table,column,disposition,existsFunction}))).toEqual([{table:'pay_component',column:'applied_company_ids',disposition:'other',existsFunction:'app.pay_component_company_in_use'},{table:'leave_approval_rule',column:'company_ids',disposition:'other',existsFunction:'app.leave_approval_rule_company_in_use'}]);
+    expect(COMPANY_REFERRERS.filter(r=>r.referenceKind==='uuid-array').map(({table,column,disposition,existsFunction})=>({table,column,disposition,existsFunction}))).toEqual([{table:'pay_component',column:'applied_company_ids',disposition:'other',existsFunction:'app.pay_component_company_in_use'},{table:'leave_approval_rule',column:'company_ids',disposition:'other',existsFunction:'app.leave_approval_rule_company_in_use'},{table:'api_connection',column:'company_ids',disposition:'other',existsFunction:'app.api_builder_company_in_use'},{table:'api_action',column:'company_ids',disposition:'other',existsFunction:'app.api_builder_company_in_use'}]);
     const [ruleShape]=await owner.db.execute<{type:string}>(sql`select udt_name as type from information_schema.columns where table_schema='public' and table_name='leave_approval_rule' and column_name='company_ids'`);
     expect(ruleShape.type).toBe('_uuid');
     const [shape]=await owner.db.execute<{type:string}>(sql`select udt_name as type from information_schema.columns where table_schema='public' and table_name='pay_component' and column_name='applied_company_ids'`);

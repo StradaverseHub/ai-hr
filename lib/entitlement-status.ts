@@ -131,6 +131,10 @@ export type EntitlementStatus =
    *  as a real cap and that is deliberate (core/leave-compute.ts) — a cap of 0 means a cap of 0. What was
    *  missing is anybody being TOLD. */
   | 'capped_by_max_balance'
+  /** b3a88b4c — THE LEAVE TYPE FOLLOWS REPLACEMENT CREDIT ("Follow RL Credit"): its days come only from approved credits, so
+   *  having no entitlement table is how it should be and there is nothing for anybody to set up. Silent, like `granted`:
+   *  the figure is the answer. */
+  | 'from_credits'
   /** No breakdown resolved for this (employment, type) at all — the row has no entitlement story to tell.
    *  ⚠️ r209: this is NO LONGER the answer to "no table resolved for this employee". That question now
    *  splits into `no_entitlement_table` and `no_eligibility_match` above, and `resolveEntitlementStatus`
@@ -166,7 +170,12 @@ export function resolveEntitlementStatus(p: {
   entitlementDays: number;
   /** At least one `accrual` / `in_lieu_accrual` ledger row inside [cycleStart, asOf]. */
   hasAccrualRowInCycle: boolean;
+  /** b3a88b4c — the leave type follows Replacement Credit, decided by the caller with the one resolver
+   *  (`followsReplacementCredit`, core/replacement-leave-link.ts). Omitted ⇒ it does not. */
+  followsReplacementCredit?: boolean;
 }): EntitlementStatus {
+  // b3a88b4c — said before anything about a table: none can be in force for such a type, and none is missing.
+  if (p.followsReplacementCredit) return 'from_credits';
   // Nothing RESOLVED ⇒ nothing to generate, so this is said FIRST — a tenant is never told their
   // entitlement is "not generated yet" when no table reaches them. r209 splits the one answer into two,
   // because they call for opposite actions: WRITE A TABLE, or FIX THE RULE THAT WAS SUPPOSED TO HAND OUT
@@ -212,11 +221,11 @@ export function resolveEntitlementStatus(p: {
  * `no_entitlement_table`… and even that is announced, because "this leave type has no day table" is a
  * one-line answer to "why is my balance 0.00" and the reporter asked for exactly that answer.
  *
- * `granted` still needs no caption. `not_configured` stays silent because it no longer means "nothing is
+ * `granted` still needs no caption, and nor does `from_credits` (b3a88b4c). `not_configured` stays silent because it no longer means "nothing is
  * configured" — it is the value for a row with no breakdown at all, which has nothing to explain.
  */
 export function entitlementStatusNeedsNotice(s: EntitlementStatus): boolean {
-  return s !== 'granted' && s !== 'not_configured';
+  return s !== 'granted' && s !== 'from_credits' && s !== 'not_configured';
 }
 
 /** The i18n leaf under `me.leaveBalanceTable` (label) — one map so the table, the admin grid, the export and
@@ -231,11 +240,12 @@ export const ENTITLEMENT_STATUS_LABEL_KEY: Record<EntitlementStatus, string> = {
   no_entitlement_table: 'statusNoEntitlementTable',
   no_eligibility_match: 'statusNoEligibilityMatch',
   capped_by_max_balance: 'statusCappedByMaxBalance',
+  from_credits: 'statusFromCredits',
   not_configured: 'statusNotConfigured',
 };
 
 /** The i18n leaf under `me.leaveBalanceTable` carrying the plain-English explanation shown on hover. Only
- *  the announced states have one — `granted` and `not_configured` are self-explanatory and show no icon. */
+ *  the announced states have one — `granted`, `from_credits` and `not_configured` are self-explanatory and show no icon. */
 export const ENTITLEMENT_STATUS_TIP_KEY: Partial<Record<EntitlementStatus, string>> = {
   not_generated: 'statusNotGeneratedTip',
   earned_accrual: 'statusEarnedAccrualTip',

@@ -52,7 +52,7 @@ export function recordPersonnelSalary(ctx:SessionContext,raw:PersonnelSalaryReco
   }
   if(p.choice==='newEvent'){
    const type=p.eventType?await resolveMovementEventTypeTx(tx,ctx.tenantId,p.eventType):null;
-   if(!type?.active||!isComparisonKind(type.behaviourKind))throw new Error('Choose an active salary-capable event type from Movement Settings.');
+   if(!type?.active||!isComparisonKind(type.behaviourKind))throw new Error('Choose an active salary-capable movement type from Movement Settings.');
    const marker=await movementLedgerMarkerTx(tx,ctx,p.employmentId);
    const result=await createMovementEventTx(tx,ctx,{...pay,kind:type.code,effectiveDate:p.effectiveDate,remarks:p.remarks||p.reason});
    // Initial pay normally belongs to Hired. Here the human explicitly chose a new configured event.
@@ -65,8 +65,8 @@ export function recordPersonnelSalary(ctx:SessionContext,raw:PersonnelSalaryReco
   if(p.choice==='updateLatest'){
    const latest=latestApplicableMovementCandidates(await movementHistoryTx(tx,ctx,p.employmentId),todayInKualaLumpur());
    const selected=latest.find(row=>row.id===p.movementId);
-   if(!selected)throw new Error('The latest applicable event changed. Reload and select the event again.');
-   if(selected.effectiveDate!==p.effectiveDate)throw new Error(`This event is effective on ${selected.effectiveDate}. Keep that date, or choose a new event or salary amendment for another date.`);
+   if(!selected)throw new Error('The latest applicable movement changed. Reload and select the movement again.');
+   if(selected.effectiveDate!==p.effectiveDate)throw new Error(`This movement is effective on ${selected.effectiveDate}. Keep that date, or choose a new movement or salary amendment for another date.`);
    if(selected.kind==='hired')return withProtectedMovementHistoryTx(tx,ctx,p.employmentId,async()=>{
     const original=await hireCorrectionViewTx(tx,ctx,p.employmentId);
     const amountChanged=!original.salaryAtHire||Number(original.salaryAtHire.amount)!==p.basicSalary;
@@ -76,7 +76,7 @@ export function recordPersonnelSalary(ctx:SessionContext,raw:PersonnelSalaryReco
     return {employmentId:p.employmentId,choice:p.choice,result};
    },message=>new Error(message));
    const type=await resolveMovementEventTypeTx(tx,ctx.tenantId,selected.correctionKind??selected.kind);
-   if(!selected.canEdit||!type||!isComparisonKind(type.behaviourKind))throw new Error('This event cannot maintain salary through its current workflow. Choose a new event or a salary amendment.');
+   if(!selected.canEdit||!type||!isComparisonKind(type.behaviourKind))throw new Error('This movement cannot maintain salary through its current workflow. Choose a new movement or a salary amendment.');
    const result=await editMovementEventTx(tx,ctx,{...pay,kind:type.code,movementId:selected.id,effectiveDate:selected.effectiveDate,reason:p.reason,remarks:p.remarks??selected.remarks});
    return {employmentId:p.employmentId,choice:p.choice,result};
   }

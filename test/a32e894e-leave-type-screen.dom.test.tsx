@@ -1,13 +1,13 @@
 /**
- * Board a32e894e revision 4 — ONE LEAVE TYPE'S SCREEN: the header that stands on all five tabs, and the guard that asks
+ * Board a32e894e revision 4 — ONE LEAVE TYPE'S SCREEN: the header that stands on all four steps (ef42c78b), and the guard that asks
  * before unsaved changes would be lost. Real components, shipping catalogues; the server actions are stand-ins.
  *
- *  §A the header is the same on all five tabs: the way back, icon, name as the heading, code, switch, Duplicate, Delete, and
- *     five tabs that carry this leave type;
+ *  §A the header is the same on all four steps: the way back, icon, name as the heading, code, Review & Activate, switch,
+ *     Duplicate, Delete, and the numbered steps, which carry this leave type and say their state in words;
  *  §B after Delete it goes to the list; an older `?duplicate=` link opens the prompt on arrival;
  *  §C the unsaved-changes question (5bd47b9c stage 1's, moved from the workspace): links, the browser's Back button, the
  *     Duplicate prompt, closing the tab; Stay keeps the edits, Leave goes on;
- *  §D every one of the five pages draws that header, and only the leave types page draws the list.
+ *  §D every one of the pages draws that header, and only the leave types page draws the list.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -35,6 +35,7 @@ const edge = vi.hoisted(() => ({
   duplicate: vi.fn(),
   inactiveCheck: vi.fn(),
   deleteCheck: vi.fn(),
+  replacement: null as null | { follows: boolean; tables: unknown[] },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => edge.router, usePathname: () => '/admin/leave-config/types', useSearchParams: () => new URLSearchParams() }));
 vi.mock('next-intl/server', () => ({
@@ -44,9 +45,12 @@ vi.mock('@/app/admin/actions', () => ({ archiveLeaveTypeAction: edge.archive, de
 vi.mock('../app/admin/leave-config/types/leave-type-check-actions', () => ({ checkLeaveTypeInactiveAction: edge.inactiveCheck, checkLeaveTypeDeleteAction: edge.deleteCheck }));
 /** The engine's own rule, which pulls the database in; its answer is pinned in test/leave-configuration-9fc1a7ab.test.ts. */
 vi.mock('@/core/leave-policy-review', () => ({ duplicateDropsEarnedMethod: () => false }));
+/** "Follow RL Credit" of Replacement Leave, a database read; null for every other leave type. */
+vi.mock('../app/admin/leave-config/types/leave-type-identity', () => ({ replacementSetupOf: async () => edge.replacement }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { LeaveTypeScreenHeader } from '../app/admin/leave-config/types/leave-type-screen-header';
+import { LeaveTypeStepLinks } from '../app/admin/leave-config/types/leave-type-steps';
 import { LeaveTypeHeaderControls } from '../app/admin/leave-config/types/leave-type-header-controls';
 import { LeaveTypeUnsavedGuard, UNSAVED_GUARD_MARK } from '../components/leave-type-unsaved-guard';
 import { useReportLeaveTypeUnsaved } from '../components/leave-type-unsaved';
@@ -58,12 +62,11 @@ const LIST = en.admin.leaveTypeList;
 const TABS = en.admin.leaveConfigMap;
 const ID = '00000000-0000-4000-8000-000000000003';
 const HREF = `/admin/leave-config/types?leaveType=${ID}`;
-const TYPE = { id: ID, name: 'Medical Leave', code: 'MEDICAL', icon: null, color: null, archivedAt: null, balanceSourceName: null, accrualMethod: 'lump_sum' } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
+const TYPE = { id: ID, name: 'Medical Leave', code: 'MEDICAL', icon: null, color: null, archivedAt: null, balanceSourceName: null, accrualMethod: 'lump_sum', completedSteps: { basic: true, policy: true, tables: false, payroll: true } } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
 const CURRENT = [
   ['leaveTypes', 'leaveTypes'],
   ['leavePolicy', 'leavePolicy'],
   ['entitlementTables', 'entitlementTables'],
-  ['employeeAssignment', 'employeeAssignment'],
   ['leavePayrollImpact', 'leavePayrollImpact'],
 ] as const;
 
@@ -74,6 +77,7 @@ const header = (current: (typeof CURRENT)[number][0], extra: { duplicateNow?: bo
 
 beforeEach(() => {
   edge.locale = 'en';
+  edge.replacement = null;
   for (const f of [edge.router.push, edge.router.replace, edge.archive, edge.remove, edge.duplicate, edge.inactiveCheck, edge.deleteCheck]) f.mockReset();
   edge.deleteCheck.mockResolvedValue({ allowed: true });
   edge.remove.mockResolvedValue({ ok: true, navigate: '/admin/leave-config/types' });
@@ -81,8 +85,8 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe('§A one header on all five tabs', () => {
-  it('reads the same on every tab; only the marked tab differs', async () => {
+describe('§A one header on all four steps', () => {
+  it('reads the same on every step; only the marked step differs', async () => {
     const drawn: string[] = [];
     for (const [current, label] of CURRENT) {
       const { unmount } = wrap(await header(current));
@@ -96,15 +100,53 @@ describe('§A one header on all five tabs', () => {
       expect(within(top).getAllByRole('button').map((b) => b.textContent)).toEqual(['Duplicate', 'Delete']);
       drawn.push(top.innerHTML.replace(/_r_\w+_|:r\w+:/g, 'id'));
 
-      const nav = screen.getByRole('navigation', { name: TABS.label });
-      expect(within(nav).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Basic Information', 'Leave Policy', 'Entitlement Table', 'Employee Assignment', 'Payroll Impact']);
-      expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent(TABS.item[label]);
+      const nav = screen.getByRole('navigation', { name: TABS.stepsLabel });
+      const items = within(nav).getAllByRole('listitem');
+      expect(items.map((li) => li.getAttribute('data-step'))).toEqual(CURRENT.map(([id]) => id));
+      // The state is a word: Entitlement Table has no table yet, so it is Upcoming, or Not completed once passed.
+      const at = CURRENT.findIndex(([id]) => id === current);
+      expect(items.map((li) => li.firstElementChild!.querySelector('.sr-only')!.textContent)).toEqual(
+        CURRENT.map(([id], i) => `${TABS.item[id]}: ${i === at ? 'Current' : id !== 'entitlementTables' ? 'Completed' : i < at ? 'Not completed' : 'Upcoming'}`),
+      );
+      expect(nav.querySelector('[aria-current="step"]')).toHaveTextContent(TABS.item[label]);
       const links = within(nav).getAllByRole('link');
-      expect(links).toHaveLength(4);
+      expect(links).toHaveLength(3);
       for (const link of links) expect(new URL(link.getAttribute('href')!, 'http://app.test').searchParams.get('leaveType')).toBe(ID);
       unmount();
     }
     expect(new Set(drawn).size).toBe(1);
+  });
+
+  it('Review & Activate opens that section of Leave Policy, from every step', async () => {
+    const { unmount } = wrap(await header('entitlementTables'));
+    expect(screen.getByRole('link', { name: 'Review & Activate' })).toHaveAttribute('href', `/admin/leave-config/policy?leaveType=${ID}&openStep=review`);
+    unmount();
+    // The links at the foot: the step before, the step after, and after the last one Review & Activate.
+    const foot = async (current: (typeof CURRENT)[number][0]) => {
+      const drawn = wrap(await LeaveTypeStepLinks({ type: TYPE, current }));
+      const links = within(screen.getByTestId('leave-type-step-links')).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
+      drawn.unmount();
+      return links;
+    };
+    expect(await foot('leaveTypes')).toEqual([['Next: Leave Policy →', `/admin/leave-config/policy?leaveType=${ID}`]]);
+    expect(await foot('entitlementTables')).toEqual([
+      ['← Back: Leave Policy', `/admin/leave-config/policy?leaveType=${ID}`],
+      ['Next: Payroll Impact →', `/admin/leave-config/types?view=payroll&leaveType=${ID}`],
+    ]);
+    expect((await foot('leavePayrollImpact'))[1]).toEqual(['Next: Review & Activate →', `/admin/leave-config/policy?leaveType=${ID}&openStep=review`]);
+  });
+
+  it('Replacement Leave keeps the Entitlement Table step while it follows RL Credit, and has none with nothing to show there', async () => {
+    const steps = async (replacement: typeof edge.replacement) => {
+      edge.replacement = replacement;
+      const drawn = wrap(await header('leaveTypes'));
+      const ids = within(screen.getByRole('navigation', { name: TABS.stepsLabel })).getAllByRole('listitem').map((li) => li.getAttribute('data-step'));
+      drawn.unmount();
+      return ids;
+    };
+    expect(await steps({ follows: true, tables: [] })).toEqual(CURRENT.map(([id]) => id));
+    expect(await steps({ follows: false, tables: [{}] })).toEqual(CURRENT.map(([id]) => id));
+    expect(await steps({ follows: false, tables: [] })).toEqual(['leaveTypes', 'leavePolicy', 'leavePayrollImpact']);
   });
 
   it.each(LOCALES)('%s draws it without a missing message', async (loc) => {
@@ -238,8 +280,8 @@ describe('§C unsaved changes', () => {
 });
 
 describe('§D the pages', () => {
-  it('all four page files draw the shared header, and only the leave types page draws the list', () => {
-    const pages = ['types', 'policy', 'entitlement-tables', 'assignment'].map((p) => [p, read(`app/admin/leave-config/${p}/page.tsx`)] as const);
+  it('all page files draw the shared header, and only the leave types page draws the list', () => {
+    const pages = ['types', 'policy', 'entitlement-tables'].map((p) => [p, read(`app/admin/leave-config/${p}/page.tsx`)] as const);
     for (const [name, source] of pages) {
       expect(source.length, name).toBeGreaterThan(500);
       // Leave Policy is the leave types page drawn with its mark, so its header is that page's.

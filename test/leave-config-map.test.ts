@@ -18,6 +18,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_MAP, LEAVE_CONFIG_RECORDS_HREF, type LeaveConfigScreenId } from '../components/leave-config-map';
+import { ADD_REPLACEMENT_CREDIT_HREF } from '../lib/leave-credit-grant';
 import { SCREENS } from '../lib/permissions';
 import { editSharedGroupHref, newSharedGroupHref } from '../app/admin/leave-config/shared-groups/navigation';
 import { leavePack, LEAVE_ADMIN_DESTINATIONS } from '../packs/leave';
@@ -115,6 +116,8 @@ describe('a6fe37fc — the leave configuration map', () => {
       // on the menu. The import was that row's second tab.
       '/admin/leave-config/adjustments/new',
       '/admin/leave-config/adjustments/history',
+      // 3f49a779 — Add Replacement Credit: the button at the top of the credits list, which is on the menu.
+      ADD_REPLACEMENT_CREDIT_HREF,
       LEAVE_BALANCE_IMPORT_HREF,
       '/admin/leave-config/history-import',
       LEAVE_CONFIG_RECORDS_HREF,
@@ -132,6 +135,7 @@ describe('a6fe37fc — the leave configuration map', () => {
     for (const link of ['LEAVE_CONFIG_RECORDS_HREF', 'LEAVE_BALANCE_IMPORT_HREF', 'ADJUSTMENTS_HISTORY_HREF', 'ADJUSTMENTS_NEW_HREF']) {
       expect(adjustmentsScreen, link).toContain(`<Link href={${link}}`);
     }
+    expect(readFileSync(new URL('../app/admin/leave-config/leave-credit/page.tsx', import.meta.url), 'utf8')).toContain('<Link href={ADD_REPLACEMENT_CREDIT_HREF}');
     // Non-vacuity, asserted on the module that is actually live: the whole new module is registered.
     expect(leaveConfig.routes.length).toBeGreaterThan(5);
     expect(leaveConfig.routes.every((r) => r.startsWith('/admin/leave-config/'))).toBe(true);
@@ -233,7 +237,8 @@ describe('a6fe37fc — the leave configuration map', () => {
     // 9fc1a7ab — Leave Configuration: four tabs, in the approved order (Leave Type · Leave Policy · Entitlement Table ·
     // Employee Assignment).
     // a32e894e Stage 1 — and a fifth, Payroll Impact.
-    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'entitlementTables', 'employeeAssignment', 'leavePayrollImpact']);
+    // ef42c78b — UPDATED, NOT LOOSENED: four again. Employee Assignment is part of Entitlement Table.
+    expect(byGroup.entitlements).toEqual<LeaveConfigScreenId[]>(['leaveTypes', 'leavePolicy', 'entitlementTables', 'leavePayrollImpact']);
     // r279 — one screen, so no tab row is drawn for it (`LeaveConfigMap` returns null below two items).
     expect(byGroup.balanceHealth).toEqual<LeaveConfigScreenId[]>(['balanceHealth']);
     // 50d9b809 — one screen, so no tab row is drawn for it; the page carries only the Back to Leave Settings link.

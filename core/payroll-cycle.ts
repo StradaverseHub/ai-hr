@@ -421,7 +421,9 @@ export async function deletePayrollCycle(ctx: SessionContext, id: string) {
       .where(eq(payrollTxnSubmission.payrollCycleId, id));
     const txnRefs = (fixedRefs?.n ?? 0) + (individualRefs?.n ?? 0) + (submissionRefs?.n ?? 0);
     if (txnRefs > 0) throw new PayrollCycleInUseError(txnRefs, 'transactions');
-    await tx.delete(payrollCycle).where(eq(payrollCycle.id, id));
+    // Row security refuses a DELETE by removing nothing (migration 10650), which is never reported as deleted.
+    const gone = await tx.delete(payrollCycle).where(eq(payrollCycle.id, id)).returning({ id: payrollCycle.id });
+    if (gone.length === 0) throw new Error('Payroll cycle not found');
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'payroll-cycle',

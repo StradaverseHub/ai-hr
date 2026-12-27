@@ -192,7 +192,7 @@ const q = <T extends HTMLElement>(selector: string): T => {
 describe('1d58019a — the configuration page keeps its typing through a refused save', () => {
   it('a refused save keeps name, behaviour and description as typed, and does not navigate', async () => {
     const user = userEvent.setup();
-    const reason = 'An event type with that name already exists.';
+    const reason = 'A movement type with that name already exists.';
     save.mockResolvedValue({ ok: false, error: reason });
     mountForm();
 

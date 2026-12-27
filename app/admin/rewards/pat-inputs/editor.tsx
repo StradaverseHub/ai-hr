@@ -69,7 +69,7 @@ export function PatGrid({year,companies}:{year:number;companies:PatGridCompany[]
    <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={pending} onClick={()=>begin('draft')}>{t('gridSaveDraft',{count:changedCells})}</Button><Button type="button" disabled={pending} onClick={()=>begin('active')}>{t('gridSaveActive',{count:changedCells})}</Button></div>
   </div>
   {message&&<p role="status" className="text-sm">{message}</p>}{error&&!review&&<p role="alert" className="text-sm text-destructive">{error}</p>}
-  <div className="max-h-[70vh] overflow-auto rounded-md border border-border">
+  <div className="relative max-h-[70vh] overflow-auto rounded-md border border-border">
    <table className="w-full min-w-[960px] text-sm">
     <thead className="sticky top-0 z-10 bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground"><tr>{['company','target','forecast','actual','achievement','months','status','confirmedBy'].map(k=><th key={k} scope="col" className="px-3 py-2 font-medium">{t(k)}</th>)}</tr></thead>
     <tbody className="divide-y divide-border">{visible.map((c,index)=>{const s=states.get(c.id)!,previous=visible[index-1];const groupRow=!previous||previous.groupId!==c.groupId,buRow=groupRow||previous.buId!==c.buId;

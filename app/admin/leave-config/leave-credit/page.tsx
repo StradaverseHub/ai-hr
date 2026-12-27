@@ -1,18 +1,20 @@
 import { ActionButton } from '@/components/ui/action-button';
-import { EarnedCreditCells } from '@/components/leave/earned-credit-cells';
+import { EarnedCreditTable } from '@/components/leave/earned-credit-cells';
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import { ADD_REPLACEMENT_CREDIT_HREF } from '@/lib/leave-credit-grant';
 import { CREDIT_REGISTER_STATUSES, type CreditRegisterStatus } from '@/lib/leave-credit-register';
 
 import { requireAdmin } from '@/lib/authz';
 import { getScopeIds } from '@/lib/scope';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { DAY_DASH, formatDays } from '@/lib/day-format';
-import { listCompanies, listEmployees, listLeaveTypes, replacementLeaveSummary } from '@/core/read';
-import { pickReplacementLeaveType } from '@/core/ess-view';
+import { hoursText } from '@/lib/replacement-credit-settings';
+import { listCompanies, listEmployees, replacementLeaveSummary } from '@/core/read';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import {
   LEAVE_CREDIT_MOVEMENTS,
+  hasCreditsEndingAtYearClose,
   listLeaveCreditMovements,
   listEarnedLeaveCredits,
   type LeaveCreditMovement,
@@ -20,14 +22,13 @@ import {
 } from '@/packs/leave/service';
 import { Card, EmployeeName, ErrorBanner, PageHeader, btnGhost, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
-import { LeaveCreditGrantDialog } from '@/components/leave/leave-credit-grant-dialog';
 import { LeaveCreditReverseDialog } from '@/components/leave/leave-credit-reverse-dialog';
 import { ReplacementCreditDetailsButton } from '@/components/leave/replacement-credit-details';
 import { closeReplacementLeaveYearAction, runToilExpiryAction } from '../../actions';
 import { ToilSweepJobPanel } from '@/components/leave/toil-sweep-job-panel';
 import { activeToilSweepJob, readToilSweepJob } from '@/core/toil-sweep-job';
 import { TOIL_SWEEP_JOB_KINDS, type ToilSweepJobProgress } from '@/lib/toil-sweep-job';
-import { leaveCreditGrantClaimReviewAction, grantLeaveCreditRowsAction, leaveCreditGrantContextAction, leaveCreditGrantDayFactsAction, readReplacementCreditDetailsAction, reverseLeaveCreditAction } from './actions';
+import { readReplacementCreditDetailsAction, reverseLeaveCreditAction } from './actions';
 
 /** Not exported: Next refuses unknown exports from a page module. */
 const PAGE = '/admin/leave-config/leave-credit';
@@ -65,6 +66,7 @@ export default async function LeaveConfigLeaveCreditPage({
     granted?: string;
     otDate?: string;
     otMinutes?: string;
+    unchecked?: string;
     reversed?: string;
     otBackDate?: string;
     otBackMinutes?: string;
@@ -100,6 +102,8 @@ export default async function LeaveConfigLeaveCreditPage({
   const summary = await replacementLeaveSummary(s, visibleIds);
   const windDown = !moduleOn && summary.activeAccruals > 0;
   const showCredits = moduleOn || windDown;
+  // 29246f3d: only a credit granted while carry forward was off is ended by the year-end close; without one there is no button.
+  const yearEnd = showCredits && visible.length > 0 && (await hasCreditsEndingAtYearClose(s));
   // The two sweeps run in the background (the buttons enqueue them): the one just started, or the person's own
   // running one of each kind, rejoined after a reload. A finished one hands over to the banner below.
   const named = sp.job ? await readToilSweepJob(s, sp.job) : null;
@@ -110,10 +114,6 @@ export default async function LeaveConfigLeaveCreditPage({
   const employeeOptions = employees
     .map((e) => ({ id: e.employmentId, label: e.employeeCode ? `${e.employeeCode} — ${e.name}` : e.name }))
     .sort((a, b) => a.label.localeCompare(b.label));
-  // r406 — the tenant's OWN name for its Replacement Leave type, as the employee's form prints it (the table
-  // shows "Leave type: …"). A tenant with none yet still gets the form: the grant creates the type on first
-  // use (`ensureReplacementLeaveType`), so the fixed English label stands in and nothing posts an id.
-  const replacementLeaveType = moduleOn ? pickReplacementLeaveType(await listLeaveTypes(s, { locale, includeArchived: false })) : null;
 
   const fmtDate = (iso: string | null) => {
     if (!iso) return DAY_DASH;
@@ -139,7 +139,7 @@ export default async function LeaveConfigLeaveCreditPage({
       return iso;
     }
   };
-  const hoursOf = (minutes: string | undefined) => Math.round((Number(minutes ?? 0) / 60) * 100) / 100;
+  const hoursOf = (minutes: string | undefined) => hoursText(Number(minutes ?? 0));
 
   // Labels resolved statically, one call each, so the i18n coverage scan can see every key.
   const MOVEMENT_LABEL: Record<LeaveCreditMovement, string> = {
@@ -184,10 +184,10 @@ export default async function LeaveConfigLeaveCreditPage({
 
   const register = showCredits ? await listEarnedLeaveCredits(s,{companyIds:visibleIds,employmentId:employeeFilter,status:registerStatus,from:isoOrUndefined(sp.from),to:isoOrUndefined(sp.to),today}) : null;
 
-  const banner = (text: string, extra?: string) => (
+  const banner = (text: string, ...extras: (string | undefined)[]) => (
     <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
       {text}
-      {extra && <span className="mt-1 block font-medium">{extra}</span>}
+      {extras.map((extra) => extra && <span key={extra} className="mt-1 block font-medium">{extra}</span>)}
     </div>
   );
 
@@ -198,19 +198,9 @@ export default async function LeaveConfigLeaveCreditPage({
         description={header.description}
         actions={
           moduleOn ? (
-            <LeaveCreditGrantDialog
-              employees={employeeOptions}
-              today={today}
-              replacementType={
-                replacementLeaveType
-                  ? { id: replacementLeaveType.id, name: replacementLeaveType.name }
-                  : { id: '', name: t('add.leaveTypeValue') }
-              }
-              submitAction={grantLeaveCreditRowsAction}
-              contextAction={leaveCreditGrantContextAction}
-              dayFactsAction={leaveCreditGrantDayFactsAction}
-              claimReviewAction={leaveCreditGrantClaimReviewAction}
-            />
+            <Link href={ADD_REPLACEMENT_CREDIT_HREF} className={btnPrimary} data-testid="leave-credit-add">
+              {t('addButton')}
+            </Link>
           ) : undefined
         }
       />
@@ -243,6 +233,8 @@ export default async function LeaveConfigLeaveCreditPage({
               sp.otDate
                 ? t('banner.grantedOvertime', { hours: hoursOf(sp.otMinutes), date: sp.otDate.split(',').map((d) => fmtDate(d)).join(', ') })
                 : undefined,
+              // 3f49a779 — nobody could read attendance for these dates, so nobody knows what overtime they hold.
+              sp.unchecked ? t('banner.grantedUnchecked', { date: sp.unchecked.split(',').map((d) => fmtDate(d)).join(', ') }) : undefined,
             )}
           {sp.reversed !== undefined &&
             banner(
@@ -323,19 +315,15 @@ export default async function LeaveConfigLeaveCreditPage({
             {employeeFilter&&register&&<div className="my-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="earned-credit-summary">
               <Stat label={tr('earned')} value={formatDays(register.summary.earned)}/><Stat label={tr('used')} value={formatDays(register.summary.used)}/><Stat label={tr('expired')} value={formatDays(register.summary.expired)}/><Stat label={tr('availableBalance')} value={formatDays(register.summary.available)}/>
             </div>}
-            <div className={`${tableWrapCls} mt-4`}>
-              <table className="w-full min-w-[68rem] text-sm" data-testid="earned-leave-credits">
-                <thead className={theadCls}><tr>
-                  <th scope="col" className={thCls}>{t('col.dateWorked')}</th><th scope="col" className={thCls}>{t('col.employee')}</th>
-                  <th scope="col" className={thCls}>{tr('earned')}</th><th scope="col" className={thCls}>{tr('used')}</th><th scope="col" className={thCls}>{tr('availableBalance')}</th>
-                  <th scope="col" className={thCls}>{t('col.expires')}</th><th scope="col" className={thCls}>{t('col.reason')}</th><th scope="col" className={thCls}>{tr('addedBy')}</th><th scope="col" className={thCls}>{t('col.status')}</th><th scope="col" className={thCls}>{t('col.action')}</th>
-                </tr></thead>
-                <tbody className={tbodyCls}>{register!.rows.length===0?<tr><td colSpan={10} className="px-3 py-6 text-center text-muted-foreground">{t('empty')}</td></tr>:register!.rows.map(row=><tr key={row.accrualId} className="align-top">
-                  <EarnedCreditCells row={row} includeEmployee/>
-                  <td className="px-3 py-2"><div className="flex flex-col items-start gap-1.5"><ReplacementCreditDetailsButton accrualId={row.accrualId} read={readReplacementCreditDetailsAction}/>{row.reversible&&<LeaveCreditReverseDialog accrualId={row.accrualId} action={reverseLeaveCreditAction}/>}</div></td>
-                </tr>)}</tbody>
-              </table>
-            </div>
+            <EarnedCreditTable
+              rows={register!.rows}
+              action={(row) => (
+                <div className="flex flex-col items-start gap-1.5">
+                  <ReplacementCreditDetailsButton accrualId={row.accrualId} read={readReplacementCreditDetailsAction} />
+                  {row.reversible && <LeaveCreditReverseDialog accrualId={row.accrualId} action={reverseLeaveCreditAction} />}
+                </div>
+              )}
+            />
             {register!.truncated&&<p className="mt-2 text-xs text-muted-foreground">{t('truncated',{shown:register!.rows.length,matched:register!.matched})}</p>}
             <p className="mt-3 text-xs text-muted-foreground">{tr('usageHint')}</p>
             <details className="mt-5"><summary className="cursor-pointer text-sm font-medium">{tr('auditLedger')}</summary>
@@ -445,12 +433,14 @@ export default async function LeaveConfigLeaveCreditPage({
                   <form action={runToilExpiryAction}>
                     <ActionButton actionKind="submitting" className={btnPrimary}>{tToil('processButton')}</ActionButton>
                   </form>
-                  <form action={closeReplacementLeaveYearAction}>
-                    <ActionButton actionKind="saving" className={btnPrimary}>{tToil('closeYearButton')}</ActionButton>
-                  </form>
+                  {yearEnd ? (
+                    <form action={closeReplacementLeaveYearAction} data-testid="replacement-leave-year-close">
+                      <ActionButton actionKind="saving" className={btnPrimary}>{tToil('closeYearButton')}</ActionButton>
+                    </form>
+                  ) : null}
                 </div>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">{tToil('closeYearHint')}</p>
+              {yearEnd ? <p className="mt-2 text-xs text-muted-foreground">{tToil('closeYearHint')}</p> : null}
             </Card>
           )}
         </>

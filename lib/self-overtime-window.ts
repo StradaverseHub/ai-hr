@@ -55,10 +55,11 @@ export function dayAfterSelfOvertimeRange(range: SelfOvertimeRange, today: strin
 
 /**
  * The query an accepted application returns to: the view and range the employee came from (`returnQuery`, a posted
- * field), widened by whole months where the new date falls outside. Every value is parsed and rebuilt here, so posted
- * text never becomes part of an address. The status and the search are left out: they could hide the new application.
+ * field), widened by whole months where a new date falls outside: `date` to `lastDate` for an application of several dates.
+ * Every value is parsed and rebuilt here, so posted text never becomes part of an address. The status and the search are left
+ * out: they could hide the new application.
  */
-export function selfOvertimeReturnQuery(returnQuery: string, date: string, today: string): string {
+export function selfOvertimeReturnQuery(returnQuery: string, date: string, today: string, lastDate = date): string {
   const posted = new URLSearchParams(returnQuery.slice(0, 500));
   const view = posted.get('view');
   const out = new URLSearchParams();
@@ -73,10 +74,10 @@ export function selfOvertimeReturnQuery(returnQuery: string, date: string, today
     { preset: posted.get('preset') ?? undefined, from: posted.get('from') ?? undefined, to: posted.get('to') ?? undefined },
     today,
   );
-  const widened = isCalendarDate(date)
+  const widened = isCalendarDate(date) && isCalendarDate(lastDate)
     ? {
         from: range.from && date < range.from ? monthRange(monthOf(date)).from : range.from,
-        to: range.to && date > range.to ? monthRange(monthOf(date)).to : range.to,
+        to: range.to && lastDate > range.to ? monthRange(monthOf(lastDate)).to : range.to,
       }
     : range;
   const params = selfOvertimeRangeParams(widened, sameRange(widened, selfOvertimeDefaultRange(today)));

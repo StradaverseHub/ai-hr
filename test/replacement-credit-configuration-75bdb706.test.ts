@@ -58,7 +58,7 @@ import type { SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { listToilPolicies, setToilPolicy, type ToilPolicyInput } from '../core/toil';
 import { saveReplacementCreditSettings } from '../core/replacement-credit-settings';
-import { REPLACEMENT_CREDIT_FIXED_DATE, REPLACEMENT_CREDIT_SETTING_NAMES, isReplacementCreditNumber, replacementCreditDraft, type ReplacementCreditDraft } from '../lib/replacement-credit-settings';
+import { REPLACEMENT_CREDIT_FIXED_DATE, REPLACEMENT_CREDIT_SETTING_NAMES, isReplacementCreditNumber, readReplacementCreditDraft, replacementCreditDraft, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
 import { saveReplacementCreditSettingsAction } from '../app/admin/leave-config/leave-credit/rules/actions';
 import type { ReplacementCreditConfigurationProps } from '../app/admin/leave-config/leave-credit/rules/configuration';
 import LeaveSettingsPage from '../app/admin/leave-config/settings/page';
@@ -91,8 +91,8 @@ const EVERY_SETTING = (companyId: string, over: Partial<ToilPolicyInput> = {}): 
   extendedGraceMinutes: 10,
   ...over,
 });
-/** The page's four switches. */
-const SWITCHES = ['allowFirstScheduleEligible', 'carryForwardAtYearEnd', 'employeeRequestEnabled', 'extendedHoursEnabled'] as const;
+/** The page's three switches. */
+const SWITCHES = ['allowFirstScheduleEligible', 'employeeRequestEnabled', 'extendedHoursEnabled'] as const;
 
 const storedPolicy = async () => {
   const [row] = await owner.db.select().from(schema.toilPolicy).where(eq(schema.toilPolicy.companyId, b.companyId));
@@ -112,12 +112,14 @@ const page = async () =>
   (await ReplacementCreditConfigurationPage({ searchParams: Promise.resolve({ company: b.companyId }) })) as ReactElement<ReplacementCreditConfigurationProps>;
 const configurationPage = async () => documentOf(await page());
 
-/** What the page hands its form, as the form holds it. Sending this back unchanged is "Save, nothing edited". */
-async function openedForm(): Promise<{ version: string; settings: ReplacementCreditDraft }> {
+/** What the form sends for what the page hands it, through the form's own two steps: drawn, then read. Sending this back is "Save, nothing edited". */
+async function openedForm(): Promise<{ version: string; settings: ReplacementCreditSettings }> {
   const { props } = await page();
   expect(props.company.id).toBe(b.companyId);
   expect(props.inUse).toBe(true);
-  return { version: props.version, settings: replacementCreditDraft(props.settings) };
+  const read = readReplacementCreditDraft(replacementCreditDraft(props.settings), props.settings);
+  if (!read.ok) throw new Error('What is stored must be what can be saved.');
+  return { version: props.version, settings: read.settings };
 }
 const save = (form: { version: string; settings: unknown }) => saveReplacementCreditSettingsAction({ companyId: b.companyId, ...form });
 
@@ -164,7 +166,7 @@ describe('saving changes nothing that was not edited', () => {
     expect(section.querySelector('[data-testid="replacement-credit-life"]')!.textContent).toBe(
       'Shortest life: a credit with Submitted Date 29 February expires that same day, and one from the day before lasts one day. If approval comes after that date, no credit is given, because it has already expired. In a year without 29 February, the credit expires on 28 February.',
     );
-    expect(document.querySelector('[data-testid="replacement-credit-summary-expiry"]')!.textContent).toBe('Next 29 February from Submitted Date, then lapses');
+    expect(document.querySelector('[data-testid="replacement-credit-summary-expiry"]')!.textContent).toBe('Next 29 February from Submitted Date, then forfeited');
 
     // An impossible day is refused at its own box, and nothing is written.
     for (const [expiryFixedMonth, expiryFixedDay] of [[2, 30], [4, 31], [null, 31], [12, null], [13, 1], ['12', '31']])
@@ -277,13 +279,13 @@ describe('the wording on the screen', () => {
     expect(document.querySelector('h1')!.textContent).toBe('Replacement Credit Configuration');
   });
 
-  it('keeps the two settings that wait for HR, Lapse and First Schedule employees, and has four sections and nothing else', async () => {
+  it('keeps the setting that waits for HR, First Schedule employees, says Forfeited for the stored lapse, and has three sections and nothing else', async () => {
     await setToilPolicy(ctx, EVERY_SETTING(b.companyId));
     const { document } = await configurationPage();
-    expect(document.querySelector('select[name="onExpiry"] option[value="lapse"]')).not.toBeNull();
+    expect(document.querySelector('select[name="onExpiry"] option[value="lapse"]')!.textContent).toBe('Forfeited');
     expect(document.querySelector('[data-testid="replacement-credit-section-conversion"] input[name="allowFirstScheduleEligible"]')).not.toBeNull();
     expect([...document.querySelectorAll('[data-testid^="replacement-credit-section-"] h2')].map((h) => h.querySelector('button > span > span > span')!.textContent)).toEqual([
-      '1 · Credit Conversion Rules', '2 · Credit Expiry', '3 · Carry Forward', '4 · Employee Request Permission',
+      '1 · Credit Conversion Rules', '2 · Credit Expiry', '3 · Employee Request Permission',
     ]);
     // Closed sections are drawn, so every setting is on the page once, whichever sections are open.
     const names = [...document.querySelectorAll('form [name]')].map((x) => x.getAttribute('name'));

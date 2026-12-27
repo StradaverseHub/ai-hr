@@ -936,6 +936,111 @@ class SignedUpgradeTests(unittest.TestCase):
         self.assertEqual((summary['releasePrune']['removed'], summary['releasePrune']['error']), (sorted([third, 'd' * 40]), None))
         self.assertEqual(self.releases(), sorted([NEW, OLD]))
 
+    # Attempt leftovers (owner, 26 December 2026): a finished older attempt keeps its records, not its package and copy.
+    def attempt(self, name, finished=True, **record):
+        path = self.host.tmp / 'opt/upgrades' / name
+        (path / 'release/node_modules').mkdir(parents=True)
+        (path / 'release/node_modules/payload.txt').write_text('fictional')
+        (path / 'authenticated-worker.zip').write_bytes(b'fictional package')
+        (path / 'drained.json').write_text('{}')
+        if finished:
+            (path / 'activated.json').write_text(json.dumps({'source': name, 'serviceStable': True, **record}))
+            (path / 'signed-upgrade.json').write_text('{}')
+        return path
+
+    def contents(self, path):
+        return sorted(item.name for item in path.iterdir())
+
+    WHOLE = ['activated.json', 'authenticated-worker.zip', 'drained.json', 'release', 'signed-upgrade.json']
+    RECORDS = ['activated.json', 'drained.json', 'signed-upgrade.json']
+
+    def test_upgrade_clears_older_finished_attempts_and_keeps_their_records_and_the_replaced_one(self):
+        older = [self.attempt('c' * 40), self.attempt('d' * 40)]
+        previous = self.attempt(OLD)
+        summary, out = self.host.run()
+        cleanup = json.loads(out)['attemptCleanup']
+        self.assertEqual(cleanup, summary['attemptCleanup'])
+        self.assertEqual((cleanup['cleared'], cleanup['kept'], cleanup['retained'], cleanup['error']),
+                         (['c' * 40, 'd' * 40], sorted([NEW, OLD]), [], None))
+        self.assertGreater(cleanup['freeBytesAfter'], 0)
+        for path in older:
+            self.assertEqual(self.contents(path), self.RECORDS)
+            with self.assertRaisesRegex(ValueError, 'administrator recovery'):  # still cannot be installed again
+                signed.existing_attempt(self.host.base, path.name)
+        self.assertEqual(self.contents(previous), self.WHOLE)
+        self.assertTrue((self.host.tmp / 'opt/upgrades' / NEW / 'signed-upgrade.json').exists())
+        self.assertEqual(list((self.host.tmp / 'opt/signed-upgrade-work').iterdir()), [], 'nothing left in the work area')
+        with self.host.patched():
+            again = signed.clear_attempts(self.host.base, update, NEW, OLD)
+        self.assertEqual((again['cleared'], again['alreadyClear'], again['error']), ([], 2, None))
+
+    def test_attempt_cleanup_leaves_unfinished_unexpected_linked_and_odd_attempts_alone(self):
+        upgrades = self.host.tmp / 'opt/upgrades'
+        unfinished = self.attempt('1' * 40, finished=False)
+        extra = self.attempt('2' * 40)
+        (extra / 'notes.txt').write_text('fictional')
+        other = self.attempt('3' * 40, source='4' * 40)
+        unstable = self.attempt('5' * 40, serviceStable=False)
+        outside = self.host.tmp / 'outside'
+        (outside / 'release').mkdir(parents=True)
+        (outside / 'release/keep.txt').write_text('fictional')
+        linked_copy = self.attempt('6' * 40)
+        shutil.rmtree(linked_copy / 'release')
+        (linked_copy / 'release').symlink_to(outside / 'release', target_is_directory=True)
+        (upgrades / ('7' * 40)).symlink_to(outside, target_is_directory=True)
+        (upgrades / ('8' * 40)).write_text('fictional')
+        odd = self.attempt('failed-drain-audits')
+        malformed = self.attempt('9' * 40)
+        (malformed / 'activated.json').write_text('{')
+        before = {path: self.contents(path) for path in (unfinished, extra, other, unstable, linked_copy, odd, malformed)}
+        summary, _ = self.host.run()
+        cleanup = summary['attemptCleanup']
+        self.assertEqual((cleanup['cleared'], cleanup['error']), ([], None))
+        self.assertEqual({path: self.contents(path) for path in before}, before)
+        self.assertEqual({row['name']: row['reason'] for row in cleanup['retained']}, {
+            '1' * 40: 'did not finish (administrator recovery)', '2' * 40: 'holds something unexpected',
+            '3' * 40: 'activation record does not match', '5' * 40: 'activation record does not match',
+            '6' * 40: 'release is not the expected kind', '7' * 40: 'not a real directory', '8' * 40: 'not a real directory',
+            '9' * 40: 'activation record does not match', 'failed-drain-audits': 'not a release name'})
+        self.assertEqual((outside / 'release/keep.txt').read_text(), 'fictional', 'a link target is never followed')
+
+    def test_attempt_cleanup_refuses_when_the_new_worker_is_not_confirmed(self):
+        older = self.attempt('c' * 40)
+        self.host.activated = lambda: self.host.receipted_release(NEW)  # unit and live service stay on OLD
+        summary, out = self.host.run()
+        self.assertRegex(summary['attemptCleanup']['error'], 'unit does not name the new release')
+        self.assertEqual(self.contents(older), self.WHOLE)
+        self.assertTrue(json.loads(out)['activated'], 'the successful upgrade is still reported')
+
+    def test_an_attempt_cleanup_failure_is_reported_and_finished_by_the_next_one(self):
+        older = self.attempt('c' * 40)
+        real_rmtree = shutil.rmtree
+        def failing(path, *args, **kwargs):
+            if Path(path).name.startswith(signed.ATTEMPT_PREFIX):
+                raise OSError('fictional delete failure')
+            return real_rmtree(path, *args, **kwargs)
+        with patch.object(signed.shutil, 'rmtree', side_effect=failing):
+            summary, out = self.host.run()
+        self.assertIn('fictional delete failure', summary['attemptCleanup']['error'])
+        self.assertTrue(json.loads(out)['activated'])
+        leftover = self.host.tmp / 'opt/signed-upgrade-work' / (signed.ATTEMPT_PREFIX + 'c' * 40)
+        self.assertTrue(leftover.is_dir())
+        self.assertEqual(self.contents(older), sorted(self.RECORDS + ['authenticated-worker.zip']))
+        with self.host.patched():
+            again = signed.clear_attempts(self.host.base, update, NEW, OLD)
+        self.assertEqual((again['cleared'], again['error']), (['c' * 40], None))
+        self.assertFalse(leftover.exists())
+        self.assertEqual(self.contents(older), self.RECORDS)
+
+    def test_check_mode_and_a_refused_upgrade_never_clear_attempts(self):
+        older = self.attempt('c' * 40)
+        _, out = self.host.run('check')
+        self.assertNotIn('attemptCleanup', json.loads(out))
+        self.host.held['phase'] = 'accepting'
+        self.host.write_held()
+        self.refused('does not admit a worker change')
+        self.assertEqual(self.contents(older), self.WHOLE)
+
     def test_refuses_on_a_production_host(self):
         cases = {
             'machine': lambda h: (h.tmp / 'etc/machine-id').write_text('f' * 32 + '\n'),

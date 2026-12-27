@@ -334,8 +334,16 @@ export function MyLeaveDashboard({
           <span className="ml-auto tabular-nums">{fmt(c.expiringSoon)}</span>
         </div>
       )}
+      {/* b3a88b4c — Replacement Leave that follows Replacement Credit says where its days come from. */}
+      {c.fromCredits && (
+        <p className="mt-1 text-[11px] text-muted-foreground" data-testid="days-from-credits">{t('fromCredits')}</p>
+      )}
       {c.pendingInLieu != null && c.pendingInLieu > 0 && (
-        <p className="mt-1 text-[11px] text-muted-foreground">{tBreakdown('replacement.cardPending', { days: formatDays(c.pendingInLieu) })}</p>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          {c.fromCredits
+            ? t('fromCreditsWaiting', { v: formatDays(c.pendingInLieu), cat: dayPluralCategory(c.pendingInLieu, locale) })
+            : tBreakdown('replacement.cardPending', { days: formatDays(c.pendingInLieu) })}
+        </p>
       )}
     </>
   );

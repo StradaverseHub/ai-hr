@@ -48,7 +48,7 @@ export const SCREEN_SWEEP_CASES:Readonly<Record<string,string>>={
  rewardsHistoryUpload:'rewardHistoryUploadCompanies (packs/rewards/person-history-upload)',
  rewardsPolicy:'rewardVisibleCompanies (packs/rewards/access-policy)',
  myReferrals:'referralPortal (packs/recruitment/referrals)',
- payrollTransactionSubmission:'submissionAccess + listSubmissions(mine) + listMasterSubmissions (core/payroll-txn-submission)',
+ payrollTransactionSubmission:'submissionAccess + listSubmissions(mine) (core/payroll-txn-submission)',
  recruitment:'recruitmentOverview (packs/recruitment/data)',
  rewardsDataCentre:'rewardDataCentre (packs/rewards/data-check)',
  rewardsMatrices:'rewardMatricesView (packs/rewards/libraries)',
@@ -71,6 +71,7 @@ export const SCREEN_SWEEP_CASES:Readonly<Record<string,string>>={
  performance:'listCyclePage (core/performance)',
  payrollConfig:'listPayrollConfigs (core/payroll-config)',
  mySystemTesting:'listTestingAssignments (core/system-testing-workspace)',
+ apiBuilder:'listActions + listConnections + listRuns (core/api-builder): empty without the API Builder permission',
  supportTickets:'listMySupportTickets (core/support-tickets)',
  supportDesk:'listDeskSupportTickets (core/support-tickets): refused without Answer support tickets',
 };

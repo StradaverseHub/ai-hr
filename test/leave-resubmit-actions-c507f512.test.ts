@@ -44,8 +44,9 @@ import { addDays, APPLY_ON, MON, outsideApproverFixture, type OutsideApproverFix
 import { observeStatements } from './helpers/statement-observer';
 
 /** Recorded on the first measurement plus a little room; budgets only go down. Neither grows with the number of employees,
- *  applications or leave types. */
-const BUDGETS = { form: { transactions: 5, statements: 36 }, submit: { transactions: 1, statements: 45 } } as const;
+ *  applications or leave types. Revision 5 raised the form once, on purpose, from 5 and 36: it now says the days beside every
+ *  leave type, one read for all of them together. Measured on 26 December 2026: 6 transactions and 39 statements. */
+const BUDGETS = { form: { transactions: 6, statements: 43 }, submit: { transactions: 1, statements: 45 } } as const;
 
 const FILE = { fileName: 'clinic letter.pdf', mimeType: 'application/pdf', content: Buffer.from('%PDF-1.4 fictional clinic letter: tonsillitis') };
 let f: OutsideApproverFixture;
@@ -91,6 +92,8 @@ describe('what the form opens with', () => {
     expect(opening.values.preview).toEqual(await previewLeaveDeductionAction({ ...asked, startDate: MON, endDate: addDays(MON, 2), durationType: 'full_day' }));
     expect(opening.values.summary).toEqual(await leaveApplySummaryAction(asked));
     expect(opening.values.preview!.days).toBe(3);
+    // Revision 5: the days beside the type are the figure under the form, one number read two ways.
+    expect(opening.types.find((type) => type.id === annual())!.offer).toEqual({ kind: 'days', days: opening.values.summary!.available });
     // Nothing the approver wrote and no consent is in it.
     expect(JSON.stringify(opening)).not.toMatch(/stock count|consent"/i);
   });

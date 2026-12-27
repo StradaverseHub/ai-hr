@@ -209,8 +209,9 @@ export function CriteriaFilter({
   );
 }
 
-/** One field, with the control and the posted name it has always had. */
-function CriteriaControl({
+/** One field, with the control and the posted name it has always had. Exported for a form that lays the fields out itself
+ *  (Transaction Submission Settings, board aa66fa72). */
+export function CriteriaControl({
   field,
   value,
   onChange,

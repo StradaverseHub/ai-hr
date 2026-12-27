@@ -218,7 +218,7 @@ describe('every leave calculator answers identically from the bundled own leave 
     same(await leaveEntitlementBreakdowns(ctx,id,items,'en',tx,inputs),await leaveEntitlementBreakdowns(ctx,id,items,'en',tx),`${name} breakdowns`);
     same([...await leaveTypeApplySummaries(ctx,id,typeIds,tx,inputs)],[...await leaveTypeApplySummaries(ctx,id,typeIds,tx)],`${name} Apply figures`);
     same(await myCurrentLeaveSnapshotCards(ctx,id,{today:TODAY,locale:'en'},tx,inputs),await myCurrentLeaveSnapshotCards(ctx,id,{today:TODAY,locale:'en'},tx),`${name} cards`);
-    same(await hasEligibleLeaveTypeFrom(tx,id,inputs),await hasEligibleLeaveTypeForTx(tx,id),`${name} eligibility`);
+    same(await hasEligibleLeaveTypeFrom(tx,id,inputs,ctx),await hasEligibleLeaveTypeForTx(tx,id,ctx),`${name} eligibility`);
     same(inputs.nextApproved,await nextApprovedLeavePresenceTx(tx,id,TODAY),`${name} next approved`);
    });
   },120_000);

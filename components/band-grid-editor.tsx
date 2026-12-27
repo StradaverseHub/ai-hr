@@ -223,7 +223,7 @@ export function BandGridEditor<Row extends Record<string, string>>({
           </div>
         </div>
       )}
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>

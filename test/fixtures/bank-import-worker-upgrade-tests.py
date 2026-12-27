@@ -1569,6 +1569,7 @@ class WorkerLaneEnvironmentTests(unittest.TestCase):
     def test_worker_lanes_is_a_reviewed_key_with_a_closed_value(self):
         self.assertIn('AIHR_WORKER_LANES',install.ENV_KEYS)
         self.assertEqual(install.worker_lanes_value('payroll,tax,import,export'),['payroll','tax','import','export'])
+        self.assertEqual(install.worker_lanes_value('integration'),['integration'])
         self.assertEqual(install.worker_lanes_value(''),[])
         for value in ['default','payroll,payroll','payroll, tax','payroll;tax','payroll,','PAYROLL']:
             with self.subTest(value=value),self.assertRaisesRegex(ValueError,'unsupported worker lane list'):install.worker_lanes_value(value)

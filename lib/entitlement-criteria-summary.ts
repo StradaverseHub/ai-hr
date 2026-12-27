@@ -25,6 +25,8 @@
  * Substrate: pure derivation, no DomainEvent. // substrate: read-only, no event
  */
 
+import { formatDmy } from '@/lib/date-display';
+
 /** The shape `CriteriaField` (core/org-criteria-form.ts) already has. Structural, so this file imports
  *  nothing from `core/` — which is what keeps it usable from a client island if one ever needs it. */
 export type CriteriaFieldLike = { name: string; label: string; options?: { value: string; label: string }[] };
@@ -87,4 +89,24 @@ export function summariseOrgCriteria(
     out.push({ axis, label, values, unresolved, scalar: null });
   }
   return out;
+}
+
+/** How many names one axis lists before the rest become "+n more": a list of 60 job grades is not a sentence. */
+export const CRITERIA_VALUE_CAP = 6;
+
+/** ef42c78b: one line per axis, for a cell or a panel. `hidden` is how many more there are; the caller words it. A date limit
+ *  (hired from, hired to) reads as every other date on screen; a number (years of service) is printed as it is. */
+export function criteriaLines(
+  criteria: Record<string, unknown> | null | undefined,
+  sections: readonly CriteriaSectionLike[],
+): { axis: string; label: string; text: string; hidden: number }[] {
+  return summariseOrgCriteria(criteria, sections).map((a) => {
+    const shown = a.values.slice(0, CRITERIA_VALUE_CAP);
+    return {
+      axis: a.axis,
+      label: a.label,
+      text: a.scalar != null ? formatDmy(a.scalar) : shown.join(' · '),
+      hidden: a.values.length - shown.length + a.unresolved,
+    };
+  });
 }

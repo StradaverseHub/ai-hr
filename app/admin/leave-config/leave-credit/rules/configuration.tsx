@@ -1,46 +1,45 @@
 'use client';
 
 /**
- * cc6006e7 stage 1 · LEAVE > SETTINGS > REPLACEMENT CREDIT CONFIGURATION for ONE company: four sections that open and
- * close, a summary on each, and one Save for all four in a bar that stays in view.
+ * cc6006e7 stage 1 · LEAVE > SETTINGS > REPLACEMENT CREDIT CONFIGURATION for ONE company: three sections that open and
+ * close, a summary on each, and one Save for all of them in a bar that stays in view.
+ *
+ * 29246f3d revision 3 · a length of time is typed in HOURS and sent in whole minutes; a box HR did not touch sends the stored
+ * minutes (`readReplacementCreditDraft`). Carry forward left the page: a credit ends on its own expiry date.
  *
  * EVERY SETTING IS SENT ON EVERY SAVE, from the draft held here, so a closed section saves exactly what it holds. Sections
  * stay mounted when closed (`hidden`). Three things are never part of Save, because each is an action or a panel of its own:
  * whether the company uses Replacement Credit, who may ask, and automatic credits on approval (no switch here any more; a
  * company that has it on keeps it).
  *
- * THE PAGE HOLDS STILL. A summary and the bar's status change their words inside a space of fixed size; a box's limits are
- * always written under it and only change colour when they are broken; what is said about the expiry unit stands in the space
+ * THE PAGE HOLDS STILL. A summary and the bar's status change their words inside a space of fixed size; the line under a box
+ * is always there, in the space of the longest thing it can say; what is said about the expiry unit stands in the space
  * of the longest thing it can say, so changing the unit moves nothing; a refusal is written on a note over the bar, which
  * takes no room; the bar stands at the foot of the window however short the sections are, so opening one never moves Save.
  * After a save the page below the frame is drawn again and this component keeps its state. Measured in a real browser:
  * test/cc6006e7-replacement-credit-rendered.test.ts.
  *
- * The page passes plain data and gives this a `key` per company, so nothing typed for one company can reach another.
+ * The page passes plain data and gives this a `key` per company, so nothing typed for one company can reach another. Several
+ * companies at once are several-companies.tsx; what the two pages share is setting-fields.tsx.
  */
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { ChevronDown, X } from 'lucide-react';
-import { Card, PageHeader, btnGhost, btnPrimary, inputCls } from '@/components/ui';
+import { Card, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
-import { FLOATING_BAR_ATTR } from '@/components/ui/fit-to-view';
-import { useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
-import { CompanyFilterSelect } from '@/components/company-filter-select';
 import type { SelectionFilterField } from '@/components/employee-selection-drawer';
+import { useCreditHours } from '@/components/leave/credit-hours';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDayAndMonth } from '@/lib/hr-date';
 import { isRealMonthDay } from '@/lib/replacement-credit-expiry';
 import {
-  REPLACEMENT_CREDIT_NUMBERS,
   REPLACEMENT_CREDIT_SECTIONS,
   countReplacementCreditChanges,
   effectiveReplacementCreditDraft,
-  hoursAndMinutes,
+  minutesFromHours,
   readReplacementCreditDraft,
   rebaseReplacementCreditDraft,
   replacementCreditDraft,
-  replacementCreditSectionOf,
   type ReplacementCreditDraft,
   type ReplacementCreditNumberName,
   type ReplacementCreditProblem,
@@ -54,6 +53,22 @@ import { saveReplacementCreditSettingsAction, setReplacementCreditInUseAction } 
 import { ChangeHistoryDrawer } from './change-history';
 import { useChoiceText } from './choice-text';
 import { RequestSelectionButtons } from './request-selection';
+import {
+  ConfigurationFrame,
+  DAYS,
+  HeldLine,
+  MONTHS,
+  NumberBox,
+  SaveBar,
+  SettingsSection,
+  goToProblems,
+  longest,
+  useExpirySummary,
+  useNumberLines,
+  type BarNote,
+  type CompanyChoice,
+  type OpenSections,
+} from './setting-fields';
 
 const linkCls = 'text-sm text-primary underline underline-offset-4 hover:no-underline disabled:opacity-50';
 
@@ -63,7 +78,8 @@ export type ReplacementCreditConfigurationProps = {
   /** The Leave settings map, drawn by the page between the heading and the sections. */
   map: ReactNode;
   company: { id: string; name: string };
-  companyOptions: { value: string; label: string; href: string }[];
+  /** Every company the list offers. */
+  companies: CompanyChoice[];
   /** The company uses Replacement Credit. */
   inUse: boolean;
   settings: ReplacementCreditSettings;
@@ -74,31 +90,12 @@ export type ReplacementCreditConfigurationProps = {
 };
 
 export function ReplacementCreditConfiguration(props: ReplacementCreditConfigurationProps) {
-  const { title, description, map, company, companyOptions, inUse } = props;
-  const t = useTranslations('admin.replacementCreditConfig');
-  const tf = useTranslations('admin.replacementLeave');
+  const { title, description, map, company, companies, inUse } = props;
   const [unsaved, setUnsaved] = useState(0);
-  useUnsavedChangesGuard(unsaved > 0, t('leaveUnsaved'));
   return (
-    // At least as tall as the page area, so the bar below stands at its foot. The 8px under it is what `bottom-3` leaves
-    // beyond the area's own 4px: the bar is at the same place whether the sections fit the window or not.
-    <div className="flex min-h-full flex-col space-y-6 pb-2" data-testid="replacement-credit-configuration">
-      <PageHeader
-        title={title}
-        description={description}
-        actions={
-          <CompanyFilterSelect
-            id="replacement-credit-company"
-            label={tf('companyFilterLabel')}
-            value={company.id}
-            options={companyOptions}
-            confirmMessage={unsaved > 0 ? t('leaveUnsaved') : undefined}
-          />
-        }
-      />
-      <div>{map}</div>
+    <ConfigurationFrame title={title} description={description} map={map} companies={companies} chosen={[company.id]} unsaved={unsaved}>
       {inUse ? <Sections {...props} onUnsaved={setUnsaved} /> : <NotInUse {...props} />}
-    </div>
+    </ConfigurationFrame>
   );
 }
 
@@ -167,13 +164,9 @@ function useInUse(companyId: string) {
   };
 }
 
-// ── The four sections ──────────────────────────────────────────────────────────────────────────────────────────────
+// ── The three sections ──────────────────────────────────────────────────────────────────────────────────────────────
 
 type Phase = 'idle' | 'saving' | 'saved' | 'failed';
-
-const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
-const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
-const longest = (texts: string[]) => texts.reduce((a, b) => (b.length > a.length ? b : a));
 
 function Sections({
   company,
@@ -191,12 +184,15 @@ function Sections({
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   const choice = useChoiceText(filterFields);
+  const hours = useCreditHours();
+  const expirySummary = useExpirySummary();
+  const lines = useNumberLines();
 
   const drawn = useMemo(() => replacementCreditDraft(settings), [settings]);
-  const [saved, setSaved] = useState({ version, draft: drawn });
+  const [saved, setSaved] = useState({ version, settings, draft: drawn });
   const [draft, setDraft] = useState(drawn);
   const [seen, setSeen] = useState(version);
-  const [open, setOpen] = useState<Record<ReplacementCreditSection, boolean>>({ conversion: false, expiry: false, carryForward: false, requests: true });
+  const [open, setOpen] = useState<OpenSections>({ conversion: false, expiry: false, requests: true });
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -210,7 +206,7 @@ function Sections({
     setSeen(version);
     if (version !== saved.version) {
       setDraft(rebaseReplacementCreditDraft(draft, saved.draft, drawn));
-      setSaved({ version, draft: drawn });
+      setSaved({ version, settings, draft: drawn });
     }
   }
 
@@ -237,20 +233,12 @@ function Sections({
     setPhase('failed');
     setMessage(text);
     setProblems(list);
-    const first = list[0];
-    if (!first) return;
-    setOpen((o) => list.reduce((acc, p) => ({ ...acc, [replacementCreditSectionOf(p.field)]: true }), o));
-    window.setTimeout(() => {
-      const box = form.current?.elements.namedItem(first.field) as HTMLElement | null;
-      box?.focus({ preventScroll: true });
-      // Its scroll margin keeps it clear of the bar; a box already in view does not move the page.
-      box?.scrollIntoView({ block: 'nearest' });
-    }, 0);
+    goToProblems(form, setOpen, list);
   };
 
   const save = async () => {
     if (phase === 'saving' || changed === 0) return;
-    const read = readReplacementCreditDraft(now);
+    const read = readReplacementCreditDraft(now, saved.settings);
     if (!read.ok) {
       refuse(t('errorCheckBoxes'), read.problems);
       return;
@@ -264,7 +252,7 @@ function Sections({
       return;
     }
     const stored = replacementCreditDraft(read.settings);
-    setSaved({ version: res.version, draft: stored });
+    setSaved({ version: res.version, settings: read.settings, draft: stored });
     // What HR typed while the save ran stays, as a new unsaved change.
     setDraft((d) => rebaseReplacementCreditDraft(d, now, stored));
     setProblems([]);
@@ -281,31 +269,13 @@ function Sections({
   };
 
   const duration = (typed: string) => {
-    if (!/^\d+$/.test(typed.trim())) return '—';
-    const { hours, minutes } = hoursAndMinutes(Number(typed));
-    return hours === 0 ? t('durationMinutes', { minutes }) : minutes === 0 ? t('durationHours', { hours }) : t('durationBoth', { hours, minutes });
+    const minutes = minutesFromHours(typed);
+    return minutes === null ? '—' : hours(minutes);
   };
   const basisNames = { approval_date: tf('expiryBasisApproval'), worked_date: tf('expiryBasisWorked'), applied_date: tf('expiryBasisApplied') };
   const basisName = basisNames[draft.expiryBasis];
   /** Null while the two lists name a day the month does not have. */
   const fixedDate = isRealMonthDay(draft.expiryFixedMonth, draft.expiryFixedDay) ? formatDayAndMonth(draft.expiryFixedMonth!, draft.expiryFixedDay!, locale) : null;
-  const expirySummary = () => {
-    const lapse = draft.onExpiry === 'lapse';
-    switch (draft.expiryUnit) {
-      case 'days': {
-        const values = { count: Number(draft.expiryDays) || 0, basis: basisName };
-        return lapse ? t('summaryExpiryDaysLapse', values) : t('summaryExpiryDaysPaid', values);
-      }
-      case 'months': {
-        const values = { count: Number(draft.expiryMonths) || 0, basis: basisName };
-        return lapse ? t('summaryExpiryMonthsLapse', values) : t('summaryExpiryMonthsPaid', values);
-      }
-      case 'fixed_date': {
-        const values = { date: fixedDate ?? '—', basis: basisName };
-        return lapse ? t('summaryExpiryFixedLapse', values) : t('summaryExpiryFixedPaid', values);
-      }
-    }
-  };
   /** How short a credit's life can be under a fixed date, and what happens to one that is approved too late for it. */
   const fixedLife = (basis: ReplacementCreditDraft['expiryBasis'], date: string, leapDay: boolean) =>
     [
@@ -325,42 +295,36 @@ function Sections({
   const mayAsk = requests?.mayAsk ?? 0;
   const summaries: Record<ReplacementCreditSection, string> = {
     conversion: t('summaryConversion', { half: duration(draft.extendedHalfDayMinutes), full: duration(draft.extendedFullDayMinutes) }),
-    expiry: expirySummary(),
-    carryForward: draft.carryForwardAtYearEnd ? t('summaryCarryYes') : t('summaryCarryNo'),
+    expiry: expirySummary({
+      unit: draft.expiryUnit,
+      count: Number(draft.expiryUnit === 'days' ? draft.expiryDays : draft.expiryMonths) || 0,
+      date: fixedDate ?? '—',
+      basis: basisName,
+      onExpiry: draft.onExpiry,
+    }),
     requests: draft.employeeRequestEnabled ? t('summaryRequestsOn', { count: mayAsk }) : t('summaryRequestsOff'),
   };
   const titles: Record<ReplacementCreditSection, [string, string]> = {
     conversion: [t('conversionTitle'), t('conversionBody')],
     expiry: [t('expiryTitle'), t('expiryBody')],
-    carryForward: [t('carryTitle'), t('carryBody')],
     requests: [t('requestsTitle'), t('requestsBody')],
   };
 
   const problemOf = (name: ReplacementCreditSettingName) => problems.find((p) => p.field === name);
   const numberBox = (name: ReplacementCreditNumberName, label: string) => {
-    const { min, max } = REPLACEMENT_CREDIT_NUMBERS[name];
     const problem = problemOf(name);
+    const line = lines(name, draft[name], problem);
     return (
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${formId}-${name}`} className="text-xs font-medium text-muted-foreground">
-          {label}
-        </label>
-        <input
-          id={`${formId}-${name}`}
-          name={name}
-          inputMode="numeric"
-          autoComplete="off"
-          value={draft[name]}
-          onChange={(e) => set(name, e.target.value)}
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={`${formId}-${name}-limits`}
-          className={cn(inputCls, 'scroll-my-40', problem && 'border-destructive')}
-        />
-        {/* Always here, so a problem changes the words and the colour, never the height. */}
-        <span id={`${formId}-${name}-limits`} className={cn('text-xs', problem ? 'text-destructive' : 'text-muted-foreground')}>
-          {problem?.code === 'order' ? t('limitsOrder') : t('limits', { min, max })}
-        </span>
-      </div>
+      <NumberBox
+        id={`${formId}-${name}`}
+        name={name}
+        label={label}
+        value={draft[name]}
+        onChange={(typed) => set(name, typed)}
+        refused={problem !== undefined}
+        line={line.refusal ?? line.partOfAnHour ?? line.limits}
+        longestLine={longest([line.longestRefusal, line.longestPart])}
+      />
     );
   };
   /** The fixed calendar date: two lists in the place of the count box, as tall as it. A day the month does not have is said at
@@ -412,7 +376,7 @@ function Sections({
     </label>
   );
   const checkbox = (
-    name: 'extendedHoursEnabled' | 'allowFirstScheduleEligible' | 'carryForwardAtYearEnd' | 'employeeRequestEnabled',
+    name: 'extendedHoursEnabled' | 'allowFirstScheduleEligible' | 'employeeRequestEnabled',
     label: string,
     hint: string,
   ) => (
@@ -468,24 +432,20 @@ function Sections({
             ['lapse', tf('expiryLapse')],
           ])}
         </div>
-        <div className="grid text-xs text-muted-foreground">
-          {/* The longest sentence this place can hold, unseen: it keeps the height whatever is chosen. */}
-          <span aria-hidden className="invisible [grid-area:1/1]">
-            {longestLife}
-          </span>
-          <span className="[grid-area:1/1]" data-testid="replacement-credit-life">
-            {life}
-          </span>
-        </div>
+        <HeldLine longestLine={longestLife} testId="replacement-credit-life">
+          {life}
+        </HeldLine>
         <ul className="space-y-0.5 text-xs text-muted-foreground">
           <li>{tf('expiryBasisApprovalHint')}</li>
           <li>{tf('expiryBasisWorkedHint')}</li>
           <li>{tf('expiryBasisAppliedHint')}</li>
         </ul>
         <p className="text-xs text-muted-foreground">{tf('expiryHint')}</p>
+        <p className="text-xs text-muted-foreground" data-testid="replacement-credit-own-date">
+          {t('expiryOwnDate', { fixed: tf('expiryUnitFixed'), date: formatDayAndMonth(12, 31, locale) })}
+        </p>
       </div>
     ),
-    carryForward: checkbox('carryForwardAtYearEnd', tf('carryForwardLabel'), tf('carryForwardHint')),
     requests: (
       <div className="space-y-4">
         {checkbox('employeeRequestEnabled', t('requestsSwitch'), t('requestsSwitchHint'))}
@@ -525,7 +485,7 @@ function Sections({
           : t('noChanges');
   const pending = requests?.pendingRequests ?? 0;
   const refusal = message ?? use.error;
-  const note = refusal
+  const note: BarNote = refusal
     ? { text: refusal, refusal: true, close: () => { setMessage(null); use.clear(); } }
     : warning
       ? { text: warning, refusal: false, close: () => setWarning(null) }
@@ -542,80 +502,44 @@ function Sections({
       }}
     >
       {(Object.keys(REPLACEMENT_CREDIT_SECTIONS) as ReplacementCreditSection[]).map((section, i) => (
-        <Card key={section} data-testid={`replacement-credit-section-${section}`}>
-          <h2>
-            <button
-              type="button"
-              aria-expanded={open[section]}
-              aria-controls={`${formId}-${section}`}
-              onClick={() => setOpen((o) => ({ ...o, [section]: !o[section] }))}
-              className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left monolith:px-0"
-            >
-              <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
-                <span className="block min-w-0 sm:flex-1">
-                  <span className="block text-sm font-semibold text-foreground">{t('sectionTitle', { number: i + 1, title: titles[section][0] })}</span>
-                  <span className="block text-xs font-normal text-muted-foreground">{titles[section][1]}</span>
-                </span>
-                {/* One line in a fixed space whatever it says (under the title on a phone): a longer summary is cut here and
-                    read in full on hover. */}
-                <span
-                  className="block truncate text-xs font-normal text-muted-foreground max-sm:mt-1 sm:w-1/2 sm:shrink-0 sm:text-right"
-                  title={summaries[section]}
-                  data-testid={`replacement-credit-summary-${section}`}
-                >
-                  {summaries[section]}
-                </span>
-              </span>
-              <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open[section] && 'rotate-180')} />
-            </button>
-          </h2>
-          <div id={`${formId}-${section}`} hidden={!open[section]} className="border-t border-border px-4 py-4 monolith:px-0">
-            {bodies[section]}
-          </div>
-        </Card>
+        <SettingsSection
+          key={section}
+          id={`${formId}-${section}`}
+          section={section}
+          number={i + 1}
+          title={titles[section][0]}
+          body={titles[section][1]}
+          summary={summaries[section]}
+          open={open[section]}
+          onToggle={() => setOpen((o) => ({ ...o, [section]: !o[section] }))}
+        >
+          {bodies[section]}
+        </SettingsSection>
       ))}
       <p className="px-1 text-xs text-muted-foreground">{tf('footnote')}</p>
 
-      <div
-        {...{ [FLOATING_BAR_ATTR]: '' }}
-        className="sticky bottom-3 z-30 mt-auto rounded-[1.25rem] border border-border bg-card/95 px-4 py-3 shadow-[var(--shadow-card)] backdrop-blur"
-        data-testid="replacement-credit-bar"
-      >
-        {note ? (
-          <div
-            role={note.refusal ? 'alert' : 'status'}
-            className="absolute inset-x-0 bottom-full mb-2 flex items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm shadow-[var(--shadow-card)]"
-            data-testid="replacement-credit-note"
-          >
-            <p className={cn('min-w-0 flex-1', note.refusal ? 'text-destructive' : 'text-amber-700 dark:text-amber-300')}>{note.text}</p>
-            <button type="button" aria-label={t('closeNote')} className="shrink-0 text-muted-foreground hover:text-foreground" onClick={note.close}>
-              <X aria-hidden className="size-4" />
-            </button>
-          </div>
-        ) : null}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-            {/* A fixed width: the links beside it stay where they are whatever it says. */}
-            <span role="status" title={status} className="w-44 truncate text-sm text-muted-foreground" data-testid="replacement-credit-status">
-              {status}
-            </span>
+      <SaveBar
+        note={note}
+        status={status}
+        statusWidth="w-44"
+        links={
+          <>
             <button type="button" className={linkCls} onClick={() => setHistory(true)} data-testid="replacement-credit-history-open">
               {t('history')}
             </button>
             <button type="button" className={linkCls} onClick={use.ask} disabled={use.busy} data-testid="replacement-credit-stop">
               {t('stop')}
             </button>
-          </div>
-          <div className="flex gap-2">
-            <button type="button" className={cn(btnGhost, 'disabled:opacity-50')} onClick={cancel} disabled={changed === 0 || phase === 'saving'}>
-              {t('cancel')}
-            </button>
-            <button type="submit" className={btnPrimary} disabled={changed === 0 || phase === 'saving'}>
-              {t('save')}
-            </button>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      >
+        <button type="button" className={cn(btnGhost, 'disabled:opacity-50')} onClick={cancel} disabled={changed === 0 || phase === 'saving'}>
+          {t('cancel')}
+        </button>
+        <button type="submit" className={btnPrimary} disabled={changed === 0 || phase === 'saving'}>
+          {t('save')}
+        </button>
+      </SaveBar>
 
       {history ? <ChangeHistoryDrawer companyId={company.id} companyName={company.name} filterFields={filterFields} onClose={() => setHistory(false)} /> : null}
       {use.asking ? (

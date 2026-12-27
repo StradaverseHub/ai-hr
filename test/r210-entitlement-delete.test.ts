@@ -760,10 +760,10 @@ describe('§D r210 · Stop and Delete are ROW actions, on both blocks, and every
   // list became one table, so the body that carries these controls is now the merged row map. What §D is
   // FOR is unchanged and is the reason this slice exists at all: proving the control is on the ROW, not
   // merely somewhere in a 1,500-line file.
-  const templateRows = blockSrc.slice(
-    blockSrc.indexOf('{gridRows.map((r) => {'),
-    blockSrc.indexOf('{editingTemplate ? t('),
-  );
+  // ef42c78b — the row's controls are one function now, drawn on the rows of BOTH lists of tables (the grid, and the
+  // Entitlement Table step's list), so the slice is that function and each list is asserted to call it.
+  const controlsAt = blockSrc.indexOf('const tableRowControls = (');
+  const templateRows = blockSrc.slice(controlsAt, blockSrc.indexOf('\n    );\n', controlsAt));
   const ruleRows = blockSrc.slice(blockSrc.indexOf('{rules.map((x) => {'), blockSrc.indexOf('{editingRule ? t('));
 
   it('the entitlement table rows carry Edit, Stop-from-a-date and Delete', () => {
@@ -771,8 +771,13 @@ describe('§D r210 · Stop and Delete are ROW actions, on both blocks, and every
     expect(templateRows).toContain('action={retireEntitlementTemplateAction}');
     expect(templateRows).toContain('action={deleteEntitlementTemplateAction}');
     expect(templateRows).toContain('?editTemplate=');
-    // The date is typed on the row, so Stop is genuinely "from a date" and not "from today".
+    // The date is typed on the row, so Stop is genuinely "from a date" and not "from today". On the step's list, where the
+    // column has no room for it, the same field is asked by the confirmation.
     expect(templateRows).toMatch(/type="date"\s+name="validTo"/);
+    expect(templateRows).toContain("dateField: { name: 'validTo', label: t('stopFrom'), defaultValue: today }");
+    const grid = blockSrc.slice(blockSrc.indexOf('{gridRows.map((r) => {'), blockSrc.indexOf('{editingTemplate ? t('));
+    expect(grid).toContain('tableRowControls(x)');
+    expect(blockSrc).toContain('actions: tableRowControls(x, true)');
     // Both confirmations name the record, which is the existing contract this item had to keep.
     expect(templateRows.match(/subtitle=\{x\.name\}/g)?.length).toBe(2);
   });

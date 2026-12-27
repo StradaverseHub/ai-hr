@@ -37,8 +37,8 @@ import { useTranslations } from 'next-intl';
 import { Info } from 'lucide-react';
 import {
   REPLACEMENT_CONSENT_NOTICE,
-  REPLACEMENT_UNAVAILABLE_COPY,
-  type ReplacementUnavailableReason,
+  REPLACEMENT_NOTICE_COPY,
+  type ReplacementNoticeReason,
 } from '@/lib/replacement-availability';
 
 /** Whose leave is on screen — the signed-in employee's own, or an employee HR is looking up. */
@@ -54,7 +54,7 @@ export function ReplacementAvailabilityNotice({
    * REASON union is imported from `lib/replacement-availability` — the same module the service types its
    * own `reason` from, so the two cannot drift apart without failing to typecheck.
    */
-  availability: { allowed: boolean; reason?: ReplacementUnavailableReason; requiresFirstScheduleConsent?: boolean };
+  availability: { allowed: boolean; reason?: ReplacementNoticeReason; requiresFirstScheduleConsent?: boolean };
   audience: ReplacementNoticeAudience;
 }) {
   const t = useTranslations('replacementRequest');
@@ -103,7 +103,7 @@ export function ReplacementAvailabilityNotice({
   // nothing rather than a generic "unavailable".
   const reason = availability.reason;
   if (!reason) return null;
-  const copy = REPLACEMENT_UNAVAILABLE_COPY[reason];
+  const copy = REPLACEMENT_NOTICE_COPY[reason];
 
   return (
     <div

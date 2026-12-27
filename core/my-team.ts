@@ -8,7 +8,7 @@ import {datesBetween,monthRange,weekRangeOf,addDaysIso,resolveRosterCell} from '
 import {myTeamLeaveOn,myTeamTodayLeaveFlags} from '../lib/my-team-leave-day';
 import type {MyTeamQuery,MyTeamSnapshot,MyTeamEmployee,MyTeamDay,MyTeamRosterDay,MyTeamPunchReviewResult,MyTeamRosterScope,MyTeamApproval} from '../lib/my-team-types';
 import {attendanceForEmploymentsRange,statusOf,flagOf,workingShiftSchedule,shiftDayKindFor,type AttendanceRangeRow} from '../packs/attendance/service';
-import {actionableLeaveRequests,myTeamLeaveProjection,decideLeave,decideLeaveDates,leaveTypeIs} from '../packs/leave/service';
+import {actionableLeaveRequests,myTeamLeaveProjection,decideLeave,decideLeaveDates,leaveTypeIs,sharedReplacementLeaveAudience} from '../packs/leave/service';
 import {leaveBalances} from './read';
 import {rosterWindowView,type RosterMonthView} from './roster';
 import {isModuleEnabled} from './entitlements';
@@ -59,6 +59,9 @@ export async function readMyTeam(ctx:SessionContext,input:MyTeamQuery):Promise<M
  const attendanceAvailable=isModuleEnabled(ctx,'attendance'),leaveAvailable=isModuleEnabled(ctx,'leave');
  const inGrid=period.gridDates.includes(today),from=period.gridDates[0],to=period.gridDates.at(-1)!;
  const realCtx={...ctx,personId:scope.principal.personId};
+ // b3a88b4c: who may see a Replacement Leave type that follows Replacement Credit is one read for the whole team, made by
+ // the first balance read that meets such a type, and never otherwise.
+ const replacementAudience=sharedReplacementLeaveAudience(employeeIds);
  const [roster,todayRoster,attendanceRows,todayAttendanceRows,leaves,decisions,balanceRows]=await Promise.all([
    employeeIds.length ? rosterWindowView(realCtx,{companyIds,employmentIds:employeeIds,from,to}) : null,
    employeeIds.length&&!inGrid ? rosterWindowView(realCtx,{companyIds,employmentIds:employeeIds,from:today,to:today}) : null,
@@ -66,7 +69,7 @@ export async function readMyTeam(ctx:SessionContext,input:MyTeamQuery):Promise<M
    attendanceAvailable&&employeeIds.length&&!inGrid ? attendanceForEmploymentsRange(realCtx,employeeIds,today,today,{includePunchReviews:true}) : new Map<string,AttendanceRangeRow[]>(),
    leaveAvailable ? myTeamLeaveProjection(realCtx,{employmentIds:employeeIds,from,to,today}) : [],
    leaveAvailable ? actionableLeaveRequests(realCtx,{employmentIds:employeeIds}) : [],
-   leaveAvailable ? mapBounded(scope.employees,e=>leaveBalances(realCtx,e.employmentId,input.locale)) : [],
+   leaveAvailable ? mapBounded(scope.employees,e=>leaveBalances(realCtx,e.employmentId,input.locale,{replacementAudience})) : [],
  ]);
  // Active catalogue rows are not an authority for an archived but still referenced shift.
  // Fetch exact IDs from this authorized period/today projection, never search a reused code.

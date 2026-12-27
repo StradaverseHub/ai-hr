@@ -83,7 +83,9 @@ export class OwnedVisualPreview{
   const deadline=performance.now()+120000;
   while(performance.now()<deadline){
    this.signal.throwIfAborted();if(this.failed||this.closed)throw Error('Visual preview stopped before readiness');
-   try{const response=await fetch(this.origin+'/login',{signal:AbortSignal.timeout(2000)});
+   // One patient request, inside the same overall deadline. The first request compiles the page; cut off every 2 s, a runner
+   // that needs longer than that for one answer is asked again and again and never counts as ready.
+   try{const response=await fetch(this.origin+'/login',{signal:AbortSignal.timeout(Math.max(1000,Math.min(30000,deadline-performance.now())))});
     // Ready only while this file's own server is still running: a 200 from any other server is not readiness.
     if(response.ok){if(this.failed||this.closed||child.exitCode!==null||child.signalCode!==null)throw Error('Visual preview stopped before readiness');return;}}
    catch(error){if(error instanceof Error&&error.message==='Visual preview stopped before readiness')throw error;}

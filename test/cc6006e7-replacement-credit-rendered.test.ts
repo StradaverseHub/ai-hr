@@ -7,7 +7,8 @@
  * section moves only what is below it; its own heading and the Save bar stay.
  *
  * The journey: HR saves a change in each of the four sections (the database is read after each), sees a refusal beside its
- * box, chooses who may ask with the panel, reads the list and the change history, stops and starts the company; an employee
+ * box, chooses who may ask with the panel, reads the list and the change history, stops and starts the company, then opens both
+ * companies together, starts the second and saves one setting in both (29246f3d); an employee
  * outside the choice has no button on My Leave and one inside it has; one credit's details open on HR > Replacement Credit.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -173,10 +174,10 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   });
   const centre = (name: string) => box(name).evaluate((el) => el.scrollIntoView({ block: 'center' }));
 
-  // ── The page as it opens: four sections, section 4 open, the older choice in words, nothing about automatic credits. ──
+  // ── The page as it opens: three sections, section 3 open, the older choice in words, nothing about automatic credits. ──
   await open(page, url);
   await page.getByTestId('replacement-credit-section-requests').waitFor();
-  expect(await page.locator('[data-testid^="replacement-credit-section-"]').count()).toBe(4);
+  expect(await page.locator('[data-testid^="replacement-credit-section-"]').count()).toBe(3);
   expect(await heading('requests').getAttribute('aria-expanded')).toBe('true');
   const opened = await page.getByTestId('replacement-credit-configuration').innerText();
   expect(opened).not.toMatch(/automatic/i);
@@ -184,13 +185,13 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   await shot('01-page');
 
   // ── Opening and closing a section: only what is below it moves. Its heading, everything above it, and the bar stay. ──
-  const order = ['conversion', 'expiry', 'carryForward', 'requests'];
-  for (const [label, sections] of [['close', ['requests']], ['open', ['requests', 'conversion', 'expiry', 'carryForward']]] as const) {
+  const order = ['conversion', 'expiry', 'requests'];
+  for (const [label, sections] of [['close', ['requests']], ['open', ['requests', 'conversion', 'expiry']]] as const) {
     for (const section of sections) {
       await heading(section).evaluate((el) => el.scrollIntoView({ block: 'center' }));
       const all = await movement(page, () => heading(section).click());
       const below = order.slice(order.indexOf(section) + 1);
-      movements[`${label} ${section}`] = all.filter((m) => /^(replacement-credit-(bar|status|history-open|stop)|select:replacement-credit-company)#/.test(m) || order.some((o) => !below.includes(o) && m.startsWith(`replacement-credit-summary-${o}#`)));
+      movements[`${label} ${section}`] = all.filter((m) => /^replacement-credit-(bar|status|history-open|stop|company)#/.test(m) || order.some((o) => !below.includes(o) && m.startsWith(`replacement-credit-summary-${o}#`)));
       checks[`everything that moved: ${label} ${section}`] = all.length;
       expect(await heading(section).getAttribute('aria-expanded')).toBe(String(label === 'open'));
       const place = (await bar.boundingBox())!;
@@ -201,10 +202,10 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
 
   // ── Section 1: type, be refused, correct, save. ──
   await centre('extendedHalfDayMinutes');
-  await still('type a number', () => box('extendedHalfDayMinutes').fill('300'));
-  expect(await page.getByTestId('replacement-credit-summary-conversion').innerText()).toBe('5 h = 0.5 day, 8 h = 1 day');
+  await still('type a number', () => box('extendedHalfDayMinutes').fill('5'));
+  expect(await page.getByTestId('replacement-credit-summary-conversion').innerText()).toBe('5 hours = 0.5 day, 8 hours = 1 day');
   expect(await status.innerText()).toBe('1 unsaved change.');
-  await still('type a number that is too low', () => box('extendedFullDayMinutes').fill('200'));
+  await still('type a number that is too low', () => box('extendedFullDayMinutes').fill('3.5'));
   await still('be refused', async () => {
     await bar.getByRole('button', { name: words.save, exact: true }).click();
     await page.getByTestId('replacement-credit-note').waitFor();
@@ -214,11 +215,21 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name)).toBe('extendedFullDayMinutes');
   expect((await stored()).extendedHalfDayMinutes, 'a refused save writes nothing').toBe(240);
   await shot('03-refused');
-  await still('correct the box', () => box('extendedFullDayMinutes').fill('600'));
+  await still('not hours at all', async () => {
+    await box('extendedFullDayMinutes').fill('4,5');
+    await bar.getByRole('button', { name: words.save, exact: true }).click();
+    await page.getByTestId('replacement-credit-note').waitFor();
+  });
+  expect(await page.getByTestId('replacement-credit-section-conversion').innerText()).toContain(words.limitsHours);
+  await still('correct the box', () => box('extendedFullDayMinutes').fill('10'));
+  await centre('extendedBreakMinutes');
+  await still('a part of an hour', () => box('extendedBreakMinutes').fill('0.25'));
+  expect(await page.getByTestId('replacement-credit-section-conversion').innerText()).toContain('0.25 hours is 15 minutes');
+  await shot('03b-hours');
   await save('conversion');
-  expect(await stored()).toMatchObject({ extendedHalfDayMinutes: 300, extendedFullDayMinutes: 600, autoAccrueOnApproval: true, enabled: true });
+  expect(await stored()).toMatchObject({ extendedHalfDayMinutes: 300, extendedFullDayMinutes: 600, extendedBreakMinutes: 15, autoAccrueOnApproval: true, enabled: true });
 
-  // ── Sections 2 and 3. ──
+  // ── Section 2. ──
   await centre('expiryUnit');
   await still('days to months', () => box('expiryUnit').selectOption('months'));
   movements['days to months'] = movements['days to months'].filter((m) => !/^input:expiry(Days|Months)#1 (came|went)$/.test(m));
@@ -243,15 +254,12 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   itsOwnBox('a fixed date back to months');
   await still('back to Approval Date', () => box('expiryBasis').selectOption('approval_date'));
   await still('type the months', () => box('expiryMonths').fill('6'));
-  await still('unused credits lapse', () => box('onExpiry').selectOption('lapse'));
+  expect(await page.getByTestId('replacement-credit-own-date').innerText()).toContain('choose Fixed calendar date and 31 December');
+  await still('unused credits are forfeited', () => box('onExpiry').selectOption('lapse'));
   await save('expiry');
-  expect(await stored()).toMatchObject({ expiryUnit: 'months', expiryMonths: 6, expiryDays: 90, onExpiry: 'lapse' });
-  await centre('carryForwardAtYearEnd');
-  await still('carry forward off', () => box('carryForwardAtYearEnd').uncheck());
-  await save('carry forward');
-  expect((await stored()).carryForwardAtYearEnd).toBe(false);
+  expect(await stored(), 'the carry forward the company has stored is not on the page and stays').toMatchObject({ expiryUnit: 'months', expiryMonths: 6, expiryDays: 90, onExpiry: 'lapse', carryForwardAtYearEnd: true });
 
-  // ── Section 4: the switch, then the panel. ──
+  // ── Section 3: the switch, then the panel. ──
   await centre('employeeRequestEnabled');
   await still('employees may not ask', () => box('employeeRequestEnabled').uncheck());
   await still('cancel', () => bar.getByRole('button', { name: words.cancel, exact: true }).click());
@@ -309,7 +317,7 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   await page.getByTestId('replacement-credit-history-open').click();
   const history = page.getByTestId('replacement-credit-history');
   await history.getByText('Aina Fictional').first().waitFor();
-  expect(await history.innerText()).toMatch(/240[\s\S]*300/);
+  expect(await history.innerText()).toMatch(/4 hours[\s\S]*5 hours/);
   expect(await history.innerText(), 'the old and the new date, in words').toMatch(/29 February/);
   await shot('08-history');
   await page.keyboard.press('Escape');
@@ -332,7 +340,65 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   expect(await page.getByTestId('replacement-credit-not-in-use').innerText()).toContain('Fictional Services Sdn Bhd does not use Replacement Credit');
   expect(await owner.db.select().from(s.toilPolicy).where(eq(s.toilPolicy.companyId, second.id)), 'looking starts nothing').toEqual([]);
 
+  // ── 29246f3d stage 2: the two companies together. The list ticks them, the second starts, one setting is saved in both. ──
+  const others = ({ createdAt: _c, updatedAt: _u, ...settings }: Awaited<ReturnType<typeof stored>>) => settings;
+  const of = async (companyId: string) => others((await owner.db.select().from(s.toilPolicy).where(eq(s.toilPolicy.companyId, companyId)))[0]);
+  const picker = page.getByTestId('replacement-credit-company');
+  await still('several: the company list opens', () => picker.getByRole('button').first().click());
+  // The list itself comes, over the page. Nothing that was there may move or go.
+  movements['several: the company list opens'] = movements['several: the company list opens'].filter((m) => !m.endsWith(' came'));
+  await still('several: Select all', () => picker.getByRole('button', { name: words.companySelectAll, exact: true }).click());
+  await shot('13-company-list');
+  await picker.getByRole('button', { name: words.companyShow, exact: true }).click();
+  await page.waitForURL(/company=all/);
+  await page.getByTestId('replacement-credit-bar').waitFor();
+  expect(await page.getByTestId('replacement-credit-not-in-use').innerText()).toContain('Not in use: Fictional Services Sdn Bhd');
+  await page.getByTestId('replacement-credit-start').click();
+  expect(await page.getByRole('alertdialog').getByTestId('replacement-credit-starting').innerText()).toBe('Fictional Services Sdn Bhd');
+  await page.getByRole('alertdialog').getByRole('button', { name: words.start, exact: true }).click();
+  await page.getByTestId('replacement-credit-not-in-use').waitFor({ state: 'detached' });
+  await page.waitForLoadState('networkidle');
+  const [firstBefore, secondBefore] = [await of(b.companyId), await of(second.id)];
+  expect([secondBefore.enabled, firstBefore.extendedHalfDayMinutes === secondBefore.extendedHalfDayMinutes]).toEqual([true, false]);
+  expect(await page.getByTestId('replacement-credit-section-conversion').innerText()).toMatch(/5.*4|4.*5/);
+  await shot('14-several');
+  await centre('extendedGraceMinutes');
+  await still('several: change a number', () => box('extendedGraceMinutes').fill('0.75'));
+  await bar.getByRole('button', { name: 'Save in 2 companies', exact: true }).click();
+  const plan = page.getByRole('alertdialog');
+  expect(await plan.innerText()).toMatch(/becomes 0\.75 hours[\s\S]*Fictional Services Sdn Bhd: was 0 hours/);
+  await shot('15-several-confirm');
+  expect([await of(b.companyId), await of(second.id)], 'nothing before the confirmation').toEqual([firstBefore, secondBefore]);
+  await still('several: save', async () => {
+    const redrawn = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().includes('/leave-credit/rules') && r.url().includes('_rsc='));
+    await plan.getByRole('button', { name: words.save, exact: true }).click();
+    await status.getByText(words.saved, { exact: true }).waitFor();
+    await (await redrawn).finished();
+    await page.waitForTimeout(700);
+  });
+  expect([await of(b.companyId), await of(second.id)], 'one setting, and nothing else').toEqual([{ ...firstBefore, extendedGraceMinutes: 45 }, { ...secondBefore, extendedGraceMinutes: 45 }]);
+  await shot('16-several-saved');
+
   // ── One credit's details, on HR > Replacement Credit. ──
+  await owner.db.update(s.person).set({ fullName: 'Fictional Muhammad Kamaruddin bin Abdul Rahman' }).where(eq(s.person.id, people.Chong.personId));
+  // The Action column is on the screen of a usual laptop, the side menu open or closed: it was cut off at the right edge.
+  for (const [width, menu] of [[1440, 'open'], [1366, 'open'], [1366, 'closed'], [1280, 'open']] as const) {
+    await context.addCookies([{ name: 'rail_collapsed', value: menu === 'closed' ? '1' : '0', url: origin }]);
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `${origin}/admin/leave-config/leave-credit`);
+    const list = await page.getByTestId('earned-leave-credits').evaluate((table) => {
+      const box = table.parentElement!;
+      const details = table.querySelector('[data-testid="replacement-credit-details"]')!;
+      return { room: box.clientWidth, over: box.scrollWidth - box.clientWidth, actionInside: details.getBoundingClientRect().right <= box.getBoundingClientRect().right };
+    });
+    checks[`credit list at ${width}, menu ${menu}`] = list;
+    expect(list, `at ${width}, menu ${menu}`).toMatchObject({ over: 0, actionInside: true });
+    await shot(`17-credit-list-${width}-menu-${menu}`);
+  }
+  const room = (at: string) => (checks[`credit list at ${at}`] as { room: number }).room;
+  expect(room('1366, menu closed'), 'the menu did close').toBeGreaterThan(room('1366, menu open') + 100);
+  await context.addCookies([{ name: 'rail_collapsed', value: '0', url: origin }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `${origin}/admin/leave-config/leave-credit`);
   await page.getByTestId('replacement-credit-details').first().click();
   await page.getByTestId('replacement-credit-details-panel').waitFor();
@@ -347,7 +413,7 @@ it('HR sets up, stops and starts a company while the page holds still, and the c
   await narrow.page.getByTestId('replacement-credit-section-conversion').locator('h2 > button').click();
   const half = narrow.page.locator('form [name="extendedHalfDayMinutes"]');
   await half.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  movements['phone width: type a number'] = await movement(narrow.page, () => half.fill('240'));
+  movements['phone width: type a number'] = await movement(narrow.page, () => half.fill('4.25'));
   await narrow.page.getByTestId('replacement-credit-section-expiry').locator('h2 > button').click();
   const unit = narrow.page.locator('form [name="expiryUnit"]');
   await unit.evaluate((el) => el.scrollIntoView({ block: 'center' }));

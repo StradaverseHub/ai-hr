@@ -2,12 +2,13 @@
  * Board 6e7d2d2f (stage 1) — Payroll > Transaction Submission: the dependency-free rules shared by the screens, the
  * Excel template and the service (core/payroll-txn-submission.ts). No database, no React.
  *
- * A submission is one company, one payroll month and one payroll cycle, keyed by a submitter a payroll administrator named
- * in a configuration (core/payroll-txn-submission-config.ts). The company's payroll administrators review it; none acts on
+ * A submission is one company, one payroll month and one payroll cycle under one configuration, keyed by a Master Employee of
+ * it (core/payroll-txn-submission-config.ts). The company's payroll administrators review it; none acts on
  * their own submission or on one with their own pay, and only confirmed rows are transferred into Individual Transaction
  * (source 'submission', one row per line).
  */
 import { TXN_UNITS, isTxnUnit, type TxnUnit } from './payroll-transaction-units';
+import type { PayrollPeriodState } from './payroll-collecting-run';
 
 export const SUBMISSION_STATUSES = [
   'draft', 'submitted', 'in_review', 'returned', 'resubmitted', 'confirmed', 'transfer_failed', 'partly_transferred', 'transferred', 'rejected', 'withdrawn',
@@ -16,7 +17,7 @@ export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 export const isSubmissionStatus = (v: unknown): v is SubmissionStatus => SUBMISSION_STATUSES.includes(v as SubmissionStatus);
 
 /** Who may move a submission from one status to another. Mirrored by the database guard (app.payroll_txn_submission_guard,
- *  migrations 10180 to 10490), which refuses any other change whatever the screen sent. Back to the submitter after
+ *  migrations 10180 to 10690), which refuses any other change whatever the screen sent. Back to the submitter after
  *  confirming only while no row has been transferred and no transfer runs (the guard asks both). A returned one can be
  *  rejected by HR: when its submitter has left, it is keyed again by someone else. */
 export type SubmissionActor = 'submitter' | 'reviewer';
@@ -74,14 +75,18 @@ export function payPeriodEnd(payPeriod: string): string {
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 }
 
-/** Owner, 19 Dec 2026 (Q3): a company's optional monthly cut-off day. The cut-off date of a payroll month is that day of
- *  the month (the month's last day when the month is shorter). Null without a cut-off day. */
+/** What a configuration does with a new submission after its monthly cut-off day (plan aa66fa72, D1): 'refuse' it, or accept it
+ *  and mark it 'late'. One HR returned is accepted and marked late either way (D2). */
+export const AFTER_CUTOFF = ['refuse', 'late'] as const;
+export type AfterCutoff = (typeof AFTER_CUTOFF)[number];
+/** A configuration's optional monthly cut-off day. The cut-off date of a payroll month is that day of the month (the month's last
+ *  day when the month is shorter). Null without a cut-off day. */
 export function submissionCutoffDate(payPeriod: string, cutoffDay: number | null): string | null {
   if (cutoffDay == null || !Number.isInteger(cutoffDay) || cutoffDay < 1 || cutoffDay > 31 || !PAY_PERIOD_RE.test(payPeriod)) return null;
   const last = Number(payPeriodEnd(payPeriod).slice(8, 10));
   return `${payPeriod}-${String(Math.min(cutoffDay, last)).padStart(2, '0')}`;
 }
-/** Sent after the cut-off date (today is the HR date, lib/hr-date.ts todayInKualaLumpur): accepted, marked late. */
+/** Sent after the cut-off date: the cut-off day itself is in time (today is the HR date, lib/hr-date.ts todayInKualaLumpur). */
 export function isLateSubmission(today: string, cutoffOn: string | null): boolean {
   return cutoffOn != null && isIsoDate(today) && today > cutoffOn;
 }
@@ -99,6 +104,9 @@ export const SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES = 9_000_000;
 /** Rows added per step of the background import (one transaction each). */
 export const SUBMISSION_IMPORT_JOB_CHUNK = 500;
 export const SUBMISSION_LINES_PAGE = 500;
+/** Employees of a configuration listed at a time on the entry page (plan aa66fa72), and rows of one employee shown there. */
+export const SUBMISSION_EMPLOYEES_PAGE = 50;
+export const SUBMISSION_ENTRY_ROWS = 200;
 /** Owner, 19 Dec 2026 (Q7): submissions, rows, versions and attachments are kept seven years (nightly removal). */
 export const SUBMISSION_RETENTION_YEARS = 7;
 export const SUBMISSION_DESCRIPTION_MAX = 500;
@@ -106,6 +114,30 @@ export const SUBMISSION_REMARKS_MAX = 500;
 export const SUBMISSION_REASON_MAX = 1000;
 /** What a submitter chooses for the regular payroll when the company has cycles but none for it. Stored as no cycle. */
 export const REGULAR_PAYROLL = 'regular';
+/** The payroll cycles of a company and month as its submitters choose from them, each with whether it still takes transactions. */
+export type SubmissionPeriodChoices = { cycles: { id: string; name: string; state: PayrollPeriodState }[];
+  /** The regular payroll, and whether it is a choice: the company has no active cycle for it. */
+  regular: PayrollPeriodState; offersRegular: boolean };
+/** What can be chosen: the company's cycles, led by its regular payroll when it has cycles but none for that. Empty without any
+ *  cycle: then there is only the regular payroll. */
+export const cycleOptions = (choices: SubmissionPeriodChoices | null, regular = ''): SubmissionPeriodChoices['cycles'] => (!choices?.cycles.length ? []
+  : [...(choices.offersRegular ? [{ id: REGULAR_PAYROLL, name: regular, state: choices.regular }] : []), ...choices.cycles]);
+/** The state of the cycle a form shows. */
+export const cycleState = (choices: SubmissionPeriodChoices | null, cycleId: string): PayrollPeriodState | undefined =>
+  (choices && !choices.cycles.length ? choices.regular : cycleOptions(choices).find((c) => c.id === cycleId)?.state);
+/** The cycle a form shows: the one picked while it can be chosen, else the only one there is, else none. */
+export const cycleShown = (choices: SubmissionPeriodChoices | null, picked: string): string => {
+  const options = cycleOptions(choices);
+  return options.some((c) => c.id === picked) ? picked : options.length === 1 ? options[0].id : '';
+};
+/** …as it is stored: the regular payroll where there are no cycles; null while one must still be chosen. */
+export const cycleChosen = (choices: SubmissionPeriodChoices, picked: string): string | null =>
+  (choices.cycles.length ? cycleShown(choices, picked) || null : REGULAR_PAYROLL);
+/** The badge of a status. Its submitter sees what needs them (returned) and what is finished (transferred) in a colour. */
+export const submissionTone = (status: SubmissionStatus, own: boolean): 'danger' | 'warning' | 'success' | undefined =>
+  (status === 'transfer_failed' ? 'danger' : !own ? undefined : status === 'returned' ? 'warning' : status === 'transferred' ? 'success' : undefined);
+/** How amounts of a company are headed: its own currency, ringgit by its usual sign. */
+export const currencyMark = (code: string): string => (code === 'MYR' ? 'RM' : code);
 export const SUBMISSION_AMOUNT_MAX = 9_999_999_999.99;
 export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
 export const ATTACHMENT_MAX_FILES = 10;
@@ -127,7 +159,8 @@ export type SubmissionLineInput = {
 };
 
 export type LineProblem =
-  | 'employee' | 'employeeNotEmployed' | 'payItem' | 'date' | 'unit' | 'quantity' | 'amount' | 'amountNotAllowed'
+  // 'employee': nobody has that Employee ID, or it names two. 'notEligible': not one of the configuration's employees.
+  | 'employee' | 'notEligible' | 'employeeNotEmployed' | 'payItem' | 'date' | 'unit' | 'quantity' | 'amount' | 'amountNotAllowed'
   | 'remarks' | 'duplicate' | 'self';
 
 /** Why Individual Transaction refused a row, as stored on it (core/payroll-txn-submission-transfer.ts transferErrorCode)

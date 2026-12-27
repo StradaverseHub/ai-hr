@@ -5,6 +5,7 @@ import {employmentPaymentMethodOnTx} from './employment-payment-method';
 import type {PaymentMethod} from '../lib/payment-methods';
 import {correctHireEmploymentInformationTx,HIRE_EMPLOYMENT_INFORMATION_FIELDS,HIRE_LINEAGE_SYNTHETIC,hireCompanyCorrectionReviewTx,hireCorrectionLineage,hireEmploymentInformationBaseline,recordedMovementOn,type HireEmploymentInformation} from './hire-employment-information';
 import {withProtectedMovementHistoryTx} from './movement-payroll-protection';
+import {keepLeaveBenefitDateAcrossTx} from './leave-benefit-date-keep';
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
 import {lockPayrollInputsTx} from './payroll-inputs-lock';
 import { correctHireBasicSalaryTx,closedPeriodsTx,overlapsClosedPeriod } from './comp';
@@ -944,7 +945,9 @@ export async function correctHireDetails(
     if (!locked) throw new Error('Employment not found');
 
     const informationChange=Object.keys(input.hireInformation??{}).length||Object.keys(input.endDates??{}).length
-      ? await correctHireEmploymentInformationTx(tx,ctx,{employmentId:input.employmentId,changes:input.hireInformation??{},reason,endDates:input.endDates},()=>loadPlanTx(tx,ctx.tenantId,input.employmentId)) : null;
+      // 7ee0135e revision 3 — the original grade may be the one before today's, whose table a leave benefit date keeps.
+      ? (await keepLeaveBenefitDateAcrossTx(tx,ctx,input.employmentId,()=>
+        correctHireEmploymentInformationTx(tx,ctx,{employmentId:input.employmentId,changes:input.hireInformation??{},reason,endDates:input.endDates},()=>loadPlanTx(tx,ctx.tenantId,input.employmentId)))).result : null;
     const allocationCorrection=informationChange?.fields.includes('companyId')&&informationChange.eventId
       ?await reconcileHireCompanyCostAllocationsTx(tx,ctx,{employmentId:input.employmentId,correctionId:informationChange.eventId,reason}):null;
     const plan = await loadPlanTx(tx, ctx.tenantId, input.employmentId);

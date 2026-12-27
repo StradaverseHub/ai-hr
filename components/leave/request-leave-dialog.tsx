@@ -30,6 +30,7 @@ export function RequestLeaveDialog({
   previewAction,
   summaryAction,
   reasons,
+  replacementCredits,
 }: {
   types: LeaveTypeOption[];
   startDefault?: string;
@@ -54,6 +55,8 @@ export function RequestLeaveDialog({
   summaryAction: SummaryAction;
   /** f03e1456 — the tenant's active leave reasons (Leave Settings > Leave Reasons). Empty or absent: the typed box. */
   reasons?: readonly LeaveReasonChoice[];
+  /** c507f512 revision 5 — forwarded to LeaveDurationFields: the approved credits behind Replacement Leave. */
+  replacementCredits?: ComponentProps<typeof LeaveDurationFields>['replacementCredits'];
 }) {
   const t = useTranslations('leave');
   const [open, setOpen] = useState(false);
@@ -140,6 +143,7 @@ export function RequestLeaveDialog({
               action={previewAction}
               summaryAction={summaryAction}
               onZeroDaysChange={setZeroDays}
+              replacementCredits={replacementCredits}
             />
             <LeaveReasonField reasons={reasons} />
             {error&&<p ref={errorRef} role="alert" tabIndex={-1} className="rounded-md border border-destructive p-3 text-sm text-destructive sm:col-span-2">{error}</p>}

@@ -254,9 +254,9 @@ describe('Item 52a30630 — Holiday Calendar → Attendance, Grade → Leave', (
     expect(holiday,'Holiday Calendar before Schedule Group').toBeLessThan(card(attendance,'scheduleGroupCard'));
     expect(holiday, 'Holiday Calendar before Clocking & Geofencing').toBeLessThan(card(attendance, 'clockingCard'));
 
-    // Leave: the same decision's other half — Grade pinned above the balance card.
+    // Leave: the same decision's other half — Grade opens the tab, inside the Benefit Effective card since 7ee0135e revision 3.
     const leave = panel('leave', 'documents: ');
-    expect(card(leave, 'gradeCard')).toBeGreaterThanOrEqual(0);
+    expect(card(leave, 'benefitEffectiveCard')).toBeGreaterThanOrEqual(0);
     expect(leave).not.toContain('{benefitSchemeCard}');
     expect(leave).not.toContain('{leaveRequestsCard}');
     expect(leave).not.toContain('{leaveBalanceCard}');

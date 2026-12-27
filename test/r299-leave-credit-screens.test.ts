@@ -21,6 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { closeAll, entitledCtx, migrateTestDb, resetDb, seedBase, setModule, type Base } from './harness';
 import { REGISTERED_ROUTES, SCREENS } from '../lib/permissions';
 import { MODULE_CODES_WITH_NAV, visibleModuleCodes } from '../lib/nav-entitlements';
+import { navigationRouteOwner } from '../lib/navigation-workspaces';
 import { leavePack, LEAVE_SETTINGS_DESTINATIONS } from '../packs/leave';
 import { attendancePack } from '../packs/attendance';
 import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
@@ -31,6 +32,7 @@ const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[^\n]*?\/\/[^\n]*$/gm, '');
 
 const CREDITS = 'app/admin/leave-config/leave-credit/page.tsx';
+const ADD = 'app/admin/leave-config/leave-credit/new/page.tsx';
 const RULES = 'app/admin/leave-config/leave-credit/rules/page.tsx';
 const CONFIGURATION = 'app/admin/leave-config/leave-credit/rules/configuration.tsx';
 const COMPANY_RULES = 'app/admin/leave-config/company-rules/page.tsx';
@@ -75,9 +77,13 @@ describe('Leave Config › Leave Credit — the row, the tabs, the registry', ()
     const row = node.children.find((c) => c.labelKey === 'leaveCredit')!;
     expect(row.href).toBe('/admin/leave-config/leave-credit');
     // 75bdb706 — `ownedSubpaths` was ['/admin/leave-config/leave-credit/rules']. The configuration kept that address, so
-    // the row lights on its own path only.
-    expect(row.ownedSubpaths ?? []).toEqual([]);
+    // the row lights on its own path and, since 3f49a779, on the page that adds a credit; never on the configuration.
+    expect(row.ownedSubpaths).toEqual(['/admin/leave-config/leave-credit/new']);
     expect(row.exactHref).toBe(true);
+    const owner = (path: string) => navigationRouteOwner(path, '', node.children)?.destination.labelKey;
+    expect(owner('/admin/leave-config/leave-credit')).toBe('leaveCredit');
+    expect(owner('/admin/leave-config/leave-credit/new')).toBe('leaveCredit');
+    expect(owner('/admin/leave-config/leave-credit/rules')).toBe('leaveSettings');
     expect(en.nav.leaveCredit).toBe('Replacement Credit');
     const group = LEAVE_CONFIG_MAP.find((g) => g.id === 'leaveCredit')!;
     expect(group.items.map((i) => i.href)).toEqual(['/admin/leave-config/leave-credit']);
@@ -141,19 +147,34 @@ describe('The menu row is gated on the toil module', () => {
 describe('The pages gate on the module — with the wind-down exception on Credits', () => {
   it('Credits: notice without the module unless credits are outstanding; Add only with the module', () => {
     const src = read(CREDITS);
+    // The list itself, and that its Action column is on the screen: test/earned-credit-table-fits.browser.test.tsx.
+    expect(src).toMatch(/<EarnedCreditTable\s+rows=\{register!\.rows\}/);
     expect(src).toContain("const moduleOn = isModuleEnabledOrFalse(s, 'toil');");
     expect(src).toContain('const windDown = !moduleOn && summary.activeAccruals > 0;');
     expect(src).toContain('const showCredits = moduleOn || windDown;');
     expect(src).toMatch(/\{!showCredits \? \(\s*<Card className="p-4" data-testid="leave-credit-module-off">/);
     // + Add Leave Credit is offered only with the module (the service refuses without it regardless).
     // r406 (952129bb) — UPDATED, NOT LOOSENED: the Add dialog is now the employee's Leave Credit form plus an
-    // Employee picker (components/leave/leave-credit-grant-dialog.tsx). This read `<LeaveCreditAddDialog`; the
+    // Employee picker. This read `<LeaveCreditAddDialog`; the
     // property — offered only with the module — is the same.
-    expect(src).toMatch(/actions=\{\s*moduleOn \? \(\s*<LeaveCreditGrantDialog/);
+    // 3f49a779 — UPDATED, NOT LOOSENED: that pop-up is a page now, so the button is a link to it, still only with the module.
+    expect(src).toMatch(/actions=\{\s*moduleOn \? \(\s*<Link href=\{ADD_REPLACEMENT_CREDIT_HREF\}/);
+    expect(src.match(/ADD_REPLACEMENT_CREDIT_HREF\}/g), 'one way in').toHaveLength(1);
     expect(src).not.toContain('LeaveCreditAddDialog');
     // The sweeps are on this tab, NOT behind the module.
     expect(src).toContain('<form action={runToilExpiryAction}>');
-    expect(src).toContain('<form action={closeReplacementLeaveYearAction}>');
+    // 29246f3d: only while a credit that ends at the year close is left (test/replacement-credit-no-carry-forward-29246f3d.test.ts).
+    expect(src).toContain('<form action={closeReplacementLeaveYearAction} data-testid="replacement-leave-year-close">');
+  });
+
+  it('Add Replacement Credit: without the module, the same notice before anything is read, and no form', () => {
+    const src = read(ADD);
+    const gate = src.indexOf("if (!isModuleEnabledOrFalse(s, 'toil'))");
+    expect(src.indexOf('await requireAdmin()')).toBeGreaterThan(-1);
+    expect(gate).toBeGreaterThan(src.indexOf('await requireAdmin()'));
+    expect(src.indexOf('data-testid="leave-credit-module-off"')).toBeGreaterThan(gate);
+    for (const later of ['listCompanies(s)', 'listEmployees(s, visibleIds)', '<LeaveCreditGrantForm']) expect(src.indexOf(later), later).toBeGreaterThan(src.indexOf('data-testid="leave-credit-module-off"'));
+    expect(REGISTERED_ROUTES.has('/admin/leave-config/leave-credit/new')).toBe(true);
   });
 
   it('Rules: the policy form only with the module', () => {
@@ -220,8 +241,8 @@ describe('My Leave — the Leave Credit request and the Apply form', () => {
     // request". The icon stays; the value lost its "+" in all six locales (pinned there by
     // test/r389-leave-credit-history.test.ts). The NAME this case is about — "Leave Credit request" — is
     // unchanged.
-    // c507f512 — the button is on Replacement Credit Request and reads "Apply Credit" (2af612d5); the form's title is unchanged.
-    expect(en.replacementRequest.trigger).toBe('Apply Credit');
+    // c507f512 — the button is on Replacement Credit Request and reads "Request Credit" (its revision 5); the form's title is unchanged.
+    expect(en.replacementRequest.trigger).toBe('Request Credit');
     expect(en.replacementRequest.title).toBe('Replacement Credit request');
     const dialog = read('components/leave/replacement-leave-request-dialog.tsx');
     const table = read('components/leave/leave-credit-request-table.tsx');

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { inputCls } from '@/components/ui';
 import { useFitToView } from '@/components/ui/fit-to-view';
@@ -30,6 +30,9 @@ import { cn } from '@/lib/utils';
  * IT OWNS THE ENTER KEY while focused (ENTER_OWNER_ATTR, lib/tab-save-dom.ts): Enter opens the list or picks the
  * highlighted option, and never asks a surrounding tab to save.
  *
+ * GROUPS (c507f512 revision 5). Options that carry the same `group` and stand next to each other sit under one heading,
+ * as an <optgroup> does: the heading names the group and is never an option. Options without one are drawn as before.
+ *
  * Controlled: the caller holds the value and gets every pick through `onValueChange`. Pure presentation.
  */
 export type DescribedSelectOption = {
@@ -37,7 +40,21 @@ export type DescribedSelectOption = {
   label: string;
   description?: string;
   disabled?: boolean;
+  /** The heading this option stands under. Options of one group are given next to each other. */
+  group?: string | null;
 };
+
+/** The options as they stand, cut where the group changes; `group` is null for a run without a heading. */
+function runsOf(options: DescribedSelectOption[]): { group: string | null; indexes: number[] }[] {
+  const runs: { group: string | null; indexes: number[] }[] = [];
+  options.forEach((o, i) => {
+    const group = o.group ?? null;
+    const last = runs.at(-1);
+    if (last && last.group === group) last.indexes.push(i);
+    else runs.push({ group, indexes: [i] });
+  });
+  return runs;
+}
 
 export function DescribedSelect({
   label,
@@ -93,6 +110,17 @@ export function DescribedSelect({
     return () => document.removeEventListener('mousedown', onDoc);
   }, [open]);
 
+  // Escape closes the open list and nothing else. A dialog round the field listens on the document before the field's own
+  // handler runs, and leaves an Escape alone that was already answered.
+  useEffect(() => {
+    if (!open) return;
+    const answered = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') e.preventDefault();
+    };
+    window.addEventListener('keydown', answered, true);
+    return () => window.removeEventListener('keydown', answered, true);
+  }, [open]);
+
   // Keep the highlighted option in view as it moves.
   useEffect(() => {
     if (!open) return;
@@ -103,7 +131,19 @@ export function DescribedSelect({
     for (let i = from; i >= 0 && i < options.length; i += step) if (!options[i]!.disabled) return i;
     return -1;
   };
+  // A pointer that moves highlights the row it is on. One that only rests on the list does not when the rows move under it: the
+  // browser reports the row that came to lie there all the same, and Enter would then pick that one, not the keyboard's. So a row
+  // counts only when the pointer is somewhere else than it was last seen on this open list.
+  const pointerAt = useRef<{ x: number; y: number } | null>(null);
+  const onPointer = (e: ReactMouseEvent<HTMLUListElement>) => {
+    const last = pointerAt.current;
+    pointerAt.current = { x: e.clientX, y: e.clientY };
+    if (!last || (last.x === e.clientX && last.y === e.clientY)) return;
+    const index = optionRefs.current.findIndex((row) => row?.contains(e.target as Node));
+    if (index >= 0 && !options[index]?.disabled) setActiveIdx(index);
+  };
   const openList = () => {
+    pointerAt.current = null;
     setActiveIdx(selectedIndex >= 0 ? selectedIndex : Math.max(0, enabledFrom(0, 1)));
     setOpen(true);
   };
@@ -164,6 +204,47 @@ export function DescribedSelect({
 
   const chosenHelp = showChosenDescription && selected?.description ? selected.description : null;
 
+  const renderOption = (i: number) => {
+    const o = options[i]!;
+    const isSelected = o.value === value;
+    return (
+      <li
+        key={o.value}
+        id={optionId(i)}
+        ref={(el) => {
+          optionRefs.current[i] = el;
+        }}
+        role="option"
+        aria-selected={isSelected}
+        aria-disabled={o.disabled || undefined}
+        data-value={o.value}
+        // Keep focus on the trigger: a press here is a pick, not a move of focus.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => commit(i)}
+        className={cn(
+          'flex items-start gap-2 rounded px-2 py-2 pointer-coarse:min-h-11',
+          o.group != null && 'pl-4',
+          o.disabled ? 'cursor-not-allowed text-muted-foreground opacity-60' : 'cursor-pointer',
+          i === activeIdx && !o.disabled && 'bg-accent text-accent-foreground',
+        )}
+      >
+        <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
+          {isSelected && <Check data-selected-tick="" className="size-4 text-primary" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span data-option-label="" className={cn('block font-medium', isSelected && !o.disabled && 'text-primary')}>
+            {o.label}
+          </span>
+          {o.description && (
+            <span data-option-description="" className="block whitespace-normal break-words text-xs text-muted-foreground">
+              {o.description}
+            </span>
+          )}
+        </span>
+      </li>
+    );
+  };
+
   return (
     <div className={cn('flex w-full max-w-md flex-col gap-1.5', className)} data-testid={testId}>
       <span id={labelId} className="text-xs font-medium text-muted-foreground">
@@ -210,49 +291,27 @@ export function DescribedSelect({
             role="listbox"
             aria-labelledby={labelId}
             tabIndex={-1}
+            onMouseOver={onPointer}
+            onMouseMove={onPointer}
             className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-md border border-border bg-card p-1 text-sm shadow-lg"
           >
-            {options.map((o, i) => {
-              const isSelected = o.value === value;
-              return (
-                <li
-                  key={o.value}
-                  id={optionId(i)}
-                  ref={(el) => {
-                    optionRefs.current[i] = el;
-                  }}
-                  role="option"
-                  aria-selected={isSelected}
-                  aria-disabled={o.disabled || undefined}
-                  data-value={o.value}
-                  // Keep focus on the trigger: a press here is a pick, not a move of focus.
-                  onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => {
-                    if (!o.disabled) setActiveIdx(i);
-                  }}
-                  onClick={() => commit(i)}
-                  className={cn(
-                    'flex items-start gap-2 rounded px-2 py-2 pointer-coarse:min-h-11',
-                    o.disabled ? 'cursor-not-allowed text-muted-foreground opacity-60' : 'cursor-pointer',
-                    i === activeIdx && !o.disabled && 'bg-accent text-accent-foreground',
-                  )}
-                >
-                  <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
-                    {isSelected && <Check data-selected-tick="" className="size-4 text-primary" />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span data-option-label="" className={cn('block font-medium', isSelected && !o.disabled && 'text-primary')}>
-                      {o.label}
-                    </span>
-                    {o.description && (
-                      <span data-option-description="" className="block whitespace-normal break-words text-xs text-muted-foreground">
-                        {o.description}
-                      </span>
-                    )}
-                  </span>
+            {runsOf(options).map((run) =>
+              run.group == null ? run.indexes.map(renderOption) : (
+                <li key={`${baseId}-group-${run.indexes[0]}`} role="presentation">
+                  <ul role="group" aria-labelledby={`${baseId}-group-${run.indexes[0]}`}>
+                    <li
+                      id={`${baseId}-group-${run.indexes[0]}`}
+                      role="presentation"
+                      data-option-group=""
+                      className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground"
+                    >
+                      {run.group}
+                    </li>
+                    {run.indexes.map(renderOption)}
+                  </ul>
                 </li>
-              );
-            })}
+              ),
+            )}
           </ul>
         )}
       </div>

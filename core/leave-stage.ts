@@ -28,6 +28,13 @@ export async function useLeaveStageTx(tx: Tx, write: string | null, visible: rea
   await tx.execute(sql`select set_config('app.leave_stage',${write ?? ''},true), set_config('app.leave_stage_visible',${visible.join(',')},true)`);
 }
 
+/** 7ee0135e revision 3 — an employment's digest with its live leave benefit date beside it. The engines read that row
+ * (core/leave-benefit-date-row.ts) and the digest function knows nothing of it. A row is never edited, only ended and
+ * replaced, so its id says everything; an employment without one keeps exactly the digest it always had. */
+const digestWithBenefitDate = sql`d.digest || coalesce('|' || b.id::text, '')`;
+const liveBenefitDate = sql`left join employment_leave_benefit_date b
+      on b.tenant_id = app.current_tenant_id() and b.employment_id = d.employment_id and b.ended_at is null`;
+
 /** Per employment: a digest of every input the leave cohort engines read for that employee, excluding the job's own
  * staged rows (they are the output). Read inside the batch's transaction after the engine ran, under its locks.
  * Another job's released rows count whether or not their markers have been cleared yet. */
@@ -35,8 +42,8 @@ export async function leaveStageFingerprintsTx(tx: Tx, employmentIds: readonly s
   if (!employmentIds.length) return {};
   // Draft 5035: one definer digest per employment, the visible set hashed once (row security tested every scanned
   // row against the whole visible-employment array: 0.5-0.7 s for 3,000 employees inside the release).
-  const rows = await tx.execute<{id: string; fp: string}>(sql`select employment_id::text as id, digest as fp
-    from app.leave_stage_digests(${`{${employmentIds.join(',')}}`}::uuid[], ${`{${ownStages.join(',')}}`}::uuid[], true)`);
+  const rows = await tx.execute<{id: string; fp: string}>(sql`select d.employment_id::text as id, ${digestWithBenefitDate} as fp
+    from app.leave_stage_digests(${`{${employmentIds.join(',')}}`}::uuid[], ${`{${ownStages.join(',')}}`}::uuid[], true) d ${liveBenefitDate}`);
   return Object.fromEntries(rows.map(r => [r.id, r.fp]));
 }
 /** The employments whose inputs differ from what their batch saw (or that are no longer visible). */
@@ -60,10 +67,10 @@ export async function leaveConfigFingerprintTx(tx: Tx): Promise<string> {
 }
 
 /** The configuration digest and, for the given employees (null: none), a digest of the employment and assignment
- * rows the template resolver matches on, in one statement (the accrual job's re-check of its once-per-run reads). */
+ * rows (and the live leave benefit date) the template resolver matches on, in one statement (the accrual job's re-check of its once-per-run reads). */
 export async function leaveRunInputFingerprintsTx(tx: Tx, employmentIds: readonly string[] | null): Promise<{configFp: string; orgFp: Record<string, string>}> {
   const [row] = await tx.execute<{fp: string; org: Record<string, string> | null}>(sql`select ${configDigest} as fp,
-    ${employmentIds ? sql`(select jsonb_object_agg(d.employment_id::text, d.digest) from app.leave_stage_digests(${`{${employmentIds.join(',')}}`}::uuid[], '{}'::uuid[], false) d)` : sql`null::jsonb`} as org`);
+    ${employmentIds ? sql`(select jsonb_object_agg(d.employment_id::text, ${digestWithBenefitDate}) from app.leave_stage_digests(${`{${employmentIds.join(',')}}`}::uuid[], '{}'::uuid[], false) d ${liveBenefitDate})` : sql`null::jsonb`} as org`);
   return {configFp: row.fp, orgFp: row.org ?? {}};
 }
 /** Release: one row, under the job's own fenced transaction. Every reader sees the stage from its commit on. */

@@ -16,7 +16,7 @@ export function MyTeamGrid({snapshot,query,locale,t,onOpen}:{snapshot:MyTeamSnap
  const month=query.view==='month';
  const selectedDate=(snapshot.period.from<=snapshot.today&&snapshot.period.to>=snapshot.today)?snapshot.today:snapshot.period.from;
  return <><section className="overflow-hidden rounded-xl border border-border bg-card" aria-label={t('title')}>
- <div className="overflow-x-auto"><table className="w-full table-fixed border-separate border-spacing-0 text-xs" style={{minWidth:220+snapshot.period.gridDates.length*(month?30:112)+(month?0:150)}}>
+ <div className="relative overflow-x-auto"><table className="w-full table-fixed border-separate border-spacing-0 text-xs" style={{minWidth:220+snapshot.period.gridDates.length*(month?30:112)+(month?0:150)}}>
  <colgroup><col style={{width:220}}/>{snapshot.period.gridDates.map(date=><col key={date} style={{width:month?30:112}}/>)}{!month&&<col style={{width:150}}/>}</colgroup>
  <thead><tr><th scope="col" className="sticky left-0 z-20 border-b border-border bg-card px-4 py-3 text-left font-medium">{t('tile_members')}</th>{snapshot.period.gridDates.map(date=>{
  const today=date===snapshot.today,weekend=[0,6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());

@@ -33,6 +33,9 @@ import {MOBILE_SWEEP_CASES,SCREEN_SWEEP_CASES} from './helpers/employee-own-data
 import {createCompany,createDepartment} from '../core/admin';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {setAppUserArchived} from '../core/auth';
+import {listActions} from '../core/api-builder/actions';
+import {listConnections} from '../core/api-builder/connections';
+import {listRuns} from '../core/api-builder/run';
 import {grantAssistant} from '../core/assistant-grant';
 import {requestLeave} from '../core/leave';
 import {setCompensation} from '../core/comp';
@@ -73,7 +76,7 @@ import {rewardActivity,rewardApprovalsV42} from '../packs/rewards/team-review';
 import {rewardActivityFilter} from '../packs/rewards/team-review-model';
 import {rewardHistoryUploadCompanies} from '../packs/rewards/person-history-upload';
 import {referralPortal} from '../packs/recruitment/referrals';
-import {listMasterSubmissions,listSubmissions,submissionAccess} from '../core/payroll-txn-submission';
+import {listSubmissions,submissionAccess} from '../core/payroll-txn-submission';
 import {recruitmentOverview} from '../packs/recruitment/data';
 import {rewardDataCentre} from '../packs/rewards/data-check';
 import {rewardMatricesView} from '../packs/rewards/libraries';
@@ -415,7 +418,6 @@ const SCREEN_PROBES:Record<string,Probe>={
  payrollTransactionSubmission:async f=>{
   await probe('payrollTransactionSubmission','submissionAccess',f.foreign,()=>submissionAccess(A.ctx));
   await probe('payrollTransactionSubmission','listSubmissions(mine)',f.foreign,()=>listSubmissions(A.ctx,{scope:'mine',payPeriod:month(),q:'',statuses:null,page:page()}));
-  await probe('payrollTransactionSubmission','listMasterSubmissions',f.foreign,()=>listMasterSubmissions(A.ctx,{payPeriod:month(),q:'',statuses:null,page:page()}));
  },
  recruitment:async f=>{await probe('recruitment','recruitmentOverview',f.foreign,()=>recruitmentOverview(A.ctx,f.scope));},
  rewardsDataCentre:async f=>{await probe('rewardsDataCentre','rewardDataCentre',f.foreign,()=>rewardDataCentre(A.ctx));},
@@ -474,6 +476,14 @@ const SCREEN_PROBES:Record<string,Probe>={
  payrollConfig:async f=>{await probe('payrollConfig','listPayrollConfigs',f.foreign,()=>listPayrollConfigs(A.ctx,f.scope));},
  mySystemTesting:async f=>{await probe('mySystemTesting','listTestingAssignments',f.foreign,()=>listTestingAssignments(A.ctx));},
  supportTickets:async f=>{await own('supportTickets','listMySupportTickets',f.foreign,seeds.get(A.name)!.tickets,()=>listMySupportTickets(A.ctx,{filters:{},page:page()}));},
+ apiBuilder:async f=>{
+  // Nobody holds the permission at installation: the page refuses first, and the readers list nothing either.
+  for(const [label,call] of [['listActions',()=>listActions(A.ctx)],['listConnections',()=>listConnections(A.ctx)],['listRuns',()=>listRuns(A.ctx,{})]] as const){
+   const result=await probe('apiBuilder',label,f.foreign,call);
+   const rows=Array.isArray(result.value)?result.value:(result.value as {rows?:unknown[]}|undefined)?.rows??[];
+   if(rows.length)leaks.push({surface:'apiBuilder',probe:label,detail:`an employee without the API Builder permission was listed ${rows.length} row(s)`});
+  }
+ },
  supportDesk:async f=>{
   // The page asks supportDeskScope first; the reader itself must still list no ticket for someone without the desk grant.
   const result=await probe('supportDesk','listDeskSupportTickets',f.foreign,()=>listDeskSupportTickets(A.ctx,f.scope,{filters:{},page:page()}));

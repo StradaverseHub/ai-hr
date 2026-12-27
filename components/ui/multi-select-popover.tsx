@@ -65,8 +65,13 @@
  * nothing. `optionNote` now returns `{ label, tone }` so the two tags the reporter's mockup draws can differ
  * ("Earned accrual" in the positive tone, "Entitlement-based" in the neutral one). Omit both props and this
  * component behaves EXACTLY as it did for every other call site; the accrual card is still the only caller.
+ *
+ * ── 29246f3d — THREE OPT-IN PROPS FOR A CHOICE THAT OPENS A PAGE ─────────────────────────────────────────
+ * Replacement Credit Configuration opens on the companies ticked here, so ticking must not open it box by box: `footer` draws
+ * the caller's button under the list, `onClose` tells the caller the panel went away without it, and `align` keeps the panel
+ * inside the window when the box stands at its right edge. Omit them and nothing changes for any other call site.
  */
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NoSearchResults } from './no-search-results';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -100,6 +105,11 @@ export function MultiSelectPopover({
   optionNote,
   optionDisabled,
   selectAllScope = 'visible',
+  footer,
+  onClose,
+  align = 'start',
+  triggerClassName,
+  panelClassName,
 }: {
   /** Translated caption shown above the trigger (owned by the component — no <Field> at the call site). */
   label: string;
@@ -146,6 +156,18 @@ export function MultiSelectPopover({
    * is unchanged: it still removes only the visible rows.
    */
   selectAllScope?: 'visible' | 'all';
+  /** 29246f3d — opt-in: what stands under the option list, given the call that closes the panel. */
+  footer?: (close: () => void) => ReactNode;
+  /** 29246f3d — opt-in: the panel closed by a click outside, Escape or the trigger, not through `footer`. */
+  onClose?: () => void;
+  /** 29246f3d — opt-in: 'end' ⇒ the panel's right edge is the trigger's (its left edge on a phone, where it fills the width). */
+  align?: 'start' | 'end';
+  /**
+   * ef42c78b — opt-in: classes for the button and for the list it opens, where the filters fill a grid (a button as wide as its
+   * column, a list that opens leftwards at the right edge). Omitted ⇒ the fixed 14rem button and a list from its left edge.
+   */
+  triggerClassName?: string;
+  panelClassName?: string;
 }) {
   const captionId = useId();
   const summaryId = useId();
@@ -177,16 +199,26 @@ export function MultiSelectPopover({
   // (which filters nothing and shows everything) never claims a failed search.
   const noMatches = search.trim() !== '' && visible.length === 0;
 
+  // 29246f3d — the caller hears of a dismissal; the latest callback, so a new one each render re-binds no listener.
+  const dismissed = useRef(onClose);
+  useEffect(() => {
+    dismissed.current = onClose;
+  }, [onClose]);
+  const dismiss = useCallback(() => {
+    setOpen(false);
+    dismissed.current?.();
+  }, []);
+
   // Close on outside click — document mousedown against the root ref (combobox.tsx idiom). No backdrop
   // element exists, so no future <label> wrapper can ever re-activate the trigger and undo the close.
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) dismiss();
     };
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
-  }, [open]);
+  }, [open, dismiss]);
 
   // Radix dialogs listen in document capture. Handle the active picker in window capture
   // first, so Escape cannot dismiss the containing form and discard its draft.
@@ -196,12 +228,12 @@ export function MultiSelectPopover({
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      setOpen(false);
+      dismiss();
       triggerRef.current?.focus();
     };
     window.addEventListener('keydown', escape, true);
     return () => window.removeEventListener('keydown', escape, true);
-  }, [open]);
+  }, [open, dismiss]);
 
   // Disabling the control (festive: group-wide ticked while the panel is open) must also close it —
   // a plain `disabled` on the trigger alone would leave a stale open panel over a dead button.
@@ -240,7 +272,7 @@ export function MultiSelectPopover({
         <button
           ref={triggerRef}
           type="button"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => (open ? dismiss() : setOpen(true))}
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           aria-labelledby={captionId}
@@ -249,6 +281,7 @@ export function MultiSelectPopover({
           className={cn(
             inputCls,
             'flex w-56 items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50',
+            triggerClassName,
           )}
         >
           <span id={summaryId} className="truncate">{triggerLabel}</span>
@@ -257,7 +290,7 @@ export function MultiSelectPopover({
           />
         </button>
         {open && (
-          <div id={panelId} ref={panelRef} className="absolute left-0 z-50 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg">
+          <div id={panelId} ref={panelRef} className={cn('absolute left-0 z-50 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg', align === 'end' && 'sm:left-auto sm:right-0', panelClassName)}>
             <input
               type="text"
               value={search}
@@ -323,6 +356,7 @@ export function MultiSelectPopover({
                 );
               })}
             </div>
+            {footer ? <div className="mt-2 flex shrink-0 justify-end">{footer(() => setOpen(false))}</div> : null}
           </div>
         )}
       </div>

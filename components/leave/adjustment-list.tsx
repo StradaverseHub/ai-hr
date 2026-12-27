@@ -209,7 +209,8 @@ export function AdjustmentTable({
 
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
+        {/* `relative`: a hidden heading is positioned, and it must stay inside the table's own scroll, not widen the page. */}
         {/* Ten columns: narrow enough that Reverse, the last, is in view beside the menu on a 1440 px screen. */}
         <table className="w-full text-sm" data-testid="adjustment-list" data-wrap-headings="">
           <thead className={theadCls}>

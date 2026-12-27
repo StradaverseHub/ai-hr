@@ -335,13 +335,14 @@ describe('6e7d2d2f: who is told', () => {
     and kind = ${`payroll.txn-submission.${kind}`} order by e`).map((r) => r.e);
   const dispatch = async () => { await dispatchNotifications(await entitledCtx(w.base), {}); };
 
-  it('tells every payroll administrator of the company when nobody is chosen, the chosen one when there is one, and the Master Persons of each outcome', async () => {
+  it('tells every payroll administrator of the company when nobody is chosen, the chosen one when there is one, and only the submitter of each outcome', async () => {
     await setModule(w.base.tenantId, 'notifications', 'active');
     const second = await w.login('Fictional Second Administrator', 'hr_admin', { scope: w.companyA });
     const elsewhere = await w.company('Fictional Beta Sdn Bhd');
     const otherCompany = await w.login('Fictional Other Company Administrator', 'hr_admin', { companyId: elsewhere, scope: elsewhere });
     const master = await w.login('Fictional Coordinator');
-    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm], masterIds: [master.userId] });
+    // Stored as a Master Person before 10690 (aa66fa72): the role ended, so they are told nothing.
+    await owner.client`insert into payroll_txn_submission_config_master (config_id, tenant_id, app_user_id) select id, tenant_id, ${master.userId}::uuid from payroll_txn_submission_config`;
     // The seeded administrator has no person of their own, so cannot be told; the two with an employment can.
     const everyone = [hr.employmentId, second.employmentId].sort();
     const candidates = (await submissionCompanySettings(hr, w.companyA)).candidates.map((c) => c.appUserId);
@@ -365,11 +366,11 @@ describe('6e7d2d2f: who is told', () => {
     expect(recipients.map((r) => [r.appUserId, r.active])).toEqual([[second.userId, false]]);
     await removeSubmissionReviewer(hr, { reviewerId: recipients[0].id });
 
-    // Outcomes go to the submitter and to the Master Person of the configuration it was sent under.
+    // Outcomes go to the submitter only.
     await w.confirm(hr, id);
     await transfer(hr, id);
     await dispatch();
-    expect(await told('transferred')).toEqual([clerk.employmentId, master.employmentId].sort());
+    expect(await told('transferred')).toEqual([clerk.employmentId]);
     const links = await owner.client<{ link_path: string }[]>`select distinct link_path from notification where kind = 'payroll.txn-submission.transferred' and tenant_id = ${w.base.tenantId}::uuid`;
     expect(links.map((l) => l.link_path)).toEqual([`/payroll/my-transaction-submission/${id}`]);
   });

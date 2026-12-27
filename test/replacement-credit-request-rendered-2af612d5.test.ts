@@ -119,14 +119,16 @@ it('lists, filters and explains every record at four widths and in both themes, 
     expect(await page.getByTestId('lch-tabs').getByRole('link').allInnerTexts().then((all) => all.map((x) => x.replace(/\s+/g, ' ')))).toEqual(['All 31', 'Pending 2', 'Approved 1', 'Rejected 0', 'Cancelled 0']);
     const text = await page.locator('main').innerText();
     expect(text).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCreditHistory\./);
-    for (const words of ['Apply Credit', '−0.37', '+0.37', '+1.25', '−2.00', `Reversed by HR on ${formatDmy(TODAY)}`]) expect(text, words).toContain(words);
+    for (const words of ['Request Credit', '−0.37', '+0.37', '+1.25', '−2.00', `Reversed by HR on ${formatDmy(TODAY)}`]) expect(text, words).toContain(words);
     // Nothing about use, in the page or in the data sent with it.
     expect(await page.content()).not.toMatch(/\\?"(used|remaining|usage|settled|daysTaken)\\?":/);
 
     // ── It fits: the page never scrolls sideways, and on a computer neither does the table.
     const fits = () => page.evaluate(() => {
       const box = document.querySelector('[data-testid="lch-table"]')!.parentElement!;
-      return { page: document.documentElement.scrollWidth <= window.innerWidth, table: box.scrollWidth <= box.clientWidth };
+      // The app scrolls inside <main>: a page that is too wide shows there, never on the document.
+      const main = document.querySelector('main')!;
+      return { page: document.documentElement.scrollWidth <= window.innerWidth && main.scrollWidth <= main.clientWidth, table: box.scrollWidth <= box.clientWidth };
     });
     const fit = await fits();
     checks[label('fits')] = fit;
@@ -206,7 +208,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
 
   // ── The form opens from its new button, and a cancellation returns to the same view with new counts.
   const page = await open({ width: 1366, height: 768 }, 'classic', '/leave/credit?status=pending');
-  await page.getByRole('button', { name: 'Apply Credit' }).click();
+  await page.getByRole('button', { name: 'Request Credit' }).click();
   await page.getByRole('dialog').getByText('Replacement Credit request').first().waitFor();
   await shot(page, 'laptop-5-form');
   await page.keyboard.press('Escape');
@@ -234,7 +236,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
     await other.getByTestId('lch-table').waitFor();
     await other.waitForLoadState('networkidle');
     expect(await other.evaluate(() => document.documentElement.classList.contains('dark')), name).toBe(!light);
-    expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), name).toBe(true);
+    expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth), name).toBe(true);
     expect(await other.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCreditHistory\./);
     await shot(other, `laptop-7-${name}`);
     await other.getByTestId('lch-table').getByTestId('lch-view').first().click();

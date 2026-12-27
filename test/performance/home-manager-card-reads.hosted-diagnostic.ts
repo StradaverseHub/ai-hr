@@ -335,7 +335,7 @@ async function bundleCalculatorPairs(actor:Actor,today:string){
   await pair('breakdowns',()=>leaveEntitlementBreakdowns(ctx,id,items,'en',tx),()=>leaveEntitlementBreakdowns(ctx,id,items,'en',tx,inputs));
   await pair('applySummaries',async()=>[...await leaveTypeApplySummaries(ctx,id,typeIds,tx)],async()=>[...await leaveTypeApplySummaries(ctx,id,typeIds,tx,inputs)]);
   await pair('cards',()=>myCurrentLeaveSnapshotCards(ctx,id,{today,locale:'en'},tx),()=>myCurrentLeaveSnapshotCards(ctx,id,{today,locale:'en'},tx,inputs));
-  await pair('eligible',()=>hasEligibleLeaveTypeForTx(tx,id),()=>hasEligibleLeaveTypeFrom(tx,id,inputs));
+  await pair('eligible',()=>hasEligibleLeaveTypeForTx(tx,id,ctx),()=>hasEligibleLeaveTypeFrom(tx,id,inputs,ctx));
   await pair('nextApproved',()=>nextApprovedLeavePresenceTx(tx,id,today),async()=>inputs.nextApproved);
   await pair('clock',()=>ownClockTodaySummaryTx(tx,ctx,id),async()=>(await ownClockTodayHomeTx(tx,ctx,id)).clock);
   // The old card read the location names only after the own clock summary admitted the subject, so the bundled card

@@ -44,8 +44,8 @@ const record = (page: Page) => page.evaluate(() => {
     if (w.stop) return;
     const form = document.querySelector('[data-testid="resubmit-form"]'), body = document.querySelector('[data-testid="resubmit-body"]');
     if (form && body) {
-      const parts = [...form.querySelectorAll<HTMLInputElement>('select, input:not([type="hidden"]):not([type="file"]), textarea'),
-        ...form.querySelectorAll<HTMLElement>('[data-testid="resubmit-from"], [data-testid="resubmit-figures"], [data-testid="resubmit-document"], [data-half-day-end], [data-testid="resubmit-foot"] button')];
+      const parts = [...form.querySelectorAll<HTMLInputElement>('select, input:not([type="hidden"]):not([type="file"]):not([data-testid="leave-type-field"] input), textarea'),
+        ...form.querySelectorAll<HTMLElement>('[data-testid="leave-type-field"], [data-testid="resubmit-from"], [data-testid="resubmit-figures"], [data-testid="resubmit-document"], [data-half-day-end], [data-testid="resubmit-foot"] button')];
       parts.forEach((el, i) => {
         const r = el.getBoundingClientRect(), inBody = body.contains(el);
         const key = el.getAttribute('name') ?? el.getAttribute('data-testid') ?? (el.getAttribute('data-half-day-end') ? `half ${el.getAttribute('data-half-day-end')}` : el.tagName === 'BUTTON' ? (el.getAttribute('type') === 'submit' ? 'send' : 'cancel') : `other ${i}`);
@@ -122,7 +122,7 @@ it('opens filled in and holds still at every width, keeps still while it is chan
     const opening = await recorded(page);
     await shot(page, `${size}-2-form`);
     checks[`${size} opening`] = opening;
-    expect(Object.keys(opening)).toEqual(expect.arrayContaining(['leaveTypeId', 'durationType', 'startDate', 'endDate', 'reason', 'employeeRemark', 'half start', 'half end', 'resubmit-figures', 'send', 'cancel']));
+    expect(Object.keys(opening)).toEqual(expect.arrayContaining(['leave-type-field', 'durationType', 'startDate', 'endDate', 'reason', 'employeeRemark', 'half start', 'half end', 'resubmit-figures', 'send', 'cancel']));
     expect(moved(opening), `${size}: nothing moves or changes after the form opened`).toEqual([]);
     expect([opening.startDate![0]!.split(' ')[4], opening.reason![0]!.endsWith('Family trip')]).toEqual([from, true]);
     const text = await page.getByTestId('resubmit-form').innerText();
@@ -170,7 +170,7 @@ it('opens filled in and holds still at every width, keeps still while it is chan
   await small.getByTestId('resubmit-form').waitFor();
   await small.waitForTimeout(1_500);
   expect(moved(await recorded(small))).toEqual([]);
-  expect(await small.locator('[data-testid="resubmit-form"] select[name="leaveTypeId"]').inputValue()).toBe('');
+  expect(await small.locator('[data-testid="resubmit-form"] input[name="leaveTypeId"]').inputValue()).toBe('');
   expect(await small.getByTestId('resubmit-form').innerText()).toContain('Fictional Study Leave is no longer used. Choose another leave type.');
   await shot(small, 'phone-3-archived-type');
   await small.context().close();

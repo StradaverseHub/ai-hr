@@ -156,6 +156,13 @@ describe('e51a0471 · Limitation of Overtime Work',()=>{
   expect([...item.options].map(option=>[option.textContent,option.disabled])).toEqual([['Choose a pay item',false],['OTX · Fictional excess allowance',false],['OTY · Fictional Alpha only allowance (cannot be chosen here)',true]]);
   expect(form.querySelector('[data-ot-setting="limitItemUnfit"]')).toBeNull();
  });
+ it('says what a pay item needs when none fits, and nothing moves when the limit is ticked',()=>{
+  const {form}=fields(props({excessPayItems:[excessPayItems[1]]})),note=()=>form.querySelector('[data-ot-setting="limitItemNone"]');
+  const children=()=>[...form.querySelectorAll('[data-ot-section="monthlyLimit"] *')].map(node=>node.tagName),before=children();
+  expect(note()).toHaveTextContent(words.limitItemNone);fireEvent.click(controls(form).box);expect(note()).toHaveTextContent(words.limitItemNone);expect(children()).toEqual(before);
+  cleanup();expect(fields(props({excessPayItems:[]})).form.querySelector('[data-ot-setting="limitItemNone"]')).toHaveTextContent(words.limitItemNone);
+  cleanup();expect(fields().form.querySelector('[data-ot-setting="limitItemNone"]'),'one fits').toBeNull();
+ });
  it('says when the saved pay item stopped fitting, and when it is gone',()=>{
   const {form}=fields(props({initial:{...defaultScheduleOvertimeSetting('auto'),monthlyLimit:{...limit,excessPayItemId:excessPayItems[1].id}}}));
   expect(form.querySelector('[data-ot-setting="limitItemUnfit"]')).toHaveTextContent('OTY · Fictional Alpha only allowance can no longer take overtime above the maximum');
@@ -215,7 +222,7 @@ describe('94b2edd0 · six languages',()=>{
   const second=show(<ScheduleOvertimeOwnSettings own={[own()]}/>,locale);
   expect(second.errors).toEqual([]);expect(screen.getByText(local.ownTitle)).toBeVisible();
   if(locale!=='en')for(const key of ['title','intro','startsNote','scheduledNote','rulesMoved','ownIntro','switchOver','limitsHint','backdateRefused','autoRefused','autoNotCovered','savedNotCovered','createdNotCovered','namesMore',
-   'limitTitle','limitEnable','limitEnableHint','limitHours','limitHoursLabel','limitHoursHint','limitItem','limitItemChoose','limitItemHint','limitItemUnfit','limitItemUnavailable','limitItemStopped','limitManual','limitStarts',
+   'limitTitle','limitEnable','limitEnableHint','limitHours','limitHoursLabel','limitHoursHint','limitItem','limitItemChoose','limitItemHint','limitItemNone','limitItemUnfit','limitItemUnavailable','limitItemStopped','limitManual','limitStarts',
    'limitItemRefused','limitItemDayLength'] as const)expect(local[key],key).not.toBe(words[key]);
  });
 });

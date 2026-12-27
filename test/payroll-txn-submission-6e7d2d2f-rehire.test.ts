@@ -31,6 +31,7 @@ let base: Base;
 let admin: SessionContext;
 let submitter: SessionContext;
 let allowanceId: string;
+let configId: string;
 
 async function person(name: string) {
   const [p] = await owner.db.insert(schema.person).values({ tenantId: base.tenantId, fullName: name, primaryEmail: `${randomUUID()}@fixture.test` })
@@ -81,7 +82,7 @@ beforeEach(async () => {
     .returning({ id: schema.appUser.id });
   await owner.db.insert(schema.roleAssignment).values({ tenantId: base.tenantId, appUserId: u.id, companyId: null, role: 'employee' });
   submitter = { ...(await entitledCtx(base, ['employee'])), userId: u.id, roles: ['employee'], grants: [{ role: 'employee', companyId: null }] };
-  await giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: u.id, componentIds: [allowanceId] });
+  configId = (await giveSubmissionAccess(admin, { companyIds: [base.companyId], appUserId: u.id, componentIds: [allowanceId] })).id;
 });
 
 describe('6e7d2d2f × a1412a3d: an Employee ID kept across a rehire names the right period', () => {
@@ -149,11 +150,11 @@ describe('6e7d2d2f × a1412a3d: an Employee ID kept across a rehire names the ri
 
   it('(d) the employee search returns identification only, never the period facts', async () => {
     const r = await rehired('Fictional Rehired Kavitha', 'RH-006', '2026-11-12', '2026-11-16');
-    const found = await searchSubmitterEmployees(submitter, { companyId: base.companyId, payPeriod: PERIOD, term: 'Kavitha' });
+    const found = await searchSubmitterEmployees(submitter, { configId, companyId: base.companyId, payPeriod: PERIOD, term: 'Kavitha' });
     expect(found.map((e) => e.employmentId).sort()).toEqual([r.first, r.second].sort());
     for (const e of found) {
-      expect(Object.keys(e).sort()).toEqual(['employedInPeriod', 'employeeCode', 'employmentId', 'name']);
-      expect(e).toEqual({ employmentId: expect.any(String), employeeCode: 'RH-006', name: r.name, employedInPeriod: true });
+      expect(Object.keys(e).sort()).toEqual(['employedInPeriod', 'employeeCode', 'employmentId', 'name', 'rows', 'self']);
+      expect(e).toEqual({ employmentId: expect.any(String), employeeCode: 'RH-006', name: r.name, employedInPeriod: true, rows: 0, self: false });
       expect(JSON.stringify(e)).not.toContain(r.personId);
       for (const leaked of ['personId', 'person_id', 'facts', 'period_end', 'periodEnd', 'period_order', 'period_start'])
         expect(Object.prototype.hasOwnProperty.call(e, leaked)).toBe(false);

@@ -11,7 +11,7 @@
  * The singleton ticks (Bank, Individual Transaction, reward plan companies, probation reconciliation), the Contract
  * schedule admission and the Rewards data sync admission run only in a process that serves the default lane (an all-lane process does). They stay
  * exactly once through their existing advisory locks and SKIP LOCKED claims either way. */
-export const WORKER_LANES=['payroll','tax','import','export','default'] as const;
+export const WORKER_LANES=['payroll','tax','import','export','integration','default'] as const;
 export type WorkerLane=(typeof WORKER_LANES)[number];
 
 export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Object.freeze({
@@ -24,6 +24,9 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
  import:Object.freeze(['employee_import','employee_import_revert','register_import','leave_ledger','movement_import','movement_check',
   'movement_import_revert','clocking_import','fixed_transaction_import','tp3_import']),
  export:Object.freeze(['payroll_transaction_export','personnel_details_export','attendance_breakdown_export']),
+ // 4972accf — API Builder (10660): sending employee data to a customer's own receiver. Its own lane, so a slow receiver
+ // never delays an export or payroll (a dedicated child is optional: the all-lane worker serves it otherwise).
+ integration:Object.freeze(['api_delivery_run']),
  // Everything else: leave and TOIL sweeps, rosters, attendance recompute, lifecycle recovery, rewards, contracts, the
  // smaller imports and the Payroll Process list's outstanding-employee refresh.
  default:Object.freeze(['lifecycle_personnel_completion_preview','lifecycle_personnel_completion_recovery','lifecycle_manager_recovery',

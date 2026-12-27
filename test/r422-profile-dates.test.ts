@@ -48,6 +48,8 @@ const profileNamespaces = [
   // 9d152a92: a Personnel dropdown with 5 or more choices is the shared searchable ChoiceSelect, whose search box
   // and "no results" line read the shared copy (components/ui/choice-select.tsx) unless a call site passes its own.
   'common.choiceSelect',
+  // 7ee0135e revision 3: the Benefit Effective card's View history panel (leave-benefit-date-history.tsx).
+  'people.detail.benefitEffective',
 ] as const;
 type ProfileNamespace = (typeof profileNamespaces)[number];
 function profileTranslator(

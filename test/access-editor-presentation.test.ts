@@ -70,7 +70,9 @@ it('uses the ordinary appended native bootstrap with exactly the reviewed eligib
  expect(predecessor).toBeTruthy();
  const expected=predecessor.replace(/IF NOT EXISTS\(SELECT 1 FROM public\.app_user a JOIN public\.role_assignment r ON r\.app_user_id=a\.id AND r\.tenant_id=a\.tenant_id\n  WHERE a\.id=u AND a\.tenant_id=t AND a\.archived_at IS NULL AND NOT app\.login_blocked\(a\.id\) AND app\.access_recovery_available\(a\.id\)\n   AND \(r\.role::text='super_admin' OR \(r\.role::text='hr_admin' AND r\.company_id IS NULL\)\)\) THEN/, 'IF NOT app._access_bootstrap_eligible(t,u) THEN')
   // Board 132ddc4b (10150): the restated owner also gives a new customer's HR administrators "Answer support tickets".
-  .replace("c.id IN ('workforce.view','workforce.maintain','profile.review')","c.id IN ('workforce.view','workforce.maintain','profile.review','support.ticket.answer')");
+  .replace("c.id IN ('workforce.view','workforce.maintain','profile.review')","c.id IN ('workforce.view','workforce.maintain','profile.review','support.ticket.answer')")
+  // Board 4972accf (10660): a new customer's System Administrators receive every permission but the API Builder ones.
+  .replace("SELECT t,root_group,c.id FROM public.access_capability c;","SELECT t,root_group,c.id FROM public.access_capability c WHERE c.id NOT LIKE 'integration.%';");
  expect(expected).not.toBe(predecessor);expect((candidate.details as Record<string,unknown>).body).toBe(expected);
  const [nativeLanguage]=await owner.client`select oid from pg_language where lanname='plpgsql'`;
  expect(candidate.details).toEqual({body:expected,language:nativeLanguage.oid,nargs:2,ndefaults:0,owner:'postgres',acl:'{postgres=X/postgres}',name:'access_install_defaults',namespace:'app',argtypes:'2950 2950',argnames:['t','u'],allargtypes:null,argmodes:null,defaults:null,result:16,set:false,kind:'f',variadic:0,security:true,strict:false,leakproof:false,volatility:'v',parallel:'u',settings:['search_path=pg_catalog, public, pg_temp'],cost:100,rows:0,support:'0',sqlbody:null});

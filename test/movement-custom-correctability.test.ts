@@ -68,7 +68,7 @@ describe('custom Movement correction uses canonical behavior and retains recorde
   const history=await movementHistory(ctx,e.employmentId),row=history.find(item=>item.kind===type.code)!;
   expect(history.some(item=>item.kind==='hired')).toBe(true);expect(row).toMatchObject({kind:type.code,canEdit:false,canReverse:false});
   const before=await state(e.employmentId);
-  await expect(editMovementEvent(ctx,{employmentId:e.employmentId,movementId:row.id,kind:type.code,effectiveDate:day(-1),reason:'Fictional corrupt correction'})).rejects.toThrow('Unknown movement event type');
+  await expect(editMovementEvent(ctx,{employmentId:e.employmentId,movementId:row.id,kind:type.code,effectiveDate:day(-1),reason:'Fictional corrupt correction'})).rejects.toThrow('Unknown movement type');
   await expect(reverseMovementEvent(ctx,{employmentId:e.employmentId,movementId:row.id,reason:'Fictional corrupt rollback'})).rejects.toBeInstanceOf(MovementNotCorrectableError);
   expect(await state(e.employmentId)).toEqual(before);
  });

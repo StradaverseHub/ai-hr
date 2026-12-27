@@ -761,7 +761,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // Without the map this screen cannot reach any other leave-config screen at all; `current="leaveTypes"`
     // because it IS that screen — the map names screens, not addresses.
     // a32e894e revision 4 — the header of the leave type's screen draws the map; the list has the way back to Leave Settings.
-    expect(read('app/admin/leave-config/types/leave-type-screen-header.tsx')).toContain('LeaveConfigMap({ current, leaveTypeId: type.id })');
+    expect(read('app/admin/leave-config/types/leave-type-screen-header.tsx')).toContain('LeaveTypeStepBar({ type, current })');
     expect(listSrc).toContain("LeaveSettingsBackLink({ current: 'leaveTypes' })");
     // lib/module-tours.json → leave · config anchors on this attribute, and carrying the anchor from
     // Round 2 is what made the cutover's repoint a ONE-LINE change to that file rather than a re-scripted

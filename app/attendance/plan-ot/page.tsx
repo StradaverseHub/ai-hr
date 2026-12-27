@@ -36,6 +36,7 @@ import { OtPlanCalendar, type OtCalendarCell, type OtCalendarPlanStatus } from '
 import { addMonths, isMonthParam, monthRange } from '@/lib/roster-month';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { myWithdrawOvertimePlan } from '@/app/me/actions';
+import { withdrawableTogether, WithdrawApplication } from './withdraw-application';
 import { autoPreplannedWithdrawalCause } from '@/lib/auto-preplanned-overtime';
 import { formatDmy } from '@/lib/date-display';
 import { OvertimeSource, Pill, REQUEST_STATUSES, statusLabel, type RequestStatus } from '../request-ui';
@@ -142,6 +143,8 @@ export default async function SelfOvertimePage({
     /** 9f7e15ef — '1' opens the application form here, for `date` (tomorrow when absent). */
     apply?: string;
     date?: string;
+    /** Stage 2 — the last date of the application, when it is for several. */
+    dateTo?: string;
   }>;
 }) {
   const t = await getTranslations('me');
@@ -228,7 +231,7 @@ export default async function SelfOvertimePage({
           session={s}
           employmentId={me.employmentId}
           today={today}
-          asked={{ date: sp.date }}
+          asked={{ date: sp.date, dateTo: sp.dateTo }}
           hrefBeforeDate={`${applyHref}&date=`}
           cancelHref={placeHref}
           returnQuery={placeHref.split('?')[1] ?? ''}
@@ -308,6 +311,12 @@ export default async function SelfOvertimePage({
     : dateWindow.from
       ? t('otWindowFrom', { from: formatDmy(dateWindow.from) })
       : '';
+
+  // Mirrored from cancelPlannedOvertime so the control is not offered where the service would refuse it. The SERVICE is the
+  // authority.
+  const canWithdrawPlan = (p: (typeof plans)[number]) =>
+    p.status === 'pending' || (p.status === 'approved' && p.appliedAt == null && p.attendanceDate >= today);
+  const together = withdrawableTogether(plans, canWithdrawPlan);
 
   // One dot per date, the most live plan on it — the same precedence the Apply screen uses.
   const DOT_RANK: Record<OtCalendarPlanStatus, number> = { pending: 4, approved: 3, rejected: 2, cancelled: 1 };
@@ -512,11 +521,7 @@ export default async function SelfOvertimePage({
                   </thead>
                   <tbody className={tbodyCls}>
                     {plans.map((p) => {
-                      // Mirrored from cancelPlannedOvertime so the control is not offered where the service
-                      // would refuse it. The SERVICE is the authority.
-                      const canWithdraw =
-                        p.status === 'pending' ||
-                        (p.status === 'approved' && p.appliedAt == null && p.attendanceDate >= today);
+                      const canWithdraw = canWithdrawPlan(p);
                       const autoWithdrawal = p.status === 'cancelled' ? autoPreplannedWithdrawalCause(p.cancellationReason) : null;
                       return (
                         <tr key={p.id}>
@@ -619,6 +624,7 @@ export default async function SelfOvertimePage({
                                 </Button>
                               </form>
                             ) : null}
+                            {together.has(p.id) && <WithdrawApplication applicationId={p.overtimeApplicationId!} date={p.attendanceDate} returnQuery={hrefFor({}).split('?')[1] ?? ''} />}
                           </td>
                         </tr>
                       );

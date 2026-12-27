@@ -38,6 +38,7 @@ export type MovementExportRow = MovementExportStatusRow &
     | 'currency'
     | 'basicAmount'
     | 'rehiredPeriod'
+    | 'historicalImport'
   >;
 
 /**
@@ -118,7 +119,8 @@ export function movementExportRows(
 ): string[][] {
   return rows.map((r) => [
     // Board ba3d0460 — the same caption as the screen: First Hired, or Rehired on a rehired period's hire row.
-    kindLabel(movementDisplayKind(r)),
+    // Board 8753bcbc — a historical record says so beside its type, as its badge does on the screen.
+    r.historicalImport ? `${kindLabel(movementDisplayKind(r))} (${t('movement.historicalRecord.badge')})` : kindLabel(movementDisplayKind(r)),
     movementStatusLabel(r, t),
     r.effectiveDate,
     // Null only for the synthesized Hired row, which projects from no event at all.

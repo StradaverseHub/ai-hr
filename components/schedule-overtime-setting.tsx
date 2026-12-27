@@ -160,6 +160,7 @@ function MonthlyLimit({limit,items,editing}:{limit:ScheduleOvertimeSetting['mont
       {items.map(row=><option key={row.id} value={row.id} disabled={!row.fits}>{row.fits?name(row):t('limitItemUnfit',{item:name(row)})}</option>)}</select>
      :<span className="block">{saved?name(saved):t('limitItemUnavailable')}</span>}
     <span className="block text-xs text-muted-foreground">{t('limitItemHint')}</span></label>
+   {editing&&!items.some(row=>row.fits)&&<p className={NOTE} role="note" data-ot-setting="limitItemNone">{t('limitItemNone')}</p>}
    {limit&&!saved?.fits&&<p className={NOTE} role="note" data-ot-setting="limitItemUnfit">{t('limitItemStopped',{item:saved?name(saved):t('limitItemUnavailable')})}</p>}
    {/* Shown whichever method is chosen: the form holds still when the method changes. */}
    <p className="text-xs text-muted-foreground" data-ot-setting="limitManual">{t('limitManual')}</p>

@@ -35,7 +35,10 @@ export const btnGhost =
  */
 export const pageWideCls = 'w-full space-y-6';
 
-export const tableWrapCls = 'ui-table-wrap overflow-x-auto rounded-md border border-border';
+/** `relative` holds a screen-reader-only label (`position: absolute`) inside the table's own scroll. Without it the label of a
+ *  column beyond the right edge widens <main>, and the whole page slides sideways on a phone. A wrapper written by hand needs it
+ *  too: test/table-wrapper-holds-hidden-labels.test.ts. */
+export const tableWrapCls = 'ui-table-wrap relative overflow-x-auto rounded-md border border-border';
 export const theadCls = 'bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground';
 export const thCls = 'px-3 py-2 font-medium';
 /** Atomic values stay together; descriptions keep their natural wrapping. */

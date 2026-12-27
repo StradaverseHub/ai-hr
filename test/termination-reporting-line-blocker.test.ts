@@ -113,7 +113,7 @@ describe('a termination refused by a later reporting line', () => {
     expect(error.blockers[0]).toMatchObject({ role: 'own', kind: 'directSuperiorChange', effectiveDate: '2026-06-01', movementId: row!.id, otherEmploymentId: next, otherCode: 'FX0012' });
     expect(reportingLineBlockedLink(error.blockers)).toEqual({ kind: 'row', id: row!.id });
     expect(reportingLineBlockedMessage(error.blockers, error.terminationDate, t, dmy, error.total))
-      .toContain('01-Jun-2026, when this employee’s own Direct Superior changes (Changed Direct Superior event)');
+      .toContain('01-Jun-2026, when this employee’s own Direct Superior changes (Changed Direct Superior movement)');
     expect(await physical([m])).toEqual(before);
   });
 

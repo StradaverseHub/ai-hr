@@ -34,6 +34,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { attendanceCorrectionStatusEnum } from '../db/schema';
 import { formatMinutesToHM, plannedOvertimeMinutes } from '../lib/overtime-duration';
+import { shiftEndStart } from '../lib/overtime-application';
 
 const root = (p: string) => path.resolve(__dirname, '..', p);
 const read = (p: string) => fs.readFileSync(root(p), 'utf8');
@@ -43,6 +44,9 @@ const APPLY = read('app/attendance/plan-ot/apply/apply-panel.tsx');
 const APPLY_PAGE = read('app/attendance/plan-ot/apply/page.tsx');
 const APPLY_FORM = read('app/attendance/plan-ot/apply/apply-form.tsx');
 const FIELDS = read('app/attendance/plan-ot/apply/plan-ot-fields.tsx');
+// 9f7e15ef stage 2: what is chosen for each date, and the table that shows it.
+const DATES = read('app/attendance/plan-ot/apply/apply-dates.tsx');
+const TABLE = read('app/attendance/plan-ot/apply/dates-table.tsx');
 const LIST = read('app/attendance/plan-ot/page.tsx');
 const MONTH_CARD = read('app/attendance/plan-ot/month-card.tsx');
 const CAL = read('components/ot-plan-calendar.tsx');
@@ -84,7 +88,7 @@ describe('A · one calendar on Self Overtime, and one application form at both a
     expect(LIST).toContain('dayHrefBase={LIST_PATH}');
     expect(LIST).toContain('dayHrefSuffix={`&apply=1&view=calendar&month=${month}`}');
     // The old address keeps its parameters: a chat card's window, a chosen employee, a refusal.
-    expect(APPLY_PAGE).toContain('asked={{ date: sp.date, start: sp.start, end: sp.end }}');
+    expect(APPLY_PAGE).toContain('asked={{ date: sp.date, dateTo: sp.dateTo, start: sp.start, end: sp.end }}');
     expect(APPLY_PAGE).toContain("attendanceOnBehalfSubject(s, 'request', sp.onBehalfOf)");
     expect(APPLY_PAGE).toContain('<ErrorBanner message={sp.error} />');
   });
@@ -144,17 +148,17 @@ describe('B · the refusals the approved plan owes the reporter', () => {
   it('no special cross-midnight notation — strict HH:mm supports approved overnight plans', () => {
     expect(SURFACE.includes('2100-')).toBe(false);
     expect(SURFACE.includes('0300+')).toBe(false);
-    expect(FIELDS).toContain('plannedOvertimeMinutes(startValue, end)');
+    expect(FIELDS).toContain('plannedOvertimeMinutes(start, end)');
     expect(plannedOvertimeMinutes('22:00', '01:30')).toBe(210);
     expect(plannedOvertimeMinutes('21:00', '18:00')).toBe(1260);
     expect(plannedOvertimeMinutes('21:00', '21:00')).toBeNull();
     expect(plannedOvertimeMinutes('2100-', '0300+')).toBeNull();
   });
 
-  it('no bulk / multi-date OT planning or second OT request route; private clock routes stay separate', () => {
-    for (const marker of ['bulk', 'multi-date', 'multiselect']) {
-      expect(SURFACE.includes(marker), `"${marker}" is the reporter's own later phase`).toBe(false);
-    }
+  it('no second OT request route; private clock routes stay separate', () => {
+    // 9f7e15ef stage 2 is the "later phase" this case used to keep out (several dates in one application). They go through
+    // the one action and the one form; test/overtime-application-*-9f7e15ef cover them.
+    expect((code(APPLY) + code(APPLY_FORM) + code(FIELDS) + code(DATES) + code(TABLE)).match(/action=\{my\w+\}/g)).toEqual(['action={myRequestOvertime}']);
     expect(code(FIELDS)).not.toContain('/api/attendance');
     expect(fs.readdirSync(root('app/api/attendance')).sort()).toEqual(['clock', 'photo', 'today']);
     const photoRoute = read('app/api/attendance/photo/[id]/route.ts');
@@ -188,7 +192,10 @@ describe('B · the refusals the approved plan owes the reporter', () => {
 
   it('keeps month-end and long-plan warnings nonblocking when an approval route is available', () => {
     // The approved routing change is the only guard on Submit. Warnings must not become a second guard.
-    expect(code(APPLY).match(/\bdisabled\b(?:=\{[^}]*\})?/g)).toEqual(['disabled={!route.available}']);
+    // 9f7e15ef stage 2: an application for several dates with none ticked has nothing to send.
+    expect(code(APPLY)).toContain('<ApplySubmitButton available={route.available} />');
+    expect(code(APPLY)).not.toMatch(/\bdisabled\b/);
+    expect(code(DATES).match(/\bdisabled\b(?:=\{[^}]*\})?/g)).toEqual(['disabled={!available || ticked.length === 0}']);
     expect(code(FIELDS)).not.toMatch(/\bdisabled\b/);
   });
 });
@@ -320,8 +327,11 @@ describe('F · the contract between the form and the server action', () => {
     expect(FIELDS).not.toContain('name="otReasonCategory"');
     expect(APPLY).toContain('name="reason"');
     // 9f7e15ef: the date is typed again, once, in the row of the times. It is the only field posting `date`.
-    expect(code(APPLY_FORM).replace(/\s+/g, ' ')).toContain('type="date" name="date" required');
-    expect((code(APPLY) + code(APPLY_FORM) + code(FIELDS)).match(/name="date"/g)).toHaveLength(1);
+    expect(code(APPLY_FORM).replace(/\s+/g, ' ')).toContain('type="date" name={name} required');
+    expect((code(APPLY) + code(APPLY_FORM) + code(FIELDS) + code(TABLE)).match(/name="date"/g)).toHaveLength(1);
+    // Stage 2: the last date and the ticked dates are fields of their own.
+    expect(APPLY_FORM).toContain('name="dateTo"');
+    expect(TABLE).toContain('name="dates"');
   });
 
   it('Remarks and Attachment are offered, and the action posts both', () => {
@@ -407,7 +417,8 @@ describe('F · the contract between the form and the server action', () => {
     const bar = APPLY.slice(APPLY.indexOf('sticky bottom-0'));
     expect(APPLY.indexOf("t('otApplySubmitHelp')")).toBeLessThan(APPLY.indexOf('sticky bottom-0'));
     expect(bar).toContain('data-apply-cancel');
-    expect(bar).toContain("t('otSubmitPlan')");
+    expect(bar).toContain('<ApplySubmitButton');
+    expect(DATES).toContain("t('otSubmitPlan')");
     expect(APPLY).toContain('<div className="contents lg:flex ');
     expect(read('components/ui/card.tsx').includes('overflow-hidden'), 'a clipping Card would strand the sticky bar').toBe(
       false,
@@ -422,16 +433,24 @@ describe('F · the contract between the form and the server action', () => {
   it('the overtime start is prefilled from the scheduled finish on a working day, and nowhere else', () => {
     // A rest day, a public holiday and an off day have no scheduled finishing time; guessing one would
     // put a figure in front of the approver that nobody chose.
-    expect(APPLY).toContain("const plannedStartPrefill = day?.kind === 'workday' ? (day.scheduleEnd ?? '') : '';");
-    expect(FIELDS).toContain('const startValue = start ?? plannedStartPrefill;');
-    expect(FIELDS).toContain("t('otStartFromShiftEnd')");
+    // 9f7e15ef stage 2: the rule is each date's own (lib/overtime-application.ts), and only an untouched box follows it.
+    expect(shiftEndStart({ kind: 'workday', shiftEnd: '18:00' })).toBe('18:00');
+    for (const kind of ['rest_day', 'holiday', 'off_day', null] as const) expect(shiftEndStart({ kind, shiftEnd: '18:00' })).toBe('');
+    expect(DATES).toContain('start: typedStart ?? prefill');
+    expect(FIELDS).toContain("'otStartFromShiftEnd'");
   });
 
   it('9f7e15ef — the form holds still: fixed columns, one place for messages, the same day rows for every date', () => {
     const fields = code(FIELDS);
-    expect(fields).toContain('sm:grid-cols-[10rem_10rem_10rem_minmax(0,1fr)]');
-    // The message place is outside every condition and has a height of its own, so no message moves the fields.
-    expect(fields).toContain('<div role="status" data-time-note className="flex min-h-20 items-start text-[11px] sm:min-h-14 lg:min-h-10">');
+    expect(fields).toContain('xl:grid-cols-[10rem_10rem_9rem_9rem_minmax(0,1fr)_minmax(0,1fr)]');
+    // The message place is outside every condition and has a height of its own, so no message moves the fields. What it does
+    // on screen is measured in test/overtime-application-form-9f7e15ef.browser.test.tsx.
+    const note = fields.match(/^      <div role="status" data-time-note className="([^"]+)">$/m)?.[1].split(' ') ?? [];
+    expect(note).toContain('overflow-y-auto');
+    // One fixed height for every width: no minimum, no "as high as its words".
+    expect(note.filter((name) => /^(\w+:)?h-\d+$/.test(name)).length).toBeGreaterThanOrEqual(1);
+    expect(note.filter((name) => /^(\w+:)?(min-h-|max-h-|h-(auto|fit|min|max))/.test(name))).toEqual([]);
+    expect(note.some((name) => /^h-\d+$/.test(name)), 'a height without a width condition').toBe(true);
     // Six facts about the day, none of them conditional, and a line for "already filed" that is always there.
     const panel = code(APPLY);
     const facts = panel.slice(panel.indexOf('<dl '), panel.indexOf('</dl>'));

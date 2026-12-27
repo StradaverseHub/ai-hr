@@ -54,6 +54,8 @@ const WARNING_KEY: Record<LeaveYearGrantWarning, string> = {
   max_balance_capped_carry: 'generateFigureWarn_max_balance_capped_carry',
   max_balance_capped_grant: 'generateFigureWarn_max_balance_capped_grant',
   prorated_first_year: 'generateFigureWarn_prorated_first_year',
+  // 7ee0135e — part of the year is on the earlier Job Grade's table (leave follows a benefit effective date).
+  leave_benefit_date: 'generateFigureWarn_leave_benefit_date',
 };
 
 export function GenerateResultsList({
@@ -135,7 +137,7 @@ export function GenerateResultsList({
         <h3 id={`${id}-title`} ref={onTitle} tabIndex={-1} className="text-sm font-semibold outline-none">{title}</h3>
         <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tGenerate('search')} className="w-full sm:w-72" />
       </div>
-      <div className={cn(tableWrapCls, '@container')}>
+      <div className={cn(tableWrapCls, 'relative @container')}>
         {/* The padding of an employee's line holds in every theme, so two rows of words are never taller than ROW_HEIGHT. */}
         <table aria-labelledby={`${id}-title`} className="w-full min-w-[56rem] table-fixed text-sm [&_tr[data-employee]>td]:py-1!">
           <colgroup>

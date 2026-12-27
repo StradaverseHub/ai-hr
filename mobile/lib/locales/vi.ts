@@ -631,6 +631,8 @@ const messages: Record<MessageKey, string> = {
   attRlHint: "Xin ngày nghỉ bù cho thời gian bạn đã làm việc. Chưa có ngày nào được cộng cho đến khi quản lý của bạn phê duyệt.",
   attLeaveType: "Loại nghỉ phép",
   attRlTiers: "Quy định của công ty bạn: làm {half} được nửa ngày nghỉ, làm {full} được một ngày nghỉ.",
+  attRlOneHour: "1 giờ",
+  attRlHours: "{hours} giờ",
   attRlOffModule: "Nghỉ bù không có trong gói dịch vụ của công ty bạn.",
   attRlOffCompany: "Nghỉ bù chưa được bật cho công ty của bạn.",
   attRlOffRequests: "Công ty của bạn không nhận yêu cầu nghỉ bù từ nhân viên.",

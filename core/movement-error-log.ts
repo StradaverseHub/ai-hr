@@ -42,6 +42,7 @@ export async function movementErrorLogFor(
   fileIssues:plan.issues??[],
   employees,
   saveFailures,
+  historical:plan.historicalRecords===true,
   failure:!confirmed&&typeof failed?.detail.message==='string'?failed.detail.message:null,
  },movementProblemResolver(key=>t.problems(key)));
  return{lines,total:lines.length,truncated:false};

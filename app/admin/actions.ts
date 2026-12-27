@@ -131,7 +131,6 @@ import { countEmployeesInScope, listEmployeePickOptions, listCompanies } from '@
 import { requireAdmin } from '@/lib/authz';
 import { LeaveRuleError } from '@/lib/leave-approval-rules';
 import type { LeaveCategory } from '@/lib/leave-category';
-import { leaveTypeSetupHref } from '@/lib/leave-type-setup';
 import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
 import {
   createGradeGroup,
@@ -141,7 +140,7 @@ import {
 import { inviteUser, revokeInvitation, setAppUserArchived } from '@/core/auth';
 import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_RUNNING } from '@/core/toil-sweep-job';
 import { setEncashmentPolicy } from '@/core/leave-encashment';
-import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, setLeaveTeamMinimum } from '@/packs/leave/service';
+import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, ReplacementLeaveLinkError, setLeaveTeamMinimum } from '@/packs/leave/service';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
 import { accountLast4 } from '@/lib/bank-account-last4';
@@ -185,7 +184,7 @@ import {
 } from './_redirects';
 import { LEAVE_POLICY_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
-import { leaveTypeRefusalText } from './leave-config/types/leave-type-refusals';
+import { followRefusalText, leaveTypeRefusalText } from './leave-config/types/leave-type-refusals';
 
 // One path, one owner. `ORGANIZATION` is the constant okCompany/failCompany build on; the short local
 // alias is what the ~40 org-catalog actions below have always read, so nothing else in this file moves.
@@ -775,11 +774,10 @@ export async function createLeaveTypeAction(formData: FormData) {
     // The ?error= banner is mirrored inside the still-open dialog by the page.
     fail(ENTITLEMENTS, e);
   }
-  // 16282297 phase B — success continues into the new type's three-step set-up (Basic Leave Info → Entitlement
-  // Tables → Review, app/admin/leave-config/types/setup). The step lives in the URL; leaving part-way keeps what was
-  // saved, and the type is on the list from this moment. Complete opens it on its own screen.
+  // ef42c78b — success opens the new leave type on the first of its four steps, the same screens every leave type has.
+  // The type is on the list from this moment, and each step saves on its own.
   revalidatePath(ENTITLEMENTS);
-  redirect(leaveTypeSetupHref(created.id, 'basic'));
+  redirect(leaveTypeScreenHref(created.id));
 }
 
 /** ADR-0038 carry-forward expiry: an empty month/day field means "no expiry" → null. */
@@ -2326,6 +2324,10 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // AI-native S6b: "Keep this type's name from the AI" posts its own `aiSensitivity=1` marker, so an unticked box is
   // a real choice and any other sub-form leaves the mark untouched (tri-state).
   const aiSensitiveFields = fd.get('aiSensitivity') === '1' ? { aiSensitive: fd.get('aiSensitive') === 'on' } : {};
+  // b3a88b4c — "Follow RL Credit" posts its own `followRlCredit=1` marker and the box as 1 or 0. A post that says neither
+  // touches nothing: an absent value is never read as an untick.
+  const followValue = fd.get('followRlCredit') === '1' ? fd.get('followRlCreditValue') : null;
+  const followFields = followValue === '1' || followValue === '0' ? { followReplacementCredit: followValue === '1' } : {};
   return {
     touchIdentity,
     params: {
@@ -2335,6 +2337,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ...identityFields,
       ...paidFields,
       ...aiSensitiveFields,
+      ...followFields,
       eligibility,
       probationEligibility,
       durations,
@@ -2496,7 +2499,9 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
           .map((c) => `${c.name}${c.employeeCode ? ` (${c.employeeCode})` : ''}: ${c.tables.map((x) => x.name).join(' + ')}`)
           .join('; '),
       });
-    const errors = outcome.failures.map(({ index, error: e }): LeaveTypeTabCardError => {
+    const errors = await Promise.all(outcome.failures.map(async ({ index, error: e }): Promise<LeaveTypeTabCardError> => {
+      // b3a88b4c — "Follow RL Credit", or a card that would contradict it, refused with the reason and the tables named.
+      if (e instanceof ReplacementLeaveLinkError) return { index, error: await followRefusalText(e), code: e.reason };
       // 16282297 — the Entitlement tab's overlap guard: named employees and tables, worded for the tab.
       if (e instanceof OverlappingEntitlementSelectionError) {
         return { index, error: overlapMessage(e), code: 'overlap' };
@@ -2515,7 +2520,7 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
         return { index, error: leave('saveDatabaseError') };
       }
       return { index, error: publicErrorMessage(e) };
-    });
+    }));
     return { ok: false, errors };
   }
   // After the commit, never inside it: the same catch-up the per-card actions start, and for the same reason — each

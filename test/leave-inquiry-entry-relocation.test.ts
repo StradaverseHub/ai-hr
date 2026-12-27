@@ -176,12 +176,13 @@ describe('388e53c2 · My Leave means your own leave again', () => {
     expect(read('components/leave/own-leave-history.tsx')).not.toContain('FilterPanel');
   });
 
-  it('an HR admin and an UNLINKED viewer both get the heading and one sentence, before any read runs', () => {
-    const guardAt = leavePage.indexOf('if (me == null || admin) {');
+  it('an UNLINKED viewer gets the heading and one sentence, before any read runs', () => {
+    // UPDATED BY c507f512 revision 5 (decision D1): an HR administrator with an employee record has the page now.
+    const guardAt = leavePage.indexOf('if (me == null) {');
     expect(guardAt, 'the short-page guard').toBeGreaterThan(-1);
-    expect(leavePage).toContain("{me == null ? tMe('notLinked') : t('inquiryMovedToTracker')}");
-    // An EARLY RETURN, so the self-service reads never run for either viewer. `me == null` is checked
-    // FIRST and independently of the role, which is what extends the fix to a plain unlinked employee —
+    expect(leavePage).toContain("{tMe('notLinked')}</p>");
+    // An EARLY RETURN, so the self-service reads never run for that viewer. `me == null` is asked
+    // independently of the role, which is what extends the fix to a plain unlinked employee —
     // before this they got empty cards and a "+ Request Leave" button that could not possibly work.
     // 5f2e20fb renamed the history read (the flat scope-wide `listLeaveRequests` became the
     // self-narrowed `listLeaveRequestsPage`). The property is unchanged — no self-service read may run
@@ -224,7 +225,6 @@ describe('388e53c2 · My Leave means your own leave again', () => {
       '<MyLeaveDashboard',
       // UPDATED BY r397: the own-leave reads are made by the page's loader (app/leave/my-leave-data.ts).
       'await loadMyLeave({ session',
-      'const ess = !admin;',
     ]) {
       expect(leavePage.includes(kept), kept).toBe(true);
     }

@@ -148,12 +148,17 @@ describe('ADR-0060 — loan RLS + service authority', () => {
       ),
     ).rejects.toThrow();
 
-    // DELETE — the subject CANNOT delete their own loan row under RLS.
-    await expect(
-      withTenant(subjectCtx, (tx) =>
-        tx.delete(schema.employeeLoan).where(eq(schema.employeeLoan.id, loanId)),
-      ),
-    ).rejects.toThrow();
+    // DELETE — the subject CANNOT delete their own loan or repayment rows under RLS. Before migration 10650 only the
+    // foreign key of the repayments refused the loan's delete, and a repayment could be deleted; now each removes 0 rows.
+    const removedLoan = await withTenant(subjectCtx, (tx) =>
+      tx.delete(schema.employeeLoan).where(eq(schema.employeeLoan.id, loanId)).returning({ id: schema.employeeLoan.id }),
+    );
+    expect(removedLoan).toEqual([]);
+    const removedRepay = await withTenant(subjectCtx, (tx) =>
+      tx.delete(schema.loanRepayment).where(eq(schema.loanRepayment.id, repayment.id)).returning({ id: schema.loanRepayment.id }),
+    );
+    expect(removedRepay).toEqual([]);
+    expect(await owner.db.$count(schema.loanRepayment, eq(schema.loanRepayment.loanId, loanId))).toBe(12);
 
     // UPDATE on a repayment row is likewise blocked.
     await expect(

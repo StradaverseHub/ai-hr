@@ -224,7 +224,7 @@ export function LeaveHistoryCards({
   return (
     <>
       {entries.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead className="hidden lg:table-header-group">
               <tr className="border-b border-border text-left text-xs text-muted-foreground">

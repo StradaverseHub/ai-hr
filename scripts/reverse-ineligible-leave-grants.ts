@@ -80,9 +80,11 @@ export async function runIneligibleGrantRepair(ownerUrl: string, supplied: { app
   const parts: RepairPart[] = [];
   const perform = async (db: ReturnType<typeof createDb>['db'] | Tx, tenantId: string): Promise<RepairPart> => {
   // Every type that carries an identity condition at all. A type with none can never produce a wrong pair.
+  // b3a88b4c — nor can Replacement Leave set to follow Replacement Credit: its own conditions are not used, and every day on
+  // it stands behind an approved credit, or stays by the owner's decision. The column alone is asked, the safe side here.
   const types = await db
     .select({ id: leaveType.id, code: leaveType.code, name: leaveType.name, eligibility: leaveType.eligibility })
-    .from(leaveType).where(eq(leaveType.tenantId, tenantId));
+    .from(leaveType).where(and(eq(leaveType.tenantId, tenantId), eq(leaveType.followReplacementCredit, false)));
   const restricted = types.filter((t) => hasIdentityRule(t.eligibility));
   if (restricted.length === 0) {
     return { restrictedCodes: [] as string[], lines: [] as string[], reversed: 0, reversedDays: 0, skippedSpent: 0, skippedAlready: 0, correct: 0 };

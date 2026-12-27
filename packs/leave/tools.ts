@@ -407,7 +407,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
   'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
   'findReplacementLeaveTypeIdTx','freezeOnResignationApprovalTx','grantLeaveCreditRowsTx',
-  'isReplacementRequestEligibleTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
+  'isReplacementRequestEligibleTx','lockedToilPoliciesTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
   'leaveTypeCohortRecalcCandidatesTx','leaveTypeTablesReachUnselectedTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
@@ -417,11 +417,11 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'lockReviewedLeaveDecisionSourceTx','maybeAutoAccrueOnApprovalTx','nextApprovedLeavePresenceTx',
   'ownBenefitSchemeViewTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
   'prepareLeaveCreditRequestTx','prepareReplacementLeaveRequestTx','prepareReviewedLeaveDecisionTx',
-  'prepareReviewedReplacementLeaveRequestTx','previewLeaveTeamMinimumTx','readEarnedAccrualRunInputsTx','readLeaveInquiryPickerTx',
+  'prepareReviewedReplacementLeaveRequestTx','previewLeaveTeamMinimumTx','readEarnedAccrualRunInputsTx','readEntitlementPlanTx','readLeaveInquiryPickerTx',
   'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementExpiringSoonTx',
   'resolveEligibilityFactsTx','resolveLeaveBfImportTx','resolveLeaveHistoryImportTx','resolveWorkedDayKindTx',
   'restoreReplacementLeaveTx','runToilExpiryBatchTx','setLeaveTeamMinimumTx','submitReviewedReplacementLeaveRequestTx',
-  'updateEntitlementTemplateTx']},
+  'updateEntitlementTemplateTx','writeToilPoliciesTx']},
  {reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.',names:[
   'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',
   'legacyReplacementEligibilityCondition','mayAskCondition','savedRequestMembersCondition',
@@ -450,6 +450,15 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure rule selection for leave entitlement rounding (board a76bbe93): it picks which of a resolved policy\'s two rounding '
   +'rules rounds a credited figure, over a policy its caller already holds. It reads nothing by itself, so a tool call has nothing '
   +'to ask it. Classified by the a76bbe93 build (16 December 2026).',names:['creditRoundingFor']},
+ {reason:'Pure leave benefit date arithmetic (board 7ee0135e revision 3): it splits one leave year over the entitlement tables of '
+  +'two Job Grades, and names the country pack\'s leave code behind a leave type\'s role, over values its caller already holds. '
+  +'It reads nothing by itself, so a tool call has nothing to ask it. Classified by the 7ee0135e build (26 December 2026).',
+  names:['benefitDateSplit','displayEntitlementSplit','legalMinimumFor','legalMinimumLeaveCode','splitEntitlement']},
+ {reason:'The leave benefit date on Profile > Leave (board 7ee0135e revision 3): the comparison HR sees, the two saves and the history. '
+  +'It changes how many days of leave one employee is given, the approved plan gives it no AI tool, and the agent capability '
+  +'inventory keeps the screen\'s actions on the backlog; a contract for these is the owner\'s decision, not the build\'s. '
+  +'Classified by the 7ee0135e build (26 December 2026).',
+  names:['clearLeaveBenefitDate','leaveBenefitDateHistoryFor','leaveBenefitDateInUse','previewLeaveBenefitDate','setLeaveBenefitDate']},
  {reason:'Pure rule check for Minimum days per application (board 0a9934e0 stage 1): it compares the counted days of one '
   +'application with the minimum on a leave type row its caller already holds, and refuses a shorter one. Submission and '
   +'edit call it inside their own checks; it reads nothing by itself, so a tool call has nothing to ask it. Classified by '
@@ -459,14 +468,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'and refuses the set when a credit had already expired on approval. Neither reads anything by itself, so a tool call has '
   +'nothing to ask them. Classified by the 29246f3d stage 2 build (21 December 2026).',names:['expiryAnchor','grantEachOrRefuseExpired']},
  {reason:'Reads behind the entitlement table administration screens (board 16282297: the table cards, the Select Eligible '
-  +'Employees panel, View list, the leave type code check and the new leave type set-up\'s Review). Which employees an entitlement table holds is configuration a '
+  +'Employees panel and View list). Which employees an entitlement table holds is configuration a '
   +'person keeps, no Leave tool reads it, and the agent capability inventory keeps the screen\'s actions on the backlog; a '
   +'contract for these is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',
-  names:['checkEntitlementTableOverlap','findLeaveTypeWithCode','getLeaveTypeSetupBasics','listEntitlementTableEmployees','listLeaveTypeUncoveredEmployees','reviewLeaveTypeSetup','searchEntitlementSelection']},
- {reason:'The new leave type set-up\'s Complete (board 16282297 phase B): it re-reads the Review and refuses an unfinished '
-  +'set-up, writing nothing. It is the last step of a screen a person walks through (its server action is backlog:confirm '
-  +'in lib/ai/agent-capability-inventory.ts, like creating the leave type); a contract is the owner\'s decision, not the '
-  +'build\'s. Classified by the 16282297 build (17 December 2026).',names:['completeLeaveTypeSetup']},
+  names:['checkEntitlementTableOverlap','listEntitlementTableEmployees','searchEntitlementSelection']},
  {reason:'The write behind Save Selection (board 16282297): it changes which employees an entitlement table holds, configuration a '
   +'person keeps through the screen (its server action is backlog:approve in lib/ai/agent-capability-inventory.ts). A contract '
   +'is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',
@@ -474,9 +479,6 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Pure normalisation of a posted criteria object (board 16282297): it keeps the known axes and drops the rest, over a value '
   +'its caller already holds. It reads nothing by itself, so a tool call has nothing to ask it. Classified by the 16282297 build '
   +'(17 December 2026).',names:['cleanSelectionCriteria']},
- {reason:'Pure set-up arithmetic (board 16282297 phase B): which of the Review\'s rules one table breaks (no name, a tier '
-  +'without days, nobody selected), over values its caller already holds. It reads nothing by itself. Classified by the '
-  +'16282297 build (17 December 2026).',names:['setupTableProblems']},
  {reason:'Pure service-year range checking (board a4c7243d stage 1): which shape rule an entitlement table\'s tiers break '
   +'(overlap, gap, open-ended tier not last) and its sentence, over values its caller already holds. It reads nothing by '
   +'itself. Classified by the a4c7243d build (18 December 2026).',names:['serviceBandRangeMessage','serviceBandRangeProblem']},
@@ -531,10 +533,19 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'list, change history) and the details panel on HR > Replacement Credit. No Leave tool reads this configuration, and a contract '
   +'for these is the owner\'s decision, not the build\'s. Classified by the cc6006e7 build (23 December 2026).',
   names:['listReplacementCreditHistory','listReplacementRequestEmployees','replacementCreditDetails','replacementRequestOverview','searchReplacementRequestSelection']},
- {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): the page\'s Save, Start or Stop using Replacement '
-  +'Credit in a company, and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
+ {reason:'Reads behind HR\'s Add Replacement Credit page (board 3f49a779): one date\'s day type without its attendance row, and one '
+  +'day\'s clock records for the View Attendance Records panel. For reference beside a form a person fills in (both server '
+  +'actions are on the backlog in lib/ai/agent-capability-inventory.ts); a contract is the owner\'s decision, not the build\'s. '
+  +'Classified by the 3f49a779 build (24 December 2026).',names:['leaveCreditAttendanceRecords','leaveCreditGrantDay']},
+ {reason:'The writes behind Replacement Credit Configuration (board cc6006e7): the page\'s Save, for one company or several, Start or Stop using Replacement '
+  +'Credit, and Save Selection for who may ask. Each is configuration a person confirms on the screen (its server actions are on the '
   +'backlog in lib/ai/agent-capability-inventory.ts). A contract is the owner\'s decision, not the build\'s. Classified by the '
-  +'cc6006e7 build (23 December 2026).',names:['saveReplacementCreditSettings','saveReplacementRequestSelection','setReplacementCreditInUse']},
+  +'cc6006e7 build (23 December 2026).',names:['saveReplacementCreditSettings','saveReplacementCreditSettingsForCompanies','saveReplacementRequestSelection','setReplacementCreditInUse']},
+ {reason:'Which of several companies had their Replacement Credit settings changed since the screen was drawn: a comparison of rows the '
+  +'save already holds. It reads nothing. Classified by the 29246f3d build (26 December 2026).',names:['staleToilPolicies']},
+ {reason:'Whether a credit that the year-end close would still end is left (board 29246f3d revision 3): HR > Replacement Credit asks it '
+  +'to show the year-end button or not. It answers yes or no for one screen. Classified by the 29246f3d build (26 December 2026).',
+  names:['hasCreditsEndingAtYearClose']},
  {reason:'The same reads inside a transaction or a statement their caller already holds (migration 10420), and the shaping of the '
   +'row they return: no tool call can run them on their own.',
   names:['outsideLeaveCancellationTx','outsideLeaveFromJson','outsideLeaveRequestTx','outsideLeaveWaitingJsonSql']},
@@ -561,6 +572,25 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'They answer a page at a time for a screen a person works in. A contract for any of them is the owner\'s decision, not the '
   +'build\'s. Classified by the 864b2f2d build (23 December 2026).',
   names:['listAdjustmentAudience','listLeaveAdjustmentsPage','readLeaveAdjustmentDetails','reviewAdjustmentBalances']},
+ {reason:'Composition variants of "Follow RL Credit" (board b3a88b4c): which leave types follow, who may see them, what ticking the '
+  +'box means in numbers, and the refusal of a table for a following type. Each reads inside the transaction its caller already '
+  +'holds, so no tool call can run it on its own; leave.balance and leave.apply already answer through them.',names:[
+  'askingPoliciesTx','assertDaysNotFromCreditsOnlyTx','followBlockingTablesTx','followCountsTx','followingAmongTx',
+  'followingLeaveTypeIdsTx','followsReplacementCreditTx','replacementLeaveAudienceForTypesTx','replacementLeaveAudienceTx']},
+ {reason:'Builds a SQL condition of the "Follow RL Credit" audience (board b3a88b4c) for an owner\'s statement; it reads nothing by '
+  +'itself.',names:['assignedCondition','audienceCondition']},
+ {reason:'Pure rules of "Follow RL Credit" (board b3a88b4c) over a leave type, an audience or the tables their caller already holds: '
+  +'they read nothing by themselves. sharedReplacementLeaveAudience only holds one read for the callers of a list.',
+  names:['followBlockingTables','followsReplacementCredit','maySeeLeaveType','sharedReplacementLeaveAudience']},
+ {reason:'Reads behind the "Follow RL Credit" box and Replacement Leave\'s Employee Assignment (board b3a88b4c): how many companies use '
+  +'Replacement Credit, whom each selects, what ticking the box would change, and whether any company uses it at all. They serve '
+  +'screens an HR administrator works in. A contract for any of them is the owner\'s decision, not the build\'s. Classified by the '
+  +'b3a88b4c build (24 December 2026).',
+  names:['followReplacementCreditPreview','followingWithoutCompany','replacementCreditCompanies','replacementLeaveSetup']},
+ {reason:'Reads behind the Entitlement Table step\'s employee coverage (board ef42c78b): how many employees each table covers, a page of '
+  +'them, and why one employee has their table. They serve a screen an HR administrator works in. A contract for any of them is the '
+  +'owner\'s decision, not the build\'s. Classified by the ef42c78b build (26 December 2026).',
+  names:['entitlementCoverageDetail','entitlementCoveragePage','entitlementCoverageSummary']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

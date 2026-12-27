@@ -5,9 +5,10 @@
 import { ExportDownloadLink } from '@/components/export-download-link';
 import Link from 'next/link';
 import {getTranslations,getFormatter} from 'next-intl/server';
-import {IMPORT_HISTORY_KINDS,importAttemptTotals,importAttemptStatus,type ImportAttemptStatus,type ImportHistoryKind,type ImportKind} from '@/lib/import-history';
+import {IMPORT_HISTORY_KINDS,importAttemptTotals,importAttemptStatus,importHistoricalRecords,type ImportAttemptStatus,type ImportHistoryKind,type ImportKind} from '@/lib/import-history';
 import type {ImportAttemptDetail,ImportHistoryRow} from '@/core/import-history';
 import type {InformationLogRow} from '@/lib/information-correction';
+import {Badge} from '@/components/ui';
 import {personnelColumnLabel} from '@/lib/personnel-import-contract';
 import {movementImportFieldLabel} from '@/lib/movement-import-issues';
 import {formatImportActor,formatImportBatch} from '@/lib/import-reference';
@@ -20,6 +21,12 @@ const STATUS_TONE:Partial<Record<ImportAttemptStatus,string>>={succeeded:'text-e
 export async function ImportStatusText({status}:{status:ImportAttemptStatus}){
  const t=await getTranslations('people.importHistory');
  return <span className={'font-medium '+(STATUS_TONE[status]??'')}>{t(`states.${status}`)}</span>;
+}
+/** Board 8753bcbc — a Movement import that kept historical records only, and how many rows were already on record. */
+async function HistoricalImportNote({historical}:{historical:{skipped:number}|null|undefined}){
+ if(!historical)return null;
+ const t=await getTranslations('people.importHistory');
+ return <><Badge variant="accent" className="mt-1 whitespace-nowrap normal-case" data-testid="import-historical-badge">{t('historical.badge')}</Badge>{historical.skipped>0&&<span className="mt-1 block text-xs text-muted-foreground">{t('historical.skipped',{count:historical.skipped})}</span>}</>;
 }
 export async function ImportKindFilter({active}:{active?:ImportHistoryKind}){
  const t=await getTranslations('people.importHistory');
@@ -36,7 +43,7 @@ export async function ImportHistoryTable({items}:{items:ImportHistoryRow[]}){
    <td className={historyCellCls}><Link href={item.source==='attempt'?`${IMPORT_HISTORY_PATH}/${item.id}`:`${IMPORT_HISTORY_PATH}/runs/${item.id}`} className="font-medium text-primary underline" aria-label={t('openLog',{file:item.sourceName||t('pasted')})}>{formatImportBatch(labels,item.id)}</Link><span className="block break-all text-xs text-muted-foreground">{item.sourceName||t('pasted')}</span>
     {/* Board d3ba1e9f — the standard Error Log of every entry whose kind has a registered source. */}
     {hasImportErrorLog(item.kind,item.source)&&<ExportDownloadLink className="mt-1 inline-block text-xs text-primary underline" href={`${IMPORT_HISTORY_PATH}/${item.id}/error-log`} aria-label={`${problems('downloadLog')} · ${formatImportBatch(labels,item.id)}`}>{problems('downloadLog')}</ExportDownloadLink>}</td>
-   <td className={historyCellCls}>{item.kind?t(`kinds.${item.kind}`):<span className="text-muted-foreground">{t('kinds.notRecorded')}</span>}</td>
+   <td className={historyCellCls}>{item.kind?<span className="block">{t(`kinds.${item.kind}`)}</span>:<span className="text-muted-foreground">{t('kinds.notRecorded')}</span>}<HistoricalImportNote historical={item.historical}/></td>
    <td className={historyCellCls+' whitespace-nowrap'}>{format.dateTime(item.createdAt,dateTime)}</td>
    <td className={historyCellCls}>{formatImportActor(labels,item.createdByActor)}</td>
    <td className={historyCellCls}>{item.companies.join(', ')||'—'}</td>
@@ -50,7 +57,7 @@ export async function ImportAttemptSummary({item}:{item:ImportAttemptDetail}){
  const t=await getTranslations('people.importHistory'),format=await getFormatter(),labels=await getTranslations('importLog');
  const status=importAttemptStatus(item.plan,item.events),totals=importAttemptTotals(item.plan,item.events);
  return <section className="space-y-4 rounded-xl border bg-card p-5"><dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-  <div><dt className="text-muted-foreground">{t('type')}</dt><dd>{t(`kinds.${item.kind}`)}</dd></div>
+  <div><dt className="text-muted-foreground">{t('type')}</dt><dd><span className="block">{t(`kinds.${item.kind}`)}</span><HistoricalImportNote historical={importHistoricalRecords(item.kind,item.plan,item.events)}/></dd></div>
   <div><dt className="text-muted-foreground">{t('status')}</dt><dd><ImportStatusText status={status}/></dd></div>
   <div><dt className="text-muted-foreground">{t('time')}</dt><dd>{format.dateTime(item.createdAt,dateTime)}</dd></div>
   <div><dt className="text-muted-foreground">{t('user')}</dt><dd>{formatImportActor(labels,item.createdByActor)}</dd></div>
@@ -95,13 +102,14 @@ async function ItemValue({kind,value}:{kind:ImportKind;value:unknown}){
  if(kind==='movement'){
   // ac6645ec — one movement: its event type and date, then each changed field's value on this side.
   const root=await getTranslations(),resolve=(key:string,fallback:string)=>root.has(key)?root(key):fallback;
-  const state=value as {eventLabel?:string;effectiveDate?:string;movementId?:string|null;scheduled?:boolean;sourceRows?:number[];values?:Record<string,string|null>;action?:'update'|'delete';reason?:string;closedPayrollPeriods?:string[]};
+  const state=value as {eventLabel?:string;effectiveDate?:string;movementId?:string|null;scheduled?:boolean;sourceRows?:number[];values?:Record<string,string|null>;action?:'update'|'delete';reason?:string;closedPayrollPeriods?:string[];historical?:boolean};
   const values=Object.entries(state.values??{});
   return <div className="space-y-1"><p className="font-medium">{state.eventLabel??t('movementItem.movement')} · {state.effectiveDate}</p>
    {state.sourceRows?.length?<p className="text-xs text-muted-foreground">{t('movementItem.rows',{rows:state.sourceRows.join(', ')})}</p>:null}
    {/* 646355e5 slice C — an Update or Delete of an existing movement, with the reason it was given. */}
    {state.action&&<p className="text-xs text-muted-foreground">{t(`movementItem.${state.action}`)}{state.reason?' · '+t('movementItem.reason',{reason:state.reason}):''}</p>}
    {!!state.closedPayrollPeriods?.length&&<p className="text-xs text-muted-foreground">{t('movementItem.closedPayroll',{periods:state.closedPayrollPeriods.join(', ')})}</p>}
+   {state.historical&&!!state.movementId&&<p className="text-xs text-muted-foreground">{t('movementItem.historical')}</p>}
    {!state.movementId&&state.action!=='delete'&&<p className="text-xs text-muted-foreground">{t('movementItem.noMovement')}</p>}
    {state.scheduled&&<p className="text-xs text-muted-foreground">{t('movementItem.scheduled')}</p>}
    {values.length>0&&<dl className="space-y-1">{values.map(([field,v])=><div key={field}><dt className="inline text-muted-foreground">{movementImportFieldLabel(field,resolve)}: </dt><dd className="inline break-all">{v??'—'}</dd></div>)}</dl>}</div>;

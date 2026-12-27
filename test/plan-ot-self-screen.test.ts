@@ -367,8 +367,11 @@ describe('C · the screen: what the approved plan changed, and what it deliberat
     // refused it. Pinning both halves, because "the control is drawn from one rule" says nothing about
     // what the rule SAYS — the sibling guard learned that the hard way.
     expect(flat(LIST)).toContain(
-      "const canWithdraw = p.status === 'pending' || (p.status === 'approved' && p.appliedAt == null && p.attendanceDate >= today);",
+      "=> p.status === 'pending' || (p.status === 'approved' && p.appliedAt == null && p.attendanceDate >= today);",
     );
+    // 9f7e15ef: one rule for the row's own control and for "Withdraw all dates" of its application.
+    expect(flat(LIST)).toContain('const canWithdraw = canWithdrawPlan(p);');
+    expect(flat(LIST)).toContain('withdrawableTogether(plans, canWithdrawPlan)');
   });
 
   it('EVERY date this screen prints is the MALAYSIAN day — neither of them is a UTC slice', () => {

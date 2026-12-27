@@ -80,7 +80,7 @@ const labels=(canApprove:boolean)=>({banner:fill(m.banner,{posting:'PP-1043'}),h
 const target=(over:{kind?:string;effectiveDate?:string;endDate?:string|null;remarks?:string|null;canApprove?:boolean}={})=>({id:'00000000-0000-4000-8000-000000001043',label:'PP-1043',revision:3,kind:'confirmation',effectiveDate:'2026-11-24',endDate:null,remarks:null,canApprove:true,...over,labels:labels(over.canApprove??true)});
 
 describe('New Event prefilled from a posting',()=>{
- it('offers Save event and approve to an approver, with only the posting event type and no comparison grid',async()=>{
+ it('offers Save movement and approve to an approver, with only the posting event type and no comparison grid',async()=>{
   const postingAction=vi.fn(async(_previous:string|null,_data:FormData)=>null);
   const {container}=wrap(<MovementNewEvent {...base} posting={target()} postingAction={postingAction}/>);
   expect(screen.getByTestId('movement-posting-banner')).toHaveTextContent('From Personnel posting PP-1043 · Probation Confirmation.');
@@ -91,7 +91,7 @@ describe('New Event prefilled from a posting',()=>{
   expect(container.querySelector('input[name="basicSalary"]')).toBeNull();expect(container.querySelector('input[name="recordHistory"]')).toBeNull();
   expect(screen.getByRole('link',{name:'Cancel'})).toHaveAttribute('href','/lifecycle/probation/postings');
   fireEvent.change(container.querySelector('input[name="effectiveDate"]')!,{target:{value:'2026-11-25'}});
-  expect(screen.getByRole('button',{name:'Save event and approve'})).toBeInTheDocument();fireEvent.submit(container.querySelector('form')!);
+  expect(screen.getByRole('button',{name:'Save movement and approve'})).toBeInTheDocument();fireEvent.submit(container.querySelector('form')!);
   await waitFor(()=>expect(postingAction).toHaveBeenCalledTimes(1));
   const data=postingAction.mock.calls[0][1];
   expect(Object.fromEntries(['postingId','postingRevision','postingIntent','employmentId','kind','effectiveDate'].map(k=>[k,data.get(k)]))).toEqual({postingId:'00000000-0000-4000-8000-000000001043',postingRevision:'3',postingIntent:'approve',employmentId:'fictional-subject',kind:'confirmation',effectiveDate:'2026-11-25'});
@@ -103,7 +103,7 @@ describe('New Event prefilled from a posting',()=>{
   const {container}=wrap(<MovementNewEvent {...base} posting={target({kind:'probationExtension',effectiveDate:'2026-11-01',endDate:'2027-02-01',canApprove:false,remarks:'Fictional extension'})} postingAction={postingAction}/>);
   expect(screen.getByTestId('movement-posting-banner')).toHaveTextContent('The posting stays Pending until Fictional People Ops approves it; Personnel Management does not change yet.');
   expect(container.querySelector('input[name="endDate"]')).toHaveValue('2027-02-01');expect(container.querySelector('input[name="remarks"]')).toHaveValue('Fictional extension');
-  expect(screen.queryByRole('button',{name:'Save event and approve'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Save movement and approve'})).toBeNull();
   expect(screen.getByRole('button',{name:'Save changes for approval'})).toBeInTheDocument();fireEvent.submit(container.querySelector('form')!);
   await waitFor(()=>expect(postingAction).toHaveBeenCalledTimes(1));
   expect(postingAction.mock.calls[0][1].get('postingIntent')).toBe('edit');expect(postingAction.mock.calls[0][1].get('endDate')).toBe('2027-02-01');
@@ -113,6 +113,6 @@ describe('New Event prefilled from a posting',()=>{
   const {container}=wrap(<MovementNewEvent {...base}/>);
   expect(screen.queryByTestId('movement-posting-banner')).toBeNull();
   expect(Array.from((container.querySelector('select[name="kind"]') as HTMLSelectElement).options).map(o=>o.value)).toEqual(['transfer','confirmation','probationExtension']);
-  expect(screen.getByRole('button',{name:'Save Event'})).toBeInTheDocument();expect(container.querySelector('input[name="postingId"]')).toBeNull();
+  expect(screen.getByRole('button',{name:'Save Movement'})).toBeInTheDocument();expect(container.querySelector('input[name="postingId"]')).toBeNull();
  });
 });

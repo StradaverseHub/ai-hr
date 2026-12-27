@@ -31,6 +31,8 @@ export type LeaveResubmissionOpening = {
   reference: string;
   employmentId: string;
   types: LeaveTypeOption[];
+  /** The approved credits listed while Replacement Leave is chosen (c507f512 revision 5). */
+  replacementCredits: ComponentProps<typeof LeaveDurationFields>['replacementCredits'];
   values: LeaveFormOpening;
   /** The line under each date: what it was. */
   was: { start: string; end: string };
@@ -195,6 +197,7 @@ export function ResubmitLeaveDialog({ originalId, reference, ended, returnContex
                       action={previewAction}
                       summaryAction={summaryAction}
                       onZeroDaysChange={setZeroDays}
+                      replacementCredits={opening.replacementCredits}
                       arrange={(part) => (
                         <>
                           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

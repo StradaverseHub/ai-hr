@@ -103,7 +103,7 @@ describe('the Delete review of a Group Join Date correction',()=>{
   expect(screen.getByRole('button',{name:d.confirm})).toBeInTheDocument();
  });
  it('names the record that keeps it and links to it, with no Delete button',()=>{
-  const text='Deleting this correction puts back the Group Join Date 02-Jan-2024 and starts the employee’s history on 02-Jan-2024. The Transfer on 10-Jun-2023 is before that date. Roll back or re-date that event first.';
+  const text='Deleting this correction puts back the Group Join Date 02-Jan-2024 and starts the employee’s history on 02-Jan-2024. The Transfer on 10-Jun-2023 is before that date. Roll back or re-date that movement first.';
   const {container}=wrap(<InformationCorrectionDeleteCard employmentId="fictional-subject" preview={null} error={text} errorLink={{href:'/admin/personnel/fictional-subject/movement/view/fictional-movement',label:d.dependent.openMovement}}
    labels={labels} fieldLabels={{}} cancelHref="/back" context={{}} action={async()=>{}}/>);
   expect(screen.getByRole('alert').textContent).toBe(text+d.dependent.openMovement);

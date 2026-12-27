@@ -540,6 +540,7 @@ export const attendancePack: ModulePack = {
     { table: 'attendance', note: 'one row per employee-day: check-in/out, worked/OT minutes, status' },
     { table: 'attendance_punch', note: 'multi-punch trail behind each attendance day (R63–R65 clock portal)' },
     { table: 'attendance_correction', note: 'employee-requested corrections + approval decisions' },
+    { table: 'overtime_application', note: 'one Self Overtime application of up to 14 dates; each date is its own attendance_correction (9f7e15ef)' },
     { table: 'attendance_workflow_template', note: 'immutable Attendance approval template versions' },
     { table: 'attendance_workflow_setting', note: 'explicit company/application-type routing enablement' },
     { table: 'attendance_workflow_request', note: 'frozen resolved routing for a submitted correction' },

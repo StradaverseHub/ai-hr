@@ -93,6 +93,20 @@ export async function closedBatchesCoveringAttendanceDates(
   return out;
 }
 
+/** 9f7e15ef — which of these dates of one employee a closed payroll run already covers, by the overtime cut-off (overtime is paid
+ *  by its own cut-off, as in closedBatchesCoveringAttendanceDates above). Yes or no per date for a warning: the reader needs
+ *  no access to payslips and learns no run, month or amount from it. One statement, no lock. */
+export async function closedOvertimeDatesTx(tx: Tx, employmentId: string, dates: readonly string[]): Promise<Set<string>> {
+  if (dates.length === 0) return new Set();
+  const sorted = [...dates].sort();
+  const rows = await tx.execute(sql`select pay_period,policy_config,cut_off_day,overtime_cut_off_day
+    from app.overtime_closed_pay_months(${employmentId}::uuid,${sorted[0]}::date,${sorted[sorted.length - 1]}::date)`) as unknown as {
+    pay_period: string; policy_config: PayrollPolicyConfig | null; cut_off_day: number | null; overtime_cut_off_day: number | null;
+  }[];
+  const windows = rows.map((row) => cutOffWindowFor('overtime', row.policy_config, { cutOffDay: row.cut_off_day, overtimeCutOffDay: row.overtime_cut_off_day }, row.pay_period));
+  return new Set(sorted.filter((date) => windows.some((window) => date >= window.start && date <= window.end)));
+}
+
 /** Scoped operational facts only: managers cannot read the payslips that establish coverage. */
 export async function lockPayrollForAttendanceChange(tx: Tx, employmentId: string, date: string|readonly string[]) {
   const dates=[...new Set(typeof date==='string'?[date]:date)].sort();

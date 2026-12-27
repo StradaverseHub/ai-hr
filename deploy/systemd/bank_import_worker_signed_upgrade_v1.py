@@ -82,6 +82,13 @@ MAX_RUNTIME_RECORD = 1024 * 1024
 RELEASE_NAME = re.compile('[a-f0-9]{40}')
 PRUNE_PREFIX = 'pruned-release-'
 MAX_PRUNE_MESSAGE = 300
+# Attempt leftovers (owner, 26 December 2026): a finished attempt keeps its records, not its 1.4 GB of bytes. The package
+# and the drain's unpacked copy are never read again once activated.json exists: activate extracts a fresh release.
+ATTEMPT_PREFIX = 'cleared-attempt-'
+ATTEMPT_PACKAGE = 'authenticated-worker.zip'
+ATTEMPT_COPY = 'release'
+ATTEMPT_RECORDS = {'drained.json', 'activated.json', 'signed-upgrade.json', 'ci-runtime-started.json', 'prior-unit.service',
+                   'stopped-prior.json'}
 SIGNER_LINE = re.compile(r'([A-Za-z0-9._-]+) namespaces="([a-z0-9-]+)" ssh-ed25519 ([A-Za-z0-9+/]+={0,2})( [ -~]{0,200})?\n')
 MAX_CHILD_OUTPUT = 65536
 
@@ -576,6 +583,84 @@ def prune_releases(base, update, source, previous):
     return result
 
 
+def attempt_to_keep(base, path, name):
+    """Why an attempt directory stays whole, or None when its package and unpacked copy may go. Reads only."""
+    if not RELEASE_NAME.fullmatch(name):
+        return 'not a release name'
+    info = os.lstat(path)
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        return 'not a real directory'
+    try:
+        base.root_protected(path)
+    except ValueError:
+        return 'not root-protected'
+    items = set(os.listdir(path))
+    if 'activated.json' not in items:
+        return 'did not finish (administrator recovery)'
+    if items - ATTEMPT_RECORDS - {ATTEMPT_PACKAGE, ATTEMPT_COPY}:
+        return 'holds something unexpected'
+    try:
+        base.root_protected(path / 'activated.json', regular=True)
+        done = json.loads(base.read_bounded(path / 'activated.json', 65536))
+    except ValueError:
+        done = None
+    if not isinstance(done, dict) or done.get('source') != name or done.get('serviceStable') is not True:
+        return 'activation record does not match'
+    for item, expected in ((ATTEMPT_PACKAGE, stat.S_ISREG), (ATTEMPT_COPY, stat.S_ISDIR)):
+        if item in items:
+            found = os.lstat(path / item)
+            if not expected(found.st_mode) or found.st_uid != info.st_uid or found.st_dev != info.st_dev:
+                return item + ' is not the expected kind'
+    return None
+
+
+def clear_attempts(base, update, source, previous):
+    """Remove the package and unpacked copy of finished older attempts under upgrades/, after a verified activation.
+    The attempt directory and its JSON records always stay, so existing_attempt still refuses to reinstall that source.
+    `source` (running) and `previous` (rollback) stay whole, as does any attempt that did not finish or holds anything
+    unexpected. Never raises: the upgrade has already succeeded, so a failure is reported.
+
+    The unpacked copy is first renamed into the root-private signed-upgrade-work directory, then deleted; leftovers of an
+    earlier interrupted delete there are removed first."""
+    result = {'kept': sorted({source, previous}), 'cleared': [], 'alreadyClear': 0, 'retained': [], 'error': None}
+    try:
+        verified_new_worker(base, update, source)
+        attempts = base.ROOT / 'upgrades'
+        work = base.ROOT / 'signed-upgrade-work'
+        base.root_protected(attempts)
+        base.root_protected(work)
+        result['freeBytesBefore'] = free_bytes(attempts)
+        for name in sorted(os.listdir(work)):
+            if name.startswith(ATTEMPT_PREFIX) and RELEASE_NAME.fullmatch(name[len(ATTEMPT_PREFIX):]):
+                leftover = work / name
+                if not os.path.islink(leftover) and os.path.isdir(leftover):
+                    shutil.rmtree(leftover)
+        for name in sorted(os.listdir(attempts)):
+            if name in (source, previous):
+                continue
+            path = attempts / name
+            reason = attempt_to_keep(base, path, name)
+            if reason is not None:
+                result['retained'].append({'name': name[:80], 'reason': reason})
+                continue
+            copy, archive = path / ATTEMPT_COPY, path / ATTEMPT_PACKAGE
+            present = [item for item in (copy, archive) if os.path.lexists(item)]
+            if not present:
+                result['alreadyClear'] += 1
+                continue
+            if copy in present:
+                moved = work / (ATTEMPT_PREFIX + name)
+                os.rename(copy, moved)
+                shutil.rmtree(moved)
+            if archive in present:
+                os.unlink(archive)
+            result['cleared'].append(name)
+        result['freeBytesAfter'] = free_bytes(attempts)
+    except Exception as error:  # Report, never fail or roll back the activation that already succeeded.
+        result['error'] = (type(error).__name__ + ': ' + str(error))[:MAX_PRUNE_MESSAGE]
+    return result
+
+
 def free_bytes(path):
     info = os.statvfs(path)
     return info.f_bavail * info.f_frsize
@@ -664,6 +749,7 @@ def run(argv, fmt, base, update, stmt, now=time.time):
         # Only after activate returned (three stable observations and the receipt) and the run is recorded. Still under
         # the shared queue lock; reported in the output, never a reason to fail or roll back.
         summary['releasePrune'] = prune_releases(base, update, source, previous)
+        summary['attemptCleanup'] = clear_attempts(base, update, source, previous)
         print(json.dumps({**summary, 'activated': True}, sort_keys=True))
         return summary
     finally:

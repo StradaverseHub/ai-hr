@@ -113,6 +113,7 @@ describe('a4c7243d stage 3 · the copy and the wiring', () => {
     generateFigureWarn_max_balance_capped_carry: [],
     generateFigureWarn_max_balance_capped_grant: [],
     generateFigureWarn_prorated_first_year: [],
+    generateFigureWarn_leave_benefit_date: [],
   };
 
   it('every key exists in every locale with its placeholders, and is translated', () => {

@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
 import { myRequestOvertime } from '@/app/me/actions';
 import { AttendanceSubmissionRouteProgress } from '@/components/attendance-route-progress';
-import { AttendanceSubmissionButton } from '@/components/attendance-submission-form';
+import { AttendanceSubmissionError } from '@/components/attendance-submission-form';
 import { FormulaOvertimeDuration } from '@/components/formula-overtime-record';
 import { Button, Card, Field, inputCls } from '@/components/ui';
 import { isCalendarDate } from '@/lib/calendar-date';
+import { formatPayPeriodMonth } from '@/lib/hr-date';
+import { overtimeApplicationDates } from '@/lib/overtime-application';
 import { formatMinutesToHM } from '@/lib/overtime-duration';
 import { addDaysIso, monthOf } from '@/lib/roster-month';
 import { SELF_OVERTIME_PATH, selfOvertimeReturnQuery } from '@/lib/self-overtime-window';
@@ -16,12 +19,15 @@ import {
   attendanceSubmissionRouteOnBehalf,
   myOvertimePlans,
   otPlanCalendarMonth,
+  overtimeApplicationPreview,
   ownAttendanceSubmissionRoute,
   type OtPlanCalendarDay,
 } from '@/packs/attendance/service';
 import { Pill, statusLabel } from '../../request-ui';
 import { OvertimeMonthCard, overtimeMonthFigures } from '../month-card';
-import { ApplyDateField, ApplyDateScope, ApplyDayDetails, OvertimeApplyForm } from './apply-form';
+import { ApplyDatesProvider, ApplySubmitButton } from './apply-dates';
+import { ApplyDateField, ApplyDateScope, ApplyDateToField, ApplyDayDetails, OvertimeApplyForm } from './apply-form';
+import { OvertimeDatesTable } from './dates-table';
 import { PlanOtFields } from './plan-ot-fields';
 
 /**
@@ -40,7 +46,9 @@ import { PlanOtFields } from './plan-ot-fields';
  * IT STILL OPENS ON TOMORROW and a PAST DATE IS STILL ACCEPTED: claiming overtime after the fact is the path that
  * already works and this form is its only home. A past date shows what was actually clocked beside the plan.
  *
- * ONE DATE, AND THE MONTH FOLLOWS IT. The line above and the limit warning are figures of the chosen date's month.
+ * ONE DATE OR SEVERAL (stage 2). `date` to `dateTo` is the range of one application, up to 14 dates; without `dateTo` it is one
+ * date, and the form is the one of stage 1 with a one-line table. For several dates the block about the day itself gives way
+ * to the table, which says the same of every date. The month line and the limit warning follow the months of the range.
  *
  * IMPORT DISCIPLINE: attendance services come from @/packs/attendance/service, never @/core/attendance —
  * test/attendance-pack-drift.test.ts is a shrink-only ratchet.
@@ -49,8 +57,8 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
   session: SessionContext;
   employmentId: string;
   today: string;
-  /** From the address. Only a real date and well-formed times are used. */
-  asked: { date?: string; start?: string; end?: string };
+  /** From the address. Only a real range of up to 14 dates and well-formed times are used. */
+  asked: { date?: string; dateTo?: string; start?: string; end?: string };
   /** This form's own address up to and including `date=`, for the date field. */
   hrefBeforeDate: string;
   cancelHref: string;
@@ -64,18 +72,26 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
   // TOMORROW, by plain arithmetic on the MYT day-key and never from Date.now(): an ISO timestamp plus a day names the
   // day after tomorrow for the eight hours between 00:00 and 08:00 MYT (bb4f2265).
   const date = asked.date && isCalendarDate(asked.date) ? asked.date : addDaysIso(today, 1);
+  const dateTo = asked.dateTo && overtimeApplicationDates(date, asked.dateTo) ? asked.dateTo : date;
+  const oneDate = dateTo === date;
   const isPast = date <= today;
 
-  const [calendar, figures, route, plansOnDate, actual] = await Promise.all([
-    otPlanCalendarMonth(s, employmentId, monthOf(date)),
+  const [rows, calendar, figures, laterFigures, route, plansOnDate, actual] = await Promise.all([
+    overtimeApplicationPreview(s, { employmentId, onBehalf: !!behalfEmploymentId, from: date, to: dateTo }),
+    oneDate ? otPlanCalendarMonth(s, employmentId, monthOf(date)) : Promise.resolve([]),
     overtimeMonthFigures(s, employmentId, date),
+    // A range of 14 dates lies in one month or in two.
+    monthOf(dateTo) === monthOf(date) ? Promise.resolve(null) : overtimeMonthFigures(s, employmentId, dateTo),
     behalfEmploymentId ? attendanceSubmissionRouteOnBehalf(s, employmentId, 'self_overtime') : ownAttendanceSubmissionRoute(s, employmentId, 'self_overtime'),
     // What is already filed for this one date, whatever its status.
-    myOvertimePlans(s, employmentId, { from: date, to: date }),
+    oneDate ? myOvertimePlans(s, employmentId, { from: date, to: date }) : Promise.resolve([]),
     // "What you actually clocked", for one date and only when that date has happened.
-    isPast ? attendanceForEmploymentRange(s, employmentId, date, date) : Promise.resolve([]),
+    oneDate && isPast ? attendanceForEmploymentRange(s, employmentId, date, date) : Promise.resolve([]),
   ]);
-  const { cap } = figures;
+  // The page and the action have named an employee this reader may apply for; anything else has no form.
+  if (!rows) notFound();
+  const shown = laterFigures ? [figures, laterFigures] : [figures];
+  const months = shown.map(({ month, cap }) => ({ month, label: formatPayPeriodMonth(month, locale), committed: cap.total, capMinutes: cap.capMinutes }));
   // 237c31e6 — "Goes to" is the approval progress panel: every level and approver (name · Employee ID) before Submit,
   // or the native submission refusal with a warning on the level that cannot be resolved (Submit stays disabled).
   const approver = await AttendanceSubmissionRouteProgress({ route });
@@ -115,10 +131,6 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
                 ? 'otCalFromHoliday'
                 : 'otCalFromPolicy';
 
-  // On an ordinary working day the overtime starts when the shift ends, so that box is filled in for you.
-  // On a rest day, a public holiday or an off day there is no scheduled finishing time to start from, and
-  // guessing one would put a number in front of the approver that nobody chose.
-  const plannedStartPrefill = day?.kind === 'workday' ? (day.scheduleEnd ?? '') : '';
   // AI v2 W2 — a chat card's Edit opens this form on its window (`start`, `end`, HH:MM). Only well-formed times seed it.
   const askedTime = (value: string | undefined) => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : undefined;
 
@@ -138,18 +150,15 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
         </div>
         {/* React supplies the Server Action's POST and multipart encoding, including file uploads. */}
         <OvertimeApplyForm action={myRequestOvertime}>
-          <ApplyDateScope date={date} hrefBeforeDate={hrefBeforeDate}>
-            <PlanOtFields
-              dateField={<ApplyDateField />}
-              committed={cap.total}
-              capMinutes={cap.capMinutes}
-              plannedStartPrefill={plannedStartPrefill}
-              plannedStartAsked={askedTime(asked.start)}
-              plannedEndAsked={askedTime(asked.end)}
-            />
+          <ApplyDatesProvider rows={rows} months={months} startAsked={askedTime(asked.start)} endAsked={askedTime(asked.end)}>
+          <ApplyDateScope date={date} dateTo={dateTo} hrefBeforeDate={hrefBeforeDate}>
+            <PlanOtFields dateField={<ApplyDateField />} dateToField={<ApplyDateToField />} />
+            <OvertimeDatesTable />
+            {/* The second month of a range comes under the table, so choosing dates never pushes the table down. */}
+            {laterFigures && <OvertimeMonthCard figures={laterFigures} today={today} line />}
 
             {/* The day, with the same rows for every date: a dash where there is nothing to say yet. */}
-            <ApplyDayDetails>
+            {oneDate && <ApplyDayDetails>
               <section className="rounded-md border border-border" aria-label={longDate}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-t-md bg-muted/50 px-3 py-2">
                   <h3 className="text-xs font-semibold">{longDate}</h3>
@@ -216,7 +225,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
                   )}
                 </div>
               </section>
-            </ApplyDayDetails>
+            </ApplyDayDetails>}
           </ApplyDateScope>
 
           <div className="grid items-start gap-3 lg:grid-cols-2">
@@ -249,19 +258,21 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
               Only the two buttons are pinned: beside the sentence the bar was 157 px tall and lay over End Time. The
               wrapper dissolves on a phone (`contents`), so the bar still sticks within the whole form. */}
           <div className="contents lg:flex lg:items-center lg:justify-between lg:gap-3 lg:pt-3">
-            <p className="pb-3 text-[11px] text-muted-foreground lg:pb-0">
-              {t('otApplySubmitHelp')}{behalfEmploymentId ? '' : ` ${t('otApplyThenList')}`}
-            </p>
+            {/* A refusal is said here, in the place of the sentence, so it moves nothing (9f7e15ef: the form holds still). */}
+            <div className="min-h-20 pb-3 text-[11px] text-muted-foreground sm:min-h-14 lg:min-h-12 lg:pb-0" data-apply-message>
+              <AttendanceSubmissionError>
+                <p>{oneDate ? t('otApplySubmitHelp') : t('otRangeSubmitHelp')}{behalfEmploymentId ? '' : ` ${t('otApplyThenList')}`}</p>
+              </AttendanceSubmissionError>
+            </div>
             <div className="sticky bottom-0 -mx-4 -mb-4 flex shrink-0 items-center justify-end gap-2 rounded-b-[1.25rem] border-t border-border bg-card px-4 py-3 lg:static lg:m-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0" data-apply-bar>
               {/* d1ac7134 — Cancel saves nothing and goes back to where the form was opened. */}
               <Button asChild size="sm" variant="outline">
                 <Link href={cancelHref} data-apply-cancel>{t('otApplyCancel')}</Link>
               </Button>
-              <AttendanceSubmissionButton type="submit" size="sm" className="shrink-0" disabled={!route.available}>
-                {t('otSubmitPlan')}
-              </AttendanceSubmissionButton>
+              <ApplySubmitButton available={route.available} />
             </div>
           </div>
+          </ApplyDatesProvider>
         </OvertimeApplyForm>
       </Card>
     </>

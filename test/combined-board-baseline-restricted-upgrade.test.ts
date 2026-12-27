@@ -365,6 +365,20 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13990,version:'7',when:1795495010590,tag:'10590_replacement_credit_fixed_expiry',breakpoints:true},
  // 23 Dec 2026 (board 85115f2d, 10630, PROVISIONAL) — hiring_default_template: Hiring Default Templates per company or for all companies (forced row security, grants, a validated company/tenant key), and employee_draft_hiring_template, one row for a draft that a template filled in (its rows follow the draft). employee_draft itself gets no column. No backfill.
  {idx:14030,version:'7',when:1795495010630,tag:'10630_hiring_default_template',breakpoints:true},
+ // 23 Dec 2026 (board 9f7e15ef stage 2, 10640, PROVISIONAL) — overtime_application (one row per Self Overtime application of up to 14 dates, append-only, tenant and employment keyed) and a nullable overtime_application_id on attendance_correction and attendance_correction_attachment (NULL on every existing row, composite foreign keys); one read-only function, app.overtime_closed_pay_months.
+ {idx:14040,version:'7',when:1795495010640,tag:'10640_overtime_application',breakpoints:true},
+ // 24 Dec 2026 (who may delete a row, 10650) — one restrictive DELETE rule for the application role on each of 65 set-up, employee and payroll tables. No table, column, index, grant, function or data.
+ {idx:14050,version:'7',when:1795495010650,tag:'10650_delete_admin_rules',breakpoints:true},
+ // 23 Dec 2026 (board 4972accf, 10660) — API Builder stage 1: three permissions held by nobody, eight tables, the secret definers and a job kind. Additive.
+ {idx:14060,version:'7',when:1795495010660,tag:'10660_api_builder',breakpoints:true},
+ // 24 Dec 2026 (board b3a88b4c, 10670, PROVISIONAL) — leave_type.follow_replacement_credit (NOT NULL DEFAULT false, so every existing type reads false) and one CHECK: true only on a Replacement Leave type. No backfill, grant, policy, function or index.
+ {idx:14070,version:'7',when:1795495010670,tag:'10670_leave_type_follow_replacement_credit',breakpoints:true},
+ // 24 Dec 2026 (board 8753bcbc, 10680, PROVISIONAL) — the movement_check job may carry historicalRecords (one bulk_job_kind input_shape key, a one-row UPDATE), and app.movement_history_pay_evidence also accepts the pay of a historical record (an ALTER POLICY of its insert rule). No table, column or grant.
+ {idx:14080,version:'7',when:1795495010680,tag:'10680_movement_historical_records',breakpoints:true},
+ // 24 Dec 2026 (board aa66fa72 stage 1, 10690, PROVISIONAL) — Transaction Submission, one configuration: its employees, cut-off day and what happens after it (payroll_txn_submission_config), the configuration of a submission (payroll_txn_submission.config_id, NULL where an older one must choose), one database rule for who may be entered, restated guards; configurations split by their companies so that every login keeps exactly its company and Pay Item pairs.
+ {idx:14090,version:'7',when:1795495010690,tag:'10690_payroll_txn_submission_one_config',breakpoints:true},
+ // 26 Dec 2026 (board 7ee0135e revision 3 stage 1, 10700, PROVISIONAL) — employment_leave_benefit_date: the day an employee's leave starts to follow their current Job Grade. One new table, two indexes, its policies and grants (no DELETE). Additive.
+ {idx:14100,version:'7',when:1795495010700,tag:'10700_leave_benefit_date',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -785,14 +799,14 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // the moved setup row off (company-scoped rows are untouched); test/reward-group-grant-move-upgrade.test.ts proves
     // the move field by field. Here every original setup row must still exist (none deleted, none added).
     if(table==='public.reward_setup_grant'){expect(retained[table].rows,table+' keeps every setup grant row').toHaveLength(original.rows.length);continue;}
-    // 10000 (0fa3eb53 step 1) is a one-row UPDATE: the movement_check kind's input_shape gains the optional key
-    // replaceHistory. Every original kind row is still there, and nothing else in any of them changes.
+    // 10000 (0fa3eb53 step 1) and 10680 (8753bcbc) are one-row UPDATEs: the movement_check kind's input_shape gains the
+    // optional keys replaceHistory and historicalRecords. Every original kind row is still there, and nothing else in any of them changes.
     if(table==='public.bulk_job_kind'){
      type KindRow={kind:string;input_shape:Record<string,string>|null};
      const byKind=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as KindRow;return [value.kind,value] as const;}));
      const before=byKind(original.rows),after=byKind(retained[table].rows);
      expect(before.size,table+' has one row per kind').toBe(original.rows.length);expect(before.has('movement_check'),table+' has the movement_check kind').toBe(true);
-     for(const [kind,row]of before)expect(after.get(kind),table+' keeps '+kind).toEqual(kind==='movement_check'?{...row,input_shape:{...row.input_shape,replaceHistory:'boolean?'}}:row);
+     for(const [kind,row]of before)expect(after.get(kind),table+' keeps '+kind).toEqual(kind==='movement_check'?{...row,input_shape:{...row.input_shape,replaceHistory:'boolean?',historicalRecords:'boolean?'}}:row);
      continue;
     }
     // 10020 (2e1666ba rev 4) is a set-based UPDATE: a leave type with no cycle of its own (year_cycle_override NULL) gets

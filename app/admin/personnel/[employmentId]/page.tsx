@@ -18,8 +18,10 @@ import { ActionButton } from '@/components/ui/action-button';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import {latestPersonnelHistory} from '@/lib/personnel-history';
 import {movementHistoryHref,movementPageHref} from '@/lib/personnel-movement-navigation';
+import { employeeEntitlementHref } from '@/lib/leave-configuration-tabs';
 import {MovementActionShell} from './movement-action-shell';
-import {MovementHistoryActions} from './movement-history-actions';
+import {MovementHistoryActions,type MovementActionLabels} from './movement-history-actions';
+import {HistoricalRecordBadge,HistoricalRecordPanel} from './movement-historical-record';
 // Board eb01800b — dated records that are not career movements, listed in Employment History.
 import {MovementRecordChangeActions,MovementRecordChangeSummary,type MovementRecordChangeLabels} from './movement-record-change';
 import {movementRecordAnchor,movementRowAnchor} from '@/lib/assignment-blocked-message';
@@ -82,7 +84,8 @@ import { EpfRegistrationFields } from '@/components/epf-registration-fields';
 import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
 import { DirectSuperiorChangeForm } from './direct-superior-change-form';
 import { DirectSuperiorPeriods } from './direct-superior-periods';
-import { EditBenefitStartDate, LockedJobGrade } from './benefit-start-date';
+import { LeaveBenefitDateCard } from './leave-benefit-date-card';
+import { readLeaveBenefitDateHistoryAction, previewLeaveBenefitDateAction, saveLeaveBenefitDateAction } from './leave-benefit-date-actions';
 import { EpfElection } from '@/components/epf-election';
 import { BankInfoCard } from '@/components/bank-info-card';
 import { IdentityTaxCard } from '@/components/identity-tax-card';
@@ -102,8 +105,6 @@ import {
   setCompensationAction,
   setDirectSuperiorAction,
   correctDirectSuperiorPeriodAction,
-  // 7ee0135e r2 — "Edit start date" on the Benefit Effective card.
-  correctBenefitStartDateAction,
   setComplianceFieldsAction,
   setContactAddressAction,
   changeEmploymentCompanyAction,
@@ -147,7 +148,7 @@ import { partitionMovementRows } from '@/lib/movement-visibility';
 import { movementDisplayKind, movementKindLabel as movementKindLabelOf } from '@/lib/movement-kind-label';
 // 476f23ed — the tenant's configurable movement event-type catalogue.
 import { listMovementEventTypes } from '@/core/movement-type';
-import { benefitEffectivePeriodsFor } from '@/core/benefit-effective';
+import { leaveBenefitDateInUse } from '@/packs/leave/service';
 import { readPersonnelMovementFormData } from './movement-form-data';
 import { readOrganisationOptions, readOrganisationOptionsByCompany, type OrganisationOptions } from '@/core/organisation-options';
 import { MovementNewEvent } from './movement-new-event';
@@ -438,16 +439,16 @@ export default async function EmployeePage({
 
   // The assignment and Movement forms share the same company-scoped label readers (core/organisation-options.ts).
   const emptyOrganisationOptions: OrganisationOptions = [[], [], [], []];
-  const [history, currentOrganisationOptions, reporting, employees, grades, delegations, benefitEffective] = await Promise.all([
+  const [history, currentOrganisationOptions, reporting, employees, grades, delegations, leaveBenefitDate] = await Promise.all([
     readProfileCards ? assignmentHistory(s, employmentId) : [],
     readMovementEditorChoices ? readOrganisationOptions(s, emp.companyId) : emptyOrganisationOptions,
     readProfileCards ? reportingLinesFor(s, employmentId, undefined, { administrativeAsOf: today }) : {managers:[],reports:[]},
     readMovementEditorChoices || movementPage === 'correct-hire' ? listWorkforcePickOptions(s) : [],
     readMovementEditorChoices ? listJobGrades(s, { companyId: orgScopeCompanyId }) : [],
     readProfileCards ? delegationsFor(s, employmentId) : [],
-    // 7ee0135e — the Leave tab's Benefit Effective card (Job Grade periods + today's entitlement tables). Read-only,
-    // one tenant transaction, administrators only (the reader refuses anyone else and answers null).
-    readProfileCards ? benefitEffectivePeriodsFor(s, employmentId, today) : null,
+    // 7ee0135e — the benefit effective date leave follows now, for the Leave tab's Benefit Effective card. One indexed read;
+    // its comparison and its history are read when the card and the panel are opened.
+    readProfileCards ? leaveBenefitDateInUse(s, employmentId) : null,
   ]);
   const [departments, positions, businessUnits, locations] = currentOrganisationOptions;
   // Pay + statutory (salary, IC, bank, tax) are HR-admin-only on this directory page — never load or
@@ -697,7 +698,7 @@ export default async function EmployeePage({
   const movementDocuments = movementDetailData && spMovement ? await movementAttachments(s, employmentId, spMovement) : [];
   const resignationInfo = movementProjection?.resignation ?? null;
   const allocationDate=movementPage==='view'?movementDetailData?.row.effectiveDate:movementPage==='edit'?movements.find(row=>row.id===spEditMovement)?.effectiveDate:movementPage==='correct-hire'?emp.hiredOn:undefined;
-  const costAllocationView = (readProfileCards||!!movementPage&&movementPage!=='history'&&movementPage!=='delete-correction') && emp.companyId ? await getEmploymentCostAllocations(s, employmentId,allocationDate).catch(error=>{if(error instanceof CostAllocationError&&error.code==='date')return null;throw error;}) : null;
+  const costAllocationView = !movementDetailData?.historicalRecord && (readProfileCards||!!movementPage&&movementPage!=='history'&&movementPage!=='delete-correction') && emp.companyId ? await getEmploymentCostAllocations(s, employmentId,allocationDate).catch(error=>{if(error instanceof CostAllocationError&&error.code==='date')return null;throw error;}) : null;
   /**
    * c063eea9 — the Correct hire details form (?correctHire=1). Read ONLY while it is open, and only where
    * the caller may correct the employment, including after an exit.
@@ -1209,7 +1210,7 @@ export default async function EmployeePage({
             options={profileOptions.nationality.map((o) => ({ value: o.value, label: o.label }))}
           />
           {/* Item 52a30630 — Holiday Calendar RELOCATED to the Attendance tab (holidayCalendarCard →
-              setEmploymentHolidayCalendarAction) and Grade RELOCATED to the Leave tab (gradeCard →
+              setEmploymentHolidayCalendarAction) and Grade RELOCATED to the Leave tab (benefitEffectiveCard →
               setEmploymentGradeAction). HTML forms can't span tab panels, so both selects physically moved
               into their own forms in the target panels; setPersonAction no longer writes either column. */}
         </form>
@@ -2587,123 +2588,25 @@ export default async function EmployeePage({
   // an unexplained entitlement — with a pointer to the screen that changes it. Movement's Promotion /
   // Demotion / Organisation Assignment Change kinds all carry Job Grade, and createMovementEventAction
   // recomputes entitlement afterwards exactly as this action did (R45 7527ea5f parity).
-  const gradeCard = admin ? (
-    <Card id="section-grade">
-      <SectionHeader title={t('gradeCardTitle')} />
-      <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
-        <PersonnelField fieldId="leave.grade_and_benefit_scheme.gradename" mode="edit">
-          <input {...personnelDisplay("leave.grade_and_benefit_scheme.gradename")}
-            value={(emp.gradeId ? (grades.find((g) => g.id === emp.gradeId)?.name ?? null) : null) ?? t('gradeNone')}
-            disabled
-            readOnly
-            aria-readonly="true"
-            className={inputCls}
-          />
-        </PersonnelField>
-        <div className="sm:col-span-3">
-          <p className="text-xs text-muted-foreground">
-            {t('gradeMovementOnlyNote')}{' '}
-            <Link
-              href={movementPageHref(emp.employmentId, 'new')}
-              className="text-primary hover:underline"
-            >
-              {t('movement.newEvent')}
-            </Link>
-          </p>
-        </div>
-      </div>
-    </Card>
-  ) : null;
-
-  // 7ee0135e — BENEFIT EFFECTIVE: one row per Job Grade period, newest first, read from Employment History, with the
-  // CURRENT period's entitlement tables as Leave Configuration > Employee Assignment shows them. No row is a record of
-  // its own: a typed row would be a second record of the grade and table (see core/benefit-effective.ts). It changes
-  // through the two existing owners instead — Employment History, and Employee Assignment.
-  // r2 — the Job Grade is locked on every row (Profile > Movement changes it). The CURRENT row's start date can be
-  // corrected from here: the pop-up corrects the Employment History event behind it (core/benefit-start-date.ts), and
-  // the service re-reads and re-checks everything. The other rows say where their date is corrected.
-  // Past periods name the tables recorded as they ended (Stage 2, owner D1 = yes on 21 Dec 2026,
-  // core/benefit-period-snapshot.ts); a period that ended before Stage 2 was installed says "Not recorded".
-  // Administrators only, like the Grade card above (plan D2). The Job Grade cells carry the Grade field's identity
-  // (leave.grade_and_benefit_scheme.gradename), so the card belongs to the same personnel field group.
-  const tbe = (key: string, values?: Record<string, string>) => t(`benefitEffective.${key}`, values);
-  const benefitGradeText = (period: { gradeKnown: boolean; gradeId: string | null; gradeName: string | null }) =>
-    !period.gradeKnown ? tbe('notRecorded') : period.gradeId ? (period.gradeName ?? tbe('notRecorded')) : t('gradeNone');
-  const benefitEffectiveCard = admin && benefitEffective ? (
-    <Card id="section-benefit-effective" data-testid="benefit-effective-card">
-      <SectionHeader title={tbe('title')} />
-      <div className="overflow-x-auto p-4">
-        <p className="mb-3 text-xs text-muted-foreground">{tbe('intro')}</p>
-        {benefitEffective.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{tbe('empty')}</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th scope="col" className="py-1 pr-3 font-medium">{tbe('colStart')}</th>
-                <th scope="col" className="py-1 pr-3 font-medium">{tbe('colEnd')}</th>
-                <th scope="col" className="py-1 pr-3 font-medium">{tbe('colGrade')}</th>
-                <th scope="col" className="py-1 font-medium">{tbe('colTable')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {benefitEffective.map((period, i) => (
-                <tr key={period.startDate} className="border-t border-border align-top" data-testid={`benefit-effective-row-${period.startDate}`}>
-                  <td className="py-1.5 pr-3">
-                    <span className="whitespace-nowrap">{formatDmy(period.startDate)}</span>
-                    {period.startDateLock ? (
-                      <p className="mt-0.5 max-w-56 text-xs text-muted-foreground" data-testid="benefit-effective-start-locked">{tbe(`startLocked.${period.startDateLock}`)}</p>
-                    ) : canCorrectMovement && period.movementId ? (
-                      <div className="mt-1">
-                        <EditBenefitStartDate save={correctBenefitStartDateAction} employmentId={emp.employmentId} movementId={period.movementId}
-                          gradeName={benefitGradeText(period)} previousGradeName={benefitGradeText(benefitEffective[i + 1])}
-                          currentStart={period.startDate} previousStart={benefitEffective[i + 1].startDate} today={today} alsoChanges={period.alsoChanges} />
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="py-1.5 pr-3 whitespace-nowrap">{formatDmy(period.endDate)}</td>
-                  <td className="py-1.5 pr-3" {...personnelDisplay('leave.grade_and_benefit_scheme.gradename')}>
-                    <LockedJobGrade grade={benefitGradeText(period)} />
-                  </td>
-                  <td className="py-1.5">
-                    {period.tables === null ? (
-                      <em>{tbe('notRecorded')}</em>
-                    ) : period.tables.length === 0 ? (
-                      tbe('noTablesConfigured')
-                    ) : (
-                      <ul className="space-y-0.5">
-                        {period.tables.map((row) => (
-                          <li key={row.leaveTypeId}>
-                            {tbe('tableLine', {
-                              leaveType: row.leaveTypeName,
-                              table: row.tableName === null ? tbe('noTable') : row.viaDefault ? `${row.tableName} ${tbe('defaultTable')}` : row.tableName,
-                            })}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <Link href={movementPageHref(emp.employmentId, 'new')} className="text-primary hover:underline" data-testid="benefit-effective-change-grade">
-            {tbe('changeGrade')}
-          </Link>
-          {/* Leave Configuration > Employee Assignment's own look-up parameter (components/leave-config-map.tsx). */}
-          <Link
-            href={`/admin/leave-config/assignment?explainEmployment=${encodeURIComponent(emp.employmentId)}`}
-            className="text-primary hover:underline"
-            data-testid="benefit-effective-change-tables"
-          >
-            {tbe('changeTables')}
-          </Link>
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">{tbe('footer')}</p>
-      </div>
-    </Card>
+  //
+  // 7ee0135e revision 3 — ONE card holds the Job Grade, the benefit effective date and the tick box "Leave follows this
+  // benefit effective date". It replaced the Grade card and the Benefit Effective table; the table is behind View history.
+  // Its figures, its rules and its saves belong to core/leave-benefit-date.ts.
+  const currentGradeName = emp.gradeId ? grades.find((g) => g.id === emp.gradeId)?.name : null;
+  const benefitEffectiveCard = readProfileCards ? (
+    <LeaveBenefitDateCard
+      key={emp.employmentId}
+      employmentId={emp.employmentId}
+      gradeName={currentGradeName ?? t('gradeNone')}
+      inUse={leaveBenefitDate}
+      canEdit={canCorrectMovement}
+      movementHref={movementPageHref(emp.employmentId, 'new')}
+      // ef42c78b — this employee's table under every leave type, on the Entitlement Table page.
+      tablesHref={employeeEntitlementHref(emp.employmentId)}
+      preview={previewLeaveBenefitDateAction}
+      save={saveLeaveBenefitDateAction}
+      history={readLeaveBenefitDateHistoryAction}
+    />
   ) : null;
 
   // Basic Salary card (feedback 87c82b18 — "Compensation" renamed & rebuilt as salary history; audit
@@ -3348,6 +3251,18 @@ export default async function EmployeePage({
   };
   const movementKindLabel = (kind: string): string =>
     movementKindLabelOf(kind, movementTypeByCode.get(kind)?.label, t);
+  // The actions of one Employment History line, in its table and (board 8753bcbc) on a historical record's View page.
+  const movementActionLabels = (row: {historicalImport?: unknown; payrollClosedPeriods: string[]}): MovementActionLabels => ({
+    view:t('movement.view'), edit:t('movement.edit'), delete:t('movement.delete'),
+    deleteTitle:t('movement.deleteTitle'), deleteDescription:row.historicalImport?t('movement.historicalRecord.deleteDescription'):t('movement.deleteDescription'),
+    deletePendingDescription:t('movement.deletePendingDescription'), keepEvent:t('movement.keepEvent'),
+    reason:t('movement.correctionReasonLabel'), hireEdit:t('movement.hireCorrection.action'),
+    hireDelete:t('movement.hireDelete'), hireRequirements:t('movement.hireDeleteRequirements'),
+    unavailable:t('movement.correctionUnavailable'), unsupported:t('movement.correctionUnsupported'),
+    terminal:t('movement.correctionTerminal'), viewOnly:t('movement.correctionViewOnly'),
+    closedWarning:`${t('movement.form.closedPayrollTitle', {periods:row.payrollClosedPeriods.join(', ')})} ${t('movement.form.closedPayrollBody')}`,
+    closedAcknowledge:t('movement.form.closedPayrollAcknowledge'), processedWarning:t('movement.form.payrollWarning'),
+  });
   const movementRecordLabel = (kind: string, superiorChange: MovementHistoryRow['superiorChange']) => {
     const configured = movementTypeByCode.get(kind)?.label;
     if (kind === 'reportingLineChange' && !superiorChange && !configured) {
@@ -3560,7 +3475,11 @@ export default async function EmployeePage({
                   </span>
                 )}
                 {/* Board ba3d0460 — saved on purpose although nothing differed: it changed no employment detail. */}
-                {m.recordOnly && <>
+                {m.historicalImport && <>
+                  <span className="ml-2"><HistoricalRecordBadge t={t}/></span>
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">{t('movement.historicalRecord.changedNothing')}</span>
+                </>}
+                {m.recordOnly && !m.historicalImport && <>
                   <span data-testid="record-only-badge" className="ml-2 rounded border border-primary/40 bg-primary/5 px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-primary">
                     {t('movement.recordOnlyBadge')}
                   </span>
@@ -3674,17 +3593,7 @@ export default async function EmployeePage({
                     button: t('movement.rehire.rollBack'), title: t('movement.rehire.rollBackTitle'),
                     description: t('movement.rehire.rollBackDescription'), reason: t('movement.correctionReasonLabel'), keep: t('movement.keepEvent'),
                   }} : undefined}
-                  labels={{
-                    view:t('movement.view'), edit:t('movement.edit'), delete:t('movement.delete'),
-                    deleteTitle:t('movement.deleteTitle'), deleteDescription:t('movement.deleteDescription'),
-                    deletePendingDescription:t('movement.deletePendingDescription'), keepEvent:t('movement.keepEvent'),
-                    reason:t('movement.correctionReasonLabel'), hireEdit:t('movement.hireCorrection.action'),
-                    hireDelete:t('movement.hireDelete'), hireRequirements:t('movement.hireDeleteRequirements'),
-                    unavailable:t('movement.correctionUnavailable'), unsupported:t('movement.correctionUnsupported'),
-                    terminal:t('movement.correctionTerminal'), viewOnly:t('movement.correctionViewOnly'),
-                    closedWarning:`${t('movement.form.closedPayrollTitle', {periods:m.payrollClosedPeriods.join(', ')})} ${t('movement.form.closedPayrollBody')}`,
-                    closedAcknowledge:t('movement.form.closedPayrollAcknowledge'), processedWarning:t('movement.form.payrollWarning'),
-                  }}/>
+                  labels={movementActionLabels(m)}/>
                 {m.payrollLocked && <p className="mt-1 text-xs text-muted-foreground">{t('movement.payrollClosedBadge', {periods:m.payrollClosedPeriods.join(', ')})}</p>}
                 </>}
               </td>
@@ -3784,7 +3693,7 @@ export default async function EmployeePage({
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 p-4 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-xs text-muted-foreground">{t('movement.columns.eventType')}</dt>
-          <dd className="font-medium text-foreground">{movementRecordLabel(movementDisplayKind(movementDetailData.row), movementDetailData.superiorChange)}</dd>
+          <dd className="font-medium text-foreground">{movementRecordLabel(movementDisplayKind(movementDetailData.row), movementDetailData.superiorChange)}{movementDetailData.historicalRecord && <> <HistoricalRecordBadge t={t}/></>}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">{t('movement.columns.effectiveDate')}</dt>
@@ -3812,9 +3721,18 @@ export default async function EmployeePage({
           <dt className="text-xs text-muted-foreground">{t('movement.columns.remarks')}</dt>
           <dd className="font-medium text-foreground">{movementDetailData.row.remarks ?? '—'}</dd>
         </div>
+        {movementDetailData.historicalRecord && <div>
+          <dt className="text-xs text-muted-foreground">{t('movement.historicalRecord.source')}</dt>
+          <dd className="break-words font-medium text-foreground">{movementDetailData.historicalRecord.fileName
+            ? t('movement.historicalRecord.fileRow', { file: movementDetailData.historicalRecord.fileName, row: movementDetailData.historicalRecord.row })
+            : t('movement.historicalRecord.row', { row: movementDetailData.historicalRecord.row })}</dd>
+        </div>}
       </dl>
+      {/* Board 8753bcbc — a historical record: what the file said, in place of the Before and After below. */}
+      {movementDetailData.historicalRecord && <HistoricalRecordPanel record={movementDetailData.historicalRecord} t={t} formatDate={formatDmy}
+        resolve={(key, fallback) => tPersonnel.has(key) ? tPersonnel(key) : fallback}/>}
       {/* Board ba3d0460 — a record-only event: its Before and After columns below are identical by design. */}
-      {movementDetailData.row.recordOnly && <p data-testid="record-only-detail" className="border-t border-border bg-primary/5 px-4 py-3 text-sm text-foreground">
+      {movementDetailData.row.recordOnly && !movementDetailData.historicalRecord && <p data-testid="record-only-detail" className="border-t border-border bg-primary/5 px-4 py-3 text-sm text-foreground">
         <span className="mr-2 rounded border border-primary/40 px-1.5 py-0.5 align-middle text-[10px] uppercase tracking-wide text-primary">{t('movement.recordOnlyBadge')}</span>
         {t('movement.recordOnlyDetail')}
       </p>}
@@ -3952,7 +3870,7 @@ export default async function EmployeePage({
           </dl>
         </section>
       ) : (
-      <MovementComparisonTable rows={movementComparisonRows} hasBefore={!!movementDetailData.before}
+      !movementDetailData.historicalRecord && <MovementComparisonTable rows={movementComparisonRows} hasBefore={!!movementDetailData.before}
         labels={{field:t('movement.detail.field'),before:t('movement.detail.beforeChanges'),after:t('movement.detail.afterChanges'),initialDetails:t('movement.detail.initialDetails')}}
         // Board ba3d0460 — a Group Join Date Correction shows the corrected values; the comparison folds under them.
         corrected={(movementTypeByCode.get(movementDetailData.row.kind)?.behaviourKind ?? movementDetailData.row.kind) === 'groupJoinDateCorrection' ? {
@@ -3966,10 +3884,16 @@ export default async function EmployeePage({
         } : undefined}
       />
       )}
-      <div className="p-4">
+      <div className="flex flex-wrap items-center gap-4 p-4">
         <Link href={historyHref} className={btnGhost}>
           {t('movement.detail.backToHistory')}
         </Link>
+        {movementDetailData.historicalRecord && !movementDetailData.row.reversed && (
+          <MovementHistoryActions onlyDelete employmentId={employmentId} row={{...movementDetailData.row,canEdit:false,canReverse:true,payrollLocked:false,payrollWarning:false}} context={movementContext} standalone={!!movementPage}
+            canCorrect={canCorrectMovement} canDelete={canDeleteMovement} reverseAction={reverseMovementEventAction}
+            eventLabel={`${movementRecordLabel(movementDisplayKind(movementDetailData.row), undefined)} · ${formatDmy(movementDetailData.row.effectiveDate)}`}
+            labels={movementActionLabels({...movementDetailData.row,payrollClosedPeriods:[]})}/>
+        )}
       </div>
     </Card>
   ) : null;
@@ -5222,7 +5146,6 @@ export default async function EmployeePage({
     ),
     leave: (
       <>
-        {gradeCard}
         {benefitEffectiveCard}
       </>
     ),

@@ -103,7 +103,7 @@ export default async function PayrollMonthPage({params,searchParams}:{params:Pro
   {view.imports.length>0&&<section className="space-y-3 rounded-xl border p-5" aria-labelledby="payroll-month-imports">
    <h2 id="payroll-month-imports" className="font-semibold">{t('importsHeading')}</h2>
    <p className="text-sm text-muted-foreground">{tg('importsHelp')}</p>
-   <div className="overflow-x-auto"><table className="w-full" data-payroll-month-imports>
+   <div className="relative overflow-x-auto"><table className="w-full" data-payroll-month-imports>
     <thead><tr><th className={TH}>{tg('colImportedAt')}</th><th className={TH}>{tg('colImportedBy')}</th><th className={TH}>{tg('colFile')}</th><th className={`${TH} text-right`}>{tl('colEmployees')}</th><th className={TH}>{tl('colStatus')}</th><th className={TH}><span className="sr-only">{tg('openLog')}</span></th></tr></thead>
     <tbody className="divide-y">{view.imports.map(run=><tr key={run.batchId} data-payroll-month-import={run.batchId}>
      <td className={TD}>{importedOn(run.importedAt)}</td>

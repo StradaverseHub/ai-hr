@@ -14,6 +14,7 @@ import {saveMovementEventType} from '../core/movement-type';
 import {sweepDueMovements} from '../core/movement-apply';
 import {createMovementEvent,reverseMovementEvent} from '../core/movement';
 import {sweepLetterAutomationFromSweep} from '../core/letter-automation';
+import {checkHistorical,line,save} from './helpers/movement-historical-fixture';
 import {readLetterAutomationSourcesTx} from '../core/letter-automation-sources';
 import {LetterWorkflowError,type LetterPolicy} from '../lib/letter-workflow';
 import {companyOrganisationRunReport,decideCompanyOrganisationRun,prepareCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
@@ -153,6 +154,17 @@ describe('letter generation snapshots and complete-batch readiness',()=>{
   const rule=await saveLetterAutomationRule(ctx,{companyId:b.companyId,templateId,trigger:'probation_due',expectedOrdinal:0,enabled:true}),system={tenantId:b.tenantId,roles:[]},read=()=>owner.withTenant(system,tx=>readLetterAutomationSourcesTx(tx,system,rule.id));await setEmploymentInfo(ctx,{employmentId:employees[0],confirmationDate:today()});
   const first=await read();expect(first.rows).toHaveLength(1);expect(first.rows[0]).toMatchObject({employmentId:employees[0],sourceKey:'probation:'+employees[0]+':'+today(),sourceEventId:null,sourceSequence:null,sourceAsOfDate:today()});expect(first.rows[0].sourceFingerprint).toMatch(/^[0-9a-f]{64}$/);expect(await read()).toEqual(first);
   const future=new Date(Date.parse(today()+'T00:00:00Z')+86400000).toISOString().slice(0,10);await setEmploymentInfo(ctx,{employmentId:employees[0],confirmationDate:future});expect((await read()).rows).toHaveLength(0);expect(await owner.db.select().from(s.letterGenerationBatch)).toHaveLength(0);
+ });
+ it('never prepares a letter for a historical record of a Movement import, although it is dated after the rule started (8753bcbc)',async()=>{
+  const system={tenantId:b.tenantId,roles:[]};
+  const [promotion,confirmation]=[await saveLetterAutomationRule(ctx,{companyId:b.companyId,templateId,trigger:'promotion_applied',expectedOrdinal:0,enabled:true}),await saveLetterAutomationRule(ctx,{companyId:b.companyId,templateId,trigger:'confirmation_applied',expectedOrdinal:0,enabled:true})];
+  const found=async()=>(await Promise.all([promotion,confirmation].map(rule=>owner.withTenant(system,tx=>readLetterAutomationSourcesTx(tx,system,rule.id))))).map(read=>read.rows.length);
+  const checked=await checkHistorical(ctx,[line('LETTER-0001',today(),'Promotion'),line('LETTER-0001',today(),'Confirmation')]);
+  expect(await save(ctx,checked)).toMatchObject({imported:2,failed:0});
+  expect(await found()).toEqual([0,0]);
+  // The same movements made as real changes are found, so the rules are live.
+  await createMovementEvent(ctx,{employmentId:employees[1],kind:'promotion',effectiveDate:today(),orgDivision:'After activation'});await createMovementEvent(ctx,{employmentId:employees[1],kind:'confirmation',effectiveDate:today()});
+  expect(await found()).toEqual([1,1]);
  });
  it('discovers new effective promotion facts after activation and removes a reversed source',async()=>{
   await createMovementEvent(ctx,{employmentId:employees[0],kind:'promotion',effectiveDate:new Date(Date.parse(today()+'T00:00:00Z')-86400000).toISOString().slice(0,10),orgDivision:'Before activation',remarks:'Fictional promotion before automation activation'});const rule=await saveLetterAutomationRule(ctx,{companyId:b.companyId,templateId,trigger:'promotion_applied',expectedOrdinal:0,enabled:true}),system={tenantId:b.tenantId,roles:[]},read=()=>owner.withTenant(system,tx=>readLetterAutomationSourcesTx(tx,system,rule.id));expect((await read()).rows).toHaveLength(0);

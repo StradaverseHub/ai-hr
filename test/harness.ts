@@ -168,12 +168,16 @@ const ALL_TABLES = [
   'ai_own_team',
   // 7ee0135e Stage 2 (10330) — the entitlement tables a Job Grade period had as it ended.
   'benefit_period_snapshot',
+  // 7ee0135e revision 3 (10700) — the day an employee's leave follows their current Job Grade.
+  'employment_leave_benefit_date',
   // 94b2edd0 (10440) — the overtime rules check, its rows and reasons, and the switch.
   'overtime_rules_switch', 'overtime_rules_comparison_group_acceptance', 'overtime_rules_comparison_acceptance', 'overtime_rules_comparison_amount', 'overtime_rules_comparison_line',
   'overtime_rules_comparison',
   // cd72cebb (10460) — a shift's Auto Pre-Planned Overtime revisions, listed explicitly.
   'shift_auto_overtime',
   'shift_auto_overtime_run',
+  // 9f7e15ef (10640) — one overtime application of several dates, listed explicitly.
+  'overtime_application',
   // cd72cebb (10470) — the check before a shift's overtime windows end, listed explicitly.
   'shift_ot_window_comparison', 'shift_ot_window_comparison_company', 'shift_ot_window_comparison_line',
   'shift_ot_window_comparison_acceptance', 'shift_ot_window_comparison_company_acceptance',

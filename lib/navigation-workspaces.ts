@@ -39,7 +39,7 @@ const shared = new Set(['/','/me','/org','/tasks','/approvals','/system-testing'
   // Board 773bab8f: Support Tickets (My Tickets, Submit a Ticket, the HR administrators' Support Desk).
   '/support/tickets','/support/tickets/new','/support/desk']);
 const system = new Set(['/admin/holidays','/admin/system-settings/approval-delegation',
-  '/admin/settings/entra','/admin/settings/email','/admin/settings/email-templates','/admin/settings/login','/admin/settings/notifications','/admin/scheduled-actions','/admin/privacy','/admin/audit',
+  '/admin/settings/entra','/admin/settings/email','/admin/settings/email-templates','/admin/settings/api-builder','/admin/settings/login','/admin/settings/notifications','/admin/scheduled-actions','/admin/privacy','/admin/audit',
   '/admin/ai','/admin/security-center/password-policy','/admin/security-center/roles','/admin/security-center/errors','/admin/security-center','/admin/users/access','/admin/users/function-access','/admin/users/create','/admin/users/invite','/admin/users','/admin/system-explorer','/admin/system-testing','/mobile-preview','/admin/settings/dashboard','/admin/settings/organisation-names']);
 // 82748f92: '/admin/settings/people' is the People › Settings card page; the six sections keep their placement.
 const peopleConfig = new Set(['/admin/settings/people','/admin/settings/system-labels','/admin/organization','/admin/settings/employee-id','/admin/settings/hiring-defaults',
@@ -110,8 +110,9 @@ export function navigationPlacement(href:string):NavigationPlacement | undefined
   if(path.startsWith('/admin/claims'))return modulePlacement('claims','config');
   if(path.startsWith('/claims'))return modulePlacement('claims','mine');
   if(path.startsWith('/payroll/setup')||path.startsWith('/admin/pay-components'))return modulePlacement('payroll','config');
-  // 6e7d2d2f — the submitter's own page sits with My Payslips, not with the HR payroll screens.
-  if(path==='/payroll/my-transaction-submission'||path.startsWith('/payroll/my-transaction-submission/'))return modulePlacement('payroll','mine');
+  // aa66fa72 — a Master Employee enters transactions for other people, so the page is team work, beside neither My Payslips nor
+  // the HR payroll screens. Only Master Employees and people with submissions of their own see it (navigation/shell-resolver.ts).
+  if(path==='/payroll/my-transaction-submission'||path.startsWith('/payroll/my-transaction-submission/'))return modulePlacement('payroll','team');
   if(path.startsWith('/payroll'))return modulePlacement('payroll','hr');
   // Performance admin: the cycle list (no cycle yet) and the admin area of one cycle, /performance/<cycle>/….
   if(path==='/performance'||PERFORMANCE_CYCLE_PATH.test(path))return modulePlacement('performanceAdmin','hr');

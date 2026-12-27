@@ -84,6 +84,10 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   // on every insert (as DEFAULT; the harness's type leaves them NULL). Same treatment, with 10370's exact types and foreign
   // key: present only while the fixture seeds, dropped before the first snapshot, because 10370 adds them without IF NOT EXISTS.
   await storage.unsafe('ALTER TABLE public.leave_type ADD COLUMN unpaid_pay_item_id uuid CONSTRAINT leave_type_unpaid_pay_item_id_pay_component_id_fk REFERENCES public.pay_component(id) ON DELETE SET NULL, ADD COLUMN carry_by_table_from_year integer, ADD COLUMN carry_by_table_confirmed_at timestamptz, ADD COLUMN carry_by_table_confirmed_by uuid');
+  // 10670 (board b3a88b4c) adds leave_type.follow_replacement_credit, which today's schema names on every insert (as DEFAULT).
+  // Same treatment, with 10670's exact type, default and CHECK: present only while the fixture seeds, dropped before the
+  // first snapshot, because 10670 adds it without IF NOT EXISTS.
+  await storage.unsafe("ALTER TABLE public.leave_type ADD COLUMN follow_replacement_credit boolean NOT NULL DEFAULT false, ADD CONSTRAINT leave_type_follow_replacement_credit_check CHECK (NOT follow_replacement_credit OR role IS NOT DISTINCT FROM 'replacement' OR (coalesce(role, '') = '' AND lower(code) = 'replacement'))");
   // 10360 (board 0bf0b3f9 D3) adds app.actor_display_names(uuid[]), which today's readers call to name configured people and
   // history actors (the lifecycle V9 workspace this fixture opens names its configuration's accounts). Same treatment for a
   // function: 10360's own three statements, read from the migration file rather than restated, run only while the fixture
@@ -234,6 +238,7 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN category');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN min_days_per_application');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN unpaid_pay_item_id, DROP COLUMN carry_by_table_from_year, DROP COLUMN carry_by_table_confirmed_at, DROP COLUMN carry_by_table_confirmed_by');
+  await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN follow_replacement_credit');
   await storage.unsafe('DROP FUNCTION app.actor_display_names(uuid[])');
   const before=await snapshot(),functionBefore=await proc(),ledger=await storage`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`;
   expect(functionBefore.body).toBe(oldBody);expect(ledger).toHaveLength(boundary);expect(before.sources.length).toBeGreaterThan(0);

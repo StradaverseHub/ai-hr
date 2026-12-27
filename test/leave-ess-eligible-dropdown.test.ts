@@ -284,18 +284,18 @@ describe('ad965821 · eligibleLeaveTypeIdsFor — the on-behalf-of map', () => {
     const map = await eligibleLeaveTypeIdsFor(adminCtx(b), [emp.employmentId]);
     expect([...map[emp.employmentId]].sort()).toEqual(single);
     expect(single.length).toBeGreaterThan(0);
-    expect(await withTenant(adminCtx(b),tx=>hasEligibleLeaveTypeForTx(tx,emp.employmentId))).toBe(true);
+    expect(await withTenant(adminCtx(b),tx=>hasEligibleLeaveTypeForTx(tx,emp.employmentId,adminCtx(b)))).toBe(true);
     // …and the eligibility gates actually bit, so the agreement above is not agreement on "everything".
     expect(single).not.toContain(probation);
     for (const offered of [noApply, hidden]) expect(single).toContain(offered);
     // Closing every type to employees no longer empties the menu: the stored switch is not read (bcf3c0ce).
     await owner.db.update(schema.leaveType).set({employeeCanApply:false}).where(eq(schema.leaveType.tenantId,b.tenantId));
     expect((await idsFor(emp.employmentId)).sort()).toEqual(single);
-    expect(await withTenant(adminCtx(b),tx=>hasEligibleLeaveTypeForTx(tx,emp.employmentId))).toBe(true);
+    expect(await withTenant(adminCtx(b),tx=>hasEligibleLeaveTypeForTx(tx,emp.employmentId,adminCtx(b)))).toBe(true);
     // …while an eligibility rule every type fails still does.
     await owner.db.update(schema.leaveType).set({eligibility:{minServiceMonths:600}}).where(eq(schema.leaveType.tenantId,b.tenantId));
     expect(await idsFor(emp.employmentId)).toEqual([]);
-    expect(await withTenant(adminCtx(b),tx=>hasEligibleLeaveTypeForTx(tx,emp.employmentId))).toBe(false);
+    expect(await withTenant(adminCtx(b),tx=>hasEligibleLeaveTypeForTx(tx,emp.employmentId,adminCtx(b)))).toBe(false);
   });
 
   it('an empty request is an empty map; an employment the caller cannot see gets an EMPTY list, not the catalogue', async () => {

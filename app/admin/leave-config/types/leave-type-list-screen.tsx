@@ -38,6 +38,7 @@ export async function LeaveTypeListScreen({ s, error, notFound }: { s: SessionCo
     listJobGrades(s, { includeArchived: true }),
   ]);
   const leaveCreditLive = isModuleEnabled(s, 'toil');
+  // This list shows only "Reaches nobody", which a type that follows Replacement Credit never reads: nothing more is measured.
   const health = leaveConfigHealthAll({
     leaveTypes: types.map((type) => healthLeaveType(type, leaveCreditLive)),
     templates,

@@ -238,23 +238,21 @@ describe('§3 the Requests subsection is REMOVED — where each of its six capab
     expect(listRead).not.toContain('companyIds');
   });
 
-  it('2. editing your OWN pending request is the one real loss for an admin', () => {
-    // EditLeaveDialog SURVIVES in source and still works for an ordinary employee — it is built from
-    // `selfHistory`, which is the viewer's own rows. What an ADMIN loses is REACHING it, and 388e53c2
-    // made that more explicit rather than changing it: the arm used to be `selfHistory = admin ? [] : …`,
-    // and it is now an early return at the top of the page, so an administrator renders none of the
-    // self-service surface at all. Employee Leave Records cannot stand in because an admin there is never
-    // the subject. Withdraw-and-reapply is the workaround; disclosed in the approved plan.
+  it('2. an admin edits their OWN pending request on Leave Request again, and nobody else\'s on Employee Leave Records', () => {
+    // UPDATED BY c507f512 revision 5 (decision D1). From afd0a87c until December 2026 this was the one real loss for an
+    // administrator: the dialog survived, built from the viewer's own rows, but an early return kept them from the page
+    // that shows it. The early return is for a viewer with no employee record only now. Employee Leave Records still
+    // cannot stand in, because an admin there is never the subject.
     const from = ownHistory.indexOf('const entryOf');
     const to = ownHistory.indexOf('const entries = ',from);
     expect(from).toBeGreaterThan(-1);
     expect(to).toBeGreaterThan(from);
     expect(ownHistory.slice(from,to)).toContain('<EditLeaveDialog');
-    expect(leavePage).toContain('if (me == null || admin) {');
+    expect(leavePage).toContain('if (me == null) {');
     // What EditLeaveDialog is built from is still the viewer's own rows.
     expect(ownHistory).toContain('const entries = list.rows.map(entryOf);');
     // The early return really does precede the read it fences off.
-    const guard = leavePage.indexOf('if (me == null || admin) {');
+    const guard = leavePage.indexOf('if (me == null) {');
     const load = leavePage.indexOf('loadOwnLeaveHistory({');
     expect(guard).toBeGreaterThan(-1);
     expect(load).toBeGreaterThan(guard);

@@ -18,25 +18,28 @@ export type RehireRollBack = {
   labels: {button: string; title: string; description: string; reason: string; keep: string};
 };
 
-/** Used by the actual history table. Every write remains a server action and the service repeats scope checks. */
-export function MovementHistoryActions({employmentId, row, eventLabel, canCorrect, canDelete = false, labels, reverseAction, context, standalone = false, rehireRollBack}: {
+/** Used by the actual history table. Every write remains a server action and the service repeats scope checks.
+ *  `onlyDelete` leaves the Delete button alone: the View page of a historical record (board 8753bcbc), which can be
+ *  deleted and never edited. */
+export function MovementHistoryActions({employmentId, row, eventLabel, canCorrect, canDelete = false, labels, reverseAction, context, standalone = false, rehireRollBack, onlyDelete = false}: {
   employmentId: string;
   context?: MovementPageContext;
   standalone?: boolean;
-  row: Pick<MovementHistoryRow,'id'|'kind'|'status'|'canEdit'|'canReverse'|'payrollLocked'|'payrollWarning'|'orderConflict'>;
+  row: Pick<MovementHistoryRow,'id'|'kind'|'status'|'canEdit'|'canReverse'|'payrollLocked'|'payrollWarning'|'orderConflict'|'historicalImport'>;
   eventLabel: string;
   canCorrect: boolean;
   canDelete?: boolean;
   labels: MovementActionLabels;
   reverseAction: (data: FormData) => Promise<void>;
   rehireRollBack?: RehireRollBack;
+  onlyDelete?: boolean;
 }) {
   const linkClass = 'text-primary hover:underline';
   const terminal = row.status === 'reversed' || row.status === 'superseded'&&!row.orderConflict;
   return <div className="flex flex-wrap items-center gap-3">
-    <Link href={movementPageHref(employmentId,'view',row.id,context)} className={linkClass}>{labels.view}</Link>
-    {canCorrect && !terminal && row.canEdit && <Link href={movementPageHref(employmentId,'edit',row.id,context)} className={linkClass}>{labels.edit}</Link>}
-    {canCorrect && row.kind === 'hired' && <>
+    {!onlyDelete && <Link href={movementPageHref(employmentId,'view',row.id,context)} className={linkClass}>{labels.view}</Link>}
+    {!onlyDelete && canCorrect && !terminal && row.canEdit && <Link href={movementPageHref(employmentId,'edit',row.id,context)} className={linkClass}>{labels.edit}</Link>}
+    {!onlyDelete && canCorrect && row.kind === 'hired' && <>
       <Link href={movementPageHref(employmentId,'correct-hire',undefined,context)} className={linkClass}>{labels.hireEdit}</Link>
       <details className="max-w-sm text-sm"><summary className="cursor-pointer text-primary">{labels.hireDelete}</summary><p className="mt-2 text-muted-foreground">{labels.hireRequirements}</p></details>
     </>}
@@ -56,7 +59,7 @@ export function MovementHistoryActions({employmentId, row, eventLabel, canCorrec
         {labels.delete}
       </ConfirmSubmit>
     </form>}
-    {canCorrect && !terminal && row.kind === 'rehire' && rehireRollBack && <form action={rehireRollBack.action} className="inline-flex">
+    {!onlyDelete && canCorrect && !terminal && row.kind === 'rehire' && rehireRollBack && <form action={rehireRollBack.action} className="inline-flex">
       <input type="hidden" name="employmentId" value={employmentId}/>
       {standalone && <input type="hidden" name="movementPage" value="history"/>}
       <ConfirmSubmit title={rehireRollBack.labels.title} subtitle={eventLabel} description={rehireRollBack.labels.description}
@@ -66,7 +69,7 @@ export function MovementHistoryActions({employmentId, row, eventLabel, canCorrec
         {rehireRollBack.labels.button}
       </ConfirmSubmit>
     </form>}
-    {(!canCorrect || terminal || row.kind !== 'hired' && !(row.kind === 'rehire' && rehireRollBack) && (!row.canEdit || !row.canReverse)) && <details className="max-w-sm text-sm">
+    {!onlyDelete && (!canCorrect || terminal || row.kind !== 'hired' && !(row.kind === 'rehire' && rehireRollBack) && (!row.canEdit || !row.canReverse) && !(row.historicalImport && row.canReverse)) && <details className="max-w-sm text-sm">
       <summary className="cursor-pointer text-muted-foreground">{labels.unavailable}</summary>
       <p className="mt-2 text-muted-foreground">{!canCorrect ? labels.viewOnly : terminal ? labels.terminal : labels.unsupported}</p>
     </details>}

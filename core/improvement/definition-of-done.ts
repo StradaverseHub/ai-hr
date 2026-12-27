@@ -24,6 +24,11 @@ export const PRIVATE_BY_DESIGN:Readonly<Record<string,string>>=Object.freeze({
  '/me/cases/new':'ADR-0173: the AI never sees case words.',
  '/cases':'ADR-0173: the AI never sees case words.',
  '/admin/privacy/case-handlers':'ADR-0173: the AI never sees case words.',
+ '/admin/settings/api-builder':'API Builder (board 4972accf): integration settings and sign-in secrets; the assistant gets no read and no action.',
+ '/admin/settings/api-builder/connections':'API Builder (board 4972accf): integration settings and sign-in secrets; the assistant gets no read and no action.',
+ '/admin/settings/api-builder/connections/new':'API Builder (board 4972accf): integration settings and sign-in secrets; the assistant gets no read and no action.',
+ '/admin/settings/api-builder/new':'API Builder (board 4972accf): integration settings and sign-in secrets; the assistant gets no read and no action.',
+ '/admin/settings/api-builder/runs':'API Builder (board 4972accf): integration settings and sign-in secrets; the assistant gets no read and no action.',
 });
 const privateByDesign=(path:string)=>Object.hasOwn(PRIVATE_BY_DESIGN,path);
 export type DoneRequirement=(typeof DONE_REQUIREMENTS)[number];

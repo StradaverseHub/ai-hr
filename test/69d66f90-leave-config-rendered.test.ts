@@ -2,7 +2,7 @@
  * Board 69d66f90 Stage 1 — RENDERED in a real browser against the real pages (Turbopack preview, test database,
  * fictional HR administrator). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR (uploaded as the focused evidence artifact).
  *
- *   · Leave Type: one page, no step buttons, sections Basic Information → Who is eligible → Who approves it, one Save.
+ *   · Leave Type: one page, no step buttons inside it (ef42c78b: the bar of four steps is above it), sections Basic Information → Who is eligible → Who approves it, one Save.
  *   · Leave Policy: one page, no step buttons, Leave Cycle … Application Fields … Review & Activate, one Save; an
  *     `openStep=applicationLimits` address unfolds Application Limits.
  *   · An old address that opened the application step on the Leave Type tab now lands on Leave Policy.
@@ -30,6 +30,11 @@ afterAll(async () => {
 
 const sectionsOf = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section')));
+/** The step marks inside the page's own panel, and the step the bar above it is on. */
+const stepsOf = async (page: Page, panel: string) => ({
+  inside: await page.locator(`[data-tab-save-panel="${panel}"] [aria-current="step"]`).count(),
+  bar: await page.locator('[data-testid="step-progress"] li:has([aria-current="step"])').evaluateAll((els) => els.map((el) => el.getAttribute('data-step'))),
+});
 const inOrder = (page: Page, ids: string[]) =>
   page.evaluate((list) => {
     const els = list.map((id) => document.querySelector(`[data-testid="${id}"]`));
@@ -79,7 +84,7 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
   await page.locator('[data-tab-save-panel="identity"]').waitFor();
   await page.waitForLoadState('load');
   expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
-  expect(await page.locator('[aria-current="step"]').count(), 'no step buttons on Leave Type').toBe(0);
+  expect(await stepsOf(page, 'identity'), 'no step buttons inside Leave Type').toEqual({ inside: 0, bar: ['leaveTypes'] });
   expect(await sectionsOf(page)).toEqual(['identity', 'eligibility', 'approvers']);
   expect(await inOrder(page, ['step1-basic-info', 'ai-sensitive-line', 'step1-visual'])).toBe('ok');
   expect(await page.locator('[data-testid="step1-leave-cycle"]').count(), 'the Leave Cycle is on Leave Policy').toBe(0);
@@ -93,7 +98,7 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
   await page.locator('[data-tab-save-panel="policy"]').waitFor();
   await page.waitForLoadState('load');
   expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
-  expect(await page.locator('[aria-current="step"]').count(), 'no step buttons on Leave Policy').toBe(0);
+  expect(await stepsOf(page, 'policy'), 'no step buttons inside Leave Policy').toEqual({ inside: 0, bar: ['leavePolicy'] });
   expect(await sectionsOf(page)).toEqual(['entitlement', 'application', 'review']);
   expect(
     await inOrder(page, [

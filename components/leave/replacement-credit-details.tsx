@@ -7,11 +7,11 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCreditHours } from '@/components/leave/credit-hours';
 import { Drawer } from '@/components/ui/drawer';
 import { formatDmy } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
 import { formatDayAndMonth } from '@/lib/hr-date';
-import { hoursAndMinutes } from '@/lib/replacement-credit-settings';
 import type { ReplacementCreditDetails, ReplacementCreditExpiry, ReplacementCreditRule } from '@/packs/leave/service';
 
 export type ReadReplacementCreditDetails = (input: { accrualId: string }) => Promise<{ ok: true; value: ReplacementCreditDetails } | { ok: false; error: string }>;
@@ -56,17 +56,9 @@ function DetailsDrawer({ accrualId, read, onClose }: { accrualId: string; read: 
   );
 }
 
-function useDuration() {
-  const t = useTranslations('admin.leaveCredit.details');
-  return (total: number) => {
-    const { hours, minutes } = hoursAndMinutes(total);
-    return hours === 0 ? t('durationMinutes', { minutes }) : minutes === 0 ? t('durationHours', { hours }) : t('durationBoth', { hours, minutes });
-  };
-}
-
 function Details({ credit }: { credit: ReplacementCreditDetails }) {
   const t = useTranslations('admin.leaveCredit.details');
-  const duration = useDuration();
+  const duration = useCreditHours();
   const kinds: Record<string, string> = { workday: t('kindWorkday'), rest_day: t('kindRestDay'), off_day: t('kindOffDay'), holiday: t('kindHoliday') };
   const sources: Record<string, string> = {
     roster: t('sourceRoster'),
@@ -111,6 +103,9 @@ function Details({ credit }: { credit: ReplacementCreditDetails }) {
           <Row label={t('approverRemarks')}>{request.approverRemarks ?? t('noneWritten')}</Row>
         </>
       ) : null}
+      {credit.attendanceChecked === null ? null : (
+        <Row label={t('attendance')}>{credit.attendanceChecked ? t('attendanceChecked') : t('attendanceUnchecked')}</Row>
+      )}
       {!request || credit.hrReason ? <Row label={t('reason')}>{credit.hrReason ?? t('noneWritten')}</Row> : null}
       {!request || credit.hrRemarks ? <Row label={t('remarks')}>{credit.hrRemarks ?? t('noneWritten')}</Row> : null}
     </dl>
@@ -143,7 +138,7 @@ function ExpiryRule({ expiry }: { expiry: ReplacementCreditExpiry | null }) {
 
 function RuleUsed({ rule }: { rule: ReplacementCreditRule | null }) {
   const t = useTranslations('admin.leaveCredit.details');
-  const duration = useDuration();
+  const duration = useCreditHours();
   if (!rule) return t('notRecorded');
   if (rule.kind === 'entered') return t('ruleEntered');
   const basis = (accrualBasis: string) => (accrualBasis === 'premium_equivalent' ? t('rulePremium') : t('ruleHours'));
@@ -151,8 +146,8 @@ function RuleUsed({ rule }: { rule: ReplacementCreditRule | null }) {
   const steps = t('ruleSteps', {
     half: duration(rule.halfDayMinutes),
     full: duration(rule.fullDayMinutes),
-    break: rule.breakMinutes,
-    grace: rule.graceMinutes,
+    break: duration(rule.breakMinutes),
+    grace: duration(rule.graceMinutes),
   });
   if (rule.kind === 'steps') return steps;
   const classes: Record<string, string> = {

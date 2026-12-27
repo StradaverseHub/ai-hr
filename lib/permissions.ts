@@ -183,6 +183,11 @@ export const SCREENS: readonly ScreenEntry[] = [
   { screenKey: 'entra', href: '/admin/settings/entra', labelKey: 'nav.entra', guard: 'scopedAdmin', routes: ['/admin/settings/entra'], hasScopeNote: true },
   { screenKey: 'loginPresentation', href: '/admin/settings/login', labelKey: 'nav.loginPresentation', guard: 'scopedAdmin', routes: ['/admin/settings/login'], hasScopeNote: true },
   {screenKey:'emailTemplates',href:'/admin/settings/email-templates',labelKey:'nav.emailTemplates',guard:'scopedAdmin',routes:['/admin/settings/email-templates'],hasScopeNote:true},
+  // Board 4972accf — API Builder follows "View API actions" (integration.api_view, company scope; nobody holds it at
+  // installation), not a role: the pages read app.api_builder_company_ids and every write checks it again.
+  {screenKey:'apiBuilder',href:'/admin/settings/api-builder',labelKey:'nav.apiBuilder',guard:'scopedSession',conditionalAccess:true,hasScopeNote:true,
+   routes:['/admin/settings/api-builder','/admin/settings/api-builder/new','/admin/settings/api-builder/[id]','/admin/settings/api-builder/connections',
+    '/admin/settings/api-builder/connections/new','/admin/settings/api-builder/connections/[id]','/admin/settings/api-builder/runs','/admin/settings/api-builder/runs/[id]']},
   { screenKey: 'identityEmail', href: '/admin/settings/email', labelKey: 'nav.identityEmail', guard: 'scopedSession', routes: ['/admin/settings/email'], hasScopeNote: true },
   {screenKey:'rewards',href:'/rewards',labelKey:'nav.rewards',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:[
     '/rewards','/rewards/reviews','/rewards/[unitId]','/rewards/[unitId]/setup','/rewards/[unitId]/data-check','/rewards/[unitId]/people/[entryId]','/rewards/[unitId]/advisor',
@@ -209,10 +214,10 @@ export const SCREENS: readonly ScreenEntry[] = [
   {screenKey:'myReferrals',href:'/me/referrals',labelKey:'nav.myReferrals',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
     routes:['/me/referrals','/me/referrals/jobs/[jobId]','/me/referrals/mine']},
   // 6e7d2d2f — Payroll › Transaction Submission. Every signed-in person with the Payroll module reaches the addresses; the
-  // pages show their content only to a login a payroll administrator named in a configuration (a submitter: own submissions,
-  // for the companies ticked and the Pay Items permitted there; a Master Person: header columns of submissions sent under
-  // it) and to the company's payroll administrators (settings, review, transfer to Individual Transaction). Row security
-  // (10180, 10480) and the service refuse independently.
+  // pages show their content only to a login a payroll administrator named in a configuration (a Master Employee: own
+  // submissions, each for the companies, employees and Pay Items of one configuration) and to the company's payroll
+  // administrators (settings, review, transfer to Individual Transaction). Row security (10180, 10480), the status guard
+  // (10690) and the service refuse independently.
   {screenKey:'payrollTransactionSubmission',href:'/payroll/transaction-submission',labelKey:'nav.payrollTransactionSubmission',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,
     routes:['/payroll/my-transaction-submission','/payroll/my-transaction-submission/[submissionId]','/payroll/transaction-submission','/payroll/transaction-submission/[submissionId]','/payroll/transaction-submission/review','/payroll/transaction-submission/settings','/payroll/setup/transaction-submission']},
   {screenKey:'recruitment',href:'/recruitment',labelKey:'nav.recruitment',guard:'scopedSession',hasScopeNote:true,conditionalAccess:true,routes:[
@@ -848,12 +853,11 @@ export const SCREENS: readonly ScreenEntry[] = [
       // absence so it cannot happen by accident.
       '/admin/leave-config/company-rules',
       '/admin/leave-config/entitlement-tables',
-      // 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION's two new tabs, Leave Policy and Employee Assignment. Same admin
-      // surface behind the same `requireAdmin` guard as the Leave Type and Entitlement Table tabs beside them, so
-      // they are ROUTES on this screen key and no new permission is created: everything they show and save was
-      // already on those two tabs, under this key.
+      // 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION's Leave Policy step. Same admin surface behind the same `requireAdmin`
+      // guard as the steps beside it, so it is a ROUTE on this screen key and no new permission is created.
+      // ef42c78b — `'/admin/leave-config/assignment'` STOOD HERE: Employee Assignment is part of the Entitlement Table
+      // step, and its old address is an unguarded redirect to it (the destination asks `requireAdmin`).
       '/admin/leave-config/policy',
-      '/admin/leave-config/assignment',
       '/admin/leave-config/generate',
       // r281 (09386e29) — RUN EARNED ACCRUAL's own address. It was a card filed underneath the generation
       // wizard on `/admin/leave-config/generate`, which is the one operation it must not be confused with
@@ -876,6 +880,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       // `toilPolicy` column below, whose only route (/admin/toil) is a redirect stub to this page now — no
       // role loses access: both were requireAdmin, and screen keys are not persisted anywhere.
       '/admin/leave-config/leave-credit',
+      // 3f49a779 — Add Replacement Credit, the pop-up that list opened until it became a page of its own. Same guard, same key.
+      '/admin/leave-config/leave-credit/new',
       // …and Replacement Credit Configuration, the replacement-leave policy form that left Company rules (same
       // guard, same key). 75bdb706 — a Leave › Settings card; it was the row above's Rules tab, at this address.
       '/admin/leave-config/leave-credit/rules',

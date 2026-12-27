@@ -496,6 +496,8 @@ describe('93249794 · E. every computed message key resolves in all six locales'
       // so the two assertions below cover it: the union really was parsed, and a label exists in all six
       // locales (the key is COMPUTED, so a missing one renders the raw key path behind a green suite).
       'not_eligible',
+      // b3a88b4c — the leave type follows Replacement Credit, so a year opening gives it nothing.
+      'follows_replacement_credit',
     ]);
   });
 

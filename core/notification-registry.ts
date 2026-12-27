@@ -7,6 +7,7 @@ import {READINESS_CORRECTIONS} from '../lib/readiness-correction-actions';
 import {bulkJobNoticeKeys} from '../lib/bulk-job';
 import {SUBMISSION_NOTICE_EVENTS,submissionNoticeText} from '../lib/payroll-txn-submission-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../lib/organisation-names';
+import {formatDmy} from '../lib/date-display';
 export type Rendered={severity:NotificationSeverity;title:string;body:string;linkPath:string};
 export type EventRef={id?:string;aggregateId:string;subjectEmploymentId:string|null};
 export type NotificationPayload=Record<string,unknown>|null;
@@ -128,6 +129,14 @@ function supportTicketRecipes<Reader>(readers:NotificationRecipientReaders<Reade
   'support-ticket.closed':writer('support.ticket-closed','closed','info'),
   'support-ticket.desk-reopened':writer('support.ticket-reopened','reopened','info'),
  };
+}
+/** 9f7e15ef — what an overtime request's event says of the application it was filed in; null for an application with one date. */
+export function overtimeApplicationOf(p: Record<string, unknown> | null | undefined): { index: number; dates: number; from: string; to: string; totalMinutes: number } | null {
+  const a = p?.overtimeApplication as Record<string, unknown> | null | undefined;
+  if (!a || typeof a !== 'object') return null;
+  const { index, dates, from, to, totalMinutes } = a;
+  if (typeof index !== 'number' || typeof dates !== 'number' || typeof totalMinutes !== 'number' || typeof from !== 'string' || typeof to !== 'string') return null;
+  return dates > 1 ? { index, dates, from: formatDmy(from), to: formatDmy(to), totalMinutes } : null;
 }
 export function createNotificationRegistry<Reader>(readers:NotificationRecipientReaders<Reader>):Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]> {
 function approvalChaseSpec(source: ApprovalChaseSource, kind: string, category: NotificationEmailCategory, title: string, what: string): NotificationSpec<Reader> {
@@ -461,7 +470,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
   'toil.lapsed': {recipientAudience:'subject',
     kind: 'toil.lapsed',
     category: 'toil',
-    render: (p) => ({ severity: 'warning', title: 'In-lieu expired', body: `Your unused time in lieu (${p?.daysCredited ?? ''} day(s)) has lapsed.`, linkPath: '/me' }),
+    render: (p) => ({ severity: 'warning', title: 'In-lieu expired', body: `Your unused time in lieu (${p?.daysCredited ?? ''} day(s)) was not used in time and is forfeited.`, linkPath: '/me' }),
   },
   // 34-2b producers — the rest of the "your request was actioned" decisions (each already carries the
   // requester as subjectEmploymentId) plus the payslip-ready fan-out.
@@ -531,6 +540,14 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     render: (p) => {
       const hours = p?.requestedOtMinutes != null ? (Number(p.requestedOtMinutes) / 60).toFixed(1) : '';
       const date = typeof p?.date === 'string' ? p.date : '';
+      // 9f7e15ef: one notice names every date of the application. The other dates' events tell nobody (overtimeSubmitted).
+      const application = overtimeApplicationOf(p);
+      if (application) return {
+        severity: 'action',
+        title: 'Overtime plan awaiting approval',
+        body: `An overtime application for ${application.dates} dates, ${application.from} to ${application.to} (${(application.totalMinutes / 60).toFixed(1)} hours in total), is waiting for your approval.`,
+        linkPath: '/approvals',
+      };
       return {
         severity: 'action',
         title: 'Overtime plan awaiting approval',
@@ -926,9 +943,9 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
   },
   // 6e7d2d2f plan point 7 (core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts): a Submitted or
   // Resubmitted submission is told to the payroll administrators chosen for the company's notices, or to all of the
-  // company's payroll administrators when none is chosen or can be told; the submitter and the Master Persons of the
-  // configurations it was sent under hear it was Returned, Rejected, Transferred or Partly transferred. Recipients come
-  // from app.payroll_txn_submission_notice_recipients (migration 10480), each at its current employment. The first two
+  // company's payroll administrators when none is chosen or can be told; its submitter hears it was Returned, Rejected,
+  // Transferred or Partly transferred. Recipients come from app.payroll_txn_submission_notice_recipients (migration
+  // 10690: the Master Persons who were told until then no longer are), each at its current employment. The first two
   // open HR's review, the others the reader's own page; an earlier notice's address still opens the reader's own view
   // (app/payroll/transaction-submission/[submissionId]/page.tsx). A transfer notifies
   // only when it changed the status (payload notify), so a retry that moves nothing new is silent. Stored as a message

@@ -76,7 +76,7 @@ export async function DataChangesView({changes,sp,tag,companies,canCorrect,corre
   </form>
   <p className="text-sm text-muted-foreground" data-testid="dc-changes-total">{total!.capped?t('changes.totalCapped'):t('changes.total',{count:total!.count})}</p>
   {changes.rows.length===0?<p className="text-sm">{t('changes.empty')}</p>
-  :<div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[52rem] text-sm">
+  :<div className="relative overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[52rem] text-sm">
    <caption className="sr-only">{t(by==='company'?'changes.captionCompany':'changes.captionPerson')}</caption>
    {changes.by==='company'?<>
     <thead className="bg-muted/50"><tr><th scope="col" className={th}>{t('changes.columns.company')}</th><th scope="col" className={th}>{t('changes.columns.run')}</th>

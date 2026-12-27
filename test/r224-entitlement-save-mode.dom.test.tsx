@@ -64,6 +64,8 @@ const LOCALES = Object.keys(CATALOGUES) as Locale[];
 const TODAY = '2026-06-30';
 /** A version that has been in force for months — the reporter's Annual Leave tables. */
 const IN_FORCE = '2026-01-01';
+/** …as the note prints it (ef42c78b: the house date, DD-MMM-YYYY). */
+const IN_FORCE_SHOWN = '01-Jan-2026';
 /** …and one that has not started yet. */
 const FUTURE = '2026-12-01';
 
@@ -163,7 +165,7 @@ describe('§B r224 · the button says which write it is about to make', () => {
     // The note is the in-place one, and the warning names the date the version has been in force from.
     expect(f.caption()).toMatch(/date has not changed/i);
     expect(f.caption()).toMatch(/closed leave years/i);
-    expect(f.caption()).toContain(IN_FORCE);
+    expect(f.caption()).toContain(IN_FORCE_SHOWN);
   });
 
   it('a LATER date turns the same form into a supersede, live', () => {
@@ -230,7 +232,7 @@ describe('§C r224 · all six locales resolve, and the three modes stay distingu
 
     it(`[${locale}] the past-changing warning resolves and names the start date`, () => {
       const f = renderTemplateForm(locale, IN_FORCE);
-      expect(f.caption()).toContain(IN_FORCE);
+      expect(f.caption()).toContain(IN_FORCE_SHOWN);
       expect(looksUnresolved(f.caption())).toBe(false);
     });
   }

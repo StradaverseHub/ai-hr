@@ -34,7 +34,7 @@ import {getBrowserCommandSession} from '../lib/session';
 import {grantAssistant} from '../core/assistant-grant';
 import {endReportingLine,hireEmployee,setReportingLine} from '../core/org';
 import {cancelOwnLeave,decideLeave,requestLeave} from '../packs/leave/service';
-import {giveBackWeekdays,leaveYearOf,leaveYearWeekdays,ledgerYears,weekdayFrom} from './helpers/leave-year-days';
+import {giveBackWeekdays,leaveYearOf,bookableWeekdays,ledgerYears,weekdayFrom} from './helpers/leave-year-days';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {listLeaveApprovers,listLeaveRequestsPage} from '../core/read';
 import {setMandateStopSwitch} from '../core/mandates/mandates';
@@ -71,12 +71,15 @@ const CHAT_DECIDE_CONFIRM_STATEMENTS_MAX=110;
  * date it runs on. The applicant applies only in today's leave year, so the days they apply for are its weekdays, after
  * today and then before it. The three days the cancel tests use (GIVE_BACK) must still be ahead (the chat cancels only
  * leave that ends after today), so they are the first weekdays after today; in the leave year's last days they are next
- * year's, so the administrator books them for the applicant on every date (`bookedFor`). */
-const GIVE_BACK=[10,11,12] as const,DAYS=19;
+ * year's, so the administrator books them for the applicant on every date (`bookedFor`).
+ * The signed-proposal path (OLD_PATH) submits only a day from today on and answers an earlier one with the form, so it gets
+ * the first bookable weekday, which is today itself on the leave year's last weekdays. It used to get the second one: from
+ * 25 December 2026 that was a day already past. */
+const GIVE_BACK=[10,11,12] as const,OLD_PATH=1,DAYS=19;
 function fixtureDays():string[]{
- const giveBack=giveBackWeekdays(GIVE_BACK.length),pool=leaveYearWeekdays(DAYS-GIVE_BACK.length,{except:giveBack});
+ const giveBack=giveBackWeekdays(GIVE_BACK.length),[first,...pool]=bookableWeekdays(DAYS-GIVE_BACK.length,{except:giveBack});
  const days:string[]=[];
- for(let index=0,next=0;index<DAYS;index++){const slot=(GIVE_BACK as readonly number[]).indexOf(index);days.push(slot>=0?giveBack[slot]:pool[next++]);}
+ for(let index=0,next=0;index<DAYS;index++){const slot=(GIVE_BACK as readonly number[]).indexOf(index);days.push(index===OLD_PATH?first:slot>=0?giveBack[slot]:pool[next++]);}
  return days;
 }
 async function hire(name:string,role:'employee'|'manager'|'hr_admin'):Promise<Person>{

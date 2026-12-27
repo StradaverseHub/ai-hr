@@ -242,8 +242,8 @@ describe('5dce39eb · the Add Leave Type dialog without its Leave Unit field', (
       .from(schema.leaveType)
       .where(and(eq(schema.leaveType.tenantId, b.tenantId), eq(schema.leaveType.code, c)));
     expect(created, 'the type was created').toBeTruthy();
-    // 16282297 phase B: the new type continues into its set-up, on Basic Leave Info.
-    expect(to).toContain(`/admin/leave-config/types?setup=${created.id}&step=basic`);
+    // ef42c78b: the new type opens on its own screen (16282297 phase B's set-up is retired).
+    expect(to).toContain(`/admin/leave-config/types?leaveType=${created.id}`);
     expect(created.leaveUnit).toBe('day');
     expect(created.paid).toBe(true);
     // The database trigger leave_type_category_fill gives "Graduation" its category by the rule.

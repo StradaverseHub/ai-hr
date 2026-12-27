@@ -271,7 +271,9 @@ describe('LeaveDurationFields: summary + day-by-day disclosure', () => {
   });
 
   it('suppresses the summary for EMERGENCY (EL keeps no ledger of its own)', () => {
-    expect(fields.includes('{!isEmergency && (summary || isSummarizing) && (')).toBe(true);
+    // c507f512 revision 5 — the credits and the no-days line stand in the same box, so either opens it; Emergency Leave
+    // still has none of them.
+    expect(fields.includes("{!isEmergency && offer?.kind !== 'other_leave' && (summary || isSummarizing || offerDetails) && (")).toBe(true);
     // The existing emergency split note stays where it was.
     expect(fields.includes("t('emergency.splitNotice')")).toBe(true);
   });
@@ -360,12 +362,15 @@ describe('LeaveDurationFields: compact Total badge beside the dates', () => {
     expect(uses).toBe(2); // the day-by-day panel footer AND the new badge — never the footer alone
     // The badge lives INSIDE the date wrapper, not in a block of its own further down the form.
     const wrapAt = fields.indexOf('sm:flex-row sm:items-start');
-    const summaryAt = fields.indexOf('{!isEmergency && (summary || isSummarizing) && (');
+    const summaryAt = fields.indexOf("{!isEmergency && offer?.kind !== 'other_leave' && (summary ||");
+    expect(summaryAt).toBeGreaterThan(-1);
     const badgeAt = fields.lastIndexOf("t('applyDetails.total', { days: preview.days })", summaryAt);
     expect(badgeAt).toBeGreaterThan(wrapAt);
-    // Still day-based only: hourly keeps its own live hours line and never shows a day Total.
+    // Still day-based only: hourly shows its own live hours in the same box and never a day Total (c507f512 revision 5: the
+    // box keeps its place for hourly leave, so the date box beside it never changes width).
     // It is there whatever the preview says (test/leave-half-day-edge-fields.dom.test.tsx renders that).
-    expect(fields.includes("{previewAction && effectiveDuration !== 'hourly' && (")).toBe(true);
+    expect(fields).toMatch(/\{previewAction && \(\s*<div\s+data-testid="leave-total"/);
+    expect(fields).toContain("{effectiveDuration === 'hourly' ? (hourlyTotal != null ? t('hourlyTotal', { hours: hourlyTotal }) : DAY_DASH)");
     // preview.loading is retained and reused while the debounced preview is in flight.
     expect(fields.includes("t('preview.loading')")).toBe(true);
   });
@@ -531,9 +536,10 @@ describe('5570c6a2: no document-required badge in the employee leave-type dropdo
     expect(entriesEnd, 'the entries builder has a nonempty boundary').toBeGreaterThan(entriesStart);
     const entries = history.slice(entriesStart, entriesEnd);
     expect(entries).toContain('<EditLeaveDialog');
-    const at = entries.indexOf('types={leaveTypes');
+    // c507f512 revision 5 — the days stand beside the name (`offer`), never in it, and the list is ordered by them.
+    const at = entries.indexOf('types={orderLeaveTypesByOffer(leaveTypes');
     expect(at).toBeGreaterThan(-1);
-    const end = entries.indexOf('}))}', at);
+    const end = entries.indexOf('})), locale)}', at);
     expect(end, 'the edit options mapping has a nonempty boundary').toBeGreaterThan(at);
     const list = entries.slice(at, end).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(list).toContain('label: lt.name,');

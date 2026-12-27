@@ -29,7 +29,6 @@ import {
   EntitlementSelectionError,
   OverlappingEntitlementSelectionError,
   checkEntitlementTableOverlap,
-  findLeaveTypeWithCode,
   listEntitlementTableEmployees,
   saveEntitlementTableSelection,
   searchEntitlementSelection,
@@ -358,11 +357,5 @@ describe('F · health, the Location axis and the code check', () => {
     });
     const scopes = await listEligibilityRuleScopes(ctx());
     expect(scopes.find((s) => s.lineageId === rule.lineageId)?.refusal).toBeTruthy();
-  });
-
-  it('names the leave type that already uses a code, case-insensitively', async () => {
-    const type = await newType('Coded');
-    expect((await findLeaveTypeWithCode(ctx(), { code: type.code.toLowerCase() }))?.id).toBe(type.id);
-    expect(await findLeaveTypeWithCode(ctx(), { code: type.code, excludeLeaveTypeId: type.id })).toBeNull();
   });
 });

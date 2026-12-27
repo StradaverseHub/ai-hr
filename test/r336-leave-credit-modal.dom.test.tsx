@@ -326,7 +326,7 @@ describe('r343 · the ordinary-day row derives its figures and never offers them
     expect(screen.getByTestId('leave-credit-request-dialog').querySelector('input[type="time"]')).toBeNull();
 
     // 18:00 → 22:00 is 240 minutes, inside the measured 480 ⇒ half a day.
-    await waitFor(() => expect(screen.getByTestId('leave-credit-eligible-minutes')).toHaveTextContent('4h'));
+    await waitFor(() => expect(screen.getByTestId('leave-credit-eligible-minutes').textContent?.trim()).toBe('4'));
     expect(screen.getByTestId('leave-credit-row-credit')).toHaveTextContent('0.5');
     expect(screen.getByTestId('leave-credit-total')).toHaveTextContent('0.5');
 
@@ -358,7 +358,8 @@ describe('r343 · the ordinary-day row derives its figures and never offers them
     const facts = screen.getByTestId('leave-credit-attendance-panel');
     expect(facts.closest('td')).not.toBeNull();
     expect(facts).toHaveTextContent('08:52');
-    expect(facts).toHaveTextContent('8h');
+    // The hours after the shift, under a heading that says hours.
+    expect([...facts.querySelectorAll('td')].at(-1)!.textContent).toBe('8');
     expect(facts).toHaveTextContent('22:00');
     expect(screen.queryAllByTestId('leave-credit-shift-end')).toHaveLength(0);
     expect(screen.queryAllByTestId('leave-credit-clock-out')).toHaveLength(0);
@@ -396,7 +397,7 @@ describe('r343 · the ordinary-day row derives its figures and never offers them
     expect([timeText('start', 1), timeText('end', 1)]).toEqual(['18:00', '21:00']); // 180 min
 
     await waitFor(() => expect(screen.getByTestId('leave-credit-below-threshold')).toBeTruthy());
-    expect(screen.getByTestId('leave-credit-below-threshold')).toHaveTextContent('Under 240 minutes. Not eligible for credit.');
+    expect(screen.getByTestId('leave-credit-below-threshold')).toHaveTextContent('Under 4 hours. Not eligible for credit.');
     expect(submitButton().disabled).toBe(true);
   });
 });

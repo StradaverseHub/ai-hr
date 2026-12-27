@@ -59,6 +59,8 @@ export type ReplacementCreditDetails = {
   grantedOn: string | null;
   /** The employee's request behind it, when there was one. */
   request: { submittedOn: string; reason: string | null; fromTime: string | null; toTime: string | null; approverRemarks: string | null } | null;
+  /** 3f49a779 · on a credit HR added: whether the day's attendance could be read then. Null: not recorded, or not HR's. */
+  attendanceChecked: boolean | null;
   /** What HR wrote on a credit added by hand. */
   hrReason: string | null;
   hrRemarks: string | null;
@@ -106,6 +108,14 @@ export function recordedCreditExpiry(payload: unknown): ReplacementCreditExpiry 
   if ((r.unit === 'days' || r.unit === 'months') && typeof r.count === 'number') return { ...counted, unit: r.unit, count: r.count };
   if (r.unit === 'fixed_date' && isRealMonthDay(r.month, r.day)) return { ...counted, unit: r.unit, month: r.month as number, day: r.day as number };
   return null;
+}
+
+/** Whether attendance could be checked when HR added the credit. The figures HR's grant recorded say it was, unless the grant
+ *  itself recorded that it could not be. Null when the event carries no HR grant. */
+export function recordedAttendanceChecked(payload: unknown): boolean | null {
+  const v = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+  const grant = v.hrGrant && typeof v.hrGrant === 'object' ? (v.hrGrant as Record<string, unknown>) : null;
+  return grant && (grant.attendanceChecked !== false);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -171,6 +181,7 @@ export async function replacementCreditDetails(ctx: SessionContext, p: { accrual
       request: request
         ? { submittedOn: request.submittedOn, reason: text(request.reason), fromTime: request.fromTime, toTime: request.toTime, approverRemarks: text(request.note) }
         : null,
+      attendanceChecked: recordedAttendanceChecked(granted?.payload),
       hrReason: text(lot.note),
       hrRemarks: text(lot.remarks),
     };

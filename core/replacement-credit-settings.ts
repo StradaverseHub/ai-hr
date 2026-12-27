@@ -1,8 +1,8 @@
 /**
- * cc6006e7 stage 1 · REPLACEMENT CREDIT CONFIGURATION, ONE COMPANY AT A TIME.
+ * cc6006e7 stage 1 · REPLACEMENT CREDIT CONFIGURATION.
  *
- * What the configuration page does: save the settings (through `setToilPolicy`, core/toil.ts, still their one writer), start
- * or stop a company, choose who may ask with the shared Select Eligible Employees panel, count and list them, and read the
+ * What the configuration page does: save the settings, of one company or of several at once (through `writeToilPoliciesTx`,
+ * core/toil.ts, still their one writer), start one or several companies, stop one, choose who may ask with the shared Select Eligible Employees panel, count and list them, and read the
  * change history.
  *
  * WHO. Every function asks for an HR administrator AND for a company that administrator manages, here in the service:
@@ -17,13 +17,14 @@
 import { createHash } from 'node:crypto';
 import { and, desc, eq, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
-import { actorOf, appendEvent } from '../db/events';
+import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { uuidArrayParam } from '../db/sql-arrays';
-import { domainEvent, employment, person, toilPolicy, type ReplacementRequestEligibility } from '../db/schema';
+import { domainEvent, employment, leaveType, person, toilPolicy, type ReplacementRequestEligibility } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { PERSONNEL_EMPLOYMENT_TYPES } from '../lib/personnel-choice-vocabulary';
-import { readReplacementCreditDraft, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
+import { sameReplacementCreditSettings, withReplacementCreditChanges, type ReplacementCreditChanges } from '../lib/replacement-credit-companies';
+import { checkReplacementCreditSettings, type ReplacementCreditProblem, type ReplacementCreditSettings } from '../lib/replacement-credit-settings';
 import {
   REQUEST_SELECTION_AXES,
   REQUEST_SELECTION_ID_AXES,
@@ -51,11 +52,31 @@ import {
 } from './employee-selection';
 import { EMPLOYMENT_STATUSES } from './employment-status';
 import { assertModuleEnabled } from './entitlements';
+import { leaveCreditRegisterLive } from './leave-credit-live';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import type { OrgCriteria } from './org-criteria';
-import { adminCompaniesTx } from './read';
+import { adminCompaniesTx, countOfferedByOwnConditionsTx } from './read';
 import { asEligibilityList, mayAskCondition, savedRequestMembersCondition, type ReplacementRequestChoice } from './replacement-eligibility';
-import { ToilSweepForbiddenError, ensureReplacementLeaveTypeForSweepTx, setToilPolicy } from './toil';
+import {
+  ReplacementLeaveLinkError,
+  askingPoliciesTx,
+  assignedCondition,
+  audienceCondition,
+  followBlockingTablesTx,
+  followCountsTx,
+  type FollowBlockingTable,
+  type FollowCounts,
+} from './replacement-leave-link';
+import {
+  ToilPolicyStaleError,
+  ToilSweepForbiddenError,
+  ensureReplacementLeaveTypeForSweepTx,
+  findReplacementLeaveTypeIdTx,
+  lockedToilPoliciesTx,
+  staleToilPolicies,
+  writeToilPoliciesTx,
+  type ToilPolicyInput,
+} from './toil';
 
 // ── Authority ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -69,12 +90,15 @@ function administrator(ctx: SessionContext): SessionContext {
   return own;
 }
 
-/** The company must be one this administrator manages. An id that is not is refused the same way whether it exists or not. */
-async function assertCompanyTx(tx: Tx, companyId: string): Promise<{ id: string; name: string }> {
-  const found = UUID.test(companyId) ? (await adminCompaniesTx(tx)).find((c) => c.id === companyId) : undefined;
-  if (!found) throw new ToilSweepForbiddenError('Choose a company you manage.');
+/** Every company must be one this administrator manages: one that is not refuses them all, the same way whether it exists or
+ *  not. Each is returned once, by name. One statement whatever the number. */
+async function assertCompaniesTx(tx: Tx, companyIds: readonly string[]): Promise<{ id: string; name: string }[]> {
+  const asked = new Set(companyIds);
+  const found = asked.size > 0 && [...asked].every((id) => UUID.test(id)) ? (await adminCompaniesTx(tx)).filter((c) => asked.has(c.id)) : [];
+  if (asked.size === 0 || found.length !== asked.size) throw new ToilSweepForbiddenError('Choose a company you manage.');
   return found;
 }
+const assertCompanyTx = async (tx: Tx, companyId: string) => (await assertCompaniesTx(tx, [companyId]))[0];
 
 const policyOfTx = async (tx: Tx, companyId: string) =>
   (await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, companyId)).limit(1))[0] ?? null;
@@ -82,68 +106,142 @@ const policyOfTx = async (tx: Tx, companyId: string) =>
 // ── Start and Stop ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * START OR STOP USING REPLACEMENT CREDIT IN ONE COMPANY: `enabled`, and nothing else.
+ * START USING REPLACEMENT CREDIT IN ONE COMPANY OR SEVERAL, OR STOP IT IN ONE: `enabled`, and nothing else.
  *
  * A company that is off has no settings on screen and an ordinary save keeps `enabled` as it is, so this is the only way the
- * page turns a company on or off, confirmed by a person and recorded as its own event.
+ * page turns a company on or off, confirmed by a person and recorded as its own event, one per company.
  *
  * Start: a manager can choose replacement leave on the roster and HR can add a credit. The tenant's REPLACEMENT leave type
  * is created when there is none, as switching on always did. Whether employees may ask stays its own switch, off for a
- * company that never had settings. Stop: nobody can earn or ask for a new credit, and a request still waiting cannot be
- * approved (`bankToilCreditTx` refuses it), only rejected or cancelled. Credits already held are untouched: the expiry and
- * year-end runs read what was frozen on each credit, not this switch.
+ * company that never had settings, and with it who has Replacement Leave where that type follows this configuration
+ * (core/replacement-leave-link.ts reads both on the day). Several companies start in one transaction: all of them, or none.
  *
- * Already in the asked state: nothing is written and `changed` is false.
+ * Stop: nobody can earn or ask for a new credit, and a request still waiting cannot be approved (`bankToilCreditTx` refuses
+ * it), only rejected or cancelled. Credits already held are untouched: the expiry and year-end runs read what was frozen on
+ * each credit, not this switch. One company at a time, because its confirmation counts that company's waiting requests.
+ *
+ * Already in the asked state: that company is not written and gets no event; `changed` is false when no company changed.
  */
-export async function setReplacementCreditInUse(ctx: SessionContext, p: { companyId: string; inUse: boolean }): Promise<{ changed: boolean }> {
+export async function setReplacementCreditInUse(
+  ctx: SessionContext,
+  p: { companyId: string; inUse: boolean } | { companyIds: readonly string[]; inUse: true },
+): Promise<{ changed: boolean }> {
   const own = administrator(ctx);
   const inUse = p.inUse === true;
+  const asked = 'companyIds' in p ? [...p.companyIds] : [p.companyId];
+  if (!inUse && 'companyIds' in p) throw new Error('Stop using Replacement Credit in one company at a time.');
   return withTenant(own, async (tx) => {
-    const { id: companyId } = await assertCompanyTx(tx, p.companyId);
+    const companies = await assertCompaniesTx(tx, asked);
     await lockAccessConfigurationWriteTx(tx, own.tenantId);
     await lockLeaveDependencyConfigurationTx(tx, own.tenantId);
-    const before = await policyOfTx(tx, companyId);
-    if ((before?.enabled ?? false) === inUse) return { changed: false };
-    const [row] = before
-      ? await tx.update(toilPolicy).set({ enabled: inUse, updatedAt: new Date() }).where(eq(toilPolicy.id, before.id)).returning({ id: toilPolicy.id })
-      : await tx.insert(toilPolicy).values({ tenantId: own.tenantId, companyId, enabled: true }).returning({ id: toilPolicy.id });
+    const ids = companies.map((c) => c.id);
+    const stored = new Map((await tx.select({ companyId: toilPolicy.companyId, enabled: toilPolicy.enabled }).from(toilPolicy).where(inArray(toilPolicy.companyId, ids))).map((r) => [r.companyId, r.enabled]));
+    const changing = ids.filter((id) => (stored.get(id) ?? false) !== inUse);
+    if (changing.length === 0) return { changed: false };
+    const rows = await tx
+      .insert(toilPolicy)
+      .values(changing.map((companyId) => ({ tenantId: own.tenantId, companyId, enabled: inUse })))
+      .onConflictDoUpdate({ target: toilPolicy.companyId, set: { enabled: inUse, updatedAt: new Date() } })
+      .returning({ id: toilPolicy.id, companyId: toilPolicy.companyId });
     if (inUse) await ensureReplacementLeaveTypeForSweepTx(tx, own);
-    await appendEvent(tx, {
-      tenantId: own.tenantId,
-      aggregateType: 'toil-policy',
-      aggregateId: row.id,
-      eventType: inUse ? 'toil-policy.started' : 'toil-policy.stopped',
-      actor: actorOf(own),
-      payload: { companyId, enabled: inUse, previous: { enabled: before?.enabled ?? false } },
-    });
+    await appendEvents(
+      tx,
+      rows.map((row) => ({
+        tenantId: own.tenantId,
+        aggregateType: 'toil-policy',
+        aggregateId: row.id,
+        eventType: inUse ? 'toil-policy.started' : 'toil-policy.stopped',
+        actor: actorOf(own),
+        payload: { companyId: row.companyId, enabled: inUse, previous: { enabled: stored.get(row.companyId) ?? false } },
+      })),
+    );
     return { changed: true };
   });
 }
 
 // ── The page's Save ────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** A save was refused because of one of the companies in it, and nothing was saved in any of them. Another change saved in
+ *  between is `ToilPolicyStaleError`. */
+export class ReplacementCreditSaveError extends Error {
+  constructor(
+    /** 'not_in_use': the company does not use Replacement Credit. 'invalid': its settings with the changes in place break a
+     *  rule (`problems`). */
+    readonly code: 'not_in_use' | 'invalid',
+    /** By name, in the order of the company list. */
+    readonly companies: readonly string[],
+    readonly problems: readonly ReplacementCreditProblem[] = [],
+  ) {
+    super(
+      code === 'not_in_use'
+        ? `${companies.join(', ')}: Replacement Credit is not in use, so nothing was saved. Start using it first.`
+        : `These settings do not suit ${companies.join(', ')}, so nothing was saved.`,
+    );
+    this.name = 'ReplacementCreditSaveError';
+  }
+}
+
 /**
- * SAVE THE SETTINGS OF ONE COMPANY: the four sections, every setting at once, whichever section HR changed.
+ * SAVE THE SETTINGS OF ONE COMPANY OR OF SEVERAL (29246f3d stage 2): `changes` holds only what HR touched, and every company
+ * keeps its own value of everything else.
  *
- * `setToilPolicy` stays the one writer and checks every value again. What this adds is the page's own rules: the company
- * must be one the administrator manages and must use Replacement Credit, and the save must be of the settings the page was
- * drawn from (`expectedVersion`, compared under the writer's lock). `enabled`, automatic credits and who may ask are not
- * part of the page's Save, so they are left out here whatever the caller sent, and the writer keeps the stored values.
+ * All of them are saved, or none. Every company must be one the administrator manages and must use Replacement Credit, and the
+ * save must be of the settings the page was drawn from (`version`, compared under the writer's locks). Each company's settings
+ * with the changes in place then pass the check a save of that company alone passes, and the writer checks every value again.
+ * What refuses is named. A company that already holds every new value is left as it is, with no event.
+ *
+ * `enabled`, automatic credits, carry forward and who may ask are not part of the page's Save: a value for one of them is left
+ * out here whatever the caller sent, and the writer keeps the stored one.
+ *
+ * The statements do not grow with the number of companies.
  */
+export async function saveReplacementCreditSettingsForCompanies(
+  ctx: SessionContext,
+  p: { versions: readonly { companyId: string; version: string }[]; changes: ReplacementCreditChanges },
+): Promise<{ versions: { companyId: string; version: string }[]; premiumEquivalentWarning?: string }> {
+  const own = administrator(ctx);
+  const drawn = new Map(p.versions.map((v) => [v.companyId, v.version]));
+  const changes = { ...p.changes };
+  return withTenant(own, async (tx) => {
+    const companies = await assertCompaniesTx(tx, [...drawn.keys()]);
+    const versions = companies.map((c) => ({ companyId: c.id, version: drawn.get(c.id)! }));
+    const stored = await lockedToilPoliciesTx(tx, own, companies.map((c) => c.id));
+    const names = (of: (companyId: string) => boolean) => companies.filter((c) => of(c.id)).map((c) => c.name);
+
+    const off = names((id) => !stored.get(id)?.enabled);
+    if (off.length) throw companies.length === 1 ? new Error('This company does not use Replacement Credit. Start using it first.') : new ReplacementCreditSaveError('not_in_use', off);
+    const stale = staleToilPolicies(stored, versions);
+    if (stale.length) throw new ToilPolicyStaleError(companies.length === 1 ? [] : names((id) => stale.includes(id)));
+
+    const inputs: ToilPolicyInput[] = [];
+    const refused: { name: string; problems: ReplacementCreditProblem[] }[] = [];
+    for (const c of companies) {
+      const before = stored.get(c.id)!;
+      const read = checkReplacementCreditSettings(withReplacementCreditChanges(before, changes));
+      if (!read.ok) refused.push({ name: c.name, problems: read.problems });
+      else if (!sameReplacementCreditSettings(read.settings, before)) inputs.push({ companyId: c.id, ...read.settings });
+    }
+    if (refused.length) throw new ReplacementCreditSaveError('invalid', refused.map((r) => r.name), refused.flatMap((r) => r.problems));
+
+    const written = await writeToilPoliciesTx(tx, own, stored, inputs);
+    const newer = new Map(written.map((w) => [w.companyId, w.version]));
+    return {
+      versions: versions.map((v) => ({ ...v, version: newer.get(v.companyId) ?? v.version })),
+      premiumEquivalentWarning: written.find((w) => w.premiumEquivalentWarning)?.premiumEquivalentWarning,
+    };
+  });
+}
+
+/** Save the settings of one company, every setting at once: the one-company case of the save above. */
 export async function saveReplacementCreditSettings(
   ctx: SessionContext,
   p: { companyId: string; settings: ReplacementCreditSettings; expectedVersion: string },
 ): Promise<{ version: string; premiumEquivalentWarning?: string }> {
-  const own = administrator(ctx);
-  const read = readReplacementCreditDraft(p.settings);
+  administrator(ctx);
+  const read = checkReplacementCreditSettings(p.settings);
   if (!read.ok) throw new Error('Some of these settings are missing or out of range, so nothing was saved. Reload the page and try again.');
-  const companyId = await withTenant(own, async (tx) => {
-    const { id } = await assertCompanyTx(tx, p.companyId);
-    if (!(await policyOfTx(tx, id))?.enabled) throw new Error('This company does not use Replacement Credit. Start using it first.');
-    return id;
-  });
-  const saved = await setToilPolicy(own, { companyId, ...read.settings, expectedVersion: String(p.expectedVersion) });
-  return { version: saved.version, premiumEquivalentWarning: saved.premiumEquivalentWarning };
+  const saved = await saveReplacementCreditSettingsForCompanies(ctx, { versions: [{ companyId: p.companyId, version: String(p.expectedVersion) }], changes: read.settings });
+  return { version: saved.versions[0].version, premiumEquivalentWarning: saved.premiumEquivalentWarning };
 }
 
 // ── The choice of who may ask ──────────────────────────────────────────────────────────────────────────────────────
@@ -182,7 +280,8 @@ const versionOf = (c: StoredChoice): string =>
     .update(JSON.stringify([c.requestSelectionMode ?? null, c.requestCriteria ?? null, c.requestEligibility ?? null, c.memberDigest]))
     .digest('hex');
 
-function viewOf(c: StoredChoice): RequestSelectionView {
+/** The choice in the page's words, without the version only an editor needs. */
+function choiceViewOf(c: ReplacementRequestChoice & { memberCount: number }): Omit<RequestSelectionView, 'version'> {
   if (c.requestSelectionMode === 'criteria' || c.requestSelectionMode === 'named') {
     return {
       source: 'saved',
@@ -191,11 +290,11 @@ function viewOf(c: StoredChoice): RequestSelectionView {
       namedCount: c.requestSelectionMode === 'named' ? c.memberCount : 0,
       filtersAndNamed: false,
       otherCompanyOnly: false,
-      version: versionOf(c),
     };
   }
-  return { source: 'earlier', ...legacyRequestChoiceView(c.requestEligibility, c.companyId), version: versionOf(c) };
+  return { source: 'earlier', ...legacyRequestChoiceView(c.requestEligibility, c.companyId) };
 }
+const viewOf = (c: StoredChoice): RequestSelectionView => ({ ...choiceViewOf(c), version: versionOf(c) });
 
 /** Who the panel may list at all: this company's staff, within the companies whose staff the session may view. */
 const populationOf = (companyId: string): SQL => sql`(employment.company_id = ${companyId}::uuid and ${IN_WORKFORCE_SCOPE})`;
@@ -565,5 +664,135 @@ export async function listReplacementCreditHistory(
         };
       }),
     };
+  });
+}
+
+// ── Replacement Leave that follows this configuration (b3a88b4c) ─────────────────────────────────────────────────────
+
+export type ReplacementCreditCompany = {
+  id: string;
+  name: string;
+  /** The company uses Replacement Credit, and its employees may ask for a credit. */
+  inUse: boolean;
+  requestsOn: boolean;
+  /** The stored choice of who may ask; null for a company that never had settings. */
+  selection: Omit<RequestSelectionView, 'version'> | null;
+  /** Active employees who see and may use Replacement Leave today because the company selects them, and all active ones. */
+  eligible: number;
+  active: number;
+};
+
+/**
+ * EVERY COMPANY THE ADMINISTRATOR MANAGES, and whom each selects: the read-only list on Replacement Leave's Employee
+ * Assignment tab. Four statements whatever the number of companies. The number is the condition "View list" counts, and 0
+ * for a company whose employees may not ask (owner decision D5) or that does not use Replacement Credit.
+ */
+export async function replacementCreditCompanies(ctx: SessionContext, p: { today?: string } = {}): Promise<ReplacementCreditCompany[]> {
+  const own = administrator(ctx);
+  const today = p.today ?? todayInKualaLumpur();
+  return withTenant(own, async (tx) => {
+    const companies = await adminCompaniesTx(tx);
+    if (companies.length === 0) return [];
+    const ids = uuidArrayParam(companies.map((c) => c.id));
+    const policies = await tx.select().from(toilPolicy).where(sql`${toilPolicy.companyId} = any(${ids})`);
+    const members = new Map(
+      Array.from(
+        await tx.execute<{ id: string; n: number }>(sql`select rm.policy_id as id, count(*)::int as n from toil_request_member rm
+          where rm.policy_id = any(${uuidArrayParam(policies.map((c) => c.id))}) group by rm.policy_id`),
+      ).map((r) => [r.id, Number(r.n)]),
+    );
+    const asking = policies.filter((c) => c.enabled && c.employeeRequestEnabled);
+    const counts = new Map(
+      Array.from(
+        await tx.execute<{ id: string; active: number; eligible: number }>(sql`select employment.company_id as id,
+            count(*) filter (where ${activeOn(today)})::int as active,
+            count(*) filter (where ${assignedCondition(asking, today)})::int as eligible
+          from employment where employment.company_id = any(${ids}) and ${IN_WORKFORCE_SCOPE} group by employment.company_id`),
+      ).map((r) => [r.id, r]),
+    );
+    const policyOf = new Map(policies.map((c) => [c.companyId, c]));
+    return companies.map((c) => {
+      const policy = policyOf.get(c.id);
+      return {
+        id: c.id,
+        name: c.name,
+        inUse: policy?.enabled ?? false,
+        requestsOn: policy?.employeeRequestEnabled ?? false,
+        selection: policy ? choiceViewOf({ ...policy, memberCount: members.get(policy.id) ?? 0 }) : null,
+        eligible: Number(counts.get(c.id)?.eligible ?? 0),
+        active: Number(counts.get(c.id)?.active ?? 0),
+      };
+    });
+  });
+}
+
+export type ReplacementLeaveSetup = {
+  /** "Follow RL Credit" is ticked. */
+  follows: boolean;
+  /** "Used by 2 of 3 companies": over the companies the administrator manages. */
+  inUse: number;
+  companies: number;
+  /** The entitlement tables that still give the type days, now or later. */
+  tables: FollowBlockingTable[];
+};
+
+/**
+ * WHERE REPLACEMENT LEAVE'S DAYS COME FROM, for the leave type's own screens: the box, and whether the type has settings of
+ * its own to show. Null, and then those screens are as they always were, on an account without the Replacement Credit add-on
+ * and for any type approved credits are not added to. A constant number of statements.
+ */
+export async function replacementLeaveSetup(ctx: SessionContext, p: { leaveTypeId: string; today?: string }): Promise<ReplacementLeaveSetup | null> {
+  if (!leaveCreditRegisterLive(ctx)) return null;
+  const own = administrator(ctx);
+  return withTenant(own, async (tx) => {
+    if ((await findReplacementLeaveTypeIdTx(tx, own.tenantId)) !== p.leaveTypeId) return null;
+    const [type] = await tx.select({ follows: leaveType.followReplacementCredit }).from(leaveType).where(eq(leaveType.id, p.leaveTypeId)).limit(1);
+    if (!type) return null;
+    const tables = await followBlockingTablesTx(tx, p.leaveTypeId, p.today ?? todayInKualaLumpur());
+    const companies = await adminCompaniesTx(tx);
+    const [used] = companies.length
+      ? await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(toilPolicy)
+          .where(and(eq(toilPolicy.enabled, true), sql`${toilPolicy.companyId} = any(${uuidArrayParam(companies.map((c) => c.id))})`))
+      : [];
+    return { follows: type.follows, inUse: Number(used?.n ?? 0), companies: companies.length, tables };
+  });
+}
+
+export type FollowReplacementCreditPreview =
+  /** Entitlement tables still give days: the box cannot be ticked. */
+  | { tables: FollowBlockingTable[]; counts: null }
+  /** `leaving`: active employees whom the type's own conditions let see it today and who will not see it any more. */
+  | { tables: []; counts: FollowCounts & { leaving: number } };
+
+/**
+ * WHAT TICKING "FOLLOW RL CREDIT" MEANS TODAY, for the confirmation: over the active employees this administrator may read,
+ * in a constant number of statements. It writes nothing and decides nothing: the save asks every condition again
+ * (`updateLeaveType`, core/admin.ts).
+ */
+export async function followReplacementCreditPreview(
+  ctx: SessionContext,
+  p: { leaveTypeId: string; today?: string },
+): Promise<FollowReplacementCreditPreview> {
+  const own = administrator(ctx);
+  const today = p.today ?? todayInKualaLumpur();
+  return withTenant(own, async (tx) => {
+    const leaveTypeId = await findReplacementLeaveTypeIdTx(tx, own.tenantId);
+    if (!leaveTypeId || leaveTypeId !== p.leaveTypeId) {
+      throw new ReplacementLeaveLinkError('not_replacement_leave', 'This is not the leave type approved Replacement Credits are added to.');
+    }
+    const tables = await followBlockingTablesTx(tx, leaveTypeId, today);
+    if (tables.length > 0) return { tables, counts: null };
+    const policies = await askingPoliciesTx(tx);
+    const population = sql`(${IN_WORKFORCE_SCOPE} and ${activeOn(today)})`;
+    const counts = await followCountsTx(tx, { leaveTypeId, policies, population, asOf: today });
+    const leaving = await countOfferedByOwnConditionsTx(
+      tx,
+      leaveTypeId,
+      sql`${population} and not ${audienceCondition(policies, sql`${leaveTypeId}::uuid`, today)}`,
+      today,
+    );
+    return { tables: [], counts: { ...counts, leaving } };
   });
 }

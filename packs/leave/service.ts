@@ -80,6 +80,16 @@ export {
   type LeaveAdjustmentListPage,
   type LeaveAdjustmentRow,
 } from '../../core/leave-adjustment-reads';
+// 7ee0135e revision 3 — the leave benefit date behind Profile > Leave: the comparison, the two saves and View history. In BOTH
+// drift lists, no allowlist entry; each function is classified in packs/leave/tools.ts (LEAVE_TOOL_INTERNAL).
+export {
+  LeaveBenefitDateError,
+  clearLeaveBenefitDate,
+  leaveBenefitDateHistoryFor,
+  leaveBenefitDateInUse,
+  previewLeaveBenefitDate,
+  setLeaveBenefitDate,
+} from '../../core/leave-benefit-date';
 export * from '../../core/toil';
 // 296fc027 — the replacement-leave request eligibility resolver (the as-of `assignment` join that
 // core/leave-org-criteria.ts documents as DEFERRED). In BOTH BOUNDARIES and ALWAYS_ALLOWED in
@@ -87,6 +97,9 @@ export * from '../../core/toil';
 // is not a BOUNDARY is simply unguarded, and silencing the guard with a pack-drift-allowlist entry would
 // grow a list documented to only ever shrink.
 export * from '../../core/replacement-eligibility';
+// b3a88b4c — "Follow RL Credit": the resolver, the audience read and the refusals. In BOTH drift lists, no allowlist entry.
+// Each function is classified in packs/leave/tools.ts (LEAVE_TOOL_INTERNAL).
+export * from '../../core/replacement-leave-link';
 // 296fc027 Step 2 — the employee request path (submit / decide / grant-on-approval). Same reasoning as
 // the line above: a BOUNDARY so it is guarded, re-exported here so outside callers reach it through the
 // facade rather than adding an entry to the audited debt allowlist.
@@ -98,15 +111,23 @@ export * from '../../core/replacement-request';
 export {
   HISTORY_PAGE,
   PENDING_COUNT_CAP,
+  ReplacementCreditSaveError,
   listReplacementCreditHistory,
+  followReplacementCreditPreview,
   listReplacementRequestEmployees,
+  replacementCreditCompanies,
+  replacementLeaveSetup,
   replacementRequestOverview,
   saveReplacementCreditSettings,
+  saveReplacementCreditSettingsForCompanies,
   saveReplacementRequestSelection,
   searchReplacementRequestSelection,
   setReplacementCreditInUse,
+  type FollowReplacementCreditPreview,
   type HistoryChoice,
+  type ReplacementCreditCompany,
   type ReplacementCreditHistoryEntry,
+  type ReplacementLeaveSetup,
   type ReplacementRequestOverview,
   type RequestSelectionView,
   type SavedRequestSelection,
@@ -145,7 +166,6 @@ export {
 // listed here is classified in packs/leave/tools.ts (LEAVE_TOOL_INTERNAL).
 export {
   EntitlementSelectionError,
-  LeaveTypeSetupIncompleteError,
   OverlappingEntitlementSelectionError,
   OVERLAP_LIST_LIMIT,
   SELECTION_IDS_PER_OP_MAX,
@@ -154,17 +174,9 @@ export {
   SELECTION_PAGE,
   checkEntitlementTableOverlap,
   cleanSelectionCriteria,
-  completeLeaveTypeSetup,
-  findLeaveTypeWithCode,
-  getLeaveTypeSetupBasics,
   listEntitlementTableEmployees,
-  listLeaveTypeUncoveredEmployees,
-  reviewLeaveTypeSetup,
   saveEntitlementTableSelection,
   searchEntitlementSelection,
-  setupTableProblems,
-  type LeaveTypeSetupBasics,
-  type LeaveTypeSetupReview,
   type OverlapConflict,
   type OverlapTable,
   type SavedSelection,
@@ -175,12 +187,13 @@ export {
   type SelectionMode,
   type SelectionOp,
   type SelectionSearchResult,
-  type SetupReviewTable,
-  type SetupTableProblem,
   type TableEmployee,
   type TableOverlapReport,
   type TableSelectionSummary,
 } from '../../core/entitlement-selection';
+// ef42c78b — the Entitlement Table step's coverage: the counts, one page of employees, one employee. Reads only; the types are
+// lib/entitlement-coverage.ts.
+export { entitlementCoverageDetail, entitlementCoveragePage, entitlementCoverageSummary } from '../../core/entitlement-coverage';
 // c8052ae3 — the read-only record of the leave_ledger rows the Medical / Hospitalization reset removes.
 // Same registration discipline as the two lines above (BOUNDARIES + ALWAYS_ALLOWED in
 // test/leave-pack-drift.test.ts, no allowlist entry): the only outside reader is app/admin/leave/, which

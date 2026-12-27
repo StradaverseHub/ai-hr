@@ -185,7 +185,13 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     await page.waitForLoadState('networkidle');
     expect(await page.locator('main').innerText(), path).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|\[\[/);
   };
-  const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  /** The app scrolls inside <main>: a page that is too wide shows there, never on the document. */
+  const sideways = (page: Page) => page.evaluate(() => Math.max(...[document.documentElement, document.querySelector('main')!].map((el) => el.scrollWidth - el.clientWidth)));
+  /** The first line of a step, and the bar above it, are not under the pinned title. */
+  const inSight = (page: Page, line: Locator, label: string) => expect.poll(async () => {
+    const seen = (el: Element) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2)); };
+    return [await line.evaluate(seen), await page.locator('[data-step][data-state="current"]').evaluate(seen)];
+  }, { message: label, timeout: 30_000 }).toEqual([true, true]);
   /** No control lies over another or sticks out of `root`, at the window's own width and at the others. */
   const apart = async (page: Page, root: string, label: string, widths: readonly number[] = []) => {
     const own = page.viewportSize()!;
@@ -362,6 +368,7 @@ it('the list, its details and Add Adjustment, holding still on a desktop, a tabl
     const onwards = (step: string) => still(`next, to ${step}`, async () => {
       await next.click();
       await form.locator(`[data-step="${step}"][data-state="current"]`).waitFor();
+      await inSight(page, form.locator(':scope > p[tabindex="-1"]'), `${device}: the first line of ${step}`);
     }, STEPS);
     const roomy = (step: string) => apart(page, FORM.root, `${device} form: ${step}`, device === 'desktop' ? [1024, 820] : [360]);
     /** Opens one list of choices, ticks, and closes it again. */

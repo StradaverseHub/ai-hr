@@ -140,6 +140,7 @@ export const IMPORT_SUPPORT_FILES:Readonly<Record<string,string>>=Object.freeze(
  'core/movement-import-check-worker.ts':'Bulk-job worker that checks an uploaded movement file, one employee per chunk with every change rolled back, and records the attempt.',
  'core/movement-import-rules.ts':'Admission rules of the movement import.',
  'core/movement-import-replace.ts':'Removal of an employee\'s existing movement events and the hire correction of a movement import that replaces the history, through the Roll Back and Correct hire details owners.',
+ 'core/movement-import-historical.ts':'Check and save of a movement import that keeps historical records only: each row stands alone and changes nothing else.',
  'core/payslip-imported-lines.ts':'Payslip display of imported payroll history lines.',
  'core/personnel-import-assistance-store.ts':'Header-mapping assistance custody of the employee import.',
  'core/personnel-import-assistance.ts':'Header-mapping assistance of the employee import.',

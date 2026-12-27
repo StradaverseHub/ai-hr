@@ -279,7 +279,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // statement, core/shell-navigation-access.ts). Pages recheck.
   const payrollSubmissionAccess=isModuleEnabledOrFalse(session,'payroll')&&canManagePayroll(session);
   const myPayrollSubmissionAccess=isModuleEnabledOrFalse(session,'payroll')&&frame.shellAccess.myPayrollSubmissionAvailable===true;
-  const {accessConfigurationAvailable,workforceAvailable,onboarded,peopleGeneralConfigurable,supportDeskAvailable}=frame.shellAccess;
+  const {accessConfigurationAvailable,workforceAvailable,onboarded,peopleGeneralConfigurable,supportDeskAvailable,apiBuilderAvailable}=frame.shellAccess;
   // Dev identity switcher: developers, plus the gated consultant demo (ALLOW_DEMO_SESSION; see lib/demo-mode).
   const showDevSwitcher = demoSwitcherEnabled();
   const cookieStore = await cookies();
@@ -384,6 +384,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               privateCaseHandler={privateCaseHandler}
               // Board 132ddc4b — "Answer support tickets" for any company (the shell's one navigation statement).
               supportDeskAccess={supportDeskAvailable===true}
+              // Board 4972accf — "View API actions" for any company (the same navigation statement).
+              apiBuilderAccess={apiBuilderAvailable===true}
               referralPortal={referralPortal}
               payrollSubmissionAccess={payrollSubmissionAccess}
               myPayrollSubmissionAccess={myPayrollSubmissionAccess}

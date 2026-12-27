@@ -1116,14 +1116,22 @@
       "reason": "Selects the guarded reporting-line amendment or dated Movement command without storing a Personnel value."
     }
   ],
-  "app/admin/personnel/[employmentId]/benefit-start-date.tsx": [
+  "app/admin/personnel/[employmentId]/leave-benefit-date-card.tsx": [
     {
       "tag": "input",
-      "name": "acknowledgeClosedPayroll",
-      "context": "EditBenefitStartDate",
+      "name": "confirmBelowZero",
+      "context": "LeaveBenefitDateCard",
       "hidden": false,
       "occurrences": 1,
-      "reason": "Board 7ee0135e: confirmation that closed payroll stays as paid when a corrected Job Grade start date reaches a closed payroll month (the same acknowledgement as informationCorrectionClosedPayroll); the server refuses without it and it never submits an employee fact."
+      "reason": "Board 7ee0135e: confirmation that a leave balance goes below zero with this save; the server refuses without it and it never submits an employee fact."
+    },
+    {
+      "tag": "input",
+      "name": "leaveBenefitDateReason",
+      "context": "LeaveBenefitDateCard",
+      "hidden": false,
+      "occurrences": 1,
+      "reason": "Board 7ee0135e: the reason for this leave correction, kept on the audited event only; not an employee master value."
     }
   ],
   "app/admin/personnel/[employmentId]/direct-superior-periods.tsx": [

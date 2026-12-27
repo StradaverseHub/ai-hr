@@ -131,7 +131,8 @@ it('shows, scrolls and explains every balance at four widths and in all three th
     await settle(page);
     return page;
   };
-  const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  /** The app scrolls inside <main>: a page that is too wide shows there, never on the document. */
+  const sideways = (page: Page) => page.evaluate(() => Math.max(...[document.documentElement, document.querySelector('main')!].map((el) => el.scrollWidth - el.clientWidth)) <= 0);
   const row = (page: Page, id: string) => page.locator(`[data-testid="leave-details-row"][data-leave-type="${id}"]`);
 
   // Soft: one run shows everything that is wrong, at every size, not only the first thing.

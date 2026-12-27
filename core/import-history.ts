@@ -17,7 +17,7 @@ import {and,asc,desc,eq,getTableColumns,inArray,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {company,importAttempt as attempt,importAttemptItem as item,importAttemptEvent as historyEvent,employeeImportRun as run,person} from '../db/schema';
 import {actorOf,appendEvent} from '../db/events';
-import {isImportKind,isImportRunKind,isImportHistoryKind,importAttemptStatus,importAttemptTotals,IMPORT_RUN_KINDS,normalizeImportRevertReason,type ImportAttemptStatus,type ImportEventKind,type ImportHistoryKind,type ImportKind,type ImportPlanBase,type ImportRunKind} from '../lib/import-history';
+import {isImportKind,isImportRunKind,isImportHistoryKind,importAttemptStatus,importAttemptTotals,importHistoricalRecords,IMPORT_RUN_KINDS,normalizeImportRevertReason,type ImportAttemptStatus,type ImportEventKind,type ImportHistoryKind,type ImportKind,type ImportPlanBase,type ImportRunKind} from '../lib/import-history';
 import {importRunOutcome,type ImportRunError} from '../lib/import-schema';
 import {actorOn,creatorOf,resolveImportActors,type ImportRowActors} from './import-actor-label';
 import type {ImportActor} from '../lib/import-reference';
@@ -150,7 +150,9 @@ function listedRunSql(kind?:ImportRunKind){
  return kind?sql`${run.importSection}=${kind}`:sql`(${run.importSection} is null or ${run.importSection} in (${sql.join(IMPORT_RUN_KINDS.map(k=>sql`${k}`),sql`,`)}))`;
 }
 const HISTORY_CURSOR=/^([ar])\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
-export type ImportHistoryRow={source:'attempt'|'run';id:string;cursor:string;kind:ImportHistoryKind|null;sourceName:string;createdAt:Date;createdBy:string|null;createdByName:string|null;createdByActor:ImportActor;companies:string[];total:number;successful:number;failed:number;status:ImportAttemptStatus};
+export type ImportHistoryRow={source:'attempt'|'run';id:string;cursor:string;kind:ImportHistoryKind|null;sourceName:string;createdAt:Date;createdBy:string|null;createdByName:string|null;createdByActor:ImportActor;companies:string[];total:number;successful:number;failed:number;status:ImportAttemptStatus;
+ /** Board 8753bcbc — a "Historical records only" Movement import, and the rows it skipped. */
+ historical?:{skipped:number}};
 /**
  * ccd3a65c — Import History: every shared import attempt (ADR-0155) and every section run that keeps only
  * a summary, newest first, with one stable cursor across both sources ((created_at, id) descending).
@@ -176,7 +178,7 @@ export async function listImportHistory(ctx:SessionContext,options:{kind?:Import
   const attemptActors=await resolveImportActors(tx,'import_attempt',attempts.map(r=>r.id)),runActors=await resolveImportActors(tx,'employee_import_run',runs.map(r=>r.id));
   const events=await eventsWithNamesTx(tx,attempts.map(r=>r.id),attemptActors),names=await companyNamesTx(tx,[...new Set(attempts.flatMap(r=>r.companyIds))]);
   const merged:(ImportHistoryRow&{sortKey:string})[]=[
-   ...attempts.map(r=>{const own=events.filter(e=>e.attemptId===r.id),plan=r.plan as unknown as ImportPlanBase;return{source:'attempt' as const,id:r.id,cursor:'a.'+r.id,kind:isImportKind(r.kind)?r.kind:null,sourceName:r.sourceName,createdAt:r.createdAt,createdBy:r.createdBy,...creatorLabels(attemptActors,r.id),companies:r.companyIds.map(id=>names.get(id)).filter((n):n is string=>!!n),...importAttemptTotals(plan,own),status:importAttemptStatus(plan,own),sortKey:r.sortKey};}),
+   ...attempts.map(r=>{const own=events.filter(e=>e.attemptId===r.id),plan=r.plan as unknown as ImportPlanBase,historical=importHistoricalRecords(r.kind,plan,own);return{source:'attempt' as const,id:r.id,cursor:'a.'+r.id,kind:isImportKind(r.kind)?r.kind:null,sourceName:r.sourceName,createdAt:r.createdAt,createdBy:r.createdBy,...creatorLabels(attemptActors,r.id),companies:r.companyIds.map(id=>names.get(id)).filter((n):n is string=>!!n),...importAttemptTotals(plan,own),status:importAttemptStatus(plan,own),...(historical?{historical}:{}),sortKey:r.sortKey};}),
    ...runs.map(r=>{const outcome=importRunOutcome(r);return{source:'run' as const,id:r.id,cursor:'r.'+r.id,kind:isImportRunKind(r.section)?r.section:null,sourceName:r.fileName,createdAt:r.createdAt,createdBy:r.createdBy,...creatorLabels(runActors,r.id),companies:r.companyName?[r.companyLabel?.trim()?`${r.companyLabel.trim()} · ${r.companyName}`:r.companyName]:[],total:r.totalRows,successful:r.importedRows,failed:r.failedRows,status:outcome,sortKey:r.sortKey};}),
   ].sort((a,b)=>a.sortKey<b.sortKey?1:a.sortKey>b.sortKey?-1:a.id<b.id?1:a.id>b.id?-1:0);
   const chosen=merged.slice(0,limit).map(({sortKey:_sortKey,...row})=>row);

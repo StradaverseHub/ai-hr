@@ -11,6 +11,7 @@ import {isPaymentMethod} from '@/lib/payment-methods';
 import {MOVEMENT_CHECK_ALREADY_RUNNING,MOVEMENT_IMPORT_ALREADY_RUNNING,movementCheckJobActive,movementImportJobActive,type MovementCheckJobProgress,type MovementCheckJobResult,type MovementImportJobProgress} from '@/lib/movement-import-job';
 import {MovementImportJobPanel} from './movement-import-progress';
 import {ImportProblems} from './import-error-log';
+import {MovementHistoricalReview} from './movement-historical-review';
 import {movementPreviewProblemLines,movementResultProblemLines} from '@/lib/movement-import-problems';
 function download(data:BlobPart,type:string,name:string){const url=URL.createObjectURL(new Blob([data],{type}));const anchor=document.createElement('a');anchor.href=url;anchor.download=name;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 const HISTORY='/admin/personnel/import/history';
@@ -41,6 +42,9 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
  // only asks the check to do it; what the screen shows and the save does come from the check's own result
  // (preview.replaceHistory), never from this box. `checkedReplace` is the tick as the last check was asked.
  const [replaceHistory,setReplaceHistory]=useState(false),[checkedReplace,setCheckedReplace]=useState(false);
+ // Board 8753bcbc — what the file is for. As with the tick above, the choice only asks the check: what the screen shows
+ // and the save does come from the check's own result (preview.historicalRecords). `askedHistorical` is what it was asked.
+ const [historicalChoice,setHistoricalChoice]=useState(false),[askedHistorical,setAskedHistorical]=useState(false);
  const [confirming,setConfirming]=useState(false),[typed,setTyped]=useState(''),[closedAck,setClosedAck]=useState(false);
  const revision=useRef(0),pending=useRef(false),input=useRef<HTMLInputElement>(null),summary=useRef<HTMLDivElement>(null);
  const resolver=(key:string,fallback:string)=>labels.has(key)?labels(key):fallback;
@@ -86,14 +90,16 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
   return()=>{alive=false;};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- const showPreview=useCallback((value:MovementCheckJobResult)=>{
-  setPreview(value.preview);setAttempt({attemptId:value.attemptId,previewHash:value.previewHash});setSelected(value.preview.employees.filter(e=>e.fingerprint&&e.rows.every(r=>r.status==='valid')).map(movementEmployeeKey));setAcknowledge(false);setConfirming(false);setTyped('');setClosedAck(false);requestAnimationFrame(()=>summary.current?.focus());
+ const showPreview=useCallback((value:MovementCheckJobResult,asked=false)=>{
+  const historical=value.preview.historicalRecords===true;setAskedHistorical(asked);if(asked||historical){setHistoricalChoice(true);setReplaceHistory(false);setTemplate('new');}
+  setPreview(value.preview);setAttempt({attemptId:value.attemptId,previewHash:value.previewHash});setSelected(value.preview.employees.filter(e=>e.fingerprint&&(historical?e.rows.some(r=>r.status==='valid'):e.rows.every(r=>r.status==='valid'))).map(movementEmployeeKey));setAcknowledge(false);setConfirming(false);setTyped('');setClosedAck(false);requestAnimationFrame(()=>summary.current?.focus());
  },[]);
  const checked=useCallback((done:MovementCheckJobProgress)=>{
   setCheck(null);
-  if(done.state==='completed'&&done.result)showPreview(done.result);
+  // What the job was asked is known while it runs: a finished job keeps only its result.
+  if(done.state==='completed'&&done.result)showPreview(done.result,check?.historicalRecords===true);
   else setError(done.error??t('checkFailed'));
- },[t,showPreview]);
+ },[t,showPreview,check]);
  const finished=useCallback((done:MovementImportJobProgress)=>{
   setJob(null);
   if(done.state==='completed'&&done.result){setResult(done.result);requestAnimationFrame(()=>summary.current?.focus());}
@@ -105,7 +111,7 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
   if(operation==='preview'){setPreview(null);setResult(null);setAttempt(null);setSelected([]);setAcknowledge(false);setConfirming(false);setTyped('');setClosedAck(false);setCheckedReplace(replaceHistory);}
   try{
    const body=new FormData();body.set('operation',operation);
-   if(operation==='preview'){if(!file)return;body.set('file',file);body.set('operationKey',crypto.randomUUID());if(replaceHistory)body.set('replaceHistory','true');}
+   if(operation==='preview'){if(!file)return;body.set('file',file);body.set('operationKey',crypto.randomUUID());if(historicalChoice)body.set('historicalRecords','true');else if(replaceHistory)body.set('replaceHistory','true');}
    if(operation==='download'){body.set('template',template);for(const id of referenceCompanies)body.append('companyIds',id);}
    if(operation==='apply'&&attempt){body.set('attemptId',attempt.attemptId);body.set('previewHash',attempt.previewHash);body.set('employees',JSON.stringify(selected));body.set('acknowledgeExcluded',String(acknowledge));body.set('operationKey',crypto.randomUUID());
     if(preview?.replaceHistory){body.set('confirmReplace',typed.trim());if(closedAck)body.set('acknowledgeClosedPayroll','true');}
@@ -117,7 +123,7 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
    const value=await response.json();
    if(!response.ok||!value.ok){setError(value.error===MOVEMENT_IMPORT_ALREADY_RUNNING?j('otherRunning'):value.error===MOVEMENT_CHECK_ALREADY_RUNNING?c('otherRunning'):value.message??issueText(value.error??'change_refused'));return;}
    if(value.job){if(operation==='preview')setCheck(value.job);else setJob(value.job);return;}
-   if(value.preview)showPreview(value);
+   if(value.preview)showPreview(value,historicalChoice);
    if(value.result){setResult(value.result);requestAnimationFrame(()=>summary.current?.focus());}
   }catch{if(current===revision.current)setError(operation==='apply'?t('applyFailed'):operation==='download'?word('templateFailed','The template could not be downloaded.'):t('checkFailed'));}
   finally{pending.current=false;setBusy(false);if(operation==='apply')onCommitPendingChange?.(false);}
@@ -127,7 +133,10 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
  // 646355e5 slice C — the closed months behind the chosen employees' Update and Delete rows.
  const closedPeriods=[...new Set((preview?.employees??[]).filter(e=>selected.includes(movementEmployeeKey(e))).flatMap(e=>e.rows.flatMap(r=>r.closedPayrollPeriods??[])))].sort();
  const actionLabel=(row:MovementImportRow)=>row.action&&row.action!=='create'?word('action.'+row.action,row.action)+' · ':'';
- const canCommit=!!preview&&!!attempt&&!result&&!job&&!check&&!preview.fileErrors.length&&selected.length>0&&(!excludedEmployees||acknowledge);
+ // Board 8753bcbc — a check asked for historical records that a worker of an earlier release took: that worker refuses the
+ // file (core/movement-import-history.ts movementCheckJobName), so nothing can be saved, and this says why.
+ const historical=!!(preview?.historicalRecords||result?.historicalRecords),historicalMissed=!!preview&&!result&&askedHistorical&&!preview.historicalRecords;
+ const canCommit=!!preview&&!!attempt&&!result&&!job&&!check&&!historicalMissed&&!preview.fileErrors.length&&selected.length>0&&(historical||!excludedEmployees||acknowledge);
  // Board 3d0e6c77 — the closed months a chosen employee's Hired row reaches (an ordinary import corrects the hire).
  const hireClosed=hireClosedOf(preview,selected);
  // Board 0fa3eb53 step 1 — a replace check: what the chosen employees' removal does, for the confirmation.
@@ -154,17 +163,25 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
  const problemLines=result?movementResultProblemLines(result,preview,resolver):preview?movementPreviewProblemLines(preview,resolver):[];
  return <section aria-label={t('title')} className="space-y-5" aria-busy={busy}>
   <Card className="space-y-4 p-5"><h2 className="font-medium">{t('title')}</h2>
-   <p className="text-sm text-muted-foreground">{word('screenHintEvents','Download Movement events to record new and historical movements, one row per event, or Correct existing events to update or roll back recorded ones.')}</p>
+   <p className="text-sm text-muted-foreground">{word('screenHintEvents','Download Movements to record new and historical movements, one row per movement, or Correct existing movements to update or roll back recorded ones.')}</p>
+   {/* Board 8753bcbc — asked first. The box below the choice holds either what historical records leave alone or the
+       option that removes existing events (never offered with them); both keep their place, so nothing moves. */}
+   <fieldset className="space-y-2 text-sm" data-testid="movement-import-purpose"><legend className="mb-1 font-medium">{t('historical.question')}</legend>
+    {([false,true] as const).map(choice=><label key={String(choice)} className={'flex items-start gap-3 rounded-lg border p-3 '+(historicalChoice===choice?'border-primary bg-primary/5':'')}><input className="mt-1" type="radio" name="movement-import-purpose" disabled={busy||!!result||!!job||!!check} checked={historicalChoice===choice} onChange={()=>{reset();setAskedHistorical(false);setHistoricalChoice(choice);if(choice){setReplaceHistory(false);setTemplate('new');}}}/><span><span className="font-medium">{t(choice?'historical.choiceRecords':'historical.choiceMovements')}</span><span className="block text-xs text-muted-foreground">{t(choice?'historical.choiceRecordsHint':'historical.choiceMovementsHint')}</span></span></label>)}
+   </fieldset>
+   <div className="grid text-sm">
+    <p className={'col-start-1 row-start-1 rounded-lg border border-primary/30 bg-primary/5 p-3'+(historicalChoice?'':' invisible')} aria-hidden={!historicalChoice} data-testid="movement-historical-info"><span className="font-medium">{t('historical.infoTitle')}</span> {t('historical.info')}</p>
+    <label className={'col-start-1 row-start-1 flex items-start gap-2 rounded-lg border border-destructive/40 p-3'+(historicalChoice?' invisible':'')} aria-hidden={historicalChoice} data-testid="movement-replace-option"><input className="mt-1" type="checkbox" disabled={busy||historicalChoice||!!result||!!job||!!check} checked={replaceHistory} onChange={e=>{reset();setReplaceHistory(e.target.checked);}}/><span><span className="font-medium">{t('replace.option')}</span><span className="block text-xs text-muted-foreground">{t('replace.optionHint')}</span></span></label>
+   </div>
    <fieldset className="space-y-1 text-sm"><legend className="font-medium">{word('templateChoice','Template')}</legend>
-    <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy} checked={template==='new'} onChange={()=>setTemplate('new')}/><span>{word('templateEvents','Movement events (one row per event)')}<span className="block text-xs text-muted-foreground">{word('templateEventsHint','One row for each event: Employee ID, Effective Date, Event Type and a column for each field. A blank cell means no change. Hired rows update the first hire.')}</span></span></label>
-    <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy} checked={template==='correct'} onChange={()=>setTemplate('correct')}/><span>{word('templateCorrect','Correct existing events')}<span className="block text-xs text-muted-foreground">{word('templateCorrectHint','The full layout with Company ID, Before, Action, Movement Event ID and Reason, to update or roll back recorded movements.')}</span></span></label>
+    <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy} checked={template==='new'} onChange={()=>setTemplate('new')}/><span>{word('templateEvents','Movements (one row per movement)')}<span className="block text-xs text-muted-foreground">{word('templateEventsHint','One row for each movement: Employee ID, Effective Date, Movement Type and a column for each field. A blank cell means no change. Hired rows update the first hire.')}</span></span></label>
+    <label className="flex items-start gap-2"><input className="mt-1" type="radio" name="movement-template" disabled={busy||historicalChoice} checked={template==='correct'} onChange={()=>setTemplate('correct')}/><span>{word('templateCorrect','Correct existing movements')}<span className="block text-xs text-muted-foreground">{word('templateCorrectHint','The full layout with Company ID, Before, Action, Movement ID and Reason, to update or roll back recorded movements.')}</span></span></label>
    </fieldset>
    {companies.length>1&&<details open className="text-sm" data-testid="movement-reference-companies"><summary className="cursor-pointer">{word('referenceDetailCompanies','Show detailed values (departments, positions…) for these companies')} ({referenceCompanies.length}/{companies.length})</summary>
     <p className="mt-1 text-xs text-muted-foreground">{word('referenceDetailHint','The Company drop-down and the Company ID table list every company you may import for. Detailed values are listed for the ticked companies only. Rows for any company are still accepted.')}</p>
     <div className="mt-2 flex gap-3 text-xs"><button type="button" className="text-primary underline" disabled={busy} onClick={()=>setReferenceCompanies(companies.map(co=>co.id))}>{word('selectAllCompanies','Select all')}</button><button type="button" className="text-primary underline" disabled={busy} onClick={()=>setReferenceCompanies([])}>{word('clearCompanies','Clear')}</button></div>
     <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">{companies.map(co=><li key={co.id}><label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={referenceCompanies.includes(co.id)} onChange={e=>setReferenceCompanies(current=>e.target.checked?[...current,co.id]:current.filter(id=>id!==co.id))}/>{co.name}</label></li>)}</ul>
    </details>}
-   <label className="flex items-start gap-2 rounded-lg border border-destructive/40 p-3 text-sm" data-testid="movement-replace-option"><input className="mt-1" type="checkbox" disabled={busy||!!result||!!job||!!check} checked={replaceHistory} onChange={e=>{reset();setReplaceHistory(e.target.checked);}}/><span><span className="font-medium">{t('replace.option')}</span><span className="block text-xs text-muted-foreground">{t('replace.optionHint')}</span></span></label>
    <div className="flex flex-wrap items-center gap-2"><Button aria-busy={busy} type="button" disabled={busy||companies.length>1&&!referenceCompanies.length} onClick={()=>void run('download')}>{word('downloadTemplate','Download template')}</Button><Link className="text-sm text-primary underline" href={`${HISTORY}?kind=movement`}>{word('history','Import history')}</Link></div>
    <Field label={t('file')}><input ref={input} type="file" accept=".xlsx,.csv" disabled={busy||!!result||!!job||!!check} className={inputCls} onChange={e=>{reset();setFile(e.target.files?.[0]??null);}}/></Field>
    {file&&<p className="text-xs text-muted-foreground">{file.name}</p>}
@@ -173,9 +190,11 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
   {check&&!preview&&<MovementImportJobPanel kind="check" job={check} onFinished={checked}/>}
   {job&&!result&&<MovementImportJobPanel job={job} onFinished={finished}/>}
   {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
-  {!!preview?.fileErrors.length&&<div role="alert" className="rounded-lg border border-destructive p-4"><p>{t('fileRefused')}</p><ul>{preview.fileErrors.map((issue,i)=><li key={i} className="text-sm">{issueText(issue)}</li>)}</ul></div>}
-  {problemLines.length>0&&<Card className="overflow-hidden p-0"><ImportProblems lines={problemLines} fileName={file?.name} title={tl('problemsTitle')}/></Card>}
-  {!!employees.length&&<Card className="space-y-4 p-5"><div ref={summary} tabIndex={-1} className="outline-none"><h2 className="font-medium">{result?t('resultTitle'):t('previewTitle')}</h2><p role="status" className="text-sm">{result?t('resultCounts',{imported:result.imported,failed:result.failed,excluded:result.excluded}):t('previewCounts',{valid:preview!.valid,excluded:preview!.excluded})}</p></div>
+  {!!preview?.fileErrors.length&&!historicalMissed&&<div role="alert" className="rounded-lg border border-destructive p-4"><p>{t('fileRefused')}</p><ul>{preview.fileErrors.map((issue,i)=><li key={i} className="text-sm">{issueText(issue)}</li>)}</ul></div>}
+  {historicalMissed&&<p role="alert" className="text-sm text-destructive">{t('historical.notApplied')}</p>}
+  {problemLines.length>0&&!historicalMissed&&!(historical&&employees.length)&&<Card className="overflow-hidden p-0"><ImportProblems lines={problemLines} fileName={file?.name} title={tl('problemsTitle')}/></Card>}
+  {!!employees.length&&historical&&<MovementHistoricalReview key={attempt?.attemptId??result?.attemptId} preview={preview} result={result} selected={selected} onSelect={setSelected} acknowledge={acknowledge} onAcknowledge={setAcknowledge} busy={busy} ready={canCommit} lines={problemLines} fileName={file?.name} onImport={()=>void run('apply')} onStartAgain={()=>{reset();setFile(null);if(input.current)input.current.value='';}} focusRef={summary}/>}
+  {!!employees.length&&!historical&&<Card className="space-y-4 p-5"><div ref={summary} tabIndex={-1} className="outline-none"><h2 className="font-medium">{result?t('resultTitle'):t('previewTitle')}</h2><p role="status" className="text-sm">{result?t('resultCounts',{imported:result.imported,failed:result.failed,excluded:result.excluded}):t('previewCounts',{valid:preview!.valid,excluded:preview!.excluded})}</p></div>
    <p className="text-sm text-muted-foreground">{word('wholeEmployee','Each employee’s movements are imported together or not at all. Other employees still go through.')}</p>
    {replacing&&<p className="text-sm font-medium text-destructive" data-testid="movement-replace-on">{t('replace.checked')}</p>}
    {preview&&!preview.replaceHistory&&checkedReplace&&!result&&<p role="status" className="text-sm text-amber-700 dark:text-amber-400">{t('replace.notApplied')}</p>}

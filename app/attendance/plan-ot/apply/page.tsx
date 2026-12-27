@@ -20,7 +20,7 @@ import { OvertimeApplyPanel } from './apply-panel';
 export default async function ApplyOtPlanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string; error?: string; start?: string; end?: string; onBehalfOf?: string }>;
+  searchParams: Promise<{ date?: string; dateTo?: string; error?: string; start?: string; end?: string; onBehalfOf?: string }>;
 }) {
   const t = await getTranslations('me');
   const sp = await searchParams;
@@ -59,7 +59,7 @@ export default async function ApplyOtPlanPage({
         session={s}
         employmentId={me.employmentId}
         today={todayInKualaLumpur()}
-        asked={{ date: sp.date, start: sp.start, end: sp.end }}
+        asked={{ date: sp.date, dateTo: sp.dateTo, start: sp.start, end: sp.end }}
         hrefBeforeDate={`${SELF_OVERTIME_PATH}/apply?${onBehalf ? `onBehalfOf=${onBehalf.employmentId}&` : ''}date=`}
         cancelHref={SELF_OVERTIME_PATH}
         returnQuery=""

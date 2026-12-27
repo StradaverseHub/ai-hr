@@ -7,14 +7,14 @@ import { redirect } from 'next/navigation';
  * The page that stood here (6e9a126e release two) mounted two things and re-implemented neither: the
  * shared `EntitlementTablesBlock` UNFILTERED — every leave type's day tables side by side, the one thing
  * this screen does that a single leave type's Entitlement tab cannot — and r212's (`8ebf77ae`)
- * `EligibilityExplainPanel`, the named-employee answer to "no eligibility rule reaches you". BOTH files
- * stay exactly where they are (`./entitlement-tables-block.tsx`, `./eligibility-explain.tsx`): the new
- * page mounts them from here, the leave type screen mounts the block filtered, and a second create form
+ * named-employee answer to "no eligibility rule reaches you" (ef42c78b: a part of the employee panel of Employee
+ * Coverage). BOTH files stay exactly where they are (`./entitlement-tables-block.tsx`, `./eligibility-explain.tsx`):
+ * the new page mounts them from here, the leave type screen mounts the block filtered, and a second create form
  * writing the same effective-dated lineage is the defect this whole item exists to remove.
  *
  * The explain panel's four GET parameters (`explainQ`, `explainEmployment`, `explainLeaveType`,
- * `explainAsOf`) are forwarded with everything else, so an answer that was sent as a link still opens
- * on the same employee at the new address.
+ * `explainAsOf`) are forwarded with everything else, and the new address opens the same employee on the same
+ * day (`leaveAssignmentForwardHref`), so an answer that was sent as a link still works.
  *
  * ⚠️ THIS STUB IS NEVER DELETED (migration order → Round 6). Bookmarks are the entire reason it exists.
  *

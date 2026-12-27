@@ -225,7 +225,13 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await page.screenshot({ path: join(evidence, `ae9af453-${name}.png`), fullPage: whole, caret: 'initial' });
     if (more) await page.setViewportSize(size);
   };
-  const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  /** The app scrolls inside <main>: a page that is too wide shows there, never on the document. */
+  const sideways = (page: Page) => page.evaluate(() => Math.max(...[document.documentElement, document.querySelector('main')!].map((el) => el.scrollWidth - el.clientWidth)));
+  /** The first line of a step, and the bar above it, are not under the pinned title. */
+  const inSight = (page: Page, line: Locator, label: string) => expect.poll(async () => {
+    const seen = (el: Element) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2)); };
+    return [await line.evaluate(seen), await page.locator('[data-step][data-state="current"]').evaluate(seen)];
+  }, { message: label, timeout: 30_000 }).toEqual([true, true]);
   const drawerOf = (page: Page) => page.getByRole('dialog');
   const centre = (el: Locator) => el.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'nearest' }));
   const focused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
@@ -278,6 +284,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await still('clear them', async () => { await typesStep.getByRole('button', { name: L.generateClearPicked, exact: true }).click(); await answered(page); }, LISTS);
     await still('choose one', async () => { await tick(page, typeField(page), typesStep, NAMES[0]); await answered(page); }, LISTS);
     await still('next, to step 2', async () => { await next.click(); await page.locator('[data-step="employees"][data-state="current"]').waitFor(); }, STEPS);
+    await inSight(page, page.getByTestId('generate-form').locator('h2[tabindex="-1"]').first(), `${device}: the heading of step 2`);
 
     // Step 2: everyone, until a filter says otherwise.
     await matched(page, 30);
@@ -330,6 +337,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await tick(page, company(page).locator('button').first(), company(page), 'Acme Sdn Bhd');
     await matched(page, 30);
     await still('next, to step 3', async () => { await next.click(); await page.locator('[data-step="validate"][data-state="current"]').waitFor(); }, STEPS);
+    await inSight(page, page.getByTestId('generate-form').locator('h2[tabindex="-1"]').first(), `${device}: the heading of step 3`);
 
     // Step 3: the cards, one line for each employee, and an employee's calculation under the line.
     const cards = page.getByTestId('generate-cards');
@@ -372,6 +380,7 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await shot(page, `09-step3-details-${device}`);
     checks[`sideways ${device} step 3`] = await sideways(page);
     await still('next, to step 4', async () => { await next.click(); await page.locator('[data-step="process"][data-state="current"]').waitFor(); }, STEPS);
+    await inSight(page, page.getByTestId('generate-form').locator('h2[tabindex="-1"]').first(), `${device}: the heading of step 4`);
 
     // Step 4: the summary, and "Show them".
     await expect.poll(() => footer.getByRole('button', { name: L.generateButton, exact: true }).isEnabled(), { timeout: 30_000 }).toBe(true);

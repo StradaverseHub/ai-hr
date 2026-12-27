@@ -92,7 +92,7 @@ const SIDEBAR:readonly (readonly [string,string,DestinationAudience,string|null]
  ['/admin/system-settings/approval-delegation','delegations','admin',null],
  ['/admin/holidays','holidays','admin',null],
  ['/admin/settings/login','loginPresentation','admin',null],
- ['/admin/settings/email','identityEmail','admin',null],['/admin/settings/entra','entra','admin',null],['/admin/settings/email-templates','emailTemplates','admin',null],
+ ['/admin/settings/email','identityEmail','admin',null],['/admin/settings/entra','entra','admin',null],['/admin/settings/email-templates','emailTemplates','admin',null],['/admin/settings/api-builder','apiBuilder','admin',null],
  ['/admin/settings/notifications','workflowEmail','admin',null],['/admin/scheduled-actions','scheduledActions','admin',null],
  ['/admin/privacy','dataPrivacy','admin',null],['/admin/system-explorer','systemExplorer','admin','system_explorer'],
  ['/admin/system-testing','systemTesting','admin','system_testing'],
@@ -165,6 +165,8 @@ export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/contr
  '/admin/attendance/settings/work-schedule-overtime',
  // Board 7288d2cc: the Security Center overview is removed; its address forwards to the first Security Center page.
  '/admin/security-center',
+ // Board ef42c78b: Employee Assignment is part of Entitlement Table; its address forwards there.
+ '/admin/leave-config/assignment',
  // Board 6e7d2d2f revision 2: the review list is /payroll/transaction-submission, the settings /payroll/setup/transaction-submission.
  '/payroll/transaction-submission/review','/payroll/transaction-submission/settings']);
 /** Native workflow grants and an active View As session cannot be inferred from a coarse role or module. */
@@ -253,7 +255,7 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // (app.recruitment_referral_eligible); no role or tenant-wide module says who that is.
  '/me/referrals',
  '/me/referrals/mine',
- // 6e7d2d2f — Payroll › My Payroll Transaction Submission admits a login by the configurations it is named in
+ // 6e7d2d2f — Payroll › Management Transaction Submission admits a login by the configurations it is named in
  // (app.payroll_txn_my_page_available, 10480); no role or tenant-wide module says who. HR's review list and the settings
  // are ordinary payroll administration since revision 2, so they are linkable below.
  '/payroll/my-transaction-submission',
@@ -289,12 +291,12 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/claims/reimbursements','admin',null],['/admin/holidays','admin',null],['/admin/holidays/groups','admin',null],
  ['/admin/holidays/groups/new','admin',null],['/admin/holidays/replacements','admin',null],['/admin/job-descriptions','admin',null],
  ['/admin/job-descriptions/configuration','admin',null],['/admin/job-descriptions/new','admin',null],['/admin/leave','admin',null],
- ['/admin/leave-approval','admin',null],['/admin/leave-config/adjustments','admin',null],['/admin/leave-config/adjustments/history','admin',null],['/admin/leave-config/adjustments/new','admin',null],['/admin/leave-config/approval-chains','admin',null],['/admin/leave-config/approval-chains/new','admin',null],['/admin/leave-config/assignment','admin',null],
+ ['/admin/leave-approval','admin',null],['/admin/leave-config/adjustments','admin',null],['/admin/leave-config/adjustments/history','admin',null],['/admin/leave-config/adjustments/new','admin',null],['/admin/leave-config/approval-chains','admin',null],['/admin/leave-config/approval-chains/new','admin',null],
  ['/admin/leave-config/balance-health','admin',null],['/admin/leave-config/bf-import','admin',null],
  ['/admin/leave-config/company-rules','admin',null],['/admin/leave-config/data-import','admin',null],
  ['/admin/leave-config/earned-accrual','admin',null],['/admin/leave-config/entitlement-tables','admin',null],
  ['/admin/leave-config/generate','admin',null],['/admin/leave-config/history-import','admin',null],['/admin/leave-config/import','admin',null],
- ['/admin/leave-config/leave-credit','admin',null],['/admin/leave-config/leave-credit/rules','admin','toil'],
+ ['/admin/leave-config/leave-credit','admin',null],['/admin/leave-config/leave-credit/new','admin',null],['/admin/leave-config/leave-credit/rules','admin','toil'],
  ['/admin/leave-config/leave-management','admin',null],['/admin/leave-config/policy','admin',null],
  ['/admin/leave-config/reasons','admin',null],
  ['/admin/leave-config/records','admin',null],['/admin/leave-config/records/balances','admin',null],
@@ -315,7 +317,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/personnel/new','admin',null],['/admin/personnel/profile-changes','admin',null],['/admin/personnel/settings','admin',null],
  ['/admin/privacy','admin',null],['/admin/privacy/case-handlers','admin',null],['/admin/rewards/access','admin','rewards'],
  ['/admin/scheduled-actions','admin',null],['/admin/security-center/errors','admin',null],['/admin/security-center/password-policy','admin',null],['/admin/security-center/roles','admin',null],
- ['/admin/settings','admin',null],['/admin/settings/dashboard','admin',null],['/admin/settings/email','admin',null],
+ ['/admin/settings','admin',null],['/admin/settings/api-builder','admin',null],['/admin/settings/api-builder/connections','admin',null],['/admin/settings/api-builder/connections/new','admin',null],['/admin/settings/api-builder/new','admin',null],['/admin/settings/api-builder/runs','admin',null],['/admin/settings/dashboard','admin',null],['/admin/settings/email','admin',null],
  ['/admin/settings/email-templates','admin',null],['/admin/settings/employee-id','admin',null],['/admin/settings/entra','admin',null],['/admin/settings/hiring-defaults','admin',null],['/admin/settings/hiring-defaults/templates/new','admin',null],
  ['/admin/settings/login','admin',null],['/admin/settings/movement','admin',null],['/admin/settings/movement/reasons','admin',null],
  ['/admin/settings/movement/types/new','admin',null],['/admin/settings/notifications','admin','notifications'],['/admin/settings/organisation-names','admin',null],

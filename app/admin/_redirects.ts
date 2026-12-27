@@ -12,7 +12,6 @@
 import { publicErrorMessage } from '@/lib/public-error';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { leaveTypeSetupHref, type LeaveTypeSetupStep } from '@/lib/leave-type-setup';
 import { leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 // 15e5bd93 rev 4 (r372) — `import type { StatutoryAuthority }` STOOD HERE, for `failStatutoryBody`'s
 // signature. That helper built a redirect PATH out of a statutory body so it could return a refused save
@@ -135,19 +134,6 @@ export function okEntitlements(msg: string, leaveTypeId: string): never {
 export function failEntitlements(e: unknown, leaveTypeId: string): never {
   const error = publicErrorMessage(e);
   redirect(leaveTypeIdFrom(leaveTypeId) ? leaveTypeScreenHref(leaveTypeId, 'type', { error }) : `${ENTITLEMENTS}?error=${encodeURIComponent(error)}`);
-}
-
-/**
- * 16282297 phase B — a save made inside the new leave type's set-up returns to the set-up step it was made on (the
- * Entitlement Tables step for every table save), with the toast or the refusal in the query and the step kept.
- */
-export function okSetup(msg: string, leaveTypeId: string, step: LeaveTypeSetupStep = 'tables'): never {
-  // No revalidatePath (the frame-redraw ratchet): the set-up page is dynamic, so the redirect itself draws it fresh.
-  redirect(leaveTypeSetupHref(leaveTypeId, step, { toast: msg }));
-}
-
-export function failSetup(e: unknown, leaveTypeId: string, step: LeaveTypeSetupStep = 'tables'): never {
-  redirect(leaveTypeSetupHref(leaveTypeId, step, { error: publicErrorMessage(e) }));
 }
 
 /**

@@ -161,11 +161,11 @@ describe('e6a144d4 — Employment History export builder', () => {
     expect(noReason[13]).toBe('');
   });
 
-  it('the approved columns in the approved order, then the Movement Event ID (646355e5 slice C)', () => {
+  it('the approved columns in the approved order, then the Movement ID (646355e5 slice C)', () => {
     expect(movementExportColumns(t)).toEqual([
-      'Event Type', 'Event Status', 'Effective Date', 'Recorded at', 'End Date', 'Company', 'Division',
+      'Movement Type', 'Movement Status', 'Effective Date', 'Recorded at', 'End Date', 'Company', 'Division',
       'Department', 'Section', 'Job Title', 'Currency', 'Basic Salary', 'Remarks', 'Correction Reason',
-      'Movement Event ID',
+      'Movement ID',
     ]);
   });
 
@@ -192,7 +192,7 @@ describe('e6a144d4 — Employment History export builder', () => {
     }
   });
 
-  it('prints the Movement Event ID an import Update or Delete names, and none for the Hired row', () => {
+  it('prints the Movement ID an import Update or Delete names, and none for the Hired row', () => {
     const [promotion, hired, pseudo] = movementExportRows(
       [row(), row({ kind: 'hired', id: '8e2d3f5b-6c7a-4b9c-8d1e-2f3a4b5c6d7e' }), row({ id: 'hired' })],
       { t, kindLabel },

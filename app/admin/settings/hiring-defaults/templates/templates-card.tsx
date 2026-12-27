@@ -84,7 +84,8 @@ export async function HiringTemplatesCard({ s, scopeIds, params, others }: {
         </SettingsToolbar>
       )}
       <Pager hrefFor={href} state={state} maxPageSize={200} />
-      <div className={tableWrapCls}>
+      {/* `relative`: a hidden heading is positioned, and it must stay inside the table's own scroll, not widen the page. */}
+      <div className={`${tableWrapCls} relative`}>
         <table className="w-full text-sm">
           <thead className={theadCls}>
             <tr>

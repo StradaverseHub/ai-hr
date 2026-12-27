@@ -3,7 +3,7 @@
   "sha256": {
     "groupEvidenceAndFallback": "fc45f1dc0f86e692dced86985201139ffcc47becb0a549ec16588ad366568fea",
     "primaryDateSelection": "16a9416e3a8a513952a63b3cfd855d5c1a452407a705954b7ff561a2e3506dae",
-    "datedReportingAndRecorded": "9d997eb6171068a85d75f22585be3b81e999c048b9e1bc18d67813a27aa339d8",
+    "datedReportingAndRecorded": "cb892b600af76c930999a693610ba33b02aca411ee27774a5dc6ac918b9a911d",
     "clockReference": "f12ea2a70a8d25da4a72e328a045402264a904201c1bdae8ca5ab150434af1a3",
     "clockConstant": "203d70397f81185c5f6119a9156fb25b55d3065377b4489381792f34d99ca806",
     "clockFormatter": "06f5dec743c0f1d2860dff85499c13e6db3f09f51dc85cb39060305eb93ba7a5",
@@ -13,6 +13,7 @@
   },
   "nativeGroupSourceProsrcMd5": "03912f3a421ca78cc63bb8aecf4789c5",
   "reviewNotes": [
-    "2026-12-16 board ba3d0460 (PR 544): datedReportingAndRecorded bd67f5cf -> 9d997eb6. The only change is two added lines carrying the record-only flag into projected rows ('...(p.recordOnly===true?{recordOnly:true}:{})'). The event chosen, its effective date, the calendar validation and the Kuala Lumpur clock are unchanged; every other pinned fragment still matches."
+    "2026-12-16 board ba3d0460 (PR 544): datedReportingAndRecorded bd67f5cf -> 9d997eb6. The only change is two added lines carrying the record-only flag into projected rows ('...(p.recordOnly===true?{recordOnly:true}:{})'). The event chosen, its effective date, the calendar validation and the Kuala Lumpur clock are unchanged; every other pinned fragment still matches.",
+    "2026-12-24 board 8753bcbc: datedReportingAndRecorded 9d997eb6 -> cb892b60. Only the recorded-movement case changed: a historical record of the Movement import carries its mark into the projected row, takes the row's end date from the file's cell and never carries a changed-field list. The event chosen and its effective date (payload.effectiveDate, else the occurrence day) are unchanged, and that day is all app.contract_posting_projected_org_day (migration 7052) mirrors; every other pinned fragment still matches."
   ]
 }

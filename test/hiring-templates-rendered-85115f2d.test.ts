@@ -122,7 +122,8 @@ it('the switch, the templates, Create New Employee and the draft: the journey wo
     expect(await page.locator('main').innerText(), path).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   };
   const path = () => { const url = new URL(page.url()); return url.pathname + url.search; };
-  const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  /** The app scrolls inside <main>: a page that is too wide shows there, never on the document. */
+  const sideways = () => page.evaluate(() => Math.max(...[document.documentElement, document.querySelector('main')!].map((el) => el.scrollWidth - el.clientWidth)));
   /** A press may come before the browser part has started: press again until the page shows it. */
   const until = async (press: () => Promise<unknown>, shown: () => Promise<boolean>, message: string) => {
     await expect.poll(async () => { if (await shown()) return true; await press(); await page.waitForTimeout(500); return shown(); }, { timeout: 90000, interval: 1000, message }).toBe(true);

@@ -4,12 +4,12 @@
  * The system never knew which table applied in a past period: the resolver at a past date matches TODAY's grade
  * (employment.grade_id is a plain, undated column), so working it out later could name the wrong table. The only moment
  * the answer can be read honestly is just before a movement moves the grade, while the outgoing grade is still in place.
- * `recordBenefitPeriodSnapshotTx` runs then, inside the movement's own transaction, and saves the Employee Assignment
- * answer (`employeeAssignmentOverviewTx`, the engine's batched resolver) as at the day before the change, one row per
+ * `recordBenefitPeriodSnapshotTx` runs then, inside the movement's own transaction, and saves the Entitlement Table
+ * look-up's answer (`employeeAssignmentOverviewTx`, the engine's batched resolver) as at the day before the change, one row per
  * leave type that has tables, in ONE insert.
  *
  * WRITE-ONCE AND READ BY NOTHING THAT DECIDES ANYTHING. No entitlement, balance, approval or payroll path reads
- * `benefit_period_snapshot`; its only reader is the Benefit Effective card (core/benefit-effective.ts). Reversing a
+ * `benefit_period_snapshot`; its only reader is View history on the Benefit Effective card (core/benefit-effective.ts). Reversing a
  * movement — directly, or as the inverse half of an edit or a backdated replay — sets replaced_at on that movement's
  * rows (`replaceBenefitPeriodSnapshotsTx`); a re-applied movement records new ones.
  *
@@ -73,7 +73,7 @@ export async function recordBenefitPeriodSnapshotTx(
     const [[current], overview] = await Promise.all([
       sp.select({ gradeId: employment.gradeId }).from(employment)
         .where(and(eq(employment.tenantId, ctx.tenantId), eq(employment.id, p.employmentId))).limit(1),
-      employeeAssignmentOverviewTx(sp, { tenantId: ctx.tenantId, employmentId: p.employmentId, asOf: periodEnd }),
+      employeeAssignmentOverviewTx(sp, ctx, { employmentId: p.employmentId, asOf: periodEnd }),
     ]);
     const tables = (overview ?? [])
       .filter((row) => row.hasTables)

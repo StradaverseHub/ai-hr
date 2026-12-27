@@ -11,7 +11,7 @@
  * maker-checker workflow — HR amends directly, RBAC-gated (per the approved plan).
  */
 import { and, eq } from 'drizzle-orm';
-import { withTenant, type SessionContext } from '../db/client';
+import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { eaOverride } from '../db/schema';
 import { canManagePayroll, isAdmin } from '../lib/authz-model';
@@ -70,6 +70,19 @@ function assertCanAmend(ctx: SessionContext) {
   if (!isAdmin(ctx) && !canManagePayroll(ctx)) {
     throw new EaOverrideError('Not authorized to amend EA figures', 'forbidden');
   }
+}
+
+/**
+ * Row security refuses a DELETE by removing nothing (migration 10650: an administrator of the employee's company). A row
+ * that is still there after the delete was refused, and that is never reported as cleared.
+ */
+async function assertNoOverrideLeft(tx: Tx, p: { employmentId: string; year: string; field: EaField }) {
+  const [left] = await tx
+    .select({ id: eaOverride.id })
+    .from(eaOverride)
+    .where(and(eq(eaOverride.employmentId, p.employmentId), eq(eaOverride.year, p.year), eq(eaOverride.field, p.field)))
+    .limit(1);
+  if (left) throw new EaOverrideError('Not authorized to amend EA figures', 'forbidden');
 }
 
 /**
@@ -237,6 +250,7 @@ export async function setEaOverride(
         .delete(eaOverride)
         .where(and(eq(eaOverride.employmentId, p.employmentId), eq(eaOverride.year, p.year), eq(eaOverride.field, field)))
         .returning({ id: eaOverride.id });
+      if (deleted.length === 0) await assertNoOverrideLeft(tx, { employmentId: p.employmentId, year: p.year, field });
       if (deleted.length > 0) {
         await appendEvent(tx, {
           tenantId: ctx.tenantId,
@@ -305,7 +319,8 @@ export async function clearEaOverride(
       .where(and(eq(eaOverride.employmentId, p.employmentId), eq(eaOverride.year, p.year), eq(eaOverride.field, field)))
       .limit(1);
     if (!prior) return { cleared: false };
-    await tx.delete(eaOverride).where(eq(eaOverride.id, prior.id));
+    const gone = await tx.delete(eaOverride).where(eq(eaOverride.id, prior.id)).returning({ id: eaOverride.id });
+    if (gone.length === 0) await assertNoOverrideLeft(tx, { employmentId: p.employmentId, year: p.year, field });
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'ea-override',

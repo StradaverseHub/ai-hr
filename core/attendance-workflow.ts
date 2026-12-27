@@ -420,8 +420,11 @@ export async function submissionRouteForSubjectTx(tx:Tx,ctx:SessionContext,subje
       throw error;
     }
 }
-export async function snapshotAttendanceWorkflowTx(tx: Tx, ctx: SessionContext, correctionId: string, employmentId: string, applicationType: AttendanceApplicationType, expectedFingerprint?:string) {
-    const prepared=await prepareAttendanceWorkflowSnapshotTx(tx,ctx,employmentId,applicationType);
+export async function snapshotAttendanceWorkflowTx(tx: Tx, ctx: SessionContext, correctionId: string, employmentId: string, applicationType: AttendanceApplicationType, expectedFingerprint?:string,
+    /** 9f7e15ef: the route this same transaction already resolved for this employee and application type (one application for
+     *  several dates). Its configuration locks are held until the transaction ends. */
+    resolved?:Awaited<ReturnType<typeof prepareAttendanceWorkflowSnapshotTx>>) {
+    const prepared=resolved??await prepareAttendanceWorkflowSnapshotTx(tx,ctx,employmentId,applicationType);
     if(expectedFingerprint!==undefined&&expectedFingerprint!==prepared.fingerprint)throw new AttendanceWorkflowSubmissionError('routeChanged');
     const {subject,selected,validated,stages,cc,skipped}=prepared;
     const [snapshot] = await tx.insert(request).values({ tenantId: ctx.tenantId, correctionId, employmentId, companyId: subject.companyId, templateId: selected.id, templateCode: selected.code, templateName: selected.name, templateVersion: selected.version, applicationType, routingVersion: validated.routingVersion, stages, cc, skippedLevels: skipped }).returning();

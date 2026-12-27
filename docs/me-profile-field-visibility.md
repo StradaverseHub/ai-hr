@@ -344,6 +344,8 @@ not allocate migrations or grant employee rights.
 | `leave.grade_and_benefit_scheme.pickedupby` | Leave | Visible | viewOnly | Existing own Leave balance/benefit owner; unavailable is not zero. |
 | `leave.grade_and_benefit_scheme.days` | Leave | Visible | viewOnly | Existing own Leave balance/benefit owner; unavailable is not zero. |
 | `leave.grade_and_benefit_scheme.unmatchedleavetypes` | Leave | Visible | viewOnly | Existing own Leave balance/benefit owner; unavailable is not zero. |
+| `leave.grade_and_benefit_scheme.benefiteffectivedate` | Leave | Protected | specialist | HR-only leave rule with its own comparison and reason; no employee self-service mutation. |
+| `leave.grade_and_benefit_scheme.followsbenefitdate` | Leave | Protected | specialist | HR-only leave rule with its own comparison and reason; no employee self-service mutation. |
 | `leave.leave_balance_and_breakdown.leavetypename` | Leave | Visible | viewOnly | Existing own Leave balance/benefit owner; unavailable is not zero. |
 | `leave.leave_balance_and_breakdown.asof` | Leave | Visible | viewOnly | Existing own Leave balance/benefit owner; unavailable is not zero. |
 | `leave.leave_balance_and_breakdown.entitlement` | Leave | Visible | viewOnly | Existing own Leave balance/benefit owner; unavailable is not zero. |

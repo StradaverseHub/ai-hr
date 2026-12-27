@@ -37,8 +37,12 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:leave.adjustment.apply','action:notifications.email_preferences.save',
  ],
  'semantic,corpus':[
+ // Board ef42c78b: the leave guide links Entitlement Table, closing its guide gap.
+ 'page:/admin/leave-config/entitlement-tables',
  // Board 07fa93d7: the payroll guide now covers the PCB settings with their Tax Year, and TP1 and TP3 on the form of their tax year.
  'page:/payroll/configuration/pcb','page:/payroll/transactions/tp1','page:/payroll/transactions/tp3',
+ // Board 4972accf: the API Builder guide links Roles and User Groups, closing its guide gap.
+ 'page:/admin/users/access',
  // AI-native P1-4 (owner decision, 21 Dec 2026, "List like siblings"): AI Centre › Operations › Teams, beside the other AI Centre
  // pages. Its semantic read would be a new AI guidance purpose; its guide gap is closed by admin-ai-payroll-loops.
  'page:/control-tower/teams',
@@ -102,6 +106,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health','page:/admin/leave-config/company-rules',
  'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
  'page:/admin/leave-config/leave-credit/rules',
+ // 3f49a779 (owner's standing "List like siblings"): Add Replacement Credit became a page of its own under the credits list. It
+ // ships with its guide link (admin-leave-attendance); a semantic read of it would be a new AI guidance purpose.
+ 'page:/admin/leave-config/leave-credit/new',
  // d2736b4c part 1 (owner standing staging approval 2 Dec 2026, routine sibling-style exemption, applied 14 Dec 2026): the
  // new approval workflow template page ships with its guide link (admin-leave-attendance), beside its parent above and the
  // sibling /new pages; its semantic read would be a new AI guidance purpose, outside this change.
@@ -161,16 +168,14 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance/settings/registered-devices','page:/admin/card-assignment',
  'page:/admin/holidays/groups','page:/admin/holidays/groups/new','page:/admin/holidays/replacements','page:/admin/job-descriptions',
  'page:/admin/job-descriptions/configuration','page:/admin/job-descriptions/new','page:/admin/leave','page:/admin/leave-approval',
- // 9fc1a7ab Stage 1 (owner decision, 18 Dec 2026, "Yes, list them"): the new Employee Assignment and Leave Policy tabs of
- // Leave Configuration ship beside these Leave Settings pages with the same three gaps; their semantic reads would be a new
- // AI guidance purpose, outside this change.
- 'page:/admin/leave-config/assignment',
- 'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import','page:/admin/leave-config/entitlement-tables',
+ 'page:/admin/leave-config/bf-import','page:/admin/leave-config/data-import',
  'page:/admin/leave-config/history-import','page:/admin/leave-config/import',
  // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): the new Leave Management page ships beside these Leave
  // Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose, outside this change.
  'page:/admin/leave-config/leave-management',
- // 9fc1a7ab: see Employee Assignment above.
+ // 9fc1a7ab Stage 1 (owner decision, 18 Dec 2026, "Yes, list them"): the Leave Policy step of Leave Configuration ships
+ // beside these Leave Settings pages with the same three gaps; its semantic read would be a new AI guidance purpose.
+ // ef42c78b: Employee Assignment, listed with it, is part of Entitlement Table now, so its entry is gone.
  'page:/admin/leave-config/policy',
  'page:/admin/leave-config/records','page:/admin/leave-config/records/balances','page:/admin/leave-config/records/entitlement',
  'page:/admin/leave-config/special-setting','page:/admin/leave/adjustments','page:/admin/leave/application-rules',
@@ -196,7 +201,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/settings/movement','page:/admin/settings/movement/reasons','page:/admin/settings/movement/types/new',
  'page:/admin/settings/people-general','page:/admin/settings/profile-options','page:/admin/settings/system-labels',
  'page:/admin/settings/system-labels/profile-options','page:/admin/system-settings/approval-delegation','page:/admin/system-testing/new',
- 'page:/admin/toil','page:/admin/users/access','page:/admin/users/create','page:/admin/users/function-access','page:/admin/users/invite',
+ 'page:/admin/toil','page:/admin/users/create','page:/admin/users/function-access','page:/admin/users/invite',
  // Board 0735d1b7 (owner decision, 28 November 2026, "List like siblings"): the duplicate-login and batch invitation pages
  // carry the same three gaps as the Users pages above; recorded exception, not a precedent for new pages.
  'page:/admin/users/duplicates/email','page:/admin/users/duplicates/identity','page:/admin/users/duplicates/merge',
