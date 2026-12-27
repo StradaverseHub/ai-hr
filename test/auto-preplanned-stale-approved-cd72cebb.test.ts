@@ -183,16 +183,17 @@ describe('after a move to another company',()=>{
 
  it('clocked before the backdated transfer was entered: both runs say to change the transfer, no step that is refused, and that step frees the day',async()=>{
   await intersect();
-  // The day before, the date and the day after share one payroll month: a transfer in the month before leaves the former
-  // company's run of this month without the employee, and one in the month after leaves the new company's run without them.
-  const n=[4,5,6].find(offset=>day(offset-1).slice(0,7)===day(offset+1).slice(0,7))!;
+  // Both companies employ this person in the date's payroll month whichever transfer date stands: from two days before the date
+  // (a day at the former company before the first transfer) to the day after it (a day at the new one after the later transfer).
+  const n=[4,5,6,7].find(offset=>day(offset-2).slice(0,7)===day(offset+1).slice(0,7))!;
   const date=day(n),{who,plan}=await withApprovedPlan('Fictional Clocked Before',date);
   onDay(2);await intersect();await drain(b);await clocked(who.employmentId,date);
   onDay(n+1);
   const transfer={employmentId:who.employmentId,kind:'entityTransfer',companyId:next.companyId,departmentId:next.departmentId};
   await createMovementEvent(ctx,{...transfer,effectiveDate:day(n-1)});
   const runs=[await runOf(date),await runOf(date,next.companyId)];
-  for(const run of runs)expect(await heldBy(run)).toEqual([['Fictional Clocked Before',date,['moved']]]);
+  const held=[['Fictional Clocked Before',date,['moved']]];
+  expect({former:await heldBy(runs[0]),next:await heldBy(runs[1])}).toEqual({former:held,next:held});
   expect(await effectOf(plan.id)).toEqual({outcome:'movedAway',tooOld:null});
   // The steps named for other days are refused for this one (0551), which is why none of them is named.
   await expect(withdraw(plan.id)).rejects.toMatchObject({code:'stale'});
