@@ -231,6 +231,7 @@
  "readOvertimeToilSettlementDatesTx",
  "readOwnClockDayInputsTx",
  "reconcileOvertimePatternDayTx",
+ "recordOvertimeClaimsTx",
  "recordedIndependentClockPolicyAgreesTx",
  "recordedPolicyClockSourceTx",
  "refreshOvertimePatternDayTx",

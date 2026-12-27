@@ -74,8 +74,7 @@ import {
 import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
 import { assertModuleEnabled, isModuleEnabled } from './entitlements';
 import { mayAskForReplacementCreditTx } from './replacement-eligibility';
-import { overtimeClaimsForDatesTx } from './attendance';
-import { recordOvertimeClaimsTx } from '../packs/attendance/overtime-claim';
+import { overtimeClaimsForDatesTx, recordOvertimeClaimsTx } from '../packs/attendance/service';
 import { OvertimeClaimUnavailableError, replacementLeaveRefused } from '../lib/overtime-claim';
 import {
   leaveCreditClaimReview,

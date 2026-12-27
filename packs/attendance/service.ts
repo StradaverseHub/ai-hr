@@ -95,7 +95,8 @@ export { previewCardImport, commitCardImport, cardImportExisting, assertCardImpo
 export { setEmploymentCardId } from '../../core/attendance-card';
 
 // b0cdd1da — OT Claimable Condition: the settings page's own service. What an employee may claim is ./overtime-claim.ts, asked by the
-// two submission owners only (core/attendance.ts and core/replacement-request.ts).
+// two submission owners only: core/attendance.ts, and core/replacement-request.ts through this facade.
+export { recordOvertimeClaimsTx } from './overtime-claim';
 export {
   OvertimeClaimTemplateError, checkOvertimeClaimMatches, deleteOvertimeClaimTemplate, listOvertimeClaimApplications, listOvertimeClaimTemplates,
   moveOvertimeClaimTemplate, overtimeClaimForm, saveOvertimeClaimTemplate, searchOvertimeClaimEmployees, setOvertimeClaimTemplateActive,

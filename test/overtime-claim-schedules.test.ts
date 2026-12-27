@@ -42,6 +42,8 @@ beforeAll(async()=>{
  const shift=async(name:string,startTime:string,endTime:string,ruleId:string)=>{
   const made=await createShift(hr,{code:name.toUpperCase(),name,startTime,endTime,breakMinutes:0,weeklyPattern:[1,2,3,4,5,6,7],ruleId});named[made.id]=name;return made.id;
  };
+ // A roster is only written for a group that has Duty Roster Control on.
+ await withTenant(hr,tx=>tx.update(s.attendanceRule).set({dutyRosterControl:true}));
  const dayShift=await shift('Day','09:00','18:00',standard),nightShift=await shift('Night','20:00','23:00',night);
  const early=await shift('Early','06:00','14:00',rotating),late=await shift('Late','14:00','22:00',rotating);
  const hire=async(name:string,shiftId:string|null)=>{

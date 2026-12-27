@@ -19,7 +19,8 @@ import {formatDmy} from '../lib/date-display';
 import {pgSqlState} from '../lib/db-error';
 import {REQUEST_CORRECTION_STEPS} from '../packs/attendance/changes';
 import {attendanceCorrectionPreparedDigest,overtimeApplicationPreview,prepareAttendanceCorrectionRequestTx,requestAttendanceCorrection,requestAttendanceCorrectionTx,saveOvertimeClaimTemplate} from '../packs/attendance/service';
-import {adminCtx,closeAll,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
+import {grantAssistant} from '../core/assistant-grant';
+import {adminCtx,closeAll,entitledCtx,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
 import {createAttendancePolicyStorageFixtures} from './attendance-policy-storage-fixture';
 import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
 import {actor,corrections,day,reports,shifts,worker,type Actor} from './helpers/overtime-application-fixture';
@@ -154,7 +155,9 @@ describe('every door',()=>{
  },60_000);
 
  it('the assistant\'s tool is told only that it may not be claimed',async()=>{
-  const preview=(date:string)=>withTenant(me.ctx,tx=>REQUEST_CORRECTION_STEPS.preview(tx,me.ctx,{employmentId:me.employmentId,date,kind:'self_overtime',plannedStart:'17:30',plannedEnd:'19:30',reason:REASON}));
+  await setModule(b.tenantId,'assistant','active');await grantAssistant({...admin,grants:[{role:'hr_admin',companyId:null}]},{appUserId:me.userId});
+  const asked:SessionContext={...me.ctx,entitlements:(await entitledCtx(b)).entitlements};
+  const preview=(date:string)=>withTenant(asked,tx=>REQUEST_CORRECTION_STEPS.preview(tx,asked,{employmentId:me.employmentId,date,kind:'self_overtime',plannedStart:'17:30',plannedEnd:'19:30',reason:REASON}));
   expect(await preview(day(20))).toMatchObject({allowed:true});
   await template(admin,{entitlement:'none',name:'Fictional secret name'});
   const refused=await preview(day(20));

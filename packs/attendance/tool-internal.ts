@@ -28,7 +28,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'readClockingEmploymentsTx','readOfflineClockSnapshotTx','readOfflineClockingPolicyTx','readOfflineClockingSettingsTx','readOvertimeCalculationTx',
   'readOvertimeCashDefinitionTx','readOvertimeCashSettlementsTx','readOvertimeDurationDefinitionTx','readOvertimeDurationsTx',
   'readOvertimePatternCalculationTx','readOvertimeSettlementForDayTx','readOvertimeToilSettlementDatesTx','readOwnClockDayInputsTx',
-  'reconcileOvertimePatternDayTx','recordedIndependentClockPolicyAgreesTx','recordedPolicyClockSourceTx','refreshOvertimePatternDayTx',
+  'reconcileOvertimePatternDayTx','recordOvertimeClaimsTx','recordedIndependentClockPolicyAgreesTx','recordedPolicyClockSourceTx','refreshOvertimePatternDayTx',
   'refreshOvertimePatternDaysTx','releaseOvertimeSettlementTx','releaseOvertimeSettlementsForDraftTeardownTx','requestAttendanceCorrectionTx',
   'requireRegisteredDeviceTx','reserveOvertimeSettlementTx','resolveOvertimePolicyDatedToilQualificationTx','resolveOvertimeToilDurationTx',
   'resolveRuleTx','resolvedScheduleForTx','retainedAttendancePolicyPlanCancellationTx','retainedAttestedPolicyCancellationTx','rotationLookupTx',

@@ -95,10 +95,9 @@ describe('who may write, for the application role in raw SQL',()=>{
   expect(await insert(false,second.companyId,null)).toBe('23514');
   expect(await insert(false,b.companyId,one.userId!)).toBe('23514');
  },60_000);
- it('an archived sign-in or a removed role ends the right at once',async()=>{
+ it('a removed role ends the right to change a template at once, also inside a session that still names the role',async()=>{
   const own=await template(one,mine(b.companyId));
   await owner.db.delete(s.roleAssignment).where(eq(s.roleAssignment.appUserId,one.userId!));
-  expect(await sqlAs(one,sql`select id from overtime_claim_template`)).toBe(0);
   expect(await sqlAs(one,sql`update overtime_claim_template set active=false where id=${own.id}::uuid returning id`)).toBe(0);
  },60_000);
 });

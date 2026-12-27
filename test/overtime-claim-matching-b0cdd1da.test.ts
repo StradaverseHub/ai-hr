@@ -14,7 +14,7 @@ import * as s from '../db/schema';
 import {assignShift,setRestDay} from '../core/roster';
 import {OvertimeClaimUnavailableError} from '../lib/overtime-claim';
 import {pgSqlState} from '../lib/db-error';
-import {deleteOvertimeClaimTemplate,moveOvertimeClaimTemplate,setOvertimeClaimTemplateActive} from '../packs/attendance/service';
+import {deleteOvertimeClaimTemplate,ensureStandardRule,moveOvertimeClaimTemplate,setOvertimeClaimTemplateActive} from '../packs/attendance/service';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
 import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
 import {actor,day,reports,shifts,worker,type Actor} from './helpers/overtime-application-fixture';
@@ -47,7 +47,7 @@ describe('the order',()=>{
   const both=await template(hr,{entitlement:'none',criteria:{departmentIds:[b.deptA],employmentTypes:['part_time']}});
   await template(hr,{entitlement:'pay',criteria:{departmentIds:[b.deptA]}});
   expect(await mine()).toBe('pay');
-  await owner.db.update(s.employment).set({employmentType:'part_time'}).where(eq(s.employment.id,me.employmentId));
+  await owner.db.update(s.assignment).set({employmentType:'part_time'}).where(eq(s.assignment.employmentId,me.employmentId));
   expect((await claimsOf(me.ctx,me.employmentId,DATE)).get(DATE)).toMatchObject({entitlement:'none',versionId:both.versionId});
   const elsewhere=await worker(b,'Fictional other department',kit.day.id,{departmentId:b.deptB});
   expect(await entitlementOf(elsewhere.ctx,elsewhere.employmentId,DATE)).toBe('both');
@@ -62,14 +62,16 @@ describe('the records of the overtime date',()=>{
   await template(hr,{entitlement:'none',allCompanies:false,companyIds:[second.companyId]});
   // The transfer as the dated record holds it: closed for the first company, open for the second from that day.
   const [open]=await owner.db.update(s.assignment).set({validTo:from}).where(and(eq(s.assignment.employmentId,me.employmentId),sql`${s.assignment.validTo} is null`)).returning();
-  await owner.db.insert(s.assignment).values({tenantId:b.tenantId,employmentId:me.employmentId,companyId:second.companyId,departmentId:second.departmentId,validFrom:from,reason:'Fictional transfer'} as typeof s.assignment.$inferInsert);
+  await owner.db.insert(s.assignment).values({tenantId:b.tenantId,employmentId:me.employmentId,companyId:second.companyId,departmentId:second.departmentId,employmentType:'full_time',validFrom:from,reason:'Fictional transfer'} as typeof s.assignment.$inferInsert);
   await owner.db.update(s.employment).set({companyId:second.companyId}).where(eq(s.employment.id,me.employmentId));
   expect(open.companyId).toBe(b.companyId);
   const claims=await claimsOf(me.ctx,me.employmentId,day(11),day(12),day(13));
   expect([day(11),day(12),day(13)].map(date=>claims.get(date)?.entitlement)).toEqual(['pay','none','none']);
  },60_000);
  it('the shift of the date decides, the usual shift on a rest day, and the Schedule Group is the employee\'s own or the shift\'s',async()=>{
-  const [group]=await owner.db.insert(s.attendanceRule).values({tenantId:b.tenantId,name:'Fictional night group',status:'active'} as typeof s.attendanceRule.$inferInsert).returning();
+  await ensureStandardRule(hr);
+  const [group]=await withTenant(hr,tx=>tx.insert(s.attendanceRule).values({tenantId:b.tenantId,name:'Fictional night group'}).returning());
+  await withTenant(hr,tx=>tx.update(s.attendanceRule).set({dutyRosterControl:true}));
   const night=await kit.make('NIGHT','20:00','23:00',{ruleId:group.id});
   await template(hr,{entitlement:'none',shiftIds:[night.id]});
   await template(hr,{entitlement:'pay',scheduleGroupIds:[group.id]});
