@@ -1,3 +1,35 @@
+# Performance Year-End: release, inputs, re-pin queue, released talent status, 27 December 2026
+
+Reserve four migrations. PROVISIONAL: allocated on 27 December 2026 for the Performance Year-End pull request. Built on Performance Core
+(PR 718), whose journal ends at `10710_performance_core_record` (index `14110`), itself on main `da5b81430f`. They need each other in this
+order and nothing from 10710.
+
+| Tag | Index | Timestamp | SQL SHA-256 |
+|---|---|---|---|
+| `10720_onehr_yearend_release` | `14120` | `1795495010720` | `62f184a1eb89c4d8fb79539d4d53139f5f8bbe245507c971a34b4ff0b20bb805` |
+| `10730_onehr_yearend_inputs` | `14130` | `1795495010730` | `f7d0c799fd8ced1e17c4de9500305d8c8f4d302e89daa1d1547e05a3da8f68d0` |
+| `10740_onehr_yearend_repin_queue` | `14140` | `1795495010740` | `502765d8f7dac1e616a38d47393bc0c52b767e065653628495e59c71c0eab738` |
+| `10750_onehr_yearend_released_talent` | `14150` | `1795495010750` | `cd911622383448105d4af80ecf88b86d4b5bb59e0788173439481b4f3e56631b` |
+
+A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10750 may be installed after it.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. All four apply as the
+restricted owner.
+
+- 10720: 21 new tables (who takes part, who is released, what was pinned) and `app.onehr_ye_super()`. The application reads them and writes
+  only the release, pin, freeze and activity rows.
+- 10730: 35 new tables, the calculation's inputs. The application only reads them.
+- 10740: one new table, `onehr_ye_repin_queue`, on which the application holds no privilege, and `app.onehr_ye_me()`,
+  `app.onehr_ye_seats_over()`, `app.onehr_ye_repin_ask()` and `app.onehr_ye_calc_attach()`.
+- 10750: `app.onehr_ye_released_imported_talent()`.
+
+Row security is enabled, not forced: an administrator with no company, or for anything that gives a result before release the tenant-wide
+super admin alone. No existing object or row changes and no backfill. The tables arrive empty and no page, route or job uses them.
+
+The login `ai_hr_ye_calc` is NOT made here. Only `deploy/runner-control/yearend-calc-role.sql`, run by the installation DBA after 10740 and
+only when Year-End is switched on, creates it and calls `app.onehr_ye_calc_attach()`. Until then the objects are the same on every
+installation and nothing drains the queue. Timing evidence: `test/onehr-yearend-10720-timing.test.ts`. This record carries no deployment
+authority.
+
 # Performance Core: the KPI record (PR 718), 27 December 2026
 
 Reserve `10710_performance_core_record`, journal index `14110`, timestamp `1795495010710`, SQL SHA-256

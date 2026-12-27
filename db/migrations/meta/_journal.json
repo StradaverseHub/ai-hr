@@ -9255,6 +9255,34 @@
       "when": 1795495010710,
       "tag": "10710_performance_core_record",
       "breakpoints": true
+    },
+    {
+      "idx": 14120,
+      "version": "7",
+      "when": 1795495010720,
+      "tag": "10720_onehr_yearend_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 14130,
+      "version": "7",
+      "when": 1795495010730,
+      "tag": "10730_onehr_yearend_inputs",
+      "breakpoints": true
+    },
+    {
+      "idx": 14140,
+      "version": "7",
+      "when": 1795495010740,
+      "tag": "10740_onehr_yearend_repin_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 14150,
+      "version": "7",
+      "when": 1795495010750,
+      "tag": "10750_onehr_yearend_released_talent",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1628 @@
+{
+ "cases": [
+  {
+   "expected": {
+    "holds": {
+     "pm": true
+    },
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "buceo"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [
+    "late-order"
+   ],
+   "id": "late-holds-kept",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": "OU",
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-05 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pm": true
+    },
+    "pm": {
+     "band": "UA",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "UA",
+     "source": "buceo"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [
+    "late-order"
+   ],
+   "id": "late-holds-all-kept",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 100,
+      "who": "A"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-05 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pm": false
+    },
+    "pm": {
+     "band": "AE",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "buceo"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "late-lapsed-kept",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": "OU",
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-02 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "AE",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "buceo"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "late-none-kept",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": "OU",
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pm": true
+    },
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "buceo"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [
+    "late-order"
+   ],
+   "id": "late-hod-kept",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": "OU",
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-05 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "buceo"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "hod-kept",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": "OU",
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pm": true
+    },
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "super"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "later-tiers-over-panel",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": "OU",
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"super\": \"2030-01-01 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "*",
+      "tier": "super"
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pm": false
+    },
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "raw"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "open-panel",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 0,
+      "locked_at": null,
+      "locked_by": null,
+      "note": "",
+      "subject_id": 1,
+      "weight": 100,
+      "who": "A"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-05 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pot": true
+    },
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "raw"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "buceo"
+    }
+   },
+   "guards": [],
+   "id": "pot-late-kept",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pot",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pot",
+      "band": "High",
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pot",
+      "band": "Low",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-05 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "raw"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "pot-kept-no-raw",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pot",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 100,
+      "who": "A"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pm": true
+    },
+    "pm": {
+     "band": "BE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "buceo"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "released-pin-wins",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": "OU",
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-05 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "result_pins": [
+     {
+      "band": "BE",
+      "cycle_id": 1,
+      "detail": null,
+      "kind": "pm",
+      "stage": "Final",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {},
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "Line manager approved \u2014 not calibrated yet"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "raw"
+    },
+    "pot": {
+     "band": "Mid",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "potEffective": {
+     "band": "Mid",
+     "source": "buceo"
+    }
+   },
+   "guards": [],
+   "id": "pot-all-kept-raw",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pot",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pot",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "pot360": [
+     {
+      "band": "Mid",
+      "score_valid": 1,
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pm": false
+    },
+    "pm": {
+     "band": "ME",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "ME",
+     "source": "buceo"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "pin-under-first-lock",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-01 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pm": true
+    },
+    "pm": {
+     "band": "UA",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "UA",
+     "source": "buceo"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "pin-under-last-lock",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-05 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [
+     {
+      "label": "ME",
+      "subject_id": 1
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pm": true
+    },
+    "pm": {
+     "band": "BE",
+     "final": false,
+     "score_valid": true,
+     "stage": "BU CEO locked \u2014 BG CEO still to lock"
+    },
+    "pmEffective": {
+     "band": "BE",
+     "source": "buceo"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "hod-only-came-in",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-05 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "BE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": "2030-01-01 09:00:00",
+      "locked_by": 9,
+      "scope_key": "2",
+      "tier": "hod"
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  },
+  {
+   "expected": {
+    "holds": {
+     "pm": false
+    },
+    "pm": {
+     "band": "AE",
+     "final": true,
+     "score_valid": true,
+     "stage": "Final"
+    },
+    "pmEffective": {
+     "band": "AE",
+     "source": "super"
+    },
+    "pot": null,
+    "potEffective": {
+     "band": null,
+     "source": "raw"
+    }
+   },
+   "guards": [],
+   "id": "super-not-came-in",
+   "world": {
+    "bu_parts": [
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "A"
+     },
+     {
+      "axis": "pm",
+      "band": null,
+      "locked": 1,
+      "locked_at": "2030-01-05 09:00:00",
+      "locked_by": 9,
+      "note": "",
+      "subject_id": 1,
+      "weight": 50,
+      "who": "B"
+     }
+    ],
+    "cycles": [
+     {
+      "half": 2,
+      "id": 1
+     }
+    ],
+    "late_band_pins": [
+     {
+      "axis": "pm",
+      "band": "UA",
+      "cycle_id": 1,
+      "locks": "{\"buceo\": \"2030-01-05 09:00:00\"}",
+      "subject_id": 1
+     }
+    ],
+    "lm_overall": [],
+    "pm_calibration_adjustments": [
+     {
+      "adjusted_at": "2030-01-01 09:00:00",
+      "adjusted_band": "AE",
+      "adjusted_by": 9,
+      "justification": "w",
+      "session_id": 1,
+      "subject_id": 1
+     }
+    ],
+    "pm_calibration_sessions": [
+     {
+      "cycle_id": 1,
+      "id": 1,
+      "locked_at": null,
+      "locked_by": 9,
+      "scope_key": "*",
+      "tier": "super"
+     }
+    ],
+    "users": [
+     {
+      "bu_key": "BGA|CoA",
+      "bu_shared": 1,
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_id": 2,
+      "id": 1
+     },
+     {
+      "business_group": "BGA",
+      "company": "CoA",
+      "hod_role": 1,
+      "id": 2
+     }
+    ]
+   }
+  }
+ ],
+ "comment": "Generated by yearend_6a.py from OneHR's own code; never hand-edited.",
+ "provenance": {
+  "definitions": {
+   "CHAIR_SOURCE": {
+    "file": "app.py",
+    "line": 16045,
+    "sourceSha256": "be963df7bb89d44c52f3c78af6928d0d29d97566bbfa91f4d069be902f251356"
+   },
+   "CHAIR_TIER": {
+    "file": "app.py",
+    "line": 16042,
+    "sourceSha256": "423faa98b374bba10c0ccc2e62ea99cbe139e2eb55dadbf86a2029f123a0ec11"
+   },
+   "PM_BAND_ORDER": {
+    "file": "app.py",
+    "line": 43996,
+    "sourceSha256": "e8dcbf587aa9f9684f101ad1832bdf157284a43952d2e649e3999b585cab08e8"
+   },
+   "PM_SUPER_SCOPE_KEY": {
+    "file": "app.py",
+    "line": 44023,
+    "sourceSha256": "f79a5a6fffb7b10d9b9357eeabc1c30bcdf92c184874011197067c3236077bbc"
+   },
+   "POT_SUPER_SCOPE_KEY": {
+    "file": "app.py",
+    "line": 44024,
+    "sourceSha256": "199bb4a0c89e23276a6943d2ee301aa76f0118e9c7a03944136d37b44770c09e"
+   },
+   "_MY_SKIP_TIERS": {
+    "file": "app.py",
+    "line": 46724,
+    "sourceSha256": "fb1b7a67f7151ff7ae148f837b7ef3cfb627a97c88c0bb3add925ac99913a740"
+   },
+   "_POT_BANDS": {
+    "file": "app.py",
+    "line": 107887,
+    "sourceSha256": "80ab96ca25bd03cd6168615154e8582ef745874dd84d0b586b5fe5db8eaaf839"
+   },
+   "_RESULT_TIER_LABEL": {
+    "file": "app.py",
+    "line": 46152,
+    "sourceSha256": "3d013de1742f78537b56c30b7c84b9531c6fdcb43b855f2124ad4680b4b42b0d"
+   },
+   "_RR_PM_TIERS": {
+    "file": "app.py",
+    "line": 46080,
+    "sourceSha256": "40d87800fb399405eae03cb7dd40a2fe7eef1a096e0dd9ca93ac4ed8ff2ec83b"
+   },
+   "_RR_POT_TIERS": {
+    "file": "app.py",
+    "line": 46081,
+    "sourceSha256": "8ecd753b629e250c56b4dc0d7175b9a8286333b6f6b89f74aa8c39e13d918c63"
+   },
+   "_bu_came_in": {
+    "file": "app.py",
+    "line": 14127,
+    "sourceSha256": "7bdd2042e289d0acf655ebc932eac5aeea05348fd81da56704eab24a457aae7c"
+   },
+   "_calib_group_map_read": {
+    "file": "app.py",
+    "line": 24795,
+    "sourceSha256": "2c69c8a6bd6f603c3c0a8ee89671dddeb60ac5eb7cef4a00977a5882147bba70"
+   },
+   "_chair_locked_band": {
+    "file": "app.py",
+    "line": 16077,
+    "sourceSha256": "548b5c09dfbeb4e0b9956114da4ec8ab0c8f2cbba6bc3799225a3561b0543d00"
+   },
+   "_chair_locks": {
+    "file": "app.py",
+    "line": 16054,
+    "sourceSha256": "20b155422dac26af98a193ba134faa95d76c84bb28dca89d4873c447bef34485"
+   },
+   "_chair_tier_counts": {
+    "file": "app.py",
+    "line": 16048,
+    "sourceSha256": "6e7b42ba44e0a2ba59a6bb493bcb4d352fbf44f49fe655bfae6d876c26011296"
+   },
+   "_late_band_decided": {
+    "file": "app.py",
+    "line": 24678,
+    "sourceSha256": "045dc2eede55345a07ff2403f60e3b79f6e6be4de73f8ce5a94addd10a7c0643"
+   },
+   "_late_band_pin": {
+    "file": "app.py",
+    "line": 24603,
+    "sourceSha256": "75f15425df702e4101d3e77fb3a25f63863d33cfbcfecc4809219b2c7fe33bb9"
+   },
+   "_late_band_pin_row": {
+    "file": "app.py",
+    "line": 24585,
+    "sourceSha256": "7726366d72a7705e3cfa07e892ce9ac151e274cf7edc2e7b91a5cc58841a0086"
+   },
+   "_late_pin_guards": {
+    "file": "app.py",
+    "line": 24664,
+    "sourceSha256": "89e8b7a35a9bc0a8ee9f0e47aef9dd836ea1b27db9f973b928416eb1b9c98e7d"
+   },
+   "_late_pin_holds": {
+    "file": "app.py",
+    "line": 24612,
+    "sourceSha256": "3a0d50e546a60e4423ddbac8d04ac4f03ead1cfe94292922154a28b92483a6eb"
+   },
+   "_late_pin_raw": {
+    "file": "app.py",
+    "line": 24717,
+    "sourceSha256": "ab028252fa127fa31a1586fb895cacaa8786ea01c962e1c43a2f221cf5c8abe6"
+   },
+   "_row_get": {
+    "file": "app.py",
+    "line": 20910,
+    "sourceSha256": "4098a20f6b5adf7576b4e30b115a483559a24be9c799a10c462f45b7a5345bf6"
+   },
+   "_rr_tier_bands": {
+    "file": "app.py",
+    "line": 46090,
+    "sourceSha256": "881e675731299e01599e274326874b71010d9276903bd02fc971c1691c451d1e"
+   },
+   "_rr_tier_keys": {
+    "file": "app.py",
+    "line": 46084,
+    "sourceSha256": "46cdb3bdd9ea65dc87fcd5395f35437e1e7c32f97404b3c5081be66da6ec9c66"
+   },
+   "bu_blend_n": {
+    "file": "app.py",
+    "line": 14063,
+    "sourceSha256": "564df82bca42e5628613b26dcb550fe87b1dd51c8ce5f94a94d35cfec2d6f563"
+   },
+   "bu_panel_call": {
+    "file": "app.py",
+    "line": 14135,
+    "sourceSha256": "689788d97062ecb48f5eb26abc58e25e8a4b73b7da664656919729223b98633c"
+   },
+   "calibration_group_of": {
+    "file": "app.py",
+    "line": 24756,
+    "sourceSha256": "e1f6eb3b0777ed32bcc448430edcf79f739de27d98ca34729dccc2ff876a741a"
+   },
+   "chair_on": {
+    "file": "app.py",
+    "line": 15477,
+    "sourceSha256": "03f7bfc0a242b7dddb268b690e4811fc609227a44d30ea64732edb24269bcf82"
+   },
+   "cycle_has_potential": {
+    "file": "app.py",
+    "line": 46842,
+    "sourceSha256": "0ca46986b5ecc488741051efdf89bc6abc1f07052cacecb573dae9f25a0146b2"
+   },
+   "cycle_is_mid_year": {
+    "file": "app.py",
+    "line": 46727,
+    "sourceSha256": "1fccf6ad2f519aeed03b7f2991a007e74ee48a0ee527cb14c6f0c96960c2d00d"
+   },
+   "effective_band": {
+    "file": "app.py",
+    "line": 24813,
+    "sourceSha256": "5a2a32b2d6a137a8c644a3af7e48a71329ce52250521bc667c9d78bcfed106cb"
+   },
+   "final_result": {
+    "file": "app.py",
+    "line": 46521,
+    "sourceSha256": "6e185524e3bc11adda761ba4769fd624a99be70b42ef2418b9a6a0d3b1d0d785"
+   },
+   "pm_effective_band": {
+    "file": "app.py",
+    "line": 45973,
+    "sourceSha256": "9970c60effdda03f0b45f8a62343b130f6370c89e559b5f2d692d43a166b4d5e"
+   },
+   "pot_band_places": {
+    "file": "app.py",
+    "line": 24800,
+    "sourceSha256": "3be25ed5ed958c05d062098364e70e4c177f6691919e849a1ff1a435881b9273"
+   }
+  },
+  "fileSha256": {
+   "app.py": "4808f1f24364079eb389266ffa2ea72d777063704da8ad6f89e03e71b7b831e7"
+  },
+  "onehrCommit": "8665da59"
+ }
+}

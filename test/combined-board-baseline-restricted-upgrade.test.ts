@@ -381,6 +381,14 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14100,version:'7',when:1795495010700,tag:'10700_leave_benefit_date',breakpoints:true},
  // 27 Dec 2026 (PR 718, 10710, PROVISIONAL) — Performance Core: four new tables (onehr_kpi_line, onehr_kpi_plan, onehr_kpi_correction, onehr_result_history), two functions, their policies and grants (no DELETE). Additive.
  {idx:14110,version:'7',when:1795495010710,tag:'10710_performance_core_record',breakpoints:true},
+ // 27 Dec 2026 (Performance Year-End, 10720, PROVISIONAL) — Year-End results release: 21 new tables (who takes part, who is released, what was pinned), one function, their policies and grants. Additive.
+ {idx:14120,version:'7',when:1795495010720,tag:'10720_onehr_yearend_release',breakpoints:true},
+ // 27 Dec 2026 (Performance Year-End, 10730, PROVISIONAL) — Year-End calculation inputs: 35 new tables the application only reads, their policies and grants. Additive.
+ {idx:14130,version:'7',when:1795495010730,tag:'10730_onehr_yearend_inputs',breakpoints:true},
+ // 27 Dec 2026 (Performance Year-End, 10740, PROVISIONAL) — Year-End re-pin queue: one new table the application cannot read or write, four functions. The login that drains it is the DBA's to create. Additive.
+ {idx:14140,version:'7',when:1795495010740,tag:'10740_onehr_yearend_repin_queue',breakpoints:true},
+ // 27 Dec 2026 (Performance Year-End, 10750, PROVISIONAL) — Year-End released talent status: one function, no table. Additive.
+ {idx:14150,version:'7',when:1795495010750,tag:'10750_onehr_yearend_released_talent',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
