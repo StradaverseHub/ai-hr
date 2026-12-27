@@ -14,7 +14,7 @@ import {eq,sql} from 'drizzle-orm';
 import {client} from '../db/client';
 import * as s from '../db/schema';
 import {isModuleEnabled} from '../core/entitlements';
-import {submitOvertimeApplication} from '../packs/attendance/service';
+import {setOvertimeClaimTemplateActive,submitOvertimeApplication} from '../packs/attendance/service';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
 import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
 import {buildScaleFixture} from './helpers/ai-centre-scale-fixture';
@@ -26,14 +26,14 @@ const HOLD_MS=1000,RUNS=5;
 const FILE={fileName:'fictional.pdf',mimeType:'application/pdf',content:Buffer.concat([Buffer.from('%PDF-1.4 '),Buffer.alloc(1_000_000,1)])};
 const LOCK=/advisory_xact_lock|lock_attendance_policy_import_context/i;
 
-let b:Base,shiftId:string,hr:Actor,serial=0;
+let b:Base,shiftId:string,hr:Actor,last:Awaited<ReturnType<typeof template>>,serial=0;
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedAttendanceSubmissionBase();await setModule(b.tenantId,'attendance','active');
  await buildScaleFixture(b,{employments:1000,events:200});
  shiftId=(await shifts(b)).day.id;
  hr=await actor(b,'Fictional lock HR',{role:'hr_admin'});
  for(let i=0;i<99;i++)await template(adminCtx(b),{entitlement:'none',criteria:{departmentIds:[b.deptA],employmentTypes:['full_time']},shiftIds:[shiftId],salaryFrom:'1000'});
- await template(adminCtx(b),{entitlement:'leave'});
+ last=await template(adminCtx(b),{entitlement:'leave'});
 },300_000);
 afterAll(closeAll);
 
@@ -100,20 +100,30 @@ describe('an application for 14 dates against the lock-hold budget',()=>{
  },240_000);
 
  it('b0cdd1da: what 100 templates add to a submission does not grow with its dates',async()=>{
-  const behind=await series('own, 14 dates, 100 templates',async()=>{const who=await person(),run=await held(who,who,14);
-   expect(new Set((await decisions(who.employmentId)).map(row=>`${row.entitlement} ${row.result}`))).toEqual(new Set(['leave pay_kept']));return run;});
-  const two=await series('own, 2 dates, 100 templates',async()=>{const who=await person();return held(who,who,2);});
+  type Held=Awaited<ReturnType<typeof held>>;
+  const median=(runs:readonly Held[])=>runs.map(run=>run.ms).sort((x,y)=>x-y)[Math.floor(RUNS/2)];
+  const sent=(label:string,dates:number,answer:string|null)=>series(`${label}, ${dates} dates`,async()=>{
+   const who=await person(),run=await held(who,who,dates);
+   expect(new Set((await decisions(who.employmentId)).map(row=>`${row.versionId===null?'default':'template'} ${row.entitlement} ${row.result}`))).toEqual(new Set([answer]));
+   return run;
+  });
+  const measure=async(label:string,answer:string)=>({two:await sent(label,2,answer),all:await sent(label,14,answer)});
+  const leave=await measure('100 templates, the last one Replacement Leave Only','template leave pay_kept');
+  await setOvertimeClaimTemplateActive(adminCtx(b),{...last,active:false});
+  const none=await measure('99 templates, none matches','default both allowed');
   await owner.db.execute(sql`update overtime_claim_template set active=false where active`);
-  const free=await series('own, 14 dates, no template on',async()=>{const who=await person();return held(who,who,14);});
-  const freeTwo=await series('own, 2 dates, no template on',async()=>{const who=await person();return held(who,who,2);});
-  const median=(runs:readonly {ms:number}[])=>runs.map(run=>run.ms).sort((x,y)=>x-y)[Math.floor(RUNS/2)];
-  const added={dates14:behind.runs[0].statements-free.runs[0].statements,dates2:two.runs[0].statements-freeTwo.runs[0].statements,medianMs:Math.round((median(behind.runs)-median(free.runs))*10)/10};
-  console.log('OVERTIME_CLAIM_ADDED '+JSON.stringify(added));
-  // The match, and for Replacement Leave Only the overtime limit of the dates and who keeps the pay.
-  expect(added.dates14,'the same for 14 dates as for 2').toBe(added.dates2);
-  expect(added.dates14).toBeLessThanOrEqual(3);
-  expect(behind.max).toBeLessThan(HOLD_MS);
-  await owner.db.execute(sql`update overtime_claim_template set active=true`);
+  const free=await measure('no template on','default both allowed');
+  const added=(with_:typeof leave)=>({dates2:with_.two.runs[0].statements-free.two.runs[0].statements,dates14:with_.all.runs[0].statements-free.all.runs[0].statements,
+   medianMs2:Math.round((median(with_.two.runs)-median(free.two.runs))*10)/10,medianMs14:Math.round((median(with_.all.runs)-median(free.all.runs))*10)/10});
+  const cost={leave:added(leave),none:added(none)},texts=new Map<string,number>();
+  for(const [run,sign] of [[leave.all.runs[0],1],[free.all.runs[0],-1]] as const)for(const text of run.texts)texts.set(text,(texts.get(text)??0)+sign);
+  console.log('OVERTIME_CLAIM_ADDED '+JSON.stringify(cost));
+  console.log('OVERTIME_CLAIM_ADDED_STATEMENTS '+JSON.stringify([...texts].filter(([,n])=>n!==0).map(([text,n])=>[n,text.slice(0,140)])));
+  // The match is one statement for all dates. Replacement Leave Only also asks the overtime law: the country pack's four reads of
+  // its rulesets and the one function that answers who keeps the pay.
+  expect([cost.none.dates2,cost.none.dates14]).toEqual([1,1]);
+  expect([cost.leave.dates2,cost.leave.dates14]).toEqual([6,6]);
+  expect(Math.max(leave.all.max,none.all.max)).toBeLessThan(HOLD_MS);
  },240_000);
 
  it('a refused submission lets go of everything and leaves nothing',async()=>{

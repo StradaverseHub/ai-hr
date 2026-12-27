@@ -13,8 +13,9 @@
  * FAILS CLOSED. Hidden or missing records never read as "no template matched": a date without a proven company, an employment
  * or an assignment the caller cannot see, or a template that changed between the two reads raises OvertimeClaimUnavailableError.
  *
- * STATEMENTS. One when no template can apply; two for any number of dates when some can; the overtime law is asked only for the
- * dates whose answer is Replacement Leave Only.
+ * STATEMENTS. One when no template can apply; two for any number of dates when some can. Only when a date's answer is Replacement
+ * Leave Only is the overtime law asked: the country pack's own reads of its rulesets (four for Malaysia) and one function, once for
+ * all those dates.
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../../db/client';
@@ -126,7 +127,13 @@ async function candidatesTx(tx: Tx, employmentId: string, companyIds: readonly (
   return { candidates: [...byVersion.values()], unproven };
 }
 
-/** For each date the place in `asked` of the first template that matches, or null; and the country of the date's company. */
+/**
+ * For each date the place in `asked` of the first template that matches, or null; and the country of the date's company.
+ *
+ * ONE READ OF THE EMPLOYEE'S ASSIGNMENTS. The shared predicate names the table `assignment`, so the statement's own `assignment`, this
+ * employee's rows as row security shows them, answers for it. Read once per template instead, the table's row security is planned
+ * once per template too: with 100 templates that alone was about 100 ms of every submission, whatever the number of dates.
+ */
 async function firstMatchesTx(tx: Tx, p: { employmentId: string; days: readonly { date: string; companyId: string }[] }, asked: readonly { candidate: Candidate; dates: string[] }[]) {
   const dates = p.days.map((day) => day.date), onDate = sql`d.on_date`;
   const ranged = asked.filter(({ candidate }) => candidate.hasSalaryRange).map(({ candidate }) => candidate.versionId);
@@ -136,12 +143,13 @@ async function firstMatchesTx(tx: Tx, p: { employmentId: string; days: readonly 
     ...(candidate.hasSalaryRange ? [sql`exists(select 1 from salary s where s.version_id=${candidate.versionId}::uuid and s.on_date=${onDate} and s.matches)`] : []),
   ], sql` and `)} then ${sql.raw(String(index))}`);
   const rows = await tx.execute<{ on_date: string; country: string | null; employed: boolean; assigned: boolean; salary_rows: number; first_match: number | null }>(sql`
-    with salary as materialized (${ranged.length > 0
+    with assignment as materialized (select a.* from public.assignment a where a.employment_id=${p.employmentId}::uuid and a.superseded_at is null),
+    salary as materialized (${ranged.length > 0
       ? sql`select s.version_id,s.on_date,s.matches from app.overtime_claim_salary_matches(${p.employmentId}::uuid,${uuidArrayParam(ranged)},${dateArrayParam(dates)}) s`
       : sql`select null::uuid as version_id,null::date as on_date,false as matches where false`})
     select d.on_date::text as on_date,(select ${company.country} from ${company} where ${company.id}=d.company_id) as country,
       ${employment.id} is not null as employed,
-      exists(select 1 from public.assignment dated where dated.employment_id=${employment.id} and dated.superseded_at is null
+      exists(select 1 from assignment dated where dated.employment_id=${employment.id}
         and dated.valid_from<=d.on_date and (dated.valid_to is null or dated.valid_to>d.on_date)) as assigned,
       (select count(*)::int from salary) as salary_rows,
       ${branches.length > 0 ? sql`case ${sql.join(branches, sql` `)} end` : sql`null`}::int as first_match

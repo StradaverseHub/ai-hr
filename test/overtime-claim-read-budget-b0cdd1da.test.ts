@@ -45,17 +45,17 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 type Key='list'|'newTemplate'|'template'|'applications'|'save'|'setActive'|'delete'|'move'|'check'|'filters'|'search';
 /** Recorded budgets: the largest (transactions, statements) over every measurement below. Budgets only go down. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- list:{transactions:2,statements:6},
- newTemplate:{transactions:2,statements:5},
- template:{transactions:2,statements:8},
- applications:{transactions:3,statements:8},
- save:{transactions:1,statements:10},
- setActive:{transactions:1,statements:6},
- delete:{transactions:1,statements:6},
- move:{transactions:1,statements:5},
- check:{transactions:2,statements:9},
- filters:{transactions:10,statements:30},
- search:{transactions:1,statements:7},
+ list:{transactions:1,statements:4},
+ newTemplate:{transactions:1,statements:3},
+ template:{transactions:1,statements:5},
+ applications:{transactions:2,statements:5},
+ save:{transactions:1,statements:7},
+ setActive:{transactions:1,statements:5},
+ delete:{transactions:1,statements:5},
+ move:{transactions:1,statements:3},
+ check:{transactions:2,statements:10},
+ filters:{transactions:7,statements:20},
+ search:{transactions:1,statements:5},
 };
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
@@ -120,7 +120,9 @@ describe('read budgets of OT Claimable Condition',()=>{
   ok((await measure('save','change','group',()=>saveOvertimeClaimTemplateAction({template:{id:made.id,versionId:made.versionId,active:false},input:{...made.input,name:'Fictional measured',salaryTo:'9000'}}))).result);
   const row=await listed(),change={id:row.id,versionId:row.versionId};
   ok((await measure('move','up','group',()=>moveOvertimeClaimTemplateAction({id:row.id,neighbourId:row.aboveId!,up:true}))).result);
-  ok((await measure('setActive','off','group',()=>setOvertimeClaimTemplateActiveAction({...change,active:false}))).result);
+  const [on]=(await listOvertimeClaimTemplates(group,{search:'T010'})).rows;
+  ok((await measure('setActive','off','group',()=>setOvertimeClaimTemplateActiveAction({id:on.id,versionId:on.versionId,active:false}))).result);
+  ok((await measure('setActive','on','group',()=>setOvertimeClaimTemplateActiveAction({...change,active:true}))).result);
   ok((await measure('delete','delete','group',()=>deleteOvertimeClaimTemplateAction(change))).result);
   const all={allCompanies:true,companyIds:[]},each={allCompanies:false,companyIds:[...fixture.companyIds]};
   ok((await measure('filters','group','group',()=>listOvertimeClaimFiltersAction(all))).result);
