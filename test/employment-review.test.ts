@@ -390,6 +390,21 @@ describe('sweepDueReviews', () => {
     expect(a.tenantId).toBe(b.tenantId);
   });
 
+  it('opens one that ended up to one month ago, and counts older ones instead of opening them', async () => {
+    const OneMonth = await hire('OneMonth');
+    const Older = await hire('Older');
+    await setEnd(OneMonth.employmentId, 'probationEndDate', '2026-03-01'); // exactly one month before the sweep
+    await setEnd(Older.employmentId, 'probationEndDate', '2026-02-28');
+    const ctx = { tenantId: b.tenantId, roles: ['hr_admin'] };
+
+    expect(await sweepDueReviews(ctx, { today: '2026-04-01' })).toEqual({ opened: 1, endedEarlier: 1 });
+    expect((await owner.db.select().from(schema.employmentReview)).map((r) => r.employmentId)).toEqual([OneMonth.employmentId]);
+    // The count does not depend on how the sweep is split, and HR can still start the older one by hand.
+    expect(await sweepDueReviews(ctx, { today: '2026-04-01', chunkRows: 1 })).toEqual({ opened: 0, endedEarlier: 1 });
+    await startReview(adminCtx(b), { employmentId: Older.employmentId });
+    expect(await sweepDueReviews(ctx, { today: '2026-04-01' })).toEqual({ opened: 0, endedEarlier: 0 });
+  });
+
   it('a COMPLETED review is not re-opened on a later sweep (H5)', async () => {
     const a = adminCtx(b);
     const E = await hire('Reviewed');
