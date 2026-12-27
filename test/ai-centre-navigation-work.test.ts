@@ -62,10 +62,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import AssistantLayout from '../app/assistant/layout';
 import AssistantPage from '../app/assistant/page';
 import ControlTowerLayout from '../app/control-tower/layout';
-import LoopsPage from '../app/control-tower/loops/page';
 import LoopPage from '../app/control-tower/loops/[loop]/page';
-import PayrollCyclePage from '../app/control-tower/loops/payroll-cycle/page';
-import SalaryLoopPage from '../app/control-tower/loops/payroll-cycle/salary/page';
 import PayrollLoopSettingsPage from '../app/control-tower/loops/payroll-cycle/settings/page';
 import AuditLoopPage from '../app/control-tower/loops/loop_payroll_audit/page';
 import TeamsPage from '../app/control-tower/teams/page';
@@ -93,10 +90,7 @@ const ROUTES:readonly Route[]=[
  {id:'/assistant?view=privacy',personas:['admin'],group:'assistant',page:page(AssistantPage),searchParams:{view:'privacy'}},
  {id:'/assistant?view=tools',personas:['admin'],group:'assistant',page:page(AssistantPage),searchParams:{view:'tools'}},
  {id:'/policies',personas:['admin','employee'],group:'policies',page:page(PoliciesPage)},
- {id:'/control-tower/loops',personas:['admin'],group:'control-tower',page:page(LoopsPage)},
  {id:'/control-tower/loops/loop_payroll_inputs',personas:['admin'],group:'control-tower',page:page(LoopPage),params:{loop:'loop_payroll_inputs'}},
- {id:'/control-tower/loops/payroll-cycle',personas:['admin'],group:'control-tower',page:page(PayrollCyclePage)},
- {id:'/control-tower/loops/payroll-cycle/salary',personas:['admin'],group:'control-tower',page:page(SalaryLoopPage)},
  {id:'/control-tower/loops/payroll-cycle/settings',personas:['admin'],group:'control-tower',page:page(PayrollLoopSettingsPage)},
  {id:'/control-tower/loops/loop_payroll_audit',personas:['admin'],group:'control-tower',page:page(AuditLoopPage)},
  {id:'/control-tower/teams',personas:['admin'],group:'control-tower',page:page(TeamsPage)},

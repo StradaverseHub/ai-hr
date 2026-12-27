@@ -19,7 +19,7 @@ import {recordReadiness} from '../core/record-readiness';
 import {orchestrationQueue} from '../core/hr-orchestrator';
 import {readinessLoopAsks} from '../core/loops/readiness-asks';
 import {loopsOverview,loopDetail} from '../core/loops/views';
-import {loopLevelSummaries,loopAutonomyDetail} from '../core/loops/autonomy-views';
+import {loopCompanyLevels,loopAutonomyDetail} from '../core/loops/autonomy-views';
 import {LOOP_IDS} from '../core/loops/types';
 import {openExceptionsAcrossRuns} from '../core/payroll-anomaly';
 import {proposeActions} from '../core/agent-actions';
@@ -62,7 +62,7 @@ const readiness:Page={id:'control-tower.readiness',reads:[
  * 211 s and 1,065 statements for the group administrator, so it is left out of this page's figures. */
 const loops:Page={id:'control-tower.loops',reads:[
  {label:'loopsOverview',stage:0,run:ctx=>loopsOverview(ctx)},
- {label:'loopLevelSummaries',stage:0,run:ctx=>loopLevelSummaries(ctx)},
+ {label:'loopCompanyLevels',stage:0,run:ctx=>loopCompanyLevels(ctx)},
 ]};
 const loopPages:Page[]=LOOP_IDS.map(id=>({id:`control-tower.loops.${id}`,reads:[
  {label:'loopDetail',stage:0,run:ctx=>loopDetail(ctx,id)},

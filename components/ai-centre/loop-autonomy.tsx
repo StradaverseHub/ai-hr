@@ -6,6 +6,7 @@ import { LOOP_AUTONOMY, touchesCapped } from '@/core/loops/autonomy';
 import { levelKey } from '@/core/loops/autonomy-types';
 import type { LoopId } from '@/core/loops/types';
 import { Card, SectionHeader, btnGhost } from '@/components/ui';
+import { Fold } from './fold';
 import { cn } from '@/lib/utils';
 import type { LoopCompanyPause } from '@/core/loops/views';
 import { setLoopPauseAction } from '@/app/control-tower/loops/actions';
@@ -60,10 +61,10 @@ export async function LoopCompanySettings({ autonomy, loop, companies, status }:
   const levels = new Map(autonomy.companies.map(item => [item.companyId, item]));
   const pauses = new Map(companies.map(item => [item.companyId, item]));
   const rows = new Map([...companies, ...autonomy.companies].map(item => [item.companyId, item.companyName]));
+  const paused = companies.filter(item => item.paused).length;
   return (
-    <Card className="overflow-hidden" data-loop-company-settings>
-      <SectionHeader title={tl('companySettings')} />
-      <div className="space-y-1 px-4 pb-3 text-sm text-muted-foreground">
+    <Fold data-loop-company-settings heading={tl('companySettings')} note={paused ? tl('pausedIn', { count: paused }) : null}>
+      <div className="space-y-1 px-4 py-3 text-sm text-muted-foreground">
         <p>{tl('pause.help')}</p>
         <p data-loop-autonomy-help>{help}</p>
       </div>
@@ -100,7 +101,7 @@ export async function LoopCompanySettings({ autonomy, loop, companies, status }:
           })}
         </ul>
       )}
-    </Card>
+    </Fold>
   );
 }
 

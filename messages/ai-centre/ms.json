@@ -29,7 +29,6 @@
     "sectionsLabel": "Bahagian {tab}",
     "sections": {
       "overview": "Gambaran keseluruhan",
-      "loops": "Gelung",
       "exceptions": "Pengecualian",
       "readiness": "Kesediaan rekod",
       "actions": "Tindakan dicadangkan",
@@ -37,24 +36,10 @@
       "workers": "Ejen",
       "setup": "Persediaan",
       "spend": "Perbelanjaan dan penyedia",
-      "payrollCycle": "Kitaran gaji",
       "buildList": "Senarai bina",
       "teams": "Pasukan"
     },
     "loops": {
-      "title": "Gelung",
-      "description": "Setiap gelung memantau satu bahagian kerja HR, menyediakan apa yang perlu dilakukan oleh seseorang, dan menyemak hasilnya pada larian seterusnya. Pada tahap Sediakan, tiada apa yang berubah sehingga seseorang mengesahkannya.",
-      "columns": {
-        "loop": "Gelung",
-        "doneMeans": "Selesai bermaksud",
-        "level": "Tahap",
-        "switch": "Suis",
-        "lastRun": "Larian terakhir",
-        "prepared": "Kad, {days} hari lalu",
-        "confirmed": "Diselesaikan seperti disediakan",
-        "changed": "Diubah oleh seseorang",
-        "sponsor": "Penaja"
-      },
       "names": {
         "loop_probation_ending": "Tempoh percubaan tamat",
         "loop_payroll_inputs": "Gelung pra-gaji",
@@ -88,21 +73,15 @@
       },
       "notApplicable": "Tidak berkenaan",
       "noneYet": "Belum ada",
-      "changedRate": "{rate} ({count, plural, other {# kad}})",
       "sponsorUnnamed": "Seorang pentadbir",
-      "noSponsor": "Tiada semasa mati",
       "pausedIn": "{count, plural, other {Dijeda di # [[legalEntity.oneLower]]}}",
       "saved": "Disimpan.",
-      "switchNote": "Menghidupkan atau mematikan gelung terpakai untuk setiap [[legalEntity.oneLower]] dalam kumpulan, dan sesiapa yang menghidupkannya menjadi penajanya. Jeda untuk satu [[legalEntity.oneLower]] di halamannya sendiri.",
-      "switchNoteCompany": "Hanya pentadbir kumpulan boleh menghidupkan atau mematikan gelung. Anda boleh menjeda gelung untuk [[legalEntity.otherLower]] anda di halamannya sendiri.",
-      "cap": "Gaji, status pekerjaan, akses sistem dan tindakan tatatertib kekal pada tahap Sediakan: seseorang sentiasa membuat keputusan.",
       "errors": {
         "invalid": "Perubahan itu tidak difahami.",
         "refused": "Anda tidak boleh membuat perubahan itu.",
         "module": "Modul yang diuruskan oleh gelung ini tidak digunakan.",
         "failed": "Perubahan tidak dapat disimpan. Cuba lagi."
       },
-      "back": "Gelung",
       "stepLabel": "{n} · {step}",
       "steps": {
         "detect": "Kesan",
@@ -120,7 +99,7 @@
         "loop_payroll_inputs": {
           "detect": "Dari awal tempoh gaji hingga tarikh tutup, mengikut selang setiap [[legalEntity.oneLower]]: lembaran masa, kerja lebih masa, cuti, tuntutan, pekerja baharu dan yang berhenti, butiran bank dan berkanun, perubahan gaji serta tetapan gaji.",
           "diagnose": "Item terbuka, menunggu dan untuk disemak bagi setiap semakan, dibaca daripada pemiliknya.",
-          "prepare": "Satu kes untuk pentadbir gaji di halaman Kitaran gaji, dan kad Hari Ini dalam 7 hari terakhir sebelum tarikh tutup. Setiap semakan memautkan halaman tempat ia dibetulkan.",
+          "prepare": "Satu kes untuk pentadbir gaji di halaman Pasukan gaji, dan kad Hari Ini dalam 7 hari terakhir sebelum tarikh tutup. Setiap semakan memautkan halaman tempat ia dibetulkan.",
           "verify": "Selesai apabila tiada apa yang terbuka atau menunggu sebelum tarikh tutup. Penghalang baharu sebelum tarikh tutup membukanya semula."
         },
         "loop_missing_employee_data": {
@@ -152,8 +131,7 @@
         "prepared": "Kad disediakan dalam {days} hari",
         "confirmed": "Diselesaikan seperti disediakan",
         "changed": "Diubah oleh orang",
-        "open": "Terbuka sekarang",
-        "noSpend": "Tiada perbelanjaan AI: gelung ini menggunakan peraturan sahaja, tidak pernah model."
+        "open": "Terbuka sekarang"
       },
       "openWaiting": "{open} terbuka · {waiting} menunggu",
       "companySettings": "Tetapan [[legalEntity.oneLower]]",
@@ -219,7 +197,7 @@
         "summary": "{opened} disediakan, {closed} ditutup, {open} terbuka, {waiting} menunggu",
         "capped": "Had kad dicapai; selebihnya pada larian seterusnya."
       },
-      "payrollCycle": "Kitaran gaji"
+      "how": "Cara ia berfungsi dan hadnya"
     },
     "capacity": {
       "title": "Kapasiti HR",
@@ -1341,16 +1319,12 @@
       "reviewRequiredStatus": "Semakan manusia diperlukan"
     },
     "payrollCycle": {
-      "title": "Kitaran gaji: {month}",
-      "description": "Tiga gelung membawa gaji setiap [[legalEntity.oneLower]] daripada input hingga audit.",
       "headerOne": "Tarikh tutup {cutOff} · hari gaji {payDay} · KWSP, PERKESO, SIP dan PCB perlu dibayar {due}.",
       "headerGroup": "KWSP, PERKESO, SIP dan PCB perlu dibayar {due}. Setiap [[legalEntity.oneLower]] mempunyai tarikh tutup dan hari gajinya sendiri.",
       "company": "[[legalEntity.one]]",
       "allCompanies": "{count, plural, one {Semua # [[legalEntity.oneLower]]} other {Semua # [[legalEntity.otherLower]]}}",
       "show": "Tunjukkan",
       "noCompanies": "Anda tidak mentadbir mana-mana [[legalEntity.oneLower]] di sini.",
-      "loopsLabel": "Gelung gaji mengikut turutan",
-      "backToCycle": "Kitaran gaji",
       "checks": {
         "timesheets": "Lembaran masa bersih",
         "overtime": "Kerja lebih masa diluluskan",
@@ -1363,10 +1337,6 @@
         "repeatAudit": "Isu berulang daripada gelung audit"
       },
       "pre": {
-        "title": "1 · Gelung pra-gaji",
-        "done": "Selesai apabila setiap input lengkap dan diluluskan sebelum tarikh tutup.",
-        "note": "Ia menyemak setiap pemilik dan menyediakan apa yang perlu disahkan. Tahap: Sediakan, jadi tiada apa berubah sehingga seseorang mengesahkannya.",
-        "open": "Buka gelung pra-gaji",
         "state": {
           "open": "{count, plural, =0 {Berjalan · tarikh tutup hari ini} one {Berjalan · # hari ke tarikh tutup} other {Berjalan · # hari ke tarikh tutup}}",
           "openPast": "Berjalan",
@@ -1377,19 +1347,12 @@
           "off": "Dimatikan"
         },
         "value": {
-          "notChecked": "Belum disemak",
-          "off": "Tidak digunakan",
           "open": "{count} terbuka",
           "waiting": "{count} menunggu",
-          "review": "{count} untuk disemak",
-          "done": "Selesai"
+          "review": "{count} untuk disemak"
         }
       },
       "salary": {
-        "title": "2 · Gelung penggajian",
-        "done": "Selesai apabila setiap larian disemak, diluluskan oleh seseorang, ditutup dan fail bank sepadan.",
-        "note": "Gaji dikira hanya oleh perkhidmatan gaji. Gelung ini kekal pada Sediakan di setiap [[legalEntity.oneLower]]: ia menyemak dan menyediakan, dan seseorang meluluskan serta menutup.",
-        "open": "Buka gelung penggajian",
         "state": {
           "before_cut_off": "Bermula pada tarikh tutup",
           "not_checked": "Belum disemak",
@@ -1400,38 +1363,11 @@
           "paused": "Dijeda",
           "off": "Dimatikan"
         },
-        "rows": {
-          "run": "Jalankan gaji setiap [[legalEntity.oneLower]]",
-          "change": "Perubahan berbanding bulan lepas, setiap orang",
-          "anomalies": "{count} semakan anomali",
-          "rules": "KWSP, PERKESO, SIP, PCB mengikut peraturan semasa",
-          "close": "Luluskan dan tutup",
-          "bank": "Jumlah fail bank sama dengan gaji bersih"
-        },
         "value": {
-          "started": "{started} daripada {total} dimulakan",
-          "preparedForHr": "Disediakan untuk HR",
           "flagged": "{count, plural, one {# orang melebihi ambang} other {# orang melebihi ambang}}",
-          "explained": "Dijelaskan mengikut sebab",
-          "afterRun": "Dijelaskan mengikut sebab",
-          "exceptions": "{count, plural, one {# pengecualian terbuka} other {# pengecualian terbuka}}",
-          "noExceptions": "Tiada pengecualian terbuka",
-          "toToday": "Pengecualian ke Hari Ini",
-          "newer": "{count, plural, one {Peraturan lebih baharu untuk # larian} other {Peraturan lebih baharu untuk # larian}}",
-          "ruleVersion": "Versi peraturan {version}",
-          "versionShown": "Versi peraturan ditunjukkan",
-          "closed": "{closed} daripada {total} ditutup",
-          "person": "Seseorang, sentiasa",
-          "mismatch": "{count, plural, one {# larian tidak sepadan} other {# larian tidak sepadan}}",
-          "matches": "Sepadan",
-          "beforeRelease": "Disemak sebelum dikeluarkan"
+          "exceptions": "{count, plural, one {# pengecualian terbuka} other {# pengecualian terbuka}}"
         },
         "runLine": "{type}: {status}"
-      },
-      "audit": {
-        "title": "3 · Gelung audit",
-        "done": "Selesai apabila semuanya dibayar, difailkan, disesuaikan dan dibuktikan.",
-        "note": "Fail dan pemfailan kekal pada Sediakan: seseorang menghantar kepada KWSP, PERKESO dan LHDN."
       },
       "interval": {
         "hourly": "Disemak setiap jam",
@@ -1451,21 +1387,16 @@
       "byCompany": {
         "title": "Setiap [[legalEntity.oneLower]]",
         "columns": {
-          "company": "[[legalEntity.one]]",
-          "preSalary": "Pra-gaji",
-          "salary": "Penggajian",
-          "audit": "Audit"
+          "company": "[[legalEntity.one]]"
         }
       },
       "history": {
-        "title": "Tiga kitaran terakhir",
         "columns": {
           "month": "Bulan",
           "inputsReady": "Input sedia",
           "issuesCaught": "Isu dikesan sebelum larian",
           "closed": "Ditutup",
-          "corrections": "Pembetulan selepas larian",
-          "filed": "Difailkan tepat pada masa"
+          "corrections": "Pembetulan selepas larian"
         },
         "notMeasured": "Tidak diukur",
         "missed": "Tidak sedia menjelang tarikh tutup",
@@ -1482,10 +1413,6 @@
           "admin": "ditetapkan oleh pentadbir",
           "proposal": "cadangan yang diluluskan"
         }
-      },
-      "people": {
-        "title": "Gelung pekerja",
-        "item": "{name} · {count} terbuka"
       },
       "patternItem": "Item gaji {item}",
       "causes": {
@@ -1515,53 +1442,13 @@
         "not_ready": "Disemak setelah diproses"
       },
       "salaryPage": {
-        "title": "Gelung penggajian: {month}",
-        "description": "Semakan setiap larian seperti yang terakhir direkodkan oleh gelung. Seseorang menjalankan, meluluskan dan menutup gaji di meja kerja gaji.",
-        "level": "Sediakan di setiap [[legalEntity.oneLower]]",
-        "off": "Gelung penggajian dimatikan. Hidupkannya di Gelung untuk menyemak larian.",
-        "noCompanies": "Anda tidak menguruskan gaji bagi mana-mana [[legalEntity.oneLower]] di sini.",
-        "companyLine": "Tarikh tutup {cutOff} · ambang perubahan gaji bersih ±{threshold}",
-        "readyToStart": "Sedia untuk dimulakan: belum ada larian gaji untuk {month}.",
-        "openPayroll": "Buka gaji",
-        "noRuns": "Belum ada larian untuk bulan ini.",
-        "runsCaption": "Larian gaji {company}",
-        "columns": {
-          "run": "Larian",
-          "status": "Status",
-          "anomalies": "Semakan anomali",
-          "change": "Perubahan berbanding bulan lepas",
-          "rules": "Peraturan berkanun",
-          "close": "Luluskan dan tutup",
-          "bank": "Fail bank"
-        },
-        "runName": "Larian {type} {seq}",
         "stale": "Perlu dikira semula",
-        "employees": "{count, plural, one {# pekerja} other {# pekerja}}",
-        "afterProcessing": "Selepas diproses",
-        "notEvaluated": "{count} semakan belum dijalankan",
-        "changed": "{count, plural, one {# orang berubah} other {# orang berubah}}",
-        "cause": "{cause} ({count})",
         "newerRules": "Peraturan lebih baharu: {bodies}",
-        "closedBy": "Ditutup oleh {name}",
-        "closed": "Ditutup",
-        "notClosed": "Belum ditutup",
-        "reopened": "{count, plural, one {Dibuka semula sekali selepas ditutup} other {Dibuka semula # kali selepas ditutup}}",
-        "note": "Ambang perubahan gaji bersih bermula pada ±15%. Ia berubah hanya apabila pentadbir menetapkannya atau meluluskan cadangan, dan ia tidak pernah mengubah semakan anomali.",
-        "settingsLink": "Ambang dan selang"
+        "closedBy": "Ditutup oleh {name}"
       },
       "flags": {
-        "title": "Bendera perubahan gaji bersih",
-        "help": "Orang yang gaji bersihnya berubah melebihi ambang [[legalEntity.oneLower]] berbanding bulan lepas. Tandakan setiap satu: dijangka, atau masalah sebenar.",
-        "none": "Tiada bendera bulan ini.",
-        "columns": {
-          "person": "Orang",
-          "change": "Perubahan gaji bersih",
-          "pattern": "Punca perubahan",
-          "disposition": "Keputusan"
-        },
         "up": "Naik {swing}",
         "down": "Turun {swing}",
-        "threshold": "Ambang ±{threshold}",
         "unnamed": "Seseorang",
         "disposition": {
           "expected": "Dijangka",
@@ -1574,29 +1461,29 @@
         }
       },
       "settings": {
-        "title": "Tetapan kitaran gaji",
-        "description": "Kekerapan gelung pra-gaji menyemak setiap [[legalEntity.oneLower]], dan ambang perubahan gaji bersih yang ditandakan oleh gelung penggajian. Setiap perubahan direkodkan bersama siapa yang membuatnya.",
-        "defaults": "Lalai: disemak setiap hari, ambang ±15%",
-        "version": "Versi {version}",
-        "interval": "Selang semakan pra-gaji",
-        "intervalHelp": "Dari awal tempoh gaji hingga tarikh tutup.",
-        "threshold": "Ambang perubahan gaji bersih",
-        "thresholdHelp": "Tandakan orang yang gaji bersihnya berubah lebih daripada ini berbanding bulan lepas.",
+        "title": "Tetapan semakan gaji",
+        "description": "Cara Pasukan gaji menyemak setiap bulan.",
+        "interval": "Semak input yang belum lengkap",
+        "threshold": "Tandakan perubahan gaji bersih melebihi (%)",
         "save": "Simpan",
-        "exclusions": "Corak gaji yang dikecualikan",
-        "noExclusions": "Tiada. Pengecualian ditambah hanya dengan meluluskan cadangan.",
         "remove": "Buang",
-        "reminders": "Peringatan tarikh tutup automatik",
+        "reminders": "Peringatan tarikh tutup",
         "remindersOn": "Hidup",
         "remindersOff": "Mati",
-        "remindersTurnOn": "Hidupkan",
-        "remindersTurnOff": "Matikan",
-        "remindersHelp": "5, 2 dan 1 hari sebelum setiap tarikh tutup, setiap pekerja dan pelulus yang mempunyai perkara tertunggak menerima satu peringatan tentang perkara mereka sendiri. Bilangan sahaja, tiada angka gaji."
+        "remindersHelp": "Dihantar 5, 2 dan 1 hari sebelum tarikh tutup, kepada orang yang mempunyai perkara tertunggak.",
+        "standard": "Tetapan standard",
+        "line": "{interval} · menandakan perubahan gaji bersih melebihi ±{threshold} · {reminders, select, on {peringatan hidup} other {peringatan mati}}",
+        "noneDiffer": "Setiap [[legalEntity.oneLower]] menggunakannya.",
+        "change": "Ubah",
+        "changeFor": "Ubah untuk",
+        "waiting": "Menunggu keputusan",
+        "waitingHelp": "Dicadangkan daripada keputusan HR gaji sendiri. Yang diluluskan berkuat kuasa mulai larian seterusnya.",
+        "notFlagged": "Tidak lagi ditandakan",
+        "notFlaggedHelp": "HR gaji menandakan ini sebagai dijangka. Semakan yang menyekat masih memerlukan seseorang setiap kali.",
+        "learningOn": "hidup untuk {count} daripada {total}",
+        "everyNote": "Ini menggantikan ketiga-tiga tetapan di setiap [[legalEntity.oneLower]]."
       },
       "proposals": {
-        "title": "Cadangan",
-        "help": "Dicadangkan daripada keputusan HR gaji dalam 30 hari lepas. Tiada apa berkuat kuasa sehingga pentadbir meluluskannya; ia kemudian berkuat kuasa mulai larian seterusnya.",
-        "none": "Tiada cadangan: tidak cukup bendera yang dijelaskan sebagai dijangka.",
         "threshold": "Naikkan ambang daripada ±{from} kepada ±{to}",
         "exclusion": "Berhenti menandakan perubahan yang dijelaskan oleh {pattern}",
         "evidence": "{expected} daripada {flags} bendera dijelaskan sebagai dijangka ({share}), {problems} masalah sebenar, {days} hari lepas",
@@ -1630,23 +1517,17 @@
       },
       "patternUnknown": "Item gaji yang tiada lagi dalam katalog",
       "groups": {
-        "title": "Bendera mengikut punca perubahan gaji",
-        "help": "Semak orang dalam kumpulan, kemudian putuskan bersama. Setiap satu tetap direkodkan sebagai keputusan anda.",
         "heading": "{pattern}: {count, plural, other {# orang}}",
-        "member": "{name}: {change} ({causes})",
         "mark": {
           "expected": "Kesemua {count} dijangka",
           "problem": "Kesemua {count} masalah sebenar"
-        },
-        "note": "Menandakan kumpulan hanya merekodkan keputusan anda bagi bendera ini. Sebarang pengecualian bagi orang yang sama diselesaikan di Pengecualian."
+        }
       },
       "acknowledgedBlocks": {
         "title": "Pengecualian menyekat dengan pengakuan tetap",
         "help": "Sekatan tidak pernah disembunyikan. Penyelesaian diisi daripada pengakuan; tekan jika ia masih berlaku untuk larian ini.",
         "prefilled": "Penyelesaian (daripada pengakuan)",
-        "resolve": "Selesaikan sebagai dijangka",
-        "count": "{count, plural, other {# pengecualian menyekat bulan ini}} mempunyai pengakuan tetap. Ia diselesaikan di Pengecualian.",
-        "open": "Buka Pengecualian"
+        "resolve": "Selesaikan sebagai dijangka"
       },
       "acknowledge": {
         "reason": "Mengapa ia dijangka",
@@ -1654,8 +1535,6 @@
         "person": "Sentiasa dijangka untuk orang ini"
       },
       "acknowledgements": {
-        "title": "Pengakuan tetap",
-        "help": "Semakan yang ditandakan HR gaji sebagai dijangka, bukan pengecualian. Amaran keluar daripada kiraan tugasan tetapi kekal disenaraikan dalam gelung Audit dan peknya; sekatan sentiasa kekal, dengan penyelesaian diisi. Tiada pengiraan yang berubah.",
         "none": "Tiada yang direkodkan.",
         "netSwing": "Perubahan gaji bersih berbanding bulan lalu",
         "group": "Jabatan",
@@ -1664,7 +1543,6 @@
         "blockLine": "Sekatan, penyelesaian diisi awal: {reason}. {name}, {when}",
         "reviewOn": "semak pada {date}",
         "revoke": "Batalkan",
-        "proposalsTitle": "Cadangan peraturan tetap",
         "proposal": "Sentiasa jangka {check} untuk {name}",
         "proposalEvidence": "{expected} daripada {runs} terakhir diputuskan sebagai dijangka ({share})"
       }
@@ -2128,16 +2006,8 @@
         "privacy": "Perbualan tentang topik sensitif tidak menyimpan sebarang perkataan dan tidak pernah dikira di sini. Tiada apa yang dipelajari di sini keluar dari [[legalEntity.oneLower]] anda melainkan anda mengeksportnya, dan pembelajaran tidak pernah mengubah pengiraan, kebenaran atau apa yang boleh ditunjukkan oleh AI Centre."
       }
     },
-    "payrollCycleSubnavLabel": "Halaman kitaran gaji",
-    "payrollCyclePages": {
-      "pre": "Pra-gaji",
-      "salary": "Penggajian",
-      "settings": "Tetapan",
-      "audit": "Gelung audit"
-    },
     "exceptions": {
       "fixedTitle": "Punca sudah dibetulkan",
-      "inGroups": "{count, plural, other {# pengecualian}} disenaraikan dalam kumpulan di atas.",
       "resolveThere": "Selesaikan di Pengecualian",
       "grouped": {
         "headline": "{total, plural, other {# menunggu}}",
@@ -2190,7 +2060,8 @@
           "unnamed": "Orang tanpa nama",
           "runClosed": "Larian gaji ini sudah ditutup, jadi tiada apa-apa yang tertangguh. Memutuskannya memastikan rekod kekal tepat.",
           "runClosedShort": "Larian sudah ditutup",
-          "ackCapped": "Memaparkan {shown} daripada {total}. Selesaikan sebahagian dan selebihnya akan dipaparkan."
+          "ackCapped": "Memaparkan {shown} daripada {total}. Selesaikan sebahagian dan selebihnya akan dipaparkan.",
+          "showMore": "Tunjukkan {count} lagi"
         },
         "bulk": {
           "title": "Tandakan ini sebagai dijangka",
@@ -2373,6 +2244,14 @@
           "statutory_rules": "perubahan kadar berkanun",
           "other": "rekod gaji lain"
         }
+      },
+      "payChanges": {
+        "title": "Perubahan luar biasa dalam gaji bersih",
+        "help": "Nyatakan sama ada setiap perubahan dijangka atau masalah sebenar. Ini tidak mengubah gaji.",
+        "none": "Tiada apa-apa lagi untuk diputuskan bagi {month}.",
+        "otherMonths": "Turut menunggu:",
+        "decided": "{count} telah diputuskan",
+        "remember": "Ingat ini"
       }
     },
     "readiness": {
@@ -2388,12 +2267,9 @@
       },
       "range": "Julat biasa {low} hingga {high}",
       "cycle": {
-        "title": "Dipelajari kitaran ini",
-        "help": "Bilangan orang yang gaji biasanya telah dipelajari oleh AI Centre daripada larian gaji yang ditutup. Kiraan sahaja. Julat biasa menerangkan sesuatu bendera; ia tidak pernah mengubah angka atau semakan.",
         "caption": "Dipelajari kitaran ini, mengikut [[legalEntity.oneLower]]",
         "columns": {
           "company": "[[legalEntity.one]]",
-          "mode": "Pembelajaran",
           "stable": "Stabil (6+ larian)",
           "provisional": "Sementara (3–5)",
           "none": "Belum (bawah 3)",
@@ -2406,20 +2282,15 @@
           "evidence": "Baris bukti",
           "classify": "Klasifikasi"
         },
-        "never": "Belum lagi",
-        "allOff": "Pembelajaran daripada sejarah gaji dimatikan untuk [[legalEntity.otherLower]] ini."
+        "never": "Belum lagi"
       },
       "settings": {
         "title": "Belajar daripada sejarah gaji",
         "help": "Apabila dihidupkan, AI Centre mempelajari gaji biasa setiap orang daripada larian gaji yang ditutup dan HR gaji melihat “Biasa bagi orang ini” di sebelah setiap bendera. Ia tidak pernah mengubah angka, semakan atau bendera.",
-        "current": "Kini: {mode}",
         "switchOn": "Hidupkan baris bukti",
         "switchOff": "Matikan",
         "groupOnly": "Pentadbir kumpulan menghidupkan pembelajaran. Anda boleh mematikannya.",
-        "classify": "Klasifikasi hanya dicapai melalui cadangan yang diluluskan dan disokong oleh ujian balik. Ia belum tersedia.",
-        "historyTitle": "Perubahan",
-        "historyRow": "Versi {version}: {mode}, oleh {name}, {when}",
-        "noHistory": "Tidak pernah dihidupkan."
+        "historyRow": "Versi {version}: {mode}, oleh {name}, {when}"
       }
     },
     "controls": {
@@ -2456,7 +2327,7 @@
     },
     "teams": {
       "title": "Pasukan",
-      "description": "Siapa yang melakukan kerja: ejen AI setiap pasukan, langkah yang diikuti, dan langkah yang hanya boleh dibuat oleh manusia.",
+      "description": "Pilih pasukan untuk melihat ejen dan langkahnya.",
       "agents": "Ejen",
       "agentsOf": "Ejen {team}",
       "noCompanies": "Tiada [[legalEntity.oneLower]] untuk dipaparkan. Anda perlu menjadi pentadbir sebuah [[legalEntity.oneLower]].",
@@ -2466,47 +2337,44 @@
       "stateCount": "{state} · {count}",
       "payroll": {
         "name": "Pasukan gaji",
-        "job": "Menyediakan gaji untuk {month}. Enjin gaji mengira setiap amaun, dan manusia meluluskan serta menutupnya."
+        "job": "Menyediakan gaji {month}. Enjin gaji mengira, dan manusia meluluskan."
       },
       "employeeService": {
         "name": "Pasukan perkhidmatan pekerja",
-        "job": "Menjawab soalan pekerja tentang rekod mereka sendiri dan mengumpul permohonan yang menunggu HR. Seorang manusia memutuskan setiap permohonan.",
-        "notRunning": "Gelung pasukan ini belum berjalan. Setiap perubahan yang disediakannya menunggu pengesahan seseorang."
+        "job": "Menjawab soalan pekerja dan mengumpul permohonan untuk HR."
       },
       "compliance": {
         "name": "Pasukan pematuhan",
-        "job": "Memantau tarikh akhir yang perlu dipatuhi setiap [[legalEntity.oneLower]]: tempoh percubaan yang tamat tanpa keputusan, dan pasport yang akan tamat tempoh. Seorang manusia membuat susulan dan merekodkan setiap keputusan.",
-        "notRunning": "Gelung pasukan ini belum berjalan. Ia hanya membaca; susulan dan rekod keputusan kekal pada seseorang."
+        "job": "Memantau tarikh akhir tempoh percubaan dan pasport."
       },
       "joinersLeavers": {
         "name": "Pasukan pekerja masuk dan keluar",
-        "job": "Menjejaki kerja pada kes setiap pekerja baharu dan pekerja yang keluar: tugas mereka, dokumen mereka dan barang yang perlu dipulangkan. Seorang manusia meluluskan setiap kes, mengesahkan hari bekerja terakhir, menyelesaikan gaji akhir dan menarik balik akses.",
-        "notRunning": "Gelung pasukan ini belum berjalan. Ia hanya membaca; setiap keputusan tentang pekerja baharu atau pekerja yang keluar kekal pada seseorang."
+        "job": "Menjejaki tugas, dokumen dan pemulangan barang pekerja baharu dan pekerja yang keluar."
       },
       "agent": {
         "preparer": {
           "name": "Penyedia",
-          "role": "Mengumpul input, mencari jurang dan menyediakan larian gaji."
+          "role": "Mengumpul input dan menyediakan larian gaji."
         },
         "auditor": {
           "name": "Juruaudit",
-          "role": "Menyemak gaji yang ditutup secara bebas. Baca sahaja."
+          "role": "Menyemak gaji yang ditutup. Baca sahaja."
         },
         "helpdesk": {
           "name": "Meja bantuan",
-          "role": "Menjawab soalan pekerja tentang profil, cuti, tuntutan dan tarikh gaji mereka sendiri. Baca sahaja."
+          "role": "Menjawab soalan tentang profil, cuti, tuntutan dan tarikh gaji. Baca sahaja."
         },
         "clerk": {
           "name": "Kerani",
-          "role": "Mengumpul permohonan, menyemak rekod dan menyediakan butiran dokumen untuk disahkan oleh seseorang."
+          "role": "Menyediakan permohonan untuk disahkan oleh seseorang."
         },
         "watcher": {
           "name": "Pemantau",
-          "role": "Mencari tarikh akhir yang hampir tiba dan menyemak rekod yang disimpan untuknya. Ia tidak mengubah apa-apa."
+          "role": "Mencari tarikh akhir dan menyemak rekod. Baca sahaja."
         },
         "coordinator": {
           "name": "Penyelaras",
-          "role": "Untuk kakitangan On/Off Boarding, menyenaraikan pekerja baharu dan pekerja yang keluar yang masih terbuka dalam daftar HR. Mengumpul tugas dan pemulangan barang yang masih terbuka pada kes pekerja baharu dan pekerja yang keluar yang menunggu orang yang dibantunya, yang paling awal tamat tempoh dahulu, dan menyemak dokumen pekerja baharu. Ia tidak mengubah apa-apa."
+          "role": "Untuk kakitangan On/Off Boarding: menyenaraikan pekerja baharu dan pekerja yang keluar yang masih terbuka, dan mengumpul kerja mereka. Baca sahaja."
         }
       },
       "loop": {
@@ -2570,7 +2438,7 @@
         "off": "Dimatikan"
       },
       "startRun": {
-        "intro": "Bulan ini sedia untuk dimulakan. Semak dahulu, kemudian buka draf larian gaji.",
+        "intro": "Sedia untuk dimulakan. Semak, kemudian buka draf larian.",
         "company": "[[legalEntity.one]]",
         "prepare": "Semak",
         "checking": "Menyemak…",
@@ -2578,7 +2446,7 @@
         "month": "Bulan",
         "cycle": "Kitaran gaji",
         "paymentDate": "Tarikh bayaran",
-        "cardNote": "Ini membuka draf untuk seluruh [[legalEntity.oneLower]]. Ia tidak mengira apa-apa dan tidak membayar sesiapa. Anda boleh memadam draf itu di halaman Proses Gaji.",
+        "cardNote": "Ini membuka draf. Tiada apa-apa dikira atau dibayar, dan anda boleh memadamnya.",
         "confirm": "Buka draf larian",
         "opening": "Membuka…",
         "discard": "Bukan sekarang",
@@ -2604,20 +2472,20 @@
           "title": "Autonomi",
           "off": {
             "name": "Mati",
-            "help": "Pasukan tidak menawarkan apa-apa. Semakannya terus berjalan: matikannya di halaman Gelung."
+            "help": "Tidak menawarkan apa-apa. Semakannya masih berjalan; matikannya di atas."
           },
           "suggest": {
             "name": "Cadangkan",
-            "help": "Pasukan memberitahu [[legalEntity.otherLower]] yang sudah sedia. Anda membuka draf larian sendiri di halaman Proses Gaji."
+            "help": "Menamakan [[legalEntity.otherLower]] yang sudah sedia. Anda membuka draf larian."
           },
           "ask_first": {
             "name": "Tanya dahulu",
-            "help": "Pasukan menyediakan draf larian di sini, dan membukanya hanya selepas seseorang mengesahkan."
+            "help": "Menyediakan draf larian. Seseorang mengesahkannya."
           }
         },
         "members": {
           "title": "Ahli",
-          "help": "Orang yang meluluskan atau mengendalikan pengecualian untuk pasukan ini. Menjadi ahli tidak memberi akses baharu.",
+          "help": "Mereka meluluskan atau mengendalikan pengecualian. Keahlian tidak memberi akses tambahan.",
           "none": "Belum ada ahli.",
           "noLogin": "Log masuk dimatikan",
           "remove": "Buang",
@@ -2648,20 +2516,20 @@
         "editTitle": "Ubah {name}",
         "name": "Nama",
         "job": "Tugas",
-        "jobHelp": "Tujuan pasukan, dalam beberapa perkataan.",
+        "jobHelp": "Tujuan pasukan.",
         "loops": "Gelung",
-        "loopsHelp": "Pilih sekurang-kurangnya satu gelung AI Centre. Setiap gelung mengekalkan peringkatnya sendiri.",
-        "dialHelp": "Disimpan bersama pasukan untuk masa gelungnya berjalan. Buat masa ini ia tidak mengubah apa-apa.",
+        "loopsHelp": "Pilih sekurang-kurangnya satu.",
+        "dialHelp": "Disimpan untuk masa gelungnya berjalan. Buat masa ini ia tidak mengubah apa-apa.",
         "save": "Simpan pasukan",
         "cancel": "Batal",
         "edit": "Ubah",
         "editNamed": "Ubah {name}",
         "archive": "Arkibkan",
         "archiveNamed": "Arkibkan {name}",
-        "archiveConfirm": "Arkibkan {name}? Ia tidak lagi ditunjukkan di sini. Gelungnya dan rekodnya tidak berubah.",
+        "archiveConfirm": "Arkibkan {name}? Gelung dan rekodnya kekal.",
         "archiveYes": "Arkibkan pasukan",
         "created": "Pasukan dicipta.",
-        "note": "Dibina oleh kumpulan anda daripada gelung AI Centre sendiri. Ia belum menjalankan apa-apa, dan menjadi ahlinya tidak memberi akses baharu.",
+        "note": "Dibina oleh kumpulan anda. Ia belum berjalan, dan keahlian tidak memberi akses tambahan.",
         "loopFrom": "Daripada {team}",
         "membersOf": "Ahli {name}",
         "refused": {
@@ -2676,14 +2544,15 @@
           "members": "Pilih sehingga 20 ahli dengan log masuk aktif, setiap orang sekali bagi setiap tugas.",
           "dial": "Pilih Mati, Cadangkan atau Tanya dahulu.",
           "unavailable": "Ini tidak dapat disimpan. Cuba lagi."
-        }
+        },
+        "yours": "Pasukan anda"
       },
       "efficiency": {
         "open": "Kecekapan",
         "back": "Kembali ke Pasukan",
         "title": "Kecekapan pasukan gaji",
-        "description": "Orang dalam pasukan, sebagai satu kumpulan, di sebelah ejennya pada jenis kerja yang sama.",
-        "restricted": "Hanya orang yang mempunyai kebenaran Wawasan tenaga kerja boleh melihat halaman ini. Pentadbir boleh memberikannya di Security Center › Peranan.",
+        "description": "Orang sebagai satu kumpulan, di sebelah ejen, pada kerja yang sama.",
+        "restricted": "Anda memerlukan kebenaran Wawasan tenaga kerja. Pentadbir boleh memberikannya di Security Center › Peranan.",
         "notRecorded": "Tidak direkodkan",
         "notSet": "Tidak ditetapkan",
         "minutes": "{minutes} min",
@@ -2709,7 +2578,7 @@
           "agentTime": "Masa ejen, diukur",
           "personTime": "Masa orang, anggaran"
         },
-        "estimateNote": "Masa orang ialah anggaran: masa standard setiap jenis kerja didarab dengan itemnya. Masa kerja sebenar seseorang tidak direkodkan. Masa ejen diukur daripada lariannya.",
+        "estimateNote": "Masa orang dianggarkan: masa standard × item. Masa kerja sesiapa pun tidak direkodkan. Masa ejen diukur.",
         "byKind": "Mengikut jenis kerja",
         "agents": "Ejen",
         "people": "Orang",
@@ -2757,24 +2626,24 @@
             "name": "Semakan audit"
           }
         },
-        "countNote": "Kiraan adalah untuk seluruh kumpulan, daripada rekod gelung, semakan perubahan AI Centre dan gaji. \"Tidak direkodkan\" bermaksud belum ada rekod yang menyimpan kiraan itu.",
+        "countNote": "Kiraan meliputi seluruh kumpulan. \"Tidak direkodkan\" bermaksud belum ada rekod.",
         "suggestions": {
           "title": "Cadangan",
-          "help": "Setiap satu tentang jenis kerja, bukan tentang seseorang. Seseorang memutuskan sama ada untuk bertindak.",
-          "none": "Belum ada cadangan. Satu cadangan memerlukan sekurang-kurangnya {min} item dalam tempoh ini.",
-          "check_may_be_redundant": "{kind}: orang mengekalkan kesemua {count} item seperti yang disediakan oleh ejen. Semakan oleh seseorang mungkin tidak diperlukan.",
+          "help": "Tentang jenis kerja, bukan seseorang. Seseorang yang memutuskan.",
+          "none": "Belum ada. Satu cadangan memerlukan sekurang-kurangnya {min} item.",
+          "check_may_be_redundant": "{kind}: orang mengekalkan kesemua {count} item seperti yang disediakan. Semakan mungkin tidak diperlukan.",
           "agent_unused": "{kind}: ejen tidak berjalan dalam 3 bulan lepas.",
-          "agent_often_corrected": "{kind}: orang membatalkan atau mengubah {corrected} daripada {count} item ejen. Semakan oleh seseorang masih diperlukan."
+          "agent_often_corrected": "{kind}: orang mengubah {corrected} daripada {count} item. Kekalkan semakan oleh seseorang."
         },
         "rules": {
-          "group": "Orang dikira sebagai satu kumpulan. Tiada apa-apa di sini menamakan, memberi markah atau menyusun kedudukan seseorang.",
-          "decide": "Halaman ini mencadangkan; seseorang yang memutuskan. Ia tidak pernah mengatakan seseorang yang dinamakan tidak diperlukan.",
+          "group": "Orang dikira sebagai satu kumpulan, tidak pernah dinamakan atau disusun kedudukannya.",
+          "decide": "Ia mencadangkan; seseorang yang memutuskan.",
           "access": "Menjadi ahli pasukan tidak memberi akses baharu."
         }
       },
       "asks": {
         "title": "Soalan tersimpan",
-        "help": "Arahan yang dijawab oleh AI Centre dengan hanya alat yang dipilih untuknya. Jalankan menjawab sebagai orang yang menekannya, dengan hanya alat yang sudah boleh digunakannya. Soalan tersimpan tidak mengubah apa-apa.",
+        "help": "Soalan yang disimpan. Setiap satu dijawab dengan alat yang dipilih, dalam lingkungan akses orang yang menjalankannya.",
         "none": "Belum ada soalan tersimpan.",
         "listOf": "Soalan tersimpan {name}",
         "add": "Tambah soalan tersimpan",
@@ -2785,7 +2654,7 @@
         "instruction": "Arahan",
         "instructionHelp": "Perkara yang patut dijawab oleh AI Centre, dalam 500 aksara atau kurang.",
         "tools": "Alat",
-        "toolsHelp": "Pilih sehingga 10. Hanya alat yang membaca ditawarkan.",
+        "toolsHelp": "Pilih sehingga 10. Ia hanya membaca.",
         "toolsList": "Alat: {tools}",
         "save": "Simpan soalan",
         "cancel": "Batal",
@@ -2883,6 +2752,25 @@
             "reviews_waiting": "Semakan ganjaran untuk diluluskan"
           }
         }
+      },
+      "choose": "Pilih pasukan",
+      "notRunning": "Belum berjalan",
+      "planned": "Langkah yang dirancang. Ia belum berjalan.",
+      "missing": "Apa yang belum lengkap",
+      "pastMonths": "Tiga bulan lepas",
+      "status": {
+        "on": "Hidup",
+        "off": "Mati",
+        "stopped": "Dihentikan"
+      },
+      "check": {
+        "title": "Semakan",
+        "never": "Hidup, tetapi belum pernah berjalan",
+        "noAudit": "Hidup. Belum ada rekod untuk bulan ini",
+        "ran": "Hidup. Kali terakhir berjalan {when}"
+      },
+      "companies": {
+        "attention": "{count} daripada {total} perlu dilihat"
       }
     }
   },

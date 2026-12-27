@@ -1,4 +1,4 @@
-Open [Loops](/control-tower/loops) in AI Centre, under Operations. A loop watches one part of HR work, prepares what a person needs to do, and checks on its next run whether it was done. There are six: Probation ending, Pre-salary loop, Missing employee data, Missed clock-outs, Passports expiring and Salary payroll loop. Each row says what "done" means for that loop, its level, whether it is switched on, when it last ran and how many cards it prepared in the last 30 days. Payroll cycle, at the top of the page, follows the Pre-salary, Salary payroll and Audit loops through each pay month.
+Open [Teams](/control-tower/teams) in AI Centre, under Operations, and choose a team to see its loops. A loop watches one part of HR work, prepares what a person needs to do, and checks on its next run whether it was done. There are six: Probation ending, Pre-salary loop, Missing employee data, Missed clock-outs, Passports expiring and Salary payroll loop; the Payroll team also has the Audit loop. Each shows whether it is switched on and when it last ran. Open one to see what "done" means for it, its level and its cards.
 
 ## Four levels
 
@@ -13,7 +13,7 @@ A loop prepares at most 200 new cards a night for each company and never calls a
 
 ## Changing a level
 
-Open a loop from the Loops list to see its level in each company you administer. Only a group administrator changes a level, and every change is recorded with who made it. A loop moves up one level at a time, and above Prepare only when its evidence from the last 30 days is met: at least 200 cards or actions, no broken rule, 30 days at its current level (90 days at Act within limits before Act and audit) and, for Missed clock-outs, fewer than 1% changed by people. It can be moved down at any time. If people correct or undo more than 1% of its automatic actions over 7 days, it drops back to Prepare in that company by itself.
+Open a loop from its team to see its level in each company you administer. Only a group administrator changes a level, and every change is recorded with who made it. A loop moves up one level at a time, and above Prepare only when its evidence from the last 30 days is met: at least 200 cards or actions, no broken rule, 30 days at its current level (90 days at Act within limits before Act and audit) and, for Missed clock-outs, fewer than 1% changed by people. It can be moved down at any time. If people correct or undo more than 1% of its automatic actions over 7 days, it drops back to Prepare in that company by itself.
 
 ## Pay, status, access, discipline and filing stay at Prepare
 
@@ -25,8 +25,8 @@ Every loop is off until a group administrator switches it on. Switching a loop o
 
 ## Pausing a loop for one company
 
-Open a loop from the Loops list. Under Pause for a company, an administrator of that company can choose Pause or Resume. A paused loop neither runs nor shows its cards in that company; the other companies are not affected. To stop a loop everywhere, a group administrator switches it off instead.
+Open a loop from its team. Under Pause for a company, an administrator of that company can choose Pause or Resume. A paused loop neither runs nor shows its cards in that company; the other companies are not affected. To stop a loop everywhere, a group administrator switches it off instead.
 
 ## Asking AI Centre about loops
 
-An administrator can ask AI Centre in chat which loops are on or paused, each loop's level in the companies you administer, when each last ran and how many of its cards are open. The answer gives counts and states for the companies you administer, never who a card is for, and never changes a loop: switching, pausing and levels are changed on the Loops pages.
+An administrator can ask AI Centre in chat which loops are on or paused, each loop's level in the companies you administer, when each last ran and how many of its cards are open. The answer gives counts and states for the companies you administer, never who a card is for, and never changes a loop: loops are switched on Teams, and paused or moved to another level on the loop's own page.

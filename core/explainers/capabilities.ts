@@ -89,8 +89,8 @@ async function loopsStatus(ctx:SessionContext):Promise<ExplainerOutcome>{
     on:row.on,stopped:row.stopped,running:row.running,
     lastRun:row.lastRun?{at:row.lastRun.at.toISOString(),status:row.lastRun.status,capped:row.lastRun.capped}:null,
     openNow:row.openNow,waitingNow:row.waitingNow,pausedIn:paused[row.id].map(company=>({company}))})),
-   provenance:provenance('core/loops/views.ts#loopsOverview','Not applicable: switches, pauses and card counts, not a versioned rule.','/control-tower/loops',
-    'Counts and states only, read under the administrator\'s own access: never who a card is for, who switched a loop on, or a figure from pay. Loops are switched on or off and paused on the Loops page; a group administrator changes a loop\'s level on its own page, and pay, employment status, access, discipline and statutory filing loops stay at Prepare.')};
+   provenance:provenance('core/loops/views.ts#loopsOverview','Not applicable: switches, pauses and card counts, not a versioned rule.','/control-tower/teams',
+    'Counts and states only, read under the administrator\'s own access: never who a card is for, who switched a loop on, or a figure from pay. Loops are switched on or off on Teams and paused on their own page; a group administrator changes a loop\'s level on its own page, and pay, employment status, access, discipline and statutory filing loops stay at Prepare.')};
  }catch(error){if(error instanceof LoopViewRefused)return refuse('not_permitted','The loops overview is available to administrators only.');throw error;}
 }
 /** Public page guidance is literal product knowledge, never a configuration or account read.

@@ -1,9 +1,16 @@
 /** @vitest-environment jsdom */
-/** AI-native rebuild P1-4 — AI Centre › Operations › Teams, rendered from a fictional overview (the read is replaced by a
- * fixture; the stage states are test/payroll-team.test.ts). An employee and a manager are sent away before any read. The page
- * shows both agents, the three loops with their stages in order, marks the stage each loop is at and the stages a person
- * does, and links each loop's own page for the month. Every locale renders with no missing message, says AI Centre and
- * never Noveri. */
+/** AI Centre › Operations › Teams, rendered from fictional reads (test/helpers/teams-page-fixture.ts; the stage states are
+ * test/payroll-team.test.ts and the address is test/team-choice.test.ts). Since 27 December 2026 the page shows one team at
+ * a time and holds what Loops and Payroll cycle showed.
+ *
+ *  1. An employee and a manager are sent away before any read.
+ *  2. The teams are a list of links with what each one's loops are doing; only the chosen team is drawn, and the payroll
+ *     month is read for the Payroll team alone. Without payroll there is no Payroll team.
+ *  3. The Payroll team: its loops' steps with where the month is, each loop's switch, last run and own page, what is missing
+ *     and where to fix it, each company's month, and the last three months.
+ *  4. The other teams: the loops that run today with their switches, then the planned steps with no state.
+ *  5. A loop that is on but never ran says so. Only a group administrator gets a switch.
+ * Every locale renders with no missing message, says AI Centre and never Noveri. */
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import type {ReactNode} from 'react';
@@ -15,11 +22,12 @@ import zh from '../messages/zh.json';
 import vi_ from '../messages/vi.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
+import {COMPANY_A,COMPANY_B,auditSummary,check,loopsFixture,payrollCompany,payrollOverview,salaryRun} from './helpers/teams-page-fixture';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
 const CATALOGUES:Record<Locale,unknown>={en,ms,zh,vi:vi_,ta,th};
 const messagesFor=(locale:Locale)=>withAiCentre(locale,CATALOGUES[locale] as Record<string,unknown>) as Record<string,any>;
-const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,reads:[] as (string|undefined)[],companies:[] as unknown[],team:{dial:'ask_first',members:[]} as {dial:string;members:unknown[]}}));
+const state=vi.hoisted(()=>({locale:'en' as 'en'|'ms'|'zh'|'vi'|'ta'|'th',session:null as unknown,reads:[] as string[],companies:[] as any[],view:{} as Record<string,unknown>,loops:null as unknown,payroll:true,team:{dial:'ask_first',members:[]} as {dial:string;members:unknown[]}}));
 vi.mock('next/link',()=>({default:({children,prefetch:_prefetch,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',async()=>{
  const {createTranslator,createFormatter}=await import('next-intl');
@@ -31,10 +39,12 @@ vi.mock('next/navigation',()=>({
  usePathname:()=>'/control-tower/teams',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({refresh:vi.fn(),push:vi.fn(),prefetch:vi.fn(),replace:vi.fn()}),
 }));
 vi.mock('../lib/session',()=>({getSession:async()=>state.session}));
-vi.mock('../core/entitlements',()=>({isModuleEnabled:()=>true,isModuleEnabledOrFalse:()=>true}));
-vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async(_ctx:unknown,options:{period?:string})=>{
- state.reads.push(options.period);return {period:'2026-11',companies:state.companies,audit:null};}}));
-vi.mock('../core/teams/settings',()=>({readTeam:async()=>state.team}));
+vi.mock('../core/entitlements',()=>({isModuleEnabled:(_s:unknown,module:string)=>module!=='payroll'||state.payroll,isModuleEnabledOrFalse:()=>true}));
+vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async(_ctx:unknown,options:{period?:string;companyId?:string})=>{
+ state.reads.push(`payroll:${options.period??''}:${options.companyId??''}`);return payrollOverview(state.companies,state.view);}}));
+vi.mock('../core/loops/views',()=>({loopsOverview:async()=>{state.reads.push('loops');return state.loops;}}));
+vi.mock('../app/control-tower/loops/actions',()=>({setLoopSwitchAction:vi.fn()}));
+vi.mock('../core/teams/settings',()=>({readTeam:async()=>{state.reads.push('team');return state.team;}}));
 // A customer's own teams (P4-3) are off here; test/own-teams.dom.test.tsx draws them.
 vi.mock('../core/teams/own-teams',()=>({readOwnTeams:async()=>({enabled:false})}));
 vi.mock('../app/control-tower/teams/own-teams-scope',()=>({ownTeamsCompanyIds:async()=>[],savedAskRunCompany:async()=>null}));
@@ -45,122 +55,240 @@ vi.mock('../app/control-tower/teams/actions',()=>({prepareStartRunAction:posts.p
  createSavedAskAction:vi.fn(),editSavedAskAction:vi.fn(),removeSavedAskAction:vi.fn(),runSavedAskAction:vi.fn()}));
 import TeamsPage from '../app/control-tower/teams/page';
 
-const check=(key:string,open=0,waiting=0)=>({key,status:'open',open,waiting,warnings:0,info:0});
-const COMPANY={companyId:'00000000-0000-4000-8000-0000000000c1',companyName:'Fictional A Sdn Bhd',preSalary:{state:'open',checks:[check('timesheets'),check('claims',0,9),check('setup',2)]},
- salary:{state:'before_cut_off',runs:[]}};
+const COMPANY=payrollCompany();
 const session=(role:'hr_admin'|'manager'|'employee')=>({tenantId:'t',userId:'u',personId:'p',roles:[role],grants:[{role,companyId:null}]});
-async function show(locale:Locale='en',role:'hr_admin'|'manager'|'employee'='hr_admin',companyId:string|null=null){
+type Shown=Readonly<{locale?:Locale;role?:'hr_admin'|'manager'|'employee';companyId?:string|null;query?:Record<string,string>}>;
+async function show({locale='en',role='hr_admin',companyId=null,query={}}:Shown={}){
  state.locale=locale;state.session={...session(role),grants:[{role,companyId}]};
- const node=await TeamsPage({searchParams:Promise.resolve({period:'2026-11'})}) as ReactNode;
+ const node=await TeamsPage({searchParams:Promise.resolve({period:'2026-11',...query})}) as ReactNode;
  return render(<NextIntlClientProvider locale={locale} messages={messagesFor(locale) as any} timeZone="Asia/Kuala_Lumpur" onError={error=>{throw error;}}>{node}</NextIntlClientProvider>);
 }
-afterEach(()=>{cleanup();state.reads=[];state.companies=[COMPANY];state.team={dial:'ask_first',members:[]};for(const post of Object.values(posts))post.mockReset();});
-state.companies=[COMPANY];
+const reset=()=>{state.reads=[];state.companies=[COMPANY];state.view={};state.loops=loopsFixture();state.payroll=true;state.team={dial:'ask_first',members:[]};};
+afterEach(()=>{cleanup();reset();for(const post of Object.values(posts))post.mockReset();});
+reset();
+const TEAMS=['payroll','employee-service','compliance','joiners-leavers'] as const;
+const text=(el:Element|null|undefined)=>(el?.textContent??'').replace(/\s+/g,' ').trim();
 const loopOf=(key:string)=>document.querySelector(`[data-team-loop="${key}"]`) as HTMLElement;
+const checkFor=(id:string)=>document.querySelector(`[data-loop-check="${id}"]`) as HTMLElement;
+const steps=(key:string)=>within(loopOf(key)).getAllByRole('listitem').filter(item=>item.hasAttribute('data-team-stage'));
+const names=(items:HTMLElement[])=>items.map(item=>item.querySelector('p')?.textContent);
+const people=(items:HTMLElement[])=>names(items.filter(item=>within(item).queryByText('A person')));
 
-describe('the Teams page',()=>{
+describe('one team at a time',()=>{
  it.each(['employee','manager'] as const)('sends a %s away before any read',async role=>{
-  await expect(show('en',role)).rejects.toThrow('NEXT_REDIRECT');
+  await expect(show({role})).rejects.toThrow('NEXT_REDIRECT');
   expect(state.reads).toEqual([]);
  });
- it('shows the team, its agents and each loop\'s stages in order, with where the month is',async()=>{
+ it('lists every team with what its loops are doing, and draws the chosen one alone',async()=>{
   await show();
-  expect(state.reads).toEqual(['2026-11']);
+  const list=screen.getByRole('navigation',{name:'Choose a team'});
+  expect(within(list).getAllByRole('link').map(link=>[link.querySelector('span span')?.textContent,text(link.querySelector('[data-team-status]')),link.getAttribute('href')])).toEqual([
+   ['Payroll team','On','/control-tower/teams?team=payroll&period=2026-11'],['Employee service team','On','/control-tower/teams?team=employee-service&period=2026-11'],
+   ['Compliance team','On','/control-tower/teams?team=compliance&period=2026-11'],['Joiners and leavers team','Not running yet','/control-tower/teams?team=joiners-leavers&period=2026-11']]);
+  expect(within(list).getAllByRole('link',{current:'page'}).map(link=>link.getAttribute('data-team-link'))).toEqual(['payroll']);
+  for(const link of within(list).getAllByRole('link'))expect(link.className).toContain('min-h-11');
+  expect([...document.querySelectorAll('[data-team]')].map(node=>node.getAttribute('data-team'))).toEqual(['payroll']);
+ });
+ it('says off when every loop of a team is off, and stopped while all AI is stopped',async()=>{
+  state.loops=loopsFixture(true,{loop_missing_employee_data:{on:false}});await show();
+  expect(text(document.querySelector('[data-team-link="employee-service"] [data-team-status]'))).toBe('Off');
+  cleanup();
+  const stopped=loopsFixture();state.loops={...stopped,rows:stopped.rows.map(row=>({...row,stopped:true}))};await show();
+  expect(['payroll','employee-service','compliance'].map(key=>text(document.querySelector(`[data-team-link="${key}"] [data-team-status]`)))).toEqual(['Stopped','Stopped','Stopped']);
+  expect(checkFor('loop_salary_payroll')).toHaveTextContent('Stopped by the company stop switch');
+ });
+ it('reads the payroll month and the team\'s settings for the Payroll team alone',async()=>{
+  await show({query:{team:'payroll',company:COMPANY_A}});
+  expect([...state.reads].sort()).toEqual(['loops',`payroll:2026-11:${COMPANY_A}`,'team']);
+  for(const team of ['employee-service','compliance','joiners-leavers']){
+   cleanup();state.reads=[];await show({query:{team}});
+   expect(state.reads,team).toEqual(['loops']);
+   expect(document.querySelector('[data-team="payroll"]'),team).toBeNull();
+  }
+ });
+ it('without payroll there is no Payroll team, and the first team is the next one',async()=>{
+  state.payroll=false;await show({query:{team:'payroll'}});
+  expect([...document.querySelectorAll('[data-team-link]')].map(link=>link.getAttribute('data-team-link'))).toEqual(['employee-service','compliance','joiners-leavers']);
+  expect(document.querySelector('[data-team="employee_service"]')).not.toBeNull();
+  expect(state.reads).toEqual(['loops']);
+ });
+ it('says what happened after a switch, and why it was refused',async()=>{
+  await show({query:{saved:'switch'}});expect(screen.getByRole('status')).toHaveTextContent('Saved.');cleanup();
+  await show({query:{error:'refused'}});expect(document.body).toHaveTextContent('You cannot make that change.');
+ });
+});
+
+describe('the Payroll team',()=>{
+ it('shows its agents and each loop\'s steps in order, with where the month is',async()=>{
+  await show();
   expect(screen.getByRole('heading',{name:'Payroll team'})).toBeInTheDocument();
-  expect(screen.getByText(/Prepares the payroll for November 2026/)).toBeInTheDocument();
+  expect(screen.getByText('Prepares November 2026 payroll. The payroll engine calculates, and a person approves.')).toBeInTheDocument();
   expect(within(screen.getByRole('list',{name:'Agents'})).getAllByRole('heading').map(node=>node.textContent)).toEqual(['Preparer','Auditor']);
-  const pre=within(loopOf('preSalary')).getAllByRole('listitem');
-  expect(pre.map(item=>item.querySelector('p')?.textContent)).toEqual(['Collect inputs','Fix routine gaps','Chase what is missing','Check readiness','Hand over']);
+  const pre=steps('preSalary');
+  expect(names(pre)).toEqual(['Collect inputs','Fix routine gaps','Chase what is missing','Check readiness','Hand over']);
   expect(pre.map(item=>item.getAttribute('data-stage-state'))).toEqual(['done','done','working','needs_person','not_yet']);
   expect(pre[2]).toHaveAttribute('aria-current','step');
   expect(within(pre[2]).getByText('In progress · 9')).toBeInTheDocument();
   expect(pre.filter(item=>item.hasAttribute('aria-current'))).toHaveLength(1);
-  const salary=within(loopOf('salary')).getAllByRole('listitem');
-  expect(salary.filter(item=>within(item).queryByText('A person')).map(item=>item.querySelector('p')?.textContent)).toEqual(['Approve','Prepare files','Close']);
+  // A tick or an empty ring already says these two: their words are for a screen reader.
+  expect(within(pre[0]).getByText('Done').className).toBe('sr-only');
+  expect(within(pre[4]).getByText('Not started').className).toBe('sr-only');
+  // Only a step an agent does not do says who does it.
+  expect(people(steps('salary'))).toEqual(['Approve','Prepare files','Close']);
+  expect(document.body).not.toHaveTextContent('AI agent');
   expect(within(loopOf('audit')).getByText('Run by Auditor')).toBeInTheDocument();
  });
- it('links each loop to its own page for the same month, on a 44px coarse target',async()=>{
-  await show();
-  const links=['Pre-salary','Salary','Audit'].map(name=>screen.getByRole('link',{name:'Open details: '+name}));
-  expect(links.map(link=>link.getAttribute('href'))).toEqual(['/control-tower/loops/payroll-cycle?period=2026-11','/control-tower/loops/payroll-cycle/salary?period=2026-11','/control-tower/loops/loop_payroll_audit?period=2026-11']);
-  for(const link of links)expect(link.className).toContain('pointer-coarse:min-h-11');
+ it('a step that waits for a person links to the page where they do it',async()=>{
+  state.companies=[payrollCompany({salary:{state:'attention',runs:[salaryRun({flagged:2,exceptions:3})]}})];await show();
+  const links=steps('salary').flatMap(item=>[...item.querySelectorAll('a')].map(link=>[link.getAttribute('aria-label'),link.getAttribute('href')]));
+  expect(links).toEqual([['Explain changes · Needs a person · 2','/control-tower/exceptions#pay-changes'],['Hold the unexplained · Needs a person · 3','/control-tower/exceptions'],
+   ['Approve · Needs a person · 1','/payroll'],['Close · Needs a person · 1','/payroll']]);
  });
- it('says so when the person administers no company, and draws no stage',async()=>{
+ it('says what is missing before the cut-off, each with the page where it is fixed, and nothing when all is in',async()=>{
+  await show();
+  const missing=[...loopOf('preSalary').querySelectorAll('[data-missing]')];
+  expect(missing.map(item=>[text(item.querySelector('a')),item.querySelector('a')?.getAttribute('href'),text(item.querySelector('a + span'))])).toEqual([
+   ['Claims decided','/approvals?category=claim','9 waiting'],['Allowance and pay changes approved','/performance','1 to review'],['Payroll set-up ready','/payroll/setup?readiness=full','2 open']]);
+  cleanup();state.companies=[payrollCompany({preSalary:{state:'done',checks:[check('timesheets','done')]}})];await show();
+  expect(loopOf('preSalary').querySelector('[data-loop-missing]')).toBeNull();
+ });
+ it('each loop shows its switch, its last run and its own page; one that is on and never ran says so',async()=>{
+  state.view={audit:auditSummary([{companyId:COMPANY_A}])};await show();
+  const line=(id:string)=>text(checkFor(id).querySelector('p'));
+  expect(line('loop_payroll_inputs')).toBe('On, but it has not run yet');
+  expect(checkFor('loop_payroll_inputs').querySelector('[data-loop-never-ran]')).not.toBeNull();
+  expect(line('loop_salary_payroll')).toBe('On. Last ran Nov 3, 2026, 11:04 PM2 open · 1 waiting');
+  expect(line('loop_payroll_audit')).toBe('On. Nothing recorded for this month yet');
+  expect(line('loop_missed_clock_outs')).toBe('Off');
+  expect(['Pre-salary','Salary','Audit','Missed clock-outs'].map(name=>screen.getByRole('link',{name:'Open details: '+name}).getAttribute('href'))).toEqual([
+   '/control-tower/loops/loop_payroll_inputs','/control-tower/loops/loop_salary_payroll','/control-tower/loops/loop_payroll_audit?period=2026-11','/control-tower/loops/loop_missed_clock_outs']);
+  for(const name of ['Pre-salary','Salary','Audit'])expect(screen.getByRole('link',{name:'Open details: '+name}).className).toContain('pointer-coarse:min-h-11');
+  const forms=['loop_payroll_inputs','loop_salary_payroll','loop_payroll_audit','loop_missed_clock_outs'].map(id=>checkFor(id).querySelector('form')!);
+  expect(forms.map(form=>[...form.querySelectorAll('input')].map(input=>`${input.getAttribute('name')}=${input.getAttribute('value')}`))).toEqual([
+   ['loop=loop_payroll_inputs','enabled=false'],['loop=loop_salary_payroll','enabled=false'],['loop=loop_payroll_audit','enabled=false'],['loop=loop_missed_clock_outs','enabled=true']]);
+  expect(forms.map(form=>form.querySelector('button')?.getAttribute('aria-label'))).toEqual(['Turn off · Pre-salary','Turn off · Salary','Turn off · Audit','Turn on · Missed clock-outs']);
+  for(const form of forms)expect(form.querySelector('button')!.className).toContain('pointer-coarse:min-h-11');
+ });
+ it('an administrator of one company sees the same state with no switch, and the Audit loop\'s page where its record is not theirs',async()=>{
+  state.loops=loopsFixture(false);await show({companyId:COMPANY_A});
+  expect(document.querySelectorAll('[data-loop-check] form')).toHaveLength(0);
+  expect(checkFor('loop_salary_payroll')).not.toBeNull();
+  expect(checkFor('loop_payroll_audit')).toBeNull();
+  expect(within(loopOf('audit')).getByRole('link',{name:'Open details: Audit'})).toHaveAttribute('href','/control-tower/loops/loop_payroll_audit?period=2026-11');
+ });
+ it('says so when the person administers no company, and draws no step',async()=>{
   state.companies=[];await show();
   expect(screen.getByText(/No company to show/)).toBeInTheDocument();
   expect(document.querySelectorAll('[data-team="payroll"] [data-team-stage]')).toHaveLength(0);
  });
- it('shows the Employee service team\'s agents and stages with no state, because its loops do not run yet',async()=>{
+ it('chooses the month and the company in one form that keeps the team',async()=>{
+  state.companies=[COMPANY,payrollCompany({companyId:COMPANY_B,companyName:'Fictional B Sdn Bhd'})];await show();
+  const filter=document.querySelector('[data-payroll-filter]') as HTMLFormElement;
+  expect(filter.getAttribute('action')).toBe('/control-tower/teams');expect(filter.getAttribute('method')).toBe('get');
+  expect((filter.querySelector('input[name="team"]') as HTMLInputElement).value).toBe('payroll');
+  expect(within(filter).getByLabelText('Pay month')).toHaveValue('2026-11');
+  expect([...filter.querySelectorAll('option')].map(text)).toEqual(['All 2 companies','Fictional A Sdn Bhd','Fictional B Sdn Bhd']);
+  expect(filter).toHaveTextContent('EPF, SOCSO, EIS and PCB due Dec 15. Each company keeps its own cut-off and pay day.');
+  cleanup();state.companies=[COMPANY];await show();
+  expect(document.querySelector('[data-payroll-filter] select')).toBeNull();
+  expect(document.querySelector('[data-payroll-filter]')).toHaveTextContent('Cut-off Nov 20 · pay day Nov 28 · EPF, SOCSO, EIS and PCB due Dec 15.');
+ });
+ it('each company\'s month: the ones to look at first, what is missing, its runs and what they still need',async()=>{
+  const done=payrollCompany({companyId:COMPANY_B,companyName:'Fictional B Sdn Bhd',preSalary:{state:'done',checks:[]},salary:{state:'done',runs:[salaryRun({batchId:'b-9',status:'closed',done:true,closedBy:'Aisyah Fictional'})]}});
+  const attention=payrollCompany({salary:{state:'attention',runs:[salaryRun({flagged:2,exceptions:1,rulesNewer:['pcb'],bank:'total_mismatch'}),salaryRun({batchId:'b-2',runType:'bonus',status:'draft',flagged:4})]}});
+  state.companies=[done,attention];
+  state.view={audit:auditSummary([{companyId:COMPANY_B,done:true},{companyId:COMPANY_A,findings:{open:2,disposed:0}}])};await show();
+  const fold=document.querySelector('[data-payroll-companies-list]') as HTMLDetailsElement;
+  expect(fold.open).toBe(true);
+  expect(text(fold.querySelector('summary'))).toBe('Each company · 1 of 2 need a look');
+  const rows=[...fold.querySelectorAll('tbody tr')];
+  expect(rows.map(row=>text(row.querySelector('th')))).toEqual(['Fictional A Sdn Bhd','Fictional B Sdn Bhd']);
+  expect([...rows[0].querySelectorAll('td')].map(cell=>[...cell.children].map(text))).toEqual([
+   ['Running · 6 days to cut-off','Claims decided, Payroll set-up ready'],
+   ['Needs attention','Salary: Processed2 people over the threshold · 1 exception open · Newer rule: PCB · Total does not match net pay','Bonus: Draft'],['In progress','2 open findings']]);
+  expect([...rows[1].querySelectorAll('td')].map(cell=>[...cell.children].map(text))).toEqual([['Done'],['Done','Salary: Closed · Closed by Aisyah Fictional'],['Done']]);
+  expect([...rows[0].querySelectorAll('a')].map(link=>link.getAttribute('href'))).toEqual(['/payroll/b-1','/payroll/b-2']);
+ });
+ it('folds a long list of companies away, and says how many need a look',async()=>{
+  state.companies=Array.from({length:6},(_,n)=>payrollCompany({companyId:`00000000-0000-4000-8000-0000000001${String(n).padStart(2,'0')}`,companyName:`Fictional ${n} Sdn Bhd`,...(n?{preSalary:{state:'done',checks:[]}}:{})}));
   await show();
-  const team=within(document.querySelector('[data-team="employee_service"]') as HTMLElement);
+  const fold=document.querySelector('[data-payroll-companies-list]') as HTMLDetailsElement;
+  expect(fold.open).toBe(false);expect(text(fold.querySelector('summary'))).toBe('Each company · 1 of 6 need a look');
+ });
+ it('keeps the last three months folded away',async()=>{
+  await show();
+  const fold=document.querySelector('[data-payroll-history-list]') as HTMLDetailsElement;
+  expect(fold.open).toBe(false);expect(text(fold.querySelector('summary'))).toBe('Last three months');
+  expect([...fold.querySelectorAll('tbody tr')].map(row=>[...row.querySelectorAll('th,td')].map(text))).toEqual([
+   ['October 2026','1 day before cut-off','9','Oct 26','0'],['September 2026','On cut-off day','6','Not closed','1'],['August 2026','Not measured','Not measured','No run','0']]);
+ });
+ it('links its efficiency page and the payroll check settings',async()=>{
+  await show();
+  expect(screen.getByRole('link',{name:'Efficiency'})).toHaveAttribute('href','/control-tower/teams/efficiency');
+  expect(screen.getByRole('link',{name:'Payroll check settings'})).toHaveAttribute('href','/control-tower/loops/payroll-cycle/settings');
+ });
+});
+
+describe('the teams whose own steps do not run yet',()=>{
+ it('Employee service: the loop that runs today, then its agents and planned steps with no state',async()=>{
+  await show({query:{team:'employee-service'}});
+  const section=document.querySelector('[data-team="employee_service"]') as HTMLElement,team=within(section);
   expect(team.getByRole('heading',{name:'Employee service team'})).toBeInTheDocument();
-  expect(team.getAllByRole('list',{name:'Agents of the Employee service team'})).toHaveLength(1);
   expect(within(team.getByRole('list',{name:'Agents of the Employee service team'})).getAllByRole('heading').map(node=>node.textContent)).toEqual(['Helpdesk','Clerk']);
-  expect(team.getByTestId('employee-service-not-running')).toHaveTextContent(/not running yet/);
-  const requests=within(loopOf('requests')).getAllByRole('listitem');
-  expect(requests.map(item=>item.querySelector('p')?.textContent)).toEqual(['Gather requests','Check the records','Decide','Record details']);
-  expect(requests.filter(item=>within(item).queryByText('A person')).map(item=>item.querySelector('p')?.textContent)).toEqual(['Decide']);
-  expect(document.querySelectorAll('[data-team="employee_service"] [data-stage-state]')).toHaveLength(0);
-  // No settings for it yet: only the Payroll team's panel is drawn.
-  expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
+  const today=section.querySelector('[data-team-checks]') as HTMLElement;
+  expect(within(today).getByRole('heading',{name:'Missing employee data'})).toBeInTheDocument();
+  expect(today).toHaveTextContent('Every detail the employee can fill in is filled in and approved');
+  expect(text(checkFor('loop_missing_employee_data').querySelector('p'))).toBe('Stopped: its sponsor no longer has administrator accessPaused in 1 company');
+  expect(team.getByTestId('employee-service-not-running')).toHaveTextContent('Planned steps. They do not run yet.');
+  expect(names(steps('requests'))).toEqual(['Gather requests','Check the records','Decide','Record details']);
+  expect(people(steps('requests'))).toEqual(['Decide']);
+  expect(section.querySelectorAll('[data-stage-state]')).toHaveLength(0);
+  // No settings for it yet: only the Payroll team has them.
+  expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(0);
  });
- it('shows the Compliance team\'s one reading agent and its deadline stages with no state (P2-4)',async()=>{
-  await show();
+ it('Compliance: its two loops that run today, its one reading agent and its planned steps (P2-4)',async()=>{
+  await show({query:{team:'compliance'}});
   const section=document.querySelector('[data-team="compliance"]') as HTMLElement,team=within(section);
-  expect(team.getByRole('heading',{name:'Compliance team'})).toBeInTheDocument();
   expect(within(team.getByRole('list',{name:'Agents of the Compliance team'})).getAllByRole('heading').map(node=>node.textContent)).toEqual(['Watcher']);
-  expect(team.getByTestId('compliance-not-running')).toHaveTextContent(/only reads/);
-  const stages=within(section.querySelector('[data-team-loop="deadlines"]') as HTMLElement).getAllByRole('listitem');
-  expect(stages.map(item=>item.querySelector('p')?.textContent)).toEqual(['Find the deadlines','Check the documents','Follow up','Record the outcome']);
-  expect(stages.filter(item=>within(item).queryByText('A person')).map(item=>item.querySelector('p')?.textContent)).toEqual(['Follow up','Record the outcome']);
+  expect(team.getByText('Finds deadlines and checks the records. Read-only.')).toBeInTheDocument();
+  expect([...section.querySelectorAll('[data-loop-check]')].map(node=>[node.getAttribute('data-loop-check'),node.querySelector('[data-loop-switch]')?.getAttribute('data-loop-switch')])).toEqual([
+   ['loop_probation_ending','on'],['loop_document_expiry','off']]);
+  expect(names(steps('deadlines'))).toEqual(['Find the deadlines','Check the documents','Follow up','Record the outcome']);
+  expect(people(steps('deadlines'))).toEqual(['Follow up','Record the outcome']);
   expect(section.querySelectorAll('[data-stage-state]')).toHaveLength(0);
-  expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
  });
- it('shows the Joiners and leavers team\'s one reading agent and its two loops with no state (P3-3)',async()=>{
-  await show();
+ it('Joiners and leavers: no loop runs today, one reading agent and two loops that start with HR\'s open cases (P3-3, P3-6)',async()=>{
+  await show({query:{team:'joiners-leavers'}});
   const section=document.querySelector('[data-team="joiners_leavers"]') as HTMLElement,team=within(section);
-  expect(team.getByRole('heading',{name:'Joiners and leavers team'})).toBeInTheDocument();
+  expect(section.querySelector('[data-team-checks]')).toBeNull();
   expect(within(team.getByRole('list',{name:'Agents of the Joiners and leavers team'})).getAllByRole('heading').map(node=>node.textContent)).toEqual(['Coordinator']);
-  expect(team.getByTestId('joiners-leavers-not-running')).toHaveTextContent(/only reads/);
-  const loop=(key:string)=>within(section.querySelector(`[data-team-loop="${key}"]`) as HTMLElement).getAllByRole('listitem');
-  const names=(items:HTMLElement[])=>items.map(item=>item.querySelector('p')?.textContent);
-  const people=(items:HTMLElement[])=>names(items.filter(item=>within(item).queryByText('A person')));
-  expect(names(loop('onboarding'))).toEqual(['Review the open joiners','Gather the joiners\' work','Check the joiner\'s documents','Do the tasks','Approve the case']);
-  expect(people(loop('onboarding'))).toEqual(['Do the tasks','Approve the case']);
-  expect(names(loop('offboarding'))).toEqual(['Review the open leavers','Gather the leavers\' work','Confirm the last day','Track item returns','Remove access','Settle final pay','Approve the case']);
-  expect(people(loop('offboarding'))).toEqual(['Confirm the last day','Remove access','Settle final pay','Approve the case']);
-  expect(within(section.querySelector('[data-team-loop="offboarding"]') as HTMLElement).getByText('Run by Coordinator')).toBeInTheDocument();
+  expect(team.getByText('For On/Off Boarding staff: lists open joiners and leavers, and gathers their work. Read-only.')).toBeInTheDocument();
+  expect(names(steps('onboarding'))).toEqual(['Review the open joiners','Gather the joiners\' work','Check the joiner\'s documents','Do the tasks','Approve the case']);
+  expect(people(steps('onboarding'))).toEqual(['Do the tasks','Approve the case']);
+  expect(names(steps('offboarding'))).toEqual(['Review the open leavers','Gather the leavers\' work','Confirm the last day','Track item returns','Remove access','Settle final pay','Approve the case']);
+  expect(people(steps('offboarding'))).toEqual(['Confirm the last day','Remove access','Settle final pay','Approve the case']);
+  expect(within(loopOf('offboarding')).getByText('Run by Coordinator')).toBeInTheDocument();
   expect(section.querySelectorAll('[data-stage-state]')).toHaveLength(0);
-  expect(document.querySelectorAll('[data-team-settings]')).toHaveLength(1);
  });
- it('starts each Joiners and leavers loop with HR\'s open cases, shown as a description to an administrator who is not On/Off Boarding staff, with no extra read (P3-6)',async()=>{
-  await show();
-  const section=document.querySelector('[data-team="joiners_leavers"]') as HTMLElement;
-  const first=(key:string)=>section.querySelector(`[data-team-loop="${key}"] [data-team-stage]`) as HTMLElement;
-  expect(first('onboarding').getAttribute('data-team-stage')).toBe('reviewOpenJoiners');
-  expect(first('onboarding').textContent).toBe('Review the open joinersAI agent');
-  expect(first('offboarding').getAttribute('data-team-stage')).toBe('reviewOpenLeavers');
-  expect(first('offboarding').textContent).toBe('Review the open leaversAI agent');
-  expect(within(section).getByText(/^For On\/Off Boarding staff, lists the open joiners and leavers on HR's registers\./)).toBeInTheDocument();
-  expect(section.querySelectorAll('[data-stage-state]')).toHaveLength(0);
-  expect(state.reads).toEqual(['2026-11']);
- });
- it.each(['en','ms','zh','vi','ta','th'] as const)('renders in %s with every message, never naming Noveri',async locale=>{
-  await show(locale);
-  expect(document.querySelectorAll('[data-team="payroll"] [data-team-stage]')).toHaveLength(14);
-  expect(document.querySelectorAll('[data-team="employee_service"] [data-team-stage]')).toHaveLength(6);
-  expect(document.querySelectorAll('[data-team="compliance"] [data-team-stage]')).toHaveLength(4);
-  expect(document.querySelectorAll('[data-team="joiners_leavers"] [data-team-stage]')).toHaveLength(12);
-  expect(document.body.textContent).not.toMatch(/Noveri|aiCentre\./);
+ it.each(['en','ms','zh','vi','ta','th'] as const)('every team renders in %s with every message, never naming Noveri',async locale=>{
+  state.companies=[payrollCompany({salary:{state:'attention',runs:[salaryRun({flagged:2,exceptions:1,rulesNewer:['epf'],bank:'blocked',stale:true})]}})];
+  state.view={audit:auditSummary([{companyId:COMPANY_A,findings:{open:1,disposed:0}}])};
+  const steps={payroll:14,'employee-service':6,compliance:4,'joiners-leavers':12};
+  for(const team of TEAMS){
+   await show({locale,query:{team}});
+   expect(document.querySelectorAll('[data-team] [data-team-stage]'),team).toHaveLength(steps[team]);
+   expect(document.body.textContent,team).not.toMatch(/Noveri|aiCentre\.|payrollAudit\./);
+   cleanup();
+  }
  });
 });
 
 describe('opening the month\'s draft run (P1-5)',()=>{
- const READY={...COMPANY,salary:{state:'ready_to_start',runs:[]}};
+ const READY=payrollCompany({salary:{state:'ready_to_start'}});
  const CARD={kind:'card',token:'sealed',view:{company:'Fictional A Sdn Bhd',payPeriod:'2026-11',cycle:'Fictional monthly',paymentDate:'2026-11-28'}};
  it('is offered only while a company is ready to start',async()=>{
   await show();expect(screen.queryByTestId('start-run')).toBeNull();cleanup();
-  state.companies=[READY];await show();expect(within(loopOf('preSalary')).getByTestId('start-run')).toBeInTheDocument();
+  state.companies=[READY];await show();expect(within(document.querySelector('[data-team="payroll"]') as HTMLElement).getByTestId('start-run')).toBeInTheDocument();
  });
  it('checks first, shows what would open, and opens it only on the second press',async()=>{
   state.companies=[READY];posts.prepare.mockResolvedValue(CARD);posts.confirm.mockResolvedValue({kind:'done'});await show();
@@ -187,7 +315,7 @@ describe('opening the month\'s draft run (P1-5)',()=>{
 });
 
 describe('the team\'s settings (P1-6)',()=>{
- const READY={...COMPANY,salary:{state:'ready_to_start',runs:[]}};
+ const READY=payrollCompany({salary:{state:'ready_to_start'}});
  const AISHA={appUserId:'00000000-0000-4000-8000-0000000000a1',duty:'approves',name:'Fictional Aisha',active:true};
  const panel=()=>within(document.querySelector('[data-team-settings="payroll"]') as HTMLElement);
  it('lets a group administrator choose Off, Suggest or Ask first, and offers no "Do and tell me"',async()=>{
@@ -199,7 +327,7 @@ describe('the team\'s settings (P1-6)',()=>{
   expect(posts.dial).toHaveBeenCalledWith({team:'payroll',dial:'suggest'});
  });
  it('shows a one-company administrator the settings with no control',async()=>{
-  state.team={dial:'suggest',members:[AISHA]};await show('en','hr_admin',COMPANY.companyId);
+  state.team={dial:'suggest',members:[AISHA]};await show({companyId:COMPANY.companyId});
   expect(panel().getByText('Fictional Aisha')).toBeInTheDocument();
   expect(panel().getByText('Suggest')).toBeInTheDocument();
   expect(panel().queryAllByRole('radio')).toEqual([]);expect(panel().queryAllByRole('button')).toEqual([]);

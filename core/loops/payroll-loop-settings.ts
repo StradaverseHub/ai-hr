@@ -18,7 +18,7 @@
 import {and,desc,eq,gte,inArray,sql} from 'drizzle-orm';
 import {z} from 'zod';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
-import {actorOf,appendEvent} from '../../db/events';
+import {actorOf,appendEvent,appendEvents} from '../../db/events';
 import {terasPayrollLoopSetting,terasPayrollSwingDisposition,terasPayrollThresholdDecision,type PayrollLoopCheckInterval} from '../../db/teras-payroll-cycle-schema';
 import {terasLoopCase,terasLoopRun} from '../../db/teras-schema';
 import {isAdmin,isGroupAdmin} from '../../lib/authz-model';
@@ -92,24 +92,31 @@ export async function payrollLoopDueTx(tx:Tx,input:Readonly<{tenantId:string;wor
 
 const capture=(ctx:SessionContext):SessionContext=>({...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))});
 const lockCompany=(tx:Tx,tenantId:string,companyId:string)=>tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`teras-payroll-loop-setting:${tenantId}:${companyId}`},0))`);
-/** The company must be this tenant's and the person its administrator: app.is_admin_for answers from the grants alone,
- * so a group-wide grant of another tenant would pass it for any company id. */
+/** The companies the person administers, or the one asked about. Each must be this tenant's: app.is_admin_for answers from
+ * the grants alone, so a group-wide grant of another tenant would pass it for any company id. */
+async function administeredTx(tx:Tx,companyId?:string):Promise<string[]>{
+ const rows=await tx.execute(sql`select c.id from public.company c where c.tenant_id=app.current_tenant_id()
+  ${companyId?sql`and c.id=${companyId}::uuid`:sql``} and app.is_admin_for(c.id) order by c.id`) as unknown as {id:string}[];
+ return Array.from(rows).map(row=>row.id);
+}
 async function requireCompanyAdminTx(tx:Tx,companyId:string){
- const [row]=await tx.execute(sql`select exists(select 1 from public.company c where c.id=${companyId}::uuid and c.tenant_id=app.current_tenant_id()
-  and app.is_admin_for(c.id)) as ok`) as unknown as {ok:boolean|null}[];
- if(row?.ok!==true)throw new PayrollLoopRefused('not_administrator');
+ if(!(await administeredTx(tx,companyId)).length)throw new PayrollLoopRefused('not_administrator');
 }
 const guard=(ctx:SessionContext)=>{if(!ctx.userId||ctx.agent||!isAdmin(ctx))throw new PayrollLoopRefused('not_administrator');};
 
 type SettingValues=Readonly<{interval:PayrollLoopCheckInterval;thresholdBp:number;exclusions:readonly string[];remindersEnabled:boolean}>;
+/** The configuration event of one company's new setting: its before and after. */
+const settingEvent=(ctx:SessionContext,before:PayrollLoopSetting,next:SettingValues,source:'admin'|'proposal',decisionId:string|null)=>({tenantId:ctx.tenantId,
+ aggregateType:'teras-payroll-loop',aggregateId:before.companyId,eventType:PAYROLL_LOOP_SETTING_EVENT,actor:actorOf(ctx),
+ payload:{companyId:before.companyId,version:before.version+1,source,decisionId,
+  from:{interval:before.interval,thresholdBp:before.thresholdBp,exclusions:[...before.exclusions],remindersEnabled:before.remindersEnabled},
+  to:{interval:next.interval,thresholdBp:next.thresholdBp,exclusions:[...next.exclusions],remindersEnabled:next.remindersEnabled}}});
+const settingRow=(ctx:SessionContext,before:PayrollLoopSetting,next:SettingValues,source:'admin'|'proposal',decisionId:string|null)=>({tenantId:ctx.tenantId,companyId:before.companyId,
+ version:before.version+1,checkInterval:next.interval,swingThresholdBp:next.thresholdBp,swingExclusions:[...next.exclusions],remindersEnabled:next.remindersEnabled,
+ source,decisionId,changedByUserId:ctx.userId!});
 async function writeSettingTx(tx:Tx,ctx:SessionContext,before:PayrollLoopSetting,next:SettingValues,source:'admin'|'proposal',decisionId:string|null){
- const version=before.version+1;
- const [row]=await tx.insert(terasPayrollLoopSetting).values({tenantId:ctx.tenantId,companyId:before.companyId,version,checkInterval:next.interval,
-  swingThresholdBp:next.thresholdBp,swingExclusions:[...next.exclusions],remindersEnabled:next.remindersEnabled,source,decisionId,changedByUserId:ctx.userId!}).returning();
- await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'teras-payroll-loop',aggregateId:before.companyId,eventType:PAYROLL_LOOP_SETTING_EVENT,
-  actor:actorOf(ctx),payload:{companyId:before.companyId,version,source,decisionId,
-   from:{interval:before.interval,thresholdBp:before.thresholdBp,exclusions:[...before.exclusions],remindersEnabled:before.remindersEnabled},
-   to:{interval:next.interval,thresholdBp:next.thresholdBp,exclusions:[...next.exclusions],remindersEnabled:next.remindersEnabled}}});
+ const [row]=await tx.insert(terasPayrollLoopSetting).values(settingRow(ctx,before,next,source,decisionId)).returning();
+ await appendEvent(tx,settingEvent(ctx,before,next,source,decisionId));
  return row;
 }
 
@@ -136,6 +143,35 @@ export async function setPayrollLoopSetting(supplied:SessionContext,input:unknow
   if(next.interval===before.interval&&next.thresholdBp===before.thresholdBp&&next.exclusions.length===before.exclusions.length
    &&next.remindersEnabled===before.remindersEnabled)throw new PayrollLoopRefused('already');
   return Object.freeze(await writeSettingTx(tx,ctx,before,next,'admin',null));
+ });
+}
+
+const AllInput=SettingInput.omit({companyId:true,removeExclusion:true});
+/** The same change for every company the person administers (owner, 27 December 2026: one form per company was 59 forms).
+ * Each company keeps its own exclusions, and what the change does not name; one already as asked is left as it is. Every
+ * changed company gets its own version and event, as from its own form, all in one transaction and in a number of
+ * statements that does not grow with the companies. Returns how many changed. */
+export async function setPayrollLoopSettingForAll(supplied:SessionContext,input:unknown):Promise<Readonly<{changed:number}>>{
+ const ctx=capture(supplied);guard(ctx);
+ const parsed=AllInput.safeParse(input);
+ if(!parsed.success||Object.values(parsed.data).every(value=>value===undefined))throw new PayrollLoopRefused('invalid');
+ const {interval,thresholdBp,remindersEnabled}=parsed.data;
+ return withTenant(ctx,async tx=>{
+  const ids=await administeredTx(tx);
+  if(!ids.length)throw new PayrollLoopRefused('not_administrator');
+  // Each company's own lock, taken in one order, so this waits for a change on one company's form and never crosses one.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('teras-payroll-loop-setting:'||${ctx.tenantId}::text||':'||c.id::text,0))
+   from (select id from unnest(array[${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)}]) id order by id) c`);
+  const settings=await payrollLoopSettingsTx(tx,ctx.tenantId,ids);
+  const changes=ids.flatMap(id=>{
+   const before=settings.get(id)!,next:SettingValues={interval:interval??before.interval,thresholdBp:thresholdBp??before.thresholdBp,exclusions:before.exclusions,
+    remindersEnabled:remindersEnabled??before.remindersEnabled};
+   return next.interval===before.interval&&next.thresholdBp===before.thresholdBp&&next.remindersEnabled===before.remindersEnabled?[]:[{before,next}];
+  });
+  if(!changes.length)throw new PayrollLoopRefused('already');
+  await tx.insert(terasPayrollLoopSetting).values(changes.map(({before,next})=>settingRow(ctx,before,next,'admin',null)));
+  await appendEvents(tx,changes.map(({before,next})=>settingEvent(ctx,before,next,'admin',null)));
+  return Object.freeze({changed:changes.length});
  });
 }
 

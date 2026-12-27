@@ -29,7 +29,6 @@
     "sectionsLabel": "{tab}栏目",
     "sections": {
       "overview": "概览",
-      "loops": "循环",
       "exceptions": "异常",
       "readiness": "记录完备度",
       "actions": "建议的操作",
@@ -37,24 +36,10 @@
       "workers": "代理",
       "setup": "设置",
       "spend": "支出与服务提供方",
-      "payrollCycle": "薪资周期",
       "buildList": "构建清单",
       "teams": "团队"
     },
     "loops": {
-      "title": "循环",
-      "description": "每个循环关注人事工作的一个环节，为需要处理的人准备好要做的事，并在下一次运行时检查结果。在“准备”级别，除非有人确认，否则不会更改任何内容。",
-      "columns": {
-        "loop": "循环",
-        "doneMeans": "完成标准",
-        "level": "级别",
-        "switch": "开关",
-        "lastRun": "上次运行",
-        "prepared": "卡片（最近 {days} 天）",
-        "confirmed": "按准备内容完成",
-        "changed": "被人更改",
-        "sponsor": "负责人"
-      },
       "names": {
         "loop_probation_ending": "试用期结束",
         "loop_payroll_inputs": "发薪前循环",
@@ -88,21 +73,15 @@
       },
       "notApplicable": "不适用",
       "noneYet": "暂无",
-      "changedRate": "{rate}（{count, plural, other {# 张卡片}}）",
       "sponsorUnnamed": "一位管理员",
-      "noSponsor": "关闭时无",
       "pausedIn": "{count, plural, other {已在 # 家[[legalEntity.oneLower]]暂停}}",
       "saved": "已保存。",
-      "switchNote": "开启或关闭循环会作用于集团内的每家[[legalEntity.oneLower]]，开启它的人即成为其负责人。可在循环自己的页面为单家[[legalEntity.oneLower]]暂停。",
-      "switchNoteCompany": "只有集团管理员可以开启或关闭循环。您可以在循环自己的页面为您管理的[[legalEntity.otherLower]]暂停它。",
-      "cap": "薪资、雇佣状态、系统权限和纪律处分始终停留在“准备”级别：始终由人来决定。",
       "errors": {
         "invalid": "无法识别该更改。",
         "refused": "您无法进行该更改。",
         "module": "该循环所处理的模块未启用。",
         "failed": "无法保存该更改，请重试。"
       },
-      "back": "循环",
       "stepLabel": "{n} · {step}",
       "steps": {
         "detect": "发现",
@@ -120,7 +99,7 @@
         "loop_payroll_inputs": {
           "detect": "从薪资期开始到截止日，按各[[legalEntity.oneLower]]的间隔检查：考勤、加班、休假、报销、入职和离职、银行与法定资料、薪资变更以及薪资设置。",
           "diagnose": "每项检查中待处理、等待中和需复核的项目，均从各自的负责方读取。",
-          "prepare": "在薪资周期页面为薪资管理员准备一个案例，并在截止日前最后 7 天在今日页面显示卡片。每项检查都链接到修正它的页面。",
+          "prepare": "在薪资团队页面为薪资管理员准备一个案例，并在截止日前最后 7 天在今日页面显示卡片。每项检查都链接到修正它的页面。",
           "verify": "截止日前没有待处理或等待中的项目即为完成。截止日前出现新的阻碍会重新打开。"
         },
         "loop_missing_employee_data": {
@@ -152,8 +131,7 @@
         "prepared": "{days} 天内准备的卡片",
         "confirmed": "按准备内容完成",
         "changed": "被人更改",
-        "open": "当前未处理",
-        "noSpend": "无 AI 费用：这些循环只使用规则，从不调用模型。"
+        "open": "当前未处理"
       },
       "openWaiting": "{open} 项未处理 · {waiting} 项等待中",
       "companySettings": "[[legalEntity.one]]设置",
@@ -219,7 +197,7 @@
         "summary": "准备 {opened} 项，关闭 {closed} 项，{open} 项未处理，{waiting} 项等待中",
         "capped": "已达卡片上限，其余将在下次运行。"
       },
-      "payrollCycle": "薪资周期"
+      "how": "工作方式及其界限"
     },
     "capacity": {
       "title": "HR 产能",
@@ -1341,16 +1319,12 @@
       "reviewRequiredStatus": "需要人工审核"
     },
     "payrollCycle": {
-      "title": "薪资周期：{month}",
-      "description": "三个循环把每家[[legalEntity.oneLower]]的薪资从输入一路带到审计。",
       "headerOne": "截止日 {cutOff} · 发薪日 {payDay} · EPF、SOCSO、EIS 和 PCB 于 {due} 到期。",
       "headerGroup": "EPF、SOCSO、EIS 和 PCB 于 {due} 到期。各[[legalEntity.oneLower]]有各自的截止日和发薪日。",
       "company": "[[legalEntity.one]]",
       "allCompanies": "{count, plural, other {全部 # 家[[legalEntity.oneLower]]}}",
       "show": "显示",
       "noCompanies": "您在此处不管理任何[[legalEntity.oneLower]]。",
-      "loopsLabel": "按顺序排列的薪资循环",
-      "backToCycle": "薪资周期",
       "checks": {
         "timesheets": "考勤记录无误",
         "overtime": "加班已批准",
@@ -1363,10 +1337,6 @@
         "repeatAudit": "审计循环的重复问题"
       },
       "pre": {
-        "title": "1 · 发薪前循环",
-        "done": "截止日前每项输入都已完整并获批准即为完成。",
-        "note": "它检查每个负责方，并准备需要人员确认的事项。级别：准备，因此在人员确认之前不会有任何更改。",
-        "open": "打开发薪前循环",
         "state": {
           "open": "{count, plural, =0 {进行中 · 今天截止} other {进行中 · 距截止日 # 天}}",
           "openPast": "进行中",
@@ -1377,19 +1347,12 @@
           "off": "已关闭"
         },
         "value": {
-          "notChecked": "尚未检查",
-          "off": "未使用",
           "open": "{count} 项待处理",
           "waiting": "{count} 项等待中",
-          "review": "{count} 项需复核",
-          "done": "已完成"
+          "review": "{count} 项需复核"
         }
       },
       "salary": {
-        "title": "2 · 薪资发放循环",
-        "done": "每次运行都已检查、由人员批准并关闭，且银行文件一致即为完成。",
-        "note": "薪资只由薪资服务计算。此循环在每家[[legalEntity.oneLower]]都保持在准备级别：它负责检查和准备，由人员批准并关闭。",
-        "open": "打开薪资发放循环",
         "state": {
           "before_cut_off": "截止日开始",
           "not_checked": "尚未检查",
@@ -1400,38 +1363,11 @@
           "paused": "已暂停",
           "off": "已关闭"
         },
-        "rows": {
-          "run": "运行各[[legalEntity.oneLower]]的薪资",
-          "change": "与上月相比的变化（每人）",
-          "anomalies": "{count} 项异常检查",
-          "rules": "EPF、SOCSO、EIS、PCB 采用现行规则",
-          "close": "批准并关闭",
-          "bank": "银行文件总额等于净薪"
-        },
         "value": {
-          "started": "已开始 {started}/{total}",
-          "preparedForHr": "已为人力资源部准备",
           "flagged": "{count, plural, other {# 人超过阈值}}",
-          "explained": "按原因说明",
-          "afterRun": "按原因说明",
-          "exceptions": "{count, plural, other {# 项例外待处理}}",
-          "noExceptions": "没有待处理的例外",
-          "toToday": "例外发送到今日",
-          "newer": "{count, plural, other {# 次运行有更新的规则}}",
-          "ruleVersion": "规则版本 {version}",
-          "versionShown": "显示规则版本",
-          "closed": "已关闭 {closed}/{total}",
-          "person": "始终由人员负责",
-          "mismatch": "{count, plural, other {# 次运行不一致}}",
-          "matches": "一致",
-          "beforeRelease": "发放前检查"
+          "exceptions": "{count, plural, other {# 项例外待处理}}"
         },
         "runLine": "{type}：{status}"
-      },
-      "audit": {
-        "title": "3 · 审计循环",
-        "done": "所有款项均已支付、申报、对账并留有证据即为完成。",
-        "note": "文件和申报保持在准备级别：由人员向 EPF、PERKESO 和 LHDN 提交。"
       },
       "interval": {
         "hourly": "每小时检查",
@@ -1451,21 +1387,16 @@
       "byCompany": {
         "title": "各[[legalEntity.oneLower]]",
         "columns": {
-          "company": "[[legalEntity.one]]",
-          "preSalary": "发薪前",
-          "salary": "薪资发放",
-          "audit": "审计"
+          "company": "[[legalEntity.one]]"
         }
       },
       "history": {
-        "title": "最近三个周期",
         "columns": {
           "month": "月份",
           "inputsReady": "输入就绪",
           "issuesCaught": "运行前发现的问题",
           "closed": "关闭",
-          "corrections": "运行后的更正",
-          "filed": "按时申报"
+          "corrections": "运行后的更正"
         },
         "notMeasured": "未测量",
         "missed": "截止日前未就绪",
@@ -1482,10 +1413,6 @@
           "admin": "由管理员设置",
           "proposal": "已批准的建议"
         }
-      },
-      "people": {
-        "title": "人员循环",
-        "item": "{name} · {count} 项待处理"
       },
       "patternItem": "薪资项目 {item}",
       "causes": {
@@ -1515,53 +1442,13 @@
         "not_ready": "处理后检查"
       },
       "salaryPage": {
-        "title": "薪资发放循环：{month}",
-        "description": "按循环最近一次记录显示每次运行的检查。薪资由人员在薪资工作台上运行、批准和关闭。",
-        "level": "每家[[legalEntity.oneLower]]均为准备级别",
-        "off": "薪资发放循环已关闭。请在循环页面开启以检查运行。",
-        "noCompanies": "您在此处不负责任何[[legalEntity.oneLower]]的薪资。",
-        "companyLine": "截止日 {cutOff} · 净薪波动阈值 ±{threshold}",
-        "readyToStart": "可以开始：{month} 还没有工资运行。",
-        "openPayroll": "打开薪资",
-        "noRuns": "本月尚无运行。",
-        "runsCaption": "{company} 的薪资运行",
-        "columns": {
-          "run": "运行",
-          "status": "状态",
-          "anomalies": "异常检查",
-          "change": "与上月相比的变化",
-          "rules": "法定规则",
-          "close": "批准并关闭",
-          "bank": "银行文件"
-        },
-        "runName": "{type}运行 {seq}",
         "stale": "需要重新计算",
-        "employees": "{count, plural, other {# 名员工}}",
-        "afterProcessing": "处理后",
-        "notEvaluated": "{count} 项检查尚未运行",
-        "changed": "{count, plural, other {# 人有变化}}",
-        "cause": "{cause}（{count}）",
         "newerRules": "更新的规则：{bodies}",
-        "closedBy": "由 {name} 关闭",
-        "closed": "已关闭",
-        "notClosed": "尚未关闭",
-        "reopened": "{count, plural, other {关闭后重新打开 # 次}}",
-        "note": "净薪波动阈值从 ±15% 开始。只有管理员设置或批准建议时才会改变，且从不改变异常检查。",
-        "settingsLink": "阈值和间隔"
+        "closedBy": "由 {name} 关闭"
       },
       "flags": {
-        "title": "净薪波动标记",
-        "help": "与上月相比净薪变动超过[[legalEntity.oneLower]]阈值的人员。逐一标记：预期内，或确有问题。",
-        "none": "本月没有标记。",
-        "columns": {
-          "person": "人员",
-          "change": "净薪变化",
-          "pattern": "变动原因",
-          "disposition": "处理结论"
-        },
         "up": "上升 {swing}",
         "down": "下降 {swing}",
-        "threshold": "阈值 ±{threshold}",
         "unnamed": "某人",
         "disposition": {
           "expected": "预期内",
@@ -1574,29 +1461,29 @@
         }
       },
       "settings": {
-        "title": "薪资周期设置",
-        "description": "发薪前循环检查每家[[legalEntity.oneLower]]的频率，以及薪资发放循环标记净薪波动的阈值。每项变更都会记录变更人。",
-        "defaults": "默认：每天检查，阈值 ±15%",
-        "version": "第 {version} 版",
-        "interval": "发薪前检查间隔",
-        "intervalHelp": "从薪资期开始到截止日。",
-        "threshold": "净薪波动阈值",
-        "thresholdHelp": "当某人的净薪与上月相比变动超过此值时进行标记。",
+        "title": "薪资检查设置",
+        "description": "薪资团队每月的检查方式。",
+        "interval": "检查缺少的输入",
+        "threshold": "标记净薪变动超过 (%)",
         "save": "保存",
-        "exclusions": "已排除的薪资模式",
-        "noExclusions": "无。只有批准建议才会添加排除项。",
         "remove": "移除",
-        "reminders": "自动截止提醒",
+        "reminders": "截止提醒",
         "remindersOn": "开启",
         "remindersOff": "关闭",
-        "remindersTurnOn": "开启",
-        "remindersTurnOff": "关闭",
-        "remindersHelp": "在每个截止日前 5 天、2 天和 1 天，每位有待办事项的员工和审批人会收到一条关于其自身事项的提醒。只含数量，绝不含薪资数字。"
+        "remindersHelp": "在截止日前 5 天、2 天和 1 天发送给有待办事项的人员。",
+        "standard": "标准设置",
+        "line": "{interval} · 标记超过 ±{threshold} 的净薪变动 · {reminders, select, on {提醒已开启} other {提醒已关闭}}",
+        "noneDiffer": "每家[[legalEntity.oneLower]]都使用此设置。",
+        "change": "更改",
+        "changeFor": "更改对象",
+        "waiting": "等待决定",
+        "waitingHelp": "根据薪资人事自己的决定提出。批准后从下一次运行开始生效。",
+        "notFlagged": "不再标记",
+        "notFlaggedHelp": "薪资人事已将这些标记为预期内。阻断性检查每次仍需由人处理。",
+        "learningOn": "{total} 家中已为 {count} 家开启",
+        "everyNote": "这会替换每家[[legalEntity.oneLower]]的全部三项设置。"
       },
       "proposals": {
-        "title": "建议",
-        "help": "根据薪资人员在过去 30 天的处理结论提出。在管理员批准之前不会生效；批准后从下一次运行开始生效。",
-        "none": "没有建议：被判定为预期内的标记不够多。",
         "threshold": "将阈值从 ±{from} 提高到 ±{to}",
         "exclusion": "不再标记由{pattern}引起的变化",
         "evidence": "{flags} 个标记中有 {expected} 个判定为预期内（{share}），{problems} 个确有问题，最近 {days} 天",
@@ -1630,23 +1517,17 @@
       },
       "patternUnknown": "已不在目录中的薪资项目",
       "groups": {
-        "title": "按薪资变动原因分组的标记",
-        "help": "先查看组内人员，再一并决定。每项仍记录为您的决定。",
         "heading": "{pattern}：{count, plural, other {# 人}}",
-        "member": "{name}：{change}（{causes}）",
         "mark": {
           "expected": "全部 {count} 项属于预期",
           "problem": "全部 {count} 项确有问题"
-        },
-        "note": "标记一组只会记录您对这些标记的决定。同一批人的任何异常都在“异常”中处理。"
+        }
       },
       "acknowledgedBlocks": {
         "title": "有常设确认的阻断性异常",
         "help": "阻断项从不隐藏。解决内容已按确认预先填写；如本次运行仍适用，请点击。",
         "prefilled": "解决说明（来自确认）",
-        "resolve": "按预期解决",
-        "count": "本月有 {count, plural, other {# 项阻断性异常}}已有长期确认，请在“异常”中处理。",
-        "open": "打开“异常”"
+        "resolve": "按预期解决"
       },
       "acknowledge": {
         "reason": "为何属于预期",
@@ -1654,8 +1535,6 @@
         "person": "此人始终属于预期"
       },
       "acknowledgements": {
-        "title": "常设确认",
-        "help": "薪资人事标记为预期内、而非异常的检查。警告项不计入待办数量，但仍列在审计循环及其审计包中；阻断项始终保留，并预先填写解决内容。任何计算都不会改变。",
         "none": "暂无记录。",
         "netSwing": "实发工资较上月变动",
         "group": "部门",
@@ -1664,7 +1543,6 @@
         "blockLine": "阻断项，已预填解决内容：{reason}。{name}，{when}",
         "reviewOn": "复核日期 {date}",
         "revoke": "撤销",
-        "proposalsTitle": "建议的常设规则",
         "proposal": "始终将 {name} 的 {check} 视为预期内",
         "proposalEvidence": "最近 {runs} 次中有 {expected} 次判定为预期内（{share}）"
       }
@@ -2128,16 +2006,8 @@
         "privacy": "涉及敏感话题的对话不保存任何文字，也从不计入此处。除非您导出，否则这里学到的任何内容都不会离开贵[[legalEntity.oneLower]]；学习也从不改变计算、权限或 AI Centre 可显示的内容。"
       }
     },
-    "payrollCycleSubnavLabel": "薪资周期页面",
-    "payrollCyclePages": {
-      "pre": "发薪前",
-      "salary": "薪资发放",
-      "settings": "设置",
-      "audit": "审计"
-    },
     "exceptions": {
       "fixedTitle": "原因已修复",
-      "inGroups": "{count, plural, other {# 项异常}}已列在上方分组中。",
       "resolveThere": "在“异常”中处理",
       "grouped": {
         "headline": "{total, plural, other {# 项待处理}}",
@@ -2190,7 +2060,8 @@
           "unnamed": "未命名人员",
           "runClosed": "该次发薪已关闭，因此不会耽误任何事。作出决定可以让记录保持准确。",
           "runClosedShort": "该次发薪已关闭",
-          "ackCapped": "显示 {total} 项中的 {shown} 项。处理部分后，其余项目会显示出来。"
+          "ackCapped": "显示 {total} 项中的 {shown} 项。处理部分后，其余项目会显示出来。",
+          "showMore": "再显示 {count} 项"
         },
         "bulk": {
           "title": "将这些标记为预期情况",
@@ -2373,6 +2244,14 @@
           "statutory_rules": "法定费率变化",
           "other": "其他发薪记录"
         }
+      },
+      "payChanges": {
+        "title": "净薪异常变动",
+        "help": "请说明每项变动是预期内，还是确有问题。这不会更改薪资。",
+        "none": "{month}没有待决定的变动。",
+        "otherMonths": "其他待决定月份：",
+        "decided": "已决定 {count} 项",
+        "remember": "记住此项"
       }
     },
     "readiness": {
@@ -2388,12 +2267,9 @@
       },
       "range": "通常范围 {low} 至 {high}",
       "cycle": {
-        "title": "本周期已学习",
-        "help": "AI Centre 已从已关闭的薪资运行中学习了多少人的通常薪资。仅显示人数。通常范围只用于解释标记，绝不会更改任何数字或检查。",
         "caption": "本周期已学习（按[[legalEntity.oneLower]]）",
         "columns": {
           "company": "[[legalEntity.one]]",
-          "mode": "学习",
           "stable": "稳定（6 次以上）",
           "provisional": "暂定（3–5 次）",
           "none": "尚未（少于 3 次）",
@@ -2406,20 +2282,15 @@
           "evidence": "证据说明",
           "classify": "分类"
         },
-        "never": "尚未",
-        "allOff": "这些[[legalEntity.otherLower]]已关闭从薪资历史中学习。"
+        "never": "尚未"
       },
       "settings": {
         "title": "从薪资历史中学习",
         "help": "开启后，AI Centre 会从已关闭的薪资运行中学习每个人的通常薪资，薪资 HR 会在每个标记旁看到“此人通常水平”。它绝不会更改任何数字、检查或标记。",
-        "current": "当前：{mode}",
         "switchOn": "开启证据说明",
         "switchOff": "关闭",
         "groupOnly": "由集团管理员开启学习。您可以将其关闭。",
-        "classify": "分类只能通过经批准且有回测支持的提案来启用，目前尚不可用。",
-        "historyTitle": "更改记录",
-        "historyRow": "版本 {version}：{mode}，由 {name}，{when}",
-        "noHistory": "从未开启。"
+        "historyRow": "版本 {version}：{mode}，由 {name}，{when}"
       }
     },
     "controls": {
@@ -2456,7 +2327,7 @@
     },
     "teams": {
       "title": "团队",
-      "description": "谁来完成工作：每个团队的 AI 代理、它们遵循的步骤，以及只能由人完成的步骤。",
+      "description": "选择一个团队，查看其代理和步骤。",
       "agents": "代理",
       "agentsOf": "{team}的代理",
       "noCompanies": "没有可显示的[[legalEntity.oneLower]]。您需要是某家[[legalEntity.oneLower]]的管理员。",
@@ -2466,47 +2337,44 @@
       "stateCount": "{state} · {count}",
       "payroll": {
         "name": "薪资团队",
-        "job": "准备{month}的薪资。每笔金额都由薪资引擎计算，并由人批准和结算。"
+        "job": "准备{month}的薪资。由薪资引擎计算，由人批准。"
       },
       "employeeService": {
         "name": "员工服务团队",
-        "job": "回答员工关于其本人记录的问题，并汇集等待人事处理的申请。每项申请都由人来决定。",
-        "notRunning": "该团队的循环尚未运行。它准备的每项更改都需要由人确认。"
+        "job": "回答员工的问题，并为人事汇集申请。"
       },
       "compliance": {
         "name": "合规团队",
-        "job": "关注每家[[legalEntity.oneLower]]必须遵守的期限：尚无决定即将结束的试用期，以及即将到期的护照。由人跟进并记录每项结果。",
-        "notRunning": "该团队的循环尚未运行。它只读取信息；跟进和记录结果仍由人负责。"
+        "job": "关注试用期和护照的期限。"
       },
       "joinersLeavers": {
         "name": "入职与离职团队",
-        "job": "跟踪每位新入职员工和离职员工案例中的工作：他们的任务、文件以及需要归还的物品。由人批准每个案例、确认最后工作日、结算最终薪资并移除访问权限。",
-        "notRunning": "该团队的循环尚未运行。它只读取信息；关于入职或离职员工的每项决定仍由人负责。"
+        "job": "跟踪入职和离职员工的任务、文件和物品归还。"
       },
       "agent": {
         "preparer": {
           "name": "准备员",
-          "role": "收集输入、查找缺漏并准备薪资批次。"
+          "role": "收集输入并准备薪资批次。"
         },
         "auditor": {
           "name": "审计员",
-          "role": "独立检查已结算的薪资。只读。"
+          "role": "检查已结算的薪资。只读。"
         },
         "helpdesk": {
           "name": "服务台",
-          "role": "回答员工关于其本人资料、假期、报销和发薪日的问题。只读。"
+          "role": "回答关于资料、假期、报销和发薪日的问题。只读。"
         },
         "clerk": {
           "name": "文员",
-          "role": "汇集申请、核对记录，并准备文件详情供人确认。"
+          "role": "准备申请，供人确认。"
         },
         "watcher": {
           "name": "观察员",
-          "role": "找出即将到来的期限，并核对为此保存的记录。它不更改任何内容。"
+          "role": "找出期限并核对记录。只读。"
         },
         "coordinator": {
           "name": "协调员",
-          "role": "为 On/Off Boarding 工作人员列出 HR 登记册中未结的新入职员工和离职员工。汇总入职和离职员工案例中等待其所服务之人处理的未完成任务和物品归还，按最早到期排序，并核对新入职员工的文件。它不更改任何内容。"
+          "role": "面向 On/Off Boarding 工作人员：列出未结的入职和离职员工，并汇总相关工作。只读。"
         }
       },
       "loop": {
@@ -2570,7 +2438,7 @@
         "off": "已关闭"
       },
       "startRun": {
-        "intro": "本月可以开始。请先检查，然后打开薪资草稿批次。",
+        "intro": "可以开始。请先检查，再打开草稿批次。",
         "company": "[[legalEntity.one]]",
         "prepare": "检查",
         "checking": "正在检查…",
@@ -2578,7 +2446,7 @@
         "month": "月份",
         "cycle": "薪资周期",
         "paymentDate": "付款日期",
-        "cardNote": "这会为整个[[legalEntity.oneLower]]打开一份草稿。它不进行计算，也不向任何人付款。您可以在薪资流程页面删除该草稿。",
+        "cardNote": "这会打开一份草稿。不会计算或付款，您也可以删除它。",
         "confirm": "打开草稿批次",
         "opening": "正在打开…",
         "discard": "暂不",
@@ -2604,20 +2472,20 @@
           "title": "自主程度",
           "off": {
             "name": "关闭",
-            "help": "团队不提供任何操作。其检查仍会运行：请在循环页面关闭。"
+            "help": "不提供任何操作。其检查仍会运行，可在上方关闭。"
           },
           "suggest": {
             "name": "建议",
-            "help": "团队会说明哪些[[legalEntity.otherLower]]已就绪。您自行在薪资流程页面打开草稿批次。"
+            "help": "说明哪些[[legalEntity.otherLower]]已就绪。由您打开草稿批次。"
           },
           "ask_first": {
             "name": "先询问",
-            "help": "团队在此准备草稿批次，经人员确认后才会打开。"
+            "help": "准备草稿批次，由人确认。"
           }
         },
         "members": {
           "title": "成员",
-          "help": "为该团队审批或处理异常的人员。成为成员不会获得新的权限。",
+          "help": "他们负责审批或处理异常。成为成员不会获得额外权限。",
           "none": "尚无成员。",
           "noLogin": "登录已停用",
           "remove": "移除",
@@ -2648,20 +2516,20 @@
         "editTitle": "编辑{name}",
         "name": "名称",
         "job": "职能",
-        "jobHelp": "用几句话说明团队的用途。",
+        "jobHelp": "团队的用途。",
         "loops": "循环",
-        "loopsHelp": "至少选择一个 AI Centre 循环。每个循环保留其原有步骤。",
-        "dialHelp": "随团队保存，供其循环运行时使用。目前不会改变任何内容。",
+        "loopsHelp": "至少选择一个。",
+        "dialHelp": "保存以供其循环运行时使用。目前不会改变任何内容。",
         "save": "保存团队",
         "cancel": "取消",
         "edit": "编辑",
         "editNamed": "编辑{name}",
         "archive": "归档",
         "archiveNamed": "归档{name}",
-        "archiveConfirm": "归档{name}？归档后不再在此显示。其循环及记录不会改变。",
+        "archiveConfirm": "归档{name}？其循环及记录会保留。",
         "archiveYes": "归档团队",
         "created": "团队已创建。",
-        "note": "由贵集团使用 AI Centre 自有的循环组建。它目前不运行任何内容，加入该团队也不会获得新的权限。",
+        "note": "由贵集团组建。目前尚未运行，成为成员不会获得额外权限。",
         "loopFrom": "来自{team}",
         "membersOf": "{name}的成员",
         "refused": {
@@ -2676,14 +2544,15 @@
           "members": "最多选择 20 名拥有有效登录账号的成员，每人每项职责只能出现一次。",
           "dial": "请选择关闭、建议或先询问。",
           "unavailable": "无法保存。请重试。"
-        }
+        },
+        "yours": "您的团队"
       },
       "efficiency": {
         "open": "效率",
         "back": "返回团队",
         "title": "薪资团队效率",
-        "description": "团队人员（作为整体）与其代理在同类工作上的对比。",
-        "restricted": "只有拥有“劳动力洞察”权限的人员才能查看此页面。管理员可在 Security Center › 角色 中授予。",
+        "description": "同类工作中，人员整体与代理的对比。",
+        "restricted": "您需要“劳动力洞察”权限。管理员可在 Security Center › 角色 中授予。",
         "notRecorded": "未记录",
         "notSet": "未设置",
         "minutes": "{minutes} 分钟",
@@ -2709,7 +2578,7 @@
           "agentTime": "代理用时（实测）",
           "personTime": "人员用时（估算）"
         },
-        "estimateNote": "人员用时为估算值：每类工作的标准时间乘以项目数。不记录任何人的实际工作时间。代理用时根据其运行记录实测。",
+        "estimateNote": "人员用时为估算值：标准时间 × 项目数。不记录任何人的工作时间。代理用时为实测。",
         "byKind": "按工作类型",
         "agents": "代理",
         "people": "人员",
@@ -2757,24 +2626,24 @@
             "name": "审计检查"
           }
         },
-        "countNote": "计数为整个集团的总数，来自循环、AI Centre 变更审核和薪资的记录。“未记录”表示尚无记录包含该计数。",
+        "countNote": "计数涵盖整个集团。“未记录”表示尚无记录。",
         "suggestions": {
           "title": "建议",
-          "help": "每条建议针对一类工作，而非针对某个人。由人员决定是否采纳。",
-          "none": "暂无建议。建议需要该期间至少 {min} 个项目。",
-          "check_may_be_redundant": "{kind}：人员按代理准备的内容保留了全部 {count} 项。人员检查可能不再需要。",
+          "help": "针对工作类别，而非某个人。由人员决定。",
+          "none": "暂无建议。每条建议至少需要 {min} 个项目。",
+          "check_may_be_redundant": "{kind}：人员按准备的内容保留了全部 {count} 项。该检查可能不再需要。",
           "agent_unused": "{kind}：代理在最近 3 个月内未运行。",
-          "agent_often_corrected": "{kind}：人员撤销或更改了代理 {count} 项中的 {corrected} 项。仍需要人员检查。"
+          "agent_often_corrected": "{kind}：人员更改了 {count} 项中的 {corrected} 项。请保留人员检查。"
         },
         "rules": {
-          "group": "人员按整体计数。此处不会点名、评分或排名任何人。",
-          "decide": "本页面提供建议，由人员决定。它从不说某个具名人员不再需要。",
+          "group": "人员按整体计数，绝不点名或排名。",
+          "decide": "它提供建议，由人员决定。",
           "access": "成为团队成员不会获得新的权限。"
         }
       },
       "asks": {
         "title": "已保存的提问",
-        "help": "AI Centre 只用为其选定的工具来回答的指令。点击“运行”后，以点击者的身份回答，且只使用此人本来就能使用的工具。已保存的提问不会更改任何内容。",
+        "help": "已保存的问题。每个都用选定的工具回答，且不超出运行者的权限。",
         "none": "尚无已保存的提问。",
         "listOf": "{name}的已保存提问",
         "add": "添加已保存的提问",
@@ -2785,7 +2654,7 @@
         "instruction": "指令",
         "instructionHelp": "AI Centre 应回答的内容，不超过 500 个字符。",
         "tools": "工具",
-        "toolsHelp": "最多选择 10 个。仅提供读取类工具。",
+        "toolsHelp": "最多选择 10 个，均为只读。",
         "toolsList": "工具：{tools}",
         "save": "保存提问",
         "cancel": "取消",
@@ -2883,6 +2752,25 @@
             "reviews_waiting": "待审批的奖励评审"
           }
         }
+      },
+      "choose": "选择团队",
+      "notRunning": "尚未运行",
+      "planned": "计划中的步骤，尚未运行。",
+      "missing": "尚缺的内容",
+      "pastMonths": "最近三个月",
+      "status": {
+        "on": "已开启",
+        "off": "已关闭",
+        "stopped": "已停止"
+      },
+      "check": {
+        "title": "检查",
+        "never": "已开启，但尚未运行过",
+        "noAudit": "已开启。本月尚无记录",
+        "ran": "已开启。上次运行：{when}"
+      },
+      "companies": {
+        "attention": "{total} 家中有 {count} 家需要查看"
       }
     }
   },

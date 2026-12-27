@@ -1789,7 +1789,7 @@
       "id": "submenu.aiCentre.operations",
       "sourceOwner": "lib/ai-centre/centre-nav.ts",
       "sourceKey": "ai/tab/operations",
-      "declaredHref": "/control-tower/loops",
+      "declaredHref": "/control-tower/teams",
       "status": "uncovered",
       "owner": "lib/ai-centre/centre-nav.ts",
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
@@ -1831,28 +1831,10 @@
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
     },
     {
-      "id": "submenu.aiCentre.loops",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/operations/loops",
-      "declaredHref": "/control-tower/loops",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
       "id": "submenu.aiCentre.teams",
       "sourceOwner": "lib/ai-centre/centre-nav.ts",
       "sourceKey": "ai/operations/teams",
       "declaredHref": "/control-tower/teams",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.payrollCycle",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/operations/payrollCycle",
-      "declaredHref": "/control-tower/loops/payroll-cycle",
       "status": "uncovered",
       "owner": "lib/ai-centre/centre-nav.ts",
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
@@ -1907,42 +1889,6 @@
       "sourceOwner": "lib/ai-centre/centre-nav.ts",
       "sourceKey": "ai/administration/buildList",
       "declaredHref": "/control-tower/agents/build-list",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.payroll.pre",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/payroll/pre",
-      "declaredHref": "/control-tower/loops/payroll-cycle",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.payroll.salary",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/payroll/salary",
-      "declaredHref": "/control-tower/loops/payroll-cycle/salary",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.payroll.settings",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/payroll/settings",
-      "declaredHref": "/control-tower/loops/payroll-cycle/settings",
-      "status": "uncovered",
-      "owner": "lib/ai-centre/centre-nav.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.aiCentre.payroll.audit",
-      "sourceOwner": "lib/ai-centre/centre-nav.ts",
-      "sourceKey": "ai/payroll/audit",
-      "declaredHref": "/control-tower/loops/loop_payroll_audit",
       "status": "uncovered",
       "owner": "lib/ai-centre/centre-nav.ts",
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."

@@ -21,6 +21,7 @@ import zh from '../messages/zh.json';
 import vi_ from '../messages/vi.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
+import {loopsFixture,payrollOverview} from './helpers/teams-page-fixture';
 
 type Locale='en'|'ms'|'zh'|'vi'|'ta'|'th';
 const LOCALES=['en','ms','zh','vi','ta','th'] as const;
@@ -44,7 +45,9 @@ vi.mock('next/navigation',()=>({
 }));
 vi.mock('../lib/session',()=>({getSession:async()=>state.session}));
 vi.mock('../core/entitlements',()=>({isModuleEnabled:()=>true,isModuleEnabledOrFalse:()=>true}));
-vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async()=>({period:'2026-11',companies:[],audit:null})}));
+vi.mock('../core/loops/payroll-cycle-views',()=>({payrollCycleOverview:async()=>payrollOverview([])}));
+vi.mock('../core/loops/views',()=>({loopsOverview:async()=>loopsFixture()}));
+vi.mock('../app/control-tower/loops/actions',()=>({setLoopSwitchAction:vi.fn()}));
 vi.mock('../core/teams/settings',()=>({readTeam:async()=>({dial:'ask_first',members:[]})}));
 vi.mock('../core/teams/own-teams',()=>({readOwnTeams:async()=>state.own}));
 vi.mock('../app/control-tower/teams/own-teams-scope',()=>({ownTeamsCompanyIds:async()=>['00000000-0000-4000-8000-0000000000c1'],savedAskRunCompany:async()=>state.runCompany}));
@@ -57,7 +60,7 @@ import TeamsPage from '../app/control-tower/teams/page';
 
 async function show(locale:Locale='en',companyId:string|null=null){
  state.locale=locale;state.session={tenantId:'t',userId:'u',personId:'p',roles:['hr_admin'],grants:[{role:'hr_admin',companyId}]};
- const node=await TeamsPage({searchParams:Promise.resolve({period:'2026-11'})}) as ReactNode;
+ const node=await TeamsPage({searchParams:Promise.resolve({period:'2026-11',team:TEAM})}) as ReactNode;
  return render(<NextIntlClientProvider locale={locale} messages={messagesFor(locale) as any} timeZone="Asia/Kuala_Lumpur" onError={error=>{throw error;}}>{node}</NextIntlClientProvider>);
 }
 afterEach(()=>{cleanup();state.own={enabled:false};state.runCompany=null;for(const post of [...Object.values(posts),...Object.values(router)])post.mockReset();});

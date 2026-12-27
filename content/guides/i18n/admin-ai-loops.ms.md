@@ -1,4 +1,4 @@
-Buka [Gelung](/control-tower/loops) dalam Pusat AI, di bawah Operasi. Gelung memantau satu bahagian kerja HR, menyediakan apa yang perlu dilakukan oleh seseorang, dan menyemak pada larian seterusnya sama ada kerja itu telah selesai. Terdapat enam gelung: Tempoh percubaan tamat, Gelung pra-gaji, Data pekerja tiada, Rekod keluar tertinggal, Pasport hampir tamat tempoh dan Gelung penggajian. Setiap baris menunjukkan maksud "selesai" bagi gelung itu, tahapnya, sama ada ia dihidupkan, bila ia terakhir berjalan dan berapa banyak kad yang disediakannya dalam 30 hari lalu. Kitaran gaji, di bahagian atas halaman, mengikuti Gelung pra-gaji, Gelung penggajian dan Gelung audit sepanjang setiap bulan gaji.
+Buka [Pasukan](/control-tower/teams) dalam Pusat AI, di bawah Operasi, dan pilih pasukan untuk melihat gelungnya. Gelung memantau satu bahagian kerja HR, menyediakan apa yang perlu dilakukan oleh seseorang, dan menyemak pada larian seterusnya sama ada kerja itu telah selesai. Terdapat enam gelung: Tempoh percubaan tamat, Gelung pra-gaji, Data pekerja tiada, Rekod keluar tertinggal, Pasport hampir tamat tempoh dan Gelung penggajian; Pasukan gaji juga mempunyai Gelung audit. Setiap satu menunjukkan sama ada ia dihidupkan dan bila ia terakhir berjalan. Buka satu gelung untuk melihat maksud "selesai" baginya, tahapnya dan kadnya.
 
 ## Empat tahap
 
@@ -13,7 +13,7 @@ Gelung menyediakan paling banyak 200 kad baharu semalam bagi setiap syarikat dan
 
 ## Mengubah tahap
 
-Buka gelung daripada senarai Gelung untuk melihat tahapnya di setiap syarikat yang anda tadbir. Hanya pentadbir kumpulan boleh mengubah tahap, dan setiap perubahan direkodkan bersama nama orang yang membuatnya. Gelung naik satu tahap pada satu masa, dan melepasi Sediakan hanya apabila buktinya bagi 30 hari lalu dipenuhi: sekurang-kurangnya 200 kad atau tindakan, tiada peraturan dilanggar, 30 hari pada tahap semasanya (90 hari pada Bertindak dalam had sebelum Bertindak dan diaudit) dan, bagi Rekod keluar tertinggal, kurang daripada 1% diubah oleh orang. Ia boleh diturunkan pada bila-bila masa. Jika orang membetulkan atau membuat asal lebih daripada 1% tindakan automatiknya dalam tempoh 7 hari, ia kembali ke tahap Sediakan di syarikat itu dengan sendirinya.
+Buka gelung daripada pasukannya untuk melihat tahapnya di setiap syarikat yang anda tadbir. Hanya pentadbir kumpulan boleh mengubah tahap, dan setiap perubahan direkodkan bersama nama orang yang membuatnya. Gelung naik satu tahap pada satu masa, dan melepasi Sediakan hanya apabila buktinya bagi 30 hari lalu dipenuhi: sekurang-kurangnya 200 kad atau tindakan, tiada peraturan dilanggar, 30 hari pada tahap semasanya (90 hari pada Bertindak dalam had sebelum Bertindak dan diaudit) dan, bagi Rekod keluar tertinggal, kurang daripada 1% diubah oleh orang. Ia boleh diturunkan pada bila-bila masa. Jika orang membetulkan atau membuat asal lebih daripada 1% tindakan automatiknya dalam tempoh 7 hari, ia kembali ke tahap Sediakan di syarikat itu dengan sendirinya.
 
 ## Gaji, status, akses, tatatertib dan pemfailan kekal pada tahap Sediakan
 
@@ -25,8 +25,8 @@ Setiap gelung dimatikan sehingga pentadbir kumpulan menghidupkannya. Menghidupka
 
 ## Menjeda gelung untuk satu syarikat
 
-Buka gelung daripada senarai Gelung. Di bawah Jeda untuk syarikat, pentadbir syarikat itu boleh memilih Jeda atau Sambung. Gelung yang dijeda tidak berjalan dan tidak menunjukkan kadnya di syarikat itu; syarikat lain tidak terjejas. Untuk menghentikan gelung di semua syarikat, pentadbir kumpulan mematikannya.
+Buka gelung daripada pasukannya. Di bawah Jeda untuk syarikat, pentadbir syarikat itu boleh memilih Jeda atau Sambung. Gelung yang dijeda tidak berjalan dan tidak menunjukkan kadnya di syarikat itu; syarikat lain tidak terjejas. Untuk menghentikan gelung di semua syarikat, pentadbir kumpulan mematikannya.
 
 ## Bertanya kepada Pusat AI tentang gelung
 
-Pentadbir boleh bertanya kepada Pusat AI dalam sembang gelung mana yang dihidupkan atau dijeda, tahap setiap gelung di syarikat yang anda tadbir, bila setiap gelung terakhir berjalan dan berapa banyak kadnya yang masih terbuka. Jawapannya memberikan bilangan dan status bagi syarikat yang anda tadbir, tidak pernah menyatakan untuk siapa sesuatu kad, dan tidak pernah mengubah gelung: menghidupkan, menjeda dan tahap diubah di halaman Gelung.
+Pentadbir boleh bertanya kepada Pusat AI dalam sembang gelung mana yang dihidupkan atau dijeda, tahap setiap gelung di syarikat yang anda tadbir, bila setiap gelung terakhir berjalan dan berapa banyak kadnya yang masih terbuka. Jawapannya memberikan bilangan dan status bagi syarikat yang anda tadbir, tidak pernah menyatakan untuk siapa sesuatu kad, dan tidak pernah mengubah gelung: gelung dihidupkan di Pasukan, dan dijeda atau diubah tahapnya di halaman gelung itu sendiri.

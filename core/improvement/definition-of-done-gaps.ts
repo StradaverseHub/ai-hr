@@ -43,9 +43,6 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/payroll/configuration/pcb','page:/payroll/transactions/tp1','page:/payroll/transactions/tp3',
  // Board 4972accf: the API Builder guide links Roles and User Groups, closing its guide gap.
  'page:/admin/users/access',
- // AI-native P1-4 (owner decision, 21 Dec 2026, "List like siblings"): AI Centre › Operations › Teams, beside the other AI Centre
- // pages. Its semantic read would be a new AI guidance purpose; its guide gap is closed by admin-ai-payroll-loops.
- 'page:/control-tower/teams',
  // AI-native P1-7 (owner decision, 21 Dec 2026, "List like siblings"): the Payroll team's Efficiency page, beside Teams. Its
  // semantic read would be a new AI guidance purpose over workforce figures, whose wording waits for the lawyer; its guide gap is
  // closed by admin-ai-payroll-loops.
@@ -133,7 +130,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/approvals','page:/approvals/history','page:/attendance','page:/attendance/breakdown','page:/attendance/clock','page:/attendance/import',
  'page:/attendance/import/logs','page:/attendance/my-roster','page:/attendance/plan-ot','page:/attendance/recompute',
  'page:/attendance/request-status','page:/attendance/requests','page:/control-tower/agents',
- 'page:/control-tower/exceptions','page:/control-tower/how-it-works','page:/delegations','page:/feedback','page:/knowledge-base','page:/leave/credit',
+ 'page:/control-tower/how-it-works','page:/delegations','page:/feedback','page:/knowledge-base','page:/leave/credit',
  'page:/leave/details','page:/leave/employee-balances','page:/leave/tracker','page:/lifecycle','page:/lifecycle/onboarding',
  'page:/manage/my-team','page:/me','page:/me/notifications','page:/me/performance','page:/me/tax-relief','page:/notices','page:/payroll',
  'page:/payroll/back-pay','page:/payroll/history-import','page:/payroll/payment-submission','page:/payroll/pcb-detail',

@@ -113,7 +113,7 @@ export default async function PromoteLoopPage({ params, searchParams }: { params
   );
   return (
     <div className={pageWideCls}>
-      <OperationsTabs session={s} active="loops" />
+      <OperationsTabs session={s} active="teams" />
       <PageHeader back={{ href: loopHref, label: name }} title={title} description={intro} />
       {error && <ErrorBanner message={t(`promote.errors.${error}`)} />}
       {saved && <p role="status" className="rounded-lg border border-border bg-muted/50 p-3 text-sm">{t(`promote.saved.${saved}`, { level: levelName(level), company: view.companyName })}</p>}

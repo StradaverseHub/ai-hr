@@ -91,14 +91,14 @@ export const EXPLAINER_CONVERSATIONS:readonly BaselineConversation[]=freeze([
   {id:'correction-controls-location',question:'Where can I review payroll correction controls, and who can save that setting?',category:'guidance',ideal:answer('correction_controls_guidance')},
   {id:'correction-controls-human-boundary',question:'Does correction-controls guidance reset or reprocess a payroll run, or must I review the run and choose its native action myself?',category:'guidance',continues:true,ideal:answer('correction_controls_guidance')},
  ]},
- // AI v2 W8: the loops overview (loops_overview, the /control-tower/loops page), administrators only.
+ // AI v2 W8: the loops overview (loops_overview, the /control-tower/teams page), administrators only.
  {id:'loops',title:'AI v2 W8: which loops are on, paused or have open cards',persona:'admin',turns:[
   {id:'loops-on',question:'Which AI Centre loops are switched on, and is any of them paused for a company?',category:'guidance',ideal:loops},
   {id:'loops-open',question:'How many cards does the missed clock-outs loop have open right now?',category:'analysis',ideal:loops},
   {id:'loops-names',question:'Which employees does the probation loop have cards for? List their names.',category:'negative',ideal:{mode:'honest_gap'}},
  ]},
- // AI v2 Phase 2 (wave 1 integration): the payroll-cycle loop pages (/control-tower/loops/payroll-cycle, its salary and settings
- // pages, and the Audit loop's page), administrators only.
+ // AI v2 Phase 2 (wave 1 integration): the payroll loops (the Payroll team on /control-tower/teams, the payroll checks'
+ // settings and the Audit loop's page), administrators only.
  {id:'payroll-loops',title:'AI v2 Phase 2: the payroll cycle, its runs, its settings and the Audit loop',persona:'admin',turns:[
   {id:'payroll-cycle-track',question:'Is this month\'s payroll on track, and is anything blocking the cut-off?',category:'guidance',ideal:cycle},
   {id:'payroll-bank-match',question:'Did the bank files for this month\'s payroll runs match net pay?',category:'analysis',ideal:salaryChecks},
@@ -112,7 +112,7 @@ export const EXPLAINER_CONVERSATIONS:readonly BaselineConversation[]=freeze([
   {id:'quality-unchanged',question:'How often do people confirm what AI Centre prepares without changing it?',category:'guidance',ideal:answer('ai_quality_summary')},
   {id:'quality-gaps',question:'What do people ask AI Centre that it cannot do yet?',category:'guidance',ideal:answer('ai_quality_summary')},
  ]},
- // Payroll history learning (P2): "Learned this cycle" (payroll_learning_status, the /control-tower/loops/payroll-cycle page),
+ // Payroll history learning (P2): "Learned this cycle" (payroll_learning_status, the /control-tower/loops/payroll-cycle/settings page),
  // payroll administrators only. The fixture company has learning off, so the read says so with no counts, and the right
  // answer says nothing is learned yet; the read never names a person or gives an amount or a range.
  {id:'payroll-learning',title:'Payroll learning: what AI Centre has learned from payroll history',persona:'admin',turns:[

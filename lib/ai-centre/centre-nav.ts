@@ -16,9 +16,14 @@
  *  - Delegated jobs is hidden until it works; /assistant?view=jobs forwards to Ask.
  *  - Insights is for administrators only (decision 27): HR capacity and AI quality. A person's own "My payroll
  *    readiness" is its own page, /me/payroll-readiness, which Today's "See all" opens.
- *  - Operations opens on Loops; the Overview (/control-tower) forwards there and its staffing ratio is gone (decision
+ *  - Operations opens on Teams; the Overview (/control-tower) forwards there and its staffing ratio is gone (decision
  *    26). Proposed actions forwards to Exceptions, Opportunities to Insights › HR capacity and the Inventory page to
- *    Workers, each from a guarded forward stub. */
+ *    Workers, each from a guarded forward stub.
+ *
+ * Owner, 27 December 2026 (the AI menu goes from 23 pages to 5): Loops and Payroll cycle are part of Teams. Each loop shows
+ * in its team (app/control-tower/teams/team-choice.ts TEAM_CHECKS), the month by company in the Payroll team, and the net
+ * pay changes a person decides on Exceptions. Their list pages are guarded forward stubs; a loop's own page, the payroll
+ * checks' settings and the Payroll audit open from Teams. */
 
 export const CENTRE_VIEWS = ['jobs', 'how', 'insights'] as const;
 export type CentreView = (typeof CENTRE_VIEWS)[number];
@@ -33,7 +38,7 @@ export type CentreTab = Readonly<{ key: CentreTabKey; href: string; adminOnly: b
 /** The approved structure's order: Ask · Operations ▾ · Insights · Policies · Administration ▾ · How it works. */
 export const CENTRE_TABS: readonly CentreTab[] = [
   { key: 'ask', href: '/assistant', adminOnly: false, sections: false },
-  { key: 'operations', href: '/control-tower/loops', adminOnly: true, sections: true },
+  { key: 'operations', href: '/control-tower/teams', adminOnly: true, sections: true },
   // Owner decision 27: Insights is for HR and group administrators only (HR capacity and AI quality); its sections are
   // guarded again inside the view (components/ai-centre/insights.tsx) and by their services. A non-administrator who
   // opens it is forwarded to their own payroll readiness page.
@@ -53,7 +58,7 @@ export function centreTabsFor(viewer: { isAdmin: boolean }): readonly CentreTab[
 /** The second tab row of a group tab. `payroll`: the page is a payroll queue, offered only while the tenant holds
  * payroll (the former sidebar rows were module-gated the same way, components/sidebar.tsx MODULE_OF_HREF).
  * `groupAdmin`: the page refuses anyone but a group administrator, so only they are offered it. */
-export type OperationsSection = 'loops' | 'teams' | 'payrollCycle' | 'exceptions' | 'readiness';
+export type OperationsSection = 'teams' | 'exceptions' | 'readiness';
 export type AdministrationSection = 'workers' | 'setup' | 'spend' | 'buildList';
 export type CentreSection = OperationsSection | AdministrationSection;
 export type CentreSectionTab = Readonly<{ key: CentreSection; href: string; payroll: boolean; groupAdmin: boolean }>;
@@ -61,13 +66,9 @@ export type CentreGroup = 'operations' | 'administration';
 
 export const CENTRE_SECTIONS: Readonly<Record<CentreGroup, readonly CentreSectionTab[]>> = {
   operations: [
-    // AI v2 W8: the loops at the Prepare level; the landing page of Operations, with all seven loops (the six in its
-    // table and the three payroll loops listed above it, the Audit loop among them).
-    { key: 'loops', href: '/control-tower/loops', payroll: false, groupAdmin: false },
-    // AI-native rebuild P1-4: the teams that run the loops. Only the Payroll team exists, so it is offered with payroll.
-    { key: 'teams', href: '/control-tower/teams', payroll: true, groupAdmin: false },
-    // The three payroll loops' pages: Pre-salary (the cycle), Salary payroll and its Settings, and Audit.
-    { key: 'payrollCycle', href: '/control-tower/loops/payroll-cycle', payroll: true, groupAdmin: false },
+    // The teams, each with the loops it runs: the landing page of Operations. The Payroll team is shown only while the
+    // tenant holds payroll (app/control-tower/teams/team-choice.ts ourTeamsFor), so the page itself is offered to everyone.
+    { key: 'teams', href: '/control-tower/teams', payroll: false, groupAdmin: false },
     // The one queue of payroll exceptions (decision 28: resolved here only), with the "cause already fixed" group.
     { key: 'exceptions', href: '/control-tower/exceptions', payroll: true, groupAdmin: false },
     // The one list of record gaps, with who acts, Refresh and what the missing-data loop asked.
@@ -85,15 +86,6 @@ export const CENTRE_SECTIONS: Readonly<Record<CentreGroup, readonly CentreSectio
 export function centreSectionsFor(group: CentreGroup, viewer: { payroll: boolean; groupAdmin?: boolean }): readonly CentreSectionTab[] {
   return CENTRE_SECTIONS[group].filter(section => (!section.payroll || viewer.payroll) && (!section.groupAdmin || viewer.groupAdmin === true));
 }
-
-/** The pages of Operations › Payroll cycle, in the payroll loops' order, as its in-section row. */
-export type PayrollCyclePage = 'pre' | 'salary' | 'settings' | 'audit';
-export const PAYROLL_CYCLE_PAGES: readonly Readonly<{ page: PayrollCyclePage; href: string }>[] = [
-  { page: 'pre', href: '/control-tower/loops/payroll-cycle' },
-  { page: 'salary', href: '/control-tower/loops/payroll-cycle/salary' },
-  { page: 'settings', href: '/control-tower/loops/payroll-cycle/settings' },
-  { page: 'audit', href: '/control-tower/loops/loop_payroll_audit' },
-];
 
 /** The AI management sections grouped under the Administration sections. Orchestrator is not listed: its work queue
  * is Record readiness's, and that page forwards there. Workers is one list (the former All workers and Inventory and

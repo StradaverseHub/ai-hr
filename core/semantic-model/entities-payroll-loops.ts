@@ -1,12 +1,12 @@
 /** AI v2 Phase 2 (wave 1 integration) — the payroll-cycle loop pages, declared in the semantic model so an administrator
  * can ask about them in chat (the definition of done for each linkable page: its semantic entry; the pattern of
- * ./entities-loops.ts for the Loops page).
+ * ./entities-loops.ts for the loops).
  *
  * Four reads for administrators only (the pages' own requireAdmin), each over its page's own read owner, run as the
  * caller under the row-level security of migrations 0960 and 0963 to 0965:
  *  - payroll_cycle_status (AI Centre › Operations › Loops › Payroll cycle): per company, the Pre-salary loop's state and
  *    checks, the Salary payroll loop's state and runs, and the Audit loop's state; the last three cycles compared;
- *  - salary_payroll_checks (its Salary payroll page): per company, each run's checks, and how many net-swing flags are
+ *  - salary_payroll_checks (the Salary payroll loop): per company, each run's checks, and how many net-swing flags are
  *    open or were found expected or a real problem;
  *  - payroll_loop_settings (its settings page): per company, the check interval, the net-swing threshold, the pay items
  *    and causes excluded from it, and the threshold proposals with their evidence (counts);
@@ -49,7 +49,7 @@ export const PAYROLL_LOOP_ENTITIES:readonly SemanticEntity[]=freeze([
   meaning:'For administrators: one month\'s payroll across the companies they administer, as the three payroll-cycle loops see it. The Pre-salary loop checks every input from the start of the period to the cut-off; the Salary payroll loop checks each run from cut-off to close; the Audit loop checks what happened after pay day. All three stay at Prepare: a person runs, approves and closes payroll and files with EPF, PERKESO and LHDN.',
   module:'payroll',sensitivity:'ordinary',audience:'admin',rls:'administered_scope',
   owners:['core/loops/payroll-cycle-views.ts#payrollCycleOverview','core/payroll-audit/status.ts#auditLoopSummary'],
-  ruleVersion:null,relations:[],page:'/control-tower/loops/payroll-cycle',
+  ruleVersion:null,relations:[],page:'/control-tower/teams',
   fields:[period('The pay month shown.'),f('statutoryDue','date','full','When that month\'s EPF, SOCSO, EIS and PCB are due (the 15th of the next month).'),
    f('preSalaryOn','boolean','full','The Pre-salary loop is switched on for the group.'),f('salaryOn','boolean','full','The Salary payroll loop is switched on for the group.'),
    f('stopped','boolean','full','The company stop switch has stopped every AI worker, so neither loop runs.'),
@@ -82,7 +82,7 @@ export const PAYROLL_LOOP_ENTITIES:readonly SemanticEntity[]=freeze([
   meaning:'For payroll administrators: one month\'s payroll runs as the Salary payroll loop checked them, per company: exceptions, people changed and flagged against the net-swing threshold with the causes, the statutory rule versions, whether the bank file matches net pay, and who-free counts of the net-swing flags. The loop stays at Prepare: a person runs, approves and closes payroll.',
   module:'payroll',sensitivity:'ordinary',audience:'admin',rls:'administered_scope',
   owners:['core/loops/payroll-cycle-views.ts#salaryLoopPage'],
-  ruleVersion:null,relations:[],page:'/control-tower/loops/payroll-cycle/salary',
+  ruleVersion:null,relations:[],page:'/control-tower/exceptions',
   fields:[period('The pay month shown.'),f('on','boolean','full','The Salary payroll loop is switched on for the group.'),f('stopped','boolean','full','The company stop switch has stopped every AI worker.'),
    f('companies','list','full','One row per company whose payroll the administrator administers.',{of:[company,
     f('cutOff','date','full','The company\'s payroll cut-off for the month.'),
@@ -98,7 +98,7 @@ export const PAYROLL_LOOP_ENTITIES:readonly SemanticEntity[]=freeze([
      f('open','integer','bands','Flags waiting for payroll HR\'s disposition.'),f('expected','integer','bands','Flags payroll HR found expected.'),
      f('problem','integer','bands','Flags payroll HR found a real problem.')]})]}),
    provenanceField]},
- {id:'payroll_loop_setting',label:'Payroll cycle settings',
+ {id:'payroll_loop_setting',label:'Payroll check settings',
   meaning:'For administrators: per company, how often the Pre-salary loop checks, the Salary payroll loop\'s net-swing threshold and what is excluded from it, the setting\'s version and where it came from, and the threshold proposals waiting for a decision with the evidence they rest on (counts only). A proposal changes nothing until an administrator approves it.',
   module:'payroll',sensitivity:'ordinary',audience:'admin',rls:'administered_scope',
   owners:['core/loops/payroll-cycle-views.ts#payrollLoopSettingsPage'],
@@ -170,10 +170,10 @@ export const PAYROLL_CHECK_ACKNOWLEDGEMENT_ENTITY:SemanticEntity=freeze({id:'pay
 const periodInput={name:'period',identifier:false,optional:true as const,schema:{type:'string',pattern:'^\\d{4}-(0[1-9]|1[0-2])$',description:'A pay month, YYYY-MM. Omit for the month the page shows by default.'}};
 export const PAYROLL_LOOP_READS:readonly SemanticRead[]=freeze([
  {name:'payroll_cycle_status',entity:'payroll_cycle',
-  purpose:'Administrators only: one month\'s payroll cycle across the companies they administer, as the Payroll cycle page shows it. For each company, the Pre-salary loop\'s state and each input check with what is open or waiting before the cut-off, the Salary payroll loop\'s state and its runs (exceptions, people over the net-swing threshold, whether the bank file matches net pay), and the Audit loop\'s state; and the three months before compared. Counts and states only, never a person or a pay figure. Use it for "is payroll on track this month", "what is blocking the cut-off" and "did last month close on time" questions.',
+  purpose:'Administrators only: one month\'s payroll cycle across the companies they administer, as Teams shows it for the Payroll team. For each company, the Pre-salary loop\'s state and each input check with what is open or waiting before the cut-off, the Salary payroll loop\'s state and its runs (exceptions, people over the net-swing threshold, whether the bank file matches net pay), and the Audit loop\'s state; and the three months before compared. Counts and states only, never a person or a pay figure. Use it for "is payroll on track this month", "what is blocking the cut-off" and "did last month close on time" questions.',
   input:[periodInput]},
  {name:'salary_payroll_checks',entity:'salary_payroll_run',
-  purpose:'Payroll administrators only: the Salary payroll loop\'s checks of one month\'s payroll runs, per company, as its page shows them: exceptions open, people changed and flagged against the net-swing threshold with the causes, the statutory rule versions, whether each bank file matches net pay, and how many net-swing flags are open, expected or a real problem. Never who was flagged or by how much. Use it for "did the bank file match", "how many people were flagged" and "is any run still open" questions.',
+  purpose:'Payroll administrators only: the Salary payroll loop\'s checks of one month\'s payroll runs, per company: exceptions open, people changed and flagged against the net-swing threshold with the causes, the statutory rule versions, whether each bank file matches net pay, and how many net-swing flags are open, expected or a real problem. Never who was flagged or by how much. Use it for "did the bank file match", "how many people were flagged" and "is any run still open" questions.',
   input:[periodInput]},
  {name:'payroll_loop_settings',entity:'payroll_loop_setting',
   purpose:'Administrators only: the payroll-cycle loop settings per company, as the settings page shows them: how often the Pre-salary loop checks, the net-swing threshold and what is excluded from it, the version and its source, and the threshold proposals waiting for a decision with their evidence. Never who changed or decided. Use it for "what is our net-swing threshold", "how often are payroll inputs checked" and "is a threshold proposal waiting" questions.',

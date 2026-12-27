@@ -17,7 +17,7 @@ vi.mock('next-intl/server',()=>{
   return Object.assign(t,{rich:t,markup:t,raw:(key:string)=>key,has:()=>true});
  };
  return {getLocale:async()=>'en',getTranslations:async(arg?:string|{namespace?:string})=>translator(typeof arg==='string'?arg:arg?.namespace),
-  getFormatter:async()=>({dateTime:(value:Date)=>new Date(value).toISOString(),number:(value:number)=>String(value)})};
+  getFormatter:async()=>({dateTime:(value:Date)=>new Date(value).toISOString(),number:(value:number)=>String(value),list:(value:readonly string[])=>[...value].join(', ')})};
 });
 vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof import('next/navigation')>(),
  redirect:vi.fn((url:string)=>{throw Object.assign(new Error(`NEXT_REDIRECT ${url}`),{digest:`NEXT_REDIRECT;replace;${url}`});})}));
@@ -31,11 +31,12 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-/** The ceiling this page was built to, as measured: one Payroll cycle overview, one Audit loop
- * summary and the team's settings (P1-6: one transaction, its dial and its members). Only goes down. */
-const BUDGET={transactions:3,statements:44};
+/** The ceiling this page was built to, as measured: one Payroll cycle overview, one Audit loop summary, the team's settings
+ * (P1-6: one transaction, its dial and its members) and, since the Loops list became part of Teams (owner, 27 December 2026),
+ * one read of every loop's switch, last run and figures, which that page made before. Only goes down. */
+const BUDGET={transactions:4,statements:53};
 /** With own teams on (P4-3): the administrator's company context (the frame's cached read on a real page) and the teams. */
-const OWN_TEAMS_BUDGET={transactions:5,statements:47};
+const OWN_TEAMS_BUDGET={transactions:6,statements:55};
 /** No statement is sent once per company: the overview repeats one at most once per loop or month it shows. */
 const MAX_REPEATS=8;
 let b:Base,fixture:ScaleFixture;

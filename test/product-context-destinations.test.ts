@@ -86,10 +86,10 @@ describe('where the AI is switched on (grp-ai-1, run 41838331387)',()=>{
   expect(row('/control-tower/agents/provider')?.labelKey).toBe('aiManagementProvider');expect(DESTINATION_PURPOSE['/control-tower/agents/provider']).toMatch(/sets up the AI provider/);
   expect(row('/control-tower/agents/allowances')?.labelKey).toBe('aiManagementAllowances');expect(DESTINATION_PURPOSE['/control-tower/agents/allowances']).toMatch(/HR assistant access/);
  });
- it('says Loops (labelled Operations) is not where the AI is switched on, and the forwarded Overview is no destination',()=>{
-  expect(row('/control-tower/loops')?.labelKey).toBe('aiControlTower');
-  expect(DESTINATION_PURPOSE['/control-tower/loops']).toMatch(/Not where the AI or the HR assistant is switched on: that is Workers \(Features and agents\)\./);
-  expect(FORWARD_STUBS.has('/control-tower')).toBe(true);expect(row('/control-tower')).toBeUndefined();
+ it('says Teams (labelled Operations) is not where the AI is switched on, and the forwarded Overview is no destination',()=>{
+  expect(row('/control-tower/teams')?.labelKey).toBe('aiControlTower');
+  expect(DESTINATION_PURPOSE['/control-tower/teams']).toMatch(/Not where the AI or the HR assistant is switched on: that is Workers \(Features and agents\)\./);
+  for(const stub of ['/control-tower','/control-tower/loops','/control-tower/loops/payroll-cycle','/control-tower/loops/payroll-cycle/salary']){expect(FORWARD_STUBS.has(stub),stub).toBe(true);expect(row(stub),stub).toBeUndefined();}
  });
  it('the Workers page holds the HR assistant switch and Allowances the Assistant access, as the purposes say',()=>{
   expect(AI_FEATURES.some(feature=>feature.id==='hr_assistant'&&feature.kind==='assistant')).toBe(true);

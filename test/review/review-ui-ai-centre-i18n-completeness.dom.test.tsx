@@ -30,7 +30,7 @@ const LOOP_STEP = 'aiCentre.loops.stepLabel';
 // own names (EPF, SOCSO, EIS, PCB, PCB (CP39)), which every locale uses as they are; and "HR". Malay also writes Status,
 // Bonus and Audit as English does.
 const ARGUMENTS_ONLY = ['aiCentre.autonomy.summaryNamed', 'aiCentre.autonomy.promote.actual.changed', 'aiCentre.payrollCycle.salary.runLine',
-  'aiCentre.payrollCycle.salaryPage.cause', 'payrollAudit.stepLabel', 'payrollAudit.pack.captureLine', 'payrollAudit.pack.findingItem'];
+  'payrollAudit.stepLabel', 'payrollAudit.pack.captureLine', 'payrollAudit.pack.findingItem'];
 const BODIES = ['aiCentre.payrollCycle.bodies.epf', 'aiCentre.payrollCycle.bodies.socso', 'aiCentre.payrollCycle.bodies.eis', 'aiCentre.payrollCycle.bodies.pcb',
   'payrollAudit.forms.epf', 'payrollAudit.forms.pcb_cp39', 'today.autonomy.byHr'];
 // AI v2 Phase 2 P2-5 (the Living Handbook): "v{version}" and "RM {amount}", an argument with the version mark and the ringgit sign.
@@ -38,18 +38,16 @@ const HANDBOOK = ['aiCentre.policies.versionShort', 'aiCentre.policies.values.mo
 // Wave 2 (P2-6, AI quality): a proposal's place is only its arguments and a separator ("{loop} · {company}"), and the product
 // area named "AI Centre" is the product's name in every locale; Malay writes Status as English does.
 const QUALITY = ['aiCentre.quality.proposals.where', 'aiCentre.quality.areas.ai'];
-// AI v2 Phase 2 hardening: a grouped swing's member line is only its arguments and punctuation ("{name}: {change} ({causes})").
-const HARDENING = ['aiCentre.payrollCycle.groups.member'];
 // AI-native P1-4 (Teams): a stage's count is only its arguments and a separator ("{state} · {count}").
 const TEAMS = ['aiCentre.teams.stateCount'];
-const PHASE2 = [...TEAMS, ...ARGUMENTS_ONLY, ...BODIES, ...HANDBOOK, ...QUALITY, ...HARDENING];
+const PHASE2 = [...TEAMS, ...ARGUMENTS_ONLY, ...BODIES, ...HANDBOOK, ...QUALITY];
 // AI-native batch (Exceptions grouped): SKBBK (Lindung 24 Jam) is the scheme's own name in every language.
 const SKBBK = 'aiCentre.exceptions.grouped.component.skbbk';
 // AI-native S3b: the chat's leave change card title is only its arguments ("{leaveType}, {dates}"), the same in every
 // language that writes a Latin comma.
 const CARD_TITLE = 'aiCentre.conversation.change.titles.apply';
 const SAME_AS_ENGLISH_ALLOWED: Readonly<Record<string, readonly string[]>> = { ms: ['aiCentre.how.layers.model', LOOP_STEP, CARD_TITLE, 'aiCentre.loops.cases.columns.status', ...PHASE2,
-  'aiCentre.autonomy.actions.columns.status', 'aiCentre.payrollCycle.salaryPage.columns.status', 'aiCentre.payrollCycle.runType.bonus', 'aiCentre.payrollCycle.byCompany.columns.audit',
+  'aiCentre.autonomy.actions.columns.status', 'aiCentre.payrollCycle.runType.bonus',
   'aiCentre.quality.gaps.status',
   // AI-native P1-4 (Teams): Malay writes Audit as English does.
   'aiCentre.teams.loop.audit',
@@ -176,7 +174,9 @@ describe('AI centre catalogue completeness', () => {
       // AI-native P2-3: the team whose agents a list names (aiCentre.teams.agentsOf).
       team: 'Employee service team',
       // AI-native P4-4: a saved ask's instruction and its tools' titles (aiCentre.teams.asks.*Named and toolsList).
-      instruction: 'Which leave requests wait for a decision this week?', tools: 'Leave to approve, Who is away' };
+      instruction: 'Which leave requests wait for a decision this week?', tools: 'Leave to approve, Who is away',
+      // Payroll check settings (27 Dec 2026): whether reminders are on, in a company's one line (aiCentre.payrollCycle.settings.*).
+      reminders: 'on' };
     for (const key of Object.keys(flat(messages))) t(key as never, values as never);
     expect(errors).toEqual([]);
   });

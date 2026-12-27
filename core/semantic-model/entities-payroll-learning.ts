@@ -21,10 +21,10 @@ const count=(name:string,meaning:string)=>f(name,'integer','bands',`${meaning} N
 
 export const PAYROLL_LEARNING_ENTITIES:readonly SemanticEntity[]=freeze([
  {id:'payroll_learning',label:'Payroll learning',
-  meaning:'For payroll administrators: per company, whether AI Centre learns each person\'s usual pay from the company\'s closed payroll runs, when it last learned, and how many people\'s usual range for the month is settled. The usual range only explains a flag on the Salary payroll page and in a run\'s exceptions ("usual for this person"); it never changes a figure, a check or a flag, and pay is calculated only by the payroll service.',
+  meaning:'For payroll administrators: per company, whether AI Centre learns each person\'s usual pay from the company\'s closed payroll runs, when it last learned, and how many people\'s usual range for the month is settled. The usual range only explains a flag on the Exceptions page and in a run\'s exceptions ("usual for this person"); it never changes a figure, a check or a flag, and pay is calculated only by the payroll service.',
   module:'payroll',sensitivity:'ordinary',audience:'admin',rls:'administered_scope',
   owners:['core/payroll-learning/status.ts#learnedThisCycle'],
-  ruleVersion:null,relations:[],page:'/control-tower/loops/payroll-cycle',
+  ruleVersion:null,relations:[],page:'/control-tower/loops/payroll-cycle/settings',
   fields:[f('period','period','full','The pay month shown.'),
    f('companies','list','full','One row per company whose payroll the administrator administers, by name.',{of:[
     f('company','label','minimum','The company\'s name.'),
@@ -41,6 +41,6 @@ export const PAYROLL_LEARNING_ENTITIES:readonly SemanticEntity[]=freeze([
 
 export const PAYROLL_LEARNING_READS:readonly SemanticRead[]=freeze([
  {name:'payroll_learning_status',entity:'payroll_learning',
-  purpose:'Payroll administrators only: what AI Centre has learned from the company\'s closed payroll history for one month, per company, as the Payroll cycle page\'s "Learned this cycle" shows it: the learning mode, when it last learned, and how many people\'s usual pay range is stable, provisional, not yet learned, rebasing after a salary change or contradicted. Counts only, never a person, an amount or a range; a count under 5 is withheld. Use it for "is AI Centre learning our payroll", "how many people have a settled pay range" and "when did it last learn" questions.',
+  purpose:'Payroll administrators only: what AI Centre has learned from the company\'s closed payroll history for one month, per company, as the Payroll check settings page shows it: the learning mode, when it last learned, and how many people\'s usual pay range is stable, provisional, not yet learned, rebasing after a salary change or contradicted. Counts only, never a person, an amount or a range; a count under 5 is withheld. Use it for "is AI Centre learning our payroll", "how many people have a settled pay range" and "when did it last learn" questions.',
   input:[{name:'period',identifier:false,optional:true,schema:{type:'string',pattern:'^\\d{4}-(0[1-9]|1[0-2])$',description:'A pay month, YYYY-MM. Omit for the month the page shows by default.'}}]},
 ] satisfies SemanticRead[]);

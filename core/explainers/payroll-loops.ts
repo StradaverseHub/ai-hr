@@ -36,7 +36,7 @@ export async function payrollCycleStatus(ctx:SessionContext,input:Readonly<Recor
     audit:{state:a?(a.paused?'paused':a.done?'done':'open'):'not_shown',openFindings:a?a.findings.open:0}};}),
    history:view.history.map(h=>({period:h.period,inputsReadyDays:typeof h.inputsReady==='number'?h.inputsReady:null,inputsMissed:h.inputsReady==='missed',
     issuesCaught:h.issuesCaught,closedOn:h.closedOn,correctionsAfter:h.correctionsAfter})),
-   provenance:provenance('core/loops/payroll-cycle-views.ts#payrollCycleOverview',NOT_RULE,'/control-tower/loops/payroll-cycle',
+   provenance:provenance('core/loops/payroll-cycle-views.ts#payrollCycleOverview',NOT_RULE,'/control-tower/teams?team=payroll',
     'States and counts only, read under the administrator\'s own access: never who an item is about or a figure from pay. A person runs, approves and closes payroll and files with EPF, PERKESO and LHDN.')};
  }catch(error){return refused(error,'The payroll cycle is available to administrators only.');}
 }
@@ -50,7 +50,7 @@ export async function salaryPayrollChecks(ctx:SessionContext,input:Readonly<Reco
      causes:r.causes.map(x=>({cause:x.kind,count:x.count})),ruleVersion:r.ruleVersion,rulesNewer:r.rulesNewer.map(body=>({body})),bank:r.bank,closed:r.status==='closed',reopened:r.reopened})),
     flags:{open:flags.filter(flag=>!flag.disposition).length,expected:flags.filter(flag=>flag.disposition?.value==='expected').length,
      problem:flags.filter(flag=>flag.disposition?.value==='problem').length}};}),
-   provenance:provenance('core/loops/payroll-cycle-views.ts#salaryLoopPage',NOT_RULE,'/control-tower/loops/payroll-cycle/salary',
+   provenance:provenance('core/loops/payroll-cycle-views.ts#salaryLoopPage',NOT_RULE,'/control-tower/exceptions',
     'Counts and checks only: never who was flagged or by how much, never an amount. Pay is calculated only by the payroll service; a person approves and closes each run.')};
  }catch(error){return refused(error,'The Salary payroll loop\'s checks are available to administrators only.');}
 }

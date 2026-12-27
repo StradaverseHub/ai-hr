@@ -12,7 +12,7 @@ import { Card, ErrorBanner, PageHeader, SectionHeader, btnGhost, btnPrimary, inp
 import { AuditLoopColumn, auditPackHref } from '@/components/payroll-audit/audit-loop-column';
 import { cn } from '@/lib/utils';
 import { OperationsTabs } from '../../operations-tabs';
-import { PayrollCycleSubnav } from '@/components/ai-centre/centre-tabs';
+import { teamHref } from '../../teams/team-choice';
 import { setLoopPauseAction, setLoopSwitchAction } from '../actions';
 import { acknowledgeFindingAction, captureAuditNowAction, disposeAuditFindingAction, grantAuditReaderAction, recordCorrectionCauseAction, revokeAuditReaderAction,
   setAuditSettingsAction } from './actions';
@@ -43,7 +43,7 @@ export default async function AuditLoopPage({ searchParams }: { searchParams: Pr
   const s = await requireAdminOrAuditReader();
   // An auditor (no administrator role) reads their granted companies only, read-only.
   const auditor = !isAdmin(s);
-  const [query, t, tl, f] = await Promise.all([searchParams, getTranslations('payrollAudit'), getTranslations('aiCentre.loops'), getFormatter()]);
+  const [query, t, tl, tt, f] = await Promise.all([searchParams, getTranslations('payrollAudit'), getTranslations('aiCentre.loops'), getTranslations('aiCentre.teams'), getFormatter()]);
   const payPeriod = isPayPeriod(query.period) ? query.period : defaultAuditPeriod(todayInKualaLumpur());
   const companies = auditor ? await auditorCompanies(s) : await auditCompanies(s);
   const companyId = typeof query.company === 'string' && UUID.test(query.company) && companies.some(c => c.id === query.company) ? query.company : null;
@@ -84,9 +84,9 @@ export default async function AuditLoopPage({ searchParams }: { searchParams: Pr
   const findingCompany = (item: AuditFindingView) => item.companyId ?? companyId;
   return (
     <div className={pageWideCls}>
-      {/* Operations › Payroll cycle › Audit; an auditor sees this page alone, without the administrators' tab rows. */}
-      {!auditor && <><OperationsTabs session={s} active="payrollCycle" /><PayrollCycleSubnav active="audit" /></>}
-      <PageHeader back={auditor ? undefined : { href: '/control-tower/loops', label: tl('back') }} title={name} description={t('column.doneMeans')}
+      {/* Opened from Teams › Payroll team; an auditor sees this page alone, without the administrators' tab rows. */}
+      {!auditor && <OperationsTabs session={s} active="teams" />}
+      <PageHeader back={auditor ? undefined : { href: teamHref('payroll', payPeriod, companyId), label: tt('payroll.name') }} title={name} description={t('column.doneMeans')}
         actions={<div className="flex flex-wrap items-center gap-3">
           <span className="rounded-full border border-border px-2.5 py-1 text-xs font-medium">{tl('level.prepare')}</span>
           <span data-loop-switch={detail.loop.on ? 'on' : 'off'} className="text-sm">{detail.loop.on ? tl('on') : tl('off')}</span>
@@ -130,7 +130,6 @@ export default async function AuditLoopPage({ searchParams }: { searchParams: Pr
         {tile('corrections', String(detail.totals.corrections))}
         {tile('filed', t('ofForms', { filed: detail.totals.formsFiled, forms: detail.totals.forms }))}
       </div>
-      <p className="text-xs text-muted-foreground">{tl('figures.noSpend')}</p>
 
       <div className="max-w-md"><AuditLoopColumn summary={detail} /></div>
 

@@ -887,7 +887,7 @@
     "steps": [
       {
         "id": "1",
-        "route": "/control-tower/loops",
+        "route": "/control-tower/teams",
         "target": "[data-tour=\"intelligence-control-tower\"]",
         "placement": "bottom",
         "text": {

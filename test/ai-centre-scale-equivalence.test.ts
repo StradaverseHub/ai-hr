@@ -12,13 +12,13 @@ import type {SessionContext} from '../db/client';
 import {terasLoopCase} from '../db/teras-schema';
 import {terasLoopAction,terasLoopLevel,terasLoopSampleReview} from '../db/teras-autonomy-schema';
 import {ensureAgentPrincipal} from '../core/agent-principal';
-import {loopAutonomyDetail,loopCompanyLevels,loopLevelSummaries} from '../core/loops/autonomy-views';
+import {loopAutonomyDetail,loopCompanyLevels} from '../core/loops/autonomy-views';
 import {currentWeekStart} from '../core/loops/samples';
 import {acknowledgedBlocksForPeriods} from '../core/loops/grouped-dispositions';
 import {LOOP_IDS} from '../core/loops/types';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
-import {legacyExceptionsAcknowledged,legacyLoopAutonomyDetail,legacyLoopCompanyLevels,legacyLoopLevelSummaries,legacyOpenExceptionsAcrossRuns,legacyRecordReadiness} from './helpers/ai-centre-scale-legacy';
+import {legacyExceptionsAcknowledged,legacyLoopAutonomyDetail,legacyLoopCompanyLevels,legacyOpenExceptionsAcrossRuns,legacyRecordReadiness} from './helpers/ai-centre-scale-legacy';
 import {recordReadiness} from '../core/record-readiness';
 import {orchestrationQueue} from '../core/hr-orchestrator';
 import {readinessLoopAsks} from '../core/loops/readiness-asks';
@@ -74,17 +74,16 @@ beforeAll(async()=>{
 afterAll(closeAll);
 
 describe('AI Centre set-based owners answer exactly as the per-company owners did',()=>{
- it('Loops overview: every loop\'s level summary and company levels, for every persona',async()=>{
+ it('every loop\'s level in every company, for every persona',async()=>{
   for(const [name,ctx] of personas()){
-   expect(await loopLevelSummaries(ctx),name).toEqual(await legacyLoopLevelSummaries(ctx));
    expect(await loopCompanyLevels(ctx),name).toEqual(await legacyLoopCompanyLevels(ctx));
   }
   // The fixture is not trivial: the group administrator sees Level 3, Level 2 and Prepare companies for the loop.
-  const summary=(await loopLevelSummaries(fixture.personas.group))[LOOP];
-  expect(summary.map(row=>row.level)).toEqual([3,2,1]);
-  expect(summary.find(row=>row.level===3)?.count).toBe(levels.third.length);
+  const stands=(await loopCompanyLevels(fixture.personas.group))[LOOP].map(row=>row.level);
+  expect([...new Set(stands)].sort()).toEqual([1,2,3]);
+  expect(stands.filter(level=>level===3)).toHaveLength(levels.third.length);
   // One statement for every loop's levels, not one per loop.
-  const observed=await observeStatements(()=>loopLevelSummaries(fixture.personas.group));
+  const observed=await observeStatements(()=>loopCompanyLevels(fixture.personas.group));
   expect(observed.statements.length).toBe(3);
  },120_000);
 

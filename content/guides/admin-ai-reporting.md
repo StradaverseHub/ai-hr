@@ -1,4 +1,4 @@
-Use [AI Centre › Operations](/control-tower/loops) to review the loops, the payroll cycle, exceptions and record readiness. AI suggestions support a responsible reviewer; they are not authority to pay, terminate employment or change access.
+Use [AI Centre › Operations](/control-tower/teams) to review the teams and their loops, exceptions and record readiness. AI suggestions support a responsible reviewer; they are not authority to pay, terminate employment or change access.
 
 ## Coordinate outstanding work
 
@@ -13,7 +13,7 @@ the information itself. Ended employments are retired from the queue without bei
 If a gap returns, its case reopens and the reopen count is shown. The recorded check time identifies
 the observation behind the queue. Execution failures are shown separately from outstanding HR work.
 
-Use the Operations tabs (Loops, Payroll cycle, Exceptions and Record readiness) to move between them.
+Use the Operations tabs (Teams, Exceptions and Record readiness) to move between them.
 Administration holds Workers (every AI piece, its switch and its inventory record), Setup, Spend and providers and,
 for group administrators, the [Build list](/control-tower/agents/build-list) of agent capabilities ranked by the work they
 would take off HR, with its export. How it works explains each capability. Insights holds HR capacity (time freed, the

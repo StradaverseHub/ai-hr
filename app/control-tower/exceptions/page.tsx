@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { ActionButton } from '@/components/ui/action-button';
+import { Fold } from '@/components/ai-centre/fold';
 import Link from 'next/link';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
@@ -19,6 +21,7 @@ import { resolveAnomalyAction } from '@/app/payroll/actions';
 import { approveAgentActionAction } from '../actions/actions';
 import { resolveAcknowledgedBlockAction } from '../loops/payroll-cycle/actions';
 import { markGroupExpectedAction } from './actions';
+import { PayChanges, readPayChanges, type PayChangesQuery } from './pay-changes';
 import { GROUP_PAGE_SIZE, groupedExceptions, pageReadAdmission, payPeriodsOf, type ExceptionItem } from './data';
 
 /**
@@ -30,6 +33,8 @@ import { GROUP_PAGE_SIZE, groupedExceptions, pageReadAdmission, payPeriodsOf, ty
  *    on screen can be approved, and each one is re-checked when pressed);
  *  - "acknowledged": blocking exceptions a standing acknowledgement covers (core/loops/grouped-dispositions.ts), each with
  *    its resolve pre-filled; a person still presses it;
+ *  - "unusual changes in net pay" (owner, 27 December 2026): the Salary loop's flags, decided here since its own page is
+ *    gone (./pay-changes.tsx). A decision on a flag resolves no exception, and an exception's resolves no flag;
  *  - every open exception, GROUPED by what was found (lib/payroll-exceptions): three buckets (look like real pay errors,
  *    missing details, look like set-up), one card per pattern with its plain-language title, why it matters and what to
  *    do, and a few examples. A pattern opens into a paged list where each exception is decided with the same three
@@ -50,6 +55,8 @@ const BULK_ERRORS = ['not_administrator', 'invalid', 'blocking', 'too_many', 'no
 /** Months whose acknowledged blocks are read, newest first, and how many acknowledged blocks are listed. */
 const ACK_PERIODS = 6;
 const ACK_SHOWN = 50;
+/** Rows of a list on show before the rest wait behind "Show N more": the page opens short however long its lists are. */
+const ROWS_FIRST = 3;
 /** A payroll figure reads the same for everyone: the shared formatter, with ringgit labelled as people write it. */
 const money = (amount: number, currency: string | null) => formatMoney(amount, currency === 'MYR' ? 'RM' : currency);
 const target = 'pointer-coarse:min-h-11';
@@ -67,7 +74,7 @@ type Search = {
   error?: string; toast?: string; fixError?: string; closed?: string; stale?: string; ackError?: string; acknowledged?: string;
   group?: string; page?: string; expected?: string; expectedSkipped?: string; expectedDecided?: string; expectedSuperseded?: string;
   expectedNotYours?: string; bulkError?: string;
-};
+} & PayChangesQuery;
 
 const focusHref = (key: string, page = 1) => `${HOME}?${new URLSearchParams({ group: key, ...(page > 1 ? { page: String(page) } : {}) })}#exceptions-group`;
 
@@ -83,14 +90,16 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
   const sp = await searchParams;
   const focusKey = parseGroupKey(sp.group);
   const pageNo = Math.max(1, Math.min(10_000, Number.parseInt(sp.page ?? '1', 10) || 1));
-  const [t, tx, ta, tc, te, tg, f, locale] = await Promise.all([getTranslations('anomaly'), getTranslations('payroll.controlTower.exceptions'),
+  const [t, tx, ta, tc, te, tg, tp, tn, f, locale] = await Promise.all([getTranslations('anomaly'), getTranslations('payroll.controlTower.exceptions'),
     getTranslations('controlTower.actions'), getTranslations('aiCentre.payrollCycle'), getTranslations('aiCentre.exceptions'),
-    getTranslations('aiCentre.exceptions.grouped'), getFormatter(), getLocale()]);
+    getTranslations('aiCentre.exceptions.grouped'), getTranslations('aiCentre.exceptions.payChanges'), getTranslations('aiCentre.payrollLearning'), getFormatter(), getLocale()]);
   // Every read shares one passive admission; each keeps its own checks and the viewer's row-level security.
-  const { view, proposals, acknowledged, periodOf } = await pageReadAdmission(s, async () => {
-    const [view, proposals, companies] = await Promise.all([
+  const { view, proposals, payChanges, acknowledged, periodOf } = await pageReadAdmission(s, async () => {
+    const [view, proposals, payChanges, companies] = await Promise.all([
       groupedExceptions(s, { focus: focusKey, page: pageNo }),
       proposeActions(s),
+      // An open pattern is one list: the month's pay changes wait on the page it returns to.
+      focusKey ? null : readPayChanges(s, sp),
       allowedCompanies(s).then(rows => rows.filter(isRoleCovered).map(row => row.id)).catch(() => [] as string[]),
     ]);
     // The acknowledged blocks of the newest ACK_PERIODS months with an open block, for the companies the viewer may see:
@@ -102,7 +111,7 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
         : Promise.resolve([] as readonly AckRow[]),
       payPeriodsOf(s, proposals.flatMap(p => p.subjects.map(sub => sub.verdictId))),
     ]);
-    return { view, proposals, acknowledged, periodOf };
+    return { view, proposals, payChanges, acknowledged, periodOf };
   });
   // Offered above: the person closes these there, in one step, rather than deciding them a second time below.
   const offeredAbove = new Set([...proposals.flatMap(p => p.subjects.map(sub => sub.verdictId)), ...acknowledged.map(block => block.verdictId)]);
@@ -146,7 +155,8 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
       <>
         <div className="flex flex-wrap items-center gap-2.5">
           <span data-group-tag={tag} className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap', TAG_TONE[tag])}>{tg(`tag.${tag}`)}</span>
-          <h2 id={`heading-${group.key}`} className="m-0 min-w-0 flex-1 text-base font-semibold">
+          {/* On a phone the title has a line of its own, instead of a narrow column between the tag and the button. */}
+          <h2 id={`heading-${group.key}`} className="m-0 min-w-0 grow basis-full text-base font-semibold sm:basis-0">
             {titleOf(group)} <span className="font-normal text-muted-foreground">· {tg('size.people', { people: group.people })}</span>
           </h2>
           {!focused && groupAction(group)}
@@ -328,14 +338,14 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
             <SectionHeader title={ta(`type.${p.type.id}`)} count={p.count} subtitle={ta(`does.${p.type.id}`)} />
             <div className="p-4">
               <p className="text-xs text-muted-foreground">{ta('reversibleNote')}</p>
-              <ul className="mt-3 divide-y divide-border rounded-md border border-border">
+              <ShortList className="mt-3 rounded-md border border-border" more={count => tg('list.showMore', { count })}>
                 {p.subjects.map(sub => (
                   <li key={sub.verdictId} data-fix-subject={sub.verdictId} className="px-3 py-2 text-sm">
                     <p className="font-medium">{sub.name}{periodOf.get(sub.verdictId) && <span className="ml-2 text-xs font-normal text-muted-foreground">{month(periodOf.get(sub.verdictId)!)}</span>}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">{tg(checkCopy(sub.detectorId, null).title)} · {ta(`cause.${sub.cause}`)}</p>
                   </li>
                 ))}
-              </ul>
+              </ShortList>
               {p.overCap && <p className="mt-2 text-xs text-muted-foreground">{ta('overCap', { cap: p.type.blastRadiusCap, total: p.count })}</p>}
               <form action={approveAgentActionAction} className="mt-4">
                 <input type="hidden" name="typeId" value={p.type.id} />
@@ -356,7 +366,7 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
         {sp.acknowledged === 'resolved' && <p role="status" className="rounded-lg border border-border bg-muted/50 p-3 text-sm">{tc('saved.resolved')}</p>}
         {acknowledged.length > 0 && <Card className="overflow-hidden" data-acknowledged-blocks>
           <p className="px-4 pt-4 text-xs text-muted-foreground">{tc('acknowledgedBlocks.help')}</p>
-          <ul className="m-0 mt-3 flex list-none flex-col divide-y divide-border border-t border-border p-0">
+          <ShortList className="mt-3 border-t border-border" more={count => tg('list.showMore', { count })}>
             {acknowledged.slice(0, ACK_SHOWN).map(block => (
               <li key={block.verdictId} data-acknowledged-block={block.verdictId} className="flex flex-col gap-2 px-4 py-3 text-sm">
                 <p className="m-0 font-medium">{block.personName ?? tc('flags.unnamed')}
@@ -370,10 +380,13 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
                 </form>
               </li>
             ))}
-          </ul>
+          </ShortList>
           {acknowledged.length > ACK_SHOWN && <p className="px-4 pb-3 text-xs text-muted-foreground">{tg('list.ackCapped', { shown: ACK_SHOWN, total: acknowledged.length })}</p>}
         </Card>}
       </section>
+
+      {/* ── Net pay that moved more than the limit, moved here from Salary payroll. ── */}
+      {payChanges && <PayChanges view={payChanges} query={sp} t={tp} tc={tc} tn={tn} f={f} locale={locale} />}
 
       {/* ── Every open exception, grouped. ── */}
       <ErrorBanner message={bulkError ? tg(`bulk.error.${bulkError}`) : undefined} />
@@ -410,12 +423,25 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
 
       {view.total > 0 && <p className="m-0 text-xs text-muted-foreground">{tg('footer')}</p>}
 
-      <Card className="p-5">
-        <SectionHeader title={tx('whyTitle')} />
-        {/* The honest reason this screen exists: their decisions are the only route to the checks' accuracy figures. */}
-        <p className="mt-1 text-sm text-muted-foreground">{tx('whyBody')}</p>
-      </Card>
+      {/* The honest reason this screen exists: their decisions are the only route to the checks' accuracy figures. */}
+      <Fold heading={tx('whyTitle')}><p className="p-4 text-sm text-muted-foreground">{tx('whyBody')}</p></Fold>
     </div>
   );
 }
 
+/** The first rows of a list, and the rest behind one press. Nothing is left out: a decision taken for the whole list is
+ * taken for rows that can all be seen here. */
+function ShortList({ children, more, className }: Readonly<{ children: readonly ReactNode[]; more: (count: number) => string; className?: string }>) {
+  const list = 'm-0 list-none divide-y divide-border p-0';
+  // One row more than fits is shown instead of a press that reveals a single row.
+  const first = children.length <= ROWS_FIRST + 1 ? children : children.slice(0, ROWS_FIRST), rest = children.slice(first.length);
+  return (
+    <div className={className}>
+      <ul className={list}>{first}</ul>
+      {rest.length > 0 && <details data-more-rows={rest.length} className="border-t border-border">
+        <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11">{more(rest.length)}</summary>
+        <ul className={cn(list, 'border-t border-border')}>{rest}</ul>
+      </details>}
+    </div>
+  );
+}

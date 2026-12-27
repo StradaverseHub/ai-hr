@@ -50,8 +50,8 @@ describe('AI centre tabs keep every permission identical', () => {
     const admin = CENTRE_TABS.filter(tab => tab.adminOnly);
     // Issue 17 (owner: "Merge both entirely"): Operations and Administration, each a group with a second tab row.
     // AI Centre restructure (owner decision 27): Insights is an administrator tab too (a view of /assistant, guarded inside
-    // the view and by its services); Operations opens on Loops.
-    expect(admin.map(tab => [tab.key, tab.href, tab.sections])).toEqual([['operations', '/control-tower/loops', true], ['insights', '/assistant?view=insights', false], ['administration', '/control-tower/agents/features', true]]);
+    // the view and by its services); Operations opens on Teams.
+    expect(admin.map(tab => [tab.key, tab.href, tab.sections])).toEqual([['operations', '/control-tower/teams', true], ['insights', '/assistant?view=insights', false], ['administration', '/control-tower/agents/features', true]]);
     for (const tab of admin.filter(tab => tab.href.startsWith('/control-tower'))) expect(read(pageOf(tab.href))).toContain('requireAdmin');
     expect(read('app/assistant/page.tsx')).toContain("if (sp.view === 'insights' && !admin) redirect('/me/payroll-readiness');");
     expect(read('app/assistant/page.tsx')).toContain("{sp.view === 'insights' && <AiCentreInsights session={s} isAdmin={admin} ");
@@ -72,8 +72,8 @@ describe('AI centre tabs keep every permission identical', () => {
   it('every second-row tab is an existing /control-tower page behind requireAdmin, listed in the permission registry', () => {
     const permissions = read('lib/permissions.ts');
     const all = Object.values(CENTRE_SECTIONS).flat();
-    // AI v2 W8: Loops (app/control-tower/loops, requireAdmin, lib/permissions.ts) sits after the overview; checked below.
-    expect(CENTRE_SECTIONS.operations.map(section => section.key)).toEqual(['loops', 'teams', 'payrollCycle', 'exceptions', 'readiness']);
+    // Owner, 27 December 2026: Loops and Payroll cycle are part of Teams.
+    expect(CENTRE_SECTIONS.operations.map(section => section.key)).toEqual(['teams', 'exceptions', 'readiness']);
     expect(CENTRE_SECTIONS.administration.map(section => section.key)).toEqual(['workers', 'setup', 'spend', 'buildList']);
     for (const section of all) {
       expect(section.href.startsWith('/control-tower'), section.href).toBe(true);
@@ -85,19 +85,16 @@ describe('AI centre tabs keep every permission identical', () => {
     for (const section of CENTRE_SECTIONS.operations) expect(read(pageOf(section.href)), section.href).toContain(`<OperationsTabs session={s} active="${section.key}" />`);
     expect(read('app/control-tower/agents/screen.tsx')).toContain('<AiCentreGroupTabs group="administration" active={group} payroll={false} groupAdmin={isGroupAdmin(s)} />');
     expect(read('app/control-tower/agents/build-list/page.tsx')).toContain('<AiCentreGroupTabs group="administration" active="buildList" payroll={false} groupAdmin />');
-    // The Payroll cycle section's four pages each light it, with their in-section row.
-    for (const [file, page] of [['app/control-tower/loops/payroll-cycle/page.tsx', 'pre'], ['app/control-tower/loops/payroll-cycle/salary/page.tsx', 'salary'],
-      ['app/control-tower/loops/payroll-cycle/settings/page.tsx', 'settings']] as const) {
-      expect(read(file), file).toContain('<OperationsTabs session={s} active="payrollCycle" />');
-      expect(read(file), file).toContain(`<PayrollCycleSubnav active="${page}" />`);
-    }
-    expect(read('app/control-tower/loops/loop_payroll_audit/page.tsx')).toContain('{!auditor && <><OperationsTabs session={s} active="payrollCycle" /><PayrollCycleSubnav active="audit" /></>}');
+    // The pages opened from a team light Teams.
+    for (const file of ['app/control-tower/loops/[loop]/page.tsx', 'app/control-tower/loops/[loop]/promote/page.tsx', 'app/control-tower/loops/payroll-cycle/settings/page.tsx'])
+      expect(read(file), file).toContain('<OperationsTabs session={s} active="teams" />');
+    expect(read('app/control-tower/loops/loop_payroll_audit/page.tsx')).toContain('{!auditor && <OperationsTabs session={s} active="teams" />}');
   });
 
   it('the payroll queues are offered only with payroll, as their former sidebar rows were', () => {
-    // Loops and Record readiness are not payroll queues: offered with or without payroll.
-    expect(centreSectionsFor('operations', { payroll: false }).map(section => section.key)).toEqual(['loops', 'readiness']);
-    expect(centreSectionsFor('operations', { payroll: true }).map(section => section.key)).toEqual(['loops', 'teams', 'payrollCycle', 'exceptions', 'readiness']);
+    // Teams and Record readiness are not payroll queues: offered with or without payroll.
+    expect(centreSectionsFor('operations', { payroll: false }).map(section => section.key)).toEqual(['teams', 'readiness']);
+    expect(centreSectionsFor('operations', { payroll: true }).map(section => section.key)).toEqual(['teams', 'exceptions', 'readiness']);
     // The Build list is offered to a group administrator only, as its page admits only them.
     expect(centreSectionsFor('administration', { payroll: false }).map(section => section.key)).toEqual(['workers', 'setup', 'spend']);
     expect(centreSectionsFor('administration', { payroll: false, groupAdmin: true }).map(section => section.key)).toEqual(['workers', 'setup', 'spend', 'buildList']);

@@ -43,7 +43,7 @@ export function StartRunCard({ companies, period }: { companies: readonly { id: 
   }
 
   return (
-    <div data-testid="start-run" className="mt-3 rounded-lg border border-border p-3">
+    <div data-testid="start-run" className="rounded-lg border border-border p-3">
       {opened ? (
         <div ref={status} tabIndex={-1} role="status" className="text-sm">
           {t('done', { company: opened })} <Link href="/payroll" className="font-medium text-primary hover:underline">{t('openPayroll')}</Link>

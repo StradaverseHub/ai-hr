@@ -47,13 +47,12 @@ describe('r233 — the move out of the Payroll menu', () => {
     expect(side).not.toMatch(/href:\s*'\/control-tower/);
     expect(side).toContain("{ href: '/assistant', labelKey: 'aiCentre', icon: Sparkles, ownedSubpaths: ['/control-tower'] }");
     // The payroll gate moved with the rows into the AI Centre's second tab row.
-    // AI Centre restructure (owner decisions 26–29): Loops, Payroll cycle, Exceptions, Record readiness.
+    // AI Centre restructure (owner decisions 26–29) and the owner's five-page menu (27 December 2026): Teams, Exceptions, Record readiness.
     const nav = read('lib/ai-centre/centre-nav.ts');
-    expect(nav).toContain("{ key: 'loops', href: '/control-tower/loops', payroll: false, groupAdmin: false }");
-    expect(nav).toContain("{ key: 'payrollCycle', href: '/control-tower/loops/payroll-cycle', payroll: true, groupAdmin: false }");
+    expect(nav).toContain("{ key: 'teams', href: '/control-tower/teams', payroll: false, groupAdmin: false }");
     expect(nav).toContain("{ key: 'exceptions', href: '/control-tower/exceptions', payroll: true, groupAdmin: false }");
     expect(nav).toContain("{ key: 'readiness', href: '/control-tower/readiness', payroll: false, groupAdmin: false }");
-    expect(nav).not.toMatch(/key: '(overview|actions|opportunities)'/);
+    expect(nav).not.toMatch(/key: '(overview|actions|opportunities|loops|payrollCycle)'/);
     // Phase 2 hardening: the layout also admits a read-only auditor, for the Audit loop page only (every other page
     // calls requireAdmin itself; test/ai-centre-operations-guards.test.ts pins both).
     expect(read('app/control-tower/layout.tsx')).toContain('await requireAdminOrAuditReader();');

@@ -1,23 +1,23 @@
 {
   "admin-ai-loops": {
-    "zh": "8fe062ae39e8f341b98725c1853d320fdbb9806945ceb6c5868af854ba0b7f1d",
-    "ms": "8fe062ae39e8f341b98725c1853d320fdbb9806945ceb6c5868af854ba0b7f1d",
-    "ta": "8fe062ae39e8f341b98725c1853d320fdbb9806945ceb6c5868af854ba0b7f1d",
-    "th": "8fe062ae39e8f341b98725c1853d320fdbb9806945ceb6c5868af854ba0b7f1d",
-    "vi": "8fe062ae39e8f341b98725c1853d320fdbb9806945ceb6c5868af854ba0b7f1d"
+    "zh": "ea50cfb058d5c59d16a79d7f42970c4710c94efb8ee67ce8f54f4977b2605f22",
+    "ms": "ea50cfb058d5c59d16a79d7f42970c4710c94efb8ee67ce8f54f4977b2605f22",
+    "ta": "ea50cfb058d5c59d16a79d7f42970c4710c94efb8ee67ce8f54f4977b2605f22",
+    "th": "ea50cfb058d5c59d16a79d7f42970c4710c94efb8ee67ce8f54f4977b2605f22",
+    "vi": "ea50cfb058d5c59d16a79d7f42970c4710c94efb8ee67ce8f54f4977b2605f22"
   },
   "admin-ai-payroll-loops": {
-    "zh": "504eb118afcd6e4c1b3ee5c2f13c1e11f5fbe65e78f29fc8ef7a08ea022e61ad",
-    "ms": "504eb118afcd6e4c1b3ee5c2f13c1e11f5fbe65e78f29fc8ef7a08ea022e61ad",
-    "ta": "504eb118afcd6e4c1b3ee5c2f13c1e11f5fbe65e78f29fc8ef7a08ea022e61ad",
-    "th": "504eb118afcd6e4c1b3ee5c2f13c1e11f5fbe65e78f29fc8ef7a08ea022e61ad",
-    "vi": "504eb118afcd6e4c1b3ee5c2f13c1e11f5fbe65e78f29fc8ef7a08ea022e61ad"
+    "zh": "21df19d59aeecea2e3559c958abc9f704a5dceeb707e97b76fecad8f86de5d6a",
+    "ms": "21df19d59aeecea2e3559c958abc9f704a5dceeb707e97b76fecad8f86de5d6a",
+    "ta": "21df19d59aeecea2e3559c958abc9f704a5dceeb707e97b76fecad8f86de5d6a",
+    "th": "21df19d59aeecea2e3559c958abc9f704a5dceeb707e97b76fecad8f86de5d6a",
+    "vi": "21df19d59aeecea2e3559c958abc9f704a5dceeb707e97b76fecad8f86de5d6a"
   },
   "admin-ai-quality": {
-    "zh": "ec5c9068cd26c3ed6b04af23d049b926b9e0cbdde6ced7ba46c995ce054ba10a",
-    "ms": "ec5c9068cd26c3ed6b04af23d049b926b9e0cbdde6ced7ba46c995ce054ba10a",
-    "ta": "ec5c9068cd26c3ed6b04af23d049b926b9e0cbdde6ced7ba46c995ce054ba10a",
-    "th": "ec5c9068cd26c3ed6b04af23d049b926b9e0cbdde6ced7ba46c995ce054ba10a",
-    "vi": "ec5c9068cd26c3ed6b04af23d049b926b9e0cbdde6ced7ba46c995ce054ba10a"
+    "zh": "e3f472aa1b42053aae1bf1c57e25800a9191bfc749318f3f589a851a67d5d12d",
+    "ms": "e3f472aa1b42053aae1bf1c57e25800a9191bfc749318f3f589a851a67d5d12d",
+    "ta": "e3f472aa1b42053aae1bf1c57e25800a9191bfc749318f3f589a851a67d5d12d",
+    "th": "e3f472aa1b42053aae1bf1c57e25800a9191bfc749318f3f589a851a67d5d12d",
+    "vi": "e3f472aa1b42053aae1bf1c57e25800a9191bfc749318f3f589a851a67d5d12d"
   }
 }

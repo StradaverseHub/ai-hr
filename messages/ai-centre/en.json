@@ -29,7 +29,6 @@
     "sectionsLabel": "{tab} sections",
     "sections": {
       "overview": "Overview",
-      "loops": "Loops",
       "exceptions": "Exceptions",
       "readiness": "Record readiness",
       "actions": "Proposed actions",
@@ -37,24 +36,10 @@
       "workers": "Workers",
       "setup": "Setup",
       "spend": "Spend and providers",
-      "payrollCycle": "Payroll cycle",
       "buildList": "Build list",
       "teams": "Teams"
     },
     "loops": {
-      "title": "Loops",
-      "description": "Each loop watches one part of HR work, prepares what a person needs to do, and checks the result on its next run. At the Prepare level nothing changes until a person confirms it.",
-      "columns": {
-        "loop": "Loop",
-        "doneMeans": "Done means",
-        "level": "Level",
-        "switch": "Switch",
-        "lastRun": "Last run",
-        "prepared": "Cards, last {days} days",
-        "confirmed": "Completed as prepared",
-        "changed": "Changed by a person",
-        "sponsor": "Sponsor"
-      },
       "names": {
         "loop_probation_ending": "Probation ending",
         "loop_payroll_inputs": "Pre-salary loop",
@@ -88,21 +73,15 @@
       },
       "notApplicable": "Not applicable",
       "noneYet": "None yet",
-      "changedRate": "{rate} ({count, plural, one {# card} other {# cards}})",
       "sponsorUnnamed": "An administrator",
-      "noSponsor": "None while off",
       "pausedIn": "{count, plural, one {Paused in # [[legalEntity.oneLower]]} other {Paused in # [[legalEntity.otherLower]]}}",
       "saved": "Saved.",
-      "switchNote": "Switching a loop on or off applies to every [[legalEntity.oneLower]] in the group, and whoever switches it on becomes its sponsor. Pause it for one [[legalEntity.oneLower]] on its own page.",
-      "switchNoteCompany": "Only a group administrator switches loops on or off. You can pause a loop for your [[legalEntity.otherLower]] on its own page.",
-      "cap": "Pay, employment status, system access and discipline stay at Prepare: a person always decides.",
       "errors": {
         "invalid": "That change was not understood.",
         "refused": "You cannot make that change.",
         "module": "The module this loop works on is not in use.",
         "failed": "The change could not be saved. Try again."
       },
-      "back": "Loops",
       "stepLabel": "{n} · {step}",
       "steps": {
         "detect": "Detect",
@@ -120,7 +99,7 @@
         "loop_payroll_inputs": {
           "detect": "From the start of the payroll period to the cut-off, at each [[legalEntity.oneLower]]'s interval: timesheets, overtime, leave, claims, joiners and leavers, bank and statutory details, pay changes and payroll set-up.",
           "diagnose": "Each check's open, waiting and to-review items, read from the owner of each.",
-          "prepare": "A case for payroll administrators on the Payroll cycle page, and a Today card in the last 7 days before the cut-off. Each check links to the page where it is fixed.",
+          "prepare": "A case for payroll administrators on the Payroll team's page, and a Today card in the last 7 days before the cut-off. Each check links to the page where it is fixed.",
           "verify": "Done when nothing is open or waiting before the cut-off. A new blocker before the cut-off reopens it."
         },
         "loop_missing_employee_data": {
@@ -152,8 +131,7 @@
         "prepared": "Cards prepared in {days} days",
         "confirmed": "Completed as prepared",
         "changed": "Changed by people",
-        "open": "Open now",
-        "noSpend": "No AI spend: these loops use rules only, never a model."
+        "open": "Open now"
       },
       "openWaiting": "{open} open · {waiting} waiting",
       "companySettings": "[[legalEntity.one]] settings",
@@ -219,7 +197,7 @@
         "summary": "{opened} prepared, {closed} closed, {open} open, {waiting} waiting",
         "capped": "Card limit reached; more on the next run."
       },
-      "payrollCycle": "Payroll cycle"
+      "how": "How it works and its limits"
     },
     "capacity": {
       "title": "HR capacity",
@@ -1341,16 +1319,12 @@
       "reviewRequiredStatus": "Human review required"
     },
     "payrollCycle": {
-      "title": "Payroll cycle: {month}",
-      "description": "Three loops carry each [[legalEntity.oneLower]]'s payroll from inputs to audit.",
       "headerOne": "Cut-off {cutOff} · pay day {payDay} · EPF, SOCSO, EIS and PCB due {due}.",
       "headerGroup": "EPF, SOCSO, EIS and PCB due {due}. Each [[legalEntity.oneLower]] keeps its own cut-off and pay day.",
       "company": "[[legalEntity.one]]",
       "allCompanies": "{count, plural, one {All # [[legalEntity.oneLower]]} other {All # [[legalEntity.otherLower]]}}",
       "show": "Show",
       "noCompanies": "You administer no [[legalEntity.oneLower]] here.",
-      "loopsLabel": "Payroll loops in order",
-      "backToCycle": "Payroll cycle",
       "checks": {
         "timesheets": "Timesheets clean",
         "overtime": "Overtime approved",
@@ -1363,10 +1337,6 @@
         "repeatAudit": "Repeat issues from the Audit loop"
       },
       "pre": {
-        "title": "1 · Pre-salary loop",
-        "done": "Done when every input is complete and approved before cut-off.",
-        "note": "It checks each owner and prepares what people need to confirm. Level: Prepare, so nothing changes until a person confirms it.",
-        "open": "Open Pre-salary loop",
         "state": {
           "open": "{count, plural, =0 {Running · cut-off today} one {Running · # day to cut-off} other {Running · # days to cut-off}}",
           "openPast": "Running",
@@ -1377,19 +1347,12 @@
           "off": "Off"
         },
         "value": {
-          "notChecked": "Not checked yet",
-          "off": "Not in use",
           "open": "{count} open",
           "waiting": "{count} waiting",
-          "review": "{count} to review",
-          "done": "Done"
+          "review": "{count} to review"
         }
       },
       "salary": {
-        "title": "2 · Salary payroll loop",
-        "done": "Done when each run is checked, approved by a person, closed and the bank file matches.",
-        "note": "Pay is calculated only by the payroll service. This loop stays at Prepare in every [[legalEntity.oneLower]]: it checks and prepares, and a person approves and closes.",
-        "open": "Open Salary payroll loop",
         "state": {
           "before_cut_off": "Starts at cut-off",
           "not_checked": "Not checked yet",
@@ -1400,38 +1363,11 @@
           "paused": "Paused",
           "off": "Off"
         },
-        "rows": {
-          "run": "Run each [[legalEntity.oneLower]]'s payroll",
-          "change": "Change vs last month, per person",
-          "anomalies": "{count} anomaly checks",
-          "rules": "EPF, SOCSO, EIS, PCB on current rules",
-          "close": "Approve and close",
-          "bank": "Bank file total equals net pay"
-        },
         "value": {
-          "started": "{started} of {total} started",
-          "preparedForHr": "Prepared for HR",
           "flagged": "{count, plural, one {# person over the threshold} other {# people over the threshold}}",
-          "explained": "Explained by cause",
-          "afterRun": "Explained by cause",
-          "exceptions": "{count, plural, one {# exception open} other {# exceptions open}}",
-          "noExceptions": "No exceptions open",
-          "toToday": "Exceptions to Today",
-          "newer": "{count, plural, one {Newer rule for # run} other {Newer rules for # runs}}",
-          "ruleVersion": "Rule version {version}",
-          "versionShown": "Rule version shown",
-          "closed": "{closed} of {total} closed",
-          "person": "A person, always",
-          "mismatch": "{count, plural, one {# run does not match} other {# runs do not match}}",
-          "matches": "Matches",
-          "beforeRelease": "Checked before release"
+          "exceptions": "{count, plural, one {# exception open} other {# exceptions open}}"
         },
         "runLine": "{type}: {status}"
-      },
-      "audit": {
-        "title": "3 · Audit loop",
-        "done": "Done when everything is paid, filed, reconciled and evidenced.",
-        "note": "Files and filings stay at Prepare: a person submits to EPF, PERKESO and LHDN."
       },
       "interval": {
         "hourly": "Checked hourly",
@@ -1451,21 +1387,16 @@
       "byCompany": {
         "title": "Each [[legalEntity.oneLower]]",
         "columns": {
-          "company": "[[legalEntity.one]]",
-          "preSalary": "Pre-salary",
-          "salary": "Salary payroll",
-          "audit": "Audit"
+          "company": "[[legalEntity.one]]"
         }
       },
       "history": {
-        "title": "Last three cycles",
         "columns": {
           "month": "Month",
           "inputsReady": "Inputs ready",
           "issuesCaught": "Issues caught before the run",
           "closed": "Closed",
-          "corrections": "Corrections after the run",
-          "filed": "Filed on time"
+          "corrections": "Corrections after the run"
         },
         "notMeasured": "Not measured",
         "missed": "Not ready by the cut-off",
@@ -1482,10 +1413,6 @@
           "admin": "set by an administrator",
           "proposal": "an approved proposal"
         }
-      },
-      "people": {
-        "title": "People loops",
-        "item": "{name} · {count} open"
       },
       "patternItem": "Pay item {item}",
       "causes": {
@@ -1515,53 +1442,13 @@
         "not_ready": "Checked once processed"
       },
       "salaryPage": {
-        "title": "Salary payroll loop: {month}",
-        "description": "Each run's checks as the loop last recorded them. A person runs, approves and closes payroll on the payroll workbench.",
-        "level": "Prepare in every [[legalEntity.oneLower]]",
-        "off": "The Salary payroll loop is off. Switch it on in Loops to check runs.",
-        "noCompanies": "You run payroll for no [[legalEntity.oneLower]] here.",
-        "companyLine": "Cut-off {cutOff} · net-swing threshold ±{threshold}",
-        "readyToStart": "Ready to start: no salary run yet for {month}.",
-        "openPayroll": "Open payroll",
-        "noRuns": "No run for this month yet.",
-        "runsCaption": "Payroll runs of {company}",
-        "columns": {
-          "run": "Run",
-          "status": "Status",
-          "anomalies": "Anomaly checks",
-          "change": "Change vs last month",
-          "rules": "Statutory rules",
-          "close": "Approve and close",
-          "bank": "Bank file"
-        },
-        "runName": "{type} run {seq}",
         "stale": "Needs recalculating",
-        "employees": "{count, plural, one {# employee} other {# employees}}",
-        "afterProcessing": "After processing",
-        "notEvaluated": "{count} checks not run yet",
-        "changed": "{count, plural, one {# person changed} other {# people changed}}",
-        "cause": "{cause} ({count})",
         "newerRules": "Newer rule: {bodies}",
-        "closedBy": "Closed by {name}",
-        "closed": "Closed",
-        "notClosed": "Not closed yet",
-        "reopened": "{count, plural, one {Reopened once after close} other {Reopened # times after close}}",
-        "note": "The net-swing threshold starts at ±15%. It changes only when an administrator sets it or approves a proposal, and it never changes the anomaly checks.",
-        "settingsLink": "Thresholds and intervals"
+        "closedBy": "Closed by {name}"
       },
       "flags": {
-        "title": "Net-swing flags",
-        "help": "People whose net pay moved more than the [[legalEntity.oneLower]]'s threshold against last month. Mark each one: expected, or a real problem.",
-        "none": "No flag this month.",
-        "columns": {
-          "person": "Person",
-          "change": "Net pay change",
-          "pattern": "What moved it",
-          "disposition": "Disposition"
-        },
         "up": "Up {swing}",
         "down": "Down {swing}",
-        "threshold": "Threshold ±{threshold}",
         "unnamed": "A person",
         "disposition": {
           "expected": "Expected",
@@ -1574,29 +1461,29 @@
         }
       },
       "settings": {
-        "title": "Payroll cycle settings",
-        "description": "How often the Pre-salary loop checks each [[legalEntity.oneLower]], and the net-swing threshold the Salary payroll loop flags at. Every change is recorded with who made it.",
-        "defaults": "Defaults: checked daily, threshold ±15%",
-        "version": "Version {version}",
-        "interval": "Pre-salary check interval",
-        "intervalHelp": "From the start of the payroll period to the cut-off.",
-        "threshold": "Net-swing threshold",
-        "thresholdHelp": "Flag a person whose net pay moves by more than this against last month.",
+        "title": "Payroll check settings",
+        "description": "How the Payroll team checks each month.",
+        "interval": "Check for missing inputs",
+        "threshold": "Flag net pay changes over (%)",
         "save": "Save",
-        "exclusions": "Excluded pay patterns",
-        "noExclusions": "None. An exclusion is added only by approving a proposal.",
         "remove": "Remove",
-        "reminders": "Automatic cut-off reminders",
+        "reminders": "Cut-off reminders",
         "remindersOn": "On",
         "remindersOff": "Off",
-        "remindersTurnOn": "Turn on",
-        "remindersTurnOff": "Turn off",
-        "remindersHelp": "5, 2 and 1 days before each cut-off, each employee and approver with something pending gets one reminder of their own items. Counts only, never a pay figure."
+        "remindersHelp": "Sent 5, 2 and 1 days before the cut-off, to people with something pending.",
+        "standard": "Standard settings",
+        "line": "{interval} · flags net pay changes over ±{threshold} · {reminders, select, on {reminders on} other {reminders off}}",
+        "noneDiffer": "Every [[legalEntity.oneLower]] uses them.",
+        "change": "Change",
+        "changeFor": "Change for",
+        "waiting": "Waiting for a decision",
+        "waitingHelp": "Proposed from payroll HR's own decisions. An approved one applies from the next run.",
+        "notFlagged": "Not flagged any more",
+        "notFlaggedHelp": "Payroll HR marked these as expected. A blocking check still needs a person each time.",
+        "learningOn": "on for {count} of {total}",
+        "everyNote": "This replaces all three settings in every [[legalEntity.oneLower]]."
       },
       "proposals": {
-        "title": "Proposals",
-        "help": "Proposed from payroll HR's dispositions over the last 30 days. Nothing applies until an administrator approves it; it then applies from the next run.",
-        "none": "No proposal: not enough flags were cleared as expected.",
         "threshold": "Raise the threshold from ±{from} to ±{to}",
         "exclusion": "Stop flagging changes explained by {pattern}",
         "evidence": "{expected} of {flags} flags cleared as expected ({share}), real problems: {problems}, last {days} days",
@@ -1630,23 +1517,17 @@
       },
       "patternUnknown": "A pay item no longer in the catalogue",
       "groups": {
-        "title": "Flags by what moved the pay",
-        "help": "Check the people in a group, then decide them together. Each is still recorded as your decision.",
         "heading": "{pattern}: {count, plural, one {# person} other {# people}}",
-        "member": "{name}: {change} ({causes})",
         "mark": {
           "expected": "All {count} expected",
           "problem": "All {count} are a real problem"
-        },
-        "note": "Marking a group records your decision on these flags only. Any exception for the same people is resolved on Exceptions."
+        }
       },
       "acknowledgedBlocks": {
         "title": "Blocking exceptions with a standing acknowledgement",
         "help": "A block is never hidden. The resolve is filled in from the acknowledgement; press it if it still holds this run.",
         "prefilled": "Resolution (from the acknowledgement)",
-        "resolve": "Resolve as expected",
-        "count": "{count, plural, one {# blocking exception this month has} other {# blocking exceptions this month have}} a standing acknowledgement. They are resolved on Exceptions.",
-        "open": "Open Exceptions"
+        "resolve": "Resolve as expected"
       },
       "acknowledge": {
         "reason": "Why it is expected",
@@ -1654,8 +1535,6 @@
         "person": "Always expected for this person"
       },
       "acknowledgements": {
-        "title": "Standing acknowledgements",
-        "help": "Checks payroll HR marked as expected, not exceptions. A warning leaves the to-do counts but stays listed in the Audit loop and its pack; a block always stays, with its resolve filled in. Nothing changes any calculation.",
         "none": "None recorded.",
         "netSwing": "Net pay change against last month",
         "group": "Department",
@@ -1664,7 +1543,6 @@
         "blockLine": "Block, resolve pre-filled: {reason}. {name}, {when}",
         "reviewOn": "review on {date}",
         "revoke": "Revoke",
-        "proposalsTitle": "Proposed standing rules",
         "proposal": "Always expect {check} for {name}",
         "proposalEvidence": "{expected} of the last {runs} decided as expected ({share})"
       }
@@ -2128,16 +2006,8 @@
         "privacy": "A conversation about a sensitive topic stores no words and is never counted here. Nothing learned here leaves your [[legalEntity.oneLower]] unless you export it, and learning never changes calculations, permissions or what AI Centre may show."
       }
     },
-    "payrollCycleSubnavLabel": "Payroll cycle pages",
-    "payrollCyclePages": {
-      "pre": "Pre-salary",
-      "salary": "Salary payroll",
-      "settings": "Settings",
-      "audit": "Audit"
-    },
     "exceptions": {
       "fixedTitle": "Cause already fixed",
-      "inGroups": "{count, plural, one {# exception is} other {# exceptions are}} listed in the groups above.",
       "resolveThere": "Resolve on Exceptions",
       "grouped": {
         "headline": "{total, plural, one {# waiting} other {# waiting}}",
@@ -2190,7 +2060,8 @@
           "unnamed": "Unnamed person",
           "runClosed": "This payroll run is already closed, so nothing is held up. Deciding it keeps the record straight.",
           "runClosedShort": "Run already closed",
-          "ackCapped": "Showing {shown} of {total}. Resolve some and the rest appear."
+          "ackCapped": "Showing {shown} of {total}. Resolve some and the rest appear.",
+          "showMore": "Show {count} more"
         },
         "bulk": {
           "title": "Mark these as expected",
@@ -2373,6 +2244,14 @@
           "statutory_rules": "a change in statutory rates",
           "other": "another payroll record"
         }
+      },
+      "payChanges": {
+        "title": "Unusual changes in net pay",
+        "help": "Say whether each change was expected or is a real problem. This changes no pay.",
+        "none": "Nothing left to decide for {month}.",
+        "otherMonths": "Also waiting:",
+        "decided": "{count} decided",
+        "remember": "Remember this"
       }
     },
     "readiness": {
@@ -2388,12 +2267,9 @@
       },
       "range": "Usual range {low} to {high}",
       "cycle": {
-        "title": "Learned this cycle",
-        "help": "How many people’s usual pay AI Centre has learned from closed payroll runs. Counts only. A usual range explains a flag; it never changes a figure or a check.",
         "caption": "Learned this cycle, by [[legalEntity.oneLower]]",
         "columns": {
           "company": "[[legalEntity.one]]",
-          "mode": "Learning",
           "stable": "Settled (6+ runs)",
           "provisional": "Provisional (3–5)",
           "none": "Not yet (under 3)",
@@ -2406,20 +2282,15 @@
           "evidence": "Evidence lines",
           "classify": "Classify"
         },
-        "never": "Not yet",
-        "allOff": "Learning from payroll history is off for these [[legalEntity.otherLower]]."
+        "never": "Not yet"
       },
       "settings": {
         "title": "Learning from payroll history",
         "help": "When it is on, AI Centre learns each person’s usual pay from closed payroll runs and payroll HR sees “Usual for this person” beside each flag. It never changes a figure, a check or a flag.",
-        "current": "Now: {mode}",
         "switchOn": "Switch on evidence lines",
         "switchOff": "Switch off",
         "groupOnly": "A group administrator switches learning on. You can switch it off.",
-        "classify": "Classify is reached only through an approved proposal backed by a backtest. It is not available yet.",
-        "historyTitle": "Changes",
-        "historyRow": "Version {version}: {mode}, by {name}, {when}",
-        "noHistory": "Never switched on."
+        "historyRow": "Version {version}: {mode}, by {name}, {when}"
       }
     },
     "controls": {
@@ -2456,7 +2327,7 @@
     },
     "teams": {
       "title": "Teams",
-      "description": "Who does the work: each team's AI agents, the steps they follow, and the steps only a person may do.",
+      "description": "Choose a team to see its agents and steps.",
       "agents": "Agents",
       "agentsOf": "Agents of the {team}",
       "noCompanies": "No [[legalEntity.oneLower]] to show. You need to be an administrator of a [[legalEntity.oneLower]].",
@@ -2466,47 +2337,44 @@
       "stateCount": "{state} · {count}",
       "payroll": {
         "name": "Payroll team",
-        "job": "Prepares the payroll for {month}. The payroll engine calculates every amount, and a person approves and closes."
+        "job": "Prepares {month} payroll. The payroll engine calculates, and a person approves."
       },
       "employeeService": {
         "name": "Employee service team",
-        "job": "Answers employees' questions about their own records and gathers the requests that wait for HR. A person decides every request.",
-        "notRunning": "This team's loops are not running yet. Every change it prepares waits for a person to confirm it."
+        "job": "Answers employees' questions and gathers requests for HR."
       },
       "compliance": {
         "name": "Compliance team",
-        "job": "Watches the deadlines each [[legalEntity.oneLower]] must keep: probations that end with no decision, and passports that expire. A person follows up and records every outcome.",
-        "notRunning": "This team's loops are not running yet. It only reads; following up and recording the outcome stay with a person."
+        "job": "Watches probation and passport deadlines."
       },
       "joinersLeavers": {
         "name": "Joiners and leavers team",
-        "job": "Keeps track of the work on each joiner's and leaver's case: their tasks, their documents and the items they must return. A person approves every case, confirms the last day, settles final pay and removes access.",
-        "notRunning": "This team's loops are not running yet. It only reads; every decision about a joiner or leaver stays with a person."
+        "job": "Keeps track of joiners' and leavers' tasks, documents and returns."
       },
       "agent": {
         "preparer": {
           "name": "Preparer",
-          "role": "Collects inputs, finds gaps and prepares the run."
+          "role": "Collects inputs and prepares the run."
         },
         "auditor": {
           "name": "Auditor",
-          "role": "Checks the closed payroll independently. Read-only."
+          "role": "Checks the closed payroll. Read-only."
         },
         "helpdesk": {
           "name": "Helpdesk",
-          "role": "Answers an employee's questions about their own profile, leave, claims and pay date. Read-only."
+          "role": "Answers questions about profile, leave, claims and pay date. Read-only."
         },
         "clerk": {
           "name": "Clerk",
-          "role": "Gathers requests, checks the records and prepares document details for a person to confirm."
+          "role": "Prepares requests for a person to confirm."
         },
         "watcher": {
           "name": "Watcher",
-          "role": "Finds the deadlines that come up soon and checks the records kept for them. It changes nothing."
+          "role": "Finds deadlines and checks the records. Read-only."
         },
         "coordinator": {
           "name": "Coordinator",
-          "role": "For On/Off Boarding staff, lists the open joiners and leavers on HR's registers. Gathers the open tasks and item returns on joiners' and leavers' cases that wait on the person it works for, soonest due first, and checks a joiner's documents. It changes nothing."
+          "role": "For On/Off Boarding staff: lists open joiners and leavers, and gathers their work. Read-only."
         }
       },
       "loop": {
@@ -2570,7 +2438,7 @@
         "off": "Off"
       },
       "startRun": {
-        "intro": "The month is ready to start. Check it, then open the draft payroll run.",
+        "intro": "Ready to start. Check it, then open the draft run.",
         "company": "[[legalEntity.one]]",
         "prepare": "Check",
         "checking": "Checking…",
@@ -2578,7 +2446,7 @@
         "month": "Month",
         "cycle": "Payroll cycle",
         "paymentDate": "Payment date",
-        "cardNote": "This opens a draft for the whole [[legalEntity.oneLower]]. It calculates nothing and pays nobody. You can delete the draft on the Payroll Process page.",
+        "cardNote": "This opens a draft. Nothing is calculated or paid, and you can delete it.",
         "confirm": "Open the draft run",
         "opening": "Opening…",
         "discard": "Not now",
@@ -2604,20 +2472,20 @@
           "title": "Autonomy",
           "off": {
             "name": "Off",
-            "help": "The team offers nothing. Its checks keep running: turn those off on the Loops page."
+            "help": "Offers nothing. Its checks still run; turn those off above."
           },
           "suggest": {
             "name": "Suggest",
-            "help": "The team says which [[legalEntity.otherLower]] are ready. You open the draft run yourself on the Payroll Process page."
+            "help": "Names the [[legalEntity.otherLower]] that are ready. You open the draft run."
           },
           "ask_first": {
             "name": "Ask first",
-            "help": "The team prepares the draft run here, and opens it only after a person confirms."
+            "help": "Prepares the draft run. A person confirms it."
           }
         },
         "members": {
           "title": "Members",
-          "help": "The people who approve or handle exceptions for this team. Being a member gives no new access.",
+          "help": "They approve or handle exceptions. Membership gives no extra access.",
           "none": "No members yet.",
           "noLogin": "Login turned off",
           "remove": "Remove",
@@ -2648,20 +2516,20 @@
         "editTitle": "Edit {name}",
         "name": "Name",
         "job": "Job",
-        "jobHelp": "What the team is for, in a few words.",
+        "jobHelp": "What the team is for.",
         "loops": "Loops",
-        "loopsHelp": "Choose at least one of AI Centre's loops. Each keeps its own stages.",
-        "dialHelp": "Kept with the team for when its loops run. Today it changes nothing.",
+        "loopsHelp": "Choose at least one.",
+        "dialHelp": "Saved for when its loops run. It changes nothing today.",
         "save": "Save team",
         "cancel": "Cancel",
         "edit": "Edit",
         "editNamed": "Edit {name}",
         "archive": "Archive",
         "archiveNamed": "Archive {name}",
-        "archiveConfirm": "Archive {name}? It is no longer shown here. Its loops and their records do not change.",
+        "archiveConfirm": "Archive {name}? Its loops and records stay.",
         "archiveYes": "Archive team",
         "created": "Team created.",
-        "note": "Built by your group from AI Centre's own loops. It runs nothing yet, and being on it gives no new access.",
+        "note": "Built by your group. It does not run yet, and membership gives no extra access.",
         "loopFrom": "From the {team}",
         "membersOf": "Members of {name}",
         "refused": {
@@ -2676,14 +2544,15 @@
           "members": "Choose up to 20 members with an active login, each once per duty.",
           "dial": "Choose Off, Suggest or Ask first.",
           "unavailable": "This could not be saved. Try again."
-        }
+        },
+        "yours": "Your team"
       },
       "efficiency": {
         "open": "Efficiency",
         "back": "Back to Teams",
         "title": "Payroll team efficiency",
-        "description": "The team's people, as a group, beside its agents on the same kinds of work.",
-        "restricted": "Only people with the Workforce insights permission can see this page. An administrator can grant it in Security Center › Roles.",
+        "description": "People as a group, beside the agents, on the same work.",
+        "restricted": "You need the Workforce insights permission. An administrator can grant it in Security Center › Roles.",
         "notRecorded": "Not recorded",
         "notSet": "Not set",
         "minutes": "{minutes} min",
@@ -2709,7 +2578,7 @@
           "agentTime": "Agents' time, measured",
           "personTime": "People's time, estimated"
         },
-        "estimateNote": "People's time is an estimate: each kind of work's standard time times its items. Nobody's own working time is recorded. Agents' time is measured from their runs.",
+        "estimateNote": "People's time is estimated: standard time × items. Nobody's working time is recorded. Agents' time is measured.",
         "byKind": "By kind of work",
         "agents": "Agents",
         "people": "People",
@@ -2757,24 +2626,24 @@
             "name": "Audit checks"
           }
         },
-        "countNote": "Counts are for the whole group, from what the loops, the AI Centre change reviews and payroll record. \"Not recorded\" means no record holds that count yet.",
+        "countNote": "Counts cover the whole group. \"Not recorded\" means there is no record yet.",
         "suggestions": {
           "title": "Suggestions",
-          "help": "Each is about a kind of work, never about a person. A person decides whether to act on it.",
-          "none": "Nothing to suggest yet. A suggestion needs at least {min} items in the period.",
-          "check_may_be_redundant": "{kind}: people kept all {count} items as the agent prepared them. The person's check may not be needed.",
+          "help": "About kinds of work, never a person. A person decides.",
+          "none": "Nothing yet. A suggestion needs at least {min} items.",
+          "check_may_be_redundant": "{kind}: people kept all {count} items as prepared. The check may not be needed.",
           "agent_unused": "{kind}: the agent did not run in the last 3 months.",
-          "agent_often_corrected": "{kind}: people undid or changed {corrected} of the agent's {count} items. A person's check is still needed."
+          "agent_often_corrected": "{kind}: people changed {corrected} of {count} items. Keep the person's check."
         },
         "rules": {
-          "group": "People are counted as a group. Nothing here names, scores or ranks a person.",
-          "decide": "The page suggests; a person decides. It never says a named person is not needed.",
+          "group": "People are counted as a group, never named or ranked.",
+          "decide": "It suggests; a person decides.",
           "access": "Being on a team gives no new access."
         }
       },
       "asks": {
         "title": "Saved asks",
-        "help": "An instruction AI Centre answers with only the tools chosen for it. Run answers as the person who presses it, with only the tools they can already use. A saved ask changes nothing.",
+        "help": "Saved questions. Each answers with the chosen tools, within the access of whoever runs it.",
         "none": "No saved asks yet.",
         "listOf": "Saved asks of {name}",
         "add": "Add saved ask",
@@ -2785,7 +2654,7 @@
         "instruction": "Instruction",
         "instructionHelp": "What AI Centre should answer, in up to 500 characters.",
         "tools": "Tools",
-        "toolsHelp": "Choose up to 10. Only tools that read are offered.",
+        "toolsHelp": "Choose up to 10. They only read.",
         "toolsList": "Tools: {tools}",
         "save": "Save ask",
         "cancel": "Cancel",
@@ -2883,6 +2752,25 @@
             "reviews_waiting": "Reward reviews to approve"
           }
         }
+      },
+      "choose": "Choose a team",
+      "notRunning": "Not running yet",
+      "planned": "Planned steps. They do not run yet.",
+      "missing": "What is missing",
+      "pastMonths": "Last three months",
+      "status": {
+        "on": "On",
+        "off": "Off",
+        "stopped": "Stopped"
+      },
+      "check": {
+        "title": "Checks",
+        "never": "On, but it has not run yet",
+        "noAudit": "On. Nothing recorded for this month yet",
+        "ran": "On. Last ran {when}"
+      },
+      "companies": {
+        "attention": "{count} of {total} need a look"
       }
     }
   },

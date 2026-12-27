@@ -6,7 +6,7 @@
  *  - The tab bar per role: employee, manager, payroll partner and a read-only auditor get Ask · Policies · How it works;
  *    an HR administrator and a group administrator get Ask · Operations ▾ · Insights · Policies · Administration ▾ ·
  *    How it works. Delegated jobs is hidden for everyone.
- *  - Operations' second row: Loops · Payroll cycle · Exceptions · Record readiness (the payroll pages only with payroll);
+ *  - Operations' second row: Teams · Exceptions · Record readiness (Exceptions only with payroll);
  *    Administration's: Workers · Setup · Spend and providers, plus Build list for a group administrator only.
  *  - Exceptions, the one place an exception is resolved: the "cause already fixed" group (the former Proposed actions),
  *    the acknowledged blocks (moved from Salary payroll), and every open exception grouped in plain language (AI-native
@@ -18,7 +18,7 @@ import {NextIntlClientProvider} from 'next-intl';
 import {withAiCentre} from './helpers/ai-centre-messages';
 import en from '../messages/en.json';
 
-const state=vi.hoisted(()=>({session:null as unknown,reads:[] as string[]}));
+const state=vi.hoisted(()=>({session:null as unknown,reads:[] as string[],payMonths:[] as {period:string;open:number}[],moreFixed:0}));
 vi.mock('next/link',()=>({default:({children,prefetch:_prefetch,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',async()=>{
  const getLocale=async()=>'en';
@@ -35,7 +35,7 @@ vi.mock('../core/entitlements',()=>({isModuleEnabled:()=>true,isModuleEnabledOrF
 // The three server actions Exceptions posts to, each its owner's existing action.
 vi.mock('../app/payroll/actions',()=>({resolveAnomalyAction:vi.fn()}));
 vi.mock('../app/control-tower/actions/actions',()=>({approveAgentActionAction:vi.fn()}));
-vi.mock('../app/control-tower/loops/payroll-cycle/actions',()=>({resolveAcknowledgedBlockAction:vi.fn()}));
+vi.mock('../app/control-tower/loops/payroll-cycle/actions',()=>({resolveAcknowledgedBlockAction:vi.fn(),recordSwingDispositionAction:vi.fn(),disposeSwingGroupAction:vi.fn(),acknowledgeCheckAction:vi.fn()}));
 const V={fixed:'00000000-0000-4000-8000-0000000000a1',acked:'00000000-0000-4000-8000-0000000000a2',open:'00000000-0000-4000-8000-0000000000a3'};
 const COMPANY='00000000-0000-4000-8000-0000000000c1';
 vi.mock('../app/control-tower/exceptions/actions',()=>({markGroupExpectedAction:vi.fn()}));
@@ -64,11 +64,18 @@ vi.mock('../app/control-tower/exceptions/data',async()=>{
    return {total:3,blocking:2,buckets:{check:0,missing:2,setup:1},bucketsPartial:false,groups,groupsCapped:false,items:map,blockPeriods:['2026-10']};
   }};
 });
-vi.mock('../core/agent-actions',()=>({proposeActions:async()=>{state.reads.push('proposals');return [{type:{id:'close_fixed_upstream',blastRadiusCap:25},count:1,overCap:false,
- subjects:[{verdictId:V.fixed,name:'Aina Fictional',detectorId:'missing-bank-profile',cause:'no_bank_account'}]}];}}));
+vi.mock('../core/agent-actions',()=>({proposeActions:async()=>{state.reads.push('proposals');
+ const subjects=[{verdictId:V.fixed,name:'Aina Fictional',detectorId:'missing-bank-profile',cause:'no_bank_account'},
+  ...Array.from({length:state.moreFixed},(_,n)=>({verdictId:`00000000-0000-4000-8000-0000000001${String(n).padStart(2,'0')}`,name:`Fictional ${n}`,detectorId:'missing-bank-profile',cause:'no_bank_account'}))];
+ return [{type:{id:'close_fixed_upstream',blastRadiusCap:25},count:subjects.length,overCap:false,subjects}];}}));
 // Exceptions reads every month's acknowledged blocks in one call (core/loops/grouped-dispositions.ts acknowledgedBlocksForPeriods).
-vi.mock('../core/loops/grouped-dispositions',()=>({acknowledgedBlocksForPeriods:async(_s:unknown,input:{companyIds:string[];payPeriods:string[]})=>{state.reads.push(`acknowledged:${input.payPeriods.join('+')}:${input.companyIds.join(',')}`);
+vi.mock('../core/loops/grouped-dispositions',async importOriginal=>({...(await importOriginal<typeof import('../core/loops/grouped-dispositions')>()),acknowledgedBlocksForPeriods:async(_s:unknown,input:{companyIds:string[];payPeriods:string[]})=>{state.reads.push(`acknowledged:${input.payPeriods.join('+')}:${input.companyIds.join(',')}`);
  return input.payPeriods.map(payPeriod=>({verdictId:V.acked,batchId:'b-1',companyId:COMPANY,employmentId:'e-a2',personName:'Ben Fictional',detectors:['missing-bank-profile'],acknowledgementId:'ack-1',reason:'Paid in cash at the site office',payPeriod}));}}));
+// Unusual changes in net pay (owner, 27 December 2026; the section's own test: exceptions-pay-changes.dom.test.tsx).
+vi.mock('../core/loops/payroll-cycle-views',()=>({openPayChangeMonths:async()=>state.payMonths,
+ salaryLoopPage:async(_s:unknown,options:{period:string})=>({period:options.period,patternNames:{},flags:[{caseId:'00000000-0000-4000-8000-00000000f001',companyId:COMPANY,companyName:'Fictional Sdn Bhd',
+  employmentId:'e-9',personName:'Dina Fictional',payPeriod:options.period,swingBp:3108,direction:'up',pattern:'cause:salary_change',thresholdBp:1500,causes:['salary_change'],state:'open',closeReason:null,disposition:null}]})}));
+vi.mock('../core/payroll-learning/evidence',()=>({swingFlagEvidence:async()=>new Map()}));
 vi.mock('../core/read',()=>({allowedCompanies:async()=>[{id:COMPANY}]}));
 import ExceptionsPage from '../app/control-tower/exceptions/page';
 import {AiCentreGroupTabs,AiCentreTabs} from '../components/ai-centre/centre-tabs';
@@ -89,10 +96,10 @@ const messages=withAiCentre('en',en as Record<string,unknown>);
 const wrap=(node:ReactNode)=>render(<NextIntlClientProvider locale="en" messages={messages as never} onError={error=>{throw error;}} timeZone="Asia/Kuala_Lumpur">{node}</NextIntlClientProvider>);
 const links=(nav:HTMLElement)=>within(nav).getAllByRole('link').map(link=>[link.textContent,link.getAttribute('href')]);
 const text=(el:Element|null)=>(el?.textContent??'').replace(/\s+/g,' ').trim();
-afterEach(()=>{cleanup();state.session=null;state.reads=[];});
+afterEach(()=>{cleanup();state.session=null;state.reads=[];state.payMonths=[];state.moreFixed=0;});
 
 const EVERYONE=[['Ask','/assistant'],['Policies','/policies'],['How it works','/assistant?view=how']];
-const ADMIN=[['Ask','/assistant'],['Operations','/control-tower/loops'],['Insights','/assistant?view=insights'],['Policies','/policies'],
+const ADMIN=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],
  ['Administration','/control-tower/agents/features'],['How it works','/assistant?view=how']];
 
 describe('each role\'s tab bar',()=>{
@@ -109,14 +116,13 @@ describe('each role\'s tab bar',()=>{
 });
 
 describe('the group tabs\' second rows',()=>{
- it.each([['hrAdmin'],['groupAdmin']] as const)('%s: Operations is Loops · Teams · Payroll cycle · Exceptions · Record readiness',(role:Role)=>{
-  wrap(<AiCentreGroupTabs group="operations" active="loops" payroll groupAdmin={isGroupAdmin(SESSIONS[role] as never)}/>);
-  expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Loops','/control-tower/loops'],
-   ['Teams','/control-tower/teams'],['Payroll cycle','/control-tower/loops/payroll-cycle'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
+ it.each([['hrAdmin'],['groupAdmin']] as const)('%s: Operations is Teams · Exceptions · Record readiness',(role:Role)=>{
+  wrap(<AiCentreGroupTabs group="operations" active="teams" payroll groupAdmin={isGroupAdmin(SESSIONS[role] as never)}/>);
+  expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Teams','/control-tower/teams'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
  });
- it('without payroll the payroll pages leave the row',()=>{
+ it('without payroll, Exceptions leaves the row',()=>{
   wrap(<AiCentreGroupTabs group="operations" active="readiness" payroll={false}/>);
-  expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Loops','/control-tower/loops'],['Record readiness','/control-tower/readiness']]);
+  expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Teams','/control-tower/teams'],['Record readiness','/control-tower/readiness']]);
  });
  it.each([['hrAdmin',false],['groupAdmin',true]] as const)('%s: Administration, with the Build list only for a group administrator',(role:Role,group)=>{
   expect(isGroupAdmin(SESSIONS[role] as never)).toBe(group);
@@ -132,6 +138,22 @@ describe('Exceptions, the one place an exception is resolved (owner decision 28)
   state.session=SESSIONS[role];
   await expect(ExceptionsPage({searchParams:Promise.resolve({})})).rejects.toMatchObject({url:'/'});
   expect(state.reads).toEqual([]);
+ });
+
+ it('a long list of fixed causes opens at three, with the rest one press away and every one of them in the approval',async()=>{
+  state.session=SESSIONS.groupAdmin;state.moreFixed=6;
+  const fixed=wrap(await ExceptionsPage({searchParams:Promise.resolve({})})).container.querySelector('#fixed-causes') as HTMLElement;
+  const rest=fixed.querySelector('details[data-more-rows]') as HTMLDetailsElement;
+  expect([rest.open,rest.getAttribute('data-more-rows'),text(rest.querySelector('summary'))]).toEqual([false,'4','Show 4 more']);
+  expect([...fixed.querySelectorAll('[data-fix-subject]')].filter(row=>!rest.contains(row))).toHaveLength(3);
+  expect(rest.querySelectorAll('[data-fix-subject]')).toHaveLength(4);
+  expect(fixed.querySelectorAll('input[name="verdictId"]')).toHaveLength(7);
+  expect(within(fixed).getByRole('button').textContent).toBe('Approve and close 7');
+  cleanup();
+  // One row over the three is shown, not hidden behind a press.
+  state.moreFixed=3;
+  const short=wrap(await ExceptionsPage({searchParams:Promise.resolve({})})).container.querySelector('#fixed-causes') as HTMLElement;
+  expect([short.querySelectorAll('[data-fix-subject]').length,short.querySelector('details')]).toEqual([4,null]);
  });
 
  it.each(['hrAdmin','groupAdmin'] as const)('%s: the counts over every open exception, the two groups, then every pattern in plain words',async role=>{
@@ -179,6 +201,17 @@ describe('Exceptions, the one place an exception is resolved (owner decision 28)
   expect(text(view.container)).not.toMatch(/missing-bank-profile|pay-without-attendance|paymentMethod|netPay|verdict|detector|[0-9a-f]{8}-[0-9a-f]{4}-/i);
   // No staffing figure on the page, and nothing names the retired overview.
   expect(text(view.container)).not.toMatch(/operators|staffing|headcount|Operations overview/i);
+ });
+
+ it('unusual changes in net pay are decided here too, and only when one waits; a pattern opened on its own leaves them out',async()=>{
+  state.session=SESSIONS.hrAdmin;
+  expect(wrap(await ExceptionsPage({searchParams:Promise.resolve({})})).container.querySelector('#pay-changes')).toBeNull();
+  cleanup();state.payMonths=[{period:'2026-10',open:1}];
+  const section=wrap(await ExceptionsPage({searchParams:Promise.resolve({})})).container.querySelector('#pay-changes')!;
+  expect(text(section.querySelector('h2'))).toBe('Unusual changes in net pay · October 2026');
+  expect(text(section.querySelector('[data-swing-flag]'))).toContain('Dina Fictional · Up 31.1%');
+  cleanup();
+  expect(wrap(await ExceptionsPage({searchParams:Promise.resolve({group:SETUP})})).container.querySelector('#pay-changes')).toBeNull();
  });
 
  it('a set-up pattern opens into its list: one bulk "Mark as expected" for what is on screen, and each one\'s three resolutions',async()=>{
