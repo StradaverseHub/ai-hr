@@ -237,8 +237,26 @@ describe('the comparison and the date', () => {
     await click(box());
     expect(message()).toHaveTextContent(`${w.noDifference} ${w.noBalanceChange}`);
     expect(way('ticked')).toHaveTextContent('Annual Leave14.00 days');
+    // The boxes list the leave type themselves, and there is no reason to give.
+    expect(screen.getByTestId('benefit-effective-notes').textContent!.trim()).toBe(w.changeTables);
     type('Fictional letter');
     expect(button()).toBeEnabled();
+  });
+
+  it('nothing differs because the earlier grade has no table: the card says so, whether the box is ticked or not', async () => {
+    const same = [{ leaveTypeId: 'annual', leaveType: 'Annual Leave', days: 14 }, { leaveTypeId: 'birthday', leaveType: 'Birthday Leave', days: 1 }];
+    const set = { changes: [], belowZero: false, notGivenYet: false, fingerprint: 'fp-same' };
+    await open({ ask: async () => ok(comparison({ notTicked: [], ticked: [], same, notSplit: ['Annual Leave'], frozen: ['Birthday Leave'], set })) });
+    const said = `The earlier grade has no table for Annual Leave, so it stays as today. Frozen for leave encashment, so not changed: Birthday Leave. ${w.changeTables}`;
+    expect(screen.getByTestId('benefit-effective-notes').textContent).toBe(said);
+    await click(box());
+    expect(screen.getByTestId('benefit-effective-notes').textContent).toBe(said);
+    expect(message()).toHaveTextContent(`${w.noDifference} ${w.noBalanceChange}`);
+  });
+
+  it('a date that cannot be saved has no comparison, so no reason is given for one', async () => {
+    await open({ ask: async () => ok({ ...wrongDate('dateTooLate', '2028-01-01'), notSplit: ['Annual Leave'] }) });
+    expect(screen.getByTestId('benefit-effective-notes').textContent!.trim()).toBe(w.changeTables);
   });
 });
 

@@ -154,6 +154,11 @@ describe('the card holds still', () => {
     still('saved, and read again');
     await run.answer({ status: 'ok', preview: inUseNow() });
     still('in use');
+    await change('2026-09-01');
+    await run.waitAsked(6);
+    await run.answer({ status: 'ok', preview: comparison({ benefitOn: '2026-09-01', notTicked: [], ticked: [], notSplit: ['Annual Leave', 'Medical Leave'], set: { ...set, changes: [] } }) });
+    still('nothing differs, and why');
+    expect(screen.getByTestId('benefit-effective-notes').textContent).toContain('Annual Leave, Medical Leave');
   });
 
   it.each(CASES)('%s at %i px, with a date still to come', async (locale, width) => {
