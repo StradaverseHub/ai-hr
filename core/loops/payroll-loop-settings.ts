@@ -92,12 +92,15 @@ export async function payrollLoopDueTx(tx:Tx,input:Readonly<{tenantId:string;wor
 
 const capture=(ctx:SessionContext):SessionContext=>({...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))});
 const lockCompany=(tx:Tx,tenantId:string,companyId:string)=>tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`teras-payroll-loop-setting:${tenantId}:${companyId}`},0))`);
-/** The company must be this tenant's and the person its administrator: app.is_admin_for answers from the grants alone,
- * so a group-wide grant of another tenant would pass it for any company id. */
+/** The companies the person administers, or the one asked about. Each must be this tenant's: app.is_admin_for answers from
+ * the grants alone, so a group-wide grant of another tenant would pass it for any company id. */
+async function administeredTx(tx:Tx,companyId?:string):Promise<string[]>{
+ const rows=await tx.execute(sql`select c.id from public.company c where c.tenant_id=app.current_tenant_id()
+  ${companyId?sql`and c.id=${companyId}::uuid`:sql``} and app.is_admin_for(c.id) order by c.id`) as unknown as {id:string}[];
+ return Array.from(rows).map(row=>row.id);
+}
 async function requireCompanyAdminTx(tx:Tx,companyId:string){
- const [row]=await tx.execute(sql`select exists(select 1 from public.company c where c.id=${companyId}::uuid and c.tenant_id=app.current_tenant_id()
-  and app.is_admin_for(c.id)) as ok`) as unknown as {ok:boolean|null}[];
- if(row?.ok!==true)throw new PayrollLoopRefused('not_administrator');
+ if(!(await administeredTx(tx,companyId)).length)throw new PayrollLoopRefused('not_administrator');
 }
 const guard=(ctx:SessionContext)=>{if(!ctx.userId||ctx.agent||!isAdmin(ctx))throw new PayrollLoopRefused('not_administrator');};
 
@@ -154,8 +157,7 @@ export async function setPayrollLoopSettingForAll(supplied:SessionContext,input:
  if(!parsed.success||Object.values(parsed.data).every(value=>value===undefined))throw new PayrollLoopRefused('invalid');
  const {interval,thresholdBp,remindersEnabled}=parsed.data;
  return withTenant(ctx,async tx=>{
-  const ids=(Array.from(await tx.execute(sql`select c.id from public.company c where c.tenant_id=app.current_tenant_id() and app.is_admin_for(c.id) order by c.id`)) as unknown as {id:string}[])
-   .map(row=>row.id);
+  const ids=await administeredTx(tx);
   if(!ids.length)throw new PayrollLoopRefused('not_administrator');
   // Each company's own lock, taken in one order, so this waits for a change on one company's form and never crosses one.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('teras-payroll-loop-setting:'||${ctx.tenantId}::text||':'||c.id::text,0))

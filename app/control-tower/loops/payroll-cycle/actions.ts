@@ -39,7 +39,6 @@ const back = (path: string, params: Record<string, string | null>) => {
 };
 /** Back to the month's pay changes on Exceptions, with a closed result code. */
 function toPayChanges(formData: FormData, result: Readonly<{ payError: ErrorCode } | { paySaved: string }>): never {
-  revalidatePath('/control-tower/exceptions');
   redirect(payChangesHref(formData.get('period'), result));
 }
 async function session() {

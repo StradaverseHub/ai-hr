@@ -50,8 +50,8 @@ describe('AI centre tabs keep every permission identical', () => {
     const admin = CENTRE_TABS.filter(tab => tab.adminOnly);
     // Issue 17 (owner: "Merge both entirely"): Operations and Administration, each a group with a second tab row.
     // AI Centre restructure (owner decision 27): Insights is an administrator tab too (a view of /assistant, guarded inside
-    // the view and by its services); Operations opens on Loops.
-    expect(admin.map(tab => [tab.key, tab.href, tab.sections])).toEqual([['operations', '/control-tower/loops', true], ['insights', '/assistant?view=insights', false], ['administration', '/control-tower/agents/features', true]]);
+    // the view and by its services); Operations opens on Teams.
+    expect(admin.map(tab => [tab.key, tab.href, tab.sections])).toEqual([['operations', '/control-tower/teams', true], ['insights', '/assistant?view=insights', false], ['administration', '/control-tower/agents/features', true]]);
     for (const tab of admin.filter(tab => tab.href.startsWith('/control-tower'))) expect(read(pageOf(tab.href))).toContain('requireAdmin');
     expect(read('app/assistant/page.tsx')).toContain("if (sp.view === 'insights' && !admin) redirect('/me/payroll-readiness');");
     expect(read('app/assistant/page.tsx')).toContain("{sp.view === 'insights' && <AiCentreInsights session={s} isAdmin={admin} ");

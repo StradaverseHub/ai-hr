@@ -20,7 +20,6 @@ const PAGE = '/control-tower/loops';
 const isLoopPageId = (loop: unknown): loop is string => isLoopId(loop) || loop === 'loop_payroll_audit';
 /** The loop's own page when posted from it, otherwise the team the loop belongs to. */
 const back = (loop: unknown, from: unknown, result: Record<string, string>) => {
-  revalidatePath(TEAMS_HREF);
   const target = !isLoopPageId(loop) ? TEAMS_HREF : from === 'detail' ? `${PAGE}/${loop}` : teamHref(teamOfCheck(loop).slug);
   return `${target}${target.includes('?') ? '&' : '?'}${new URLSearchParams(result)}`;
 };
