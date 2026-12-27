@@ -20,6 +20,9 @@ export const MOVEMENT_PENDING_COMPARISON_FIELDS = [
 export const MOVEMENT_PENDING_INPUT_FIELDS = [...MOVEMENT_PENDING_COMPARISON_FIELDS,
   'blacklisted','terminationReasonCode','terminationNoticeDays','resignationDate','tenderResignationDate','resignationEffectiveDate',
 ] as const;
+/** Board af21d85f — the input fields that carry pay. A record of a movement kept for reading never copies their values. */
+const MOVEMENT_PAY_INPUT_FIELDS: ReadonlySet<string> = new Set(['basicSalary','currency','payMode','paymentTerm','rateAmount','paymentMethod']);
+export const isMovementPayField = (field: string) => MOVEMENT_PAY_INPUT_FIELDS.has(field);
 export type MovementPendingFormValues = Partial<Record<typeof MOVEMENT_PENDING_INPUT_FIELDS[number],string|null>>;
 /** A presentation projection of explicitly recorded scalar values, never current/default facts. */
 export function movementPendingFormValues(raw:unknown):MovementPendingFormValues {

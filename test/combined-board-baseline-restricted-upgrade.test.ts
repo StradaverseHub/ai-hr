@@ -383,6 +383,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14110,version:'7',when:1795495010710,tag:'10710_performance_core_record',breakpoints:true},
  // 28 Dec 2026 (board c464e05a, 10760, PROVISIONAL) — Transaction Submission: HR chooses the payroll cycle. payroll_txn_submission.cycle_pending (NOT NULL DEFAULT false, so every existing submission keeps its cycle), payroll_txn_submission_action.cycle_name and the action cycle_chosen, which a submitter neither reads nor writes (two ALTER POLICY), and the restated submission guard. No table, key, index, grant, backfill or data script.
  {idx:14160,version:'7',when:1795495010760,tag:'10760_payroll_txn_submission_cycle_by_hr',breakpoints:true},
+ // 28 Dec 2026 (board af21d85f stage 1, 10770, PROVISIONAL) — app.movement_replace_postings(uuid): the waiting and applied Personnel Postings of one employment (source, type, status, movement id) for HR who holds workforce.maintain for it. One definer function and its grant. No table, column, policy or data change.
+ {idx:14170,version:'7',when:1795495010770,tag:'10770_movement_replace_postings',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

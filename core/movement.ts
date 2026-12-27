@@ -59,7 +59,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import { movementExitVersion } from '../lib/movement-exit-version';
 import {isCalendarDate} from '../lib/calendar-date';
 import {payrollLeavingDate} from '../lib/payroll-leaving-date';
-import {MOVEMENT_FLAT_FIELDS,MOVEMENT_END_DATE_FIELDS,movementEndDateFieldFor,MOVEMENT_PENDING_COMPARISON_FIELDS,MOVEMENT_PENDING_INPUT_FIELDS,movementPendingFormValues,type MovementFlatField,type MovementEndDateField,type MovementPendingFormValues} from '../lib/movement-pending-input';
+import {MOVEMENT_FLAT_FIELDS,MOVEMENT_END_DATE_FIELDS,movementEndDateFieldFor,MOVEMENT_PENDING_COMPARISON_FIELDS,MOVEMENT_PENDING_INPUT_FIELDS,isMovementPayField,movementPendingFormValues,type MovementFlatField,type MovementEndDateField,type MovementPendingFormValues} from '../lib/movement-pending-input';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { appendEvent, actorOf, type MovementTag } from '../db/events';
@@ -5212,8 +5212,9 @@ async function recordComparisonInEffectiveOrderBodyTx(tx: Tx, ctx: SessionContex
   return created;
 }
 
-/** The movement input one applied movement represents, rebuilt from its legs' recorded after-values. */
-async function replayInputOfTx(tx: Tx, r: ProjectedRow, g: RawEvent[], behaviour: string): Promise<CreateMovementInput> {
+/** The movement input one applied movement represents, rebuilt from its legs' recorded after-values. `withoutPay` (board
+ * af21d85f) leaves every pay value out and reads no salary record: the caller keeps references to them instead. */
+async function replayInputOfTx(tx: Tx, r: ProjectedRow, g: RawEvent[], behaviour: string, withoutPay = false): Promise<CreateMovementInput> {
   const input: CreateMovementInput & Record<string, unknown> = {
     employmentId: '',
     kind: behaviour,
@@ -5228,8 +5229,8 @@ async function replayInputOfTx(tx: Tx, r: ProjectedRow, g: RawEvent[], behaviour
     switch (e.eventType) {
       case 'employment.movement.recorded':
         if(p.retainedDecision===true){
-          for(const field of MOVEMENT_PENDING_COMPARISON_FIELDS)if(Object.hasOwn(p.input??{},field))input[field]=(p.input??{})[field];
-          if(typeof p.salaryReferenceId==='string'){
+          for(const field of MOVEMENT_PENDING_COMPARISON_FIELDS)if(Object.hasOwn(p.input??{},field)&&!(withoutPay&&isMovementPayField(field)))input[field]=(p.input??{})[field];
+          if(typeof p.salaryReferenceId==='string'&&!withoutPay){
             const [terms]=await tx.select({basicSalary:compensation.basicSalary,currency:compensation.currency,payMode:compensation.payMode,paymentTerm:compensation.paymentTerm,rateAmount:compensation.rateAmount}).from(compensation).where(eq(compensation.id,p.salaryReferenceId));
             if(!terms)throw new MovementNotCorrectableError('The retained salary decision has no readable source record.');
             input.basicSalary=Number(terms.basicSalary);input.currency=terms.currency;input.payMode=terms.payMode;input.paymentTerm=terms.paymentTerm;input.rateAmount=terms.rateAmount==null?null:Number(terms.rateAmount);
@@ -5256,9 +5257,10 @@ async function replayInputOfTx(tx: Tx, r: ProjectedRow, g: RawEvent[], behaviour
         input.managerEmploymentId = p.managerEmploymentId ?? null;
         break;
       case 'employment.payment-method.changed':
-        input.paymentMethod=p.after??null;
+        if(!withoutPay)input.paymentMethod=p.after??null;
         break;
       case 'compensation.set': {
+        if(withoutPay)break;
         const [row] = await tx
           .select({ basicSalary: compensation.basicSalary, currency: compensation.currency, payMode: compensation.payMode, paymentTerm: compensation.paymentTerm, rateAmount: compensation.rateAmount })
           .from(compensation)
@@ -5805,7 +5807,53 @@ export type MovementReplacementPlan = {
   blocker: { reason: 'rehired' | 'contractPosting' | 'notReversible'; kind: string; effectiveDate: string } | null;
 };
 export async function movementReplacementPlanTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<MovementReplacementPlan> {
-  const { events, rows, statusOf, resolvedTypes } = await projectRows(tx, ctx.tenantId, employmentId);
+  return replacementPlanOf(await projectRows(tx, ctx.tenantId, employmentId));
+}
+/** Board af21d85f — one movement a replacing import rolls back, as it was recorded: `input` holds the values it set (never pay),
+ * `given` the cells of a historical record. Pay stays where it is kept: the salary record it set, the event holding the pay a
+ * saved intent named, the event holding a payment method, or the protected evidence of a historical row. */
+export type MovementReplacedRecord = {
+  id: string; kind: string; behaviour: string | null; effectiveDate: string; pending: boolean; actorId: string | null;
+  input: Record<string, unknown>; given: { column: MovementWideColumn; value: string }[];
+  salaryId: string | null; payInputEventId: string | null; paymentMethodEventId: string | null; payEvidenceEventId: string | null;
+};
+/** Board af21d85f — the removal plan and the records it removes, from ONE projection (oldest first). */
+export async function movementReplacementRecordsTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<{ plan: MovementReplacementPlan; records: MovementReplacedRecord[] }> {
+  const projection = await projectRows(tx, ctx.tenantId, employmentId), plan = replacementPlanOf(projection);
+  const { events, rows, statusOf, resolvedTypes } = projection, records: MovementReplacedRecord[] = [];
+  for (const planned of [...plan.movements].reverse()) {
+    const row = rows.find((candidate) => candidate.id === planned.id)!, group = groupEventsOf(events, row);
+    const recordedKind = recordedMovementKind(row, group), behaviour = resolvedTypes.get(recordedKind)?.behaviourKind ?? null, status = statusOf(row);
+    const plain: CreateMovementInput = { employmentId, kind: recordedKind, effectiveDate: row.effectiveDate, endDate: row.endDate, remarks: row.remarks };
+    const record: MovementReplacedRecord = { id: row.id, kind: recordedKind, behaviour, effectiveDate: row.effectiveDate, pending: planned.pending,
+      actorId: (events.find((event) => event.id === row.id) ?? group[0])?.actorId ?? null, input: plain, given: [], salaryId: null, payInputEventId: null, paymentMethodEventId: null, payEvidenceEventId: null };
+    if (row.historicalImport) {
+      record.given = historicalGivenOf(events.find((event) => event.id === row.id)?.payload);
+      record.payEvidenceEventId = row.id;
+    } else if (row.history) {
+      const revision = await latestHistoryMovementRevisionTx(tx, employmentId, row.id);
+      const p = (revision?.payload ?? {}) as { after?: Record<string, unknown>; dates?: HistoryDateFacts; hasPayEvidence?: boolean };
+      record.input = { ...Object.fromEntries(Object.entries(p.after ?? {}).filter(([field]) => !isMovementPayField(field))),
+        ...Object.fromEntries(Object.entries(p.dates ?? {}).map(([field, fact]) => [field, fact?.after ?? null])), ...plain };
+      if (p.hasPayEvidence && revision) record.payEvidenceEventId = revision.id;
+    } else if (behaviour) {
+      record.input = (await recordedInputOfTx(tx, { events, row, group, recordedKind, behaviour, status, plain }, true)) ?? plain;
+      if (planned.pending) record.payInputEventId = row.id;
+      for (const event of group) {
+        const p = (event.payload ?? {}) as { retainedDecision?: unknown; salaryReferenceId?: unknown };
+        if (event.eventType === 'compensation.set') record.salaryId = event.aggregateId;
+        else if (event.eventType === 'employment.payment-method.changed') record.paymentMethodEventId = event.id;
+        else if (event.eventType === 'employment.movement.recorded' && p.retainedDecision === true) {
+          record.payInputEventId = event.id;
+          if (typeof p.salaryReferenceId === 'string') record.salaryId = p.salaryReferenceId;
+        }
+      }
+    }
+    records.push(record);
+  }
+  return { plan, records };
+}
+function replacementPlanOf({ events, rows, statusOf, resolvedTypes }: Awaited<ReturnType<typeof projectRows>>): MovementReplacementPlan {
   const movements: MovementReplacementPlan['movements'] = [];
   let blocker: MovementReplacementPlan['blocker'] = null;
   for (const row of rows) {
@@ -5874,6 +5922,41 @@ async function deleteMovementInEffectiveOrderBodyTx(tx:Tx,ctx:SessionContext,emp
   payload:{movementId,reason,replayedMovementIds:later.map(step=>step.movementId)}});
 }
 
+/** The values one live movement recorded, as the input a form would post again; null when they cannot be rebuilt.
+ * `withoutPay` (board af21d85f) leaves the pay values out. */
+async function recordedInputOfTx(tx: Tx, p: { events: RawEvent[]; row: ProjectedRow; group: RawEvent[]; recordedKind: string; behaviour: string; status: MovementStatus; plain: CreateMovementInput }, withoutPay = false): Promise<CreateMovementInput | null> {
+  const { events, row, group: g, recordedKind, behaviour, status, plain } = p, employmentId = plain.employmentId;
+  let input: CreateMovementInput | null = null;
+  // A pending movement wrote nothing: its values are the saved intent, read exactly as the Edit retains them.
+  if (row.scheduled && status === 'pending') {
+    const saved = (events.find((e) => e.id === row.id)?.payload as { input?: unknown } | undefined)?.input;
+    const retained: Record<string, unknown> = {};
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) for (const key of MOVEMENT_PENDING_INPUT_FIELDS) {
+      if (withoutPay && isMovementPayField(key)) continue;
+      const value: unknown = Reflect.get(saved, key);
+      if (value === null || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) retained[key] = value;
+    }
+    input = { ...retained, ...plain, ...(row.recordOnly ? { recordOnly: true } : {}) } as CreateMovementInput;
+  } else if (['secondment','actingPosition','probationExtension','joinDateChange','groupJoinDateCorrection'].includes(behaviour)) input = plain;
+  else if(behaviour==='blacklist'){
+    const leg=g.find(event=>['employment.blacklisted','employment.blacklist.cleared'].includes(event.eventType));
+    if(leg)input={...plain,blacklisted:leg.eventType==='employment.blacklisted'};
+  }
+  else if (isComparisonKind(behaviour) || behaviour === 'resignation') {
+    const { typeCode: _code, ...replayed } = await replayInputOfTx(tx, row, g, behaviour, withoutPay);
+    // Board ba3d0460 — a record-only event re-records (an import revert) as a record only again.
+    input = { ...replayed, employmentId, kind: recordedKind, ...(row.recordOnly ? { recordOnly: true } : {}) };
+    const moved = g.find((e) => e.eventType === 'employment.company.transferred');
+    const to = (moved?.payload as { after?: { companyId?: string } } | undefined)?.after?.companyId;
+    if (to) input.companyId = to;
+  } else if (behaviour === 'termination') {
+    const leg = g.find((e) => e.eventType === 'employment.terminated')?.payload as { terminationReasonCode?: string | null; terminationNoticeDays?: number | null } | undefined;
+    const info = g.find((e) => e.eventType === 'employment.info.updated')?.payload as { after?: { tenderResignationDate?: string | null } } | undefined;
+    if (leg) input = { ...plain, terminationReasonCode: leg.terminationReasonCode ?? null, terminationNoticeDays: leg.terminationNoticeDays ?? null, resignationDate: info?.after?.tenderResignationDate ?? null };
+  }
+  return input;
+}
+
 /**
  * 646355e5 slice C — read-only: the movement as recorded, for an import Update to overlay only the cells HR
  * filled in. Values come from the movement's own legs (replayInputOfTx), never from today's master data, so a
@@ -5900,34 +5983,7 @@ export async function movementCorrectionBaseTx(tx: Tx, ctx: SessionContext, empl
       reversed:!!row.reversed,scheduled:row.scheduled,input,recorded:plain,
       history:{ before:p.before??{},after:p.after??{},dates:p.dates,hasPayEvidence:p.hasPayEvidence,revisionId:revision?.id??row.id }};
   }
-  if (behaviour && row.kind !== 'hired' && !row.reversed && status !== 'superseded') {
-    // A pending movement wrote nothing: its values are the saved intent, read exactly as the Edit retains them.
-    if (row.scheduled && status === 'pending') {
-      const saved = (events.find((e) => e.id === row.id)?.payload as { input?: unknown } | undefined)?.input;
-      const retained: Record<string, unknown> = {};
-      if (saved && typeof saved === 'object' && !Array.isArray(saved)) for (const key of MOVEMENT_PENDING_INPUT_FIELDS) {
-        const value: unknown = Reflect.get(saved, key);
-        if (value === null || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) retained[key] = value;
-      }
-      input = { ...retained, ...plain, ...(row.recordOnly ? { recordOnly: true } : {}) } as CreateMovementInput;
-    } else if (['secondment','actingPosition','probationExtension','joinDateChange','groupJoinDateCorrection'].includes(behaviour)) input = plain;
-    else if(behaviour==='blacklist'){
-      const leg=g.find(event=>['employment.blacklisted','employment.blacklist.cleared'].includes(event.eventType));
-      if(leg)input={...plain,blacklisted:leg.eventType==='employment.blacklisted'};
-    }
-    else if (isComparisonKind(behaviour) || behaviour === 'resignation') {
-      const { typeCode: _code, ...replayed } = await replayInputOfTx(tx, row, g, behaviour);
-      // Board ba3d0460 — a record-only event re-records (an import revert) as a record only again.
-      input = { ...replayed, employmentId, kind: recordedKind, ...(row.recordOnly ? { recordOnly: true } : {}) };
-      const moved = g.find((e) => e.eventType === 'employment.company.transferred');
-      const to = (moved?.payload as { after?: { companyId?: string } } | undefined)?.after?.companyId;
-      if (to) input.companyId = to;
-    } else if (behaviour === 'termination') {
-      const leg = g.find((e) => e.eventType === 'employment.terminated')?.payload as { terminationReasonCode?: string | null; terminationNoticeDays?: number | null } | undefined;
-      const info = g.find((e) => e.eventType === 'employment.info.updated')?.payload as { after?: { tenderResignationDate?: string | null } } | undefined;
-      if (leg) input = { ...plain, terminationReasonCode: leg.terminationReasonCode ?? null, terminationNoticeDays: leg.terminationNoticeDays ?? null, resignationDate: info?.after?.tenderResignationDate ?? null };
-    }
-  }
+  if (behaviour && row.kind !== 'hired' && !row.reversed && status !== 'superseded') input = await recordedInputOfTx(tx, { events, row, group: g, recordedKind, behaviour, status, plain });
   // `recorded` is the bare movement (type, dates, remarks) for kinds whose effect IS their date (Join Date
   // Change, Probation Extension …); an import revert re-records a deleted movement from `input ?? recorded`.
   return { id: row.id, kind: recordedKind, displayKind:row.kind, behaviour, effectiveDate: row.effectiveDate, status, reversed: !!row.reversed, scheduled: row.scheduled, input, recorded: plain, history: null };

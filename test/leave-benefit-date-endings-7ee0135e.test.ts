@@ -295,7 +295,7 @@ describe('the original hire, corrected while a date is in use', () => {
       await expectKeepsJg3(id);
     });
 
-    it('with "Remove all existing Movement events": the promotion goes, the date ends with it, and the leave is recalculated', async () => {
+    it('with "Overwrite All Existing Movement Records": the promotion goes, the date ends with it, and the leave is recalculated', async () => {
       const id = await ticked('REPLACED');
       await importHireGrade('REPLACED', true);
       expect([await gradeOf(id), await hiredOn(id)]).toEqual([jg3, JOINED]);

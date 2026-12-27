@@ -97,8 +97,8 @@ const UUID_EXACT=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
  * it is refused with a pointer to Correct hire details (movement_hire_not_supported). */
 export const MOVEMENT_HIRED_TYPE='hired';
 export const movementHiredTypeLabel=(resolve:PersonnelLabelResolver)=>resolve('people.detail.movement.eventType.hired','Hired');
-/** The version 5 drop-down entry for Hired: it says the row needs the "Remove all existing Movement events" tick box. */
-export const movementHiredListLabel=(resolve:PersonnelLabelResolver)=>resolve('people.import.movement.sheet.hiredListLabel','Hired (only with Remove all existing movements)');
+/** The version 5 drop-down entry for Hired: it says the row needs the "Overwrite All Existing Movement Records" tick box. */
+export const movementHiredListLabel=(resolve:PersonnelLabelResolver)=>resolve('people.import.movement.sheet.hiredListLabel','Hired (only with Overwrite All Existing Movement Records)');
 function isHiredType(raw:string,resolvers:PersonnelLabelResolver[]){const value=key(raw);return ['hired','hire','new hired','first hired'].includes(value)||EARLIER_HIRED_KEYS.has(value)||resolvers.some(resolve=>key(movementHiredTypeLabel(resolve))===value||key(movementHiredListLabel(resolve))===value);}
 /** Board 0fa3eb53 step 1 — the System Fields a Hired row may name: the hire facts Correct hire details corrects
  * (organisation fields, the hire information, Basic Salary, Payment Method and the type's end date), under the captions

@@ -594,6 +594,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14110,version:'7',when:1795495010710,tag:'10710_performance_core_record',breakpoints:true},
  // 28 Dec 2026 (board c464e05a, 10760, PROVISIONAL) — Transaction Submission: HR chooses the payroll cycle. payroll_txn_submission.cycle_pending (NOT NULL DEFAULT false, so every existing submission keeps its cycle), payroll_txn_submission_action.cycle_name and the action cycle_chosen, which a submitter neither reads nor writes (two ALTER POLICY), and the restated submission guard. No table, key, index, grant, backfill or data script.
  {idx:14160,version:'7',when:1795495010760,tag:'10760_payroll_txn_submission_cycle_by_hr',breakpoints:true},
+ // 28 Dec 2026 (board af21d85f stage 1, 10770, PROVISIONAL) — app.movement_replace_postings(uuid): the waiting and applied Personnel Postings of one employment (source, type, status, movement id) for HR who holds workforce.maintain for it. One definer function and its grant. No table, column, policy or data change.
+ {idx:14170,version:'7',when:1795495010770,tag:'10770_movement_replace_postings',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2493,6 +2495,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // is the performance and compensation partner of (PUBLIC revoked, ai_hr_app executes).
    {fn:'app.onehr_core_corrector()',app:true},
    {fn:'app.onehr_core_partner_employment_ids()',app:true},
+   // 10770 (board af21d85f): what Personnel Postings say about one employment, for HR who may maintain it (PUBLIC revoked,
+   // ai_hr_app executes; it checks the tenant and the caller itself).
+   {fn:'app.movement_replace_postings(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
