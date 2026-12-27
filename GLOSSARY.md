@@ -96,6 +96,11 @@ viewed, deleted and reverted, not edited. Not the "History" mark on a past-dated
 for a past period.
 _Avoid_: History movement, archived movement
 
+**Overwrite (Movement import)**:
+An import whose rows become an employee's whole Employment History, First Hired included. The replaced records are taken out of
+use and kept, never erased, and closed payroll stays as issued. Not a restore: going back means importing the previous records.
+_Avoid_: Delete history, reset movements
+
 ## Employee submissions
 
 **Reported clock attempt**:
