@@ -46,7 +46,7 @@ import { addSubmissionLine, createSubmission, deleteIndividualTxn, getSubmission
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
-import { PERIOD, TODAY, check, giveSubmissionAccess, lineOf, runTransfer, statusOf, submissionWorld, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
+import { PERIOD, TODAY, check, checkIdOf, giveSubmissionAccess, lineOf, runTransfer, statusOf, submissionWorld, versionOf, type SubmissionLogin, type SubmissionWorld } from './helpers/payroll-submission-config';
 
 const messages = fillOrganisationCatalog(JSON.parse(readFileSync('messages/en.json', 'utf8')), ORGANISATION_NAME_DEFAULTS.en);
 state.messages = messages;
@@ -521,6 +521,34 @@ describe('6e7d2d2f: from configuration to payroll, on the screens', () => {
     expect(section(await page(), 'data-cycle-select', 'select')).toMatch(/<option[^>]*disabled=""[^>]*>Fictional Commission \(Closed\)<\/option>/);
     for (const href of [`${MINE}?month=${PERIOD}`, `${MINE}?tab=submissions`, `${MINE}/${id}`]) expect(text(await open(clerk, href)), href).not.toMatch(/payroll cycle|Regular payroll|Fictional Commission|Fictional Monthly|Not chosen yet/i);
   });
+
+  it('management submits, HR confirms, chooses the payroll cycle, checks and sends, and Individual Transaction shows that cycle (c464e05a)', async () => {
+    await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
+    const commission = await w.cycle('Fictional Commission', 'bonus');
+    await w.cycle('Fictional Monthly', 'regular');
+    // The entry page asks for the configuration, the company and the month, and for nothing else.
+    const entering = await open(clerk, `${MINE}?month=${PERIOD}`);
+    expect(entering).toContain('data-entry-header');
+    expect(entering).not.toMatch(/data-entry-cycle|Payroll cycle/i);
+    const { id, reference } = await sent();
+    state.session = adminA;
+    for (const op of ['start', 'confirm'] as const) expect(await submissionReviewAction({ op, id, expectedVersion: await versionOf(id) }), op).toMatchObject({ ok: true });
+    // Nothing goes on before the choice, whatever is sent.
+    expect(await submissionReviewAction({ op: 'check', id, expectedVersion: await versionOf(id) })).toMatchObject({ ok: false, code: 'cycleRequired' });
+    expect(await submissionReviewAction({ op: 'transfer', id, expectedVersion: await versionOf(id), checkId: commission })).toMatchObject({ ok: false, code: 'cycleRequired' });
+    const checking = await submissionReviewAction({ op: 'check', id, expectedVersion: await versionOf(id), payrollCycleId: commission }) as { ok: true; jobId: string };
+    expect(await runTransfer(checking.jobId)).toMatchObject({ state: 'completed' });
+    const checked = await open(adminA, `${REVIEW}/${id}`);
+    expect(/<option[^>]*selected=""[^>]*>([^<]*)/.exec(section(checked, 'data-cycle-select', 'select'))?.[1]).toBe('Fictional Commission (Open)');
+    expect(text(section(checked, 'data-check-facts', 'dl'))).toContain('Fictional Commission');
+    state.session = adminA;
+    const sending = await submissionReviewAction({ op: 'transfer', id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) }) as { ok: true; jobId: string };
+    expect(await runTransfer(sending.jobId)).toMatchObject({ state: 'completed' });
+    // Its details in Individual Transaction name the payroll cycle HR chose, and the submission.
+    const panel = await fetchEmployeeTxnPanelAction({ employmentId: worker.id, companyId: w.companyA, payPeriod: PERIOD });
+    expect(panel.rows.map((r) => [r.amount, r.intendedCycleName, r.submission])).toEqual([['1234.50', 'Fictional Commission', { id, reference }]]);
+    expect(await open(clerk, `${MINE}/${id}`)).not.toMatch(/Fictional Commission|Fictional Monthly/);
+  }, 120_000);
 
   it('finds the submissions without a payroll cycle, and tells its history once HR chose one (c464e05a)', async () => {
     await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });

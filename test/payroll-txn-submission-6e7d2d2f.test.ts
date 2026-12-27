@@ -211,8 +211,8 @@ describe('6e7d2d2f: the submission states', () => {
     // Someone who does not administer payroll cannot transfer, nor read it, whatever the notice list says.
     expect(await codeOf(startSubmissionTransfer(plainReviewer, { id, expectedVersion: await versionOf(id) }))).toBe('notFound');
     expect(await getSubmission(plainReviewer, id)).toBeNull();
-    // Stage 2: a transfer starts from a finished check of the submission.
-    expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) }))).toBe('checkFirst');
+    // Stage 2: a transfer starts from a finished check of the submission, which chooses the payroll first (c464e05a).
+    expect(await codeOf(startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id) }))).toBe('cycleRequired');
     await runCheck(id);
     const first = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });
     const second = await startSubmissionTransfer(reviewer, { id, expectedVersion: await versionOf(id), checkId: await checkIdOf(id) });

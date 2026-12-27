@@ -186,8 +186,11 @@ describe('6e7d2d2f stage 2: the check says what Individual Transaction would', (
 describe('6e7d2d2f stage 2: transferring', () => {
   it('leaves the rows with a problem behind only when HR chooses that, and says how many and how much', async () => {
     const id = await oneGoodOneBad();
-    expect(await codeOf(start(hr, id))).toBe('checkFirst');
-    expect(await codeOf(start(hr, id, true))).toBe('checkFirst');
+    // Its payroll is chosen with the check (c464e05a).
+    expect([await codeOf(start(hr, id)), await codeOf(start(hr, id, true))]).toEqual(['cycleRequired', 'cycleRequired']);
+    // One sent when its submitter still chose the payroll, and never checked.
+    await asFixture((tx) => tx`update payroll_txn_submission set cycle_pending = false where id = ${id}::uuid`);
+    expect([await codeOf(start(hr, id)), await codeOf(start(hr, id, true))]).toEqual(['checkFirst', 'checkFirst']);
     await check(hr, id);
     expect((await detail(id)).check).toEqual({ id: await checkIdOf(id), finished: true, checkedBy: hr.name, checkedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), rows: 2, employees: 2, total: '1500.00',
       valid: { rows: 1, employees: 1, total: '1000.00' }, invalid: { rows: 1, total: '500.00' }, problems: [{ problem: 'afterLastDay', rows: 1 }], same: 0 });

@@ -234,7 +234,7 @@ type CheckView = { id: string; finished: boolean; checkedBy: string | null; chec
  *  yet: it can still be returned. Some rows transferred: the rest can be closed with a reason.
  *
  *  Nothing moves: every line of words has a place of its own height, both buttons are always there (off while they cannot be
- *  used), and what the check found stands last, where its length pushes nothing down. */
+ *  used) in two looks of the same size, and what the check found stands last, where its length pushes nothing down. */
 export function TransferPanel({ id, version, company, payMonth, choices, savedCycle, cycle, check, checkRunning, transferRunning, openRows, transferredRows }: {
   id: string; version: number; company: string; payMonth: string;
   /** What to choose from, and the choice on the submission: a cycle's id, REGULAR_PAYROLL, or null while none is chosen. */
@@ -273,15 +273,18 @@ export function TransferPanel({ id, version, company, payMonth, choices, savedCy
         <div className="space-y-1 text-sm sm:col-span-2 lg:col-span-1">
           <label className="block space-y-1">
             <span className="block h-5">{t('payCycle')}</span>
-            <select className={inputCls} value={shown} disabled={pending || busy || unrecorded} data-cycle-select onChange={(e) => { setPicked(e.target.value); setMessage(null); }}>
-              {!shown && <option value="">{t('choose')}</option>}
-              {options.map((c) => <option key={c.id} value={c.id} disabled={!periodAcceptsTransactions(c.state)}>{`${c.name} (${t(`period.${c.state}` as never)})`}</option>)}
-            </select>
+            {/* Safari lets the longest name stick out of the field and makes a phone's page wider: kept inside, with room for the focus ring. */}
+            <span className="-m-1 block overflow-hidden p-1">
+              <select className={inputCls} value={shown} disabled={pending || busy || unrecorded} data-cycle-select onChange={(e) => { setPicked(e.target.value); setMessage(null); }}>
+                {!shown && <option value="">{t('choose')}</option>}
+                {options.map((c) => <option key={c.id} value={c.id} disabled={!periodAcceptsTransactions(c.state)}>{`${c.name} (${t(`period.${c.state}` as never)})`}</option>)}
+              </select>
+            </span>
           </label>
           {!unrecorded && <p className={`h-12 overflow-y-auto text-xs sm:h-8 ${shown && !takes ? 'text-destructive' : 'text-muted-foreground'}`} data-cycle-state={state ?? (savedCycle && !shown ? 'cycleEnded' : 'none')}>
             {!shown ? t(savedCycle ? 'error.cycle' : 'cycleHint') : t(takes ? 'periodAccepts' : 'cycleClosed')}</p>}
         </div>
-        <Button type="button" className={wide} variant={found && !changed ? 'outline' : undefined} disabled={pending || busy || !(unrecorded || takes)} data-check={unrecorded ? 'record' : 'check'}
+        <Button type="button" className={wide} variant={found && !changed ? 'secondary' : undefined} disabled={pending || busy || !(unrecorded || takes)} data-check={unrecorded ? 'record' : 'check'}
           onClick={() => act(unrecorded ? { op: 'check' } : { op: 'check', payrollCycleId: shown }, null)}>{t(unrecorded ? 'recordOutcome' : found && !changed ? 'checkAgain' : 'checkBefore')}</Button>
         {!unrecorded && <Button type="button" className={wide} disabled={pending || !sendable || changed || !takes} data-transfer={!sendable ? 'off' : sendable.invalid.rows ? 'valid' : 'all'} onClick={() => {
           if (sendable && window.confirm(t(sendable.invalid.rows ? 'transferValidConfirm' : 'transferConfirm', { left: sendable.invalid.rows }))) act({ op: 'transfer', checkId: sendable.id, validOnly: sendable.invalid.rows > 0 }, null);
