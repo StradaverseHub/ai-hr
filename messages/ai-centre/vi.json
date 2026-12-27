@@ -2780,6 +2780,8 @@
         "choose": "Chọn",
         "open": "Đặt giới hạn",
         "note": "Để trống là không thêm giới hạn: các giới hạn khác vẫn áp dụng. 0 là dừng. Số đếm bắt đầu lại lúc nửa đêm và vào ngày 1, giờ Malaysia.",
+        "shared": "Câu hỏi của người phụ trách nhiều [[legalEntity.otherLower]] được tính cho từng nơi.",
+        "reserved": "Token giữ chỗ được giữ lại cho đến khi biết mức dùng thực tế.",
         "scope": "Hỏi chỉ cho mỗi người thấy những gì họ vốn được xem.",
         "overall": "Mọi người còn có giới hạn chung cho Hỏi: {daily} câu hỏi mỗi ngày cho mỗi người, và tổng cộng {tokens} token mỗi tháng.",
         "self": "Bạn chưa được dùng Hỏi.",

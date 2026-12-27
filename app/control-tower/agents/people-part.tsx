@@ -185,6 +185,7 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
       {view.companies.length===0&&<p className="py-3 text-sm text-muted-foreground">{t('noCompanies')}</p>}
       {companies.length>0&&<ul className="divide-y divide-border">{companies.map(companyRow)}</ul>}
       {picker('company','company-limits',ts('people.pickCompany'),otherCompanies)}
+      <p className="pb-3 text-xs text-muted-foreground" data-shared-use>{ts('people.shared')} {ts('people.reserved')}</p>
     </div></Fold>
     {capFeatures.length>0&&<Fold id="feature-limits" className="scroll-mt-24" heading={ts('people.feature')} note={ts('people.set',{count:caps.filter(feature=>view.policies.some(p=>p.scopeKey===`feature:${feature.id}`)).length})} open={foldOpen(sp,'feature-limits')}><div className="px-4 py-1">
       {caps.length>0&&<ul className="divide-y divide-border">{caps.map(featureCapRow)}</ul>}

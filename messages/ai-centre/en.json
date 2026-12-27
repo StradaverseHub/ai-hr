@@ -2780,6 +2780,8 @@
         "choose": "Choose",
         "open": "Set a limit",
         "note": "Blank means no extra limit: the other limits still apply. 0 stops it. Counts start again at midnight and on the 1st, Malaysia time.",
+        "shared": "A question from someone who looks after several [[legalEntity.otherLower]] counts for each of them.",
+        "reserved": "Reserved tokens are held for a question until its real use is known.",
         "scope": "Ask shows each person only what they may already see.",
         "overall": "Everyone also has an overall limit for Ask: {daily} questions a day for each person, and {tokens} tokens a month in total.",
         "self": "You cannot use Ask yet.",

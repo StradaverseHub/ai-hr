@@ -2780,6 +2780,8 @@
         "choose": "Pilih",
         "open": "Tetapkan had",
         "note": "Kosong bermaksud tiada had tambahan: had lain masih terpakai. 0 menghentikannya. Kiraan bermula semula pada tengah malam dan pada 1 hari bulan, waktu Malaysia.",
+        "shared": "Soalan daripada orang yang menjaga beberapa [[legalEntity.otherLower]] dikira bagi setiap satu.",
+        "reserved": "Token ditempah disimpan untuk sesuatu soalan sehingga penggunaan sebenarnya diketahui.",
         "scope": "Tanya hanya menunjukkan kepada setiap orang apa yang memang boleh mereka lihat.",
         "overall": "Semua orang juga tertakluk pada had keseluruhan untuk Tanya: {daily} soalan sehari bagi setiap orang, dan {tokens} token sebulan secara keseluruhan.",
         "self": "Anda belum boleh guna Tanya.",
