@@ -1,0 +1,83 @@
+/**
+ * Board af21d85f — Import History of an "Overwrite All Existing Movement Records" import, as the approved sketch shows it:
+ * the file, the option, who saved it and when, the Excel download, and for each employee the previous and the imported
+ * records side by side. In all six languages; a reader without pay access is told so. Fictional data only.
+ */
+import {afterEach,describe,expect,it,vi} from 'vitest';
+import {cleanup,render,screen,within} from '@testing-library/react';
+import {NextIntlClientProvider} from 'next-intl';
+import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi_ from '../messages/vi.json';
+import zh from '../messages/zh.json';
+
+const CATALOGUES={en,ms,ta,th,vi:vi_,zh} as const;
+type Locale=keyof typeof CATALOGUES;
+const state=vi.hoisted(()=>({locale:'en',messages:{} as Record<string,unknown>,missing:[] as string[]}));
+vi.mock('next-intl/server',async()=>{
+ const {createTranslator,createFormatter}=await import('next-intl');
+ return{getTranslations:async(namespace?:string)=>createTranslator({locale:state.locale,messages:state.messages as never,namespace:namespace as never,onError:error=>{state.missing.push(error.message);}}),
+  getFormatter:async()=>createFormatter({locale:state.locale,timeZone:'Asia/Kuala_Lumpur'}),getLocale:async()=>state.locale};
+});
+
+import type {ImportAttemptDetail} from '../core/import-history';
+import type {MovementOverwrittenEmployee} from '../core/movement-import-previous';
+import {ImportOverwriteRecords} from '../app/admin/personnel/import/history/import-history-views';
+
+afterEach(()=>{cleanup();state.missing.length=0;});
+
+const ATTEMPT='00000000-0000-4000-8000-00000000af21';
+const item=(over:Record<string,unknown>={})=>({id:ATTEMPT,kind:'movement',sourceName:'movement-history-corrected.xlsx',canDownloadSource:true,createdAt:new Date('2026-12-28T02:30:00Z'),
+ createdByActor:{kind:'person',name:'Farid Osman',employeeCode:null},events:[{kind:'confirmed',createdAt:new Date('2026-12-28T02:42:00Z')}],items:[],...over}) as unknown as ImportAttemptDetail;
+const employee=(over:Partial<MovementOverwrittenEmployee>={}):MovementOverwrittenEmployee=>({employmentId:'employment-1',employeeCode:'100233',name:'Aisyah Kamal',payHidden:false,closedPayrollPeriods:[],
+ previous:[
+  {kind:'hired',effectiveDate:'2020-01-01',company:'Cendana Holdings Sdn Bhd',basicSalary:'5000.00',currency:'MYR',fields:['companyId','basicSalary'],recordedBy:{source:'employeeImport'}},
+  {kind:'confirmation',effectiveDate:'2020-07-01',fields:['confirmationDate'],recordedBy:{source:'probation'}},
+  {kind:'informationCorrected',correction:true,effectiveDate:'2023-03-01',fields:['departmentId'],recordedBy:{source:'person',name:'Farid Osman'}}],
+ imported:[
+  {kind:'hired',effectiveDate:'2018-01-01',company:'Cendana Foods Sdn Bhd',basicSalary:'3500.00',currency:'MYR',fields:['companyId','basicSalary']},
+  {kind:'confirmation',effectiveDate:'2018-06-01',fields:['confirmationDate']},
+  {kind:'entityTransfer',effectiveDate:'2020-01-01',company:'Cendana Holdings Sdn Bhd',basicSalary:'5000.00',currency:'MYR',fields:['companyId','basicSalary']}] as MovementOverwrittenEmployee['imported'],...over});
+async function show(locale:Locale,attempt:ImportAttemptDetail,employees:MovementOverwrittenEmployee[]){
+ state.locale=locale;state.messages=CATALOGUES[locale] as never;
+ render(<NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={CATALOGUES[locale] as never}>{await ImportOverwriteRecords({item:attempt,employees})}</NextIntlClientProvider>);
+}
+const lists=()=>screen.getAllByRole('list').map(list=>within(list).getAllByRole('listitem').map(line=>line.textContent));
+
+describe('Import History of an overwrite',()=>{
+ it('shows the previous and the imported records side by side, with the user, the date and the time',async()=>{
+  await show('en',item(),[employee()]);
+  const section=screen.getByTestId('import-overwrite-records');
+  expect(section).toHaveTextContent('movement-history-corrected.xlsxOverwrite All Existing Movement Records · Imported by Farid Osman · 28-Dec-2026 10:42');
+  expect(within(section).getAllByRole('columnheader').map(cell=>cell.textContent)).toEqual(['Employee','Previous records','Imported records','Result']);
+  expect(lists()).toEqual([
+   ['01-Jan-2020 · First Hired, Cendana Holdings Sdn Bhd, RM 5,000.00','01-Jul-2020 · Confirmation, Confirmation Date','01-Mar-2023 · Information corrected, Department'],
+   ['01-Jan-2018 · First Hired, Cendana Foods Sdn Bhd, RM 3,500.00','01-Jun-2018 · Confirmation, Confirmation Date','01-Jan-2020 · Entity Transfer, To Cendana Holdings Sdn Bhd, RM 5,000.00']]);
+  expect(screen.getByRole('link',{name:'Download previous records (Excel)'})).toHaveAttribute('href',`/admin/personnel/import/history/${ATTEMPT}/previous-records`);
+  expect(section).toHaveTextContent('Replaced');
+ });
+
+ it('offers no file to a reader who may not have the original one, nor for an import saved before the records were kept',async()=>{
+  await show('en',item({canDownloadSource:false}),[employee()]);
+  expect(screen.queryByRole('link')).toBeNull();cleanup();
+  await show('en',item(),[employee({previous:null})]);
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.getByTestId('import-overwrite-records')).toHaveTextContent(en.people.importHistory.overwrite.notKept);
+ });
+
+ it('shows nothing for an import that replaced no history',async()=>{
+  expect(await ImportOverwriteRecords({item:item(),employees:[]})).toBeNull();
+ });
+
+ it.each(Object.keys(CATALOGUES) as Locale[])('says when pay is hidden, and misses no text (%s)',async locale=>{
+  const plain=employee();
+  await show(locale,item(),[employee({payHidden:true,previous:plain.previous!.map(({basicSalary:_pay,currency:_currency,...record})=>record),imported:plain.imported.map(({basicSalary:_pay,currency:_currency,...record})=>record) as MovementOverwrittenEmployee['imported']})]);
+  const section=screen.getByTestId('import-overwrite-records');
+  expect(section).toHaveTextContent(CATALOGUES[locale].people.import.movement.replace.payHidden.replace(/\s+/g,' '));
+  expect(section.textContent).not.toMatch(/RM\s?\d/);
+  expect(section).toHaveTextContent(CATALOGUES[locale].people.import.movement.replace.option);
+  expect(state.missing).toEqual([]);
+ });
+});
