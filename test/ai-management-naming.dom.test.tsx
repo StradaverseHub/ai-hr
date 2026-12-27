@@ -1,10 +1,9 @@
 import {captureAiReviewScreenshots} from './helpers/ai-review-screenshots';
 import {MODULE_JOBS} from '../lib/ai/module-jobs';
-/** Actual screen component, fictional data owners. Optional HTML capture supports rendered review. */
+/** Actual AI settings screen, fictional data owners. */
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,render,screen} from '@testing-library/react';
 import {createFormatter,createTranslator,NextIntlClientProvider} from 'next-intl';
-import {mkdirSync,writeFileSync} from 'node:fs';
 import {enWithAiCentre as en,withAiCentre} from './helpers/ai-centre-messages';
 import ms from '../messages/ms.json';
 import zh from '../messages/zh.json';
@@ -31,32 +30,34 @@ vi.mock('../core/hr-orchestrator',()=>({orchestrationQueue:async()=>({})}));
 vi.mock('../app/control-tower/work-queue',()=>({OrchestrationWorkQueue:()=>null}));
 vi.mock('../app/control-tower/agents/actions',()=>({applyBulkAssistantAction:vi.fn(),clearGroupAllowanceAction:vi.fn(),setGroupAllowanceAction:vi.fn(),clearUserAllowanceAction:vi.fn(),setAiSpendBudgetAction:vi.fn(),setAiAllowanceAction:vi.fn(),setAiFeatureAction:vi.fn(),setAssistantPermissionAction:vi.fn()}));
 import {Sidebar} from '../components/sidebar';
-import {AiManagementScreen} from '../app/control-tower/agents/screen';
+import {AiSettingsScreen} from '../app/control-tower/agents/screen';
 afterEach(()=>{cleanup();document.documentElement.removeAttribute('data-ui-theme');});
 const queueNames={en:'HR work queue',ms:'Baris kerja HR',zh:'HR 工作队列',vi:'Hàng đợi công việc HR',th:'คิวงาน HR',ta:'HR பணிவரிசை'};
 describe('approved AI vocabulary in six rendered locales',()=>{
- it.each(Object.keys(copies) as (keyof typeof copies)[])('%s renders read capabilities and the HR work queue without implying model availability',async locale=>{
+ it.each(Object.keys(copies) as (keyof typeof copies)[])('%s names what Ask can read without implying a model is available, and the HR work queue',async locale=>{
   state.locale=locale;document.documentElement.setAttribute('data-ui-theme','classic');
-  const renderSection=async(section:'overview'|'orchestrator')=>{
-   const page=await AiManagementScreen({session:{tenantId:'fictional',userId:'fictional',roles:['hr_admin']} as never,section,searchParams:Promise.resolve({})});
+  const renderPart=async(show:'on'|'list')=>{
+   const page=await AiSettingsScreen({session:{tenantId:'fictional',userId:'fictional',roles:['hr_admin']} as never,searchParams:Promise.resolve({show})});
    return render(<NextIntlClientProvider locale={locale} messages={withAiCentre(locale,copies[locale] as any)}><div className="flex min-h-screen max-sm:flex-col"><div className="h-screen shrink-0 max-sm:h-auto"><Sidebar isAdmin canAdministerAi canConfigureAiProvider canApprove canAccessTeam enabledModules={null} defaultCollapsed={false}/></div><main className="min-w-0 flex-1 p-4">{page}</main></div></NextIntlClientProvider>);
   };
-  await renderSection('overview');expect(screen.getByText(copies[locale].aiManagement.mapAssistant)).toBeInTheDocument();
-  const t=createTranslator({locale,messages:copies[locale] as any,namespace:'aiManagement'}),count=t('mapSpecialists',{available:MODULE_JOBS.length,total:MODULE_JOBS.length});
-  expect(screen.getByText(`${copies[locale].aiManagement.states.provider} · ${count}`)).toBeInTheDocument();
-  expect(document.body.textContent).not.toContain(`${copies[locale].aiManagement.states.module} · ${count}`);
-  const overview=document.body.innerHTML;
-  await captureAiReviewScreenshots(overview,locale,'overview');
-  // Issue 17: no Control Tower menu; the AI Centre row is the current row on an Administration page.
+  const settings=(withAiCentre(locale,copies[locale] as any) as any).aiCentre.settings;
+  await renderPart('on');
+  // Switched on with no provider: on, and waiting for the set-up; never plain "On", never "module not available".
+  const ask=document.querySelector('#ai-feature-hr_assistant')!;
+  expect(ask.getAttribute('data-feature-state')).toBe('provider');
+  expect(ask.textContent).toContain(settings.on.states.provider);
+  expect(ask.textContent).not.toContain(settings.on.states.module);
+  expect(document.querySelector('[data-ai-provider]')!.textContent).toBe(settings.noProvider);
+  // Issue 17: no Control Tower menu; the AI Centre row is the current row on an AI settings page.
   expect(screen.queryByRole('button',{name:copies[locale].nav.aiControlTower})).toBeNull();
   expect(document.querySelector('a[href="/assistant"][aria-current="page"]')).not.toBeNull();
   expect(screen.queryByRole('link',{name:copies[locale].nav.aiConfig})).toBeNull();
+  await captureAiReviewScreenshots(document.body.innerHTML,locale,'overview');
   cleanup();
-  await renderSection('orchestrator');expect(screen.getByRole('heading',{level:2,name:queueNames[locale]})).toBeInTheDocument();
-  expect(screen.getByText(copies[locale].aiManagement.orchestratorHelp)).toBeInTheDocument();
-  if(locale==='en')expect(document.body.textContent).not.toMatch(/feature switches above|module agent|specialist/i);
-  await captureAiReviewScreenshots(document.body.innerHTML,locale,'queue');
-  const out=process.env.AIHR_SCREENSHOT_HTML_DIR;
-  if(out){mkdirSync(out,{recursive:true});for(const [name,html] of [['overview',overview],['queue',document.body.innerHTML]])writeFileSync(`${out}/${locale}-${name}.html`,`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body class="bg-background text-foreground p-4">${html}</body></html>`);}
+  await renderPart('list');
+  const t=createTranslator({locale,messages:copies[locale] as any,namespace:'aiManagement'}),count=t('mapSpecialists',{available:MODULE_JOBS.length,total:MODULE_JOBS.length});
+  expect(document.querySelector('#ai-specialists summary')!.textContent).toContain(count);
+  // The work queue itself is part of Record readiness; its approved name stays.
+  expect(copies[locale].aiManagement.orchestrator).toBe(queueNames[locale]);
  },60000);
 });

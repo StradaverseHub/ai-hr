@@ -109,6 +109,10 @@ function namespaceOrphans(files: Source[], catalogue: Dict): string[] {
 const COPY_BINDINGS: Record<string, Record<string, string>> = {
   useProbationEmailCopy: {copy: 'probationEmailBuilder.ui'},
 };
+// The parts of AI settings are handed one `words` object (app/control-tower/agents/parts.tsx settingsWords) and take its
+// translators out of it. The regression below holds this map to that file.
+const SHARED_WORDS: Record<string, string> = {t: 'aiManagement', ts: 'aiCentre.settings'};
+const SHARED_WORDS_FILE = /\bPartInput\b|\bsettingsWords\(/;
 function boundStaticTranslationKeys(source: string): string[] {
   const tree = ts.createSourceFile('coverage.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const bindings = new Map<ts.Node, Map<string, string | null>>();
@@ -141,6 +145,11 @@ function boundStaticTranslationKeys(source: string): string[] {
               bind(scope, element.name, COPY_BINDINGS[factory][property.text]);
             }
           }
+        }
+      } else if (initializer && ts.isIdentifier(initializer) && initializer.text === 'words' && ts.isObjectBindingPattern(node.name) && SHARED_WORDS_FILE.test(source)) {
+        for (const element of node.name.elements) {
+          const property = element.propertyName ?? element.name;
+          if (ts.isIdentifier(property) && SHARED_WORDS[property.text]) bind(scope, element.name, SHARED_WORDS[property.text]);
         }
       } else if (initializer && ts.isIdentifier(initializer) && ts.isIdentifier(node.name)) {
         aliases.push({scope, name: node.name, target: initializer});
@@ -181,7 +190,7 @@ function boundStaticTranslationKeys(source: string): string[] {
 function missingStaticKeys(files: Source[], catalogue: Dict): string[] {
   return [...new Set(files.flatMap(({file, src}) => {
     const namespaces = [...new Set([...src.matchAll(NAMESPACE)].map(match => match[1] ?? match[2]))];
-    const hasCustomCopy = Object.keys(COPY_BINDINGS).some(factory => new RegExp(`\\b${factory}\\s*\\(`).test(src));
+    const hasCustomCopy = SHARED_WORDS_FILE.test(src) || Object.keys(COPY_BINDINGS).some(factory => new RegExp(`\\b${factory}\\s*\\(`).test(src));
     // Preserve the existing guard exactly for unrelated files, including translators forwarded
     // through props/helper parameters and the existing multi-namespace exclusion. Only custom-copy
     // files need lexical attribution: their t() belongs to a different namespace from the direct hook.
@@ -232,6 +241,17 @@ describe('i18n coverage', () => {
       'aiCentreMissingNamespace.title  (synthetic/missing-namespace.tsx)',
       'aiCentre.keyInNeitherCatalogue  (synthetic/missing-key.tsx)',
     ]);
+  });
+
+  it('checks the words the parts of AI settings share, including a missing key', () => {
+    const read = (file: string) => fs.readFileSync(path.join(ROOT, 'app/control-tower/agents', file), 'utf8');
+    expect(read('parts.tsx')).toContain("const [t, ts, f] = await Promise.all([getTranslations('aiManagement'), getTranslations('aiCentre.settings'), getFormatter()]);");
+    for (const [file, atLeast] of [['people-part.tsx', 30], ['on-part.tsx', 10], ['spending-part.tsx', 5], ['history-part.tsx', 3], ['list-part.tsx', 5], ['screen.tsx', 5]] as const) {
+      const keys = boundStaticTranslationKeys(read(file)).filter(key => /^(aiManagement|aiCentre\.settings)\./.test(key));
+      expect(keys.length, file).toBeGreaterThanOrEqual(atLeast);
+    }
+    const src = `export async function Part({words}: PartInput) { const {t, ts} = words, tc = 1; t('save'); ts('on.on'); ts('on.noSuchKey'); }`;
+    expect(missingStaticKeys([{file: 'synthetic/part.tsx', src}], en)).toEqual(['aiCentre.settings.on.noSuchKey  (synthetic/part.tsx)']);
   });
 
   it('distinguishes complete static literals from dynamic prefixes without hiding missing keys', () => {

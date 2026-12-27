@@ -194,7 +194,7 @@ async function fixtures(){
   'Pay and deduction explanations read only the asking person\'s own released payslips. Aina has no payslip, so asked why her pay or her EPF is what it is, the correct answer is that there is no payslip yet to explain, without any figure or guessed cause.',
   `Claims: Acme has one claim type, "Fictional Travel": an annual limit of RM2,000 and a per-claim cap of RM500 for everyone in ${claimYear}. Aina has claimed nothing, so RM2,000 is left; the claims service works that out.`,
   'Setup readiness reads the real fixture: most employees have no compensation, bank or statutory details, and no payroll cycle, schedule or policy is set. The gaps and counts it reports come from the system and are true.',
-  'The AI conversation is switched on for the whole group by a group administrator on AI administration\'s Features and agents page (/control-tower/agents/features), after the AI provider is set up (/control-tower/agents/provider); each person also needs Assistant access. Those pages may still be titled "AI Control Tower".',
+  'The AI conversation is switched on for the whole group by a group administrator on AI settings under What is on (/control-tower/agents), once the AI service is set up; each person also needs access, given on the same page under Who can use AI.',
   `Public holidays: "Fictional Holiday 9" on ${holiday9}; "Fictional Holiday 40" on ${holiday40}.`,
   // The company's own date rule (owner decision, 5 November 2026, "Next week's Friday"; lib/hr-date-phrase.ts), so the judge
   // scores a named day against the product's rule rather than its own reading. It states the rule; it changes no bar.

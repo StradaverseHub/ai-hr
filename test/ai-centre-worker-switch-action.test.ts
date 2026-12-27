@@ -25,7 +25,7 @@ describe('existing AI-feature switches',()=>{
       owners.feature.mockReset();
       const url=await target(()=>setAiFeatureAction(form({feature:'hr_assistant',enabled})));
       expect(owners.feature).toHaveBeenCalledExactlyOnceWith(GROUP,'hr_assistant',enabled==='true');
-      expect(url.pathname).toBe('/control-tower/agents/features');expect(url.hash).toBe('#ai-feature-hr_assistant');expect(url.searchParams.get('toast')).toBe('saved');
+      expect([url.pathname,url.searchParams.get('show')]).toEqual(['/control-tower/agents','on']);expect(url.hash).toBe('#ai-feature-hr_assistant');expect(url.searchParams.get('toast')).toBe('saved');
     }
     // A company-scoped administrator still reaches the feature service, which keeps its own checks.
     owners.feature.mockReset();owners.session.mockResolvedValue(session('hr_admin',COMPANY));
@@ -42,7 +42,7 @@ describe('registry worker switches',()=>{
     const url=await target(()=>setAiFeatureAction(form({worker,enabled:'true'})));
     expect(owners.worker).toHaveBeenCalledExactlyOnceWith(GROUP,{workerId:worker,enabled:true});
     expect(owners.feature).not.toHaveBeenCalled();
-    expect(url.pathname).toBe('/control-tower/agents/features');expect(url.hash).toBe(`#worker-${worker}`);expect(url.searchParams.get('toast')).toBe('saved');
+    expect([url.pathname,url.searchParams.get('show')]).toEqual(['/control-tower/agents','list']);expect(url.hash).toBe(`#worker-${worker}`);expect(url.searchParams.get('toast')).toBe('saved');
   });
   it('refuses a company-scoped HR administrator, a manager and an employee before the service',async()=>{
     for(const who of [session('hr_admin',COMPANY),session('manager'),session('employee'),{...GROUP,agent:{principalId:'fixture'}}]){

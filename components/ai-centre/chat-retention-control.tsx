@@ -11,7 +11,7 @@ import { btnPrimary } from '@/components/ui';
  * client; test/ai-centre-ask-everywhere.dom.test.tsx pins the two lists equal. */
 export const KEEP_CHAT_OPTIONS = [1, 7, 30, 90, 180, 365] as const;
 
-/** AI v2 Phase 1, W4 — "Keep chats for", under AI Centre › Administration › Setup › Assistant.
+/** AI v2 Phase 1, W4 — "Keep chats for", under AI settings › What is on.
  *
  * A group administrator chooses 1, 7, 30, 90, 180 or 365 days and confirms; the confirmation says that a shorter
  * value deletes older chats soon (the owner brings every chat's expiry forward at once) and that a longer one

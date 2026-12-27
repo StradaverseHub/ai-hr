@@ -33,11 +33,11 @@ describe('workspace browser command authentication',()=>{
   it.each(['absent','unknown'] as const)('refuses %s selected cookie with bounded existing redirects and no owner calls',async mode=>{
     if(mode==='absent')expect((await getSession()).userId).toBe(base.adminUserId);else browser.selected=randomUUID();
     expect(await locationOf(()=>askAssistantAction(form()))).toBe('/assistant?error=ai_control');
-    // Each refusal returns to the AI management sub-menu page that owns the control.
-    const pages=new Map<unknown,string>([[setAiFeatureAction,'/control-tower/agents/features'],[setAiAllowanceAction,'/control-tower/agents/allowances'],[setAssistantPermissionAction,'/control-tower/agents/allowances'],[clearUserAllowanceAction,'/control-tower/agents/allowances']]);
+    // Each refusal returns to the part of AI settings that owns the control.
+    const parts=new Map<unknown,string>([[setAiFeatureAction,'on'],[setAiAllowanceAction,'people'],[setAssistantPermissionAction,'people'],[clearUserAllowanceAction,'people']]);
     for(const action of controls){
       const location=await locationOf(()=>action(form())),target=new URL(location,'https://fixture.test');
-      expect(target.pathname).toBe(pages.get(action));expect(target.searchParams.get('error')).toBe('assistant.denied_no_user');
+      expect([target.pathname,target.searchParams.get('show')]).toEqual(['/control-tower/agents',parts.get(action)]);expect(target.searchParams.get('error')).toBe('assistant.denied_no_user');
       expect(location).not.toContain('selected%20browser');expect(location).not.toContain(base.adminUserId);
       if(action!==setAiFeatureAction)expect(target.searchParams.get('q')).toBe('fictional search');
     }

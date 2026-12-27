@@ -1,4 +1,4 @@
-/** Real AI management screen, fictional data owner; six-locale desktop/mobile CI component evidence. */
+/** Real AI settings screen, fictional data owner; six-locale desktop/mobile CI component evidence. */
 import {withAiCentre} from './helpers/ai-centre-messages';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,render,screen} from '@testing-library/react';
@@ -9,7 +9,7 @@ const copies=typedCatalogues({en,ms,zh,th,ta,vi:viCopy});
 const state=vi.hoisted(()=>({locale:'en' as keyof typeof copies}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',()=>({getTranslations:async(namespace:any)=>createTranslator({locale:state.locale,messages:withAiCentre(state.locale,copies[state.locale] as any),namespace}),getFormatter:async()=>createFormatter({locale:state.locale,timeZone:'Asia/Kuala_Lumpur'})}));
-vi.mock('next/navigation',()=>({redirect:vi.fn(),usePathname:()=>'/control-tower/agents/features',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({refresh:vi.fn(),push:vi.fn()})}));
+vi.mock('next/navigation',()=>({redirect:vi.fn(),usePathname:()=>'/control-tower/agents',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({refresh:vi.fn(),push:vi.fn()})}));
 vi.mock('../lib/session',()=>({getSession:vi.fn()}));
 vi.mock('../app/delegations/actions',()=>({loadDelegationContextAction:vi.fn()}));
 vi.mock('../components/delegation-manager',()=>({DelegationManager:()=>null}));
@@ -19,18 +19,18 @@ vi.mock('../core/ai-management',()=>({AI_RUN_STATE_FILTERS:['blocked','failed'],
 vi.mock('../core/hr-orchestrator',()=>({orchestrationQueue:async()=>({})}));
 vi.mock('../app/control-tower/work-queue',()=>({OrchestrationWorkQueue:()=>null}));
 vi.mock('../app/control-tower/agents/actions',()=>({applyBulkAssistantAction:vi.fn(),clearGroupAllowanceAction:vi.fn(),setGroupAllowanceAction:vi.fn(),clearUserAllowanceAction:vi.fn(),setAiSpendBudgetAction:vi.fn(),setAiAllowanceAction:vi.fn(),setAiFeatureAction:vi.fn(),setAssistantPermissionAction:vi.fn()}));
-import {AiManagementScreen} from '../app/control-tower/agents/screen';
+import {AiSettingsScreen} from '../app/control-tower/agents/screen';
 import {typedCatalogues} from './helpers/message-catalogues';
 afterEach(cleanup);
 describe('default-off scheduled reminder controls',()=>{
  it.each(Object.keys(copies) as (keyof typeof copies)[])('%s renders the actual feature controls with named default-off actions',async locale=>{
-  state.locale=locale;const page=await AiManagementScreen({session:{tenantId:'fictional',userId:'fictional',roles:['hr_admin']} as never,section:'features',searchParams:Promise.resolve({})});
+  state.locale=locale;const page=await AiSettingsScreen({session:{tenantId:'fictional',userId:'fictional',roles:['hr_admin']} as never,searchParams:Promise.resolve({show:'on'})});
   const view=render(<NextIntlClientProvider locale={locale} messages={withAiCentre(locale,copies[locale] as any)}>{page}</NextIntlClientProvider>);
   for(const id of ['clock_reminders','document_reminders','lifecycle_chasers'] as const){
    expect(screen.getByText(copies[locale].aiManagement.features[id])).toBeTruthy();
    const row=view.container.querySelector('#ai-feature-'+id)!;expect(row.querySelector('input[name=feature]')?.getAttribute('value')).toBe(id);expect(row.querySelector('input[name=enabled]')?.getAttribute('value')).toBe('true');
   }
-  expect(screen.getAllByRole('button',{name:new RegExp(copies[locale].aiManagement.enable)})).toHaveLength(3);
-  await captureAiReviewScreenshots(aiReviewDomHtml(view.container),locale,'followup-features','real AI management feature table; fictional default-off rows; no authenticated server journey');
+  expect(screen.getAllByRole('button',{name:new RegExp('^'+(withAiCentre(locale,copies[locale] as any) as any).aiCentre.settings.on.turnOn+' · ')})).toHaveLength(3);
+  await captureAiReviewScreenshots(aiReviewDomHtml(view.container),locale,'followup-features','real AI settings feature list; fictional default-off rows; no authenticated server journey');
  },120000);
 });

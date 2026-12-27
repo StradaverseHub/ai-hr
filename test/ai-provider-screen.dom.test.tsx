@@ -1,9 +1,10 @@
-/** AI-native S8 (ADR-0023 addendum, 14 December 2026): AI Centre › Provider asks for no key. It says the AI is
- * provided by AI HR (or plainly that AI is unavailable) and links to the company's own controls. Rendered from the
- * real server component with the real message catalogues; only the session and the configuration read are fixtures. */
+/** AI-native S8 (ADR-0023 addendum, 14 December 2026): AI HR's one provider account serves every company, so no screen asks
+ * for a key. Owner, 27 December 2026: the Provider page is one heading in the full technical list of AI settings. It says the
+ * AI is provided by AI HR (or plainly that AI is unavailable) and what each feature sends, to group administrators only, as
+ * the page did. Rendered from the real list with the real message catalogues; the reads are fixtures. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { createTranslator } from 'next-intl';
+import { createFormatter, createTranslator } from 'next-intl';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import zh from '../messages/zh.json';
@@ -11,102 +12,104 @@ import viMessages from '../messages/vi.json';
 import th from '../messages/th.json';
 import ta from '../messages/ta.json';
 import type { AiConfigView } from '../core/ai-config';
+import { withAiCentre } from './helpers/ai-centre-messages';
 import { typedCatalogues } from './helpers/message-catalogues';
 
 const catalogues = typedCatalogues({ en, ms, zh, vi: viMessages, th, ta });
-const state = vi.hoisted(() => ({
-  locale: 'en' as 'en' | 'ms' | 'zh' | 'vi' | 'th' | 'ta',
-  view: null as unknown,
-  read: vi.fn(),
-}));
+type Locale = keyof typeof catalogues;
+const state = vi.hoisted(() => ({ locale: 'en' as string, view: null as unknown, group: true, read: vi.fn() }));
+const messagesOf = (locale: string) => withAiCentre(locale, catalogues[locale as Locale] as Record<string, unknown>);
 vi.mock('server-only', () => ({}));
 vi.mock('next/link', () => ({ default: ({ children, ...props }: any) => <a {...props}>{children}</a> }));
 vi.mock('next-intl/server', () => ({
-  getTranslations: async (namespace: any) => createTranslator({ locale: state.locale, messages: catalogues[state.locale], namespace }),
-  getLocale: async () => state.locale,
+  getTranslations: async (namespace: any) => createTranslator({ locale: state.locale, messages: messagesOf(state.locale) as never, namespace }),
+  getFormatter: async () => createFormatter({ locale: state.locale, timeZone: 'Asia/Kuala_Lumpur' }),
 }));
-vi.mock('../lib/authz', () => ({ requireAdmin: async () => ({ tenantId: 'fixture-tenant', userId: 'fixture-user', personId: null, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: null }] }) }));
-vi.mock('../core/ai-config', () => ({ getAiConfigView: async (session: unknown) => { state.read(session); return state.view; } }));
-import { AiProviderScreen } from '../app/admin/ai/provider-screen';
+vi.mock('../lib/authz', () => ({ isAdmin: () => true, isGroupAdmin: () => state.group }));
+vi.mock('../core/ai-config', () => ({ getAiConfigView: async (session: unknown) => { state.read(session); if (state.view === null) throw Error('PRIVATE secret SQL/provider cause'); return state.view; } }));
+vi.mock('../core/ai-provider-snapshot', () => ({ operatorChatAvailable: () => true }));
+vi.mock('../core/agent-registry/views', () => ({ listWorkers: async () => { throw Error('not part of this test'); }, workerDetail: vi.fn() }));
+vi.mock('../core/agent-registry/export', () => ({ outcomeSummary: async () => null }));
+vi.mock('../core/ai-inventory', () => ({ aiInventoryView: async () => { throw Error('not part of this test'); } }));
+vi.mock('../core/ai-workspace', () => ({ loadAiGovernance: async () => ({ access: { allowed: false, reason: 'no_grant' } }) }));
+vi.mock('../core/control-domains', () => ({ agentStatuses: async () => null }));
+vi.mock('../core/entitlements', () => ({ isModuleEnabledOrFalse: () => false }));
+vi.mock('../components/assistant/module-agent-review', () => ({ ModuleAgentReview: () => null }));
+vi.mock('../components/assistant/module-specialist-review', () => ({ ModuleSpecialistReview: () => null }));
+vi.mock('../components/assistant/module-plan', () => ({ HumanPlannerEvaluation: () => null }));
+vi.mock('../app/control-tower/agents/centre-controls', () => ({ AiCentreFunctions: async () => null }));
+vi.mock('../app/control-tower/agents/inventory-section', () => ({ AiInventorySection: async () => null }));
+vi.mock('../app/control-tower/agents/worker-registry', () => ({ WorkerRegistry: () => null }));
+import { ListPart } from '../app/control-tower/agents/list-part';
+import { settingsWords, type PartInput } from '../app/control-tower/agents/parts';
 
 const available: AiConfigView = { operator: { provider: 'openrouter', label: 'OpenRouter', model: 'fictional/operator-model', chatAvailable: true }, legacyKeyStored: false };
-/** A direct provider account AI HR has not attested: every other AI feature runs, the AI Centre chat cannot. */
-const chatOff: AiConfigView = { operator: { provider: 'anthropic', label: 'Anthropic (Claude)', model: 'fictional-operator-model', chatAvailable: false }, legacyKeyStored: false };
 const unavailable: AiConfigView = { operator: null, legacyKeyStored: false };
-async function show(view: AiConfigView, locale: typeof state.locale = 'en') {
+const session = { tenantId: 'fixture-tenant', userId: 'fixture-user', personId: null, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: null }] };
+async function show(view: AiConfigView | null, locale: Locale = 'en') {
   state.locale = locale; state.view = view;
-  return render(await AiProviderScreen({ searchParams: Promise.resolve({}) }));
+  const { container } = render(await ListPart({ session, view: {}, search: { show: 'list' }, words: await settingsWords() } as unknown as PartInput));
+  return container.querySelector('details#ai-provider') as HTMLElement;
 }
-const noKeyField = (container: HTMLElement) => {
-  expect(container.querySelectorAll('form, input, textarea, select, button')).toHaveLength(0);
-  expect(screen.queryByLabelText(/key/i)).toBeNull();
-  expect(screen.queryByPlaceholderText(/key/i)).toBeNull();
+const noKeyField = (part: HTMLElement) => {
+  expect(part.querySelectorAll('form, input, textarea, select, button')).toHaveLength(0);
+  expect(part.textContent).not.toMatch(/•|last4|sk-/);
 };
-afterEach(() => { cleanup(); state.read.mockReset(); });
+afterEach(() => { cleanup(); state.read.mockReset(); state.group = true; });
 
-describe('AI Centre › Provider after S8', () => {
-  it('says the AI is provided by AI HR, names the model, and renders no key field', async () => {
-    const { container } = await show(available);
-    noKeyField(container);
-    expect(screen.getByText('AI in AI Centre is provided by AI HR. Your organization does not need its own AI provider account or API key.')).toBeTruthy();
-    expect(screen.getByText('Provided by AI HR')).toBeTruthy();
-    expect(screen.getByText('Current model: fictional/operator-model (OpenRouter)')).toBeTruthy();
-    expect(container.querySelector('[data-ai-provider-status]')?.getAttribute('data-ai-provider-status')).toBe('available');
-    expect(screen.queryByText(/no longer used/)).toBeNull();
-    expect(container.querySelector('[data-ai-chat-status]')).toBeNull();
-    expect(state.read).toHaveBeenCalledOnce();
-    expect(state.read.mock.calls[0][0]).toMatchObject({ tenantId: 'fixture-tenant', userId: 'fixture-user' });
-  });
-
-  it('says plainly that AI HR has not turned on the chat when its account cannot run it, while the account still serves', async () => {
-    const { container } = await show(chatOff);
-    noKeyField(container);
-    expect(screen.getByText('Provided by AI HR')).toBeTruthy();
-    const notice = container.querySelector<HTMLElement>('[data-ai-chat-status]')!;
-    expect(notice.getAttribute('data-ai-chat-status')).toBe('off');
-    expect(notice.getAttribute('role')).toBe('status');
-    expect(notice.textContent).toBe('AI HR has not turned on the AI Centre chat for this installation yet, so the chat does not run. Other AI features work as usual.');
-    expect(notice.textContent).not.toMatch(/administrator/i);
-  });
-
-  it('keeps the company’s own controls one step away', async () => {
-    await show(available);
-    const controls = screen.getByRole('heading', { name: 'Your company’s controls' }).parentElement!;
-    expect(within(controls).getByRole('link', { name: 'AI features and switches' }).getAttribute('href')).toBe('/control-tower/agents/features');
-    expect(within(controls).getByRole('link', { name: 'Allowances' }).getAttribute('href')).toBe('/control-tower/agents/allowances');
-    expect(within(controls).getByText(/monthly spending limit/)).toBeTruthy();
+describe('AI settings › full technical list › AI provider and data', () => {
+  it('says the AI is provided by AI HR and has no key field', async () => {
+    const part = await show(available);
+    noKeyField(part);
+    expect(part.querySelector('summary')!.textContent).toBe('AI provider and data · Provided by AI HR');
+    expect(within(part).getByText('AI in AI Centre is provided by AI HR. Your organization does not need its own AI provider account or API key.')).toBeTruthy();
+    expect(within(part).queryByText(/no longer used/)).toBeNull();
+    expect(state.read).toHaveBeenCalledExactlyOnceWith(session);
   });
 
   it('says plainly that AI is unavailable when AI HR has not set up the account, still with no key field', async () => {
-    const { container } = await show(unavailable);
-    noKeyField(container);
-    const status = screen.getByRole('status');
-    expect(status.textContent).toBe('AI is not available right now. AI HR has not finished setting up the AI service, so AI features stay off and nothing is sent to an AI provider.');
-    expect(status.getAttribute('data-ai-provider-status')).toBe('unavailable');
-    expect(screen.queryByText('Provided by AI HR')).toBeNull();
-    expect(screen.queryByText(/Current model/)).toBeNull();
+    const part = await show(unavailable);
+    noKeyField(part);
+    expect(within(part).getByText('AI is not available right now. AI HR has not finished setting up the AI service, so AI features stay off and nothing is sent to an AI provider.')).toBeTruthy();
+    expect(part.textContent).not.toContain('Provided by AI HR');
   });
 
   it('tells the administrator that a key saved earlier is no longer used, without showing any of it', async () => {
-    const { container } = await show({ ...available, legacyKeyStored: true });
-    noKeyField(container);
-    expect(screen.getByText('An API key your organization saved earlier is no longer used for any AI request.')).toBeTruthy();
-    expect(container.textContent).not.toMatch(/•|last4|sk-/);
+    const part = await show({ ...available, legacyKeyStored: true });
+    noKeyField(part);
+    expect(within(part).getByText('An API key your organization saved earlier is no longer used for any AI request.')).toBeTruthy();
   });
 
-  it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('renders no key field and the AI HR copy in %s', async locale => {
-    const { container } = await show(available, locale);
-    noKeyField(container);
-    const copy = catalogues[locale].admin.ai;
-    expect(screen.getByText(copy.providedBy)).toBeTruthy();
-    expect(screen.getByText(copy.subtitle)).toBeTruthy();
-    expect(screen.getByText(copy.privacyNote)).toBeTruthy();
-    cleanup();
-    await show(chatOff, locale);
-    expect(screen.getByText(copy.chatOff)).toBeTruthy();
-    expect(copy.chatOff).toContain('AI HR');
+  it('is read and shown for a group administrator only, and a failed read leaves it out without its cause', async () => {
+    state.group = false;
+    expect(await show(available)).toBeNull();
+    expect(state.read).not.toHaveBeenCalled();
+    cleanup(); state.group = true;
+    expect(await show(null)).toBeNull();
+    expect(state.read).toHaveBeenCalledOnce();
+    expect(document.body.textContent).not.toMatch(/PRIVATE|SQL/);
+    expect(screen.getByRole('heading', { level: 2, name: 'Full technical list' })).toBeTruthy();
+  });
+
+  it.each(Object.keys(catalogues) as Locale[])('says who provides the AI and what is sent, in %s', async locale => {
+    const part = await show(available, locale), copy = catalogues[locale].admin.ai;
+    noKeyField(part);
+    for (const text of [copy.subtitle, copy.privacyNote]) expect(within(part).getByText(text)).toBeTruthy();
+    expect(part.querySelector('summary')!.textContent).toContain(copy.providedBy);
     expect(copy.subtitle).toContain('AI HR');
     expect(copy.subtitle).toContain('AI Centre');
     expect(JSON.stringify(copy)).not.toContain('Noveri');
+  });
+
+  // The note covers every AI feature (owner, 28 October 2026). It must not promise that names are removed: the masking helper
+  // (`redactPII`, lib/ai/index.ts) hides only emails, IC numbers and phone numbers, and several features send names or images.
+  it('states what is sent without promising that names are removed', () => {
+    const note = en.admin.ai.privacyNote;
+    expect(note).toContain('names');
+    expect(note).toContain('none mask names');
+    expect(note).not.toMatch(/no names/i);
+    expect(note).not.toContain('Draft with AI');
+    expect(note).toContain('the AI provider used by AI HR');
+    expect(note).not.toContain('your chosen provider');
   });
 });

@@ -35,7 +35,11 @@ import {agentBuildList} from '../core/agent-build-list';
 import {agentStatuses} from '../core/control-domains';
 import {listWorkers} from '../core/agent-registry/views';
 import {outcomeSummary} from '../core/agent-registry/export';
-import {aiCentreControlReads} from '../app/control-tower/agents/centre-controls';
+import {aiCentreFunctionRead,aiCentreJobRead,aiCentreStopRead} from '../app/control-tower/agents/centre-controls';
+import {PART_READS,type AiSettingsPart} from '../app/control-tower/agents/sections';
+import {listAgents,readAgentRunsAdmin,readAgentSkillEnablement} from '../core/agent-run';
+import {HELPER_RUNS_PAGE,helperRunCompanyChoices} from '../components/agent-helpers/reads';
+import {readCompanyStrictDisclosure} from '../core/ai-sensitivity';
 import {isGroupAdmin} from '../lib/authz-model';
 import {closeAll,migrateTestDb,resetDb,seedBase,setModule} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
@@ -79,23 +83,33 @@ const exceptions:Page={id:'control-tower.exceptions',reads:[
   return companies.length?acknowledgedBlocksForPeriods(ctx,{companyIds:companies,payPeriods:periods}):[];}},
 ]};
 type View=Awaited<ReturnType<typeof aiManagementPageView>>;
-/** AiManagementScreen (app/control-tower/agents/screen.tsx): its reads in order for one section, after the page's own. */
-const screen=(section:'overview'|'features'|'runs'|'allowances'|'spending'|'assistant'|'provider',before:readonly Read[]=[]):Page=>{
- const at=before.length?Math.max(...before.map(r=>r.stage))+1:0;
- return{id:`control-tower.agents.${section}`,reads:[...before,
-  {label:'aiManagementPageView',stage:at,run:ctx=>aiManagementPageView(ctx,section,'',{})},
-  ...(section==='features'?[{label:'aiInventoryView',stage:at+1,run:(ctx:SessionContext,got:Map<string,unknown>)=>aiInventoryView(ctx,got.get('aiManagementPageView') as View).catch(()=>null)}]:[]),
-  {label:'aiManagementAlerts',stage:at+2,run:(ctx,got)=>aiManagementAlerts(ctx,got.get('aiManagementPageView') as View)},
-  ...(section==='runs'?[{label:'aiRunHistory',stage:at+3,run:(ctx:SessionContext)=>isGroupAdmin(ctx)?aiRunHistory(ctx,{}, {}):Promise.resolve(null)}]:[]),
-  ...(section==='allowances'?[{label:'bulkAssistantDepartments',stage:at+3,run:(ctx:SessionContext,got:Map<string,unknown>)=>(got.get('aiManagementPageView') as View).mayWriteUsers?bulkAssistantDepartments(ctx).catch(()=>[]):Promise.resolve([])}]:[]),
- ]};
-};
-const agents:Page[]=[screen('overview'),screen('runs'),screen('allowances'),screen('spending'),
- screen('assistant',[{label:'loadAiGovernance',stage:0,run:ctx=>loadAiGovernance(ctx)},{label:'readChatRetention',stage:1,run:ctx=>readChatRetention(ctx).catch(()=>null)}]),
- screen('provider',[{label:'getAiConfigView',stage:0,run:ctx=>isGroupAdmin(ctx)?getAiConfigView(ctx).catch(()=>null):Promise.resolve(null)}]),
- screen('features',[{label:'agentStatuses',stage:0,run:ctx=>agentStatuses(ctx).catch(()=>null)},
-  {label:'registry',stage:1,run:ctx=>isGroupAdmin(ctx)?Promise.all([listWorkers(ctx),outcomeSummary(ctx).catch(()=>null)]).catch(()=>null):Promise.resolve(null)},
-  {label:'aiCentreControlReads',stage:2,run:ctx=>isGroupAdmin(ctx)?aiCentreControlReads(ctx):Promise.resolve(null)}]),
+/** AI settings (app/control-tower/agents/screen.tsx): every part reads the page's own view, what needs attention and Stop all
+ * AI, then only what the part shown reads. A part's reads that the page awaits one after the other are separate stages. */
+const settings=(part:AiSettingsPart,own:readonly Read[]=[]):Page=>({id:`control-tower.agents.${part}`,reads:[
+ {label:'aiManagementPageView',stage:0,run:ctx=>aiManagementPageView(ctx,PART_READS[part],'',{})},
+ {label:'aiManagementAlerts',stage:1,run:(ctx,got)=>aiManagementAlerts(ctx,got.get('aiManagementPageView') as View)},
+ {label:'aiCentreStopRead',stage:2,run:ctx=>groupOnly(ctx,()=>aiCentreStopRead(ctx))},
+ ...own,
+]});
+const groupOnly=(ctx:SessionContext,run:()=>Promise<unknown>)=>isGroupAdmin(ctx)?run():Promise.resolve(null);
+const agents:Page[]=[
+ settings('people',[{label:'bulkAssistantDepartments',stage:3,run:(ctx,got)=>(got.get('aiManagementPageView') as View).mayWriteUsers?bulkAssistantDepartments(ctx).catch(()=>[]):Promise.resolve([])}]),
+ settings('on',[
+  {label:'readCompanyStrictDisclosure',stage:3,run:ctx=>groupOnly(ctx,()=>readCompanyStrictDisclosure(ctx).catch(()=>null))},
+  {label:'aiCentreJobRead',stage:4,run:ctx=>groupOnly(ctx,()=>aiCentreJobRead(ctx))},
+  {label:'helpers',stage:5,run:ctx=>groupOnly(ctx,()=>Promise.all([readAgentSkillEnablement(ctx),listAgents(ctx)]).catch(()=>null))},
+  {label:'readChatRetention',stage:6,run:ctx=>readChatRetention(ctx).catch(()=>null)}]),
+ settings('spending'),
+ settings('history',[
+  {label:'aiRunHistory',stage:3,run:ctx=>groupOnly(ctx,()=>aiRunHistory(ctx,{},{}))},
+  {label:'helperRuns',stage:4,run:ctx=>Promise.all([helperRunCompanyChoices(ctx),readAgentRunsAdmin(ctx,{companyId:null,before:null,limit:HELPER_RUNS_PAGE})]).catch(()=>null)}]),
+ settings('list',[
+  {label:'getAiConfigView',stage:3,run:ctx=>groupOnly(ctx,()=>getAiConfigView(ctx).catch(()=>null))},
+  {label:'agentStatuses',stage:3,run:ctx=>agentStatuses(ctx).catch(()=>null)},
+  {label:'registry',stage:3,run:ctx=>groupOnly(ctx,()=>Promise.all([listWorkers(ctx),outcomeSummary(ctx).catch(()=>null)]).catch(()=>null))},
+  {label:'aiInventoryView',stage:3,run:(ctx,got)=>aiInventoryView(ctx,got.get('aiManagementPageView') as View).catch(()=>null)},
+  {label:'loadAiGovernance',stage:3,run:ctx=>loadAiGovernance(ctx).catch(()=>null)},
+  {label:'aiCentreFunctionRead',stage:4,run:ctx=>groupOnly(ctx,()=>aiCentreFunctionRead(ctx))}]),
  {id:'control-tower.agents.build-list',reads:[{label:'agentBuildList',stage:0,run:ctx=>isGroupAdmin(ctx)?agentBuildList(ctx,90):Promise.resolve(null)}]},
 ];
 const PAGES:readonly Page[]=[readiness,loops,...loopPages,exceptions,...agents];

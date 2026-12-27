@@ -67,7 +67,7 @@ describe.each(Object.keys(copies) as Locale[])('AI centre, dark, phone width —
     </div>)}</NextIntlClientProvider>);
 
     const tabs = within(view.container.querySelector('nav[data-ai-centre-tabs]') as HTMLElement).getAllByRole('link');
-    expect(tabs.some(tab => tab.getAttribute('href') === '/control-tower/agents/features')).toBe(admin(role));
+    expect(tabs.some(tab => tab.getAttribute('href') === '/control-tower/agents')).toBe(admin(role));
     // No raw message keys reach the screen in any language.
     expect(view.container.textContent).not.toMatch(/aiCentre\.|notifications\.task\./);
 

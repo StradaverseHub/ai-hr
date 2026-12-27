@@ -11,7 +11,7 @@ import { RankedBuildList } from './build-list';
 /** The Build list, opened from the full technical list of AI settings: the ranked list of agent
  * capabilities to build next, from the former Opportunities page, with its complete export (./export/route.ts).
  *
- * Group administrators only. requireAdmin opens the page (the AI management pages' guard, listed in lib/permissions.ts);
+ * Group administrators only. requireAdmin opens the page (the guard of AI settings, listed in lib/permissions.ts);
  * a company HR administrator holds no tenant-wide authority, so they are sent to AI settings before anything is read, and
  * the read owner (core/agent-build-list.ts) refuses anyone else again. Nothing here
  * calls a model or changes anything: no capability can execute from this view. */

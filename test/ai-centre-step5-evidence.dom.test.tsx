@@ -2,10 +2,10 @@
  * (no database, no authenticated server journey). Each case asserts what that role must and must not see:
  *  - employee and manager or approver: moved to Today (test/today-home.dom.test.tsx) with the Inbox's retirement in
  *    AI v2 Phase 1, including the recommendation that names the failed rule with its version label, never a reject;
- *  - company HR administrator: Workers without the registry or any worker switch (the registry is group
- *    administrators' only), and the refusal shown if a worker switch is posted anyway;
- *  - group administrator: the worker registry with the two registry-controlled switches, a worker's detail and
- *    the outcome summary.
+ *  - company HR administrator: AI settings' full technical list without the registry or any worker switch (the registry is
+ *    group administrators' only), and the refusal shown if a worker switch is posted anyway;
+ *  - group administrator: the worker registry in that list, with the two registry-controlled switches, a worker's detail
+ *    and the outcome summary.
  * Screenshots are written only on the selected GitHub Actions runner. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -14,7 +14,7 @@ import { aiReviewDomHtml, captureAiReviewScreenshots } from './helpers/ai-review
 import { enWithAiCentre } from './helpers/ai-centre-messages';
 import { AI_FEATURES } from '../lib/ai/features';
 
-const state = vi.hoisted(() => ({ admin: false, group: false, tasks: [] as unknown[], recommendation: null as unknown, recommender: true }));
+const state = vi.hoisted(() => ({ admin: false, group: false, tasks: [] as unknown[], recommendation: null as unknown, recommender: true, workers: [] as unknown[], summary: null as unknown, detail: null as unknown }));
 // The recommender's own gate, as the Inbox reads it; the rest of the registry stays real.
 vi.mock('../core/agent-registry/controls', async original => ({ ...(await original<typeof import('../core/agent-registry/controls')>()), workerRunGate: async () => ({ run: state.recommender, reasons: state.recommender ? [] : ['switched_off'] }) }));
 vi.mock('next/link', () => ({ default: ({ children, ...props }: any) => <a {...props}>{children}</a> }));
@@ -43,7 +43,7 @@ vi.mock('../core/ai-management', () => ({
   AI_RUN_STATE_FILTERS: ['blocked', 'failed'],
   aiManagementPageView: async(_ctx:unknown,section:string)=>{const full=await (async () => ({ provider: { provider: 'fictional', model: 'fictional/model' }, mayWriteUsers: true,
     features: AI_FEATURES.map(feature => ({ ...feature, enabled: feature.setting === null, state: feature.setting === null ? 'ready' : 'paused', mayWrite: feature.kind !== 'platform' })),
-    agentSwitches: {}, usage: [], policies: [], userDefault: null, companies: [], companyUsage: [], users: [], moreUsers: false, groups: [],
+    agentSwitches: {}, usage: [], policies: [], userDefault: null, companies: [], companyUsage: [], users: [], moreUsers: false, matching: 0, groups: [],
     attention: { companies: [], users: [], blocked: [] }, runs: [], runFilter: {}, legacyBudget: null, spend: null }))();if(!full||typeof full!=='object'||!('users' in full)||!('moreUsers' in full)||!('legacyBudget' in full)||!('runs' in full)||!('runFilter' in full))throw new Error('AI management page fixture is missing');const {users,moreUsers,legacyBudget,runs:_runs,runFilter:_filter,...common}=full;return {...common,section,allowances:section==='allowances'?{users,moreUsers,legacyBudget}:null};},
   bulkAssistantDepartments: async () => [], previewBulkAssistantAccess: async () => ({ matched: 0, changing: 0 }),
 }));
@@ -51,8 +51,27 @@ vi.mock('../core/ai-inventory', () => ({ aiInventoryView: async () => ({ scope: 
 vi.mock('../core/hr-orchestrator', () => ({ orchestrationQueue: async () => ({}) }));
 vi.mock('../app/control-tower/work-queue', () => ({ OrchestrationWorkQueue: () => null }));
 vi.mock('../app/control-tower/agents/actions', () => ({ applyBulkAssistantAction: vi.fn(), clearGroupAllowanceAction: vi.fn(), setGroupAllowanceAction: vi.fn(), clearUserAllowanceAction: vi.fn(), setAiSpendBudgetAction: vi.fn(), setAiAllowanceAction: vi.fn(), setAiFeatureAction: vi.fn(), setAiFeatureCapAction: vi.fn(), setAssistantPermissionAction: vi.fn() }));
+vi.mock('../core/agent-registry/views', () => ({ listWorkers: async () => state.workers, workerDetail: async () => state.detail }));
+vi.mock('../core/agent-registry/export', () => ({ outcomeSummary: async () => state.summary }));
+vi.mock('../core/ai-config', () => ({ getAiConfigView: async () => ({ operator: { provider: 'fictional', label: 'Fictional', model: 'fictional/model', chatAvailable: true }, legacyKeyStored: false }) }));
+vi.mock('../core/ai-provider-snapshot', () => ({ operatorChatAvailable: () => true }));
+vi.mock('../core/ai-workspace', () => ({ loadAiGovernance: async () => ({ access: { allowed: false, reason: 'no_grant' } }) }));
+vi.mock('../core/control-domains', () => ({ agentStatuses: async () => [
+  { id: 'detectors', kind: 'deterministic', active: true, reasonKey: 'detectorsOn' }, { id: 'sweep', kind: 'deterministic', active: true, reasonKey: 'sweepOn' },
+  { id: 'actions', kind: 'deterministic', active: true, reasonKey: 'actionsOn' }, { id: 'autonomy', kind: 'deterministic', active: false, reasonKey: 'autonomyByDesign', offByDesign: true }] }));
+vi.mock('../core/teras-chats', () => ({ readChatRetention: async () => ({ keepDays: 30, version: null, changedAt: null }) }));
+vi.mock('../core/assistant-launcher', async original => ({ ...(await original<object>()), readLauncherSettings: () => ({ enabled: true, position: 'bottom-right', hiddenAreas: [] }) }));
+vi.mock('../components/ai-centre/chat-retention-control', () => ({ ChatRetentionControl: () => null }));
+vi.mock('../components/assistant/module-agent-review', () => ({ ModuleAgentReview: () => null }));
+vi.mock('../components/assistant/module-specialist-review', () => ({ ModuleSpecialistReview: () => null }));
+vi.mock('../components/assistant/module-plan', () => ({ HumanPlannerEvaluation: () => null }));
+vi.mock('../components/ai-centre/centre-tabs-scroll', () => ({ ScrollCurrentTabIntoView: () => null }));
+vi.mock('../app/control-tower/agents/launcher-actions', () => ({ setAssistantLauncherAction: vi.fn() }));
+vi.mock('../app/control-tower/agents/centre-controls', () => ({ AiStopControl: async () => null, AiRecurringWork: async () => null, AiCentreFunctions: async () => null }));
+vi.mock('../app/control-tower/agents/disclosure-control', () => ({ AiStrictDisclosureControl: async () => null }));
+vi.mock('../app/control-tower/agents/helpers-section', () => ({ AiHelpersAdminCards: async () => null, AiHelperRunsSection: async () => null }));
 
-import { AiManagementScreen } from '../app/control-tower/agents/screen';
+import { AiSettingsScreen } from '../app/control-tower/agents/screen';
 import type { WorkerRow } from '../core/agent-registry/views';
 
 const FICTION = 'real components; fictional data owners; no authenticated server journey';
@@ -77,12 +96,13 @@ const ROWS: WorkerRow[] = [
 ];
 
 describe('AI centre step 5, rendered per role', () => {
-  it('company HR administrator: Workers without the registry or a worker switch', async () => {
+  it('company HR administrator: the technical list without the registry or a worker switch', async () => {
     Object.assign(state, { admin: true, group: false });
-    const view = wrap(await AiManagementScreen({ session, section: 'features', searchParams: Promise.resolve({}), builtInChecks: [], registry: null }));
+    const view = wrap(await AiSettingsScreen({ session, searchParams: Promise.resolve({ show: 'list' }) }));
     expect(view.container.querySelector('#ai-registry')).toBeNull();
     expect(view.container.querySelector('[data-worker-switch], input[name="worker"]')).toBeNull();
-    expect(view.container.querySelector('#ai-features')).not.toBeNull();
+    expect(view.container.querySelector('#ai-built-in')).not.toBeNull();
+    expect(view.container.querySelector('#ai-provider')).toBeNull();
     await captureAiReviewScreenshots(aiReviewDomHtml(view.container), 'en', 'ai-centre-step5-company-admin-workers', FICTION, 'atelier');
   }, 120000);
 
@@ -90,7 +110,7 @@ describe('AI centre step 5, rendered per role', () => {
     Object.assign(state, { admin: true, group: false });
     const refusal = enWithAiCentre.aiCentre.registry.switchRefused;
     // The action redirects a refused post here with the translated refusal (test/ai-centre-worker-switch-action.test.ts).
-    const view = wrap(await AiManagementScreen({ session, section: 'features', searchParams: Promise.resolve({ error: refusal }), builtInChecks: [], registry: null }));
+    const view = wrap(await AiSettingsScreen({ session, searchParams: Promise.resolve({ show: 'list', error: refusal }) }));
     expect(screen.getByText(refusal)).toBeInTheDocument();
     expect(view.container.querySelector('#ai-registry')).toBeNull();
     expect(view.container.querySelector('[data-worker-switch]')).toBeNull();
@@ -99,12 +119,11 @@ describe('AI centre step 5, rendered per role', () => {
 
   it('group administrator: the registry, a worker detail and the outcome summary', async () => {
     Object.assign(state, { admin: true, group: true });
-    const view = wrap(await AiManagementScreen({ session, section: 'features', searchParams: Promise.resolve({ worker: 'daily_digest' }), builtInChecks: [], registry: {
-      rows: ROWS,
+    Object.assign(state, { workers: ROWS,
       summary: { tenantId: 'fictional', since: null, records: 128, byWorker: [], byFamily: { watcher: 40, chaser: 30, preparer: 18, decider: 0, explainer: 40 }, mandates: [] },
       detail: { worker: ROWS[3], recentRuns: [{ at: new Date('2026-11-02T00:30:00Z'), runId: 'r1', outcomeKind: 'prepared', humanInvolvement: 'none', decision: null, mandateId: 'm1' }],
-        mandates: [{ id: 'm1', grantorUserId: 'u', grantorPersonId: 'p', agentIdentity: 'agent.daily_digest', state: 'active', validUntil: new Date('2027-01-31T00:00:00Z'), revokedBy: null, version: 1 }] },
-    } }));
+        mandates: [{ id: 'm1', grantorUserId: 'u', grantorPersonId: 'p', agentIdentity: 'agent.daily_digest', state: 'active', validUntil: new Date('2027-01-31T00:00:00Z'), revokedBy: null, version: 1 }] } });
+    const view = wrap(await AiSettingsScreen({ session, searchParams: Promise.resolve({ show: 'list', worker: 'daily_digest' }) }));
     const copy = enWithAiCentre.aiCentre.registry;
     const registry = view.container.querySelector('#ai-registry') as HTMLElement;
     expect(within(registry).getByText(copy.workers.approver_recommendation)).toBeInTheDocument();

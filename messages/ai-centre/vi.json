@@ -2754,7 +2754,7 @@
       "people": {
         "title": "Những người được dùng Hỏi",
         "count": "{count, plural, =0 {Chưa ai được dùng Hỏi. Hãy tìm một người để cấp quyền.} other {# người}}",
-        "found": "{count, plural, =0 {Không ai khớp với “{q}”} other {# người khớp với “{q}”}}",
+        "found": "{count, plural, =0 {Không ai khớp với} other {# người khớp với}} “{q}”",
         "search": "Tìm một người",
         "clear": "Xóa",
         "more": "Chỉ hiển thị 50 người đầu. Hãy tìm để thấy người khác.",

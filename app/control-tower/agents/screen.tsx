@@ -19,7 +19,7 @@ import { settingsWords, type AiManagementSearch, type PartInput } from './parts'
 import { PART_READS, aiSettingsHref, settingsPartAsked, settingsPartsFor, type AiSettingsPart } from './sections';
 
 const LIST_ID = 'ai-settings-parts';
-/** Closed result codes of the candidate reviews and the Ask button. A query string never puts its own words on this page. */
+/** Closed result codes of the candidate reviews and the Ask button; any other refusal arrives as its owner's public sentence. */
 const CODES = { agent_review: 'assistant.err_agent_review', launcher: 'aiManagement.launcherFailed' } as const;
 
 /** AI settings (owner, 27 December 2026: one short page instead of eight). Always on top: whether AI can run and Stop all

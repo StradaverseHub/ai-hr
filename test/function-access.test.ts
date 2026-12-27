@@ -69,7 +69,7 @@ function codeWithoutComments(src: string): string {
  *
  * A route belongs here ONLY if it reads no session and no data. Anything that reads gets a real guard.
  */
-// '/admin/ai' forwards to AI management › Provider, where the requireAdmin guard applies.
+// '/admin/ai' forwards to AI settings, where the requireAdmin guard applies.
 // '/rewards/[unitId]/setup' (70d5e7c5) only forwards old links to Configuration › Review Set-up, which applies its own guard.
 // Board 606b13aa: the old Off-Cycle raise and settings addresses open the v42 Off-Cycle page.
 // Boards 3d3b46d4 + 7662ab33: the Review Set-up list address opens Cycle readiness › Companies, which applies its own guard.

@@ -7,7 +7,7 @@ import {AGENT_SKILL_CEILINGS,AgentGrantError,createAgent,listAgents,retireAgent,
 import {MandateRefused} from '@/core/mandates/job-types';
 import {LEAVE_AGENT_KEY} from '@/components/agent-helpers/reads';
 
-/** AI-native S7: AI Centre › Administration › AI helpers (ADR 2026-12-14, S7 addendum section 5). Turning AI helpers
+/** AI-native S7: AI settings › What is on, recurring work and helpers (ADR 2026-12-14, S7 addendum section 5). Turning AI helpers
  * on for the group with their limits (key 1), and creating or retiring the Leave agent, are a group administrator's.
  *
  * Each action checks the caller on the server first (`administrator` below: a signed-in login, not an agent, holding a

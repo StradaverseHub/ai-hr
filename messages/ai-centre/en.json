@@ -2754,7 +2754,7 @@
       "people": {
         "title": "People who can use Ask",
         "count": "{count, plural, =0 {Nobody can use Ask yet. Search for a person to give access.} one {# person} other {# people}}",
-        "found": "{count, plural, =0 {Nobody matches “{q}”} one {# person matches “{q}”} other {# people match “{q}”}}",
+        "found": "{count, plural, =0 {Nobody matches} one {# person matches} other {# people match}} “{q}”",
         "search": "Search a person",
         "clear": "Clear",
         "more": "Only the first 50 are shown. Search to find someone.",

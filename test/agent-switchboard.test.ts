@@ -20,8 +20,9 @@ import en from '../messages/en.json';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const SERVICE = read('core/tenant-settings.ts');
-// The AI management sections share one screen; each sub-menu page only guards and picks its section.
-const PAGE = read('app/control-tower/agents/screen.tsx');
+// AI settings › What is on has the switches; the other parts share its page.
+const PAGE = read('app/control-tower/agents/on-part.tsx');
+const PARTS = ['screen', 'parts', 'people-part', 'on-part', 'spending-part', 'history-part', 'list-part'].map(name => read(`app/control-tower/agents/${name}.tsx`)).join('\n');
 const ACTION = read('app/control-tower/agents/actions.ts');
 const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
@@ -130,7 +131,7 @@ describe('what the screen refuses to let an admin believe', () => {
     // The state production has been in for three rounds: switched on and inert, with nothing saying so.
     expect(code(SERVICE), 'effective is on AND the gates').toContain('effective: on && moduleHeld && !providerMissing');
     const p = code(PAGE);
-    expect(p, 'all readiness states are rendered').toContain('t(`states.${feature.state}`)');
+    expect(p, 'all readiness states are rendered').toContain("feature.state==='ready'?ts('on.on'):feature.state==='paused'?ts('on.off'):ts(`on.states.${feature.state}`)");
     const management = code(read('core/ai-management.ts'));
     expect(management).toContain("!enabled ? 'paused' : !moduleHeld ? 'module'");
     expect(management).toContain("? 'provider' : 'ready'");
@@ -140,7 +141,7 @@ describe('what the screen refuses to let an admin believe', () => {
     // ADR-0084 §2.3: every rate is null when its denominator is zero, and a screen must render that as
     // "not measured yet", never as a zero. The cheapest way to keep that true is to render no rate here
     // at all — this case fails the moment somebody wires one in without deciding how nulls read.
-    const p = code(PAGE);
+    const p = code(PARTS);
     for (const banned of ['proposalRates', 'agreementRate', 'adjudicationPassRate', 'reversalRate']) {
       expect(p.includes(banned), `${banned} needs a null story before it can be rendered here`).toBe(false);
     }
@@ -148,9 +149,9 @@ describe('what the screen refuses to let an admin believe', () => {
 
   it('a read-only admin is told the switch is not theirs, rather than handed one that fails', () => {
     const p = code(PAGE);
-    expect(p).toContain("!isGroupAdmin(s)&&<p");
-    expect(p).toContain("t('scopedNotice')");
-    expect(p, 'feature controls require permission').toContain('{feature.mayWrite?');
+    expect(p).toContain("groupAdmin = isGroupAdmin(s)");
+    expect(p).toContain("{!groupAdmin&&<p className=\"text-sm text-muted-foreground\">{t('launcherReadOnly')}</p>}");
+    expect(p, 'feature controls require permission').toContain('{feature.mayWrite&&<form action={setAiFeatureAction}>');
     expect(code(read('core/ai-management.ts'))).toContain("mayWrite:isGroupAdmin(ctx)&&f.kind!=='platform'");
   });
 });

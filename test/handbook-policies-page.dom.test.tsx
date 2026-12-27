@@ -87,7 +87,7 @@ describe('the Policies tab',()=>{
   const links=within(nav).getAllByRole('link').map(link=>[text(link),link.getAttribute('href')]);
   expect(links).toEqual(isAdmin
    ?[['Ask','/assistant'],['Operations','/control-tower/loops'],['Insights','/assistant?view=insights'],['Policies','/policies'],
-    ['Administration','/control-tower/agents/features'],['How it works','/assistant?view=how']]
+    ['AI settings','/control-tower/agents'],['How it works','/assistant?view=how']]
    :[['Ask','/assistant'],['Policies','/policies'],['How it works','/assistant?view=how']]);
   expect(within(nav).getByRole('link',{current:'page'})).toHaveAttribute('href','/policies');
  });

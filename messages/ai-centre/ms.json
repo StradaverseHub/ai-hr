@@ -2754,7 +2754,7 @@
       "people": {
         "title": "Orang yang boleh guna Tanya",
         "count": "{count, plural, =0 {Belum ada sesiapa boleh guna Tanya. Cari seseorang untuk memberi akses.} other {# orang}}",
-        "found": "{count, plural, =0 {Tiada sesiapa sepadan dengan “{q}”} other {# orang sepadan dengan “{q}”}}",
+        "found": "{count, plural, =0 {Tiada sesiapa sepadan dengan} other {# orang sepadan dengan}} “{q}”",
         "search": "Cari seseorang",
         "clear": "Kosongkan",
         "more": "Hanya 50 yang pertama ditunjukkan. Cari untuk menemui seseorang.",

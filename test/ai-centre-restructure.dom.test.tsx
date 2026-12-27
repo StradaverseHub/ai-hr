@@ -100,7 +100,7 @@ afterEach(()=>{cleanup();state.session=null;state.reads=[];state.payMonths=[];st
 
 const EVERYONE=[['Ask','/assistant'],['Policies','/policies'],['How it works','/assistant?view=how']];
 const ADMIN=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],
- ['Administration','/control-tower/agents/features'],['How it works','/assistant?view=how']];
+ ['AI settings','/control-tower/agents'],['How it works','/assistant?view=how']];
 
 describe('each role\'s tab bar',()=>{
  it.each([['employee',false],['manager',false],['payroll',false],['hrAdmin',true],['groupAdmin',true],['auditor',false]] as const)('%s',(role:Role,admitted)=>{
@@ -110,12 +110,12 @@ describe('each role\'s tab bar',()=>{
   expect(links(nav)).toEqual(admitted?ADMIN:EVERYONE);
   // Delegated jobs is hidden until it works, for everyone; nobody is linked to the forwarded Overview.
   expect(nav.querySelector('a[href*="view=jobs"],a[href="/control-tower"]')).toBeNull();
-  expect(nav.querySelectorAll('[data-centre-group-mark]')).toHaveLength(admitted?2:0);
+  expect(nav.querySelectorAll('[data-centre-group-mark]')).toHaveLength(admitted?1:0);
   for(const link of within(nav).getAllByRole('link'))expect(link.className).toContain('min-h-11');
  });
 });
 
-describe('the group tabs\' second rows',()=>{
+describe('the second row under Operations',()=>{
  it.each([['hrAdmin'],['groupAdmin']] as const)('%s: Operations is Teams · Exceptions · Record readiness',(role:Role)=>{
   wrap(<AiCentreGroupTabs group="operations" active="teams" payroll groupAdmin={isGroupAdmin(SESSIONS[role] as never)}/>);
   expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Teams','/control-tower/teams'],['Exceptions','/control-tower/exceptions'],['Record readiness','/control-tower/readiness']]);
@@ -123,13 +123,6 @@ describe('the group tabs\' second rows',()=>{
  it('without payroll, Exceptions leaves the row',()=>{
   wrap(<AiCentreGroupTabs group="operations" active="readiness" payroll={false}/>);
   expect(links(screen.getByRole('navigation',{name:'Operations sections'}))).toEqual([['Teams','/control-tower/teams'],['Record readiness','/control-tower/readiness']]);
- });
- it.each([['hrAdmin',false],['groupAdmin',true]] as const)('%s: Administration, with the Build list only for a group administrator',(role:Role,group)=>{
-  expect(isGroupAdmin(SESSIONS[role] as never)).toBe(group);
-  wrap(<AiCentreGroupTabs group="administration" active="workers" payroll={false} groupAdmin={isGroupAdmin(SESSIONS[role] as never)}/>);
-  const row=links(screen.getByRole('navigation',{name:'Administration sections'}));
-  expect(row).toEqual([['Workers','/control-tower/agents/features'],['Setup','/control-tower/agents'],['Spend and providers','/control-tower/agents/allowances'],
-   ...(group?[['Build list','/control-tower/agents/build-list']]:[])]);
  });
 });
 

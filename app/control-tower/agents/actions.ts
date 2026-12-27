@@ -45,7 +45,7 @@ const REGISTRY_SWITCHES: readonly string[] = Object.freeze(['approver_recommenda
   'loop_payroll_audit']);
 
 /** A group administrator turns approver recommendations, explainers or the Noveri conversation on or off from AI
- *  centre › Workers. The action checks the closed list and the group-administrator role; the service checks the
+ *  settings, the full technical list. The action checks the closed list and the group-administrator role; the service checks the
  *  role again, the worker's module, and writes the audit event and the outcome record. */
 async function setRegistryWorkerSwitch(formData: FormData) {
   const t = await getTranslations('aiCentre.registry');

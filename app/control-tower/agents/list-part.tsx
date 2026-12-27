@@ -32,7 +32,7 @@ export async function ListPart({session:s,view,search:sp,words}:PartInput) {
     agentStatuses(s).catch(()=>null),
     groupAdmin?Promise.all([listWorkers(s),outcomeSummary(s).catch(()=>null),typeof sp.worker==='string'&&/^[a-z_]{1,64}$/.test(sp.worker)?workerDetail(s,sp.worker).catch(()=>null):null])
       .then(([rows,summary,detail])=>({rows,summary,detail,chatHeld:!operatorChatAvailable()})).catch(()=>null):null,
-    aiInventoryView(s,view).catch(()=>null),loadAiGovernance(s)]);
+    aiInventoryView(s,view).catch(()=>null),loadAiGovernance(s).catch(()=>null)]);
   const builtIn = checks?.filter(row=>row.id in BUILT_IN_PLACEMENT)??null;
   const available = (code:string) => isModuleEnabledOrFalse(s,code)&&(code!=='system_explorer'||isAdmin(s));
   const unread = <p role="status" className="p-4 text-sm text-muted-foreground">{t('inv.alerts.unavailable')}</p>;
@@ -54,7 +54,8 @@ export async function ListPart({session:s,view,search:sp,words}:PartInput) {
       <p className="text-xs text-muted-foreground">{provider('privacyNote')}</p>
     </div></Fold>}
     <Fold id="ai-reviews" className="scroll-mt-4" heading={t('reviewsTitle')} open={foldOpen(sp,'ai-reviews')}><div className="space-y-4 p-4">
-      {!governance.access.allowed ? <p className="text-sm text-muted-foreground">{assistant(`denied_${governance.access.reason}`)}</p>
+      {governance===null ? <p role="status" className="text-sm text-muted-foreground">{t('inv.alerts.unavailable')}</p>
+        : !governance.access.allowed ? <p className="text-sm text-muted-foreground">{assistant(`denied_${governance.access.reason}`)}</p>
         : !governance.agentReview&&!governance.specialistReview ? <p className="text-sm text-muted-foreground">{t('reviewsGroupOnly')}</p>
         : <>
           {governance.agentReview&&<HumanPlannerEvaluation candidates={governance.agentReview.candidates}/>}

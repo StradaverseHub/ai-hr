@@ -1,4 +1,5 @@
 /** ADR-0169 phase B: the Assistant's destination registry must stay complete, real and labelled. */
+import centre from '../messages/ai-centre/en.json';
 import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {join,relative} from 'node:path';
 import {describe,expect,it} from 'vitest';
@@ -76,28 +77,30 @@ describe('product destination registry',()=>{
 describe('where the AI is switched on (grp-ai-1, run 41838331387)',()=>{
  const groupAdmin=destinationsFor({tenantId:'00000000-0000-4000-8000-000000000001',userId:'00000000-0000-4000-8000-000000000002',roles:['super_admin']} as SessionContext);
  const row=(href:string)=>groupAdmin.find(destination=>destination.href===href);
- it('offers Workers (Features and agents) as the page that switches the AI on, with the provider and Assistant access beside it',()=>{
-  expect(row('/control-tower/agents/features')).toMatchObject({labelKey:'aiManagementFeatures',audience:'admin'});
-  expect(en.nav.aiManagementFeatures).toBe('Features and agents');
-  const purpose=DESTINATION_PURPOSE['/control-tower/agents/features'];
-  expect(purpose).toMatch(/^AI Centre › Administration › Workers: where the AI is switched on or off\./);
+ it('offers AI settings as the one page that switches the AI on and gives access to it',()=>{
+  expect(row('/control-tower/agents')).toMatchObject({labelKey:'aiManagement',audience:'admin'});
+  expect(en.nav.aiManagement).toBe('AI settings');
+  const purpose=DESTINATION_PURPOSE['/control-tower/agents'];
+  expect(purpose).toMatch(/^AI Centre › AI settings: where the AI is switched on or off, who can use it, and its limits, spending and history\./);
   expect(purpose).toMatch(/the HR assistant \(the AI conversation\)/);expect(purpose).toMatch(/whole group/);expect(purpose).toMatch(/only a group administrator/);
-  expect(purpose).toMatch(/provider must be set up first/);expect(purpose).toMatch(/Assistant access \(Allowances\)/);
-  expect(row('/control-tower/agents/provider')?.labelKey).toBe('aiManagementProvider');expect(DESTINATION_PURPOSE['/control-tower/agents/provider']).toMatch(/sets up the AI provider/);
-  expect(row('/control-tower/agents/allowances')?.labelKey).toBe('aiManagementAllowances');expect(DESTINATION_PURPOSE['/control-tower/agents/allowances']).toMatch(/HR assistant access/);
+  // The sentence names the two parts by the names on the page.
+  for(const part of [centre.aiCentre.settings.parts.on,centre.aiCentre.settings.parts.people])expect(purpose).toContain('under '+part);
+  // The former pages only forward, so an answer never sends anyone to them.
+  for(const stub of ['features','assistant','allowances','spending','provider','runs','inventory']){
+   const href='/control-tower/agents/'+stub;expect(FORWARD_STUBS.has(href),href).toBe(true);expect(row(href),href).toBeUndefined();expect(DESTINATION_PURPOSE[href],href).toBeUndefined();
+  }
  });
  it('says Teams (labelled Operations) is not where the AI is switched on, and the forwarded Overview is no destination',()=>{
   expect(row('/control-tower/teams')?.labelKey).toBe('aiControlTower');
-  expect(DESTINATION_PURPOSE['/control-tower/teams']).toMatch(/Not where the AI or the HR assistant is switched on: that is Workers \(Features and agents\)\./);
+  expect(DESTINATION_PURPOSE['/control-tower/teams']).toMatch(/Not where the AI or the HR assistant is switched on: that is AI settings\./);
   for(const stub of ['/control-tower','/control-tower/loops','/control-tower/loops/payroll-cycle','/control-tower/loops/payroll-cycle/salary']){expect(FORWARD_STUBS.has(stub),stub).toBe(true);expect(row(stub),stub).toBeUndefined();}
  });
- it('the Workers page holds the HR assistant switch and Allowances the Assistant access, as the purposes say',()=>{
+ it('What is on holds the HR assistant switch and Who can use AI the access to it, as the purpose says',()=>{
   expect(AI_FEATURES.some(feature=>feature.id==='hr_assistant'&&feature.kind==='assistant')).toBe(true);
-  const screen=readFileSync(join(process.cwd(),'app','control-tower','agents','screen.tsx'),'utf8');
-  const features=screen.slice(screen.indexOf("{section==='features'&&<Card id=\"ai-features\""),screen.indexOf("{section==='features'&&<Card id=\"ai-built-in\""));
-  expect(features.length).toBeGreaterThan(500);expect(features).toContain('action={setAiFeatureAction}');
-  const allowances=screen.slice(screen.indexOf('const userRow ='),screen.indexOf("{section==='allowances'&&<>"));
-  expect(allowances.length).toBeGreaterThan(200);expect(allowances).toContain('action={setAssistantPermissionAction}');
-  expect(readFileSync(join(process.cwd(),'lib','ai-centre','centre-nav.ts'),'utf8')).toContain("{ key: 'workers', href: '/control-tower/agents/features'");
+  const part=(name:string)=>readFileSync(join(process.cwd(),'app','control-tower','agents',name+'-part.tsx'),'utf8');
+  expect(part('on')).toContain('<form action={setAiFeatureAction}>');
+  expect(part('people')).toContain('<form action={setAssistantPermissionAction}');expect(part('people')).toContain('<form action={applyBulkAssistantAction}>');
+  expect(readFileSync(join(process.cwd(),'app','control-tower','agents','screen.tsx'),'utf8')).toContain('AiStopControl({session:s})');
  });
+
 });
