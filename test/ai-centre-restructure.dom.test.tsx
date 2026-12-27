@@ -18,7 +18,9 @@ import {NextIntlClientProvider} from 'next-intl';
 import {withAiCentre} from './helpers/ai-centre-messages';
 import en from '../messages/en.json';
 
-const state=vi.hoisted(()=>({session:null as unknown,reads:[] as string[],payMonths:[] as {period:string;open:number}[],moreFixed:0}));
+const state=vi.hoisted(()=>({session:null as unknown,reads:[] as string[],payMonths:[] as {period:string;open:number}[],moreFixed:0,
+ // An empty queue, and whether any payroll run has been checked.
+ empty:null as null|{checked:boolean}}));
 vi.mock('next/link',()=>({default:({children,prefetch:_prefetch,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next-intl/server',async()=>{
  const getLocale=async()=>'en';
@@ -58,13 +60,15 @@ vi.mock('../app/control-tower/exceptions/data',async()=>{
  return {GROUP_PAGE_SIZE:25,payPeriodsOf:async(_s:unknown,ids:string[])=>new Map(ids.map(id=>[id,'2026-10'])),pageReadAdmission:(_s:unknown,read:()=>Promise<unknown>)=>read(),
   groupedExceptions:async(_s:unknown,p:{focus?:{checkId:string;severity:string;variant:string|null}|null})=>{
    state.reads.push(p.focus?`exceptions:${groupKey(p.focus)}`:'exceptions');
+   if(state.empty)return {total:0,blocking:0,buckets:{check:0,missing:0,setup:0},bucketsPartial:false,groups:[],groupsCapped:false,items:new Map(),blockPeriods:[],checked:state.empty.checked};
    const {groups,items}=fixture();
    const listed=p.focus?items.filter(i=>groupKey(i)===groupKey(p.focus!)):items;
    const map=new Map<string,unknown[]>();for(const i of listed)map.set(groupKey(i),[...(map.get(groupKey(i))??[]),i]);
-   return {total:3,blocking:2,buckets:{check:0,missing:2,setup:1},bucketsPartial:false,groups,groupsCapped:false,items:map,blockPeriods:['2026-10']};
+   return {checked:true,total:3,blocking:2,buckets:{check:0,missing:2,setup:1},bucketsPartial:false,groups,groupsCapped:false,items:map,blockPeriods:['2026-10']};
   }};
 });
 vi.mock('../core/agent-actions',()=>({proposeActions:async()=>{state.reads.push('proposals');
+ if(state.empty)return [];
  const subjects=[{verdictId:V.fixed,name:'Aina Fictional',detectorId:'missing-bank-profile',cause:'no_bank_account'},
   ...Array.from({length:state.moreFixed},(_,n)=>({verdictId:`00000000-0000-4000-8000-0000000001${String(n).padStart(2,'0')}`,name:`Fictional ${n}`,detectorId:'missing-bank-profile',cause:'no_bank_account'}))];
  return [{type:{id:'close_fixed_upstream',blastRadiusCap:25},count:subjects.length,overCap:false,subjects}];}}));
@@ -96,7 +100,7 @@ const messages=withAiCentre('en',en as Record<string,unknown>);
 const wrap=(node:ReactNode)=>render(<NextIntlClientProvider locale="en" messages={messages as never} onError={error=>{throw error;}} timeZone="Asia/Kuala_Lumpur">{node}</NextIntlClientProvider>);
 const links=(nav:HTMLElement)=>within(nav).getAllByRole('link').map(link=>[link.textContent,link.getAttribute('href')]);
 const text=(el:Element|null)=>(el?.textContent??'').replace(/\s+/g,' ').trim();
-afterEach(()=>{cleanup();state.session=null;state.reads=[];state.payMonths=[];state.moreFixed=0;});
+afterEach(()=>{cleanup();state.session=null;state.reads=[];state.payMonths=[];state.moreFixed=0;state.empty=null;});
 
 const EVERYONE=[['Ask','/assistant'],['Policies','/policies'],['How it works','/assistant?view=how']];
 const ADMIN=[['Ask','/assistant'],['Operations','/control-tower/teams'],['Insights','/assistant?view=insights'],['Policies','/policies'],
@@ -205,6 +209,27 @@ describe('Exceptions, the one place an exception is resolved (owner decision 28)
   expect(text(section.querySelector('[data-swing-flag]'))).toContain('Dina Fictional · Up 31.1%');
   cleanup();
   expect(wrap(await ExceptionsPage({searchParams:Promise.resolve({group:SETUP})})).container.querySelector('#pay-changes')).toBeNull();
+ });
+
+ it('an empty page never calls unchecked payroll decided, and never says nothing waits beside a pay change that does',async()=>{
+  state.session=SESSIONS.hrAdmin;
+  const open=async()=>wrap(await ExceptionsPage({searchParams:Promise.resolve({})})).container;
+  state.empty={checked:false};
+  const never=await open(),card=never.querySelector('[data-exceptions-empty]')!;
+  expect(card.getAttribute('data-exceptions-empty')).toBe('never-checked');
+  expect(text(card)).toBe('No payroll has been checked yetThis list is empty because the payroll checks have not run, not because everything is clear.Open payroll runs');
+  expect(card.querySelector('a')!.getAttribute('href')).toBe('/payroll');
+  expect(text(never)).not.toMatch(/has been decided|Nothing is waiting|Why your decisions matter/);
+  cleanup();state.empty={checked:true};
+  const decided=await open();
+  expect(text(decided.querySelector('[data-exceptions-empty="decided"]'))).toBe('Nothing is waitingEveryone flagged in the payroll runs checked so far has been decided.');
+  cleanup();state.payMonths=[{period:'2026-10',open:1}];
+  const waiting=await open();
+  expect(waiting.querySelector('#pay-changes')).not.toBeNull();
+  expect(waiting.querySelector('[data-exceptions-empty]')).toBeNull();
+  // Pay changes come from the Salary loop, so they say nothing about whether the payroll checks ran.
+  cleanup();state.empty={checked:false};
+  expect((await open()).querySelector('[data-exceptions-empty="never-checked"]')).not.toBeNull();
  });
 
  it('a set-up pattern opens into its list: one bulk "Mark as expected" for what is on screen, and each one\'s three resolutions',async()=>{

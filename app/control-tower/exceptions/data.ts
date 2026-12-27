@@ -67,6 +67,8 @@ export type GroupedExceptions = Readonly<{
   items: ReadonlyMap<string, readonly ExceptionItem[]>;
   /** Months with an open blocking exception, newest first, at most BLOCK_PERIODS_LIMIT. */
   blockPeriods: readonly string[];
+  /** Whether any payroll run the viewer may see has been checked. False with an empty list means "not checked", never "all clear". */
+  checked: boolean;
 }>;
 
 export class ExceptionsReadRefused extends Error {
@@ -176,7 +178,11 @@ export async function groupedExceptions(s: SessionContext, p: { focus?: GroupIde
     const total = signatures[0]?.total ?? 0;
     const blocking = signatures[0]?.blocking ?? 0;
     if (total === 0) {
-      return Object.freeze({ total: 0, blocking: 0, buckets: { check: 0, missing: 0, setup: 0 }, bucketsPartial: false, groups: [], groupsCapped: false,
+      // Every check writes a verdict for each employee it looked at, the clear ones too, so a run without one was never
+      // checked. Asked only for an empty list, one index probe a run (payroll_anomaly_verdict_live_uq).
+      const [ran] = await rows<{ checked: boolean }>(tx, sql`select exists (select 1 from public.payroll_batch b
+        where exists (select 1 from public.payroll_anomaly_verdict v where v.batch_id = b.id and v.superseded_at is null)) as checked`);
+      return Object.freeze({ checked: ran?.checked === true, total: 0, blocking: 0, buckets: { check: 0, missing: 0, setup: 0 }, bucketsPartial: false, groups: [], groupsCapped: false,
         items: new Map(), blockPeriods: [] });
     }
     const periods = await rows<{ pay_period: string }>(tx, sql`with ${OPEN}
@@ -206,7 +212,7 @@ export async function groupedExceptions(s: SessionContext, p: { focus?: GroupIde
       items.set(key, [...(items.get(key) ?? []), item]);
     }
     return Object.freeze({
-      total, blocking,
+      checked: true, total, blocking,
       buckets: bucketCounts(signatures.map(row => ({ disposition: row.disposition, signature: row.signature ?? [], count: row.n }))),
       bucketsPartial: (signatures[0]?.signatures ?? 0) > signatures.length,
       groups, groupsCapped: groupRows.length > GROUP_LIMIT,

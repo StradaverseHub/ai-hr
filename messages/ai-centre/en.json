@@ -3900,7 +3900,11 @@
     "controlTower": {
       "exceptions": {
         "help": "Most urgent first: anything blocking a run, then whatever has waited longest. This is the one place an exception is resolved; each run’s own page links here.",
-        "whyBody": "How often the checks are wrong and how long an exception waits cannot be worked out until somebody decides these. Until then Insights › AI quality shows what is missing instead of a number, on purpose."
+        "whyBody": "How often the checks are wrong and how long an exception waits cannot be worked out until somebody decides these. Until then Insights › AI quality shows what is missing instead of a number, on purpose.",
+        "emptyBody": "Everyone flagged in the payroll runs checked so far has been decided.",
+        "neverTitle": "No payroll has been checked yet",
+        "neverBody": "This list is empty because the payroll checks have not run, not because everything is clear.",
+        "neverLink": "Open payroll runs"
       }
     }
   }
