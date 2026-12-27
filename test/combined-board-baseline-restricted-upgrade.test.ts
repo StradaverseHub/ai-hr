@@ -379,6 +379,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14090,version:'7',when:1795495010690,tag:'10690_payroll_txn_submission_one_config',breakpoints:true},
  // 26 Dec 2026 (board 7ee0135e revision 3 stage 1, 10700, PROVISIONAL) — employment_leave_benefit_date: the day an employee's leave starts to follow their current Job Grade. One new table, two indexes, its policies and grants (no DELETE). Additive.
  {idx:14100,version:'7',when:1795495010700,tag:'10700_leave_benefit_date',breakpoints:true},
+ // 28 Dec 2026 (board b0cdd1da stage 1, 10780, PROVISIONAL) — OT Claimable Condition: overtime_claim_template, its versions and their salary range, and overtime_claim_decision, with their rules, guards and readers. Additive.
+ {idx:14180,version:'7',when:1795495010780,tag:'10780_overtime_claim_condition',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

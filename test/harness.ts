@@ -170,6 +170,8 @@ const ALL_TABLES = [
   'benefit_period_snapshot',
   // 7ee0135e revision 3 (10700) — the day an employee's leave follows their current Job Grade.
   'employment_leave_benefit_date',
+  // b0cdd1da (10780) — OT Claimable Condition: the decision of each request, the templates, their versions and salary ranges.
+  'overtime_claim_decision', 'overtime_claim_version_salary', 'overtime_claim_template_version', 'overtime_claim_template',
   // 94b2edd0 (10440) — the overtime rules check, its rows and reasons, and the switch.
   'overtime_rules_switch', 'overtime_rules_comparison_group_acceptance', 'overtime_rules_comparison_acceptance', 'overtime_rules_comparison_amount', 'overtime_rules_comparison_line',
   'overtime_rules_comparison',

@@ -1,3 +1,23 @@
+# OT Claimable Condition (board b0cdd1da, stage 1), 28 December 2026
+
+Reserve `10780_overtime_claim_condition`, journal index `14180`, timestamp `1795495010780`, SQL SHA-256
+`ed320d883375d166c31750053e823178a973c1bfe6e4208f4a1ab5e610df3e23`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on main `265bd2eeb8`, whose journal ends at `10700_leave_benefit_date`
+(index `14100`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10780 may be
+installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner. `10790` was held for the same item and is not used.
+
+Four new tables: `overtime_claim_template` (the ordered list), `overtime_claim_template_version` (append only),
+`overtime_claim_version_salary` (the Basic Salary range, in a table of its own because fewer people read it) and
+`overtime_claim_decision` (append only: which template decided each overtime request and each date of a Replacement Credit request).
+Row security: templates are read by HR of one of their companies and written by HR of all of them, as they were and as they become;
+the salary range is read by those who may write it; a decision is inserted with the request it belongs to and read by HR of the
+employee's company. Grants: SELECT and INSERT, UPDATE of nine columns of the template, no DELETE. Functions: three readers for a
+submission, the move, the in-use answer of a company, and owner-only guards. Timing evidence:
+`test/overtime-claim-10780-timing.test.ts`. No existing row, rule or function changes, no backfill and no data script: with no
+template every request is decided as before, and the previous web version keeps working after the migration (its requests have no
+decision and read "Not recorded"). This record carries no deployment authority.
+
 # Leave benefit date (board 7ee0135e, revision 3, stage 1), 26 December 2026
 
 Reserve `10700_leave_benefit_date`, journal index `14100`, timestamp `1795495010700`, SQL SHA-256

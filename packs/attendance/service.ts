@@ -94,6 +94,16 @@ export {shiftArrangementHistory} from '../../core/shift-arrangement';
 export { previewCardImport, commitCardImport, cardImportExisting, assertCardImportAccess } from '../../core/attendance-card-import';
 export { setEmploymentCardId } from '../../core/attendance-card';
 
+// b0cdd1da — OT Claimable Condition: the settings page's own service. What an employee may claim is ./overtime-claim.ts, asked by the
+// two submission owners only (core/attendance.ts and core/replacement-request.ts).
+export {
+  OvertimeClaimTemplateError, checkOvertimeClaimMatches, deleteOvertimeClaimTemplate, listOvertimeClaimApplications, listOvertimeClaimTemplates,
+  moveOvertimeClaimTemplate, overtimeClaimForm, saveOvertimeClaimTemplate, searchOvertimeClaimEmployees, setOvertimeClaimTemplateActive,
+  type OvertimeClaimApplicationKind, type OvertimeClaimApplicationPage, type OvertimeClaimApplicationRow, type OvertimeClaimCheck, type OvertimeClaimCompany,
+  type OvertimeClaimForm, type OvertimeClaimLabels, type OvertimeClaimSalaryView, type OvertimeClaimTemplateDetail, type OvertimeClaimTemplateErrorCode,
+  type OvertimeClaimTemplateList, type OvertimeClaimTemplateRow,
+} from './overtime-claim-templates';
+
 // Shared dated-policy arithmetic; proposals do not authorize approval, pricing or settlement.
 export {deriveAttendancePolicyDurationProposal,deriveAttendancePolicyClockDurationProposal,type PolicyDurationProposalInput,type PolicyDurationProposal,type PolicyClockDurationProposalInput,type PolicyClockDurationProposal} from './policy-duration';
 

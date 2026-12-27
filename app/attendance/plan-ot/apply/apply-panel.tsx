@@ -27,6 +27,7 @@ import { Pill, statusLabel } from '../../request-ui';
 import { OvertimeMonthCard, overtimeMonthFigures } from '../month-card';
 import { ApplyDatesProvider, ApplySubmitButton } from './apply-dates';
 import { ApplyDateField, ApplyDateScope, ApplyDateToField, ApplyDayDetails, OvertimeApplyForm } from './apply-form';
+import { ApplyClaimMessage } from './claim-message';
 import { OvertimeDatesTable } from './dates-table';
 import { PlanOtFields } from './plan-ot-fields';
 
@@ -153,7 +154,7 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
           <ApplyDatesProvider rows={rows} months={months} startAsked={askedTime(asked.start)} endAsked={askedTime(asked.end)}>
           <ApplyDateScope date={date} dateTo={dateTo} hrefBeforeDate={hrefBeforeDate}>
             <PlanOtFields dateField={<ApplyDateField />} dateToField={<ApplyDateToField />} />
-            <OvertimeDatesTable />
+            <OvertimeDatesTable onBehalf={!!behalfEmploymentId} />
             {/* The second month of a range comes under the table, so choosing dates never pushes the table down. */}
             {laterFigures && <OvertimeMonthCard figures={laterFigures} today={today} line />}
 
@@ -261,7 +262,9 @@ export async function OvertimeApplyPanel({ session: s, employmentId, today, aske
             {/* A refusal is said here, in the place of the sentence, so it moves nothing (9f7e15ef: the form holds still). */}
             <div className="min-h-20 pb-3 text-[11px] text-muted-foreground sm:min-h-14 lg:min-h-12 lg:pb-0" data-apply-message>
               <AttendanceSubmissionError>
-                <p>{oneDate ? t('otApplySubmitHelp') : t('otRangeSubmitHelp')}{behalfEmploymentId ? '' : ` ${t('otApplyThenList')}`}</p>
+                <ApplyClaimMessage onBehalf={!!behalfEmploymentId}>
+                  <p>{oneDate ? t('otApplySubmitHelp') : t('otRangeSubmitHelp')}{behalfEmploymentId ? '' : ` ${t('otApplyThenList')}`}</p>
+                </ApplyClaimMessage>
               </AttendanceSubmissionError>
             </div>
             <div className="sticky bottom-0 -mx-4 -mb-4 flex shrink-0 items-center justify-end gap-2 rounded-b-[1.25rem] border-t border-border bg-card px-4 py-3 lg:static lg:m-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0" data-apply-bar>

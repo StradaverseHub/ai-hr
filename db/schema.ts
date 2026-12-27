@@ -14,6 +14,7 @@ import type {AttendancePolicyInterval} from '../lib/attendance-policy-intervals'
 import type {PolicyMoneyDay} from '../lib/attendance-policy-calendar';
 import type {EmployeeHomeConfiguration} from '../lib/employee-home';
 import type {ShiftWindowDay} from '../lib/shift-ot-window-retirement';
+import type {OvertimeClaimEntitlement} from '../lib/overtime-claim';
 /**
  * Slice 0 schema — "the spine".
  *
@@ -9842,6 +9843,108 @@ export const employmentLeaveBenefitDate = pgTable(
   ],
 );
 export type LeaveBenefitDateRow = typeof employmentLeaveBenefitDate.$inferSelect;
+
+// b0cdd1da stage 1 (migration 10780) — OT CLAIMABLE CONDITION: HR's ordered list of templates that say who may claim Overtime
+// Pay, Replacement Leave, both or neither. The first active template that matches decides; none leaves both allowed. The
+// template row holds the order, the switch and the current version's companies; everything it says is in the append-only
+// version; the Basic Salary range has its own table because fewer people read it. Written through
+// packs/attendance/overtime-claim-templates.ts, asked through packs/attendance/overtime-claim.ts.
+export const overtimeClaimTemplate = pgTable(
+  'overtime_claim_template',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    code: text('code').notNull(),
+    /** Set by the database: last when inserted, null when deleted, changed only by app.overtime_claim_template_move. */
+    position: integer('position'),
+    active: boolean('active').notNull().default(false),
+    currentVersionId: uuid('current_version_id').notNull(),
+    allCompanies: boolean('all_companies').notNull(),
+    companyIds: uuid('company_ids').array().notNull().default(sql`'{}'`),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+    updatedBy: uuid('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedBy: uuid('deleted_by'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    unique('overtime_claim_template_identity_uq').on(t.id, t.tenantId),
+    // DEFERRABLE in the database, so one statement can swap two places.
+    unique('overtime_claim_template_position_uq').on(t.tenantId, t.position),
+    uniqueIndex('overtime_claim_template_code_uq').on(t.tenantId, sql`lower(code)`).where(sql`deleted_at is null`),
+  ],
+);
+export const overtimeClaimTemplateVersion = pgTable(
+  'overtime_claim_template_version',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    templateId: uuid('template_id').notNull(),
+    number: integer('number').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    entitlement: text('entitlement').$type<OvertimeClaimEntitlement>().notNull(),
+    allCompanies: boolean('all_companies').notNull(),
+    companyIds: uuid('company_ids').array().notNull().default(sql`'{}'`),
+    /** The shared employee filters (core/org-criteria.ts) without company, gender, nationality, religion and race. */
+    criteria: jsonb('criteria').$type<Record<string, string[]>>().notNull().default({}),
+    shiftIds: uuid('shift_ids').array().notNull().default(sql`'{}'`),
+    scheduleGroupIds: uuid('schedule_group_ids').array().notNull().default(sql`'{}'`),
+    hasSalaryRange: boolean('has_salary_range').notNull().default(false),
+    legalNoteConfirmedBy: uuid('legal_note_confirmed_by'),
+    legalNoteConfirmedAt: timestamp('legal_note_confirmed_at', { withTimezone: true }),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('overtime_claim_template_version_identity_uq').on(t.id, t.tenantId),
+    unique('overtime_claim_template_version_number_uq').on(t.templateId, t.number),
+    foreignKey({ name: 'overtime_claim_template_version_template_fk', columns: [t.templateId, t.tenantId], foreignColumns: [overtimeClaimTemplate.id, overtimeClaimTemplate.tenantId] }).onDelete('cascade'),
+  ],
+);
+export const overtimeClaimVersionSalary = pgTable(
+  'overtime_claim_version_salary',
+  {
+    versionId: uuid('version_id').primaryKey(),
+    tenantId: tenantId(),
+    minAmount: numeric('min_amount', { precision: 12, scale: 2 }),
+    maxAmount: numeric('max_amount', { precision: 12, scale: 2 }),
+    currency: text('currency').notNull(),
+  },
+  (t) => [
+    foreignKey({ name: 'overtime_claim_version_salary_version_fk', columns: [t.versionId, t.tenantId], foreignColumns: [overtimeClaimTemplateVersion.id, overtimeClaimTemplateVersion.tenantId] }).onDelete('cascade'),
+  ],
+);
+/** Which template decided one overtime request, or one worked date of a Replacement Credit request. Append only; inserted in
+ *  the transaction that files the request, without RETURNING: the person who submits may not read it. */
+export const overtimeClaimDecision = pgTable(
+  'overtime_claim_decision',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    employmentId: uuid('employment_id').notNull(),
+    attendanceCorrectionId: uuid('attendance_correction_id').references(() => attendanceCorrection.id, { onDelete: 'cascade' }),
+    replacementRequestId: uuid('replacement_request_id').references(() => replacementLeaveRequest.id, { onDelete: 'cascade' }),
+    workedDate: date('worked_date').notNull(),
+    /** Null: no template matched, so both were allowed. */
+    versionId: uuid('version_id'),
+    entitlement: text('entitlement').$type<OvertimeClaimEntitlement>().notNull(),
+    /** 'pay_kept': Replacement Leave Only, and the employee keeps the right to Overtime Pay. */
+    result: text('result').$type<'allowed' | 'pay_kept'>().notNull(),
+    shiftId: uuid('shift_id'),
+    scheduleGroupId: uuid('schedule_group_id'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('overtime_claim_decision_correction_uq').on(t.attendanceCorrectionId),
+    unique('overtime_claim_decision_replacement_uq').on(t.replacementRequestId, t.workedDate),
+    foreignKey({ name: 'overtime_claim_decision_employment_fk', columns: [t.employmentId, t.tenantId], foreignColumns: [employment.id, employment.tenantId] }).onDelete('cascade'),
+    foreignKey({ name: 'overtime_claim_decision_version_fk', columns: [t.versionId, t.tenantId], foreignColumns: [overtimeClaimTemplateVersion.id, overtimeClaimTemplateVersion.tenantId] }),
+    index('overtime_claim_decision_version_idx').on(t.versionId).where(sql`version_id is not null`),
+    index('overtime_claim_decision_employment_idx').on(t.tenantId, t.employmentId),
+  ],
+);
 
 // 93249794 — GENERATE ENTITLEMENT: the processing log (0399 / 0400).
 //
