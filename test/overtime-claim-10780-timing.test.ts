@@ -34,7 +34,9 @@ beforeAll(async()=>{
  for(let i=0;i<100;i++)await template(group,{code:`T${i}`,name:`Fictional template ${i}`,entitlement:(['none','leave','pay','both'] as const)[i%4],allCompanies:i%2===0,
   companyIds:i%2===0?[]:fixture.companyIds.slice(i%60,i%60+5),criteria:{employmentTypes:['part_time']},salaryFrom:i%2===0?'3000':''});
  // An assignment for everybody, as an installation has, and 20 requests each with the record of what decided it.
- await owner.db.execute(sql`insert into assignment(tenant_id,employment_id,company_id,department_id,employment_type,valid_from) select e.tenant_id,e.id,e.company_id,${b.deptA}::uuid,'full_time',e.hired_on from employment e
+ await owner.db.execute(sql`insert into department(tenant_id,company_id,name) select c.tenant_id,c.id,'Fictional department' from company c where c.tenant_id=${b.tenantId}::uuid and not exists(select 1 from department d where d.company_id=c.id)`);
+ await owner.db.execute(sql`insert into assignment(tenant_id,employment_id,company_id,department_id,employment_type,valid_from)
+  select e.tenant_id,e.id,e.company_id,(select d.id from department d where d.company_id=e.company_id order by d.id limit 1),'full_time',e.hired_on from employment e
   where e.tenant_id=${b.tenantId}::uuid and not exists(select 1 from assignment a where a.employment_id=e.id)`);
  await owner.db.execute(sql`alter table overtime_claim_decision disable trigger overtime_claim_decision_guard`);
  await owner.db.execute(sql`with filed as (insert into attendance_correction(tenant_id,employment_id,attendance_date,requested_ot_minutes,planned_start_time,planned_end_time,reason)

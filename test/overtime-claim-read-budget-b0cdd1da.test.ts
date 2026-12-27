@@ -35,6 +35,7 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import OvertimeClaimPage from '../app/admin/attendance/settings/ot-claimable/page';
 import {checkOvertimeClaimMatchesAction,deleteOvertimeClaimTemplateAction,listOvertimeClaimFiltersAction,moveOvertimeClaimTemplateAction,saveOvertimeClaimTemplateAction,
  searchOvertimeClaimEmployeesAction,setOvertimeClaimTemplateActiveAction} from '../app/admin/attendance/settings/ot-claimable/actions';
+import {todayInKualaLumpur} from '../lib/hr-date';
 import {listOvertimeClaimTemplates} from '../packs/attendance/service';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
@@ -103,8 +104,10 @@ describe('read budgets of OT Claimable Condition',()=>{
  it('"Check matches" counts the whole group in the same reads, and rightly',async()=>{
   const everybody=claimInput({salaryFrom:'3000',salaryTo:'4500'});
   const group=await measure('check','group','group',()=>checkOvertimeClaimMatchesAction(everybody));
+  const today=todayInKualaLumpur();
   const [count]=await owner.db.execute<{matched:number;none:number}>(sql`select count(*) filter (where k.basic_salary between 3000 and 4500)::int as matched,count(*) filter (where k.id is null)::int as none
-   from employment e left join compensation k on k.employment_id=e.id and k.superseded_at is null and k.valid_from<=current_date and (k.valid_to is null or k.valid_to>current_date) where e.tenant_id=${b.tenantId}::uuid`);
+   from employment e left join compensation k on k.employment_id=e.id and k.superseded_at is null and k.valid_from<=${today}::date and (k.valid_to is null or k.valid_to>${today}::date)
+   where e.tenant_id=${b.tenantId}::uuid and e.hired_on<=${today}::date and (e.terminated_on is null or e.terminated_on>=${today}::date)`);
   expect(count.matched).toBeGreaterThan(50);
   expect(ok(group.result)).toMatchObject({matched:{count:count.matched,capped:false},noSalary:{count:count.none}});
   const multi=await measure('check','71 companies','multi',()=>checkOvertimeClaimMatchesAction({...everybody,allCompanies:false,companyIds:[...fixture.companyIds]}));

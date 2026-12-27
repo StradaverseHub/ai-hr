@@ -140,7 +140,7 @@ async function firstMatchesTx(tx: Tx, p: { employmentId: string; days: readonly 
   const branches = asked.map(({ candidate, dates: own }, index) => sql`when ${sql.join([
     ...(own.length < dates.length ? [sql`${onDate} = any(${dateArrayParam(own)})`] : []),
     sql`(${orgCriteriaPredicate({ criteria: candidate.criteria, asOf: onDate, endedOnDateExcluded: true })})`,
-    ...(candidate.hasSalaryRange ? [sql`exists(select 1 from salary s where s.version_id=${candidate.versionId}::uuid and s.on_date=${onDate} and s.matches)`] : []),
+    ...(candidate.hasSalaryRange ? [sql`${candidate.versionId}::uuid = any(paid.versions)`] : []),
   ], sql` and `)} then ${sql.raw(String(index))}`);
   const rows = await tx.execute<{ on_date: string; country: string | null; employed: boolean; assigned: boolean; salary_rows: number; first_match: number | null }>(sql`
     with assignment as materialized (select a.* from public.assignment a where a.employment_id=${p.employmentId}::uuid and a.superseded_at is null),
@@ -154,6 +154,7 @@ async function firstMatchesTx(tx: Tx, p: { employmentId: string; days: readonly 
       (select count(*)::int from salary) as salary_rows,
       ${branches.length > 0 ? sql`case ${sql.join(branches, sql` `)} end` : sql`null`}::int as first_match
     from unnest(${dateArrayParam(dates)},${uuidArrayParam(p.days.map((day) => day.companyId))}) d(on_date,company_id)
+    left join (select s.on_date,array_agg(s.version_id) as versions from salary s where s.matches group by s.on_date) paid on paid.on_date=d.on_date
     left join ${employment} on ${employment.id}=${p.employmentId}::uuid`).catch(unreadable);
   const out = new Map(rows.map((row) => [row.on_date, { index: row.first_match, country: row.country }]));
   // A hidden employment or assignment would answer "no filter matches"; a missing salary answer means that a template was
