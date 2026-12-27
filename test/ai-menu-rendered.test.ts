@@ -93,22 +93,22 @@ it('the AI menu is short, and the pages that left it open where people look for 
   // link on it; the link under the list of chats is pinned in test/ai-centre-ask-everywhere.dom.test.tsx.
   await own.page.locator('main a[href="/assistant?view=how"]').click();
   await own.page.waitForURL('**/assistant?view=how');await arrived(own.page,'how');await picture(own.page,'how-from-ask');
-  await own.page.getByRole('link',{name:'Back to Ask',exact:true}).click();
+  await own.page.locator('[data-page-header]').getByRole('link',{name:'Back to Ask'}).click();
   await own.page.waitForURL(url=>url.pathname==='/assistant'&&url.search==='');await own.context.close();
 
   // Record readiness, from People in the sidebar.
-  const start=await visit('start','/personnel');
+  const start=await visit('start','/knowledge-base');
   const readiness=start.page.locator('a[href="/control-tower/readiness"]').first();
-  if(!await readiness.isVisible())await start.page.getByRole('button',{name:'People',exact:true}).first().click();
-  await readiness.waitFor();await picture(start.page,'people-open');
+  await expect.poll(async()=>{if(!await readiness.isVisible())await start.page.getByRole('button',{name:'People',exact:true}).first().click();return readiness.isVisible();},{timeout:30000,interval:1000,message:'People opens and holds Record readiness'}).toBe(true);
+  await picture(start.page,'people-open');
   await readiness.click();await start.page.waitForURL('**/control-tower/readiness');await arrived(start.page,'readiness');await picture(start.page,'readiness-from-people');
-  expect(await start.page.locator('main h1').first().innerText()).toBe('Record readiness');
+  await expect.poll(()=>start.page.locator('main h1').first().innerText(),{timeout:30000}).toBe('Record readiness');
   expect(await start.page.locator(`${TABS},${SECTIONS}`).count()).toBe(0);
   expect(await start.page.locator('a[aria-current="page"][href="/assistant"]').count(),'the AI Centre row is not the current one').toBe(0);
   await start.context.close();
   const company=await visit('readiness-company-admin','/control-tower/readiness',{persona:'single'});expect(new URL(company.page.url()).pathname).toBe('/control-tower/readiness');await company.context.close();
   const refused=await visit('readiness-employee','/control-tower/readiness',{persona:'employee'});
-  expect(new URL(refused.page.url()).pathname,'an employee is sent away').not.toBe('/control-tower/readiness');
+  await expect.poll(()=>new URL(refused.page.url()).pathname,{timeout:30000,message:'an employee is sent away'}).not.toBe('/control-tower/readiness');
   expect(await refused.page.locator('a[href="/control-tower/readiness"]').count()).toBe(0);await refused.context.close();
 
   // Policies, from the Knowledge Base, for everyone. The two tabs hold still, and the title never covers them.
@@ -121,6 +121,7 @@ it('the AI menu is short, and the pages that left it open where people look for 
    await page.evaluate(()=>{document.querySelector('main')!.scrollTop=40;window.scrollTo(0,40);});expect(await covered(),at+' scrolled').toBe(false);
    await page.evaluate(()=>{document.querySelector('main')!.scrollTop=0;window.scrollTo(0,0);});
    await tab.click();await page.waitForURL('**/policies');await arrived(page,'policies');await page.mouse.move(0,0);await picture(page,'policies-'+at);
+   await page.locator(KNOWLEDGE+' a[aria-current="page"][href="/policies"]').waitFor();
    const after=(await page.locator(KNOWLEDGE+' a[href="/policies"]').boundingBox())!;
    expect([Math.abs(after.x-before.x)<=1,Math.abs(after.y-before.y)<=1],`${at}: the tab holds still (${before.x},${before.y} to ${after.x},${after.y})`).toEqual([true,true]);
    expect(await page.locator(KNOWLEDGE+' a[aria-current="page"]').getAttribute('href'),at).toBe('/policies');
