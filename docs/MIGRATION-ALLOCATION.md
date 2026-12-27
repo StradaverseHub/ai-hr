@@ -1,3 +1,21 @@
+# Performance Core: the KPI record (PR 718), 27 December 2026
+
+Reserve `10710_performance_core_record`, journal index `14110`, timestamp `1795495010710`, SQL SHA-256
+`f602cb3db53539364acbbc8f437dfb166fdc6c0f319387ddad32f7fe8a4b21f6`. PROVISIONAL: allocated on 27 December 2026 while preparing PR 718
+for staging. Built on main `da5b81430f`, whose journal ends at `10700_leave_benefit_date` (index `14100`). A lower number arriving
+after a higher one is applied would be silently skipped, so nothing below 10710 may be installed after it. It needs none of its
+neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies
+as the restricted owner.
+
+Four new tables: `onehr_kpi_line`, `onehr_kpi_plan`, `onehr_kpi_correction` and `onehr_result_history`. Two functions:
+`app.onehr_core_corrector()` (is the session the tenant-wide super admin) and `app.onehr_core_partner_employment_ids()` (the people
+of the companies it is the performance and compensation partner of, once per statement). Row security: read wherever the employment
+is visible or in a partner company; a line or plan is corrected, and its audit row read and added, by the tenant-wide super admin
+only. Grants: SELECT on all four, INSERT on the corrections, UPDATE of named columns on the lines and plans; no DELETE. Timing and
+same-people evidence: `test/onehr-core-record-10710-timing.test.ts`. No existing object or row changes and no backfill. The tables
+arrive empty: the loader (`loadCoreImport`) is a separate, owner-run step that this migration does not imply. This record carries no
+deployment authority.
+
 # Leave benefit date (board 7ee0135e, revision 3, stage 1), 26 December 2026
 
 Reserve `10700_leave_benefit_date`, journal index `14100`, timestamp `1795495010700`, SQL SHA-256

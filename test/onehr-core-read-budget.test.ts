@@ -1,15 +1,13 @@
 /** Performance Core — the four pages and the correction action on a real Postgres: who reads what under row-level
  * security, and the read budgets (ADR 0181; docs/SCALE-AND-RELEASE-RULES.md).
  *
- * The four Core tables come from the UNAPPLIED draft packs/performance/onehr/core-record.draft.sql: this file creates them
- * in its own test database and drops them again, so it is also the first proof that the draft installs. Measured on the
+ * The four Core tables come from migration 10710 (db/migrations/10710_performance_core_record.sql). Measured on the
  * fictional 71-company group fixture (1,000 employments), with a KPI record for every person of one operating company:
  *  - transactions and statements stay within BUDGETS and are the same for one person's page and the whole tenant's list;
  *  - each viewer reads the people of their own relation and nobody else; the HR master's row-level security is narrower
  *    than the leader seats today, so a HOD, BU CEO, BG CEO or Group Chief reads fewer people here than their seat covers.
  * Budgets only go down. All names are invented. */
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -40,7 +38,6 @@ const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
   'kpi-list': { transactions: 2, statements: 14 }, correctKpiRecordAction: { transactions: 1, statements: 15 },
 };
 const TABLES = ['onehr_kpi_line', 'onehr_kpi_plan', 'onehr_kpi_correction', 'onehr_result_history'];
-const dropTables = async () => { await owner.client.unsafe(`drop table if exists ${TABLES.join(', ')}`); await owner.client.unsafe('drop function if exists app.onehr_core_corrector()'); };
 const HIRED = '2020-01-01';
 const PEOPLE = ['staff', 'colleague', 'manager', 'topManager', 'hod', 'buCeo', 'bgCeo', 'chief', 'unitAdmin', 'groupAdmin', 'hrAdmin', 'superAdmin', 'partner', 'outsider'] as const;
 type Name = (typeof PEOPLE)[number];
@@ -67,8 +64,6 @@ beforeAll(async () => {
   await migrateTestDb(); await resetDb(); b = await seedBase(); await setModule(b.tenantId, 'performance', 'active');
   fixture = await buildScaleFixture(b, { employments: 1000, events: 200 });
   unit = fixture.singleCompanyId;
-  await dropTables();
-  for (const statement of readFileSync('packs/performance/onehr/core-record.draft.sql', 'utf8').split('--> statement-breakpoint')) if (statement.trim()) await owner.client.unsafe(statement);
 
   const root = adminCtx(b);
   const [dept] = await owner.db.insert(s.department).values({ tenantId: b.tenantId, companyId: unit, name: 'Fictional Works' }).returning({ id: s.department.id });
@@ -108,7 +103,7 @@ beforeAll(async () => {
   await owner.db.insert(onehrKpiPlan).values(held.map((employmentId) => ({ ...base, employmentId, year: 2027, experience70: 'Fictional plan' })));
   await owner.db.insert(onehrResultHistory).values(held.map((employmentId) => ({ ...base, employmentId, cycleLabel: '2026 Year-End', kind: 'pm', band: 'ME', stage: 'final', kpiTotal: '87.5', releasedToPersonAt: employmentId === P.staff.employmentId ? new Date() : null })));
 }, 600_000);
-afterAll(async () => { console.log('ONEHR_CORE_BUDGET ' + JSON.stringify(measured)); await dropTables(); await closeAll(); });
+afterAll(async () => { console.log('ONEHR_CORE_BUDGET ' + JSON.stringify(measured)); await closeAll(); });
 
 describe('Performance Core on a real database', () => {
   const refusals = { team: 'My team is for line managers.', leader: 'The Leader view is for HODs, BU CEOs, calibrators, BG CEOs and Group Chiefs.', list: 'The KPI list is for Group People admins.' };
@@ -247,7 +242,7 @@ describe('Performance Core on a real database', () => {
     await owner.db.delete(onehrResultHistory).where(eq(onehrResultHistory.cycleLabel, '2030 Year-End'));
   }, 120_000);
 
-  it('the draft SQL holds the write rules by itself: no other session changes a record, and no request writes history or audit rows', async () => {
+  it('the database holds the write rules by itself: no other session changes a record, and no request writes history or audit rows', async () => {
     const line = await lineOf('staff');
     for (const name of ['staff', 'manager', 'unitAdmin', 'groupAdmin', 'hrAdmin'] as const) {
       expect(await withTenant(U[name], (tx) => tx.update(onehrKpiLine).set({ weight: '1' }).where(eq(onehrKpiLine.id, line.id)).returning({ id: onehrKpiLine.id })), name).toEqual([]);

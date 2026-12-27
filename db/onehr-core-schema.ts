@@ -1,9 +1,7 @@
 /** Performance Core slice B — Drizzle declarations for the OneHR launch record.
  *
- * WHY A FILE OF ITS OWN (as db/teras-chat-schema.ts): these tables belong to the OneHR performance port and are not
- * allocated a migration yet. Keeping them out of db/schema.ts keeps drizzle-kit's generated snapshot and the
- * migration journal untouched until that merge allocates a tag (docs/MIGRATION-ALLOCATION.md). The SQL that creates
- * them, with RLS and grants, is the UNAPPLIED, UNJOURNALED draft packs/performance/onehr/core-record.draft.sql.
+ * WHY A FILE OF ITS OWN (as db/teras-chat-schema.ts): these tables belong to the OneHR performance port and only its
+ * own files read them. Migration 10710 (db/migrations/10710_performance_core_record.sql) creates them, with RLS and grants.
  *
  * One owner per fact:
  *  - onehr_kpi_line / onehr_kpi_plan: the approved 2027 Early Year KPI lines and the 70-20-10 plan. Read only for staff
@@ -18,7 +16,7 @@ import { appUser, employment, tenant } from './schema';
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const id = () => uuid('id').primaryKey().defaultRandom();
-const tenantId = () => uuid('tenant_id').notNull().references(() => tenant.id);
+const tenantId = () => uuid('tenant_id').notNull().references(() => tenant.id, { onDelete: 'cascade' });
 const employmentId = () => uuid('employment_id').notNull().references(() => employment.id);
 
 /** One approved KPI line of a person's year (2027). */

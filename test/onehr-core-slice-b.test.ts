@@ -232,7 +232,7 @@ describe('slice B access', () => {
     expect(Object.keys(row).some((k) => /talent/i.test(k))).toBe(false);
     expect(perms.leaderSeesFinal('bgceo', 'talent', true)).toBe(false);
     const schema = readFileSync(join(__dirname, '..', 'db', 'onehr-core-schema.ts'), 'utf8');
-    const sql = readFileSync(join(ROOT, 'core-record.draft.sql'), 'utf8');
+    const sql = readFileSync(join(__dirname, '..', 'db', 'migrations', '10710_performance_core_record.sql'), 'utf8');
     expect(/talent\w*\s*:|talent\w* text/i.test(schema + sql)).toBe(false);
   });
 });

@@ -122,7 +122,7 @@ This file holds slices D-F, one section each. OneHR cites are `app.py` lines at 
   - the dialog naming the person, with a red Confirm that is disabled until a reason is typed;
   - Help in the left panel.
 - `test/onehr-core-read-budget.test.ts` runs the pages and `correctKpiRecordAction` on a real Postgres under RLS, with
-  the draft tables installed: who reads what, the write rules, and the transactions and statements of each.
+  migration 10710's tables: who reads what, the write rules, and the transactions and statements of each.
 
 ### Decided (under the standing rule in `CORE-ACCESS.md`)
 - The admin KPI list is for super, BG and BU admins; BG and BU admins view only; the correction is super admin only.

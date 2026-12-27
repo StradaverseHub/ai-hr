@@ -1,7 +1,7 @@
 /**
  * Performance Core slice C — the Postgres side of `CoreReadStore` over db/onehr-core-schema.ts. Each method is ONE query
- * over the whole id set (`inArray`), never a query a person. The tables are created by the unapplied draft
- * core-record.draft.sql, not allocated a migration yet; RLS there scopes every row to the tenant and the viewer.
+ * over the whole id set (`inArray`), never a query a person. The tables are created by migration 10710
+ * (10710_performance_core_record.sql); RLS there scopes every row to the tenant and the viewer.
  *
  * `peopleInReach` is injected (`intakeForSession`, core-intake-store.ts): the reporting line, HOD links, seats and the
  * admin's company scope come from the HR master. Without it the store refuses rather than guess a population.
