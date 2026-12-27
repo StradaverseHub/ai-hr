@@ -17,7 +17,7 @@ import {setAiStrictDisclosureAction} from './disclosure-actions';
 export async function AiStrictDisclosureControl({session,open=false}:{session:SessionContext;open?:boolean}){
  const [t,ts,companies]=await Promise.all([getTranslations('aiCentre.controls'),getTranslations('aiCentre.settings.on'),readCompanyStrictDisclosure(session).catch(()=>null)]);
  const on=companies?.filter(row=>row.strict)??[],off=companies?.filter(row=>!row.strict)??[];
- return <Fold id="ai-strict-disclosure" className="scroll-mt-4" heading={t('strictTitle')} note={companies===null?undefined:ts('strictCount',{count:on.length})} open={open}><div className="space-y-3 p-4">
+ return <Fold id="ai-strict-disclosure" className="scroll-mt-24" heading={t('strictTitle')} note={companies===null?undefined:ts('strictCount',{count:on.length})} open={open}><div className="space-y-3 p-4">
   <p className="max-w-prose text-xs text-muted-foreground">{ts('strictHelp')}</p>
   {companies===null?<p role="status" className="text-sm" data-ai-strict-disclosure="unknown">{t('unknown')}</p>
    :companies.length===0?<p role="status" className="text-sm text-muted-foreground" data-ai-strict-disclosure="none">{t('strictNoCompanies')}</p>

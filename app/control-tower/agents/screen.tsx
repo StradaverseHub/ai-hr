@@ -41,7 +41,8 @@ export async function AiSettingsScreen({session:s,searchParams}:{session:Session
   return <div className={pageWideCls} data-tour="ai-settings">
     <AiCentreTabs active="administration" isAdmin/>
     <PageHeader title={tc('titles.administration')} description={tc('descriptions.administration')}/>
-    {/* Sticky: a save or a refusal can scroll to its own row, and the outcome must stay in view there. */}
+    {/* Sticky: a save or a refusal can scroll to its own row, and the outcome must stay in view there. The rows stop below it
+        (scroll-mt-24), so it never covers the row it is about. */}
     {error&&<div role="alert" className="sticky top-2 z-10 rounded-lg bg-background shadow-sm"><ErrorBanner message={error}/></div>}
     {toast&&<p role="status" className="sticky top-2 z-10 rounded-md border border-border bg-background p-3 text-sm shadow-sm">{toast}</p>}
     <p className="text-sm" data-ai-provider={view.provider?'ready':'none'}>{view.provider?t('provider',{provider:view.provider.provider,model:view.provider.model}):ts('noProvider')}{view.provider&&!operatorChatAvailable()&&<> {ts('chatOff')}</>}</p>

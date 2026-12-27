@@ -25,7 +25,7 @@ const label=(name:string)=>name.replaceAll('_',' ').replaceAll('.',' ');
 /** One line and one button: is AI allowed to run, and stop it. Without an AI provider it says only that nothing is stopped. */
 export async function AiStopControl({session,part,ready}:{session:SessionContext;part:AiSettingsPart;ready:boolean}){
  const [t,ts,state]=await Promise.all([getTranslations('aiCentre.controls'),getTranslations('aiCentre.settings.stop'),aiCentreStopRead(session)]);
- return <Card id="ai-centre-stop" className="scroll-mt-4 px-4 py-3">
+ return <Card id="ai-centre-stop" className="scroll-mt-24 px-4 py-3">
   <div className="flex flex-wrap items-center justify-between gap-3">
    <p role="status" className="text-sm font-medium" data-ai-centre-state={state?state.stopped?'stopped':'running':'unknown'}>{state?ts(state.stopped?'stopped':ready?'running':'notStopped'):t('unknown')}</p>
    {state&&<form action={setAiCentreStopAction}>

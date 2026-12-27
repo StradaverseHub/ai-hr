@@ -42,7 +42,7 @@ export function WorkerRegistry({ rows, summary, detail, chatHeld = false }: { ro
   const when = (date: Date | null) => (date ? f.dateTime(date, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur' }) : t('never'));
   return (
     <>
-      <Card id="ai-registry" className="scroll-mt-4 overflow-hidden">
+      <Card id="ai-registry" className="scroll-mt-24 overflow-hidden">
         <div className="p-5"><SectionHeader title={t('title')} /><p className="mt-1 max-w-4xl text-sm text-muted-foreground">{t('help')}</p></div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-left text-sm"><caption className="sr-only">{t('title')}</caption>
@@ -50,7 +50,7 @@ export function WorkerRegistry({ rows, summary, detail, chatHeld = false }: { ro
             <tbody className="divide-y divide-border">{rows.map(row => {
               const name = known(t, `workers.${row.id}`, row.label);
               const held = chatHeld && row.id === 'conversation' && !row.stopped;
-              return <tr key={row.id} id={`worker-${row.id}`} className="scroll-mt-4 align-top">
+              return <tr key={row.id} id={`worker-${row.id}`} className="scroll-mt-24 align-top">
                 <td className="px-5 py-4">
                   <p className="font-medium">{name}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{tw(`families.${row.family}`)} · {t(`trigger.${row.trigger.kind}`)} · {t(`effect.${row.effect}`)}</p>
@@ -78,7 +78,7 @@ export function WorkerRegistry({ rows, summary, detail, chatHeld = false }: { ro
           </table>
         </div>
       </Card>
-      {detail && <Card id="worker-detail" className="scroll-mt-4 p-5">
+      {detail && <Card id="worker-detail" className="scroll-mt-24 p-5">
         <SectionHeader title={t('detailTitle', { name: known(t, `workers.${detail.worker.id}`, detail.worker.label) })} />
         <h3 className="mt-3 text-sm font-medium">{t('recentRuns')}</h3>
         {detail.recentRuns.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">{t('noRuns')}</p>
@@ -96,7 +96,7 @@ export function WorkerRegistry({ rows, summary, detail, chatHeld = false }: { ro
         </>}
         <Link href={aiSettingsHref('list', { anchor: `#worker-${detail.worker.id}` })} className="mt-3 inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline">{t('closeDetail')}</Link>
       </Card>}
-      {summary && <Card id="ai-outcomes" className="scroll-mt-4 p-5">
+      {summary && <Card id="ai-outcomes" className="scroll-mt-24 p-5">
         <SectionHeader title={t('summaryTitle')} /><p className="mt-1 max-w-4xl text-sm text-muted-foreground">{t('summaryHelp', { count: summary.records })}</p>
         <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">{(['watcher', 'chaser', 'preparer', 'decider', 'explainer'] as const).map(family => (
           <div key={family} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{tw(`families.${family}`)}</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{summary.byFamily[family] ?? 0}</dd></div>

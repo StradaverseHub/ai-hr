@@ -24,7 +24,7 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
     const daily = Number(activity?.daily_requests??0), recorded = Number(activity?.monthly_tokens??0), held = Number(activity?.held_tokens??0);
     const use:AiAllowanceUse = {daily:{used:daily,limit:policy?.dailyRequests??null,level:capLevel(daily,policy?.dailyRequests??null)},tokens:{used:recorded+held,limit:policy?.monthlyTokens??null,level:capLevel(recorded+held,policy?.monthlyTokens??null)},recorded,held,enabled:policy?.enabled!==false,maxConcurrent:policy?.maxConcurrent??null};
     const label = t(`features.${feature.id}`);
-    return <li key={feature.id} id={`ai-feature-cap-${feature.id}`} className="scroll-mt-4 py-3">
+    return <li key={feature.id} id={`ai-feature-cap-${feature.id}`} className="scroll-mt-24 py-3">
       <form action={setAiFeatureCapAction} className={formGrid}>
         <input type="hidden" name="feature" value={feature.id}/>
         <div className="min-w-0 md:col-span-2 xl:col-span-1"><p className="break-words font-medium">{label}</p>{meters(use)}</div>
@@ -36,14 +36,14 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
       </form>
     </li>;
   };
-  const companyRow = (c:typeof view.companies[number]) => <li key={c.id} id={`ai-company-${c.id}`} className="scroll-mt-4 py-3">
+  const companyRow = (c:typeof view.companies[number]) => <li key={c.id} id={`ai-company-${c.id}`} className="scroll-mt-24 py-3">
     <form action={setAiAllowanceAction} className={formGrid}>
       <input type="hidden" name="q" value={query}/><input type="hidden" name="kind" value="company"/><input type="hidden" name="subjectId" value={c.id}/>
       <div className="min-w-0 md:col-span-2 xl:col-span-1"><p className="break-words font-medium">{c.label}</p>{meters(c)}{(c.blocked>0||c.failed>0)&&<p className="text-xs text-muted-foreground">{t('exceptions',{blocked:numbers(c.blocked),failed:numbers(c.failed)})}</p>}</div>
       {limitFields(c.label,c)}
     </form>
   </li>;
-  const userRow = (u:AiManagementAllowanceUser) => <li key={u.id} id={`ai-user-${u.id}`} className="flex scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
+  const userRow = (u:AiManagementAllowanceUser) => <li key={u.id} id={`ai-user-${u.id}`} className="flex scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
     <label className="flex min-w-0 flex-1 basis-40 items-center gap-3 pointer-coarse:min-h-11"><input type="checkbox" form="ai-bulk-selected" name="bulkUser" value={u.id} aria-label={t('bulkSelect',{name:u.label})} className="size-4 shrink-0"/><span className="min-w-0 break-words font-medium">{u.label}</span></label>
     <form action={setAssistantPermissionAction} className="ml-auto flex items-center gap-3">
       {/* Someone whose access is removed leaves this list, so the page returns searching for them: one press gives it back. */}
@@ -110,7 +110,7 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
       <ul className="mt-1 divide-y divide-border">{attentionRows.slice(0,5)}</ul>
       {attentionRows.length>5&&<details><summary className="w-fit cursor-pointer text-xs text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:py-3">{ts('people.attentionMore',{count:attentionRows.length-5})}</summary><ul className="divide-y divide-border border-t border-border">{attentionRows.slice(5)}</ul></details>}
     </Card>}
-    {view.mayWriteUsers&&<Card id="user-limits" className="scroll-mt-4 p-4">
+    {view.mayWriteUsers&&<Card id="user-limits" className="scroll-mt-24 p-4">
       <SectionHeader title={ts('people.title')}/>
       <p className="mt-1 text-sm text-muted-foreground" data-people-count>{query?ts('people.found',{count:matching,q:query}):ts('people.count',{count:matching})}</p>
       <form method="get" action={`${AI_SETTINGS_PAGE}#user-limits`} className="mt-3 flex max-w-lg flex-wrap items-center gap-2"><input type="hidden" name="show" value="people"/>
@@ -129,7 +129,7 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
         {query&&<ActionButton type="submit" name="bulkWho" value="search" className={btnGhost}>{t('bulkAllMatching',{q:query})}</ActionButton>}
       </form>}
     </Card>}
-    {view.mayWriteUsers&&<Fold id="ai-bulk" className="scroll-mt-4" heading={ts('people.many')} open={foldOpen(sp,'ai-bulk')}><div className="p-4">
+    {view.mayWriteUsers&&<Fold id="ai-bulk" className="scroll-mt-24" heading={ts('people.many')} open={foldOpen(sp,'ai-bulk')}><div className="p-4">
         {bulkPreview && bulkEnabled!==null && bulkScope && <div role="region" aria-label={t('bulkReview')} className="mb-4 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
           {bulkPreview==='invalid' ? <p role="alert">{t('bulkInvalid')}</p> : <>
             <p className="font-medium">{bulkPreview.changing===0 ? t('bulkNothing') : t(bulkEnabled?'bulkConfirmGrant':'bulkConfirmRevoke',{count:bulkPreview.changing})}</p>
@@ -151,17 +151,17 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
           <ActionButton type="submit" className={btnGhost}>{t('bulkReviewButton')}</ActionButton>
         </form>
     </div></Fold>}
-    {view.mayWriteUsers&&<Fold id="person-limits" className="scroll-mt-4" heading={ts('people.eachPerson')} note={personLimits?ts('people.set',{count:personLimits}):ts('people.noLimit')} open={foldOpen(sp,'person-limits')}><div className="divide-y divide-border px-4">
+    {view.mayWriteUsers&&<Fold id="person-limits" className="scroll-mt-24" heading={ts('people.eachPerson')} note={personLimits?ts('people.set',{count:personLimits}):ts('people.noLimit')} open={foldOpen(sp,'person-limits')}><div className="divide-y divide-border px-4">
       <section aria-labelledby="ai-user-default" className="py-4">
-        <h3 id="ai-user-default" className="scroll-mt-4 text-sm font-medium">{t('defaultAllowance')}</h3>
+        <h3 id="ai-user-default" className="scroll-mt-24 text-sm font-medium">{t('defaultAllowance')}</h3>
         <form action={setAiAllowanceAction} className={`mt-2 ${formGrid}`}>
           <input type="hidden" name="q" value={query}/><input type="hidden" name="kind" value="user_default"/>
           {limitFields(t('defaultAllowance'),defaultUse)}
         </form>
       </section>
-      <section id="ai-groups" aria-labelledby="ai-groups-heading" className="scroll-mt-4 py-4">
+      <section id="ai-groups" aria-labelledby="ai-groups-heading" className="scroll-mt-24 py-4">
         <h3 id="ai-groups-heading" className="text-sm font-medium">{t('groupsTitle')}</h3>
-        {view.groups.length>0&&<ul className="mt-2 divide-y divide-border">{view.groups.map(g=>{const key=`${g.kind}|${g.kind==='group_role'?g.scopeKey.slice('group_role:'.length):g.subjectId}`;const label=groupLabel(g.scopeKey);return <li key={g.scopeKey} id={`ai-group-${g.scopeKey.replace(/[^a-z0-9_-]/gi,'-')}`} className="scroll-mt-4 py-3">
+        {view.groups.length>0&&<ul className="mt-2 divide-y divide-border">{view.groups.map(g=>{const key=`${g.kind}|${g.kind==='group_role'?g.scopeKey.slice('group_role:'.length):g.subjectId}`;const label=groupLabel(g.scopeKey);return <li key={g.scopeKey} id={`ai-group-${g.scopeKey.replace(/[^a-z0-9_-]/gi,'-')}`} className="scroll-mt-24 py-3">
           <form action={setGroupAllowanceAction} className={formGrid}>
             <input type="hidden" name="group" value={key}/>
             <div className="min-w-0 md:col-span-2 xl:col-span-1"><p className="break-words text-sm font-medium">{label}</p></div>
@@ -181,12 +181,12 @@ export async function PeoplePart({session:s,view,search:sp,words}:PartInput) {
         <p className="mt-2 text-xs text-muted-foreground">{ts('people.order')}</p>
       </section>
     </div></Fold>}
-    <Fold id="company-limits" className="scroll-mt-4" heading={ts('people.company')} note={ts('people.set',{count:view.companies.filter(c=>view.policies.some(p=>p.scopeKey===`company:${c.id}`)).length})} open={foldOpen(sp,'company-limits')||!view.mayWriteUsers}><div className="px-4 py-1">
+    <Fold id="company-limits" className="scroll-mt-24" heading={ts('people.company')} note={ts('people.set',{count:view.companies.filter(c=>view.policies.some(p=>p.scopeKey===`company:${c.id}`)).length})} open={foldOpen(sp,'company-limits')||!view.mayWriteUsers}><div className="px-4 py-1">
       {view.companies.length===0&&<p className="py-3 text-sm text-muted-foreground">{t('noCompanies')}</p>}
       {companies.length>0&&<ul className="divide-y divide-border">{companies.map(companyRow)}</ul>}
       {picker('company','company-limits',ts('people.pickCompany'),otherCompanies)}
     </div></Fold>
-    {capFeatures.length>0&&<Fold id="feature-limits" className="scroll-mt-4" heading={ts('people.feature')} note={ts('people.set',{count:caps.filter(feature=>view.policies.some(p=>p.scopeKey===`feature:${feature.id}`)).length})} open={foldOpen(sp,'feature-limits')}><div className="px-4 py-1">
+    {capFeatures.length>0&&<Fold id="feature-limits" className="scroll-mt-24" heading={ts('people.feature')} note={ts('people.set',{count:caps.filter(feature=>view.policies.some(p=>p.scopeKey===`feature:${feature.id}`)).length})} open={foldOpen(sp,'feature-limits')}><div className="px-4 py-1">
       {caps.length>0&&<ul className="divide-y divide-border">{caps.map(featureCapRow)}</ul>}
       {picker('cap','feature-limits',ts('people.pickFeature'),otherCaps.map(feature=>({id:feature.id,label:t(`features.${feature.id}`)})))}
     </div></Fold>}

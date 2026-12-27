@@ -39,7 +39,7 @@ export async function OnPart({session:s,view,search,words}:PartInput) {
     const name = t(`features.${feature.id}`), activity = view.usage.find(u=>u.feature_id===feature.id);
     // ADR-0151 §4.5: the HR agent account runs a switched-on agent only under a named administrator's switch-on.
     const by = view.agentSwitches[feature.id as AgentFeature];
-    return <li key={feature.id} id={`ai-feature-${feature.id}`} data-feature-state={feature.state} className="scroll-mt-4 py-2 text-sm">
+    return <li key={feature.id} id={`ai-feature-${feature.id}`} data-feature-state={feature.state} className="scroll-mt-24 py-2 text-sm">
       <div className={SWITCH_LINE}>
         <p className={SWITCH_NAME}>{name}</p>
         <div className={SWITCH_STATE}>
@@ -62,7 +62,7 @@ export async function OnPart({session:s,view,search,words}:PartInput) {
   const workersOf = (family:typeof WORKER_FAMILIES[number]) => groupAdmin?SWITCHES_ON_SETTINGS.filter(id=>SHOWN_WITH[id]===family):[];
   const workerRow = (id:typeof SWITCHES_ON_SETTINGS[number]) => {
     const name = tc(`registry.workers.${id}`), on = switches?.has(id)??null, held = on===true&&id==='conversation'&&!operatorChatAvailable();
-    return <li key={id} id={`ai-worker-${id}`} data-worker-state={on===null?'unknown':on?'on':'off'} className="scroll-mt-4 py-2 text-sm">
+    return <li key={id} id={`ai-worker-${id}`} data-worker-state={on===null?'unknown':on?'on':'off'} className="scroll-mt-24 py-2 text-sm">
       <div className={SWITCH_LINE}>
         <p className={SWITCH_NAME}>{name}</p>
         {on===null?<span role="status" className="text-xs text-muted-foreground">{tc('controls.unknown')}</span>:<div className={SWITCH_STATE}>
@@ -83,14 +83,14 @@ export async function OnPart({session:s,view,search,words}:PartInput) {
   ]);
   return <div className="space-y-4" data-settings-part="on">
     <p className="text-sm text-muted-foreground">{ts('on.advice')}{!groupAdmin&&<> {t('launcherReadOnly')}</>}</p>
-    <div id="ai-features" className="scroll-mt-4 columns-1 gap-4 xl:columns-2">{ORDER.filter(family=>byFamily[family].length+workersOf(family).length>0).map(family=><Card key={family} className="mb-4 break-inside-avoid p-4">
+    <div id="ai-features" className="scroll-mt-24 columns-1 gap-4 xl:columns-2">{ORDER.filter(family=>byFamily[family].length+workersOf(family).length>0).map(family=><Card key={family} className="mb-4 break-inside-avoid p-4">
       <h2 id={`ai-family-${family}`} className="text-sm font-semibold">{tc(`workers.families.${family}`)}</h2>
       <ul aria-labelledby={`ai-family-${family}`} className="mt-1 divide-y divide-border">{byFamily[family].map(row)}{workersOf(family).map(workerRow)}</ul>
     </Card>)}</div>
     {askButton}
     {keepChats}
     {noNames}
-    {groupAdmin&&<Fold id="ai-centre-jobs" className="scroll-mt-4" heading={ts('on.recurring')} open={foldOpen(search,'ai-centre-jobs')}><div className="space-y-4 p-4">
+    {groupAdmin&&<Fold id="ai-centre-jobs" className="scroll-mt-24" heading={ts('on.recurring')} open={foldOpen(search,'ai-centre-jobs')}><div className="space-y-4 p-4">
       {recurring}
       {helpers}
     </div></Fold>}
@@ -103,7 +103,7 @@ async function AskButton({groupAdmin,session,open,words}:Readonly<{groupAdmin:bo
   // An unreadable settings snapshot shows the switch as off; saving still goes through the owner's checks.
   let launcher: ReturnType<typeof readLauncherSettings> = { enabled: false, position: 'bottom-right', hiddenAreas: [] };
   try { launcher = readLauncherSettings(session); } catch { /* shown as off */ }
-  return <Fold id="ai-launcher" className="scroll-mt-4" heading={ts('on.launcher')} note={ts(launcher.enabled?'on.on':'on.off')} open={open}><div className="p-4">
+  return <Fold id="ai-launcher" className="scroll-mt-24" heading={ts('on.launcher')} note={ts(launcher.enabled?'on.on':'on.off')} open={open}><div className="p-4">
     {!groupAdmin ? <p className="text-sm">{t('launcherReadOnly')}</p>
     : <form action={setAssistantLauncherAction} className="space-y-3">
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="yes" defaultChecked={launcher.enabled} className="size-4"/>{t('launcherEnabled')}</label>
@@ -122,7 +122,7 @@ async function AskButton({groupAdmin,session,open,words}:Readonly<{groupAdmin:bo
 /** AI v2 W4, "Keep chats for". Unreadable shows as unavailable; saving re-proves the group administrator in its owner. */
 async function KeepChats({groupAdmin,session,open}:Readonly<{groupAdmin:boolean;session:SessionContext;open:boolean}>) {
   const [chats,keepDays] = await Promise.all([getTranslations('aiAsk.retention'),readChatRetention(session).then(value=>value.keepDays).catch(()=>null)]);
-  return <Fold id="ai-chat-retention" className="scroll-mt-4" heading={chats('title')} note={keepDays===null?undefined:chats('option',{days:keepDays})} open={open}>
+  return <Fold id="ai-chat-retention" className="scroll-mt-24" heading={chats('title')} note={keepDays===null?undefined:chats('option',{days:keepDays})} open={open}>
     <div className="p-4"><ChatRetentionControl keepDays={keepDays} mayChange={groupAdmin}/></div>
   </Fold>;
 }

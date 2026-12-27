@@ -20,7 +20,7 @@ export async function HistoryPart({session:s,search:sp,words}:PartInput) {
   const day = (value:string) => f.dateTime(new Date(`${value}T00:00:00+08:00`),{dateStyle:'medium',...zone});
   const pageHref = (page:number) => { const p = new URLSearchParams({show:'history'}); if(history){p.set('from',history.range.from);p.set('to',history.range.to);} if(runFilter.state)p.set('runs',runFilter.state); if(runFilter.feature)p.set('feature',runFilter.feature); if(page>1)p.set('page',String(page)); return `${AI_SETTINGS_PAGE}?${p.toString()}#ai-runs`; };
   return <div className="space-y-4" data-settings-part="history">
-    {history&&<Card id="ai-runs" className="scroll-mt-4 overflow-hidden"><div className="p-4"><SectionHeader title={ts('history.title')}/>
+    {history&&<Card id="ai-runs" className="scroll-mt-24 overflow-hidden"><div className="p-4"><SectionHeader title={ts('history.title')}/>
       <p className="mt-1 text-xs text-muted-foreground">{ts('history.note')}</p>
       <form method="get" action={`${AI_SETTINGS_PAGE}#ai-runs`} className="mt-3 flex flex-wrap items-end gap-3 text-xs"><input type="hidden" name="show" value="history"/>
         <label>{t('inv.rangeFrom')}<input type="date" name="from" defaultValue={history.range.from} max={history.range.to} className={`${inputCls} mt-1`}/></label>

@@ -26,12 +26,12 @@ export async function AiHelpersAdminCards({session}:{session:SessionContext}){
  if(!isGroupAdmin(session))return null;
  const [t,read]=await Promise.all([getTranslations('agentHelpers'),
   Promise.all([readAgentSkillEnablement(session),listAgents(session)]).catch(()=>null)]);
- if(!read)return <Card id="ai-helpers" className="scroll-mt-4 p-5"><SectionHeader title={t('admin.title')}/>
+ if(!read)return <Card id="ai-helpers" className="scroll-mt-24 p-5"><SectionHeader title={t('admin.title')}/>
   <p role="status" className="mt-2 text-sm text-muted-foreground">{t('admin.unavailable')}</p></Card>;
  const [skills,agents]=read;
  const leave=agents.find(agent=>agent.key===LEAVE_AGENT_KEY);
  const agent:LeaveAgentView={state:!leave?.agentId?'none':leave.retired?'retired':'active'};
- return <div id="ai-helpers" className="scroll-mt-4 space-y-4" data-agent-helpers-admin>
+ return <div id="ai-helpers" className="scroll-mt-24 space-y-4" data-agent-helpers-admin>
   <AgentSkillsCard mayChange bounds={AGENT_SKILL_CEILINGS}
    skills={{enabled:skills.enabled,maxValidityDays:skills.maxValidityDays,maxRunsPerDay:skills.maxRunsPerDay,maxStepsPerRun:skills.maxStepsPerRun,
     maxChangesPerDay:skills.maxChangesPerDay}}/>
@@ -61,7 +61,7 @@ export async function AiHelperRunsSection({session,searchParams}:{session:Sessio
   }),
  ]).catch(()=>null)]);
  const names=new Map((read?.[0]??[]).map(company=>[company.companyId,company.name]));
- return <Card id="ai-helper-runs" className="scroll-mt-4 space-y-3 p-5" data-agent-runs-admin-section>
+ return <Card id="ai-helper-runs" className="scroll-mt-24 space-y-3 p-5" data-agent-runs-admin-section>
   <SectionHeader title={t('admin.runs.title')}/>
   {!read?<p role="status" className="text-sm text-muted-foreground">{t('admin.unavailable')}</p>:<>
    <form method="get" action={`${AI_SETTINGS_PAGE}#ai-helper-runs`} className="flex flex-wrap items-end gap-2" data-agent-runs-filter>

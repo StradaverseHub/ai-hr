@@ -39,21 +39,21 @@ export async function ListPart({session:s,view,search:sp,words}:PartInput) {
   return <div className="space-y-4" data-settings-part="list">
     <div><h2 className="text-base font-semibold">{ts('list.title')}</h2><p className="mt-1 text-sm text-muted-foreground">{ts('list.description')} <Link href={aiSettingsHref('history')} className="font-medium text-primary hover:underline">{ts('list.back')}</Link></p></div>
     {registry&&<WorkerRegistry {...registry}/>}
-    <Fold id="ai-built-in" className="scroll-mt-4" heading={tc('workers.builtInTitle')}>{builtIn===null?unread:<ul className="divide-y divide-border px-4">{builtIn.map(row=>{const placement=BUILT_IN_PLACEMENT[row.id];return <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
+    <Fold id="ai-built-in" className="scroll-mt-24" heading={tc('workers.builtInTitle')}>{builtIn===null?unread:<ul className="divide-y divide-border px-4">{builtIn.map(row=>{const placement=BUILT_IN_PLACEMENT[row.id];return <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
       <div className="min-w-0"><p className="font-medium">{tTower(`agent.${row.id}`)}</p><p className="text-xs text-muted-foreground">{tc(`workers.triggers.${placement.trigger}`)} · {tc(`workers.effects.${placement.effect}`)} · {tTower(`why.${row.reasonKey}`)}</p></div>
       <span className={row.active?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}>{row.active?tc('workers.on'):row.offByDesign?tc('workers.byDesign'):tc('workers.off')}</span>
     </li>;})}</ul>}</Fold>
-    {groupAdmin&&<Fold id="ai-centre-functions" className="scroll-mt-4" heading={tc('controls.inventoryTitle')} open={foldOpen(sp,'ai-centre-functions')}>{await AiCentreFunctions({session:s})}</Fold>}
-    <Fold id="ai-specialists" className="scroll-mt-4" heading={t('specialistsTitle')} note={t('mapSpecialists',{available:MODULE_JOBS.filter(([code])=>available(code)).length,total:MODULE_JOBS.length})}>
+    {groupAdmin&&<Fold id="ai-centre-functions" className="scroll-mt-24" heading={tc('controls.inventoryTitle')} open={foldOpen(sp,'ai-centre-functions')}>{await AiCentreFunctions({session:s})}</Fold>}
+    <Fold id="ai-specialists" className="scroll-mt-24" heading={t('specialistsTitle')} note={t('mapSpecialists',{available:MODULE_JOBS.filter(([code])=>available(code)).length,total:MODULE_JOBS.length})}>
       <ul className="grid gap-x-6 px-4 pb-3 sm:grid-cols-2">{MODULE_JOBS.map(([code])=><li key={code} className="flex items-center justify-between gap-3 border-b border-border py-2 text-sm"><span className="min-w-0 break-words">{jobs(`module_${code}`)}</span>
         <span className={available(code)?'text-emerald-700 dark:text-emerald-300':'text-muted-foreground'}>{t(available(code)?'specialistAvailable':'specialistUnavailable')}</span></li>)}</ul></Fold>
     {inventory ? await AiInventorySection({inventory,mayPause:groupAdmin}) : <Card data-inventory-unavailable>{unread}</Card>}
-    {config&&<Fold id="ai-provider" className="scroll-mt-4" heading={ts('list.provider')} note={config.operator?provider('providedBy'):undefined}><div className="max-w-prose space-y-2 p-4 text-sm">
+    {config&&<Fold id="ai-provider" className="scroll-mt-24" heading={ts('list.provider')} note={config.operator?provider('providedBy'):undefined}><div className="max-w-prose space-y-2 p-4 text-sm">
       <p>{provider(config.operator?'subtitle':'unavailable')}</p>
       {config.legacyKeyStored&&<p>{provider('legacyKey')}</p>}
       <p className="text-xs text-muted-foreground">{provider('privacyNote')}</p>
     </div></Fold>}
-    <Fold id="ai-reviews" className="scroll-mt-4" heading={t('reviewsTitle')} open={foldOpen(sp,'ai-reviews')}><div className="space-y-4 p-4">
+    <Fold id="ai-reviews" className="scroll-mt-24" heading={t('reviewsTitle')} open={foldOpen(sp,'ai-reviews')}><div className="space-y-4 p-4">
       {governance===null ? <p role="status" className="text-sm text-muted-foreground">{t('inv.alerts.unavailable')}</p>
         : !governance.access.allowed ? <p className="text-sm text-muted-foreground">{assistant(`denied_${governance.access.reason}`)}</p>
         : !governance.agentReview&&!governance.specialistReview ? <p className="text-sm text-muted-foreground">{t('reviewsGroupOnly')}</p>

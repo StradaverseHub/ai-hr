@@ -134,6 +134,8 @@ it('one settings page: one part at a time, short, working and in six languages, 
   const after=on.page.locator('#'+id);await expect.poll(()=>after.locator('input[name="enabled"]').getAttribute('value')).not.toBe(was);
   expect(new URL(on.page.url()).hash).toBe('#'+id);
   const place=(await after.boundingBox())!;expect(place.y>=0&&place.y+place.height<=DESKTOP.height,'the switched row is in view').toBe(true);
+  const bar=(await on.page.getByRole('status').filter({hasText:/saved/i}).first().boundingBox())!;
+  expect(place.y,'the message does not cover the row it is about').toBeGreaterThanOrEqual(bar.y+bar.height);
   await on.page.screenshot({path:join(evidence,'ai-settings-switched.png')});await on.context.close();
   // The old addresses.
   for(const [name,from,lands] of [['old-workers',PAGE+'/features',PAGE+'?show=on'],['old-assistant',PAGE+'/assistant',PAGE+'?show=on'],['old-allowances',PAGE+'/allowances',PAGE+'?show=people'],

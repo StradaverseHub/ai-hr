@@ -9,7 +9,7 @@ import type { PartInput } from './parts';
 export function SpendingPart({view,words}:PartInput) {
   if(!view.spend)return null;
   const {t,ts,usd} = words, spend = view.spend, budget = spend.budgets.find(b=>b.scopeKey==='tenant');
-  return <Card id="ai-spend" data-settings-part="spending" className="scroll-mt-4 space-y-4 p-4">
+  return <Card id="ai-spend" data-settings-part="spending" className="scroll-mt-24 space-y-4 p-4">
     <SectionHeader title={ts('spending.title')}/>
     <dl className="grid gap-3 sm:grid-cols-2">
       <div className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{ts('spending.confirmed')}</dt><dd className="text-lg font-semibold tabular-nums">{usd(spend.confirmedNanos)}</dd></div>
