@@ -1,17 +1,17 @@
-// Mid-Year slice 12a: the team chat's fact readers. The TS port equals the fixture OneHR's own Python produced (cc994df2) on
+// Mid-Year slice 12a: the team chat's fact readers. The TS port equals the fixture OneHR's own Python produced (1be8eeee) on
 // synthetic worlds; a draft remark, a draft plan and an unshared self-assessment never reach the manager; the profile read is ONE
 // batched call over exactly this review's people (plus direct reports on the Team view's own parts).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   PM_BAND_ORDER, PM_CAREER_MOBILITY, TC_ANSWER_LABELS, TEAM_DIRECT_STAGES,
-  idpRemarkOwner, idpVisibleToManager, pmApproverDone, pmBandDistance, pmLineActionableBy, readPlan, readPm, readSubmittedRemark,
+  pmPartialCounts, idpRemarkOwner, idpVisibleToManager, pmApproverDone, pmBandDistance, pmLineActionableBy, readPlan, readPm, readSubmittedRemark,
   pyInt, readTeamProfiles, readTm, teamProfilesWithDirect,
   type PlanReadHooks, type PmReadHooks, type PmTarget, type TmReadHooks,
 } from '../packs/performance/onehr/midyear-team-readers';
 import { journeyTeamProfiles, type TeamProfileRow } from '../packs/performance/onehr/midyear-team-prompt';
 
-const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-12a-cc994df2.json', 'utf8'));
+const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-12a-1be8eeee.json', 'utf8'));
 const cases = JSON.parse(readFileSync('scripts/onehr-parity/cases-midyear-12a.json', 'utf8'));
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any> & { id: string; kind: string };
@@ -27,6 +27,13 @@ function pmHooks(w: Record<string, any>): PmReadHooks {
     activePeriod: () => w.period ?? null,
     takesPart: () => w.takesPart ?? true,
     memberPreviews: () => ({ mine: w.mine ?? [], minePrev: w.minePrev ?? null, selfPrev: w.selfPrev ?? null }),
+    kpiCounts: (period, ids) => {
+      const n = new Map<number, number>();
+      for (const r of (w.targetRows ?? []) as { cycle: number; subject: number }[]) {
+        if (r.cycle === period && ids.includes(r.subject)) n.set(r.subject, (n.get(r.subject) ?? 0) + 1);
+      }
+      return n;
+    },
     isRatingLine: (t) => ratingIds.includes(t.id),
     managerRemark: () => (w.managerRemark === undefined ? null : w.managerRemark),
     aiSummary: () => w.aiSummary ?? null,
@@ -96,6 +103,8 @@ function helper(c: Row): unknown {
 function run(c: Row): unknown {
   switch (c.kind) {
     case 'pm': return readPm(pmHooks(c.w), UID, RID);
+    case 'partial': return Object.fromEntries(pmPartialCounts(pmHooks(c.w), c.cycle,
+      new Map(Object.entries(c.held as Record<string, number>).map(([s, n]) => [Number(s), n]))));
     case 'remark': return readSubmittedRemark(pmHooks(c.w), RID);
     case 'tm': return readTm(tmHooks(c.w), UID, RID);
     case 'plan': return readPlan(planHooks(c.w), UID, RID);
@@ -107,9 +116,9 @@ function run(c: Row): unknown {
 }
 
 describe('cases equal the fixture', () => {
-  it('has 130 cases', () => {
-    expect(rows.length).toBe(130);
-    expect(want.size).toBe(130);
+  it('has 138 cases', () => {
+    expect(rows.length).toBe(138);
+    expect(want.size).toBe(138);
   });
   for (const c of rows) {
     it(c.id, () => {
@@ -148,6 +157,15 @@ describe('privacy and the batched read', () => {
     expect(calls).toBe(0);
     readTeamProfiles(h, UID, [9, 2, 9], true);
     expect(calls).toBe(1);
+  });
+
+  it('how many KPIs each person has is ONE read for the team, and none when this approver holds nothing', () => {
+    const asked: number[][] = [];
+    const h = { kpiCounts: (_p: number, ids: readonly number[]) => { asked.push([...ids]); return new Map([[21, 4], [22, 2]]); } };
+    expect([...pmPartialCounts(h, 7, new Map([[21, 1], [22, 2], [23, 0]]))]).toEqual([[21, 1]]);
+    expect(asked).toEqual([[21, 22]]);
+    expect(pmPartialCounts(h, 7, new Map([[23, 0]])).size).toBe(0);
+    expect(asked).toHaveLength(1);
   });
 
   it('no active line manager: the reviewer check is never asked (OneHR returns before it)', () => {

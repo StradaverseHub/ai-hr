@@ -1,5 +1,5 @@
 // Mid-Year slice 9a: the line manager and leader team chat prompt. The TS port equals the fixture OneHR's own Python produced
-// (cc994df2); the scope guard and the list rule are in every prompt; the facts carry no past talent status and no Total KPI score.
+// (1be8eeee); the scope guard and the list rule are in every prompt; the facts carry no past talent status and no Total KPI score.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AGENT_SCOPE_GUARD, LIST_REPLY_RULE } from '../packs/performance/onehr/midyear-agent-text';
@@ -8,12 +8,18 @@ import {
 } from '../packs/performance/onehr/midyear-team-prompt';
 import { journeyTeamProfiles, type TeamPromptInput } from '../packs/performance/onehr/midyear-team-prompt';
 
-const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-9a-cc994df2.json', 'utf8'));
+const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-9a-1be8eeee.json', 'utf8'));
 const cases = JSON.parse(readFileSync('scripts/onehr-parity/cases-midyear-9a.json', 'utf8'));
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any> & { id: string; kind: string };
 const want = new Map<string, unknown>((fx.results as { id: string; expected: unknown }[]).map((r) => [r.id, r.expected]));
 const rows: Row[] = cases.cases;
+
+/** A case from before 724 says nothing of other approvers: the viewer holds every KPI. */
+function stageOf(c: Row): TeamPromptInput['stage'] {
+  const st = c.stage ?? {};
+  return st.pm ? { ...st, pm: { ownKpis: 0, ...st.pm } } : st;
+}
 
 function inputOf(c: Row): TeamPromptInput {
   return {
@@ -29,20 +35,20 @@ function inputOf(c: Row): TeamPromptInput {
     reportName: c.reportName ?? null,
     isOpener: Boolean(c.opener),
     mode: c.mode ?? null,
-    stage: c.stage ?? {},
+    stage: stageOf(c),
   };
 }
 
 describe('cases equal the fixture', () => {
-  it('has 114 cases', () => {
-    expect(rows.length).toBe(114);
-    expect(want.size).toBe(114);
+  it('has 120 cases', () => {
+    expect(rows.length).toBe(120);
+    expect(want.size).toBe(120);
   });
   for (const c of rows) {
     it(c.id, () => {
       let got: unknown;
       if (c.kind === 'prompt') got = buildTeamPrompt(inputOf(c));
-      else if (c.kind === 'task') got = journeyTeamStageTask(c.active, c.reportId ?? null, c.reportName ?? null, c.stage ?? {});
+      else if (c.kind === 'task') got = journeyTeamStageTask(c.active, c.reportId ?? null, c.reportName ?? null, stageOf(c));
       else if (c.kind === 'next') got = journeyTeamNextStage(c.live, c.active ?? null);
       else if (c.kind === 'alldone') got = teamAllDone(c.reports);
       else throw new Error(`unknown kind ${c.kind}`);

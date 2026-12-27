@@ -1,4 +1,5 @@
-// Mid-Year slice 7d: the journey agent's system prompt, ported from OneHR at cc994df2.
+// Mid-Year slice 7d: the journey agent's system prompt, ported from OneHR at cc994df2, level with 1be8eeee.
+// Line numbers below are cc994df2's; the words file is written from 1be8eeee.
 //   `_journey_agent_system`   app.py 78704-79000   (the whole prompt, every branch)
 //   `_journey_oneway_prompt`  app.py 78673-78700   (the 2027 one-way paragraph)
 //   `_journey_gradeh_prompt`  app.py 78230-78315   (Grade H seats)
@@ -94,9 +95,9 @@ export function journeyGradehPrompt(aud: readonly string[], dept = true): string
 }
 
 /** `_journey_oneway_prompt` (app.py 78673): the 2027 one-way Early Year paragraph. `flowActive` = a cycle exists AND its 2027 flow is active. */
-export function journeyOnewayPrompt(o: { s27CycleExists: boolean; flowActive: boolean; mailOn: boolean }): string {
+export function journeyOnewayPrompt(o: { s27CycleExists: boolean; flowActive: boolean; mailOn: boolean; idpMailOn?: boolean }): string {
   if (!o.s27CycleExists) return T.onewayNoCycle + T.onewayTail; // no s27_mail_words here: OneHR never passes this branch through it
-  return s27MailWords(pyFmt(T.onewayCycle, o.flowActive ? T.onewayOpen : '') + T.onewayTail, o.mailOn);
+  return s27MailWords(pyFmt(T.onewayCycle, o.flowActive ? T.onewayOpen : '') + (o.idpMailOn ? source.idpMailLine : '') + ' ' + T.onewayTail, o.mailOn);
 }
 
 /** The five facts about the person the prompt may carry. There is deliberately NO talent-status or KPI-score field. */
@@ -152,6 +153,8 @@ export interface JourneyPromptInput {
   s27CycleExists: boolean;
   flowActive: boolean;
   mailOn: boolean;
+  /** `idp27_email_on()`: the 70-20-10 check-in emails are switched on, so the prompt may promise them (off until that switch is). */
+  idpMailOn?: boolean;
   stageTask: string; // `_journey_stage_task(...)`
   gradehAud: readonly string[]; // `gradeh_audiences`
   leaderViews: readonly string[]; // `_journey_leader_views`
@@ -162,6 +165,10 @@ export interface JourneyPromptInput {
   memory: string | null; // `_journey_memory`
   csfLine: string | null; // `CSFK.agent_line`
   isChair: boolean;
+  /** `_journey_acreq_welcome(db, u)` has words: AI+ Learning holds a course required of them (its own slice; false until it is ported). */
+  requiredCourse?: boolean;
+  /** `_idp_goal_comps(db, u)[0]` is not empty: a goal card has competencies to pick in its "Builds" box. */
+  goalComps?: boolean;
   justSaved?: { kind: string; name: string; id: number | string } | null;
   justSubmitted?: { type?: string; label: string } | null;
   fbStep: (assignmentId: number | string) => JourneyFbStep; // `_fb_step`
@@ -195,7 +202,8 @@ export function journeyAgentSystem(i: JourneyPromptInput): string {
     i.mfaShown ? T.signinMfa : T.signinPlain,
     ...(i.hasHistory ? [T.history] : []),
     T.early,
-    journeyOnewayPrompt({ s27CycleExists: i.s27CycleExists, flowActive: i.flowActive, mailOn: i.mailOn }),
+    journeyOnewayPrompt({ s27CycleExists: i.s27CycleExists, flowActive: i.flowActive, mailOn: i.mailOn, idpMailOn: i.idpMailOn }),
+    ...(i.requiredCourse ? [T.requiredCourse] : []),
     T.searchKb,
     pyFmt(T.stageHead, activeLabel) + i.stageTask,
   ];
@@ -223,6 +231,7 @@ export function journeyAgentSystem(i: JourneyPromptInput): string {
       : '';
     before(pyFmt(T.opening, first, ye ? T.openYe : T.openMy, ye ? T.flowYe : T.flowMy, mods, team, order, pname, activeLabel));
   }
+  if (i.activeStage === 'career_plan' && i.goalComps) before(T.goalCards);
   if (i.memory) parts.push(i.memory);
   parts.push(T.crossStage);
   parts.push(pyFmt(T.signingOff, i.career27Ye ? T.signCp27 : T.signCpOld, i.career27Ye ? '' : T.signOrCp, i.career27Ye ? T.signCpNever : ''));

@@ -1,4 +1,5 @@
-// Mid-Year slice 12a: the team chat's fact READERS, ported from OneHR's app.py at cc994df2 (read-only; Python is the oracle).
+// Mid-Year slice 12a: the team chat's fact READERS, ported from OneHR's app.py at cc994df2, level with
+// 1be8eeee (read-only; Python is the oracle; line numbers are cc994df2's).
 //
 // Slice 9a built the line manager's / leader's team prompt and took `PmData` / `TmData` / `PlanData` / `TeamProfileRow` as its
 // inputs. These are the functions that PRODUCE those inputs in OneHR:
@@ -110,6 +111,9 @@ export interface PmReadHooks {
    *  moderation applied in memory, never written) and the two overall previews (the report's own, the moderated). */
   memberPreviews(reportId: number, periodId: number, userId: number):
     { mine: readonly PmTarget[]; minePrev: PmOverall | null; selfPrev: PmOverall | null };
+  /** `SELECT subject_id, COUNT(*) AS n FROM pm_kpi_targets WHERE cycle_id=? AND subject_id IN (..)`: how many KPIs each person
+   *  has. ONE batched read for everyone asked; a person with none is left out. */
+  kpiCounts(periodId: number, subjectIds: readonly number[]): ReadonlyMap<number, number>;
   /** `kpi_is_rating_line` through `_rating_line_payload(t)`. */
   isRatingLine(t: PmTarget): boolean;
   /** `SELECT remark FROM pm_manager_remarks WHERE cycle_id=? AND subject_id=? AND submitted_by=?`: the remark, null with no row. */
@@ -137,12 +141,27 @@ export function readSubmittedRemark(h: PmReadHooks, reportId: number): string {
   return pyStrip(rm ? (rm.remark ?? '') : '');
 }
 
+/** `_pm_partial_counts`: for each person who has more KPIs than this approver holds, how many this approver holds. A matrix
+ *  manager's figures cover their own lines only, so they read "Your KPI", never the person's result. Never says how many others
+ *  there are. `held` = the lines this approver holds, by person; a person with none is not asked about. */
+export function pmPartialCounts(h: Pick<PmReadHooks, 'kpiCounts'>, periodId: number, held: ReadonlyMap<number, number>): Map<number, number> {
+  const ids = [...held].filter(([, n]) => n).map(([s]) => s);
+  const out = new Map<number, number>();
+  if (!ids.length) return out;
+  const all = h.kpiCounts(periodId, ids);
+  for (const s of ids) {
+    const mine = held.get(s) as number;
+    if ((all.get(s) ?? 0) > mine) out.set(s, mine);
+  }
+  return out;
+}
+
 /** `_journey_team_pm_data` (app.py 80753): one report's KPI table, as 9a's `PmData`. Out of Performance (or no period): no lines. */
 export function readPm(h: PmReadHooks, userId: number, reportId: number): PmData {
   const submittedRemark = readSubmittedRemark(h, reportId);
   const period = h.activePeriod();
   if (!period || !h.takesPart(reportId)) {
-    return { lines: [], managerRemark: null, myLocked: false, remarkRequired: false, overallSelfBand: null, overallModBand: null,
+    return { lines: [], managerRemark: null, myLocked: false, remarkRequired: false, ownKpis: 0, overallSelfBand: null, overallModBand: null,
       aiSummary: null, submittedRemark };
   }
   const { mine, minePrev, selfPrev } = h.memberPreviews(reportId, period.id, userId);
@@ -180,6 +199,7 @@ export function readPm(h: PmReadHooks, userId: number, reportId: number): PmData
     mLabel !== null && PM_BAND_ORDER.includes(mLabel) && sLabel !== mLabel && h.remarkApplies(reportId));
   return {
     lines, managerRemark, myLocked, remarkRequired,
+    ownKpis: pmPartialCounts(h, period.id, new Map([[reportId, mine.length]])).get(reportId) ?? 0,
     overallSelfBand: selfPrev ? sLabel : null,
     overallModBand: minePrev ? mLabel : null,
     aiSummary, submittedRemark,

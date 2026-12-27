@@ -1,5 +1,5 @@
 // Mid-Year slice 11a: Ask OneHR's suggestions, quick-start chips, chair intent and 2027 asks. The TS port equals the fixture
-// OneHR's own Python produced (cc994df2) on every case, and Ask OneHR is a guide, never a report: no say leaks a result.
+// OneHR's own Python produced (1be8eeee) on every case, and Ask OneHR is a guide, never a report: no say leaks a result.
 /* eslint-disable @typescript-eslint/no-explicit-any -- case data is JSON */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -12,9 +12,9 @@ import {
   s27WaitWords,
   type AskIntentPartsWorld,
 } from '../packs/performance/onehr/midyear-ask-intent-parts';
-import { factsLeak } from '../packs/performance/onehr/midyear-ask-model';
+import { askWhereResults, factsLeak } from '../packs/performance/onehr/midyear-ask-model';
 
-const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-11a-cc994df2.json', 'utf8'));
+const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-11a-1be8eeee.json', 'utf8'));
 const cases = JSON.parse(readFileSync('scripts/onehr-parity/cases-midyear-11a.json', 'utf8'));
 const want = new Map<string, any>((fx.results as { id: string; expected: any }[]).map((r) => [r.id, r.expected]));
 const rows: any[] = cases.cases;
@@ -39,6 +39,10 @@ function run(c: any): any {
   try {
     const world = worldOf(c.w);
     if (c.kind === 'suggest') return askSuggestions(clone(c.ctx));
+    if (c.kind === 'where') {
+      const r = askWhereResults(clone(c.ctx), Boolean(c.team));
+      return [r.where, r.mark, r.cards];
+    }
     if (c.kind === 'chips') return askQuickStartChips(clone(c.ctx));
     if (c.kind === 'chair') return askChairIntent(world, c.msg, clone(c.ctx));
     if (c.kind === 'how27') return askHow27(world, c.msg, clone(c.ctx));
@@ -52,8 +56,8 @@ function run(c: any): any {
 
 describe('cases equal the fixture', () => {
   it('has the cases', () => {
-    expect(rows.length).toBe(136);
-    expect(want.size).toBe(136);
+    expect(rows.length).toBe(156);
+    expect(want.size).toBe(156);
   });
   for (const c of rows) {
     it(c.id, () => {

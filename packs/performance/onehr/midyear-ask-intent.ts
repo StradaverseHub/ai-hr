@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- OneHR's ctx and records keep their Python snake_case keys; they are data, not a typed domain */
-// Mid-Year slice 11b: Ask OneHR's direct answers, part 1 (OneHR cc994df2 app.py `_ask_intent` 39328-39500): the head (CSF answers, the
+// Mid-Year slice 11b: Ask OneHR's direct answers, part 1 (OneHR 1be8eeee app.py `_ask_intent`): the head (CSF answers, the
 // chair, how-2027, the intent key, the CSF jump, the go-gate) and the keys subs, own, help, missed, notice, textsize, whatsnew, theme,
 // twostep, settings, pending and approve; with the release-notice helpers (`NOTICE_KIND`, `notice_times`, `_notice_hm`,
-// `notice_when_word`, `_parse_when`: 164672-164890, 18488). Slice 11c ports the other 15 keys (kpis27 on), so no key throws "key not ported" any more.
+// `notice_when_word`, `_parse_when`). Slice 11c ports the other 15 keys (kpis27 on), so no key throws "key not ported" any more.
 //
 // ASK ONEHR IS A GUIDE, NEVER A REPORT: every `say` is OneHR's fixed words; only a count of what waits (pending, approve) varies.
 // Every database read and flag is a typed hook on `AskIntentWorld`, never a call.
 import { AskIntentPartsWorld, askChairIntent, askHow27, askQuickStartLeaderRow, at, G, K, or, pf, py, s27CardTitle, s27WaitWords } from './midyear-ask-intent-parts';
-import { GH_OFFLINE_WHAT0 } from './midyear-ask-facts';
+import { chipDue, GH_OFFLINE_WHAT0 } from './midyear-ask-facts';
 import { pyRe } from './source-screen';
 import { goGateOpen, intentKey } from './midyear-ask-model';
 
@@ -28,16 +28,36 @@ export interface AskIntentWorld extends AskIntentPartsWorld {
   nowMyt(): string; // _now_myt() as 'YYYY-MM-DD HH:MM'
   releaseRules(): Obj; // release_rules()
   s27FlowActive(cycleId: unknown): boolean; // _s27_flow_active(db, cid)
+  // An AI+ button's hand-over (its own action, with the form's values), or null.
+  askAip(): Obj | null;
+  pastYearRef(): number; // the active cycle's year, else this year (MYT)
+  // AI+ Learning is its own area, not ported yet: these are its answers as whole replies; its fixed words here are Ask OneHR's own.
+  lmsFitAsk(uid: unknown, sid: unknown): Obj | null; // lms_fit_ask: a leader's AI+ on one of their people's learning profile
+  lmsFitTyped(msg: string): Obj | null; // lms_fit_typed
+  askRequiredLead(msg: string, ctx: Obj): Obj | null; // _ask_required_lead: a leader asking who still owes a required course
+  askLearnStaffWhat(msg: string, ctx: Obj): string | null; // _ask_learn_staff_what: which of their own Learning actions is asked for
+  lmsStaffAsk(what: string, msg: string, aip: Obj | null): Obj; // lms_staff_ask: {say, cards, named?, browse?}
+  lmsLeadAsk(what: string, msg: string): Obj | null; // lms_lead_ask: {say, cards}
+  lmsAcademyShown(): boolean;
+  lmsAcReqMine(): { pid: unknown; title: string; chip: string }[];
+  askHasReports(): boolean;
+  lmsBuceoStepHolder(): boolean;
   currentUser(): unknown; // current_user(): the signed-in person (truthy), or null
   journeyLeaderViews(): string[]; // _journey_leader_views(db, current_user()): the leader views they hold
 }
 
 /** The keys this port answers: every key `intentKey` can return (11b, then 11c). */
-export const PORTED_KEYS: readonly string[] = ['subs', 'own', 'help', 'missed', 'notice', 'textsize', 'whatsnew', 'theme', 'twostep', 'settings', 'pending', 'approve',
+export const PORTED_KEYS: readonly string[] = ['pastbox', 'talent', 'subs', 'own', 'help', 'missed', 'notice', 'textsize', 'whatsnew', 'theme', 'twostep', 'settings', 'pending', 'approve',
   'kpis27', 'setting', 'report', 'targets', 'comps', 'gradeh', 'learning', 'card', 'plan', 'history', 'records', 'team', 'dept', 'calib', 'led'];
 
-// Where in AI+ Learning a question goes (app.py 39190-39200): the source strings are OneHR's, copied exactly.
+// Where in AI+ Learning a question goes: the source strings are OneHR's, copied exactly.
 const LEARN_TEAM_RE = pyRe(String.raw`\b(approv\w*|nominat\w*|my (team|people|reports|department|dept)'?s?|requests? (waiting|to approve))\b`, { i: true });
+const LEARN_LEAD_READ_RE = pyRe(String.raw`\b(my (team|people|reports|department|dept)'?s? (xp|levels?|learning|records?|requests?|hours)|waits? on me|waiting (on|for) me)\b`, { i: true });
+const LEARN_NOUN_RE = pyRe(String.raw`\b(courses?|training|trainings|programmes?|programs?|sessions?|workshops?|class(es)?|learning|runs?)\b`, { i: true });
+const ACREQ_RE = pyRe(String.raw`\b(required|mandatory|compulsory|must (?:i )?(?:take|do|finish|complete))\b.{0,40}\b(courses?|training|learning|academy)\b|\b(courses?|training)\b.{0,30}\b(required|mandatory|compulsory|due|overdue)\b`, { i: true });
+const ACREQ_TEAM_RE = pyRe(String.raw`\b(team|team's|my people|my staff|(my|our) reports|direct reports?)\b`, { i: true });
+const ACADEMY_RE = pyRe(String.raw`\b(academy|online courses?|e-?learning|self[- ]paced|video courses?)\b`, { i: true });
+const NOT_OWN_RE = pyRe(String.raw`\b(team|team's|department|dept|my people|my staff|reports?)\b`, { i: true });
 const LEARN_CAL_RE = pyRe(String.raw`\b(calendar|schedule|this month|next month|upcoming|january|february|march|april|june|july|august|september|october|november|december)\b`, { i: true });
 const LEARN_CHECK_RE = pyRe(String.raw`\b(check-?ins?|(1|one|3|three)[- ]month|what i (applied|used)|clock(ed|ing)? (in|out)|rate (the|my|a) (course|training|session))\b`, { i: true });
 const LEARN_CERT_RE = pyRe(String.raw`\b(certificates?|cert|badges?)\b`, { i: true });
@@ -66,6 +86,59 @@ function leadTabs(tabs: any): string[] {
     if ((k === 'team' || k === 'dept') && !out.includes(k)) out.push(k);
   }
   return out;
+}
+
+/** `_ask_learn_lead_hit`: a line manager or HOD asks for their people's Learning items in words; a how / why / when goes to the model. */
+function learnLeadHit(world: AskIntentWorld, msg: string, ctx: Obj): boolean {
+  if (!world.lmsOn() || /^\s*(how|why|when|who|can|could|should|is|are|does|do)\b/i.test(msg)) return false;
+  return leadTabs(or(G(or(G(or(ctx['learn'], {}), 'card'), {}), 'tabs'), [])).length > 0 && (LEARN_TEAM_RE.test(msg) || LEARN_LEAD_READ_RE.test(msg));
+}
+
+/** `_ask_past_years_only`: whether every year asked for is before the active cycle's. No year named passes; "this year" does not. */
+export function pastYearsOnly(msg: string, ref: () => number): boolean {
+  if (/\bthis year\b|\bcurrent\b/i.test(msg)) return false;
+  const named = (msg.match(/\b20\d\d\b/g) ?? []).map(Number);
+  return named.length === 0 || Math.max(...named) < ref();
+}
+
+/** `_lms_dash`: the dashboard with the learning drawer open on a tab. */
+const learnDash = (world: AskIntentWorld, tab: 'todo' | 'level'): string => world.urlFor('dashboard', { learn: tab });
+
+/** `_ask_required_team`: "has my team done its required courses?" -- the drawer's Requests tab, never names in chat. */
+const requiredTeam = (world: AskIntentWorld): Obj => ({
+  say: 'Your team\'s required courses are in Your team\'s learning, on its Requests tab: who is late, not started, in progress or finished, with each due date.',
+  cards: [{
+    type: 'link', label: "Open your team's learning", source: 'AI+ Learning', href: world.urlFor('dashboard', { learn: 'treq' }), panel: null, arg: null, mark: null,
+    title: "Your team's learning", sub: 'Requests · required courses', ai: false, help: null, history: false,
+  }],
+  mark: 'learning',
+});
+
+/** `_lms_browse_card`: the learning calendar. */
+const browseCard = (world: AskIntentWorld): Obj => ({
+  type: 'link', label: 'Open the learning calendar', source: 'AI+ Learning', href: world.urlFor('learning_home', { view: 'calendar' }), panel: null, arg: null, mark: null,
+  title: 'Open the learning calendar', sub: 'Runs open to you, with seats', ai: false, help: null, history: false,
+});
+
+/** Their own Learning, or a leader's ask about it, answered before the intents (the head of `_ask_intent`); null goes on. */
+function askLearningFirst(world: AskIntentWorld, msg: string, ctx: Obj): Obj | null {
+  const aip = world.askAip();
+  if (py(aip) && K(aip, 'kind') === 'fit') return world.lmsFitAsk(G(aip, 'uid'), G(aip, 'sid'));
+  if (world.lmsOn()) {
+    const fit = world.lmsFitTyped(msg);
+    if (py(fit)) return fit;
+  }
+  const lead = py(aip) ? null : world.askRequiredLead(msg, ctx);
+  if (py(lead)) return lead;
+  const selfOk = world.lmsOn() && py(G(or(ctx['learn'], {}), 'self'));
+  const what: string | null = py(aip) && selfOk ? K(aip, 'kind') : world.askLearnStaffWhat(msg, ctx);
+  if (!what) return null;
+  const got = world.lmsStaffAsk(what, msg, aip);
+  // nothing of theirs to act on and no word of Learning: the guide and the model answer it
+  if (!py(K(got, 'cards')) && !py(G(got, 'named')) && !LEARN_NOUN_RE.test(msg)) return null;
+  let cards: Obj[] = py(got['cards']) ? got['cards'] : ['rate', 'withdraw', 'level', 'prepare', 'results'].includes(what) ? [] : [browseCard(world)];
+  if (py(G(got, 'browse')) && py(got['cards'])) cards = [...cards, browseCard(world)];
+  return { say: K(got, 'say'), cards, mark: null };
 }
 
 const NOTICE_KINDS: readonly (readonly string[])[] = [
@@ -151,16 +224,21 @@ export function askIntent(world: AskIntentWorld, msg: string, ctx: Obj): Obj | n
   }
   const hit27 = askHow27(world, msg, ctx);
   if (py(hit27)) return hit27;
+  const aip = world.askAip();
+  const first = askLearningFirst(world, msg, ctx);
+  if (py(first) || (py(aip) && G(aip, 'kind') === 'fit')) return first;
   let key = intentKey(msg, {
     learning: world.lmsOn(),
     history: py(ctx['history_on']),
+    talent: py(ctx['talent_pool']) && !py(ctx['chair']), // the page's holders only
+    pastbox: py(ctx['past_box']) && !py(ctx['chair']) && pastYearsOnly(msg, () => world.pastYearRef()),
     twostep: world.twostepOpen(),
     gradeh: py(world.gradehAudiences()) || py(world.gradehHeldSay()),
   });
   if (!['settings', 'help', 'notice'].includes(key as string) && world.csfAskCsfMatch(msg) && world.csfOn() && world.csfVisible()) return world.csfAskAnswer(msg);
   if (!key) return null;
   const heldSay = key === 'gradeh' ? world.gradehHeldSay() : null;
-  if (!goGateOpen(key, msg, py(heldSay))) return null;
+  if (!goGateOpen(key, msg, py(heldSay)) && !(key === 'learning' && learnLeadHit(world, msg, ctx))) return null;
   const here: Obj = or(ctx['here'], {});
   const pnl: Obj = or(ctx['panel'], {});
   const tools: Obj = {};
@@ -175,6 +253,14 @@ export function askIntent(world: AskIntentWorld, msg: string, ctx: Obj): Obj | n
     title: or(o.title, label), sub: or(o.sub, ''), ai: py(o.ai), help: norm(o.help_), history: py(o.history),
   });
 
+  if (key === 'pastbox') return { say: 'Past Talent Boxes open after results are released to leaders: on your dashboard, open the results of your BU or group, then pick the year in the Talent Box. List shows that year\'s people and what moved; tap a name to see how they moved. If it is not there while KPI setting is open, it returns when KPI setting closes.', cards: [], mark: null }; // where it is, in words; never a name or a result
+  if (key === 'talent' && ctx['talent_pool'] === 'No results') return { say: 'Your talent pool shows nothing yet: it opens once results are released to leaders.', cards: [], mark: null }; // the row opens nothing, so no card
+  if (key === 'talent') {
+    return {
+      say: 'Your talent pool opens beside the dashboard: your top talents in your own unit or group, from released results. Open a person there to read about them; I don\'t hold names or results.',
+      cards: [go('Talent pool', 'Your dashboard', { panel: 'talent', mark: 'talent', title: 'Talent pool', sub: 'Opens beside the dashboard' })], mark: 'talent',
+    };
+  }
   if (key === 'subs') {
     const sb = ctx['subs'];
     if (!py(sb)) return null;
@@ -190,9 +276,10 @@ export function askIntent(world: AskIntentWorld, msg: string, ctx: Obj): Obj | n
   if (key === 'own') {
     if (ctx['mode'] === 'running' && py(ctx['standing'])) {
       if (py(ctx['own_view'])) {
+        if (py(ctx['one_page'])) return { say: 'Your own entries this cycle are in Where you stand: See all lists them, and they stay your own entries until your final result is released.', cards: [], mark: 'own' };
         return { say: "Your own results this cycle are on the card on the right. I've switched it to Own; Details opens the rest; it shows your own entries until your final result is released.", cards: [], mark: 'own' };
       }
-      return { say: 'Your own results this cycle are in Where you stand, on the right. Details opens the rest.', cards: [], mark: 'stand' };
+      return { say: pf('Your own results this cycle are in Where you stand, on the right. %s', py(ctx['one_page']) ? 'See all lists every one.' : 'Details opens the rest.'), cards: [], mark: 'stand' };
     }
     return null; // between cycles: their record, which the model and the other ways on point to
   }
@@ -211,7 +298,7 @@ export function askIntent(world: AskIntentWorld, msg: string, ctx: Obj): Obj | n
   if (key === 'notice') {
     const n = world.noticeNext();
     if (!py(n)) {
-      return { say: "No upgrade or maintenance is planned right now. If one is, you'll see a notice at the top of OneHR at least an hour before, and get an email if your part is open.", cards: [], mark: null };
+      return { say: "No upgrade or maintenance is planned right now. If one is, you'll see a notice at the top of OneHR at least an hour before, and get an email if you still have something to do.", cards: [], mark: null };
     }
     const k = K(NOTICE_KIND, K(n, 'kind'));
     const tm = noticeTimes(world, n as Obj);
@@ -255,19 +342,29 @@ export function askIntent(world: AskIntentWorld, msg: string, ctx: Obj): Obj | n
   }
   if (key === 'pending') {
     const acts: any[] = or(G(here, 'acts'), []);
+    const todo: any[] = or(G(here, 'learn_todo'), []); // the Your record tray's To dos: one card for them all,
+    const nTodo: number = or(G(here, 'learn_todo_n'), 0); // counted as the tray counts them
     const cards: Obj[] = [];
-    for (const a of acts.slice(0, 3)) {
+    for (const a of acts.slice(0, nTodo ? 2 : 3)) {
       const tag = or(G(a, 'tag'), '');
       const kicker = G(a, 'kind') === 'team' && py(tag) ? pf('Your team · %s', tag) : tag;
       const sub = G(a, 'kind') === 'own' ? or(G(a, 'due'), G(a, 'sub')) : or(G(a, 'sub'), G(a, 'due'));
       cards.push(go(or(or(G(a, 'aria'), G(a, 'button')), G(a, 'title')), or(kicker, 'Your dashboard'),
         { href: G(a, 'url'), title: G(a, 'title'), sub, ai: 'ai' in a ? a['ai'] : true }));
     }
+    if (nTodo) {
+      cards.push(go('Open To do', 'AI+ Learning', { href: '/dashboard?learn=todo', title: pf('Learning · %d to do', nTodo),
+        sub: or(todo.slice(0, 2).map((t) => or(G(t, 'title'), '')).join('; '), 'In Your record'), ai: false }));
+    }
+    const nAll = acts.length + nTodo;
+    const tray = !nTodo ? '' : nTodo === 1 ? ' Your Learning To do is in Your record, under Your learning.' : pf(' Your %d Learning To dos are in Your record, under Your learning.', nTodo);
     let say: string;
-    if (acts.length === 1) say = "One thing needs you. I've marked it in You are here.";
-    else if (acts.length <= 3 && acts.length) say = pf("%d things need you. Start with the first; I've marked them in You are here.", acts.length);
-    else if (acts.length) say = pf("%d things need you. Here are the first three; I've marked them all in You are here.", acts.length);
-    else say = or(G(here, 'not_required'), 'Nothing needs you right now.') + " I've marked You are here.";
+    if (!acts.length && nTodo) say = (nAll === 1 ? 'One thing needs you.' : pf('%d things need you.', nAll)) + tray;
+    else if (nAll === 1) say = "One thing needs you. I've marked it in You are here.";
+    // OneHR's own order, kept for parity: with nothing at all pending this branch answers "0 things need you", so its
+    // "Nothing needs you right now" words are never reached. Reported to OneHR; follow its fix when it ships.
+    else if (nAll <= 3) say = pf('%d things need you. Start with the first; I\'ve marked them in You are here.%s', nAll, tray);
+    else say = pf('%d things need you. Here are the first three; I\'ve marked them all in You are here.%s', nAll, tray);
     return { say, cards, mark: 'here', waits: or(G(here, 'waits'), []).slice(0, 2) };
   }
   if (key === 'approve' && py(ctx['team']) && py(ctx['cycle']) && world.s27FlowActive(rowGet(K(ctx, 'cycle'), 'id'))) {
@@ -373,54 +470,77 @@ export function askIntent(world: AskIntentWorld, msg: string, ctx: Obj): Obj | n
     return null;
   }
   if (key === 'learning') {
+    const acreq = ACREQ_RE.test(msg) && world.lmsAcademyShown();
+    if (acreq && !learnLeadHit(world, msg, ctx) && !NOT_OWN_RE.test(msg)) {
+      // "what courses must I finish?": their own dates; a leader's team question goes on below
+      const rq = world.lmsAcReqMine();
+      const r = rq[0];
+      if (!r) return { say: 'No Academy course is required of you right now. When Group People L&D makes one required, it leads your Learning card with its due date.', cards: [], mark: 'learning' };
+      return {
+        say: pf('%s required course%s to finish. The first: %s, %s.', rq.length === 1 ? 'One' : String(rq.length), rq.length === 1 ? '' : 's', r.title, chipDue(r.chip)),
+        cards: [go('Open the course', 'AI+ Learning', { href: world.urlFor('learning_academy_course', { pid: String(r.pid) }), title: r.title, sub: r.chip })], mark: 'learning',
+      };
+    }
+    if (acreq && world.askHasReports() && ACREQ_TEAM_RE.test(msg)) return requiredTeam(world); // a how / when about their team's
+    if (ACADEMY_RE.test(msg) && world.lmsAcademyShown()) {
+      return {
+        say: 'The Academy is Group People L&D\'s online courses, at your own pace: start one there, and your hours, XP, badge and certificate come when you finish.',
+        cards: [go('Open the Academy', 'AI+ Learning', { href: world.urlFor('learning_academy'), title: 'The Academy' })], mark: null,
+      };
+    }
     const lrn: Obj = or(ctx['learn'], {});
     const lead = leadTabs(or(G(or(G(lrn, 'card'), {}), 'tabs'), []));
+    if (py(lrn) && py(world.currentUser()) && world.lmsBuceoStepHolder() && !lead.includes('dept')) lead.push('dept'); // a BU CEO's approval step is decided in Department
     const sp = 'AI+ Learning';
-    if (py(lrn) && lead.length && LEARN_TEAM_RE.test(msg)) {
-      const v = lead.includes('team') ? 'team' : 'dept';
-      if (v === 'team' && /\bnominat/i.test(msg)) {
-        return {
-          say: 'You nominate from AI+ Learning, under Team › Their learning: pick the person and the run, and your own approval is given.',
-          cards: [go('Nominate someone', sp, { href: world.urlFor('learning_home', { view: 'team', tab: 'plans' }) + '#nominate', sub: 'Team › Their learning' })], mark: null,
-        };
-      }
+    if (py(lrn) && lead.length && (LEARN_TEAM_RE.test(msg) || LEARN_LEAD_READ_RE.test(msg))) {
+      // the Team and Department items as cards: what waits on them, the Nominate card and the read cards
+      const team = lead.includes('team'), dept = lead.includes('dept');
+      const round = /\bround/i.test(msg);
+      let what = 'wait';
+      if (/\bnominat/i.test(msg) && !round) what = 'nom';
+      else if (team && /\b(xp|level|levels)\b/i.test(msg)) what = 'xp';
+      else if (team && /\b(complet\w*|finish\w*|done)\b/i.test(msg)) what = 'done';
+      else if (dept && /\b(records?|hours|department'?s learning|dept'?s learning)\b/i.test(msg)) what = 'records';
+      else if (team && /\brequests?\b/i.test(msg) && !/\b(wait\w*|approv\w*|pending)\b/i.test(msg)) what = 'regs';
+      const opensDrawer = /^\W*(open|show|go to|take me to)\b/i.test(msg) && !/\b(xp|levels?)\b/i.test(msg); // "open my team's learning"
+      const got = opensDrawer || !py(world.currentUser()) ? null : world.lmsLeadAsk(what, msg);
+      if (py(got) && py(K(got, 'cards'))) return { say: K(got, 'say'), cards: K(got, 'cards'), mark: null };
+      const tabs: Record<string, string> = team ? { nom: 'tnom', regs: 'treq', done: 'treq' } : { records: 'drec', nom: 'drounds' };
+      const tab = tabs[what] ?? (team ? 'team' : round ? 'drounds' : 'dept');
       return {
-        say: v === 'team'
-          ? "Your team's learning is in AI+ Learning, under Team: requests waiting on you, what they've applied, and who didn't come."
-          : "Your department's learning is in AI+ Learning, under Dept: requests passed to you and the nomination rounds.",
-        cards: [go(v === 'team' ? "Open your team's learning" : "Open your department's learning", sp, { href: world.urlFor('learning_home', { view: v, tab: v }), sub: v === 'team' ? 'Team' : 'Dept' })],
-        mark: null,
+        say: (py(got) ? K(got, 'say') + ' ' : '') + (team ? 'Your team\'s learning opens over your dashboard: Waiting, Nominate and Requests.' : 'Your department\'s learning opens over your dashboard: Waiting, Nominate and Records.'),
+        cards: [go(team ? "Open your team's learning" : "Open your department's learning", sp, { panel: 'learning', arg: tab })], mark: null,
       };
     }
     if (py(lrn) && LEARN_CAL_RE.test(msg)) {
       return {
-        say: 'The learning calendar shows the runs open to you, month by month, with the seats left. Runs that build your Career Plan come first.',
+        say: 'The learning calendar shows the runs open to you, month by month, with the seats left. Runs that build your Career Plan come first. On your dashboard, Your learning\'s Browse opens it over the page.',
         cards: [go('Open the learning calendar', sp, { href: world.urlFor('learning_home', { view: 'calendar' }), sub: 'Runs open to you, with seats' })], mark: null,
       };
     }
     if (py(lrn) && LEARN_CERT_RE.test(msg)) {
       return {
-        say: 'Your course badges and ELA certificates are in AI+ Learning, under Progress. A course you came to every day gets both once Group People L&D closes it, and the certificate comes by email too.',
-        cards: [go('Open Progress', sp, { href: world.urlFor('learning_home', { tab: 'progress' }) + '#certificates', sub: 'Course badges and certificates' })], mark: null,
+        say: 'Your course badges and ELA certificates are in your learning level: on your dashboard, click your level on the Your learning card. A course you came to every day gets both once Group People L&D closes it, and the certificate comes by email too.',
+        cards: [go('Open my level', 'Your dashboard', { href: learnDash(world, 'level'), sub: 'Course badges and certificates' })], mark: null,
       };
     }
     if (py(lrn) && LEARN_CHECK_RE.test(msg)) {
       return {
-        say: "Your check-ins are in AI+ Learning, under Apply it: a few lines on what you've used, and at 3 months your line manager confirms it.",
-        cards: [go('Open Apply it', sp, { href: world.urlFor('learning_home', { tab: 'apply' }), sub: 'Check-ins, rating a course, learning on the job' })], mark: null,
+        say: 'Your check-ins are in your learning record, under To do on your dashboard\'s Your learning card: a few lines on what you\'ve used, and at 3 months your line manager confirms it.',
+        cards: [go('Open To do', 'Your dashboard', { href: learnDash(world, 'todo'), sub: 'Check-ins, rating a course, certificates' })], mark: null,
       };
     }
     if (py(lrn) && LEARN_REG_RE.test(msg)) {
       return {
-        say: 'You register in AI+ Learning, under Find and register: pick a run with seats and send your request. It goes to your line manager first.',
-        cards: [go('Find a course', sp, { href: world.urlFor('learning_home', { tab: 'find' }), sub: 'Runs for your plan first' })], mark: null,
+        say: 'You register in the learning calendar: pick a run with seats and send your request. It goes to your line manager first. On your dashboard, Your learning\'s Browse opens it.',
+        cards: [go('Find a course', sp, { href: world.urlFor('learning_home', { view: 'calendar' }), sub: 'Runs for your plan first' })], mark: null,
       };
     }
     if (py(G(tools, 'learning'))) {
       return {
         say: "Learning is on your dashboard, and I've marked it: programmes for your Career Plan, and any competency you'd like to explore. AI+ Learning has the rest.",
         cards: [go('Open my learning', 'Your dashboard', { panel: 'learning', mark: 'learning', title: 'My learning', sub: 'Opens beside the dashboard' })].concat(
-          py(lrn) ? [go('Open AI+ Learning', sp, { href: world.urlFor('learning_home'), sub: 'Find, register, check in' })] : []),
+          py(lrn) ? [go('Open my record', 'Your dashboard', { href: learnDash(world, 'todo'), sub: 'To do, Attended, Coming up' })] : []),
         mark: 'learning',
       };
     }
@@ -470,7 +590,7 @@ export function askIntent(world: AskIntentWorld, msg: string, ctx: Obj): Obj | n
   if (key === 'records') {
     if (py(G(ctx, 'record_all'))) {
       return {
-        say: "Your full record opens beside the dashboard; your history is the card below, and I've marked it.",
+        say: 'Your full record opens beside the dashboard; your history is on the dashboard (Past years in Where you stand, or its own card), and I\'ve marked it.',
         cards: [go('Open my full record', 'Your record', { panel: 'records', mark: 'hist', title: 'My full record', sub: 'Opens beside the dashboard' })], mark: 'hist',
       };
     }
@@ -498,9 +618,10 @@ export function askIntent(world: AskIntentWorld, msg: string, ctx: Obj): Obj | n
   }
   if (key === 'led') {
     if (py(G(rec, 'led'))) {
+      const open = py(K(G(rec, 'led'), 'open'));
       return {
-        say: "What you led opens beside the dashboard, and I've marked its card.",
-        cards: [go('Open What you led', 'Your record', { panel: 'led', mark: 'led', title: 'What you led', sub: 'Opens beside the dashboard' })], mark: 'led',
+        say: open ? 'What you led opens beside the dashboard, and I\'ve marked its card.' : 'I\'ve marked its card. Your people\'s results come once Group People releases them to you.',
+        cards: open ? [go('Open What you led', 'Your record', { panel: 'led', mark: 'led', title: 'What you led', sub: 'Opens beside the dashboard' })] : [], mark: 'led',
       };
     }
     return { say: "There's nothing you led to show yet: it appears once a cycle you led closes.", cards: [], mark: null };

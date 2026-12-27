@@ -1,8 +1,8 @@
 /**
  * Mid-Year slice 6: OneHR's email outbox, as a pure model over an in-memory world.
  *
- * A port of app.py at cc994df2 (line numbers cite that file), checked case by case against
- * scripts/onehr-parity/fixtures/midyear-6-cc994df2.json, which slice_midyear_6.py derives by running OneHR's own code on
+ * A port of app.py, first at cc994df2 (line numbers cite that file) and followed to 1be8eeee, checked case by case against
+ * scripts/onehr-parity/fixtures/midyear-6-1be8eeee.json, which slice_midyear_6.py derives by running OneHR's own code on
  * synthetic rows. No email is sent here: every send, token, check owned by another slice and clock is a hook.
  *
  * What it covers:
@@ -17,6 +17,8 @@
  *    one, else the older settings), _tpl_words_from (refused, never trimmed);
  *  - a closed admin gets no task emails: admin_notify_addresses / _admin_task_email as OneHR runs them since the
  *    admin email fix (commit 8f104590, app.py 127057-127100 there). The cc994df2 baseline lacks the rule.
+ *
+ * Not here: the test-server mail catch (_outbox_demo_mark / _outbox_demo_refusal). Only a demo server runs it.
  */
 import { emailWaveAt, emailWaveGapRange, emailWaveMinutes, emailWaveSizeRange, outboxPerMin, type WaveRules } from './source-guards';
 
@@ -38,9 +40,11 @@ export const LATE_REMIND_KIND = 'late_pass_reminder'; // 139197
 export const GH_PROG_KIND = { hod: 'gradeh_lp_hod', buceo: 'gradeh_lp_buceo' } as const; // 167486
 export const GH_READY_KIND = { hod: 'gradeh_ready_hod', buceo: 'gradeh_ready_buceo' } as const; // 167488
 /** onehr_csf_review.py 1459 / 1621 at cc994df2. */
-export const CSF_KINDS = { pending: 'csf_pending', commitCopy: 'csf_commit_copy', commitReady: 'csf_commit_ready' } as const;
+export const CSF_KINDS = { pending: 'csf_pending', commitCopy: 'csf_commit_copy', commitReady: 'csf_commit_ready', signRemind: 'csf_sign_remind', signProgress: 'csf_sign_progress' } as const;
 /** app.py 72785-72787: the 2027 flow's F3 / F5 / import emails. */
 export const S27_MAIL_KINDS = ['kpi27_review', 'kpi27_done', 'kpi27_imported'] as const;
+/** 1be8eeee 77906: the 70-20-10 check-in emails. */
+export const IDP27_MAIL_KINDS = ['idp27_ck_open', 'idp27_ck_remind7', 'idp27_ck_due', 'idp27_ck_card', 'idp27_ck_missed'] as const;
 export const REDO_KIND = 'redo_notice'; // 167075
 export const REDO_SWITCH_KEY = 'redo_email_enabled'; // 167076
 export const REDO_NOTHING_LEFT = 'nothing left for them to fill in when it was due'; // 167077
@@ -166,6 +170,11 @@ export const EMAIL_TPL_KINDS: readonly TplKind[] = [
   { key: 'kpi27_done', title: 'Your 2026/27 report card is ready', first: 'Report card ready', page: 'admin_emails' },
   { key: 'late_pass_reminder', title: 'Late pass · daily reminder', first: 'Late pass reminder', page: 'admin_emails' },
   { key: 'kpi27_imported', title: 'Your 2027 KPIs are final (imported)', first: 'KPIs imported', page: 'admin_emails' },
+  { key: 'idp27_ck_open', title: 'IDP check-in · your window is open', first: 'Window opens', page: 'admin_emails' },
+  { key: 'idp27_ck_remind7', title: 'IDP check-in · one week left', first: 'One week left', page: 'admin_emails' },
+  { key: 'idp27_ck_due', title: 'IDP check-in · due today', first: 'Due today', page: 'admin_emails' },
+  { key: 'idp27_ck_card', title: 'IDP check-in · submitted', first: 'Check-in submitted', page: 'admin_emails' },
+  { key: 'idp27_ck_missed', title: 'IDP check-in · missed in your team', first: 'Check-ins missed', page: 'admin_emails' },
   { key: 'own', title: 'Your own emails', first: 'Usual words', page: 'admin_email_schedule', shared: true },
   { key: 'csf_in_review', title: 'CSF · a month in review', first: 'Month in review', page: 'admin_emails' },
   { key: 'csf_plan_changed', title: 'CSF · a frozen plan line changed', first: 'Plan line changed', page: 'admin_emails' },
@@ -177,6 +186,8 @@ export const EMAIL_TPL_KINDS: readonly TplKind[] = [
   { key: 'csf_commit_ready', title: 'CSF · your signature is next', first: 'Your signature is next', page: 'admin_emails' },
   { key: 'csf_commit_resign', title: 'CSF · please sign again', first: 'Please sign again', page: 'admin_emails' },
   { key: 'csf_pending', title: 'CSF · your pending items', first: 'Your pending CSF items', page: 'admin_emails' },
+  { key: 'csf_sign_remind', title: 'CSF · reminder to sign', first: 'Reminder to sign', page: 'admin_emails' },
+  { key: 'csf_sign_progress', title: 'CSF · BU signing progress for the BG CEO', first: 'BU signing progress', page: 'admin_emails' },
 ];
 
 // ---- The world --------------------------------------------------------------------------------------------------
@@ -227,7 +238,8 @@ export type OutboxWorld = {
   tokens: number;
 };
 
-export type OtherCheck = 'own' | 'gradeh' | 'csf_pending' | 's27' | 'late';
+export type OtherCheck = 'own' | 'gradeh' | 'csf_pending' | 's27' | 'late'
+  | 'csf_commit_ready' | 'csf_sign_remind' | 'csf_sign_progress' | 'idp27' | 'lms_interest' | 'lms_ac_req' | 'lms_prework';
 export type OutboxHooks = {
   /** The clock (UTC instant). */
   now: () => Date;
@@ -448,8 +460,15 @@ export function outboxOptoutDrop(w: OutboxWorld, h: OutboxHooks, row: OutboxRow,
 /** app.py 18196 `_outbox_reminder_recheck`: a claimed row worked out again just before it goes; null when it is not sent. */
 export function outboxReminderRecheck(w: OutboxWorld, h: OutboxHooks, row: OutboxRow): OutboxRow | null {
   const k = row.kind;
+  if (k === 'lms') {
+    const batch = row.batch || '';
+    if (batch.startsWith('lms-announce-')) return h.otherCheck('lms_interest', row);
+    if (batch.startsWith('lms-acreq-')) return h.otherCheck('lms_ac_req', row);
+    if (batch.startsWith('lms-pw-')) return h.otherCheck('lms_prework', row);
+  }
   if (k === OWN_KIND) return h.otherCheck('own', row);
   if (k === GRADEH_REMINDER_KIND) return h.otherCheck('gradeh', row);
+  if (k === CSF_KINDS.signRemind || k === CSF_KINDS.signProgress) return h.otherCheck(k, row);
   if (k === CSF_KINDS.pending) return h.otherCheck('csf_pending', row);
   if (k === CSF_KINDS.commitCopy) {
     // a signed copy is owed to the signer (no opt-out drops it), but one a Reopen retired is not sent
@@ -464,13 +483,15 @@ export function outboxReminderRecheck(w: OutboxWorld, h: OutboxHooks, row: Outbo
     return row;
   }
   if (k === LP_KIND || k === READY_KIND || k === CSF_KINDS.commitReady) {
-    return outboxOptoutDrop(w, h, row, 'leader_progress', k) ? null : row;
+    if (outboxOptoutDrop(w, h, row, 'leader_progress', k)) return null;
+    return k === CSF_KINDS.commitReady ? h.otherCheck(k, row) : row; // signed since, or their tier back on hold
   }
   if (k === GH_PROG_KIND.hod || k === GH_PROG_KIND.buceo || k === GH_READY_KIND.hod || k === GH_READY_KIND.buceo) {
     return outboxOptoutDrop(w, h, row, 'leader_progress', k) || outboxOptoutDrop(w, h, row, 'reminder', k) ? null : row;
   }
   if (k === REDO_KIND) return outboxRedoRecheck(w, h, row);
   if ((S27_MAIL_KINDS as readonly string[]).includes(k)) return h.otherCheck('s27', row);
+  if ((IDP27_MAIL_KINDS as readonly string[]).includes(k)) return h.otherCheck('idp27', row);
   if (k === LATE_REMIND_KIND) return h.otherCheck('late', row);
   if (k === QUICK_START_KIND) {
     return outboxOptoutDrop(w, h, row, 'reminder', k) || outboxOptoutDrop(w, h, row, 'leader_progress', k) ? null : row;
@@ -807,7 +828,7 @@ export function emailTplDefault(key: string): TplWords {
   throw new Error(`no defaults ported for the ${key} email`);
 }
 
-/** app.py 172263 `_email_tpl_clean` at 5c004c29: saved words (text only, known fields only) over OneHR's; a saved word
+/** app.py 172263 `_email_tpl_clean`: saved words (text only, known fields only) over OneHR's; a saved word
  * still holding a renamed old default reads the current default, an edited one is kept. */
 function emailTplClean(key: string, saved: Record<string, unknown>): TplWords {
   const t = emailTplDefault(key);

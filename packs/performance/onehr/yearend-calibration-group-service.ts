@@ -376,6 +376,8 @@ async function groupLockPot(s: GroupLockStore, h: GroupLockHooks, u: MoveUser, c
 
 // ---- the split: person-level mode, who the BG CEO only reads, the admin's actions ----
 export interface ModeStore {
+  /** _gc_was: the stored group as one key (name, Group Chief, split, no-BG-CEO tick, rules, members); 'none' when it is gone. A database store reads it under the write lock. */
+  groupKey(gid: number): Promise<string>;
   setting(key: string): Promise<string | null>;
   groupOf(subjectId: number): Promise<number | null>; // calibration_group_of
   groupName(gid: number): Promise<string | null>;
@@ -412,7 +414,9 @@ export async function gcReadsOnly(s: ModeStore, subjectId: number): Promise<stri
 }
 export { gcReadsOnlyMsg, withSuperRemark, CALIB_AXIS_TIERS, BU_GROUP_PREFIX };
 export interface AdminResult { redirect?: string; aborted?: number; flash: [string, string][]; log: { user_id: number; action: string; detail: string }[]; refresh: [number, number[], string][] }
-/** admin_pm_calibration_groups, set_mode and set_nobgceo (L107155), behind super_required (L16594): 403 for anyone but the super admin, login when signed out. */
+/** GC_STALE_MSG: the form was drawn before someone else changed the group. */
+export const GC_STALE_MSG = 'Someone else changed this group since you opened it. Nothing was saved: look again, then make your change.';
+/** admin_pm_calibration_groups at 1be8eeee, set_mode and set_nobgceo, behind super_required: 403 for anyone but the super admin, login when signed out. */
 export async function adminCalibrationGroupAction(s: ModeStore, me: MoveUser | null, form: Readonly<Record<string, string | undefined>>, periodId: number): Promise<AdminResult> {
   const out: AdminResult = { flash: [], log: [], refresh: [] };
   if (!me) { out.redirect = '/login'; return out; }
@@ -420,7 +424,13 @@ export async function adminCalibrationGroupAction(s: ModeStore, me: MoveUser | n
   const gid = pyIntForm(form.group_id);
   if (gid === null) { out.aborted = 400; return out; }
   const name = await s.groupName(gid);
-  const back = `/admin_pm_calibration_groups#group-${gid}`;
+  const back = form.seat_key?.trim() ? `/admin_leaders/seat=${form.seat_key.trim()}` : `/admin_leaders/seat=gc-${gid}`; // the group's drawer
+  // _gc_stale: a form without `was` is an older page, not judged
+  if (form.was !== undefined && form.was !== (await s.groupKey(gid))) {
+    out.flash.push([GC_STALE_MSG, 'error']);
+    out.redirect = back;
+    return out;
+  }
   if (form.action === 'set_nobgceo') {
     if (name === null) { out.aborted = 404; return out; }
     const on = form.nobgceo === '1';
@@ -507,6 +517,13 @@ export function createMemoryGroupStore(world: GroupWorld, now: () => string, per
     },
   };
   const mode: ModeStore = {
+    async groupKey(gid) {
+      const g = (world.pm_calibration_groups ?? []).find((r) => r.id === gid);
+      if (!g) return 'none';
+      const kept = [calibGroupModeKey(gid), `calib_group_rules:${gid}`, calibNobgceoKey(gid)].map((k) => settings.get(k) ?? null);
+      const members = (world.pm_calibration_group_members ?? []).filter((r) => r.group_id === gid).map((r) => r.subject_id).sort((a, b) => a - b);
+      return JSON.stringify([g.name, g.calibrator_id, kept, members]);
+    },
     async setting(k) { return settings.get(k) ?? null; },
     async groupOf(sid) { return (world.pm_calibration_group_members ?? []).find((m) => m.subject_id === sid)?.group_id ?? null; },
     async groupName(gid) { return (world.pm_calibration_groups ?? []).find((g) => g.id === gid)?.name ?? null; },

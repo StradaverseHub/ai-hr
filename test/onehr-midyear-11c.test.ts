@@ -1,5 +1,5 @@
 // Mid-Year slice 11c: Ask OneHR's direct answers, part 2 (kpis27, setting, report, targets, comps, gradeh, learning, card, plan,
-// history, records, team, dept, calib, led). The TS port equals the fixture OneHR's own Python produced (cc994df2) on every case,
+// history, records, team, dept, calib, led). The TS port equals the fixture OneHR's own Python produced (1be8eeee) on every case,
 // and Ask OneHR is a guide, never a report: no direct say of 11a, 11b or 11c leaks a result, except the pinned ones.
 /* eslint-disable @typescript-eslint/no-explicit-any -- case data is JSON */
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { PORTED_KEYS, askIntent, type AskIntentWorld } from '../packs/performanc
 import { askTurn, leakHit } from '../packs/performance/onehr/midyear-ask-model';
 
 const load = (n: string) => ({
-  fx: JSON.parse(readFileSync(`scripts/onehr-parity/fixtures/midyear-${n}-cc994df2.json`, 'utf8')),
+  fx: JSON.parse(readFileSync(`scripts/onehr-parity/fixtures/midyear-${n}-1be8eeee.json`, 'utf8')),
   cases: JSON.parse(readFileSync(`scripts/onehr-parity/cases-midyear-${n}.json`, 'utf8')),
 });
 const { fx, cases } = load('11c');
@@ -41,6 +41,18 @@ function worldOf(w: any): AskIntentWorld {
     nowMyt: () => w.now,
     releaseRules: () => w.rules,
     s27FlowActive: (cid: unknown) => cid === w.flowCycle,
+    askAip: () => w.aip ?? null,
+    pastYearRef: () => w.cycleYear ?? 2026,
+    lmsFitAsk: (uid: unknown, sid: unknown) => (uid ? { say: `fit ${uid} ${sid}`, cards: [] } : null),
+    lmsFitTyped: (m: string) => (w.fitTyped?.msg === m ? w.fitTyped.got : null),
+    askRequiredLead: (m: string) => (w.requiredLead?.msg === m ? w.requiredLead.got : null),
+    askLearnStaffWhat: (m: string) => (w.staffWhat?.msg === m ? w.staffWhat.got : null),
+    lmsStaffAsk: (what: string, _m: string, aip: unknown) => ({ ...w.staffAsk, say: `staff:${what}:${aip ? 'aip' : 'typed'}` }),
+    lmsLeadAsk: (what: string) => (w.leadAsk === undefined ? null : { say: `lead:${what}`, cards: w.leadAsk }),
+    lmsAcademyShown: () => Boolean(w.academy),
+    lmsAcReqMine: () => w.required ?? [],
+    askHasReports: () => Boolean(w.reports),
+    lmsBuceoStepHolder: () => Boolean(w.buStep),
     currentUser: () => w.user ?? null,
     journeyLeaderViews: () => w.leaderViews ?? [],
   } as AskIntentWorld;
@@ -59,8 +71,8 @@ function run(c: any): any {
 
 describe('cases equal the fixture', () => {
   it('has the cases', () => {
-    expect(rows.length).toBe(237);
-    expect(want.size).toBe(237);
+    expect(rows.length).toBe(322);
+    expect(want.size).toBe(322);
   });
   for (const c of rows) {
     it(c.id, () => {

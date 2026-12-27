@@ -269,6 +269,122 @@
      "#ob-panel": 1
     }
    }
+  },
+  {
+   "id": "t28-talent-panel",
+   "world": {
+    "running": true,
+    "present": {
+     "[data-panel=\"talent\"]": 1
+    }
+   }
+  },
+  {
+   "id": "t28-one-page-stand",
+   "world": {
+    "running": true,
+    "present": {
+     ".od-one-st": 1,
+     ".od-stand": 1
+    }
+   }
+  },
+  {
+   "id": "t28-stand-old",
+   "world": {
+    "running": true,
+    "present": {
+     ".od-stand": 1
+    }
+   }
+  },
+  {
+   "id": "t28-learning-tabs",
+   "world": {
+    "running": true,
+    "present": {
+     ".od-band .od-lt-tabs": 1,
+     ".od-band": 1,
+     ".lt-trays": 1,
+     ".od-learn": 1,
+     ".lt-trays, .od-band .od-lt-tabs": 1
+    }
+   }
+  },
+  {
+   "id": "t28-learning-trays",
+   "world": {
+    "running": true,
+    "present": {
+     ".lt-trays": 1,
+     ".od-learn": 1,
+     ".lt-trays, .od-band .od-lt-tabs": 1
+    }
+   }
+  },
+  {
+   "id": "t28-learning-card",
+   "world": {
+    "running": true,
+    "present": {
+     ".od-learn": 1,
+     ".lx-slide.is-req": 1,
+     ".od-learn .od-hd-end[data-panel=\"learning\"]": 1
+    }
+   }
+  },
+  {
+   "id": "t28-learning-find",
+   "world": {
+    "running": true,
+    "present": {
+     "[data-panel=\"learning\"][data-arg=\"find\"]": 1
+    }
+   }
+  },
+  {
+   "id": "t28-ickin-mail",
+   "world": {
+    "running": true,
+    "present": {
+     "[data-ickin]": 1,
+     "#ob-panel": 1
+    },
+    "mail": true
+   }
+  },
+  {
+   "id": "t28-ickin-no-mail",
+   "world": {
+    "running": true,
+    "present": {
+     "[data-ickin]": 1,
+     "#ob-panel": 1
+    }
+   }
+  },
+  {
+   "id": "t28-small-screen",
+   "world": {
+    "running": true,
+    "present": {
+     "#ob-panel": 1
+    },
+    "tight": true
+   }
+  },
+  {
+   "id": "t28-small-screen-chats",
+   "world": {
+    "running": true,
+    "present": {
+     "#ob-panel": 1,
+     "[data-ickin]": 1
+    },
+    "tight": true,
+    "chat": true,
+    "mail": true
+   }
   }
  ]
 }

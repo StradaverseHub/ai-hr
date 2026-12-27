@@ -1,12 +1,12 @@
 // Mid-Year slice 10: Ask OneHR's facts (`_ask_facts`, `_ask_facts_csf`). The TS port equals the fixture OneHR's own Python
-// produced (cc994df2) on every case, and Ask OneHR is a guide, never a report: `factsLeak` finds nothing in any case's lines.
+// produced (05db05ec) on every case, and Ask OneHR is a guide, never a report: `factsLeak` finds nothing in any case's lines.
 /* eslint-disable @typescript-eslint/no-explicit-any -- case data is JSON */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { askFacts, askFactsCsf, type AskFactsWorld } from '../packs/performance/onehr/midyear-ask-facts';
 import { factsLeak } from '../packs/performance/onehr/midyear-ask-model';
 
-const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-10-cc994df2.json', 'utf8'));
+const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-10-05db05ec.json', 'utf8'));
 const cases = JSON.parse(readFileSync('scripts/onehr-parity/cases-midyear-10.json', 'utf8'));
 const want = new Map<string, any>((fx.results as { id: string; expected: any }[]).map((r) => [r.id, r.expected]));
 const rows: any[] = cases.cases;
@@ -41,7 +41,17 @@ function worldOf(w: any): AskFactsWorld {
     journeyViews: () => [...(w.views ?? [])],
     viewTitle: (_u, v) => keyed(w.viewTitles, v),
     viewNotOpen: (_u, v) => (w.viewNotOpen ?? []).includes(v),
-    cycleModuleOn: () => Boolean(w.reviewOn),
+    cycleModuleOn: (name) => (name === 'review' ? Boolean(w.reviewOn) : (w.modules ?? []).includes(name)),
+    activeCycleName: () => w.cycleName,
+    gradehDashAlone: () => w.alone ?? null,
+    windowLatePass: (_u, cell) => (w.late ?? {})[String(cell)] ?? null,
+    reopenEnds: (_uid, cell) => (w.reopened ?? {})[String(cell)] ?? [],
+    lmsAcademyShown: () => Boolean(w.academy),
+    lmsAcReqMine: () => w.required ?? [],
+    askHasReports: () => Boolean(w.reports),
+    lmsSelfOn: () => Boolean(w.selfOn),
+    lmsCeoScope: () => w.ceoScope ?? null,
+    lmsBuceoStepHolder: () => Boolean(w.buStep),
     activeCycleId: () => w.cid ?? null,
     askCells: () => (w.cells ?? []).map((x: any) => [x[0], x[1], x[2]] as [unknown, string, string]),
     cycleUnusedWhy: (_c, cell) => (w.unused ?? []).includes(cell),
@@ -72,8 +82,8 @@ function run(c: any): any {
 
 describe('cases equal the fixture', () => {
   it('has the cases', () => {
-    expect(rows.length).toBe(162);
-    expect(want.size).toBe(162);
+    expect(rows.length).toBe(211);
+    expect(want.size).toBe(211);
   });
   for (const c of rows) {
     it(c.id, () => {
@@ -111,7 +121,7 @@ describe('guards', () => {
   });
   it('the error cases raise (KeyError / IndexError), never a silent default', () => {
     const errs = rows.filter((c) => 'error' in want.get(c.id));
-    expect(errs.length).toBe(15);
+    expect(errs.length).toBe(19);
     for (const c of errs) expect(run(c)).toEqual(want.get(c.id));
   });
   it('every link key in every case is L<n> in order and every [Ln] a line mentions exists', () => {

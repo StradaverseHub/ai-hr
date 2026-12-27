@@ -33487,6 +33487,1422 @@
    }
   },
   {
+   "id": "a-as-drawn",
+   "kind": "adminmode",
+   "guards": [
+    "stale-same"
+   ],
+   "request": {
+    "uid": 1,
+    "form": {
+     "action": "set_mode",
+     "group_id": "5",
+     "chief_share": "100",
+     "was": "{as drawn}"
+    }
+   },
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Admin One",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 2,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Two",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Three",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Four",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Five",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BG CEO Six",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": "BGA",
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Chief Seven",
+      "company": "HQ",
+      "business_group": "GRPA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 8,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Eight",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Nine",
+      "company": "CoC",
+      "business_group": "BGB",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 10,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "HOD Ten",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Ops",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 11,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BU CEO Eleven",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": null,
+      "buceo_company": "CoA",
+      "left_at": null
+     },
+     {
+      "id": 12,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Admin Twelve",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 13,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Thirteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 14,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fourteen",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 15,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fifteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "is_active": 1
+     },
+     {
+      "id": 8,
+      "is_active": 1
+     }
+    ],
+    "pm_calibration_groups": [
+     {
+      "id": 5,
+      "name": "Finance across BGs",
+      "calibrator_id": 7,
+      "created_by": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 3
+     },
+     {
+      "group_id": 5,
+      "subject_id": 8
+     },
+     {
+      "group_id": 5,
+      "subject_id": 9
+     },
+     {
+      "group_id": 5,
+      "subject_id": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "a-stale",
+   "kind": "adminmode",
+   "guards": [
+    "stale-differs"
+   ],
+   "request": {
+    "uid": 1,
+    "form": {
+     "action": "set_mode",
+     "group_id": "5",
+     "chief_share": "100",
+     "was": "0000000000000000"
+    }
+   },
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Admin One",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 2,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Two",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Three",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Four",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Five",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BG CEO Six",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": "BGA",
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Chief Seven",
+      "company": "HQ",
+      "business_group": "GRPA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 8,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Eight",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Nine",
+      "company": "CoC",
+      "business_group": "BGB",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 10,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "HOD Ten",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Ops",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 11,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BU CEO Eleven",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": null,
+      "buceo_company": "CoA",
+      "left_at": null
+     },
+     {
+      "id": 12,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Admin Twelve",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 13,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Thirteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 14,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fourteen",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 15,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fifteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "is_active": 1
+     },
+     {
+      "id": 8,
+      "is_active": 1
+     }
+    ],
+    "pm_calibration_groups": [
+     {
+      "id": 5,
+      "name": "Finance across BGs",
+      "calibrator_id": 7,
+      "created_by": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 3
+     },
+     {
+      "group_id": 5,
+      "subject_id": 8
+     },
+     {
+      "group_id": 5,
+      "subject_id": 9
+     },
+     {
+      "group_id": 5,
+      "subject_id": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "a-stale-nobgceo",
+   "kind": "adminmode",
+   "guards": [
+    "stale-differs"
+   ],
+   "request": {
+    "uid": 1,
+    "form": {
+     "action": "set_nobgceo",
+     "group_id": "5",
+     "nobgceo": "1",
+     "was": "0000000000000000"
+    }
+   },
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Admin One",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 2,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Two",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Three",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Four",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Five",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BG CEO Six",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": "BGA",
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Chief Seven",
+      "company": "HQ",
+      "business_group": "GRPA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 8,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Eight",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Nine",
+      "company": "CoC",
+      "business_group": "BGB",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 10,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "HOD Ten",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Ops",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 11,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BU CEO Eleven",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": null,
+      "buceo_company": "CoA",
+      "left_at": null
+     },
+     {
+      "id": 12,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Admin Twelve",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 13,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Thirteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 14,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fourteen",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 15,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fifteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "is_active": 1
+     },
+     {
+      "id": 8,
+      "is_active": 1
+     }
+    ],
+    "pm_calibration_groups": [
+     {
+      "id": 5,
+      "name": "Finance across BGs",
+      "calibrator_id": 7,
+      "created_by": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 3
+     },
+     {
+      "group_id": 5,
+      "subject_id": 8
+     },
+     {
+      "group_id": 5,
+      "subject_id": 9
+     },
+     {
+      "group_id": 5,
+      "subject_id": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "a-stale-gone",
+   "kind": "adminmode",
+   "guards": [
+    "stale-gone"
+   ],
+   "request": {
+    "uid": 1,
+    "form": {
+     "action": "set_mode",
+     "group_id": "99",
+     "chief_share": "50",
+     "was": "none"
+    }
+   },
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Admin One",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 2,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Two",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Three",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Four",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Five",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BG CEO Six",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": "BGA",
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Chief Seven",
+      "company": "HQ",
+      "business_group": "GRPA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 8,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Eight",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Nine",
+      "company": "CoC",
+      "business_group": "BGB",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 10,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "HOD Ten",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Ops",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 11,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BU CEO Eleven",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": null,
+      "buceo_company": "CoA",
+      "left_at": null
+     },
+     {
+      "id": 12,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Admin Twelve",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 13,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Thirteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 14,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fourteen",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 15,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fifteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "is_active": 1
+     },
+     {
+      "id": 8,
+      "is_active": 1
+     }
+    ],
+    "pm_calibration_groups": [
+     {
+      "id": 5,
+      "name": "Finance across BGs",
+      "calibrator_id": 7,
+      "created_by": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 3
+     },
+     {
+      "group_id": 5,
+      "subject_id": 8
+     },
+     {
+      "group_id": 5,
+      "subject_id": 9
+     },
+     {
+      "group_id": 5,
+      "subject_id": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "a-stale-user",
+   "kind": "adminmode",
+   "guards": [
+    "super-only"
+   ],
+   "request": {
+    "uid": 3,
+    "form": {
+     "action": "set_mode",
+     "group_id": "5",
+     "chief_share": "50",
+     "was": "x"
+    }
+   },
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Admin One",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 2,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Two",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Three",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Four",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Five",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BG CEO Six",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": "BGA",
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Chief Seven",
+      "company": "HQ",
+      "business_group": "GRPA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 8,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Eight",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Nine",
+      "company": "CoC",
+      "business_group": "BGB",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 10,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "HOD Ten",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Ops",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 11,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BU CEO Eleven",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": null,
+      "buceo_company": "CoA",
+      "left_at": null
+     },
+     {
+      "id": 12,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Admin Twelve",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 13,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Thirteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 14,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fourteen",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 15,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fifteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "is_active": 1
+     },
+     {
+      "id": 8,
+      "is_active": 1
+     }
+    ],
+    "pm_calibration_groups": [
+     {
+      "id": 5,
+      "name": "Finance across BGs",
+      "calibrator_id": 7,
+      "created_by": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 3
+     },
+     {
+      "group_id": 5,
+      "subject_id": 8
+     },
+     {
+      "group_id": 5,
+      "subject_id": 9
+     },
+     {
+      "group_id": 5,
+      "subject_id": 7
+     }
+    ]
+   }
+  },
+  {
+   "id": "a-seat-drawer",
+   "kind": "adminmode",
+   "guards": [
+    "seat-back"
+   ],
+   "request": {
+    "uid": 1,
+    "form": {
+     "action": "set_mode",
+     "group_id": "5",
+     "chief_share": "60",
+     "seat_key": "gc-5"
+    }
+   },
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "full_name": "Admin One",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 2,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Two",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Three",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Four",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Five",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 6,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BG CEO Six",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": "BGA",
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Chief Seven",
+      "company": "HQ",
+      "business_group": "GRPA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 8,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Eight",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 9,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Staff Nine",
+      "company": "CoC",
+      "business_group": "BGB",
+      "department": "IT",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 10,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "HOD Ten",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Ops",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 11,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "BU CEO Eleven",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Exec",
+      "bgceo_bg": null,
+      "buceo_company": "CoA",
+      "left_at": null
+     },
+     {
+      "id": 12,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "full_name": "Admin Twelve",
+      "company": "HQ",
+      "business_group": "BGA",
+      "department": "People",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 13,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Thirteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 14,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fourteen",
+      "company": "CoB",
+      "business_group": "BGA",
+      "department": "Finance",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     },
+     {
+      "id": 15,
+      "role": "user",
+      "admin_bg": null,
+      "full_name": "Calibrator Fifteen",
+      "company": "CoA",
+      "business_group": "BGA",
+      "department": "HR",
+      "bgceo_bg": null,
+      "buceo_company": null,
+      "left_at": null
+     }
+    ],
+    "cycles": [
+     {
+      "id": 7,
+      "is_active": 1
+     },
+     {
+      "id": 8,
+      "is_active": 1
+     }
+    ],
+    "pm_calibration_groups": [
+     {
+      "id": 5,
+      "name": "Finance across BGs",
+      "calibrator_id": 7,
+      "created_by": 1
+     }
+    ],
+    "pm_calibration_group_members": [
+     {
+      "group_id": 5,
+      "subject_id": 3
+     },
+     {
+      "group_id": 5,
+      "subject_id": 8
+     },
+     {
+      "group_id": 5,
+      "subject_id": 9
+     },
+     {
+      "group_id": 5,
+      "subject_id": 7
+     }
+    ]
+   }
+  },
+  {
    "id": "k-gc-super",
    "kind": "seat",
    "guards": [

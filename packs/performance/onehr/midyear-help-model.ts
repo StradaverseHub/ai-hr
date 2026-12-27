@@ -1,9 +1,10 @@
-// Mid-Year slice 7b: Help's quick answers, a faithful port of OneHR's help_answers family at cc994df2
-// (app.py 26321-26338 _help_mine_kpi_keys / _help_mine_idp_keys; 27360-27730 _help_view_label, _help_oneway_first,
+// Mid-Year slice 7b: Help's quick answers, a faithful port of OneHR's help_answers family at 05db05ec
+// (app.py _help_mine_kpi_keys / _help_mine_idp_keys, _help_view_label, _help_oneway_first,
 // _help_items, help_answers, _help_answers_base, _help_day). Fixed words, NEVER a model: every function here is pure and
 // synchronous, and reads only the plain-data HelpFacts a caller gathers (one batched read per fact, never per person).
 // The words, lists and tables are midyear-help-source.json, generated from OneHR's own code by gen_midyear_help.py.
-// Not ported: the real 2027 email switch behind s27_mail_words (facts.mailOff / the s27MailWords hook stands in).
+// Not ported: the real 2027 email switch behind s27_mail_words (facts.mailOff / the s27MailWords hook stands in),
+// nor the IDP check-in email switch (facts.idpMailOff: that line is taken out). AI+ Learning, the talent pool and past Talent Boxes are facts.
 import source from './midyear-help-source.json';
 
 export type HelpItem = { key: string; q: string; a: string };
@@ -30,6 +31,8 @@ export type HelpFacts = {
   ghOfflinePerson: { language: string } | null; ghDeemedOn: boolean; csfShown: boolean; csfKeys: string[];
   csfVisible: boolean; pmPeriod: { id: number } | null; roundPushed: boolean; quickHeld: boolean; addedKpi: boolean;
   addedTc: boolean;
+  dashOneOn: boolean; idpMailOff: boolean; canPassword: boolean; talentRow: boolean; pastBox: boolean;
+  lmsCanAdmin: boolean; lmsAdminOn: boolean; uroleAllowsLms: boolean; learnReports: boolean; learnDept: boolean;
   /** Hook: the 2027 answers' email words (app.py s27_mail_words). Default follows facts.mailOff. */
   s27MailWords?: (a: string) => string;
 };
@@ -43,6 +46,7 @@ const CELL = new Map<string, string>((source.cell as string[][]).map(([v, p, k])
 const VIEW_LABEL = source.viewLabel as Record<string, string>;
 const SEATS = source.seats as string[][];
 const CSF_DASH = source.csfDashHelp as string[];
+const DASH_ONE = source.dashOne as Record<string, string>; // the one-page dashboard's own wording of an answer
 const CHAIR_VIEW = 'chairgrp';
 const CHAIRL_VIEW = 'chairlead';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -51,18 +55,18 @@ const raises = (f: HelpFacts, name: HelpErr): boolean => f.err.includes(name);
 const mailWords = (f: HelpFacts, a: string): string =>
   f.s27MailWords ? f.s27MailWords(a) : f.mailOff ? a.replaceAll('email', 'mail') : a;
 
-/** app.py 27723 _help_day: '2 Nov' from the cycle's first-open date (ISO yyyy-mm-dd). */
+/** _help_day: '2 Nov' from the cycle's first-open date (ISO yyyy-mm-dd). */
 export function helpDay(iso: string): string {
   const [, m, d] = iso.split('-').map(Number);
   return `${d} ${MONTHS[m - 1]}`;
 }
 
-/** app.py 27360 _help_view_label: a pure calibrator's BU-level view is CG (or BGCFO), else the fixed name. */
+/** _help_view_label: a pure calibrator's BU-level view is CG (or BGCFO), else the fixed name. */
 export function helpViewLabel(f: HelpFacts, v: string): string {
   return f.viewCgLabel[v] || VIEW_LABEL[v] || v;
 }
 
-/** app.py 27396 _help_items: ready_note only while the notices are on, deduped, unknown dropped, at most LIST_MAX. */
+/** _help_items: ready_note only while the notices are on, deduped, unknown dropped, at most LIST_MAX. */
 export function helpItems(f: HelpFacts, keys: string[]): HelpItem[] {
   const out: HelpItem[] = [];
   const seen = new Set<string>();
@@ -71,26 +75,30 @@ export function helpItems(f: HelpFacts, keys: string[]): HelpItem[] {
     const qa = QA.get(k);
     if (qa && !seen.has(k) && out.length < LIST_MAX) {
       seen.add(k);
-      out.push({ key: k, q: qa[0], a: k.startsWith('s27_') ? mailWords(f, qa[1]) : qa[1] });
+      const a = f.dashOneOn && DASH_ONE[k] !== undefined ? DASH_ONE[k] : qa[1];
+      out.push({
+        key: k, q: qa[0],
+        a: k.startsWith('s27_') ? mailWords(f, a) : k === 'ck27_how' && f.idpMailOff ? a.replaceAll(source.idpMailLine as string, '') : a,
+      });
     }
   }
   return out;
 }
 
-/** app.py 26321 _help_mine_kpi_keys. */
+/** _help_mine_kpi_keys. */
 export function helpMineKpiKeys(f: HelpFacts, keys: string[]): string[] {
   if (!f.cyc || !f.nrOk) return keys;
   return keys.map((k) => (k === 'kpi_agent' ? 'kpi_nr' : k));
 }
 
-/** app.py 26330 _help_mine_idp_keys. */
+/** _help_mine_idp_keys. */
 export function helpMineIdpKeys(f: HelpFacts, keys: string[]): string[] {
   if (!f.cyc || !f.career27ye) return keys;
   const swap: Record<string, string> = { idp_goals: 'idp27_goals', idp_share: 'idp27_own', idp_change: 'idp27_plans' };
   return keys.map((k) => swap[k] ?? k);
 }
 
-/** app.py 27371 _help_oneway_first: a swallowed read keeps the keys gathered before it (none, as the read comes first). */
+/** _help_oneway_first: a swallowed read keeps the keys gathered before it (none, as the read comes first). */
 export function helpOnewayFirst(f: HelpFacts): string[] {
   const keys: string[] = [];
   let done27 = false;
@@ -120,9 +128,23 @@ const ask = (hint: string, where: string | null, lab: string, items: HelpItem[])
 const ASK_ADMIN = 'Not here? Ask the Admin Agent.';
 const ASK_DASH = 'Not here? Ask OneHR on your dashboard.';
 const ASK_PANEL =
-  'Not here? Ask OneHR, in the panel on the left (on a phone, the Ask OneHR button at the foot of the dashboard).';
+  'Not here? Ask OneHR, in the panel on the left; folded, the red spark there opens it (on a phone, the Ask OneHR button at the foot of the dashboard).';
 
-/** app.py 27499 _help_answers_base. */
+/** An AI+ Learning admin page's own answers, put first; null on any other page. */
+function adminLearningKeys(f: HelpFacts, ep: string, view: string): string[] | null {
+  if (!f.lmsCanAdmin) return null;
+  if (f.lmsOn) {
+    if (ep === 'admin_learning_quiz') return ['adm_lm_quiz'];
+    if (ep === 'admin_learning_session') return ['adm_lm_trainer'];
+    if (ep === 'admin_learning_academy_quiz') return ['adm_ac_quiz'];
+    if (ep === 'admin_learning_academy_course') return ['adm_ac_steps', 'adm_ac_file'];
+  }
+  if (ep !== 'admin_learning_settings') return null;
+  if (f.lmsAdminOn && view !== 'dates' && view !== 'access') return ['adm_lm_setup'];
+  return f.lmsOn && view === 'dates' ? ['adm_ac_defaults'] : null;
+}
+
+/** _help_answers_base. */
 function helpAnswersBase(f: HelpFacts, u: HelpUser, epIn: string, view: string, stage: string): HelpAnswers {
   const ep = (epIn || '').trim();
   const list = (k: string) => LISTS[k];
@@ -141,9 +163,13 @@ function helpAnswersBase(f: HelpFacts, u: HelpUser, epIn: string, view: string, 
     const { label, keys: k0 } = list('admin');
     let keys = k0;
     const rest = () => k0.filter((k) => k !== 'adm_reports');
+    const plain = () => k0.filter((k) => k !== 'adm_reports' && k !== 'theme');
     if (ep === 'admin_csf_docs') keys = ['adm_csf_docs', ...rest()];
-    else if (ep === 'admin_person' && u.super) keys = ['adm_final_band', 'adm_exclude', ...rest()];
-    else if (ep === 'admin_person') keys = ['adm_exclude', ...rest()];
+    else if (ep.startsWith('admin_learning') && adminLearningKeys(f, ep, view)) keys = [...adminLearningKeys(f, ep, view)!, ...plain()];
+    else if ((ep === 'admin_learning_required' || ep === 'admin_learning_academy_report') && f.lmsOn) keys = ['adm_ac_req', ...rest()];
+    else if ((ep === 'admin_learning_academy' || ep === 'admin_learning_academy_draft') && f.lmsOn && f.lmsCanAdmin) keys = ['adm_ac_file', ...rest()];
+    else if (ep === 'admin_person' && u.super) keys = ['adm_final_band', 'adm_record', 'adm_exclude', 'adm_reset_link', ...plain()];
+    else if (ep === 'admin_person') keys = ['adm_record', 'adm_exclude', ...(f.canPassword ? ['adm_reset_link'] : []), ...plain()];
     return ask(ASK_ADMIN, 'Admin', label, items(keys));
   }
   const cid = f.cyc;
@@ -182,6 +208,19 @@ function helpAnswersBase(f: HelpFacts, u: HelpUser, epIn: string, view: string, 
     }
   }
   if (ep === 'review_journey') return reviewJourney(f, u, view, stage, out);
+  if ((ep === 'dashboard' || ep === 'home') && f.lmsOn && f.uroleAllowsLms
+    && ((view === 'learn_team' && f.learnReports) || (view === 'learn_dept' && f.learnDept))) {
+    const team = view === 'learn_team';
+    const l = list(view);
+    const but = (...drop: string[]) => l.keys.filter((k) => !drop.includes(k));
+    let keys = l.keys;
+    if (team && stage === 'tnom') keys = ['lt_nominate', 'lt_withdraw', ...but('lt_nominate', 'lt_absent')];
+    if (team && stage === 'treq') keys = ['lt_required', ...but('lt_nominate')];
+    if (!team && stage === 'drounds') keys = ['ld_round', 'lt_withdraw', ...but('ld_round', 'ld_passed')];
+    if (!f.learnLeaderOff) keys = keys.filter((k) => k !== 'lt_off');
+    return ask('Not here? Ask OneHR, in the panel on the left.', `AI+ Learning · ${team ? 'Your team' : 'Your department'}`, l.label,
+      items(keys.slice(0, LIST_MAX)));
+  }
   if ((ep === 'dashboard' || ep === 'home') && view === 'csf' && f.csfShown) {
     return ask('Not here? Ask OneHR, in the panel on the left.', 'CSF Scorecard', list('csf').label, items(f.csfKeys));
   }
@@ -192,20 +231,16 @@ function helpAnswersBase(f: HelpFacts, u: HelpUser, epIn: string, view: string, 
   if (ep.startsWith('learning') && f.lmsOn) {
     let key: string;
     let where: string;
-    if (ep === 'learning_programme') [key, where] = ['learn_prog', 'AI+ Learning · a programme'];
+    if (ep.startsWith('learning_academy')) [key, where] = ['learn_ac', 'AI+ Learning · Academy'];
+    else if (ep === 'learning_programme') [key, where] = ['learn_prog', 'AI+ Learning · a programme'];
     else if (ep === 'learning_checkin' || ep === 'learning_checkout') [key, where] = ['learn_apply', 'AI+ Learning · clocking in'];
-    else if (ep === 'learning_home' && (view === 'team' || view === 'dept')) {
-      key = view === 'team' && stage === 'plans' ? 'learn_plans' : `learn_${view}`;
-      where = `AI+ Learning · ${VIEW_LABEL[view]}`;
-    } else if (ep === 'learning_home' && view === 'mine') {
+    else if (ep === 'learning_home' && view === 'mine') {
       key = stage === 'apply' || stage === 'progress' ? 'learn_apply' : 'learn_mine';
       where = 'AI+ Learning · Mine';
     } else if (ep === 'learning_home') [key, where] = ['learn_cal', 'AI+ Learning · Calendar'];
     else [key, where] = ['learn_mine', 'AI+ Learning'];
     const { label } = list(key);
     let keys = list(key).keys;
-    // LMS_LEADER_ABILITIES has one row at baseline, so "any ability switched off" is the one fact learnLeaderOff
-    if (['learn_team', 'learn_plans', 'learn_dept'].includes(key) && !f.learnLeaderOff) keys = keys.filter((k) => k !== 'lt_off');
     if (ep === 'learning_checkin' || ep === 'learning_checkout') keys = ['learn_clock', ...keys.filter((k) => k !== 'learn_clock')];
     return ask('Not here? Ask the learning coach on this page.', where, label, items(keys));
   }
@@ -302,15 +337,23 @@ function dashboard(f: HelpFacts, u: HelpUser, out: boolean, awaiting: boolean): 
       items.push({
         key: 'awaiting', q: 'When can I start my check-in?',
         a: when
-          ? `On ${helpDay(when)}, when your part opens; the top bar shows the date. Until then, Where you stand shows your KPI targets and competencies.`
-          : 'When Group People opens it; the top bar will show the date. Until then, Where you stand shows your KPI targets and competencies.',
+          ? `On ${helpDay(when)}, when your part opens. Until then, Where you stand shows your KPI targets and competencies.`
+          : 'When Group People opens it. Until then, Where you stand shows your KPI targets and competencies.',
       });
     } else items = [...items, ...helpItems(f, [k])];
   }
   let body = keys.filter((k) => !first.includes(k));
   const ghKey = f.ghAud.includes('lm') ? 'gh_dash_lm' : f.ghAud.some((a) => a === 'hod' || a === 'buceo') ? 'gh_dash_cal' : null;
-  const tail = [...(ghKey ? [ghKey] : []), ...(seat ? [seat] : [])];
-  if (tail.length) body = [...body.slice(0, LIST_MAX - items.length - tail.length), ...tail];
+  // AI+ Learning's Team and Department drawers: a line manager's or HOD's answer
+  const leadKey = !f.lmsOn || !f.uroleAllowsLms ? null : f.learnReports ? 'lt_approve' : f.learnDept ? 'ld_passed' : null;
+  let tail = [...(leadKey ? [leadKey] : []), ...(ghKey ? [ghKey] : []), ...(seat ? [seat] : [])];
+  if (tail.length) {
+    const room = Math.max(0, LIST_MAX - items.length);
+    body = body.filter((k) => !tail.includes(k));
+    if (tail.length > room && leadKey) tail = tail.slice(1); // the newest tail answer gives way first
+    tail = room ? tail.slice(-room) : [];
+    body = [...body.slice(0, Math.max(0, room - tail.length)), ...tail];
+  }
   items = [...items, ...helpItems(f, body)].slice(0, LIST_MAX);
   if (f.csfVisible) {
     const tl = keys.includes('fb_card') ? ['fb_card', CSF_DASH[0]] : [...CSF_DASH];
@@ -319,7 +362,7 @@ function dashboard(f: HelpFacts, u: HelpUser, out: boolean, awaiting: boolean): 
   return { label: lab, items, hint: ASK_PANEL, where: 'Dashboard' };
 }
 
-/** app.py 27413 help_answers: the base list plus the notice, history, round 2, quick start and added-line answers. */
+/** help_answers: the base list plus the notice, history, round 2, quick start and added-line answers. */
 export function helpAnswers(f: HelpFacts, u: HelpUser, epIn: string, view = '', stage = ''): HelpAnswers {
   const out = helpAnswersBase(f, u, epIn, view, stage);
   const ep = (epIn || '').trim();
@@ -344,6 +387,20 @@ export function helpAnswers(f: HelpFacts, u: HelpUser, epIn: string, view = '', 
     }
     out.items = [...it.slice(0, -1), qa('history_drawer'), ...it.slice(-1)];
   }
+  // the talent pool, then past Talent Boxes: one answer each for a login that has the page; it takes an ordinary answer's
+  // place, never the seat's line, the chats', the history's or (past boxes) each other's and "my own results"
+  const pageAnswer = (k: string, spared: string[]) => {
+    const it = [...out.items];
+    if (it.length >= LIST_MAX) {
+      let drop = -1;
+      for (let j = 1; j < it.length - 1; j++) if (!spared.includes(it[j].key)) drop = j;
+      if (drop >= 0) it.splice(drop, 1);
+    }
+    if (it.length < LIST_MAX) out.items = [...it.slice(0, -1), qa(k), ...it.slice(-1)];
+  };
+  const onDash = !u.admin && (ep === 'dashboard' || ep === 'home') && out.where === 'Dashboard';
+  if (onDash && f.talentRow) pageAnswer('talent_pool', ['chat_history', 'history_drawer']);
+  if (onDash && f.pastBox) pageAnswer('past_box', ['chat_history', 'history_drawer', 'talent_pool', 'dash_own']);
   const n = raises(f, 'notice') ? null : f.notice;
   if (n) {
     const span = `${n.when.toLowerCase()}, ${n.start} – ${n.end}`;

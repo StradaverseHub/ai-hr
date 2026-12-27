@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- OneHR's ctx and records keep their Python snake_case keys; they are data, not a typed domain */
-// Mid-Year slice 11a: the small pure parts of Ask OneHR's intent (OneHR cc994df2 app.py): the Quick start chips and
+// Mid-Year slice 11a: the small pure parts of Ask OneHR's intent (OneHR 1be8eeee app.py): the Quick start chips and
 // `_ask_suggestions` (38925-39026), `_ask_chair_intent` (39214-39277), `_ask_how27` (39291-39325), `_s27_card_title` (37653) and
 // `s27_wait_words` (72886, over the shared `s27MailWords`).
 //
@@ -156,12 +156,12 @@ export function askSuggestions(ctx: Obj): string[] {
   }
   if (py(G(aw, 'kpis')) && py(G(aw, 'taking_part'))) out.push('Show my KPI targets');
   if (py(G(aw, 'comps')) && py(G(aw, 'taking_part'))) out.push('Show my competencies');
-  if (py(G(here, 'acts')) || py(G(here, 'waits'))) out.push("What's pending for me?");
+  if (py(G(here, 'acts')) || py(G(here, 'waits')) || py(G(here, 'learn_todo_n'))) out.push("What's pending for me?");
   if (py(ctx.subs)) out.push("Who hasn't submitted yet?");
   if (py(G(pnl, 'early_year')) && py(G(pnl, 'approvals'))) out.push("Take me to my team's KPIs");
   if (py(ctx.team)) out.push('Take me to my Team review');
   if (py(ctx.learn)) out.push('Open my learning');
-  if (py(G(rec, 'led'))) out.push('Open What you led');
+  if (py(G(rec, 'led')) && py(K(G(rec, 'led'), 'open'))) out.push('Open What you led');
   if (tools.has('report')) out.push('Open my 360 report');
   if (tools.has('plan')) out.push(planQ());
   if (py(ctx.record_all)) out.push('Open my full record');

@@ -1,4 +1,4 @@
-// Mid-Year slice 7d: the journey agent's system prompt. The TS port equals the fixture OneHR's own Python produced (cc994df2);
+// Mid-Year slice 7d: the journey agent's system prompt. The TS port equals the fixture OneHR's own Python produced (1be8eeee);
 // the scope guard is in every prompt and the list rule in none; the never-submit wording is where OneHR has it; the facts carry
 // five fields and nothing else (no past talent status, no Total KPI score).
 import { readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import {
 } from '../packs/performance/onehr/midyear-journey-prompt';
 import type { JourneyPromptInput, JourneyUser } from '../packs/performance/onehr/midyear-journey-prompt';
 
-const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-7d-cc994df2.json', 'utf8'));
+const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-7d-1be8eeee.json', 'utf8'));
 const cases = JSON.parse(readFileSync('scripts/onehr-parity/cases-midyear-7d.json', 'utf8'));
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any> & { id: string; kind: string };
@@ -35,6 +35,7 @@ function inputOf(c: Row): JourneyPromptInput {
     s27CycleExists: c.s27CycleExists,
     flowActive: Boolean(c.flowActive) && (c.hasCid ?? true), // no active cycle: no flow
     mailOn: c.mailOn,
+    idpMailOn: c.idpMailOn,
     stageTask: c.stageTask,
     gradehAud: c.gradehAud,
     leaderViews: c.leaderViews,
@@ -45,6 +46,8 @@ function inputOf(c: Row): JourneyPromptInput {
     memory: c.memory ?? null,
     csfLine: c.csfLine ?? null,
     isChair: c.isChair,
+    requiredCourse: c.requiredCourse,
+    goalComps: c.goalComps,
     justSaved: c.justSaved ?? null,
     justSubmitted: c.justSubmitted ?? null,
     fbStep: (id) => {

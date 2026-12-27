@@ -54,7 +54,17 @@
    "roundPushed": false,
    "quickHeld": false,
    "addedKpi": false,
-   "addedTc": false
+   "addedTc": false,
+   "dashOneOn": false,
+   "idpMailOff": false,
+   "canPassword": false,
+   "talentRow": false,
+   "pastBox": false,
+   "lmsCanAdmin": false,
+   "lmsAdminOn": false,
+   "uroleAllowsLms": true,
+   "learnReports": false,
+   "learnDept": false
   },
   "user": {
    "admin": false,
@@ -1430,6 +1440,1334 @@
     ]
    },
    "kind": "oneway"
+  },
+  {
+   "id": "admin_lms_quiz",
+   "ep": "admin_learning_quiz",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_quiz_off",
+   "ep": "admin_learning_quiz",
+   "world": {
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_quiz_not_admin",
+   "ep": "admin_learning_quiz",
+   "world": {
+    "lmsOn": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_session",
+   "ep": "admin_learning_session",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_session_off",
+   "ep": "admin_learning_session",
+   "world": {
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_session_not_admin",
+   "ep": "admin_learning_session",
+   "world": {
+    "lmsOn": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_quiz",
+   "ep": "admin_learning_academy_quiz",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_quiz_off",
+   "ep": "admin_learning_academy_quiz",
+   "world": {
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_quiz_not_admin",
+   "ep": "admin_learning_academy_quiz",
+   "world": {
+    "lmsOn": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy",
+   "ep": "admin_learning_academy",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_off",
+   "ep": "admin_learning_academy",
+   "world": {
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_not_admin",
+   "ep": "admin_learning_academy",
+   "world": {
+    "lmsOn": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_course",
+   "ep": "admin_learning_academy_course",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_course_off",
+   "ep": "admin_learning_academy_course",
+   "world": {
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_course_not_admin",
+   "ep": "admin_learning_academy_course",
+   "world": {
+    "lmsOn": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_draft",
+   "ep": "admin_learning_academy_draft",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_draft_off",
+   "ep": "admin_learning_academy_draft",
+   "world": {
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_draft_not_admin",
+   "ep": "admin_learning_academy_draft",
+   "world": {
+    "lmsOn": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_required",
+   "ep": "admin_learning_required",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_required_off",
+   "ep": "admin_learning_required",
+   "world": {
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_required_not_admin",
+   "ep": "admin_learning_required",
+   "world": {
+    "lmsOn": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_report",
+   "ep": "admin_learning_academy_report",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_report_off",
+   "ep": "admin_learning_academy_report",
+   "world": {
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_academy_report_not_admin",
+   "ep": "admin_learning_academy_report",
+   "world": {
+    "lmsOn": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_settings",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_settings_off",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_settings_not_admin",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsOn": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_other",
+   "ep": "admin_learning_other",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_other_off",
+   "ep": "admin_learning_other",
+   "world": {
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_other_not_admin",
+   "ep": "admin_learning_other",
+   "world": {
+    "lmsOn": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_lms_settings_dates",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   },
+   "view": "dates"
+  },
+  {
+   "id": "admin_lms_settings_dates_admin_off",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   },
+   "view": "dates"
+  },
+  {
+   "id": "admin_lms_settings_dates_only_admin_on",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsAdminOn": true,
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   },
+   "view": "dates"
+  },
+  {
+   "id": "admin_lms_settings_access",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   },
+   "view": "access"
+  },
+  {
+   "id": "admin_lms_settings_access_admin_off",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   },
+   "view": "access"
+  },
+  {
+   "id": "admin_lms_settings_access_only_admin_on",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsAdminOn": true,
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   },
+   "view": "access"
+  },
+  {
+   "id": "admin_lms_settings_rules",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true,
+    "lmsAdminOn": true
+   },
+   "user": {
+    "admin": true
+   },
+   "view": "rules"
+  },
+  {
+   "id": "admin_lms_settings_rules_admin_off",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsOn": true,
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   },
+   "view": "rules"
+  },
+  {
+   "id": "admin_lms_settings_rules_only_admin_on",
+   "ep": "admin_learning_settings",
+   "world": {
+    "lmsAdminOn": true,
+    "lmsCanAdmin": true
+   },
+   "user": {
+    "admin": true
+   },
+   "view": "rules"
+  },
+  {
+   "id": "admin_person_password",
+   "ep": "admin_person",
+   "world": {
+    "canPassword": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "dash_learn_team_plain",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "learnLeaderOff": false
+   },
+   "user": {},
+   "view": "learn_team"
+  },
+  {
+   "id": "dash_learn_team_plain_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "learnLeaderOff": true
+   },
+   "user": {},
+   "view": "learn_team"
+  },
+  {
+   "id": "dash_learn_team_tnom",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "learnLeaderOff": false
+   },
+   "user": {},
+   "view": "learn_team",
+   "stage": "tnom"
+  },
+  {
+   "id": "dash_learn_team_tnom_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "learnLeaderOff": true
+   },
+   "user": {},
+   "view": "learn_team",
+   "stage": "tnom"
+  },
+  {
+   "id": "dash_learn_team_treq",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "learnLeaderOff": false
+   },
+   "user": {},
+   "view": "learn_team",
+   "stage": "treq"
+  },
+  {
+   "id": "dash_learn_team_treq_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "learnLeaderOff": true
+   },
+   "user": {},
+   "view": "learn_team",
+   "stage": "treq"
+  },
+  {
+   "id": "dash_learn_team_drounds",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "learnLeaderOff": false
+   },
+   "user": {},
+   "view": "learn_team",
+   "stage": "drounds"
+  },
+  {
+   "id": "dash_learn_team_drounds_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "learnLeaderOff": true
+   },
+   "user": {},
+   "view": "learn_team",
+   "stage": "drounds"
+  },
+  {
+   "id": "dash_learn_team_lms_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": false,
+    "learnReports": true
+   },
+   "user": {},
+   "view": "learn_team"
+  },
+  {
+   "id": "dash_learn_team_role_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "uroleAllowsLms": false
+   },
+   "user": {},
+   "view": "learn_team"
+  },
+  {
+   "id": "dash_learn_team_nobody",
+   "ep": "home",
+   "world": {
+    "lmsOn": true,
+    "learnReports": false,
+    "learnDept": true
+   },
+   "user": {},
+   "view": "learn_team"
+  },
+  {
+   "id": "dash_learn_dept_plain",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true,
+    "learnLeaderOff": false
+   },
+   "user": {},
+   "view": "learn_dept"
+  },
+  {
+   "id": "dash_learn_dept_plain_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true,
+    "learnLeaderOff": true
+   },
+   "user": {},
+   "view": "learn_dept"
+  },
+  {
+   "id": "dash_learn_dept_drounds",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true,
+    "learnLeaderOff": false
+   },
+   "user": {},
+   "view": "learn_dept",
+   "stage": "drounds"
+  },
+  {
+   "id": "dash_learn_dept_drounds_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true,
+    "learnLeaderOff": true
+   },
+   "user": {},
+   "view": "learn_dept",
+   "stage": "drounds"
+  },
+  {
+   "id": "dash_learn_dept_treq",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true,
+    "learnLeaderOff": false
+   },
+   "user": {},
+   "view": "learn_dept",
+   "stage": "treq"
+  },
+  {
+   "id": "dash_learn_dept_treq_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true,
+    "learnLeaderOff": true
+   },
+   "user": {},
+   "view": "learn_dept",
+   "stage": "treq"
+  },
+  {
+   "id": "dash_learn_dept_tnom",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true,
+    "learnLeaderOff": false
+   },
+   "user": {},
+   "view": "learn_dept",
+   "stage": "tnom"
+  },
+  {
+   "id": "dash_learn_dept_tnom_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true,
+    "learnLeaderOff": true
+   },
+   "user": {},
+   "view": "learn_dept",
+   "stage": "tnom"
+  },
+  {
+   "id": "dash_learn_dept_lms_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": false,
+    "learnDept": true
+   },
+   "user": {},
+   "view": "learn_dept"
+  },
+  {
+   "id": "dash_learn_dept_role_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true,
+    "uroleAllowsLms": false
+   },
+   "user": {},
+   "view": "learn_dept"
+  },
+  {
+   "id": "dash_learn_dept_nobody",
+   "ep": "home",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "learnDept": false
+   },
+   "user": {},
+   "view": "learn_dept"
+  },
+  {
+   "id": "learning_academy",
+   "ep": "learning_academy",
+   "world": {
+    "lmsOn": true
+   },
+   "user": {}
+  },
+  {
+   "id": "learning_academy_course",
+   "ep": "learning_academy_course",
+   "world": {
+    "lmsOn": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_team",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_dept",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_both",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "learnDept": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_role_off",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "uroleAllowsLms": false
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_gh_seat",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "ghAud": [
+     "lm"
+    ],
+    "views": [
+     "mine",
+     "team"
+    ]
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_gh_hod",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnDept": true,
+    "ghAud": [
+     "hod"
+    ],
+    "views": [
+     "mine",
+     "dept"
+    ]
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_room_two",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "ghAud": [
+     "lm"
+    ],
+    "views": [
+     "mine",
+     "team"
+    ],
+    "subsScope": true,
+    "splitIds": [
+     "P0001"
+    ]
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_room_one",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "ghAud": [
+     "lm"
+    ],
+    "views": [
+     "mine",
+     "team"
+    ],
+    "subsScope": true,
+    "splitIds": [
+     "P0001"
+    ],
+    "s27Flow": true,
+    "manages": true,
+    "participates": false
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_room_none",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "ghAud": [
+     "lm"
+    ],
+    "views": [
+     "mine",
+     "team"
+    ],
+    "starTool": true,
+    "subsScope": true,
+    "splitIds": [
+     "P0001"
+    ],
+    "s27Flow": true,
+    "manages": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_tail_no_lead_room_one",
+   "ep": "dashboard",
+   "world": {
+    "ghAud": [
+     "lm"
+    ],
+    "views": [
+     "mine",
+     "team"
+    ],
+    "subsScope": true,
+    "splitIds": [
+     "P0001"
+    ],
+    "s27Flow": true,
+    "manages": true,
+    "participates": false
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_only_room_one",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "subsScope": true,
+    "splitIds": [
+     "P0001"
+    ],
+    "s27Flow": true,
+    "manages": true,
+    "participates": false
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_lead_only_room_none",
+   "ep": "dashboard",
+   "world": {
+    "lmsOn": true,
+    "learnReports": true,
+    "starTool": true,
+    "subsScope": true,
+    "splitIds": [
+     "P0001"
+    ],
+    "s27Flow": true,
+    "manages": true
+   },
+   "user": {}
+  },
+  {
+   "id": "one_dash_plain",
+   "ep": "dashboard",
+   "world": {
+    "dashOneOn": true
+   },
+   "user": {}
+  },
+  {
+   "id": "one_dash_released",
+   "ep": "dashboard",
+   "world": {
+    "released": true,
+    "dashOneOn": true
+   },
+   "user": {}
+  },
+  {
+   "id": "one_dash_cg_card",
+   "ep": "dashboard",
+   "world": {
+    "tiers": [
+     [
+      "bugrp",
+      [
+       "g"
+      ]
+     ]
+    ],
+    "leaderCan": {
+     "cg.view": true
+    },
+    "views": [
+     "bu"
+    ],
+    "viewCgLabel": {
+     "bu": "BGCFO"
+    },
+    "dashOneOn": true
+   },
+   "user": {}
+  },
+  {
+   "id": "one_dash_seat_bgcfo",
+   "ep": "dashboard",
+   "world": {
+    "views": [
+     "bu"
+    ],
+    "viewIsCg": {
+     "bu": true
+    },
+    "viewCgLabel": {
+     "bu": "BGCFO"
+    },
+    "dashOneOn": true
+   },
+   "user": {}
+  },
+  {
+   "id": "one_dash_buceo_own",
+   "ep": "dashboard",
+   "world": {
+    "tiers": [
+     [
+      "buceo",
+      [
+       "B",
+       "U"
+      ]
+     ]
+    ],
+    "leaderCan": {
+     "bu.view": true
+    },
+    "views": [
+     "bu"
+    ],
+    "dashOneOn": true
+   },
+   "user": {}
+  },
+  {
+   "id": "one_oneway",
+   "ep": "dashboard",
+   "world": {
+    "dashOneOn": true,
+    "starTool": true
+   },
+   "user": {},
+   "kind": "oneway"
+  },
+  {
+   "id": "dash_star_mail_off",
+   "ep": "dashboard",
+   "world": {
+    "starTool": true,
+    "idpMailOff": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_star_mail_on",
+   "ep": "dashboard",
+   "world": {
+    "starTool": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent",
+   "ep": "dashboard",
+   "world": {
+    "talentRow": true
+   },
+   "user": {}
+  },
+  {
+   "id": "home_talent_seat",
+   "ep": "home",
+   "world": {
+    "talentRow": true,
+    "views": [
+     "mine",
+     "bu"
+    ],
+    "subsScope": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent_hist_chat",
+   "ep": "dashboard",
+   "world": {
+    "talentRow": true,
+    "history": true,
+    "chatHistoryOn": true,
+    "views": [
+     "mine",
+     "bu"
+    ],
+    "subsScope": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent_own",
+   "ep": "dashboard",
+   "world": {
+    "tiers": [
+     [
+      "buceo",
+      [
+       "B",
+       "U"
+      ]
+     ]
+    ],
+    "leaderCan": {
+     "bu.view": true
+    },
+    "views": [
+     "bu"
+    ],
+    "talentRow": true,
+    "history": true,
+    "chatHistoryOn": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent_admin",
+   "ep": "dashboard",
+   "world": {
+    "talentRow": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "rj_talent",
+   "ep": "review_journey",
+   "world": {
+    "talentRow": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent_basic",
+   "ep": "dashboard",
+   "world": {
+    "talentRow": true,
+    "uroleAllowsPm": false
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent_csf",
+   "ep": "dashboard",
+   "world": {
+    "csfShown": true,
+    "csfKeys": [
+     "csf_what"
+    ],
+    "talentRow": true
+   },
+   "user": {},
+   "view": "csf"
+  },
+  {
+   "id": "dash_past",
+   "ep": "dashboard",
+   "world": {
+    "pastBox": true
+   },
+   "user": {}
+  },
+  {
+   "id": "home_past_seat",
+   "ep": "home",
+   "world": {
+    "pastBox": true,
+    "views": [
+     "mine",
+     "bu"
+    ],
+    "subsScope": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_past_hist_chat",
+   "ep": "dashboard",
+   "world": {
+    "pastBox": true,
+    "history": true,
+    "chatHistoryOn": true,
+    "views": [
+     "mine",
+     "bu"
+    ],
+    "subsScope": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_past_own",
+   "ep": "dashboard",
+   "world": {
+    "tiers": [
+     [
+      "buceo",
+      [
+       "B",
+       "U"
+      ]
+     ]
+    ],
+    "leaderCan": {
+     "bu.view": true
+    },
+    "views": [
+     "bu"
+    ],
+    "pastBox": true,
+    "history": true,
+    "chatHistoryOn": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_past_admin",
+   "ep": "dashboard",
+   "world": {
+    "pastBox": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "rj_past",
+   "ep": "review_journey",
+   "world": {
+    "pastBox": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_past_basic",
+   "ep": "dashboard",
+   "world": {
+    "pastBox": true,
+    "uroleAllowsPm": false
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_past_csf",
+   "ep": "dashboard",
+   "world": {
+    "csfShown": true,
+    "csfKeys": [
+     "csf_what"
+    ],
+    "pastBox": true
+   },
+   "user": {},
+   "view": "csf"
+  },
+  {
+   "id": "dash_talent_past",
+   "ep": "dashboard",
+   "world": {
+    "talentRow": true,
+    "pastBox": true
+   },
+   "user": {}
+  },
+  {
+   "id": "home_talent_past_seat",
+   "ep": "home",
+   "world": {
+    "talentRow": true,
+    "pastBox": true,
+    "views": [
+     "mine",
+     "bu"
+    ],
+    "subsScope": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent_past_hist_chat",
+   "ep": "dashboard",
+   "world": {
+    "talentRow": true,
+    "pastBox": true,
+    "history": true,
+    "chatHistoryOn": true,
+    "views": [
+     "mine",
+     "bu"
+    ],
+    "subsScope": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent_past_own",
+   "ep": "dashboard",
+   "world": {
+    "tiers": [
+     [
+      "buceo",
+      [
+       "B",
+       "U"
+      ]
+     ]
+    ],
+    "leaderCan": {
+     "bu.view": true
+    },
+    "views": [
+     "bu"
+    ],
+    "talentRow": true,
+    "pastBox": true,
+    "history": true,
+    "chatHistoryOn": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent_past_admin",
+   "ep": "dashboard",
+   "world": {
+    "talentRow": true,
+    "pastBox": true
+   },
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "rj_talent_past",
+   "ep": "review_journey",
+   "world": {
+    "talentRow": true,
+    "pastBox": true
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent_past_basic",
+   "ep": "dashboard",
+   "world": {
+    "talentRow": true,
+    "pastBox": true,
+    "uroleAllowsPm": false
+   },
+   "user": {}
+  },
+  {
+   "id": "dash_talent_past_csf",
+   "ep": "dashboard",
+   "world": {
+    "csfShown": true,
+    "csfKeys": [
+     "csf_what"
+    ],
+    "talentRow": true,
+    "pastBox": true
+   },
+   "user": {},
+   "view": "csf"
   }
  ]
 }
