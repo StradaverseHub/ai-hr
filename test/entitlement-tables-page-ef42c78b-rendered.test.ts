@@ -12,6 +12,7 @@
  *  · The form posts what the old form posted; saving it unchanged stores exactly what was stored, the carry forward days and
  *    maximum balance of each range included; and Save keeps its width while it saves.
  *  · The keyboard: a figure, an employee and back to their row, where the page has not scrolled.
+ *  · Fix in Review & Activate, and a link to one table, bring HR to that part of the page.
  *  · Old Employee Assignment addresses open the same employee on the same day.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -24,7 +25,7 @@ import { hireEmployee } from '../core/org';
 import { LOCALE_COOKIE } from '../i18n/config';
 import { formatDmy } from '../lib/date-display';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { leavePolicySectionHref } from '../lib/leave-configuration-tabs';
+import { entitlementTableHref, leavePolicySectionHref } from '../lib/leave-configuration-tabs';
 import en from '../messages/en.json';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
 import { leaveTypeWith } from './helpers/entitlement-coverage-fixture';
@@ -436,6 +437,27 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await page.getByTestId('review-check-employeesUncovered').getByRole('link').first().click();
   await page.waitForURL((url) => url.pathname.endsWith('/entitlement-tables') && url.searchParams.get('status') === 'uncovered');
   await soon(count).toBe('25 employees');
+  // Fix brings HR to the list, and so does its address opened on its own: it stayed at the top of the page (69d66f90).
+  const inView = async (selector: string) => {
+    await soon(() => belowHeader(page, selector), { timeout: 10_000 }).toBeLessThan(100);
+    expect(await belowHeader(page, selector), 'not behind the pinned header').toBeGreaterThanOrEqual(0);
+  };
+  await inView('#employee-coverage');
+  await listed();
+  await shot('12-fix-opens-the-list');
+  const fix = new URL(page.url());
+  expect(fix.hash).toBe('#employee-coverage');
+  await open(TABLES);
+  await open(`${fix.pathname}${fix.search}${fix.hash}`);
+  await inView('#employee-coverage');
+  // One table's row, on a window too short to show it from the top of the page.
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const standard = type.tables['Standard Table'];
+  await open(TABLES);
+  expect(await page.locator(`#table-${standard}`).evaluate((el) => el.getBoundingClientRect().top), 'it starts out of sight').toBeGreaterThan(600);
+  await open(entitlementTableHref(type.id, standard));
+  await inView(`#table-${standard}`);
+  await page.setViewportSize({ width: 1280, height: 1000 });
   const saveDefault = page.getByRole('button', { name: tt.defaultTableSave, exact: true });
   expect(await saveDefault.isDisabled()).toBe(true);
   await still('1280, another default table is chosen', () => page.getByTestId('default-table-select').selectOption({ label: 'Standard Table' }));

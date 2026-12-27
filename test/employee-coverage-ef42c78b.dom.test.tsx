@@ -29,6 +29,7 @@ import { coverageViewFrom } from '../app/admin/leave-config/entitlement-tables/c
 import { EmployeeCoverage } from '../app/admin/leave-config/entitlement-tables/coverage-section';
 import { DefaultTableRow } from '../app/admin/leave-config/entitlement-tables/default-table-row';
 import { EntitlementTableList } from '../app/admin/leave-config/entitlement-tables/entitlement-table-list';
+import { GoToLinkedPart } from '../app/admin/leave-config/entitlement-tables/go-to-linked-part';
 import { EmployeeLookUp } from '../app/admin/leave-config/entitlement-tables/look-up';
 import { employeeCoverageHref, employeeEntitlementHref, entitlementTableHref } from '../lib/leave-configuration-tabs';
 import { addressNow, openAddress, router } from './helpers/address-store';
@@ -103,6 +104,45 @@ describe('the four figures', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: c.tryAgain }));
     expect(router.replace).toHaveBeenCalledTimes(1);
     expect(router.refresh, 'the frame is not drawn again').not.toHaveBeenCalled();
+  });
+});
+
+describe('a link to a part of the page', () => {
+  /** jsdom has no layout: every part stands far below the window here. That the page really gets there is the rendered test's. */
+  const goneTo: string[] = [];
+  beforeEach(() => {
+    goneTo.length = 0;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 5000, left: 0, top: 5000, right: 100, bottom: 5100, width: 100, height: 100, toJSON: () => null });
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      goneTo.push(this.id);
+    });
+    return () => vi.restoreAllMocks();
+  });
+  const parts = <><section id="table-carry-compare" /><section id="new-entitlement-table" /><div id={`table-${CLERKS.lineageId}`} />{coverage()}<GoToLinkedPart /></>;
+
+  it('Fix goes to Employee Coverage with the keyboard, and a filter afterwards does not go there again', async () => {
+    openAddress(employeeCoverageHref(ANNUAL.id, { status: 'uncovered' }));
+    show(parts);
+    expect(goneTo).toEqual(['employee-coverage']);
+    expect(screen.getByTestId('employee-coverage')).toHaveFocus();
+    await screen.findAllByTestId('coverage-row');
+    await userEvent.setup().click(screen.getByRole('button', { name: c.clearFilters }));
+    await waitFor(() => expect(addressNow()).not.toHaveProperty('status'));
+    expect(goneTo).toEqual(['employee-coverage']);
+  });
+
+  it('a table and the carry forward comparison, also from a link on the page itself', () => {
+    openAddress(entitlementTableHref(ANNUAL.id, CLERKS.lineageId));
+    show(parts);
+    expect(goneTo).toEqual([`table-${CLERKS.lineageId}`]);
+    act(() => window.history.pushState(null, '', `${COVERAGE_PATH}&carryCompare=1#table-carry-compare`));
+    expect(goneTo).toEqual([`table-${CLERKS.lineageId}`, 'table-carry-compare']);
+  });
+
+  it.each(['', '#new-entitlement-table', '#table-gone'])('leaves an address ending in "%s" alone', (ending) => {
+    openAddress(`${COVERAGE_PATH}${ending}`);
+    show(parts);
+    expect(goneTo).toEqual([]);
   });
 });
 
