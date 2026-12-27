@@ -1,5 +1,5 @@
 /** AI v2 W8 — the loops overview of AI Centre › Operations › Loops, declared in the semantic model so an administrator
- * can ask about it in chat (definition of done for /control-tower/loops: its semantic entry).
+ * can ask about it in chat (definition of done for /control-tower/teams: its semantic entry).
  *
  * One read for administrators only (group or HR administrators, the page's own requireAdmin), over the loops' read
  * owners (core/loops/views.ts loopsOverview and loopPausedCompanies, core/loops/autonomy-views.ts loopCompanyLevels),
@@ -25,12 +25,12 @@ export const LOOP_RUN_STATUSES=['ran','sponsor_lost','failed'] as const;
 
 export const LOOP_ENTITIES:readonly SemanticEntity[]=freeze([
  {id:'loop_overview',label:'Loops overview',
-  meaning:'For administrators: each of the six AI Centre loops on the Loops page (probation ending, the Pre-salary loop, missing employee data, missed clock-outs, passports expiring, the Salary payroll loop), whether it is switched on for the group, its level in each company the administrator administers (Watch, Prepare, Act within limits, Act and audit) and the highest level it may ever reach (Prepare for a loop that touches pay, employment status, access, discipline or statutory filing), its last run, how many of its cards are open or waiting now in those companies, and where it is paused. Counts and states only, never a person.',
+  meaning:'For administrators: each of the six AI Centre loops on Teams (probation ending, the Pre-salary loop, missing employee data, missed clock-outs, passports expiring, the Salary payroll loop), whether it is switched on for the group, its level in each company the administrator administers (Watch, Prepare, Act within limits, Act and audit) and the highest level it may ever reach (Prepare for a loop that touches pay, employment status, access, discipline or statutory filing), its last run, how many of its cards are open or waiting now in those companies, and where it is paused. Counts and states only, never a person.',
   module:null,sensitivity:'ordinary',audience:'admin',rls:'administered_scope',
   owners:['core/loops/views.ts#loopsOverview','core/loops/views.ts#loopPausedCompanies','core/loops/autonomy-views.ts#loopCompanyLevels'],
-  ruleVersion:null,relations:[],page:'/control-tower/loops',
+  ruleVersion:null,relations:[],page:'/control-tower/teams',
   fields:[f('canSwitch','boolean','full','Whether this administrator may switch loops on or off: group administrators only. Any administrator may pause a loop for the companies they administer, on the loop\'s page.'),
-   f('loops','list','full','One row per loop, in the order of the Loops page.',{of:[
+   f('loops','list','full','One row per loop, always in the same order.',{of:[
     f('loop','enum','full','Which loop.',{values:LOOP_IDS}),
     f('ceiling','enum','full','The highest level the loop may reach in any company now. prepare for the loops that touch pay or attendance approval (the Pre-salary loop, the Salary payroll loop, missed clock-outs): they never act on their own. act for probation ending: it may open the probation review itself and send it to the manager, deciding nothing. act for passports expiring: it may send the employee the renewal request itself, and changes no record. act_audit for missing employee data: it may send the employee its request to fill in their own details.',{values:LOOP_LEVELS}),
     f('levels','list','full','Its level in each company the administrator administers. With no level set, a company is at Prepare.',{of:[
@@ -52,6 +52,6 @@ export const LOOP_ENTITIES:readonly SemanticEntity[]=freeze([
 
 export const LOOP_READS:readonly SemanticRead[]=freeze([
  {name:'loops_overview',entity:'loop_overview',
-  purpose:'Administrators only: the six AI Centre loops on the Loops page. For each loop, whether it is switched on, its level in each company they administer (Watch, Prepare, Act within limits, Act and audit) and the highest level it may reach (pay, employment status, access, discipline and statutory filing loops stay at Prepare), its last run, how many of its cards are open or waiting now in those companies, and where it is paused. Counts and states only, never who a card is for. Use it for questions about which loops are on, paused, running, acting on their own or have open cards.',
+  purpose:'Administrators only: the six AI Centre loops on Teams. For each loop, whether it is switched on, its level in each company they administer (Watch, Prepare, Act within limits, Act and audit) and the highest level it may reach (pay, employment status, access, discipline and statutory filing loops stay at Prepare), its last run, how many of its cards are open or waiting now in those companies, and where it is paused. Counts and states only, never who a card is for. Use it for questions about which loops are on, paused, running, acting on their own or have open cards.',
   input:[]},
 ] satisfies SemanticRead[]);

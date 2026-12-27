@@ -49,8 +49,8 @@ const TABS=new Set(['profile','bankStatutory','payroll']);
 export const LOOP_CARD_HREF=Object.freeze({
  probation:(employmentId:string,stage:string,reviewId:string|null)=>stage==='with_hr'&&isUuid(reviewId)?assignedApprovalHref({kind:'hrReview',id:reviewId})
   :`/admin/personnel/${encodeURIComponent(employmentId)}`,
- // AI v2 P2-2a: the Pre-salary loop's company view on the Payroll cycle page, where each check links to its owner page.
- payroll:(companyId:string,payPeriod:string)=>`/control-tower/loops/payroll-cycle?${new URLSearchParams({company:companyId,period:payPeriod})}`,
+ // The Payroll team on Teams, on this company and month, where each missing input links to its owner page.
+ payroll:(companyId:string,payPeriod:string)=>`/control-tower/teams?${new URLSearchParams({team:'payroll',company:companyId,period:payPeriod})}`,
  passports:()=>'/personnel',
  // The slice 1 correction's own form: the person's attendance day, the proposed clock-out in its box.
  clockOut:(date:string,proposedCheckOut:string,employmentId?:string)=>`/attendance/my-records/${date}?${new URLSearchParams({checkOut:proposedCheckOut,...(employmentId?{employmentId,home:'1'}:{})})}`,

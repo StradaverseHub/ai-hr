@@ -5,16 +5,20 @@ import { requireAdmin } from '@/lib/authz';
 import { LoopViewRefused, loopDetail, type LoopCaseView } from '@/core/loops/views';
 import type { LoopId } from '@/core/loops/types';
 import { Card, ErrorBanner, PageHeader, SectionHeader, btnGhost, pageWideCls } from '@/components/ui';
+import { Fold } from '@/components/ai-centre/fold';
 import { cn } from '@/lib/utils';
 import { OperationsTabs } from '../../operations-tabs';
 import { setLoopSwitchAction } from '../actions';
+import { teamHref, teamOfCheck } from '../../teams/team-choice';
+import { ATTENTION } from '../payroll-cycle/loop-states';
 import { loopAutonomyDetail } from '@/core/loops/autonomy-views';
 import { AUTONOMY_NOTICES, LoopActionsCard, LoopAutonomyFigures, LoopGuardsAndOwner, LoopAutonomyFeedback, LoopCompanySettings, LoopSamplesCard } from '@/components/ai-centre/loop-autonomy';
 
-/** AI v2 W8 — one loop's page (approved Phase 2 mock-up Main.dc.html "Loop detail", simplified to the Prepare level):
- * what done means, its four steps, its figures for the last 30 days, a pause per company the viewer administers, its
- * recent cards and runs, the limits it never crosses at this level, and who answers for it. Read under the viewer's
- * row-level security (core/loops/views.ts loopDetail); guarded by requireAdmin like every Operations page. */
+/** AI v2 W8 — one loop's page (approved Phase 2 mock-up Main.dc.html "Loop detail", simplified to the Prepare level),
+ * opened from the team it belongs to: what done means, its figures for the last 30 days and its recent cards; then, folded
+ * away until wanted (owner, 27 December 2026), each company's pause and level, its recent runs, and how it works: its four
+ * steps, the limits it never crosses and who answers for it. A loop that is on and has never run says so. Read under the
+ * viewer's row-level security (core/loops/views.ts loopDetail); guarded by requireAdmin like every Operations page. */
 const ERRORS = ['invalid', 'refused', 'module', 'failed'] as const;
 const STEPS = ['detect', 'diagnose', 'prepare', 'verify'] as const;
 const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -23,10 +27,11 @@ const count = (facts: LoopCaseView['facts'], key: string) => (Array.isArray(fact
 
 export default async function LoopPage({ params, searchParams }: { params: Promise<{ loop: string }>; searchParams: Promise<{ error?: string; saved?: string; autonomy?: string }> }) {
   const s = await requireAdmin();
-  const [{ loop }, query, t, f] = await Promise.all([params, searchParams, getTranslations('aiCentre.loops'), getFormatter()]);
+  const [{ loop }, query, t, tt, f] = await Promise.all([params, searchParams, getTranslations('aiCentre.loops'), getTranslations('aiCentre.teams'), getFormatter()]);
   let detail: Awaited<ReturnType<typeof loopDetail>>;
   try { detail = await loopDetail(s, loop); } catch (e) { if (e instanceof LoopViewRefused && e.reason === 'not_found') notFound(); throw e; }
-  const { row } = detail, id: LoopId = row.id, name = t(`names.${id}`);
+  const { row } = detail, id: LoopId = row.id, name = t(`names.${id}`), team = teamOfCheck(id);
+  const neverRan = row.on && !row.stopped && !row.lastRun;
   // AI v2 Phase 2 P2-1: the level per company, the automatic actions and their limits (core/loops/autonomy-views.ts).
   const autonomy = await loopAutonomyDetail(s, id);
   const notice = AUTONOMY_NOTICES.find(code => code === query.autonomy) ?? null;
@@ -58,10 +63,11 @@ export default async function LoopPage({ params, searchParams }: { params: Promi
   );
   return (
     <div className={pageWideCls}>
-      <OperationsTabs session={s} active="loops" />
-      <PageHeader back={{ href: '/control-tower/loops', label: t('back') }} title={name} description={t('doneMeansLine', { done: t(`doneMeans.${id}`) })}
+      <OperationsTabs session={s} active="teams" />
+      <PageHeader back={{ href: teamHref(team.slug), label: tt(`${team.words}.name`) }} title={name} description={t('doneMeansLine', { done: t(`doneMeans.${id}`) })}
         actions={<div className="flex flex-wrap items-center gap-3">
-          <span data-loop-switch={row.on ? 'on' : 'off'} className="text-sm">{row.stopped ? t('stopped') : row.on ? t('on') : t('off')}</span>
+          <span data-loop-switch={row.on ? 'on' : 'off'} data-loop-never-ran={neverRan || undefined} className={cn('text-sm', neverRan && ATTENTION)}>
+            {row.stopped ? t('stopped') : neverRan ? tt('check.never') : row.on ? t('on') : t('off')}</span>
           {detail.canSwitch && <form action={setLoopSwitchAction}>
             <input type="hidden" name="loop" value={id} /><input type="hidden" name="from" value="detail" /><input type="hidden" name="enabled" value={String(!row.on)} />
             <ActionButton type="submit" className={cn(btnGhost, 'pointer-coarse:min-h-11')} aria-label={`${t(row.on ? 'turnOff' : 'turnOn')} · ${name}`}>{t(row.on ? 'turnOff' : 'turnOn')}</ActionButton>
@@ -71,22 +77,12 @@ export default async function LoopPage({ params, searchParams }: { params: Promi
       {error && <ErrorBanner message={t(`errors.${error}`)} />}
       {(query.saved === 'switch' || query.saved === 'pause') && <p role="status" className="rounded-lg border border-border bg-muted/50 p-3 text-sm">{t('saved')}</p>}
 
-      <ol data-loop-steps className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map((step, index) => (
-          <li key={step} className="min-w-0 rounded-xl border border-border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">{t('stepLabel', { n: index + 1, step: t(`steps.${step}`) })}</p>
-            <p className="mt-1 text-sm">{t(`stepText.${id}.${step}`)}</p>
-          </li>
-        ))}
-      </ol>
-
       <div data-loop-figures className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {tile(t('figures.prepared', { days: detail.windowDays }), String(row.prepared))}
         {tile(t('figures.confirmed'), String(row.confirmed))}
         {tile(t('figures.changed'), !row.proposesValue ? t('notApplicable') : row.correctionRate === null ? t('noneYet') : percent(row.correctionRate))}
         {tile(t('figures.open'), t('openWaiting', { open: row.openNow, waiting: row.waitingNow }))}
       </div>
-      <p className="text-xs text-muted-foreground">{t('figures.noSpend')}</p>
       {await LoopAutonomyFigures({ autonomy })}
 
       {await LoopActionsCard({ autonomy, loop: id })}
@@ -114,13 +110,11 @@ export default async function LoopPage({ params, searchParams }: { params: Promi
         )}
       </Card>
 
-      {await LoopGuardsAndOwner({ autonomy, loop: id, name, on: row.on, sponsorName: row.sponsor ? row.sponsor.name ?? t('sponsorUnnamed') : null,
-        sponsorLost: row.lastRun?.status === 'sponsor_lost' })}
+      {await LoopCompanySettings({ autonomy, loop: id, companies: detail.companies, status: row.stopped ? 'stopped' : row.on ? 'pause.running' : 'off' })}
 
-      <Card className="overflow-hidden">
-        <SectionHeader title={t('runs.title')} />
-        {detail.runs.length === 0 ? <p className="px-4 pb-4 text-sm text-muted-foreground">{t('runs.none')}</p> : (
-          <ul className="divide-y divide-border border-t border-border">
+      <Fold data-loop-runs heading={t('runs.title')} note={row.lastRun ? when(row.lastRun.at) : t('never')}>
+        {detail.runs.length === 0 ? <p className="p-4 text-sm text-muted-foreground">{t('runs.none')}</p> : (
+          <ul className="divide-y divide-border">
             {detail.runs.map((run, index) => (
               <li key={index} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-3 text-sm">
                 <span className="tabular-nums">{when(run.at)}{run.companyName && <span className="ml-2 text-muted-foreground">{run.companyName}</span>}</span>
@@ -131,9 +125,22 @@ export default async function LoopPage({ params, searchParams }: { params: Promi
             ))}
           </ul>
         )}
-      </Card>
+      </Fold>
 
-      {await LoopCompanySettings({ autonomy, loop: id, companies: detail.companies, status: row.stopped ? 'stopped' : row.on ? 'pause.running' : 'off' })}
+      <Fold data-loop-how heading={t('how')}>
+        <div className="space-y-3 p-4">
+          <ol data-loop-steps className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map((step, index) => (
+              <li key={step} className="min-w-0 rounded-xl border border-border bg-card p-4">
+                <p className="text-xs font-medium text-muted-foreground">{t('stepLabel', { n: index + 1, step: t(`steps.${step}`) })}</p>
+                <p className="mt-1 text-sm">{t(`stepText.${id}.${step}`)}</p>
+              </li>
+            ))}
+          </ol>
+          {await LoopGuardsAndOwner({ autonomy, loop: id, name, on: row.on, sponsorName: row.sponsor ? row.sponsor.name ?? t('sponsorUnnamed') : null,
+            sponsorLost: row.lastRun?.status === 'sponsor_lost' })}
+        </div>
+      </Fold>
     </div>
   );
 }

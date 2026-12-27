@@ -8,8 +8,9 @@ import { LoopLevelRefused, changeLoopLimits, setLoopLevel } from '@/core/loops/l
 import { LoopSampleRefused, reviewLoopSample } from '@/core/loops/samples';
 import { undoLoopAction } from '@/core/loops/undo';
 import { isLoopId } from '@/core/loops/types';
+import { TEAMS_HREF } from '../teams/team-choice';
 
-/** AI v2 Phase 2 P2-1 — a loop's level and its automatic actions, from AI Centre › Operations › Loops. Each command is
+/** AI v2 Phase 2 P2-1 — a loop's level and its automatic actions, from the loop's own pages. Each command is
  * checked again by its service and by the database (migration 0963):
  *  - a group administrator promotes a loop one level for one company, with its limits, or moves it down (setLoopLevel:
  *    the cap, the certificate and the one-level step are all checked there, in the same transaction);
@@ -27,7 +28,7 @@ const int = (value: FormDataEntryValue | null) => (typeof value === 'string' && 
 export async function setLoopLevelAction(formData: FormData) {
   const loop = formData.get('loop'), company = formData.get('company');
   const back = isLoopId(loop) && typeof company === 'string' && UUID.test(company)
-    ? `${PAGE}/${loop}/promote?${new URLSearchParams({ company })}` : PAGE;
+    ? `${PAGE}/${loop}/promote?${new URLSearchParams({ company })}` : TEAMS_HREF;
   let error: LevelActionError | null = null, saved: 'promoted' | 'moved_down' = 'promoted';
   try {
     if (!isLoopId(loop) || typeof company !== 'string' || !UUID.test(company)) throw new LoopLevelRefused('invalid');
@@ -47,7 +48,7 @@ export async function setLoopLevelAction(formData: FormData) {
 
 export async function undoLoopActionFromDetailAction(formData: FormData) {
   const loop = formData.get('loop'), action = formData.get('action');
-  const back = isLoopId(loop) ? `${PAGE}/${loop}` : PAGE;
+  const back = isLoopId(loop) ? `${PAGE}/${loop}` : TEAMS_HREF;
   let notice: string = 'unavailable';
   try {
     if (!isLoopId(loop) || typeof action !== 'string' || !UUID.test(action)) notice = 'invalid';
@@ -68,7 +69,7 @@ export async function undoLoopActionFromDetailAction(formData: FormData) {
 export async function changeLoopLimitsAction(formData: FormData) {
   const loop = formData.get('loop'), company = formData.get('company');
   const back = isLoopId(loop) && typeof company === 'string' && UUID.test(company)
-    ? `${PAGE}/${loop}/promote?${new URLSearchParams({ company })}` : PAGE;
+    ? `${PAGE}/${loop}/promote?${new URLSearchParams({ company })}` : TEAMS_HREF;
   let error: LevelActionError | null = null;
   try {
     if (!isLoopId(loop) || typeof company !== 'string' || !UUID.test(company)) throw new LoopLevelRefused('invalid');
@@ -86,7 +87,7 @@ export async function changeLoopLimitsAction(formData: FormData) {
 
 export async function reviewLoopSampleAction(formData: FormData) {
   const loop = formData.get('loop'), company = formData.get('company'), week = formData.get('week');
-  const back = isLoopId(loop) ? `${PAGE}/${loop}` : PAGE;
+  const back = isLoopId(loop) ? `${PAGE}/${loop}` : TEAMS_HREF;
   let notice: 'reviewed' | 'review_failed' | 'access' | 'invalid' = 'review_failed';
   try {
     if (!isLoopId(loop) || typeof company !== 'string' || !UUID.test(company) || typeof week !== 'string') notice = 'invalid';

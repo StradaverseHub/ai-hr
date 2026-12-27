@@ -105,8 +105,8 @@ export function taskGroupHref(kind:string,links:readonly string[],count:number):
  return TASKS_HREF;
 }
 const PREPARED_LIST:Readonly<Record<'leaveApply'|'leaveCancel'|'leaveDecision',string>>={leaveApply:'/assistant/leave',leaveCancel:'/assistant/leave',leaveDecision:'/assistant/approvals'};
-/** The probation loop's own page, and the Payroll cycle page of the Pre-salary loop (AI Centre › Loops). */
-const LOOP_LIST={probation:'/control-tower/loops/loop_probation_ending',payrollInputs:'/control-tower/loops/payroll-cycle'} as const;
+/** The probation loop's own page, and the Payroll team, whose first loop is the Pre-salary loop (AI Centre › Teams). */
+const LOOP_LIST={probation:'/control-tower/loops/loop_probation_ending',payrollInputs:'/control-tower/teams?team=payroll'} as const;
 
 /** The Malaysian calendar day of an owner's instant (the HR date owner's own conversion), or the day itself. */
 const dayOf=(instant:string)=>{

@@ -281,6 +281,21 @@ export async function salaryLoopPage(ctx:SessionContext,options:Readonly<{period
  }).then(async view=>Object.freeze({...view,patternNames:await patternNamesOf(ctx,view.flags.map(flag=>flag.pattern))}));
 }
 
+/** The newest months that still hold a net-pay change nobody has decided, for the companies whose payroll the viewer
+ * administers, with how many each holds. One statement: Exceptions asks it before it reads any month. */
+export const PAY_CHANGE_MONTHS=12;
+export async function openPayChangeMonths(ctx:SessionContext):Promise<readonly Readonly<{period:string;open:number}>[]>{
+ requireViewer(ctx);
+ return withTenant(ctx,async tx=>{
+  const rows=await tx.execute(sql`select c.facts->>'payPeriod' as period,count(*)::int as open from public.teras_loop_case c
+   where c.tenant_id=${ctx.tenantId}::uuid and c.worker_id='loop_salary_payroll' and c.state in ('open','waiting') and c.subject_key like 'swing:%' and c.employment_id is not null
+    and c.company_id in (select k.id from public.company k where k.tenant_id=${ctx.tenantId}::uuid and app.is_admin_for(k.id) and app.can_admin_payroll_for(k.id))
+    and not exists(select 1 from public.teras_payroll_swing_disposition d where d.tenant_id=c.tenant_id and d.case_id=c.id)
+   group by 1 order by 1 desc limit ${PAY_CHANGE_MONTHS}`) as unknown as {period:string|null;open:number}[];
+  return Object.freeze(Array.from(rows).flatMap(row=>row.period&&PERIOD.test(row.period)?[Object.freeze({period:row.period,open:Number(row.open)})]:[]));
+ });
+}
+
 // ── Settings: the interval and threshold per company, the proposals and the history ──
 
 export type ThresholdDecisionView=Readonly<{id:string;kind:'threshold'|'exclusion';fromThresholdBp:number;toThresholdBp:number|null;pattern:string|null;

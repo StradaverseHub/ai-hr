@@ -21,7 +21,7 @@ export async function payrollLearningStatus(ctx:SessionContext,input:Readonly<Re
   return{ok:true,period:view.period,
    companies:view.companies.map(c=>({company:c.companyName,mode:c.mode,learnedOn:c.learnedOn,
     people:suppressSmallCounts({stable:c.people.stable,provisional:c.people.provisional,notYet:c.people.none,rebasing:c.people.rebasing,contradicted:c.people.contradicted})})),
-   provenance:provenance('core/payroll-learning/status.ts#learnedThisCycle','Not applicable: counts of learned pay ranges, not a versioned rule.','/control-tower/loops/payroll-cycle',
+   provenance:provenance('core/payroll-learning/status.ts#learnedThisCycle','Not applicable: counts of learned pay ranges, not a versioned rule.','/control-tower/loops/payroll-cycle/settings',
     'Counts only, read under the administrator\'s own access, and none under 5: never a person, an amount or a range. A usual range only explains a flag; pay is calculated only by the payroll service and a person approves and closes payroll.')};
  }catch(error){
   if(error instanceof LearningViewRefused)return refuse('not_permitted','What AI Centre has learned from payroll history is available to payroll administrators only.');

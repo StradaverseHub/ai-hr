@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { BookOpen, ChartNoAxesCombined, ChevronDown, Gauge, MessageSquareText, ScrollText, Settings2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { aiCentreName } from '@/lib/ai-centre/brand';
-import { ADMIN_GROUPS, PAYROLL_CYCLE_PAGES, centreSectionsFor, centreTabsFor, type AdminSection, type AdministrationSection, type CentreGroup, type CentreSection, type CentreTabKey, type PayrollCyclePage } from '@/lib/ai-centre/centre-nav';
+import { ADMIN_GROUPS, centreSectionsFor, centreTabsFor, type AdminSection, type AdministrationSection, type CentreGroup, type CentreSection, type CentreTabKey } from '@/lib/ai-centre/centre-nav';
 import { cn } from '@/lib/utils';
 import { ScrollCurrentTabIntoView } from './centre-tabs-scroll';
 
@@ -103,23 +103,6 @@ export function AiCentreSubnav({ group, active, available, hrefOf }: {
           className={cn('inline-flex min-h-9 items-center rounded-md px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             item.section === active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
           {t(`subnav.${item.label}`)}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
-/** Operations › Payroll cycle's in-section row: the payroll loops' pages in order (Pre-salary, Salary payroll, its
- * Settings, Audit), the Administration sections' pattern. Links only: each page keeps its own requireAdmin guard. */
-export function PayrollCycleSubnav({ active }: { active: PayrollCyclePage }) {
-  const t = useTranslations('aiCentre');
-  return (
-    <nav aria-label={t('payrollCycleSubnavLabel')} data-payroll-cycle-subnav className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 text-sm">
-      {PAYROLL_CYCLE_PAGES.map(item => (
-        <Link key={item.page} href={item.href} aria-current={item.page === active ? 'page' : undefined}
-          className={cn('inline-flex min-h-9 items-center rounded-md px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11',
-            item.page === active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
-          {t(`payrollCyclePages.${item.page}`)}
         </Link>
       ))}
     </nav>

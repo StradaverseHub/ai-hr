@@ -5,7 +5,7 @@ import {V9_NAVIGATION, V9_SHARED_NAVIGATION} from '../lifecycle-v9-navigation';
 import {modulePackById} from '../../packs/registry';
 import {navigationPlacement, type NavigationPlacement} from '../navigation-workspaces';
 import {MODULE_SUBMENU_REGISTRIES} from './module-submenus';
-import {CENTRE_TABS,CENTRE_SECTIONS,PAYROLL_CYCLE_PAGES} from '../ai-centre/centre-nav';
+import {CENTRE_TABS,CENTRE_SECTIONS} from '../ai-centre/centre-nav';
 import {SECURITY_PAGES} from '../security-center-navigation';
 import {PERFORMANCE_AREA_TABS} from '../../packs/performance/onehr/tab-model';
 
@@ -244,13 +244,10 @@ const PUBLISHED_SUBMENU_IDS:Readonly<Record<string,string>>={
  'ai/tab/ask':'submenu.aiCentre.ask','ai/tab/operations':'submenu.aiCentre.operations',
  'ai/tab/insights':'submenu.aiCentre.insights','ai/tab/policies':'submenu.aiCentre.policies',
  'ai/tab/administration':'submenu.aiCentre.administration','ai/tab/how':'submenu.aiCentre.how',
- 'ai/operations/loops':'submenu.aiCentre.loops','ai/operations/payrollCycle':'submenu.aiCentre.payrollCycle',
  'ai/operations/teams':'submenu.aiCentre.teams',
  'ai/operations/exceptions':'submenu.aiCentre.exceptions','ai/operations/readiness':'submenu.aiCentre.readiness',
  'ai/administration/workers':'submenu.aiCentre.workers','ai/administration/setup':'submenu.aiCentre.setup',
  'ai/administration/spend':'submenu.aiCentre.spend','ai/administration/buildList':'submenu.aiCentre.buildList',
- 'ai/payroll/pre':'submenu.aiCentre.payroll.pre','ai/payroll/salary':'submenu.aiCentre.payroll.salary',
- 'ai/payroll/settings':'submenu.aiCentre.payroll.settings','ai/payroll/audit':'submenu.aiCentre.payroll.audit',
  'security/permissions':'submenu.security.permissions','security/functions':'submenu.security.functions',
  'security/create':'submenu.security.create','security/invite':'submenu.security.invite',
  'security/users':'submenu.security.users','security/passwordPolicy':'submenu.security.passwordPolicy',
@@ -272,7 +269,6 @@ export function declaredApplicationNavigationCatalogue():ApplicationNavigationCa
  for(const item of CENTRE_TABS)append(PUBLISHED_SUBMENU_IDS['ai/tab/'+item.key],'lib/ai-centre/centre-nav.ts','ai/tab/'+item.key,item.href,item,'components/ai-centre/centre-tabs.tsx');
  for(const [group,items]of Object.entries(CENTRE_SECTIONS))for(const item of items)
   append(PUBLISHED_SUBMENU_IDS['ai/'+group+'/'+item.key],'lib/ai-centre/centre-nav.ts','ai/'+group+'/'+item.key,item.href,item,'components/ai-centre/centre-tabs.tsx');
- for(const item of PAYROLL_CYCLE_PAGES)append(PUBLISHED_SUBMENU_IDS['ai/payroll/'+item.page],'lib/ai-centre/centre-nav.ts','ai/payroll/'+item.page,item.href,item,'components/ai-centre/centre-tabs.tsx');
  for(const item of SECURITY_PAGES)append(PUBLISHED_SUBMENU_IDS['security/'+item.key],'lib/security-center-navigation.ts','security/'+item.key,item.href,item);
  // This owner already publishes literal durable IDs; keep their namespaced IDs
  // rather than deriving identities from translated labels or current addresses.

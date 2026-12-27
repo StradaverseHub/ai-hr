@@ -56,5 +56,9 @@ export function currentStage(stages:PayrollStages,keys:readonly PayrollStageKey[
  const at=keys.find(key=>stages[key].state!=='done');
  return at&&stages[at].state!=='off'?at:null;
 }
-export const PAYROLL_LOOP_HREF:Readonly<Record<PayrollLoopKey,string>>=Object.freeze({preSalary:'/control-tower/loops/payroll-cycle',
- salary:'/control-tower/loops/payroll-cycle/salary',audit:'/control-tower/loops/loop_payroll_audit'});
+/** The loop behind each of the team's loops: its switch, its last run and its own page. */
+export const PAYROLL_LOOP_CHECK=Object.freeze({preSalary:'loop_payroll_inputs',salary:'loop_salary_payroll',audit:'loop_payroll_audit'} as const satisfies Record<PayrollLoopKey,string>);
+/** Where a person does what a stage waits for: the page that owns it. A pre-salary stage has none here, because the page
+ * lists what is missing, each with its own owner's page (core/loops/pre-salary-checks.ts PRE_SALARY_CHECK_HREF). */
+export const PAYROLL_STAGE_HREF:Readonly<Partial<Record<PayrollStageKey,string>>>=Object.freeze({calculate:'/payroll',explain:'/control-tower/exceptions#pay-changes',
+ hold:'/control-tower/exceptions',approval:'/payroll',files:'/payroll',close:'/payroll',match:'/control-tower/loops/loop_payroll_audit',report:'/control-tower/loops/loop_payroll_audit'});

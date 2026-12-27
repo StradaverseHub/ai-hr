@@ -1,4 +1,4 @@
-Mở [Vòng lặp](/control-tower/loops) trong Trung tâm AI, mục Vận hành. Một vòng lặp theo dõi một phần công việc nhân sự, chuẩn bị việc một người cần làm và ở lần chạy tiếp theo kiểm tra xem việc đó đã xong chưa. Có sáu vòng lặp: Kết thúc thử việc, Vòng lặp trước kỳ lương, Thiếu dữ liệu nhân viên, Quên chấm công ra, Hộ chiếu sắp hết hạn và Vòng lặp chạy lương. Mỗi dòng cho biết "hoàn thành" nghĩa là gì với vòng lặp đó, cấp của nó, nó có đang bật không, lần chạy gần nhất và số thẻ nó đã chuẩn bị trong 30 ngày qua. Chu kỳ lương, ở đầu trang, theo dõi vòng lặp trước kỳ lương, vòng lặp chạy lương và vòng lặp kiểm toán qua từng tháng lương.
+Mở [Nhóm](/control-tower/teams) trong Trung tâm AI, mục Vận hành, rồi chọn một nhóm để xem các vòng lặp của nhóm. Một vòng lặp theo dõi một phần công việc nhân sự, chuẩn bị việc một người cần làm và ở lần chạy tiếp theo kiểm tra xem việc đó đã xong chưa. Có sáu vòng lặp: Kết thúc thử việc, Vòng lặp trước kỳ lương, Thiếu dữ liệu nhân viên, Quên chấm công ra, Hộ chiếu sắp hết hạn và Vòng lặp chạy lương; Nhóm tính lương còn có vòng lặp kiểm toán. Mỗi vòng lặp cho biết nó có đang bật không và lần chạy gần nhất. Mở một vòng lặp để xem "hoàn thành" nghĩa là gì với nó, cấp và các thẻ của nó.
 
 ## Bốn cấp
 
@@ -13,7 +13,7 @@ Mỗi đêm một vòng lặp chuẩn bị tối đa 200 thẻ mới cho mỗi c
 
 ## Thay đổi cấp
 
-Mở một vòng lặp từ danh sách Vòng lặp để xem cấp của nó ở từng công ty bạn quản trị. Chỉ quản trị viên tập đoàn mới thay đổi được cấp, và mọi thay đổi đều được ghi lại cùng người thực hiện. Một vòng lặp lên từng cấp một, và chỉ vượt qua cấp Chuẩn bị khi bằng chứng trong 30 ngày qua đạt yêu cầu: ít nhất 200 thẻ hoặc thao tác, không vi phạm quy tắc nào, 30 ngày ở cấp hiện tại (90 ngày ở Thực hiện trong giới hạn trước khi lên Thực hiện và kiểm tra) và, với Quên chấm công ra, dưới 1% bị người khác thay đổi. Có thể hạ cấp bất cứ lúc nào. Nếu trong 7 ngày có hơn 1% thao tác tự động của nó bị người khác sửa hoặc hoàn tác, nó tự trở về cấp Chuẩn bị ở công ty đó.
+Mở một vòng lặp từ nhóm của nó để xem cấp của nó ở từng công ty bạn quản trị. Chỉ quản trị viên tập đoàn mới thay đổi được cấp, và mọi thay đổi đều được ghi lại cùng người thực hiện. Một vòng lặp lên từng cấp một, và chỉ vượt qua cấp Chuẩn bị khi bằng chứng trong 30 ngày qua đạt yêu cầu: ít nhất 200 thẻ hoặc thao tác, không vi phạm quy tắc nào, 30 ngày ở cấp hiện tại (90 ngày ở Thực hiện trong giới hạn trước khi lên Thực hiện và kiểm tra) và, với Quên chấm công ra, dưới 1% bị người khác thay đổi. Có thể hạ cấp bất cứ lúc nào. Nếu trong 7 ngày có hơn 1% thao tác tự động của nó bị người khác sửa hoặc hoàn tác, nó tự trở về cấp Chuẩn bị ở công ty đó.
 
 ## Lương, tình trạng việc làm, quyền truy cập, kỷ luật và nộp hồ sơ luôn ở cấp Chuẩn bị
 
@@ -25,8 +25,8 @@ Mọi vòng lặp đều tắt cho đến khi một quản trị viên tập đo
 
 ## Tạm dừng một vòng lặp cho một công ty
 
-Mở một vòng lặp từ danh sách Vòng lặp. Trong phần Tạm dừng cho một công ty, quản trị viên của công ty đó có thể chọn Tạm dừng hoặc Tiếp tục. Vòng lặp bị tạm dừng sẽ không chạy và không hiện thẻ ở công ty đó; các công ty khác không bị ảnh hưởng. Để dừng một vòng lặp ở mọi nơi, quản trị viên tập đoàn sẽ tắt nó.
+Mở một vòng lặp từ nhóm của nó. Trong phần Tạm dừng cho một công ty, quản trị viên của công ty đó có thể chọn Tạm dừng hoặc Tiếp tục. Vòng lặp bị tạm dừng sẽ không chạy và không hiện thẻ ở công ty đó; các công ty khác không bị ảnh hưởng. Để dừng một vòng lặp ở mọi nơi, quản trị viên tập đoàn sẽ tắt nó.
 
 ## Hỏi Trung tâm AI về vòng lặp
 
-Quản trị viên có thể hỏi Trung tâm AI trong khung trò chuyện những vòng lặp nào đang bật hoặc đang tạm dừng, cấp của mỗi vòng lặp ở các công ty bạn quản trị, mỗi vòng lặp chạy gần nhất khi nào và còn bao nhiêu thẻ đang mở. Câu trả lời chỉ đưa ra số lượng và trạng thái cho các công ty bạn quản trị, không bao giờ cho biết thẻ dành cho ai và không bao giờ thay đổi vòng lặp: việc bật, tạm dừng và thay đổi cấp được thực hiện trên các trang Vòng lặp.
+Quản trị viên có thể hỏi Trung tâm AI trong khung trò chuyện những vòng lặp nào đang bật hoặc đang tạm dừng, cấp của mỗi vòng lặp ở các công ty bạn quản trị, mỗi vòng lặp chạy gần nhất khi nào và còn bao nhiêu thẻ đang mở. Câu trả lời chỉ đưa ra số lượng và trạng thái cho các công ty bạn quản trị, không bao giờ cho biết thẻ dành cho ai và không bao giờ thay đổi vòng lặp: vòng lặp được bật trên trang Nhóm, còn tạm dừng hoặc đổi cấp thì thực hiện trên trang của chính vòng lặp đó.

@@ -4,13 +4,15 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getBrowserCommandSession } from '@/lib/session';
 import { isAdmin } from '@/lib/authz-model';
-import { PayrollLoopRefused, decideThresholdProposal, setPayrollLoopSetting } from '@/core/loops/payroll-loop-settings';
+import { PayrollLoopRefused, decideThresholdProposal, setPayrollLoopSetting, setPayrollLoopSettingForAll } from '@/core/loops/payroll-loop-settings';
 import { recordSwingDisposition } from '@/core/loops/salary-swing-service';
 import { disposeSwingGroup, resolveAcknowledgedBlock } from '@/core/loops/grouped-dispositions';
 import { AcknowledgementRefused, acknowledgeCheck, decideRuleProposal, revokeAcknowledgement } from '@/core/loops/acknowledgements';
 import { PayrollLearningRefused, setPayrollLearningMode } from '@/core/payroll-learning/mode';
+import { payChangesHref } from '../../exceptions/pay-changes-href';
 
-/** AI v2 P2-2a — Operations › Loops › Payroll cycle. Three commands, each re-checked by its service and by the database
+/** AI v2 P2-2a — the payroll loops' commands. Net-swing flags are decided on Exceptions (owner, 27 December 2026; the
+ * Salary payroll page they had is gone) and everything else on Payroll check settings. Three commands, each re-checked by its service and by the database
  * (migration 0964), each attributed to the person who sends it and audited:
  *  - payroll HR records a net-swing flag's disposition (expected, or a real problem);
  *  - an administrator of a company changes its Pre-salary interval, net-swing threshold (at most 50%) or automatic cut-off
@@ -27,7 +29,6 @@ import { PayrollLearningRefused, setPayrollLearningMode } from '@/core/payroll-l
  * None of them changes pay, a payroll run or a detector. Each returns to its page with a closed result code. */
 const ROOT = '/control-tower/loops/payroll-cycle';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
 type ErrorCode = 'invalid' | 'refused' | 'changed' | 'already' | 'failed' | 'groupAdministrator' | 'ownEvidence' | 'own' | 'learningGroup';
 const codeOf = (e: unknown): ErrorCode => e instanceof PayrollLoopRefused || e instanceof AcknowledgementRefused
   ? (e.reason === 'not_administrator' ? 'refused' : e.reason === 'changed' ? 'changed' : e.reason === 'already' ? 'already'
@@ -36,6 +37,11 @@ const back = (path: string, params: Record<string, string | null>) => {
   const q = new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => !!entry[1]));
   return `${path}?${q}`;
 };
+/** Back to the month's pay changes on Exceptions, with a closed result code. */
+function toPayChanges(formData: FormData, result: Readonly<{ payError: ErrorCode } | { paySaved: string }>): never {
+  revalidatePath('/control-tower/exceptions');
+  redirect(payChangesHref(formData.get('period'), result));
+}
 async function session() {
   const s = await getBrowserCommandSession();
   if (!s.userId || s.agent || !isAdmin(s)) throw new PayrollLoopRefused('not_administrator');
@@ -43,35 +49,38 @@ async function session() {
 }
 
 export async function recordSwingDispositionAction(formData: FormData) {
-  const caseId = formData.get('case'), disposition = formData.get('disposition'), period = formData.get('period'), company = formData.get('company');
+  const caseId = formData.get('case'), disposition = formData.get('disposition');
   let error: ErrorCode | null = null;
   try {
     if (typeof caseId !== 'string' || !UUID.test(caseId) || (disposition !== 'expected' && disposition !== 'problem')) throw new PayrollLoopRefused('invalid');
     await recordSwingDisposition(await session(), { caseId, disposition });
   } catch (e) { error = codeOf(e); }
   revalidatePath(ROOT, 'layout');
-  redirect(back(`${ROOT}/salary`, { period: typeof period === 'string' && PERIOD.test(period) ? period : null,
-    company: typeof company === 'string' && UUID.test(company) ? company : null, ...(error ? { error } : { saved: 'disposition' }) }));
+  toPayChanges(formData, error ? { payError: error } : { paySaved: 'disposition' });
 }
 
+/** One company's settings, or with `company` = "all" the same change for every company the person administers. Returns to
+ * the settings page with that company still open. */
 export async function setPayrollLoopSettingAction(formData: FormData) {
   const company = formData.get('company'), interval = formData.get('interval'), threshold = formData.get('threshold'), remove = formData.get('removeExclusion');
   const reminders = formData.get('reminders');
   let error: ErrorCode | null = null;
   try {
-    if (typeof company !== 'string' || !UUID.test(company)) throw new PayrollLoopRefused('invalid');
+    const every = company === 'all';
+    if (typeof company !== 'string' || (!every && !UUID.test(company))) throw new PayrollLoopRefused('invalid');
     const percent = typeof threshold === 'string' && threshold.trim() !== '' ? Number(threshold) : null;
     if (percent !== null && (!Number.isFinite(percent) || Math.abs(percent * 100 - Math.round(percent * 100)) > 1e-6)) throw new PayrollLoopRefused('invalid');
-    await setPayrollLoopSetting(await session(), {
-      companyId: company,
+    const change = {
       ...(typeof interval === 'string' && interval ? { interval } : {}),
       ...(percent !== null ? { thresholdBp: Math.round(percent * 100) } : {}),
       ...(typeof remove === 'string' && remove ? { removeExclusion: remove } : {}),
       ...(reminders === 'on' || reminders === 'off' ? { remindersEnabled: reminders === 'on' } : {}),
-    });
+    };
+    if (every) await setPayrollLoopSettingForAll(await session(), change);
+    else await setPayrollLoopSetting(await session(), { companyId: company, ...change });
   } catch (e) { error = codeOf(e); }
   revalidatePath(ROOT, 'layout');
-  redirect(back(`${ROOT}/settings`, error ? { error } : { saved: 'setting' }));
+  redirect(back(`${ROOT}/settings`, { company: typeof company === 'string' && UUID.test(company) ? company : null, ...(error ? { error } : { saved: 'setting' }) }));
 }
 
 export async function decideThresholdProposalAction(formData: FormData) {
@@ -85,13 +94,6 @@ export async function decideThresholdProposalAction(formData: FormData) {
   redirect(back(`${ROOT}/settings`, error ? { error } : { saved: decision === 'approved' ? 'approved' : 'rejected' }));
 }
 
-/** Where an acknowledgement or rule command returns: the Salary payroll page (with its month and company) or settings. */
-const pageOf = (formData: FormData): { path: string; params: Record<string, string | null> } => {
-  const to = formData.get('back'), period = formData.get('period'), company = formData.get('company');
-  return to === 'salary' ? { path: `${ROOT}/salary`, params: { period: typeof period === 'string' && PERIOD.test(period) ? period : null,
-    company: typeof company === 'string' && UUID.test(company) ? company : null } } : { path: `${ROOT}/settings`, params: {} };
-};
-
 export async function disposeSwingGroupAction(formData: FormData) {
   const target = formData.get('target'), period = formData.get('period'), pattern = formData.get('pattern'), disposition = formData.get('disposition');
   let error: ErrorCode | null = null;
@@ -99,8 +101,7 @@ export async function disposeSwingGroupAction(formData: FormData) {
     await disposeSwingGroup(await session(), { companyId: target, payPeriod: period, pattern, disposition });
   } catch (e) { error = codeOf(e); }
   revalidatePath(ROOT, 'layout');
-  const { path, params } = pageOf(formData);
-  redirect(back(path, { ...params, ...(error ? { error } : { saved: 'grouped' }) }));
+  toPayChanges(formData, error ? { payError: error } : { paySaved: 'grouped' });
 }
 
 export async function resolveAcknowledgedBlockAction(formData: FormData) {
@@ -111,12 +112,8 @@ export async function resolveAcknowledgedBlockAction(formData: FormData) {
   revalidatePath(ROOT, 'layout');
   // AI Centre restructure (owner decision 28): payroll exceptions are resolved on Exceptions only, so this resolve is
   // offered there, as its "acknowledged" group, and returns there with its own closed result code.
-  if (formData.get('back') === 'exceptions') {
-    revalidatePath('/control-tower/exceptions');
-    redirect(`/control-tower/exceptions?${new URLSearchParams(error ? { ackError: error } : { acknowledged: 'resolved' })}#acknowledged-blocks`);
-  }
-  const { path, params } = pageOf(formData);
-  redirect(back(path, { ...params, ...(error ? { error } : { saved: 'resolved' }) }));
+  revalidatePath('/control-tower/exceptions');
+  redirect(`/control-tower/exceptions?${new URLSearchParams(error ? { ackError: error } : { acknowledged: 'resolved' })}#acknowledged-blocks`);
 }
 
 export async function acknowledgeCheckAction(formData: FormData) {
@@ -128,8 +125,7 @@ export async function acknowledgeCheckAction(formData: FormData) {
       ...(typeof employmentId === 'string' && employmentId ? { employmentId } : {}), ...(typeof departmentId === 'string' && departmentId ? { departmentId } : {}) });
   } catch (e) { error = codeOf(e); }
   revalidatePath(ROOT, 'layout');
-  const { path, params } = pageOf(formData);
-  redirect(back(path, { ...params, ...(error ? { error } : { saved: 'acknowledged' }) }));
+  toPayChanges(formData, error ? { payError: error } : { paySaved: 'acknowledged' });
 }
 
 export async function revokeAcknowledgementAction(formData: FormData) {
@@ -165,5 +161,5 @@ export async function setPayrollLearningModeAction(formData: FormData) {
       : e.reason === 'unchanged' ? 'already' : 'invalid') : codeOf(e);
   }
   revalidatePath(ROOT, 'layout');
-  redirect(back(`${ROOT}/settings`, error ? { error } : { saved: 'learning' }));
+  redirect(back(`${ROOT}/settings`, { company: typeof company === 'string' && UUID.test(company) ? company : null, ...(error ? { error } : { saved: 'learning' }) }));
 }

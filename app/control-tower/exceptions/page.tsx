@@ -19,6 +19,7 @@ import { resolveAnomalyAction } from '@/app/payroll/actions';
 import { approveAgentActionAction } from '../actions/actions';
 import { resolveAcknowledgedBlockAction } from '../loops/payroll-cycle/actions';
 import { markGroupExpectedAction } from './actions';
+import { PayChanges, readPayChanges, type PayChangesQuery } from './pay-changes';
 import { GROUP_PAGE_SIZE, groupedExceptions, pageReadAdmission, payPeriodsOf, type ExceptionItem } from './data';
 
 /**
@@ -30,6 +31,8 @@ import { GROUP_PAGE_SIZE, groupedExceptions, pageReadAdmission, payPeriodsOf, ty
  *    on screen can be approved, and each one is re-checked when pressed);
  *  - "acknowledged": blocking exceptions a standing acknowledgement covers (core/loops/grouped-dispositions.ts), each with
  *    its resolve pre-filled; a person still presses it;
+ *  - "unusual changes in net pay" (owner, 27 December 2026): the Salary loop's flags, decided here since its own page is
+ *    gone (./pay-changes.tsx). A decision on a flag resolves no exception, and an exception's resolves no flag;
  *  - every open exception, GROUPED by what was found (lib/payroll-exceptions): three buckets (look like real pay errors,
  *    missing details, look like set-up), one card per pattern with its plain-language title, why it matters and what to
  *    do, and a few examples. A pattern opens into a paged list where each exception is decided with the same three
@@ -67,7 +70,7 @@ type Search = {
   error?: string; toast?: string; fixError?: string; closed?: string; stale?: string; ackError?: string; acknowledged?: string;
   group?: string; page?: string; expected?: string; expectedSkipped?: string; expectedDecided?: string; expectedSuperseded?: string;
   expectedNotYours?: string; bulkError?: string;
-};
+} & PayChangesQuery;
 
 const focusHref = (key: string, page = 1) => `${HOME}?${new URLSearchParams({ group: key, ...(page > 1 ? { page: String(page) } : {}) })}#exceptions-group`;
 
@@ -83,14 +86,16 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
   const sp = await searchParams;
   const focusKey = parseGroupKey(sp.group);
   const pageNo = Math.max(1, Math.min(10_000, Number.parseInt(sp.page ?? '1', 10) || 1));
-  const [t, tx, ta, tc, te, tg, f, locale] = await Promise.all([getTranslations('anomaly'), getTranslations('payroll.controlTower.exceptions'),
+  const [t, tx, ta, tc, te, tg, tp, tn, f, locale] = await Promise.all([getTranslations('anomaly'), getTranslations('payroll.controlTower.exceptions'),
     getTranslations('controlTower.actions'), getTranslations('aiCentre.payrollCycle'), getTranslations('aiCentre.exceptions'),
-    getTranslations('aiCentre.exceptions.grouped'), getFormatter(), getLocale()]);
+    getTranslations('aiCentre.exceptions.grouped'), getTranslations('aiCentre.exceptions.payChanges'), getTranslations('aiCentre.payrollLearning'), getFormatter(), getLocale()]);
   // Every read shares one passive admission; each keeps its own checks and the viewer's row-level security.
-  const { view, proposals, acknowledged, periodOf } = await pageReadAdmission(s, async () => {
-    const [view, proposals, companies] = await Promise.all([
+  const { view, proposals, payChanges, acknowledged, periodOf } = await pageReadAdmission(s, async () => {
+    const [view, proposals, payChanges, companies] = await Promise.all([
       groupedExceptions(s, { focus: focusKey, page: pageNo }),
       proposeActions(s),
+      // An open pattern is one list: the month's pay changes wait on the page it returns to.
+      focusKey ? null : readPayChanges(s, sp),
       allowedCompanies(s).then(rows => rows.filter(isRoleCovered).map(row => row.id)).catch(() => [] as string[]),
     ]);
     // The acknowledged blocks of the newest ACK_PERIODS months with an open block, for the companies the viewer may see:
@@ -102,7 +107,7 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
         : Promise.resolve([] as readonly AckRow[]),
       payPeriodsOf(s, proposals.flatMap(p => p.subjects.map(sub => sub.verdictId))),
     ]);
-    return { view, proposals, acknowledged, periodOf };
+    return { view, proposals, payChanges, acknowledged, periodOf };
   });
   // Offered above: the person closes these there, in one step, rather than deciding them a second time below.
   const offeredAbove = new Set([...proposals.flatMap(p => p.subjects.map(sub => sub.verdictId)), ...acknowledged.map(block => block.verdictId)]);
@@ -374,6 +379,9 @@ export default async function CrossRunExceptionsPage({ searchParams }: { searchP
           {acknowledged.length > ACK_SHOWN && <p className="px-4 pb-3 text-xs text-muted-foreground">{tg('list.ackCapped', { shown: ACK_SHOWN, total: acknowledged.length })}</p>}
         </Card>}
       </section>
+
+      {/* ── Net pay that moved more than the limit, moved here from Salary payroll. ── */}
+      {payChanges && <PayChanges view={payChanges} query={sp} t={tp} tc={tc} tn={tn} f={f} locale={locale} />}
 
       {/* ── Every open exception, grouped. ── */}
       <ErrorBanner message={bulkError ? tg(`bulk.error.${bulkError}`) : undefined} />
