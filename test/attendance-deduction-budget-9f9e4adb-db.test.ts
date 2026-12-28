@@ -5,13 +5,14 @@
  *  - reading the days of 1,000 employees costs the statements of 10, within BUDGET: nothing is read per employee or per day;
  *  - a run of 1,000 where 10 have something to deduct costs what a run of those 10 costs;
  *  - each line is priced through the Pay Item's own owner, as every calculated line of the ledger is, within PER_LINE statements;
- *  - processing again when nothing changed writes nothing.
+ *  - processing again when nothing changed writes nothing, for as many employees as one pass of the processing job takes.
  * Measurements are printed as `DEDUCTION_BUDGET {json}`. Everything is invented. */
 import {randomUUID} from 'node:crypto';
 import {eq} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {withTenant,type Tx} from '../db/client';
 import * as s from '../db/schema';
+import {payrollProcessGroupMax} from '../core/payroll-processing-job';
 import {attendanceDeductionDaysTx} from '../packs/attendance/service';
 import {writeAttendanceDeductionLinesTx,type AttendanceDeductionRunEmployee} from '../packs/payroll/attendance-deduction';
 import {closeAll,migrateTestDb,owner} from './harness';
@@ -79,13 +80,13 @@ describe('9f9e4adb · a large run',()=>{
   expect(among.statements).toBe(alone.statements);expect(line).toBeLessThanOrEqual(PER_LINE);expect(none.statements).toBeLessThanOrEqual(BUDGET.none);expect(alone.statements-20*line).toBeLessThanOrEqual(BUDGET.lines);
  },240_000);
 
- it('1,000 employees with two lines each are written in one pass, and again without a change',async()=>{
-  await withTenant(f.ctx,tx=>writeAttendanceDeductionLinesTx(tx,f.ctx,run(employees)));
+ it('the employees of the largest processing pass are written in one pass, and again without a change',async()=>{
+  const pass=employees.slice(0,payrollProcessGroupMax());expect(pass.length).toBeGreaterThanOrEqual(200);
+  await withTenant(f.ctx,tx=>writeAttendanceDeductionLinesTx(tx,f.ctx,run(pass)));
   const stored=()=>owner.db.select({id:s.payrollIndividualTxn.id,amount:s.payrollIndividualTxn.amount,quantity:s.payrollIndividualTxn.quantity,updatedAt:s.payrollIndividualTxn.updatedAt}).from(s.payrollIndividualTxn).where(eq(s.payrollIndividualTxn.source,'attendance')).orderBy(s.payrollIndividualTxn.id);
-  const first=await stored();expect(first).toHaveLength(2*EMPLOYEES);expect(new Set(first.map(row=>row.quantity+' = '+row.amount))).toEqual(new Set(['60.00 = 30.00','1.00 = 100.00']));
-  expect(await owner.db.$count(s.payrollAttendanceDeductionDay)).toBe(5*EMPLOYEES);
-  const repeated=await cost(tx=>writeAttendanceDeductionLinesTx(tx,f.ctx,run(employees)));print({case:'again',statements:repeated.statements,ms:repeated.ms});
+  const first=await stored();expect(first).toHaveLength(2*pass.length);expect(new Set(first.map(row=>row.quantity+' = '+row.amount))).toEqual(new Set(['60.00 = 30.00','1.00 = 100.00']));
+  expect(await owner.db.$count(s.payrollAttendanceDeductionDay)).toBe(5*pass.length);
+  const repeated=await cost(tx=>writeAttendanceDeductionLinesTx(tx,f.ctx,run(pass)));print({case:'again',statements:repeated.statements,ms:repeated.ms});
   expect(repeated.captured.filter(one=>/^(insert|update|delete)/i.test(one.sql.trim())&&/payroll_/.test(one.sql))).toEqual([]);expect(await stored()).toEqual(first);
-  // 96,000 statements: 263 and 350 seconds on two shared runners, so 400 would stop a slow one that has nothing wrong.
- },900_000);
+ },400_000);
 });
