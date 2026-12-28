@@ -237,6 +237,16 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     expect(await page.getByRole('dialog').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveApplicationStatus\.|\[\[/);
     await page.waitForTimeout(500);
     await shot(page, `${locale}-${size}-panel`);
+    // Every date of the panel stands on one line, whatever the words around it need.
+    expect(await page.getByTestId('application-status-details').evaluate((el) => {
+      const broken: string[] = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) for (const found of node.textContent!.matchAll(/\d{2}-[A-Z][a-z]{2}-\d{4}/g)) {
+        const range = document.createRange();
+        range.setStart(node, found.index); range.setEnd(node, found.index + found[0].length);
+        if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) broken.push(found[0]);
+      }
+      return broken;
+    }), `${locale} ${size}: dates in one piece`).toEqual([]);
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     // Opened by its address, the panel hid the page behind it; closed, it must not leave any of it hidden from a screen reader.

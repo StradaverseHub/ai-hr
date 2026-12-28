@@ -41,7 +41,7 @@ function Progress({ lines }: { lines: ProgressLine[] }) {
           </span>
           <span className="min-w-0 pt-0.5">
             <span className="block break-words text-sm font-medium">{line.label}</span>
-            {line.detail && <span className={cn('block text-xs', line.state === 'current' ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>{line.detail}</span>}
+            {line.detail && <span className={cn('block text-xs', line.state === 'current' ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>{wholeDates(line.detail)}</span>}
           </span>
         </li>
       ))}
@@ -49,13 +49,17 @@ function Progress({ lines }: { lines: ProgressLine[] }) {
   );
 }
 
+/** A date is never broken over two lines at its hyphen ("03-" / "Feb-2027" on a phone). */
+const wholeDates = (value: ReactNode) => typeof value !== 'string' ? value
+  : value.split(/(\d{2}-[A-Z][a-z]{2}-\d{4})/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part));
+
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="grid grid-cols-[minmax(7rem,9rem)_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
       {rows.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="m-0 whitespace-pre-line break-words font-medium">{value}</dd>
+          <dd className="m-0 whitespace-pre-line break-words font-medium">{wholeDates(value)}</dd>
         </div>
       ))}
     </dl>
