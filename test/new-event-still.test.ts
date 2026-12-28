@@ -204,19 +204,29 @@ it('nothing on New Event, Record history or the edit form moves when Group struc
     await page.waitForTimeout(500);
     const { frames, places } = await stillSeen(page);
     const stood = Object.entries(places).map(([name, lines]) => [name, lines.map((line) => line.replace(/ off$/, '')).filter((line, i, all) => line !== all[i - 1])] as const);
-    const shifted = stood.filter(([, lines]) => lines.length !== 1);
+    const uneven = stood.filter(([, lines]) => lines.length !== 1);
+    // Another company has other choices, so the form puts a new list in the place of the old one. A pair counts as one swap
+    // when both stood in one place only and that is the same place; anything else that comes or goes has moved.
+    const fresh = uneven.filter(([, lines]) => lines.length === 2 && lines[0] === 'not there'), swapped = new Set<string>();
+    for (const [name, lines] of uneven) {
+      if (lines.length !== 2 || lines[1] !== 'gone') continue;
+      const other = fresh.find(([next, at]) => !swapped.has(next) && at[1] === lines[0] && next.split(' ')[0] === name.split(' ')[0]);
+      if (other) swapped.add(name).add(other[0]);
+    }
+    const shifted = uneven.filter(([name]) => !swapped.has(name));
     const drop = Math.max(0, ...shifted.map(([, lines]) => {
       const tops = lines.filter((line) => /^-?\d+ -?\d+ \d+ \d+$/.test(line)).map((line) => Number(line.split(' ')[1]));
       return tops.length > 1 ? Math.max(...tops) - Math.min(...tops) : 0;
     }));
-    return { frames, parts: stood.length, moved: shifted.length, drop, first: shifted.slice(0, 5) };
+    return { frames, parts: stood.length, moved: shifted.length, swapped: swapped.size / 2, drop, first: shifted.slice(0, 5) };
   };
-  const stands = (label: string, seen: Awaited<ReturnType<typeof record>>) => {
+  const stands = (label: string, seen: Awaited<ReturnType<typeof record>>, swapped = 0) => {
     checks[label] = { ...(checks[label] as object), ...seen };
     write();
     expect.soft(seen.parts, `${label}: the whole page is measured`).toBeGreaterThan(30);
     expect.soft(seen.frames, `${label}: over many frames`).toBeGreaterThan(20);
     expect.soft({ moved: seen.moved, drop: seen.drop }, `${label}: nothing moves`).toEqual({ moved: 0, drop: 0 });
+    expect.soft(seen.swapped, `${label}: lists replaced where they stood`).toBe(swapped);
   };
   /** The answers arrive while everything is recorded. */
   const arrives = async (label: string, page: Page, screen: Screen, gate: Gate, name?: string) => {
@@ -249,7 +259,8 @@ it('nothing on New Event, Record history or the edit form moves when Group struc
       if (state === 'choose') expect.soft(after?.line?.says, label).toBe(G.preparation);
       if (state === 'kept') expect.soft(after?.says, `${label}: the stored value stays`).toBe(screen === 'history' ? F.historyUnchanged : after?.before);
       if (state === 'unavailable') expect.soft(after?.line?.says, label).toBe(G.unavailable);
-      if (state === 'set') expect.soft([after?.says, after?.line?.says], label).toEqual(['Fictional Retail Group', G.derived]);
+      // Group structure answers with the group's code where it has one (organisationDisplayTx); the stored side shows its name.
+      if (state === 'set') expect.soft([after?.says, after?.line?.says], label).toEqual(['RETL', G.derived]);
       await then?.(page, screen, gate, label);
       await page.context().close();
     }
@@ -346,7 +357,7 @@ it('nothing on New Event, Record history or the edit form moves when Group struc
         gate.now.letGo();
         await settled(page, gate);
       });
-      stands(label, seen);
+      stands(label, seen, 5); // department, position, job grade, location and reporting manager
       expect.soft((await groupRow(page, 'new'))?.says, label).toBe(G.pending);
       await page.context().close();
     }
