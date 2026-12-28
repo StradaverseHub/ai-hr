@@ -343,7 +343,8 @@ it('fits, holds still, reads only, and shows each person their own calendar', as
   const employee = await as(f.nurul, SIZES.desktop), body = async (page: Page, query: string) => (await page.context().request.get(`${origin}${PATH}?${query}`)).text();
   const other = await body(employee, `${JANUARY}&day=${jan(11)}&leave=${waiting}`);
   expect(other).toContain('This leave is not available to you');
-  expect(other).not.toMatch(/CH-0103|Storekeeper|private/i);
+  // (The menu of the app has a row "My private cases", so it is the stored reasons that are looked for.)
+  expect(other).not.toMatch(/CH-0103|Storekeeper|private (reason|change)/i);
   await employee.context().close();
   const own = await as(hr, SIZES.desktop);
   expect(await body(own, `${JANUARY}&day=${jan(11)}&leave=${waiting}`)).not.toMatch(/private (reason|change)/i);

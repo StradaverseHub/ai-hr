@@ -33,7 +33,7 @@ export function CalendarMonth({ days, query, month, words, typeOf, named, label 
           <tr style={{ height: `${HEAD_REM}rem` }}>
             <td className="border-b border-border bg-muted/50 p-0!" />
             {weeks[0]!.days.map((d) => (
-              <th key={d.day} scope="col" className="truncate border-b border-border bg-muted/50 px-1! text-left text-xs font-medium text-muted-foreground">{weekdayName(d.day, locale)}</th>
+              <th key={d.day} scope="col" className="truncate border-b border-border bg-muted/50 px-1! text-left @2xl:px-2! text-xs font-medium text-muted-foreground">{weekdayName(d.day, locale)}</th>
             ))}
           </tr>
         </thead>
