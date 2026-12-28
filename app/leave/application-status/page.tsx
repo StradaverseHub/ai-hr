@@ -151,7 +151,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
                       {waitsFor ? <><span className="block font-medium">{waitsFor.who}</span>{waitsFor.note && <span className="block text-xs text-muted-foreground">{waitsFor.note}</span>}</> : '—'}
                     </StackedTd>
                     <StackedTd label={t('col.status')} role="aside" hideLabel><ApplicationStatusWord row={r} /></StackedTd>
-                    <StackedTd label={t('col.details')} role="full" hideLabel className="whitespace-nowrap">
+                    <StackedTd label={t('col.details')} role="full" hideLabel className="min-w-34">
                       <ViewApplicationLink
                         requestId={r.id}
                         href={applicationStatusHref(query, { requestId: r.id })}

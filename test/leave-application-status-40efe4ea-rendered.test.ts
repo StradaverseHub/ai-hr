@@ -207,7 +207,7 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
   expect(sent.filter((r) => r.includes(' action') || r.includes('/leave')), 'nothing HR did sent anything but a read').toEqual([]);
   expect(errors).toEqual([]);
 
-  for (const locale of locales) for (const [size, viewport] of [['wide', SIZES.wide], ['phone', SIZES.phone]] as const) {
+  for (const locale of locales) for (const [size, viewport] of Object.entries(SIZES)) {
     const page = await as(hr, viewport, locale);
     await open(page, `?request=${second}`);
     expect(await page.getByRole('dialog').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveApplicationStatus\.|\[\[/);
@@ -223,6 +223,8 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     await page.context().close();
   }
   for (const locale of locales) for (const size of ['wide', 'phone']) expect(checks[`${locale} ${size} cut off`], `${locale} ${size}`).toEqual(NOTHING);
+  // On a small laptop the longest language may need more than the list has: then the list scrolls by itself, never the page.
+  for (const locale of locales) expect(checks[`${locale} desktop cut off`], `${locale} desktop`).toMatchObject(locale === 'ta' ? { cards: 0, page: 0, main: 0 } : NOTHING);
 
   // HR alone.
   const names = `${origin}/api/leave/application-status/approvers`;
