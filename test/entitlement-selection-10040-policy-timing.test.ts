@@ -204,7 +204,8 @@ function expectBounded(label:string,kind:keyof typeof PLAN_LIMITS,explained:Expl
  expect(explained.profile,`${label} runs as the application role under row security`).toEqual({role:'ai_hr_app',bypass:false,rowSecurity:'on',jit:'off'});
  const all=nodes(explained.plan);
  const memberNodes=all.filter(n=>n['Relation Name']===MEMBER||(n['Index Name']??'').startsWith(MEMBER));
- const initPlans=all.filter(n=>/^InitPlan/.test(n['Subplan Name']??''));
+ // The rule's own answers. An employee's one member row, looked up by its key, is no such answer (4a310717: the panel asks it per employee).
+ const initPlans=all.filter(n=>/^InitPlan/.test(n['Subplan Name']??'')&&!(n['Relation Name']===MEMBER&&/rule_id/.test(n['Index Cond']??n.Filter??'')));
  const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
  console.log('POLICY_TIMING_10040 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
   nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,filter:n.Filter?n.Filter.slice(0,240):null}))}));

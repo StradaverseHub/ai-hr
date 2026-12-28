@@ -39,6 +39,7 @@ import { entitlementEligibilityMember, entitlementEligibilityRule, entitlementTe
 import { isAdmin } from '../lib/authz-model';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import {
+  SELECTION_ROWS_MAX,
   SELECTION_VIEWS,
   copiedTables,
   namesOutsideScope,
@@ -62,6 +63,7 @@ import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
 import {
   EmployeeSelectionError as EntitlementSelectionError,
   IN_WORKFORCE_SCOPE,
+  SELECTION_PAGE,
   SELECTION_UUID as UUID,
   activeOn,
   cleanSelectionCriteria,
@@ -576,11 +578,11 @@ function assertHrAdministrator(ctx: SessionContext): void {
  * ONE PAGE OF THE SELECTION PANEL, and on the first page what saving the choice would do (4a310717): the employees in the
  * administrator's companies on the day the save would take effect, narrowed by the panel's filters and search and by the figure
  * HR selected, each with their tick, their table today and their table after. `selection` is the choice as it stands in the
- * panel, sent with every request and stored nowhere. Four statements whatever the tenant's size, one of them over employees.
+ * panel, sent with every request and stored nowhere. `size`: as many rows as the panel shows already, within bounds. Four statements whatever the tenant's size, one of them over employees.
  */
 export async function searchEntitlementSelection(
   ctx: SessionContext,
-  p: { templateLineageId: string; selection: unknown; filter?: unknown; view?: unknown; after?: unknown; today?: string },
+  p: { templateLineageId: string; selection: unknown; filter?: unknown; view?: unknown; after?: unknown; size?: unknown; today?: string },
 ): Promise<EntitlementSelectionPage> {
   assertHrAdministrator(ctx);
   if (!UUID.test(p.templateLineageId)) throw new EntitlementSelectionError('invalid', 'Choose a valid entitlement table.');
@@ -588,6 +590,7 @@ export async function searchEntitlementSelection(
   const filter = cleanFilter(p.filter);
   const after = cleanCursor(p.after);
   const view = SELECTION_VIEWS.includes(p.view as SelectionView) ? (p.view as SelectionView) : 'matching';
+  const size = Number.isInteger(p.size) ? Math.min(Math.max(p.size as number, SELECTION_PAGE), SELECTION_ROWS_MAX) : SELECTION_PAGE;
   const today = p.today ?? todayInKualaLumpur();
   return withTenant(
     ctx,
@@ -596,7 +599,7 @@ export async function searchEntitlementSelection(
       if (!setup) throw new EntitlementSelectionError('table_missing', 'That entitlement table no longer exists.');
       const moment = selectionMoment(setup);
       if (!moment) throw new EntitlementSelectionError('table_stopped', 'That entitlement table is stopped, so its employees can no longer be changed.');
-      const { page, outside } = await selectionCheckTx(tx, setup, moment, { proposal, filter, view, after });
+      const { page, outside } = await selectionCheckTx(tx, setup, moment, { proposal, filter, view, after, size });
       if (outside) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
       return page;
     },

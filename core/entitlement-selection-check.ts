@@ -57,6 +57,9 @@ import { narrowedOrgCriteriaAxes, orgCriteriaPredicate, type OrgCriteria } from 
 export const SELECTION_VIEWS = ['matching', 'chosen', 'inOther', 'joining', 'leaving', 'noTable', 'losing'] as const;
 export type SelectionView = (typeof SELECTION_VIEWS)[number];
 
+/** Employees one read lists at most: after a tick the panel asks again for as many rows as it shows, so the list keeps its place. */
+export const SELECTION_ROWS_MAX = 500;
+
 export type SelectionTableRef = { lineageId: string; name: string };
 
 export type SelectionCheckRow = {
@@ -95,6 +98,8 @@ export type EntitlementSelectionCheck = {
   /** Why this administrator cannot save it whatever is chosen: no company named by an administrator of some companies only, or
    *  employees or companies they do not manage. */
   refusal: 'company_needed' | 'out_of_scope' | null;
+  /** Every figure and name is of the companies this administrator manages, not of the whole group. */
+  someCompaniesOnly: boolean;
 };
 
 export type EntitlementSelectionPage = {
@@ -257,7 +262,8 @@ function otherSelections(config: CoverageConfig, templateLineageId: string): Eli
 /** In another table on the save's day, over the unaliased `employment`; undefined when there is no such table. */
 export function takenElsewhereCondition(setup: SelectionSetup, asOf: string): SQL | undefined {
   const others = otherSelections(configOn(setup, asOf), setup.templateLineageId);
-  return others.length ? sql`(${sql.join(others.map((r) => holds(r, asOf)), sql` or `)})` : undefined;
+  // A rule asking for a detail an employee does not have answers null, which is not "taken".
+  return others.length ? sql`coalesce(${sql.join(others.map((r) => holds(r, asOf)), sql` or `)}, false)` : undefined;
 }
 
 const holds = (r: EligibilityRuleRow, asOf: string): SQL =>
@@ -346,9 +352,9 @@ export async function selectionCheckTx(
   tx: Tx,
   setup: SelectionSetup,
   moment: SelectionMoment,
-  p: { proposal: SelectionProposal; filter: SelectionFilter; view: SelectionView; after: SelectionCursor | null },
+  p: { proposal: SelectionProposal; filter: SelectionFilter; view: SelectionView; after: SelectionCursor | null; size?: number },
 ): Promise<{ page: EntitlementSelectionPage; outside: boolean }> {
-  const { proposal, filter, view, after: cursor } = p;
+  const { proposal, filter, view, after: cursor, size = SELECTION_PAGE } = p;
   const { templateLineageId } = setup;
   const asOf = moment.effective;
   const first = cursor === null;
@@ -484,12 +490,12 @@ export async function selectionCheckTx(
         ${copies.length ? namesOutsideScope(copies) : sql`false`} as copies_outside,
         (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'code', e.employee_code, 'company', rc.legal_name, 'grade', rg.name, 'chosen', r.chosen,
             'now', r.table_now, 'after', r.table_after, 'other', r.other) order by r.name, r.id), '[]'::jsonb)
-          from (select j.* from judged j where ${shown} order by j.name, j.id limit ${SELECTION_PAGE + 1}) r
+          from (select j.* from judged j where ${shown} order by j.name, j.id limit ${size + 1}) r
             join emp e on e.id = r.id join company rc on rc.id = e.company_id left join job_grade rg on rg.id = e.grade_id) as rows`),
   );
 
   const refOf = (lineageId: string | null): SelectionTableRef | null => (lineageId ? { lineageId, name: config.tables.get(lineageId)?.name ?? '' } : null);
-  const rows = read.rows.slice(0, SELECTION_PAGE).map((r): SelectionCheckRow => ({
+  const rows = read.rows.slice(0, size).map((r): SelectionCheckRow => ({
     employmentId: r.id,
     name: r.name,
     employeeCode: r.code,
@@ -500,7 +506,7 @@ export async function selectionCheckTx(
     tableAfter: refOf(r.after),
     other: refOf(r.other),
   }));
-  const page: EntitlementSelectionPage = { rows, more: read.rows.length > SELECTION_PAGE, matching: read.matching, check: null };
+  const page: EntitlementSelectionPage = { rows, more: read.rows.length > size, matching: read.matching, check: null };
   if (first) {
     const flows = read.flows ?? [];
     const sum = (when: (f: (typeof flows)[number]) => boolean) => flows.reduce((n, f) => (when(f) ? n + f.n : n), 0);
@@ -535,6 +541,7 @@ export async function selectionCheckTx(
           : proposal.mode === 'criteria' && companyIds.length === 0 && !setup.groupAdmin
             ? 'company_needed'
             : null,
+      someCompaniesOnly: !setup.groupAdmin,
     };
   }
   return { page, outside: read.copies_outside === true };

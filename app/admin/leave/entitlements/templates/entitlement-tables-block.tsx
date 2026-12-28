@@ -92,7 +92,7 @@ import { inheritedConditions, type LeaveTypeEligibility } from './leave-type-con
 // lets anybody save; see its header for why a bare form was the wrong shape for this one write.
 import { EveryoneRuleForm } from './everyone-rule-form';
 import { TabCardForm } from '@/app/admin/leave-config/types/tab-save';
-import { EntitlementTableCards, selectionFilterFields } from './entitlement-table-cards';
+import { EntitlementTableCards, selectionFilterFields, selectionLimitFields } from './entitlement-table-cards';
 import { EntitlementTableSelection } from './entitlement-selection-panel';
 // ef42c78b — one leave type's Entitlement Table step: the list of its tables and the default table row.
 import { DefaultTableRow } from '@/app/admin/leave-config/entitlement-tables/default-table-row';
@@ -1656,10 +1656,13 @@ export async function EntitlementTablesBlock({
                             key={editingTemplate.lineageId}
                             templateLineageId={editingTemplate.lineageId}
                             tableName={editingTemplate.name}
+                            leaveTypeName={formType?.name}
                             mode={formRules.length ? (formRules[0].selectionMode === 'named' ? 'named' : 'criteria') : null}
                             criteria={formRules.length ? (formRules[0].criteria as Record<string, unknown>) : null}
                             filterFields={selectionFilterFields(criteriaSections)}
+                            limitFields={selectionLimitFields(criteriaSections)}
                             legacyRuleCount={formRules.length}
+                            stopped={editingTemplate.validTo !== null && editingTemplate.validTo <= today}
                           />
                         </div>
                         <p className="text-xs text-muted-foreground">{t('form.ownSave')}</p>

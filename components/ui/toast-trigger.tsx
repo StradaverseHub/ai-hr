@@ -51,7 +51,8 @@ export function ToastFromQuery() {
     next.delete('error');
     next.delete('approvalSeal');
     const qs = next.toString();
-    const hash = legacyScheduleDestinationHash(pathname, window.location.hash);
+    // 4a310717: `#select-<table>` opens that table's selection panel once its page is there, which may be after this.
+    const hash = legacyScheduleDestinationHash(pathname, window.location.hash) || (window.location.hash.startsWith('#select-') ? window.location.hash : '');
     router.replace(`${pathname}${qs ? `?${qs}` : ''}${hash}`, { scroll: false });
   }, [params, pathname, router, showFeedback]);
 

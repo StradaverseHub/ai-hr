@@ -70,6 +70,9 @@
  * Replacement Credit Configuration opens on the companies ticked here, so ticking must not open it box by box: `footer` draws
  * the caller's button under the list, `onClose` tells the caller the panel went away without it, and `align` keeps the panel
  * inside the window when the box stands at its right edge. Omit them and nothing changes for any other call site.
+ *
+ * ── 4a310717 — ONE MORE: `nameWhenOne` ───────────────────────────────────────────────────────────────────
+ * A single choice shows its own name on the button instead of "1 selected". Omit it and nothing changes.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NoSearchResults } from './no-search-results';
@@ -110,6 +113,7 @@ export function MultiSelectPopover({
   align = 'start',
   triggerClassName,
   panelClassName,
+  nameWhenOne = false,
 }: {
   /** Translated caption shown above the trigger (owned by the component — no <Field> at the call site). */
   label: string;
@@ -168,6 +172,8 @@ export function MultiSelectPopover({
    */
   triggerClassName?: string;
   panelClassName?: string;
+  /** 4a310717 — opt-in: with one option selected, the button shows its name rather than the count. */
+  nameWhenOne?: boolean;
 }) {
   const captionId = useId();
   const summaryId = useId();
@@ -257,7 +263,8 @@ export function MultiSelectPopover({
     );
   const clearAll = () => onChange(new Set([...selected].filter((id) => !visibleIds.has(id))));
 
-  const triggerLabel = selected.size === 0 ? allLabel : selectedCount(selected.size);
+  const only = nameWhenOne && selected.size === 1 ? options.find((o) => selected.has(o.id))?.name : undefined;
+  const triggerLabel = selected.size === 0 ? allLabel : (only ?? selectedCount(selected.size));
 
   return (
     <div ref={rootRef} className="flex flex-col gap-1.5">

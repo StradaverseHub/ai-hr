@@ -58,6 +58,12 @@ export function selectionFilterFields(sections: readonly CriteriaSection[]): Sel
   });
 }
 
+/** 4a310717 — every other limit a saved group may have (an older rule, an import): no filter of the panel, but it says them by name. */
+export function selectionLimitFields(sections: readonly CriteriaSection[]): SelectionFilterField[] {
+  const filters = new Set<string>(PANEL_FILTERS);
+  return sections.flatMap((s) => s.fields).flatMap((f) => (filters.has(f.name) ? [] : [{ name: f.name, label: f.label, options: f.options ?? [] }]));
+}
+
 export async function EntitlementTableCards({
   leaveTypeId,
   tables,
@@ -88,6 +94,7 @@ export async function EntitlementTableCards({
   const t = await getTranslations('admin.entitlementSelection');
   const tTier = await getTranslations('admin.entitlementTemplates');
   const filterFields = selectionFilterFields(criteriaSections);
+  const limitFields = selectionLimitFields(criteriaSections);
   const conflictTables = new Set(selection.conflictTables);
   const conflicts = selection.conflicts.filter((c) => c.leaveTypeId === leaveTypeId);
   const conflictCount = selection.conflictCountByType[leaveTypeId] ?? 0;
@@ -200,6 +207,7 @@ export async function EntitlementTableCards({
                     mode={chosen?.mode ?? null}
                     criteria={chosen ? (chosen.criteria as Record<string, unknown>) : null}
                     filterFields={filterFields}
+                    limitFields={limitFields}
                     legacyRuleCount={chosen?.ruleCount ?? 0}
                   />
                 </section>

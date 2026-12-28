@@ -53,13 +53,13 @@ async function resolved(persona: Persona, ids: string[], leaveTypeId: string, as
 }
 
 /** Every page of one view, and the first page's check. */
-async function read(ctx: SessionContext, p: { templateLineageId: string; selection: unknown; view?: SelectionView; filter?: unknown }) {
+async function read(ctx: SessionContext, p: { templateLineageId: string; selection: unknown; view?: SelectionView; filter?: unknown; size?: number }) {
   const rows: SelectionCheckRow[] = [];
   let check: EntitlementSelectionCheck | null = null;
   let matching = 0;
   for (let after: { name: string; id: string } | null = null, page = 0; ; page++) {
     const answer: EntitlementSelectionPage = await searchEntitlementSelection(ctx, { ...p, after, today });
-    expect(answer.rows.length).toBeLessThanOrEqual(50);
+    expect(answer.rows.length).toBeLessThanOrEqual(p.size ?? 50);
     expect(answer.check === null, 'only the first page carries the figures').toBe(page > 0);
     if (page === 0) {
       check = answer.check;
@@ -122,7 +122,7 @@ const CASES: Record<string, Case> = {
     tables: (d) => [{ name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [d.executive] } }] }, { name: 'Other' }],
     table: 'Executives',
     selection: (d) => ({ mode: 'named', ops: [{ kind: 'addFiltered', filter: { criteria: { gradeIds: [d.executive] } } }, { kind: 'removeFiltered', filter: { search: 'Tan' } }] }),
-    shows: ['leaving', 'joining'],
+    shows: ['leaving'],
   },
   'names changed': {
     tables: () => [{ name: 'Chosen', rules: [{ name: 'Chosen', criteria: { companyIds: [...fixture.companyIds] }, named: everySeventh() }] }, { name: 'Other' }],
@@ -245,7 +245,7 @@ describe('4a310717 A: the check is the resolver before the save, and after it', 
       const { rows, check } = await read(ctxOf(persona), ask);
       expect(ids(rows), `${persona}: everyone once, by name`).toEqual(persons.map((e) => e.id));
       const views: Record<string, string[]> = {};
-      for (const view of ['chosen', 'inOther', 'joining', 'leaving', 'noTable', 'losing'] as const) views[view] = ids((await read(ctxOf(persona), { ...ask, view })).rows);
+      for (const view of ['chosen', 'inOther', 'joining', 'leaving', 'noTable', 'losing'] as const) views[view] = ids((await read(ctxOf(persona), { ...ask, view, size: 500 })).rows);
       seen[persona] = { persons, before: await resolved(persona, persons.map((e) => e.id), type.id, asOf), rows, check, views };
       expect(check, persona).toMatchObject({ asOf, startsLater: asOf > today });
       expect(check.basis, 'every administrator reads one configuration').toBe(seen.group.check.basis);
@@ -330,7 +330,7 @@ describe('4a310717 B: in two tables, and a table that starts later', () => {
 
   it('names a saved employee who is in another table as a conflict: only "Tick all matching" passes over them', async () => {
     const { executive } = details;
-    const members = fixture.activeEmploymentIds.slice(0, 40);
+    const members = (await people('group', today)).slice(0, 40).map((e) => e.id);
     const type = await leaveTypeWith(b, 'Older Conflict Leave', [
       { name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [executive] } }] },
       { name: 'By name', rules: [{ name: 'By name', criteria: { companyIds: [...fixture.companyIds] }, named: members }] },

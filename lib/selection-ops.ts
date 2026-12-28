@@ -6,7 +6,7 @@
  * was refused. Neighbouring ticks now travel together, an employee keeping only their last one. Pure; both owners of the drawer
  * use it (components/employee-selection-drawer.tsx and the entitlement tables' own panel).
  */
-import type { SelectionOp } from '../core/employee-selection';
+import type { SelectionOp } from '../packs/leave/service';
 
 /** Employees one change may name; the server refuses more. */
 export const SELECTION_IDS_PER_OP_MAX = 500;

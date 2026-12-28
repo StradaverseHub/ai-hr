@@ -246,7 +246,7 @@ export function TemplateForm({ form, filterNames }: { form: OvertimeClaimForm; /
 
       {panel && (
         <EmployeeSelectionDrawer onClose={() => setPanel(null)} owner={{
-          id: 'overtime-claim', title: t('form.selectEmployees'), mode: 'criteria', criteria: input.criteria as SelectionCriteria, filterFields: panel, rows: 'organisation',
+          id: 'overtime-claim', title: t('form.selectEmployees'), mode: 'criteria', criteria: input.criteria as SelectionCriteria, filterFields: panel,
           filtersOnly: { saveLabel: t('form.useFilters') }, note: <p className="text-xs text-muted-foreground">{t('form.panelNote')}</p>, search, save: keepFilters,
         }} />
       )}

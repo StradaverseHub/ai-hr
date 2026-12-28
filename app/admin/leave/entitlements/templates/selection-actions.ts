@@ -55,7 +55,7 @@ async function failure(e: unknown): Promise<Failure> {
   if (e instanceof EntitlementSelectionError) {
     switch (e.code) {
       case 'empty_named':
-        return { ok: false, error: t('errorEmptyNamed') };
+        return { ok: false, error: t('errorNobodyTicked') };
       case 'out_of_scope':
         return { ok: false, error: t('errorOutOfScope') };
       case 'table_missing':
@@ -87,6 +87,7 @@ export async function searchEntitlementSelectionAction(input: {
   filter?: unknown;
   view?: unknown;
   after?: SelectionCursor | null;
+  size?: number;
 }): Promise<{ ok: true; value: EntitlementSelectionPage } | Failure> {
   const s = await requireAdmin();
   try {
@@ -98,6 +99,7 @@ export async function searchEntitlementSelectionAction(input: {
         filter: input?.filter,
         view: input?.view,
         after: input?.after ?? null,
+        size: input?.size,
       }),
     };
   } catch (e) {

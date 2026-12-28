@@ -129,6 +129,17 @@ function saved(fd: FormData, msg: string): never {
   okToast(ENTITLEMENT_TEMPLATES, msg);
 }
 
+/**
+ * 4a310717 — a NEW table saved on its leave type's Entitlement Table step has nobody in it yet. The save returns to that table's
+ * form with its selection panel open (`#select-<table>`, entitlement-selection-panel.tsx), so choosing its employees is the next
+ * thing HR does and not something to remember. Closing the panel leaves the table saved. From anywhere else, as `saved`.
+ */
+function createdTable(fd: FormData, lineageId: string, msg: string): never {
+  const tables = returnFor(fd) ? '' : idIn(fd, 'tablesLeaveTypeId');
+  if (tables) redirect(`${leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, { editTemplate: lineageId, toast: msg })}#select-${lineageId}`);
+  saved(fd, msg);
+}
+
 /** Failure: the same rule. A message about a form the operator can no longer see is not a message. */
 function refused(fd: FormData, e: unknown): never {
   const tab = leaveTabReturnFor(fd, { error: publicErrorMessage(e) });
@@ -233,8 +244,9 @@ export async function setLeaveTypeDefaultTemplateAction(formData: FormData) {
 
 export async function createEntitlementTemplateAction(formData: FormData) {
   const s = await requireAdmin();
+  let created: Awaited<ReturnType<typeof createEntitlementTemplate>>;
   try {
-    await createEntitlementTemplate(s, {
+    created = await createEntitlementTemplate(s, {
       leaveTypeId: String(formData.get('leaveTypeId') ?? ''),
       name: String(formData.get('name') ?? ''),
       serviceBands: bandsFrom(formData),
@@ -245,7 +257,7 @@ export async function createEntitlementTemplateAction(formData: FormData) {
     refused(formData, e);
   }
   await recomputeAfterSave(s, String(formData.get('leaveTypeId') ?? ''), 'entitlement_template_created');
-  saved(formData, `Saved ${String(formData.get('name') ?? '')}`);
+  createdTable(formData, created.lineageId, `Saved ${String(formData.get('name') ?? '')}`);
 }
 
 /**
