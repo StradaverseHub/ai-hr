@@ -24,8 +24,11 @@ const listCls = cn(
   '@3xl:@max-5xl:[&_:is(td,th):not(:first-child)]:pl-2! @3xl:@max-5xl:[&_:is(td,th):not(:last-child)]:pr-2!',
   '@3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:first-child)]:pl-1.5! @3xl:@max-5xl:[&:lang(ta)_:is(td,th):not(:last-child)]:pr-1.5!',
 );
-/** View Details stays at the end of the list whatever the words before it need, so it is never out of sight. */
-const detailsCls = 'min-w-32 @3xl:sticky @3xl:right-0 @3xl:z-[5] @3xl:bg-card @3xl:in-[tr:is(:hover,:focus-within)]:atelier:bg-sidebar';
+/** View Details stays at the end of the list whatever the words before it need, so it is never out of sight. Its cells have the
+ *  background of their row, or the words that slide under them would show through. */
+const lastCls = '@3xl:sticky @3xl:right-0 @3xl:z-[5]';
+const detailsCls = cn(lastCls, 'min-w-32 @3xl:bg-card @3xl:in-[tr:is(:hover,:focus-within)]:atelier:bg-sidebar');
+const detailsHeadCls = cn(lastCls, '@3xl:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] @3xl:atelier:bg-sidebar @3xl:monolith:bg-card');
 
 /**
  * Board 40efe4ea — LEAVE › HR › APPLICATION STATUS (`/leave/application-status`): every leave application in the companies
@@ -137,7 +140,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
               {(['employee', 'department', 'leaveType', 'leaveDate', 'duration', 'applied', 'approver', 'status'] as const).map((key) => (
                 <StackedTh key={key}>{t(`col.${key}`)}</StackedTh>
               ))}
-              <StackedTh><span className="sr-only">{t('col.details')}</span></StackedTh>
+              <StackedTh className={detailsHeadCls}><span className="sr-only">{t('col.details')}</span></StackedTh>
             </StackedHead>
             <StackedBody>
               {rows.map((r) => {

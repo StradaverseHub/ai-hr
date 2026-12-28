@@ -247,6 +247,16 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     expect(await page.evaluate(() => document.documentElement.classList.contains('dark')), 'light').toBe(false);
     await whole(page, `light-${locale}-${size}-list`);
     if (size === 'desktop') {
+      // The last column stands over the others when the list slides, so it has the background of its row, also under the pointer.
+      await page.locator('main tbody tr').first().hover();
+      const [head, under, plain] = await page.locator('main table tr').evaluateAll((rows) => rows.slice(0, 3).map((row) => [row, row.lastElementChild!].map((el) => {
+        for (let at: Element | null = el; at; at = at.parentElement) { const ground = getComputedStyle(at).backgroundColor; if (ground !== 'rgba(0, 0, 0, 0)') return ground; }
+        return null;
+      })));
+      checks[`${locale} grounds`] = { head, under, plain };
+      save();
+      for (const pair of [head!, under!, plain!]) expect(pair[1], locale).toBe(pair[0]);
+      expect(under![0], 'the row under the pointer stands out').not.toBe(plain![0]);
       // Two status screens in one menu: the person's own applications under Mine, HR's list under HR after Leave Management.
       const { nav } = locale === 'ta' ? ta : en;
       await page.getByRole('button', { name: nav.moduleLeave, exact: true }).first().click();
