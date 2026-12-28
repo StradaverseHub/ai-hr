@@ -868,6 +868,9 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
   // 8120 (df0567ea) records its move with the time it ran and a fresh change-log id, and stamps the switched-off setup
   // rows' updated_at, so the two twins differ only there; everything else in those rows must still match exactly.
   const withoutMoveClock=(snapshot:Awaited<ReturnType<typeof snapshotPublicRows>>)=>{
+   // 10800's events, by id in this twin: each also queues one notification_event_processing row under that fresh id.
+   const apiBuilderEvents=new Set((snapshot['public.domain_event']?.rows??[]).map(text=>JSON.parse(text) as {id:string;event_type:string})
+    .filter(row=>row.event_type==='access-configuration.api-builder-administrators-granted').map(row=>row.id));
    const volatile:Record<string,(row:Record<string,unknown>)=>string[]>={
     'public.reward_config_change':row=>row.area==='group_role'&&row.action==='moved'&&row.actor_kind==='system'?['id','at']:[],
     'public.reward_setup_grant':row=>row.company_id===null&&row.active===false?['updated_at']:[],
@@ -887,6 +890,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // and per customer records one system event (fresh id, the time it ran, so its chain hash) and a fresh revision.
     'public.access_group_grant':row=>row.capability_id==='support.ticket.answer'||String(row.capability_id).startsWith('integration.')?['id','created_at']:[],
     'public.domain_event':row=>row.event_type==='access-configuration.api-builder-administrators-granted'?['id','occurred_at','hash']:[],
+    'public.notification_event_processing':row=>apiBuilderEvents.has(String(row.event_id))?['event_id']:[],
     'public.access_configuration':()=>['revision','updated_at'],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
