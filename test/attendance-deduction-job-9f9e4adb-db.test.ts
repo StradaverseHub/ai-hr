@@ -20,7 +20,7 @@ import ResultPage from '../app/payroll/process/result/page';
 import {payrollProcessJobHandler,requestPayrollProcessing} from '../core/payroll-processing-job';
 import {createIndividualTxnsBulk} from '../core/payroll-individual-txn';
 import {archivePayComponent} from '../core/pay-components';
-import {startMultiCompanyPayroll} from '../core/payroll-run-group';
+import {startMultiCompanyPayroll,startResumedPayrollRun} from '../core/payroll-run-group';
 import {decodeReprocessEmployeeOutcomes} from '../core/payroll';
 import {attendanceDeductionRefusalOf} from '../lib/attendance-deduction';
 import {runBulkJobTick} from '../core/bulk-job-worker';
@@ -83,7 +83,9 @@ describe('9f9e4adb · the processing job',()=>{
   expect(new Set((await events('payroll.individual-txn.deleted')).map(row=>row.reason))).toEqual(new Set(['payroll-processing-discarded']));
 
   await archivePayComponent(f.ctx,{id:late,archived:false});
-  expect((await drainRunGroup((await start()).groupId)).perCompany[0]).toMatchObject({status:'succeeded',employeesSucceeded:4});
+  // HR continues the draft in the wizard, which is how a stopped run is run again.
+  const {groupId:resumed}=await startResumedPayrollRun(f.ctx,{batchId:run.id,companyId:f.b.companyId,companyName:'Acme Sdn Bhd',payPeriod:PERIOD,employeesSelected:4});
+  expect((await drainRunGroup(resumed)).perCompany[0]).toMatchObject({status:'succeeded',employeesSucceeded:4});
   for(const id of ids)expect((await lines(id)).map(line=>line.kind)).toEqual(['absent','late_early']);
  },300_000);
 

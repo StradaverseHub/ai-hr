@@ -3,7 +3,7 @@
  * Fictional people on 09:00 to 18:00 without a break, so a half day is 270 minutes and a morning off ends at 13:30. The minutes
  * item pays RM 0.50 a minute, the days item RM 100.00 a day. "Paid as a colleague" compares the net pay with somebody who has the
  * same attendance, leave and pay and no setting at all: the difference must be the lines and nothing else. */
-import {eq} from 'drizzle-orm';
+import {eq,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {ensureStandardRule} from '../core/attendance-rule';
 import * as s from '../db/schema';
@@ -156,12 +156,14 @@ describe('9f9e4adb · late minutes already taken from overtime',()=>{
  it('stop the payroll while a request for that overtime waits: it may still take them. A day without a request, or with a rejected one, is deducted in full',async()=>{
   const {versionId,at,after}=await offsetGroup(true,{approval:'manual'});
   const waits=await clockedDay(versionId,'Fictional waiting request',at,'09:23:00','18:40:00'),rejected=await clockedDay(versionId,'Fictional rejected request',at,'09:23:00','18:40:00'),never=await clockedDay(versionId,'Fictional no request',at,'09:23:00','18:40:00');
-  const ask=(employmentId:string,status:'pending'|'rejected')=>owner.db.insert(s.attendanceCorrection).values({tenantId:f.b.tenantId,employmentId,attendanceDate:at,requestedOtMinutes:40,reason:'Fictional overtime',status});
+  // The request as it stands in the table; the triggers that ask who sends it are off.
+  const stored=(work:(tx:Parameters<Parameters<typeof owner.db.transaction>[0]>[0])=>Promise<unknown>)=>owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role = replica`);await work(tx);});
+  const ask=(employmentId:string,status:'pending'|'rejected')=>stored(tx=>tx.insert(s.attendanceCorrection).values({tenantId:f.b.tenantId,employmentId,attendanceDate:at,requestedOtMinutes:40,reason:'Fictional overtime',status}));
   await ask(waits,'pending');await ask(rejected,'rejected');await after();const run=await openRun(f,{period:at.slice(0,7)});
   await expect(generatePayslips(f.ctx,{batchId:run})).rejects.toMatchObject({refusal:{reason:'overtimeUnsettled',date:at,employee:expect.stringContaining('Fictional waiting request') as string}});
   for(const id of [waits,rejected,never])expect(await facts(id)).toEqual([]);
   // The employee withdraws the request, so there is no overtime to take late minutes from.
-  await owner.db.delete(s.attendanceCorrection).where(eq(s.attendanceCorrection.employmentId,waits));await generatePayslips(f.ctx,{batchId:run});
+  await stored(tx=>tx.delete(s.attendanceCorrection).where(eq(s.attendanceCorrection.employmentId,waits)));await generatePayslips(f.ctx,{batchId:run});
   for(const id of [waits,rejected,never])expect(await facts(id)).toEqual([['late_early','23.00',[[at,23]]]]);
  },240_000);
 
