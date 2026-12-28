@@ -13,7 +13,7 @@ import {personnelColumnLabel} from '@/lib/personnel-import-contract';
 import {movementImportFieldLabel,movementImportIsDetail,movementIssueDate,movementRecordOnlyLabel} from '@/lib/movement-import-issues';
 import {formatImportActor,formatImportBatch} from '@/lib/import-reference';
 import {hasImportErrorLog} from '@/lib/import-error-log-kinds';
-import {movementKindLabel} from '@/lib/movement-kind-label';
+import {movementKindLabel,savedMovementLabel} from '@/lib/movement-kind-label';
 import {movementRecordDetail,type MovementRecordDetail} from '@/lib/movement-overwrite-view';
 import type {MovementOverwrittenEmployee} from '@/core/movement-import-previous';
 export const IMPORT_HISTORY_PATH='/admin/personnel/import/history';
@@ -104,10 +104,11 @@ async function ItemValue({kind,value}:{kind:ImportKind;value:unknown}){
  }
  if(kind==='movement'){
   // ac6645ec — one movement: its event type and date, then each changed field's value on this side.
-  const root=await getTranslations(),resolve=(key:string,fallback:string)=>root.has(key)?root(key):fallback;
-  const state=value as {eventLabel?:string;effectiveDate?:string;movementId?:string|null;scheduled?:boolean;sourceRows?:number[];values?:Record<string,string|null>;action?:'update'|'delete';reason?:string;closedPayrollPeriods?:string[];historical?:boolean};
-  const values=Object.entries(state.values??{}).filter(([field])=>movementImportIsDetail(field));
-  return <div className="space-y-1"><p className="font-medium">{state.eventLabel??t('movementItem.movement')} · {state.effectiveDate}</p>
+  const root=await getTranslations(),d=await getTranslations('people.detail'),resolve=(key:string,fallback:string)=>root.has(key)?root(key):fallback;
+  const state=value as {eventType?:string;eventLabel?:string;effectiveDate?:string;movementId?:string|null;scheduled?:boolean;sourceRows?:number[];values?:Record<string,string|null>;action?:'update'|'delete';reason?:string;closedPayrollPeriods?:string[];historical?:boolean};
+  // The hire keeps its Group Join Date under two keys: a detail with the same name and value is listed once.
+  const values=[...new Map(Object.entries(state.values??{}).filter(([field])=>movementImportIsDetail(field)).map(([field,v])=>{const name=movementImportFieldLabel(field,resolve);return[`${name}: ${v??'—'}`,{field,name,v}] as const;})).values()];
+  return <div className="space-y-1"><p className="font-medium">{savedMovementLabel(state,d as never)??t('movementItem.movement')} · {state.effectiveDate}</p>
    {state.sourceRows?.length?<p className="text-xs text-muted-foreground">{t('movementItem.rows',{rows:state.sourceRows.join(', ')})}</p>:null}
    {/* 646355e5 slice C — an Update or Delete of an existing movement, with the reason it was given. */}
    {state.action&&<p className="text-xs text-muted-foreground">{t(`movementItem.${state.action}`)}{state.reason?' · '+t('movementItem.reason',{reason:state.reason}):''}</p>}
@@ -116,7 +117,7 @@ async function ItemValue({kind,value}:{kind:ImportKind;value:unknown}){
    {!state.movementId&&state.action!=='delete'&&<p className="text-xs text-muted-foreground">{t('movementItem.noMovement')}</p>}
    {state.scheduled&&<p className="text-xs text-muted-foreground">{t('movementItem.scheduled')}</p>}
    {state.values?.recordOnly==='true'&&<p className="text-xs text-muted-foreground">{movementRecordOnlyLabel(resolve)}</p>}
-   {values.length>0&&<dl className="space-y-1">{values.map(([field,v])=><div key={field}><dt className="inline text-muted-foreground">{movementImportFieldLabel(field,resolve)}: </dt><dd className="inline break-all">{v??'—'}</dd></div>)}</dl>}</div>;
+   {values.length>0&&<dl className="space-y-1">{values.map(({field,name,v})=><div key={field}><dt className="inline text-muted-foreground">{name}: </dt><dd className="inline break-all">{v??'—'}</dd></div>)}</dl>}</div>;
  }
  if(kind==='employee_full'){
   // 524303d9 — the employee this import created (no identity, salary or bank value is recorded).
@@ -127,12 +128,20 @@ async function ItemValue({kind,value}:{kind:ImportKind;value:unknown}){
  if(typeof value==='object')return <dl className="space-y-1">{Object.entries(value as Record<string,unknown>).map(([k,v])=><div key={k}><dt className="inline text-muted-foreground">{k}: </dt><dd className="inline break-all">{typeof v==='object'?JSON.stringify(v):String(v)}</dd></div>)}</dl>;
  return <span>{String(value)}</span>;
 }
+/** A movement's line was saved ending in its name and its date; the name is shown in words, the rest as saved. */
+function movementItemTitle(row:ImportAttemptDetail['items'][number],t:Parameters<typeof savedMovementLabel>[1]):string{
+ for(const value of[row.before,row.after]){
+  const state=(value??{}) as {eventType?:string;eventLabel?:string;effectiveDate?:string},end=` · ${state.eventLabel} · ${state.effectiveDate}`;
+  if(state.eventLabel&&row.label.endsWith(end))return`${row.label.slice(0,-end.length)} · ${savedMovementLabel(state,t)} · ${state.effectiveDate}`;
+ }
+ return row.label;
+}
 export async function ImportAttemptItems({item}:{item:ImportAttemptDetail}){
- const t=await getTranslations('people.importHistory');
+ const t=await getTranslations('people.importHistory'),d=await getTranslations('people.detail');
  return <section className="space-y-3 rounded-xl border bg-card p-5"><h2 className="font-semibold">{t('items')}</h2><p className="text-sm text-muted-foreground">{t('itemsHint')}</p>
   {item.items.length===0?<p className="text-sm">{t('noItems')}</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/50"><tr>{['colRecord','colCompany','colResult','colBefore','colAfter'].map(k=><th key={k} className="p-3">{t(k)}</th>)}</tr></thead>
   <tbody>{item.items.map(row=><tr key={row.id} className="border-t align-top">
-   <td className="p-3 font-medium">{row.label}</td><td className="p-3">{row.companyName??'—'}</td>
+   <td className="p-3 font-medium">{item.kind==='movement'?movementItemTitle(row,d as never):row.label}</td><td className="p-3">{row.companyName??'—'}</td>
    <td className="p-3">{row.status==='applied'?t('itemApplied'):<span className="text-destructive">{t('itemFailed')}</span>}{row.errors.length>0&&<ul className="mt-1 text-xs text-destructive">{row.errors.map((e,i)=><li key={i}>{e}</li>)}</ul>}</td>
    <td className="p-3"><ItemValue kind={item.kind} value={row.before}/></td><td className="p-3"><ItemValue kind={item.kind} value={row.after}/></td>
   </tr>)}</tbody></table></div>}</section>;
