@@ -67,7 +67,7 @@ export function EmployeeTable({ search, searchId, lead, describedBy, chosen, blo
     <div role="group" aria-label={words('chooseTitle')} aria-describedby={describedBy} className="min-w-0 space-y-3" data-testid="employee-table"
       // Enter in the search box or on a tick box would submit the form around it.
       onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
-      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid gap-3 md:grid-cols-[minmax(max-content,1fr)_minmax(0,2fr)]">
         {lead}
         <div className={`space-y-1 text-sm ${lead ? '' : 'md:col-span-2'}`}>
           <span aria-hidden="true" className="block font-medium">{words('search')}</span>
@@ -97,8 +97,9 @@ export function EmployeeTable({ search, searchId, lead, describedBy, chosen, blo
                       <input type="checkbox" id={box} className="block size-4" checked={on} disabled={off} aria-label={personLabel(row)}
                         aria-describedby={reason ? `${box}-why` : undefined} onChange={(e) => onToggle(row, e.target.checked)} />
                     </td>
-                    <td className="pr-3">
-                      <label htmlFor={box} className={`flex min-h-11 flex-col justify-center py-1 ${off ? '' : 'cursor-pointer'}`}>
+                    {/* The whole cell answers to a finger, whatever room the theme leaves round the name. */}
+                    <td className="relative h-11 pr-3">
+                      <label htmlFor={box} className={`flex flex-col before:absolute before:inset-0 ${off ? '' : 'cursor-pointer'}`}>
                         <span className="break-words">
                           {row.name}
                           {row.left && <Badge variant="danger" className="ml-2">{t('left')}</Badge>}

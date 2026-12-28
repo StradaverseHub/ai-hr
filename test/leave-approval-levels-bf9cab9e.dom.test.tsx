@@ -117,10 +117,10 @@ describe('bf9cab9e — employees are found by the server, a page at a time', () 
     await tickEmployee(card(1, 1, PEOPLE), 'F-044', 'Fictional Person 44');
     expect(search.mock.calls.every(([input]) => input.left === true)).toBe(true);
     expect(search.mock.calls.at(-1)![0]).toMatchObject({ search: 'F-044', after: null });
-    expect(card(1, 1, PEOPLE).getByText('3 employees selected')).toBeTruthy();
+    expect(card(1, 1, PEOPLE).getAllByText('3 employees selected'), 'under the title and under the list').toHaveLength(2);
     // Unticking and the chip's own button both take somebody out.
     await userEvent.click(button(fill(P.people.remove, { name: nameOf(3) })));
-    expect(card(1, 1, PEOPLE).getByText('2 employees selected')).toBeTruthy();
+    expect(card(1, 1, PEOPLE).getAllByText('2 employees selected'), 'under the title and under the list').toHaveLength(2);
     await save();
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     expect(postedLevels(action)).toEqual(sanitizeApprovalLevels([{ kind: 'specific_employee', employmentId: id(21), alternates: [{ kind: 'specific_employee', employmentId: id(44) }] }]));

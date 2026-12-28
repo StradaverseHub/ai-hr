@@ -142,10 +142,10 @@ describe('fda51b37 — sources, by keyboard', () => {
     await press(fill(L.reviewEmployees, { position: 1, source: PEOPLE }));
     expect(document.activeElement).toBe(card.getByRole('combobox', { name: L.sourceType }));
     await userEvent.click(button(fill(P.people.remove, { name: 'Alice Fictional (E-001)' })));
-    expect(card.getByText('1 employee selected')).toBeTruthy();
+    expect(card.getAllByText('1 employee selected'), 'under the title and under the list').toHaveLength(2);
     expect(document.activeElement).toBe(button(fill(P.people.remove, { name: 'Bala Invented (E-002)' })));
     await tickEmployee(card, 'Ali', 'Alice Fictional');
-    expect(card.getByText('2 employees selected')).toBeTruthy();
+    expect(card.getAllByText('2 employees selected'), 'under the title and under the list').toHaveLength(2);
     await save();
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     expect(postedLevels(action)).toEqual([{ ...person(BALA), alternates: [person(ALICE)] }]);
