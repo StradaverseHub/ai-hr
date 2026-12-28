@@ -2681,9 +2681,7 @@
             "balance": "假期余额",
             "own_credit_history": "我的补休申请",
             "requests_to_decide": "待审批的休假",
-            "team_away": "谁在休假",
-            "team_minimums": "最少在岗人数",
-            "team_presence_for_request": "某项休假申请的团队在岗情况"
+            "team_away": "谁在休假"
           },
           "lifecycle": {
             "my_work": "我的入职与离职事项",

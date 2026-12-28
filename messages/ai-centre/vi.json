@@ -2681,9 +2681,7 @@
             "balance": "Số ngày phép còn lại",
             "own_credit_history": "Yêu cầu nghỉ bù của tôi",
             "requests_to_decide": "Đơn nghỉ phép chờ duyệt",
-            "team_away": "Ai đang nghỉ",
-            "team_minimums": "Số người có mặt tối thiểu",
-            "team_presence_for_request": "Số người có mặt cho một đơn nghỉ phép"
+            "team_away": "Ai đang nghỉ"
           },
           "lifecycle": {
             "my_work": "Việc tiếp nhận và nghỉ việc của tôi",

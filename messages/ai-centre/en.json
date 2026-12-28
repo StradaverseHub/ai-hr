@@ -2681,9 +2681,7 @@
             "balance": "Leave balance",
             "own_credit_history": "My Replacement Credit requests",
             "requests_to_decide": "Leave to approve",
-            "team_away": "Who is away",
-            "team_minimums": "Minimum people present",
-            "team_presence_for_request": "Team presence for a leave request"
+            "team_away": "Who is away"
           },
           "lifecycle": {
             "my_work": "My onboarding and offboarding work",

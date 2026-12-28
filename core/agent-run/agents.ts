@@ -42,8 +42,8 @@ export const AGENTS:readonly AgentDefinition[]=Object.freeze([
   grantRoles:Object.freeze(['employee','manager','hr_admin'] as const),
  })])}),
 ]);
-/** Contracts no agent skill may ever name in phase 0: they decide for someone else or change a team's controls. */
-export const NEVER_AN_AGENT_SKILL:readonly string[]=Object.freeze(['leave.decide_request','leave.set_team_minimum']);
+/** Contracts no agent skill may ever name in phase 0: they decide for someone else. */
+export const NEVER_AN_AGENT_SKILL:readonly string[]=Object.freeze(['leave.decide_request']);
 
 export function agentByKey(key:string):AgentDefinition|undefined{return AGENTS.find(agent=>agent.key===key);}
 export function agentSkill(skillKey:string):AgentSkill|undefined{

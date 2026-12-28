@@ -68,7 +68,7 @@ Writers found in source (SQL definer functions and TypeScript), as of `d9db526a2
 | `access_configuration` | 0579, 2107, 3211, 5000, 5003, 5012 |
 | `access_capability` | migrations only (0579, 2107, 5773) |
 | `app.access_capability_publication`, `app.access_capability_tenant_publication` | the per-tenant capability publication (5071, `deploy/access/publish-workforce-capabilities.ts`) |
-| `company` (insert, delete, `parent_company_id`) | `core/admin.ts`, `db/provision.ts`, `core/hiring-defaults.ts`, `core/company-display-group.ts`, `core/leave-approval-policy.ts`, `core/leave-team-minimum.ts`, 0030, 0324 |
+| `company` (insert, delete, `parent_company_id`) | `core/admin.ts`, `db/provision.ts`, `core/hiring-defaults.ts`, `core/company-display-group.ts`, `core/leave-approval-policy.ts`, `core/leave-team-minimum.ts` (removed 28 December 2026, board a708233b), 0030, 0324 |
 | `company_organisation_run`, `company_organisation_mapping` | Company organisation tagging (2126), employee import staged job (5010) |
 
 Because there are more than twenty writers across SQL and TypeScript, and new ones will appear, **maintenance is

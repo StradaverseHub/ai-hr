@@ -104,10 +104,6 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  // Leave: Approvals.
  'leave.decide_request':'approvals',
  'leave.requests_to_decide':'approvals',
- 'leave.team_presence_for_request':'approvals',
- // Leave: Leave configuration.
- 'leave.set_team_minimum':'admin',
- 'leave.team_minimums':'admin',
  // Lifecycle: My onboarding & offboarding, which shows the person's own case and the work assigned to them (P3-1).
  'lifecycle.my_work':'own_record',
  // Lifecycle: HR's registers, New Joiners and Leavers (/lifecycle/v9), the module's staff row (P3-5).
@@ -183,10 +179,6 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Approvals.
  'leave.decide_request':'/approvals',
  'leave.requests_to_decide':'/approvals',
- 'leave.team_presence_for_request':'/approvals',
- // Leave configuration › Leave Settings (company rules).
- 'leave.set_team_minimum':'/admin/leave-config/settings',
- 'leave.team_minimums':'/admin/leave-config/settings',
  // My onboarding & offboarding: the person's own case, and the tasks for other people's cases assigned to them.
  'lifecycle.my_work':'/me/lifecycle',
  // New Joiners, the On/Off Boarding staff row: the page both registers (New Joiners, Leavers) are views of.

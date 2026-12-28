@@ -2681,9 +2681,7 @@
             "balance": "Baki cuti",
             "own_credit_history": "Permohonan Kredit Ganti saya",
             "requests_to_decide": "Cuti untuk diluluskan",
-            "team_away": "Siapa yang bercuti",
-            "team_minimums": "Bilangan minimum orang hadir",
-            "team_presence_for_request": "Kehadiran pasukan bagi satu permohonan cuti"
+            "team_away": "Siapa yang bercuti"
           },
           "lifecycle": {
             "my_work": "Tugas kemasukan dan keluar saya",
