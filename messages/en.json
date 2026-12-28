@@ -5280,7 +5280,6 @@
       "failed": "The approvers cannot be shown right now. You can still submit.",
       "approverUnavailable": "This approver is not available. Contact HR.",
       "anyOne": "Any one of them can approve",
-      "or": "or",
       "skipped": "{approver} is skipped. None is recorded for this employee.",
       "part": "{leaveType}, {days, plural, one {# day} other {# days}}"
     },

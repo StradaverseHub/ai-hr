@@ -532,7 +532,7 @@ export function LeaveDurationFields({
   // 4ba2e127 — what the approvers depend on: the employee, the leave type and the days as the count above gives them. The
   // dates themselves are part of the question only where they decide which leave types it is filed as (a split Emergency
   // Leave, too little notice) or where there is no count to say so, so choosing other dates of the same length asks nothing.
-  const datesDecideFlow = isEmergency || !preview
+  const datesDecideFlow = isEmergency || !preview || preview.isEmergencySplit
     || !!preview.overrides?.some((o) => o.trigger === 'advance_notice_not_met' && o.action === 'convert_to_emergency');
   const flowEnd = effectiveDuration === 'full_day' ? end || start : start;
   const flowQuestion: LeaveApprovalFlowQuestion | null = typeId && (!employeeOptions || employmentId) ? {

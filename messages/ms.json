@@ -5280,7 +5280,6 @@
       "failed": "Pelulus tidak dapat dipaparkan sekarang. Anda masih boleh menghantar permohonan.",
       "approverUnavailable": "Pelulus ini tidak tersedia. Hubungi HR.",
       "anyOne": "Mana-mana seorang daripada mereka boleh meluluskan",
-      "or": "atau",
       "skipped": "{approver} dilangkau. Tiada yang direkodkan untuk pekerja ini.",
       "part": "{leaveType}, {days, number} hari"
     },

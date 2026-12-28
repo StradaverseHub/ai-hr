@@ -5280,7 +5280,6 @@
       "failed": "Hiện không thể hiển thị người duyệt. Bạn vẫn có thể gửi yêu cầu.",
       "approverUnavailable": "Người duyệt này hiện không khả dụng. Hãy liên hệ HR.",
       "anyOne": "Bất kỳ ai trong số này đều có thể duyệt",
-      "or": "hoặc",
       "skipped": "Bỏ qua {approver}. Chưa ghi nhận ai cho nhân viên này.",
       "part": "{leaveType}, {days, number} ngày"
     },

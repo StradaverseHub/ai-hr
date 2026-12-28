@@ -5280,7 +5280,6 @@
       "failed": "目前无法显示审批人。您仍可提交申请。",
       "approverUnavailable": "此审批人不可用。请联系 HR。",
       "anyOne": "其中任意一位均可审批",
-      "or": "或",
       "skipped": "已跳过{approver}。未为此员工记录相关人员。",
       "part": "{leaveType}，{days, number} 天"
     },

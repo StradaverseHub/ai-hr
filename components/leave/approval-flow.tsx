@@ -101,6 +101,7 @@ function Level({ number, level }: { number: number; level: LeaveFlowLevel }) {
   const t = useTranslations('leave');
   // The words of the overtime request, which shows its levels the same way.
   const tHistory = useTranslations('attendanceHistory');
+  const tLevel = useTranslations('leaveApproval');
   const several = level.approvers.length > 1;
   return (
     <li className="flex gap-3 py-2.5 last:pb-0">
@@ -108,7 +109,7 @@ function Level({ number, level }: { number: number; level: LeaveFlowLevel }) {
       <div className="min-w-0 break-words">
         <p className="text-xs text-muted-foreground">{tHistory('levelNumber', { level: number })}</p>
         {level.approvers.map((approver, i) => (
-          <Approver key={i} approver={approver} or={i < level.approvers.length - 1 ? t('approvalFlow.or') : null} />
+          <Approver key={i} approver={approver} or={i < level.approvers.length - 1 ? tLevel('orLabel') : null} />
         ))}
         {several && <p className="text-xs text-muted-foreground">{t('approvalFlow.anyOne')}</p>}
       </div>
