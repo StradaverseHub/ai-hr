@@ -592,7 +592,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // ea12f4c1 — F13, who is eligible, left the screen on purpose; pinned as absent below.
     ['F14 durations', 'name="duration"'],
     // 0a9934e0 stage 1 — the Required / Optional switch moved to Step 1's Application Fields.
-    ['F15 document', "field: 'requiresDocumentValue'"],
+    ['F15 document', 'name="requiresDocumentValue"'],
     ['F15 file types', 'name="allowedMimeType"'],
     ['F16 backdating', 'name="backdatingLimitDays"'],
     ['F17 advance notice', 'name="minAdvanceDays"'],

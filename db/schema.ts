@@ -2745,8 +2745,8 @@ export const leaveReason = pgTable(
 
 // df384f3d (migration 10930) — the reasons an administrator ticked for a leave type (Application Rules > Application Fields
 // > Reason). Read only while the type's Reason is Required, and kept unused while it is Optional or Not shown. Both keys
-// name the tenant, so a row never joins two accounts. Row security: the tenant reads, an administrator adds and removes;
-// no UPDATE grant. Service: core/leave-type-reasons.ts.
+// name the tenant, so a row never joins two accounts; the rows of a deleted leave type go with it. Row security: the tenant
+// reads, an administrator adds and removes; no UPDATE grant. Service: core/leave-type-reasons.ts.
 export const leaveTypeReason = pgTable(
   'leave_type_reason',
   {
@@ -2758,7 +2758,7 @@ export const leaveTypeReason = pgTable(
   },
   (t) => [
     primaryKey({ name: 'leave_type_reason_pk', columns: [t.leaveTypeId, t.leaveReasonId] }),
-    foreignKey({ name: 'leave_type_reason_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }),
+    foreignKey({ name: 'leave_type_reason_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }).onDelete('cascade'),
     foreignKey({ name: 'leave_type_reason_leave_reason_fk', columns: [t.leaveReasonId, t.tenantId], foreignColumns: [leaveReason.id, leaveReason.tenantId] }),
     index('leave_type_reason_reason_idx').on(t.leaveReasonId),
   ],

@@ -13,9 +13,11 @@
 -- reason to another customer's leave type, whatever wrote it. leave_reason has its (id, tenant_id) key since 10190;
 -- leave_type gains one here. leave_type holds tens of rows per account and is indexed on id already.
 --
--- Writers reviewed: updateLeaveType and duplicateLeaveType write rows, deleteLeaveType removes a leave type's rows before it
--- (core/leave-type-refs.ts, 'config'), and nothing else touches the table. A row is added or removed, never changed, so the
--- application has no UPDATE. A reason is never deleted, so its key needs no cascade. That a Required type keeps an active
+-- Writers reviewed: updateLeaveType and duplicateLeaveType write rows, and nothing else touches the table. The key to
+-- leave_type is ON DELETE CASCADE: a tick is setup that means nothing without its leave type, a leave type that has any
+-- record cannot be deleted (core/leave-type-refs.ts), and the previous build, which does not know the table, can still
+-- delete one. A row is added or removed, never changed, so the application has no UPDATE. A reason is never deleted, so its
+-- key needs no cascade. That a Required type keeps an active
 -- reason is the service's rule, under the leave configuration lock (core/leave-type-reasons.ts).
 --
 -- Row security on, not forced, as leave_type and leave_reason: every user of the tenant reads it (the application form offers
@@ -44,7 +46,7 @@ CREATE TABLE public.leave_type_reason (
   created_by uuid,
   CONSTRAINT leave_type_reason_pk PRIMARY KEY (leave_type_id, leave_reason_id),
   CONSTRAINT leave_type_reason_leave_type_fk FOREIGN KEY (leave_type_id, tenant_id)
-    REFERENCES public.leave_type (id, tenant_id),
+    REFERENCES public.leave_type (id, tenant_id) ON DELETE CASCADE,
   CONSTRAINT leave_type_reason_leave_reason_fk FOREIGN KEY (leave_reason_id, tenant_id)
     REFERENCES public.leave_reason (id, tenant_id)
 );

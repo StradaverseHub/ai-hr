@@ -115,6 +115,18 @@ describe('the declared referrer set matches the live schema', () => {
     expect(declared).toContain('leave_generation_run_item');
   });
 
+  it('leaves to the database exactly the tables whose key is ON DELETE CASCADE, and only settings', async () => {
+    // One declared and not so in the database would strand its rows; one so in the database and not declared would lose rows in
+    // silence, history included.
+    const rows = (await owner.db.execute(sql`
+      select fk.conrelid::regclass::text as table_name from pg_catalog.pg_constraint fk
+       where fk.contype = 'f' and fk.confrelid = 'public.leave_type'::regclass and fk.confdeltype = 'c'
+    `)) as unknown as { table_name: string }[];
+    const declared = LEAVE_TYPE_REFERRERS.filter((r) => r.onDeleteCascade);
+    expect(declared.map((r) => r.table).sort()).toEqual(rows.map((r) => r.table_name).sort());
+    expect(declared.map((r) => r.disposition)).toEqual(declared.map(() => 'config'));
+  });
+
   it('gives every referrer a disposition and a reason', () => {
     for (const r of LEAVE_TYPE_REFERRERS) {
       expect(['history', 'config', 'configVersions', 'self'], `${r.table}.${r.column}`).toContain(r.disposition);

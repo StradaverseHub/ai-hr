@@ -68,6 +68,9 @@ export type LeaveTypeRef = {
   viaTemplateLineage?: true;
   /** True when the column names the leave type and no foreign key says so. */
   noForeignKey?: true;
+  /** True when the foreign key is ON DELETE CASCADE: the database takes the rows with the type, and deleteLeaveType asks
+   *  nothing of the table. The drift test holds this to the live key, both ways. */
+  onDeleteCascade?: true;
   /** Why it carries the disposition it does — read by whoever adds the thirteenth. */
   note: string;
 };
@@ -160,6 +163,7 @@ export const LEAVE_TYPE_REFERRERS: readonly LeaveTypeRef[] = [
     table: 'leave_type_reason',
     column: 'leave_type_id',
     disposition: 'config',
+    onDeleteCascade: true,
     note: 'The leave reasons ticked for the type (df384f3d, migration 10930). Removing the type removes its choice, never a reason: an application keeps the reason it recorded.',
   },
 

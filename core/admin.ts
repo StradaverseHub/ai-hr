@@ -5731,6 +5731,8 @@ export async function deleteLeaveType(ctx: SessionContext, p: { id: string }) {
       // through its template's lineage rather than a foreign key, which is why the declaration carries the join instead of
       // a plain column match. Tables and columns come from the declaration and go through sql.identifier; the id is bound.
       for (const ref of configReferrers()) {
+        // Taken by the database with the leave type itself, below.
+        if (ref.onDeleteCascade) continue;
         if (ref.viaTemplateLineage) {
           await tx.execute(
             sql`delete from ${sql.identifier(ref.table)} where ${sql.identifier(ref.column)} in (
