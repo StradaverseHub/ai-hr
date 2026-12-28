@@ -13,8 +13,8 @@ it('masks sensitive proposals until explicitly revealed and pushes only checked 
   expect(screen.getByText('987654321098')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Hide Bank account no.' }));
   expect(screen.queryByText('987654321098')).not.toBeInTheDocument();
-  expect(screen.getByRole('checkbox', { name: 'Push custom to Personnel Management' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Push Handphone no. to Personnel Management' }));
+  expect(screen.getByRole('checkbox', { name: 'Push custom to Employee Management' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Push Handphone no. to Employee Management' }));
   fireEvent.click(screen.getByRole('button', { name: 'Push 1 change to PM' }));
   expect(command).toHaveBeenLastCalledWith({ type: 'pmPushSelected', ids: ['bank'] });
   fireEvent.click(screen.getByRole('button', { name: 'Keep on case only' }));

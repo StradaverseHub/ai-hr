@@ -81,7 +81,7 @@ async function mount(theme:Theme,{width=1280,height=844,searchLast=false,flyout=
      {['Home','People','Payroll','Leave','Attendance'].map(item=><p key={item} className="py-2">{item}</p>)}
     </aside>
     {flyout&&<div data-fixture-flyout className="absolute bottom-2 left-[calc(100%+.5rem)] top-2 w-[15.5rem] rounded-[1.25rem] border border-border bg-popover p-4 text-sm shadow-lg">
-     {['Personnel Management','Import employees','Duplicate records','Organisation'].map(item=><p key={item} className="py-2">{item}</p>)}
+     {['Employee Management','Import employees','Duplicate records','Organisation'].map(item=><p key={item} className="py-2">{item}</p>)}
     </div>}
    </div>
    <div data-app-content className={geometry.content}>
@@ -89,7 +89,7 @@ async function mount(theme:Theme,{width=1280,height=844,searchLast=false,flyout=
     <main className={geometry.main} aria-label="Fictional Personnel page">
      <div className="mx-auto max-w-[100rem] space-y-6">
       <PersonnelAutoFilters>
-       <PageHeader title="Personnel Management" actions={<div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">{searchLast?[...others,search]:[search,...others]}</div>}/>
+       <PageHeader title="Employee Management" actions={<div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">{searchLast?[...others,search]:[search,...others]}</div>}/>
        <div data-fixture-card className="rounded-xl border border-border bg-card">
         <div className="overflow-x-auto"><table className="w-full text-sm">
          <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
