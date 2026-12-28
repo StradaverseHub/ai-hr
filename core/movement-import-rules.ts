@@ -66,7 +66,12 @@ export async function movementImportRulesTx(tx:Tx,ctx:SessionContext,record:Move
   else if(next!.rank>=current!.rank)throw new Error('promotion_grade_not_higher:gradeId');
  }
  const amount=record.incrementAmount;
- if(behaviour==='increment'&&!amount&&!salaryAdapted)throw new Error('required:incrementAmount');
+ // Board af21d85f — the one-row template has no Increment Amount. In an overwrite the row gives the new Basic salary, as the
+ // file of previous records does; every other import keeps asking for the amount.
+ if(behaviour==='increment'&&!amount&&!salaryAdapted){
+  if(!rebuild||!record.wide)throw new Error('required:incrementAmount');
+  if(input.basicSalary===undefined)throw new Error('required:basicSalary');
+ }
  if(amount&&!salaryAdapted){
   if(!['increment','promotion','confirmation'].includes(behaviour))throw new Error('not_applicable:incrementAmount');
   if(input.basicSalary!==undefined)throw new Error('conflicting_salary_inputs');

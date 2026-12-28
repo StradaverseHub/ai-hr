@@ -3,7 +3,14 @@ import {MOVEMENT_FORM_IDS} from './movement-form-contract';
 import {personnelFormLabel} from './personnel-form-contract';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
 
+/** Instructions an import passes to the save. They are kept with a row's values, but are not details of the employee. */
+const INSTRUCTIONS:ReadonlySet<string>=new Set(['recordOnly','acknowledgeClosedPayroll']);
+export const movementImportIsDetail=(key:string)=>!INSTRUCTIONS.has(key);
+/** What a list says for a movement that changed nothing. */
+export const movementRecordOnlyLabel=(resolve:PersonnelLabelResolver)=>resolve('people.detail.movement.recordOnlyBadge','Record only');
+
 export function movementImportFieldLabel(key:string,resolve:PersonnelLabelResolver){
+ if(key==='groupJoinDate')return resolve('people.import.movement.currentFields.hiredOn','Group join date');
  if(key==='incrementAmount')return resolve('people.import.movement.v2.incrementAmount','Increment Amount');
  if(key==='employeeCode'||key==='employee_code')return resolve('people.import.movement.employeeId','Employee ID');
  if(key==='event_type')return personnelFormLabel(MOVEMENT_FORM_IDS.kind,resolve);

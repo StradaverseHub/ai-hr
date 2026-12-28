@@ -164,6 +164,8 @@ Every rule below applies in replace mode only, taken from the sealed plan; an or
    the kept copy, with Information Corrected on a second sheet for reference. It is released like the original file, and only
    for employees the reader may maintain. Importing it with the option goes through the same check. A restore that skips the
    check is still not offered.
+   The template has no Increment Amount, so in an overwrite an Increment row gives the new Basic Salary (2026-12-28). Every
+   other import keeps asking for the amount.
 10. **Payroll.** Closed payroll, payslips and the salary closed months used stay as they are. Processed, open runs are marked
     Reprocess Required by the existing owner. No arrears are created.
 

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {movementPageHref} from '@/lib/personnel-movement-navigation';
 import {Button,Card,Field,inputCls} from '@/components/ui';
 import {SteadyButton} from './steady-button';
-import {movementImportFieldLabel,movementImportIssueText,movementIssueDate} from '@/lib/movement-import-issues';
+import {movementImportFieldLabel,movementImportIsDetail,movementImportIssueText,movementIssueDate} from '@/lib/movement-import-issues';
 import {movementEmployeeKey,type MovementImportEmployee,type MovementImportPayrollEffect,type MovementImportPreview,type MovementImportResult,type MovementImportRow,type MovementReplaceSummary} from '@/lib/movement-import-contract';
 import {formatMoney} from '@/lib/money';
 import {isPaymentMethod} from '@/lib/payment-methods';
@@ -157,7 +157,7 @@ export function MovementImport({onCommitPendingChange,companies=[],defaultCompan
    <p>{t('replace.newEvents',{count:employee.rows.filter(row=>row.eventType!=='hired').length})}</p>
    {r.closedPayrollPeriods.length>0&&<p className="text-amber-700 dark:text-amber-400">{t('sheet.closedPayrollRow',{periods:r.closedPayrollPeriods.join(', ')})}</p>}
  </div>;};
- const compare=(row:MovementImportRow)=>{const fields=[...new Set([...Object.keys(row.before??{}),...Object.keys(row.proposed??{})])].filter(key=>key!=='companyName'&&row.before?.[key]!==row.proposed?.[key]);return <dl className="space-y-1 text-xs">{fields.map(key=><div key={key} className="grid gap-1 sm:grid-cols-[minmax(8rem,1fr)_1fr_1fr]"><dt className="font-medium">{fieldLabel(key)}</dt><dd className="break-words">{row.before?.[key]??'—'}</dd><dd className="break-words">{row.proposed?.[key]??'—'}</dd></div>)}</dl>;};
+ const compare=(row:MovementImportRow)=>{const fields=[...new Set([...Object.keys(row.before??{}),...Object.keys(row.proposed??{})])].filter(key=>key!=='companyName'&&movementImportIsDetail(key)&&row.before?.[key]!==row.proposed?.[key]);return <dl className="space-y-1 text-xs">{fields.map(key=><div key={key} className="grid gap-1 sm:grid-cols-[minmax(8rem,1fr)_1fr_1fr]"><dt className="font-medium">{fieldLabel(key)}</dt><dd className="break-words">{row.before?.[key]??'—'}</dd><dd className="break-words">{row.proposed?.[key]??'—'}</dd></div>)}</dl>;};
  const sheetRows=(row:MovementImportRow)=>(row.sourceRows??[row.source?.row??row.row]).join(', ');
  // d9e33556 — name the worksheet with its original Excel rows so a correction can be found in the file.
  const sheetPlace=(row:MovementImportRow)=>(row.source?.sheet?row.source.sheet+' · ':'')+word('rows','Rows')+' '+sheetRows(row);

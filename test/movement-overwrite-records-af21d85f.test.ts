@@ -132,6 +132,24 @@ describe('Download previous records (Excel)',()=>{
   expect(await movementCurrentState(a,id)).toMatchObject({companyId:b.companyId,basicSalary:'5000.00'});
  },300_000);
 
+ it('brings back an Increment, whose row gives the new Basic salary because the template has no Increment Amount',async()=>{
+  const id=await f.hire('100236',{salary:4500});
+  await createMovementEvent(a,{employmentId:id,kind:'increment',effectiveDate:'2022-01-01',basicSalary:5000});
+  const before=await recordsOf(a,id);
+  expect(before.map(([kind,date])=>[kind,date])).toEqual([['hired','2020-01-01'],['increment','2022-01-01']]);
+  const response=await download(await overwritten('100236')),bytes=Buffer.from(await response.arrayBuffer());
+  expect((await recordsOf(a,id)).map(([kind])=>kind)).toEqual(['hired','confirmation','entityTransfer']);
+  const rows=cellsOf(sheetsOf(bytes).rows('Movements'));
+  expect(rows.map(row=>[row['Effective Date'],Number(row['Basic salary'])])).toEqual([['01-Jan-2020',4500],['01-Jan-2022',5000]]);
+  expect(rows[1]['Movement Type']).toBe('Increment');
+
+  const back=await previewMovementUpload(a,{name:'previous.xlsx',content:bytes,resolve,replaceHistory:true});
+  expect(errorsOf(back.preview,'100236')).toEqual([['hired','valid',[]],['increment','valid',[]]]);
+  expect((await confirm(a,back)).failed).toBe(0);
+  expect(await recordsOf(a,id)).toEqual(before);
+  expect(await movementCurrentState(a,id,{asOf:'2021-12-31'})).toMatchObject({basicSalary:'4500.00'});
+  expect(await movementCurrentState(a,id)).toMatchObject({companyId:b.companyId,basicSalary:'5000.00'});
+ },300_000);
  it('leaves pay blank without pay access, and is refused to anyone who may not have the original file',async()=>{
   await employeeWithHistory('100233');const attemptId=await overwritten('100233');
   state.payHidden=true;
