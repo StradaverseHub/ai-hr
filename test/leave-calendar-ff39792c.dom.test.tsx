@@ -12,10 +12,10 @@ import { CalendarList } from '../app/leave/calendar/list';
 import { CalendarMonth } from '../app/leave/calendar/month';
 import { DayPanel, LeaveDetails } from '../app/leave/calendar/panels';
 import type { CalendarWords, TypeById } from '../app/leave/calendar/text';
-import { CalendarDates, CalendarRegion, LeaveCalendarDrawer, LeaveCalendarShell, LeaveTypeFilter } from '../components/leave/leave-calendar-client';
-import { addIsoDays, parseLeaveCalendarQuery, type CalendarDay, type DayLeave } from '../lib/leave-calendar';
+import { CalendarDates, CalendarFilters, CalendarRegion, LEAVE_CALENDAR_PEOPLE_ENDPOINT, LeaveCalendarDrawer, LeaveCalendarShell, type CalendarFiltersProps } from '../components/leave/leave-calendar-client';
+import { LEAVE_CALENDAR_MAX_PEOPLE, addIsoDays, parseLeaveCalendarQuery, type CalendarDay, type DayLeave } from '../lib/leave-calendar';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
-import type { LeaveCalendarDetails, LeaveCalendarListRow } from '../packs/leave/service';
+import type { LeaveCalendarDetails, LeaveCalendarListRow, LeaveCalendarOrganisation, LeaveCalendarPerson } from '../packs/leave/service';
 
 const PATH = '/leave/calendar', TODAY = '2027-01-13';
 const id = (n: number) => `${String(n).repeat(8)}-0000-4000-8000-000000000000`;
@@ -40,7 +40,7 @@ const days: CalendarDay[] = Array.from({ length: 35 }, (_, i) => {
 const month = (named = true) => shell(<CalendarRegion><CalendarMonth days={days} query={query()} month="2027-01" words={words} typeOf={typeOf} named={named} label="Approved leave, January 2027" /></CalendarRegion>);
 
 beforeEach(() => push.mockClear());
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Month', () => {
   it('is a table with the days of the week and the weeks as its headers, and each day says how many are away', () => {
@@ -82,6 +82,18 @@ describe('Month', () => {
     render(month(false));
     expect(screen.getAllByRole('button').filter((b) => b.dataset.leaveRequest).map((b) => b.textContent)).toEqual(['ALAnnual Leave', 'ML 2hMedical Leave', 'AL AMAnnual Leave']);
     expect(document.body.textContent).not.toContain('Aina');
+  });
+});
+
+describe('Week', () => {
+  it('is one row of the same table, every day named with its month, and nobody is lost', () => {
+    render(shell(<CalendarMonth days={days.slice(14, 21)} query={query({ view: 'week' })} month={null} words={words} typeOf={typeOf} named label="Approved leave, 11 to 17 January 2027" />));
+    const table = screen.getByRole('table', { name: 'Approved leave, 11 to 17 January 2027' });
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(7);
+    expect(within(table).getAllByRole('rowheader')).toHaveLength(1);
+    expect([...table.querySelectorAll('[data-day] > span:first-child')].map((d) => d.textContent)).toEqual(['11 Jan', '12 Jan', '13 Jan', '14 Jan', '15 Jan', '16 Jan', '17 Jan']);
+    fireEvent.click(screen.getByRole('button', { name: /9 more/ }));
+    expect(push).toHaveBeenLastCalledWith(`${PATH}?view=week&day=2027-01-11`, { scroll: false });
   });
 });
 
@@ -180,14 +192,115 @@ describe('the filters', () => {
     expect(push).toHaveBeenCalledExactlyOnceWith(`${PATH}?view=list&from=2027-03-05&to=2027-03-05`, { scroll: false });
   });
 
+  const types = [{ id: ANNUAL, name: 'Annual Leave', active: true }, { id: MEDICAL, name: 'Medical Leave', active: false }];
+  const filters = (over: Partial<CalendarFiltersProps> = {}) => shell(<CalendarFilters query={query()} types={types} people={null} organisation={null} {...over} />);
+  const open = async (name: RegExp) => { await act(async () => void fireEvent.click(screen.getByRole('button', { name }))); };
+  const options = () => screen.getAllByRole('option').map((o) => o.textContent);
+  const choose = async (name: RegExp) => { await act(async () => void fireEvent.mouseDown(screen.getByRole('option', { name }))); };
+
   it('a leave type opens at once; one that is not offered is not printed as its id', async () => {
-    const types = [{ id: ANNUAL, name: 'Annual Leave', active: true }, { id: MEDICAL, name: 'Medical Leave', active: false }];
-    const { rerender } = render(shell(<LeaveTypeFilter query={query()} types={types} />));
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Leave type/ })));
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('All leave types'), 'Annual Leave', 'Medical Leave (inactive)']);
-    await act(async () => void fireEvent.mouseDown(screen.getByRole('option', { name: /^Annual/ })));
+    const { rerender } = render(filters());
+    await open(/^Leave type/);
+    expect(options()).toEqual([expect.stringContaining('All leave types'), 'Annual Leave', 'Medical Leave (inactive)']);
+    await choose(/^Annual/);
     expect(push).toHaveBeenLastCalledWith(`${PATH}?type=${ANNUAL}`, { scroll: false });
-    rerender(shell(<LeaveTypeFilter query={query({ type: id(5) })} types={types} />));
+    rerender(filters({ query: query({ type: id(5) }) }));
     expect(document.body.textContent).not.toContain(id(5));
+  });
+
+  it('somebody who sees only their own leave has no search and no company, department or team', () => {
+    render(filters());
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(document.querySelectorAll('[data-testid^="leave-calendar-filter-"]')).toHaveLength(1);
+    expect(screen.queryByTestId('leave-calendar-everyone')).toBeNull();
+  });
+
+  const organisation = (over: Partial<LeaveCalendarOrganisation> = {}): LeaveCalendarOrganisation => ({ companies: [{ id: id(1), name: 'First Contoh' }, { id: id(2), name: 'Second Contoh' }],
+    departments: [{ id: id(3), name: 'Finance', companyId: id(1) }, { id: id(4), name: 'Finance', companyId: id(2) }, { id: id(5), name: 'Shared Services', companyId: null }], teams: ['Day', 'Night'], ...over });
+  it('HR narrows by company, department and team; a department goes with its company', async () => {
+    render(filters({ people: [], organisation: organisation() }));
+    await open(/^Department/);
+    // Two companies may each have a Finance: the company is said below the name.
+    expect(options()).toEqual([expect.stringContaining('All departments'), 'FinanceFirst Contoh', 'FinanceSecond Contoh', 'Shared Services']);
+    await choose(/Shared/);
+    expect(push).toHaveBeenLastCalledWith(`${PATH}?department=${id(5)}`, { scroll: false });
+    cleanup();
+    render(filters({ people: [], organisation: organisation(), query: query({ company: id(1), department: id(3) }) }));
+    await open(/^Department/);
+    expect(options()).toEqual([expect.stringContaining('All departments'), expect.stringContaining('Finance'), 'Shared Services']);
+    await open(/^Company/);
+    await choose(/^Second/);
+    expect(push).toHaveBeenLastCalledWith(`${PATH}?company=${id(2)}`, { scroll: false });
+  });
+  it('the Team filter is there once an employee has a team, and not before', async () => {
+    render(filters({ people: [], organisation: organisation({ teams: [] }) }));
+    expect(screen.queryByTestId('leave-calendar-filter-team')).toBeNull();
+    cleanup();
+    render(filters({ people: [], organisation: organisation() }));
+    await open(/^Team/);
+    await choose(/^Night/);
+    expect(push).toHaveBeenLastCalledWith(`${PATH}?team=Night`, { scroll: false });
+  });
+
+  const PEOPLE: LeaveCalendarPerson[] = [{ id: id(3), name: 'Aina Contoh', employeeCode: 'FIC-1', position: 'Storekeeper' }, { id: id(4), name: 'Ben Contoh', employeeCode: 'FIC-2', position: null }];
+  const answering = (people = PEOPLE, more = false) => { const fetcher = vi.fn(async (_url: string, _init: { body: string }) => ({ ok: true, json: async () => ({ people, more }) })); vi.stubGlobal('fetch', fetcher); return fetcher; };
+  const input = () => screen.getByRole('combobox', { name: 'Employee' });
+
+  it('the search asks once the typing stops, shows ID and position, and adds the person to the ones chosen', async () => {
+    vi.useFakeTimers();
+    const fetcher = answering(PEOPLE, true);
+    render(filters({ people: [PEOPLE[1]!], query: query({ people: id(4) }) }));
+    act(() => input().focus());
+    for (const value of ['a', 'ai', 'ain']) fireEvent.change(input(), { target: { value } });
+    await soon();
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher.mock.calls[0]![0]).toBe(LEAVE_CALENDAR_PEOPLE_ENDPOINT);
+    expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toEqual({ search: 'ain' });
+    // Ben is chosen already, so he is not offered again.
+    expect(options()).toEqual(['Aina ContohFIC-1 · Storekeeper']);
+    expect(screen.getByRole('status').textContent).toBe('There are more. Type more of the name or Employee ID.');
+    expect(input().getAttribute('aria-activedescendant')).toBe(screen.getByRole('option').id);
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(push).toHaveBeenLastCalledWith(`${PATH}?people=${encodeURIComponent(`${id(4)},${id(3)}`)}`, { scroll: false });
+    expect([(input() as HTMLInputElement).value, screen.queryByRole('listbox')]).toEqual(['', null]);
+  });
+
+  it('it works by keyboard, says when nobody matches or the search failed, and asks nothing when enough are chosen', async () => {
+    vi.useFakeTimers();
+    answering();
+    render(filters({ people: [] }));
+    act(() => input().focus());
+    await soon();
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true']);
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    answering([]);
+    fireEvent.change(input(), { target: { value: 'zz' } });
+    await soon();
+    expect(screen.getByRole('status').textContent).toBe('No employee matches');
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })));
+    fireEvent.change(input(), { target: { value: 'zzz' } });
+    await soon();
+    expect(screen.getByRole('status').textContent).toBe('The search did not work. Type again.');
+    cleanup();
+    const fetcher = answering();
+    const many = Array.from({ length: LEAVE_CALENDAR_MAX_PEOPLE }, (_, i) => ({ id: `${String(i + 10)}000000-0000-4000-8000-000000000000`, name: `Person ${i}`, employeeCode: null, position: null }));
+    render(filters({ people: many, query: query({ people: many.map((p) => p.id).join(',') }) }));
+    act(() => input().focus());
+    await soon();
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('20 employees are chosen, which is the most.');
+  });
+
+  it('each chosen person can be removed, and "Show everyone" returns to all of them', () => {
+    const { rerender } = render(filters({ people: PEOPLE, query: query({ people: `${id(3)},${id(4)}` }) }));
+    expect(within(screen.getByRole('list', { name: 'Employees chosen' })).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Aina Contoh · FIC-1', 'Ben Contoh · FIC-2']);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Aina Contoh · FIC-1' }));
+    expect(push).toHaveBeenLastCalledWith(`${PATH}?people=${id(4)}`, { scroll: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Show everyone' }));
+    expect(push).toHaveBeenLastCalledWith(PATH, { scroll: false });
+    rerender(filters({ people: [] }));
+    expect(screen.getByTestId('leave-calendar-everyone').textContent).toBe('Showing everyone you may see.');
   });
 });

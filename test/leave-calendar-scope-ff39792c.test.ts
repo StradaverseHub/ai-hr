@@ -1,7 +1,8 @@
 /** Board ff39792c — Leave > Leave Calendar: who sees whom, with row security on.
  *
  * Everybody below is on approved leave on one day, so what a person sees is a list of names. For each of them the scope rule alone, the month,
- * its count, the List and its count, the day panel, the leave types offered and a leave typed into the address give the SAME answer:
+ * its count, the week, the List and its count, the day panel, the employee search, the leave types offered, and a leave or an employee typed into the
+ * address give the SAME answer:
  *  - an employee: themselves; - a manager: the people below them, directly or through others; - a team lead with one report: that one, and not the rest of
  *    their department, which row security does let them read (D1); - a recorded head with a report: the department and the ones below it;
  *    - a recorded head WITHOUT a report: themselves, because row security shows them nobody else today and this page gives no new access;
@@ -13,7 +14,8 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
-import { leaveCalendarScope } from '../core/leave-calendar';
+import { leaveCalendarPeople, leaveCalendarScope } from '../core/leave-calendar';
+import { LEAVE_CALENDAR_SEARCH_ROWS } from '../lib/leave-calendar';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
 import { companiesOf, dayPanelOf, groupHr, leaveTypeOf, screenOf, setHead, storeLeave } from './helpers/leave-calendar-fixture';
 import { outsideApproverFixture, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
@@ -102,6 +104,22 @@ async function sees(ctx: SessionContext, names: string[], chosen?: readonly stri
     expect(details?.name ?? null, `the typed address of ${name}'s leave`).toBe(names.includes(name) ? name : null);
   }
   expect(month.seesOthers).toBe(names.length > 1);
+  const week = (await screenOf(ctx, { view: 'week' }, chosen)).days!;
+  expect([week.length, week.find((d) => d.day === DAY)!.total], 'the week').toEqual([7, names.length]);
+  // The employee search: with nothing typed the first ones, by name and by Employee ID only the ones in scope; and the same for a typed employee.
+  const first = await leaveCalendarPeople(ctx, companies, ''), others = first.people.filter((p) => who[p.name]);
+  expect(first.people.length).toBeLessThanOrEqual(LEAVE_CALENDAR_SEARCH_ROWS);
+  for (const p of others) expect(names, 'the search with nothing typed').toContain(p.name);
+  if (names.length < LEAVE_CALENDAR_SEARCH_ROWS - 3) expect(sorted(others.map((p) => p.name))).toEqual(sorted(names));
+  for (const [name, person] of Object.entries(who)) {
+    const found = (await leaveCalendarPeople(ctx, companies, name.toUpperCase())).people;
+    // "Operations One" is a part of "Sub Operations One" too.
+    expect(found.map((p) => p.name), `the search for ${name}`).toEqual(sorted(names.filter((n) => n.includes(name))));
+    expect(found.some((p) => p.id === person.employmentId)).toBe(names.includes(name));
+    const typed = await screenOf(ctx, { people: person.employmentId, day: DAY }, chosen);
+    expect([typed.unavailable, typed.people.map((p) => p.name), typed.dayPanel?.rows.map((r) => r.name) ?? null], `${name} typed into the address`)
+      .toEqual(names.includes(name) ? [false, [name], [name]] : [true, [], null]);
+  }
 }
 
 describe('who sees whom', () => {
@@ -149,6 +167,31 @@ describe('what is outside reads as nothing', () => {
       expect(screen.leaveTypes.map((t) => t.id)).not.toContain(type);
     }
   });
+
+  it('one person outside among the chosen ones refuses the whole choice, and says neither who nor how many', async () => {
+    const inside = who['Lead Report']!.employmentId;
+    for (const outside of [who['Finance Colleague']!.employmentId, randomUUID()]) {
+      const screen = await screenOf(manager('Team Lead'), { people: `${inside},${outside}` });
+      expect([screen.unavailable, screen.days, screen.people.map((p) => p.name)]).toEqual([true, [], ['Lead Report']]);
+    }
+  });
+
+  it('company, department and team are HR\'s: anybody else who types one gets nothing, and HR nothing outside their companies', async () => {
+    await owner.db.update(schema.employment).set({ orgTeam: 'Night' }).where(eq(schema.employment.id, who['Second One']!.employmentId));
+    await owner.db.update(schema.employment).set({ orgTeam: 'Day' }).where(eq(schema.employment.id, who['Worker One']!.employmentId));
+    const typed = async (ctx: SessionContext, params: Record<string, string>, chosen?: readonly string[]) => { const s = await screenOf(ctx, params, chosen); return s.unavailable ? 'nothing' : s.days!.find((d) => d.day === DAY)!.total; };
+    for (const params of [{ company: f.b.companyId }, { department: f.b.deptB }, { team: 'Day' }] as Record<string, string>[]) {
+      expect(await typed(manager('Top Manager'), params), JSON.stringify(params)).toBe('nothing');
+      expect((await screenOf(manager('Top Manager'), params)).organisation).toBeNull();
+    }
+    expect([await typed(hrFirst, { company: f.secondCompanyId }), await typed(hrFirst, { department: f.secondDepartmentId }), await typed(hrFirst, { team: 'Night' }), await typed(hrFirst, { team: 'day' }), await typed(hrFirst, { company: randomUUID() })]).toEqual(Array(5).fill('nothing'));
+    expect([await typed(hrFirst, { company: f.b.companyId }), await typed(hrFirst, { team: 'Day' }), await typed(group, { team: 'Night' }), await typed(group, { company: f.secondCompanyId })]).toEqual([FIRST.length, 1, 1, SECOND.length]);
+    // What the header leaves out cannot be chosen below it.
+    expect(await typed(group, { company: f.b.companyId }, [f.secondCompanyId])).toBe('nothing');
+    const offered = (await screenOf(hrFirst)).organisation!;
+    expect([offered.companies.map((c) => c.id), offered.departments.map((d) => d.id).includes(f.secondDepartmentId), offered.teams]).toEqual([[f.b.companyId], false, ['Day']]);
+    expect((await screenOf(group)).organisation!.teams).toEqual(['Day', 'Night']);
+  }, 120_000);
 
   it('a typed leave that does not exist, and one of another person, get the same answer', async () => {
     const answers = await Promise.all([randomUUID(), leave['Worker One']!].map(async (id) => (await screenOf(manager('Plain Employee'), { leave: id })).details));

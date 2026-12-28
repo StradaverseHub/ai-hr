@@ -5,7 +5,7 @@
  *  - The parts a cancellation of some days leaves (sibling rows under one parent_group_id) each follow their own status, and a request
  *    to cancel that waits changes nothing.
  *  - Half days, hours, emergency leave of two types, leave across a month and a year, imported history, and a leaver's last day.
- *  - Entries drawn and "+X more" together are the total of the day panel, for every day and every leave type.
+ *  - Entries drawn and "+X more" together are the total of the day panel, for every day and every filter, in Month and in Week.
  *  - The reason of a request is nowhere in what the page is given.
  * All names are invented. */
 import { randomUUID } from 'node:crypto';
@@ -13,9 +13,10 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { decideLeave, decideLeaveCancellation, decideLeaveDates } from '../core/leave';
-import { LEAVE_CALENDAR_DAY_SHOWN, dayCode, type CalendarDay } from '../lib/leave-calendar';
+import { leaveCalendarPeople } from '../core/leave-calendar';
+import { LEAVE_CALENDAR_DAY_SHOWN, LEAVE_CALENDAR_SEARCH_ROWS, dayCode, type CalendarDay } from '../lib/leave-calendar';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
-import { dayPanelOf, drawnOn, groupHr, leaveTypeOf, screenOf, storeLeave } from './helpers/leave-calendar-fixture';
+import { companiesOf, dayPanelOf, drawnOn, groupHr, leaveTypeOf, screenOf, storeLeave } from './helpers/leave-calendar-fixture';
 import type { SessionContext } from '../db/client';
 import { MON, addDays, outsideApproverFixture, type OutsideApproverFixture, type Person } from './helpers/outside-approver-fixture';
 
@@ -147,6 +148,7 @@ describe('what a day says', () => {
     const id = await storeLeave(f.b, who, '2026-12-30', '2027-01-04', { days: '4' });
     expect(await ownMonth(who, '2026-12-01')).toEqual(['12-30 ANNUAL', '12-31 ANNUAL', '01-01 ANNUAL', '01-02 ANNUAL', '01-03 ANNUAL']);
     expect(await ownMonth(who)).toEqual(['12-30 ANNUAL', '12-31 ANNUAL', ...on('ANNUAL', 1, 2, 3, 4)]);
+    expect(drawn((await screenOf(who.ctx, { view: 'week', date: jan(1) })).days!)).toEqual(['12-30 ANNUAL', '12-31 ANNUAL', ...on('ANNUAL', 1, 2, 3)]);
     for (const range of [{ from: '2026-12-01', to: '2026-12-31' }, { from: jan(1), to: jan(31) }, { from: jan(4), to: jan(4) }])
       expect((await screenOf(who.ctx, range)).list!.rows.map((r) => [r.id, r.from, r.to])).toEqual([[id, '2026-12-30', '2027-01-04']]);
     expect((await screenOf(who.ctx, { from: jan(5), to: jan(31) })).list!.rows).toEqual([]);
@@ -175,10 +177,16 @@ describe('what a day says', () => {
 
 describe('the numbers agree', () => {
   const PEOPLE = 63;
+  let people: Person[];
   beforeAll(async () => {
     // Sixty-three people with one or two leaves of three types and all lengths, on the days around the 11th.
-    const people: Person[] = [];
-    for (let i = 0; i < PEOPLE; i++) people.push(await f.hire(`Crowd ${String(i).padStart(2, '0')}`));
+    people = [];
+    for (let i = 0; i < PEOPLE; i++) {
+      const who = await f.hire(`Crowd ${String(i).padStart(2, '0')}`, 'employee', i % 6 === 5 ? 'second' : 'first');
+      people.push(who);
+      if (i % 6 === 0) await owner.db.update(schema.assignment).set({ departmentId: f.b.deptB }).where(eq(schema.assignment.employmentId, who.employmentId));
+      if (i % 4 === 0) await owner.db.update(schema.employment).set({ orgTeam: 'Night Shift' }).where(eq(schema.employment.id, who.employmentId));
+    }
     for (const [i, who] of people.entries()) {
       const type = [f.b.annualLeaveTypeId, medical, unpaid][i % 3]!, start = 11 - (i % 4), days = i % 5;
       await storeLeave(f.b, who, jan(start), jan(start + days), { leaveTypeId: type });
@@ -208,6 +216,52 @@ describe('the numbers agree', () => {
       if (!type) expect(crowded, 'a day with more than one page of people').toBeGreaterThan(0);
     }
   }, 600_000);
+
+  it('and in Week, for company, department, team, chosen people and all of them together', async () => {
+    // Their leave starts up to three days before the 11th and is up to five days long: the ones it does not reach are back at work that week.
+    const crowd = (keep: (i: number) => boolean) => people.flatMap((_, i) => (keep(i) && i % 5 >= i % 4 ? [`Crowd ${String(i).padStart(2, '0')}`] : []));
+    const some = [3, 12, 17, 24, 29].map((i) => people[i]!.employmentId).join(',');
+    const cases: [Record<string, string>, (i: number) => boolean][] = [
+      [{ company: f.secondCompanyId }, (i) => i % 6 === 5],
+      [{ department: f.b.deptB }, (i) => i % 6 === 0],
+      [{ team: 'Night Shift' }, (i) => i % 4 === 0],
+      [{ people: some }, (i) => [3, 12, 17, 24, 29].includes(i)],
+      [{ company: f.b.companyId, department: f.b.deptB, team: 'Night Shift', type: f.b.annualLeaveTypeId, people: some }, (i) => i === 12 || i === 24],
+      [{ company: f.secondCompanyId, department: f.b.deptB }, () => false],
+    ];
+    for (const [params, keep] of cases) {
+      const at = Object.keys(params).join('+'), screen = await screenOf(hr, { ...params, view: 'week', date: jan(11) }), seen = new Set<string>();
+      expect([screen.unavailable, screen.days!.map((d) => d.day)], at).toEqual([false, [11, 12, 13, 14, 15, 16, 17].map(jan)]);
+      for (const d of screen.days!) {
+        const { names, more } = drawnOn(screen, d.day);
+        const panel = await dayPanelOf(hr, d.day, params), list = (await screenOf(hr, { ...params, from: d.day, to: d.day, size: '200' })).list!;
+        expect([names.length + more, panel.names.length, new Set(list.rows.map((r) => r.name)).size], `${at} ${d.day}`).toEqual([panel.total, panel.total, panel.total]);
+        expect([...names].sort(), `${at} ${d.day}`).toEqual(panel.names.slice(0, LEAVE_CALENDAR_DAY_SHOWN).sort());
+        for (const name of panel.names) seen.add(name);
+      }
+      expect([...seen].filter((n) => n.startsWith('Crowd')).sort(), at).toEqual(crowd(keep));
+    }
+    // The people chosen are named in the order they were chosen, with their Employee ID.
+    const chosen = (await screenOf(hr, { people: some.split(',').reverse().join(',') })).people;
+    expect(chosen.map((p) => p.name)).toEqual(['Crowd 29', 'Crowd 24', 'Crowd 17', 'Crowd 12', 'Crowd 03']);
+    expect(chosen.every((p) => p.employeeCode)).toBe(true);
+  }, 600_000);
+
+  it('the employee search finds by name and by Employee ID, offers the first ones of many, and leavers last', async () => {
+    const companies = await companiesOf(hr), search = (text: string) => leaveCalendarPeople(hr, companies, text);
+    const crowd = await search('crowd');
+    expect([crowd.people.map((p) => p.name), crowd.more]).toEqual([Array.from({ length: LEAVE_CALENDAR_SEARCH_ROWS }, (_, i) => `Crowd ${String(i).padStart(2, '0')}`), true]);
+    const one = await search('Crowd 07');
+    expect([one.people.map((p) => p.id), one.more]).toEqual([[people[7]!.employmentId], false]);
+    expect((await search(one.people[0]!.employeeCode!)).people.map((p) => p.id)).toContain(people[7]!.employmentId);
+    expect(await search('nobody has this name')).toEqual({ people: [], more: false });
+    // Text that means something to the database is only text.
+    expect((await search('%')).people).toEqual([]);
+    await expect(async () => search('x'.repeat(101))).rejects.toThrow('Invalid search');
+    await owner.db.update(schema.employment).set({ terminatedOn: jan(31) }).where(eq(schema.employment.id, people[0]!.employmentId));
+    expect((await search('crowd 0')).people.map((p) => p.name).at(-1)).toBe('Crowd 00');
+    await owner.db.update(schema.employment).set({ terminatedOn: null }).where(eq(schema.employment.id, people[0]!.employmentId));
+  });
 
   it('leave of several days comes first, then the name', async () => {
     const { names } = await dayPanelOf(hr, jan(11), { type: medical });
