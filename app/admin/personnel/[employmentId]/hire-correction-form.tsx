@@ -110,7 +110,7 @@ export function HireCorrectionForm({
   const businessGroup=businessGroupState(groupRead);
   const otherCompany=information.some(field=>field.field==='companyId'&&(informationValues.companyId||null)!==field.value);
   /** The Business Group that stays when Group structure gives none for the date: for another company, the one it had there. */
-  const storedGroup=(label:string|null)=>!otherCompany?label:groupRead.data?.status==='legacy'?groupRead.data.businessUnitName??null:null;
+  const storedGroup=(label:string|null)=>!otherCompany?label:groupRead.data?.status==='legacy'?groupRead.data.businessUnitName??groupRead.data.businessUnitId:null;
   const editableFields=fields.filter(field=>field.field!=='businessUnitId'||businessGroup.kind==='choose');
   const t = useTranslations('people.detail.movement.hireCorrection');
   const tOrganisation = useTranslations('derivedOrganisation');
