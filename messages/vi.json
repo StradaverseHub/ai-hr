@@ -18820,6 +18820,7 @@
       "impactTitle": "Việc này sẽ làm gì với từng số dư",
       "impactHint": "Được tính từ các bản ghi sẽ nhập và từng số dư ở thời điểm hiện tại. Không ghi gì cho đến khi bạn xác nhận.",
       "impactNoneHint": "Không gì cả. Bạn đã cho chúng tôi biết số dư bạn bắt đầu đã trừ số ngày nghỉ này, nên không số dư nào thay đổi.",
+      "impactNoBalanceHint": "Không dòng nào trong tệp này làm thay đổi một số dư.",
       "impactNegativeWarning": "{count} dòng sẽ đưa số dư xuống dưới không. Điều đó xảy ra khi nhân viên chưa tích luỹ đủ số ngày đó — hãy xem các dòng được đánh dấu trước khi xác nhận.",
       "impactColCode": "Số dư",
       "impactColRecords": "Bản ghi",

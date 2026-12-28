@@ -56,7 +56,7 @@ import type { SessionContext } from '../db/client';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { createLeaveType, updateLeaveType } from '../core/admin';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
-import { requestLeaveCancellation } from '../core/leave';
+import { adminCancelLeave, requestLeaveCancellation } from '../core/leave';
 import { approvedLeaveDaysAfter } from '../core/leave-encashment';
 import { decideResignation, submitResignation } from '../core/offboarding';
 import { createBatch, leaverAdvisory, unpaidDaysByEmployment } from '../core/payroll';
@@ -855,5 +855,92 @@ describe('THE MONEY: what the missing debit was doing to final pay', () => {
     // right as it stands and the payment is right too. This is the case that would have been BROKEN by
     // "always deduct", which is why the option exists rather than a one-way change.
     expect(row).toMatchObject({ annualBalance: OPENING, encashmentSource: 'live_balance' });
+  });
+});
+
+/**
+ * ea12f4c1 — A NO BALANCE LEAVE TYPE TAKES DAYS FROM NOBODY'S BALANCE: not its own, and not that of the leave type it took them
+ * from while it was Balance-Based, which stays stored. Its records are loaded as before, and payroll counts them as before.
+ */
+describe('ea12f4c1 — a No Balance leave type, with the Balance Deduction Source it had before', () => {
+  let typeId: string;
+  let twinId: string;
+  const CODE = 'UPL_NONE', TWIN = 'UPL_TWIN';
+  const START = `${P_MON.slice(0, 7)}-01`;
+  const add = async (code: string, entitlementType: 'none' | 'balance', balanceSourceTypeId: string | null) =>
+    (await owner.db.insert(schema.leaveType).values({
+      tenantId: b.tenantId, code, name: `Fictional ${code}`, paid: false, counting: 'calendar_days', allowUnpaidLeave: true,
+      entitlementType, balanceSourceTypeId, employeeCancelApproved: true, cancelAutoApprove: true, cancelNoticeDays: 0,
+    }).returning({ id: schema.leaveType.id }))[0].id;
+  beforeEach(async () => {
+    typeId = await add(CODE, 'none', b.annualLeaveTypeId);
+    twinId = await add(TWIN, 'balance', null);
+  });
+  const load = (over: Row = {}, openingBalancesAreNet = false) =>
+    commitLeaveHistoryImport(adminCtx(b), { records: pastAnnual({ leave_code: CODE, ...over }), openingBalancesAreNet });
+  const annual = () => ledgerBalance(subject.employmentId, b.annualLeaveTypeId);
+  const unpaid = async (from: string, to: string) =>
+    (await withTenant(adminCtx(b), (tx) => unpaidDaysByEmployment(tx, from, to))).get(subject.employmentId) ?? 0;
+  const week: Row = { leave_start_date: MON, leave_end_date: FRI, number_of_day: '5' };
+
+  it('the preview lists no balance for it, and lists the other records of the same file', async () => {
+    const alone = await validateLeaveHistoryImport(adminCtx(b), { records: pastAnnual({ leave_code: CODE }) });
+    expect(alone).toMatchObject({ validCount: 1, deducts: true, balanceImpact: [] });
+    const mixed = await validateLeaveHistoryImport(adminCtx(b), {
+      records: [...pastAnnual({ leave_code: CODE, leave_start_date: MON, leave_end_date: MON, number_of_day: '1' }), ...pastAnnual()],
+    });
+    expect(mixed.validCount).toBe(2);
+    expect(mixed.balanceImpact).toHaveLength(1);
+    // The source's line counts the Annual Leave record only, and names no other code as deducted from it.
+    expect(mixed.balanceImpact[0]).toMatchObject({
+      leaveCode: 'ANNUAL', filedCodes: [], records: 1, days: IMPORTED, balanceBefore: OPENING, balanceAfter: OPENING - IMPORTED,
+    });
+  });
+
+  it('the record is loaded as before; the source keeps its days after the import and after the undo', async () => {
+    expect((await load()).imported).toBe(1);
+    const [req] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.leaveTypeId, typeId));
+    expect(req).toMatchObject({ status: 'approved', startDate: P_MON, endDate: P_WED, days: `${IMPORTED}.00`, unpaidDays: null, importedHistory: true });
+    expect(await annual(), 'after the import').toBe(OPENING);
+    // The row an approval of this leave writes too: no days, under the leave type itself.
+    const rows = await sourcedRows();
+    expect(rows.map((r) => [r.leaveTypeId, r.entryType, Number(r.days), r.sourceRequestId])).toEqual([[typeId, 'debit', 0, req.id]]);
+
+    expect(await adminCancelLeave(adminCtx(b), { leaveRequestId: req.id, reason: 'Loaded by mistake' })).toEqual({ previousStatus: 'approved', restoredDays: 0 });
+    expect(await annual(), 'after the undo').toBe(OPENING);
+    expect(await sourcedRows(), 'nothing is given back').toHaveLength(1);
+  });
+
+  it('with balances that are already net there is no ledger row at all, and the undo works the same', async () => {
+    expect((await load({}, true)).imported).toBe(1);
+    expect(await sourcedRows()).toEqual([]);
+    const [req] = await requestRows();
+    expect(await adminCancelLeave(adminCtx(b), { leaveRequestId: req.id })).toEqual({ previousStatus: 'approved', restoredDays: 0 });
+    expect(await sourcedRows()).toEqual([]);
+    expect(await annual()).toBe(OPENING);
+  });
+
+  it.each([false, true])('payroll deducts its days as it does for a Balance-Based leave type (balances already net: %s)', async (net) => {
+    const end = addDays(START, 30);
+    await load({ leave_code: TWIN }, net);
+    const twin = await unpaid(START, end);
+    expect(twin).toBe(net ? 0 : IMPORTED);
+    await owner.db.update(schema.leaveRequest).set({ status: 'cancelled' }).where(eq(schema.leaveRequest.leaveTypeId, twinId));
+    await load({}, net);
+    expect(await unpaid(START, end)).toBe(twin);
+    const [req] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.leaveTypeId, typeId));
+    await adminCancelLeave(adminCtx(b), { leaveRequestId: req.id });
+    expect(await unpaid(START, end), 'and none of them after the undo').toBe(0);
+  });
+
+  it('one day given back: the days that stay are still deducted from pay, and no balance moves', async () => {
+    await load(week);
+    expect(await unpaid(MON, FRI)).toBe(5);
+    const [req] = await requestRows();
+    await requestLeaveCancellation(subjectCtx, { leaveRequestId: req.id, cancelDates: [WED], today: TODAY });
+    expect((await requestRows()).filter((r) => r.status === 'approved').map((r) => [r.startDate, Number(r.days)])).toEqual([[MON, 2], [THU, 2]]);
+    expect(await unpaid(MON, FRI)).toBe(4);
+    expect(await annual()).toBe(OPENING);
+    expect((await sourcedRows()).map((r) => [r.leaveTypeId, Number(r.days)]), 'one row of no days for each part that stays').toEqual([[typeId, 0], [typeId, 0]]);
   });
 });

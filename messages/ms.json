@@ -18820,6 +18820,7 @@
       "impactTitle": "Apa yang ini akan lakukan kepada setiap baki",
       "impactHint": "Dikira daripada rekod yang akan diimport dan setiap baki seperti sekarang. Tiada apa ditulis sebelum anda mengesahkan.",
       "impactNoneHint": "Tiada. Anda telah memberitahu kami bahawa baki yang anda mulakan sudah ditolak cuti ini, jadi tiada baki akan berubah.",
+      "impactNoBalanceHint": "Tiada baris dalam fail ini akan mengubah sebarang baki.",
       "impactNegativeWarning": "{count} baris akan menjadikan baki kurang daripada sifar. Itu berlaku apabila pekerja belum memperoleh hari tersebut — lihat baris yang ditanda sebelum anda mengesahkan.",
       "impactColCode": "Baki",
       "impactColRecords": "Rekod",

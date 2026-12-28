@@ -18820,6 +18820,7 @@
       "impactTitle": "这会对每个余额产生什么影响",
       "impactHint": "根据将要导入的记录和各余额的当前数值计算。在您确认之前不会写入任何内容。",
       "impactNoneHint": "没有影响。您已告知我们，您作为起点的余额已经扣除了这些休假，因此没有余额会改变。",
+      "impactNoBalanceHint": "此文件中没有任何一行会改变余额。",
       "impactNegativeWarning": "有 {count} 行会使余额低于零。这通常表示员工尚未累积这些天数 —— 确认前请查看已标记的行。",
       "impactColCode": "余额",
       "impactColRecords": "记录数",

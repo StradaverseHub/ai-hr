@@ -18820,6 +18820,7 @@
       "impactTitle": "What this will do to each balance",
       "impactHint": "Worked out from the records that will be imported and each balance as it stands now. Nothing is written until you confirm.",
       "impactNoneHint": "Nothing. You have told us the balances you are starting from already have this leave taken out, so no balance will change.",
+      "impactNoBalanceHint": "No line in this file would change a balance.",
       "impactNegativeWarning": "{count} line(s) would take a balance below zero. That happens when the employee has not earned those days yet — look at the marked line(s) before you confirm.",
       "impactColCode": "Balance",
       "impactColRecords": "Records",

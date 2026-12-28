@@ -326,7 +326,9 @@ describe('leave decisions and payroll follow-up', () => {
     expect((await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id, typeId)))[0].paid).toBe(false);
   });
 
-  it.each([true, false])('charged-history import follows the same closed-run workflow (opening balances net=%s)', async openingBalancesAreNet => {
+  // ea12f4c1 — a No Balance leave type gives payroll the same answer: its days are unpaid whether or not a balance loses them.
+  it.each([['balance', true], ['balance', false], ['none', true], ['none', false]] as const)('charged-history import follows the same closed-run workflow (Entitlement Type %s, opening balances net=%s)', async (entitlementType, openingBalancesAreNet) => {
+    await owner.db.update(schema.leaveType).set({ entitlementType }).where(eq(schema.leaveType.id, typeId));
     const batchId = await processed(); await closeBatch(hr, { batchId }); const originalSlip = await slip(batchId);
     const result = await commitLeaveHistoryImport(hr, { openingBalancesAreNet, records: [{
       employee_no: subject.code, leave_reference: `OLD/${randomUUID()}`, leave_code: 'UNPAID',
