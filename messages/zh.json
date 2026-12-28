@@ -14425,15 +14425,9 @@
       "remove": "移除",
       "add": "添加",
       "eligibilityTitle": "资格规则",
-      "eligibilityHelp": "这些规则同时决定谁可以查看以及谁可以申请此假期类型。法定权益绝不会被限制。",
-      "eligibilityUndisclosedNote": "尚未填写相关属性的员工将看不到此类型——请他们完善个人资料。",
       "eligibilityOpenToAll": "对所有员工开放",
       "eligibilityEdit": "编辑规则",
-      "eligibilityGenderLabel": "性别",
       "eligibilityGenderAny": "任何",
-      "eligibilityGenderMale": "男",
-      "eligibilityGenderFemale": "女",
-      "eligibilityMaritalLabel": "婚姻状况",
       "eligibilityMaritalAny": "任何",
       "eligibilityMaritalSingle": "单身",
       "eligibilityMaritalMarried": "已婚",
@@ -14441,16 +14435,9 @@
       "eligibilityMaritalDivorced": "离婚",
       "eligibilityMaritalWidowed": "丧偶",
       "eligibilityMaritalSeparated": "分居",
-      "eligibilityMinServiceLabel": "最低服务年资",
-      "eligibilityMinServiceUnitLabel": "单位",
       "eligibilityMinServiceSuffix": "个月",
       "eligibilitySummaryOnly": "仅限{who}",
       "eligibilitySummaryService": "服务满 {n} {unit}",
-      "eligibilityMultiHint": "选择一项或多项；留空则对所有人开放。",
-      "eligibilityProbationLabel": "试用期状态",
-      "eligibilityProbationNone": "无限制",
-      "eligibilityProbationConfirmedOnly": "仅限已转正员工",
-      "eligibilityProbationProbationOnly": "仅限试用期员工",
       "eligibilitySummaryConfirmedOnly": "仅限已转正",
       "eligibilitySummaryProbationOnly": "仅限试用期",
       "allowedDurationsLabel": "允许的时长",
@@ -14708,8 +14695,6 @@
       "allowUplHelp": "设置余额不足以覆盖的天数如何处理。",
       "allowUplMore": "否：由余额和“负余额”设置决定。是：申请作为一份申请通过。余额可覆盖的天数从本假期类型或其扣减来源中扣除，仅超出部分为无薪假并传递给薪资。",
       "eligibilityChipAddPlaceholder": "添加…",
-      "eligibilitySearchPlaceholder": "搜索…",
-      "eligibilityNoResults": "未找到结果",
       "eligibilityInactiveChoice": "{label}（已停用）",
       "categoryGeneral": "常规",
       "categoryEntitlement": "额度",
@@ -15049,6 +15034,7 @@
       "cancelApprovedNotifyHelp": "收件人可在应用通知铃中查看提醒。邮件还需要启用类别、收件人同意和已激活的 SMTP 中继。",
       "generateOutcome_not_eligible": "不符合条件 — 该休假类型的条件不包含此员工",
       "generateOutcome_follows_replacement_credit": "跟随替假额度 — 天数只来自已批准的额度，因此没有生成",
+      "generateOutcome_no_balance": "无余额：员工不获得天数，因此没有生成",
       "processingJob": {
         "title": {
           "leave_generation": "正在生成休假权益",
@@ -17233,8 +17219,9 @@
       "ruleExpiredBadge": "已过期 — 不涵盖任何人",
       "ruleTargetStopped": "{table} — 已停用，因此此方案不会涵盖任何人",
       "ruleExpiringBadge": "即将到期",
-      "inheritedTitle": "假期类型上已设定的条件（“谁有资格”标签）",
+      "inheritedTitle": "此假期类型上已设定的条件",
       "inheritedNote": "这些条件决定员工是否可以休这种假，并且已经适用于下方每一个方案。请勿在此重复——下方设定的内容只决定符合资格的员工适用哪一张额度表。",
+      "inheritedReadOnly": "这些条件仍然决定谁可以休此假期，但不能再在页面上更改。",
       "inheritedNone": "此假期类型未设定任何自身条件，因此对所有员工开放。下方的设定只决定他们适用哪一张额度表。",
       "rulesNamingTip": "提示：在方案涵盖的每种假期类型上使用相同的方案名称，员工档案就会显示这一个名称。",
       "inheritedMarital": "婚姻状况",
@@ -17649,7 +17636,7 @@
       "tryAgain": "重试",
       "title": "员工覆盖",
       "intro": "查看每位员工获得哪张额度表。",
-      "ownEligibility": "此假期类型有自己的“谁符合资格”规则。这些数字和名单只针对额度表。不在该规则内的员工会标为“不符合此假期类型的资格”。",
+      "ownEligibility": "此假期类型有自己的条件，显示在上方。这些数字和名单只针对额度表。不符合这些条件的员工会标为“不符合此假期类型的资格”。",
       "search": "搜索",
       "searchPlaceholder": "姓名或员工编号",
       "filter": {
@@ -17684,7 +17671,7 @@
       "notRecorded": "未记录",
       "noTable": "无",
       "notEligible": "不符合此假期类型的资格",
-      "notEligibleLong": "按此假期类型自己的“谁符合资格”规则，此员工不符合资格。上面的额度表不会给予任何天数。",
+      "notEligibleLong": "按此假期类型上已设定的条件，此员工不符合资格。上面的额度表不会给予任何天数。",
       "years": "{years, plural, =0 {不足 1 年} other {# 年}}",
       "days": "{v} 天",
       "reason": {
@@ -17793,7 +17780,7 @@
       },
       "stepsLabel": "此假期类型的步骤",
       "stepDescription": {
-        "leaveTypes": "假期详情与资格",
+        "leaveTypes": "假期详情与额度类型",
         "leavePolicy": "政策规则与设置",
         "leaveApplicationRules": "申请要求与限制",
         "entitlementTables": "额度与资格配置",
@@ -17816,7 +17803,6 @@
       "moreAbout": "关于“{title}”的更多说明",
       "tab": {
         "identity": "休假类型",
-        "eligibility": "谁可以享有",
         "entitlement": "可享有多少",
         "application": "如何申请",
         "approvers": "由谁审批",
@@ -17824,18 +17810,39 @@
       },
       "tabHint": {
         "identity": "此休假类型的名称及其行为方式。",
-        "eligibility": "谁可以申请此类休假。留空表示不限。",
         "entitlement": "多少天，以及谁适用哪张额度表。",
         "application": "此类休假的申请必须满足的条件。“保存”会一并保存此标签页上所有已更改的卡片。",
         "approvers": "谁审批此假期类型的申请：第一条符合员工和申请天数的规则决定所用的审批模板。模板在“审批链”页面创建。",
         "payroll": "薪资如何处理此假期类型。保存会保存此标签页上所有更改的卡片。"
+      },
+      "entitlementType": {
+        "title": "额度类型",
+        "balance": "按余额",
+        "balanceHelp": "员工会获得天数，每次申请都会使用这些天数。",
+        "none": "无余额",
+        "noneHelp": "不给予天数。所休的每一天都是无薪假。",
+        "checkFailed": "无法统计员工人数。请重试。",
+        "refusedTitle": "不能选择“无余额”",
+        "close": "关闭",
+        "confirmTitle": "选择“无余额”？",
+        "confirmBody": "{count, plural, other {仍有 # 名员工}}持有{name}的余额。这些天数会保留在记录中，但申请不再使用它们：所休的每一天都会成为无薪假。",
+        "confirmButton": "选择“无余额”",
+        "alwaysUnpaid": "此假期类型始终为无薪，因为其额度类型是“无余额”。",
+        "refused": {
+          "statutory": "此假期类型会给予员工天数，因此保持“按余额”。",
+          "balance_used": "其他假期类型从此类型获取天数：{names}。请先更改。",
+          "follows_credit": "此假期类型跟随替假额度。请先在“假期政策”中取消勾选“Follow RL Credit”。",
+          "always_unpaid": "此假期类型的额度类型是“无余额”，因此始终为无薪。请先在“基本信息”中选择“按余额”。",
+          "source_has_no_balance": "{names}没有可共用的余额。请选择其他假期类型。",
+          "balance_held": "{count, plural, other {有 # 名员工}}持有此假期类型的余额。请先选择“按余额”，再重新选择“无余额”以确认。"
+        }
       },
       "moreSettings": {
         "title": "更多设置",
         "hint": "是否将此类型的名称告知 AI。"
       },
       "entitlementStep": {
-        "schemeExplainer": "资格（“谁有资格”标签）决定员工能否休这种假。当存在多张额度表时，福利方案决定员工获得“哪一张”额度表；没有方案涵盖的员工，则获得此处指定的默认额度表。"
+        "schemeExplainer": "假期类型上已设定的条件决定员工能否休这种假。当存在多张额度表时，福利方案决定员工获得“哪一张”额度表；没有方案涵盖的员工，则获得此处指定的默认额度表。"
       },
       "saveBar": {
         "label": "保存此标签页",
@@ -17847,13 +17854,16 @@
         "otherTabs": "请先保存——以下标签页有未保存的更改：",
         "otherTabsHelp": "在您离开此休假类型之前，这些更改会一直保留。",
         "invalid": "未保存任何内容。请重新加载页面后重试。",
+        "eligibilityRemoved": "“谁可以享有”不再在此页面设置。已保存的条件保持不变，未保存任何内容。请重新加载页面后重试。",
         "notFound": "此休假类型已不存在。未保存任何内容。",
         "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。",
         "discardConfirmTitle": "放弃此标签上的更改？",
         "discardConfirmDescription": "您在此标签上所做的更改将丢失，并重新显示已保存的设置。",
         "discardConfirmKeep": "继续编辑"
       },
-      "employeeAccessNote": "员工符合资格时即可查看并申请此假期类型。请在“谁符合资格”中设置。",
+      "employeeAccessNote": "员工符合资格时即可查看并申请此假期类型。“额度表”步骤会显示谁获得此假期，以及已设定的条件。",
+      "employeeAccessNoteNone": "所有员工都可以查看并申请此假期类型。",
+      "employeeAccessNoteConditions": "符合下列条件的员工可以查看并申请此假期类型。这些条件不能再在页面上更改。",
       "stepUnsaved": "此部分有未保存的更改",
       "stepFailed": "此部分上次保存失败",
       "step1Rules": {
@@ -19673,7 +19683,7 @@
       "countKeeping": "另有 <b>{count, number}</b> 人持有天数或有申请，会继续保留替假。",
       "countLeaving": "<b>{count, number}</b> 名员工将不再看到替假。他们没有持有天数。",
       "countOtherDays": "<b>{count, number}</b> 名员工持有并非来自额度的天数。这类天数会保留。",
-      "confirmConditions": "勾选期间，替假自身的“谁可以享有”条件会保留但不使用。",
+      "confirmConditions": "勾选期间，替假上已设定的条件会保留但不使用。",
       "refused": {
         "not_replacement_leave": "只有接收已批准额度的替假类型才能跟随替假额度，并且在跟随期间必须保持为替假类型。",
         "module_off": "此账户未开通替假额度。",

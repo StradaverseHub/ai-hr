@@ -2,7 +2,7 @@ This guide covers leave setup and its attendance/payroll dependencies. Work with
 
 ## Configure leave
 
-1. Open [Leave Settings](/admin/leave-config/settings), then [Leave Configuration](/admin/leave-config/types). It lists every leave type with its status. Search by name or code, or show only the active or the inactive ones. Click a leave type to open its five steps: Basic Information, Leave Policy, Application Rules, Entitlement Table and Payroll Impact. You can open any step at any time; each says whether it is completed. "← Leave Configuration" goes back to the list. To add a leave type, use "+ Add Leave" at the top right; it opens on the same steps.
+1. Open [Leave Settings](/admin/leave-config/settings), then [Leave Configuration](/admin/leave-config/types). It lists every leave type with its status. Search by name or code, or show only the active or the inactive ones. Click a leave type to open its steps: Basic Information, Leave Policy, Application Rules, Entitlement Table and Payroll Impact. A leave type whose Entitlement Type is No Balance has three: Basic Information, Application Rules and Payroll Impact. You can open any step at any time; each says whether it is completed. "← Leave Configuration" goes back to the list. To add a leave type, use "+ Add Leave" at the top right; it opens on the same steps.
 2. Use [Shared Leave Groups](/admin/leave-config/shared-groups), also under Leave Settings, when several leave types draw on one pooled allowance — for example a yearly limit shared by compassionate and marriage leave. A group combines leave types, not employees, and a leave type belongs to at most one group. The page lists the groups; open a row to see its leave types. Use [Create group](/admin/leave-config/shared-groups/new) or Edit for the full page: a name, the shared allowance in days for each employee, an optional maximum for one application, at least two leave types, and where employees see the group. The allowance counts from 1 January to 31 December, and the maximum counts calendar days, weekends included. Changing a group never recalculates approved leave; pending applications are checked against the new limits when they are approved. A group cannot be deleted while pending or approved leave of this year or later counts towards it. Deleting a group never deletes its leave types.
 3. Use [Leave Reasons](/admin/leave-config/reasons), also under Leave Settings, to keep one list of reasons employees choose from when they apply for leave. Add a reason, rename it or deactivate it; a reason is never deleted. Deactivating takes it off new applications, and an application keeps the reason wording it was submitted with. Until the first reason is added, employees type their reason as before.
 4. Review [Approval workflow](/admin/leave-config/approval-chains). Check who approves and which cases route to HR. Use [New template](/admin/leave-config/approval-chains/new) to set up an approval workflow template: its approval levels and who is copied (CC) on each decision. Choose which employees use a template on the leave type itself: open it in [Leave entitlements](/admin/leave-config/types) and go to "Who approves it". Approval workflow shows Assignment Template only while those older assignments still decide who approves. An HR administrator of every company moves them to the leave types once: in "Who approves it", choose "Check the conversion", then "Convert now". Nothing is converted if any employee's approver would change.
@@ -18,6 +18,19 @@ These controls are on every row of [Leave Configuration](/admin/leave-config/typ
 - **Status.** An inactive leave type is not offered: employees cannot see it or apply for it, and HR cannot apply for them. Applications already waiting can still be approved, rejected, changed or cancelled, and past leave, balances, reports and payslips stay. Switch it back to Active at any time; it is checked first, and if something must be fixed first it stays inactive and the message says what. A leave type can be made active even when no employee is in an entitlement table, so check its Entitlement Table step first. The leave type that receives Replacement Credit cannot be made inactive while a company has Replacement Credit switched on.
 - **Duplicate.** Creates a new, inactive leave type with the same settings and entitlement tables, under its own name and code. Employees, balances and history are not copied.
 - **Delete.** Only for a leave type nobody uses and that has no records in any company. It is removed with its settings and cannot be brought back. Otherwise the reason is shown. If employees can get the leave now but have no records yet, make it inactive first, then delete it. If it has records, make it inactive instead.
+
+## Entitlement Type
+
+Entitlement Type, on Basic Information, says whether employees are given days.
+
+- **Balance-Based.** Employees are given days, and each application uses them. Leave Policy and Entitlement Table say how many and how.
+- **No Balance.** No days are given, and every day taken is unpaid leave. No balance is checked. Leave Policy and Entitlement Table are not steps of such a leave type, and on Payroll Impact it is always marked as unpaid. Its application rules, such as advance notice, supporting document, maximum consecutive days and the yearly limit, still apply, and so does its approval.
+
+The steps change once you save. Annual, Medical, Hospitalization, Maternity, Paternity, Emergency and Replacement Leave are always Balance-Based, and so is a leave type another leave type takes its days from. If employees still have a balance when you choose No Balance, the page tells you how many and asks you to confirm. Their days stay on record, but are not used while the leave type is No Balance. If payroll for the dates is being processed or is closed, the change is refused and nothing is saved.
+
+When you choose Balance-Based again, the settings and tables from before are used again. The leave type stays unpaid until you change it on Payroll Impact.
+
+Who may take a leave type is no longer set on Basic Information. Conditions set there before, such as gender or minimum service, still decide who may take it. Read them at the top of the Entitlement Table step, or on Basic Information for a No Balance leave type. They can no longer be changed on screen. To choose who receives days, use the entitlement tables' own employee selection.
 
 ## Leave Policy
 
@@ -97,7 +110,7 @@ To let Replacement Leave follow this configuration, open Replacement Leave from 
 - Replacement Leave days come only from approved Replacement Credits. Generate Entitlement leaves this leave type alone, and an entitlement table, a leave adjustment or an import for it is refused.
 - An employee sees and can apply for Replacement Leave when their company selects them under Select Eligible Employees, or when they already hold days. If a company does not let employees ask for a credit, its employees see Replacement Leave once HR adds a credit for them. A company that does not use Replacement Credit gives no days.
 - The Entitlement Table step lists who each company selects. To change the choice, open that company in Replacement Credit Configuration.
-- The conditions under Who is eligible are kept but not used. They count again when you untick the box.
+- The conditions already set on Replacement Leave are kept but not used. They count again when you untick the box.
 
 The box cannot be ticked while an entitlement table for Replacement Leave is in force or starts later. The page names the table; end it first. Ticking or unticking the box never removes days an employee holds.
 
@@ -109,7 +122,7 @@ Check schedules and attendance records when leave deductions look surprising. Ap
 
 Open a leave type from the list of [leave types](/admin/leave-config/types) and go to its last step, Payroll Impact. The lists offer only active pay items of the right kind, and you can search them by name or code.
 
-- **Unpaid leave**: when a leave type is marked as unpaid it needs a deduction pay item. The unpaid leave deduction is shown on the payslip and in reports under that name. The amount, and how EPF, SOCSO, EIS and PCB treat it, do not change.
+- **Unpaid leave**: when a leave type is marked as unpaid it needs a deduction pay item. The unpaid leave deduction is shown on the payslip and in reports under that name. The amount, and how EPF, SOCSO, EIS and PCB treat it, do not change. A leave type whose Entitlement Type is No Balance is always marked as unpaid here.
 - **When an employee resigns** is on Annual Leave only. Choose Leave Encashment (an earning pay item, for unused days), Overtaken Leave (a deduction pay item, for leave taken beyond what was earned) and Negative Leave (a deduction pay item, for a balance below zero). Once you change one of them, all three are needed before you can save. You may choose the same pay item twice.
 
 On a draft payroll, **Leavers this period** then shows which pay item to use beside each leaver: Leave Encashment when days are left, Negative Leave when the balance is below zero. Payroll does not add the amount by itself. The suggested amount is advisory, and you add the line yourself. Overtaken Leave is saved but payroll does not use it yet.
