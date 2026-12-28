@@ -2,8 +2,8 @@
 
 Reserve `10920_leave_approval_levels_together`, journal index `14320`, timestamp `1795495010920`, SQL SHA-256
 `09475debec0a09fe9506f3f33249ddc875363ab149f3dc54ee07e3878f24c91a`. PROVISIONAL: allocated by the release
-coordinator on 29 December 2026. Built on `10910_leave_entitlement_type` (index `14310`). `10890` and `10900`
-belong to other items, so gaps below it are expected. A lower number arriving after a higher one is applied would be
+coordinator on 29 December 2026. Built on batch 49, whose journal ends at `10890_attendance_payroll_deduction`
+(index `14290`) and `10910_leave_entitlement_type` (index `14310`). `10900` is held for another item, so that gap is expected. A lower number arriving after a higher one is applied would be
 silently skipped, so nothing below 10920 may be installed after it. It needs `10420`, `10430`, `10580` and `10830`, whose functions
 it replaces after checking that their bodies are the ones it was written from. Admission must recheck both installations'
 watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
@@ -39,6 +39,30 @@ cycle, not following Replacement Credit, not one of the seven kinds of leave No 
 balance. Everything else stays `balance`. No grant, policy, function, trigger or index changes. The preflight stops when row security
 is forced on a table the backfill reads. The previous build ignores the column and gives a marked type the same results. Populated-table
 evidence, each condition on its own: `test/leave-entitlement-type-10910-upgrade.test.ts`. This record carries no deployment authority.
+
+# Late In, Early Out and Absent payroll deductions from attendance (board 9f9e4adb, plan revision 1), 28 December 2026
+
+Reserve `10890_attendance_payroll_deduction`, journal index `14290`, timestamp `1795495010890`, SQL SHA-256
+`edb5218fb9d950274b4bf6d1a20b9b22be4e7fd90036ad47cf6b82ebe97b7e42`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10880_leave_type_approval_workflow` (index `14280`) with release batches 47 and 48 at
+`84913e1474`. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10890 may be installed
+after it. It needs none of its neighbours.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted
+owner.
+
+Two tables. `attendance_deduction_revision`: what a Schedule Group deducts from pay, append only and dated; SELECT and INSERT for the
+application, forced row security, read by the account and added by an administrator in their own name, a guard trigger and
+`a_ai_agent_person_only`. `payroll_attendance_deduction_day`: the dates behind an attendance line of payroll; SELECT, INSERT and DELETE, for
+the payroll administrators of the line's company; no amount. One unique index on `payroll_individual_txn`, built in the migration below 8 MB
+and otherwise CONCURRENTLY by `scripts/post-migrate-online.ts` before the new version starts, through a new owner-only
+`online_migration.unique_index_or_defer` and the column `online_migration.deferred_index.is_unique`. One reader for leave decisions,
+`app.leave_attendance_deduction_days` (dates only; PUBLIC revoked). The access rules are timed by
+`test/attendance-deduction-10890-timing.test.ts`. `app.payroll_run_review(uuid)` (7100, restated in 10460) is restated once more and also
+returns `attendanceDeduction` and `overtimeLimit` (board e51a0471, which the job records and the result page reads but 10460 never
+returned), under the same payroll authority per company. No existing row or rule changes, no backfill, no data script and
+nothing is switched on. The previous build ignores both tables and keeps working after the migration; it would treat a line written by the new build as
+an ordinary one-off transaction, so after a code rollback process the open months again before closing them. This record carries no
+deployment authority.
 
 # A leave type's own approval workflow (board ba72bef2, revision 2), 28 December 2026
 

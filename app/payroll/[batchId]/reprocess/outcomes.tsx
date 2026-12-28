@@ -8,6 +8,7 @@ import { formatDate } from '@/lib/utils';
 import { formatCalendarDayLong, formatPayPeriodMonth } from '@/lib/hr-date';
 import { isNoPayrollResigned, isNoPayrollResignedPending, reprocessOutcomeStatusKey } from '@/lib/payroll-reprocess-outcome-label';
 import type { PayrollResultRun } from '../../payroll-result-href';
+import { attendanceDeductionRefusalText } from '@/lib/attendance-deduction';
 import { reprocessResultHrefs } from './result-links';
 
 const TAX_SELECTION_CODES = new Set(['confirmation_required', 'invalid_scheme', 'not_resident', 'citizenship_unknown', 'custom_value_missing']);
@@ -54,6 +55,7 @@ export async function ReprocessOutcomeRemarks({
   payPeriod?: string | null }) {
   const t = await getTranslations('payroll.batch');
   const tp = await getTranslations('payroll.process');
+  const td = await getTranslations('payroll.attendanceDeduction.refusal');
   const locale = await getLocale();
   const noncashReason = outcome.validationDetails?.length === 1 ? outcome.validationDetails[0].gap : '';
   // 3244584c — WHY the employee no longer belongs to the month, with the date that decided it.
@@ -83,6 +85,7 @@ export async function ReprocessOutcomeRemarks({
         ...(outcome.taxBasisRecalculated ? [t('reprocessTaxBasisUpdated')] : [])].join(' ')
     : outcome.status === 'reprocessed' ? t(outcome.taxBasisRecalculated ? 'reprocessTaxBasisUpdated' : 'reprocessSucceededReason')
     : outcome.reasonCode === 'PAY_ITEM_FORMULA_FAILED' ? t('reprocessPayItemFormulaReason')
+    : outcome.attendanceDeduction ? attendanceDeductionRefusalText(outcome.attendanceDeduction, td)
     : outcome.reasonCode === 'TAX_SCHEME_CONFIGURATION_INCOMPLETE' && TAX_SELECTION_CODES.has(outcome.validationCode ?? '')
       ? tp(`taxSelection_${outcome.validationCode}`)
     : outcome.validationCode === 'payroll_tax_evidence' && noncashReason ? t('reprocessTaxEvidenceIssue', { reason: noncashReason })

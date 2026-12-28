@@ -16,7 +16,7 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'lockNativePayrollPeriodsTx','lockPayrollForHolidayCalendarTx','lockPayrollForLeaveChangeTx','lockPayrollForLeavePaidSettingTx',
   'lockPayrollOvertimeBatchContextTx','lockPayrollPeriodsTx','markBatchesNeedRecalcTx','markHistoryAffectedPayrollTx',
   'markPayrollAfterLeaveApprovalTx','markRunsAffectedByEmploymentChangeTx','markRunsAffectedByEmploymentWindowsTx','markRunsAffectedByPayComponentTx',
-  'openPayrollHistoryStageTx','overtimeExcessPayItemsTx','payFormulaPermittedDraftFieldsTx','payrollCloseCompanyIdsTx','payrollComparisonSourcesTx','payrollDashboardCountsTx',
+  'openPayrollHistoryStageTx','overtimeExcessPayItemsTx','attendanceDeductionItemsTx','payFormulaPermittedDraftFieldsTx','payrollCloseCompanyIdsTx','payrollComparisonSourcesTx','payrollDashboardCountsTx',
   'payrollDaysOutsideTenureTx','payrollExcludedDaysTx','payrollExcludedForSwingsTx','payrollExclusionAddCompanyIdsTx',
   'payrollExclusionCoversPeriodTx','payrollExclusionPayWindowsTx','payrollExclusionRunCountTx','payrollExclusionWindowsTx',
   'payrollHistoryStageBusyTx','payrollImportedHistorySkippedTx','payrollReprocessJobRowTx','payrollRowActionCompaniesTx','payrollRunContextsTx',
@@ -72,4 +72,5 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'closeRemainingLines','deleteSubmissionConfig','eligibilityCriteria','finishSubmissionCheck','reviewFilters','saveSubmissionConfig',
   'saveSubmissionHeader','searchSubmissionPeople','setSubmissionConfigActive','startSubmissionCheck','submissionCompanySettings','submissionConfig',
   'submissionConfigChoices','submissionConfigs','submissionEligibility','submissionEntry','submissionEntryRows','submissionMonthOpen','submissionsOfTxns','updateSubmissionLine','writeTransferOutcomeTx']},
+ {reason:'The dates behind an attendance line of Payroll Transaction Entry (9f9e4adb), read by that screen for a line it already shows.',names:['attendanceDeductionLines']},
 ]);

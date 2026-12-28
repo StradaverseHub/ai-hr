@@ -9,7 +9,8 @@
  * throughout, so a failure stops the release before activation without leaving the app down.
  *
  *  1. Builds every index recorded in online_migration.deferred_index with CREATE INDEX CONCURRENTLY,
- *     replacing any INVALID leftover from an interrupted build.
+ *     replacing any INVALID leftover from an interrupted build. A row marked is_unique (10890) is built
+ *     as a UNIQUE index; duplicates already in the table fail the build, which stops the release.
  *  2. Writes notification_event_processing receipts for existing domain_event history in small
  *     physical-range transactions (online_migration.notification_receipt_backfill_batch), then proves nothing was missed.
  */
@@ -34,8 +35,8 @@ async function withRetry<T>(label:string,run:()=>Promise<T>,attempts=8):Promise<
 }
 
 async function buildDeferredIndexes(sql:postgres.Sql){
- const pending=await sql<{index_name:string;table_name:string;definition:string;analyze_after:boolean}[]>`
-  select index_name,table_name::text as table_name,definition,analyze_after from online_migration.deferred_index where built_at is null order by index_name`;
+ const pending=await sql<{index_name:string;table_name:string;definition:string;analyze_after:boolean;is_unique:boolean}[]>`
+  select index_name,table_name::text as table_name,definition,analyze_after,is_unique from online_migration.deferred_index where built_at is null order by index_name`;
  log(`${pending.length} deferred index(es) to build`);
  // A CONCURRENTLY build never blocks reads or writes, so it may wait for older transactions.
  await sql.unsafe(`SET lock_timeout=0`);await sql.unsafe(`SET statement_timeout='2h'`);
@@ -48,7 +49,7 @@ async function buildDeferredIndexes(sql:postgres.Sql){
    log(`${row.index_name}: dropping INVALID leftover`);
    await sql.unsafe(`DROP INDEX CONCURRENTLY IF EXISTS ${quoted(leftover.schema,row.index_name)}`);
   }
-  await sql.unsafe(`CREATE INDEX CONCURRENTLY IF NOT EXISTS ${quoteIdent(row.index_name)} ${row.definition}`);
+  await sql.unsafe(`CREATE ${row.is_unique?'UNIQUE ':''}INDEX CONCURRENTLY IF NOT EXISTS ${quoteIdent(row.index_name)} ${row.definition}`);
   if(row.analyze_after)await sql.unsafe(`ANALYZE ${row.table_name}`);
   await sql`update online_migration.deferred_index set built_at=now() where index_name=${row.index_name}`;
   log(`${row.index_name}: built in ${Date.now()-started} ms`);

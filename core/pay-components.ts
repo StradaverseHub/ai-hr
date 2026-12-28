@@ -1731,6 +1731,9 @@ export function deriveIndividualTxnAmount(
     /** 7fbcc1e0 (plan revision 2) — re-pricing a row the profile daily rate priced: an employee no longer paid by the
      *  day on the rate date is refused by name ('not_daily'), never silently left at the old figure or re-typed. */
     requireProfileDailyRate?: boolean;
+    /** 9f9e4adb — a payroll run prices a line for the days its company employed somebody who has moved to another company
+     *  since. The run has already established both, so the employment may be another company's today. */
+    employedInPeriod?: true;
   },
 ): Promise<IndividualTxnAmountDerivation> {
   if (p.effectiveDate != null && !isTransactionEffectiveDate(p.effectiveDate)) {
@@ -1756,7 +1759,7 @@ export async function deriveIndividualTxnAmountTx(
       .from(employment)
       .where(eq(employment.id, p.employmentId))
       .limit(1);
-    if (!emp || emp.companyId !== p.companyId) return { derived: false };
+    if (!emp || (emp.companyId !== p.companyId && !p.employedInPeriod)) return { derived: false };
 
     const [item] = await tx
       .select({ code: payComponent.code, kind: payComponent.kind, rule: payComponent.rule, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind })
@@ -2019,7 +2022,9 @@ export async function deletePayComponent(ctx: SessionContext, id: string) {
     const [formulaHistory]=await tx.execute<{n:number}>(sql`select count(*)::int as n from pay_formula_event where tenant_id=${ctx.tenantId}::uuid and component_id=${id}::uuid`);
     // e51a0471 — an Overtime Setting pays the hours above its monthly limit under this item. The setting keeps only the id, so a
     // deleted item would leave every later payroll of that Schedule Group refusing without a name to show.
-    const [limits]=await tx.execute<{n:number}>(sql`select count(*)::int as n from attendance_group_policy_revision where tenant_id=${ctx.tenantId}::uuid and policy#>>'{overtime,monthlyLimit,excessPayItemId}'=${id.toLowerCase()}`);
+    // 9f9e4adb — a Schedule Group deducts Late In, Early Out or Absent under this item, now or in its history.
+    const [limits]=await tx.execute<{n:number}>(sql`select ((select count(*) from attendance_group_policy_revision where tenant_id=${ctx.tenantId}::uuid and policy#>>'{overtime,monthlyLimit,excessPayItemId}'=${id.toLowerCase()})
+      +(select count(*) from attendance_deduction_revision where tenant_id=${ctx.tenantId}::uuid and (minutes_component_id=${id}::uuid or absent_component_id=${id}::uuid)))::int as n`);
     const refs = (rec?.n ?? 0) + (bat?.n ?? 0) + (formulaHistory?.n??0) + (limits?.n??0);
     if (refs > 0) throw new PayComponentInUseError(refs);
     await tx.delete(payComponent).where(eq(payComponent.id, id));

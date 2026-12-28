@@ -2,9 +2,10 @@
 import { saveScheduleGroupControl } from '@/core/schedule-group-controls';
 import { withTenant } from '@/db/client';
 import { lockAccessConfigurationWriteTx } from '@/core/access-configuration-lock';
-import { lockAttendanceClockPolicyConfigurationTx, saveScheduleGroupClockPolicy, saveScheduleGroupOvertimeSetting } from '@/packs/attendance/service';
+import { lockAttendanceClockPolicyConfigurationTx, saveAttendanceDeductionSettingTx, saveScheduleGroupClockPolicy, saveScheduleGroupOvertimeSetting } from '@/packs/attendance/service';
 import { overtimeCompanyNames, overtimeSettingSaveError, readScheduleOvertimeSettingFields } from './overtime-setting-fields';
 import { readScheduleClockPolicyFields } from './clock-policy-fields';
+import { payrollDeductionSaveError, readPayrollDeductionFields } from './payroll-deduction-fields';
 import { parseOtRows } from './overtime-fields';
 
 import { redirect } from 'next/navigation';
@@ -195,17 +196,20 @@ export async function saveScheduleGroupAttendanceAction(fd: FormData) {
     // caller without the card (a script, an older form) leaves the switch and its stamped date alone.
     if(fd.get('deductionsEditor')==='1')fields.applyDeductions=fd.get('applyDeductions')==='on';
     const clock=readScheduleClockPolicyFields(fd);
-    if(clock) {
-      const reason=(await getTranslations('scheduleGroupEditor'))('systemReason');
+    // 9f9e4adb — what the group deducts from pay, saved with the rest of the section or not at all.
+    const deduction=readPayrollDeductionFields(fd);
+    if(clock || deduction) {
+      const reason=clock?(await getTranslations('scheduleGroupEditor'))('systemReason'):'';
       await withTenant(s, async tx=>{
         await lockAccessConfigurationWriteTx(tx,s.tenantId);
-        await lockAttendanceClockPolicyConfigurationTx(tx,s);
+        if(clock)await lockAttendanceClockPolicyConfigurationTx(tx,s);
         await updateAttendanceRuleSection(s,{ruleId,section:'attendance',fields},tx);
-        await saveScheduleGroupClockPolicy(s,{ruleId,scope:clock.scope,policy:clock.policy,expected:clock.expected,reason},tx);
+        if(clock)await saveScheduleGroupClockPolicy(s,{ruleId,scope:clock.scope,policy:clock.policy,expected:clock.expected,reason},tx);
+        if(deduction)await saveAttendanceDeductionSettingTx(tx,s,{ruleId,...deduction});
       });
     } else await updateAttendanceRuleSection(s,{ruleId,section:'attendance',fields});
   } catch (e) {
-    failScheduleGroup(e, ruleId, 'attendance');
+    failScheduleGroup(await payrollDeductionSaveError(e), ruleId, 'attendance');
   }
   const t = await getTranslations('admin.scheduleConfig');
   okScheduleGroup(ruleId, t('savedToast'), 'attendance', String(fd.get('__attendanceSaveNonce') ?? ''));

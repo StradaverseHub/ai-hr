@@ -428,6 +428,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'application with the minimum on a leave type row its caller already holds, and refuses a shorter one. Submission and '
   +'edit call it inside their own checks; it reads nothing by itself, so a tool call has nothing to ask it. Classified by '
   +'the 0a9934e0 build (18 December 2026).',names:['assertMinDaysPerApplication']},
+ {reason:'The Employee filter of HR\'s Replacement Credit screen (board 939767d3): a search by name or Employee ID among the '
+  +'employees the administrator looks after, and the one an address names. It fills a field on that screen; the approved plan '
+  +'gives it no AI tool. Classified by the 939767d3 build (28 December 2026).',names:['creditEmployee','searchCreditEmployees']},
  {reason:'Pure Replacement Credit expiry rules (board 29246f3d stage 2): expiryAnchor picks the date a credit\'s expiry is '
   +'counted from out of dates and a policy its caller already holds, and grantEachOrRefuseExpired runs its caller\'s own grants '
   +'and refuses the set when a credit had already expired on approval. Neither reads anything by itself, so a tool call has '
@@ -483,6 +486,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'approver filter offers. For an HR administrator on that screen; it changes nothing. Whether an AI helper may list who holds '
   +'each application is the owner\'s decision, not the build\'s. Classified by the 40efe4ea build (28 December 2026).',
   names:['leaveApplicationApprovers','leaveApplicationStatus']},
+ {reason:'The reads of Leave > Leave Calendar (board ff39792c): the whole screen in one snapshot, its search for an employee, and the '
+  +'employments the signed-in person sees on it, which its tests hold against each role. They change nothing. Whether an AI helper may say who is away is the '
+  +'owner\'s decision, not the build\'s. Classified by the ff39792c build (28 December 2026).',
+  names:['leaveCalendar','leaveCalendarPeople','leaveCalendarScope']},
  {reason:'Composition variants the Application Status reader shares with the leave screens (board 40efe4ea): the companies an HR '
   +'administrator is admitted for, read inside a snapshot its caller already holds, so no tool call can run it on its own.',
   names:['admittedInquiryCompaniesTx']},

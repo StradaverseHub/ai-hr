@@ -515,9 +515,10 @@ export function writeDevelopmentRenderedRouteUnion(outputDirectory:string,baseli
  // Board c507f512 took /leave/history and /leave/credit-details out of the employee pool; both only redirect now.
  // Board c7655244 put Leave › Approval Status (/leave/approval-status) in it: one rendered-only row, one more address.
  // Board 40efe4ea put Leave > HR > Application Status in both HR pools: two rendered-only rows, one more address.
- assert.deepEqual(counts,{total:191,usable:17,scopedDenials:1,renderedOnly:173});
+ // Board ff39792c put Leave > Leave Calendar in the employee pool: one rendered-only row, one more address.
+ assert.deepEqual(counts,{total:192,usable:17,scopedDenials:1,renderedOnly:174});
  const urls=new Set(plan.map(row=>row.requested)).size;
- assert.equal(urls,92,'Full development requested address census differs');
+ assert.equal(urls,93,'Full development requested address census differs');
  const ordered=plan.map(expected=>rows.find(row=>row.actorIndex===expected.actorIndex&&row.requested===expected.requested)!);
  assert(ordered.every(Boolean),'Full development role route evidence missing');
 

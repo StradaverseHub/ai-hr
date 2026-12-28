@@ -15,6 +15,12 @@ For an employee whose pay mode is Daily, Input type **Days** on a pay item that 
 
 Input type **Minutes** records the quantity in minutes exactly as typed: 90 stays 90 minutes and is never turned into hours. It is offered on a pay item calculated by Pay Formula Builder, whose formula receives the minutes as its Input (a formula that needs hours divides by 60 itself), and on a pay item whose amount you type, where the minutes are kept as the record. A pay item paid per hour, per day or by its own formula keeps its Input type fixed, so Minutes is not offered for it.
 
+### Lines from attendance
+
+A line with the badge **Attendance** was written by payroll from the Late In, Early Out and Absent settings of the employee's Schedule Group (see [Schedule](/admin/attendance/schedule)). Choose **View** to see each date, its minutes and what was not counted. These lines are read-only. Correct the attendance record or the leave, then process the employee again: the line is replaced, or removed when nothing is left to deduct.
+
+Attendance recorded after payroll was processed is not included until the payroll is processed again. If processing stops because of such a deduction, the message names the employee and the pay item or the date to correct. Closed payroll never changes; when leave is approved later for a date that closed payroll already deducted, it is listed for follow-up with the payroll run.
+
 ## Import individual transactions
 
 Open [Individual Transaction](/payroll/transactions/individual), then **Import Excel**.
