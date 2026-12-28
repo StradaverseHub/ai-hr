@@ -66,7 +66,8 @@ These follow Annual Leave unless a line says otherwise.
 
 ## Consequences
 
-- No balance changes at release, and Annual Leave keeps every figure and the same reads.
+- No balance changes at release, and Annual Leave keeps every figure and the same reads. Generate Entitlement says "earned Annual
+  Leave" as before while only Annual Leave earns in the run, and "earned leave" once another type does.
 - The credit run reads who a leave type is for only when a type other than Annual Leave earns: one read for the run or batch, none per
   employee.
 - The previous build ignores the column. While it runs, a type other than Annual Leave with an earned method is reported and not
