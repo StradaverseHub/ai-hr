@@ -26,7 +26,8 @@ HR added up late minutes by hand and entered one-off transactions. The "minutes 
    line; it deletes a line whose minutes are gone or whose Pay Item changed, and never reads a line HR entered.
 4. **Nobody is charged twice.** Minutes that approved leave covers are left out: a first half moves the time the employee was due, a second
    half moves the time they could leave, hourly leave covers Late In first and then Early Out, and the group's grace applies there too.
-   Late minutes already taken from overtime are left out, counted from what leave did not cover. Exempted employees count nothing. Somebody
+   Late minutes already taken from overtime are left out, counted from what leave did not cover. While a request for that overtime waits,
+   nobody knows whether it will take them, so the run stops; a day nobody asked overtime for took none. Exempted employees count nothing. Somebody
    paid by the hour gets no line. Somebody paid by the day, or whose Payroll Policy already deducts absence days, gets no Absent line. A date
    that another month's line has charged is not counted again.
 5. **The database says it too.** One counted date per employee and kind (`payroll_attendance_deduction_day_once_uq`) and one line per
@@ -56,6 +57,8 @@ HR added up late minutes by hand and entered one-off transactions. The "minutes 
   different cut-off days sees two different periods.
 - A half working day without clocking is one absent day, as in the Payroll Policy's count.
 - Schedule Group membership has no dates: an employee who changes group today is counted by the new group for the whole period.
+- Overtime that is asked for and approved after the month was closed still gives up its late minutes, although that month deducted them.
+  The overtime owner cannot see it yet; HR has to look at such a request. An owner decision, reported with the change.
 - An employee who left, or moved to another company, before the month a late day falls in gets no line for that day.
 - The previous web version would treat the lines as ordinary transactions. After a code rollback, process the open months again before
   closing them.

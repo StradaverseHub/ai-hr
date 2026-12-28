@@ -78,6 +78,13 @@ describe('9f9e4adb · Late In and Early Out',()=>{
   expect((await lines(night)).map(line=>[line.quantity,line.date,line.days])).toEqual([['35.00',may(29),[[may(29),35]]]]);
   expect(await lines(flexible)).toEqual([]);
  },120_000);
+
+ it('nobody is late on a public holiday or a rest day, however late they start',async()=>{
+  const id=(await worker(f,{ruleId:await withSetting('Fictional holiday work',{minutes:late}),name:'Fictional holiday worker'})).employmentId;
+  await owner.db.insert(s.holiday).values({tenantId:f.b.tenantId,country:'MY',holidayDate:may(25),name:'Fictional holiday'});
+  await clocked(f,id,may(25),'10:00','15:00');await clocked(f,id,may(23),'11:00','15:00');await clocked(f,id,may(26),'09:10','18:00');
+  await processed(f);expect((await lines(id)).map(line=>line.days)).toEqual([[[may(26),10]]]);
+ },120_000);
 });
 
 describe('9f9e4adb · Absent',()=>{
