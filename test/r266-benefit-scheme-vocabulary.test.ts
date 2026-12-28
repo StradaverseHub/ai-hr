@@ -108,11 +108,12 @@ describe('§A · one vocabulary: the renamed strings say "benefit scheme", in si
     // the employee" is the prerequisite claim again: a scheme chooses BETWEEN tables where there is more
     // than one, and anyone no scheme covers now receives the leave type's default table. The first
     // sentence — eligibility versus entitlement, which is what r266 was for — is untouched.
+    // ea12f4c1 REMOVED the Who is eligible section, so the first sentence names the saved conditions instead of that tab.
     expect(en.admin.leaveConfigTypes.entitlementStep.schemeExplainer).toBe(
-      'Eligibility (the Who is eligible tab) decides whether an employee can take this leave type. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here.',
+      'The conditions already set on the leave type decide whether an employee can take it. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here.',
     );
     expect(en.admin.leaveConfigTypes.entitlementStep.schemeExplainer).toMatch(
-      /^Eligibility \(the Who is eligible tab\) decides whether an employee can take this leave type\./,
+      /^The conditions already set on the leave type decide whether an employee can take it\./,
     );
     // Leave balance health: "no benefit scheme in force" where it said "no eligibility rule in force".
     expect(et.healthNoRuleInForce).toContain('no benefit scheme in force');
