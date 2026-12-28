@@ -155,6 +155,9 @@ import { LeavePolicyActivationError, leavePolicyBlockingFindings } from './leave
 import { copyEntitlementTablesTx } from './entitlement-template';
 import { leaveCreditRegisterLive } from './leave-credit-live';
 import { ReplacementLeaveLinkError, followBlockingTablesTx, followingAmongTx, followsReplacementCredit } from './replacement-leave-link';
+// ea12f4c1 — Entitlement Type: the one "No Balance" question, and what the save refuses.
+import { isLeaveEntitlementType, leaveTypeHasNoBalance, type LeaveEntitlementType } from '../lib/leave-entitlement-type';
+import { LeaveTypeNoBalanceError, assertNoBalanceAllowedTx } from './leave-no-balance';
 import { findReplacementLeaveTypeIdTx } from './toil';
 
 /** The three holiday-calendar KINDS (ADR-0067). 'standard' = official gazette only (no resolver branch);
@@ -3976,6 +3979,14 @@ export async function updateLeaveType(
      *  untouched); its card posts `followRlCredit=1`. Every refusal is in `assertFollowReplacementCreditTx`; recorded in
      *  this service's `leave-type.updated` event. */
     followReplacementCredit?: boolean;
+    /** ea12f4c1 (migration 10910) — Entitlement Type. OWN tri-state (undefined ⇒ column untouched); Basic Information posts
+     *  it with its own `entitlementType=1` marker. Saving No Balance also sets `paid` to false, in this same transaction and
+     *  through the same payroll lock; going back to Balance-Based leaves `paid` as it is. What is refused:
+     *  core/leave-no-balance.ts. */
+    entitlementType?: LeaveEntitlementType;
+    /** ea12f4c1 — how many employees with a balance HR was told about before confirming No Balance. More than that now
+     *  refuses the save and says the new number. The balances themselves are never touched. */
+    noBalanceEmployees?: number;
   },
   /** 3ac01b97 — the tab's one Save runs every changed card in ONE transaction; it hands that transaction in. */
   existingTx?: Tx,
@@ -4058,11 +4069,9 @@ export async function updateLeaveType(
   // Partial Leave Approval (ADR-0068): its OWN tri-state, mirroring touchPayroll/touchBackdating — a save
   // from any other sub-form omits perDateApproval, so per_date_approval stays untouched (no silent reset).
   const touchPartial = p.perDateApproval !== undefined;
-  // Edit Paid/Unpaid on rename (feedback 75953777): its OWN tri-state, mirroring touchPartial — the identity/
-  // rename sub-form posts a concrete `paid` boolean, any other save omits it so the paid column stays
-  // untouched. Fixes the bug where paid/unpaid was immutable after creation.
-  const touchPaid = p.paid !== undefined;
-  const paidSet = touchPaid ? { paid: p.paid } : {};
+  if (p.entitlementType !== undefined && !isLeaveEntitlementType(p.entitlementType)) {
+    throw new LeaveTypeRuleError('Entitlement Type must be Balance-Based or No Balance.');
+  }
   // Duplicate Leave Application Restriction (d5e51c34): OWN tri-state, mirroring touchPartial — the "Duplicate
   // leave applications" sub-form posts `duplicatePolicy=1`, any other save omits it so the column stays
   // untouched. Validate against the closed 3-value set (the DB CHECK is defence-in-depth).
@@ -4473,10 +4482,26 @@ export async function updateLeaveType(
         cancelNotify: leaveType.cancelNotify,
         // b3a88b4c: "Follow RL Credit", for its checks and the audit diff.
         followReplacementCredit: leaveType.followReplacementCredit,
+        // ea12f4c1: Entitlement Type, for its checks and the audit diff.
+        entitlementType: leaveType.entitlementType,
       })
       .from(leaveType)
       .where(eq(leaveType.id, p.id))
       .limit(1);
+    // ea12f4c1 — Entitlement Type as this save leaves it. A leave type becoming No Balance becomes unpaid in the same write;
+    // one that already is stays unpaid, whichever card says otherwise.
+    const noBalanceBefore = leaveTypeHasNoBalance(before);
+    const noBalanceAfter = p.entitlementType !== undefined ? leaveTypeHasNoBalance(p) : noBalanceBefore;
+    const entitlementTypeChanged = !!before && noBalanceAfter !== noBalanceBefore;
+    if (noBalanceAfter && p.paid === true) {
+      throw new LeaveTypeNoBalanceError('always_unpaid', `${before?.name ?? name} is No Balance, so every day taken is unpaid leave. Change its Entitlement Type to Balance-Based first.`);
+    }
+    // Edit Paid/Unpaid on rename (feedback 75953777): its OWN tri-state, mirroring touchPartial — the identity/
+    // rename sub-form posts a concrete `paid` boolean, any other save omits it so the paid column stays
+    // untouched. Fixes the bug where paid/unpaid was immutable after creation.
+    const nextPaid = entitlementTypeChanged && noBalanceAfter ? false : p.paid;
+    const touchPaid = nextPaid !== undefined;
+    const paidSet = touchPaid ? { paid: nextPaid } : {};
     // r301 (83511d3b) — Replacement Leave is never approved automatically: giving it back returns its credit to
     // the register, which migration 0469's RLS lets only an approver write, and an automatic approval runs in
     // the employee's own session. Refused at save, with the reason, rather than stored and quietly ignored.
@@ -4505,7 +4530,7 @@ export async function updateLeaveType(
         throw new Error('A leave type cannot deduct from itself. Choose a different leave type.');
       }
       const [src] = await tx
-        .select({ name: leaveType.name, source: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt, yearCycleOverride: leaveType.yearCycleOverride })
+        .select({ name: leaveType.name, source: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt, yearCycleOverride: leaveType.yearCycleOverride, entitlementType: leaveType.entitlementType })
         .from(leaveType)
         .where(eq(leaveType.id, p.balanceSourceTypeId))
         .limit(1);
@@ -4514,6 +4539,10 @@ export async function updateLeaveType(
       // 2e1666ba Part 3 — an Event / Lifetime Quota type has no balance to lend: its days are counted per event.
       if (src.yearCycleOverride === EVENT_CYCLE_OVERRIDE) {
         throw new Error(`${src.name} is given per event (Event / Lifetime Quota) and has no balance to deduct from. Pick a leave type that keeps a balance.`);
+      }
+      // ea12f4c1 — a No Balance type gives no days, so there is nothing to lend.
+      if (leaveTypeHasNoBalance(src)) {
+        throw new LeaveTypeNoBalanceError('source_has_no_balance', `${src.name} is No Balance, so it has no days to deduct from. Pick a leave type that keeps a balance.`, { names: [src.name] });
       }
       if (src.archivedAt) {
         throw new Error(`${src.name} is archived and cannot be used as a balance deduction source.`);
@@ -4652,6 +4681,19 @@ export async function updateLeaveType(
       && !leaveTypeIs({ role: roleSet.role !== undefined ? roleSet.role : before.role, code: codeSet.code ?? before.code }, 'replacement')) {
       throw new ReplacementLeaveLinkError('not_replacement_leave', `${before.name} follows Replacement Credit, so it must stay the Replacement Leave type. Untick “Follow RL Credit” first.`);
     }
+    // ea12f4c1 — No Balance, judged on the type as it will be after this save: when the save turns it into one, and when it
+    // already is one and this save changes what kind of leave it is (its code, or the Annual Leave switch).
+    if (before && noBalanceAfter && (entitlementTypeChanged || codeChanged || roleSet.role !== undefined)) {
+      await assertNoBalanceAllowedTx(tx, {
+        id: p.id,
+        name,
+        role: roleSet.role !== undefined ? roleSet.role : before.role,
+        code: codeSet.code ?? before.code,
+        followReplacementCredit: p.followReplacementCredit ?? before.followReplacementCredit,
+        switching: entitlementTypeChanged,
+        confirmedEmployees: p.noBalanceEmployees,
+      });
+    }
     // Custom validation messages: read-then-patch-then-write on the SHARED JSONB column. Start from what is
     // already stored, apply the caller's touched keys: a value that is empty or all-whitespace after trim is
     // treated as "not configured" and the key is REMOVED (never stored as an empty string, so it round-trips
@@ -4670,8 +4712,8 @@ export async function updateLeaveType(
         nextCustomMessages = Object.keys(merged).length === 0 ? null : merged;
       }
     }
-    const payrollHits = touchPaid && before && p.paid !== before.paid
-      ? await lockPayrollForLeavePaidSettingTx(tx, p.id, p.paid!) : [];
+    const payrollHits = nextPaid !== undefined && before && nextPaid !== before.paid
+      ? await lockPayrollForLeavePaidSettingTx(tx, p.id, nextPaid) : [];
     // Bulk-job conversion (drafts 5033/5036): a web save moving the type TO Anniversary-to-Calendar does not
     // change year_cycle_override here. It admits the background A2C job and names it on the type; the job's
     // release sets the override and makes every staged correction visible in ONE transaction, so readers see the
@@ -4740,6 +4782,8 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues(cancelApprovedSet);
     // b3a88b4c: "Follow RL Credit" — empty unless its card saved.
     mergeLeaveTypeUpdateValues((p.followReplacementCredit !== undefined ? { followReplacementCredit: p.followReplacementCredit } : {}));
+    // ea12f4c1: Entitlement Type — empty unless it moves.
+    mergeLeaveTypeUpdateValues((entitlementTypeChanged ? { entitlementType: p.entitlementType } : {}));
     await leaveTypeUpdate
       .set(leaveTypeUpdateValues)
       .where(eq(leaveType.id, p.id))
@@ -4859,6 +4903,7 @@ export async function updateLeaveType(
               }
             : {}),
           ...(p.followReplacementCredit !== undefined ? { followReplacementCredit: before?.followReplacementCredit ?? null } : {}),
+          ...(entitlementTypeChanged ? { entitlementType: before?.entitlementType ?? null } : {}),
         },
         after: {
           name,
@@ -4877,7 +4922,7 @@ export async function updateLeaveType(
               }
             : {}),
           ...(touchPayroll ? { sendToPayroll: p.sendToPayroll ?? before?.sendToPayroll ?? null } : {}),
-          ...(touchPaid ? { paid: p.paid ?? before?.paid ?? null } : {}),
+          ...(touchPaid ? { paid: nextPaid ?? before?.paid ?? null } : {}),
           ...(aiMarkRaised ? { aiSensitive: true } : {}),
           ...(touchDuplicatePolicy
             ? { duplicateApplicationPolicy: p.duplicateApplicationPolicy ?? before?.duplicateApplicationPolicy ?? null }
@@ -4938,6 +4983,7 @@ export async function updateLeaveType(
               }
             : {}),
           ...(p.followReplacementCredit !== undefined ? { followReplacementCredit: p.followReplacementCredit } : {}),
+          ...(entitlementTypeChanged ? { entitlementType: p.entitlementType } : {}),
         },
         ...(reason ? { reason } : {}),
       },
@@ -5370,6 +5416,8 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
           maxDaysPerLeaveYear: leaveType.maxDaysPerLeaveYear,
           durations: leaveType.durations,
           followReplacementCredit: leaveType.followReplacementCredit,
+          // ea12f4c1 — the balance checks do not apply to a No Balance type.
+          entitlementType: leaveType.entitlementType,
         })
         .from(leaveType)
         .where(eq(leaveType.id, p.id))
