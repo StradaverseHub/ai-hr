@@ -198,7 +198,7 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
     const page = await as(f.nurul, size, locale);
     await open(page, `/leave/approval-status?request=${id}`, '[data-testid="approval-progress"]');
     await page.waitForTimeout(600); // the panel's own slide-in
-    const said = (await page.getByTestId('approval-progress').innerText()).replace(/\s+/g, ' ');
+    const said = (await page.getByTestId('approval-progress').filter({ visible: true }).first().innerText()).replace(/\s+/g, ' ');
     checks[`own request ${locale} ${size}`] = said;
     save();
     for (const name of ['Marcus Manager', 'Daniel Lim', 'Grace Contoh', 'Evan Contoh']) expect(said, `${locale} ${size}`).toContain(name);
@@ -220,7 +220,7 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
     await whole(page, `application-status-${size}-${locale}`, size === 375 ? 2200 : 1400);
     await open(page, `/leave/application-status?request=${id}`, '[data-testid="application-status-details"]');
     await page.waitForTimeout(600);
-    checks[`application status panel ${locale} ${size}`] = (await page.getByTestId('application-status-details').innerText()).replace(/\s+/g, ' ');
+    checks[`application status panel ${locale} ${size}`] = (await page.getByTestId('application-status-details').filter({ visible: true }).first().innerText()).replace(/\s+/g, ' ');
     await shot(page, `application-status-panel-${size}-${locale}`);
     await page.context().close();
   }
