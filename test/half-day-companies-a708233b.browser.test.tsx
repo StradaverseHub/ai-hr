@@ -83,6 +83,8 @@ async function stage(width: Width) {
   document.body.style.margin = '0';
 }
 const settle = (ms = 20) => act(async () => { await new Promise((done) => setTimeout(done, ms)); });
+/** Nothing is still turning or fading: the arrow of a fold turns for a moment after it opens. */
+const still = (inside: Element) => act(async () => { await Promise.allSettled(inside.getAnimations({ subtree: true }).map((a) => a.finished)); });
 
 async function mountCard(width: Width, locale: Locale, on: number, save: SaveHalfDayCompanies = async () => ({ ok: true })) {
   await stage(width);
@@ -111,6 +113,7 @@ async function mountCard(width: Width, locale: Locale, on: number, save: SaveHal
   await act(async () => { fold.querySelector('summary')!.click(); });
   await settle(5);
   expect(fold.open).toBe(true);
+  await still(card);
   return { main: screen.getByTestId('main'), card };
 }
 async function openDialog() {
@@ -129,10 +132,10 @@ afterEach(async () => {
 
 const nameOf = (el: Element) => `${el.tagName.toLowerCase()} ${el.getAttribute('data-testid') ?? el.getAttribute('name') ?? el.textContent?.trim().slice(0, 30) ?? ''}`;
 const half = (n: number) => Math.round(n * 2) / 2;
-/** Where each of these stands and how large it is, from the corner of `inside`. */
+/** Where each of these stands and how large it is, from the corner of `inside`; a hidden input has no place. */
 const places = (inside: Element, wanted: string) => {
   const from = inside.getBoundingClientRect();
-  return [...inside.querySelectorAll(wanted)].map((el) => {
+  return [...inside.querySelectorAll(wanted)].filter((el) => el.getClientRects().length > 0).map((el) => {
     const r = el.getBoundingClientRect();
     return `${nameOf(el)}: ${[r.left - from.left, r.top - from.top, r.width, r.height].map(half).join(' ')}`;
   });
@@ -171,6 +174,7 @@ describe('a708233b · the Change dialog with sixty companies', () => {
   it.each(cases)('%s at %i pixels: fits, scrolls inside its list, and holds still', async (locale, width) => {
     const { main, card } = await mountCard(width, locale, 12);
     const cardBefore = places(main, '[data-testid="step1-allowed-durations"] *');
+    expect(cardBefore.length).toBeGreaterThan(20);
     const dialog = await openDialog();
     const at = (el: Element) => el.getBoundingClientRect();
     expect(at(dialog).left).toBeGreaterThanOrEqual(0);
@@ -213,6 +217,7 @@ describe('a708233b · the Change dialog with sixty companies', () => {
     await click(save);
     await waitFor(() => expect(screen.queryByTestId('half-day-companies-dialog')).toBeNull());
     await settle();
+    await still(card);
     expect(places(main, '[data-testid="step1-allowed-durations"] *'), 'the card').toEqual(cardBefore);
     expect(overruns(card)).toEqual([]);
   });
@@ -265,8 +270,8 @@ describe('the pictures', () => {
     await openDialog();
     await picture(`a708233b-dialog-many-${width}-${locale}`);
     cleanup();
-    const settings = await mountSettings(width, locale);
-    await page.viewport(width, Math.ceil(settings.getBoundingClientRect().height) + 8);
-    await picture(`a708233b-leave-settings-${width}-${locale}`, settings);
+    // The whole page, at the size it is read: a window as tall as ten cards on a phone would be drawn far smaller.
+    await mountSettings(width, locale);
+    await picture(`a708233b-leave-settings-${width}-${locale}`);
   });
 });
