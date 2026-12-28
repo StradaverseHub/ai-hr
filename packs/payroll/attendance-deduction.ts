@@ -5,7 +5,8 @@
  * It makes the lines of those employees EQUAL to what attendance says now: one line for each kind and Pay Item, with the total
  * of the period and the dates behind it. A line whose minutes or days are gone, or whose Pay Item changed, is deleted; a line
  * that is still right is not touched; a line HR entered is never read. So processing again, however often, gives the same lines,
- * and closed payroll, which is never generated, keeps its own.
+ * and closed payroll, which is never generated, keeps its own. A line goes with its payslip: a reset, a deleted draft and an
+ * employee taken off a run delete it (releaseIndividualTxnsConsumed in core/payroll.ts), and a discarded job does too.
  *
  * It owns no figure: the days come from Attendance (attendanceDeductionDaysTx) and the amount from the Pay Item, once on the
  * total (priceAttendanceDeductionLinesTx). What cannot be known or priced stops the run by name (AttendanceDeductionError) and

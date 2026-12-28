@@ -1,0 +1,159 @@
+/** Board 9f9e4adb — nobody is charged twice: every row of the approved table, and the rows together on one day.
+ *
+ * Fictional people on 09:00 to 18:00 without a break, so a half day is 270 minutes and a morning off ends at 13:30. The minutes
+ * item pays RM 0.50 a minute, the days item RM 100.00 a day. "Paid as a colleague" compares the net pay with somebody who has the
+ * same attendance, leave and pay and no setting at all: the difference must be the lines and nothing else. */
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {ensureStandardRule} from '../core/attendance-rule';
+import {assignPolicy,closeBatch,createPolicy,generatePayslips} from '../packs/payroll/service';
+import {closeAll,migrateTestDb} from './harness';
+import {again,approvedLeave,clocked,dayRow,daysItem,deductionBase,exempted,group,lines,may,minutesItem,openRun,present,processed,savedSetting,sen,slip,worker,type Deductions,type Worker} from './helpers/attendance-deduction-fixture';
+import {PLAIN_RULES,assignPattern,clock,insertRevision,moveTo,overtimeEarning,rulesPattern,storedDay,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
+import {createPinnedHrDay} from './helpers/pinned-hr-day';
+
+let f:Deductions,late:string,days:string,plain:string,ruleId:string;
+beforeAll(migrateTestDb);afterAll(closeAll);
+beforeEach(async()=>{f=await deductionBase();late=await minutesItem(f);days=await daysItem(f);plain=await group(f,'Fictional group without a setting');
+ ruleId=await group(f,'Fictional group with both');await savedSetting(f,{ruleId,from:may(1),minutes:late,absent:days});},120_000);
+
+/** The employee with the setting, and a colleague without one, given the same month. */
+async function pair(name:string,month:(employmentId:string)=>Promise<unknown>,over:Partial<Worker>={}){
+ const own=(await worker(f,{ruleId,name,...over})).employmentId,colleague=(await worker(f,{ruleId:plain,name:name+' colleague',...over})).employmentId;
+ for(const id of [own,colleague])await month(id);return {own,colleague};
+}
+const less=async(run:string,p:{own:string;colleague:string})=>sen((await slip(run,p.colleague)).netPay)-sen((await slip(run,p.own)).netPay);
+const facts=async(id:string)=>(await lines(id)).map(line=>[line.kind,line.quantity,line.days]);
+/** A payroll policy that already deducts absence days. */
+async function byPolicy(employmentId:string){
+ const {id}=await createPolicy(f.ctx,{companyId:f.b.companyId,name:'Fictional absence policy '+employmentId.slice(0,8),policyType:'monthly',config:{leave:{deductAbsentDays:true}}});await assignPolicy(f.ctx,{employmentId,policyId:id});
+}
+
+describe('9f9e4adb · approved leave on the day',()=>{
+ it('a morning off: only the minutes after 13:30 are deducted',async()=>{
+  const p=await pair('Fictional morning off',async id=>{await approvedLeave(f,id,{from:may(4),type:'half_day_am'});await clocked(f,id,may(4),'13:50','18:00');await present(f,id,{except:[may(4)]});});
+  const run=await processed(f);
+  expect(await facts(p.own)).toEqual([['late_early','20.00',[[may(4),20]]]]);expect(await less(run,p)).toBe(1000);
+  expect(await dayRow(p.own,may(4))).toMatchObject({leaveMinutes:270,leaveSession:'AM',counted:20});
+ },120_000);
+
+ it('an afternoon off: leaving at 13:10 is 20 minutes early, and the morning still counts',async()=>{
+  const p=await pair('Fictional afternoon off',async id=>{await approvedLeave(f,id,{from:may(4),type:'half_day_pm'});await clocked(f,id,may(4),'09:05','13:10');await present(f,id,{except:[may(4)]});});
+  const run=await processed(f);
+  expect(await facts(p.own)).toEqual([['late_early','25.00',[[may(4),25]]]]);expect(await less(run,p)).toBe(1250);
+ },120_000);
+
+ it('hourly leave larger than the late minutes: nothing; smaller: the rest',async()=>{
+  const covered=await pair('Fictional hourly covered',async id=>{await approvedLeave(f,id,{from:may(4),type:'hourly',fromTime:'09:00',toTime:'11:00',hours:'2'});await clocked(f,id,may(4),'09:45','18:00');await present(f,id,{except:[may(4)]});});
+  const partly=await pair('Fictional hourly partly',async id=>{await approvedLeave(f,id,{from:may(4),type:'hourly',fromTime:'09:00',toTime:'09:30',hours:'0.5'});await clocked(f,id,may(4),'09:45','18:00');await present(f,id,{except:[may(4)]});});
+  const run=await processed(f);
+  expect(await facts(covered.own)).toEqual([]);expect(await less(run,covered)).toBe(0);
+  expect(await facts(partly.own)).toEqual([['late_early','15.00',[[may(4),15]]]]);expect(await less(run,partly)).toBe(750);
+ },120_000);
+
+ it('a full day of leave on which the employee clocked: nothing',async()=>{
+  const p=await pair('Fictional full day',async id=>{await approvedLeave(f,id,{from:may(4),type:'full_day'});await clocked(f,id,may(4),'10:00','15:00');await present(f,id,{except:[may(4)]});});
+  const run=await processed(f);expect(await facts(p.own)).toEqual([]);expect(await less(run,p)).toBe(0);
+ },120_000);
+
+ it('unpaid leave is charged by payroll once: no Absent line, and no late minutes of the half that is leave',async()=>{
+  const p=await pair('Fictional unpaid',async id=>{
+   await approvedLeave(f,id,{from:may(4),type:'full_day',paid:false});await approvedLeave(f,id,{from:may(5),type:'half_day_am',paid:false});
+   await clocked(f,id,may(5),'13:40','18:00');await present(f,id,{except:[may(4),may(5),may(6)]});});
+  const worked=(await worker(f,{ruleId:plain,name:'Fictional all month'})).employmentId;await present(f,worked);
+  const run=await processed(f);
+  // The 6th has no clocking and no leave: that one day is Absent.
+  expect(await facts(p.own)).toEqual([['absent','1.00',[[may(6),1]]],['late_early','10.00',[[may(5),10]]]]);
+  expect(await less(run,p)).toBe(10_500);
+  // Payroll's own unpaid leave is on both payslips: the colleague, who has no lines, is paid less than somebody who worked all month.
+  expect(sen((await slip(run,worked)).netPay)).toBeGreaterThan(sen((await slip(run,p.colleague)).netPay));
+ },180_000);
+});
+
+describe('9f9e4adb · who gets no line',()=>{
+ it('an employee the group exempts: neither late, early nor absent, from the day the exception starts',async()=>{
+  const month=async(id:string)=>{await clocked(f,id,may(4),'09:15','18:00');await clocked(f,id,may(19),'09:30','17:00');await present(f,id,{except:[may(4),may(5),may(19),may(20)]});};
+  const p=await pair('Fictional exempted',month);await exempted(f,ruleId,may(18));
+  const run=await processed(f);
+  expect(await facts(p.own)).toEqual([['absent','1.00',[[may(5),1]]],['late_early','15.00',[[may(4),15],[may(19),0]]]]);expect(await less(run,p)).toBe(10_750);
+  expect(await dayRow(p.own,may(19))).toMatchObject({exempted:true,counted:0,lateInMinutes:30,earlyOutMinutes:60});
+ },120_000);
+
+ it('a Payroll Policy that already deducts absence days continues, and no Absent line is added; late minutes still count',async()=>{
+  const p=await pair('Fictional policy',async id=>{await byPolicy(id);await clocked(f,id,may(4),'09:15','18:00');await present(f,id,{except:[may(4),may(5)]});});
+  const free=await pair('Fictional policy, nobody absent',async id=>{await present(f,id);});
+  const run=await processed(f);
+  expect(await facts(p.own)).toEqual([['late_early','15.00',[[may(4),15]]]]);expect(await less(run,p)).toBe(750);
+  // The policy did charge the day: the colleague under it is paid less than somebody who was there.
+  expect(sen((await slip(run,free.colleague)).netPay)).toBeGreaterThan(sen((await slip(run,p.colleague)).netPay));
+ },180_000);
+
+ it('paid by the hour: no line at all. Paid by the day: no Absent line, and late minutes count',async()=>{
+  const month=async(id:string)=>{await clocked(f,id,may(4),'09:15','18:00');await present(f,id,{except:[may(4),may(5)]});};
+  const hourly=await pair('Fictional hourly paid',month,{payMode:'hourly'}),daily=await pair('Fictional daily paid',month,{payMode:'daily'});
+  const run=await processed(f);
+  expect(await facts(hourly.own)).toEqual([]);expect(await less(run,hourly)).toBe(0);
+  expect(await facts(daily.own)).toEqual([['late_early','15.00',[[may(4),15]]]]);expect(await less(run,daily)).toBe(750);
+ },180_000);
+
+ it('nobody outside the group, and everybody without a group through the Standard group',async()=>{
+  const {id:standardId}=await ensureStandardRule(f.ctx);
+  const none=(await worker(f,{ruleId:null,name:'Fictional without a group'})).employmentId,other=(await worker(f,{ruleId:plain,name:'Fictional other group'})).employmentId;
+  await savedSetting(f,{ruleId:standardId,from:may(1),minutes:late});
+  for(const id of [none,other])await clocked(f,id,may(4),'09:15','18:00');
+  await processed(f);expect(await facts(none)).toEqual([['late_early','15.00',[[may(4),15]]]]);expect(await facts(other)).toEqual([]);
+ },120_000);
+});
+
+describe('9f9e4adb · the same charge from two places',()=>{
+ it('a line HR entered for the same day is not read and not changed',async()=>{
+  const p=await pair('Fictional manual',async id=>{await clocked(f,id,may(4),'09:15','18:00');await present(f,id,{except:[may(4)]});}),run=await openRun(f);
+  await generatePayslips(f.ctx,{batchId:run});for(let time=0;time<2;time++)await again(f,run,[p.own,p.colleague]);
+  expect(await facts(p.own)).toEqual([['late_early','15.00',[[may(4),15]]]]);expect(await less(run,p)).toBe(750);
+ },120_000);
+
+ it('leave approved for a day that closed payroll charged as Absent leaves that payroll as it was, and the next month does not charge it again',async()=>{
+  const p=await pair('Fictional later leave',async id=>{await present(f,id,{except:[may(5)]});await present(f,id,{from:'2026-06-01',to:'2026-06-30'});});
+  const run=await processed(f);await closeBatch(f.ctx,{batchId:run});const before=await facts(p.own);
+  await approvedLeave(f,p.own,{from:may(5),type:'full_day'});
+  const next=await processed(f,{period:'2026-06'});
+  expect(before).toEqual([['absent','1.00',[[may(5),1]]]]);expect(await facts(p.own)).toEqual(before);expect(await less(next,p)).toBe(0);
+ },180_000);
+});
+
+describe('9f9e4adb · late minutes already taken from overtime',()=>{
+ // Overtime Patterns cannot start in the past, so these days lie just ahead of a clock that this file moves.
+ const hrDay=createPinnedHrDay(),day=hrDay.day;let scope:FixtureScope;
+ afterEach(()=>hrDay.release());
+ async function offsetGroup(offsetLateness:boolean){
+  hrDay.pin();f=await deductionBase();scope={b:f.b,ctx:f.ctx,day};late=await minutesItem(f);ruleId=await group(f,'Fictional offset group');
+  await insertRevision(scope,{ruleId,ordinal:1,effectiveFrom:day(1),policy:versionTwo()});await savedSetting(f,{ruleId,from:day(1),minutes:late});
+  const versionId=await rulesPattern(scope,{earningId:await overtimeEarning(scope),name:'Fictional offset pattern',rules:{...PLAIN_RULES,offsetLateness}});
+  const at=[1,2,3].map(day).find(date=>[1,2,3,4,5].includes(new Date(date+'T00:00:00Z').getUTCDay()))!;
+  return {versionId,at,after:async()=>moveTo(scope,4)};
+ }
+ async function clockedDay(versionId:string,name:string,at:string,inAt:string,out:string,leave?:'half_day_am'){
+  const id=(await worker(f,{ruleId,name,shift:{weeklyPattern:[1,2,3,4,5,6,7]}})).employmentId;await assignPattern(scope,versionId,[id]);
+  if(leave)await approvedLeave(f,id,{from:at,type:leave});
+  await clock(scope,id,at,'in',inAt);await clock(scope,id,at,'out',out);return id;
+ }
+
+ it('are not deducted again: all of them, part of them, and the ones a morning off leaves',async()=>{
+  const {versionId,at,after}=await offsetGroup(true);
+  // 23 minutes late and 40 of overtime: overtime took all 23. 23 late and 10 of overtime: it took 10, and 13 are left.
+  const all=await clockedDay(versionId,'Fictional offset whole',at,'09:23:00','18:40:00'),part=await clockedDay(versionId,'Fictional offset part',at,'09:23:00','18:10:00');
+  expect((await storedDay(scope,all,at,day(9))).result.minutes).toBe('17');
+  // A morning off to 13:30, in at 13:50, and 5 minutes of overtime. Leave covers 270, overtime took 5 of the 20 that are left.
+  const both=await clockedDay(versionId,'Fictional offset and leave',at,'13:50:00','18:05:00','half_day_am');
+  await after();await processed(f,{period:at.slice(0,7)});
+  expect(await facts(all)).toEqual([]);expect(await facts(part)).toEqual([['late_early','13.00',[[at,13]]]]);
+  expect(await dayRow(part,at)).toMatchObject({lateInMinutes:23,overtimeOffsetMinutes:10,counted:13});
+  expect(await facts(both)).toEqual([['late_early','15.00',[[at,15]]]]);
+  expect(await dayRow(both,at)).toMatchObject({lateInMinutes:290,leaveMinutes:270,leaveSession:'AM',overtimeOffsetMinutes:5,counted:15});
+ },240_000);
+
+ it('a pattern that offsets nothing took nothing, so all late minutes are deducted',async()=>{
+  const {versionId,at,after}=await offsetGroup(false),id=await clockedDay(versionId,'Fictional no offset',at,'09:23:00','18:40:00');
+  await after();await processed(f,{period:at.slice(0,7)});
+  expect(await facts(id)).toEqual([['late_early','23.00',[[at,23]]]]);expect(await dayRow(id,at)).toMatchObject({overtimeOffsetMinutes:0});
+ },240_000);
+});

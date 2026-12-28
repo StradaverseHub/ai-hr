@@ -36,7 +36,9 @@ HR added up late minutes by hand and entered one-off transactions. The "minutes 
    how much of the day it covers; overtime that is not settled; and leave the payroll user may not read each stop the run, with a sentence
    that names the employee and the item or the date. Nothing of that employee group is kept.
 7. **The lines are corrected in attendance.** Update, delete, import reversal and bulk creation refuse them in the service. The screen shows
-   where they came from and the dates behind them: minutes and reasons, never how an amount was made.
+   where they came from and the dates behind them: minutes and reasons, never how an amount was made. A line goes with the payslip it was
+   made for: a reset, a deleted draft run, an employee taken off a run and a discarded processing job delete it with its dates, and the next
+   processing writes it again. Left behind, nobody could change it and its dates would stay charged.
 8. **Leave decided after payroll was processed.** Approving leave on a date that was charged, or cancelling leave that had reduced one, marks
    the processed run for recalculation. In a closed month approval opens the existing leave follow-up, because the date was already deducted
    there and unpaid leave would charge it once more. Whoever decides leave has no payroll rights, so `app.leave_attendance_deduction_days`

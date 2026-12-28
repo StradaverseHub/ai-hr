@@ -4,7 +4,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { leaveRequest, leaveRequestDate, leaveType } from '../db/schema';
 import { cutOffWindowFor, payrollScheduleFor, type PayrollPolicyConfig } from './payroll-policy-config';
 import { payslipSegmentOf } from './payslip-segment';
-import { attendanceDeductionLeaveHitsTx } from './payroll-leave-attendance';
+import { attendanceDeductionLeaveHitsTx } from '../packs/payroll/leave-attendance';
 
 export class LeavePayrollBusyError extends Error {
   constructor() { super('Payroll is being updated. Please retry this leave change after the payroll operation finishes.'); this.name = 'LeavePayrollBusyError'; }

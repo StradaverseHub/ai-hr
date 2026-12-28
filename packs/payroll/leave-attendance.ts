@@ -8,12 +8,12 @@
  * Cancelling it changes a run where it had REDUCED the minutes of a date, or where the date may now be Absent. Only processed
  * runs are marked: in a closed one nobody was charged for the date, so there is nothing to undo and the cancellation goes on. */
 import {sql} from 'drizzle-orm';
-import type {Tx} from '../db/client';
-import {attendanceDeductionSettingOn} from '../lib/attendance-deduction';
-import {attendanceDeductionRevisionsTx} from '../packs/attendance/service';
-import {cutOffWindowFor,type PayrollPolicyConfig} from './payroll-policy-config';
-import type {LeavePayrollHit} from './payroll-leave';
-import {scheduleGroupLookupTx} from './schedule-group-controls';
+import type {Tx} from '../../db/client';
+import {attendanceDeductionSettingOn} from '../../lib/attendance-deduction';
+import {attendanceDeductionRevisionsTx} from '../attendance/service';
+import {cutOffWindowFor,type PayrollPolicyConfig} from '../../core/payroll-policy-config';
+import type {LeavePayrollHit} from '../../core/payroll-leave';
+import {scheduleGroupLookupTx} from '../../core/schedule-group-controls';
 
 export type LeaveDeductionRun={requestId:string;employmentId:string;batchId:string;status:'processed'|'closed';payPeriod:string;policyConfig:PayrollPolicyConfig|null};
 export async function attendanceDeductionLeaveHitsTx(tx:Tx,p:{tenantId:string;cancelled:boolean;runs:readonly LeaveDeductionRun[];datesOf:(requestId:string)=>readonly string[]}):Promise<LeavePayrollHit[]>{

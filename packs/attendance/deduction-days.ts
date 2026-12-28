@@ -105,8 +105,11 @@ export async function attendanceDeductionDaysTx(tx:Tx,ctx:SessionContext,p:{peop
  * reader can see, or the one recorded with the attendance. One statement; a second only when somebody is hidden. */
 async function assertLeaveVisibleTx(tx:Tx,ctx:SessionContext,p:{ids:readonly string[];from:string;to:string;settings:ReadonlyMap<string,ReadonlyMap<string,AttendanceDeductionSetting>>;
  settingOn:ReturnType<typeof attendanceDeductionSettingOn>}):Promise<void>{
- const hidden=await tx.select({id:employment.id}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),rosterUuidSet(employment.id,p.ids),
-  sql`not (${employment.id}=any((select app.visible_employment_ids())::uuid[]))`)).orderBy(asc(employment.id));
+ // Who may read leave: HR of the employee's company (7760) or somebody related to the employee (7240), each answered once.
+ const hidden=Array.from(await tx.execute<{id:string}>(sql`with administered as materialized (select app.employment_admin_maps(true)->'a' as companies)
+  select ${employment.id} as id from ${employment}, administered where ${employment.tenantId}=${ctx.tenantId}::uuid and ${rosterUuidSet(employment.id,p.ids)}
+   and administered.companies->'all' is null and administered.companies->'ids'->${employment.companyId}::text is null
+   and not (${employment.id}=any((select app.access_visible_employment_ids())::uuid[])) order by 1`));
  if(!hidden.length)return;
  let refused=hidden.find(row=>p.settings.get(row.id)?.size)?.id;
  if(!refused){

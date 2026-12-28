@@ -40,6 +40,7 @@ import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
 import { assertOvertimeLimitSplitUnchangedTx, overtimeLimitPayslipHours } from '../packs/payroll/overtime-limit';
 import { attendanceDeductionPayable, releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
 import { writeAttendanceDeductionLinesTx } from '../packs/payroll/attendance-deduction';
+import { attendanceDeductionLineSql } from './attendance-deduction-line';
 import { attendanceDeductionRefusalOf, attendanceLineKind, isAttendanceDeductionRefusal, type AttendanceDeductionRefusal } from '../lib/attendance-deduction';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
 import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
@@ -1774,21 +1775,35 @@ async function markIndividualTxnsConsumed(
  */
 async function releaseIndividualTxnsConsumed(
   tx: Tx,
+  ctx: SessionContext,
   batchId: string,
+  reason: 'draft-batch-teardown' | 'payroll-reset' | 'payroll-employee-removed',
   employmentIds: string[] | null = null,
 ): Promise<void> {
   if (employmentIds != null && employmentIds.length === 0) return;
-  await tx
-    .update(payrollIndividualTxn)
-    .set({ consumedBatchId: null, consumedAt: null })
-    .where(
-      employmentIds == null
-        ? eq(payrollIndividualTxn.consumedBatchId, batchId)
-        : and(
-            eq(payrollIndividualTxn.consumedBatchId, batchId),
-            inArray(payrollIndividualTxn.employmentId, employmentIds),
-          ),
-    );
+  // 9f9e4adb — a line that payroll itself wrote from attendance is no keyed-in business record: it goes with the payslip it was
+  // made for, with the dates behind it, and the next processing writes it again. Left behind, it could be neither edited nor
+  // deleted by anybody, and its dates would stay charged for somebody who is no longer on the run. The same statement as the
+  // release, over other rows, so a run without such lines costs what it did.
+  const people = employmentIds == null ? sql`` : sql` and ${inArray(payrollIndividualTxn.employmentId, employmentIds)}`;
+  const fromAttendance = attendanceDeductionLineSql(payrollIndividualTxn);
+  const gone = await tx.execute<{ id: string; employmentId: string; payPeriod: string; kind: string; sourceRef: string }>(sql`with released as (
+      update payroll_individual_txn set consumed_batch_id = null, consumed_at = null
+      where ${payrollIndividualTxn.consumedBatchId} = ${batchId}::uuid and not ${fromAttendance}${people}
+    ), gone as (
+      delete from payroll_individual_txn where ${fromAttendance}
+        and (${payrollIndividualTxn.consumedBatchId} = ${batchId}::uuid or (${payrollIndividualTxn.batchId} = ${batchId}::uuid and ${payrollIndividualTxn.consumedBatchId} is null))${people}
+      returning id, employment_id, pay_period, kind, source_ref
+    ) select id, employment_id as "employmentId", pay_period as "payPeriod", kind, source_ref as "sourceRef" from gone order by id`);
+  await appendEvents(tx, gone.map((row) => ({
+    tenantId: ctx.tenantId,
+    aggregateType: 'payroll-individual-txn',
+    aggregateId: row.id,
+    eventType: 'payroll.individual-txn.deleted',
+    actor: actorOf(ctx),
+    subjectEmploymentId: row.employmentId,
+    payload: { batchId, payPeriod: row.payPeriod, employmentId: row.employmentId, kind: row.kind, source: 'attendance', sourceRef: row.sourceRef, reason },
+  })));
 }
 
 /**
@@ -3150,7 +3165,7 @@ export async function teardownDraftChildren(tx: Tx, ctx: SessionContext, batchId
   // line whose payslip no longer exists has not been paid, and leaving it marked would silently drop it
   // out of every future run's fold. (The FK's ON DELETE SET NULL is the backstop, not the mechanism —
   // relying on it would leave the release invisible in the code that causes it.)
-  await releaseIndividualTxnsConsumed(tx, batchId);
+  await releaseIndividualTxnsConsumed(tx, ctx, batchId, 'draft-batch-teardown');
   const detachedIndividualTxns = await tx
     .update(payrollIndividualTxn)
     .set({ batchId: null, companyId: teardownBatch?.companyId, payPeriod: teardownBatch?.payPeriod })
@@ -11086,7 +11101,7 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     // the re-run would still pay them (the fold's `OR consumed_batch_id = this batch` half), but the row
     // would read "paid by a run that no longer has a payslip for it" to everything else, and a row
     // re-pointed to another run afterwards would be refused money nobody ever received.
-    await releaseIndividualTxnsConsumed(tx, p.batchId);
+    await releaseIndividualTxnsConsumed(tx, ctx, p.batchId, 'payroll-reset');
     // 49e7e0a2 — clear the recalculation mark BEFORE the status goes back to draft. Every payslip on the
     // run has just been deleted, so there is no longer a stale figure for it to describe; leaving it set
     // would block the Close of the run that eventually replaces these payslips for a staleness that no
@@ -13172,7 +13187,7 @@ export async function removeEmployeePayrollTx(
 
   // The one-off lines this run paid these people. Their payslips are about to be deleted, so the money
   // has NOT been paid and the corrected re-run must pay it; leaving the marker would strand it.
-  await releaseIndividualTxnsConsumed(tx, p.batchId, removedIds);
+  await releaseIndividualTxnsConsumed(tx, ctx, p.batchId, 'payroll-employee-removed', removedIds);
 
   // The statutory adjustment describes a payslip that will not exist, so it goes with it — and into
   // the snapshot, because it is not recoverable from anywhere else afterwards. Deliberately NOT via

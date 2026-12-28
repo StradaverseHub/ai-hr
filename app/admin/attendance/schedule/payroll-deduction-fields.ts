@@ -24,8 +24,8 @@ export async function payrollDeductionSaveError(e: unknown): Promise<unknown> {
   const t = await getTranslations('attendancePayrollDeduction.errors');
   const problem = e.problem;
   if (problem.field === 'form') return new Error(t(problem.reason));
-  if (problem.field === 'method') return new Error(t('method'));
-  if (problem.field === 'effectiveFrom') return new Error(t(problem.reason === 'past' ? 'datePast' : 'dateInvalid'));
+  if (problem.field === 'method' || problem.field === 'effectiveFrom')
+    return new Error(t(problem.field === 'method' ? 'method' : problem.reason === 'past' ? 'datePast' : 'dateInvalid'));
   if (problem.reason === 'required') return new Error(t('absentRequired'));
   if (problem.reason === 'noAmount') return new Error(t(problem.field === 'minutes' ? 'noAmountMinutes' : 'noAmountAbsent', { item: problem.item ?? '' }));
   return new Error(t(problem.reason, { item: problem.item ?? '' }));
