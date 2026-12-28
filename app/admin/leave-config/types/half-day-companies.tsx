@@ -166,7 +166,7 @@ function HalfDayCompaniesForm({
           <button type="button" className={linkCls} disabled={!shown.some((c) => ticked.has(c.id))} onClick={() => setShown(false)}>
             {t('halfDayDeductionClearAll')}
           </button>
-          <span aria-live="polite" data-testid="half-day-companies-count" className="ml-auto text-xs tabular-nums text-muted-foreground">
+          <span aria-live="polite" data-testid="half-day-companies-count" className="w-full text-xs tabular-nums text-muted-foreground sm:ml-auto sm:w-auto">
             {t('halfDayDeductionTicked', { count: ticked.size })}
           </span>
         </div>

@@ -207,6 +207,7 @@ describe('a708233b · the Change dialog with sixty companies', () => {
     expect(places(dialog, FRAME), 'all ticked').toEqual(before);
 
     await click(within(dialog).getByRole('button', { name: RAW[locale].admin.leave.halfDayDeductionClearAll }));
+    expect(places(dialog, FRAME), 'all cleared').toEqual(before);
     for (const box of within(list).getAllByRole('checkbox').slice(0, 12)) await click(box);
     expect(places(dialog, FRAME), 'back where it began').toEqual(before);
     await click(save);
