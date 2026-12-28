@@ -37,13 +37,13 @@ describe('Personnel postings queue',()=>{
   expect(within(pending).getByText('Pending')).toBeInTheDocument();
   expect(within(pending).getByText('Confirmation Date 24-Nov-2026 · status Probation → Active')).toBeInTheDocument();
   expect(within(pending).getByRole('button',{name:'Approve'})).toBeInTheDocument();
-  expect(within(pending).getByRole('link',{name:'Edit PP-1043 in Personnel Management'})).toHaveAttribute('href','/admin/personnel/emp-aina/movement/new?posting=00000000-0000-4000-8000-000000001043');
+  expect(within(pending).getByRole('link',{name:'Edit PP-1043 in Employee Management'})).toHaveAttribute('href','/admin/personnel/emp-aina/movement/new?posting=00000000-0000-4000-8000-000000001043');
   expect(within(edited).getByText('Edited · waiting for approval')).toBeInTheDocument();
   expect(within(edited).getByTestId('posting-edited-note')).toHaveTextContent('Edited by Fictional Alicia 02-Nov-2026: effective date 01-Nov-2026 → 02-Nov-2026');
   expect(within(edited).getByText('Probation extended · new end date 01-Feb-2027 · effective 02-Nov-2026')).toBeInTheDocument();
   expect(within(edited).queryByRole('button',{name:'Approve'})).toBeNull();
   expect(within(edited).getByText('Only Fictional People Ops can approve')).toBeInTheDocument();
-  expect(within(edited).getByRole('link',{name:'Edit PP-1042 in Personnel Management'})).toBeInTheDocument();
+  expect(within(edited).getByRole('link',{name:'Edit PP-1042 in Employee Management'})).toBeInTheDocument();
   expect(within(approved).getByText('Approved')).toBeInTheDocument();
   expect(within(approved).getByText('Fictional Siteng · 03-Nov-2026')).toBeInTheDocument();
   expect(within(approved).queryByRole('button')).toBeNull();expect(within(approved).queryByRole('link')).toBeNull();
@@ -101,7 +101,7 @@ describe('New Event prefilled from a posting',()=>{
  it('offers Save changes for approval to someone outside the approver group and shows the end date for an extension',async()=>{
   const postingAction=vi.fn(async(_previous:string|null,_data:FormData)=>'This posting changed or was already approved. Reload the page and try again.');
   const {container}=wrap(<MovementNewEvent {...base} posting={target({kind:'probationExtension',effectiveDate:'2026-11-01',endDate:'2027-02-01',canApprove:false,remarks:'Fictional extension'})} postingAction={postingAction}/>);
-  expect(screen.getByTestId('movement-posting-banner')).toHaveTextContent('The posting stays Pending until Fictional People Ops approves it; Personnel Management does not change yet.');
+  expect(screen.getByTestId('movement-posting-banner')).toHaveTextContent('The posting stays Pending until Fictional People Ops approves it; Employee Management does not change yet.');
   expect(container.querySelector('input[name="endDate"]')).toHaveValue('2027-02-01');expect(container.querySelector('input[name="remarks"]')).toHaveValue('Fictional extension');
   expect(screen.queryByRole('button',{name:'Save movement and approve'})).toBeNull();
   expect(screen.getByRole('button',{name:'Save changes for approval'})).toBeInTheDocument();fireEvent.submit(container.querySelector('form')!);

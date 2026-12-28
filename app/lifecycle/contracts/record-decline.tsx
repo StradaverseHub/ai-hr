@@ -44,7 +44,7 @@ export function ContractDecline({
       <label className="v9-field">
         <span>{copy('Personnel termination reason')}</span>
         <select disabled={busy} value={reason} onChange={(event) => setReason(event.target.value)}>
-          <option value="">{copy('Choose a Personnel Management reason')}</option>
+          <option value="">{copy('Choose an Employee Management reason')}</option>
           {reasons.map((item) => (
             <option key={item.code} value={item.code}>
               {reasonLabel(item.code,item.label)}
@@ -67,7 +67,7 @@ export function ContractDecline({
       </button>
       <p className="v9-muted">
         {copy(
-          'People Ops records termination manually in Personnel Management after the Offboarding handoff. This action does not terminate the Personnel record or update Payroll.',
+          'People Ops records termination manually in Employee Management after the Offboarding handoff. This action does not terminate the Personnel record or update Payroll.',
         )}
       </p>
     </ContractPanel>

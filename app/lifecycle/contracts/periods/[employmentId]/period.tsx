@@ -96,7 +96,7 @@ export function SharedContractPeriod({
           period.sourceIssue && (
             <p className="v9-notice">
               {copy(
-                'People Ops must verify the current contract number and dates in Personnel Management before a case can start.',
+                'People Ops must verify the current contract number and dates in Employee Management before a case can start.',
               )}
             </p>
           )
