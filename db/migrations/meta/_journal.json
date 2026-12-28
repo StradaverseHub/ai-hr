@@ -9297,6 +9297,13 @@
       "when": 1795495010820,
       "tag": "10820_leave_resignation_pay_items",
       "breakpoints": true
+    },
+    {
+      "idx": 14290,
+      "version": "7",
+      "when": 1795495010890,
+      "tag": "10890_attendance_payroll_deduction",
+      "breakpoints": true
     }
   ]
 }
