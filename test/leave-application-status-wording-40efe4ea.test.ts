@@ -1,13 +1,10 @@
 /** Board 40efe4ea — Leave > HR > Application Status without a database: what an address asks for, how it is written back, and
  *  the lines the list and the panel print, in the real English wording. Fictional people. */
+import { readFileSync } from 'node:fs';
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
+import { locales } from '../i18n/config';
 import en from '../messages/en.json';
-import ms from '../messages/ms.json';
-import ta from '../messages/ta.json';
-import th from '../messages/th.json';
-import vi from '../messages/vi.json';
-import zh from '../messages/zh.json';
 import {
   APPLICATION_STATUSES, APPLICATION_STATUS_CARDS, applicationStatusHref, approverFilterValue, approverText, durationText, isWaitingChoice, leaveDatesText, levelLines, malaysiaDaysBetween,
   parseApplicationStatusQuery, type StatusApprover, type StatusLevel, type StatusTextDeps,
@@ -98,9 +95,11 @@ describe('who it waits for', () => {
 describe('the kinds of approver', () => {
   /** The words of the approval template for the people above the employee, first to fifth. */
   const TEMPLATE = { direct_manager: 'directSuperior', manager_manager: 'managerManager', third_level_manager: 'thirdLevelManager', fourth_level_manager: 'fourthLevelManager', fifth_level_manager: 'fifthLevelManager' } as const;
-  it.each(Object.entries({ en, ms, zh, ta, th, vi }))('%s: each superior reads here as in the approval template, and no two alike', (_locale, catalogue) => {
+  it.each([...locales])('%s: each superior reads here as in the approval template, and no two alike', (locale) => {
+    // Read as text: the six catalogues as types take the compiler minutes to compare.
+    const catalogue = JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8')) as { leaveApplicationStatus: { kind: Record<string, string> }; leaveApproval: Record<string, string> };
     const here = catalogue.leaveApplicationStatus.kind, there = catalogue.leaveApproval;
-    for (const [kind, key] of Object.entries(TEMPLATE)) expect(here[kind as keyof typeof TEMPLATE], kind).toBe(there[key]);
+    for (const [kind, key] of Object.entries(TEMPLATE)) { expect(here[kind], kind).toBeTruthy(); expect(here[kind], kind).toBe(there[key]); }
     for (const kind of LEVEL_KINDS) expect(here[kind], kind).toBeTruthy();
     expect(new Set(LEVEL_KINDS.map((kind) => here[kind])).size).toBe(LEVEL_KINDS.length);
   });

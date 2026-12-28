@@ -45,9 +45,10 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-/** Two transactions: who may open the page and for which companies, then the screen's one snapshot. Measured on CI (run 52282920703), the same at 2,000 and
- *  100,000 applications. */
-const BUDGETS={first:{transactions:2,statements:15},approver:{transactions:2,statements:14},panel:{transactions:2,statements:23},approvers:{transactions:1,statements:6}};
+/** Two transactions: who may open the page and for which companies, then the screen's one snapshot. Measured on CI, the same at 2,000 and 100,000
+ *  applications. A page that shows approved leave (a cancellation that waits) reads twice more, for what became of its dates; the approver's
+ *  page has such rows here, like the first page, and sends no more than it. */
+const BUDGETS={first:{transactions:2,statements:15},approver:{transactions:2,statements:15},panel:{transactions:2,statements:23},approvers:{transactions:1,statements:6}};
 type Persona='group'|'multi'|'single';
 const PERSONAS=['group','multi','single'] as const;
 let b:Base,fixture:ScaleFixture,manager:string,named:string,firstOfSingle:number,ofSingle:number;

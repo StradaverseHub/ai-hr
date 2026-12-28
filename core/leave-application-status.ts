@@ -236,10 +236,11 @@ type StoredRow = Omit<ApplicationStatusRow, 'company' | 'leaveType' | 'appliedAt
   & { companyId: string; leaveTypeId: string; appliedAt: string; rejectedDates: boolean };
 type Catalogue = { companies: ReadonlyMap<string, string>; leaveTypes: ReadonlyMap<string, string> };
 
+type Rows = { rows: ApplicationStatusRow[]; outcomes: ReadonlyMap<string, OwnPerDateOutcome>; /** The people the rows wait for, by employment. */ people: ReadonlyMap<string, string> };
 /** The applications of these ids that belong to these companies, in the ids' own order, with who each one waits for. */
-async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names: Catalogue): Promise<{ rows: ApplicationStatusRow[]; outcomes: ReadonlyMap<string, OwnPerDateOutcome> }> {
+async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names: Catalogue): Promise<Rows> {
   const outcomes = new Map<string, OwnPerDateOutcome>();
-  if (ids.length === 0) return { rows: [], outcomes };
+  if (ids.length === 0) return { rows: [], outcomes, people: new Map() };
   const stored = await tx.execute<StoredRow>(sql`select lr.id,p.full_name as employee,e.employee_code as "employeeCode",e.company_id as "companyId",
       (select d.name from assignment a join department d on d.id=a.department_id where a.employment_id=e.id and a.valid_to is null and a.superseded_at is null limit 1) as department,
       lr.leave_type_id as "leaveTypeId",lr.start_date::text as "startDate",lr.end_date::text as "endDate",lr.days::float8 as days,lr.duration_type as "durationType",
@@ -263,15 +264,15 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
     partial: isPartiallyApproved({ status: r.status, hasRejectedDates: rejectedDates }, { perDateOutcome: outcomes.get(r.id) ?? null }),
     approvers: approvers.filter((a) => a.requestId === r.id && a.part === (r.cancelling ? 'cancellation' : 'application')).map(({ kind, name, code }) => ({ kind, name, code })),
   } satisfies ApplicationStatusRow]));
-  return { rows: ids.flatMap((id) => byId.get(id) ?? []), outcomes };
+  return { rows: ids.flatMap((id) => byId.get(id) ?? []), outcomes, people: new Map(approvers.flatMap((a) => (a.approver && a.name ? [[a.approver, a.name] as const] : []))) };
 }
 
-type ResolvedApprover = StatusApprover & { requestId: string; part: 'application' | 'cancellation'; stepIndex: number | null };
+type ResolvedApprover = StatusApprover & { requestId: string; part: 'application' | 'cancellation'; stepIndex: number | null; approver: string | null };
 /** Who each of these applications waits for: at the level it is at, or at every level still to come. One statement. */
 async function approversTx(tx: Tx, requestIds: readonly string[], levels: 'current' | 'waiting'): Promise<ResolvedApprover[]> {
   const applications = leaveStepApproversSql({ of: 'application', requests: anyUuid(sql`lr.id`, requestIds), levels, roles: true });
   const cancellations = leaveStepApproversSql({ of: 'cancellation', requests: anyUuid(sql`lr.leave_request_id`, requestIds), levels, roles: true });
-  const rows = await tx.execute<ResolvedApprover>(sql`select q.request as "requestId",q.part,q.step_index as "stepIndex",q.kind,n.full_name as name,n.employee_code as code
+  const rows = await tx.execute<ResolvedApprover>(sql`select q.request as "requestId",q.part,q.step_index as "stepIndex",q.kind,q.approver,n.full_name as name,n.employee_code as code
     from (select 'application' as part,a.leave_request_id as request,a.step_index,a.ord,a.kind,a.approver_employment_id as approver from (${applications}) a
       union all
       select 'cancellation',c.leave_request_id,a.step_index,a.ord,a.kind,a.approver_employment_id from (${cancellations}) a join leave_cancellation_request c on c.id=a.leave_request_id) q
@@ -370,18 +371,16 @@ export function leaveApplicationStatus(actor: SessionContext, scopeIds: readonly
     const names: Catalogue = { companies: new Map(companies.map((c) => [c.id, c.name])), leaveTypes: new Map(leaveTypes.map((t) => [t.id, t.name])) };
     const { ids, ...edges } = await pageIdsTx(tx, companyIds, q);
     const totals = await totalsTx(tx, companyIds, q);
-    const { rows } = await rowsTx(tx, ctx, ids, names);
+    const { rows, people } = await rowsTx(tx, ctx, ids, names), asked = filters.approver && 'employmentId' in filters.approver ? filters.approver.employmentId : null;
     return { companies, departments, leaveTypes, totals: totals.cards, rows, read: { ...edges, total: totals.list },
-      approverName: filters.approver && 'employmentId' in filters.approver ? await approverNameTx(tx, filters.approver.employmentId, ids) : null,
+      approverName: asked === null ? null : people.get(asked) ?? await ownNameTx(tx, asked),
       details: q.requestId ? await detailsTx(tx, ctx, q.requestId, names) : null };
   }, { readOnlySnapshot: true });
 }
 
-/** The chosen approver's name: from the applications shown, or their own record when this administrator can read it. */
-async function approverNameTx(tx: Tx, employmentId: string, requestIds: readonly string[]): Promise<string | null> {
-  const [row] = await tx.execute<{ name: string | null }>(sql`select coalesce(
-    (select n.full_name from app.leave_request_approver_names(${uuidArrayParam(requestIds)}) n where n.employment_id=${employmentId}::uuid limit 1),
-    (select p.full_name from employment e join person p on p.id=e.person_id where e.id=${employmentId}::uuid)) as name`);
+/** The chosen approver's name when nothing on the page waits for them: from their own record, if this administrator may read it. */
+async function ownNameTx(tx: Tx, employmentId: string): Promise<string | null> {
+  const [row] = await tx.execute<{ name: string }>(sql`select p.full_name as name from employment e join person p on p.id=e.person_id where e.id=${employmentId}::uuid`);
   return row?.name ?? null;
 }
 
