@@ -39,8 +39,8 @@ it('keeps signed snapshots readonly even with stale local values or HR authority
  render(view(<><PersonnelCompletionDocumentBody document={document} values={{...document.values,'address-answer':'Unsaved injection'}} editableBy="employee"/><PersonnelCompletionPanel document={document} canOverride onOverride={vi.fn()}/></>));expect(screen.getByRole('textbox',{name:'Address *'})).toHaveValue('');expect(screen.getByRole('textbox',{name:'Address *'})).toBeDisabled();expect(within(screen.getByRole('group',{name:'Address'})).getByRole('button',{name:'Fill it myself'})).toBeDisabled();
 });
 it('shows actual missing-PM provenance and pushes only explicitly selected proposals through the existing command',()=>{
- const command=vi.fn();render(view(<PersonnelReview c={completionReviewCase()} writableKeys={['address']} busy={false} command={command}/>));expect(screen.getByText('Not in PM')).toBeVisible();expect(screen.getByText('Fictional employee')).toBeVisible();
- fireEvent.click(screen.getByRole('checkbox',{name:'Push Address to Employee Management'}));expect(screen.getByRole('button',{name:'Push 0 changes to PM'})).toBeDisabled();expect(command).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'Keep on case only'}));expect(command).toHaveBeenCalledExactlyOnceWith({type:'pmKeep',ids:['fictional-proposal']});
+ const command=vi.fn();render(view(<PersonnelReview c={completionReviewCase()} writableKeys={['address']} busy={false} command={command}/>));expect(screen.getByText('Not in Employee Management')).toBeVisible();expect(screen.getByText('Fictional employee')).toBeVisible();
+ fireEvent.click(screen.getByRole('checkbox',{name:'Push Address to Employee Management'}));expect(screen.getByRole('button',{name:'Push 0 changes to Employee Management'})).toBeDisabled();expect(command).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'Keep on case only'}));expect(command).toHaveBeenCalledExactlyOnceWith({type:'pmKeep',ids:['fictional-proposal']});
 });
 it('reports all twenty approved fields as eleven personal and nine employment without offering a template setting',()=>{
  render(view(<PersonnelCompletionInventory/>));fireEvent.click(screen.getByText(messages.personnelCompletion.inventoryTitle));const lists=screen.getAllByRole('list');expect(within(lists[0]).getAllByRole('listitem')).toHaveLength(11);expect(within(lists[1]).getAllByRole('listitem')).toHaveLength(9);expect(screen.queryByRole('combobox')).toBeNull();
@@ -58,5 +58,5 @@ it('shows an exact locked Personnel select value even if the template options do
 });
 
 it('labels whitespace-only previous Personnel values as missing during HR review',()=>{
- const c=completionReviewCase();c.pmChanges[0].before='   ';render(view(<PersonnelReview c={c} writableKeys={['address']} busy={false} command={vi.fn()}/>));expect(screen.getByText('Not in PM')).toBeVisible();
+ const c=completionReviewCase();c.pmChanges[0].before='   ';render(view(<PersonnelReview c={c} writableKeys={['address']} busy={false} command={vi.fn()}/>));expect(screen.getByText('Not in Employee Management')).toBeVisible();
 });

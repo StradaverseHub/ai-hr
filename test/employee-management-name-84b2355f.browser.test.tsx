@@ -128,9 +128,15 @@ const naming = (root: Element, locale: Locale) =>
 function drawn(element: Element) {
   const range = document.createRange();
   range.selectNodeContents(element);
-  const tops = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top)));
+  // An arrow and a Chinese or Thai word come from different fonts, so their boxes start at slightly different heights on the same line:
+  // a new line begins only where the middle of a box is below everything before it.
+  let lines = 0, bottom = -Infinity;
+  for (const rect of [...range.getClientRects()].filter((r) => r.width > 0).sort((x, y) => x.top - y.top)) {
+    if ((rect.top + rect.bottom) / 2 > bottom) lines++;
+    bottom = Math.max(bottom, rect.bottom);
+  }
   const box = element as HTMLElement;
-  return { lines: tops.size, cut: getComputedStyle(box).overflowX !== 'visible' && box.scrollWidth > box.clientWidth + 1, rect: range.getBoundingClientRect() };
+  return { lines, cut: getComputedStyle(box).overflowX !== 'visible' && box.scrollWidth > box.clientWidth + 1, rect: range.getBoundingClientRect() };
 }
 /** The innermost element that carries exactly this text. */
 const carrying = (root: Element, text: string) => [...root.querySelectorAll('*')].filter((el) => el.textContent?.trim() === text && ![...el.children].some((child) => child.textContent?.trim() === text)).at(0)!;
@@ -179,9 +185,11 @@ describe('the menu, the page title and the back links', () => {
       expect(back.textContent).toContain(NAME[locale]);
       expect(drawn(back).lines).toBe(1);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      const pictured = locale === 'en' || locale === 'ta';
+      if (pictured && !collapsed) await picture(`page-${width}-${locale}`, locale);
       expectWholeName(await openMenu(locale, width), NAME[locale], width);
       expect(menuRow()!.getAttribute('aria-current')).toBe('page');
-      if ((locale === 'en' || locale === 'ta') && (width >= 640 || !collapsed)) await picture(`menu-${collapsed ? 'collapsed' : 'open'}-${width}-${locale}`, locale);
+      if (pictured && (width >= 640 || !collapsed)) await picture(`menu-${collapsed ? 'collapsed' : 'open'}-${width}-${locale}`, locale);
     }
   }, 60_000);
 
@@ -267,10 +275,12 @@ const SCREENS: Screen[] = [
   { name: 'probation-tracker', node: tracker, says: (w) => [w.probation.tracker.intro, w.probation.tracker.hints.grade] },
   { name: 'probation-settings', node: probationSettings, says: (w) => [w.probationConfig.settings.whoHelp, w.probationConfig.settings.plansHelp] },
   { name: 'contract-case', node: contractCase, open: (main, w) => fireEvent.click(within(main).getByRole('button', { name: contractWord(w, 'End') })), says: (w) => [w.contractShared.c6884ece84aae, w.contractShared.ce6f07521c609, w.contractShared.c85b435be8744] },
-  { name: 'offboarding-case', node: offboardingCase, open: (main) => { const tabs = within(main).getAllByRole('tab'); fireEvent.click(tabs[tabs.length - 1]); }, says: (w) => [w.contractShared.c614f0a9d2cb7, w.personnelCompletion.pmTitle] },
+  { name: 'offboarding-case', node: offboardingCase, open: (main) => { const tabs = within(main).getAllByRole('tab'); fireEvent.click(tabs[tabs.length - 1]); }, says: (w) => [w.contractShared.c614f0a9d2cb7, w.personnelCompletion.pmTitle, pushOne(w)] },
   { name: 'payroll-ea-form', node: eaForm, says: (w) => [w.payroll.ea.readiness.whereProfile, w.payroll.ea.readiness.whereStatutory] },
   { name: 'roles', node: role, says: (w) => [w.accessRoles.matrix.rows.employeeRecords] },
 ];
+/** The button that sends one ticked change to the page's record. */
+const pushOne = (words: typeof en) => (createTranslator({ locale: language.locale, messages: words, namespace: 'personnelCompletion' } as never) as unknown as (key: string, values: { count: number }) => string)('pushSelected', { count: 1 });
 /** The label of a Contract button in a language: the English word's own entry. */
 const contractWord = (words: typeof en, english: string) => {
   const key = (Object.entries(en.contractShared) as [keyof typeof en.contractShared, string][]).find(([, text]) => text === english)![0];

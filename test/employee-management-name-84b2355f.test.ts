@@ -82,6 +82,19 @@ describe('the old name is not in a text people read', () => {
     expect(files.filter((file) => OLD.test(read(file)))).toEqual([]);
   });
 
+  it('its abbreviation "PM" is gone from the texts about this page', () => {
+    // "PM" is also an hour of the day and the Performance module's own word, so only the texts about employee records are read.
+    const PM = /(?<![A-Za-z\d]|\d )PM(?![A-Za-z\d])/;
+    expect(PM.test('Push 1 change to PM') && PM.test('PM 中无记录') && !PM.test('5:30 PM')).toBe(true);
+    for (const locale of LOCALES) {
+      const texts = Object.entries(words[locale]).filter(([key]) => key.startsWith('personnelCompletion.'));
+      expect(texts.length).toBeGreaterThan(20);
+      expect(texts.filter(([, text]) => PM.test(text)).map(([key]) => key), locale).toEqual([]);
+    }
+    const files = ['app/lifecycle', 'components/lifecycle-v9'].flatMap((dir) => filesUnder(dir, /\.tsx?$/));
+    expect(files.length).toBeGreaterThan(50);
+    expect(files.filter((file) => textsOf(file, read(file)).some((text) => PM.test(text)))).toEqual([]);
+  });
   it('the other names that contain "Personnel" stay, as decided', () => {
     const en = Object.values(words.en).join('\n');
     expect(en).toContain('Personnel postings');
@@ -98,7 +111,7 @@ describe('one name in every language', () => {
 
   it.each(LOCALES.filter((locale) => locale !== 'en'))('%s: every text that names the page in English names it here too', (locale) => {
     const keys = Object.keys(words.en).filter((key) => words.en[key].includes(NAME.en));
-    expect(keys.length).toBeGreaterThanOrEqual(61);
+    expect(keys.length).toBeGreaterThanOrEqual(63);
     expect(keys.filter((key) => !words[locale][key].includes(NAME[locale]))).toEqual([]);
     // A text that is still English in this language carries this language's name, not the English one.
     expect(Object.keys(words[locale]).filter((key) => words[locale][key].includes(NAME.en))).toEqual([]);
