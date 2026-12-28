@@ -2321,9 +2321,8 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
         }
       : { employeeCancelApproved: false };
   const leaveTypeId = String(fd.get('id'));
-  // AI-native S6b: "Keep this type's name from the AI" posts its own `aiSensitivity=1` marker, so an unticked box is
-  // a real choice and any other sub-form leaves the mark untouched (tri-state).
-  const aiSensitiveFields = fd.get('aiSensitivity') === '1' ? { aiSensitive: fd.get('aiSensitive') === 'on' } : {};
+  // e0a606e2 — "Keep this type's name from the AI" is no longer on the leave type screen, so `aiSensitivity` /
+  // `aiSensitive` are never read here: a tab opened before the update may still post them, and the stored mark is kept.
   // b3a88b4c — "Follow RL Credit" posts its own `followRlCredit=1` marker and the box as 1 or 0. A post that says neither
   // touches nothing: an absent value is never read as an untick.
   const followValue = fd.get('followRlCredit') === '1' ? fd.get('followRlCreditValue') : null;
@@ -2336,7 +2335,6 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       name: String(fd.get('name') ?? '').trim(),
       ...identityFields,
       ...paidFields,
-      ...aiSensitiveFields,
       ...followFields,
       eligibility,
       probationEligibility,

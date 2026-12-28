@@ -86,7 +86,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'COMPASSION_FIC',
     description: 'For a death in the family (fictional).',
     paid: true,
-    aiSensitive: true,
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -236,8 +235,10 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     // 69d66f90 — the backdating rule left the Leave Type tab for Leave Policy; the second card is Who approves it's
     // per-date approval, a section of the same page.
     await user.click(within(cardWith(view.container, 'partialApproval')).getByRole('checkbox', { name: en.admin.leave.perDateApprovalLabel }));
-    // 808b50ea — the AI box is one line under Name (More settings is gone); it posts with its own card (HTML `form`).
-    await user.click(view.container.querySelector('input[type="checkbox"][name="aiSensitive"]') as HTMLInputElement);
+    // e0a606e2 — the AI box under Name is gone; the first card is the identity card, changed through its icon (an icon
+    // change does not ask "Save changes?", only Name and Code do).
+    await user.click(cardWith(view.container, 'identity').querySelector('button[data-picker="icon"]') as HTMLButtonElement);
+    await user.click(screen.getByRole('button', { name: 'plane' }));
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
@@ -245,9 +246,10 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const { leaveTypeId, cards } = saveTab.mock.calls[0][0];
     expect(leaveTypeId).toBe(LEAVE_TYPE);
     expect(cards.map((c) => c.kind)).toEqual(['type', 'type']);
-    // Screen order: the AI card (under Name) comes before Who approves it.
-    expect(fieldsOf(cards[0])).toMatchObject({ aiSensitivity: '1' });
-    expect(fieldsOf(cards[0])).not.toHaveProperty('aiSensitive');
+    // Screen order: the identity card comes before Who approves it, and no hidden AI card is sent.
+    expect(fieldsOf(cards[0])).toMatchObject({ identity: '1', visual: '1', icon: 'plane' });
+    expect(fieldsOf(cards[0])).not.toHaveProperty('aiSensitivity');
+    expect(cards.some((c) => 'aiSensitivity' in fieldsOf(c))).toBe(false);
     expect(fieldsOf(cards[1])).toMatchObject({ partialApproval: '1', perDateApproval: 'on', name: 'Compassionate Leave' });
     // Stays on the same tab and says so.
     await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());

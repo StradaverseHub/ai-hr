@@ -9,8 +9,10 @@
  *   · an Hour type's identity save keeps Hour — the form no longer posts the `leaveUnit=1` marker, so the column is
  *     untouched (had the marker stayed with the select gone, every save would have written 'day');
  *   · a save without a reason still records its leave-type.updated event, with no reason on it;
- *   · the identity save no longer carries the AI box, so it leaves the AI mark exactly as stored;
- *   · the three forms under More settings still write what they wrote before (AI mark, placement, view config);
+ *   · the identity save leaves the AI mark exactly as stored, protected or not (e0a606e2: the box is gone);
+ *   · e0a606e2 — a stale post from a tab opened before the box was removed (`aiSensitivity=1`, with or without the
+ *     box) changes no mark, and a rename to a health or family name protects an unprotected type;
+ *   · bcf3c0ce retired the placement and view config forms: their stale posts change nothing;
  *   · the Add Leave Type dialog without its Leave Unit field creates a Day type.
  *
  * Module mocks mirror test/leave-rounding-persistence.test.ts: redirect() throws in real Next.js, so the mock throws
@@ -151,37 +153,55 @@ describe('5dce39eb · the identity save after Reason and Leave Unit were removed
     expect(payload.after as Record<string, unknown>).not.toHaveProperty('leaveUnit');
   });
 
-  it('the identity save leaves the AI mark exactly as stored (the box moved to its own form)', async () => {
-    const c = code();
-    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: c, name: 'Volunteer Leave (fictional)', paid: true });
-    await owner.db.update(schema.leaveType).set({ aiSensitive: false }).where(eq(schema.leaveType.id, id));
-    await run(() => updateLeaveTypeAction(identityPost(id, c, 'Community Leave (fictional)')));
-    const r = await row(id);
-    expect(r.name).toBe('Community Leave (fictional)');
-    expect(r.aiSensitive).toBe(false);
+  it('the identity save leaves the AI mark exactly as stored, protected or not', async () => {
+    for (const stored of [false, true]) {
+      const c = code();
+      const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: c, name: `Volunteer Leave ${c} (fictional)`, paid: true });
+      await owner.db.update(schema.leaveType).set({ aiSensitive: stored }).where(eq(schema.leaveType.id, id));
+      await run(() => updateLeaveTypeAction(identityPost(id, c, `Community Leave ${c} (fictional)`)));
+      const r = await row(id);
+      expect(r.name).toBe(`Community Leave ${c} (fictional)`);
+      expect(r.aiSensitive, `stored ${stored}`).toBe(stored);
+    }
   });
 });
 
-describe('5dce39eb · More settings: the AI form still writes; bcf3c0ce retired the other two', () => {
-  it('the AI form posts a real "no" with its own marker and changes nothing else', async () => {
+describe('e0a606e2 · the AI name mark without its box; bcf3c0ce retired the other two forms', () => {
+  it('a new type is stored protected, and a stale AI post from an old tab changes no mark', async () => {
     const c = code();
     const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: c, name: 'Wellness Leave (fictional)', paid: true, leaveUnit: 'hour' });
-    expect((await row(id)).aiSensitive, 'new types start ticked').toBe(true);
+    expect((await row(id)).aiSensitive, 'new types start protected').toBe(true);
+    // The old AI card posted its marker with the box unticked: that used to clear the mark. It is ignored now.
     await run(() =>
       updateLeaveTypeAction(fd([['id', id], ['name', 'Wellness Leave (fictional)'], ['aiSensitivity', '1']])),
     );
     const r = await row(id);
-    expect(r.aiSensitive).toBe(false);
+    expect(r.aiSensitive).toBe(true);
     expect(r.name).toBe('Wellness Leave (fictional)');
     expect(r.code).toBe(c);
     expect(r.leaveUnit).toBe('hour');
-    // …and ticking it again is a real "yes".
+    // …and a stale tick does not set an unprotected type's mark either.
+    await owner.db.update(schema.leaveType).set({ aiSensitive: false }).where(eq(schema.leaveType.id, id));
     await run(() =>
       updateLeaveTypeAction(
         fd([['id', id], ['name', 'Wellness Leave (fictional)'], ['aiSensitivity', '1'], ['aiSensitive', 'on']]),
       ),
     );
+    expect((await row(id)).aiSensitive).toBe(false);
+  });
+
+  it('renaming an unprotected type to "Medical Leave" protects it and records it; a protected type keeps its mark', async () => {
+    const c = code();
+    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: c, name: 'Study Leave (fictional)', paid: true });
+    await owner.db.update(schema.leaveType).set({ aiSensitive: false }).where(eq(schema.leaveType.id, id));
+    await run(() => updateLeaveTypeAction(identityPost(id, c, 'Medical Leave (fictional)')));
     expect((await row(id)).aiSensitive).toBe(true);
+    const raised = await latestUpdatedPayload(id);
+    expect(raised.before as Record<string, unknown>).toMatchObject({ name: 'Study Leave (fictional)', aiSensitive: false });
+    expect(raised.after as Record<string, unknown>).toMatchObject({ name: 'Medical Leave (fictional)', aiSensitive: true });
+    await run(() => updateLeaveTypeAction(identityPost(id, c, 'Wellness Leave Two (fictional)')));
+    expect((await row(id)).aiSensitive, 'a rename never lowers the mark').toBe(true);
+    expect((await latestUpdatedPayload(id)).after as Record<string, unknown>).not.toHaveProperty('aiSensitive');
   });
 
   // bcf3c0ce (owner-approved plan) removed Employee Tab Placement and Employee Leave View Configuration from the screen,

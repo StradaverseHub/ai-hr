@@ -64,12 +64,13 @@ type Key='list'|'typeScreen'|'policyScreen'|'payrollScreen'|'reviewScreen'|'inac
  * for all three personas. 4a310717: Leave Policy reads no table and no employee any more (it was 23 / 49), and Review &
  * Activate is a page of its own; both measured in CI run 52217533108. Review & Activate then took over the warnings Leave
  * Policy drew above its tables: two statements more (13 before), the selections and the job grades, in the transaction that
- * reads the tables; 5 / 15 measured in CI run 52228589366. */
+ * reads the tables; 5 / 15 measured in CI run 52228589366. e0a606e2: the page no longer reads the leave type's AI name mark
+ * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
- typeScreen:{transactions:11,statements:24},
- policyScreen:{transactions:8,statements:16},
- payrollScreen:{transactions:9,statements:18},
+ typeScreen:{transactions:10,statements:22},
+ policyScreen:{transactions:7,statements:14},
+ payrollScreen:{transactions:8,statements:16},
  reviewScreen:{transactions:5,statements:15},
  inactiveCheck:{transactions:1,statements:3},
  deleteCheck:{transactions:1,statements:10},

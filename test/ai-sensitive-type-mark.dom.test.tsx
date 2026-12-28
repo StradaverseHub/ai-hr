@@ -1,14 +1,13 @@
 /**
- * AI-native S6b — "Keep this type's name from the AI", RENDERED on the leave type's and the claim type's own settings
- * screens, under the shipping catalogues of all six locales (next-intl's onError collected, so a missing message fails).
+ * AI-native S6b — "Keep this type's name from the AI", RENDERED on the claim type's own settings screen (and, since
+ * e0a606e2, proven absent from the leave type's), under the shipping catalogues of all six locales (next-intl's onError collected, so a missing message fails).
  *
  *   · the box shows the stored mark, and an unread mark (absent) is shown ticked, so a save never clears it by accident;
  *   · every form that carries the box also carries the `aiSensitivity=1` marker, so an unticked box posts a real "no"
  *     and a form without the box (another sub-form, a new claim item) never touches the mark;
- *   · on the leave type the box is one line under Name in Basic Information (808b50ea removed the "More settings"
- *     section 5dce39eb had put it in). It still posts with its OWN form, joined through the HTML `form` attribute,
- *     with its own marker, so the identity card never touches the mark; 3ac01b97 moved every card's Save into the
- *     tab's one save bar, which sends the AI card, exactly as its form posts it, only when the box changed;
+ *   · e0a606e2 (owner-approved plan) removed the leave type's box, its line under Name and its card form: the stored
+ *     mark is kept and still read by every AI turn, but nothing on the leave type screen shows or posts it (what the
+ *     server does with a stale post is pinned in test/5dce39eb-leave-type-identity-save.test.ts);
  *   · a claim item has its own box, posted with the item's own save.
  *
  * The pay item's box is rendered in test/ai-sensitive-pay-item-form.dom.test.tsx and the AI Centre switch in
@@ -92,97 +91,27 @@ function mountLeave(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveType
     />
   ));
 }
-/** 3ac01b97 — the tab's one Save, in the bar at the bottom of the tab. */
-const barSave = (loc: Locale) =>
-  within(screen.getByTestId('tab-save-bar')).getByRole('button', { name: leaveText(loc).save }) as HTMLButtonElement;
-
-const identityForm = (container: HTMLElement) =>
-  container.querySelector('input[name="identity"][value="1"]')!.closest('form') as HTMLFormElement;
-/** The AI box's own form: the one carrying the `aiSensitivity=1` marker (808b50ea: the box joins it by `form=`). */
-const aiForm = (container: HTMLElement) =>
-  container.querySelector('input[type="hidden"][name="aiSensitivity"][value="1"]')!.closest('form') as HTMLFormElement;
 const formOfId = (container: HTMLElement, id: string) =>
   container.querySelector(`input[type="hidden"][name="id"][value="${id}"]`)!.closest('form') as HTMLFormElement;
-/** 808b50ea — the box itself, drawn under Name; `box.form` is the AI card. */
-const aiBox = (container: HTMLElement) => container.querySelector('input[type="checkbox"][name="aiSensitive"]') as HTMLInputElement;
 const marker = (form: HTMLFormElement) =>
   form.querySelectorAll('input[type="hidden"][name="aiSensitivity"][value="1"]').length;
 
-describe('S6b · the leave type\'s AI box, under Name in Basic Information (808b50ea)', () => {
-  it.each(LOCALES)('%s — the box is labelled, explained, carries its marker and shows an unread mark ticked', (loc) => {
+describe('e0a606e2 · the leave type has no AI box (the stored mark stays, unseen)', () => {
+  it.each(LOCALES)('%s — no box, line, help, card or marker anywhere on the leave type, and its keys are removed', (loc) => {
     const { view, errors } = mountLeave(loc, leaveType());
-    const form = aiForm(view.container);
     const m = leaveText(loc);
-    expect(m.aiSensitiveLabel?.trim()).toBeTruthy();
-    expect(m.aiSensitiveHelp?.trim()).toBeTruthy();
-    const box = screen.getByRole('checkbox', { name: m.aiSensitiveLabel, hidden: true }) as HTMLInputElement;
-    expect(box.name).toBe('aiSensitive');
-    expect(box.checked).toBe(true);
-    expect(box.form, 'the box posts with the AI card').toBe(form);
-    expect(screen.getByTestId('ai-sensitive-line').textContent).toContain(m.aiSensitiveHelp);
-    expect(marker(form)).toBe(1);
-    // 808b50ea — no More settings section; the box is drawn under Name, but the identity form never posts it.
-    expect(view.container.querySelector('[data-testid="more-settings"]')).toBeNull();
-    expect((view.container.querySelector('[data-testid="step1-basic-info"]') as HTMLElement).contains(box)).toBe(true);
-    expect(box.form).not.toBe(identityForm(view.container));
-    expect(new FormData(identityForm(view.container)).has('aiSensitive')).toBe(false);
-    expect(errors, errors.join('\n')).toEqual([]);
-  });
-
-  it('shows a stored "not sensitive" unticked; ticking it changes only its own card, sent without a confirmation', async () => {
-    const user = userEvent.setup();
-    const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 1 }));
-    const { view } = mountLeave('en', leaveType({ aiSensitive: false }), saveTab);
-    const m = leaveText('en');
-    const box = aiBox(view.container);
-    expect(box.checked).toBe(false);
-    expect(barSave('en').disabled, 'nothing changed yet').toBe(true);
-    // The identity card has no Save of its own any more.
-    expect(within(identityForm(view.container)).queryByRole('button', { name: m.save })).toBeNull();
-    await user.click(box);
-    expect(box.checked).toBe(true);
-    await waitFor(() => expect(barSave('en').disabled).toBe(false));
-    await user.click(barSave('en'));
-    expect(screen.queryByRole('alertdialog'), 'only Name, Code and Paid ask first').toBeNull();
-    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
-    const { cards } = saveTab.mock.calls[0][0];
-    expect(cards, 'the identity card did not change, so it is not sent').toHaveLength(1);
-    const sent = cards[0];
-    expect(sent.kind).toBe('type');
-    const fields = 'entries' in sent ? Object.fromEntries(sent.entries) : {};
-    expect(fields).toMatchObject({ id: 'lt-hospital', aiSensitivity: '1', aiSensitive: 'on' });
-    expect(fields).not.toHaveProperty('identity');
-  });
-
-  it('posts an unticked box as a real "no" (marker present, box absent), no identity marker', async () => {
-    const user = userEvent.setup();
-    const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 1 }));
-    const { view } = mountLeave('en', leaveType(), saveTab);
-    await user.click(aiBox(view.container));
-    await waitFor(() => expect(barSave('en').disabled).toBe(false));
-    await user.click(barSave('en'));
-    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
-    const { leaveTypeId, cards } = saveTab.mock.calls[0][0];
-    expect(leaveTypeId).toBe('lt-hospital');
-    expect(cards).toHaveLength(1);
-    const sent = cards[0];
-    const keys = 'entries' in sent ? sent.entries.map(([k]) => k).sort() : [];
-    // The stored name is re-posted (the action always writes one) and nothing else of the identity rides along.
-    expect(keys).toEqual(['aiSensitivity', 'id', 'name']);
-    expect('entries' in sent && Object.fromEntries(sent.entries).name).toBe('Hospitalisation Leave');
-  });
-
-  it('carries the marker in the AI form only, so another section\'s save (the identity one included) never touches the mark', () => {
-    const { view } = mountLeave('en', leaveType());
+    expect(m.aiSensitiveLabel, 'admin.leave.aiSensitiveLabel is removed').toBeUndefined();
+    expect(m.aiSensitiveHelp, 'admin.leave.aiSensitiveHelp is removed').toBeUndefined();
+    expect(view.container.querySelector('input[name="aiSensitive"]')).toBeNull();
+    expect(view.container.querySelector('[data-testid="ai-sensitive-line"]')).toBeNull();
+    expect(view.container.querySelector('[data-testid="ai-sensitive-card"]')).toBeNull();
+    // No form on the tab carries the marker, so no save from it can touch the mark.
     const forms = [...view.container.querySelectorAll('form')];
     expect(forms.length).toBeGreaterThan(0);
-    const marked = forms.filter((form) => marker(form) > 0);
-    expect(marked).toHaveLength(1);
-    expect(marked[0]).toBe(aiForm(view.container));
-    expect(marker(identityForm(view.container))).toBe(0);
-    // 808b50ea — the box is drawn inside the identity form's markup, but belongs to the AI form (HTML `form`).
-    expect(aiBox(view.container).form).toBe(aiForm(view.container));
-    expect(new FormData(identityForm(view.container)).has('aiSensitive')).toBe(false);
+    expect(forms.filter((form) => marker(form) > 0)).toHaveLength(0);
+    // The claim type keeps its own box (D3), so its label is still shipped, and the leave type does not draw it.
+    expect(view.container.textContent).not.toContain(claimText(loc).aiSensitiveLabel);
+    expect(errors, errors.join('\n')).toEqual([]);
   });
 });
 
