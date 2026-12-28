@@ -67,13 +67,16 @@
  * and `finalizeLeaveApproval` use, so all three are talking about one balance.
  *
  * A NO BALANCE LEAVE TYPE (ea12f4c1) HAS NO BALANCE TO TAKE DAYS FROM: neither its own nor that of a source it had before. Its
- * records are not in the preview's balance table, and their ledger row is 0.00 days, the row `finalizeLeaveApproval` writes for
- * the same leave. The row is written although it moves nothing, because it is what says that this system settles the days
- * (core/leave-charge.ts): without it payroll would stop deducting an imported unpaid day it deducts today.
+ * records are not in the preview's balance table, and are written as `finalizeLeaveApproval` writes the same leave: every day in
+ * `unpaid_days`, and a ledger row of 0.00 days. The row moves nothing and is needed all the same. It says that this system settles
+ * the days (core/leave-charge.ts), and without it payroll would stop deducting an imported unpaid day it deducts today.
+ * `unpaid_days` is what Taken adds to the debits (core/read.ts), so the days are still shown as taken. Payroll counts the record's
+ * days once: a leave type marked unpaid is counted by its days, never by its days and `unpaid_days`. With opening balances
+ * already net neither is written, as for any other type.
  *
  * DAYS, AND WHY THE FILE'S FIGURE IS THE ONE DEBITED. `-days`, the figure the file states and the figure
  * written to `leave_request.days`, so the record and the movement can never disagree. `unpaid_days` is
- * not part of this contract (the file has no such column) and is left NULL, so there is nothing to
+ * not part of this contract (the file has no such column) and is left NULL for a type that has a balance, so there is nothing to
  * subtract - the mirror of `finalizeLeaveApproval`'s `-(approvedDays - unpaidDays)` with the second term
  * absent. The calendar disagreement this module already flags is deliberately NOT applied here either:
  * the old system's rest days are not ours, and a debit derived from OUR calendar would silently move a
@@ -832,6 +835,8 @@ export async function commitLeaveHistoryImport(
           entitlementYear: r.entitlementYear,
           submittedOn: r.submitDate,
           importedHistory: true,
+          // ea12f4c1 - as an approval of a No Balance leave type records it (see the header).
+          ...(deducts && !r.usesBalance ? { unpaidDays: r.days.toFixed(2) } : {}),
         }).returning({ id: leaveRequest.id });
         /**
          * r367 - THE OTHER HALF, IN THE SAME TRANSACTION. This is the whole of the money fix: r362 wrote

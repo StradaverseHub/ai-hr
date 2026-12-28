@@ -881,7 +881,17 @@ describe('ea12f4c1 — a No Balance leave type, with the Balance Deduction Sourc
   const annual = () => ledgerBalance(subject.employmentId, b.annualLeaveTypeId);
   const unpaid = async (from: string, to: string) =>
     (await withTenant(adminCtx(b), (tx) => unpaidDaysByEmployment(tx, from, to))).get(subject.employmentId) ?? 0;
-  const week: Row = { leave_start_date: MON, leave_end_date: FRI, number_of_day: '5' };
+  const record = async () =>
+    (await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.leaveTypeId, typeId)))[0];
+  /** Taken and Balance of the type itself and of its former source, as the balance screens show them. */
+  const shown = async () => {
+    const rows = await leaveBalances(adminCtx(b), subject.employmentId);
+    return [typeId, b.annualLeaveTypeId].map((id) => {
+      const r = rows.find((x) => x.leaveTypeId === id);
+      return { taken: Number(r?.taken ?? 0), balance: Number(r?.balance ?? 0) };
+    });
+  };
+  const UNTOUCHED = { taken: 0, balance: OPENING };
 
   it('the preview lists no balance for it, and lists the other records of the same file', async () => {
     const alone = await validateLeaveHistoryImport(adminCtx(b), { records: pastAnnual({ leave_code: CODE }) });
@@ -897,10 +907,12 @@ describe('ea12f4c1 — a No Balance leave type, with the Balance Deduction Sourc
     });
   });
 
-  it('the record is loaded as before; the source keeps its days after the import and after the undo', async () => {
+  it('its days are Taken and come off no balance; cancelling the record leaves no trace in either', async () => {
     expect((await load()).imported).toBe(1);
-    const [req] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.leaveTypeId, typeId));
-    expect(req).toMatchObject({ status: 'approved', startDate: P_MON, endDate: P_WED, days: `${IMPORTED}.00`, unpaidDays: null, importedHistory: true });
+    const req = await record();
+    // As an approval of this leave records it: every day unpaid.
+    expect(req).toMatchObject({ status: 'approved', startDate: P_MON, endDate: P_WED, days: `${IMPORTED}.00`, unpaidDays: `${IMPORTED}.00`, importedHistory: true });
+    expect(await shown()).toEqual([{ taken: IMPORTED, balance: 0 }, UNTOUCHED]);
     expect(await annual(), 'after the import').toBe(OPENING);
     // The row an approval of this leave writes too: no days, under the leave type itself.
     const rows = await sourcedRows();
@@ -909,12 +921,14 @@ describe('ea12f4c1 — a No Balance leave type, with the Balance Deduction Sourc
     expect(await adminCancelLeave(adminCtx(b), { leaveRequestId: req.id, reason: 'Loaded by mistake' })).toEqual({ previousStatus: 'approved', restoredDays: 0 });
     expect(await annual(), 'after the undo').toBe(OPENING);
     expect(await sourcedRows(), 'nothing is given back').toHaveLength(1);
+    expect(await shown()).toEqual([{ taken: 0, balance: 0 }, UNTOUCHED]);
   });
 
   it('with balances that are already net there is no ledger row at all, and the undo works the same', async () => {
     expect((await load({}, true)).imported).toBe(1);
     expect(await sourcedRows()).toEqual([]);
-    const [req] = await requestRows();
+    const req = await record();
+    expect(req.unpaidDays).toBeNull();
     expect(await adminCancelLeave(adminCtx(b), { leaveRequestId: req.id })).toEqual({ previousStatus: 'approved', restoredDays: 0 });
     expect(await sourcedRows()).toEqual([]);
     expect(await annual()).toBe(OPENING);
@@ -928,19 +942,18 @@ describe('ea12f4c1 — a No Balance leave type, with the Balance Deduction Sourc
     await owner.db.update(schema.leaveRequest).set({ status: 'cancelled' }).where(eq(schema.leaveRequest.leaveTypeId, twinId));
     await load({}, net);
     expect(await unpaid(START, end)).toBe(twin);
-    const [req] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.leaveTypeId, typeId));
-    await adminCancelLeave(adminCtx(b), { leaveRequestId: req.id });
+    await adminCancelLeave(adminCtx(b), { leaveRequestId: (await record()).id });
     expect(await unpaid(START, end), 'and none of them after the undo').toBe(0);
   });
 
-  it('one day given back: the days that stay are still deducted from pay, and no balance moves', async () => {
-    await load(week);
-    expect(await unpaid(MON, FRI)).toBe(5);
+  it('some of its days cannot be cancelled, as for any leave with unpaid days, and nothing changes', async () => {
+    await load({ leave_start_date: MON, leave_end_date: FRI, number_of_day: '5' });
     const [req] = await requestRows();
-    await requestLeaveCancellation(subjectCtx, { leaveRequestId: req.id, cancelDates: [WED], today: TODAY });
-    expect((await requestRows()).filter((r) => r.status === 'approved').map((r) => [r.startDate, Number(r.days)])).toEqual([[MON, 2], [THU, 2]]);
-    expect(await unpaid(MON, FRI)).toBe(4);
-    expect(await annual()).toBe(OPENING);
-    expect((await sourcedRows()).map((r) => [r.leaveTypeId, Number(r.days)]), 'one row of no days for each part that stays').toEqual([[typeId, 0], [typeId, 0]]);
+    const before = [await requestRows(), await sourcedRows()];
+    await expect(requestLeaveCancellation(subjectCtx, { leaveRequestId: req.id, cancelDates: [WED], today: TODAY }))
+      .rejects.toMatchObject({ refusal: 'unpaid_days', message: 'Leave date(s) cannot be cancelled: leave with unpaid days cannot be partially cancelled' });
+    expect([await requestRows(), await sourcedRows()]).toEqual(before);
+    expect(await owner.db.select().from(schema.leaveCancellationRequest).where(eq(schema.leaveCancellationRequest.leaveRequestId, req.id))).toEqual([]);
+    expect(await unpaid(MON, FRI)).toBe(5);
   });
 });

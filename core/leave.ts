@@ -8857,7 +8857,7 @@ async function applyLeaveCancellationApprovalTx(
   //    4-day debit, balanced only while the rejected day sat inside a survivor. The net ledger sum sourced to the
   //    row is what adminCancelLeave reverses for the same reason; for every other leave it equals -req.days.
   const [netRow] = await tx
-    .select({ net: sql<string>`coalesce(sum(${leaveLedger.days}), 0)`, debits: sql<number>`(count(*) filter (where ${leaveLedger.entryType} = 'debit'))::int` })
+    .select({ net: sql<string>`coalesce(sum(${leaveLedger.days}), 0)` })
     .from(leaveLedger)
     .where(eq(leaveLedger.sourceRequestId, req.id));
   const chargedDays = round2(-Number(netRow?.net ?? 0));
@@ -8889,9 +8889,6 @@ async function applyLeaveCancellationApprovalTx(
    * either way because it tests the ledger rather than guessing at the reason.
    */
   const wasCharged = chargedDays > 0;
-  // ea12f4c1 — an imported record of a No Balance leave type has a debit of 0.00 days under the type itself, which tells payroll that
-  // this system settles its days (core/leave-charge.ts). Each part that stays has one, or payroll would stop deducting it.
-  const settledAtZero = !wasCharged && req.importedHistory && (netRow?.debits ?? 0) > 0;
   if (chargedDays > 0) {
     await tx.insert(leaveLedger).values({
       tenantId: ctx.tenantId,
@@ -9015,13 +9012,13 @@ async function applyLeaveCancellationApprovalTx(
     // for an imported historical record, and on those the whole-span reversal above wrote nothing; a
     // survivor debit here would then be a deduction with no matching credit anywhere. See `wasCharged`.
     if (!isCancelled) {
-      if (wasCharged || (settledAtZero && i > 0)) {
+      if (wasCharged) {
         await tx.insert(leaveLedger).values({
           tenantId: ctx.tenantId,
           employmentId: req.employmentId,
-          leaveTypeId: wasCharged ? cancelBalanceTypeId : req.leaveTypeId,
+          leaveTypeId: cancelBalanceTypeId,
           entryType: 'debit',
-          days: (wasCharged ? -segDays : 0).toFixed(2),
+          days: (-segDays).toFixed(2),
           sourceRequestId: rowId,
           effectiveOn: seg.from,
         });
