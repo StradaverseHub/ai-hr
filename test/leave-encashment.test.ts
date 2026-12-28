@@ -113,7 +113,9 @@ describe('a708233b — accepting a resignation freezes nothing', () => {
     if (stored) await storePolicy();
     const policies = await owner.db.select().from(schema.leaveEncashmentPolicy);
     expect(policies).toHaveLength(stored ? 1 : 0);
-    const waiting = await requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: b.annualLeaveTypeId, startDate: '2026-07-10', endDate: '2026-07-10' });
+    // Thursday and Friday, decided date by date: the freeze used to turn down each waiting date as well as the request.
+    await owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: true }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+    const waiting = await requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: b.annualLeaveTypeId, startDate: '2026-07-09', endDate: '2026-07-10' });
     const reqId = await resign(emp, '2026-07-15');
     await approveResignation(reqId);
 
@@ -131,7 +133,7 @@ describe('a708233b — accepting a resignation freezes nothing', () => {
     const [request] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.id, waiting.leaveRequestId));
     expect(request.status).toBe('pending');
     const dates = await owner.db.select().from(schema.leaveRequestDate).where(eq(schema.leaveRequestDate.leaveRequestId, waiting.leaveRequestId));
-    expect(dates.map((d) => [d.leaveDate, d.status, d.rejectReason])).toEqual([['2026-07-10', 'pending', null]]);
+    expect(dates.map((d) => [d.leaveDate, d.status, d.rejectReason]).sort()).toEqual([['2026-07-09', 'pending', null], ['2026-07-10', 'pending', null]]);
     const events = await owner.db.select({ type: schema.domainEvent.eventType }).from(schema.domainEvent).where(eq(schema.domainEvent.tenantId, b.tenantId));
     expect(events.map((e) => e.type)).toContain('resignation.accepted');
     expect(events.map((e) => e.type).filter((type) => type.startsWith('leave-encashment.') || type === 'leave-request.rejected')).toEqual([]);

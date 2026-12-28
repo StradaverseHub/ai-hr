@@ -55,8 +55,8 @@ describe('a708233b · the old addresses', () => {
     expect(REGISTERED_ROUTES.has(to), 'the page it opens has the guard').toBe(true);
   });
 
-  it('draw nothing themselves: no waiting screen, no card file left beside them', () => {
-    for (const address of GONE) expect(readdirSync(join(ROOT, `app${address}`))).toEqual(['page.tsx']);
+  it('draw nothing themselves: no card file left beside them, only the waiting screen every page has', () => {
+    for (const address of GONE) expect(readdirSync(join(ROOT, `app${address}`)).sort()).toEqual(['loading.tsx', 'page.tsx']);
   });
 });
 

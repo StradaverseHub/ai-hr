@@ -85,6 +85,11 @@ const SUB_SCREEN = 'app/admin/leave-config/records/page.tsx';
 const STUBS = ['app/admin/leave-config/records/entitlement/page.tsx', 'app/admin/leave-config/records/balances/page.tsx'];
 /** ef42c78b — Employee Assignment became part of Entitlement Table; its address is a redirect stub too. */
 const ASSIGNMENT_STUB = 'app/admin/leave-config/assignment/page.tsx';
+/** a708233b — Company Rules and Special Setting are gone; each address is a redirect stub to the page that took its place. */
+const RETIRED_STUBS = {
+  'app/admin/leave-config/company-rules/page.tsx': '/admin/leave-config/settings',
+  'app/admin/leave-config/special-setting/page.tsx': '/admin/leave-config/types',
+} as const;
 /**
  * r279 (3fbf7a02) — LEAVE BALANCE HEALTH IS NOT ON THIS EXCLUSION LIST, and it was the round's decision
  * that it should not be. It is a new page under the module, so it takes a map group of its own (of one
@@ -141,6 +146,7 @@ const PAGES = pages().filter(
     p !== SUB_SCREEN &&
     !STUBS.includes(p) &&
     p !== ASSIGNMENT_STUB &&
+    !(p in RETIRED_STUBS) &&
     !(p in IMPORT_ALIASES) &&
     !TEMPLATE_SUB_SCREENS.includes(p) &&
     !SHARED_GROUP_SUB_SCREENS.includes(p) &&
@@ -341,6 +347,12 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     for (const rel of STUBS) {
       const s = read(rel);
       expect(s, `${rel} is a redirect stub`).toContain('redirect(`/admin/leave-config/records${qs ? `?${qs}` : \'\'}`)');
+      expect(/requireAdmin|scopedAdmin|scopedSession/.test(s), `${rel} carries no guard`).toBe(false);
+      expect(s).not.toContain('<LeaveConfigMap');
+    }
+    for (const [rel, to] of Object.entries(RETIRED_STUBS)) {
+      const s = stripComments(read(rel));
+      expect(s, `${rel} is a redirect stub`).toContain(`redirect(\`${to}\${qs ? \`?\${qs}\` : ''}\`)`);
       expect(/requireAdmin|scopedAdmin|scopedSession/.test(s), `${rel} carries no guard`).toBe(false);
       expect(s).not.toContain('<LeaveConfigMap');
     }

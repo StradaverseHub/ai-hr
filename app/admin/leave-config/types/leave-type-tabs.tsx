@@ -264,6 +264,8 @@ export function LeaveTypeTabs({
   openTab,
   view,
   payrollItemsSection,
+  halfDayCompanies,
+  saveHalfDayCompaniesAction,
   replacement = null,
   checkFollowAction,
   updateTypeAction,
