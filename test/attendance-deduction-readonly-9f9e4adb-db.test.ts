@@ -16,7 +16,7 @@ import * as s from '../db/schema';
 import {createIndividualTxnsBulk,deleteImportedIndividualTxnsTx,deleteIndividualTxn,getIndividualTxn,updateIndividualTxn} from '../core/payroll-individual-txn';
 import {attendanceDeductionLines,closeBatch,deleteDraftBatch,generatePayslips,removeEmployeePayroll,resetProcessedBatch} from '../packs/payroll/service';
 import {deleteIndividualTxnAction,fetchEmployeeTxnPanelAction} from '../app/payroll/transactions/individual/actions';
-import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,setSetting} from './harness';
+import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,setModule,setSetting} from './harness';
 import {PERIOD,clocked,daysItem,deductionBase,group,lines,may,minutesItem,present,processed,savedSetting,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 
 let f:Deductions,late:string,days:string,id:string,other:string,run:string;
@@ -48,6 +48,8 @@ describe('9f9e4adb · attendance lines are read-only',()=>{
  },120_000);
 
  it('the screen of the employee shows them as attendance lines that cannot be changed, and a forged delete answers with the reason',async()=>{
+  // An administration screen shows the companies the signed-in role was given for.
+  state.session={...f.ctx,grants:[{role:'hr_admin',companyId:null}]};
   const panel=await fetchEmployeeTxnPanelAction({employmentId:id,companyId:f.b.companyId,payPeriod:PERIOD});
   expect(panel.rows.map(row=>[row.source,row.editable,row.attendanceDeduction?.kind,row.attendanceDeduction?.days.map(day=>[day.date,day.counted])]).sort((a,b)=>String(a[2]).localeCompare(String(b[2])))).toEqual([
    ['attendance',false,'absent',[[may(5),1]]],['attendance',false,'late_early',[[may(4),15]]]]);
@@ -84,6 +86,7 @@ describe('9f9e4adb · the line goes with its payslip',()=>{
 
  it('an employee taken off a run loses theirs and nobody else does; back on the run they get the same again',async()=>{
   const entered=await manual(),before=await lines(id),colleague=await rows(other);
+  await setModule(f.b.tenantId,'multi_cycle_payroll','active');f.ctx=await entitledCtx(f.b);
   await removeEmployeePayroll(f.ctx,{batchId:run,employmentIds:[id],reason:'Fictional removal'});
   expect(await rows()).toEqual([]);expect(await owner.db.select().from(s.payrollAttendanceDeductionDay).where(eq(s.payrollAttendanceDeductionDay.employmentId,id))).toEqual([]);
   expect(await rows(other)).toEqual(colleague);expect(await reasons()).toEqual(['payroll-employee-removed','payroll-employee-removed']);expect(await kept(entered)).toEqual([{id:entered,amount:'5.00'}]);

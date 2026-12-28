@@ -192,7 +192,9 @@ describe('9f9e4adb · processing again',()=>{
   const [line]=await owner.db.select().from(s.payrollIndividualTxn).where(eq(s.payrollIndividualTxn.employmentId,id)),[day]=await owner.db.select().from(s.payrollAttendanceDeductionDay).where(eq(s.payrollAttendanceDeductionDay.txnId,line.id));
   const code=async(work:Promise<unknown>)=>work.then(()=>null,(error:{cause?:{constraint_name?:string}})=>error.cause?.constraint_name??String(error));
   const {id:_line,...copy}=line,{id:_day,...date}=day;
-  expect(await code(owner.db.insert(s.payrollIndividualTxn).values({...copy,batchId:null}))).toBe('payroll_individual_txn_attendance_line_uq');
+  // The same date is the older key's (0432); a line whose last date moved is what the new key is for.
+  expect(await code(owner.db.insert(s.payrollIndividualTxn).values({...copy,batchId:null}))).toBe('payroll_individual_txn_source_ref_uq');
+  expect(await code(owner.db.insert(s.payrollIndividualTxn).values({...copy,batchId:null,txnDate:may(5)}))).toBe('payroll_individual_txn_attendance_line_uq');
   // A second line under another item is a line of its own, but it cannot charge the same date.
   const [second]=await owner.db.insert(s.payrollIndividualTxn).values({...copy,batchId:null,componentId:days}).returning({id:s.payrollIndividualTxn.id});
   expect(await code(owner.db.insert(s.payrollAttendanceDeductionDay).values({...date,txnId:second.id}))).toBe('payroll_attendance_deduction_day_once_uq');

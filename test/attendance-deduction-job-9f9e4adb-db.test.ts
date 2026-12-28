@@ -25,7 +25,7 @@ import {decodeReprocessEmployeeOutcomes} from '../core/payroll';
 import {attendanceDeductionRefusalOf} from '../lib/attendance-deduction';
 import {runBulkJobTick} from '../core/bulk-job-worker';
 import {closeBatch,generatePayslips,getReprocessJob,reprocessSelectedEmployees} from '../packs/payroll/service';
-import {closeAll,migrateTestDb,owner,workerOwner} from './harness';
+import {closeAll,entitledCtx,migrateTestDb,owner,setModule,workerOwner} from './harness';
 import {drainRunGroup} from './payroll-run-group-helpers';
 import {PERIOD,again,approvedLeave,clocked,daysItem,deductionBase,deductionItem,group,lines,may,minutesItem,openRun,present,processed,savedSetting,secondCompany,slip,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 
@@ -108,12 +108,15 @@ describe('9f9e4adb · what stops payroll, by name',()=>{
  }
  const use=async(componentId:string)=>{const id=await group(f,'Fictional group of '+componentId.slice(0,8));await savedSetting(f,{ruleId:id,from:may(1),minutes:componentId});const {employmentId}=await worker(f,{ruleId:id,name:'Fictional stopped'});await clocked(f,employmentId,may(4),'09:15','18:00');};
 
- it('a Pay Item that lost its price, one for another company, and one whose amount is below zero',async()=>{
+ it('a Pay Item for another company',async()=>{
   const other=await secondCompany(f),elsewhere=await deductionItem(f,{code:'ELSE',appliedCompanyIds:[other.companyId]});await use(elsewhere);
   const first=await refusal();expect(first.refusal).toMatchObject({reason:'itemCompany',item:'ELSE · Fictional ELSE',employee:expect.stringContaining('Fictional stopped')});
   expect(first.message).toContain('ELSE · Fictional ELSE');expect(first.message).toContain('Fictional stopped');
-  await owner.db.update(s.payComponent).set({appliedCompanyIds:null,rule:null}).where(eq(s.payComponent.id,elsewhere));
-  expect((await refusal()).refusal).toMatchObject({reason:'itemUnavailable',item:'ELSE · Fictional ELSE'});
+ },120_000);
+
+ it('a Pay Item that lost its price',async()=>{
+  const lost=await deductionItem(f,{code:'LOST'});await use(lost);await owner.db.update(s.payComponent).set({rule:null}).where(eq(s.payComponent.id,lost));
+  expect((await refusal()).refusal).toMatchObject({reason:'itemUnavailable',item:'LOST · Fictional LOST',employee:expect.stringContaining('Fictional stopped')});
  },120_000);
 
  it('a formula that gives less than zero',async()=>{
@@ -141,6 +144,7 @@ describe('9f9e4adb · what stops payroll, by name',()=>{
  it('processing one employee again: their outcome says what to correct, the last result stays, and the month cannot be closed until it is done',async()=>{
   const [id]=await late15(1),fine=(await worker(f,{ruleId:await group(f,'Fictional plain'),name:'Fictional fine'})).employmentId,batchId=await processed(f),before=await lines(id),net=(await slip(batchId,id)).netPay;
   await owner.db.update(s.payComponent).set({archivedAt:new Date()}).where(eq(s.payComponent.id,late));
+  await setModule(f.b.tenantId,'multi_cycle_payroll','active');f.ctx=await entitledCtx(f.b);
   const {jobId}=await reprocessSelectedEmployees(f.ctx,{batchId,employmentIds:[id,fine],reason:'Fictional reprocess'}),job=await getReprocessJob(f.ctx,jobId);
   const outcomes=decodeReprocessEmployeeOutcomes(job!.result,[id,fine])!;
   expect(outcomes.find(row=>row.employmentId===id)).toMatchObject({status:'validation_failed',validationCode:'attendance_deduction',attendanceDeduction:{reason:'itemUnavailable',item:'LATE · Fictional Late and Early Out'}});

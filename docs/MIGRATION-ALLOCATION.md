@@ -1,7 +1,7 @@
 # Late In, Early Out and Absent payroll deductions from attendance (board 9f9e4adb, plan revision 1), 28 December 2026
 
 Reserve `10890_attendance_payroll_deduction`, journal index `14290`, timestamp `1795495010890`, SQL SHA-256
-`acd9ea3236cee35bd18f3d6f5b37d9cfc9624f782bef05c2ed28a7b73df11ee0`. PROVISIONAL: allocated by the release
+`221e074d7f3063bfbb26c0ebdaa1d8aac0c38264fcaa9e8608670c044eb8fe8d`. PROVISIONAL: allocated by the release
 coordinator on 28 December 2026. Built on release batch 46 (`6fb6c7dbac`) and `10820_leave_resignation_pay_items` (index `14220`).
 10830 to 10880 (indexes `14230` to `14280`) are reserved by other open branches and are not in this one. A lower number arriving after a
 higher one is applied would be silently skipped, so nothing below 10890 may be installed after it. It needs none of its neighbours.
@@ -15,8 +15,9 @@ the payroll administrators of the line's company; no amount. One unique index on
 and otherwise CONCURRENTLY by `scripts/post-migrate-online.ts` before the new version starts, through a new owner-only
 `online_migration.unique_index_or_defer` and the column `online_migration.deferred_index.is_unique`. One reader for leave decisions,
 `app.leave_attendance_deduction_days` (dates only; PUBLIC revoked). The access rules are timed by
-`test/attendance-deduction-10890-timing.test.ts`. No existing row, rule or function changes, no backfill, no data script and nothing is
-switched on. The previous build ignores both tables and keeps working after the migration; it would treat a line written by the new build as
+`test/attendance-deduction-10890-timing.test.ts`. `app.payroll_run_review(uuid)` (7100, restated in 10460) is restated once more and also
+returns `attendanceDeduction`, under the same payroll authority per company. No existing row or rule changes, no backfill, no data script and
+nothing is switched on. The previous build ignores both tables and keeps working after the migration; it would treat a line written by the new build as
 an ordinary one-off transaction, so after a code rollback process the open months again before closing them. This record carries no
 deployment authority.
 

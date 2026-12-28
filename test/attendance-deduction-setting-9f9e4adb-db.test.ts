@@ -93,7 +93,7 @@ describe('9f9e4adb · which Pay Items',()=>{
   const flat=await deductionItem(f,{code:'FLAT',rule:null}),allowance=await deductionItem(f,{code:'ALLOW',kind:'allowance'}),archived=await minutesItem(f,'OLD'),someCompanies=await deductionItem(f,{code:'SOME',appliedCompanyIds:[f.b.companyId]});
   await archivePayComponent(f.ctx,{id:archived,archived:true});
   const [basic]=await owner.db.insert(s.payComponent).values({tenantId:f.b.tenantId,code:'BASIC',name:'Fictional basic',label:'Fictional basic',kind:'deduction'}).returning({id:s.payComponent.id});
-  const [statutory]=await owner.db.insert(s.payComponent).values({tenantId:f.b.tenantId,code:'EPF_EE',name:'Fictional statutory',label:'Fictional statutory',kind:'deduction'}).returning({id:s.payComponent.id});
+  const [statutory]=await owner.db.insert(s.payComponent).values({tenantId:f.b.tenantId,code:'EPF_EMPLOYEE',name:'Fictional statutory',label:'Fictional statutory',kind:'deduction'}).returning({id:s.payComponent.id});
   const choices=await view();
   expect(choices.minutesItems.map(row=>[row.code,row.limited])).toEqual([['LATE',false],['SOME',true]]);expect(choices.absentItems.map(row=>row.code)).toEqual(['ABSD','LATE','SOME']);
   expect(choices.minutesLeftOut).toEqual(['ABSD · Fictional Absent','FLAT · Fictional FLAT']);expect(choices.absentLeftOut).toEqual(['FLAT · Fictional FLAT']);
@@ -102,7 +102,7 @@ describe('9f9e4adb · which Pay Items',()=>{
   // An item priced by the day has no price for minutes.
   expect(await minutes(days)).toBe('noAmountMinutes {"item":"ABSD · Fictional Absent"}');
   expect(await minutes(allowance)).toBe('notDeduction {"item":"ALLOW · Fictional ALLOW"}');expect(await minutes(archived)).toBe('archived {"item":"OLD · Fictional Late and Early Out"}');
-  expect(await minutes(basic.id)).toBe('reserved {"item":"BASIC · Fictional basic"}');expect(await absent(statutory.id)).toBe('reserved {"item":"EPF_EE · Fictional statutory"}');
+  expect(await minutes(basic.id)).toBe('reserved {"item":"BASIC · Fictional basic"}');expect(await absent(statutory.id)).toBe('reserved {"item":"EPF_EMPLOYEE · Fictional statutory"}');
   expect(await minutes(randomUUID())).toBe('notFound {"item":""}');expect(await minutes('not-an-id')).toBe('notFound {"item":""}');
   expect(await stored()).toEqual([]);expect(await minutes(someCompanies)).toBeNull();
  },180_000);

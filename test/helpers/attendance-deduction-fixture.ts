@@ -124,7 +124,10 @@ export const dayRow=async(employmentId:string,date:string,kind:'late_early'|'abs
 /** Sen, so that two figures can be compared exactly. */
 export const sen=(value:string|number)=>Math.round(Number(value)*100);
 /** The group's Exception Setting, on from a past day. The screen can only schedule it for tomorrow. */
-export const exempted=(f:Deductions,ruleId:string,from:string)=>owner.db.insert(s.attendanceExceptionRevision).values({tenantId:f.b.tenantId,ruleId,enabled:true,effectiveFrom:from,createdBy:'fixture'});
+export const exempted=(f:Deductions,ruleId:string,from:string)=>owner.client.begin(async sql=>{
+ await sql`set local session_replication_role = replica`;
+ await sql`insert into attendance_exception_revision(tenant_id,rule_id,enabled,effective_from,created_by) values(${f.b.tenantId}::uuid,${ruleId}::uuid,true,${from}::date,'fixture')`;
+});
 /** Another fictional company with its own regular payroll cycle. */
 export async function secondCompany(f:Deductions,legalName='Fictional Second Company'):Promise<{companyId:string;departmentId:string}>{
  const [company]=await owner.db.insert(s.company).values({tenantId:f.b.tenantId,legalName}).returning({id:s.company.id});

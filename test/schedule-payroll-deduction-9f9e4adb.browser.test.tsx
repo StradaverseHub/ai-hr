@@ -63,9 +63,9 @@ async function transactions(locale:Locale,width:Width){
  await userEvent.click(await screen.findByRole('button',{name:/Fictional Worker One/}));await screen.findByText('Staff Loan');
 }
 const cards=()=>document.querySelector<HTMLElement>('[data-payroll-deduction]')!,field=<T extends HTMLElement=HTMLInputElement>(name:string)=>cards().querySelector<T>(`[name="${name}"]`)!;
-/** Where every field, label, heading and button of the page stands. */
+/** Where every field, label, heading and button stands on the page, however far the browser scrolled to reach one. */
 const places=()=>Object.fromEntries([...screen.getByTestId('page').querySelectorAll('input:not([type="hidden"]),select,button,h2,h3,label,p,[data-payroll-deduction-card]')].map((el,i)=>{const r=el.getBoundingClientRect();
- return [`${i} ${el.tagName} ${el.getAttribute('name')??el.getAttribute('data-payroll-deduction-card')??el.textContent?.slice(0,30)}`,[r.left,r.top,r.width,r.height].map(n=>Math.round(n*2)/2).join(' ')];}));
+ return [`${i} ${el.tagName} ${el.getAttribute('name')??el.getAttribute('data-payroll-deduction-card')??el.textContent?.slice(0,30)}`,[r.left+window.scrollX,r.top+window.scrollY,r.width,r.height].map(n=>Math.round(n*2)/2).join(' ')];}));
 const fits=(root:HTMLElement,width:number)=>{
  expect(document.documentElement.scrollWidth,'the page does not scroll across').toBeLessThanOrEqual(width);
  for(const el of root.querySelectorAll<HTMLElement>('p,label,h2,h3,li,select,input:not([type="hidden"]),span')){const r=el.getBoundingClientRect();if(!r.width||el.closest('details:not([open])')||el.closest('.overflow-auto,.overflow-x-auto,.sr-only'))continue;
@@ -102,21 +102,28 @@ describe('9f9e4adb · it fits',()=>{
  });
 });
 
-/** The approved pictures, as the real engine draws them. */
+/** The approved pictures, as the real engine draws them. The engine shrinks a window that is taller than its own, so each picture is one
+ * card, or one row of cards, that can be read. */
 describe('the pictures',()=>{
- const shot=async(name:string,element:HTMLElement)=>{
-  await page.viewport(window.innerWidth,Math.ceil(element.getBoundingClientRect().height)+8);window.scrollTo(0,0);
+ const shot=async(name:string,element:HTMLElement,height=Math.ceil(element.getBoundingClientRect().height)+8)=>{
+  await page.viewport(window.innerWidth,height);element.scrollIntoView();
   const image=await page.screenshot({element,path:`../.vitest-attachments/9f9e4adb-${name}.png`,animations:'disabled',scale:'css',base64:true});
   console.info('DEDUCTION_PREVIEW '+JSON.stringify({name:`9f9e4adb-${name}`,png:image.base64}));
  };
+ const settingsShots=async(name:string,width:Width)=>{
+  await shot(name,cards());if(width===1440)return;
+  for(const card of cards().querySelectorAll<HTMLElement>('[data-payroll-deduction-card]'))await shot(`${name}-${card.dataset.payrollDeductionCard}`,card);
+ };
  it.each([[1440,'en'],[375,'en'],[1440,'ta'],[375,'ta']] as const)('the settings at %i px, %s',async(width,locale)=>{
-  await settings(locale,width,'edit',SAVED_DEDUCTION);await shot(`settings-edit-${width}-${locale}`,screen.getByTestId('page'));cleanup();
-  await settings(locale,width,'view',SAVED_DEDUCTION);await shot(`settings-view-${width}-${locale}`,screen.getByTestId('page'));cleanup();
-  await settings(locale,width,'edit',NO_DEDUCTION);await shot(`settings-new-${width}-${locale}`,cards());
+  await settings(locale,width,'edit',SAVED_DEDUCTION);await shot(`settings-page-${width}-${locale}`,screen.getByTestId('page'));await settingsShots(`settings-edit-${width}-${locale}`,width);cleanup();
+  await settings(locale,width,'view',SAVED_DEDUCTION);await settingsShots(`settings-view-${width}-${locale}`,width);cleanup();
+  await settings(locale,width,'edit',NO_DEDUCTION);await settingsShots(`settings-new-${width}-${locale}`,width);
  });
  it.each([[1440,'en'],[375,'en'],[1440,'ta'],[375,'ta']] as const)('the transactions at %i px, %s',async(width,locale)=>{
   await transactions(locale,width);await shot(`transactions-${width}-${locale}`,screen.getByTestId('page'));
-  await userEvent.click(within(screen.getByText('Late and Early Out Deduction').closest('tr')!).getByRole('button',{name:catalog(locale).payroll.transactions.individual.view}));
-  await shot(`opened-line-${width}-${locale}`,await screen.findByRole('dialog'));
+  const line=screen.getByText('Late and Early Out Deduction').closest('tr')!;await shot(`transaction-list-${width}-${locale}`,line.closest('table')!.parentElement!);
+  await userEvent.click(within(line).getByRole('button',{name:catalog(locale).payroll.transactions.individual.view}));
+  await page.viewport(width,1000);const dialog=await screen.findByRole('dialog');await shot(`opened-line-${width}-${locale}`,dialog,1000);
+  await shot(`opened-line-days-${width}-${locale}`,dialog.querySelector<HTMLElement>('[data-attendance-line-days]')!,1000);
  });
 });
