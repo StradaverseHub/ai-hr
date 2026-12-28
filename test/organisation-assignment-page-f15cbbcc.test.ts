@@ -234,10 +234,11 @@ describe('the Business Group on the tab', () => {
     expect(cell((await employmentTab(id)).panel)).toBe('REVIEWED | Set from Group structure');
     // One bounded read with the page; the browser asks for nothing afterwards.
     expect(group.reads).toBe(reads + 1);
-    // Another company is not in the mapping yet: the correction says so, and offers no list that would be ignored.
+    // Group structure is in use and has nothing for the other company on the hire date: the correction says so, and offers
+    // no list that would be ignored.
     const step = block(await correctHire(harbour))!;
     expect(step.querySelector('select[name="businessUnitId"]')).toBeNull();
-    expect(step.querySelector('[data-business-group="open"]')).not.toBeNull();
+    expect(step.querySelector('[data-business-group="kept"]')).not.toBeNull();
   }, 240_000);
 
   it('a failed read keeps the stored value, says so, and the page still opens', async () => {
@@ -302,6 +303,9 @@ describe('the company correction, on Movement > First Hired > Edit', () => {
 
     session.scopeIds = [b.companyId, harbour];
     await open(landed);
+    // The employee page itself reads the Malaysian tax selection for everyone and does not open for a company elsewhere,
+    // before and after this change. For the tab, the same record in a Malaysian company.
+    await owner.db.update(schema.company).set({ country: 'MY' }).where(eq(schema.company.id, harbour));
     const { section } = await employmentTab(id);
     expect(section('Organisation Assignment')).toContain('Fictional Harbour Pte Ltd');
     // A correction, not a movement: from the first day, though the wrong version is still on record.
