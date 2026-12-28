@@ -21,7 +21,6 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/personnel',
  ],
  'guide':[
- 'page:/me/payslip',
  // AI v2 W2 declared the own attendance correction and overtime request; their guide links are still to be written.
  'action:attendance.correction.request','action:attendance.overtime.request',
  ],
@@ -43,6 +42,8 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/payroll/configuration/pcb','page:/payroll/transactions/tp1','page:/payroll/transactions/tp3',
  // Board 4972accf: the API Builder guide links Roles and User Groups, closing its guide gap.
  'page:/admin/users/access',
+ // Board 07c1e459: the payslips guide links My Payslip and My EA, closing both guide gaps; My Payslip had no other and is done.
+ 'page:/me/ea',
  // AI-native P1-7 (owner decision, 21 Dec 2026, "List like siblings"): the Payroll team's Efficiency page, beside Teams. Its
  // semantic read would be a new AI guidance purpose over workforce figures, whose wording waits for the lawyer; its guide gap is
  // closed by admin-ai-payroll-loops.
@@ -216,7 +217,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/letters/approval','page:/letters/fields','page:/letters/generate','page:/letters/generate/new',
  'page:/letters/register','page:/letters/reports','page:/letters/settings','page:/letters/settings/automation','page:/letters/settings/policy',
  'page:/letters/templates','page:/letters/templates/new','page:/lifecycle/acknowledgement','page:/lifecycle/onboarding/checklists',
- 'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/ea','page:/me/home','page:/me/letters',
+ 'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/home','page:/me/letters',
  'page:/me/lifecycle','page:/me/tp3','page:/payroll/borang-8a/preview','page:/payroll/borang-8b/preview','page:/payroll/borang-a/preview',
  'page:/payroll/borang-bbcd/preview','page:/payroll/configuration','page:/payroll/configuration/eis','page:/payroll/configuration/epf',
  'page:/payroll/configuration/hrdf','page:/payroll/configuration/ot','page:/payroll/configuration/skbbk','page:/payroll/configuration/socso',

@@ -22,8 +22,9 @@ import { resolveEssVisibleIds } from '../lib/personnel-ess-visibility';
 const language = vi.hoisted(() => ({ locale: 'en', messages: null as unknown }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn(), usePathname: () => '/me', useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('next-intl/server', () => ({ getTranslations: async (namespace?: string) => createTranslator({ locale: language.locale, messages: language.messages ?? en, namespace } as never) }));
-vi.mock('next/link', async () => { const React = await import('react'); return { default: ({ prefetch: _prefetch, ...props }: { prefetch?: boolean }) => React.createElement('a', props) }; });
-vi.mock('../components/intent-link', async () => { const React = await import('react'); const Link = ({ prefetch: _prefetch, ...props }: { prefetch?: boolean }) => React.createElement('a', props); return { default: Link, IntentLink: Link }; });
+// next/link is a CommonJS package: without the mark its default would be read as the whole module.
+vi.mock('next/link', async () => { const React = await import('react'); return { __esModule: true, default: ({ prefetch: _prefetch, ...props }: { prefetch?: boolean }) => React.createElement('a', props) }; });
+vi.mock('../components/intent-link', async () => { const React = await import('react'); const Link = ({ prefetch: _prefetch, prefetchOnIntentOnly: _intent, ...props }: { prefetch?: boolean; prefetchOnIntentOnly?: boolean }) => React.createElement('a', props); return { default: Link, IntentLink: Link }; });
 vi.mock('../lib/session', () => ({ getSession: async () => ({ tenantId: 'fixture', roles: [], entitlements: { scopedModules: {} } }) }));
 vi.mock('../lib/profile-policy-fingerprint', () => ({ profileVisibilityFingerprint: () => 'fixture' }));
 vi.mock('../core/entitlements', () => ({ isModuleEnabledOrFalse: (_s: unknown, module: string) => module !== 'lifecycle', getSetting: () => null }));
