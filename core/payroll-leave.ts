@@ -4,6 +4,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { leaveRequest, leaveRequestDate, leaveType } from '../db/schema';
 import { cutOffWindowFor, payrollScheduleFor, type PayrollPolicyConfig } from './payroll-policy-config';
 import { payslipSegmentOf } from './payslip-segment';
+import { attendanceDeductionLeaveHitsTx } from './payroll-leave-attendance';
 
 export class LeavePayrollBusyError extends Error {
   constructor() { super('Payroll is being updated. Please retry this leave change after the payroll operation finishes.'); this.name = 'LeavePayrollBusyError'; }
@@ -16,7 +17,7 @@ type Coverage = {
   request_id: string; employment_id: string; batch_id: string; company_id: string;
   status: 'processed' | 'closed'; pay_period: string; policy_config: PayrollPolicyConfig | null;
   unpaid_leave_cutoff_day: number | null; coverage_from: string | null; coverage_to: string | null; segment: unknown;
-  salary_cutoff_day: number | null; run_policy_config: PayrollPolicyConfig | null;
+  salary_cutoff_day: number | null; run_policy_config: PayrollPolicyConfig | null; attendance_deductions: boolean;
 };
 export type LeavePayrollHit = { requestId: string; batchId: string; employmentId: string; status: 'processed' | 'closed'; dates: string[] };
 function postgresCode(error: unknown): string | undefined {
@@ -44,7 +45,7 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
   const ids = [...new Set(p.requestIds)].sort();
   if (!ids.length) return [];
   const requests = await tx.select({
-    id: leaveRequest.id, start: leaveRequest.startDate, end: leaveRequest.endDate, status: leaveRequest.status,
+    id: leaveRequest.id, tenantId: leaveRequest.tenantId, start: leaveRequest.startDate, end: leaveRequest.endDate, status: leaveRequest.status,
     duration: leaveRequest.durationType, imported: leaveRequest.importedHistory,
     allowance: leaveRequest.allowanceEligible, unpaidDays: leaveRequest.unpaidDays, paid: leaveType.paid,
     charged: sql<boolean>`exists(select 1 from leave_ledger ll where ll.tenant_id=${leaveRequest.tenantId} and ll.source_request_id=${leaveRequest.id} and ll.entry_type='debit')`,
@@ -62,7 +63,8 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
   try {
     // A JSON array is converted on the server. Never interpolate a PostgreSQL array literal.
     coverage = await tx.execute(sql`select request_id,employment_id,batch_id,company_id,status,pay_period,policy_config,
-      unpaid_leave_cutoff_day,coverage_from::text,coverage_to::text,segment,salary_cutoff_day,run_policy_config from app.leave_payroll_coverage(
+      unpaid_leave_cutoff_day,coverage_from::text,coverage_to::text,segment,salary_cutoff_day,run_policy_config,
+      exists(select 1 from attendance_deduction_revision) as attendance_deductions from app.leave_payroll_coverage(
       ARRAY(select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))::uuid[]
     )`) as unknown as Coverage[];
   } catch (error) {
@@ -98,6 +100,20 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
     if (affected.size) hits.push({ requestId: request.id, employmentId: row.employment_id, batchId: row.batch_id, status: row.status, dates: [...affected].sort() });
   }
   if ((p.action === 'cancellation' || p.action === 'paid_setting') && hits.some(hit => hit.status === 'closed')) throw new LeavePayrollClosedError();
+  // 9f9e4adb — and the runs whose Late In, Early Out or Absent deduction the leave changes. Asked only where a Schedule Group
+  // has such a setting: nobody else's leave decision reads more than before.
+  if (p.action !== 'paid_setting' && coverage[0]?.attendance_deductions) {
+    const extra = await attendanceDeductionLeaveHitsTx(tx, {
+      tenantId: requests[0].tenantId, cancelled: p.action === 'cancellation',
+      runs: coverage.map(row => ({ requestId: row.request_id, employmentId: row.employment_id, batchId: row.batch_id, status: row.status, payPeriod: row.pay_period, policyConfig: row.policy_config })),
+      datesOf: id => { const request = byId.get(id)!; return p.changedDates?.get(id) ?? approvedDates.get(id) ?? datesBetween(request.start, request.end); },
+    });
+    for (const hit of extra) {
+      const same = hits.find(row => row.requestId === hit.requestId && row.batchId === hit.batchId);
+      if (same) same.dates = [...new Set([...same.dates, ...hit.dates])].sort();
+      else hits.push(hit);
+    }
+  }
   return hits;
 }
 

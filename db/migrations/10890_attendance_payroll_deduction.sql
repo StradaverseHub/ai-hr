@@ -154,6 +154,41 @@ CREATE TRIGGER attendance_deduction_revision_guard BEFORE INSERT OR UPDATE OR DE
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.attendance_deduction_revision
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
 --> statement-breakpoint
+-- What a leave decision has to know of attendance deductions that payroll already made: for the requests the caller may decide or
+-- see (as app.leave_payroll_coverage, 0602, which the same decision asks first) and the regular runs it names, the dates that
+-- were counted, the dates leave already reduced, and the company's attendance cut-off day. Dates only, no minutes and no amount.
+CREATE FUNCTION app.leave_attendance_deduction_days(request_ids uuid[], batch_ids uuid[])
+RETURNS TABLE (request_id uuid, batch_id uuid, attendance_cut_off_day integer, counted_dates jsonb, leave_dates jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $leave_days$
+ WITH asked AS MATERIALIZED (
+  SELECT lr.id,lr.tenant_id,lr.employment_id,lr.start_date,lr.end_date,e.company_id FROM public.leave_request lr
+  JOIN public.employment e ON e.id=lr.employment_id AND e.tenant_id=lr.tenant_id
+  WHERE lr.id=ANY(request_ids) AND lr.tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.app_user u
+   WHERE u.id=app.current_user_id() AND u.tenant_id=app.current_tenant_id() AND u.archived_at IS NULL AND NOT app.login_blocked(u.id))
+ ), administered AS MATERIALIZED (
+  SELECT app.employment_admin_maps(true)->'a' AS part WHERE EXISTS(SELECT 1 FROM asked)
+ ), visible AS MATERIALIZED (
+  SELECT a.id,a.tenant_id,a.employment_id,a.start_date,a.end_date FROM asked a CROSS JOIN administered m
+  WHERE coalesce((m.part ? 'all') OR (m.part->'ids') ? a.company_id::text,false)
+   OR a.employment_id=ANY((SELECT app.access_visible_employment_ids())::uuid[])
+   OR app.can_decide_via_delegation(a.employment_id)
+ )
+ SELECT v.id,b.id,cfg.attendance_cut_off_day,
+  coalesce(jsonb_agg(DISTINCT d.attendance_date) FILTER (WHERE d.counted>0),'[]'::jsonb),
+  coalesce(jsonb_agg(DISTINCT d.attendance_date) FILTER (WHERE d.leave_minutes>0),'[]'::jsonb)
+ FROM visible v
+ JOIN public.payroll_batch b ON b.id=ANY(batch_ids) AND b.tenant_id=v.tenant_id AND b.run_type='regular' AND b.status IN ('processed','closed')
+ LEFT JOIN public.company_payroll_config cfg ON cfg.company_id=b.company_id AND cfg.tenant_id=b.tenant_id
+ LEFT JOIN public.payroll_individual_txn t ON t.batch_id=b.id AND t.employment_id=v.employment_id AND t.tenant_id=v.tenant_id AND t.source='attendance'
+ LEFT JOIN public.payroll_attendance_deduction_day d ON d.txn_id=t.id AND d.attendance_date BETWEEN v.start_date AND v.end_date
+ WHERE EXISTS(SELECT 1 FROM public.payslip ps WHERE ps.batch_id=b.id AND ps.employment_id=v.employment_id AND ps.tenant_id=v.tenant_id)
+ GROUP BY v.id,b.id,cfg.attendance_cut_off_day;
+$leave_days$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.leave_attendance_deduction_days(uuid[], uuid[]) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.leave_attendance_deduction_days(uuid[], uuid[]) TO ai_hr_app;
+--> statement-breakpoint
 ALTER TABLE online_migration.deferred_index ADD COLUMN is_unique boolean NOT NULL DEFAULT false;
 --> statement-breakpoint
 -- online_migration.index_or_defer (2103) for a unique index.

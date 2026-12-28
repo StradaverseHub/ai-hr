@@ -32,7 +32,7 @@ export type AttendanceDeductionTotal={employmentId:string;kind:AttendanceDeducti
 /** A date another payroll line already charged: `${kind}|${employmentId}|${date}`. It is not counted again. */
 export const attendanceDeductionDayKey=(kind:AttendanceDeductionKind,employmentId:string,date:string)=>`${kind}|${employmentId}|${date}`;
 
-export async function attendanceDeductionRevisionsTx(tx:Tx,ctx:SessionContext,ruleId?:string):Promise<AttendanceDeductionSetting[]>{
+export async function attendanceDeductionRevisionsTx(tx:Tx,ctx:Pick<SessionContext,'tenantId'>,ruleId?:string):Promise<AttendanceDeductionSetting[]>{
  return tx.select({id:attendanceDeductionRevision.id,ruleId:attendanceDeductionRevision.ruleId,ordinal:attendanceDeductionRevision.ordinal,effectiveFrom:attendanceDeductionRevision.effectiveFrom,
    savedOn:attendanceDeductionRevision.savedOn,minutesComponentId:attendanceDeductionRevision.minutesComponentId,minutesMethod:attendanceDeductionRevision.minutesMethod,absentComponentId:attendanceDeductionRevision.absentComponentId})
   .from(attendanceDeductionRevision).where(and(eq(attendanceDeductionRevision.tenantId,ctx.tenantId),ruleId?eq(attendanceDeductionRevision.ruleId,ruleId):undefined))
