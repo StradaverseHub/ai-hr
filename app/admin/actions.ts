@@ -774,7 +774,7 @@ export async function createLeaveTypeAction(formData: FormData) {
     // The ?error= banner is mirrored inside the still-open dialog by the page.
     fail(ENTITLEMENTS, e);
   }
-  // ef42c78b — success opens the new leave type on the first of its four steps, the same screens every leave type has.
+  // ef42c78b — success opens the new leave type on the first of its steps, the same screens every leave type has.
   // The type is on the list from this moment, and each step saves on its own.
   revalidatePath(ENTITLEMENTS);
   redirect(leaveTypeScreenHref(created.id));

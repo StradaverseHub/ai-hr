@@ -34,7 +34,7 @@
  * ═══ THE LIST OF LEAVE TYPES IS THE WAY TO CHOOSE ONE ═══
  *
  * a32e894e revision 4 — Leave Configuration opens on the full-page list (types/leave-type-list-screen.tsx); this map holds
- * the four steps of ONE leave type's screen. Its heading is the leave type's name, the one deliberate exception to the rule above;
+ * the five steps of ONE leave type's screen. Its heading is the leave type's name, the one deliberate exception to the rule above;
  * the list keeps the menu label.
  *
  * ═══ WHAT IS DELIBERATELY ABSENT ═══
