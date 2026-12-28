@@ -13,8 +13,9 @@
  *
  * ⚠️ WHAT `granted` COUNTS. It is EMPLOYEE × LEAVE TYPE records — `openLeaveYear` counts one per pair — and the
  * old toast said "{granted} employee(s)", which overstated the head count by the number of types selected.
- * The earned figures ARE employees: an accrual pair is one employee on the one active Annual Leave r299
- * allows. Those two nouns are the difference between the sentences below and the one they replace.
+ * The earned figures ARE employees while only Annual Leave earned: an accrual pair is one employee on the one active Annual
+ * Leave. Those two nouns are the difference between the sentences below and the one they replace. 54667f1a: with another leave
+ * type among them the figures are records too, and the sentence says "earned leave" (the keys that end in `Any`).
  *
  * 790f6fbc — a run until a month also says which month. Its earned part is up to two accruals, so one can fail while the other's
  * days are in: both are said, and the failed leave types are named with what adds their days.
@@ -34,6 +35,7 @@ export function leaveGenerationMessages(
   monthName: (yearMonth: string) => string = (yearMonth) => yearMonth,
 ): { toast: string; error: string | null } {
   const year = res.year;
+  const any = res.accrual?.otherTypes ? 'Any' : '';
   const parts = [t('generateToast', { year, granted: res.granted, skipped: res.skipped, forfeits: res.forfeits })];
   if (res.untilMonth !== undefined) parts.push(t('generateToastMonth', { month: monthName(generationMonthKey(year, res.untilMonth)) }));
   let error: string | null = null;
@@ -41,14 +43,14 @@ export function leaveGenerationMessages(
   if (acc) {
     if (acc.annualLeaveLines > 0) {
       if (acc.skippedFutureYear) {
-        parts.push(t('generateToastAccrualFuture', { year }));
+        parts.push(t(`generateToastAccrualFuture${any}`, { year }));
       } else if (acc.error !== null && acc.posted + acc.upToDate === 0) {
         error = failed(t, year, acc);
       } else if (acc.posted + acc.upToDate > 0) {
         if (acc.error !== null) error = failed(t, year, acc);
-        parts.push(t('generateToastAccrualAdded', { posted: acc.posted, days: acc.days, upToDate: acc.upToDate }));
+        parts.push(t(`generateToastAccrualAdded${any}`, { posted: acc.posted, days: acc.days, upToDate: acc.upToDate }));
       } else {
-        parts.push(t('generateToastAccrualNothing', { date: acc.asOf ?? '' }));
+        parts.push(t(`generateToastAccrualNothing${any}`, { date: acc.asOf ?? '' }));
       }
     }
     if (acc.heldBackNextYearStarted > 0) {
@@ -69,4 +71,4 @@ export function leaveGenerationMessages(
 const failed = (t: GenerationTranslate, year: number, acc: NonNullable<LeaveGenerationResult['accrual']>): string =>
   acc.failedLeaveTypes
     ? t('generateToastAccrualFailedMonth', { year, types: acc.failedLeaveTypes.join(', '), reason: acc.error ?? '' })
-    : t('generateToastAccrualFailed', { year, reason: acc.error ?? '' });
+    : t(`generateToastAccrualFailed${acc.otherTypes ? 'Any' : ''}`, { year, reason: acc.error ?? '' });

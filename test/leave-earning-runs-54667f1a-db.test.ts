@@ -289,8 +289,8 @@ describe('the rules Annual Leave uses', () => {
     ['monthly, credited on the 15th', { accrualMethod: 'earned_monthly', accrualDay: 15 }],
     ['monthly, rounded to the half day', { accrualMethod: 'earned_monthly', roundingMethod: 'nearest_half' }],
     ['monthly, a rounding table', { accrualMethod: 'earned_monthly', roundingMethod: 'custom', roundingBands: BANDS }],
-    ['monthly, at most 5 days', { accrualMethod: 'earned_monthly', maxBalanceDays: 5 }],
-    ['monthly, 3 days carried', { accrualMethod: 'earned_monthly', carryForwardEnabled: true, carryForwardMax: '3' as never }],
+    ['monthly, at most 5 days', { accrualMethod: 'earned_monthly', maxBalanceDays: '5' }],
+    ['monthly, 3 days carried', { accrualMethod: 'earned_monthly', carryForwardEnabled: true, carryForwardMax: '3' }],
     ['monthly, Anniversary Year', { accrualMethod: 'earned_monthly', yearCycleOverride: 'a2a' }],
     ['monthly, Anniversary to Calendar', { accrualMethod: 'earned_monthly', yearCycleOverride: 'a2c' }],
     ['daily', { accrualMethod: 'earned_daily' }],
@@ -360,6 +360,10 @@ describe('Generate Entitlement and the reads', () => {
       const rehearsed = await w.preview('2026-05-20', over);
       expect(agreed(await w.generate('2026-05-20', over)), JSON.stringify(over)).toEqual(agreed(rehearsed));
     }
+    // The messages say "earned leave" when another type than Annual Leave earns in the run, and what they always said otherwise.
+    expect((await w.preview('2026-05-20')).accrual?.otherTypes).toBe(true);
+    expect((await w.preview('2026-05-20', { leaveTypeIds: [w.annual] })).accrual).not.toHaveProperty('otherTypes');
+    expect((await w.preview('2026-05-20', { leaveTypeIds: [full.id] })).accrual).toBeNull();
     const rows = await w.rows(aina, monthly.id);
     expect(rows.filter((r) => r.includes('2026-'))).toEqual(['2 on 2026-02-28 accrual', '3 on 2026-05-20 accrual']);
     expect(sumIn(await w.rows(aina, full.id), 2026)).toBe(5);

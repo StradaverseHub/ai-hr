@@ -261,7 +261,7 @@ function AccrualNotices({ run }: { run: GenerationRun }) {
       {failed ? (
         // Said before the run is started, with the way to the tool that adds the days once the entitlement is in.
         <p className="text-destructive">
-          {accrual.failedLeaveTypes ? t('generateAccrualFailedMonth', { types: accrual.failedLeaveTypes.join(', '), reason: accrual.error ?? '' }) : t.rich('generateAccrualFailed', {
+          {accrual.failedLeaveTypes ? t('generateAccrualFailedMonth', { types: accrual.failedLeaveTypes.join(', '), reason: accrual.error ?? '' }) : t.rich(accrual.otherTypes ? 'generateAccrualFailedAny' : 'generateAccrualFailed', {
             reason: accrual.error ?? '',
             link: (chunks) => (
               <Link href="/admin/leave-config/earned-accrual" className="font-medium underline underline-offset-4">
@@ -287,6 +287,8 @@ function AccrualNotices({ run }: { run: GenerationRun }) {
 function GrantTables({ run }: { run: GenerationRun }) {
   const t = useTranslations('admin.leave');
   const { lines, accrual, year } = run.result;
+  /** 54667f1a — "earned leave" once another type than Annual Leave earns in this run; "earned Annual Leave" as before otherwise. */
+  const accrualTitle = t(accrual?.otherTypes ? 'generateAccrualTitleAny' : 'generateAccrualTitle');
   /** A tally of the engine's own granted lines; an employee has one line for a leave type. */
   const granted = useMemo(() => {
     const byType = new Map<string, { id: string; name: string; employees: number; days: number }>();
@@ -312,22 +314,22 @@ function GrantTables({ run }: { run: GenerationRun }) {
       )}
       {accrual && accrual.annualLeaveLines > 0 && (accrual.skippedFutureYear || accrual.error === null || accrual.byLeaveType.length > 0) ? (
         <div className="space-y-2">
-          <h4 className="text-sm font-semibold">{t('generateAccrualTitle')}</h4>
+          <h4 className="text-sm font-semibold">{accrualTitle}</h4>
           {accrual.skippedFutureYear ? (
-            <p className="text-sm text-muted-foreground">{t('generateAccrualFuture', { year })}</p>
+            <p className="text-sm text-muted-foreground">{t(accrual.otherTypes ? 'generateAccrualFutureAny' : 'generateAccrualFuture', { year })}</p>
           ) : accrual.byLeaveType.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('generateAccrualNothing', { date: accrual.asOf ?? '' })}</p>
           ) : (
             <>
               <Amounts
-                label={t('generateAccrualTitle')}
+                label={accrualTitle}
                 head={[t('generateIssuesType'), t('generateAccrualColToppedUp'), t('generateAccrualColUpToDate'), t('generateGrantColDays')]}
                 rows={accrual.byLeaveType.map((r) => ({ id: r.leaveTypeId, cells: [r.leaveTypeName, r.posted, r.upToDate, formatDays(r.days)] }))}
               />
               <p className="text-xs text-muted-foreground">
                 {accrual.month && accrual.month.asOf !== accrual.asOf
                   ? t('generateAccrualAsAtMonth', { monthDate: formatDmy(accrual.month.asOf), date: formatDmy(accrual.asOf) })
-                  : t('generateAccrualAsAt', { date: accrual.asOf ?? '' })}
+                  : t(accrual.otherTypes ? 'generateAccrualAsAtAny' : 'generateAccrualAsAt', { date: accrual.asOf ?? '' })}
               </p>
             </>
           )}

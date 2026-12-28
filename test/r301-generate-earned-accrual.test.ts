@@ -757,6 +757,15 @@ const NEW_KEYS = [
   'generateAccrualNothing',
   'generateAccrualNotAnnualLeave',
   'generateIssuesAria',
+  // 54667f1a — the same, once another leave type than Annual Leave earns in the run.
+  'generateToastAccrualAddedAny',
+  'generateToastAccrualNothingAny',
+  'generateToastAccrualFutureAny',
+  'generateToastAccrualFailedAny',
+  'generateAccrualTitleAny',
+  'generateAccrualAsAtAny',
+  'generateAccrualFutureAny',
+  'generateAccrualFailedAny',
 ] as const;
 
 const accrualOf = (over: Partial<NonNullable<LeaveGenerationResult['accrual']>>): NonNullable<LeaveGenerationResult['accrual']> => ({
@@ -785,7 +794,7 @@ describe('§9 one message, truthful nouns, six locales', () => {
         if (loc !== 'en') expect(leave[k], `${loc} admin.leave.${k} is still English`).not.toBe(en[k]);
       }
       // The Failed-preview sentence keeps its link tag, or the way to Run Earned Accrual silently vanishes.
-      expect(String(leave.generateAccrualFailed), `${loc} generateAccrualFailed <link>`).toMatch(/<link>[^<]+<\/link>/);
+      for (const k of ['generateAccrualFailed', 'generateAccrualFailedAny']) expect(String(leave[k]), `${loc} ${k} <link>`).toMatch(/<link>[^<]+<\/link>/);
     }
   });
 
@@ -802,6 +811,10 @@ describe('§9 one message, truthful nouns, six locales', () => {
       { name: 'nothing reached', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ posted: 0, upToDate: 0, days: 0 }) }, error: false },
       { name: 'future', res: { year: FUTURE, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ skippedFutureYear: true, asOf: null, posted: 0, upToDate: 0, days: 0 }) }, error: false },
       { name: 'failed', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ error: 'boom-reason', posted: 0, upToDate: 0, days: 0 }) }, error: true },
+      { name: 'added', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ posted: 7, upToDate: 3, days: 84, otherTypes: true }) }, error: false },
+      { name: 'nothing reached', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ posted: 0, upToDate: 0, days: 0, otherTypes: true }) }, error: false },
+      { name: 'future', res: { year: FUTURE, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ skippedFutureYear: true, asOf: null, posted: 0, upToDate: 0, days: 0, otherTypes: true }) }, error: false },
+      { name: 'failed', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ error: 'boom-reason', posted: 0, upToDate: 0, days: 0, otherTypes: true }) }, error: true },
       { name: 'stranded', res: { year: PAST, granted: 4, skipped: 1, forfeits: 0, accrual: accrualOf({ annualLeaveLines: 0, notAnnualLeaveLines: 3, posted: 0, upToDate: 0, days: 0 }) }, error: false },
     ];
     for (const loc of LOCALES) {

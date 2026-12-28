@@ -249,6 +249,9 @@ export type LeaveGenerationAccrual = {
   /** `earned_method` lines on a type that earns over the year — the pairs handed to (or, for a future year, held back from)
    *  accrual. The stored result keeps the field's first name. */
   annualLeaveLines: number;
+  /** 54667f1a — among those lines is a leave type that is not Annual Leave, so the messages say "earned leave". Absent
+   *  otherwise: a run of Annual Leave alone answers, and says, what it always did. */
+  otherTypes?: true;
   /** r299 stranded lines: an earned method that is not in use (lib/leave-earning.ts). Never accrued, only counted. */
   notAnnualLeaveLines: number;
   /** The year has not started. Nothing is accrued in advance: earned days are earned as the year goes by. */
@@ -365,6 +368,8 @@ export type LeaveGenerationPlan = {
   asOfLate: string;
   targets: string[];
   earnedAnnualTypeIds: string[];
+  /** 54667f1a — those of them that are not Annual Leave. Absent when there are none. */
+  otherEarningTypeIds?: string[];
   /** `employmentId|leaveTypeId` keys whose following year has already started (see below). */
   nextYearStarted: string[];
   /**
@@ -504,6 +509,7 @@ export async function planLeaveGeneration(
   ).filter(earnsOverYear);
   // The field keeps its name in the plan a background job has stored: these are Annual Leave and any other type that earns.
   const earnedAnnualTypeIds = new Set<string>(earningTypes.map((t) => t.id));
+  const otherEarningTypeIds = earningTypes.filter((t) => !isEarnedAccrualType(t)).map((t) => t.id);
 
   // 790f6fbc — a month means something to leave types with Monthly Accrual only. With none in the run it is dropped here, so
   // it changes nothing and is not recorded.
@@ -523,7 +529,7 @@ export async function planLeaveGeneration(
       : new Set<string>();
   // 790f6fbc — the types a month applies to are held back by the employee's OWN leave year, which may end before December.
   if (month) for (const key of await pairsWithNextCycleStarted(ctx, { employmentIds: targets, leaveTypeIds: month.leaveTypeIds, asOf: month.asOf, today })) nextYearStarted.add(key);
-  return { plan: { year, leaveTypeIds, targetMode, criteria, givenIds, today, asOf, asOfLate, targets, earnedAnnualTypeIds: [...earnedAnnualTypeIds], nextYearStarted: [...nextYearStarted], ...(month ? { month } : {}) } };
+  return { plan: { year, leaveTypeIds, targetMode, criteria, givenIds, today, asOf, asOfLate, targets, earnedAnnualTypeIds: [...earnedAnnualTypeIds], nextYearStarted: [...nextYearStarted], ...(month ? { month } : {}), ...(otherEarningTypeIds.length ? { otherEarningTypeIds } : {}) } };
 }
 
 /** 790f6fbc — does "Generate Entitlement Until Month" apply to this leave type? One that earns by the month (54667f1a: Annual
@@ -536,7 +542,7 @@ export function usesMonthlyAccrual(t: LeaveEarningRow & { accrualUnconfigured?: 
 export type LeaveGenerationAccrualCall = { part: 'rest' | 'monthly'; asOf: string; leaveTypeIds: string[]; employmentIds: string[] };
 
 /** r301 — which year-open lines the SAME generation hands to the earned accrual (see the notes in `generate`). */
-export function leaveGenerationHandover(plan: Pick<LeaveGenerationPlan, 'year' | 'today' | 'asOfLate' | 'earnedAnnualTypeIds' | 'nextYearStarted' | 'month'>, engineRows: readonly LeaveYearGrantRow[]) {
+export function leaveGenerationHandover(plan: Pick<LeaveGenerationPlan, 'year' | 'today' | 'asOfLate' | 'earnedAnnualTypeIds' | 'otherEarningTypeIds' | 'nextYearStarted' | 'month'>, engineRows: readonly LeaveYearGrantRow[]) {
   const { year, today } = plan;
   const earnedAnnualTypeIds = new Set(plan.earnedAnnualTypeIds);
   const nextYearStarted = new Set(plan.nextYearStarted);
@@ -550,6 +556,7 @@ export function leaveGenerationHandover(plan: Pick<LeaveGenerationPlan, 'year' |
   const skippedFutureYear = today < `${year}-01-01`;
   const accrualStart = (): LeaveGenerationAccrual | null => earnedLines.length > 0 || openAnnualLeaveLines.length > 0 ? {
       annualLeaveLines: annualLeaveLines.length,
+      ...(annualLeaveLines.some((r) => plan.otherEarningTypeIds?.includes(r.leaveTypeId)) ? { otherTypes: true as const } : {}),
       notAnnualLeaveLines: earnedLines.filter((r) => r.earnedMethodNotAnnualLeave).length,
       skippedFutureYear,
       // Employees, as the notice says: one may be held back for several leave types.
@@ -858,7 +865,7 @@ async function resolveDecidedBy(
 }
 
 /**
- * r301 — the "Earned Annual Leave to add" rows, one per leave type, read off the accrual's own pairs (which
+ * r301 — the "Earned leave to add" rows, one per leave type, read off the accrual's own pairs (which
  * are its breakdown unrolled — see `EarnedAccrualResult.pairs`). The name comes from the breakdown the same
  * engine returned, so this reads no table of its own.
  */
