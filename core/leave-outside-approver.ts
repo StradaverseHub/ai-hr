@@ -18,6 +18,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import type { LeaveLevelProgress } from '../lib/leave-open-steps';
 
 export type OutsideLeaveTask = 'leave.application' | 'leave.cancellation';
 
@@ -33,6 +34,8 @@ export type OutsideLeaveRequest = {
   reason: string | null; employeeRemark: string | null; hasDocument: boolean;
   /** The pending step this approver decides; null for a plain Direct Superior level, which writes no step. */
   currentStepIndex: number | null; currentStepKind: string | null; stepCount: number;
+  /** How far the level is when it asks everybody at once (10920); null when this approver is asked alone. */
+  openLevel: LeaveLevelProgress | null;
   /** A request decided date by date: each requested date. Empty when it is decided whole. */
   dates: { leaveDate: string; days: string; status: 'pending' | 'approved' | 'rejected' | 'cancelled' }[];
   /** A resubmission: the short Application ID of the earlier application, and nothing else about it (10580); else null. */
@@ -44,6 +47,7 @@ export type OutsideLeaveCancellation = {
   /** Every calendar day of the leave that is not being cancelled, as the ordinary list shows it. */
   remainingDates: string[];
   requestedDays: string; reason: string | null; currentStepIndex: number | null; currentStepKind: string | null; stepCount: number;
+  openLevel: LeaveLevelProgress | null;
 };
 /** More than this many requests waiting for one outside approver are decided from the newest down. */
 export const OUTSIDE_LEAVE_LIMIT = 200;
@@ -56,12 +60,14 @@ type CancellationRow = Omit<OutsideLeaveCancellation, 'leaveType' | 'cancelDates
 export const outsideLeaveWaitingJsonSql = (only?: { task: OutsideLeaveTask; id: string }): SQL => sql`(select jsonb_build_object('requests',${
   only?.task === 'leave.cancellation' ? sql`'[]'::jsonb` : requestsJsonSql(only?.id ?? null, OUTSIDE_LEAVE_LIMIT)},'cancellations',${
   only?.task === 'leave.application' ? sql`'[]'::jsonb` : cancellationsJsonSql(only?.id ?? null, OUTSIDE_LEAVE_LIMIT)}))`;
+/** The columns 10920 added to both waiting functions, as one value. */
+const openLevelJsonSql = sql`'openLevel',case when w.level_total is not null then jsonb_build_object('approved',w.level_approved,'total',w.level_total) end`;
 const requestsJsonSql = (requestId: string | null, limit: number): SQL => sql`(select coalesce(jsonb_agg(jsonb_build_object(
   'id',w.id,'employmentId',w.employment_id,'personId',w.person_id,'employee',w.employee,'employeeCode',w.employee_code,'companyId',w.company_id,
   'company',w.company,'createdAt',w.created_at,'leaveType',w.leave_type,'leaveTypeI18n',w.leave_type_i18n,'typeCode',w.type_code,
   'startDate',w.start_date,'endDate',w.end_date,'days',w.days::text,'durationType',w.duration_type,'halfDayEdge',w.half_day_edge,
   'hours',w.hours::text,'fromTime',w.from_time,'toTime',w.to_time,'reason',w.reason,'employeeRemark',w.employee_remark,
-  'hasDocument',w.has_document,'currentStepIndex',w.step_index,'currentStepKind',w.step_kind,'stepCount',w.step_count,'dates',w.dates,
+  'hasDocument',w.has_document,'currentStepIndex',w.step_index,'currentStepKind',w.step_kind,'stepCount',w.step_count,${openLevelJsonSql},'dates',w.dates,
   'resubmittedFrom',w.resubmitted_from)
   order by w.created_at desc,w.id),'[]'::jsonb) from app.leave_requests_waiting_outside(${requestId}::uuid,${limit}::integer) w)`;
 const cancellationsJsonSql = (requestId: string | null, limit: number): SQL => sql`(select coalesce(jsonb_agg(jsonb_build_object(
@@ -69,7 +75,7 @@ const cancellationsJsonSql = (requestId: string | null, limit: number): SQL => s
   'employeeCode',w.employee_code,'companyId',w.company_id,'company',w.company,'createdAt',w.created_at,'leaveType',w.leave_type,
   'leaveTypeI18n',w.leave_type_i18n,'typeCode',w.type_code,'originalStart',w.original_start,'originalEnd',w.original_end,
   'cancelDates',w.cancel_dates,'requestedDays',w.requested_days::text,'reason',w.reason,'currentStepIndex',w.step_index,
-  'currentStepKind',w.step_kind,'stepCount',w.step_count)
+  'currentStepKind',w.step_kind,'stepCount',w.step_count,${openLevelJsonSql})
   order by w.created_at desc,w.id),'[]'::jsonb) from app.leave_cancellations_waiting_outside(${requestId}::uuid,${limit}::integer) w)`;
 
 /** core/read.ts pickName's rule, kept here so this leaf imports no reader. */

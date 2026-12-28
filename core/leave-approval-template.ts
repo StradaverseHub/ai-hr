@@ -109,7 +109,7 @@ function isUniqueViolation(e: unknown): boolean {
 }
 
 const LEVEL_PROBLEM: Record<ApprovalLevelProblem, string> = {
-  all_needs_sources: 'Everyone Needs to Approve asks one person after another for leave, so every approver needs a place in the order',
+  all_needs_sources: 'With Everyone Needs to Approve every approver needs a place of their own in the level',
   approver_dropped: 'Every approver source needs an approver, and an approver can be listed only once in a level',
   unknown_mode: 'Choose Any One Approver or Everyone Needs to Approve for every level',
   superior_repeated: 'The same Direct Superior level is chosen twice in one approval level. Choose a different superior level or remove one',
@@ -133,7 +133,7 @@ function cleanTemplate(p: ApprovalTemplateInput) {
   }
   const steps = expandApprovalChain(levels).length;
   if (steps > MAX_APPROVAL_STEPS && levels.some((l) => l.sequentialSources)) {
-    throw new ApprovalTemplateRefusedError(`These levels add ${steps} steps to a request — the most is ${MAX_APPROVAL_STEPS} when a level runs in order`);
+    throw new ApprovalTemplateRefusedError(`These levels add ${steps} steps to a request — the most is ${MAX_APPROVAL_STEPS} when a level runs in order or everyone needs to approve`);
   }
   const description = p.description?.trim() ? p.description.trim() : null;
   let cc: LeaveCcSource[];

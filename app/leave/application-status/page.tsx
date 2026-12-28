@@ -66,7 +66,8 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
 
   const { rows, totals, read, details } = screen;
   const { filters, status } = query;
-  const text: StatusTextDeps = { t: (key, values) => t(key, values), tLeave: (key, values) => tLeave(key, values), either: (names) => new Intl.ListFormat(locale, { type: 'disjunction' }).format(names) };
+  const text: StatusTextDeps = { t: (key, values) => t(key, values), tLeave: (key, values) => tLeave(key, values), either: (names) => new Intl.ListFormat(locale, { type: 'disjunction' }).format(names),
+    every: (names) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) };
   const total = (n: ListTotal) => t('total', { count: n.count, capped: n.capped ? 'yes' : 'no' });
   const pageState = keysetPageState(query.page, read, rows.map((r) => r.id));
   const pageHref = (over: Parameters<Parameters<typeof keysetPagerHrefs>[1]>[0]) => applicationStatusHref(query, { page: over, requestId: null });
@@ -144,7 +145,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
             </StackedHead>
             <StackedBody>
               {rows.map((r) => {
-                const waitsFor = r.approvers.length > 0 ? approverText(r.approvers, text) : null;
+                const waitsFor = r.approvers.length > 0 ? approverText(r.approvers, text, r.everyone) : null;
                 return (
                   <StackedRow key={r.id}>
                     <StackedTd label={t('col.employee')} role="title" hideLabel>

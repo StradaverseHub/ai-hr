@@ -474,6 +474,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'The screens and the decision of Request on Behalf / Approve on Behalf (board 60c7dca0). Acting for someone else stays '
   +'human-only: both server actions are on the backlog in lib/ai/agent-capability-inventory.ts (approve and confirm), and a '
   +'contract is the owner\'s decision, not the build\'s.',names:['decideLeaveOnBehalf','leaveOnBehalfPerson','leaveOnBehalfPurposesHeld','leaveOnBehalfQueue','searchLeaveOnBehalfPeople']},
+ {reason:'The approver\'s own step in a level that asks everybody at once (board bf9cab9e), for the phone\'s task screen, which '
+  +'sends it back with the decision. It says which step number is the caller\'s and nothing else; no Leave tool needs it.',
+  names:['callerOpenLeaveStep']},
  {reason:'Builds a SQL fragment for an owner\'s statement (board 60c7dca0, the current step\'s approvers); it reads nothing by itself.',
   names:['currentLeaveApproversSql','leaveStepApproversSql']},
  {reason:'The two reads of HR > Application Status (board 40efe4ea): the screen, in one snapshot, and the people its Current '

@@ -535,6 +535,9 @@ export type OwnApprovalStep = {
   /** 60c7dca0 (migration 10140) — how this level was decided and for whom; present only when recorded. */
   actingMode?: string;
   onBehalfOfName?: string;
+  /** The step's level, when it asks everybody in it at once (migration 10920); absent on a step that is asked alone. */
+  levelIndex?: number;
+  openTogether?: true;
 };
 
 /** The application's per-date outcome (mixed outcomes only), dates ascending: the approval event's approved and
@@ -799,6 +802,8 @@ export function ownLeaveApprovalTrails(
       status: string;
       decided_by_name: string | null;
       decided_at: Date | string | null;
+      level_index: number | null;
+      open_together: boolean | null;
     }[];
     const answered = new Map<string, Omit<OwnApprovalTrail, 'lineage' | 'submittedAt' | 'perDateOutcome'>>();
     for (const r of res) {
@@ -828,6 +833,7 @@ export function ownLeaveApprovalTrails(
         decidedAt: toDate(r.decided_at),
         ...(r.acting_mode ? { actingMode: r.acting_mode } : {}),
         ...(r.on_behalf_of_name ? { onBehalfOfName: r.on_behalf_of_name } : {}),
+        ...(r.open_together && r.level_index != null ? { levelIndex: Number(r.level_index), openTogether: true as const } : {}),
       });
     }
     if (answered.size === 0) return out;

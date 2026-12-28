@@ -8,6 +8,7 @@
 import { formatDmy, formatDmyTime } from './date-display';
 import { todayInKualaLumpur } from './hr-date';
 import { LEVEL_KINDS } from './leave-approval-kinds';
+import { leaveStepLevels, openLeaveSteps } from './leave-open-steps';
 import { InquiryQueryError, inquiryDate, type InquiryParams } from './leave-inquiry-query';
 import { actingDeciderName, type LeaveTranslate } from './my-leave-history';
 import { parseKeysetPageQuery, type KeysetHrefOver, type KeysetPageQuery } from './pagination';
@@ -127,12 +128,16 @@ export function applicationStatusHref(query: ApplicationStatusQuery, over: Addre
 
 // ── What the list and the panel print ────────────────────────────────────────────────────────────────────────────────
 
-/** Somebody a level waits for. `name` is null for a role, and for a superior or unit head who is not set. */
+/** Somebody a step waits for. `name` is null for a role, and for a superior or unit head who is not set. */
 export type StatusApprover = { kind: string; name: string | null; code: string | null };
+/** One step of an approval. A level that asks everybody at once (bf9cab9e) has one for each of them. */
 export type StatusLevel = {
   kind: string;
   status: string;
-  /** Who a level still to be decided waits for. */
+  /** The level the step belongs to, and whether it asks everybody at once; absent on an application from before that. */
+  levelIndex?: number | null;
+  openTogether?: boolean | null;
+  /** Who a step still to be decided waits for. */
   approvers: StatusApprover[];
   decidedByName: string | null;
   decidedAt: Date | null;
@@ -144,8 +149,10 @@ export type StatusTextDeps = {
   t: LeaveTranslate;
   /** The `leave` namespace, for the acting wording the employee's history uses. */
   tLeave: LeaveTranslate;
-  /** Several names as one phrase ("Farah or Jason"). */
+  /** Several names as one phrase when any of them is enough ("Farah or Jason"), and when every one must approve
+   *  ("Farah and Jason"). */
   either: (names: string[]) => string;
+  every: (names: string[]) => string;
 };
 
 const isRole = (kind: string): kind is ApproverRole => (APPROVER_ROLES as readonly string[]).includes(kind);
@@ -157,16 +164,19 @@ export const approverKindText = (t: LeaveTranslate, kind: string): string =>
 /**
  * Who a level waits for, as two lines: the name(s), then the kind of approver. A role reads "HR" and "Any HR administrator".
  * A level whose superior or unit head is not set still says which approver it is, and that nobody is assigned: never a blank.
+ * `everyone`: all of them have to approve, so an approver nobody is assigned to is named beside the others as well.
  */
-export function approverText(approvers: readonly StatusApprover[], { t, either }: StatusTextDeps): { who: string; note: string | null } {
+export function approverText(approvers: readonly StatusApprover[], { t, either, every }: StatusTextDeps, everyone = false): { who: string; note: string | null } {
+  const join = everyone ? every : either;
   const people = approvers.filter((a) => a.name !== null);
   const roles = approvers.filter((a) => a.name === null && isRole(a.kind));
   const unique = (values: string[]) => [...new Set(values)];
   if (people.length === 0 && roles.length === 0) {
     const missing = unique(approvers.map((a) => approverKindText(t, a.kind)));
-    return missing.length ? { who: either(missing), note: t('noOneAssigned') } : { who: t('kind.other'), note: t('noOneAssigned') };
+    return missing.length ? { who: join(missing), note: t('noOneAssigned') } : { who: t('kind.other'), note: t('noOneAssigned') };
   }
-  const who = either([...people.map((a) => a.name!), ...unique(roles.map((a) => approverKindText(t, a.kind)))]);
+  const names = people.map((a) => a.name!), others = everyone ? approvers.filter((a) => a.name === null) : roles;
+  const who = join([...(everyone ? unique(names) : names), ...unique(others.map((a) => approverKindText(t, a.kind)))]);
   if (people.length === 0) return { who, note: roles.every((a) => a.kind === 'payroll') ? null : t('anyHr') };
   return { who, note: unique(people.map((a) => approverKindText(t, a.kind))).join(', ') };
 }
@@ -179,15 +189,19 @@ export function malaysiaDaysBetween(from: Date, to: Date): number {
   return Math.max(0, Math.round((day(to) - day(from)) / 86_400_000));
 }
 
-/** The levels of one approval, in order. `since` is when the first level started to wait. */
+/** The steps of one approval, in order. `since` is when the first level started to wait. A level that asks everybody at once
+ *  has a line for each of them, all with its number; each waits from when the level opened, whatever the others decide. */
 export function levelLines(levels: readonly StatusLevel[], since: Date | null, waiting: boolean, now: Date, deps: StatusTextDeps): ProgressLine[] {
   const { t, tLeave } = deps;
-  const current = waiting ? levels.findIndex((l) => l.status === 'pending') : -1;
-  let waitingSince = since;
-  return levels.map((l, i) => {
+  const steps = levels.map((l, stepIndex) => ({ ...l, stepIndex }));
+  const open = waiting ? openLeaveSteps(steps) : [];
+  let decidedBefore = since;
+  return leaveStepLevels(steps).flatMap((level, i) => {
+   const waitingSince = decidedBefore;
+   for (const { decidedAt } of level) if (decidedAt && (!decidedBefore || decidedAt > decidedBefore)) decidedBefore = decidedAt;
+   return level.map((l) => {
     const kind = approverKindText(t, l.kind);
     if (l.status === 'approved' || l.status === 'rejected') {
-      if (l.decidedAt) waitingSince = l.decidedAt;
       const who = l.decidedByName ? actingDeciderName(tLeave, l.decidedByName, l.actingMode, l.onBehalfOfName) : null;
       return {
         state: l.status === 'approved' ? 'done' as const : 'rejected' as const,
@@ -202,8 +216,9 @@ export function levelLines(levels: readonly StatusLevel[], since: Date | null, w
     const named = l.approvers.some((a) => a.name !== null);
     const label = l.approvers.length === 0 ? kind
       : named ? t('levelLabel', { kind: note ?? kind, who }) : note ? t('levelLabel', { kind: who, who: note }) : who;
-    if (i !== current) return { state: 'upcoming' as const, level: i + 1, label, detail: waiting ? t('notReached') : null };
+    if (!open.includes(l)) return { state: 'upcoming' as const, level: i + 1, label, detail: waiting ? t('notReached') : null };
     return { state: 'current' as const, level: i + 1, label, detail: waitingSince ? t('waitingFor', { days: malaysiaDaysBetween(waitingSince, now) }) : t('waitingNow') };
+   });
   });
 }
 

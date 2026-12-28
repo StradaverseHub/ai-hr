@@ -15,8 +15,9 @@ export type LeaveFlowApprover =
   /** Somebody who is asked but cannot act: they left, for example. The form does not say which. */
   | { type: 'unavailable' };
 
-/** One step of the application. More than one approver: any one of them is enough. */
-export type LeaveFlowLevel = { approvers: LeaveFlowApprover[] };
+/** One level of the application. More than one approver: any one of them is enough, or, with `everyone` (board bf9cab9e),
+ *  all of them are asked at the same time and every one must approve. */
+export type LeaveFlowLevel = { approvers: LeaveFlowApprover[]; everyone?: true };
 
 export type LeaveFlowPart = {
   /** Emergency Leave that is split into applications with different approvers: which application this is. */

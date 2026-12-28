@@ -109,6 +109,8 @@ export default async function EmployeeLeaveRecordPage({
     return key ? tChain(key) : null;
   };
   const locale = await getLocale();
+  /** The names of everybody a waiting request is with: one, or several in a level that asks everybody at once. */
+  const stageNames = (kinds: readonly string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(new Set(kinds.flatMap((kind) => stageName(kind) ?? [])));
   const sp = await searchParams;
 
   let query: ReturnType<typeof parseInquiryQuery>;
@@ -558,9 +560,9 @@ export default async function EmployeeLeaveRecordPage({
                             {t('filters.decidedByLine', { name: r.decidedByName })}
                           </span>
                         )}
-                        {r.status === 'pending' && r.currentStepKind && stageName(r.currentStepKind) && (
+                        {r.status === 'pending' && stageNames(r.openStepKinds) && (
                           <span className="mt-0.5 block text-[10px] text-muted-foreground">
-                            {t('filters.pendingWithLine', { stage: stageName(r.currentStepKind)! })}
+                            {t('filters.pendingWithLine', { stage: stageNames(r.openStepKinds) })}
                           </span>
                         )}
                       </td>

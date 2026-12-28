@@ -6,6 +6,7 @@
  * read it — the same reason lib/leave-approval-kinds.ts exists. Pure data and pure functions only.
  */
 import type { LeaveLevelKind } from './leave-approval-kinds';
+import { leaveStepLevels, openLeaveSteps } from './leave-open-steps';
 
 /** The four statuses, in the plan's order. Each is exactly one leave_request status. */
 export const LEAVE_HISTORY_TABS = ['pending', 'approved', 'rejected', 'cancelled'] as const;
@@ -51,6 +52,9 @@ export type ApprovalTrailInput = {
     approverName: string | null;
     alternateNames: readonly string[];
     status: string;
+    /** Present on the steps of a level that asks everybody at once (board bf9cab9e). */
+    levelIndex?: number | null;
+    openTogether?: boolean | null;
   }[];
 };
 
@@ -63,29 +67,41 @@ export type PendingApprovalLine = {
   kind: string | null;
   /** The people it is waiting for (primary first, then any-one alternates). Empty for a role kind. */
   names: string[];
+  /** The level asks everybody at once: `names` are the people who have not decided yet, and all of them must. */
+  everyone?: true;
+  /** With `everyone`: the kinds of the steps that name nobody (a role, or a head who is not set). */
+  roles?: string[];
 };
 
 /**
  * WHO a pending request is waiting for, and at which level — "Waiting for Marcus · Level 2 of 2".
  *
- * A chain with step rows waits at its lowest pending step. A request with NO step rows is a single-level chain
+ * A chain with step rows waits at its open steps (lib/leave-open-steps.ts): one, or everybody of a level that is asked at
+ * once who has not decided. A request with NO step rows is a single-level chain
  * (core/leave.ts generateApprovalSteps writes steps only for a multi-level chain) decided by the direct manager
  * through assertCanDecide, so it is level 1 of 1 and waits for the manager the definer read named — or, with no
  * manager, for approval without a name. Null for anything not pending.
  */
 export function pendingApprovalLine(trail: ApprovalTrailInput | null | undefined): PendingApprovalLine | null {
   if (!trail || trail.status !== 'pending') return null;
-  const steps = [...trail.steps].sort((a, b) => a.stepIndex - b.stepIndex);
-  if (steps.length === 0) {
+  if (trail.steps.length === 0) {
     const name = trail.singleLevelApproverName;
     return { level: 1, of: 1, kind: name ? 'direct_manager' : null, names: name ? [name] : [] };
   }
-  const at = steps.findIndex((s) => s.status === 'pending');
-  if (at === -1) return null;
-  const current = steps[at];
-  const names = [current.approverName, ...current.alternateNames].filter((n): n is string => !!n);
-  return { level: at + 1, of: steps.length, kind: current.kind, names };
+  const levels = leaveStepLevels(trail.steps), open = openLeaveSteps(trail.steps);
+  const [current] = open;
+  if (!current) return null;
+  const at = levels.findIndex((level) => level.includes(current));
+  const names = [...new Set(open.flatMap(stepApproverNames))];
+  return {
+    level: at + 1, of: levels.length, kind: current.kind, names,
+    ...(levels[at].length > 1 ? { everyone: true as const, roles: [...new Set(open.filter((s) => !stepApproverNames(s).length).map((s) => s.kind))] } : {}),
+  };
 }
+
+/** The people a pending step names: its approver, then its any-one alternates. */
+export const stepApproverNames = (s: { approverName: string | null; alternateNames: readonly string[] }): string[] =>
+  [s.approverName, ...s.alternateNames].filter((n): n is string => !!n);
 
 // ── The pre-translated lines a history row and its View panel print ───────────────────────────────────────────
 //
@@ -102,8 +118,8 @@ export type HistoryLineDeps = {
   kindLabel: (kind: string | null) => string | null;
   /** An instant in the tenant's time zone, or null. */
   fmtInstant: (d: Date | null | undefined) => string | null;
-  /** Several names as one phrase ("Sarah or Ahmad"). */
-  listNames: (names: string[]) => string;
+  /** Several names as one phrase: "Sarah or Ahmad", or "Sarah and Ahmad" when every one of them must approve. */
+  listNames: (names: string[], everyone?: boolean) => string;
 };
 
 /** The subset of a leave request row these lines read. */
@@ -143,6 +159,8 @@ export type ApprovalTrailFull = {
     status: string;
     decidedByName: string | null;
     decidedAt: Date | null;
+    levelIndex?: number | null;
+    openTogether?: boolean | null;
     /** 60c7dca0 — how this level was decided, and for whom. Absent on levels decided before it was recorded. */
     actingMode?: string | null;
     onBehalfOfName?: string | null;
@@ -190,7 +208,10 @@ export function approverLine(
   if (row.status === 'pending') {
     const line = pendingApprovalLine(trail);
     if (!line) return null;
-    if (line.names.length > 0) return t('myLeave.waitingForName', { name: listNames(line.names), level: line.level, of: line.of });
+    if (line.everyone) {
+      const who = [...line.names, ...line.roles!.flatMap((kind) => kindLabel(kind) ?? [])];
+      if (who.length) return t('myLeave.waitingForName', { name: listNames(who, true), level: line.level, of: line.of });
+    } else if (line.names.length > 0) return t('myLeave.waitingForName', { name: listNames(line.names), level: line.level, of: line.of });
     const role = kindLabel(line.kind);
     return role
       ? t('myLeave.waitingForRole', { role, level: line.level, of: line.of })
@@ -212,7 +233,8 @@ export function approverLine(
 
 /**
  * The View panel's approval progress: Submitted → each level (its kind, the person, the decision and its time)
- * → the outcome. The level a pending request waits at is `current` — the one the panel highlights.
+ * → the outcome. The level a pending request waits at is `current` — the one the panel highlights. A level that asks
+ * everybody at once has a line for each of its approvers, all with the level's number (board bf9cab9e).
  *
  * r302 fix pass (verifier defect 3) — a row split off by a partial cancellation is given its ROOT request's trail
  * (core/my-leave.ts ownLeaveApprovalTrails), so its chain, its decision and its Submitted time are the
@@ -260,23 +282,23 @@ export function approvalProgress(
     const date = fmtInstant(d);
     return date ? t(key, { date }) : null;
   };
-  const steps = [...(trail?.steps ?? [])].sort((a, b) => a.stepIndex - b.stepIndex);
-  const firstPending = row.status === 'pending' ? steps.findIndex((st) => st.status === 'pending') : -1;
+  const steps = trail?.steps ?? [];
+  const open = row.status === 'pending' ? openLeaveSteps(steps) : [];
   if (steps.length > 0) {
-    steps.forEach((st, i) => {
+    leaveStepLevels(steps).forEach((level, i) => level.forEach((st) => {
       if (st.status === 'approved') {
         out.push({ label: levelLabel(i + 1, st.kind, st.decidedByName ? [actingDeciderName(t, st.decidedByName, st.actingMode, st.onBehalfOfName)] : []), detail: decidedAt('myLeave.progressApprovedAt', st.decidedAt), state: 'done' });
       } else if (st.status === 'rejected') {
         out.push({ label: levelLabel(i + 1, st.kind, st.decidedByName ? [actingDeciderName(t, st.decidedByName, st.actingMode, st.onBehalfOfName)] : []), detail: decidedAt('myLeave.progressRejectedAt', st.decidedAt), state: 'rejected' });
       } else {
-        const current = i === firstPending;
+        const current = open.includes(st);
         out.push({
-          label: levelLabel(i + 1, st.kind, [st.approverName, ...st.alternateNames].filter((n): n is string => !!n)),
+          label: levelLabel(i + 1, st.kind, stepApproverNames(st)),
           detail: current ? t('myLeave.progressWaiting') : row.status === 'pending' ? t('myLeave.progressNotReached') : null,
           state: current ? 'current' : 'upcoming',
         });
       }
-    });
+    }));
   } else if (row.status === 'pending') {
     // A single-level chain has no step rows (core/leave.ts generateApprovalSteps): level 1 of 1.
     const line = pendingApprovalLine(trail);
