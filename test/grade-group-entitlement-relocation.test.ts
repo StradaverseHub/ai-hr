@@ -217,11 +217,13 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     // 0a9934e0 stage 1 — `applicationRules` JOINS, last: each type's minimum days per application and whether it has
     // applications (Step 1's Leave Duration Calculation lock). Same guard.
     // a32e894e Stage 1 — `typeCategories` LEFT, with the rail's category groups it fed (one A–Z list now). Same guard.
+    // ea12f4c1 — `profileOptionsAll` LEFT, with Who is eligible, which it fed. The page reads those options outside this list now,
+    // and only for a No Balance type that still has saved conditions. Same guard.
     const { names, calls } = destructuredAwaitAll(entitlementsCode, 'const [types,');
-    expect(names).toEqual(['types', 'companies', 'profileOptionsAll', 'applicationRules']);
+    expect(names).toEqual(['types', 'companies', 'applicationRules']);
     expect(calls).toHaveLength(names.length);
     expect(calls[0]).toMatch(/^listLeaveTypes\(/);
-    expect(calls[names.indexOf('profileOptionsAll')]).toMatch(/^listAllProfileOptions\(/);
+    expect(calls.join('\n')).not.toContain('listAllProfileOptions(');
     expect(entitlementsCode).not.toContain('listLeaveTypeCategories(');
     expect(calls[names.indexOf('applicationRules')]).toMatch(/^listLeaveTypeApplicationRules\(/);
     expect(entitlementsCode).not.toContain('listLeaveSharedGroups(');
