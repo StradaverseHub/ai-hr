@@ -6,7 +6,7 @@
  * that deducts absence days, and have a line that HR entered. It then
  *  - compares every payslip and every transaction with literals, and the queries of each step with the counts of the code before; and
  *  - prints one digest over every column of every payslip, ledger row, run, history row and payroll event, with ids, hashes and
- *    moments replaced (`DEDUCTION_OFF {json}`). On one calendar day the digest is the same before and after the change.
+ *    moments replaced (`DEDUCTION_OFF {json}`). The digest is the same before and after the change.
  * All names are invented. */
 import {createHash} from 'node:crypto';
 import {eq} from 'drizzle-orm';
@@ -31,8 +31,22 @@ import {closeAll,createAppUser,harnessSnapshot,migrateTestDb,owner} from './harn
 import {PERIOD,again,approvedLeave,clocked,daysItem,deductionBase,group,may,minutesItem,openRun,present,slip,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 import {observeStatements} from './helpers/statement-observer';
 
-/** What the code before the change paid, listed and asked: its own output for this file. */
-const BEFORE:unknown=null;
+/** What the code before the change (73eed376c8) paid, listed and asked: its own output for this file. Pay is basic salary, gross pay,
+ * total deductions and net pay. */
+const LISTED={id:'id',employmentId:'keyed',employeeName:'Fictional keyed',employeeCode:'EMP-0007',companyId:'company',company:'Acme Sdn Bhd',payPeriod:'2026-05',runType:'regular',runSeq:1,batchCycleId:null,batchCycleName:null,batchCycleCode:null,intendedCycleId:null,
+ intendedCycleName:null,intendedCycleCode:null,batchStatus:'processed',kind:'deduction',notes:null,source:null,createdOn:'today',createdById:'id',createdBy:null,changedAt:'moment',payslipCalculatedAt:'moment',batchNeedsRecalcForEmployment:false,reprocessRequired:false};
+const BEFORE={
+ pay:{clocking:['5000.00','5000.00','584.65','4415.35'],
+  absent:['5000.00','5000.00','584.65','4415.35'],
+  policy:['5000.00','5000.00','728.24','4271.76'],
+  hourly:['4468.75','4468.75','524.15','3944.60'],
+  daily:['4200.00','4200.00','491.05','3708.95'],
+  leave:['5000.00','5000.00','728.24','4271.76'],
+  keyed:['5000.00','5000.00','702.15','4297.85']},
+ list:[{...LISTED,componentId:'item late',componentCode:'LATE',componentName:'Fictional Late and Early Out',txnDate:'2026-05-04',amount:'17.50',quantity:'35.00',unit:'minutes'},
+  {...LISTED,componentId:'item absent',componentCode:'ABSD',componentName:'Fictional Absent',txnDate:'2026-05-06',amount:'100.00',quantity:'1.00',unit:'days'}],
+ panel:{rows:2,totals:{count:2,total:'117.50',pendingCount:0,pendingTotal:'0.00',processedCount:2,processedTotal:'117.50',reprocessCount:0,reprocessTotal:'0.00'}},
+ queries:{process:184,'process again':195,'approve leave':24,list:3,panel:9,close:47}};
 
 let f:Deductions;
 beforeAll(async()=>{await migrateTestDb();f=await deductionBase();state.session={...f.ctx,grants:[{role:'hr_admin',companyId:null}]};},180_000);
@@ -40,7 +54,11 @@ afterAll(closeAll);
 
 const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const plain=(value:unknown,names:ReadonlyMap<string,string>)=>JSON.stringify(value).replace(UUID,id=>names.get(id.toLowerCase())??'id').replace(/\b[0-9a-f]{64}\b/g,'hash').replace(/\b[0-9a-f]{32}\b/g,'hash')
- .replace(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?/g,'moment');
+ .replace(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?/g,'moment').replaceAll(todayInKualaLumpur(),'today');
+
+/** The same row with every list in one order: history rows and events list employees in the order the database gave them. */
+const inOrder=(value:unknown):unknown=>Array.isArray(value)?value.map(inOrder).sort((a,b)=>JSON.stringify(a)<JSON.stringify(b)?-1:1)
+ :value&&typeof value==='object'?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a<b?-1:1).map(([key,part])=>[key,inOrder(part)])):value;
 
 describe('9f9e4adb · without a saved deduction nothing changes',()=>{
  it('payslips, transactions, events and the queries of each step are those of the code before it',async()=>{
@@ -80,6 +98,7 @@ describe('9f9e4adb · without a saved deduction nothing changes',()=>{
   const rowsOf=async(table:string,where='')=>(await owner.client.unsafe<{row:unknown}[]>(`select to_jsonb(t) as row from ${table} t ${where}`)).map(row=>plain(row.row,names)).sort();
   const everything:Record<string,string|string[]>={list:plain(list,names),panel:plain(panel,names),events:await rowsOf('domain_event',"where t.aggregate_type like 'payroll%' or t.aggregate_type like 'payslip%'")};
   for(const table of tables)everything[table]=await rowsOf(table);
+  for(const lists of ['events','payroll_status_history','payroll_employee_result_history'])everything[lists]=(everything[lists] as string[]).map(row=>JSON.stringify(inOrder(JSON.parse(row)))).sort();
   const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
   console.log('DEDUCTION_OFF '+JSON.stringify({day:todayInKualaLumpur(),digest:digest(everything),digests:Object.fromEntries(Object.entries(everything).map(([key,value])=>[key,`${Array.isArray(value)?value.length:1}:${digest(value).slice(0,16)}`]))}));
   console.log('DEDUCTION_OFF_SUMMARY '+JSON.stringify(summary));
