@@ -10,9 +10,9 @@ import en from '../messages/en.json';
 import type { DerivedOrganisationDisplay } from '../core/derived-organisation-display';
 import { GROUP_ANSWERS } from './helpers/organisation-assignment';
 
-const group = vi.hoisted(() => ({ waiting: [] as { asOf?: string; answer: (data: unknown) => void; fail: () => void }[] }));
+const group = vi.hoisted(() => ({ waiting: [] as { asOf?: string; companyId?: string; answer: (data: unknown) => void; fail: () => void }[] }));
 vi.mock('../app/admin/personnel/derived-organisation-actions', () => ({
-  derivedOrganisationAction: (input: { asOf?: string }) => new Promise((answer, fail) => { group.waiting.push({ asOf: input.asOf, answer, fail: () => fail(new Error('no answer')) }); }),
+  derivedOrganisationAction: (input: { asOf?: string; companyId?: string }) => new Promise((answer, fail) => { group.waiting.push({ asOf: input.asOf, companyId: input.companyId, answer, fail: () => fail(new Error('no answer')) }); }),
 }));
 vi.mock('../app/admin/personnel/[employmentId]/actions', () => ({ correctHireDetailsAction: vi.fn(async () => {}), saveMovementPageAction: vi.fn(async () => null) }));
 import { HireCorrectionForm } from '../app/admin/personnel/[employmentId]/hire-correction-form';
@@ -26,7 +26,10 @@ const field = (name: 'departmentId' | 'businessUnitId', label: string, currentId
 const mount = (stored: string | null = 'Fictional Group One') => render(
   <NextIntlClientProvider locale="en" messages={en} onError={(error) => { throw error; }}>
     <HireCorrectionForm employmentId="fictional" heading="Hired · 1 January 2026" cancelHref="/history"
-      information={[{ field: 'hiredOn', label: 'Group Join Date', value: '2026-01-01', display: '1 January 2026', type: 'date', required: true }]}
+      information={[
+        { field: 'companyId', label: 'Company', value: 'acme', display: 'Fictional Acme', type: 'select', required: true, options: [{ id: 'acme', name: 'Fictional Acme' }, { id: 'harbour', name: 'Fictional Harbour' }] },
+        { field: 'hiredOn', label: 'Group Join Date', value: '2026-01-01', display: '1 January 2026', type: 'date', required: true },
+      ]}
       fields={[
         field('departmentId', 'Department', 'dp-1', 'Fictional Sales', [{ id: 'dp-1', name: 'Fictional Sales' }, { id: 'dp-2', name: 'Fictional Stores' }]),
         field('businessUnitId', 'Business Group', stored ? 'bg-1' : null, stored, [{ id: 'bg-1', name: 'Fictional Group One' }, { id: 'bg-2', name: 'Fictional Group Two' }]),
@@ -108,5 +111,55 @@ describe('Correct hire details: the Business Group row', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Department' }), { target: { value: 'dp-2' } });
     fireEvent.change(document.querySelector('textarea')!, { target: { value: 'Fictional correction' } });
     expect(screen.getByRole('button', { name: H.review })).toBeEnabled();
+  });
+});
+
+describe('Correct hire details: another company is chosen', () => {
+  const company = () => document.querySelector('#hire-information-companyId')!;
+  const choose = (id: string) => fireEvent.change(company(), { target: { value: id } });
+  const mapped = { ...GROUP_ANSWERS.published, businessUnitName: 'Fictional Harbour Group' };
+
+  it('asks for that company, and shows nothing of the recorded one while it is answered', async () => {
+    mount();
+    expect(group.waiting.at(-1)!.companyId).toBe('acme');
+    await answer(GROUP_ANSWERS.published);
+    choose('harbour');
+    expect(group.waiting.at(-1)!.companyId).toBe('harbour');
+    expect(says()).toEqual([G.loading]);
+    expect(details().querySelector('section'), 'nor in the folded details').toBeNull();
+    await answer(mapped);
+    expect(says()).toEqual(['Fictional Harbour Group', G.derived]);
+    expect(posted()).toEqual([]);
+  });
+
+  it.each([
+    ['no mapping for the date', GROUP_ANSWERS.kept, [G.missingBusinessUnit, G.derived]],
+    ['the one the employee had there before', { ...GROUP_ANSWERS.kept, businessUnitId: 'bg-3', businessUnitName: 'Fictional Former Group' }, ['Fictional Former Group']],
+    ['no answer', 'fail' as const, ['—', G.unavailable]],
+  ])('%s: never the Business Group stored for the recorded company', async (_name, data, words) => {
+    mount();
+    await answer(GROUP_ANSWERS.kept);
+    expect(says(), 'the recorded company').toEqual(['Fictional Group One']);
+    choose('harbour');
+    await answer(data);
+    expect(says()).toEqual(words);
+    choose('acme');
+    await answer(GROUP_ANSWERS.kept);
+    expect(says(), 'and back').toEqual(['Fictional Group One']);
+  });
+
+  it('keeps a Business Group HR chose, and waits for the answer before Review', async () => {
+    mount();
+    await answer(GROUP_ANSWERS.none);
+    fireEvent.change(list()!, { target: { value: 'bg-2' } });
+    fireEvent.change(document.querySelector('textarea')!, { target: { value: 'Fictional correction' } });
+    choose('harbour');
+    const review = screen.getByRole('button', { name: H.review });
+    expect(list(), 'not yet known whether HR chooses there').toBeNull();
+    expect(review, 'or the choice would be lost').toBeDisabled();
+    await answer(GROUP_ANSWERS.none);
+    expect(list()).toHaveValue('bg-2');
+    expect(posted()).toEqual(['bg-2']);
+    expect(review).toBeEnabled();
   });
 });

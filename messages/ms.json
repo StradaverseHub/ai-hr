@@ -2096,6 +2096,7 @@
           "usePointer": "Gunakan {type}.",
           "payslipRefusal": "Ditolak jika slip gaji sudah wujud antara tarikh lama dan tarikh baharu.",
           "notYet": "Belum termasuk dalam pembetulan ini.",
+          "laterHint": "Ubah nilai di atas untuk melihat rekod kemudian yang turut berubah.",
           "laterTitle": "Rekod kemudian ini juga berubah",
           "laterCarries": "{record} — {field} (ia membawa nilai asal ke hadapan)",
           "laterStops": "{record} — tidak berubah ({field} ditetapkan di situ)",

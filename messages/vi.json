@@ -2096,6 +2096,7 @@
           "usePointer": "Dùng {type}.",
           "payslipRefusal": "Bị từ chối nếu đã có phiếu lương giữa ngày cũ và ngày mới.",
           "notYet": "Chưa thuộc phạm vi điều chỉnh này.",
+          "laterHint": "Thay đổi một giá trị ở trên để xem bản ghi sau nào sẽ thay đổi theo.",
           "laterTitle": "Các bản ghi sau này cũng thay đổi",
           "laterCarries": "{record} — {field} (đã kế thừa giá trị ban đầu)",
           "laterStops": "{record} — không thay đổi ({field} được thiết lập tại đó)",

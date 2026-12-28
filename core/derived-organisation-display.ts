@@ -1,7 +1,7 @@
 import {organisationManagedTx} from './organisation-write-policy';
 /** Read-only, purpose-authorized organisation metadata for forms and import review. */
-import {and,eq,sql} from 'drizzle-orm';
-import {businessUnit} from '../db/schema';
+import {and,desc,eq,sql} from 'drizzle-orm';
+import {assignment,businessUnit,employment} from '../db/schema';
 import {visibleLabelIdsCondition} from './system-labels';
 import type {SessionContext,Tx} from '../db/client';
 import {withPersonnelRead} from './personnel-read-bounds';
@@ -17,6 +17,18 @@ export async function organisationDisplayTx(tx:Tx,ctx:SessionContext,tags:Compan
  (select c.legal_name from company c where c.id=${tags.businessGroupId}::uuid and c.tenant_id=${ctx.tenantId}::uuid and app.access_workforce_company(c.id,'workforce.view')) as "businessGroupName"`);
  return {...tags,...row,managed:await organisationManagedTx(tx),businessUnitName:bu?.name??null,asOf};
 }
+/** The Business Unit an employment takes back when it is recorded in this company again, on a day no mapping covers: the one
+ * it was last recorded with there, or none. The assignment trigger (migration 2126, company_org_assignment_guard) decides
+ * what is stored by the same lookup; test/hire-other-company-group.test.ts holds the two together. */
+async function retainedBusinessUnitTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;companyId:string;asOf:string}){
+ const [row]=await tx.select({id:assignment.businessUnitId}).from(assignment).innerJoin(employment,and(eq(employment.id,assignment.employmentId),eq(employment.tenantId,assignment.tenantId)))
+  .where(and(eq(assignment.tenantId,ctx.tenantId),eq(assignment.employmentId,p.employmentId),sql`coalesce(${assignment.companyId},${employment.companyId})=${p.companyId}::uuid`,
+   sql`${assignment.validFrom}<=${p.asOf}::date and (${assignment.validTo} is null or (${assignment.validTo}>${assignment.validFrom} and ${assignment.validTo}>=${p.asOf}::date))`))
+  .orderBy(desc(assignment.validFrom),sql`(${assignment.supersededAt} is null) desc`,sql`${assignment.supersededAt} desc nulls last`,desc(assignment.id)).limit(1);
+ return row?.id??null;
+}
+/** With an employment: what Group structure says about it on that day. When the form names another company for it (Correct
+ * hire details), the answer is that company's, as the correction would be saved; the caller must maintain that company too. */
 export function derivedOrganisationForForm(ctx:SessionContext,p:{companyId?:string;employmentId?:string;asOf?:string}){
  const {companyId,employmentId,asOf:requestedOn}=p;
  const targetId=employmentId||companyId;
@@ -27,11 +39,14 @@ export function derivedOrganisationForForm(ctx:SessionContext,p:{companyId?:stri
 
   // The form requires the same native maintenance capability as before. The display
   // reads that permission and the dated facts from one database-enforced snapshot.
-  const allowed=employmentId
-   ? workforceEmploymentPredicate(sql`${employmentId}::uuid`,'maintain')
-   : sql`app.access_workforce_company(${targetId}::uuid,'workforce.maintain')`;
-  const [scope]=await tx.execute<{allowed:boolean}>(sql`select ${allowed} as allowed`);
-  if(!scope?.allowed)throw new WorkforceAccessError();
+  const assertMaintained=async(target:{employmentId:string}|{companyId:string})=>{
+   const allowed='employmentId' in target
+    ? workforceEmploymentPredicate(sql`${target.employmentId}::uuid`,'maintain')
+    : sql`app.access_workforce_company(${target.companyId}::uuid,'workforce.maintain')`;
+   const [scope]=await tx.execute<{allowed:boolean}>(sql`select ${allowed} as allowed`);
+   if(!scope?.allowed)throw new WorkforceAccessError();
+  };
+  await assertMaintained(employmentId?{employmentId}:{companyId:targetId});
 
   if(employmentId){
    if(!requestedOn){
@@ -40,7 +55,11 @@ export function derivedOrganisationForForm(ctx:SessionContext,p:{companyId?:stri
     asOf=row.hiredOn;
    }
    const tags=await employmentOrganisationTagsTx(tx,ctx,{employmentId,asOf});
-   return organisationDisplayTx(tx,ctx,tags,asOf);
+   if(!companyId||companyId===tags.companyId)return organisationDisplayTx(tx,ctx,tags,asOf);
+   await assertMaintained({companyId});
+   const chosen=await deriveCompanyOrganisationTx(tx,ctx,{companyId,asOf});
+   const businessUnitId=chosen.status==='legacy'&&await organisationManagedTx(tx)?await retainedBusinessUnitTx(tx,ctx,{employmentId,companyId,asOf}):chosen.businessUnitId;
+   return organisationDisplayTx(tx,ctx,{...chosen,businessUnitId},asOf);
   }
   const tags=await deriveCompanyOrganisationTx(tx,ctx,{companyId:targetId,asOf});
   return organisationDisplayTx(tx,ctx,tags,asOf);
