@@ -280,6 +280,82 @@ describe('a changed method in mid year', () => {
     await w.credit('2027-06-30');
     for (const t of [after, before]) expect(await w.rows(aina, t.id), 'January to June 2027').toEqual(['12 on 2026-01-01 accrual', '1 on 2027-01-31 accrual', '5 on 2027-06-30 accrual']);
   });
+
+  it('Anniversary Year, changed between 1 January and the anniversary: no month is given twice in two years, and unused days are cut on the next anniversary only', async () => {
+    const plain = await w.upFrontType('PLAIN', 12, { yearCycleOverride: 'a2a' }), carry = await w.upFrontType('CARRY', 12, { yearCycleOverride: 'a2a', carryForwardEnabled: true, carryForwardMax: '3' });
+    const aina = await w.hire('Fictional Aina', '2023-07-15'), badrul = await w.hire('Fictional Badrul', '2023-07-15');
+    const each = async (check: (rows: string[], taken: boolean, typeId: string) => void) => {
+      for (const t of [plain, carry]) for (const who of [aina, badrul]) check(await w.rows(who, t.id), who === badrul, t.id);
+    };
+    // Every way the days can be given or corrected, twice.
+    const all = async (day: string) => { for (let i = 0; i < 2; i += 1) { await w.credit(day); await w.generate(day); for (const who of [aina, badrul]) await recalculate(day, who); } };
+    await w.generate('2026-01-01');
+    for (const t of [plain, carry]) await w.choose('2026-03-10', t.id, 'earned_monthly');
+    await w.on('2026-05-04', () => owner.db.insert(schema.leaveLedger).values([plain, carry].map((t) => ({ tenantId: b.tenantId, employmentId: badrul, leaveTypeId: t.id, entryType: 'debit' as const, days: '-4', effectiveOn: '2026-05-04' }))));
+    const before = (taken: boolean) => ['12 on 2026-01-01 accrual', ...(taken ? ['-4 on 2026-05-04 debit'] : [])];
+
+    // The anniversary is in July (the leave year opens with the month of joining): nothing is cut on it and nothing is added until December.
+    for (const day of ['2026-03-31', '2026-06-30', '2026-07-01', '2026-07-31', '2026-12-31']) {
+      await all(day);
+      await each((rows, taken) => expect(rows, day).toEqual(before(taken)));
+    }
+    // January to June 2027, the rest of that leave year.
+    await all('2027-01-31');
+    await all('2027-06-30');
+    const spring = ['1 on 2027-01-31 accrual', '5 on 2027-06-30 accrual'];
+    await each((rows, taken) => expect(rows).toEqual([...before(taken), ...spring]));
+    // The next anniversary cuts what is unused, but for the days the type carries forward, as for other leave.
+    await all('2027-07-31');
+    await all('2027-12-31');
+    await each((rows, taken, typeId) => {
+      const unused = 12 + 6 - (taken ? 4 : 0) - (typeId === carry.id ? 3 : 0);
+      expect(rows).toEqual([...before(taken), ...spring, `-${unused} on 2027-07-01 adjustment`, '1 on 2027-07-31 accrual', '5 on 2027-12-31 accrual']);
+      const given = rows.filter((r) => r.endsWith(' accrual'));
+      expect([sumIn(given, 2026), sumIn(given, 2027)], 'one entitlement for each calendar year').toEqual([12, 12]);
+    });
+  }, 300_000);
+
+  it('changed twice in one leave year, with a run after each: never more than one entitlement', async () => {
+    const CYCLES = [['Calendar Year', null], ['Anniversary Year', 'a2a'], ['Anniversary to Calendar', 'a2c']] as const;
+    // [what the type starts with, then, and back]
+    const ORDERS = [[FULL, 'earned_monthly', FULL], ['earned_monthly', FULL, 'earned_monthly'], [FULL, 'earned_daily', FULL], ['earned_daily', FULL, 'earned_daily']] as const;
+    const types: { name: string; id: string; order: (typeof ORDERS)[number] }[] = [];
+    for (const [c, [cycle, yearCycleOverride]] of CYCLES.entries()) for (const [o, order] of ORDERS.entries()) {
+      const { id } = await w.upFrontType(`TWICE_${c}_${o}`, 12, { yearCycleOverride });
+      if (order[0] !== FULL) await w.choose('2025-12-20', id, order[0]);
+      types.push({ name: `${cycle}: ${order.join(' > ')}`, id, order });
+    }
+    const people = [await w.hire('Fictional Aina', '2023-07-15'), await w.hire('Fictional Joiner', '2026-04-20')];
+    const check = async (day: string) => {
+      for (const t of types) for (const [i, who] of people.entries()) {
+        const rows = await w.rows(who, t.id), says = `${day}, ${t.name}, employee ${i}: ${rows.join(', ')}`;
+        expect(daysOf(rows).every((d) => d > 0), says).toBe(true);
+        expect(sumIn(rows, 2026), says).toBeLessThanOrEqual(12);
+      }
+    };
+    const run = async (day: string) => {
+      for (let i = 0; i < 2; i += 1) { await w.credit(day); await w.generate(day); for (const who of people) await recalculate(day, who); }
+      await check(day);
+    };
+    // What is given up front is given on 1 January. The others start with a run in August, inside the leave year of both cycles.
+    await w.generate('2026-01-01', { leaveTypeIds: types.filter((t) => t.order[0] === FULL).map((t) => t.id) });
+    await run('2026-08-31');
+    for (const t of types) await w.choose('2026-09-10', t.id, t.order[1]);
+    await run('2026-09-30');
+    for (const t of types) await w.choose('2026-10-10', t.id, t.order[2]);
+    await run('2026-10-31');
+    await run('2026-12-31');
+    // An employee of the whole year has had all of it in every case: nothing was lost on the way either.
+    for (const t of types) { const rows = await w.rows(people[0], t.id); expect(sumIn(rows, 2026), `${t.name}: ${rows.join(', ')}`).toBe(12); }
+    // The Anniversary Year that earns runs to June 2027, and its twelve days are given already.
+    const running = types.filter((t) => t.name.startsWith('Anniversary Year') && t.order[2] !== FULL);
+    expect(running.length).toBe(2);
+    for (const t of running) {
+      await w.credit('2027-06-30', { leaveTypeIds: [t.id] });
+      const rows = (await w.rows(people[0], t.id));
+      expect([sumIn(rows, 2026), sumIn(rows, 2027)], `${t.name}: ${rows.join(', ')}`).toEqual([12, 0]);
+    }
+  }, 300_000);
 });
 
 describe('the rules Annual Leave uses', () => {
