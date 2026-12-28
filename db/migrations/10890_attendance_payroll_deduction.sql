@@ -16,8 +16,10 @@
 -- 4. app.leave_attendance_deduction_days: the dates a leave decision must know, so that approving or cancelling leave asks for
 --    the processed payroll that charged the date to be processed again, and puts a closed one in Payroll's leave follow-up.
 --    Whoever decides leave has no payroll rights, so this answers for the requests they may decide: dates, never an amount.
--- 5. app.payroll_run_review (10460), restated with one more field: attendanceDeduction, the employee and the Pay Item or date
---    that stopped a run. The result page reads a refusal only through this function's list of fields.
+-- 5. app.payroll_run_review (10460), restated with two more fields. The result page reads a refusal only through this function's
+--    list of fields. attendanceDeduction: the employee and the Pay Item or date that stopped a run. overtimeLimit: the pay item of
+--    the monthly overtime limit that stopped it, with the employee and the day where there is one (board e51a0471). The job has
+--    recorded that one and the page has asked for it since e51a0471, but 10460 never returned it.
 --
 -- THE INDEX ON A BUSY TABLE. payroll_individual_txn may be large, so its index must not be built inside the migration.
 -- online_migration.index_or_defer (2103) builds plain indexes only, so this adds its twin for a unique one: the table is
@@ -32,10 +34,11 @@
 -- txn_id names payroll_individual_txn by id alone: that table has no (id, tenant_id) key and gets none here, because it would
 -- be a second index on the busy table. The day names its own tenant, company and employee by tenant-bearing keys.
 --
--- Additive: no existing row or rule changes, one function gains a field, no backfill, no data script (deferred_index gains
--- is_unique, false). The previous web version ignores both tables and the field. It would pay a line written by the new version
--- as an ordinary one-off transaction and let HR change it, so after a code rollback process the open months again before closing
--- them. Applies as the restricted owner. Rollback of the feature: save an empty setting for the Schedule Group.
+-- Additive: no existing row or rule changes, one function gains two fields, no backfill, no data script (deferred_index gains
+-- is_unique, false). The previous web version ignores both tables and attendanceDeduction; it already asks for overtimeLimit, so
+-- its result page names that pay item from this migration on. It would pay a line written by the new version as an ordinary
+-- one-off transaction and let HR change it, so after a code rollback process the open months again before closing them.
+-- Applies as the restricted owner. Rollback of the feature: save an empty setting for the Schedule Group.
 SET LOCAL lock_timeout = '5s';
 --> statement-breakpoint
 CREATE TABLE public.attendance_deduction_revision (
@@ -194,8 +197,8 @@ REVOKE ALL ON FUNCTION app.leave_attendance_deduction_days(uuid[], uuid[]) FROM 
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.leave_attendance_deduction_days(uuid[], uuid[]) TO ai_hr_app;
 --> statement-breakpoint
--- The applied 10460 text; only 'attendanceDeduction' is new: in the list of outcome fields, and in the plan of a job whose run
--- has not settled yet.
+-- The applied 10460 text; only 'overtimeLimit' and 'attendanceDeduction' are new: in the list of outcome fields, and in the plan
+-- of a job whose run has not settled yet.
 CREATE OR REPLACE FUNCTION app.payroll_run_review(p_group uuid)
 RETURNS TABLE (
   kind text, pay_period text, started_at timestamptz, settled_end_at timestamptz,
@@ -234,12 +237,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $revi
     (SELECT jsonb_object_agg(f.key,f.value)
       FROM jsonb_each(coalesce(s.value,v.value)) f(key,value)
       WHERE f.key IN ('companyId','companyName','status','batchId','employeesSelected','employeesSucceeded',
-        'employeesSkipped','reason','transactionFailure','overtimeHeld','attendanceDeduction','historicalTaxPeriod','missingCycleRunType','failed')),
+        'employeesSkipped','reason','transactionFailure','overtimeHeld','overtimeLimit','attendanceDeduction','historicalTaxPeriod','missingCycleRunType','failed')),
     CASE WHEN j.id IS NOT NULL THEN jsonb_build_object(
       'state',j.state,'stepsTotal',j.steps_total,'stepsDone',j.steps_done,'updatedAt',j.updated_at,'finished_at',j.finished_at,
       'result',jsonb_build_object('payslips',j.result->'payslips','skipped',j.result->'skipped'),
       'plan',jsonb_strip_nulls(jsonb_build_object('failureReason',j.plan->'failureReason','transactionFailure',j.plan->'transactionFailure'))
         ||CASE WHEN jsonb_typeof(j.plan->'overtimeHeld')='object' THEN jsonb_build_object('overtimeHeld',j.plan->'overtimeHeld') ELSE '{}'::jsonb END
+        ||CASE WHEN jsonb_typeof(j.plan->'overtimeLimit')='object' THEN jsonb_build_object('overtimeLimit',j.plan->'overtimeLimit') ELSE '{}'::jsonb END
         ||CASE WHEN jsonb_typeof(j.plan->'attendanceDeduction')='object' THEN jsonb_build_object('attendanceDeduction',j.plan->'attendanceDeduction') ELSE '{}'::jsonb END,
       'historicalTaxPeriod',substring(j.error FROM '^Imported wage inputs require review for ([0-9]{4}-(?:0[1-9]|1[0-2]))[.] Preview the historical tax inputs and resolve the named missing evidence[.]$')
     ) END

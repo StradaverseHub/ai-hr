@@ -40,7 +40,8 @@ HR added up late minutes by hand and entered one-off transactions. The "minutes 
 6. **It fails closed.** A Pay Item that is archived, not available to the company or cannot work out an amount; leave that does not say
    how much of the day it covers; overtime that is not settled; and leave the payroll user may not read each stop the run, with a sentence
    that names the employee and the item or the date. Nothing of that run is kept. The result page reads the refusal through
-   `app.payroll_run_review`, which returns only the fields it lists, so migration 10890 adds this one.
+   `app.payroll_run_review`, which returns only the fields it lists, so migration 10890 adds this one. It adds `overtimeLimit` too: the
+   refusal of the monthly overtime limit (e51a0471) was recorded and asked for, but never returned, so HR read no pay item there.
 7. **The lines are corrected in attendance.** Update, delete, import reversal and bulk creation refuse them in the service. The screen shows
    where they came from and the dates behind them: minutes and reasons, never how an amount was made. A line goes with the payslip it was
    made for: a reset, a deleted draft run, an employee taken off a run and a discarded processing job delete it with its dates, and the next
