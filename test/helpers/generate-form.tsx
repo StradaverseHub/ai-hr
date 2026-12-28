@@ -25,6 +25,9 @@ export const PICKER = messages.components.employeePicker;
 export const FILTER = messages.components.criteriaFilter;
 export { messages };
 
+/** The Malaysian day the screens are drawn on. */
+export const TODAY = '2026-10-20';
+
 export const leaveTypes = [
   { value: 'lt-annual', label: 'Annual Leave' },
   { value: 'lt-sick', label: 'Sick Leave' },
@@ -164,6 +167,7 @@ export function mountGenerate(server: StubServer, over: Partial<ComponentProps<t
         readPasted={server.readPasted}
         years={[2025, 2026, 2027]}
         defaultYear={2026}
+        today={TODAY}
         leaveTypes={leaveTypes}
         criteriaSections={criteriaSections}
         {...over}

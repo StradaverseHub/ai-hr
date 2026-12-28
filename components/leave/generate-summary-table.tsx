@@ -27,10 +27,13 @@ const METHOD_KEY: Record<string, string> = {
 export function GenerateSummaryTable({ lines, year, employeeName }: { lines: readonly GenerationSummaryLine[]; year: number; employeeName: string }) {
   const t = useTranslations('admin.leave');
   const tSummary = useTranslations('admin.leaveGenerate.summary');
+  const tLeaveType = useTranslations('admin.leaveAdjustments.balances');
   const locale = useLocale();
   const cell = 'px-3 py-2';
   const head = cn(cell, 'align-bottom font-medium');
   const amount = cn(cell, tableAmountCls);
+  /** The leave type stays in view. */
+  const frozen = 'sticky left-0 z-10 border-r border-border';
   const method = (value: string | null) =>
     value === null ? t('subStep.earningNotConfigured') : t((METHOD_KEY[value] ?? 'subStep.earningNone') as Parameters<typeof t>[0]);
   return (
@@ -40,7 +43,7 @@ export function GenerateSummaryTable({ lines, year, employeeName }: { lines: rea
         <table aria-label={tSummary('aria', { name: employeeName })} data-testid="generate-summary-table" className="w-full min-w-[46rem] text-left text-sm">
           <thead className="bg-muted text-xs text-muted-foreground">
             <tr>
-              <th scope="col" className={head}>{t('generateIssuesType')}</th>
+              <th scope="col" className={cn(head, frozen, 'bg-muted')}>{tLeaveType('leaveType')}</th>
               <th scope="col" className={head}>{t('subStep.earning')}</th>
               <th scope="col" className={head}>{tSummary('month')}</th>
               <th scope="col" className={cn(head, 'text-right')}>{tSummary('earned')}</th>
@@ -51,7 +54,7 @@ export function GenerateSummaryTable({ lines, year, employeeName }: { lines: rea
           <tbody className="divide-y divide-border">
             {lines.map(({ leaveTypeId, leaveTypeName, summary: s }) => (
               <tr key={leaveTypeId} data-leave-type={leaveTypeId}>
-                <th scope="row" className={cn(cell, 'font-semibold')}>{leaveTypeName}</th>
+                <th scope="row" className={cn(cell, frozen, 'bg-card font-semibold')}>{leaveTypeName}</th>
                 <td className={cell}>{method(s.earningMethod)}</td>
                 <td className={cn(cell, s.untilMonth === null && 'text-muted-foreground')}>
                   {s.untilMonth === null ? tSummary('notUsed') : formatPayPeriodMonth(generationMonthKey(year, s.untilMonth), locale)}

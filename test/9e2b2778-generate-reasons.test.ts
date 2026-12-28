@@ -75,6 +75,7 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
       generationLineReason(line({ outcome: 'no_entitlement', noEntitlementDetail: 'no_band' })),
       generationLineReason(line({ outcome: 'no_entitlement', noEntitlementDetail: 'prorated_to_zero' })),
       generationLineReason(line({ outcome: 'earned_method', earnedMethodNotAnnualLeave: true })),
+      generationLineReason(line({ outcome: 'earned_method', joinedAfterMonth: '2026-10-05' })),
     ];
     // granted and already_open explain nothing; every other line says something.
     expect(reasons.slice(0, OUTCOMES.length).map((r) => r === null)).toEqual(OUTCOMES.map((o) => o === 'granted' || o === 'already_open'));
@@ -90,6 +91,7 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
       'generateReason_no_band',
       'generateReason_prorated_to_zero',
       'generateOutcomeEarnedMethodNotAnnualLeave',
+      'generateReason_joined_after_month',
     ]);
     for (const loc of LOCALES) {
       const m = leaveMessages(loc);

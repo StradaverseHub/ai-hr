@@ -219,11 +219,11 @@ export function GenerateResultsList({
                       <td colSpan={columns} className="p-0">
                         {/* As wide as the part of the table on screen, and staying there when the table is scrolled sideways. */}
                         <div className="sticky left-0 w-[100cqw] space-y-3 bg-muted/40 p-4">
-                          <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+                          <p className="text-sm">
                             <span className="font-semibold">{lines.length ? tResults('calculationFor', { name: who }) : who}</span>
-                            {lines.length ? <span className="text-xs text-muted-foreground">{tResults('scrollHint')}</span> : null}
                           </p>
                           {summary.length ? <GenerateSummaryTable lines={summary} year={year} employeeName={r.name} /> : null}
+                          {lines.length ? <p className="text-xs text-muted-foreground">{tResults('scrollHint')}</p> : null}
                           {lines.length ? <FigureTable lines={lines} employeeName={r.name} /> : null}
                           <OtherReasons row={r} />
                         </div>

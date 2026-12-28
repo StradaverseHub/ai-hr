@@ -32,7 +32,7 @@ import messages from '../messages/en.json';
 import { GenerateForm } from '../components/leave/generate-form';
 import { GenerateRecords } from '../components/leave/generate-records';
 import type { LeaveGenerationRunRecord, LeaveGenerationRunResults } from '../packs/leave/service';
-import { choose, criteriaSections, figures, hidden, leaveTypes, stubServer } from './helpers/generate-form';
+import { TODAY, choose, criteriaSections, figures, hidden, leaveTypes, stubServer } from './helpers/generate-form';
 
 const L = messages.admin.leave as unknown as Record<string, string>;
 const G = messages.admin.leaveGenerate;
@@ -42,11 +42,11 @@ const DECEMBER = '7f4a1c2e-0000-4000-8000-000000000001';
 const JANUARY = '3b9d22e1-0000-4000-8000-000000000002';
 
 const december: LeaveGenerationRunRecord = {
-  id: DECEMBER, createdAt: '2026-12-22T06:05:00.000Z', runBy: 'Fictional Officer', leaveYear: 2027, leaveTypes: ['Annual Leave', 'Sick Leave'],
+  id: DECEMBER, createdAt: '2026-12-22T06:05:00.000Z', runBy: 'Fictional Officer', leaveYear: 2027, untilMonth: null, leaveTypes: ['Annual Leave', 'Sick Leave'],
   targetMode: 'criteria', employeesSelected: 128, employeesPassed: 120, employeesFailed: 5, employeesNotIncluded: 3, granted: 240, forfeits: 7,
 };
 const january: LeaveGenerationRunRecord = {
-  id: JANUARY, createdAt: '2026-01-02T01:00:00.000Z', runBy: null, leaveYear: 2026, leaveTypes: null,
+  id: JANUARY, createdAt: '2026-01-02T01:00:00.000Z', runBy: null, leaveYear: 2026, untilMonth: null, leaveTypes: null,
   targetMode: 'individual', employeesSelected: 1, employeesPassed: 1, employeesFailed: 0, employeesNotIncluded: 0, granted: 4, forfeits: 0,
 };
 const notGranted = (count: number): LeaveGenerationRunResults['employees'] =>
@@ -239,7 +239,7 @@ describe('the four steps above', () => {
       <>
         <GenerateForm
           action={server.action} previewAction={server.preview} searchEmployees={server.search} readPasted={server.readPasted}
-          years={[2026, 2027]} defaultYear={2026} leaveTypes={leaveTypes} criteriaSections={criteriaSections}
+          years={[2026, 2027]} defaultYear={2026} today={TODAY} leaveTypes={leaveTypes} criteriaSections={criteriaSections}
         />
         {records({ rows })}
       </>,
