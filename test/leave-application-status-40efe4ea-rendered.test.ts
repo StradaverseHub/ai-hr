@@ -2,7 +2,7 @@
  * Board 40efe4ea — LEAVE › HR › APPLICATION STATUS RENDERED in a real browser against the real page (Turbopack preview, test
  * database, fictional people). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
  *
- *  · At 1440, 1280 and 390 wide nothing is cut off: the page does not slide sideways and the last column is on the screen.
+ *  · At 1440, 1280 and 375 wide nothing is cut off: the page does not slide sideways and the last column is on the screen.
  *  · The filter HOLDS STILL while a company is chosen, while the approvers' names arrive and while another total is opened.
  *  · A total, an approver, the pages and the panel each work, and the panel gives the focus back to its row.
  *  · Nothing HR does on it sends anything but a read.
@@ -30,7 +30,7 @@ afterAll(async () => {
 }, 30_000);
 
 const PATH = '/leave/application-status';
-const SIZES = { wide: { width: 1440, height: 900 }, desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } } as const;
+const SIZES = { wide: { width: 1440, height: 900 }, desktop: { width: 1280, height: 800 }, phone: { width: 375, height: 812 } } as const;
 const soon = <T,>(read: () => T | Promise<T>) => expect.poll(read, { timeout: 60_000 });
 
 /** Where each field, button and total of the page stands, from the top of what scrolls. */
@@ -212,6 +212,18 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     save();
     expect(checks[`${size} dates`], size).toEqual([['28-Nov-2026', true], ['30-Dec-2027', true], ['28-Nov-2026', true], ['30-Dec-2027', true]]);
     expect(checks[`${size} rows of fields`], size).toBe(size === 'phone' ? 8 : 2);
+    await page.context().close();
+  }
+  // The approved pictures are light: the page and an open panel, for whoever compares them.
+  for (const [size, viewport] of [['desktop', SIZES.desktop], ['phone', SIZES.phone]] as const) for (const locale of ['en', 'ta']) {
+    const page = await as(hr, viewport, locale);
+    await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+    await open(page);
+    expect(await page.evaluate(() => document.documentElement.classList.contains('dark')), 'light').toBe(false);
+    await whole(page, `light-${locale}-${size}-list`);
+    await open(page, `?request=${second}`);
+    await page.waitForTimeout(500);
+    await shot(page, `light-${locale}-${size}-panel`);
     await page.context().close();
   }
   checks.sent = sent;
