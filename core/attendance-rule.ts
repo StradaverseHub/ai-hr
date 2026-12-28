@@ -33,7 +33,7 @@ import {
   attendancePolicy,
   attendanceRule,
   attendanceRuleShift,
-  attendanceExceptionRevision,
+  attendanceDeductionRevision,attendanceExceptionRevision,
   attendanceRotation,
   attendanceRuleOtRow,
   employment,
@@ -1163,6 +1163,8 @@ export async function deleteAttendanceRule(ctx: SessionContext, p: { ruleId: str
     if (rotation) throw new Error('This Schedule Group has saved rotation history. Mark it inactive instead of deleting it.');
     const [revision]=await tx.select({id:attendanceExceptionRevision.id}).from(attendanceExceptionRevision).where(eq(attendanceExceptionRevision.ruleId,p.ruleId)).limit(1);
     if(revision)throw new Error('This Schedule Group has exception history. Mark it inactive instead of deleting it.');
+    const [deduction]=await tx.select({id:attendanceDeductionRevision.id}).from(attendanceDeductionRevision).where(eq(attendanceDeductionRevision.ruleId,p.ruleId)).limit(1);
+    if(deduction)throw new Error('This Schedule Group has payroll deduction history. Mark it inactive instead of deleting it.');
     const [clockPolicy] = await tx.select({ id: attendanceClockPolicyRevision.id })
       .from(attendanceClockPolicyRevision)
       .where(and(eq(attendanceClockPolicyRevision.tenantId, ctx.tenantId), eq(attendanceClockPolicyRevision.ruleId, p.ruleId)))

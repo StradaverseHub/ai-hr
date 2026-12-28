@@ -7,6 +7,7 @@ export const ATTENDANCE_DEDUCTION_METHODS=['late_in','early_out','late_in_early_
 export type AttendanceDeductionMethod=(typeof ATTENDANCE_DEDUCTION_METHODS)[number];
 export const isAttendanceDeductionMethod=(value:unknown):value is AttendanceDeductionMethod=>ATTENDANCE_DEDUCTION_METHODS.includes(value as AttendanceDeductionMethod);
 export type AttendanceDeductionKind='late_early'|'absent';
+export const ATTENDANCE_DEDUCTION_KINDS=['late_early','absent'] as const satisfies readonly AttendanceDeductionKind[];
 
 /** How a line of Payroll Transaction Entry says that payroll wrote it from attendance: source 'attendance' and one of these as
  * source_ref. The unique index of migration 10890 names the same two values. */
@@ -15,6 +16,9 @@ export const attendanceLineKind=(row:{source?:string|null;sourceRef?:string|null
  row.source!=='attendance'?null:row.sourceRef===ATTENDANCE_LINE_REF.late_early?'late_early':row.sourceRef===ATTENDANCE_LINE_REF.absent?'absent':null;
 /** The unit of each kind's quantity. */
 export const ATTENDANCE_LINE_UNIT:Record<AttendanceDeductionKind,'minutes'|'days'>={late_early:'minutes',absent:'days'};
+
+/** Why a Pay Item cannot take a deduction. 'noAmount': it cannot work out an amount from what the deduction counts. */
+export type AttendanceDeductionItemProblem='notDeduction'|'reserved'|'archived'|'noAmount';
 
 export type AttendanceDeductionSetting={id:string;ruleId:string;ordinal:number;effectiveFrom:string;savedOn:string;
  minutesComponentId:string|null;minutesMethod:AttendanceDeductionMethod|null;absentComponentId:string|null};
