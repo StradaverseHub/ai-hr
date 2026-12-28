@@ -157,17 +157,30 @@ describe('the words', () => {
   it('the employee reads everyone who has not decided, and the level counts as one', () => {
     const steps = [ownStep(0, 'Aina', { status: 'approved', decidedByName: 'Aina', decidedAt: at(2) }), ownStep(1, 'Daniel'), ownStep(2, null), ownStep(3, 'Farah', { levelIndex: 1, openTogether: false })];
     expect(pendingApprovalLine(trail(steps))).toEqual({ level: 1, of: 2, kind: 'specific_employee', names: ['Daniel'], everyone: true, roles: ['hr_admin'] });
-    expect(approverLine(request, trail(steps), own)).toBe('Waiting for Daniel and HR · Level 1 of 2');
+    expect(approverLine(request, trail(steps), null, own)).toBe('Waiting for Daniel and HR · Level 1 of 2');
     const lines = approvalProgress(request, trail(steps), own);
     expect(lines.filter((l) => l.state === 'current')).toHaveLength(2);
     expect(lines.filter((l) => l.label.startsWith('Level 1'))).toHaveLength(3);
     expect(lines.filter((l) => l.label.startsWith('Level 2')).map((l) => l.state)).toEqual(['upcoming']);
   });
+  it('who decided, and for whom: the one who ended it, whatever their place in the level', () => {
+    const decided = (stepIndex: number, by: string, day: number, over: Partial<ApprovalTrailFull['steps'][number]> = {}) =>
+      ownStep(stepIndex, by, { status: 'approved', decidedByName: by, decidedAt: at(day), actingMode: 'assigned', ...over });
+    const cover = { actingMode: 'delegate', onBehalfOfName: 'Marcus' };
+    const said = (status: 'approved' | 'rejected', by: string, steps: ApprovalTrailFull['steps']) =>
+      approverLine({ ...request, status }, { ...trail(steps), status, decidedByName: by }, null, own);
+    const alone = said('approved', 'Daniel', [decided(0, 'Aina', 2, cover), decided(1, 'Daniel', 3)]);
+    expect(alone).toBe(tLeave('myLeave.approvedBy', { name: 'Daniel' }));
+    expect(said('approved', 'Aina', [decided(0, 'Aina', 4, cover), decided(1, 'Daniel', 3)]), 'the first in order, last to decide').toContain('Marcus');
+    expect(said('approved', 'Aina', [decided(0, 'Aina', 4, cover), decided(1, 'Aina', 3)]), 'one person: for another last').toContain('Marcus');
+    expect(said('rejected', 'Daniel', [decided(0, 'Aina', 4, cover), decided(1, 'Daniel', 3, { status: 'rejected' }), ownStep(2, 'Farah')])).toBe(tLeave('myLeave.rejectedBy', { name: 'Daniel' }));
+    expect(said('approved', 'Daniel', [decided(0, 'Aina', 4, { ...cover, openTogether: false }), decided(1, 'Daniel', 3, { openTogether: false })]), 'in order: the last level').toBe(alone);
+  });
   it('a level that runs in order still waits for one, and each step counts as a level, as before', () => {
     const steps = [ownStep(0, 'Aina', { openTogether: false }), ownStep(1, 'Daniel', { openTogether: false })];
     expect(pendingApprovalLine(trail(steps))).toEqual({ level: 1, of: 2, kind: 'specific_employee', names: ['Aina'] });
     const before = steps.map(({ levelIndex: _l, openTogether: _o, ...rest }) => rest) as ApprovalTrailFull['steps'];
-    expect(approverLine(request, trail(before), own)).toBe(approverLine(request, trail(steps), own));
+    expect(approverLine(request, trail(before), null, own)).toBe(approverLine(request, trail(steps), null, own));
     expect(approvalProgress(request, trail(before), own)).toEqual(approvalProgress(request, trail(steps), own));
   });
 

@@ -224,7 +224,12 @@ export function approverLine(
   const decider = trail?.decidedByName;
   if (!decider) return null;
   // 60c7dca0 — the final decision's acting record: the request's own (no steps) or the last decided level's.
-  const lastDecided = [...(trail?.steps ?? [])].sort((a, b) => b.stepIndex - a.stepIndex).find((st) => st.status === 'approved' || st.status === 'rejected');
+  // In a level that asks everybody at once (bf9cab9e) the last to decide need not be the last in order: it is the one who
+  // rejected, else the latest decision of the person the request itself names.
+  const decidedLevel = leaveStepLevels(trail?.steps ?? []).map((level) => level.filter((st) => st.status === 'approved' || st.status === 'rejected'))
+    .filter((level) => level.length > 0).at(-1) ?? [];
+  const lastDecided = decidedLevel.find((st) => st.status === 'rejected')
+    ?? decidedLevel.filter((st) => st.decidedByName === decider).sort((a, b) => Number(b.decidedAt) - Number(a.decidedAt))[0] ?? decidedLevel.at(-1);
   const name = trail?.steps?.length
     ? actingDeciderName(t, decider, lastDecided?.actingMode, lastDecided?.onBehalfOfName)
     : actingDeciderName(t, decider, trail?.actingMode, trail?.onBehalfOfName);
