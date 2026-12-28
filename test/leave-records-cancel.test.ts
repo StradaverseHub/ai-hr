@@ -171,8 +171,17 @@ describe('§2 canAdminCancelLeave mirrors adminCancelLeave’s gates', () => {
     const end = src.indexOf('await applyLeavePayrollEffectsTx(tx, payrollHits', start);
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
-    expect(src.slice(start, end)).toContain("previousStatus === 'approved'");
-    expect(src.slice(start, end)).toContain('await lockPayrollForLeaveCancellationTx(tx, req.id, req.startDate, [])');
+    // Both whole-request cancellations ask payroll the same way, before they write anything.
+    expect(src.slice(start, end)).toContain('const payrollHits = await lockPayrollForWholeCancellationTx(tx, req);');
+    expect(src.slice(start, end).indexOf('lockPayrollForWholeCancellationTx')).toBeLessThan(src.slice(start, end).indexOf('tx.insert('));
+    const wholeStart = src.indexOf('async function lockPayrollForWholeCancellationTx(');
+    const wholeEnd = src.indexOf('\n}\n', wholeStart);
+    expect(wholeStart).toBeGreaterThan(-1);
+    expect(wholeEnd).toBeGreaterThan(wholeStart);
+    // Only a request with no approved date may skip the question.
+    expect(src.slice(wholeStart, wholeEnd)).toContain("if (req.status !== 'approved')");
+    expect(src.slice(wholeStart, wholeEnd)).toContain('if (!firstApproved) return [];');
+    expect(src.slice(wholeStart, wholeEnd)).toContain('return lockPayrollForLeaveCancellationTx(tx, req.id, date, [])');
     const adapterStart = src.indexOf('async function lockPayrollForLeaveCancellationTx(');
     const adapterEnd = src.indexOf('// ═', adapterStart);
     expect(adapterStart).toBeGreaterThan(-1);

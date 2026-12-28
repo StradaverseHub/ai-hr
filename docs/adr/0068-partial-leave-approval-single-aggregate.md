@@ -127,6 +127,10 @@ prove anything about a real collapse.
 - Per-date-approval requests are now single `parent_group_id=NULL` rows and thus cancellable; the cancellation
   service excludes interior-rejected dates from the cancel-eligible set (mirrors the effectively-approved-dates
   rule).
+- Amended 28 December 2026: a WHOLE cancellation (HR's, or the employee withdrawing a pending request) moves the
+  request's remaining approved and pending dates to `cancelled` in the same transaction, as ADR-0065's cancellation of
+  single dates always did. Rejected dates keep their status and reason. The dates stay the only authority on who is on
+  leave; no reader falls back to the request's own status to hide them.
 
 ## Out of scope (flagged, not built)
 

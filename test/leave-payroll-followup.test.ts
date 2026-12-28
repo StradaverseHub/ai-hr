@@ -7,7 +7,7 @@ import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
-import { adminCancelLeave, decideLeave, decideLeaveDate, decideLeaveDates, decideLeaveCancellation, requestLeave, requestLeaveCancellation, LeaveCancellationPeriodClosedError } from '../core/leave';
+import { adminCancelLeave, cancelOwnLeave, decideLeave, decideLeaveDate, decideLeaveDates, decideLeaveCancellation, requestLeave, requestLeaveCancellation, LeaveCancellationPeriodClosedError } from '../core/leave';
 import { updateLeaveType } from '../core/admin';
 import { erasePersonPii } from '../core/pdpa';
 import { commitLeaveHistoryImport } from '../core/leave-history-import';
@@ -196,6 +196,59 @@ describe('leave decisions and payroll follow-up', () => {
     await decideLeaveDates(manager,{leaveRequestId:leaveId,decisions:[tuesday,wednesday].map(leaveDate=>({leaveDate,decision:'rejected' as const,rejectReason:'These dates were not approved'}))});
     expect((await request(leaveId)).status).toBe('approved');
     expect((await batch(batchId)).needsRecalcAt).toBeNull();
+  });
+  // A leave cancelled WHOLE takes its approved dates with it, so the absence they relieved is ordinary again: the run
+  // that is still open is marked, and reprocessing it returns the pay to exactly what it was without the leave.
+  const absencePolicy=async()=>{
+    await owner.db.update(schema.leaveType).set({paid:true,perDateApproval:true}).where(eq(schema.leaveType.id,typeId));
+    const policy=await createPolicy(hr,{companyId:b.companyId,name:'Whole cancellation and absence',policyType:'monthly',config:{leave:{deductAbsentDays:true}}});
+    await assignPolicy(hr,{employmentId:subject.employmentId,policyId:policy.id});
+  };
+  const reprocess=(batchId:string,reason:string)=>generatePayslips(hr,{batchId,reprocessSubset:{employmentIds:[subject.employmentId],reason}});
+  const dateStatuses=async(leaveId:string)=>(await owner.db.select({date:schema.leaveRequestDate.leaveDate,status:schema.leaveRequestDate.status})
+    .from(schema.leaveRequestDate).where(eq(schema.leaveRequestDate.leaveRequestId,leaveId)).orderBy(schema.leaveRequestDate.leaveDate)).map(row=>row.status);
+  it('HR cancelling an approved per-date leave marks the open run, and reprocessing pays as if the leave never was',async()=>{
+    await absencePolicy();
+    const leaveId=await pending(),batchId=await processed(),withoutLeave=(await slip(batchId)).netPay;
+    await decideLeaveDates(manager,{leaveRequestId:leaveId,decisions:[monday,tuesday,wednesday].map(leaveDate=>({leaveDate,decision:'approved' as const}))});
+    await reprocess(batchId,'Approved dates relieve absence');
+    expect(Number((await slip(batchId)).netPay)).toBeGreaterThan(Number(withoutLeave));
+    await adminCancelLeave(hr,{leaveRequestId:leaveId,reason:'Fictional change of plan'});
+    expect((await batch(batchId)).recalcEmploymentIds).toEqual([subject.employmentId]);
+    await reprocess(batchId,'The cancelled leave relieves nothing');
+    expect((await slip(batchId)).netPay).toBe(withoutLeave);
+  });
+  it.each(['employee','hr'] as const)('withdrawing a half-decided request (%s) marks the open run its approved date had relieved',async who=>{
+    await absencePolicy();
+    const leaveId=await pending(),batchId=await processed(),withoutLeave=(await slip(batchId)).netPay;
+    await decideLeaveDate(manager,{leaveRequestId:leaveId,leaveDate:monday,decision:'approved'});
+    await reprocess(batchId,'One approved date already relieves absence');
+    expect(Number((await slip(batchId)).netPay)).toBeGreaterThan(Number(withoutLeave));
+    expect((await batch(batchId)).needsRecalcAt).toBeNull();
+    if(who==='employee')await cancelOwnLeave(employee,{leaveRequestId:leaveId});else await adminCancelLeave(hr,{leaveRequestId:leaveId});
+    expect((await batch(batchId)).recalcEmploymentIds).toEqual([subject.employmentId]);
+    await reprocess(batchId,'The withdrawn date relieves nothing');
+    expect((await slip(batchId)).netPay).toBe(withoutLeave);
+  });
+  it.each(['employee','hr'] as const)('a closed run refuses the withdrawal of a half-decided request it was paid under (%s), and nothing moves',async who=>{
+    await absencePolicy();
+    const leaveId=await pending();
+    await decideLeaveDate(manager,{leaveRequestId:leaveId,leaveDate:monday,decision:'approved'});
+    const batchId=await processed();await closeBatch(hr,{batchId});const paid=await slip(batchId);
+    await expect(who==='employee'?cancelOwnLeave(employee,{leaveRequestId:leaveId}):adminCancelLeave(hr,{leaveRequestId:leaveId})).rejects.toBeInstanceOf(LeaveCancellationPeriodClosedError);
+    expect((await request(leaveId)).status).toBe('pending');
+    expect(await dateStatuses(leaveId)).toEqual(['approved','pending','pending']);
+    expect(await slip(batchId)).toEqual(paid);
+  });
+  it.each(['processed','closed'] as const)('withdrawing a per-date request nobody has decided never touches a %s run',async state=>{
+    await absencePolicy();
+    const leaveId=await pending(),batchId=await processed();if(state==='closed')await closeBatch(hr,{batchId});
+    const [saved,run]=[await slip(batchId),await batch(batchId)];
+    await cancelOwnLeave(employee,{leaveRequestId:leaveId});
+    expect((await request(leaveId)).status).toBe('cancelled');
+    expect(await dateStatuses(leaveId)).toEqual(['cancelled','cancelled','cancelled']);
+    expect(await slip(batchId)).toEqual(saved);expect(await batch(batchId)).toEqual(run);
+    expect(await listPayrollLeaveExceptions(hr,batchId)).toEqual([]);
   });
   it('retains earlier closed-run resolution history when a later child date is approved',async()=>{
     await owner.db.update(schema.leaveType).set({paid:true,perDateApproval:true}).where(eq(schema.leaveType.id,typeId));

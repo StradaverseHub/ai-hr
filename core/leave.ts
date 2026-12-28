@@ -7960,6 +7960,31 @@ async function lockPayrollForLeaveCancellationTx(tx: Tx, requestId: string, date
   }
 }
 
+/** The runs a WHOLE cancellation moves, locked before anything is written: adminCancelLeave and cancelOwnLeaveTx.
+ *  An approved request always asks. A pending one asks only when some of its dates are already approved: those relieve
+ *  absence at once (finalizePerDateIfComplete marks the run then), so taking them back must mark it too. A request with
+ *  no approved date has never contributed leave to pay. */
+async function lockPayrollForWholeCancellationTx(tx: Tx, req: { id: string; status: string; startDate: string }) {
+  let date = req.startDate;
+  if (req.status !== 'approved') {
+    const [firstApproved] = await tx.select({ date: leaveRequestDate.leaveDate }).from(leaveRequestDate)
+      .where(and(eq(leaveRequestDate.leaveRequestId, req.id), eq(leaveRequestDate.status, 'approved')))
+      .orderBy(leaveRequestDate.leaveDate).limit(1);
+    if (!firstApproved) return [];
+    date = firstApproved.date; // the date a closed-payroll refusal names
+  }
+  return lockPayrollForLeaveCancellationTx(tx, req.id, date, []);
+}
+
+/** A request cancelled WHOLE takes its per-date rows (ADR-0068) with it: they, not the request's status, are what
+ *  app.leave_calendar_presence and every on-leave check read. The same move applyLeaveCancellationApprovalTx makes for
+ *  the dates it cancels: the status alone. Rejected and already cancelled dates stay as they are, and so does who
+ *  decided each date and when. No row for a request that was never decided date by date. */
+async function cancelRemainingLeaveDatesTx(tx: Tx, leaveRequestId: string): Promise<void> {
+  await tx.update(leaveRequestDate).set({ status: 'cancelled' })
+    .where(and(eq(leaveRequestDate.leaveRequestId, leaveRequestId), inArray(leaveRequestDate.status, ['pending', 'approved'])));
+}
+
 // ═════════════════════ Cancel Approved Leave — the leave type's own rule (r301, board 83511d3b) ═════════════════════
 // Until r301 every leave type let an employee ask to cancel approved leave, with the same rule (dates strictly
 // after today), always to the manager alone. Migration 0471 gives each type its own rule and gives a
@@ -8985,9 +9010,7 @@ export async function adminCancelLeave(
     // how much came back. A PENDING one never consumed anything (restoredDays 0 ⇒ nothing to give back).
     const isReplacement = leaveTypeIs(lt, 'replacement');
 
-    // A pending withdrawal has never contributed approved leave to pay.
-    const payrollHits = previousStatus === 'approved'
-      ? await lockPayrollForLeaveCancellationTx(tx, req.id, req.startDate, []) : [];
+    const payrollHits = await lockPayrollForWholeCancellationTx(tx, req);
 
     // ── Effect ──────────────────────────────────────────────────────────────────────────────────────────
     // 1) Restore the balance by reversing the NET ledger debit sourced to this request. Net-sum (not req.days)
@@ -9036,9 +9059,10 @@ export async function adminCancelLeave(
       }
     }
 
-    // 2) Flip the request to cancelled. decidedByEmploymentId/decidedAt are left untouched (they record the
-    //    ORIGINAL approval decision; the cancellation's who/when lives in the event below).
+    // 2) Flip the request, and its remaining dates, to cancelled. decidedByEmploymentId/decidedAt are left untouched
+    //    (they record the ORIGINAL approval decision; the cancellation's who/when lives in the event below).
     await tx.update(leaveRequest).set({ status: 'cancelled' }).where(eq(leaveRequest.id, req.id));
+    await cancelRemainingLeaveDatesTx(tx, req.id);
 
     // 2b) Marriage Leave (72fca31d rule 4) — HR revoking an approved Marriage Leave puts the marital
     //     status back to 'single', but ONLY when migration 0485's persisted pointer says this very
@@ -9657,6 +9681,8 @@ export async function cancelOwnLeaveTx(
       .where(eq(leaveType.id, req.leaveTypeId))
       .limit(1);
 
+    const payrollHits = await lockPayrollForWholeCancellationTx(tx, req);
+
     // Reverse the NET ledger debit (net 0 for pending ⇒ restoredDays 0; kept robust for defense-in-depth).
     const [netRow] = await tx
       .select({ net: sql<string>`coalesce(sum(${leaveLedger.days}), 0)` })
@@ -9681,6 +9707,7 @@ export async function cancelOwnLeaveTx(
     await releaseEventQuotaCreditTx(tx, ctx, req, restoredDays);
 
     await tx.update(leaveRequest).set({ status: 'cancelled' }).where(eq(leaveRequest.id, req.id));
+    await cancelRemainingLeaveDatesTx(tx, req.id);
 
     // Substrate: distinct self-cancelled event (audit + notification key). Carries the display fields the
     // approver/HR notification renderer needs (payload-only renderers).
@@ -9702,6 +9729,7 @@ export async function cancelOwnLeaveTx(
       },
     }, { returnId: true });
 
+    await applyLeavePayrollEffectsTx(tx, payrollHits, 'cancellation');
     return { previousStatus: 'pending', restoredDays, eventId };
   }
 }
