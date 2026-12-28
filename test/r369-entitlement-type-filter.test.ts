@@ -274,14 +274,11 @@ describe('§5 · tablesReadOnly — GATED, never forked, and never at the cost o
     expect(blockCode).not.toContain('readOnlyLeaveTypeId');
   });
 
-  it('the leave type tab passes it AND keeps passing leaveTypeId — read-only is a SECOND property', () => {
-    // ⚠️ THE FAILURE MODE THIS FORBIDS: implementing "read-only" by dropping the filter. That would make
-    // tab 3 list every leave type's tables, which is neither what the reporter asked for nor something any
-    // other guard would catch — test/entitlement-tables-embed.test.ts §1 asserts the string below, so the
-    // two facts are pinned together here.
-    // a32e894e revision 4 — the page draws one leave type, so the filter is that row's own id.
-    expect(typesCode).toContain('leaveTypeId={lt.id}');
-    expect(typesCode).toContain('tablesReadOnly');
+  it('the leave type page draws no tables at all, and the Entitlement Table step is the one that edits them', () => {
+    // 4a310717 — Leave Policy's read-only copy is gone. The failure mode this case forbade (every leave type's tables listed
+    // on one leave type's page) cannot come back without mounting the block there again.
+    expect(typesCode).not.toContain('<EntitlementTablesBlock');
+    expect(typesCode).not.toContain('tablesReadOnly');
     // The Entitlement tables tab must NOT pass it: it is the one screen that edits tables.
     expect(stripComments(read(STANDALONE))).not.toContain('tablesReadOnly');
   });

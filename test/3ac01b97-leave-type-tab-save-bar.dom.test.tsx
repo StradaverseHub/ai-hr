@@ -45,7 +45,7 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { LeaveTypeTabs, TAB_KEYS, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
-import { TabCardForm, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
+import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import {
   LeaveTypeApprovalRules,
   type ApprovalRulesEditorData,
@@ -128,16 +128,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   };
 }
 
-/** Stand-in for the server-composed default table card (entitlement-tables-block.tsx): the same card, same fields. */
-const defaultTableSection = (
-  <TabCardForm kind="defaultTable" action={noop} className="flex flex-wrap items-end gap-3">
-    <input type="hidden" name="leaveTypeId" value={LEAVE_TYPE} />
-    <select name="defaultTemplateLineageId" aria-label="Default table (fictional)" defaultValue="">
-      <option value="">No default (fictional)</option>
-      <option value="tpl-fictional-a">Fictional Table A</option>
-    </select>
-  </TabCardForm>
-);
 const rulesData: ApprovalRulesEditorData = {
   active: true,
   adminCompanyIds: [COMPANY],
@@ -173,7 +163,6 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        entitlementTablesSection={defaultTableSection}
         approvalReadoutSection={rulesSection as ReactNode}
         openTab={openTab}
         updateTypeAction={noop}
@@ -227,14 +216,13 @@ describe('3ac01b97 · each tab has one Save, in the bar, greyed out until someth
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  it.each(LOCALES)('%s — the bar and the new tab-4 hint are translated, none missing', (loc) => {
+  it.each(LOCALES)('%s — the bar and the page\'s one line are translated, none missing', (loc) => {
     const { errors } = mount(loc, 'application');
-    const m = M(loc).admin.leaveConfigTypes;
+    const m = CATALOGUES[loc].admin.leaveConfigTypes as unknown as { saveBar: Record<string, string>; policyTabHint: { entitlement: string } };
     expect(visibleBar().getAttribute('aria-label')).toBe(m.saveBar.label);
-    expect(screen.getByText(m.tabHint.application)).toBeTruthy();
-    if (loc === 'en') {
-      expect(m.tabHint.application).toBe('What an application for this leave type has to satisfy. Save saves every changed card on this tab.');
-    }
+    // 4a310717 — the reporter's own sentence, once, under the page's name.
+    expect(screen.getByText(m.policyTabHint.entitlement)).toBeTruthy();
+    if (loc === 'en') expect(m.policyTabHint.entitlement).toBe('Define how this leave type works.');
     for (const key of Object.keys(BAR)) expect(m.saveBar[key]?.trim(), `${loc} saveBar.${key}`).toBeTruthy();
     expect(errors, errors.join('\n')).toEqual([]);
   });
@@ -274,12 +262,14 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     expect(view.container.querySelectorAll('[data-step-section="eligibility"] form[data-tab-card="type"]')).toHaveLength(1);
   });
 
-  it('tab 3 — the default table and a leave type card go in one call, each with its kind', async () => {
+  // 4a310717 — the default table is chosen on the Entitlement Table step; the rounding is this page's card of the other kind.
+  it('tab 3 — the earning rules and a leave type card go in one call, each with its kind', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
-    const { view } = mount('en', 'entitlement', saveTab);
-    // 0a9934e0 stage 1 — carry forward moved to Step 1 (its rules card is exercised by the Step 1 case below).
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Default table (fictional)' }), 'tpl-fictional-a');
+    const { view } = mount('en', 'entitlement', saveTab, {
+      data: typeData({ rules: { entitlementRoundingMethod: 'custom', entitlementRoundingBands: [{ from: 0, to: 0.99, result: 0 }] } }),
+    });
+    await user.selectOptions(view.container.querySelector('select[name="entitlementRoundingMethod"]') as HTMLSelectElement, 'none');
     const negative = cardWith(view.container, 'negativeBalance');
     await user.click(negative.querySelector('input[name="allowNegativeBalanceValue"][value="yes"]') as HTMLInputElement);
     // Yes needs its floor (required) — the card's own check, as before.
@@ -288,8 +278,9 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards } = saveTab.mock.calls[0][0];
-    expect(cards.map((c) => c.kind)).toEqual(['defaultTable', 'type']);
-    expect(fieldsOf(cards[0])).toMatchObject({ leaveTypeId: LEAVE_TYPE, defaultTemplateLineageId: 'tpl-fictional-a' });
+    expect(cards.map((c) => c.kind)).toEqual(['rules', 'type']);
+    expect(fieldsOf(cards[0])).toMatchObject({ leaveTypeId: LEAVE_TYPE, earningRendered: '1', entitlementRoundingMethod: 'none' });
+    expect(fieldsOf(cards[0]), 'the carry half of the row is not posted, so it is not touched').not.toHaveProperty('carryBlockRendered');
     expect(fieldsOf(cards[1])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });
   });
 
@@ -388,6 +379,22 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
     expect(replace).not.toHaveBeenCalled();
   });
+
+  // 4a310717 — the tables are on the Entitlement Table step now, so the refusal says how to get to the employees it is about.
+  it('employees in two tables: the bar says so and links to those employees on the Entitlement Table step', async () => {
+    const user = userEvent.setup();
+    const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: false, errors: [{ index: -1, error: 'Two tables (fictional).', code: 'overlap' }] }));
+    const { view } = mount('en', 'application', saveTab);
+    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
+    await pressSave(user);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    const alert = await waitFor(() => within(visibleBar()).getByRole('alert'));
+    expect(alert.textContent).toContain('Two tables (fictional).');
+    expect(within(alert).getByRole('link').getAttribute('href')).toBe(
+      `/admin/leave-config/entitlement-tables?leaveType=${LEAVE_TYPE}&coverage=1&status=review#employee-coverage`,
+    );
+    expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
+  });
 });
 
 describe('3ac01b97 · changes are kept until the administrator leaves the leave type', () => {
@@ -397,7 +404,7 @@ describe('3ac01b97 · changes are kept until the administrator leaves the leave 
     const user = userEvent.setup();
     const { view } = mount('en', 'application');
     await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
-    await user.click(cardWith(view.container, 'allowUpl').querySelector('input[name="allowUnpaidLeaveValue"][value="yes"]') as HTMLInputElement);
+    await user.selectOptions(cardWith(view.container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     expect(within(visibleBar()).queryByTestId('tab-save-reminder')).toBeNull();
     expect(screen.queryByRole('list', { name: en.admin.leaveConfigTypes.tabsLabel })).toBeNull();

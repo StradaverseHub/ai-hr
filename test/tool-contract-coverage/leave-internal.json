@@ -59,6 +59,7 @@
  "entitlementCoverageDetail",
  "entitlementCoveragePage",
  "entitlementCoverageSummary",
+ "entitlementTableForRuleLineage",
  "eventCycleRefusedFor",
  "eventQuotaConfig",
  "eventQuotaReason",

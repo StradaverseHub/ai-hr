@@ -37,7 +37,7 @@ import zh from '../messages/zh.json';
 import { ReplacementCreditAssignment, type ReplacementCreditAssignmentRow } from '../app/admin/leave-config/entitlement-tables/replacement-credit-assignment';
 import type { CheckFollowReplacementCredit, ReplacementLeaveCardData } from '../app/admin/leave-config/types/follow-replacement-credit';
 import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
-import { TabCardForm, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
+import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import { MyLeaveDashboard, type MyLeaveDashboardCard } from '../components/leave/my-leave-dashboard';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { RL, replacementLeaveType } from './helpers/follow-rl-credit-screens';
@@ -74,14 +74,7 @@ const tab = ({ replacement = setup(), check, save, view = 'policy' }: Tab = {}) 
     sweep={{ leaveTypeName: 'Replacement Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
     orgAssignmentOptions={{}}
     balanceSourceOptions={[]}
-    entitlementTablesSection={view === 'policy' ? (
-      <TabCardForm kind="defaultTable" action={() => {}} className="flex">
-        <input type="hidden" name="leaveTypeId" value={RL} />
-        <select name="defaultTemplateLineageId" aria-label="Default table (fictional)" defaultValue=""><option value="">None</option></select>
-      </TabCardForm>
-    ) : null}
     approvalReadoutSection={null}
-    reviewSection={null}
     view={view}
     updateTypeAction={() => {}}
     setTypeRulesAction={() => {}}
@@ -183,7 +176,9 @@ describe('the box on Leave Policy', () => {
 });
 
 describe('what the tab draws of Replacement Leave\'s own settings', () => {
-  const HIDDEN = ['policy-earning', 'step1-carry-forward', 'policy-tables', 'policy-negative-balance', 'policy-balance-source'];
+  // 4a310717 — the tables and carry forward are on the Entitlement Table step for every leave type.
+  const HIDDEN = ['policy-earning', 'policy-negative-balance', 'policy-balance-source'];
+  const GONE = ['step1-carry-forward', 'policy-tables'];
   const KEPT = ['step1-leave-cycle', 'step1-application-limits', 'step1-duration-calculation', 'step1-application-timing', 'step1-application-fields'];
   const drawn = (ids: string[]) => ids.filter((id) => screen.queryByTestId(id) !== null);
 
@@ -202,7 +197,7 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
       expect(posted.length).toBeLessThan(full.length);
       for (const name of ['earningRendered', 'negativeBalance', 'balanceSource']) expect([name, full.includes(name), posted.includes(name)]).toEqual([name, true, false]);
       expect(container.querySelector('select[name="defaultTemplateLineageId"]')).toBeNull();
-      expect(container.querySelectorAll('form[data-tab-card]').length).toBeLessThan(20);
+      expect(container.querySelectorAll('form[data-tab-card]').length).toBeLessThan(19);
       unmount();
     }
   });
@@ -213,11 +208,12 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
     expect(drawn(KEPT)).toEqual(KEPT);
   });
 
-  it('any other leave type, and an account without Replacement Credit: no box, every card, and the same number of forms as before', () => {
+  it('any other leave type, and an account without Replacement Credit: no box, and every card', () => {
     const { container } = draw(tab({ replacement: null }));
     expect(screen.queryByTestId('follow-replacement-credit')).toBeNull();
     expect(drawn(HIDDEN)).toEqual(HIDDEN);
-    expect(container.querySelectorAll('form[data-tab-card]')).toHaveLength(20);
+    expect(drawn(GONE)).toEqual([]);
+    expect(container.querySelectorAll('form[data-tab-card]')).toHaveLength(19);
   });
 
   it('"Who is eligible" says its conditions rest while the box is ticked, and says nothing otherwise', () => {

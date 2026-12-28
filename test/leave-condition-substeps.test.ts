@@ -401,95 +401,78 @@ describe('org-criteria · the eight Organisation Assignment fields join the Crit
   });
 });
 
-describe('08bc6841 · Leave Application Rules — the seven rule groups as a card grid', () => {
+describe('08bc6841 · Leave Application Rules — every rule group, one after the other', () => {
+  // In the order the screen draws them (4a310717: the order an application meets them). Their position in this list IS the
+  // placement assertion: the loop below walks the markers in source order and fails if any card moves.
   const RULE_MARKERS = [
+    'name="negativeBalance"',
+    'name="minAdvance"',
+    'name="backdating"',
+    'name="dayTypeInclusion"',
     'name="durations"',
     'name="document"',
-    'name="negativeBalance"',
-    'name="backdating"',
-    'name="minAdvance"',
-    // 56910869 — Override Leave Application, between Advance Notice and Duplicate Leave Applications
-    // exactly as the reporter placed it. Its position in this list IS the placement assertion: the loop
-    // below walks the markers in source order and fails if any card moves.
+    // 56910869 — Override Leave Application, with the limits it acts on and before Duplicate Leave Applications.
     'name="overrideRules"',
     'name="duplicatePolicy"',
-    'name="dayTypeInclusion"',
   ] as const;
 
   /**
-   * f6d3be0b · the card layout fills the panel instead of stranding whitespace. A CSS grid row is as tall
-   * as its tallest card, so a short card beside a tall one left a block of dead space underneath it. The
-   * flow is now multi-column: cards pack and the columns balance, while STILL collapsing 3 → 2 → 1 by
-   * breakpoint — a fix that only widened the layout would move the same gap onto a narrower screen. Each
-   * card is also ONE surface now (border + fill + padding) rather than a padded box inside a padded box.
-   * Arrangement only: every rule group, marker, gate and action below is unchanged.
+   * 4a310717 — THE CARD GRID IS GONE: the reporter asked for one simple list. Every rule is a folded section of one column,
+   * with a line saying what is saved, in the order an application meets them. What the grid's rules protected still holds:
+   * one home per rule, one marker per rule, nothing beside anything on a phone, and no box inside a box.
    */
-  it('the rules sub-step flows the cards in balanced columns that collapse to one on a phone', () => {
+  it('the application rules are eight folded sections in one column, in the approved order', () => {
     const rules = subStepSlice(essSegment(), 'rules');
-    expect(rules).toContain('columns-1 gap-3 md:columns-2 xl:columns-3');
-    // The height-locked grid it replaced must not come back.
-    expect(rules.includes('grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3')).toBe(false);
-    // Every card opts out of being split across a column boundary — one card, one column.
-    // Feedback c6ffa725 added a NINTH: the Application Limits card (the per-YEAR maximum). c6ffa725
-    // REVISION 2 adds the TENTH, Maximum Consecutive Leave (the per-APPLICATION maximum + its unit) — the
-    // half of the same request that r86a did not ship. The count is asserted rather than ">= 1" on purpose
-    // — a card that forgets the opt-out is invisible until a browser splits it across a column boundary,
-    // so a new card must come here and say so. This is that saying-so.
-    //
-    // 56910869 adds the ELEVENTH: Override Leave Application — what the system does when one of the rules
-    // in this grid is NOT met. It is the one card that is about the others, which is why the reporter
-    // placed it below Advance Notice and above Duplicate Leave Applications rather than at the end; that
-    // position is asserted separately below.
-    //
-    // r301 (83511d3b) adds the TWELFTH: Cancel Approved Leave — whether, how early and with whose approval an
-    // employee may cancel leave of this type after it was approved. It is last on the tab (after the apply
-    // message), where the approved plan and its mockup place it.
-    //
-    // 0a9934e0 stage 1 (owner-approved plan) takes FOUR away: Maximum Consecutive Leave, Backdated leave, Advance
-    // notice and Day Type Inclusion MOVED to Step 1 (one place to edit each). Twelve less four is eight. 69d66f90 moved
-    // them to folds of this same Leave Policy section (above the grid, outside it) and removed the read-only lines.
-    const cards = rules.split('break-inside-avoid').length - 1;
-    expect(cards, 'every rule card (plus the half-day slot wrapper) carries break-inside-avoid').toBe(8);
+    expect([...rules.matchAll(/testId="(step1-[a-z-]+)"/g)].map((m) => m[1])).toEqual([
+      'step1-application-timing',
+      'step1-duration-calculation',
+      'step1-application-fields',
+      'step1-allowed-durations',
+      'step1-supporting-document',
+      'step1-application-limits',
+      'step1-duplicate-applications',
+      'step1-cancellation',
+    ]);
+    // The multi-column flow it replaces is gone, with the opt-outs its cards needed.
+    expect(rules).not.toContain('columns-1');
+    expect(rules).not.toContain('break-inside-avoid');
+    // Two boxes stand beside each other on a wide screen only: every grid here names its breakpoint.
+    const grids = [...rules.matchAll(/className="grid ([^"]+)"/g)].map((m) => m[1]);
+    expect(grids.length).toBeGreaterThan(0);
+    for (const g of grids) {
+      expect(g, g).toMatch(/(?:sm|lg):grid-cols-2/);
+      expect(g, g).not.toMatch(/(?:^| )grid-cols-/);
+    }
   });
 
-  it('each rule card is a single surface — no padded box nested inside a padded box', () => {
+  it('each rule is a single surface — no padded box nested inside a padded box', () => {
     const rules = subStepSlice(essSegment(), 'rules');
-    // The card carries the border + fill + padding…
-    expect(rules).toContain('rounded-lg border border-border bg-background p-3');
-    // …and the form inside it carries only spacing, so the fields keep the card's full width.
-    expect(rules).toContain('<TabCardForm kind="type" action={updateTypeAction} className="space-y-2">');
-    expect(rules.includes('className="space-y-2 rounded-lg bg-background p-3"')).toBe(false);
+    // The box carries the border and the padding…
+    const box = readFileSync(resolve(here, '../app/admin/leave-config/types/policy-box.tsx'), 'utf8');
+    expect(box).toContain('rounded-lg border border-border p-4');
+    // …and the form inside it carries only spacing, so the fields keep the box's full width.
+    const boxed = [...rules.matchAll(/<PolicyBox [^\n]*>\s*<TabCardForm kind="type" action=\{updateTypeAction\} className="([^"]+)">/g)].map((m) => m[1]);
+    expect(boxed.length, 'the boxes that hold a form').toBeGreaterThanOrEqual(6);
+    for (const cls of boxed) expect(cls).not.toMatch(/\bborder\b|\bp-\d/);
     // No fixed-width number box stranding the rest of its row.
     expect(rules.includes('${inputCls} w-24')).toBe(false);
   });
 
-  it('the rule groups sit inside the grid in source order, and the BALANCE card moved to tab 3', () => {
-    // ⚠️ a6fe37fc ROUND 5 SPLIT THIS LIST, DELIBERATELY, and the migration order says why: the negative
-    // balance card is NOT an application rule — it is what an application is measured against, so it
-    // belongs with the day tables that decide the balance (Tab 3). The remaining cards keep their exact
-    // source order on Tab 4, which is what this loop has always been about: a card that moves is a card
-    // an administrator has to hunt for.
+  it('every rule has one home in this section, in source order, and the BALANCE card is with the balance', () => {
+    // a6fe37fc round 5 — the negative balance card is NOT an application rule: it is what an application is measured
+    // against, so it stands with the settings that decide the balance.
     const rules = subStepSlice(essSegment(), 'rules');
-    expect(entitlementSegment(), 'the balance card must be on tab 3, with the tables').toContain(
+    expect(entitlementSegment(), 'the balance card must be with the earning and balance settings').toContain(
       '<NegativeBalanceForm',
     );
-    expect(rules.includes('<NegativeBalanceForm'), 'and NOT also on tab 4 — one home per card').toBe(false);
-    // 0a9934e0 stage 1 — backdating, advance notice and day types MOVED to Step 1, in that order there; the
-    // cards that stay on tab 4 keep their source order.
-    const MOVED = ['name="backdating"', 'name="minAdvance"', 'name="dayTypeInclusion"'];
+    expect(rules.includes('<NegativeBalanceForm'), 'and NOT also among the application rules — one home per card').toBe(false);
     let cursor = -1;
-    for (const marker of RULE_MARKERS.filter((m) => m !== 'name="negativeBalance"' && !MOVED.includes(m))) {
-      const at = rules.indexOf(`<input type="hidden" ${marker} value="1" />`);
-      expect(at, `${marker} rule card inside the rules grid, in source order`).toBeGreaterThan(cursor);
+    for (const marker of RULE_MARKERS.filter((m) => m !== 'name="negativeBalance"')) {
+      const needle = `<input type="hidden" ${marker} value="1" />`;
+      const at = rules.indexOf(needle);
+      expect(at, `${marker} in this section, in source order`).toBeGreaterThan(cursor);
+      expect(rules.indexOf(needle, at + 1), `${marker} once`).toBe(-1);
       cursor = at;
-    }
-    // 69d66f90 — they came back to this section as the folds ABOVE the grid (Application Timing), not into it.
-    const gridAt = rules.indexOf('columns-1 gap-3 md:columns-2 xl:columns-3');
-    expect(gridAt).toBeGreaterThan(0);
-    for (const marker of MOVED) {
-      const at = rules.indexOf(`<input type="hidden" ${marker} value="1" />`);
-      expect(at, `${marker} is in this section`).toBeGreaterThan(-1);
-      expect(at, `${marker} is in a fold above the grid, not in it`).toBeLessThan(gridAt);
     }
     expect(tabSegment('identity')).not.toContain('name="backdating"');
   });
@@ -508,12 +491,12 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
     // Both gated groups still render only for non-EMERGENCY types.
     const gates = rules.match(/\{code !== 'EMERGENCY' && \(/g) ?? [];
     expect(gates.length).toBe(2);
-    // And each gate wraps its own group: backdating first, then minAdvance.
+    // And each gate wraps its own group: minAdvance first, then backdating (4a310717).
     const g1 = rules.indexOf("{code !== 'EMERGENCY' && (");
     const g2 = rules.indexOf("{code !== 'EMERGENCY' && (", g1 + 1);
-    expect(rules.indexOf('name="backdating"')).toBeGreaterThan(g1);
-    expect(rules.indexOf('name="backdating"')).toBeLessThan(g2);
-    expect(rules.indexOf('name="minAdvance"')).toBeGreaterThan(g2);
+    expect(rules.indexOf('name="minAdvance"')).toBeGreaterThan(g1);
+    expect(rules.indexOf('name="minAdvance"')).toBeLessThan(g2);
+    expect(rules.indexOf('name="backdating"')).toBeGreaterThan(g2);
   });
 
   it('the Half-Day Deduction card is on COMPANY RULES now — one home, and it is the honest one', () => {

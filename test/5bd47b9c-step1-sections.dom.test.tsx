@@ -38,7 +38,7 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { LeaveTypeTabs, TAB_KEYS, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
-import { TabCardForm, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
+import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import {
   LeaveTypeApprovalRules,
   type ApprovalRulesEditorData,
@@ -121,16 +121,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   };
 }
 
-/** Stand-in for the server-composed default table card (entitlement-tables-block.tsx): the same card, same fields. */
-const defaultTableSection = (
-  <TabCardForm kind="defaultTable" action={noop} className="flex flex-wrap items-end gap-3">
-    <input type="hidden" name="leaveTypeId" value={LEAVE_TYPE} />
-    <select name="defaultTemplateLineageId" aria-label="Default table (fictional)" defaultValue="">
-      <option value="">No default (fictional)</option>
-      <option value="tpl-fictional-a">Fictional Table A</option>
-    </select>
-  </TabCardForm>
-);
 const rulesData: ApprovalRulesEditorData = {
   active: true,
   adminCompanyIds: [COMPANY],
@@ -166,7 +156,6 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        entitlementTablesSection={defaultTableSection}
         approvalReadoutSection={rulesSection as ReactNode}
         openTab={openTab}
         updateTypeAction={noop}
@@ -203,19 +192,19 @@ const L = en.admin.leaveConfigTypes.step1Layout;
 // a32e894e Stage 1 — I Payroll Impact left Step 1 for its own tab (Payroll Impact, with "Unpaid leave").
 // 808b50ea — J More Settings is gone; its one setting is a line inside A Basic Information (pinned below).
 const TYPE_ORDER = ['step1-basic-info', 'step1-visual'] as const;
+// 4a310717 — in the order an application meets them; carry forward is on each entitlement table.
 const POLICY_ORDER = [
   'step1-leave-cycle',
-  'step1-carry-forward',
-  'step1-application-limits',
-  'step1-duration-calculation',
   'step1-application-timing',
+  'step1-duration-calculation',
   'step1-application-fields',
+  'step1-application-limits',
 ] as const;
 const FOLDS = POLICY_ORDER.slice(1);
 const byId = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 
 describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
-  it.each(LOCALES)('%s — A, B on Leave Type; C to H on Leave Policy, in order; no missing message', (loc) => {
+  it.each(LOCALES)('%s — A, B on Leave Type; the cycle and the application rules on Leave Policy, in order; no missing message', (loc) => {
     const inOrder = (found: HTMLElement[], order: readonly string[]) => {
       expect(found.every(Boolean), `every section is drawn: ${order.join(', ')}`).toBe(true);
       for (let i = 1; i < found.length; i++) {
@@ -233,7 +222,7 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
     expect(policy.errors).toEqual([]);
   });
 
-  it('A, B and C are always open; D to H fold, closed, each with a one-line summary', () => {
+  it('A, B and the cycle are always open; the application rules fold, closed, each with a one-line summary', () => {
     const type = mount('en', 'identity');
     for (const id of ['step1-basic-info', 'step1-visual']) {
       expect(byId(type.view.container, id).tagName, id).not.toBe('DETAILS');
@@ -315,11 +304,15 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
     expect(within(byId(view.container, 'step1-visual')).getByText(L.visualNote)).toBeTruthy();
   });
 
-  it('names the chosen cycle in words, with its explanation', () => {
+  // 4a310717 — each cycle is described once, in the list where it is chosen; the closed field names it in words.
+  it('names the chosen cycle in words, and describes each cycle in the list', async () => {
+    const user = userEvent.setup();
     const { view } = mount('en', 'entitlement', saveSpy(), { data: typeData({ yearCycleOverride: 'a2a' }) });
-    const chosen = byId(view.container, 'leave-cycle-chosen');
-    expect(chosen.textContent).toContain(en.admin.leave.subStep.yearTypeA2a);
-    expect(chosen.textContent).toContain(en.admin.leave.subStep.yearTypeA2aHelp);
-    expect(chosen.textContent).not.toMatch(/\ba2a\b/);
+    const field = byId(view.container, 'leave-cycle-field').querySelector('[role="combobox"]') as HTMLElement;
+    expect(field.textContent).toContain(en.admin.leave.subStep.yearTypeA2a);
+    expect(field.textContent).not.toMatch(/\ba2a\b/);
+    await user.click(field);
+    const option = await screen.findByRole('option', { name: new RegExp(`^${en.admin.leave.subStep.yearTypeA2a.replace(/[()]/g, '\\$&')}`) });
+    expect(option.textContent).toContain(en.admin.leave.subStep.yearTypeA2aHelp);
   });
 });

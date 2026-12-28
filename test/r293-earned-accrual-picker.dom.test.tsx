@@ -236,7 +236,7 @@ describe('§E no active Annual Leave — the sentence says so and names the swit
     mount(none, []);
     const text = screen.getByTestId('earned-annual-only').textContent ?? '';
     expect(text).toBe(en.admin.leave.earnedAnnualOnlyNoneActive);
-    expect(text).toContain('This is our Annual Leave');
+    expect(text).toContain('switch on “Annual Leave” on it');
     expect(text).not.toContain('()');
   });
 });

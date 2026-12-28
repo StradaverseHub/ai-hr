@@ -1,0 +1,196 @@
+/**
+ * Board 4a310717 — LEAVE POLICY HOLDS STILL WHILE HR FILLS IT IN, measured in a real engine (jsdom computes no layout), at
+ * 1280 and 390 pixels, in six languages:
+ *
+ *   · every control of the page is used once, in screen order (each list picked, each box ticked, each figure typed), and
+ *     after each one every box, heading, field and button is where it was, to half a pixel;
+ *   · one Save: the same while it saves and once it has saved;
+ *   · nothing runs over the edge of the screen.
+ *
+ * Two choices are left out because they ask for more: Event / Lifetime Quota shows its three figures, and a custom rounding
+ * table shows its rows. Fictional values only. The real pages are in test/69d66f90-leave-config-rendered.test.ts.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/admin/leave-config/policy',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
+  saveLeaveTypeApprovalRulesAction: vi.fn(),
+  convertLeaveApprovalAssignmentsAction: vi.fn(),
+  previewLeaveTypeApprovalAction: vi.fn(),
+  searchLeaveRuleEmployeesAction: vi.fn(),
+}));
+
+import '../app/globals.css';
+import '../app/atelier.css';
+import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi_ from '../messages/vi.json';
+import zh from '../messages/zh.json';
+import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
+import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
+import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
+import { replacementLeaveType } from './helpers/follow-rl-credit-screens';
+
+const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
+type Locale = keyof typeof RAW;
+const LOCALES = Object.keys(RAW) as Locale[];
+const WIDTHS = [1280, 390] as const;
+const noop = () => {};
+
+async function mount(width: (typeof WIDTHS)[number], locale: Locale, saveTab: SaveLeaveTypeTab) {
+  await page.viewport(width, 900);
+  document.documentElement.setAttribute('data-ui-theme', 'atelier');
+  document.body.style.margin = '0';
+  render(
+    <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
+      {/* The room the application's frame leaves: beside the side menu on a desktop, the whole width on a phone. */}
+      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 390 ? 390 : 1016, padding: width === 390 ? '0 16px' : '0 32px' }}>
+        <LeaveTypeTabs
+          type={replacementLeaveType({
+            id: '0aaaaaaa-0000-4000-8000-00004a310717', name: 'Annual Leave', code: 'ANNUAL_FIC', role: 'annual', yearCycleOverride: 'c2c',
+            counting: 'calendar_days', durations: ['full_day'], rules: { accrualMethod: 'grant_on_hire_prorated' },
+          })}
+          sweep={{
+            leaveTypeName: 'Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [],
+            earnedMethods: ['earned_monthly', 'earned_daily', 'earned_quarterly', 'earned_yearly', 'earned_yearly_end'],
+          }}
+          orgAssignmentOptions={{}}
+          balanceSourceOptions={[{ id: '0bbbbbbb-0000-4000-8000-00004a310717', name: 'Fictional Shared Leave' }]}
+          view="policy"
+          updateTypeAction={noop}
+          setTypeRulesAction={noop}
+          saveTabAction={saveTab}
+        />
+      </main>
+    </NextIntlClientProvider>,
+  );
+  await document.fonts.ready;
+  return screen.getByTestId('main');
+}
+afterEach(async () => {
+  cleanup();
+  document.documentElement.removeAttribute('data-ui-theme');
+  document.body.style.margin = '';
+  await page.viewport(1280, 720);
+});
+
+const triggerOf = (testId: string) => screen.getByTestId(testId).querySelector<HTMLElement>('[role="combobox"]')!;
+
+type Place = { what: string; at: number[] };
+const nameOf = (el: Element) =>
+  `${el.tagName.toLowerCase()} ${el.getAttribute('name') ?? el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 30) ?? ''}`;
+/** Every box, heading, field and button, from the top left corner of the page. */
+function places(main: HTMLElement): Place[] {
+  const from = main.getBoundingClientRect();
+  return [...main.querySelectorAll('section,details,summary,h3,h4,label,input:not([type="hidden"]),select,textarea,[role="combobox"],[role="switch"],button')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return { what: nameOf(el), at: [r.left - from.left, r.top - from.top, r.width, r.height].map((n) => Math.round(n * 2) / 2) };
+  });
+}
+/** What is somewhere else than before; one line each, so a failure says what jumped. */
+function moved(before: Place[], after: Place[]): string[] {
+  if (before.length !== after.length) return [`${before.length} things on the page became ${after.length}`];
+  return before.flatMap((p, i) => (p.at.some((n, k) => Math.abs(n - after[i].at[k]) > 0.5) ? [`${p.what}: ${p.at.join(' ')} → ${after[i].at.join(' ')}`] : []));
+}
+const runsOver = (main: HTMLElement) =>
+  [...main.querySelectorAll('*')].filter((el) => !el.closest('.sr-only') && el.getBoundingClientRect().right > main.getBoundingClientRect().right + 0.5).map(nameOf);
+
+/** Uses one control as HR would: another choice, the other state, a figure, some words. Returns false when it cannot be used. */
+async function use(el: Element): Promise<boolean> {
+  if (el.matches(':disabled') || el.closest('[aria-hidden="true"]')) return false;
+  if (el instanceof HTMLSelectElement) {
+    const next = [...el.options].find((o) => !o.disabled && o.value !== el.value && !(el.name === 'entitlementRoundingMethod' && o.value === 'custom'));
+    if (!next) return false;
+    act(() => { fireEvent.change(el, { target: { value: next.value } }); });
+  } else if (el instanceof HTMLTextAreaElement) {
+    act(() => { fireEvent.change(el, { target: { value: 'Tell your team first (fictional).' } }); });
+  } else if (el instanceof HTMLInputElement && el.type === 'number') {
+    act(() => { el.focus(); fireEvent.change(el, { target: { value: '2' } }); el.blur(); });
+  } else if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) {
+    act(() => el.click());
+  } else return false;
+  // A card reports its change one tick later; the save bar and the section dot follow.
+  await act(async () => { await new Promise((done) => setTimeout(done, 5)); });
+  return true;
+}
+
+describe('Leave Policy holds still', () => {
+  const cases = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
+  it.each(cases)('%s at %i pixels: nothing moves while HR picks, ticks, types and saves', async (locale, width) => {
+    let finish = noop;
+    const saveTab = vi.fn<SaveLeaveTypeTab>((input) => new Promise((done) => { finish = () => done({ ok: true, saved: input.cards.length }); }));
+    const main = await mount(width, locale, saveTab);
+    expect(runsOver(main), 'folded').toEqual([]);
+
+    // Closed: opening a rule moves only what stands below it, never its own heading.
+    const folds = [...main.querySelectorAll('details')];
+    expect(folds).toHaveLength(8);
+    for (const fold of folds) {
+      const summary = fold.querySelector('summary')!;
+      const before = summary.getBoundingClientRect();
+      await act(async () => { summary.click(); await new Promise((done) => setTimeout(done, 5)); });
+      expect(fold.open).toBe(true);
+      const after = summary.getBoundingClientRect();
+      expect([after.left, after.top, after.width, after.height].map(Math.round), nameOf(fold)).toEqual([before.left, before.top, before.width, before.height].map(Math.round));
+    }
+    expect(runsOver(main), 'every rule open').toEqual([]);
+
+    const start = places(main);
+    expect(start.length, 'non-vacuous').toBeGreaterThan(100);
+    const jumps: string[] = [];
+    const check = (after: string) => { for (const line of moved(start, places(main))) jumps.push(`${after} | ${line}`); };
+
+    // The lists that describe their choices: every choice of each.
+    for (const testId of ['leave-cycle-field', 'earning-method-field', 'credit-on-year'] as const) {
+      const count = (await optionsOf(testId)).length;
+      expect(count, testId).toBeGreaterThan(1);
+      for (let i = 0; i < count; i++) {
+        const option = (await optionsOf(testId))[i];
+        if (option.getAttribute('aria-disabled') === 'true' || (testId === 'leave-cycle-field' && i === count - 1)) {
+          act(() => triggerOf(testId).click());
+          continue;
+        }
+        const words = option.textContent;
+        await act(async () => { option.click(); await new Promise((done) => setTimeout(done, 5)); });
+        check(`${testId} → ${words?.slice(0, 30)}`);
+      }
+    }
+    // Everything else, in screen order. The list is read once: nothing is added or taken away by using it.
+    let used = 0;
+    for (const el of main.querySelectorAll('input:not([type="hidden"]),select,textarea')) {
+      if (await use(el)) { used++; check(nameOf(el)); }
+    }
+    expect(used, 'the controls were used').toBeGreaterThan(25);
+    expect(jumps).toEqual([]);
+
+    // One Save: while it saves, and once it has.
+    const save = [...screen.getByTestId('tab-save-bar').querySelectorAll('button')].at(-1)!;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    const refused = [...main.querySelectorAll<HTMLInputElement>('input,select,textarea')].filter((el) => !el.checkValidity()).map(nameOf);
+    expect(refused, 'the figures typed are ones the page accepts').toEqual([]);
+    await act(async () => { save.click(); });
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    expect(save.getAttribute('aria-busy')).toBe('true');
+    check('saving');
+    await act(async () => { finish(); await new Promise((done) => setTimeout(done, 20)); });
+    await waitFor(() => expect(save.getAttribute('aria-busy')).toBe('false'));
+    check('saved');
+    expect(jumps).toEqual([]);
+  }, 60_000);
+
+  async function optionsOf(testId: string): Promise<HTMLElement[]> {
+    const trigger = triggerOf(testId);
+    if (trigger.getAttribute('aria-expanded') !== 'true') await act(async () => { trigger.click(); });
+    const list = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    return [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+  }
+});

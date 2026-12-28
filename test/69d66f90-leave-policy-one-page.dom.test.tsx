@@ -2,18 +2,20 @@
  * Board 69d66f90 Stage 1 (owner-approved plan, revision 2) — Leave Type and Leave Policy are each ONE page — RENDERED.
  *
  *   · No step buttons on either tab: no "tabs" list, no aria-current="step"; every section is on the page, in the plan's
- *     order (Leave Type: Basic Information, Visual Appearance, Who is eligible, Who approves it; Leave Policy: Leave
- *     Cycle, Earning Method, Carry Forward, the tables, the balance rules, Application Limits, Duration Calculation,
- *     Application Timing, Application Fields, the other application rules, Review & Activate).
+ *     order (Leave Type: Basic Information, Visual Appearance, Who is eligible, Who approves it; Leave Policy since board
+ *     4a310717: the six boxes Leave Cycle, Earning Method, Entitlement Rounding, Balance Deduction Source, Negative Balance
+ *     and UPL Rules, then the folded Application Rules).
+ *   · 4a310717: how much leave employees receive is not on Leave Policy. No table, count, default table or carry forward is
+ *     drawn there, none is posted by its Save, and Review & Activate is a page of its own.
  *   · The Leave Cycle and the rule sections are edited on Leave Policy, once; the read-only copies and "Edit in Step 1"
  *     are gone, and the Leave Type tab draws none of them.
  *   · One Save per tab: changed cards in different sections go in ONE call (`tab: 'policy'`), in screen order; a refused
  *     card is outlined, its section heading carries the failed dot, nothing is reported saved; unsaved dots sit on the
  *     section headings; Discard asks "Discard your changes on this tab?" and redraws every section from what is stored.
  *   · Name and Code still ask "Save changes?".
- *   · A Fix link to a place on the page scrolls there without leaving the page and unfolds it; `openTab` (an old or saved
- *     `?openStep=` address) does the same.
- *   · The page draws exactly LEAVE_TYPE_TAB_MAX_CARDS card forms on Leave Policy.
+ *   · A link to a place on the page scrolls there without leaving the page and unfolds it; `openTab` (Review & Activate's
+ *     links, an old or saved `?openStep=` address) does the same.
+ *   · The page draws 19 card forms on Leave Policy, one fewer than LEAVE_TYPE_TAB_MAX_CARDS allows.
  * Harness copied from test/0a9934e0-step1-rules.dom.test.tsx. Fictional data only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -42,7 +44,7 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
-import { TabCardForm, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
+import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import {
   LeaveTypeApprovalRules,
   type ApprovalRulesEditorData,
@@ -126,16 +128,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   };
 }
 
-/** Stand-in for the server-composed default table card (entitlement-tables-block.tsx): the same card, same fields. */
-const defaultTableSection = (
-  <TabCardForm kind="defaultTable" action={noop} className="flex flex-wrap items-end gap-3">
-    <input type="hidden" name="leaveTypeId" value={LEAVE_TYPE} />
-    <select name="defaultTemplateLineageId" aria-label="Default table (fictional)" defaultValue="">
-      <option value="">No default (fictional)</option>
-      <option value="tpl-fictional-a">Fictional Table A</option>
-    </select>
-  </TabCardForm>
-);
 const rulesData: ApprovalRulesEditorData = {
   active: true,
   adminCompanyIds: [COMPANY],
@@ -151,17 +143,14 @@ const RULES: LeaveRuleRowData[] = [
   { lineageId: LINEAGE, version: 2, priority: 10, companyIds: [COMPANY], criteria: {}, minDays: 3, maxDays: null, templateId: TPL },
 ];
 const rulesSection = <LeaveTypeApprovalRules leaveTypeId={LEAVE_TYPE} rules={RULES} data={rulesData} />;
-/** Stand-in for Review & Activate (policy-review.tsx): its links carry the place they fix as `data-leave-section`. */
-const reviewSection = (
-  <div data-testid="fictional-review">
-    <a href={`/admin/leave-config/policy?leaveType=${LEAVE_TYPE}&openStep=carry`} data-leave-section="carry">
-      Fix carry (fictional)
-    </a>
+/** Links to places on the page, as any part of it may draw them (`data-leave-section`). */
+const placeLinks = (
+  <>
     <a href={`/admin/leave-config/policy?leaveType=${LEAVE_TYPE}&openStep=applicationLimits`} data-leave-section="applicationLimits">
       Fix limits (fictional)
     </a>
     <a href={`/admin/leave-config/entitlement-tables?leaveType=${LEAVE_TYPE}`}>Fix tables (fictional)</a>
-  </div>
+  </>
 );
 
 type SaveSpy = Mock<SaveLeaveTypeTab>;
@@ -187,15 +176,14 @@ function mount(
         sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        entitlementTablesSection={view === 'policy' ? defaultTableSection : null}
         approvalReadoutSection={view === 'type' ? (rulesSection as ReactNode) : null}
-        reviewSection={view === 'policy' ? reviewSection : null}
         openTab={opts.openTab}
         view={view}
         updateTypeAction={noop}
         setTypeRulesAction={noop}
         saveTabAction={opts.saveTab ?? saveSpy()}
       />
+      {placeLinks}
     </NextIntlClientProvider>,
   );
   return { container: rendered.container, errors };
@@ -223,17 +211,24 @@ async function pressSave(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(barSave().disabled, 'Save is enabled once something changed').toBe(false));
   await user.click(barSave());
 }
-const POLICY_ORDER = [
-  'step1-leave-cycle',
-  'policy-earning',
-  'step1-carry-forward',
-  'policy-tables',
-  'policy-balance',
-  'step1-application-limits',
-  'step1-duration-calculation',
+/** The mock-up's order (4a310717 revision 2): the six boxes, then the folded application rules. */
+const POLICY_BOXES = ['step1-leave-cycle', 'earning-method-box', 'entitlement-rounding-box', 'policy-balance-source', 'policy-negative-balance', 'policy-unpaid-leave'] as const;
+const POLICY_FOLDS = [
   'step1-application-timing',
+  'step1-duration-calculation',
   'step1-application-fields',
-  'leave-policy-review',
+  'step1-allowed-durations',
+  'step1-supporting-document',
+  'step1-application-limits',
+  'step1-duplicate-applications',
+  'step1-cancellation',
+] as const;
+const POLICY_ORDER = [...POLICY_BOXES, ...POLICY_FOLDS] as const;
+/** The marker of every card on Leave Policy, in screen order: what one Save may write. */
+const POLICY_CARDS = [
+  'yearCycle', 'earningRendered', 'balanceSource', 'negativeBalance', 'allowUpl', 'minAdvance', 'backdating', 'counting', 'dayTypeInclusion',
+  'applicationFields', 'applyNotice', 'durations', 'document', 'minDays', 'maxConsecutive', 'applicationLimits', 'overrideRules', 'duplicatePolicy',
+  'cancelApproved',
 ] as const;
 
 describe('69d66f90 · no step buttons; every section on the page, in the plan\'s order', () => {
@@ -259,23 +254,25 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
     expect(errors).toEqual([]);
   });
 
-  it.each(LOCALES)('%s — Leave Policy: Leave Cycle … Application Fields, the other rules, then Review & Activate', (loc) => {
+  it.each(LOCALES)('%s — Leave Policy: exactly the six boxes, then exactly the eight folded application rules', (loc) => {
     const { container, errors } = mount('policy', { loc });
     expect(container.querySelector('[aria-current="step"]'), 'no step buttons').toBeNull();
     expect(screen.queryByRole('list', { name: CATALOGUES[loc].admin.leaveConfigTypes.tabsLabel })).toBeNull();
     const sections = [...container.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section'));
-    expect(sections).toEqual(['entitlement', 'application', 'review']);
+    expect(sections).toEqual(['entitlement', 'application']);
     inOrder(POLICY_ORDER.map((id) => container.querySelector(`[data-testid="${id}"]`)), POLICY_ORDER);
-    // "the rules already there" follow Application Fields: durations, document, year limit, overrides, duplicates, notice,
-    // cancel approved.
-    const fields = container.querySelector('[data-testid="step1-application-fields"]')!;
-    for (const name of ['durations', 'document', 'applicationLimits', 'overrideRules', 'duplicatePolicy', 'applyNotice', 'cancelApproved']) {
-      const card = cardWith(container, name);
-      expect(fields.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING, name).toBeTruthy();
+    // Nothing else: every box stands in the first section, every fold in the second, all closed.
+    const boxes = [...container.querySelectorAll('[data-step-section="entitlement"] section')].map((el) => el.getAttribute('data-testid'));
+    expect(boxes).toEqual([...POLICY_BOXES]);
+    const folds = [...container.querySelectorAll<HTMLDetailsElement>('[data-step-section="application"] details')];
+    expect(folds.map((el) => el.getAttribute('data-testid'))).toEqual([...POLICY_FOLDS]);
+    expect(folds.filter((el) => el.open)).toEqual([]);
+    // Each fold says in one line what is set, so nothing has to be opened to read it.
+    for (const fold of folds) {
+      expect(fold.querySelector(`summary [data-testid="${fold.dataset.testid}-summary"]`)?.textContent?.trim(), fold.dataset.testid).toBeTruthy();
     }
-    // The one Save bar comes after Review & Activate, at the bottom of the tab.
-    const review = container.querySelector('[data-testid="leave-policy-review"]')!;
-    expect(review.compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The one Save bar comes after the last rule, at the foot of the card.
+    expect(folds.at(-1)!.compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The Leave Type tab's sections are not drawn here.
     expect(container.querySelector('input[name="identity"]')).toBeNull();
     expect(container.querySelector('input[name="eligibility"]')).toBeNull();
@@ -288,14 +285,25 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
       expect(container.querySelectorAll(`input[type="hidden"][name="${name}"][value="1"]`), name).toHaveLength(1);
     }
     expect(container.querySelector('[data-testid^="moved-"]')).toBeNull();
-    expect(container.querySelector('[data-testid="carry-in-tables"]'), 'the duplicate carry line is gone').toBeNull();
-    expect(container.querySelector('[data-testid="carry-in-tables-note"]'), 'Carry Forward says where it went').not.toBeNull();
     expect(container.textContent).not.toContain(T.step1Rules.movedEdit);
   });
 
-  it('draws 20 card forms on Leave Policy — the bound the server accepts for one Save (LEAVE_TYPE_TAB_MAX_CARDS)', () => {
+  it('draws 19 card forms on Leave Policy, in screen order; the server accepts 20 in one Save (LEAVE_TYPE_TAB_MAX_CARDS)', () => {
     const { container } = mount('policy');
-    expect(container.querySelectorAll('form[data-tab-card]')).toHaveLength(20);
+    const forms = [...container.querySelectorAll<HTMLFormElement>('form[data-tab-card]')];
+    expect(forms.map((form) => POLICY_CARDS.find((name) => form.querySelector(`input[type="hidden"][name="${name}"][value="1"]`)))).toEqual([...POLICY_CARDS]);
+    expect(forms).toHaveLength(19);
+  });
+
+  it('4a310717 — draws and posts nothing about tables, counts, the default table, carry forward or Review & Activate', () => {
+    const { container } = mount('policy');
+    for (const id of ['policy-tables', 'step1-carry-forward', 'carry-in-tables', 'carry-in-tables-note', 'leave-policy-review', 'default-table-card']) {
+      expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+    }
+    for (const place of ['tables', 'carry', 'review']) expect(document.getElementById(`section-${place}-${LEAVE_TYPE}`), place).toBeNull();
+    const posted = new Set([...container.querySelectorAll('form[data-tab-card]')].flatMap((form) => [...new FormData(form as HTMLFormElement).keys()]));
+    expect(posted.size, 'non-vacuous').toBeGreaterThan(20);
+    expect([...posted].filter((name) => /carry|default|table|serviceBand|maxBalance|template/i.test(name))).toEqual([]);
   });
 });
 
@@ -304,8 +312,8 @@ describe('69d66f90 · one Save for the whole tab', () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { container } = mount('policy', { saveTab });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Default table (fictional)' }), 'tpl-fictional-a');
-    await user.click(cardWith(container, 'allowUpl').querySelector('input[name="allowUnpaidLeaveValue"][value="yes"]') as HTMLInputElement);
+    await user.click(cardWith(container, 'negativeBalance').querySelector('input[type="checkbox"]') as HTMLInputElement);
+    await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
     const backdating = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.clear(backdating);
     await user.type(backdating, '7');
@@ -315,8 +323,8 @@ describe('69d66f90 · one Save for the whole tab', () => {
     const input = saveTab.mock.calls[0][0];
     expect(input.tab).toBe('policy');
     expect(input.leaveTypeId).toBe(LEAVE_TYPE);
-    expect(input.cards.map((c) => c.kind)).toEqual(['defaultTable', 'type', 'type']);
-    expect(fieldsOf(input.cards[0])).toMatchObject({ defaultTemplateLineageId: 'tpl-fictional-a' });
+    expect(input.cards.map((c) => c.kind)).toEqual(['type', 'type', 'type']);
+    expect(fieldsOf(input.cards[0])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes' });
     expect(fieldsOf(input.cards[1])).toMatchObject({ allowUpl: '1', allowUnpaidLeaveValue: 'yes' });
     expect(fieldsOf(input.cards[2])).toMatchObject({ backdating: '1', backdatingLimitDays: '7' });
     await waitFor(() => expect(bar().textContent).toContain(BAR.saved));
@@ -327,11 +335,10 @@ describe('69d66f90 · one Save for the whole tab', () => {
     const { container } = mount('policy');
     expect(marker(container, 'unsaved', 'entitlement')).toBeNull();
     expect(marker(container, 'unsaved', 'application')).toBeNull();
-    await user.click(cardWith(container, 'allowUpl').querySelector('input[name="allowUnpaidLeaveValue"][value="yes"]') as HTMLInputElement);
+    await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
     await waitFor(() => expect(marker(container, 'unsaved', 'entitlement')).not.toBeNull());
     expect(marker(container, 'unsaved', 'application'), 'no change in the application rules').toBeNull();
-    const heading = container.querySelector('[data-step-section="entitlement"] [data-testid="step-marker-unsaved-entitlement"]')!;
-    expect(heading.textContent).toBe(T.stepUnsaved);
+    expect(marker(container, 'unsaved', 'entitlement')!.textContent).toBe(T.stepUnsaved);
     const backdating = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.type(backdating, '1');
     await waitFor(() => expect(marker(container, 'unsaved', 'application')).not.toBeNull());
@@ -344,7 +351,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
       fail ? { ok: false, errors: [{ index: 1, error: 'Refused for the test (fictional).' }] } : { ok: true, saved: input.cards.length },
     );
     const { container } = mount('policy', { saveTab });
-    await user.click(cardWith(container, 'allowUpl').querySelector('input[name="allowUnpaidLeaveValue"][value="yes"]') as HTMLInputElement);
+    await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
     const backdating = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.clear(backdating);
     await user.type(backdating, '9');
@@ -372,7 +379,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { container } = mount('policy', { saveTab });
-    await user.click(cardWith(container, 'allowUpl').querySelector('input[name="allowUnpaidLeaveValue"][value="yes"]') as HTMLInputElement);
+    await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
     const backdating = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.clear(backdating);
     await user.type(backdating, '-4');
@@ -385,7 +392,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
   it('Discard asks "Discard your changes on this tab?" and redraws every section from what is stored', async () => {
     const user = userEvent.setup();
     const { container } = mount('policy');
-    await user.click(cardWith(container, 'allowUpl').querySelector('input[name="allowUnpaidLeaveValue"][value="yes"]') as HTMLInputElement);
+    await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
     const backdating = () => cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.clear(backdating());
     await user.type(backdating(), '9');
@@ -397,7 +404,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
     expect(within(dialog).getByText(BAR.discardConfirmDescription)).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: en.admin.leave.discardChanges }));
     expect(backdating().value).toBe('3');
-    expect((cardWith(container, 'allowUpl').querySelector('input[name="allowUnpaidLeaveValue"][value="no"]') as HTMLInputElement).checked).toBe(true);
+    expect((cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement).value).toBe('no');
     expect(barSave().disabled).toBe(true);
     await waitFor(() => expect(marker(container, 'unsaved', 'entitlement')).toBeNull());
     expect(marker(container, 'unsaved', 'application')).toBeNull();
@@ -432,16 +439,11 @@ describe('69d66f90 · one Save for the whole tab', () => {
 describe('69d66f90 · links open their section on the page', () => {
   it('a Fix link to a folded place scrolls there and unfolds it, without leaving the page', () => {
     const { container } = mount('policy');
-    const carry = container.querySelector('[data-testid="step1-carry-forward"]') as HTMLDetailsElement;
-    expect(carry.open).toBe(false);
-    expect(carry.id).toBe(`section-carry-${LEAVE_TYPE}`);
-    const followed = fireEvent.click(screen.getByRole('link', { name: 'Fix carry (fictional)' }));
-    expect(followed, 'the page does not navigate').toBe(false);
-    expect(carry.open).toBe(true);
-    expect(scrolled.at(-1)).toBe(carry);
-
     const limits = container.querySelector('[data-testid="step1-application-limits"]') as HTMLDetailsElement;
-    fireEvent.click(screen.getByRole('link', { name: 'Fix limits (fictional)' }));
+    expect(limits.open).toBe(false);
+    expect(limits.id).toBe(`section-applicationLimits-${LEAVE_TYPE}`);
+    const followed = fireEvent.click(screen.getByRole('link', { name: 'Fix limits (fictional)' }));
+    expect(followed, 'the page does not navigate').toBe(false);
     expect(limits.open).toBe(true);
     expect(scrolled.at(-1)).toBe(limits);
   });
@@ -454,28 +456,23 @@ describe('69d66f90 · links open their section on the page', () => {
 
   it('a modified click (new tab) is left to the browser', () => {
     mount('policy');
-    expect(fireEvent.click(screen.getByRole('link', { name: 'Fix carry (fictional)' }), { ctrlKey: true })).toBe(true);
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Fix limits (fictional)' }), { ctrlKey: true })).toBe(true);
   });
 
   it.each([
     ['entitlement', 'section-entitlement'],
     ['application', 'section-application'],
-    ['review', 'section-review'],
     ['cycle', 'section-cycle'],
     ['earning', 'section-earning'],
-    ['tables', 'section-tables'],
     ['balance', 'section-balance'],
   ] as const)('?openStep=%s scrolls to its place on Leave Policy', (openTab, anchor) => {
     mount('policy', { openTab });
     expect(scrolled.at(-1)?.id).toBe(`${anchor}-${LEAVE_TYPE}`);
   });
 
-  it('?openStep=applicationLimits and ?openStep=carry unfold their section', () => {
+  it('?openStep=applicationLimits unfolds its section', () => {
     const { container } = mount('policy', { openTab: 'applicationLimits' });
     expect((container.querySelector('[data-testid="step1-application-limits"]') as HTMLDetailsElement).open).toBe(true);
-    cleanup();
-    const again = mount('policy', { openTab: 'carry' });
-    expect((again.container.querySelector('[data-testid="step1-carry-forward"]') as HTMLDetailsElement).open).toBe(true);
   });
 
   it.each(['identity', 'eligibility', 'approvers'] as const)('?openStep=%s scrolls to its section on Leave Type', (openTab) => {
@@ -489,7 +486,6 @@ describe('69d66f90 · links open their section on the page', () => {
     expect([...container.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section'))).toEqual([
       'entitlement',
       'application',
-      'review',
     ]);
     expect(errors).toEqual([]);
     // Nothing is written back either.

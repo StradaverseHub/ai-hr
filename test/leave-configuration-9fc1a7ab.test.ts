@@ -70,8 +70,9 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
  * a32e894e revision 4: Employee Assignment with a leave type in the address draws that leave type's own header, which is
  * one more small read (the leave type by its id, also the browser title), measured at 19 / 51 in CI run 51256687730.
  * ef42c78b: Employee Assignment is a redirect. What it showed is on the Entitlement Table step, measured at 18 / 41 (Employee
- * Assignment had 19 / 51); the look-up is an action of its own, 2 / 9, asked only when somebody is looked up. CI run 51944160745. */
-const BUDGETS={policy:{transactions:23,statements:52},tables:{transactions:18,statements:43},
+ * Assignment had 19 / 51); the look-up is an action of its own, 2 / 9, asked only when somebody is looked up. CI run 51944160745.
+ * 4a310717: Leave Policy draws no table and no review, so it reads neither: measured at 8 / 16 (it was 23 / 49) in CI run 52214604230. */
+const BUDGETS={policy:{transactions:8,statements:18},tables:{transactions:18,statements:43},
  lookup:{transactions:2,statements:11},duplicate:{transactions:1,statements:16}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
@@ -157,18 +158,22 @@ const redirectOf=async(run:()=>Promise<unknown>)=>{
 };
 
 describe('9fc1a7ab: Leave Configuration at group scale',()=>{
- it('the Leave Policy tab renders within budget for every persona, with Review & Activate on the policy steps',async()=>{
+ it('the Leave Policy tab renders within budget for every persona; Review & Activate is a page of its own',async()=>{
   // a32e894e revision 4 — the tab belongs to one leave type; without one the address is the list, which has no steps.
   state.session=personaCtx('group');await renderPolicy({leaveType:typeId});
   const runs=[] as Awaited<ReturnType<typeof measure>>[];
   for(const persona of ['group','multi','single'] as const)runs.push(await measure('policy',persona,()=>renderPolicy({leaveType:typeId}),'policy'));
   noWider(runs[0],runs[2]);noWider(runs[1],runs[2]);
   await databaseMs('policy group',runs[0].statements);
-  const reviews=byTestId(runs[0].result,'review-activation');
-  expect(reviews,'the leave type has its Review & Activate step').toHaveLength(1);
+  expect(byTestId(runs[0].result,'leave-policy-review'),'4a310717: not on Leave Policy').toHaveLength(0);
+  const review=await serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve({view:'review',leaveType:typeId})}));
+  expect(byTestId(review,'leave-policy-review'),'the leave type has its Review & Activate page').toHaveLength(1);
  },600_000);
 
  it('the Entitlement Table step renders within budget, and the look-up equals the engine for a matched and an unmatched employee',async()=>{
+  // Drawn once before it is measured: it is the first page here to ask for many reads at once, and the connections it opens
+  // ask the server for its types (the policy page did that while it still read the tables).
+  state.session=personaCtx('group');await renderTables({leaveType:typeId});
   const runs=[] as Awaited<ReturnType<typeof measure>>[];
   for(const persona of ['group','multi','single'] as const)runs.push(await measure('tables',persona,()=>renderTables({leaveType:typeId}),'tables'));
   noWider(runs[0],runs[2]);
@@ -305,7 +310,10 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   const tpl=(await owner.db.select({lineageId:schema.entitlementTemplate.lineageId}).from(schema.entitlementTemplate).where(eq(schema.entitlementTemplate.leaveTypeId,typeId)))[0].lineageId;
   const types=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve(sp)}));
   expect(await redirectOf(()=>types({editTemplate:tpl}))).toBe(`/admin/leave-config/entitlement-tables?table=${tpl}#table-${tpl}`);
-  expect(await redirectOf(()=>types({editRule:tpl}))).toBe(`/admin/leave-config/policy?editRule=${tpl}`);
+  // 4a310717 — a benefit scheme is its table's employee selection now; an id that is no scheme opens the step itself.
+  const rule=(await owner.db.select({lineageId:schema.entitlementEligibilityRule.lineageId}).from(schema.entitlementEligibilityRule).where(eq(schema.entitlementEligibilityRule.templateLineageId,t1Lineage)))[0].lineageId;
+  expect(await redirectOf(()=>types({editRule:rule}))).toBe(`/admin/leave-config/entitlement-tables?leaveType=${typeId}&table=${t1Lineage}#select-${t1Lineage}`);
+  expect(await redirectOf(()=>types({editRule:tpl}))).toBe('/admin/leave-config/entitlement-tables');
   // ef42c78b — an explain address, on either page, opens the same employee, on the same day, on Entitlement Table.
   const asked={explainQ:'Fictional',explainEmployment:inSingle,explainAsOf:'2026-02-28'};
   const answer=`/admin/leave-config/entitlement-tables?employee=${inSingle}&q=Fictional&asOf=2026-02-28`;
@@ -341,7 +349,7 @@ describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',(
    expect(row.archivedAt).not.toBeNull();
    // Should an earned method reach a non-Annual inactive type any other way, Review & Activate refuses it.
    await owner.db.update(schema.leaveType).set({accrualMethod:'earned_monthly',accrualUnconfigured:null}).where(eq(schema.leaveType.id,copy.id));
-   await expect(archiveLeaveType(ctx,{id:copy.id,archived:false})).rejects.toThrow(/Earned Accrual applies only to your Annual Leave/);
+   await expect(archiveLeaveType(ctx,{id:copy.id,archived:false})).rejects.toThrow(/Earned Accrual applies only to Annual Leave/);
    await owner.db.update(schema.leaveType).set({accrualMethod:'grant_on_hire_prorated'}).where(eq(schema.leaveType.id,copy.id));
    await archiveLeaveType(ctx,{id:copy.id,archived:false});
    const [after]=await owner.db.select({archivedAt:schema.leaveType.archivedAt}).from(schema.leaveType).where(eq(schema.leaveType.id,copy.id));

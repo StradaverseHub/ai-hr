@@ -110,19 +110,22 @@ describe('THE CARD AND ITS ACTION', () => {
   it('is hidden for Emergency Leave (role first, code fallback) and sits on the "How it is applied for" tab', () => {
     const markerAt = tabs.indexOf('<input type="hidden" name="cancelApproved" value="1" />');
     const applicationTab = tabs.indexOf("{drawn('application') && (");
-    // 69d66f90 — the application rules are a section of the Leave Policy page, followed by Review & Activate.
-    const reviewSection = tabs.indexOf("{drawn('review') && (");
+    // 69d66f90 — the application rules are a section of the Leave Policy page; 4a310717 — the last one.
+    const applicationEnd = tabs.indexOf('<TabSaveBar />', applicationTab);
     expect(applicationTab).toBeGreaterThan(-1);
     expect(markerAt).toBeGreaterThan(applicationTab);
-    expect(markerAt).toBeLessThan(reviewSection);
+    expect(markerAt).toBeLessThan(applicationEnd);
     const guardAt = tabs.lastIndexOf('{!isEmergencyType && (', markerAt);
     expect(guardAt).toBeGreaterThan(applicationTab);
     expect(tabs).toContain("const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';");
-    // The three settings render only while the switch is ticked; off shows the note the mockup shows.
+    // 4a310717 — the three settings keep their place while the switch is off, greyed out, so ticking it moves nothing. A
+    // disabled fieldset posts none of its fields: they still reach the server only while the switch is ticked. What
+    // happens when it is off is said beside the hint above the card.
     const card = tabs.slice(markerAt, tabs.indexOf('</TabCardForm>', markerAt));
-    expect(card).toContain('{cancelApprovedOn ? (');
-    expect(card.indexOf('name="cancelNoticeDays"')).toBeGreaterThan(card.indexOf('{cancelApprovedOn ? ('));
-    expect(card).toContain("t('cancelApprovedOffNote')");
+    const settings = card.slice(card.indexOf('<fieldset disabled={!cancelApprovedOn}'), card.indexOf('</fieldset>'));
+    for (const field of ['name="cancelNoticeDays"', 'name="cancelApproval"', 'name="cancelNotify"']) expect(settings, field).toContain(field);
+    expect(settings).not.toContain('name="cancelApproved"');
+    expect(tabs.slice(guardAt, markerAt)).toContain("more={[t('cancelApprovedOffNote')]}");
     // Replacement Leave is never offered automatic approval (the service refuses it).
     expect(card).toContain('{!isReplacementType && <option value="auto">');
   });

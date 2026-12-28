@@ -679,9 +679,10 @@ describe('§D · the moves, and what deliberately did not move', () => {
     expect(companyRules, 'the old caption key must not survive its href').not.toContain("tPage('whoQualifiesLink')");
     expect(companyRules).not.toContain('<EntitlementTablesBlock');
     expect(companyRules).not.toContain('EligibilityRuleForm');
-    // The tables block is mounted where it was: the leave type's tab 3 and the Entitlement tables tab.
+    // The tables block is mounted on the Entitlement Table step, and (4a310717) there only: Leave Policy says how the
+    // leave type works, and no longer shows the tables a second time.
     expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('<EntitlementTablesBlock');
-    expect(read('app/admin/leave-config/types/page.tsx')).toContain('<EntitlementTablesBlock');
+    expect(read('app/admin/leave-config/types/page.tsx')).not.toContain('<EntitlementTablesBlock');
     // Approval Workflow and Company rules keep their content: the editors are still mounted.
     const approval = read('app/admin/leave-config/approval-chains/page.tsx');
     // d2736b4c — the template drawer became the template list (Add/View/Edit are pages under this route).

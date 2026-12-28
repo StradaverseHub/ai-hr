@@ -233,7 +233,7 @@ describe('C · every address of the set-up opens the screen that does the same w
     expect(await movedTo({ setup: id, step: 'tables' })).toBe(`${TABLES}?leaveType=${id}`);
     expect(await movedTo({ setup: id, step: 'tables', edit: table })).toBe(`${TABLES}?leaveType=${id}&editTemplate=${table}#new-entitlement-table`);
     expect(await movedTo({ setup: id, step: 'tables', error: 'Refused & why' })).toBe(`${TABLES}?leaveType=${id}&error=Refused+%26+why`);
-    expect(await movedTo({ setup: id, step: 'review' })).toBe(`/admin/leave-config/policy?leaveType=${id}&openStep=review`);
+    expect(await movedTo({ setup: id, step: 'review' })).toBe(`/admin/leave-config/types?view=review&leaveType=${id}`);
   });
 
   it('a value that is no leave type id is no set-up address', () => {
