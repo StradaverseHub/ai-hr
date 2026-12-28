@@ -61,10 +61,12 @@ const mirrored=(breaks:readonly Break[])=>breaks.map(row=>({from:-row.to,to:-row
  * The minutes one attended day adds to the deduction, and what was left out of it. The late and early minutes are the ones
  * attendance recorded, after the Schedule Group's own grace; this only takes away:
  *  - everything, for a day the group exempts;
- *  - minutes that approved leave covers. A first half moves the time the employee was due to the end of that half, a second half
- *    moves the time they could leave to its start, and the same grace is applied there. Hourly leave covers Late In first and
- *    then Early Out, of the two that are deducted. Full day leave covers the day, and so does half-day leave on a half working
- *    day. Never less than zero;
+ *  - minutes that approved leave covers. No minute inside an approved half is counted, as late or as early. A first half moves
+ *    the time the employee was due to the end of that half, and a clock-out before then counts as one at that end. A second half
+ *    moves the time they could leave to its start, and a first clock-in after then counts as one at that start. The same grace is
+ *    applied, once, to what remains; a break inside what remains is part of it, as in the minutes attendance records. Hourly
+ *    leave has no place in the day: it covers Late In first and then Early Out, of the two that are deducted. Full day leave
+ *    covers the day, and so does half-day leave on a half working day. Never less than zero;
  *  - late minutes that were already taken from the day's overtime.
  * It answers 'unknown', and never a guess, when the leave of the day has no certain length or its overtime is not settled.
  */
@@ -94,14 +96,16 @@ export function countDeductionMinutes(day:DeductionMinutesDay,method:AttendanceD
   if(measured(ownMinutes)&&ownMinutes>0&&morning+afternoon>=ownMinutes)return counted(0,0,0,session);
   // The minutes hourly leave has left for Early Out once it has covered the time from the start of work to the clock-in.
   const lateHours=rawLate>0?Math.min(hours,workingBetween(startAbs,trace.lateness!.checkInAbs,placed)):0;
-  if(rawLate>0&&(morning||lateHours)){
+  // Where an approved half ends or starts. A clocking inside it is moved there; any other day keeps the clocking it has.
+  const morningEnd=morning?afterWorking(startAbs,morning,placed)+unplaced:-Infinity,afternoonStart=afternoon?-afterWorking(-endAbs,afternoon,back)-unplaced:Infinity;
+  if(rawLate>0&&(morning||lateHours||trace.lateness!.checkInAbs>afternoonStart)){
    // A break without a place may be taken right after a morning off, so the half day is given it.
    const due=afterWorking(startAbs,morning+lateHours,placed)+(morning?unplaced:0);
-   late=Math.min(rawLate,Math.floor(latenessMinutes({checkInAbs:trace.lateness!.checkInAbs,startAbs:due,graceMinutes:trace.lateness!.graceMinutes,includeGrace:trace.lateness!.includeGrace})));
+   late=Math.min(rawLate,Math.floor(latenessMinutes({checkInAbs:Math.min(trace.lateness!.checkInAbs,afternoonStart),startAbs:due,graceMinutes:trace.lateness!.graceMinutes,includeGrace:trace.lateness!.includeGrace})));
   }
-  if(rawEarly>0&&(afternoon||hours-lateHours>0)){
+  if(rawEarly>0&&(afternoon||hours-lateHours>0||trace.earlyOut!.checkOutAbs<morningEnd)){
    const free=-afterWorking(-endAbs,afternoon+hours-lateHours,back)-(afternoon?unplaced:0);
-   early=Math.min(rawEarly,Math.floor(earlyOutMinutes({checkOutAbs:trace.earlyOut!.checkOutAbs,endAbs:free,graceMinutes:trace.earlyOut!.graceMinutes,includeGrace:trace.earlyOut!.includeGrace})));
+   early=Math.min(rawEarly,Math.floor(earlyOutMinutes({checkOutAbs:Math.max(trace.earlyOut!.checkOutAbs,morningEnd),endAbs:free,graceMinutes:trace.earlyOut!.graceMinutes,includeGrace:trace.earlyOut!.includeGrace})));
   }
  }
  if(late>0&&day.overtimeOffset===null)return {state:'unknown',reason:'overtimeUnsettled'};

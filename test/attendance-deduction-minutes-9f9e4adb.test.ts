@@ -66,6 +66,57 @@ describe('9f9e4adb · minutes that approved leave covers',()=>{
   expect(countDeductionMinutes(d,'late_in_early_out')).toMatchObject({counted:35,leaveMinutes:270,leaveSession:'PM'});
   expect([counted(d,'late_in'),counted(d,'early_out')]).toEqual([15,20]);
  });
+ it('leaving before a morning off has ended counts from its end: the working afternoon, and no minute of the leave',()=>{
+  // In at 09:00 and out at 12:00: 360 early, and 90 of them, to 13:30, are leave.
+  const d=day({inAt:540,outAt:720},{leave:[AM]});
+  expect(countDeductionMinutes(d,'late_in_early_out')).toEqual({state:'counted',counted:270,leaveMinutes:90,leaveSession:'AM',overtimeOffset:0,exempted:false});
+  expect([counted(d,'late_in'),counted(d,'early_out')]).toEqual([0,270]);
+  // In at 10:00 as well: the 60 late minutes are leave too.
+  expect(countDeductionMinutes(day({inAt:600,outAt:720},{leave:[AM]}),'late_in_early_out')).toMatchObject({counted:270,leaveMinutes:150});
+ });
+ it('coming in after an afternoon off has started counts to its start: the working morning, and no minute of the leave',()=>{
+  // In at 14:00: 300 late, and 30 of them, from 13:30, are leave.
+  const d=day({inAt:840,outAt:1080},{leave:[PM]});
+  expect(countDeductionMinutes(d,'late_in_early_out')).toEqual({state:'counted',counted:270,leaveMinutes:30,leaveSession:'PM',overtimeOffset:0,exempted:false});
+  expect([counted(d,'late_in'),counted(d,'early_out')]).toEqual([270,0]);
+  // Out at 15:00 as well: the 180 early minutes are leave too.
+  expect(countDeductionMinutes(day({inAt:840,outAt:900},{leave:[PM]}),'late_in_early_out')).toMatchObject({counted:270,leaveMinutes:210});
+  // Late minutes that overtime took come off what the leave did not cover.
+  expect(countDeductionMinutes(day({inAt:840},{leave:[PM],overtimeOffset:20}),'late_in')).toMatchObject({counted:250,leaveMinutes:30,overtimeOffset:20});
+ });
+ it('late and early on the half that was worked both count, each by its own method',()=>{
+  // A morning off, 13:50 to 17:40; an afternoon off, 09:20 to 13:10. Each is 20 late and 20 early.
+  for(const [shape,piece] of [[{inAt:830,outAt:1060},AM],[{inAt:560,outAt:790},PM]] as const){
+   const d=day(shape,{leave:[piece]});
+   expect([counted(d,'late_in'),counted(d,'early_out')]).toEqual([20,20]);expect(countDeductionMinutes(d,'late_in_early_out')).toMatchObject({counted:40,leaveMinutes:270});
+  }
+ });
+ it('the grace is applied once, to the minutes that remain after the half',()=>{
+  // 270 minutes remain either way: 260 after 10 minutes of grace, or all 270 when the grace counts.
+  for(const [shape,piece] of [[{inAt:540,outAt:720},AM],[{inAt:840,outAt:1080},PM]] as const){
+   expect(counted(day({...shape,grace:10},{leave:[piece]}))).toBe(260);
+   expect(counted(day({...shape,grace:10,include:true},{leave:[piece]}))).toBe(270);
+  }
+ });
+ it('with a break between the halves, or one without a place, the other half is its 240 working minutes',()=>{
+  // Half of 480 minutes ends at 13:00 and the break at 14:00. The afternoon off starts at 14:00 and the break before it at 13:00.
+  const flexible=[{full:480,breakMinutes:60},{full:480,flexibleBreak:60},{full:480,breakMinutes:60,breaks:[{start:'12:00',end:'14:00',flexible:true,flexibleMinutes:60}]}];
+  for(const shift of [LUNCH,...flexible]){
+   // Out at 12:00, and at 13:20, still before 14:00.
+   for(const outAt of [720,800])expect(counted(day({...shift,inAt:540,outAt},{leave:[AM]}))).toBe(240);
+   // In at 14:30, and at 13:40, already after 13:00.
+   for(const inAt of [870,820])expect(counted(day({...shift,inAt,outAt:1080},{leave:[PM]}))).toBe(240);
+  }
+ });
+ it('a break inside the time that remains is counted as attendance counts it on any day',()=>{
+  // 08:00 to 17:00 with a break from 13:00 to 14:00: a morning off ends at 12:00. Out at 11:00 counts as out at 12:00, 300 minutes
+  // with the break, which is what somebody without leave who leaves at 12:00 has.
+  const early={...LUNCH,start:480,end:1020,inAt:480};
+  expect(counted(day({...early,outAt:720}))).toBe(300);
+  for(const outAt of [660,720])expect(counted(day({...early,outAt},{leave:[AM]}))).toBe(300);
+  // The working morning, 08:00 to 12:00, has no break in it.
+  expect(counted(day({...early,inAt:840,outAt:1020},{leave:[PM]}))).toBe(240);
+ });
  it('the grace of the group is applied to the later start too',()=>{
   // Due at 13:30 with 10 minutes of grace. In at 13:50 is 10 minutes late, or 20 when the grace counts.
   expect(counted(day({inAt:830,grace:10},{leave:[AM]}))).toBe(10);
@@ -119,6 +170,9 @@ describe('9f9e4adb · minutes that approved leave covers',()=>{
   expect(counted(day({...night,inAt:1540},{leave:[AM]}))).toBe(10);
   // The second half is the 180 minutes after the break and 30 before it, so it begins at 01:30 too. Out at 01:20.
   expect(counted(day({...night,outAt:1520},{leave:[PM]}))).toBe(10);
+  // Out at 23:30 in the half that is leave: from 01:30 to 06:00, 270 with the break. In at 03:20 in it: from 22:00 to 01:30, 210.
+  expect(counted(day({...night,inAt:1320,outAt:1410},{leave:[AM]}))).toBe(270);
+  expect(counted(day({...night,inAt:1640,outAt:1800},{leave:[PM]}))).toBe(210);
  });
  it('refuses to guess: leave of an unknown length, hours without a length, or a day that says nothing of its shift',()=>{
   expect(counted(day({inAt:600},{leave:null}))).toBe('leaveUnknown');

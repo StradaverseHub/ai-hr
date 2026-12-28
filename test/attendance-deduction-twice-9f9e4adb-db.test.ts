@@ -47,6 +47,36 @@ describe('9f9e4adb · approved leave on the day',()=>{
   expect(await facts(p.own)).toEqual([['late_early','25.00',[[may(4),25]]]]);expect(await less(run,p)).toBe(1250);
  },120_000);
 
+ it('no minute of a half that is leave: leaving before a morning off has ended, or coming after an afternoon off has started, counts the other half only',async()=>{
+  const p=await pair('Fictional clocked in the leave',async id=>{
+   await approvedLeave(f,id,{from:may(4),type:'half_day_am'});await clocked(f,id,may(4),'09:00','12:00');await approvedLeave(f,id,{from:may(5),type:'half_day_pm'});await clocked(f,id,may(5),'14:00','18:00');
+   // Late and early on the half that was worked: 13:50 to 17:40, and 09:20 to 13:10.
+   await approvedLeave(f,id,{from:may(6),type:'half_day_am'});await clocked(f,id,may(6),'13:50','17:40');await approvedLeave(f,id,{from:may(7),type:'half_day_pm'});await clocked(f,id,may(7),'09:20','13:10');
+   await present(f,id,{except:[may(4),may(5),may(6),may(7)]});});
+  const run=await processed(f);
+  expect(await facts(p.own)).toEqual([['late_early','620.00',[[may(4),270],[may(5),270],[may(6),40],[may(7),40]]]]);expect(await less(run,p)).toBe(31_000);
+  expect(await dayRow(p.own,may(4))).toMatchObject({lateInMinutes:0,earlyOutMinutes:360,leaveMinutes:90,leaveSession:'AM',counted:270});
+  expect(await dayRow(p.own,may(5))).toMatchObject({lateInMinutes:300,earlyOutMinutes:0,leaveMinutes:30,leaveSession:'PM',counted:270});
+ },180_000);
+
+ it('the same on a shift with a break, with a flexible break and at night, and with Late In Only and Early Out Only',async()=>{
+  const both=await group(f,'Fictional minutes only'),lateOnly=await group(f,'Fictional late only'),earlyOnly=await group(f,'Fictional early only');
+  await savedSetting(f,{ruleId:both,from:may(1),minutes:late});await savedSetting(f,{ruleId:lateOnly,from:may(1),minutes:late,method:'late_in'});await savedSetting(f,{ruleId:earlyOnly,from:may(1),minutes:late,method:'early_out'});
+  /** A morning off on the 4th that they left early, and an afternoon off on the 5th that they came late for. */
+  const halves=async(name:string,ruleId:string,shift:Worker['shift'],morning:[string,string],afternoon:[string,string])=>{const id=(await worker(f,{ruleId,name,shift})).employmentId;
+   await approvedLeave(f,id,{from:may(4),type:'half_day_am'});await clocked(f,id,may(4),...morning);await approvedLeave(f,id,{from:may(5),type:'half_day_pm'});await clocked(f,id,may(5),...afternoon);return id;};
+  const placed=await halves('Fictional placed break',both,{breakMinutes:60,breakPeriods:[{start:'13:00',end:'14:00'}]},['09:00','12:00'],['14:30','18:00']);
+  const flexible=await halves('Fictional flexible break',both,{breakMinutes:60,flexibleBreakEnabled:true,flexibleBreakMinutes:60},['09:00','12:00'],['14:30','18:00']);
+  const night=await halves('Fictional night halves',both,{startTime:'22:00',endTime:'06:00',breakMinutes:60,breakPeriods:[{start:'02:00',end:'03:00'}]},['22:00','23:30'],['03:20','06:00']);
+  const [byLate,byEarly]=[await halves('Fictional late only',lateOnly,{},['09:00','12:00'],['14:00','18:00']),await halves('Fictional early only',earlyOnly,{},['09:00','12:00'],['14:00','18:00'])];
+  await processed(f);
+  // 240 working minutes in each half, and the break lies between them.
+  for(const id of [placed,flexible])expect(await facts(id)).toEqual([['late_early','480.00',[[may(4),240],[may(5),240]]]]);
+  // The first half ends at 01:30. From there to 06:00 is 270 minutes with the break in it, as attendance counts it; from 22:00 to 01:30 is 210.
+  expect(await facts(night)).toEqual([['late_early','480.00',[[may(4),270],[may(5),210]]]]);
+  expect(await facts(byLate)).toEqual([['late_early','270.00',[[may(5),270]]]]);expect(await facts(byEarly)).toEqual([['late_early','270.00',[[may(4),270]]]]);
+ },180_000);
+
  it('hourly leave larger than the late minutes: nothing; smaller: the rest',async()=>{
   const covered=await pair('Fictional hourly covered',async id=>{await approvedLeave(f,id,{from:may(4),type:'hourly',fromTime:'09:00',toTime:'11:00',hours:'2'});await clocked(f,id,may(4),'09:45','18:00');await present(f,id,{except:[may(4)]});});
   const partly=await pair('Fictional hourly partly',async id=>{await approvedLeave(f,id,{from:may(4),type:'hourly',fromTime:'09:00',toTime:'09:30',hours:'0.5'});await clocked(f,id,may(4),'09:45','18:00');await present(f,id,{except:[may(4)]});});

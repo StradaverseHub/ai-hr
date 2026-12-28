@@ -26,8 +26,10 @@ HR added up late minutes by hand and entered one-off transactions. The "minutes 
    line; it deletes a line whose minutes are gone or whose Pay Item changed, and never changes a line HR entered. A Pay Item's formula may name
    another item: it reads what HR entered, at the amount this run pays, and no other line from attendance, so the first processing and
    the tenth price the same.
-4. **Nobody is charged twice.** Minutes that approved leave covers are left out: a first half moves the time the employee was due, a second
-   half moves the time they could leave, hourly leave covers Late In first and then Early Out, and the group's grace applies there too.
+4. **Nobody is charged twice.** Minutes that approved leave covers are left out. No minute inside an approved half counts, as late or as
+   early: a first half moves the time the employee was due to its end, and Early Out is counted from that end when they left before it; a
+   second half moves the time they could leave to its start, and Late In is counted to that start when they first came after it. Hourly leave
+   has no place in the day, so it covers Late In first and then Early Out. The group's grace applies, once, to what remains.
    A half is measured as half of a full day, as the allowances measure it, so on a half working day either half covers the whole day.
    Late minutes already taken from overtime are left out, counted from what leave did not cover. Where overtime must be approved, a
    request that still waits may take them later, so the run stops; a rejected or withdrawn request, and a day nobody asked overtime for,
@@ -63,6 +65,8 @@ HR added up late minutes by hand and entered one-off transactions. The "minutes 
   different cut-off days sees two different periods.
 - A half working day without clocking is one absent day, as in the Payroll Policy's count. What a day of leave costs there, 0.5 or 1 day
   (c3d7050f), changes neither the absent days nor the minutes: the leave covers the day either way.
+- A break inside the time somebody missed is part of their Late In or Early Out, as attendance records them for everybody. After a morning
+  off that ends before the break, leaving at once is therefore counted as the afternoon and its break.
 - Schedule Group membership has no dates: an employee who changes group today is counted by the new group for the whole period.
 - Overtime that is asked for and approved after the month was closed still gives up its late minutes, although that month deducted them.
   The overtime owner cannot see it yet; HR has to look at such a request. An owner decision, reported with the change.
