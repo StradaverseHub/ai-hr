@@ -289,6 +289,8 @@ either approval mode, as it is for attendance:
 
 - The definition, deciding in every order, two decisions at once, one person twice, stand-ins, rejection, withdrawal, edit,
   cancellation, turn access and row security: `test/leave-approval-together-bf9cab9e-db.test.ts`.
-- Rules, words and the form: `test/leave-approval-together-bf9cab9e.test.ts`, `test/leave-approval-together-bf9cab9e.dom.test.tsx`
-  and `test/leave-approval-together-bf9cab9e.browser.test.tsx`.
+- Rules, words and the form: `test/leave-approval-together-bf9cab9e.test.ts`, `test/leave-approval-level-cards-fda51b37.dom.test.tsx`
+  and `test/leave-approval-levels-bf9cab9e.browser.test.tsx`.
+- The real pages in a browser, with the keyboard, at three widths in English and Tamil:
+  `test/leave-approval-together-bf9cab9e-rendered.test.ts`.
 - Stored templates unchanged: `test/leave-approval-levels-baseline-fda51b37.test.ts`, untouched.

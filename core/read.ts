@@ -2661,8 +2661,8 @@ const CANCELLATION_STEPS = listedStepsSql(sql`leave_cancellation_step s where s.
  *  `currentStepIndex` are the first open step, null when no step is pending; `openStepKinds` are the kinds of all of them;
  *  `openLevel` is how far a level that asks everybody at once has got, null for a step that is asked alone. */
 function withOpenSteps<T extends { approvalSteps: ListedStep[] | null }>({ approvalSteps, ...row }: T) {
-  const steps = approvalSteps ?? [], open = openLeaveSteps(steps);
-  return { ...row, stepCount: steps.length, currentStepKind: open[0]?.kind ?? null, currentStepIndex: open[0]?.stepIndex ?? null,
+  const steps = approvalSteps ?? [], open = openLeaveSteps(steps), first = open.at(0);
+  return { ...row, stepCount: steps.length, currentStepKind: first?.kind ?? null, currentStepIndex: first?.stepIndex ?? null,
     openStepKinds: [...new Set(open.map((step) => step.kind))], openLevel: openLevelProgress(steps) };
 }
 
