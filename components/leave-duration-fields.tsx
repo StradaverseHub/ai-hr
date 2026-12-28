@@ -6,7 +6,9 @@ import { Field, inputCls } from './ui';
 // 4a1abc4a: the per-date preview quotes a fraction of a day ("Yes (0.5)"); the ledger row it becomes reads
 // "0.50", so the preview says it the same way.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
+import type { LeaveApprovalFlowAction, LeaveApprovalFlowQuestion } from '@/lib/leave-approval-flow';
 import type { LeaveTypeOffer, ReplacementCreditLines } from '@/lib/leave-type-offer';
+import { ApprovalFlow } from './leave/approval-flow';
 import { LeaveFiguresStrip } from './leave/leave-figures-strip';
 import { LeaveTypeOfferField, NoLeaveDaysLine, ReplacementCreditList, hasLeaveTypeOffers } from './leave/leave-type-offer';
 import {
@@ -222,6 +224,7 @@ export function LeaveDurationFields({
   opening,
   arrange,
   replacementCredits,
+  approvalFlowAction,
 }: {
   types: LeaveTypeOption[];
   /** 76dbcaa1 — the leave type to open on, when the employee arrived from a named Apply action. */
@@ -287,6 +290,8 @@ export function LeaveDurationFields({
   arrange?: (parts: LeaveFormParts) => ReactNode;
   /** c507f512 revision 5 — the signed-in person's approved credits, listed while Replacement Leave is chosen. */
   replacementCredits?: ReplacementCreditLines | null;
+  /** 4ba2e127 — who would approve the application, shown below the dates. Given by Request and Request on Behalf only. */
+  approvalFlowAction?: LeaveApprovalFlowAction;
 }) {
   const t = useTranslations('leave');
   // Cross-namespace reuse (already the convention on this page — app/leave/page.tsx holds two translators):
@@ -321,6 +326,8 @@ export function LeaveDurationFields({
   const [summary, setSummary] = useState<LeaveApplySummary | null>(opening?.summary ?? null);
   // 2e1666ba Part 3 — the event an Event / Lifetime Quota application is for.
   const [eventDate, setEventDate] = useState(opening?.eventDate ?? '');
+  // 4ba2e127 — held here because an emergency for illness is filed as Medical Leave first, whose approvers may differ.
+  const [reasonCategory, setReasonCategory] = useState('personal');
   // b19e17cd (revision 3) — the form keeps still while the days are counted again. `preview` is the CURRENT answer only
   // (null while counting), so every decision, the zero-day block and the consent ticks read nothing older; `dayPanel` is
   // the last answer's day-by-day rows with the dates and halves they were counted for, for display only.
@@ -361,6 +368,7 @@ export function LeaveDurationFields({
     if (opening) return; // no leave type is chosen for the person: the earlier one is gone, and the form says so
     setTypeId(visibleTypes[0]?.id ?? '');
     setDuration('full_day');
+    setReasonCategory('personal');
   }, [visibleTypes, typeId, opening]);
 
   const selected = types.find((x) => x.id === typeId);
@@ -521,9 +529,26 @@ export function LeaveDurationFields({
   };
   const shownDays = effectiveDuration === 'full_day' ? dayPanel : null;
 
+  // 4ba2e127 — what the approvers depend on: the employee, the leave type and the days as the count above gives them. The
+  // dates themselves are part of the question only where they decide which leave types it is filed as (a split Emergency
+  // Leave, too little notice) or where there is no count to say so, so choosing other dates of the same length asks nothing.
+  const datesDecideFlow = isEmergency || !preview || preview.isEmergencySplit
+    || !!preview.overrides?.some((o) => o.trigger === 'advance_notice_not_met' && o.action === 'convert_to_emergency');
+  const flowEnd = effectiveDuration === 'full_day' ? end || start : start;
+  const flowQuestion: LeaveApprovalFlowQuestion | null = typeId && (!employeeOptions || employmentId) ? {
+    employmentId,
+    leaveTypeId: typeId,
+    days: effectiveDuration === 'full_day' && preview && preview.days > 0 ? preview.days : null,
+    durationType: effectiveDuration,
+    ...(datesDecideFlow && start && flowEnd >= start ? { startDate: start, endDate: flowEnd, ...(sentHalfDayEdge ? { halfDayEdge: sentHalfDayEdge } : {}) } : {}),
+    ...(hourlyTotal != null ? { fromTime, toTime } : {}),
+    ...(isEmergency && reasonCategory === 'illness' ? { reasonCategory } : {}),
+  } : null;
+
   // c507f512 — the parts both layouts are made of: Apply for Leave below, and a caller's own (`arrange`).
   const chooseType = (id: string) => {
     setTypeId(id);
+    setReasonCategory('personal'); // the box comes back unanswered with the leave type that shows it
     // A duration the new type has not falls back above; an opened form keeps the person's own where it can.
     if (!opening) setDuration('full_day');
   };
@@ -1001,6 +1026,9 @@ export function LeaveDurationFields({
         </div>
       )}
 
+      {/* 4ba2e127 (decision D2) — below the dates, so that another leave type with other approvers moves no date box. */}
+      {approvalFlowAction && <ApprovalFlow action={approvalFlowAction} question={flowQuestion} waiting={isUpdating} />}
+
       {applyNotice}
 
       {halfDayNotice}
@@ -1081,7 +1109,7 @@ export function LeaveDurationFields({
       {isEmergency && (
         <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
           <Field label={t('emergency.reasonCategoryLabel')}>
-            <select name="reasonCategory" defaultValue="personal" className={inputCls}>
+            <select name="reasonCategory" value={reasonCategory} onChange={(e) => setReasonCategory(e.target.value)} className={inputCls}>
               <option value="illness">{t('emergency.reasonCategory.illness')}</option>
               <option value="personal">{t('emergency.reasonCategory.personal')}</option>
               <option value="other">{t('emergency.reasonCategory.other')}</option>

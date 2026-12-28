@@ -27,6 +27,8 @@ describe('composed application navigation declarations, not permission or execut
   // Same day: Record readiness is a row of People and Policies a tab of the Knowledge Base (+3); Policies, How it works and
   // Record readiness leave the AI Centre (-3): 229.
   // Board c7655244 adds Leave › Approval Status as a shell row (+1): 230.
+  // Board 40efe4ea adds Leave › HR › Application Status as a shell row (+1): 231.
+  // Board 07c1e459, 28 December 2026: My private cases leaves the menu for everyone (-1): 230.
   expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(230);
   expect(app.declarations.slice(0,shell.declarations.length)).toEqual(shell.declarations);
   // Board 8fa0a31d: the overview row's binding is retired; the moved Security Center rows keep their identities, in the

@@ -62,16 +62,18 @@ The Entitlement Table step of a leave type says how many days employees get and 
 
 [Generate Entitlement](/admin/leave-config/generate) gives employees their leave for a leave year in four steps. You can go to any step at any time, and nothing is written until you press Generate Entitlement on the last one.
 
-1. Leave Selection. Choose the leave year, then the leave types. With no leave type chosen, the run covers every leave type that has entitlement set up.
+1. Leave Selection. Choose the leave year, then the leave types. With no leave type chosen, the run covers every leave type that has entitlement set up. When a leave type in the run uses Monthly Accrual, choose Generate Entitlement Until Month: the run then gives the days earned up to the end of that month, or up to today for the current month. A month that has not started cannot be chosen, and other leave types are not affected by the month.
 2. Employee Selection. By Criteria covers everyone who matches the filters on 1 January or on the later date shown, and with no filter it covers every employee. Pick Individually takes the people you search for or paste by Employee ID; correct or remove any Employee ID that is not recognised before you go on. Employee count shows how many will get new entitlement, already have it, or need a review.
-3. Validation & Preview. This is a rehearsal of the same calculation. Click a card to see only those employees, and Show details for the full calculation of one employee. Each reason says what to fix and links to it.
-4. Process. Read the summary, then press Generate Entitlement. The run continues in the background. An employee already granted for the year is skipped, so running it again is safe.
+3. Validation & Preview. This is a rehearsal of the same calculation. Click a card to see only those employees, and Show details for one employee. The first table there shows, for each leave type, what is earned to date, what the employee already has and what this run adds; the full calculation is below it. Each reason says what to fix and links to it.
+4. Process. Read the summary, then press Generate Entitlement. The run continues in the background. An employee already granted for the year is skipped, so running it again is safe. With Monthly Accrual, a later month adds only the months in between, and an earlier month adds nothing and takes nothing away. When the employee already has leave for the next leave year, no more days are added to the old one.
 
-Recent Generation Records, below the steps, keeps every run with who made it and its figures. View Results lists the employees that run did not grant, and Download Log saves the full log.
+Recent Generation Records, below the steps, keeps every run with who made it, its figures and, when one was chosen, the month. View Results lists the employees that run did not grant, and Download Log saves the full log, with the earning method, the month and the earned days added at the end of each line.
 
 ## Requests, corrections and replacement credit
 
-Employees apply from [Leave Request](/leave). Review the deduction preview, duration and any unpaid portion before submission. Half-day or hourly choices depend on the selected type and rules. Approval, rejection, withdrawal and cancellation are separate states. Cancelling an approved request may require approval and can cover selected dates; use the action offered by that record.
+Employees apply from [Leave Request](/leave). Review the deduction preview, duration and any unpaid portion before submission. The form shows Approval Flow, below the dates: the approvers of that application, by the workflow set for the leave type. Under Request on Behalf it shows the chosen employee's approvers, not yours. If it says a level is skipped, nobody is recorded for that level: add the employee's Direct Superior, or the head of the department, in their records. Half-day or hourly choices depend on the selected type and rules. Approval, rejection, withdrawal and cancellation are separate states. Cancelling an approved request may require approval and can cover selected dates; use the action offered by that record.
+
+[Application Status](/leave/application-status), under Leave › HR, shows where every leave application stands and who it is waiting for. It opens on the applications waiting for approval, oldest first. The four boxes at the top count what is waiting, not started, in progress, and waiting for a cancellation decision; select one to list only those. Search by name or employee code, or filter by department, leave type, current approver, status and dates, then choose Apply. The current approver filter finds everything one person, or one role such as HR, still has to decide. View Details opens one application beside the list, with each approval level, who decided it and when. The screen is for viewing only: decide an application in [Approvals](/approvals), or for an absent approver on Leave › HR › Approve on Behalf. It lists only the employees of the companies you look after. Employees follow their own applications on Leave › Mine › Approval Status, which is a different screen.
 
 Use [Leave Adjustments](/admin/leave-config/adjustments) for an authorized balance correction with a reason. Do not invent a leave request to correct an opening balance. The page lists the adjustments of the last 12 months: narrow them by company, leave type, adjustment type, date or employee. View Details shows one adjustment and each employee's balance before and after it. Reverse takes an adjustment back for every employee it changed. It is refused when the adjustment also covers employees outside your access; an administrator of every company can reverse it. [View History](/admin/leave-config/adjustments/history) has every adjustment, older ones included.
 
@@ -102,6 +104,19 @@ The box cannot be ticked while an entitlement table for Replacement Leave is in 
 ## Attendance and payroll
 
 Check schedules and attendance records when leave deductions look surprising. Approved unpaid leave can affect payroll, but a processed run is not evidence that a later leave change has been incorporated. Review and use the payroll correction/reprocess workflow for the affected run.
+
+### Pay items for leave
+
+Open a leave type from the list of [leave types](/admin/leave-config/types) and go to its last step, Payroll Impact. The lists offer only active pay items of the right kind, and you can search them by name or code.
+
+- **Unpaid leave**: when a leave type is marked as unpaid it needs a deduction pay item. The unpaid leave deduction is shown on the payslip and in reports under that name. The amount, and how EPF, SOCSO, EIS and PCB treat it, do not change.
+- **When an employee resigns** is on Annual Leave only. Choose Leave Encashment (an earning pay item, for unused days), Overtaken Leave (a deduction pay item, for leave taken beyond what was earned) and Negative Leave (a deduction pay item, for a balance below zero). Once you change one of them, all three are needed before you can save. You may choose the same pay item twice.
+
+On a draft payroll, **Leavers this period** then shows which pay item to use beside each leaver: Leave Encashment when days are left, Negative Leave when the balance is below zero. Payroll does not add the amount by itself. The suggested amount is advisory, and you add the line yourself. Overtaken Leave is saved but payroll does not use it yet.
+
+If a pay item is switched off in Payroll later, both pages say so. Choose another one on Payroll Impact.
+
+Whether leave may be deducted from an employee's final pay depends on the employment contract and on employment law. Ask your HR lead or a legal adviser before you use the two deduction pay items.
 
 ## Troubleshooting
 

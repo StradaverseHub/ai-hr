@@ -5474,6 +5474,10 @@ export async function duplicateLeaveType(
       carryByTableConfirmedBy: _carryConfirmedBy,
       // b3a88b4c — "Follow RL Credit" belongs to the account's one Replacement Leave type, which a copy never is.
       followReplacementCredit: _followReplacementCredit,
+      // d5444f97 — the pay items for a resignation belong to the Annual Leave, which a copy never is.
+      encashmentPayItemId: _encashmentPayItem,
+      overtakenPayItemId: _overtakenPayItem,
+      negativePayItemId: _negativePayItem,
       ...settingColumns
     } = getTableColumns(leaveType);
     const [source] = await tx

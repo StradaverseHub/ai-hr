@@ -1,72 +1,222 @@
-import { getTranslations } from 'next-intl/server';
+'use client';
+/**
+ * d5444f97 — THE PAY ITEMS ON THE PAYROLL IMPACT TAB, two cards of the tab's one Save:
+ *
+ *   · Unpaid Leave: the "Unpaid leave" box with the deduction pay item its deduction is shown under. Ticked, it needs one
+ *     (D2). Not ticked, the pay item is greyed out in its place, and stays as saved.
+ *   · When an employee resigns, on Annual Leave only (D1): Leave Encashment, Overtaken Leave and Negative Leave. Once one of
+ *     them is changed all three are needed (D3); a section never filled in holds nothing else on the tab back.
+ *
+ * Every list is searched by name and code and offers only what the server accepts for that use
+ * (core/leave-unpaid-pay-item.ts, which checks again). A saved pay item that was switched off since is named and marked, and
+ * has to be replaced when its card is next saved. Nothing is filled in for HR, and nothing here changes an amount.
+ *
+ * The page holds still: a message is drawn under its field, and its line stays until the tab is saved or discarded.
+ */
+import { useId, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 
 import { inputCls } from '@/components/ui';
-import { Button } from '@/components/ui/button';
-import type { UnpaidPayItemChoice } from '@/core/leave-unpaid-pay-item';
-import { setLeaveTypeUnpaidPayItemAction } from './carry-and-payroll-actions';
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import { RequiredMark } from '@/components/ui/section-card';
+import type { LeavePayItemChoice, LeavePayItemUse, LeaveTypePayItems, ResignationPayItem, SavedLeavePayItem } from '@/core/leave-unpaid-pay-item';
+import { cn } from '@/lib/utils';
+import { TabCardForm } from './tab-save';
 
-/**
- * a32e894e Stage 3 — THE PAYROLL IMPACT TAB'S PAY ITEMS, composed on the server and handed to the tab as a node.
- *
- * Unpaid Leave: HR picks the deduction pay item the unpaid-leave deduction of this type is shown under on the payslip
- * and in the reports. Only deduction items are offered (the service refuses anything else). The screen says plainly
- * that the amount and its EPF, SOCSO, EIS and PCB treatment do not change.
- *
- * Taken Leave and Negative Leave: the owner decided payroll does nothing with them for now, so each is a read-only line,
- * "Not used by payroll today", with no choice to make.
- *
- * Its own plain form and its own Save, outside the tab's shared save bar: the pay item is not a column the leave type
- * card writer (`updateLeaveTypeAction`) owns, and it is audited on its own event.
- */
-export async function PayrollImpactItems({
-  typeId,
-  current,
+const labelOf = (item: { code: string; name: string }) => `${item.name} (${item.code})`;
+
+/** Why the pay item chosen may not be saved, as far as this page can tell; the server decides. */
+const problemOf = (value: string, saved: SavedLeavePayItem | null): 'required' | 'inactive' | null =>
+  value === '' ? 'required' : saved && !saved.active && value === saved.id ? 'inactive' : null;
+
+function PayItemField({
+  id,
+  use,
+  name,
+  label,
+  hint,
   choices,
+  noChoices,
+  saved,
+  value,
+  onChange,
+  asked,
+  disabled = false,
 }: {
-  typeId: string;
-  current: string | null;
-  choices: UnpaidPayItemChoice[];
+  id: string;
+  use: LeavePayItemUse;
+  name: string;
+  label: string;
+  hint: string;
+  choices: LeavePayItemChoice[];
+  /** Said in place of the hint when Payroll has no pay item of this kind. */
+  noChoices: string;
+  saved: SavedLeavePayItem | null;
+  value: string;
+  onChange: (value: string) => void;
+  /** Save asked for this field since it was last saved: its message shows while it holds, and its line stays. */
+  asked: boolean;
+  disabled?: boolean;
 }) {
-  const t = await getTranslations('admin.leaveConfigTypes.payrollItems');
-  // A stored item that is no longer offered (archived, or no longer a deduction) is still named, so the screen never
-  // shows a blank over a saved value; saving again asks HR to pick an offered one.
-  const known = new Set(choices.map((c) => c.id));
+  const t = useTranslations('admin.leaveConfigTypes.payrollItems');
+  const tChoice = useTranslations('common.choiceSelect');
+  const options: ComboboxOption[] = choices.map((item) => ({ value: item.id, label: labelOf(item) }));
+  if (saved && !choices.some((item) => item.id === saved.id)) {
+    options.unshift({ value: saved.id, label: saved.active ? labelOf(saved) : t('inactiveOption', { item: labelOf(saved) }), disabled: true });
+  }
+  const problem = disabled ? null : problemOf(value, saved);
+  const switchedOff = saved !== null && !saved.active;
+  const said = problem === 'inactive' || (asked && problem === 'required') ? problem : null;
+  const message = said === 'inactive' && saved ? t('inactive', { item: labelOf(saved), use: t(`use.${use}`) }) : t('chooseFor', { use: t(`use.${use}`) });
+  const refused = asked && said !== null;
   return (
-    <div className="space-y-4" data-testid="payroll-items-section">
-      <div className="space-y-1.5" data-testid="payroll-unpaid-item">
-        <span className="text-sm font-medium text-foreground">{t('unpaidTitle')}</span>
-        <form action={setLeaveTypeUnpaidPayItemAction} className="flex flex-wrap items-end gap-3 rounded-lg bg-background p-3">
-          <input type="hidden" name="leaveTypeId" value={typeId} />
-          <label className="block text-sm">
-            <span className="mb-1 block text-muted-foreground">{t('unpaidLabel')}</span>
-            <select className={inputCls} name="unpaidPayItemId" defaultValue={current ?? ''}>
-              <option value="">{t('unpaidNone')}</option>
-              {current && !known.has(current) ? <option value={current}>{t('unpaidUnavailable')}</option> : null}
-              {choices.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code} {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button type="submit" size="sm">
-            {t('save')}
-          </Button>
-        </form>
-        <p className="text-xs text-muted-foreground">{t('unpaidHelp')}</p>
-        <p className="text-xs text-muted-foreground" data-testid="payroll-unpaid-treatment">
-          {t('unpaidTreatment')}
+    <div className="max-w-md" data-testid={`pay-item-${use}`}>
+      <label htmlFor={id} className={cn('mb-1 block text-sm font-medium', disabled ? 'text-muted-foreground' : 'text-foreground')}>
+        {label}
+        <RequiredMark />
+      </label>
+      <Combobox
+        id={id}
+        name={name}
+        controlled
+        value={value}
+        options={options}
+        placeholder={t('choose')}
+        searchPlaceholder={t('search')}
+        noResultsLabel={tChoice('noResults')}
+        legacySuffix=""
+        disabled={disabled}
+        // The scroll margin: reached with the Tab key, the field stops above the save bar that is drawn over the tab's end.
+        className={cn(inputCls, 'w-full scroll-mb-36', disabled && 'opacity-60', refused && 'border-destructive')}
+        onValueChange={onChange}
+        aria-invalid={refused || undefined}
+        aria-describedby={said ? `${id}-problem ${id}-hint` : `${id}-hint`}
+      />
+      {asked || switchedOff ? (
+        <p
+          id={`${id}-problem`}
+          role={refused ? 'alert' : undefined}
+          aria-hidden={said === null || undefined}
+          className={cn('mt-1 text-xs', refused ? 'font-medium text-destructive' : 'text-amber-800 dark:text-amber-300', said === null && 'invisible')}
+        >
+          {message}
         </p>
-        {choices.length === 0 ? <p className="text-xs text-muted-foreground">{t('unpaidNoChoices')}</p> : null}
-      </div>
-      <div className="space-y-1" data-testid="payroll-taken-item">
-        <span className="text-sm font-medium text-foreground">{t('takenTitle')}</span>
-        <p className="text-sm text-muted-foreground">{t('notUsed')}</p>
-      </div>
-      <div className="space-y-1" data-testid="payroll-negative-item">
-        <span className="text-sm font-medium text-foreground">{t('negativeTitle')}</span>
-        <p className="text-sm text-muted-foreground">{t('notUsed')}</p>
-      </div>
+      ) : null}
+      <p id={`${id}-hint`} className="mt-1 text-xs text-muted-foreground">
+        {choices.length === 0 ? noChoices : hint}
+      </p>
+    </div>
+  );
+}
+
+/** The "Unpaid leave" card. The box itself, with the Paid setting's marker, is the tab's own markup (`children`). */
+export function UnpaidLeaveCard({
+  payItems,
+  unpaid: savedUnpaid,
+  confirmFields,
+  action,
+  children,
+}: {
+  payItems: LeaveTypePayItems;
+  unpaid: boolean;
+  confirmFields: string[];
+  action: (formData: FormData) => void | Promise<void>;
+  children: (onUnpaid: (unpaid: boolean) => void) => ReactNode;
+}) {
+  const t = useTranslations('admin.leaveConfigTypes.payrollItems');
+  const id = `${useId()}-unpaid`;
+  const saved = payItems.saved.unpaid;
+  const [unpaid, setUnpaid] = useState(savedUnpaid);
+  const [chosen, setChosen] = useState(saved?.id ?? '');
+  const [asked, setAsked] = useState(false);
+  return (
+    <TabCardForm
+      kind="unpaidLeave"
+      confirmFields={confirmFields}
+      action={action}
+      check={(changed) => {
+        const problem = unpaid ? problemOf(chosen, saved) : null;
+        // D2: a leave type marked as unpaid without a pay item holds the tab. One switched off since waits for this card's
+        // own next save.
+        if (problem === null || (!changed && problem === 'inactive')) return null;
+        setAsked(true);
+        return id;
+      }}
+      className="space-y-3 rounded-lg bg-background p-3"
+    >
+      {children(setUnpaid)}
+      <PayItemField
+        id={id}
+        use="unpaid"
+        name="unpaidPayItemId"
+        label={t('unpaidLabel')}
+        hint={t('unpaidHint')}
+        choices={payItems.deductions}
+        noChoices={t('noDeductions')}
+        saved={saved}
+        value={chosen}
+        onChange={setChosen}
+        asked={asked}
+        disabled={!unpaid}
+      />
+    </TabCardForm>
+  );
+}
+
+/** "When an employee resigns": drawn on the leave type that is Annual Leave, and only there. */
+export function ResignationPayItemsCard({
+  payItems,
+  action,
+}: {
+  payItems: LeaveTypePayItems;
+  action: (formData: FormData) => void | Promise<void>;
+}) {
+  const t = useTranslations('admin.leaveConfigTypes.payrollItems');
+  const id = useId();
+  const fields: { use: ResignationPayItem; name: string; choices: LeavePayItemChoice[]; noChoices: string }[] = [
+    { use: 'encashment', name: 'encashmentPayItemId', choices: payItems.earnings, noChoices: t('noEarnings') },
+    { use: 'overtaken', name: 'overtakenPayItemId', choices: payItems.deductions, noChoices: t('noDeductions') },
+    { use: 'negative', name: 'negativePayItemId', choices: payItems.deductions, noChoices: t('noDeductions') },
+  ];
+  const [chosen, setChosen] = useState<Record<ResignationPayItem, string>>({
+    encashment: payItems.saved.encashment?.id ?? '',
+    overtaken: payItems.saved.overtaken?.id ?? '',
+    negative: payItems.saved.negative?.id ?? '',
+  });
+  const [asked, setAsked] = useState<ReadonlySet<ResignationPayItem>>(new Set());
+  return (
+    <div data-testid="payroll-resignation-section" className="space-y-1.5">
+      <h3 className="text-sm font-medium text-foreground">{t('resignTitle')}</h3>
+      <p className="text-xs text-muted-foreground">{t('resignHelp')}</p>
+      <TabCardForm
+        kind="resignationPayItems"
+        action={action}
+        check={(changed) => {
+          if (!changed) return null;
+          const missing = fields.filter(({ use }) => problemOf(chosen[use], payItems.saved[use]) !== null).map(({ use }) => use);
+          if (missing.length === 0) return null;
+          setAsked((before) => new Set([...before, ...missing]));
+          return `${id}-${missing[0]}`;
+        }}
+        className="space-y-4 rounded-lg bg-background p-3"
+      >
+        {fields.map(({ use, name, choices, noChoices }) => (
+          <PayItemField
+            key={use}
+            id={`${id}-${use}`}
+            use={use}
+            name={name}
+            label={t(`use.${use}`)}
+            hint={t(`hint.${use}`)}
+            choices={choices}
+            noChoices={noChoices}
+            saved={payItems.saved[use]}
+            value={chosen[use]}
+            onChange={(next) => setChosen((before) => ({ ...before, [use]: next }))}
+            asked={asked.has(use)}
+          />
+        ))}
+      </TabCardForm>
     </div>
   );
 }

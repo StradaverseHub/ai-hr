@@ -73,8 +73,8 @@ vi.mock('../components/assistant/module-agent-review', () => ({ ModuleAgentRevie
 vi.mock('../components/assistant/personnel-review-navigation', () => ({ PersonnelReviewNavigation: () => <p data-tool="review-an-action">Review an action</p> }));
 vi.mock('../components/assistant/history-privacy', () => ({ AssistantHistoryPrivacy: () => <p data-privacy="history">Clear my chat text</p> }));
 vi.mock('../components/assistant/own-clear', () => ({ OwnClearForm: ({ kind }: { kind: string }) => <p data-privacy={'own-' + kind}>{kind}</p>, OwnClearStatus: () => null }));
-vi.mock('../components/assistant/import-privacy', () => ({ ImportPreparationPrivacy: () => null }));
-vi.mock('../components/assistant/native-outcomes', () => ({ NativeOutcomes: () => null, NativeOutcomePrivacy: () => null }));
+vi.mock('../components/assistant/import-privacy', () => ({ ImportPreparationPrivacy: () => <p data-privacy="imports">Clear my import preparations</p> }));
+vi.mock('../components/assistant/native-outcomes', () => ({ NativeOutcomes: () => null, NativeOutcomePrivacy: () => <p data-privacy="native-outcomes">Clear my action outcomes</p> }));
 vi.mock('../components/assistant/exchange-reply', () => ({ ExchangeReply: () => null }));
 vi.mock('../components/assistant/assistant-home-tabs', () => ({ AssistantHomeTabs: () => null }));
 vi.mock('../components/employee-home/tasks-card', () => ({ HomeTasksCard: () => null }));
@@ -318,6 +318,15 @@ describe.each(ROLES)('Ask is chat-only for %s', (_role, session) => {
     cleanup();
     await showAsk({ historyPrivacy: 'retired', chatReset: 'x' });
     expect(document.querySelector('[data-ai-centre="privacy"]')).toBeTruthy();
+  });
+
+  it('gives every clear control to a login without AI access that opens the address (07c1e459: no page links there)', async () => {
+    state.workspace.mockResolvedValue({ access: { allowed: false, reason: 'no_grant' }, history: [], jobModules: [], taskIds: [], planningPermit: null, planningAvailability: 'resting', proposal: null, governedJob: null });
+    await showAsk({ view: 'privacy' });
+    expect([...document.querySelectorAll('[data-privacy]')].map(node => node.getAttribute('data-privacy')))
+      .toEqual(['history', 'imports', 'native-outcomes', 'own-feedback', 'own-ratings', 'own-proposals', 'own-conversation']);
+    // The view never asks whether this person has AI access.
+    expect(state.workspace).not.toHaveBeenCalled();
   });
 
   it('opens How it works from a link in Ask, with a way back (owner, 27 December 2026: it is not a tab)', async () => {

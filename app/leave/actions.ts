@@ -44,6 +44,8 @@ import { leaveReasonFromForm } from '@/lib/leave-reason-form';
 // 5ff7daff — the ONE return-URL builder every /approvals decide action redirects through, so a replacement
 // leave decision keeps the approver's chosen category + sort exactly like the other nine queues do.
 import { approvalsReturnUrl } from '@/lib/approvals-categories';
+import type { LeaveApprovalFlow, LeaveApprovalFlowQuestion } from '@/lib/leave-approval-flow';
+import { readLeaveApprovalFlow } from './approval-flow';
 
 /** Feedback 31474452 (Step 5): read-only pre-submission preview for the Leave-tab form. Runs under the
  *  caller's own session — RLS on leave_ledger/leave_type gates disclosure exactly as requestLeave does; an
@@ -91,6 +93,12 @@ export async function previewLeaveDeductionAction(p: {
   } catch {
     return null; // preview is best-effort — the submit action remains the authoritative gate
   }
+}
+
+/** 4ba2e127 — who would approve the application on the form, level by level. Read-only. The employee is authorised as
+ *  requestLeaveAction's submission authorises them, and a refusal looks like a failed read. */
+export async function previewLeaveApprovalFlowAction(question: LeaveApprovalFlowQuestion): Promise<LeaveApprovalFlow | null> {
+  return readLeaveApprovalFlow(await getSession(), question, { requestOnBehalf: false });
 }
 
 /** Employee apply-popup entitlement summary (Taken / Pending / Balance / Available) for the currently-selected

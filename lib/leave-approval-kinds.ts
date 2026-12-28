@@ -23,6 +23,11 @@
 //                         manager. r293 phase 2. Dropped when either hop is missing, and also when the
 //                         second hop resolves back to the subject (a two-person reporting cycle would
 //                         otherwise route a request to the person who raised it)                   (dropped when none)
+//   third_level_manager,
+//   fourth_level_manager,
+//   fifth_level_manager → bf9cab9e. The same line walked further: the third, fourth and fifth person above the
+//                         subject. All five are ONE source on the screen, "Direct Superior" with a level; see
+//                         SUPERIOR_LEVEL_KINDS below for the order                                 (dropped when none)
 //   department_head     → department.head_employment_id of the subject's dept (dropped when unset)
 //   business_unit_head  → business_unit.head_employment_id of the subject's BU (dropped when unset)
 //   hr_admin ("HR")     → hr_admin / super_admin role                          (never dropped)
@@ -38,6 +43,9 @@
 export const LEVEL_KINDS = [
   'direct_manager',
   'manager_manager',
+  'third_level_manager',
+  'fourth_level_manager',
+  'fifth_level_manager',
   'department_head',
   'business_unit_head',
   'hr_admin',
@@ -47,6 +55,29 @@ export const LEVEL_KINDS = [
   'specific_employee',
 ] as const;
 export type LeaveLevelKind = (typeof LEVEL_KINDS)[number];
+
+/**
+ * bf9cab9e — THE SUPERIOR LEVELS, IN ORDER: the one place that says which kind is which level, and back.
+ *
+ * Levels 1 and 2 keep the names they have always been stored under, so no saved workflow and no submitted request
+ * changes. app.leave_superior_kinds() (migration 10830) holds the same list in the same order for the database;
+ * test/leave-approval-levels-bf9cab9e-db.test.ts compares the two.
+ */
+export const SUPERIOR_LEVEL_KINDS = ['direct_manager', 'manager_manager', 'third_level_manager', 'fourth_level_manager', 'fifth_level_manager'] as const;
+export type SuperiorLevelKind = (typeof SUPERIOR_LEVEL_KINDS)[number];
+/** How far up the reporting line a level can ask. */
+export const MAX_SUPERIOR_DEPTH = SUPERIOR_LEVEL_KINDS.length;
+
+/** 1 for the person the employee reports to, 2 for that person's superior, up to 5; null for every other kind. */
+export function superiorDepthOf(kind: string): number | null {
+  const at = (SUPERIOR_LEVEL_KINDS as readonly string[]).indexOf(kind);
+  return at < 0 ? null : at + 1;
+}
+
+/** The kind stored for a superior level, or null when there is no such level. */
+export function superiorKindAt(depth: number): SuperiorLevelKind | null {
+  return SUPERIOR_LEVEL_KINDS[depth - 1] ?? null;
+}
 
 /** Kinds that route to an org-chart HEAD (department / business unit). A step of these kinds is generated
  *  only when the subject's dept/BU actually has a head set — otherwise dropped (no dead step). */
@@ -91,10 +122,9 @@ export function isFixedLevelKind(kind: string): boolean {
  * authority at decision time, and an HR admin can clear any step, so they always have a decider.
  */
 export const DROPPABLE_LEVEL_KINDS: readonly LeaveLevelKind[] = [
-  'direct_manager',
-  // r293 phase 2 — a second hop that does not exist is dropped for the same reason the first one is:
-  // a step nobody can clear stalls the request forever.
-  'manager_manager',
+  // r293 phase 2 — a superior who does not exist is dropped whatever the level: a step nobody can clear stalls the
+  // request forever.
+  ...SUPERIOR_LEVEL_KINDS,
   ...HEAD_LEVEL_KINDS,
 ];
 
@@ -144,8 +174,8 @@ export type ApprovalLevel = ApprovalApprover & {
    * survives without `sequentialSources`. So a stored flag always means a different chain, never a decoration.
    */
   sequentialSources?: true;
-  /** fda51b37 — "All Approvers": every approver approves, one after another in the listed order. Absent = any one
-   *  approver of each source. Only ever beside `sequentialSources` (owner decision D1: no "all, in any order"). */
+  /** fda51b37 — "Everyone Needs to Approve" (called All Approvers until bf9cab9e): every approver approves, one after
+   *  another in the listed order. Absent = any one approver of each source. Only ever beside `sequentialSources` (owner decision D1: no "all, in any order"). */
   mode?: 'all_required';
 };
 
@@ -190,7 +220,7 @@ export const MAX_APPROVAL_STEPS = 20;
  *
  *   Any One Approver, Sequential off  → the level itself: one step any one of its approvers clears (unchanged)
  *   Any One Approver, Sequential on   → one step per source, in order; any one person of that source clears it
- *   All Approvers (Sequential on)     → one step per approver, in the listed order
+ *   Everyone Needs to Approve         → one step per approver, in the listed order (always stored with Sequential on)
  *
  * Each result is a plain level (no flags, no source numbers), so the drop rules, the step rows, escalation, the
  * decision gate and per-date approval all work on it exactly as they do on a level an administrator wrote by hand.
@@ -289,15 +319,23 @@ function withSequentialSources(entry: object, level: ApprovalLevel): ApprovalLev
  *
  * Only for a level that asks for one of the new flags: the sanitizer quietly cleans what it cannot use, and here that
  * would route a request differently from what the administrator chose. Levels without the flags keep the old handling.
- *   - `all_needs_sources`: All Approvers over several people in ONE source. The level has no order between sources to
- *     run by, so the flag would be dropped and any one of those people could approve alone.
+ *   - `all_needs_sources`: Everyone Needs to Approve over several people without a source number each. The level has no
+ *     order to run by, so the flag would be dropped and any one of those people could approve alone. The screen numbers
+ *     every person of a single Selected Employees source (level-draft.ts), so it never posts this.
  *   - `approver_dropped`: an approver is repeated, unknown or names nobody.
  *   - `unknown_mode`: a mode this version does not know (for example "all, in any order").
+ * bf9cab9e — and for any level at all:
+ *   - `superior_repeated`: the same superior level twice in one approval level. It is one person, so the second would be
+ *     dropped without a word.
  */
-export type ApprovalLevelProblem = 'all_needs_sources' | 'approver_dropped' | 'unknown_mode';
+export type ApprovalLevelProblem = 'all_needs_sources' | 'approver_dropped' | 'unknown_mode' | 'superior_repeated';
 export function approvalLevelProblem(posted: unknown): ApprovalLevelProblem | null {
   if (!posted || typeof posted !== 'object') return null;
   const { mode, sequentialSources, alternates } = posted as { mode?: unknown; sequentialSources?: unknown; alternates?: unknown };
+  const superiors = [posted, ...(Array.isArray(alternates) ? alternates : [])]
+    .map((entry) => (typeof entry === 'string' ? entry : (entry as { kind?: unknown } | null)?.kind))
+    .filter((kind): kind is string => typeof kind === 'string' && superiorDepthOf(kind) !== null);
+  if (new Set(superiors).size !== superiors.length) return 'superior_repeated';
   if (mode == null && sequentialSources !== true) return null;
   if (mode != null && mode !== 'all_required') return 'unknown_mode';
   const [level] = sanitizeApprovalLevels([posted]);

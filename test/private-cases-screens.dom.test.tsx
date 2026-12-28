@@ -2,7 +2,7 @@
 /** AI v2 Phase 1 W11 — the rendered screens of the protected case route (ADR-0173), in each role they serve, with the
  * real English catalogue: the AI Centre's routed reply (employee), the person's own cases and the intake form (author),
  * the queue and one case (handler, and a login that handles none), and the designation screen (company and group HR
- * administrators), plus the entry cards on My Profile and Data privacy. The owner service is stubbed with fictional
+ * administrators), plus the card on Data privacy (My Profile has none since 28 Dec 2026, 07c1e459). The owner service is stubbed with fictional
  * results here; its access rules are proved on the database by test/private-cases.test.ts. */
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,render,screen,within} from '@testing-library/react';
@@ -38,7 +38,7 @@ import {HARNESS_SPEC} from '../core/harness/spec';
 /** The harness's routed reply where the route is set up (core/harness/runner.ts routeReply(true)), from the pure spec. */
 const S=HARNESS_SPEC.sensitive;
 const routeReply=(_withRoute:true)=>S.routeReply.replace('{contact}',S.contact.label).replace('{case}',S.caseClause.replace('{route}',S.contact.caseRoute));
-import {PrivateCaseEntryCard,PrivateCaseHandlersCard} from '../components/private-cases/entry-cards';
+import * as entryCards from '../components/private-cases/entry-cards';
 import MyPrivateCasesPage from '../app/me/cases/page';
 import NewPrivateCasePage from '../app/me/cases/new/page';
 import MyPrivateCasePage from '../app/me/cases/[caseId]/page';
@@ -233,12 +233,9 @@ describe('designation (company and group HR administrators)',()=>{
 });
 
 describe('entry cards',()=>{
- it('My Profile links to the person\'s own cases; Data privacy links to the designation screen',async()=>{
-  render(await PrivateCaseEntryCard());
-  expect(screen.getByRole('link',{name:'Private cases'}).getAttribute('href')).toBe('/me/cases');
-  expect(screen.getByText(/The AI Centre never reads it\./)).toBeTruthy();
-  cleanup();
-  render(await PrivateCaseHandlersCard());
+ it('Data privacy links to the designation screen, and no card offers a person\'s own cases (07c1e459)',async()=>{
+  expect(Object.keys(entryCards)).toEqual(['PrivateCaseHandlersCard']);
+  render(await entryCards.PrivateCaseHandlersCard());
   expect(screen.getByRole('link',{name:'Manage case handlers'}).getAttribute('href')).toBe('/admin/privacy/case-handlers');
  });
 });

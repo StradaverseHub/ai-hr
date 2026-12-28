@@ -62,9 +62,10 @@ const SIDEBAR:readonly (readonly [string,string,DestinationAudience,string|null]
  ['/personnel','people','everyone','employees'],['/approvals','approvals','manager',null],
  ['/me/payslip','myPayslips','everyone','payroll'],['/me/letters','myLetters','everyone','employees'],['/me/tax-relief','taxRelief','everyone','payroll'],
  ['/me/tp3','myTp3','everyone','payroll'],['/me/ea','myEa','everyone','payroll'],
- // AI v2 W11: a person's own private cases (everyone); the handlers' queue is shown in the rail only to handlers, so it
- // is offered to the model for administrators alone (audience is a coarse hint; /cases shows each login only its own).
- ['/me/cases','myPrivateCases','everyone',null],['/cases','privateCases','admin',null],
+ // AI v2 W11: the handlers' queue of private cases is shown in the rail only to handlers, so it is offered to the model
+ // for administrators alone (audience is a coarse hint; /cases shows each login only its own). A person's own cases have
+ // no menu row since 28 Dec 2026 (07c1e459); their pages stay in the linkable list below.
+ ['/cases','privateCases','admin',null],
  ['/admin/personnel','personnelAdmin','admin','employees'],['/admin/job-descriptions','jobDescriptions','admin',null],
  ['/admin/personnel/profile-changes','profileChanges','admin','employees'],['/admin/claims/reimbursements','reimbursementsDue','admin','claims'],
  ['/payroll/transaction-submission','payrollTransactionSubmission','admin','payroll'],
@@ -343,7 +344,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/control-tower/loops/payroll-cycle/settings','admin',null],
  ['/control-tower/readiness','admin',null],['/control-tower/teams','admin',null],['/control-tower/teams/efficiency','admin',null],
  ['/delegations','everyone',null],['/feedback','everyone',null],['/knowledge-base','everyone',null],['/leave','admin','leave'],
- ['/leave/approval-status','admin','leave'],['/leave/credit','everyone','leave'],['/leave/details','everyone','leave'],
+ ['/leave/application-status','admin','leave'],['/leave/approval-status','admin','leave'],['/leave/credit','everyone','leave'],['/leave/details','everyone','leave'],
  ['/leave/employee-balances','admin','leave'],['/leave/employee-records','admin','leave'],
  ['/leave/on-behalf/approve','everyone','leave'],['/leave/on-behalf/request','everyone','leave'],
  ['/leave/tracker','admin','leave'],['/letters/approval','admin','employees'],['/letters/fields','admin','employees'],

@@ -156,6 +156,10 @@ const BOUNDARIES = [
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
   'core/leave-on-behalf',
+  // 40efe4ea — HR > Application Status (the applications of HR's companies and who each one waits for, read only). In BOTH
+  // lists for the reason every note above gives. No allowlist entry: its outside callers (app/leave/application-status and
+  // app/api/leave/application-status) reach it through packs/leave/service.
+  'core/leave-application-status',
   // f03e1456 — Leave Settings > Leave Reasons (the list and the application's reason decision, which core/leave.ts
   // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
@@ -164,6 +168,10 @@ const BOUNDARIES = [
   // runs inside). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
   'core/leave-outside-approver',
+  // bf9cab9e — the people above an employee for a Direct Superior level (one read of app.leave_superiors, 10830). In BOTH
+  // lists for the reason every note above gives. No new allowlist entry: its one outside reader, core/notifications.ts, was
+  // on the list already.
+  'core/leave-superiors',
   // c507f512 — Edit & Resubmit: whether an own application may be resubmitted, the form's read and the submission, which
   // calls core/leave.ts requestLeave. In BOTH lists for the reason every note above gives. No allowlist entry: outside
   // callers reach it through packs/leave/service.
@@ -223,8 +231,10 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-selection-check.ts', // 4a310717 — see the BOUNDARIES note above
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
+  'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
+  'core/leave-superiors.ts', // bf9cab9e — see the BOUNDARIES note above
   'core/leave-resubmission.ts', // c507f512 — see the BOUNDARIES note above
   'core/leave-table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/table-carry.ts', // a32e894e — see the BOUNDARIES note above

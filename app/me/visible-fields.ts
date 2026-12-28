@@ -31,8 +31,8 @@ export const ME_TAB_LABEL_KEY: Record<MeTabKey, string> = {
  * The cards each tab shows, in render order, named with Personnel's own section-title keys.
  *
  * Payroll and Documents carry two kinds of card: the Personnel-shaped master-data cards (named from
- * `people.detail.*`) and the employee's OWN self-service lists that only ever existed on /me — payslips,
- * TP1 relief, loans, EA statements, the resignation form. Those keep their `me.*` titles because Personnel
+ * `people.detail.*`) and the employee's OWN self-service lists that only ever existed on /me — TP1
+ * relief, loans, EA statements, the resignation form (payslips have their own page, /me/payslip). Those keep their `me.*` titles because Personnel
  * Management has no card for them at all; there is no second name to drift from. They are listed in
  * `ME_SELF_SERVICE_SECTIONS` so the document can account for every card on the screen.
  */
@@ -45,7 +45,7 @@ export const ME_SELF_SERVICE_SECTIONS: Record<MeTabKey, readonly string[]> = {
   profile: [],
   job: [],
   bankStatutory: [],
-  payroll: ['myPayslips', 'taxReliefTp1', 'myLoans'],
+  payroll: ['taxReliefTp1', 'myLoans'],
   family: [],
   documents: ['taxStatementEa', 'resignationTitle'],
   careerMovement:[],

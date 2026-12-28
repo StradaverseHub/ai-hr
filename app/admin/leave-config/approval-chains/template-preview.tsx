@@ -3,16 +3,13 @@
 import { useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { Badge, Button } from '@/components/ui';
-import {
-  EmployeeSearchField,
-  type EmployeeSearchFieldLabels,
-  type EmployeeSearchOption,
-} from '@/components/employee-search-field';
-import type { ApprovalPreviewApprover, ApprovalTemplatePreview } from '@/core/leave';
-import { isFixedLevelKind, type ApprovalLevel, type LeaveLevelKind } from '@/lib/leave-approval-kinds';
+import type { EmployeeSearchFieldLabels } from '@/components/employee-search-field';
+import type { ApprovalPreviewApprover, ApprovalPreviewPerson, ApprovalTemplatePreview } from '@/core/leave';
+import { isFixedLevelKind, superiorDepthOf, type ApprovalLevel } from '@/lib/leave-approval-kinds';
 import type { LeaveCcSource } from '@/lib/leave-approval-cc';
 import { isSequential, levelFromDraft, levelIssue, type LevelDraft, type LevelIssue, type LevelMode } from './level-draft';
 import type { ApprovalPreviewLabels } from './labels';
+import { EmployeePickBox, personLabel, type SearchPeople } from './people';
 
 export type PreviewAction = (input: {
   employmentId: string;
@@ -35,7 +32,7 @@ export function TemplatePreviewPanel({
   levels,
   checks,
   cc,
-  employees,
+  search,
   labels,
   searchLabels,
   action,
@@ -44,7 +41,7 @@ export function TemplatePreviewPanel({
   /** The form's level cards, one per card; omitted for a stored template, whose levels are always complete. */
   checks?: PreviewLevelCheck[];
   cc: LeaveCcSource[];
-  employees: EmployeeSearchOption[];
+  search: SearchPeople;
   labels: ApprovalPreviewLabels;
   searchLabels: EmployeeSearchFieldLabels;
   action: PreviewAction;
@@ -78,7 +75,7 @@ export function TemplatePreviewPanel({
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-full max-w-md space-y-1">
           <span className="text-xs text-muted-foreground">{labels.employee}</span>
-          <EmployeeSearchField employees={employees} labels={searchLabels} onValueChange={setEmploymentId} />
+          <EmployeePickBox search={search} labels={searchLabels} className="w-full" onChange={(person) => setEmploymentId(person?.id ?? '')} />
         </div>
         <Button type="button" variant="outline" disabled={!employmentId || pending || (levels.length === 0 && !checks?.length)} aria-busy={pending} onClick={run}>
           {labels.run}
@@ -90,7 +87,7 @@ export function TemplatePreviewPanel({
       {preview && (
         <div aria-live="polite" className={'space-y-4 ' + (stale ? 'opacity-60' : '')}>
           {stale && <p role="note" className="text-xs text-muted-foreground">{labels.idle}</p>}
-          <ApprovalPreviewResult preview={preview} checks={result?.checks} employees={employees} labels={labels} />
+          <ApprovalPreviewResult preview={preview} checks={result?.checks} labels={labels} />
         </div>
       )}
     </div>
@@ -104,13 +101,9 @@ export function TemplatePreviewPanel({
  * fda51b37 — each level says its mode, whether its sources run in order, and what each source reaches for this
  * employee, in order. A level that needs attention carries the words as well as the colour.
  */
-export function ApprovalPreviewResult({ preview, checks, employees = [], labels }: {
-  preview: ApprovalTemplatePreview; checks?: PreviewLevelCheck[]; employees?: EmployeeSearchOption[]; labels: ApprovalPreviewLabels;
+export function ApprovalPreviewResult({ preview, checks, labels }: {
+  preview: ApprovalTemplatePreview; checks?: PreviewLevelCheck[]; labels: ApprovalPreviewLabels;
 }) {
-  const person = (p: { employmentId: string; name: string }) => {
-    const code = employees.find((e) => e.value === p.employmentId)?.employeeCode;
-    return code ? `${p.name} (${code})` : p.name;
-  };
   // The server answers only for the cards that name somebody, in their order.
   let answered = 0;
   const rows = checks
@@ -120,7 +113,7 @@ export function ApprovalPreviewResult({ preview, checks, employees = [], labels 
     <>
       <ol className="space-y-3">
         {rows.map(({ check, level }, i) => (
-          <PreviewLevel key={i} title={labels.levelTemplate.replace('{n}', String(i + 1))} level={level} check={check} person={person} labels={labels} />
+          <PreviewLevel key={i} title={labels.levelTemplate.replace('{n}', String(i + 1))} level={level} check={check} labels={labels} />
         ))}
       </ol>
       {!preview.multiStep && preview.levels.length === 1 && rows.length === 1 && preview.levels[0].kept && (
@@ -134,7 +127,7 @@ export function ApprovalPreviewResult({ preview, checks, employees = [], labels 
           <ul className="list-inside list-disc">
             {preview.cc.map((c) => (
               <li key={c.person.employmentId}>
-                {person(c.person)}
+                {named(c.person)}
                 {c.person.ended && <span className="ml-2 text-xs text-destructive">{labels.left}</span>}
               </li>
             ))}
@@ -146,11 +139,10 @@ export function ApprovalPreviewResult({ preview, checks, employees = [], labels 
   );
 }
 
-const SUPERIOR_KINDS: readonly LeaveLevelKind[] = ['direct_manager', 'manager_manager'];
+const named = (p: ApprovalPreviewPerson) => personLabel({ name: p.name, employeeCode: p.employeeCode ?? null });
 
-function PreviewLevel({ title, level, check, person, labels }: {
-  title: string; level: ApprovalTemplatePreview['levels'][number] | null; check: PreviewLevelCheck | null;
-  person: (p: { employmentId: string; name: string }) => string; labels: ApprovalPreviewLabels;
+function PreviewLevel({ title, level, check, labels }: {
+  title: string; level: ApprovalTemplatePreview['levels'][number] | null; check: PreviewLevelCheck | null; labels: ApprovalPreviewLabels;
 }) {
   const t = useTranslations('leaveApprovalTemplates.preview');
   const words = useTranslations('leaveApprovalTemplates.level');
@@ -160,13 +152,12 @@ function PreviewLevel({ title, level, check, person, labels }: {
   const warnings: string[] = [];
   if (check?.issue === 'no_source') warnings.push(words('issueNoSource'));
   if (check?.issue === 'incomplete') warnings.push(t('incomplete'));
-  if (check?.issue === 'all_needs_sources') warnings.push(words('issueAllNeedsSources'));
   if (level && !level.kept) warnings.push(t('noApprover'));
-  else if (approvers.some((a) => a.droppedBecause && SUPERIOR_KINDS.includes(a.kind))) warnings.push(t('superiorMissing'));
+  else if (approvers.some((a) => a.droppedBecause && superiorDepthOf(a.kind) !== null)) warnings.push(t('superiorMissing'));
   if (approvers.some((a) => a.person?.ended)) warnings.push(t('approverLeft'));
   const resolves = (a: ApprovalPreviewApprover) => {
     if (a.droppedBecause) return <span className="text-amber-800 dark:text-amber-300">{labels.skippedReasons[a.droppedBecause]}</span>;
-    if (a.person) return <>{person(a.person)}{a.person.ended && <span className="ml-2 text-xs text-destructive">{labels.left}</span>}</>;
+    if (a.person) return <>{named(a.person)}{a.person.ended && <span className="ml-2 text-xs text-destructive">{labels.left}</span>}</>;
     if (isFixedLevelKind(a.kind)) return <span className="text-amber-800 dark:text-amber-300">{t('unavailable')}</span>;
     return <>{labels.kindLabels[a.kind]} <span className="text-xs text-muted-foreground">{labels.role}</span></>;
   };

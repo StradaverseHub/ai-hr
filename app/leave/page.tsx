@@ -39,7 +39,7 @@ import { waitingCreditDays } from './own-leave-offers';
 // 46afcc48 — the shared-group context lines interpolate day figures, and a day figure is printed one way
 // in this repo (4a1abc4a). Interpolating a raw Number would print "10" beside the card's "9.00".
 import { formatDays } from '@/lib/day-format';
-import { requestLeaveAction, previewLeaveDeductionAction, leaveApplySummaryAction } from './actions';
+import { requestLeaveAction, previewLeaveApprovalFlowAction, previewLeaveDeductionAction, leaveApplySummaryAction } from './actions';
 
 /** 2e1666ba Part 3 — the Apply form's view of a type's Event / Lifetime Quota, or null for any other type. */
 function eventQuotaOptionFor(type: { yearCycleOverride?: string | null; eventDaysPerEvent?: string | null; eventMaxEvents?: number | null; eventMaxTotalDays?: string | null } | undefined) {
@@ -616,6 +616,7 @@ export default async function LeavePage({
                 submitAction={requestLeaveAction}
                 previewAction={previewLeaveDeductionAction}
                 summaryAction={leaveApplySummaryAction}
+                approvalFlowAction={previewLeaveApprovalFlowAction}
                 reasons={leaveReasons}
                 replacementCredits={replacementCredits}
               />

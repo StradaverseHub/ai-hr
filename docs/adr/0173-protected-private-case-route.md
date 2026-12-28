@@ -7,6 +7,7 @@
 - **Date:** 2026-11-03
 - **Relates to:** [ADR-0169](0169-assistant-context-harness-and-disclosure-repivot.md) (the harness, §9 stored chats), [ADR-0170](0170-teras-ai-operating-architecture.md) §3.2 (sensitive-topic routing), [ADR-0030](0030-audit-log-pdpa.md) (PDPA erasure), [ADR-0084](0084-propose-adjudicate-learn.md) (models propose, services decide).
 - **Migration:** `2001_private_cases` (AI Centre block 2000-2019, `when` 1793330001401; first allocated as `0959_private_cases` / 1793330000359; see [migration allocation](../MIGRATION-ALLOCATION.md)).
+- **Amended:** 28 December 2026, board item 07c1e459: no menu row for a person's own cases and no card on My Profile (§2.2, Navigation).
 - **Amended:** 4 November 2026, before any application, after the independent pre-release review of the Phase 1 candidate: a handler is eligible only while their login is current (finding 1), and each case's handlers are frozen at filing (finding 5). §2.1, §2.2 and §4 say what changed.
 
 ## 1. Context
@@ -26,7 +27,7 @@ The pre-read gate (`lib/product-context/request-gate.ts`) answers sensitive turn
 
 The author is a **USER** (login) with a current **EMPLOYMENT** in the case's company; the person at opening is kept for erasure. A user without an employee record cannot open a case. The case names its company, never a subject person: whom it is about lives only in the encrypted text, and in the author's optional exclusion of a named handler.
 
-**The route is configured** for a company once it has at least one eligible handler (`app.private_case_route_configured`). Only then does the intake accept a case, does My Profile offer it, and does the AI Centre's routed reply carry the link.
+**The route is configured** for a company once it has at least one eligible handler (`app.private_case_route_configured`). Only then does the intake accept a case and does the AI Centre's routed reply carry the link. (My Profile's card, removed on 28 December 2026, was shown in every company.)
 
 ### 2.2 Who reads
 
@@ -64,6 +65,16 @@ There is **no** policy for company HR administrators, managers, agents or any ot
 - **"Private cases"** (`/cases`) only to a login that handles private cases. `app/layout.tsx` decides this with `handlesPrivateCases`: a current handler grant, or a case it may handle (a group administrator holding a fallback case).
 
 Both are product destinations. The handlers' queue is labelled for administrators only.
+
+**Amendment, 28 December 2026 (board item 07c1e459, at the reporter's request).** The "My private cases" row and the card
+on My Profile are gone, for everyone. No login has a menu row for its own cases, and AI Centre's list of menu pages no
+longer names one. Nothing else moved: `/me/cases` and its pages keep their address, their check and row security, so each
+person still sees their own cases only. They open from a notice about a case, from the private cases guide, from a link HR
+shares, and from AI Centre's reply where a case handler is named (§3). The handlers' "Private cases" row, the designation
+page and its card on Data privacy are unchanged. The way back is one row: `/me/cases` in
+`lib/navigation/shell-inventory.ts` with its identity in `lib/navigation/catalogue.ts`; the label `nav.myPrivateCases` is
+kept for it. Before a production package carries this, private case handlers and private cases are counted there with the
+owner's permission; if there is any, the owner decides before the row goes, because people would lose a way to HR in use.
 
 **Audit.** Triggers write `created` (as the author), `status_changed` and `note_added` (as the handler). `core/private-cases.ts` writes a `read` row in the same transaction before it decrypts any text, and the insert policy admits it only for a login with access. A refused read therefore records nothing. Lists show category, company, dates and status only; opening a case is the audited read. The application role cannot update or delete an audit row or a note.
 

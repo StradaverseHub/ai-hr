@@ -152,7 +152,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  // the page's own file; saving is one action. A person keeps them through the screen (Confirm), as before.
  "app/admin/leave-config/shared-groups/actions.ts":{"deleteLeaveSharedGroupAction":"backlog:confirm","saveLeaveSharedGroupAction":"backlog:confirm"},
  "app/admin/leave-config/types/approval-rules-actions.ts":{"convertLeaveApprovalAssignmentsAction":"backlog:approve","previewLeaveTypeApprovalAction":"backlog:automatic","saveLeaveTypeApprovalRulesAction":"backlog:approve","searchLeaveRuleEmployeesAction":"backlog:automatic"},
- "app/admin/leave-config/types/carry-and-payroll-actions.ts":{"cancelTableCarryAction":"backlog:approve","confirmTableCarryAction":"backlog:approve","setLeaveTypeUnpaidPayItemAction":"backlog:approve"},
+ "app/admin/leave-config/types/carry-and-payroll-actions.ts":{"cancelTableCarryAction":"backlog:approve","confirmTableCarryAction":"backlog:approve"},
  // Board a32e894e revision 4: what the leave type's two prompts ask before a person makes it inactive or deletes it.
  // Read-only checks of one leave type (Automatic); the change itself is app/admin/actions.ts's own action.
  "app/admin/leave-config/types/leave-type-check-actions.ts":{"checkFollowReplacementCreditAction":"backlog:automatic","checkLeaveTypeDeleteAction":"backlog:automatic","checkLeaveTypeInactiveAction":"backlog:automatic"},
@@ -419,9 +419,9 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/identity-actions.ts":{"actAs":"handoff:access_and_authentication","signOutDemo":"handoff:access_and_authentication"},
  "app/invite/[token]/activate/actions.ts":{"switchInvitationAccount":"handoff:access_and_authentication"},
  "app/knowledge-base/actions.ts":{"archiveDocumentAction":"backlog:confirm","createArticleAction":"registered:knowledge_base.article.create","restoreDocumentAction":"backlog:confirm","updateDocumentAction":"backlog:confirm","uploadFileAction":"backlog:confirm"},
- "app/leave/actions.ts":{"adminCancelLeaveAction":"backlog:confirm","cancelOwnLeaveAction":"registered:leave.cancel","decideReplacementLeaveRequestAction":"registered:approvals.toil.decide","editLeaveAction":"registered:leave.edit","leaveApplySummaryAction":"backlog:confirm","leaveCreditDayKindAction":"backlog:confirm","leaveCreditExtendedDayAction":"backlog:confirm","previewLeaveDeductionAction":"backlog:automatic","requestLeaveAction":"registered:leave.apply","requestLeaveCancellationAction":"backlog:confirm","submitReplacementLeaveRequestAction":"registered:toil.replacement.request"},
+ "app/leave/actions.ts":{"adminCancelLeaveAction":"backlog:confirm","cancelOwnLeaveAction":"registered:leave.cancel","decideReplacementLeaveRequestAction":"registered:approvals.toil.decide","editLeaveAction":"registered:leave.edit","leaveApplySummaryAction":"backlog:confirm","leaveCreditDayKindAction":"backlog:confirm","leaveCreditExtendedDayAction":"backlog:confirm","previewLeaveApprovalFlowAction":"backlog:automatic","previewLeaveDeductionAction":"backlog:automatic","requestLeaveAction":"registered:leave.apply","requestLeaveCancellationAction":"backlog:confirm","submitReplacementLeaveRequestAction":"registered:toil.replacement.request"},
  "app/leave/credit/actions.ts":{"cancelLeaveCreditRequestAction":"backlog:confirm","leaveCreditClaimReviewAction":"backlog:confirm","leaveCreditDayFactsAction":"backlog:confirm","submitLeaveCreditRequestAction":"backlog:confirm"},
- "app/leave/on-behalf/actions.ts":{"decideLeaveOnBehalfAction":"backlog:approve","requestLeaveOnBehalfAction":"backlog:confirm"},
+ "app/leave/on-behalf/actions.ts":{"decideLeaveOnBehalfAction":"backlog:approve","previewLeaveOnBehalfApprovalFlowAction":"backlog:automatic","requestLeaveOnBehalfAction":"backlog:confirm"},
  "app/leave/resubmit-actions.ts":{"leaveResubmissionFormAction":"backlog:confirm","resubmitLeaveAction":"backlog:confirm"},
  "app/letters/approval/actions.ts":{"bulkApprove":"backlog:approve","decideApproval":"backlog:approve","delegateApproval":"backlog:confirm"},
  "app/letters/fields/actions.ts":{"saveField":"backlog:confirm"},

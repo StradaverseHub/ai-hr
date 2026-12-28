@@ -13,6 +13,7 @@ import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
 import { eventCycleRefusedFor, isEarnedMethod } from '@/core/leave';
+import { annualLeaveTypeOf } from '@/lib/leave-type-role';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { ErrorBanner } from '@/components/ui';
@@ -50,8 +51,7 @@ import { LeaveTypeStepLinks } from './leave-type-steps';
 import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
 import { LEAVE_APPROVAL_FALLBACK_CHAIN, leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
 import { listApprovalTemplates } from '@/core/leave-approval-template';
-import { listUnpaidPayItemChoices } from '@/core/leave-unpaid-pay-item';
-import { PayrollImpactItems } from './payroll-impact-items';
+import { leaveTypePayItems } from '@/core/leave-unpaid-pay-item';
 import { tableCarryCardHref } from '../entitlement-tables/table-carry-card';
 import { leaveRuleGroups } from '@/lib/leave-approval-rules';
 import { approvalTemplateLabels } from '../approval-chains/labels';
@@ -214,12 +214,8 @@ export default async function LeaveConfigTypesPage({
   const lt = types.find((x) => x.id === type.id);
   if (!lt) return <LeaveTypeListScreen s={s} notFound />;
   const applicationRule = applicationRules.find((r) => r.id === lt.id);
-  // a32e894e Stage 3 — the Payroll Impact tab's pay items, resolved here (the approval read-out's pattern, Stage 1): an
-  // async server component is never handed down through a non-children prop of the client tabs. Payroll view only.
-  const payrollItemsNode: ReactNode =
-    view === 'payroll'
-      ? await PayrollImpactItems({ typeId: lt.id, current: lt.unpaidPayItemId ?? null, choices: await listUnpaidPayItemChoices(s) })
-      : null;
+  // d5444f97 — the Payroll Impact tab's pay items: what this leave type names and what may be chosen. Payroll view only.
+  const payItems = view === 'payroll' ? await leaveTypePayItems(s, lt.id) : undefined;
   // e0a606e2 — no AI name mark read here: "Keep this type's name from the AI" left this screen (the mark stays stored).
 
   /**
@@ -483,11 +479,12 @@ export default async function LeaveConfigTypesPage({
             /* The section an older saved address named. */
             openTab={openStep}
             accrualPointer={accrualPointer}
-            payrollItemsSection={payrollItemsNode}
             halfDayCompanies={view === 'application'
               ? companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))
               : undefined}
             saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}
+            payItems={payItems}
+            isAnnualLeave={annualLeaveTypeOf(types)?.id === lt.id}
             /* a6fe37fc Round 4 — tab 5's read-out, sliced per type from the ONE rule set read
                above. Server-composed and handed across the boundary as a rendered node: no closure
                crosses it (r123). */

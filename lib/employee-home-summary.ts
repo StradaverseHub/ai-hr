@@ -18,7 +18,7 @@ export function homeSummaryHref(key:HomeQuickAction|'tasks',employmentId:string)
   case 'tasks':return null;
   case 'leave':return '/leave?'+params;
   case 'claim':return '/claims?'+params;
-  case 'payslip':return '/me?'+new URLSearchParams({tab:'payroll',employmentId});
+  case 'payslip':return '/me/payslip?'+params;
   case 'profile':return '/me?'+params;
   case 'calendar':return '/me/calendar?'+params;
   case 'notices':return '/notices?'+params;

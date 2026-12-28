@@ -9,7 +9,7 @@
  */
 import { useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { EMPLOYEES_PAGE } from '@/components/leave/generate-employee-panes';
 import { GenerateResultsList } from '@/components/leave/generate-results-list';
 import { usePagedRows } from '@/components/leave/generate-rows';
@@ -20,6 +20,8 @@ import type { CriteriaSection } from '@/core/org-criteria-form';
 import { criteriaTags, type CriteriaValues } from '@/lib/criteria-values';
 import { formatDmy } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
+import { formatPayPeriodMonth } from '@/lib/hr-date';
+import { generationMonthKey, generationMonthName } from '@/lib/leave-generation-month';
 import {
   GENERATION_RESULT_FILTERS,
   generationStatusInFilter,
@@ -36,6 +38,8 @@ export type GenerationQuestion = {
   targetMode: 'criteria' | 'individual';
   criteria: CriteriaValues;
   employmentIds: string[];
+  /** 790f6fbc — only while a leave type in the run uses Monthly Accrual. */
+  untilMonth?: number;
 };
 /** One rehearsal, with the question it answers. */
 export type GenerationRun = { asked: GenerationQuestion; result: LeaveGenerationResult; figures: GenerationFigures };
@@ -73,6 +77,8 @@ export function GenerateValidation({
 }) {
   const t = useTranslations('admin.leave');
   const tCheck = useTranslations('admin.leaveGenerate.check');
+  const tMonth = useTranslations('admin.leaveGenerate.month');
+  const locale = useLocale();
   const { asked, result, figures } = run;
   const all = useMemo(() => previewResultRows(result), [result]);
   const rows = useMemo(() => all.filter((r) => generationStatusInFilter(r.status, filter)), [all, filter]);
@@ -123,6 +129,7 @@ export function GenerateValidation({
           title={t('generateReviewTitle')}
           note={[
             asked.year,
+            result.untilMonth === undefined ? null : tMonth('until', { month: generationMonthName(result.untilMonth, locale) }),
             typeNames.length ? t('generateReviewTypeCount', { count: typeNames.length }) : t('generateReviewAllTypes'),
             asked.targetMode === 'criteria' ? t('adjustmentsByCriteria') : t('adjustmentsByIndividual'),
             asked.targetMode === 'criteria' ? t('generateLiveFiltersInUse', { count: filters }) : null,
@@ -204,6 +211,7 @@ export function GenerateChoices({
 }) {
   const t = useTranslations('admin.leave');
   const tGenerate = useTranslations('admin.leaveGenerate');
+  const locale = useLocale();
   const { asked, result } = run;
   const types = chosenTypes(asked, leaveTypes);
   const filters = chosenFilters(sections, asked.criteria);
@@ -212,6 +220,9 @@ export function GenerateChoices({
   return (
     <Facts>
       <Fact label={tGenerate('year')}>{asked.year}</Fact>
+      {result.untilMonth !== undefined ? (
+        <Fact label={tGenerate('month.label')}>{formatPayPeriodMonth(generationMonthKey(asked.year, result.untilMonth), locale)}</Fact>
+      ) : null}
       <Fact label={tGenerate('types.label')}>{types.length ? types.join(', ') : t('generateReviewAllTypes')}</Fact>
       {treatment ? (
         <>
@@ -250,7 +261,7 @@ function AccrualNotices({ run }: { run: GenerationRun }) {
       {failed ? (
         // Said before the run is started, with the way to the tool that adds the days once the entitlement is in.
         <p className="text-destructive">
-          {t.rich('generateAccrualFailed', {
+          {accrual.failedLeaveTypes ? t('generateAccrualFailedMonth', { types: accrual.failedLeaveTypes.join(', '), reason: accrual.error ?? '' }) : t.rich('generateAccrualFailed', {
             reason: accrual.error ?? '',
             link: (chunks) => (
               <Link href="/admin/leave-config/earned-accrual" className="font-medium underline underline-offset-4">
@@ -261,7 +272,11 @@ function AccrualNotices({ run }: { run: GenerationRun }) {
         </p>
       ) : null}
       {accrual.heldBackNextYearStarted ? (
-        <p>{t('generateAccrualHeldBack', { count: accrual.heldBackNextYearStarted, year, nextYear: year + 1 })}</p>
+        <p>
+          {accrual.month
+            ? t('generateAccrualHeldBackMonth', { count: accrual.heldBackNextYearStarted, year })
+            : t('generateAccrualHeldBack', { count: accrual.heldBackNextYearStarted, year, nextYear: year + 1 })}
+        </p>
       ) : null}
       {accrual.notAnnualLeaveLines ? <p>{t('generateAccrualNotAnnualLeave', { count: accrual.notAnnualLeaveLines })}</p> : null}
     </div>
@@ -295,7 +310,7 @@ function GrantTables({ run }: { run: GenerationRun }) {
       ) : (
         <p className="text-sm text-muted-foreground">{t('generateGrantNone')}</p>
       )}
-      {accrual && accrual.annualLeaveLines > 0 && (accrual.skippedFutureYear || accrual.error === null) ? (
+      {accrual && accrual.annualLeaveLines > 0 && (accrual.skippedFutureYear || accrual.error === null || accrual.byLeaveType.length > 0) ? (
         <div className="space-y-2">
           <h4 className="text-sm font-semibold">{t('generateAccrualTitle')}</h4>
           {accrual.skippedFutureYear ? (
@@ -309,7 +324,11 @@ function GrantTables({ run }: { run: GenerationRun }) {
                 head={[t('generateIssuesType'), t('generateAccrualColToppedUp'), t('generateAccrualColUpToDate'), t('generateGrantColDays')]}
                 rows={accrual.byLeaveType.map((r) => ({ id: r.leaveTypeId, cells: [r.leaveTypeName, r.posted, r.upToDate, formatDays(r.days)] }))}
               />
-              <p className="text-xs text-muted-foreground">{t('generateAccrualAsAt', { date: accrual.asOf ?? '' })}</p>
+              <p className="text-xs text-muted-foreground">
+                {accrual.month && accrual.month.asOf !== accrual.asOf
+                  ? t('generateAccrualAsAtMonth', { monthDate: formatDmy(accrual.month.asOf), date: formatDmy(accrual.asOf) })
+                  : t('generateAccrualAsAt', { date: accrual.asOf ?? '' })}
+              </p>
             </>
           )}
         </div>

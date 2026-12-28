@@ -395,6 +395,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'template preview and the leave type Test panel), classified at the phase 0 main sync (15 December 2026). Approval routing is '
   +'configuration a person keeps (9520 refuses an agent\'s write to it) and no Leave tool reads it; a contract for these is the '
   +'owner\'s decision, not the merge\'s.',names:['getApprovalTemplate','previewApprovalTemplate','previewLeaveTypeApproval']},
+ {reason:'The read behind Approval Flow on the leave form (board 4ba2e127): who would approve an application before it is '
+  +'submitted, by name. Both server actions are on the backlog in lib/ai/agent-capability-inventory.ts, and the database '
+  +'function that gives the names answers nothing to an agent. A contract is the owner\'s decision, not the build\'s.',
+  names:['leaveSubmissionApprovalFlow']},
  {reason:'A composition variant of the Event / Lifetime Quota cycle (board 2e1666ba Part 3): it reads the quota already used '
   +'inside the transaction its caller holds while applying, editing or previewing an application, so no tool call can run it on '
   +'its own. Classified at the phase 0 main merge (16 December 2026).',names:['readEventQuotaTx']},
@@ -471,7 +475,14 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'human-only: both server actions are on the backlog in lib/ai/agent-capability-inventory.ts (approve and confirm), and a '
   +'contract is the owner\'s decision, not the build\'s.',names:['decideLeaveOnBehalf','leaveOnBehalfPerson','leaveOnBehalfPurposesHeld','leaveOnBehalfQueue','searchLeaveOnBehalfPeople']},
  {reason:'Builds a SQL fragment for an owner\'s statement (board 60c7dca0, the current step\'s approvers); it reads nothing by itself.',
-  names:['currentLeaveApproversSql']},
+  names:['currentLeaveApproversSql','leaveStepApproversSql']},
+ {reason:'The two reads of HR > Application Status (board 40efe4ea): the screen, in one snapshot, and the people its Current '
+  +'approver filter offers. For an HR administrator on that screen; it changes nothing. Whether an AI helper may list who holds '
+  +'each application is the owner\'s decision, not the build\'s. Classified by the 40efe4ea build (28 December 2026).',
+  names:['leaveApplicationApprovers','leaveApplicationStatus']},
+ {reason:'Composition variants the Application Status reader shares with the leave screens (board 40efe4ea): the companies an HR '
+  +'administrator is admitted for, read inside a snapshot its caller already holds, so no tool call can run it on its own.',
+  names:['admittedInquiryCompaniesTx']},
  {reason:'Pure shaping of an acting record its caller already holds into event payload keys (board 60c7dca0); it reads nothing.',
   names:['leaveActingPayload']},
  {reason:'Leave Management\'s Leave Taken, Leave History and Adjustment History tabs (board a8ccc5ab): the reads run inside the '
@@ -531,6 +542,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'employees an administrator can choose, and who a pasted list of Employee IDs names. They serve a screen a person fills in, and '
   +'the people tools already find an employee. Classified by the 864b2f2d build (23 December 2026).',
   names:['resolvePastedEmployees','searchEmployeePicks']},
+ {reason:'Read behind the leave approval template pages (board bf9cab9e): the names of the employees a template already holds as '
+  +'approvers or CC people. It serves a screen a person fills in, and the people tools already find an employee. Classified by the '
+  +'bf9cab9e build (28 December 2026).',names:['readEmployeePicks']},
  {reason:'Composition variant of the Select Eligible Employees panel for an owner outside this pack (board b0cdd1da): it runs inside the '
   +'transaction its caller already holds, after the caller has checked the companies.',
   names:['searchEmployeesByCriteriaTx']},
@@ -561,6 +575,12 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Where an old address that names an eligibility rule opens now (board 4a310717): the leave type and the entitlement table of the '
   +'rule, so the page can redirect to it. It answers no question a person asks. Classified by the 4a310717 build (28 December 2026).',
   names:['entitlementTableForRuleLineage']},
+ {reason:'Parts of Generate Entitlement until a chosen month (board 790f6fbc): which pairs of employee and leave type already have a '
+  +'later leave cycle, read for a run that is being planned, and what the accrual calls of that run start from. The generation, its '
+  +'preview and the worker compose them; neither answers a question by itself. Classified by the 790f6fbc build (28 December 2026).',
+  names:['pairsWithNextCycleStarted','startGenerationAccrual']},
+ {reason:'Pure rule over a leave type its caller already holds (board 790f6fbc): whether it is earned by Monthly Accrual, so the '
+  +'month of Generate Entitlement applies to it. It reads nothing by itself.',names:['usesMonthlyAccrual']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

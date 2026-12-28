@@ -1553,6 +1553,14 @@ export const leaveType = pgTable('leave_type', {
   // today) ⇒ the payslip is unchanged. The service accepts only a non-archived `kind = 'deduction'` item of the same
   // tenant; ON DELETE SET NULL returns the type to the unnamed line rather than refusing the pay item's delete.
   unpaidPayItemId: uuid('unpaid_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  // d5444f97 (migration 10820) — WHEN AN EMPLOYEE RESIGNS: the pay item HR uses for unused days (an earning item), for days
+  // taken beyond what was earned (a deduction item; stored, not used yet) and for a balance below zero (a deduction item).
+  // Set on Annual Leave only, all three together. Names HR chose, never a rule: `leaverAdvisory` (core/payroll.ts) shows the
+  // one that fits beside a leaver, and nothing computes with them or adds a line. NULL (every row today) ⇒ "Not set".
+  // Written only by core/leave-unpaid-pay-item.ts, with the same checks and the same ON DELETE rule as the column above.
+  encashmentPayItemId: uuid('encashment_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  overtakenPayItemId: uuid('overtaken_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  negativePayItemId: uuid('negative_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
   // a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
   // leave type's own carry forward, exactly as before. A year ⇒ carry forward posted at leave-year openings in that
   // calendar year and later is read from each employee's entitlement table (core/leave-table-carry.ts
@@ -3027,7 +3035,7 @@ export const leaveApprovalStep = pgTable(
       .notNull()
       .references(() => employment.id),
     stepIndex: integer('step_index').notNull(),
-    approverKind: text('approver_kind').notNull(), // 'direct_manager' | 'hr_admin' (2B-2: named roles)
+    approverKind: text('approver_kind').notNull(), // one of LEVEL_KINDS (lib/leave-approval-kinds.ts)
     // r293 phase 3 (migration 0467) — the NAMED person a FIXED step belongs to. Non-null for exactly the
     // fixed kinds (`specific_employee`), NULL for every kind that resolves a relationship at decision time
     // from `approver_kind` alone. It has to live on the SNAPSHOT rather than be re-read from the template:
@@ -3061,6 +3069,8 @@ export const leaveApprovalStep = pgTable(
     // Migration 10420: the pending steps that name an employment, as the step's approver or as one of its alternates.
     index('leave_approval_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
     index('leave_approval_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
+    // Migration 10830: which kinds the pending steps of a tenant ask for.
+    index('leave_approval_step_pending_kind_idx').on(t.tenantId, t.approverKind).where(sql`${t.status}='pending'`),
   ],
 );
 
@@ -3131,6 +3141,8 @@ export const leaveCancellationStep = pgTable(
     // Migration 10420: as on leave_approval_step.
     index('leave_cancellation_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
     index('leave_cancellation_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
+    // Migration 10830: as on leave_approval_step.
+    index('leave_cancellation_step_pending_kind_idx').on(t.tenantId, t.approverKind).where(sql`${t.status}='pending'`),
   ],
 );
 
@@ -9986,6 +9998,9 @@ export const leaveGenerationRun = pgTable(
     /** The entitlement year granted. Deliberately NOT a FK to leave_year_config: 4b0e76ae cleared that
      *  table and removed its screen, and the year list is computed by `entitlementYearOptions`. */
     leaveYear: integer('leave_year').notNull(),
+    /** 790f6fbc (10860): the month of `leave_year` that Monthly Accrual types were generated until, 1 to 12. NULL = no month
+     *  was used: every run before 10860, and a run with no Monthly Accrual type in it. */
+    untilMonth: integer('until_month'),
     /** The selected leave types, as posted. EMPTY = "every type this sweep grants" — a real, different
      *  value, and what the unscoped run has always done. */
     leaveTypeIds: jsonb('leave_type_ids').notNull().default(sql`'[]'::jsonb`),
@@ -10040,6 +10055,12 @@ export const leaveGenerationRunItem = pgTable(
     /** fa3f4ccb: ADVISORY. The floor stopped clamping at the reporter's written request, so this records a
      *  warning the engine computed and deliberately did not act on. */
     belowStatutoryFloor: boolean('below_statutory_floor').notNull().default(false),
+    /** 790f6fbc (10860): how the leave type gave its leave when the run was made: an `accrual_method` that earns, or
+     *  'grant_on_hire_prorated' for leave given up front. NULL = a run before 10860, or no method chosen. */
+    earningMethod: text('earning_method'),
+    /** 790f6fbc (10860): the earned days this run added, 0 when the accrual reached the line and had nothing to add. NULL = the
+     *  accrual did not reach it, or a run before 10860. `days` stays what the year opening granted. */
+    earnedDays: numeric('earned_days', { precision: 6, scale: 2 }),
     createdAt: createdAt(),
   },
   (t) => [

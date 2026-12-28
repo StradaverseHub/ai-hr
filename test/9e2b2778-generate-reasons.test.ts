@@ -75,6 +75,7 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
       generationLineReason(line({ outcome: 'no_entitlement', noEntitlementDetail: 'no_band' })),
       generationLineReason(line({ outcome: 'no_entitlement', noEntitlementDetail: 'prorated_to_zero' })),
       generationLineReason(line({ outcome: 'earned_method', earnedMethodNotAnnualLeave: true })),
+      generationLineReason(line({ outcome: 'earned_method', joinedAfterMonth: '2026-10-05' })),
     ];
     // granted and already_open explain nothing; every other line says something.
     expect(reasons.slice(0, OUTCOMES.length).map((r) => r === null)).toEqual(OUTCOMES.map((o) => o === 'granted' || o === 'already_open'));
@@ -90,6 +91,7 @@ describe('9e2b2778 r2 · which lines pass, and what a line that does not pass sa
       'generateReason_no_band',
       'generateReason_prorated_to_zero',
       'generateOutcomeEarnedMethodNotAnnualLeave',
+      'generateReason_joined_after_month',
     ]);
     for (const loc of LOCALES) {
       const m = leaveMessages(loc);
@@ -281,7 +283,8 @@ describe('9e2b2778 r2 · the copy and the wiring', () => {
     // ae9af453 — UPDATED ON PURPOSE: the page reads a page of runs, and a run's results are read by an action when they are
     // opened. Both guard first; the service refuses anybody else itself (test/ae9af453-generate-records.test.ts).
     const page = read('app/admin/leave-config/generate/page.tsx');
-    expect(page).toContain("import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage } from '@/packs/leave/service';");
+    // 790f6fbc: and whether a leave type uses the month field, from the same service.
+    expect(page).toContain("import { GENERATION_RUNS_PAGE, listLeaveGenerationRunsPage, usesMonthlyAccrual } from '@/packs/leave/service';");
     const guard = page.indexOf('const s = await requireAdmin();');
     expect(guard).toBeGreaterThan(0);
     expect(page.indexOf('listLeaveGenerationRunsPage(s, at)')).toBeGreaterThan(guard);

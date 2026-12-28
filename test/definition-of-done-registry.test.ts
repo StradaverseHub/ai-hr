@@ -131,10 +131,14 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // 373/362/222/4/356.
 // Board c7655244 (the owner's standing "List like siblings"): +1 entry, page:/leave/approval-status (semantic, corpus; its guide
 // gap is closed by employee-leave), beside Replacement Credit Request and Leave Details: 374/363/223/4/357.
-// Combined with batch 46 (28 Dec 2026), both boards' changes kept: 374/363/222/4/357.
+// Board 40efe4ea (the owner's standing "List like siblings"): +1 entry, page:/leave/application-status (semantic, corpus; its
+// guide gap is closed by admin-leave-attendance), beside Employee Leave Inquiry: 375/364/223/4/358.
+// Board 07c1e459, 28 Dec 2026: the payslips guide opens page:/me/payslip and page:/me/ea themselves instead of My Profile, so both
+// guide gaps close and My Payslip has none left: 374/364/221/4/358.
+// Board c3d7050f, 28 Dec 2026, closes one more guide gap: 374/364/220/4/358.
 // Board a708233b (28 Dec 2026): Company Rules and Special Setting are gone, and so are their two entries (semantic, corpus):
-// 372/361/222/4/355.
-const CEILING={entries:372,semantic:361,guide:222,readiness:4,corpus:355} as const;
+// 372/362/220/4/356.
+const CEILING={entries:372,semantic:362,guide:220,readiness:4,corpus:356} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

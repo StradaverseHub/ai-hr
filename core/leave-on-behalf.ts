@@ -25,6 +25,7 @@ import { actorDisplayNameSql } from './actor-display-names';
 import { administersEveryCompany, adminStandingTx } from './approvals';
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import { inStandInTurn } from './leave-outside-approver';
+import { isHigherSuperiorSql, superiorDepthSql } from './leave-superiors';
 
 export type LeaveOnBehalfPurpose = 'request' | 'approve';
 export const LEAVE_ON_BEHALF_KEYS = { request: 'leave.apply_on_behalf', approve: 'leave.approve_on_behalf' } as const;
@@ -72,8 +73,10 @@ export type PermittedCompany = { id: string; name: string };
 /**
  * Companies of the tenant where the caller holds the key. A role counts for the company its grant names and that
  * company's descendants (a group-wide grant counts everywhere), read once with the companies themselves.
+ * `forEmployment` asks about that employee's company alone, so the cost does not grow with the companies and grants of the
+ * caller; an employee the caller cannot see has no company here.
  */
-export async function leaveOnBehalfCompaniesTx(tx: Tx, ctx: SessionContext, purpose: LeaveOnBehalfPurpose): Promise<PermittedCompany[]> {
+export async function leaveOnBehalfCompaniesTx(tx: Tx, ctx: SessionContext, purpose: LeaveOnBehalfPurpose, forEmployment?: string): Promise<PermittedCompany[]> {
   const key = LEAVE_ON_BEHALF_KEYS[purpose];
   const overrides = await tx.select({ role: payrollPermissionGrant.role, allowed: payrollPermissionGrant.allowed, companyId: payrollPermissionGrant.companyId })
     .from(payrollPermissionGrant).where(and(eq(payrollPermissionGrant.tenantId, ctx.tenantId), eq(payrollPermissionGrant.permissionKey, key)));
@@ -85,7 +88,8 @@ export async function leaveOnBehalfCompaniesTx(tx: Tx, ctx: SessionContext, purp
       coalesce(array_agg(distinct candidate.role) filter (where candidate.role is not null),'{}') as roles
     from company c left join jsonb_to_recordset(${JSON.stringify(candidates)}::jsonb) as candidate(role text,"companyId" uuid)
       on candidate."companyId" is null or candidate."companyId"=c.id or app.is_company_descendant(c.id,candidate."companyId")
-    where c.tenant_id=${ctx.tenantId}::uuid group by c.id,c.legal_name order by c.legal_name,c.id`);
+    where c.tenant_id=${ctx.tenantId}::uuid ${forEmployment ? sql`and c.id in (select e.company_id from employment e where e.id=${forEmployment}::uuid)` : sql``}
+    group by c.id,c.legal_name order by c.legal_name,c.id`);
   return held.filter((row) => decidePayrollPermission({
     key,
     callerRoles: row.roles,
@@ -148,7 +152,7 @@ export async function searchLeaveOnBehalfPeople(ctx: SessionContext, input: { pu
  *  visible and in a company where the caller holds the key. Null otherwise (one answer for all four). */
 export async function leaveOnBehalfPersonTx(tx: Tx, ctx: SessionContext, purpose: LeaveOnBehalfPurpose, employmentId: string): Promise<LeaveOnBehalfPerson | null> {
   if (!ctx.userId || typeof employmentId !== 'string' || !UUID.test(employmentId)) return null;
-  const companies = await leaveOnBehalfCompaniesTx(tx, ctx, purpose);
+  const companies = await leaveOnBehalfCompaniesTx(tx, ctx, purpose, employmentId);
   if (!companies.length) return null;
   const [row] = await tx.execute<LeaveOnBehalfPerson>(sql`select e.id as "employmentId",p.full_name as name,e.employee_code as "employeeCode",e.company_id as "companyId",c.legal_name as company
     from employment e join person p on p.id=e.person_id and p.tenant_id=e.tenant_id join company c on c.id=e.company_id and c.tenant_id=e.tenant_id
@@ -166,18 +170,37 @@ export function leaveOnBehalfPerson(ctx: SessionContext, purpose: LeaveOnBehalfP
  * resolved. The current step is the lowest-index pending step; a request without one routes to its direct manager
  * (the single-level path). Each approver of the step (the primary, ord 0, and every any-one alternate) is resolved
  * the way the decision gate resolves it: the snapshot employment for a named employee, the subject's current
- * administrative manager(s), the manager's manager, and the department / business unit head through
- * app.subject_head. Role steps (HR, payroll, custom role) name nobody and yield no row. One statement; dates are the
- * decision gate's own `current_date`, so this always agrees with who may decide.
+ * administrative manager(s), the second to the fifth person above them through app.leave_superiors (walked once for every
+ * request in the statement), and the department / business unit head through app.subject_head. Role steps (HR, payroll,
+ * custom role) name nobody and yield no row. One statement; dates are the decision gate's own `current_date`, so this
+ * always agrees with who may decide.
  */
 export function currentLeaveApproversSql(requests: SQL): SQL {
+  return leaveStepApproversSql({ of: 'application', requests });
+}
+
+/** Whose steps: a leave application's, or a request to cancel approved leave (its own copy of the steps, 0471). */
+const STEP_TABLES = {
+  application: { request: sql.raw('leave_request'), step: sql.raw('leave_approval_step'), key: sql.raw('leave_request_id') },
+  cancellation: { request: sql.raw('leave_cancellation_request'), step: sql.raw('leave_cancellation_step'), key: sql.raw('cancellation_request_id') },
+} as const;
+
+/**
+ * 40efe4ea — the rule above for either kind of request, so HR's Application Status and the decision screens cannot disagree
+ * on who an approver is. `requests` narrows `lr` (leave_request or leave_cancellation_request); `leave_request_id` is that
+ * row's own id.
+ *   levels 'current' (default): the level the request waits at. 'waiting': every level still to come, for a progress view.
+ *   roles: also one row per approver that names nobody (HR, Payroll, or a superior who is not set), with a null employment.
+ */
+export function leaveStepApproversSql(p: { of: keyof typeof STEP_TABLES; requests: SQL; levels?: 'current' | 'waiting'; roles?: boolean }): SQL {
+  const { request, step, key } = STEP_TABLES[p.of];
   return sql`with req as (
-      select lr.id,lr.employment_id as subject from leave_request lr where lr.status='pending' and ${requests}
+      select lr.id,lr.employment_id as subject from ${request} lr where lr.status='pending' and ${p.requests}
     ), cur as (
       select r.id,r.subject,s.step_index,coalesce(s.approver_kind,'direct_manager') as kind,s.approver_employment_id as emp_id,
         case when jsonb_typeof(s.approver_alternates)='array' then s.approver_alternates else '[]'::jsonb end as alts
       from req r left join lateral (select st.step_index,st.approver_kind,st.approver_employment_id,st.approver_alternates
-        from leave_approval_step st where st.leave_request_id=r.id and st.status='pending' order by st.step_index limit 1) s on true
+        from ${step} st where st.${key}=r.id and st.status='pending' order by st.step_index${p.levels === 'waiting' ? sql`` : sql` limit 1`}) s on true
     ), ap as (
       select c.id,c.step_index,0::bigint as ord,c.kind,c.emp_id,c.subject from cur c
       union all
@@ -190,13 +213,16 @@ export function currentLeaveApproversSql(requests: SQL): SQL {
     ), line as (
       select rl.subordinate_employment_id as sub,rl.manager_employment_id as mgr from reporting_line rl
       where rl.line_type='administrative' and rl.superseded_at is null and rl.valid_from<=current_date and (rl.valid_to is null or rl.valid_to>current_date)
-        and rl.subordinate_employment_id in (select subject from req union select l0.manager_employment_id from reporting_line l0 join req on l0.subordinate_employment_id=req.subject)
+        and rl.subordinate_employment_id in (select subject from req)
+    ), higher as materialized (
+      select s.employment_id as sub,s.depth,s.superior_employment_id as mgr
+      from app.leave_superiors(array(select distinct ap.subject from ap where ${isHigherSuperiorSql(sql`ap.kind`)})) s
     )
     select ap.id as leave_request_id,ap.step_index,ap.ord,ap.kind,x.approver as approver_employment_id
-    from ap join lateral (
+    from ap ${p.roles ? sql`left join` : sql`join`} lateral (
       select ap.emp_id as approver where ap.kind='specific_employee' and ap.emp_id is not null
       union select l.mgr from line l where ap.kind='direct_manager' and l.sub=ap.subject
-      union select l2.mgr from line l1 join line l2 on l2.sub=l1.mgr where ap.kind='manager_manager' and l1.sub=ap.subject and l2.mgr<>ap.subject
+      union select h.mgr from higher h where ${isHigherSuperiorSql(sql`ap.kind`)} and h.sub=ap.subject and h.depth=${superiorDepthSql(sql`ap.kind`)}
       union select h.head from (select app.subject_head(ap.subject,ap.kind) as head where ap.kind in ('department_head','business_unit_head')) h where h.head is not null
     ) x on true`;
 }

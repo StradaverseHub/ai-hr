@@ -4,9 +4,11 @@ import { PageHeader } from '@/components/ui';
 import type { SessionContext } from '@/db/client';
 import type { ApprovalTemplate } from '@/core/leave-approval-template';
 import type { ApprovalLevel } from '@/lib/leave-approval-kinds';
+import { readEmployeePicks } from '@/packs/leave/service';
 import { previewApprovalTemplateAction, saveApprovalTemplateAction } from '../../leave-approval/actions';
+import { searchEmployeePicksAction } from '../employee-picker-actions';
 import { approvalTemplateLabels } from './labels';
-import { leaveTypeNames, loadTemplateEmployees } from './page-data';
+import { leaveTypeNames, namedInTemplates } from './page-data';
 import { ApprovalTemplateForm, type TemplateFormLabels } from './template-form';
 import { approvalTemplatesRoot, templateHref } from './navigation';
 
@@ -20,23 +22,21 @@ const NEW_LEVELS: ApprovalLevel[] = [{ kind: 'direct_manager', employmentId: nul
  */
 export async function TemplateFormPage({
   s,
-  companyIds,
   editing,
   source,
 }: {
   s: SessionContext;
-  companyIds: string[];
   editing: ApprovalTemplate | null;
   source: ApprovalTemplate | null;
 }) {
   const p = await getTranslations('leaveApprovalTemplates');
   const tc = await getTranslations('common');
-  const [{ employees, endedEmploymentIds }, shared, typeNames] = await Promise.all([
-    loadTemplateEmployees(s, companyIds, { ended: true }),
+  const base = editing ?? source;
+  const [people, shared, typeNames] = await Promise.all([
+    readEmployeePicks(s, namedInTemplates(base ? [base] : [])),
     approvalTemplateLabels(),
     editing ? leaveTypeNames(s) : Promise.resolve(new Map<string, string>()),
   ]);
-  const base = editing ?? source;
   const initial = {
     name: editing ? editing.name : source ? p('form.copyName', { name: source.name }) : '',
     description: base?.description ?? '',
@@ -84,8 +84,7 @@ export async function TemplateFormPage({
       <ApprovalTemplateForm
         templateId={editing?.id ?? null}
         initial={initial}
-        employees={employees}
-        endedEmploymentIds={endedEmploymentIds}
+        people={people}
         labels={labels}
         levelLabels={shared.level}
         searchLabels={shared.employeeSearch}
@@ -93,6 +92,7 @@ export async function TemplateFormPage({
         previewLabels={shared.preview}
         saveAction={saveApprovalTemplateAction}
         previewAction={previewApprovalTemplateAction}
+        searchAction={searchEmployeePicksAction}
       />
     </div>
   );

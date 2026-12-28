@@ -159,6 +159,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ paysli
       ? Object.fromEntries((await listPayComponents(s, { includeArchived: true })).map((c) => [c.code, c.name]))
       : {};
   const t = await getTranslations('me.payslip');
+  const tNav = await getTranslations('nav');
   // r367 — the employer-contributions note lives under `payroll.individualPayslip`, where the payslip
   // DOCUMENT already resolves it (lib/payslip-pdf-strings.ts). Bound here rather than copied under
   // `me.` because a second key would be a seventh translation to keep in step for one sentence; a
@@ -170,8 +171,8 @@ export default async function PayslipPage({ params }: { params: Promise<{ paysli
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div className="flex items-start justify-between gap-4 print:hidden">
-        <Link href="/me" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-          ← {t('backToWorkspace')}
+        <Link href="/me/payslip" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+          ← {tNav('myPayslips')}
         </Link>
         <div className="flex items-center gap-2">
           <a

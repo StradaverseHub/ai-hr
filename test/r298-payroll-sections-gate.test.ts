@@ -6,7 +6,8 @@
  *   /admin/personnel/[employmentId]   Pay Items (core/pay-components.ts) · CP38 (core/cp38.ts) ·
  *                                     the Payroll Policy picker (core/payroll-policy.ts)
  *   /admin/organization/[companyId]   the Default Payroll Cycle form (core/payroll-cycle.ts)
- *   /me                               My payslips · Personal tax relief (TP1) · My loans (core/loans.ts) ·
+ *   /me                               Personal tax relief (TP1) · My loans (core/loans.ts) · My payslips until
+ *                                     07c1e459 moved them to /me/payslip ·
  *                                     the EA tax statement on the Documents tab
  *
  * WHAT IS PINNED, AND WHY IN THIS SHAPE.
@@ -21,7 +22,7 @@
  *     no `entitlementsExempt` anywhere). A refusal-only test passes against a page that hides these
  *     sections from everyone, which is the worse outcome — so the ON arm asserts every section is PRESENT
  *     WITH ITS DATA (the CP38 reference, the pay item's code, the policy's name, the cycle's name, the
- *     payslip link, the TP1 row count, the loan, the EA link) and that each read ran with the same
+ *     TP1 row count, the loan, the EA link) and that each read ran with the same
  *     arguments it always did.
  *
  *  3. /me's Payroll TAB IS NOT DROPPED: Basic Salary (core/comp.ts, spine) still lives on it, so the tab stays
@@ -384,7 +385,7 @@ describe('r298 — Organization: the Default Payroll Cycle form follows the Payr
 // ───────────────────────────────────────────────────────────────────────────────────────────────────
 // MY PROFILE
 // ───────────────────────────────────────────────────────────────────────────────────────────────────
-describe('r298 — My Profile: payslips, TP1 and loans follow the Payroll module; the EA statement follows the statements', () => {
+describe('r298 — My Profile: TP1 and loans follow the Payroll module, payslips are not here; the EA statement follows the statements', () => {
   /** One employee with a CLOSED (released) payslip carrying applied TP1, and one loan. */
   async function seedMe() {
     const e = await hire('Siti Aminah', '900202026666');
@@ -416,8 +417,8 @@ describe('r298 — My Profile: payslips, TP1 and loans follow the Payroll module
     userId,
     personId,
   });
-  const render = (tab?: string) => MePage({ searchParams: Promise.resolve(tab ? { tab } : {}) });
-  const PAYROLL_TITLES = ['myPayslips', 'taxReliefTp1', 'myLoans', 'taxStatementEa'] as const;
+  const render = (tab?: string, more: Record<string, string> = {}) => MePage({ searchParams: Promise.resolve({ ...(tab ? { tab } : {}), ...more }) });
+  const PAYROLL_TITLES = ['taxReliefTp1', 'myLoans', 'taxStatementEa'] as const;
 
   const tabsOf = (tree: unknown) => {
     const shells = collect(tree, (el) => el.type === ProfileEditor);
@@ -425,7 +426,7 @@ describe('r298 — My Profile: payslips, TP1 and loans follow the Payroll module
     return {defaultTab:shells[0].props.defaultTab,tabs:ME_TABS.map(key=>({key}))};
   };
 
-  it('Payroll ON — all four cards are drawn with their data, and every read ran as before', async () => {
+  it('Payroll ON — the three cards are drawn with their data, every read ran as before, and no payslip is listed (07c1e459)', async () => {
     const { e, userId, payslipId } = await seedMe();
     session.s = await essCtx(userId, e.personId);
     vi.clearAllMocks();
@@ -434,7 +435,9 @@ describe('r298 — My Profile: payslips, TP1 and loans follow the Payroll module
     const titles = sectionTitles(tree);
     for (const title of PAYROLL_TITLES) expect(titles, `${title} is drawn for a tenant WITH Payroll`).toContain(title);
 
-    expect(hrefs(tree), 'the released payslip is listed').toContain(`/me/payslip/${payslipId}`);
+    // 07c1e459: a released payslip exists and is offered on My Payslip, never here.
+    expect(titles).not.toContain('myPayslips');
+    expect(hrefs(tree).some((h) => h.startsWith('/me/payslip') || h.includes(payslipId)), 'no link to a payslip').toBe(false);
     const tp1 = collect(tree, (el) => el.type === SectionHeader && el.props.title === 'taxReliefTp1');
     expect(tp1[0].props.count, 'the applied TP1 row is counted').toBe(1);
     const loans = collect(tree, (el) => el.type === SectionHeader && el.props.title === 'myLoans');
@@ -445,7 +448,7 @@ describe('r298 — My Profile: payslips, TP1 and loans follow the Payroll module
     expect(vi.mocked(myTaxReliefEmploymentIds)).toHaveBeenCalledWith(session.s);
     expect(vi.mocked(myTaxRelief)).toHaveBeenCalledWith(session.s, [e.employmentId]);
     expect(vi.mocked(myPayslips)).toHaveBeenCalledWith(session.s, [e.employmentId]);
-    expect(vi.mocked(myPayslips), 'once for the Payroll tab, once for the EA rows').toHaveBeenCalledTimes(2);
+    expect(vi.mocked(myPayslips), 'once, for the EA rows only').toHaveBeenCalledTimes(1);
     expect(vi.mocked(myEmploymentIdsAll)).toHaveBeenCalledWith(session.s);
     expect(vi.mocked(listLoansForEmployment)).toHaveBeenCalledWith(session.s, e.employmentId);
 
@@ -453,6 +456,8 @@ describe('r298 — My Profile: payslips, TP1 and loans follow the Payroll module
     const tabs = tabsOf(tree);
     expect(tabs.tabs.map((x) => x.key)).toContain('payroll');
     expect(tabs.defaultTab).toBe('payroll');
+    // An old address from the payslip selector still lands on the tab; its month and cycle do nothing.
+    expect(tabsOf(await render('payroll', { month: '2026-01', cycle: 'regular#1' })).defaultTab).toBe('payroll');
   });
 
   it('Payroll OFF — payslips, TP1 and loans are neither drawn nor read; an EA statement that exists is still offered as a PDF', async () => {

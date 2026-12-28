@@ -105,9 +105,10 @@ function isUniqueViolation(e: unknown): boolean {
 }
 
 const LEVEL_PROBLEM: Record<ApprovalLevelProblem, string> = {
-  all_needs_sources: 'All Approvers runs source by source for leave — add each approver as a separate source with Sequential Approval on',
+  all_needs_sources: 'Everyone Needs to Approve asks one person after another for leave, so every approver needs a place in the order',
   approver_dropped: 'Every approver source needs an approver, and an approver can be listed only once in a level',
-  unknown_mode: 'Choose Any One Approver or All Approvers for every level',
+  unknown_mode: 'Choose Any One Approver or Everyone Needs to Approve for every level',
+  superior_repeated: 'The same Direct Superior level is chosen twice in one approval level. Choose a different superior level or remove one',
 };
 
 function cleanTemplate(p: ApprovalTemplateInput) {
@@ -120,7 +121,7 @@ function cleanTemplate(p: ApprovalTemplateInput) {
   if (levels.length !== (Array.isArray(p.levels) ? p.levels.length : 0)) {
     throw new ApprovalTemplateRefusedError('Every approval level needs an approver — choose a person for any named-approver step');
   }
-  // fda51b37 — a level asking for All Approvers or Sequential Approval is saved as it was chosen or not at all: the
+  // fda51b37 — a level asking for Everyone Needs to Approve or Sequential Approval is saved as it was chosen or not at all: the
   // sanitizer would otherwise drop what it cannot use, and the request would route differently from the screen.
   for (const posted of p.levels) {
     const problem = approvalLevelProblem(posted);

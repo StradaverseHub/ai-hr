@@ -16,35 +16,47 @@
  * The earned figures ARE employees: an accrual pair is one employee on the one active Annual Leave r299
  * allows. Those two nouns are the difference between the sentences below and the one they replace.
  *
+ * 790f6fbc — a run until a month also says which month. Its earned part is up to two accruals, so one can fail while the other's
+ * days are in: both are said, and the failed leave types are named with what adds their days.
+ *
  * Pure and framework-free (a translator is passed in), so the node suite can drive it through the real
  * catalogues in all six locales without a request context.
  */
 import type { LeaveGenerationResult } from '../core/leave-generation';
+import { generationMonthKey } from './leave-generation-month';
 
 export type GenerationTranslate = (key: string, values?: Record<string, string | number>) => string;
 
 export function leaveGenerationMessages(
   t: GenerationTranslate,
-  res: Pick<LeaveGenerationResult, 'year' | 'granted' | 'skipped' | 'forfeits' | 'accrual'>,
+  res: Pick<LeaveGenerationResult, 'year' | 'granted' | 'skipped' | 'forfeits' | 'accrual' | 'untilMonth'>,
+  /** 'YYYY-MM' in the reader's words, for a run until a month. */
+  monthName: (yearMonth: string) => string = (yearMonth) => yearMonth,
 ): { toast: string; error: string | null } {
   const year = res.year;
   const parts = [t('generateToast', { year, granted: res.granted, skipped: res.skipped, forfeits: res.forfeits })];
+  if (res.untilMonth !== undefined) parts.push(t('generateToastMonth', { month: monthName(generationMonthKey(year, res.untilMonth)) }));
   let error: string | null = null;
   const acc = res.accrual;
   if (acc) {
     if (acc.annualLeaveLines > 0) {
       if (acc.skippedFutureYear) {
         parts.push(t('generateToastAccrualFuture', { year }));
-      } else if (acc.error !== null) {
-        error = t('generateToastAccrualFailed', { year, reason: acc.error });
+      } else if (acc.error !== null && acc.posted + acc.upToDate === 0) {
+        error = failed(t, year, acc);
       } else if (acc.posted + acc.upToDate > 0) {
+        if (acc.error !== null) error = failed(t, year, acc);
         parts.push(t('generateToastAccrualAdded', { posted: acc.posted, days: acc.days, upToDate: acc.upToDate }));
       } else {
         parts.push(t('generateToastAccrualNothing', { date: acc.asOf ?? '' }));
       }
     }
     if (acc.heldBackNextYearStarted > 0) {
-      parts.push(t('generateToastAccrualHeldBack', { count: acc.heldBackNextYearStarted, year, nextYear: year + 1 }));
+      parts.push(
+        acc.month
+          ? t('generateToastAccrualHeldBackMonth', { count: acc.heldBackNextYearStarted, year })
+          : t('generateToastAccrualHeldBack', { count: acc.heldBackNextYearStarted, year, nextYear: year + 1 }),
+      );
     }
     if (acc.notAnnualLeaveLines > 0) {
       parts.push(t('generateToastAccrualNotAnnualLeave', { count: acc.notAnnualLeaveLines }));
@@ -52,3 +64,9 @@ export function leaveGenerationMessages(
   }
   return { toast: parts.join(' '), error };
 }
+
+/** What was not added, and what adds it: the same month again, which Run Earned Accrual does not know. */
+const failed = (t: GenerationTranslate, year: number, acc: NonNullable<LeaveGenerationResult['accrual']>): string =>
+  acc.failedLeaveTypes
+    ? t('generateToastAccrualFailedMonth', { year, types: acc.failedLeaveTypes.join(', '), reason: acc.error ?? '' })
+    : t('generateToastAccrualFailed', { year, reason: acc.error ?? '' });
