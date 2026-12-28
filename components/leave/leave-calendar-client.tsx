@@ -226,13 +226,14 @@ function ChosenPeople({ query, people }: { query: LeaveCalendarQuery; people: Le
       <ul aria-label={t('chosen')} className="flex h-full min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden">
         {people.map((p) => (
           <li key={p.id} data-chosen={p.id} className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-muted pl-3 pr-1 text-sm max-sm:h-10 max-sm:pr-0 pointer-coarse:h-10 pointer-coarse:pr-0">
-            <span className="whitespace-nowrap font-medium">{personLabel(p)}</span>
+            {/* On a phone the name alone, and a long one cut: the first can be removed as it stands, and the next one shows that there are more. */}
+            <span className="whitespace-nowrap font-medium max-sm:max-w-24 max-sm:truncate">{p.name}{p.employeeCode && <span className="max-sm:hidden"> · {p.employeeCode}</span>}</span>
             <button type="button" aria-label={t('remove', { name: personLabel(p) })} onClick={() => change(query, (from) => ({ people: from.people.filter((id) => id !== p.id) }))}
               className="grid size-7 place-items-center rounded-full text-muted-foreground outline-none hover:bg-border hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"><X aria-hidden className="size-4" /></button>
           </li>
         ))}
       </ul>
-      <button type="button" onClick={() => change(query, () => ({ people: [] }))} className="h-8 shrink-0 rounded-md px-2 text-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('showEveryone')}</button>
+      <button type="button" onClick={() => change(query, () => ({ people: [] }))} className="h-8 shrink-0 rounded-md px-2 text-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:max-w-28 max-sm:px-1 max-sm:text-right max-sm:leading-5">{t('showEveryone')}</button>
     </div>
   );
 }

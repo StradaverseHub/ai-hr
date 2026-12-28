@@ -20,6 +20,12 @@ const rendered = new RenderedCalendar('ff39792c-week-search');
 afterAll(() => rendered.close(), 30_000);
 const PHONE = 'Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36';
 const WEEK = 'view=week&date=2027-01-11';
+/** The row of the people chosen: the first can be removed as it stands, the second is seen beside it, and "Show everyone" is there in full, on a phone too. */
+const chosenRow = (page: Page) => page.getByTestId('leave-calendar-chosen').evaluate((row) => {
+  const edge = row.querySelector('ul')!.getBoundingClientRect(), [first, second] = [...row.querySelectorAll('li')].map((li) => li.getBoundingClientRect()), all = row.querySelector<HTMLElement>(':scope > button')!;
+  return { first: first!.left >= edge.left - 1 && first!.right <= edge.right + 1, second: edge.right - second!.left >= 24, everyone: all.scrollWidth <= all.clientWidth && all.scrollHeight <= all.clientHeight };
+});
+const CHOSEN_SEEN = { first: true, second: true, everyone: true };
 
 /** Select this file together with test/security-center-sidebar.dom.test.tsx: the focused workflow installs the pinned Noto fonts beside that one. */
 it('shows a week, finds and chooses people, narrows by HR\'s filters, holds still, and opens as a list on a phone', async ({ signal }) => {
@@ -39,6 +45,7 @@ it('shows a week, finds and chooses people, narrows by HR\'s filters, holds stil
     expect(await page.getByTestId('leave-calendar-filter-company').count(), `${name}: HR's filters`).toBe(role === 'hr' ? 1 : 0);
     await rendered.whole(page, `${name}-5-week`);
     checks[`${name} week`] = await cutOff(page);
+    if (people.length > 0) checks[`${name} row`] = await chosenRow(page);
     expect(await viewSwitch(page), `${name}: Week is marked`).toEqual({ chosen: ['week'], marked: true, alike: true, heights: 1 });
     if (role !== 'employee') {
       await box(page).click();
@@ -105,6 +112,7 @@ it('shows a week, finds and chooses people, narrows by HR\'s filters, holds stil
     expect(await total(page, jan(11)), `${size}: both, and nobody else`).toBe(2);
     await rendered.whole(page, `hr-${size}-en-9-chosen`);
     checks[`${size} chosen`] = await cutOff(page);
+    checks[`${size} row`] = await chosenRow(page);
     expect(await page.getByTestId('leave-calendar-chosen').evaluate((row) => [...row.querySelectorAll('button')].filter((b) => { const a = row.getBoundingClientRect(), r = b.getBoundingClientRect(); return r.top < a.top - 1 || r.bottom > a.bottom + 1; }).length), `${size}: the buttons of the row fit in it`).toBe(0);
     await page.getByRole('button', { name: 'Remove Priya Contoh · CH-0104' }).click();
     await soon(() => at(page).people).toBe(long.employmentId);
@@ -152,6 +160,7 @@ it('shows a week, finds and chooses people, narrows by HR\'s filters, holds stil
     await rendered.open(page, `${WEEK}&people=${priya.employmentId},${long.employmentId}`);
     await rendered.whole(page, `${locale}-${size}-week`);
     checks[`hr-${size}-${locale} week`] = await cutOff(page);
+    checks[`hr-${size}-${locale} row`] = await chosenRow(page);
     rendered.save();
     await page.context().close();
   }
@@ -162,9 +171,11 @@ it('shows a week, finds and chooses people, narrows by HR\'s filters, holds stil
   expect(drawn).toEqual(expect.arrayContaining(['en', 'ms', 'vi']));
   for (const size of Object.keys(SIZES)) {
     for (const locale of drawn) expect(checks[`hr-${size}-${locale} week`], `hr ${size} ${locale}`).toMatchObject(FITS);
+    for (const locale of drawn) { const name = locale === 'en' || locale === 'ta' ? `manager-${size}-${locale}` : `hr-${size}-${locale}`; expect(checks[`${name} row`], `${name}: the people chosen`).toEqual(CHOSEN_SEEN); }
     for (const locale of drawn.filter((l) => l === 'en' || l === 'ta')) for (const role of ['manager', 'employee']) expect(checks[`${role}-${size}-${locale} week`], `${role} ${size} ${locale}`).toMatchObject(FITS);
     for (const locale of drawn.filter((l) => l === 'en' || l === 'ta')) for (const role of ['hr', 'manager']) expect(checks[`${role}-${size}-${locale} panel`], `${role} ${size} ${locale} panel`).toEqual(PANEL_FITS);
     expect(checks[`${size} chosen`], `${size} chosen`).toMatchObject(FITS);
+    expect(checks[`${size} row`], `${size}: the people chosen`).toEqual(CHOSEN_SEEN);
   }
   rendered.readOnly();
   await rendered.stop();
