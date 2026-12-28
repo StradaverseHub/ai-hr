@@ -182,7 +182,7 @@ import {
   okEntitlements,
   failEntitlements,
 } from './_redirects';
-import { LEAVE_REVIEW_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
+import { LEAVE_TYPE_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
 import { followRefusalText, leaveTypeRefusalText } from './leave-config/types/leave-type-refusals';
 
@@ -774,7 +774,7 @@ export async function createLeaveTypeAction(formData: FormData) {
     // The ?error= banner is mirrored inside the still-open dialog by the page.
     fail(ENTITLEMENTS, e);
   }
-  // ef42c78b — success opens the new leave type on the first of its four steps, the same screens every leave type has.
+  // ef42c78b — success opens the new leave type on the first of its steps, the same screens every leave type has.
   // The type is on the list from this moment, and each step saves on its own.
   revalidatePath(ENTITLEMENTS);
   redirect(leaveTypeScreenHref(created.id));
@@ -2554,9 +2554,11 @@ export type LeaveTypeActionResult = { ok: true; navigate?: string } | { ok: fals
  * The Active / Inactive switch of a leave type (a32e894e revision 4), on the list and in the leave type's header.
  *
  * It answers with a value and never redirects: the switch moves when the save is accepted and stays, with the reason, when
- * it is refused. The one caller that navigates is "Make active" on Review & Activate (`returnTo=review`, 4a310717), a plain
- * form: it returns to the same leave type there, so a refusal is read beside the checks that explain it. `policy` is what
- * that form sent while the review was the last section of Leave Policy; a page already open then still sends it.
+ * it is refused.
+ *
+ * 565e61c4 — `returnTo` was sent by "Make active" on the Review & Activate page, a plain form, which is gone. A page opened
+ * before the update still sends it, and must land on a page with its answer: Basic Information, where the page it came from
+ * opens now. Nothing in the source sends it any more, so it can go in a later release.
  */
 export async function archiveLeaveTypeAction(fd: FormData): Promise<LeaveTypeActionResult> {
   const s = await requireAdmin();
@@ -2569,13 +2571,13 @@ export async function archiveLeaveTypeAction(fd: FormData): Promise<LeaveTypeAct
     error = await leaveTypeRefusalText(e);
   }
   const returnTo = fd.get('returnTo');
-  if (returnTo === 'review' || returnTo === 'policy') redirect(leaveConfigTabHref(LEAVE_REVIEW_HREF, id, error ? { error } : undefined));
+  if (returnTo === 'review' || returnTo === 'policy') redirect(leaveConfigTabHref(LEAVE_TYPE_HREF, id, error ? { error } : undefined));
   return error ? { ok: false, error } : { ok: true };
 }
 /**
  * 9fc1a7ab (Stage 1) — DUPLICATE. Copies the source type's settings and entitlement tables (never balances or history)
- * into a new, INACTIVE type and opens it on its Leave Policy step; Review & Activate says what is left to do before it is
- * made active. requireAdmin, like every other leave type command here; the service runs under the session's tenant
+ * into a new, INACTIVE type and opens it on its Leave Policy step; the step bar says which steps still lack something, and
+ * the Active/Inactive switch what it cannot be made active for. requireAdmin, like every other leave type command here; the service runs under the session's tenant
  * and row-level security. a32e894e revision 4: it answers with where to go, so a refused code or name is read in the
  * dialog that asked for it.
  */

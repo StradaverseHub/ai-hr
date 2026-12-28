@@ -286,12 +286,12 @@ it('one list, one screen per leave type, and controls that stay where they are',
   await page.getByTestId('leave-type-header').waitFor();
   expect(path()).toBe(`${LIST}?leaveType=${annual}`);
 
-  // ── One leave type's screen: the same header on all four steps ─────────────────────────────────────────────────────
+  // ── One leave type's screen: the same header on all five steps ─────────────────────────────────────────────────────
   const [{ name }] = await owner.db.select({ name: s.leaveType.name }).from(s.leaveType).where(eq(s.leaveType.id, annual));
   const headerBoxes: Record<string, unknown> = {};
   const tabs = page.getByTestId('step-progress');
   const tabHrefs = await tabs.locator('li').evaluateAll((items) => items.map((li) => li.querySelector('a')?.getAttribute('href') ?? null));
-  expect(tabHrefs).toHaveLength(4);
+  expect(tabHrefs).toHaveLength(5);
   expect(tabHrefs.filter((href) => href === null), 'the current step is no link').toHaveLength(1);
   for (const href of tabHrefs) {
     if (href) { expect(href).toContain(`leaveType=${annual}`); await open(href); }
@@ -311,11 +311,11 @@ it('one list, one screen per leave type, and controls that stay where they are',
     await page.screenshot({ path: join(evidence, `a32e894e-screen-${Object.keys(headerBoxes).length}.png`), fullPage: true });
   }
   const drawnHeaders = Object.values(headerBoxes);
-  expect(drawnHeaders).toHaveLength(4);
+  expect(drawnHeaders).toHaveLength(5);
   for (const box of drawnHeaders) expect(box, 'nothing in the header moves from step to step').toEqual(drawnHeaders[0]);
   checks.header = headerBoxes;
 
-  // The three filled steps scroll below the header; Entitlement Table scrolls as a page, with the header pinned above it.
+  // The four filled steps scroll below the header; Entitlement Table scrolls as a page, with the header pinned above it.
   await page.setViewportSize({ width: 1440, height: 520 });
   for (const href of tabHrefs.filter((h): h is string => /entitlement-tables/.test(h ?? ''))) {
     await open(href);

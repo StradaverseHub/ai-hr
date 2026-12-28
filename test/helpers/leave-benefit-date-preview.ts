@@ -1,6 +1,6 @@
 /** 7ee0135e revision 3 — the approved mock-up's figures as the service answers them, for the card's own tests. Fictional names. */
 import type { LeaveBenefitDateHistoryAnswer } from '../../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
-import type { LeaveBenefitDateFigure, LeaveBenefitDatePreview } from '../../lib/leave-benefit-date';
+import type { LeaveBenefitDateFigure, LeaveBenefitDateNoDifference, LeaveBenefitDatePreview } from '../../lib/leave-benefit-date';
 
 const annual = { leaveTypeId: 'annual', leaveType: 'Annual Leave', legalMinimumUsed: false, byToday: null } as const;
 const whole: LeaveBenefitDateFigure['parts'] = [{ grade: 'current', from: '2026-01-01', to: '2026-12-31', tableDays: 18, days: 18 }];
@@ -11,7 +11,8 @@ const split: LeaveBenefitDateFigure['parts'] = [
 
 /** Aina, not ticked, compared with 01-Oct-2026: 18.00 against 15.00, 12.00 left against 9.00. */
 export const comparison = (over: Partial<LeaveBenefitDatePreview> = {}): LeaveBenefitDatePreview => ({
-  asOf: '2026-12-01', gradeName: 'JG2', gradeStartedOn: '2026-07-01', keptGradeName: 'JG1', inUse: null, benefitOn: '2026-10-01', latestOn: '2027-12-31', unavailable: null, issue: null,
+  asOf: '2026-12-01', joinedOn: '2025-01-01', gradeName: 'JG2', gradeStartedOn: '2026-07-01', keptGradeName: 'JG1', reference: 'latestGrade', defaultOn: '2026-10-01',
+  inUse: null, benefitOn: '2026-10-01', unavailable: null, issue: null, noDifference: null,
   leaveYear: { from: '2026-01-01', to: '2026-12-31' },
   notTicked: [{ ...annual, days: 18, difference: 0, parts: whole, balance: 12 }],
   ticked: [{ ...annual, days: 15, difference: -3, parts: split, balance: 9 }],
@@ -26,9 +27,31 @@ export const inUseNow = (over: Partial<LeaveBenefitDatePreview> = {}): LeaveBene
   clear: { changes: [{ leaveTypeId: 'annual', leaveType: 'Annual Leave', year: 2026, ahead: false, days: 3, before: 9, after: 12 }], belowZero: false, notGivenYet: false, fingerprint: 'fp-clear' }, ...over,
 });
 
-/** The date is not one that can be saved: no second side. */
-export const wrongDate = (issue: 'dateMissing' | 'dateBeforeGrade' | 'dateTooLate', benefitOn: string | null): LeaveBenefitDatePreview =>
-  comparison({ issue, benefitOn, ticked: null, set: null });
+/** There is no date, or not a real one: no second side. */
+export const noDate = (): LeaveBenefitDatePreview => comparison({ issue: 'dateMissing', benefitOn: null, ticked: null, set: null });
+
+/** 52307561 — a date that changes nothing this leave year: saved all the same, and `noDifference` says why. */
+export const noChange = (noDifference: LeaveBenefitDateNoDifference, over: Partial<LeaveBenefitDatePreview> = {}): LeaveBenefitDatePreview => comparison({
+  noDifference, notTicked: [], ticked: [],
+  same: [
+    { leaveTypeId: 'annual', leaveType: 'Annual Leave', days: 14 }, { leaveTypeId: 'hospital', leaveType: 'Hospitalisation Leave', days: 60 },
+    { leaveTypeId: 'marriage', leaveType: 'Marriage Leave', days: 3 }, { leaveTypeId: 'sick', leaveType: 'Medical Leave', days: 14 },
+    { leaveTypeId: 'care', leaveType: 'Family Care Leave', days: 5 }, { leaveTypeId: 'study', leaveType: 'Examination Leave', days: 5 },
+    { leaveTypeId: 'birthday', leaveType: 'Birthday Leave', days: 1 }, { leaveTypeId: 'bereavement', leaveType: 'Compassionate Leave', days: 3 },
+  ],
+  set: { changes: [], belowZero: false, notGivenYet: false, fingerprint: 'fp-no-change' }, ...over,
+});
+
+/** The approved picture's Aina: 01-Jan-2015, seven years before she joined. */
+export const beforeJoining = (over: Partial<LeaveBenefitDatePreview> = {}): LeaveBenefitDatePreview => noChange('beforeLeaveYear', {
+  joinedOn: '2022-03-01', keptGradeName: null, benefitOn: '2015-01-01', defaultOn: '2026-07-01',
+  same: [{ leaveTypeId: 'annual', leaveType: 'Annual Leave', days: 18, wholeYear: { tableDays: 18, balance: 11, tickedBalance: 11 } }], ...over,
+});
+
+/** The approved picture's Daniel: one Job Grade since he joined, not ticked. */
+export const oneGrade = (over: Partial<LeaveBenefitDatePreview> = {}): LeaveBenefitDatePreview => noChange('oneGrade', {
+  joinedOn: '2024-01-15', gradeName: 'JG1', gradeStartedOn: '2024-01-15', keptGradeName: null, reference: 'oneGrade', defaultOn: '2024-01-15', benefitOn: '2024-01-15', ...over,
+});
 
 const medical = { leaveTypeId: 'sick', leaveType: 'Medical Leave', legalMinimumUsed: false, byToday: null } as const;
 const threeGone: LeaveBenefitDateFigure[] = [{ ...annual, days: 15, difference: -3, parts: split, balance: 9 }];
@@ -87,7 +110,7 @@ export const history: LeaveBenefitDateHistoryAnswer = {
     { startDate: '2025-01-01', endDate: '2026-06-30', gradeKnown: true, gradeId: 'jg1', gradeName: 'JG1', tables: null },
   ],
   dates: [
-    { id: 'two', benefitOn: '2026-10-01', gradeName: 'JG2', keptGradeName: 'JG1', setAt: '2026-12-01T02:00:00.000Z', setBy: 'Fictional Admin', reason: 'Fictional letter', carriedOn: false, toCome: false, endedAt: null, endedBy: null, endedKind: null, endedReason: null },
-    { id: 'one', benefitOn: '2026-09-01', gradeName: 'JG2', keptGradeName: 'JG1', setAt: '2026-11-01T02:00:00.000Z', setBy: null, reason: 'Fictional first letter', carriedOn: false, toCome: false, endedAt: '2026-12-01T02:00:00.000Z', endedBy: 'Fictional Admin', endedKind: 'replaced', endedReason: null },
+    { id: 'two', benefitOn: '2026-10-01', gradeId: 'jg2', gradeName: 'JG2', keptGradeId: 'jg1', keptGradeName: 'JG1', setAt: '2026-12-01T02:00:00.000Z', setBy: 'Fictional Admin', reason: 'Fictional letter', carriedOn: false, toCome: false, endedAt: null, endedBy: null, endedKind: null, endedReason: null },
+    { id: 'one', benefitOn: '2026-09-01', gradeId: 'jg2', gradeName: 'JG2', keptGradeId: 'jg1', keptGradeName: 'JG1', setAt: '2026-11-01T02:00:00.000Z', setBy: null, reason: 'Fictional first letter', carriedOn: false, toCome: false, endedAt: '2026-12-01T02:00:00.000Z', endedBy: 'Fictional Admin', endedKind: 'replaced', endedReason: null },
   ],
 };

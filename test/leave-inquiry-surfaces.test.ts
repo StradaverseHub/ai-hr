@@ -67,8 +67,11 @@ describe('8ec63139, as c507f512 revision 5 leaves it: own leave is on this page 
     expect(loader).toContain('sharedLeaveGroupBalances(session, me.employmentId,');
     expect(leavePage).not.toContain('leaveRequestsFor(');
     // My Balances → the dashboard card (the primary tiles and the detailed balance card were replaced by it).
-    expect(leavePage).toMatch(/\{dashboard && \(\s*\n\s*<Card className="p-5" data-tour="me-leave">/);
+    // 12fbab87: the card and its heading row are drawn even when the dashboard read failed (the button is on that row);
+    // the cards themselves need the dashboard.
+    expect(leavePage).toContain('<Card className="p-5" data-tour="me-leave">');
     expect(leavePage).toContain('<div className="mt-3" data-tour="leave-balance">');
+    expect(leavePage).toMatch(/\{dashboard \? \(\s*\n(\s*\/\/[^\n]*\n)*\s*<MyLeaveDashboard/);
     // Upcoming Leave is own-leave too.
     expect(leavePage).toMatch(/<Card className="p-5">\s*\n\s*<h2 className="text-sm font-semibold">\{t\('myLeave\.upcomingTitle'\)\}/);
     // Request Leave. ad965821: an employee who qualifies for no leave type at all gets no trigger rather than an empty

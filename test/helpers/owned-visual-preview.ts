@@ -96,8 +96,8 @@ export class OwnedVisualPreview{
   throw Error('Visual preview readiness deadline exceeded');
  }
  /** Opens a page of this preview. `next dev` replaces its own server when its heap fills (the process start() spawned stays),
-  * and refuses connections for a moment. A page asked for just as it goes is cut off instead (ERR_CONNECTION_RESET, gate
-  * 52258173249). Only such a refusal is tried again, inside the one timeout and only while that process runs; a cut-off
+  * and refuses connections for a moment. A page asked for just as it goes can be cut off instead (ERR_CONNECTION_RESET).
+  * Why gate 52258173249 was cut off is not known: no copy of its log was kept. Only such a refusal is tried again, inside the one timeout and only while that process runs; a cut-off
   * page only when the log announces a restart that has not excused one before, so any other cut-off still fails. Any failure says how the process stands and how its log ends: a gate keeps no other copy of it. */
  async goto(page:Page,path:string,options:{waitUntil?:'domcontentloaded'|'load';timeout?:number}={}):Promise<Response|null>{
   const deadline=performance.now()+(options.timeout??180000);

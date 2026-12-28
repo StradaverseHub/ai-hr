@@ -486,6 +486,7 @@
     "leaveDataImport": "Import Leave History",
     "myLeave": "My Leave",
     "leaveOverview": "Leave Request",
+    "leaveApprovalStatus": "Approval Status",
     "leaveCreditHistory": "Replacement Credit Request",
     "leaveDetails": "Leave Details",
     "myTeam": "My Team",
@@ -2504,6 +2505,10 @@
         "gradeSince": "Since {date}. Changes through Profile › Movement.",
         "gradeChanges": "Changes through Profile › Movement.",
         "dateLabel": "Benefit effective date",
+        "dateHint": {
+          "tick": "Tick the box to enter a date.",
+          "any": "Any date can be entered, also before the Group Join Date."
+        },
         "follow": "Leave follows this benefit effective date",
         "viewOnly": "Only an administrator who may maintain this employee can change this.",
         "bothWays": "Leave days, both ways",
@@ -2512,6 +2517,13 @@
         "notTicked": "Not ticked",
         "ticked": "Ticked",
         "tickedFrom": "Ticked, from {date}",
+        "reference": {
+          "noGrade": "Follows the Group Join Date, {date}. No Job Grade.",
+          "oneGrade": "Follows the Group Join Date, {date}. One Job Grade since joining.",
+          "latestGrade": "Follows the latest Job Grade, {grade} since {date}, for the whole leave year.",
+          "latestGradeUndated": "Follows the latest Job Grade, {grade}, for the whole leave year. Its start date is not recorded.",
+          "entered": "Follows the date entered, {date}."
+        },
         "toCome": "Today the {kept} table applies. The {grade} table applies from {date}.",
         "inUseNow": "In use now",
         "afterSave": "After Save",
@@ -2535,9 +2547,16 @@
         "sameToday": "Same either way today: {list}.",
         "changeTables": "Change entitlement tables",
         "noDifference": "No difference: both ways give the same days.",
+        "why": {
+          "noGrade": "This employee has no Job Grade, so the same table applies whatever is entered.",
+          "oneGrade": "This employee has had one Job Grade, so the same table applies whatever is entered.",
+          "beforeLeaveYear": "No difference: the date is on or before the first day of this leave year, so the {grade} table already counts for the whole year. No days are given for earlier years. Years of service still count from the Group Join Date, {joined}.",
+          "beforeJoining": "No difference: the date is on or before the Group Join Date, {joined}, so the {grade} table already counts from the first day. Years of service still count from the Group Join Date.",
+          "earlierGradeNotRecorded": "The Job Grade before this date was not recorded, so its table is not known and nothing changes."
+        },
         "noComparison": "No comparison: see the message below.",
         "working": "Working out the leave days…",
-        "notUsed": "The box is not ticked, so this date is not used and nothing changes.",
+        "notUsed": "The box is not ticked, so the default is used.",
         "inUse": "Leave follows this date now. There is nothing to save.",
         "inUseToCome": "Saved. The {kept} table applies until {until}. From {date} the {grade} table applies automatically.",
         "leaveTypeYear": "{leaveType} ({year})",
@@ -2552,6 +2571,11 @@
         "notSplit": "The earlier grade has no table for {list}, so it stays as today.",
         "frozen": "Frozen for leave encashment, so not changed: {list}.",
         "belowZeroConfirm": "I confirm that the balance goes below zero. Nothing is deducted from pay.",
+        "scroll": {
+          "days": "{way}: leave days",
+          "notes": "Notes on the leave days",
+          "message": "What saving does"
+        },
         "reasonLabel": "Reason (required)",
         "save": "Save",
         "savedSet": "Saved. Leave follows the benefit effective date {date}.",
@@ -2562,13 +2586,8 @@
         "failed": "The leave days could not be worked out.",
         "tryAgain": "Try again",
         "refusal": {
-          "noCurrentGrade": "This employee has no Job Grade, so leave cannot follow a benefit effective date.",
-          "noEarlierGrade": "This employee has had one Job Grade only, so there is no earlier table to keep.",
-          "earlierGradeNotRecorded": "The earlier Job Grade was not recorded, so its table is not known.",
           "employeeLeft": "This employee has left, so their leave no longer changes here.",
           "dateMissing": "Enter a benefit effective date.",
-          "dateBeforeGrade": "The date cannot be before the current Job Grade started ({date}).",
-          "dateTooLate": "The date cannot be after {date}, the end of the next leave year.",
           "reasonRequired": "Enter a reason.",
           "nothingChanged": "Nothing has changed, so there is nothing to save.",
           "previewChanged": "Nothing was saved: the figures changed while this page was open. The new figures are shown. Check them, then save again.",
@@ -4525,6 +4544,7 @@
     "ownLeaveOnly": "Your own leave. Other employees are under <link>{tracker}</link>.",
     "title": "Leave",
     "description": "Your leave applications, their status and approval progress.",
+    "requestDescription": "Check your leave balance, apply for leave and see your upcoming leave.",
     "chipRequested": "Requested",
     "chipApproved": "Approved",
     "chipPending": "Pending",
@@ -4559,6 +4579,7 @@
     "requestsEmptyFiltered": "No {status} requests.",
     "requestLeaveToggle": "+ Request leave",
     "requestLeave": "Apply for Leave",
+    "applyLeaveButton": "Apply Leave",
     "submittedToast": "Leave request submitted successfully.",
     "updatedToast": "Leave request updated.",
     "withdrawnToast": "Leave request cancelled.",
@@ -5242,7 +5263,8 @@
       "progressSubmittedOnBehalf": "Submitted on behalf by {name}",
       "actingOnBehalf": "{name}, on behalf of {approver} (Approve on Behalf)",
       "actingAdministrator": "{name} (HR, for {approver})",
-      "actingDelegate": "{name} (stand-in for {approver})"
+      "actingDelegate": "{name} (stand-in for {approver})",
+      "dashboardUnavailable": "Your leave balances could not be loaded just now. You can still apply for leave; refresh the page to try again."
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -5277,6 +5299,13 @@
       "showAll": "Show all",
       "datesReversed": "To Date must be on or after From Date.",
       "separatedOn": "Separated on {date}, when some days were given back"
+    },
+    "approvalStatus": {
+      "title": "Approval Status",
+      "empty": "No leave applications found.",
+      "toBalance": "Go to My Leave Balance",
+      "clearFilters": "Clear filters",
+      "leaveRequestLine": "To see where your leave applications stand, open <link>{screen}</link>."
     }
   },
   "leaveTracker": {
@@ -17769,20 +17798,21 @@
         "leaveBfImport": "Import Carry Forward",
         "leaveDataImport": "Import Leave History",
         "leavePolicy": "Leave Policy",
+        "leaveApplicationRules": "Application Rules",
         "leavePayrollImpact": "Payroll Impact"
       },
       "stepsLabel": "Steps of this leave type",
       "stepDescription": {
-        "leaveTypes": "Leave details",
-        "leavePolicy": "Rules and settings",
-        "entitlementTables": "Entitlement and eligibility",
+        "leaveTypes": "Leave details and eligibility",
+        "leavePolicy": "Policy rules and settings",
+        "leaveApplicationRules": "Application requirements and restrictions",
+        "entitlementTables": "Entitlement and eligibility configurations",
         "leavePayrollImpact": "Payroll treatment"
       },
       "stepLinksLabel": "Previous and next step",
       "stepBack": "Back: {step}",
       "stepNext": "Next: {step}",
-      "stepLinksHint": "Back and Next only move you. Save stays above.",
-      "reviewActivate": "Review & Activate"
+      "stepLinksHint": "Back and Next only move you. Save stays above."
     },
     "leaveConfigRecords": {
       "pageTitle": "Reset records",
@@ -17837,7 +17867,7 @@
       "stepUnsaved": "Unsaved changes in this section",
       "stepFailed": "The last save failed in this section",
       "step1Rules": {
-        "limitsTitle": "Limits and Overrides",
+        "limitsTitle": "Application Limits",
         "limitsHint": "How short and how long one application of this leave type may be.",
         "minDaysLabel": "Minimum days per application",
         "minDaysPlaceholder": "No minimum",
@@ -17860,9 +17890,9 @@
         "carryNone": "No carry forward",
         "carryFixed": "Up to {n} days",
         "carryPercent": "{n}% of the remaining balance",
-        "timingTitle": "Timing",
+        "timingTitle": "Application Timing",
         "timingEmergency": "Emergency Leave has no backdating limit or advance notice: it is applied for after the event.",
-        "fieldsTitle": "Fields",
+        "fieldsTitle": "Application Fields",
         "attachmentLabel": "Attachment",
         "reasonLabel": "Reason",
         "required": "Required",
@@ -17898,8 +17928,7 @@
       },
       "policyTab": {
         "entitlement": "Leave Policy",
-        "application": "Application Rules",
-        "review": "Review & Activate"
+        "application": "Application Rules"
       },
       "policyTabHint": {
         "entitlement": "Define how this leave type works."
@@ -17911,7 +17940,7 @@
       "duplicate": {
         "button": "Duplicate",
         "title": "Duplicate {name}",
-        "intro": "Give the new leave type its own code and name. It starts inactive, so it is not offered to employees or processed until you make it active on Review & Activate.",
+        "intro": "Give the new leave type its own code and name. It starts inactive, so it is not offered to employees or processed until you switch it to Active at the top of its page.",
         "code": "Code",
         "name": "Name",
         "defaultName": "{name} (copy)",
@@ -17923,137 +17952,21 @@
         "earnedNotCopied": "This leave type earns through the year (Earned Accrual), which only Annual Leave can do. The copy's earning method is left to choose on Leave Policy."
       },
       "review": {
-        "title": "Review & Activate",
-        "intro": "Check the set-up of this leave type.",
         "yes": "Yes",
         "no": "No",
-        "none": "None",
-        "days": "{days} days",
-        "daysRange": "{from} to {to} days",
-        "everyone": "All employees",
-        "withConditions": "With conditions",
         "required": "Required",
         "notRequired": "Not required",
-        "companyCycle": "The [[legalEntity.oneLower]]'s leave cycle",
-        "roundingCustom": "Custom table",
-        "roundingStandard": "Standard",
-        "roundingNone": "No rounding",
-        "carryPercent": "{percent}% of the balance",
-        "carryCap": "Up to {days} days",
-        "expiryMonths": "After {months} months",
-        "expiryDate": "On a fixed date",
-        "inEachTable": "Set in each table",
-        "defaultStopped": "The chosen table is not in force",
-        "employeesFailed": "The employees could not be counted. Reload the page to try again.",
-        "negativeNoLimit": "Allowed, no limit entered",
-        "negativeUpTo": "Up to {days} days below zero",
-        "notAllowed": "Not allowed",
-        "section": {
-          "cycleEarning": "Leave cycle and earning",
-          "prorationRounding": "Proration and rounding",
-          "carryBalance": "Carry forward and balance",
-          "application": "Application rules",
-          "tables": "Entitlement tables"
-        },
-        "row": {
-          "cycle": "Leave cycle",
-          "earning": "Earning method",
-          "postingDay": "Posting day",
-          "rounding": "Rounding",
-          "entitlementRounding": "Entitlement rounding",
-          "carry": "Carry forward",
-          "expiry": "Carry forward expiry",
-          "maxBalance": "Maximum balance",
-          "negative": "Negative balance",
-          "halfDay": "Half day",
-          "backdating": "Backdating limit",
-          "notice": "Advance notice",
-          "minDays": "Minimum days per application",
-          "maxConsecutive": "Maximum consecutive days",
-          "reason": "Reason required",
-          "attachment": "Attachment required",
-          "tablesInForce": "Tables in force today",
-          "status": "Status",
-          "balanceSource": "Deducts from",
-          "entitledDays": "Entitled days",
-          "carryAndExpiry": "Carry forward and expiry",
-          "defaultTable": "Default table",
-          "paid": "Paid leave",
-          "sendToPayroll": "Sent to payroll"
-        },
-        "checkTitle": {
-          "eventDaysMissing": "Days per event are missing",
-          "roundingInvalid": "Custom rounding table has an error",
-          "entitlementRoundingInvalid": "Entitlement rounding table has an error",
-          "cycleNotChosen": "No leave cycle is chosen",
-          "earningNotChosen": "No earning method is chosen",
-          "noTableInForce": "No entitlement table is in force",
-          "employeesUncovered": "Employees without entitlement",
-          "employeesInTwoTables": "Employees in more than one table",
-          "negativeWithoutLimit": "Negative balance has no limit",
-          "earnedMethodNotAnnual": "This earning method is only for Annual Leave",
-          "minDaysAboveMaxConsecutive": "Maximum is below the minimum",
-          "minDaysAboveYearLimit": "Yearly limit is below the minimum",
-          "minDaysRefusesHalfDay": "Half-day applications are refused",
-          "minDaysRefusesHourly": "Short hourly applications are refused",
-          "minDaysAboveEventDays": "Days per event are below the minimum",
-          "minDaysAboveTables": "Entitlement is below the minimum"
-        },
-        "edit": "Edit",
-        "editStep": "Edit {step}",
         "goTo": "Go to {step} →",
-        "toFix": "{count, plural, one {# item to fix} other {# items to fix}}",
-        "toCheck": "{count, plural, one {# item to check} other {# items to check}}",
-        "checksTitle": "Checks",
-        "allClear": "No problems found.",
-        "mustFix": "Must fix",
-        "check": "Check",
-        "fix": "Fix",
+        "row": {
+          "halfDay": "Half day"
+        },
         "checkText": {
           "eventDaysMissing": "This leave type gives its days per event, and the number of days is not entered. Enter it on Leave Policy.",
           "roundingInvalid": "The custom table that rounds the days earned to date is not valid. This leave type cannot be made active until it is corrected.",
           "entitlementRoundingInvalid": "The custom table that rounds the entitlement is not valid. This leave type cannot be made active until it is corrected.",
-          "cycleNotChosen": "The [[legalEntity.oneLower]]'s leave cycle is used until you choose one on Leave Policy.",
-          "earningNotChosen": "This leave type gives and earns nothing until an earning method is chosen on Leave Policy.",
-          "noTableInForce": "Employees may not receive leave entitlement until an entitlement table is in force.",
-          "employeesUncovered": "{count, plural, one {# employee is} other {# employees are}} not covered by an entitlement table. These employees may not receive leave entitlement under the current configuration.",
-          "employeesInTwoTables": "{count, plural, one {# employee is} other {# employees are}} in more than one entitlement table. Only one table can apply to an employee, so check who each table is for.",
-          "negativeWithoutLimit": "Employees can apply beyond their available balance, but the leave is refused at approval until a maximum is entered on Leave Policy.",
           "earnedMethodNotAnnual": "Only Annual Leave can earn its days through the year, so this leave type earns nothing. Choose another earning method on Leave Policy.",
-          "minDaysAboveMaxConsecutive": "“Maximum Consecutive Leave” is less than “Minimum days per application”, so no application can meet both.",
-          "minDaysAboveYearLimit": "The maximum application per leave year is less than the minimum days per application, so every application will be refused.",
-          "minDaysRefusesHalfDay": "Half-day applications are allowed, but the minimum days per application is more than half a day, so every half-day application will be refused.",
-          "minDaysRefusesHourly": "Hourly applications are allowed, but the minimum days per application is more than one day, so an hourly application must be longer than a working day (8 hours).",
-          "minDaysAboveEventDays": "Each event gives fewer days than the minimum days per application, so every application will be refused unless “Allow Unpaid Leave (UPL)” or an “Override Leave Application” rule that splits the application is set.",
-          "minDaysAboveTables": "Every entitlement table in force gives fewer days a year than the minimum days per application, and a negative balance is not allowed, so an employee can apply only with days carried forward, adjusted or overridden."
-        },
-        "healthTitle": {
-          "no_rule_in_force": "No table has employees selected",
-          "table_without_rule": "Nobody is selected for a table",
-          "rule_expired": "An employee selection has ended",
-          "rule_expiring": "An employee selection ends soon",
-          "grades_without_table": "Job grades without a table",
-          "max_balance_zero": "Maximum balance is 0",
-          "replacement_leave_has_entitlement_table": "A table still gives days",
-          "no_company_uses_replacement_credit": "No [[legalEntity.oneLower]] uses Replacement Credit"
-        },
-        "healthText": {
-          "no_rule_in_force": "Nobody receives {count, plural, one {this table} other {these tables}} today: {names}. Select eligible employees, or choose a default table.",
-          "table_without_rule": "Nobody receives {count, plural, one {this table} other {these tables}} today: {names}. Select eligible employees, or stop {count, plural, one {the table if it is} other {the tables if they are}} not needed.",
-          "rule_expired": "Since the date shown, {count, plural, one {this selection covers} other {these selections cover}} nobody: {names}. Check that the employees still receive a table.",
-          "rule_expiring": "From the date shown, {count, plural, one {this selection covers} other {these selections cover}} nobody: {names}. Check that the employees will still receive a table.",
-          "grades_without_table": "No employee selection covers {count, plural, one {this job grade} other {these job grades}}: {names}. Employees in {count, plural, one {it} other {them}} may not receive leave entitlement. Add {count, plural, one {it} other {them}} to a table’s selection, or choose a default table.",
-          "max_balance_zero": "A maximum balance of 0 takes away the days {count, plural, one {this table gives} other {these tables give}}: {names}. Enter a higher maximum, or leave it empty for no limit.",
-          "replacement_leave_has_entitlement_table": "Replacement Leave days should come only from Replacement Credits, but {count, plural, one {this table still gives} other {these tables still give}} days: {names}. Stop {count, plural, one {it} other {them}}.",
-          "no_company_uses_replacement_credit": "Replacement Leave days come only from Replacement Credits, so nobody can receive any until a [[legalEntity.oneLower]] starts to use it."
-        },
-        "statusLine": "Status: {status}",
-        "statusActive": "Active",
-        "statusInactive": "Inactive",
-        "activate": "Make active",
-        "activateHelp": "Employees can then apply for it, and Generate Entitlement and accrual process it.",
-        "activateBlocked": "Fix the checks marked Must fix before this leave type can be made active.",
-        "activeHelp": "This leave type is active. To stop using it, switch it off at the top of this page."
+          "minDaysAboveMaxConsecutive": "“Maximum Consecutive Leave” is less than “Minimum days per application”, so no application can meet both."
+        }
       },
       "payrollItems": {
         "unpaidTitle": "Unpaid leave: pay item",
@@ -19762,7 +19675,7 @@
       "help": "Replacement Leave days come only from approved Replacement Credits. Who is eligible follows Replacement Credit Configuration.",
       "usedBy": "Used by {used, number} of {total, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}.",
       "openConfiguration": "Open Replacement Credit Configuration",
-      "policyHint": "Where the days come from, the leave cycle, and how employees apply.",
+      "policyHint": "Where the days come from, the leave cycle, and unpaid leave.",
       "conditionsNotUsed": "“Follow RL Credit” is ticked, so these conditions are kept but not used. Who sees Replacement Leave follows Replacement Credit Configuration, and an employee who already holds days keeps it.",
       "checkFailed": "The employees could not be counted. Try again.",
       "refusedTitle": "“Follow RL Credit” cannot be ticked now",

@@ -137,7 +137,8 @@ describe('sending it', () => {
     if (!('navigate' in answer)) throw new Error(JSON.stringify(answer));
     const url = new URL(answer.navigate, 'http://in-app.invalid');
     expect([url.pathname, url.searchParams.get('hStatus'), url.searchParams.get('request'), url.searchParams.get('toast')])
-      .toEqual(['/leave', 'rejected', id, `Resubmitted for approval as ${requestRefOf(made.id)}.`]);
+      // c7655244 — the list is on Approval Status.
+      .toEqual(['/leave/approval-status', 'rejected', id, `Resubmitted for approval as ${requestRefOf(made.id)}.`]);
   });
 
   it('a second press and an old page get a sentence with where to continue, and no second application', async () => {

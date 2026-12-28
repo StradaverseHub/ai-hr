@@ -486,6 +486,7 @@
     "leaveDataImport": "Nhập lịch sử nghỉ phép",
     "myLeave": "Nghỉ phép của tôi",
     "leaveOverview": "Đơn xin nghỉ phép",
+    "leaveApprovalStatus": "Trạng thái phê duyệt",
     "leaveCreditHistory": "Yêu cầu tín dụng nghỉ bù",
     "leaveDetails": "Chi tiết nghỉ phép",
     "myTeam": "Nhóm của tôi",
@@ -2504,6 +2505,10 @@
         "gradeSince": "Từ {date}. Thay đổi qua Hồ sơ › Biến động.",
         "gradeChanges": "Thay đổi qua Hồ sơ › Biến động.",
         "dateLabel": "Ngày hiệu lực phúc lợi",
+        "dateHint": {
+          "tick": "Đánh dấu vào ô để nhập ngày.",
+          "any": "Có thể nhập bất kỳ ngày nào, kể cả trước Ngày gia nhập tập đoàn."
+        },
         "follow": "Nghỉ phép theo ngày hiệu lực phúc lợi này",
         "viewOnly": "Chỉ quản trị viên được phép quản lý nhân viên này mới có thể thay đổi.",
         "bothWays": "Số ngày nghỉ phép theo cả hai cách",
@@ -2512,6 +2517,13 @@
         "notTicked": "Không đánh dấu",
         "ticked": "Đánh dấu",
         "tickedFrom": "Đánh dấu, từ {date}",
+        "reference": {
+          "noGrade": "Theo Ngày gia nhập tập đoàn, {date}. Không có Cấp bậc.",
+          "oneGrade": "Theo Ngày gia nhập tập đoàn, {date}. Một Cấp bậc từ khi gia nhập.",
+          "latestGrade": "Theo Cấp bậc mới nhất, {grade} từ {date}, cho cả năm nghỉ phép.",
+          "latestGradeUndated": "Theo Cấp bậc mới nhất, {grade}, cho cả năm nghỉ phép. Ngày bắt đầu của cấp bậc này chưa được ghi nhận.",
+          "entered": "Theo ngày đã nhập, {date}."
+        },
         "toCome": "Hôm nay áp dụng bảng {kept}. Từ {date} áp dụng bảng {grade}.",
         "inUseNow": "Đang áp dụng",
         "afterSave": "Sau khi Lưu",
@@ -2535,9 +2547,16 @@
         "sameToday": "Hôm nay như nhau theo cả hai cách: {list}.",
         "changeTables": "Đổi bảng định mức",
         "noDifference": "Không khác biệt: cả hai cách cho số ngày như nhau.",
+        "why": {
+          "noGrade": "Nhân viên này không có Cấp bậc nên bảng được áp dụng vẫn như nhau dù nhập ngày nào.",
+          "oneGrade": "Nhân viên này chỉ có một Cấp bậc nên bảng được áp dụng vẫn như nhau dù nhập ngày nào.",
+          "beforeLeaveYear": "Không khác biệt: ngày này trùng hoặc trước ngày đầu tiên của năm nghỉ phép này nên bảng {grade} đã áp dụng cho cả năm. Không cấp ngày nghỉ cho các năm trước. Số năm công tác vẫn tính từ Ngày gia nhập tập đoàn, {joined}.",
+          "beforeJoining": "Không khác biệt: ngày này trùng hoặc trước Ngày gia nhập tập đoàn, {joined}, nên bảng {grade} đã áp dụng từ ngày đầu tiên. Số năm công tác vẫn tính từ Ngày gia nhập tập đoàn.",
+          "earlierGradeNotRecorded": "Cấp bậc trước ngày này chưa được ghi nhận nên không biết bảng của nó và không có gì thay đổi."
+        },
         "noComparison": "Không có so sánh: xem thông báo bên dưới.",
         "working": "Đang tính số ngày nghỉ phép…",
-        "notUsed": "Ô không được đánh dấu nên ngày này không được dùng và không có gì thay đổi.",
+        "notUsed": "Ô không được đánh dấu nên dùng cách mặc định.",
         "inUse": "Nghỉ phép hiện theo ngày này. Không có gì cần lưu.",
         "inUseToCome": "Đã lưu. Bảng {kept} áp dụng đến hết {until}. Từ {date}, bảng {grade} tự động áp dụng.",
         "leaveTypeYear": "{leaveType} ({year})",
@@ -2552,6 +2571,11 @@
         "notSplit": "Cấp bậc trước không có bảng cho {list} nên giữ nguyên như hôm nay.",
         "frozen": "Đã khóa để quy đổi ngày nghỉ thành tiền nên không thay đổi: {list}.",
         "belowZeroConfirm": "Tôi xác nhận số dư sẽ âm. Không trừ vào lương.",
+        "scroll": {
+          "days": "{way}: số ngày nghỉ phép",
+          "notes": "Ghi chú về số ngày nghỉ phép",
+          "message": "Kết quả khi lưu"
+        },
         "reasonLabel": "Lý do (bắt buộc)",
         "save": "Lưu",
         "savedSet": "Đã lưu. Nghỉ phép theo ngày hiệu lực phúc lợi {date}.",
@@ -2562,13 +2586,8 @@
         "failed": "Không thể tính số ngày nghỉ phép.",
         "tryAgain": "Thử lại",
         "refusal": {
-          "noCurrentGrade": "Nhân viên này không có Cấp bậc nên nghỉ phép không thể theo ngày hiệu lực phúc lợi.",
-          "noEarlierGrade": "Nhân viên này chỉ có một Cấp bậc nên không có bảng trước để giữ.",
-          "earlierGradeNotRecorded": "Cấp bậc trước chưa được ghi nhận nên không biết bảng của nó.",
           "employeeLeft": "Nhân viên này đã nghỉ việc nên ngày nghỉ phép không còn thay đổi ở đây.",
           "dateMissing": "Nhập ngày hiệu lực phúc lợi.",
-          "dateBeforeGrade": "Ngày không được trước khi Cấp bậc hiện tại bắt đầu ({date}).",
-          "dateTooLate": "Ngày không được sau {date}, ngày cuối của năm nghỉ phép tiếp theo.",
           "reasonRequired": "Nhập lý do.",
           "nothingChanged": "Không có gì thay đổi nên không có gì cần lưu.",
           "previewChanged": "Chưa lưu: số liệu đã thay đổi khi trang này đang mở. Số liệu mới đang hiển thị. Hãy kiểm tra rồi lưu lại.",
@@ -4525,6 +4544,7 @@
     "ownLeaveOnly": "Phép của riêng bạn. Phép của nhân viên khác nằm trong <link>{tracker}</link>.",
     "title": "Nghỉ phép",
     "description": "Các đơn xin nghỉ phép của bạn, trạng thái và tiến trình phê duyệt.",
+    "requestDescription": "Xem số dư phép, xin nghỉ phép và xem các ngày nghỉ sắp tới của bạn.",
     "chipRequested": "Đã yêu cầu",
     "chipApproved": "Đã duyệt",
     "chipPending": "Chờ duyệt",
@@ -4559,6 +4579,7 @@
     "requestsEmptyFiltered": "Không có yêu cầu {status}.",
     "requestLeaveToggle": "+ Yêu cầu nghỉ phép",
     "requestLeave": "Yêu cầu nghỉ phép",
+    "applyLeaveButton": "Xin nghỉ phép",
     "submittedToast": "Đã gửi đơn xin nghỉ thành công.",
     "updatedToast": "Đã cập nhật đơn xin nghỉ.",
     "withdrawnToast": "Đã hủy đơn xin nghỉ.",
@@ -5242,7 +5263,8 @@
       "progressSubmittedOnBehalf": "Được {name} gửi thay",
       "actingOnBehalf": "{name}, thay mặt {approver} (Duyệt thay)",
       "actingAdministrator": "{name} (HR, thay {approver})",
-      "actingDelegate": "{name} (người thay thế cho {approver})"
+      "actingDelegate": "{name} (người thay thế cho {approver})",
+      "dashboardUnavailable": "Hiện không thể tải số dư phép của bạn. Bạn vẫn có thể xin nghỉ phép; hãy tải lại trang để thử lại."
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -5277,6 +5299,13 @@
       "showAll": "Hiển thị tất cả",
       "datesReversed": "“Đến ngày” phải bằng hoặc sau “Từ ngày”.",
       "separatedOn": "Được tách vào {date}, khi một số ngày được trả lại"
+    },
+    "approvalStatus": {
+      "title": "Trạng thái phê duyệt",
+      "empty": "Không tìm thấy đơn xin nghỉ phép nào.",
+      "toBalance": "Đến Số dư phép của tôi",
+      "clearFilters": "Xóa bộ lọc",
+      "leaveRequestLine": "Để xem tình trạng các đơn xin nghỉ phép của bạn, hãy mở <link>{screen}</link>."
     }
   },
   "leaveTracker": {
@@ -17769,20 +17798,21 @@
         "leaveBfImport": "Nhập phép chuyển sang",
         "leaveDataImport": "Nhập lịch sử nghỉ phép",
         "leavePolicy": "Chính sách nghỉ phép",
+        "leaveApplicationRules": "Quy tắc đăng ký",
         "leavePayrollImpact": "Ảnh hưởng bảng lương"
       },
       "stepsLabel": "Các bước của loại nghỉ phép này",
       "stepDescription": {
-        "leaveTypes": "Chi tiết nghỉ phép",
-        "leavePolicy": "Quy tắc và thiết lập",
-        "entitlementTables": "Định mức và điều kiện",
+        "leaveTypes": "Chi tiết nghỉ phép và điều kiện",
+        "leavePolicy": "Quy tắc và thiết lập chính sách",
+        "leaveApplicationRules": "Yêu cầu và giới hạn khi đăng ký",
+        "entitlementTables": "Cấu hình định mức và điều kiện",
         "leavePayrollImpact": "Cách tính lương"
       },
       "stepLinksLabel": "Bước trước và bước sau",
       "stepBack": "Quay lại: {step}",
       "stepNext": "Tiếp theo: {step}",
-      "stepLinksHint": "Quay lại và Tiếp theo chỉ chuyển trang. Nút Lưu ở phía trên.",
-      "reviewActivate": "Xem lại & Kích hoạt"
+      "stepLinksHint": "Quay lại và Tiếp theo chỉ chuyển trang. Nút Lưu ở phía trên."
     },
     "leaveConfigRecords": {
       "pageTitle": "Bản ghi đặt lại",
@@ -17837,7 +17867,7 @@
       "stepUnsaved": "Phần này có thay đổi chưa lưu",
       "stepFailed": "Lần lưu gần nhất ở phần này không thành công",
       "step1Rules": {
-        "limitsTitle": "Giới hạn và ngoại lệ",
+        "limitsTitle": "Giới hạn đơn nghỉ",
         "limitsHint": "Một đơn của loại nghỉ này có thể ngắn nhất và dài nhất bao nhiêu.",
         "minDaysLabel": "Số ngày tối thiểu mỗi đơn",
         "minDaysPlaceholder": "Không có tối thiểu",
@@ -17860,9 +17890,9 @@
         "carryNone": "Không chuyển phép",
         "carryFixed": "Tối đa {n} ngày",
         "carryPercent": "{n}% số dư còn lại",
-        "timingTitle": "Thời điểm",
+        "timingTitle": "Thời điểm nộp đơn",
         "timingEmergency": "Nghỉ khẩn cấp không có giới hạn nộp lùi ngày hay báo trước: đơn được nộp sau sự việc.",
-        "fieldsTitle": "Trường thông tin",
+        "fieldsTitle": "Trường thông tin của đơn",
         "attachmentLabel": "Tệp đính kèm",
         "reasonLabel": "Lý do",
         "required": "Bắt buộc",
@@ -17898,8 +17928,7 @@
       },
       "policyTab": {
         "entitlement": "Chính sách nghỉ phép",
-        "application": "Quy tắc đăng ký",
-        "review": "Xem lại & Kích hoạt"
+        "application": "Quy tắc đăng ký"
       },
       "policyTabHint": {
         "entitlement": "Xác định cách loại nghỉ phép này hoạt động."
@@ -17911,7 +17940,7 @@
       "duplicate": {
         "button": "Nhân bản",
         "title": "Nhân bản {name}",
-        "intro": "Đặt mã và tên riêng cho loại nghỉ phép mới. Loại này bắt đầu ở trạng thái không hoạt động, nên không được cung cấp cho nhân viên hay được xử lý cho đến khi bạn kích hoạt nó tại Xem lại & Kích hoạt.",
+        "intro": "Đặt mã và tên riêng cho loại nghỉ phép mới. Loại này bắt đầu ở trạng thái không hoạt động, nên không được cung cấp cho nhân viên hay được xử lý cho đến khi bạn chuyển nó sang Đang hoạt động ở đầu trang của nó.",
         "code": "Mã",
         "name": "Tên",
         "defaultName": "{name} (bản sao)",
@@ -17923,137 +17952,21 @@
         "earnedNotCopied": "Loại nghỉ này được tích lũy trong năm (Tích lũy theo thời gian làm việc), điều mà chỉ Nghỉ phép năm được phép. Phương thức hưởng của bản sao sẽ được chọn trong Chính sách nghỉ phép."
       },
       "review": {
-        "title": "Xem lại & Kích hoạt",
-        "intro": "Kiểm tra thiết lập của loại nghỉ phép này.",
         "yes": "Có",
         "no": "Không",
-        "none": "Không có",
-        "days": "{days} ngày",
-        "daysRange": "{from} đến {to} ngày",
-        "everyone": "Tất cả nhân viên",
-        "withConditions": "Có điều kiện",
         "required": "Bắt buộc",
         "notRequired": "Không bắt buộc",
-        "companyCycle": "Chu kỳ nghỉ phép của [[legalEntity.oneLower]]",
-        "roundingCustom": "Bảng tùy chỉnh",
-        "roundingStandard": "Tiêu chuẩn",
-        "roundingNone": "Không làm tròn",
-        "carryPercent": "{percent}% số dư",
-        "carryCap": "Tối đa {days} ngày",
-        "expiryMonths": "Sau {months} tháng",
-        "expiryDate": "Vào một ngày cố định",
-        "inEachTable": "Đặt trong từng bảng",
-        "defaultStopped": "Bảng đã chọn không có hiệu lực",
-        "employeesFailed": "Không đếm được số nhân viên. Hãy tải lại trang để thử lại.",
-        "negativeNoLimit": "Cho phép, chưa nhập giới hạn",
-        "negativeUpTo": "Tối đa {days} ngày dưới 0",
-        "notAllowed": "Không cho phép",
-        "section": {
-          "cycleEarning": "Chu kỳ nghỉ phép và tích lũy",
-          "prorationRounding": "Tính theo tỷ lệ và làm tròn",
-          "carryBalance": "Chuyển tiếp và số dư",
-          "application": "Quy tắc đăng ký",
-          "tables": "Bảng định mức"
-        },
-        "row": {
-          "cycle": "Chu kỳ nghỉ phép",
-          "earning": "Phương thức tích lũy",
-          "postingDay": "Ngày ghi nhận",
-          "rounding": "Làm tròn",
-          "entitlementRounding": "Làm tròn định mức",
-          "carry": "Chuyển tiếp",
-          "expiry": "Hết hạn chuyển tiếp",
-          "maxBalance": "Số dư tối đa",
-          "negative": "Số dư âm",
-          "halfDay": "Nửa ngày",
-          "backdating": "Giới hạn đăng ký lùi ngày",
-          "notice": "Báo trước",
-          "minDays": "Số ngày tối thiểu mỗi đơn",
-          "maxConsecutive": "Số ngày liên tiếp tối đa",
-          "reason": "Bắt buộc lý do",
-          "attachment": "Bắt buộc tệp đính kèm",
-          "tablesInForce": "Bảng có hiệu lực hôm nay",
-          "status": "Trạng thái",
-          "balanceSource": "Trừ từ",
-          "entitledDays": "Số ngày được hưởng",
-          "carryAndExpiry": "Chuyển tiếp và hết hạn",
-          "defaultTable": "Bảng mặc định",
-          "paid": "Nghỉ có lương",
-          "sendToPayroll": "Gửi sang bảng lương"
-        },
-        "checkTitle": {
-          "eventDaysMissing": "Chưa nhập số ngày cho mỗi sự kiện",
-          "roundingInvalid": "Bảng làm tròn tùy chỉnh có lỗi",
-          "entitlementRoundingInvalid": "Bảng làm tròn định mức có lỗi",
-          "cycleNotChosen": "Chưa chọn chu kỳ nghỉ phép",
-          "earningNotChosen": "Chưa chọn phương thức tích lũy",
-          "noTableInForce": "Không có bảng định mức nào có hiệu lực",
-          "employeesUncovered": "Nhân viên không có định mức",
-          "employeesInTwoTables": "Nhân viên thuộc nhiều hơn một bảng",
-          "negativeWithoutLimit": "Số dư âm chưa có giới hạn",
-          "earnedMethodNotAnnual": "Phương thức tích lũy này chỉ dành cho Nghỉ phép năm",
-          "minDaysAboveMaxConsecutive": "Mức tối đa thấp hơn mức tối thiểu",
-          "minDaysAboveYearLimit": "Giới hạn năm thấp hơn mức tối thiểu",
-          "minDaysRefusesHalfDay": "Đơn nửa ngày bị từ chối",
-          "minDaysRefusesHourly": "Đơn theo giờ ngắn bị từ chối",
-          "minDaysAboveEventDays": "Số ngày mỗi sự kiện thấp hơn mức tối thiểu",
-          "minDaysAboveTables": "Định mức thấp hơn mức tối thiểu"
-        },
-        "edit": "Sửa",
-        "editStep": "Sửa {step}",
         "goTo": "Đi tới {step} →",
-        "toFix": "{count, plural, other {# mục cần sửa}}",
-        "toCheck": "{count, plural, other {# mục cần kiểm tra}}",
-        "checksTitle": "Kiểm tra",
-        "allClear": "Không phát hiện vấn đề.",
-        "mustFix": "Phải sửa",
-        "check": "Kiểm tra",
-        "fix": "Sửa",
+        "row": {
+          "halfDay": "Nửa ngày"
+        },
         "checkText": {
           "eventDaysMissing": "Loại nghỉ phép này cấp ngày theo sự kiện nhưng chưa nhập số ngày. Hãy nhập ở Chính sách nghỉ phép.",
           "roundingInvalid": "Bảng tùy chỉnh làm tròn số ngày đã tích lũy không hợp lệ. Không thể kích hoạt loại nghỉ phép này cho đến khi bảng được sửa.",
           "entitlementRoundingInvalid": "Bảng tùy chỉnh làm tròn định mức không hợp lệ. Không thể kích hoạt loại nghỉ phép này cho đến khi bảng được sửa.",
-          "cycleNotChosen": "Chu kỳ nghỉ phép của [[legalEntity.oneLower]] được dùng cho đến khi bạn chọn ở Chính sách nghỉ phép.",
-          "earningNotChosen": "Loại nghỉ phép này không cấp và không tích lũy gì cho đến khi chọn phương thức tích lũy ở Chính sách nghỉ phép.",
-          "noTableInForce": "Nhân viên có thể không nhận được định mức nghỉ phép cho đến khi có một bảng định mức có hiệu lực.",
-          "employeesUncovered": "{count, plural, other {# nhân viên không thuộc bảng định mức nào.}} Những nhân viên này có thể không nhận được định mức nghỉ phép theo cấu hình hiện tại.",
-          "employeesInTwoTables": "{count, plural, other {# nhân viên thuộc nhiều hơn một bảng định mức.}} Mỗi nhân viên chỉ áp dụng một bảng, nên hãy kiểm tra từng bảng dành cho ai.",
-          "negativeWithoutLimit": "Nhân viên có thể xin nghỉ vượt số dư khả dụng, nhưng đơn bị từ chối khi phê duyệt cho đến khi nhập mức tối đa ở Chính sách nghỉ phép.",
           "earnedMethodNotAnnual": "Chỉ Nghỉ phép năm mới có thể tích lũy ngày trong suốt năm, nên loại nghỉ phép này không tích lũy gì. Hãy chọn phương thức tích lũy khác ở Chính sách nghỉ phép.",
-          "minDaysAboveMaxConsecutive": "“Số ngày nghỉ liên tục tối đa” nhỏ hơn “Số ngày tối thiểu mỗi đơn”, nên không đơn nào đáp ứng được cả hai.",
-          "minDaysAboveYearLimit": "Số ngày xin nghỉ tối đa mỗi năm nghỉ phép nhỏ hơn số ngày tối thiểu mỗi đơn, nên mọi đơn sẽ bị từ chối.",
-          "minDaysRefusesHalfDay": "Loại nghỉ này cho phép đơn nửa ngày, nhưng số ngày tối thiểu mỗi đơn lớn hơn nửa ngày, nên mọi đơn nửa ngày sẽ bị từ chối.",
-          "minDaysRefusesHourly": "Loại nghỉ này cho phép đơn theo giờ, nhưng số ngày tối thiểu mỗi đơn lớn hơn một ngày, nên một đơn theo giờ phải dài hơn một ngày làm việc (8 giờ).",
-          "minDaysAboveEventDays": "Mỗi sự kiện cấp ít ngày hơn số ngày tối thiểu mỗi đơn, nên mọi đơn sẽ bị từ chối trừ khi bật “Cho phép Nghỉ Không Lương (UPL)” hoặc có quy tắc “Override Leave Application” chia tách đơn.",
-          "minDaysAboveTables": "Mọi bảng định mức đang có hiệu lực đều cấp ít ngày mỗi năm hơn số ngày tối thiểu mỗi đơn và không cho phép số dư âm, nên nhân viên chỉ có thể nộp đơn với số ngày được chuyển sang, điều chỉnh hoặc ghi đè."
-        },
-        "healthTitle": {
-          "no_rule_in_force": "Chưa bảng nào có nhân viên được chọn",
-          "table_without_rule": "Có bảng chưa chọn nhân viên",
-          "rule_expired": "Lựa chọn nhân viên đã kết thúc",
-          "rule_expiring": "Lựa chọn nhân viên sắp kết thúc",
-          "grades_without_table": "Bậc công việc không có bảng",
-          "max_balance_zero": "Số dư tối đa là 0",
-          "replacement_leave_has_entitlement_table": "Vẫn còn bảng cấp ngày",
-          "no_company_uses_replacement_credit": "Không có [[legalEntity.oneLower]] nào dùng Tín dụng nghỉ bù"
-        },
-        "healthText": {
-          "no_rule_in_force": "{count, plural, other {Hôm nay không ai nhận bảng này}}: {names}. Hãy chọn nhân viên đủ điều kiện, hoặc chọn bảng mặc định.",
-          "table_without_rule": "{count, plural, other {Hôm nay không ai nhận bảng này}}: {names}. Hãy chọn nhân viên đủ điều kiện, hoặc dừng bảng nếu không cần.",
-          "rule_expired": "{count, plural, other {Kể từ ngày hiển thị, lựa chọn này không còn bao gồm ai}}: {names}. Hãy kiểm tra xem những nhân viên đó có còn nhận được bảng nào không.",
-          "rule_expiring": "{count, plural, other {Từ ngày hiển thị, lựa chọn này sẽ không bao gồm ai}}: {names}. Hãy kiểm tra xem những nhân viên đó có tiếp tục nhận được bảng nào không.",
-          "grades_without_table": "{count, plural, other {Không lựa chọn nhân viên nào bao gồm bậc công việc này}}: {names}. Nhân viên thuộc bậc này có thể không nhận được định mức nghỉ phép. Hãy thêm bậc này vào lựa chọn của một bảng, hoặc chọn bảng mặc định.",
-          "max_balance_zero": "{count, plural, other {Số dư tối đa bằng 0 làm mất số ngày mà bảng này cấp}}: {names}. Hãy nhập mức cao hơn, hoặc để trống nếu không giới hạn.",
-          "replacement_leave_has_entitlement_table": "{count, plural, other {Ngày nghỉ bù chỉ nên đến từ Tín dụng nghỉ bù, nhưng bảng này vẫn cấp ngày}}: {names}. Hãy dừng bảng đó.",
-          "no_company_uses_replacement_credit": "Ngày nghỉ bù chỉ đến từ Tín dụng nghỉ bù, nên không ai có thể có ngày cho đến khi một [[legalEntity.oneLower]] bắt đầu dùng."
-        },
-        "statusLine": "Trạng thái: {status}",
-        "statusActive": "Đang hoạt động",
-        "statusInactive": "Không hoạt động",
-        "activate": "Kích hoạt",
-        "activateHelp": "Sau đó nhân viên có thể đăng ký, và Tạo định mức cùng tích lũy sẽ xử lý loại này.",
-        "activateBlocked": "Hãy sửa các mục kiểm tra được đánh dấu Phải sửa trước khi kích hoạt loại nghỉ phép này.",
-        "activeHelp": "Loại nghỉ phép này đang hoạt động. Để ngừng sử dụng, hãy tắt nó ở đầu trang này."
+          "minDaysAboveMaxConsecutive": "“Số ngày nghỉ liên tục tối đa” nhỏ hơn “Số ngày tối thiểu mỗi đơn”, nên không đơn nào đáp ứng được cả hai."
+        }
       },
       "payrollItems": {
         "unpaidTitle": "Nghỉ không lương: khoản lương",
@@ -19762,7 +19675,7 @@
       "help": "Ngày nghỉ bù chỉ đến từ Tín dụng nghỉ bù đã được duyệt. Ai đủ điều kiện sẽ theo Cấu hình tín dụng nghỉ bù.",
       "usedBy": "{used, number} trong {total, plural, other {# [[legalEntity.otherLower]]}} đang dùng.",
       "openConfiguration": "Mở Cấu hình tín dụng nghỉ bù",
-      "policyHint": "Ngày phép đến từ đâu, chu kỳ nghỉ phép và cách nhân viên xin nghỉ.",
+      "policyHint": "Ngày phép đến từ đâu, chu kỳ nghỉ phép và nghỉ không lương.",
       "conditionsNotUsed": "“Follow RL Credit” đang được chọn, nên các điều kiện này được giữ lại nhưng không dùng. Ai thấy Nghỉ bù sẽ theo Cấu hình tín dụng nghỉ bù, và nhân viên đã có ngày vẫn tiếp tục thấy.",
       "checkFailed": "Không đếm được số nhân viên. Hãy thử lại.",
       "refusedTitle": "Hiện không thể chọn “Follow RL Credit”",

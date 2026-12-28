@@ -31,6 +31,7 @@ export function RequestLeaveDialog({
   summaryAction,
   reasons,
   replacementCredits,
+  triggerLabel,
 }: {
   types: LeaveTypeOption[];
   startDefault?: string;
@@ -57,6 +58,9 @@ export function RequestLeaveDialog({
   reasons?: readonly LeaveReasonChoice[];
   /** c507f512 revision 5 — forwarded to LeaveDurationFields: the approved credits behind Replacement Leave. */
   replacementCredits?: ComponentProps<typeof LeaveDurationFields>['replacementCredits'];
+  /** 12fbab87 — the button's own words ("Apply Leave" on My Leave Balance). The form's title stays `leave.requestLeave`,
+   *  which is also the button's words where none are given (Request on Behalf). */
+  triggerLabel?: string;
 }) {
   const t = useTranslations('leave');
   const [open, setOpen] = useState(false);
@@ -95,9 +99,10 @@ export function RequestLeaveDialog({
   return (
     <Dialog.Root open={open} onOpenChange={next=>{if(!pending){setOpen(next);if(!next)setError('');}}}>
       <Dialog.Trigger asChild>
-        <button type="button" className={btnPrimary} data-tour="leave-request">
+        {/* 12fbab87 — at least 44 px high where the pointer is a finger. */}
+        <button type="button" className={`${btnPrimary} pointer-coarse:min-h-11`} data-tour="leave-request">
           <Plus className="size-4" />
-          {t('requestLeave')}
+          {triggerLabel ?? t('requestLeave')}
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

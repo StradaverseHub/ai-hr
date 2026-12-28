@@ -2,7 +2,7 @@
  * Board ef42c78b — THE ENTITLEMENT TABLE STEP RENDERED in a real browser against the real pages (Turbopack preview, test
  * database, a fictional company of 61 employees). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
  *
- *  · The four figures add up, each opens exactly its own employees, and Review & Activate says the same number.
+ *  · The four figures add up, each opens exactly its own employees.
  *  · THE PAGE HOLDS STILL, on a desktop of 1280 and on a phone of 390: the place and size of everything on it is read before
  *    and after a figure, a filter, a page of the list, an employee, the carry method and its expiry, and must be the same to
  *    half a pixel. Opening a table's ranges moves only what is under them, down. The browser draws real scrollbars here, so a
@@ -12,7 +12,7 @@
  *  · The form posts what the old form posted; saving it unchanged stores exactly what was stored, the carry forward days and
  *    maximum balance of each range included; and Save keeps its width while it saves.
  *  · The keyboard: a figure, an employee and back to their row, where the page has not scrolled.
- *  · Fix in Review & Activate, and a link to one table, bring HR to that part of the page.
+ *  · The address of the employees without a table, and a link to one table, bring HR to that part of the page.
  *  · Old Employee Assignment addresses open the same employee on the same day.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -25,7 +25,7 @@ import { hireEmployee } from '../core/org';
 import { LOCALE_COOKIE } from '../i18n/config';
 import { formatDmy } from '../lib/date-display';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { entitlementTableHref, leaveTypeScreenHref } from '../lib/leave-configuration-tabs';
+import { entitlementTableHref } from '../lib/leave-configuration-tabs';
 import en from '../messages/en.json';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
 import { leaveTypeWith } from './helpers/entitlement-coverage-fixture';
@@ -436,25 +436,19 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await shot('11-phone-form');
   await page.setViewportSize({ width: 1280, height: 1000 });
 
-  // ── Review & Activate says the figure's number; the default table ends it in both places. ──
-  const review = leaveTypeScreenHref(type.id, 'review');
-  await open(review);
-  expect(await page.getByTestId('review-check-employeesUncovered').innerText()).toMatch(/\b25\b/);
-  await page.getByTestId('review-check-employeesUncovered').getByRole('link').first().click();
-  await page.waitForURL((url) => url.pathname.endsWith('/entitlement-tables') && url.searchParams.get('status') === 'uncovered');
-  await soon(count).toBe('25 employees');
-  // Fix brings HR to the list, and so does its address opened on its own: it stayed at the top of the page (69d66f90).
+  // ── The address of the employees without a table opens the list, in view: it stayed at the top of the page (69d66f90). ──
   const inView = async (selector: string) => {
     await soon(() => belowHeader(page, selector), { timeout: 10_000 }).toBeLessThan(100);
     expect(await belowHeader(page, selector), 'not behind the pinned header').toBeGreaterThanOrEqual(0);
   };
+  const uncovered = `${TABLES}&coverage=1&status=uncovered#employee-coverage`;
+  await open(uncovered);
+  await soon(count).toBe('25 employees');
   await inView('#employee-coverage');
   await listed();
-  await shot('12-fix-opens-the-list');
-  const fix = new URL(page.url());
-  expect(fix.hash).toBe('#employee-coverage');
+  await shot('12-address-opens-the-list');
   await open(TABLES);
-  await open(`${fix.pathname}${fix.search}${fix.hash}`);
+  await open(uncovered);
   await inView('#employee-coverage');
   // One table's row, on a window too short to show it from the top of the page.
   await page.setViewportSize({ width: 1280, height: 600 });
@@ -481,8 +475,6 @@ it('the page holds still, says one number everywhere, and the form stores what i
   // Everybody without a job grade is reached by the default table alone, and a table selects by it: they need a look.
   expect(await page.getByTestId('coverage-sum').innerText()).toContain('42 + 0 + 19 = 61 active employees');
   await shot('12-default-table');
-  await open(review);
-  expect(await page.getByTestId('review-check-employeesUncovered').count(), 'nobody is missed').toBe(0);
 
   // ── Old addresses. ──
   const [someone] = employments;

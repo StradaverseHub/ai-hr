@@ -230,9 +230,12 @@ describe('5f2e20fb · only the history box is affected (source shape)', () => {
     // The leave YEAR the dashboard owns is untouched by the history filter, and rides along as a hidden input
     // so applying a filter cannot reset it. UPDATED BY r302 (6c9802c9): this was the as-at date, which went
     // with the My balances card; the Year selector replaced it, and the carrier moved with it. UPDATED BY c507f512:
-    // the page hands its own state to the list, whose form and links all carry it.
-    expect(read('app/leave/page.tsx')).toContain("const pageState = (['employmentId', 'leaveYear',");
-    expect(read('app/leave/page.tsx')).toContain('keep={pageState}');
+    // the page hands its own state to the list, whose form and links all carry it. UPDATED BY c7655244: the list's page is
+    // Approval Status, and the leave year is Leave Request's own, so the state it carries is the chosen employment and a
+    // holiday warning on screen.
+    expect(read('app/leave/approval-status/page.tsx')).toContain("const pageState = (['employmentId', 'warnHoliday',");
+    expect(read('app/leave/approval-status/page.tsx')).toContain('keep={pageState}');
+    expect(read('app/leave/page.tsx')).not.toContain('keep={pageState}');
     expect(page).toContain('...keep]);');
     expect(page).toMatch(/hidden=\{\[[^\n]*\.\.\.keep\]\}/);
   });
@@ -281,6 +284,7 @@ describe('a hand-edited filter in the URL degrades to no filter, never to a 500'
     expect(loader).toContain('const view = ownLeaveView(sp);');
     expect(loader).not.toMatch(/\bsp\.h[A-Z]/);
     expect(read('app/leave/page.tsx')).not.toMatch(/\bsp\.h[A-Z]/);
+    expect(read('app/leave/approval-status/page.tsx')).not.toMatch(/\bsp\.h[A-Z]/);
   });
 });
 
