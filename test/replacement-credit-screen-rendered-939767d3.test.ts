@@ -1,7 +1,7 @@
 /**
  * 939767d3 — HR > Replacement Credit in a real browser against the real page (preview server, test database, fictional people).
  *
- *  - The figures, the filters and the list, and Audit History over them: at 1280, 1366, 1920, 768 and 390 wide. From 1280 every
+ *  - The figures, the filters and the list, and Audit History over them: at 1280, 1366, 1920, 768, 390 and 375 wide. From 1280 every
  *    column of the list and all 11 of the history are on the screen; on a tablet and a phone the panel fills it.
  *  - NOTHING MOVES. The browser notes on every frame where each part stands while HR filters, turns the page and types dates the
  *    wrong way round, on the page and in the panel, and while the panel opens and closes over the page.
@@ -45,7 +45,7 @@ const WORDS = { en, ms, ta, th, vi, zh } as const;
 type Locale = keyof typeof WORDS;
 const SIZES = {
   narrow: { width: 1280, height: 720 }, laptop: { width: 1366, height: 768 }, desktop: { width: 1920, height: 1080 },
-  tablet: { width: 768, height: 1024 }, phone: { width: 390, height: 844 },
+  tablet: { width: 768, height: 1024 }, phone: { width: 390, height: 844 }, small: { width: 375, height: 812 },
 } as const;
 type Size = keyof typeof SIZES;
 const isWide = (size: Size) => SIZES[size].width >= 1280;
@@ -263,6 +263,12 @@ it('the figures first, the history in a panel, and nothing moves', async ({ sign
     expect.soft(await panel.locator('tbody tr').count(), `${name}: her three days of leave`).toBe(3);
     judged(locale, `${name} panel filtered`, await fits(page, `${PANEL} table`), 11, size);
     await shot(page, `${name}-4-panel-filter`);
+    if (!isWide(size)) {
+      // One movement as a card, from its name to who wrote it.
+      await panel.locator('tbody tr').first().scrollIntoViewIfNeeded();
+      await panel.locator('tbody tr').first().screenshot({ path: join(evidence, `939767d3-${name}-7-panel-card.png`) });
+      await panel.locator('[data-drawer-body]').evaluate((body) => body.scrollTo({ top: 0 }));
+    }
     await still(page, `${name}: nothing found`, `${PANEL} h2, ${PANEL} [data-testid="audit-history"] ${FIELDS}, ${PANEL} [data-testid="numbered-pager"]`, 9, async () => {
       await panel.locator('input[type="date"]').last().fill('2020-01-02');
       await page.locator('[data-testid="audit-history-empty"]').waitFor();
@@ -289,7 +295,7 @@ it('the figures first, the history in a panel, and nothing moves', async ({ sign
     await page.context().close();
   };
   for (const size of Object.keys(SIZES) as Size[]) await journey('en', size);
-  for (const size of ['laptop', 'tablet', 'phone'] as const) await journey('ta', size);
+  for (const size of ['laptop', 'tablet', 'phone', 'small'] as const) await journey('ta', size);
 
   // The other languages, and dark: the page and the panel fit.
   for (const locale of locales) for (const size of ['narrow', 'tablet', 'phone'] as const) {
