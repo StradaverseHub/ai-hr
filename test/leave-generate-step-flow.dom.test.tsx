@@ -306,8 +306,8 @@ describe('93249794 · every COMPUTED message key resolves', () => {
 
   /**
    * r299 (3de1453a): the engine skips an earned method on a year-open for EVERY type, so the stored outcome is
-   * `earned_method` either way. Earned Accrual covers Annual Leave only: on any other type nothing adds the days, and the
-   * label says so. BOTH ARMS, one table.
+   * `earned_method` either way. Where the stored method is not in use (54667f1a) nothing adds the days, and the label says
+   * so. BOTH ARMS, one table.
    */
   it('a STRANDED earned method reads as stranded; Annual Leave on the same method keeps its label', async () => {
     server.answerWith(answerOf([person(0, 'not_granted'), person(1, 'not_granted')], {

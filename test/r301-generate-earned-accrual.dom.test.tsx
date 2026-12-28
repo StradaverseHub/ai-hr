@@ -3,7 +3,7 @@
  *
  * The node file (test/r301-generate-earned-accrual.test.ts) pins what the engines return. This file pins what
  * the operator READS from it, which no server test can see: the two summary tables ("Entitlement to grant" /
- * "Earned Annual Leave to add"), a reached earned line that needs no explaining, the future-year and failure
+ * "Earned leave to add"), a reached earned line that needs no explaining, the future-year and failure
  * sentences, the failure's link to Run Earned Accrual, and no raw key path anywhere. The preview is a stub
  * returning a fixed result: the component must render the server's figures and restate nothing.
  *
@@ -74,7 +74,7 @@ const table = (name: string) => grant().querySelector<HTMLElement>(`table[aria-l
 const cells = (of: HTMLElement) => [...of.querySelectorAll('tbody tr')].map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent));
 
 describe('r301 · Validation & Preview shows both parts of the run', () => {
-  it('"Entitlement to grant" and "Earned Annual Leave to add" render the server’s figures', async () => {
+  it('"Entitlement to grant" and "Earned leave to add" render the server’s figures', async () => {
     const { container } = await openValidation();
     expect(cells(table(L.generateGrantTitle)!)).toEqual([['Medical Leave', '2', '28.00']]);
     expect(cells(table(L.generateAccrualTitle)!)).toEqual([['*Annual Leave', '1', '1', '8.50']]);

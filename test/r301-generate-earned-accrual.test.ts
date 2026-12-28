@@ -12,7 +12,8 @@
  *   §3  RE-RUN — adds nothing; and a pair reached with nothing outstanding reads "already up to date".
  *   §4  FUTURE YEAR — nothing is accrued in advance, and the result says so.
  *   §5  ACCRUAL FAILURE — the generation stays committed and the result carries the error, preview included.
- *   §6  NOT ANNUAL LEAVE — an earned method on any other type is never accrued, only counted.
+ *   §6  NOT IN USE — an earned method that HR never chose for the type is never accrued, only counted (54667f1a; a type HR did
+ *       choose it for is test/leave-earning-runs-54667f1a-db.test.ts).
  *   §7  EMPLOYEE SCOPE — `accrueEarnedLeave`'s new `employmentIds`: exactly those employees; `[]` is NOBODY;
  *       absent is today's unscoped run. Through the generation and against the engine directly.
  *   §8  FAILED — a reached earned Annual Leave line no longer counts as Failed; an unreached one still does.
@@ -573,7 +574,7 @@ describe('§5c parent hand-fix — what the accrual verifier found', () => {
     expect((await ledgerSum(al, c.employmentId)) > 0, 'the other employee is still topped up').toBe(true);
   });
 
-  it('the not-Annual-Leave count stays right when already-opened Annual Leave pairs are handed over', async () => {
+  it('the not-in-use count stays right when already-opened Annual Leave pairs are handed over', async () => {
     const al = await earnedAnnual();
     const sick = await mkType('SICK', 'Medical Leave');
     await configure(sick, 14);
@@ -598,12 +599,12 @@ describe('§5c parent hand-fix — what the accrual verifier found', () => {
   });
 });
 
-describe('§6 an earned type that is NOT Annual Leave is never accrued', () => {
-  it('SICK on earned_monthly: counted as not-Annual-Leave, no row; Annual Leave beside it is accrued (positive control)', async () => {
+describe('§6 an earned method that is not in use is never accrued', () => {
+  it('SICK on earned_monthly: counted as not in use, no row; Annual Leave beside it is accrued (positive control)', async () => {
     const al = await earnedAnnual();
     const sick = await mkType('SICK', 'Medical Leave');
     await configure(sick, 14);
-    await setMethod(sick, 'earned_monthly'); // raw: the service refuses this since r299 — the legacy shape
+    await setMethod(sick, 'earned_monthly'); // raw, without HR's choice (earning_changed_at): the legacy shape
     const a = await hire('Aina');
 
     const commit = await runLeaveGeneration(ctx(), everyone(PAST));
