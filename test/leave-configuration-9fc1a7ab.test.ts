@@ -72,7 +72,7 @@ import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
  * ef42c78b: Employee Assignment is a redirect. What it showed is on the Entitlement Table step, measured at 18 / 41 (Employee
  * Assignment had 19 / 51); the look-up is an action of its own, 2 / 9, asked only when somebody is looked up. CI run 51944160745.
  * 4a310717: Leave Policy draws no table and no review, so it reads neither: measured at 8 / 16 (it was 23 / 49) in CI run 52214604230. */
-const BUDGETS={policy:{transactions:8,statements:18},tables:{transactions:18,statements:43},
+const BUDGETS={policy:{transactions:8,statements:16},tables:{transactions:18,statements:43},
  lookup:{transactions:2,statements:11},duplicate:{transactions:1,statements:16}};
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture;
