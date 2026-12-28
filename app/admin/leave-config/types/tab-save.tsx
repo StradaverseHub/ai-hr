@@ -450,7 +450,8 @@ export function TabSaveBar() {
             data-label={tBar('saving')}
             className={cn(buttonVariants({ size: 'sm' }), 'invisible col-start-1 row-start-1 after:content-[attr(data-label)]')}
           >
-            <span className="action-spinner" />
+            {/* Its size only: nothing turns on the page while nothing is being saved. */}
+            <span className="action-spinner" style={{ animation: 'none' }} />
           </span>
           <Button type="button" size="sm" className="col-start-1 row-start-1" disabled={changed === 0 || saving} aria-busy={saving} onClick={requestSave}>
             {saving ? tBar('saving') : tLeave('save')}
