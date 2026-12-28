@@ -92,7 +92,8 @@ export function EntitlementTypeChoice({
       {/* The value and the confirmed number. Hidden fields, because a dialog's answer sets them after the click. */}
       <input type="hidden" name="entitlementType" value={choice} />
       <input type="hidden" name="noBalanceEmployees" value={confirmed ?? ''} />
-      <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2">
+      {/* Side by side from `lg`: beside the menu at 768 px, half the page is narrower than one Tamil word of the label. */}
+      <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
         {LEAVE_ENTITLEMENT_TYPES.map((option) => {
           const disabled = option === 'none' && refused !== null;
           return (
@@ -119,7 +120,7 @@ export function EntitlementTypeChoice({
                 onChange={() => void choose(option)}
                 className="mt-0.5 size-4 shrink-0 accent-primary outline-none"
               />
-              <span className="min-w-0">
+              <span className="min-w-0 break-words">
                 <span id={`entitlement-type-${option}-label-${id}`} className={cn('block text-sm font-medium', disabled ? 'text-muted-foreground' : 'text-foreground')}>
                   {t(WORDS[option].label)}
                 </span>

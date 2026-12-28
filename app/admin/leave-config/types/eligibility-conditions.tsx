@@ -61,7 +61,7 @@ export async function SavedConditionsBox({ conditions, resting = false }: { cond
   if (conditions.length === 0) return null;
   const [t, tFollow] = await Promise.all([getTranslations('admin.entitlementTemplates'), getTranslations('admin.followReplacementCredit')]);
   return (
-    <section data-testid="saved-conditions" className="rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm text-foreground">
+    <section data-testid="saved-conditions" className="rounded-md border border-blue-200 bg-blue-50 dark:border-blue-500/30 dark:bg-blue-500/10 px-4 py-3 text-sm text-foreground">
       <h3 className="font-semibold">{t('inheritedTitle')}</h3>
       <p className="mt-1">{conditionsText(conditions)}</p>
       <p className="mt-1 text-xs text-muted-foreground">{resting ? tFollow('conditionsNotUsed') : t('inheritedReadOnly')}</p>
@@ -74,7 +74,7 @@ export async function SavedConditionsLine({ conditions }: { conditions: readonly
   if (conditions.length === 0) return null;
   const t = await getTranslations('admin.entitlementTemplates');
   return (
-    <p data-testid="saved-conditions-line" className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-foreground">
+    <p data-testid="saved-conditions-line" className="rounded-md border border-blue-200 bg-blue-50 dark:border-blue-500/30 dark:bg-blue-500/10 px-3 py-2 text-xs text-foreground">
       <strong className="font-semibold">{t('inheritedTitle')}:</strong> {conditionsText(conditions)}
     </p>
   );

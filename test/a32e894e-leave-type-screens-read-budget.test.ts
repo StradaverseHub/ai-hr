@@ -13,7 +13,7 @@
  * connection is counted apart (`connectionsOpened`), as the 16282297 budgets do. It proves:
  *  - budget: no measurement exceeds BUDGETS (transactions, statements). Budgets only go down;
  *  - the list costs the same with twenty more leave types, so no read is made per row, and no more statements than one
- *    leave type's screen, which is what this address drew before (with every leave type's panel);
+ *    leave type's Basic Information, which is what this address drew before (with every leave type's panel);
  *  - no per-company or per-employee loop: over 71 companies each costs no more statements than over one;
  *  - the answers are right, and a forged post from somebody who is no administrator is refused before anything is read
  *    or written.
@@ -64,7 +64,7 @@ type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'payrollScreen'|
  * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2.
  * ba72bef2: the approval read-out and the priority rules left Basic Information (it was 10 / 22), measured in CI run 52320353380.
  * ea12f4c1: "Who is eligible" left Basic Information, so no tab reads the organisation choices any more, and only Application
- * Rules reads the companies (each one tenant transaction of two statements). */
+ * Rules reads the companies (each one tenant transaction of two statements); measured in CI run 52363613178. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
  typeScreen:{transactions:6,statements:12},
@@ -164,8 +164,9 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   expect(cost.group,'71 companies cost no more than one').toBeLessThanOrEqual(cost.single);
  },600_000);
 
- // ea12f4c1 — Leave Policy and Application Rules read as little as the list now, so "fewer" became "no more".
- it('one leave type\'s screen, on the four tabs this page draws; the list makes no more reads than any of them',async()=>{
+ // ea12f4c1 — a tab reads no organisation choices any more. Basic Information costs what the list costs, and Leave Policy costs
+ // less, so the list is held against the screen an opened leave type starts on, and each tab against its own budget.
+ it('one leave type\'s screen, on the four tabs this page draws; the list makes no more reads than an opened leave type',async()=>{
   const list=await measure('list','before a leave type is opened','group',()=>draw({}));
   const views:[Key,Search][]=[
    ['typeScreen',{leaveType:b.annualLeaveTypeId}],
@@ -184,7 +185,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
     expect(text,key).toContain(`leaveType=${b.annualLeaveTypeId}`);
    }
    expect(cost.group,`${key}: 71 companies cost no more than one`).toBeLessThanOrEqual(cost.single);
-   expect(list.row.statements,`the list against ${key}`).toBeLessThanOrEqual(cost.group);
+   if(key==='typeScreen')expect(list.row.statements,'the list against an opened leave type').toBeLessThanOrEqual(cost.group);
   }
  },600_000);
 
