@@ -121,7 +121,7 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
   };
   const sideways = (page: Page) => page.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, document.querySelector('main')!.scrollWidth - document.querySelector('main')!.clientWidth));
   /** What is measured in a language this machine has no font for is recorded, not judged. */
-  const judged = (locale: Locale, name: string, value: unknown, wanted: unknown) => { checks[name] = value; save(); if (canDraw(locale)) expect(value, name).toEqual(wanted); };
+  const judged = (locale: Locale, name: string, value: unknown, wanted: unknown) => { checks[name] = value; save(); if (canDraw(locale)) expect.soft(value, name).toEqual(wanted); };
 
   const TALL: Record<Size, number> = { 1280: 2600, 768: 3000, 375: 4600 };
   // ── 1. The box ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -187,7 +187,10 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
   for (const [who, at, named] of [[f.daniel, '/approvals/history', true], [evan, '/', false]] as const) {
     const page = await as(who, 1280);
     expect((await preview.goto(page, '/approvals', { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    // The page is streamed, so the browser is sent on after it has arrived: wait for the address, not for a quiet network.
+    await soon(() => new URL(page.url()).pathname).toBe(at);
     await page.waitForLoadState('networkidle');
+    if (named) await soon(() => page.locator('main').innerText()).toContain('Nurul Aina');
     expect([who.name, new URL(page.url()).pathname, (await page.locator('main').innerText()).includes('Nurul Aina'), await page.locator(APPROVE).count()]).toEqual([who.name, at, named, 0]);
     await shot(page, `nothing-waits-${who.name.split(' ')[0]!.toLowerCase()}-1280`);
     await page.context().close();
@@ -239,7 +242,7 @@ it('is chosen by HR, waits for everyone, and says the same to everybody', async 
     await page.keyboard.press('Enter');
     await soon(() => page.locator(own).count()).toBe(0);
     await page.waitForLoadState('networkidle');
-    expect(await page.locator('main button[data-action-approval]').filter({ visible: true }).count(), `${who.name} is still asked by`).toBe(left);
+    await soon(() => page.locator('main button[data-action-approval]').filter({ visible: true }).count()).toBe(left);
     await shot(page, `decided-${who.name.split(' ')[0]!.toLowerCase()}-${size}`);
     await page.context().close();
   };
