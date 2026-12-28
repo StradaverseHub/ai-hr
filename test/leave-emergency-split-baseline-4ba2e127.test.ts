@@ -3,8 +3,8 @@
  *
  * Emergency Leave without a balance source is filed as Medical, Annual and Unpaid Leave applications. The calculation moved
  * out of requestEmergencyLeave so that the leave form can ask it too. Every expected list below is written out by hand, and
- * this file uses only what existed before the move: it was run unchanged on the commit before the change and on the change
- * (the pull request names both runs).
+ * this file uses only what existed before the move: it was run unchanged on the commit before the change (PR 768, which had
+ * already put the arithmetic into core/leave-emergency-split.ts) and on the change. The pull request names both runs.
  *
  * Each case also prints one `EMERGENCY_SPLIT {json}` line with everything that was stored: every column of the applications,
  * every step, every event with its payload, and the answer to the caller, with ids and times replaced by labels. The lines of
@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
+import { setAttendancePolicy } from '../core/attendance';
 import { LeaveDurationNotAllowedError, requestLeave, UnpaidConsentRequiredError } from '../core/leave';
 import { assignApprovalTemplate, createApprovalTemplate } from '../core/leave-approval-template';
 import { leaveOverrideConsentToken } from '../core/leave-override';
@@ -25,7 +26,7 @@ import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owne
 
 // Judged on a fixed day, so no date here depends on the real one: Monday 6 to Friday 10 July 2026, and the Monday after.
 const TODAY = '2026-06-15';
-const MON = '2026-07-06', TUE = '2026-07-07', WED = '2026-07-08', FRI = '2026-07-10', NEXT_MON = '2026-07-13';
+const MON = '2026-07-06', TUE = '2026-07-07', WED = '2026-07-08', FRI = '2026-07-10', SAT = '2026-07-11', SUN = '2026-07-12', NEXT_MON = '2026-07-13';
 
 let b: Base;
 let applicant: { employmentId: string; ctx: SessionContext };
@@ -126,6 +127,29 @@ describe('what an Emergency Leave submission stores', () => {
     // Consent is on the unpaid application and on no other.
     expect(rows.map((row) => row.unpaidConsentAt !== null && row.unpaidConsentBy === applicant.ctx.userId)).toEqual(parts.map(([code]) => code === 'UNPAID'));
     console.info(`EMERGENCY_SPLIT ${JSON.stringify({ name })} ${await stored(answer)}`);
+  });
+
+  // Friday, a half-day Saturday and Monday (c3d7050f): what the Saturday costs is the choice of the leave type it is taken from.
+  it.each([
+    ['not ticked: Annual Leave deducts 0.5', [], { from: FRI, to: NEXT_MON, reasonCategory: 'personal', annual: 5, sick: 0 }, 2.5, [['ANNUAL', FRI, NEXT_MON, '2.50', false]]],
+    ['ticked on Annual Leave: 1 day', ['ANNUAL'], { from: FRI, to: NEXT_MON, reasonCategory: 'personal', annual: 5, sick: 0 }, 3, [['ANNUAL', FRI, NEXT_MON, '3.00', true]]],
+    ['ticked on Annual Leave, 1.5 days left: the Saturday does not fit', ['ANNUAL'], { from: FRI, to: NEXT_MON, reasonCategory: 'personal', annual: 1.5, sick: 0 }, 3,
+      [['ANNUAL', FRI, FRI, '1.00', true], ['UNPAID', SAT, NEXT_MON, '3.00', null]]],
+    ['illness, ticked on Annual Leave only: Medical Leave takes the Saturday at 0.5', ['ANNUAL'], { from: FRI, to: NEXT_MON, reasonCategory: 'illness', annual: 5, sick: 1.5 }, 2.5,
+      [['SICK', FRI, SAT, '1.50', false], ['ANNUAL', SUN, NEXT_MON, '1.00', true]]],
+    ['illness, ticked on Medical Leave only', ['SICK'], { from: FRI, to: NEXT_MON, reasonCategory: 'illness', annual: 5, sick: 1.5 }, 2.5,
+      [['SICK', FRI, FRI, '1.00', true], ['ANNUAL', SAT, NEXT_MON, '1.50', false]]],
+  ] as [string, ('ANNUAL' | 'SICK')[], Submission, number, [string, string, string, string, boolean | null][]][])('a half-day shift, %s', async (name, ticked, p, days, parts) => {
+    await setAttendancePolicy(adminCtx(b), { companyId: b.companyId, workStart: '09:00', workEnd: '18:00', breakMinutes: 60, lateAfter: '09:15', halfDayBefore: '13:00',
+      workingDays: [1, 2, 3, 4, 5], halfWorkingDays: [6] });
+    await owner.db.update(schema.leaveType).set({ counting: 'working_days' }).where(eq(schema.leaveType.id, types.SICK));
+    for (const code of ticked) await owner.db.update(schema.leaveType).set({ halfShiftFullDeduction: true }).where(eq(schema.leaveType.id, types[code]));
+    await grant(types.ANNUAL, p.annual);
+    await grant(types.SICK, p.sick);
+    const answer = await submit(p);
+    expect((await applications()).map((row) => [codeOf(row.leaveTypeId), row.startDate, row.endDate, row.days, row.halfShiftFullDeduction])).toEqual(parts);
+    expect(answer.days).toBe(days);
+    console.info(`EMERGENCY_SPLIT ${JSON.stringify({ name: `half-day shift, ${name}` })} ${await stored(answer)}`);
   });
 
   it('too little notice, filed as Emergency Leave: split the same way, and every record says it was converted', async () => {

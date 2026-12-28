@@ -38,9 +38,10 @@ vi.mock('../lib/session', async (importOriginal) => ({ ...(await importOriginal<
 
 import * as schema from '../db/schema';
 import { withTenant, type SessionContext } from '../db/client';
+import { setAttendancePolicy } from '../core/attendance';
 import { previewLeaveApprovalFlowAction } from '../app/leave/actions';
 import { previewLeaveOnBehalfApprovalFlowAction } from '../app/leave/on-behalf/actions';
-import { LeaveOnBehalfNotAllowedError, leaveSubmissionApprovalFlow, requestLeave } from '../core/leave';
+import { LeaveOnBehalfNotAllowedError, leaveSubmissionApprovalFlow, previewLeaveDeduction, requestLeave } from '../core/leave';
 import { createApprovalTemplate, assignApprovalTemplate, setApprovalTemplateActive, setTenantDefaultTemplate } from '../core/leave-approval-template';
 import { convertLeaveApprovalRules, saveLeaveApprovalRules } from '../core/leave-approval-rules';
 import { leaveOverrideConsentToken } from '../core/leave-override';
@@ -113,6 +114,9 @@ const removeLineAbove = (who: Person) => owner.db.update(schema.reportingLine).s
   .where(and(eq(schema.reportingLine.subordinateEmploymentId, who.employmentId), isNull(schema.reportingLine.supersededAt)));
 const noHeads = () => owner.db.update(schema.department).set({ headEmploymentId: null, businessUnitId: null }).where(eq(schema.department.id, f.b.deptA));
 const leave = (who: Person) => owner.db.update(schema.employment).set({ terminatedOn: addDays(TODAY, -30) }).where(eq(schema.employment.id, who.employmentId));
+/** Saturday is a half-day shift in the first company, 0.5 day of leave unless the leave type says a whole one (c3d7050f). */
+const saturdayIsHalf = () => setAttendancePolicy(f.hr, { companyId: f.b.companyId, workStart: '09:00', workEnd: '18:00', breakMinutes: 60, lateAfter: '09:15',
+  halfDayBefore: '13:00', workingDays: [1, 2, 3, 4, 5], halfWorkingDays: [6] });
 const withAlternates = (kind: string, ...people: Person[]) => ({ kind, employmentId: null, alternates: people.map((who) => f.named(who)) });
 const inOrder = (mode?: 'all_required') => ({ kind: 'direct_manager', employmentId: null, source: 1,
   alternates: [{ ...f.named(head), source: 2 }, { ...f.named(f.daniel), source: 2 }], sequentialSources: true, ...(mode ? { mode } : {}) });
@@ -210,6 +214,24 @@ describe('the levels shown are the steps submitting writes', () => {
     expect(words(await ask(line[1]!, { employmentId: line[1]!.employmentId }))).toEqual([{ levels: [['Hema Head']] }]);
   });
 
+  it.each([['0.5 day, so 2.5 in all', false, 2.5, [['hr_admin']]], ['a whole day, so 3 in all', true, 3, [['Marcus Manager'], ['hr_admin']]]] as const)('a half-day shift that costs %s: the days the form counted pick the workflow submitting picks', async (_name, halfShiftFullDeduction, days, levels) => {
+    await saturdayIsHalf();
+    expect((await convertLeaveApprovalRules(f.hr, { apply: true })).applied).toBe(true);
+    const leaveTypeId = await addType('STUDY', { counting: 'working_days', halfShiftFullDeduction });
+    const template = async (kinds: string[]) => (await createApprovalTemplate(f.hr, { name: `Fictional ${randomUUID().slice(0, 6)}`, description: null, levels: kinds })).id;
+    const rule = (priority: number, templateId: string, minDays: number | null) => ({ lineageId: null, priority, companyIds: [f.b.companyId], criteria: {}, minDays, maxDays: null, templateId });
+    // One level of HR alone writes no steps, so the short workflow has the Department Head's in front of it, whom nobody holds.
+    await noHeads();
+    await saveLeaveApprovalRules(f.hr, { leaveTypeId, basis: [], rules: [rule(1, await template(['direct_manager', 'hr_admin']), 3), rule(2, await template(['department_head', 'hr_admin']), null)] });
+    const span = { startDate: addDays(MON, 4), endDate: addDays(MON, 7) }; // Friday, the Saturday, Monday
+    const counted = await previewLeaveDeduction(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId, ...span, durationType: 'full_day', today: APPLY_ON });
+    expect(counted.days, 'what the form shows as its total').toBe(days);
+    expect(words(await ask(f.nurul, { leaveTypeId, days: counted.days }))!).toMatchObject([{ levels }]);
+    const filed = await requestLeave(f.nurul.ctx, { employmentId: f.nurul.employmentId, leaveTypeId, ...span, today: APPLY_ON });
+    expect(filed.days).toBe(days);
+    expect(await storedLevels(filed.leaveRequestId)).toEqual(levels);
+  });
+
   it('a workflow switched off or changed between two looks: the next look says so, and nothing was stored', async () => {
     const id = await workflowFor(f.b.annualLeaveTypeId, ['department_head', 'hr_admin']);
     const before = await owner.db.execute<{ events: number; steps: number }>(sql`select (select count(*)::int from domain_event) as events,(select count(*)::int from leave_approval_step) as steps`);
@@ -248,6 +270,20 @@ describe('Emergency Leave and an application filed as another leave type', () =>
     expect(await ask(who, asked), 'it depends on the dates').toEqual({ state: 'dates_needed' });
     expect(words(await ask(who, { ...asked, ...dates(to) }))).toEqual(parts.map(([heading, levels]) => ({ heading, levels })));
     const { children } = await requestLeave(who.ctx, { employmentId: who.employmentId, leaveTypeId: emergency, ...dates(to), reasonCategory, unpaidConsent: true, today: APPLY_ON });
+    expect(await Promise.all(children.map(async (child) => [`${NAMES[child.code]}, ${child.days}`, await storedLevels(child.id)]))).toEqual(parts);
+  });
+
+  it.each([['0.5 day: Annual Leave of 1.5 covers it', false, [['Annual Leave, 1.5', [['Marcus Manager'], ['hr_admin']]]]],
+    ['a whole day: it is unpaid', true, [['Annual Leave, 1', [['Marcus Manager'], ['hr_admin']]], ['Unpaid Leave, 1', [['hr_admin'], ['Hema Head']]]]],
+  ] as [string, boolean, [string, string[][]][]][])('a half-day shift that costs Annual Leave %s, on the form and as submitted', async (_name, halfShiftFullDeduction, parts) => {
+    await saturdayIsHalf();
+    await owner.db.update(schema.leaveType).set({ halfShiftFullDeduction }).where(eq(schema.leaveType.id, f.b.annualLeaveTypeId));
+    await workflowFor(f.b.annualLeaveTypeId, ['direct_manager', 'hr_admin']);
+    await workflowFor(unpaid, ['hr_admin', 'department_head']);
+    const who = await applicant(1.5, 0), span = { startDate: addDays(MON, 4), endDate: addDays(MON, 5) }; // Friday and the Saturday
+    expect(words(await ask(who, { employmentId: who.employmentId, leaveTypeId: emergency, days: null, ...span })))
+      .toEqual(parts.map(([heading, levels]) => ({ ...(parts.length > 1 ? { heading } : {}), levels })));
+    const { children } = await requestLeave(who.ctx, { employmentId: who.employmentId, leaveTypeId: emergency, ...span, unpaidConsent: true, today: APPLY_ON });
     expect(await Promise.all(children.map(async (child) => [`${NAMES[child.code]}, ${child.days}`, await storedLevels(child.id)]))).toEqual(parts);
   });
 

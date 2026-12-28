@@ -209,8 +209,8 @@ with the approver's name, Employee ID and position.
 4. **An approver who cannot act is not explained.** Somebody who left is shown as "not available", without a name or a reason.
    In a level where any one is enough they are left out while another approver remains.
 5. **Emergency Leave is split in one place.** `planEmergencyLeavePartsTx` works out the applications an Emergency Leave without a
-   balance source is filed as. The submission writes them; the form asks who approves each, and shows the list once when they
-   agree. The same holds for an application that too little notice turns into another leave type.
+   balance source is filed as, with the day shares of `planEmergencyPaidParts` (ADR 2026-12-28, half-day shifts). The submission
+   writes them; the form asks who approves each, and shows the list once when they agree. The same holds for an application that too little notice turns into another leave type.
 6. **The section is not a condition.** It stands below the dates, keeps its height while it is refreshed, and never shows an
    answer for another employee or leave type. When it cannot be read, Submit works as before.
 
