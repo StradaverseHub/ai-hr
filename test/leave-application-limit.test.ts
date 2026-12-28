@@ -180,8 +180,8 @@ describe('§1 unset means UNLIMITED — every existing leave type is untouched',
 
   it('a zero or negative ceiling is refused at write time — it would block every application', async () => {
     const { ctx, leaveTypeId } = await fixture();
-    await expect(setLimit(ctx, leaveTypeId, 0)).rejects.toThrow(/Maximum application per leave year/);
-    await expect(setLimit(ctx, leaveTypeId, -5)).rejects.toThrow(/Maximum application per leave year/);
+    await expect(setLimit(ctx, leaveTypeId, 0)).rejects.toThrow(/Maximum days per leave year/);
+    await expect(setLimit(ctx, leaveTypeId, -5)).rejects.toThrow(/Maximum days per leave year/);
   });
 });
 

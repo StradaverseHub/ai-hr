@@ -4246,7 +4246,7 @@ export async function updateLeaveType(
     throw new Error('“Backdating limit (days)” must be a whole number ≥ 0.');
   }
   if (p.minAdvanceDays != null && (!Number.isInteger(p.minAdvanceDays) || p.minAdvanceDays < 0)) {
-    throw new Error('“Minimum advance days” must be a whole number ≥ 0.');
+    throw new Error('“Days before the leave” must be a whole number ≥ 0.');
   }
   // Advance Notice — calendar days or working days (7daac043): mirrors migration 0447's vocabulary CHECK.
   // Validated rather than silently coerced — an unrecognised value would fall back to calendar days at read
@@ -4257,7 +4257,7 @@ export async function updateLeaveType(
     p.minAdvanceDayType !== 'calendar_days' &&
     p.minAdvanceDayType !== 'working_days'
   ) {
-    throw new Error('“Day type” for the advance-notice rule must be Calendar Days or Working Days.');
+    throw new Error('“Count” in Minimum Advance Notice must be Calendar Days or Working Days.');
   }
   // Application Limits (c6ffa725): mirrors the DB CHECK in migration 0335. A zero or negative ceiling would
   // refuse EVERY application of the type, which is a configuration mistake, not a policy — archive or hide
