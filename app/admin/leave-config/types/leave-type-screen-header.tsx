@@ -2,7 +2,6 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { MappedLeaveConfigScreenId } from '@/components/leave-config-map';
 import type { LeaveTypeScreenIdentity } from '@/core/read';
-import { duplicateDropsEarnedMethod } from '@/core/leave-policy-review';
 import { LEAVE_TYPE_HREF } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeHeaderControls } from './leave-type-header-controls';
 import { LeaveTypeIcon } from './leave-type-icon';
@@ -65,7 +64,7 @@ export async function LeaveTypeScreenHeader({
                 code: type.code,
                 archived: type.archivedAt != null,
                 balanceSourceName: type.balanceSourceName,
-                earnedNotCopied: duplicateDropsEarnedMethod(type.accrualMethod),
+                earnedNotCopied: type.earningNotInUse,
               }}
               duplicateNow={duplicateNow}
             />

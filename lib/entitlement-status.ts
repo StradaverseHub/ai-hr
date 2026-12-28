@@ -96,11 +96,11 @@ export type EntitlementStatus =
    *  `earned_yearly_end`: a year-open
    *  logs `earned_method` and grants nothing, now and always. The days arrive through the accrual sweep,
    *  so the figure is "none accrued yet", NOT "waiting for someone to press Generate Entitlement".
-   *  r299 (3de1453a): ANNUAL LEAVE ONLY — the sweep covers nothing else; see the next state. */
+   *  r299 (3de1453a): only where that sweep covers the leave type; see the next state. */
   | 'earned_accrual'
-  /** r299 (3de1453a) — A STRANDED EARNED METHOD. The method is one of the `earned_*` family, but the leave type
-   *  is NOT Annual Leave (`isEarnedAccrualType`), and Earned Accrual now covers Annual Leave only. EVERY engine
-   *  skips it: the year-open logs `earned_method`, `accrueEarnedLeave` declines it (`type_not_swept`), the hire
+  /** r299 (3de1453a), 54667f1a — A STRANDED EARNED METHOD. The method is one of the `earned_*` family, but it is
+   *  not in use (`earningNotInUse`, lib/leave-earning.ts): it was stored before leave other than Annual Leave could
+   *  earn over the year, and HR has not chosen a method since. The state keeps its first name. EVERY engine skips it: the year-open logs `earned_method`, `accrueEarnedLeave` declines it (`type_not_swept`), the hire
    *  grant skips an earned method, and the profile recalculation skips a stranded one. So no days will be
    *  added, and `earned_accrual`'s "days appear as each accrual run posts them" would be a promise nothing
    *  keeps. The stored method is HR's own setting and is never rewritten; the remedy is HR changing it on the
@@ -160,9 +160,8 @@ export function resolveEntitlementStatus(p: {
    *  days come from `accrueEarnedLeave` and NEVER from a year-open. Read from the SAME resolved policy the
    *  breakdown's own `monthlyAccruedToDate` uses, so the caption and the figure cannot disagree. */
   earnedMethod: boolean;
-  /** r299 (3de1453a) — `isEarnedMethod(policy.method) && !isEarnedAccrualType(leaveType)`, DECIDED BY THE CALLER
-   *  ON THE SERVER with the engine's own two predicates (this module cannot import core/leave.ts: a client
-   *  island imports it). True ⇒ the earned method is stranded on a type Earned Accrual does not cover. Always
+  /** r299 (3de1453a), 54667f1a — `isEarnedMethod(policy.method) && earningNotInUse(leaveType)`, DECIDED BY THE CALLER
+   *  ON THE SERVER, from the whole leave type row. True ⇒ no run uses the stored earned method. Always
    *  false for Annual Leave, which is what keeps every Annual Leave status byte-identical to before. */
   earnedMethodNotAnnualLeave: boolean;
   /** The whole-year days the winning band resolves to for this employee (`policy.days`) — the same number
@@ -188,7 +187,7 @@ export function resolveEntitlementStatus(p: {
   // r299 (3de1453a) — A STRANDED EARNED METHOD, ranked directly under `earning_method_missing` and for the same
   // reason: it is a setting HR can go and fix, and nothing below it is true of the type. No engine grants it,
   // so there is no grant for a zero cap to clamp (`capped_by_max_balance`), no run that will post a day
-  // (`earned_accrual`), and a row already in the cycle — posted by the sweep before Earned Accrual narrowed
+  // (`earned_accrual`), and a row already in the cycle — posted by the sweep before r299 narrowed it
   // to Annual Leave — is not "the answer": nothing will be added to it (`granted`). Unconfigured outranks it
   // because the engine's not-configured gate reads first and ignores the method column entirely.
   if (p.earnedMethodNotAnnualLeave) return 'earned_method_not_annual_leave';

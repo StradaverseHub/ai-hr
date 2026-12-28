@@ -89,7 +89,7 @@ async function mountCard(width: Width, locale: Locale, on: number, save: SaveHal
           id: '0aaaaaaa-0000-4000-8000-0000a708233b', name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c',
           counting: 'working_days',
         })}
-        sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+        sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         view="application"
         updateTypeAction={noop}

@@ -100,7 +100,7 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
     >
       <LeaveTypeTabs
         type={data}
-        sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+        sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         openTab="application"
         updateTypeAction={noop}

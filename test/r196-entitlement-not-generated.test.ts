@@ -567,10 +567,9 @@ describe('31e39d74: the breakdown says WHY a leave type reads 0.00', () => {
     // "table in force + no accrual row" as "not generated" and captioned every employee's Annual Leave with
     // an instruction that would skip their type. The assertions below are, in order: the caption is the
     // earned one · running the remedy really does nothing · the accrual sweep is what moves it.
-    // The SEEDED ANNUAL type, not a custom one, and that is load-bearing: `accrueEarnedLeave` sweeps only
-    // Annual Leave (`isEarnedAccrualType` since r299 — role first, the code ANNUAL for an unclassified row),
-    // so an unclassified made-up code would sit at `earned_accrual` forever and the last leg of this case
-    // would prove nothing. This is the reporter's real shape.
+    // The SEEDED ANNUAL type, not a custom one, and that is load-bearing: a method written straight to the row is in use
+    // on Annual Leave only (54667f1a: any other type needs HR's choice, lib/leave-earning.ts), so a made-up code would be
+    // stranded and the last leg of this case would prove nothing. This is the reporter's real shape.
     const typeId = b.annualLeaveTypeId;
     await owner.db
       .update(schema.leaveType)

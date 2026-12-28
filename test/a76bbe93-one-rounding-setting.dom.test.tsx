@@ -54,6 +54,9 @@ const SWEEP: EarnedSweepFacts = {
   annualSwitch: 'on',
   otherAnnualLeaveTypeNames: [],
   earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'],
+  refusal: null,
+  needsConfirming: false,
+  notInUse: false,
 };
 
 /** Production's table shape (migration 0473), stored as an earned type's Earned to Date rule. */

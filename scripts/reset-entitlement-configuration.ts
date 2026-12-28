@@ -119,9 +119,10 @@ import {
 import { releasedLabelRows } from '../core/system-label-visibility';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveConfigHealthAll, type LeaveConfigHealth } from '../lib/leave-config-health';
-// r299 (3de1453a) — the health derivation's `earnedMethodNotAnnualLeave` is decided by the engine's own
-// predicates, here as on the two screens, so this report cannot call a stranded type healthy.
-import { isEarnedAccrualType, isEarnedMethod } from '../packs/leave/service';
+// r299 (3de1453a), 54667f1a — the health derivation's `earnedMethodNotAnnualLeave` is decided by the question every
+// run asks, here as on the two screens, so this report cannot call a stranded type healthy.
+import { earningNotInUse } from '../lib/leave-earning';
+import { leaveEarningColumns } from '../packs/leave/service';
 import {
   criteriaSectionsFor,
   englishCriteriaLabels,
@@ -401,9 +402,8 @@ export async function runEntitlementReset(url: string, opts: ResetOptions): Prom
   const types = await db
     .select({
       id: leaveType.id,
-      code: leaveType.code,
-      // r299 — `isEarnedAccrualType` asks the role first; without it every row falls back to its code.
-      role: leaveType.role,
+      // Whether a stored earned method is in use; the role and the code are among these columns.
+      ...leaveEarningColumns,
       name: leaveType.name,
       archivedAt: leaveType.archivedAt,
       accrualMethod: leaveType.accrualMethod,
@@ -592,7 +592,7 @@ export async function runEntitlementReset(url: string, opts: ResetOptions): Prom
       // (which replaces that finding on a replacement type) is the Balance Health screen's, not this script's.
       daysFromLeaveCreditOnly: false,
       defaultEntitlementTemplateLineageId: x.defaultEntitlementTemplateLineageId ?? null,
-      earnedMethodNotAnnualLeave: isEarnedMethod(x.accrualMethod) && !isEarnedAccrualType(x),
+      earnedMethodNotAnnualLeave: earningNotInUse(x),
     })),
     templates: templates.map((x) => ({ ...x, serviceBands: bandsForHealth(x.serviceBands) })),
     rules: rules.map((x) => ({ ...x, criteria: (x.criteria ?? {}) as { gradeIds?: string[] } & Record<string, unknown> })),
@@ -803,7 +803,7 @@ export async function runEntitlementReset(url: string, opts: ResetOptions): Prom
           accrualUnconfigured: x.accrualUnconfigured != null,
           daysFromLeaveCreditOnly: false, // 3fb1a611 fix pass — see the census above
           defaultEntitlementTemplateLineageId: x.defaultEntitlementTemplateLineageId ?? null,
-          earnedMethodNotAnnualLeave: isEarnedMethod(x.accrualMethod) && !isEarnedAccrualType(x),
+          earnedMethodNotAnnualLeave: earningNotInUse(x),
         })),
         templates: tplAfter.map((x) => ({ ...x, serviceBands: bandsForHealth(x.serviceBands) })),
         rules: rulesAfter.map((x) => ({

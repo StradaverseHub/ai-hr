@@ -1925,6 +1925,11 @@ export const leaveType = pgTable('leave_type', {
   //     and only the first was asked for. The open contract is also what lets a pack introduce a cadence
   //     later without a schema change, which is why no CHECK is added here.
   accrualMethod: text('accrual_method'),
+  //   earningChangedAt — 54667f1a (migration 10940): when HR last moved this type between days given up front and days
+  //     earned over the year. Written with `accrual_method` by setLeaveTypeRules and duplicateLeaveType, read through
+  //     lib/leave-earning.ts only. NULL on a type that is not Annual Leave and stores an earned method = stored before it
+  //     could be used: no run credits it until HR chooses a method.
+  earningChangedAt: timestamp('earning_changed_at', { withTimezone: true }),
   //   carryForwardMax — `accrual.carryForwardMax`, the cap on days carried into the next leave year.
   carryForwardMax: numeric('carry_forward_max', { precision: 6, scale: 2 }),
   //   carryForwardPercent — 7cd914b1 (migration 0349): carry forward a PERCENTAGE of the balance the

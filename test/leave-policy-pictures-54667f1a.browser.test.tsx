@@ -55,7 +55,7 @@ async function mount(width: Width, locale: Locale, view: View) {
             counting: 'working_days', minDaysPerApplication: 0.5, keptDurations: null, maxConsecutiveDays: 10, offersEmergencyLeave: true,
             minAdvanceDays: 5, minAdvanceDayType: 'working_days',
           })}
-          sweep={{ leaveTypeName: 'Fictional Family Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+          sweep={{ leaveTypeName: 'Fictional Family Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           approvalWorkflow={workflowField()}
           checkWorkflowAction={nothingChanges}

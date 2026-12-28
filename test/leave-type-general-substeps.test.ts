@@ -339,29 +339,28 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     expect(panelSrc).not.toMatch(/value="by_year"/);
   });
 
-  // 2e1666ba Part 2 — Yearly Accrual is the fourth choice, Annual Leave only like Monthly and Daily.
-  // 2e1666ba rev 4 — UPDATED, NOT LOOSENED: "Full Entitlement (Upfront)" is Yearly Accrual credited on the 1st day of
-  // the year, so the list is three choices; Monthly and Daily stay greyed out unless the type is Annual Leave, and
-  // Yearly is open to every type (its last-day credit is the part that is Annual Leave only).
-  it('the earning method list is exactly three choices', () => {
+  // 54667f1a — UPDATED, NOT LOOSENED: Full Entitlement is back beside Yearly Accrual (the approved picture), and Monthly and
+  // Daily are greyed out only where the days are not earned over a year (lib/leave-earning.ts, asked on the server).
+  it('the earning method list is exactly four choices', () => {
     const earningForm = panelSrc.slice(
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
     expect(earningForm).not.toContain("t('subStep.earningNone')");
     expect(earningForm).toContain(
-      "{ value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: !annualOn }",
+      "{ value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: refusal !== null }",
     );
     expect(earningForm).toContain(
-      "{ value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: !annualOn }",
+      "{ value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: refusal !== null }",
     );
     expect(earningForm).toContain("{ value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') }");
-    // Exactly three real choices (the Not configured placeholder is value '' and the legacy hold is 'legacy'),
+    // Exactly four real choices (the Not configured placeholder is value '' and the legacy hold is 'legacy'),
     // counted in the earning field only — the Credit on fields below carry 'start' / 'end'.
     const creditAt = earningForm.indexOf("label={t('subStep.creditOn')}");
     expect(creditAt, 'the Credit on fields').toBeGreaterThan(0);
     const earningSelect = earningForm.slice(earningForm.indexOf('<DescribedSelect'), creditAt);
-    expect([...earningSelect.matchAll(/\{ value: '(none|monthly|daily|yearly)'/g)].map((m) => m[1])).toEqual([
+    expect([...earningSelect.matchAll(/\{ value: '(none|full|monthly|daily|yearly)'/g)].map((m) => m[1])).toEqual([
+      'full',
       'monthly',
       'daily',
       'yearly',
@@ -560,7 +559,7 @@ describe('e1a51aea · i18n — all six locales', () => {
         'earningYearly',
         'earningYearlyHelp',
         // 2e1666ba rev 4 — the required Leave Cycle prompt, the Event option's shorter description, Credit on and its
-        // choices, the stored-day option, the two Yearly names the notes quote, and the earlier Yearly Accrual.
+        // choices, the stored-day option, the Yearly name the notes quote, and the earlier Yearly Accrual.
         'yearTypeChoose',
         'yearTypeEventOptionHelp',
         'creditOn',
@@ -574,7 +573,15 @@ describe('e1a51aea · i18n — all six locales', () => {
         'yearEndHelp',
         'accrualDayCurrent',
         'accrualDayCurrentHelp',
-        'earningYearlyStartName',
+        // 54667f1a — Full Entitlement, the method that is not in use, and the warning HR confirms.
+        'earningFull',
+        'earningFullHelp',
+        'earningNotInUse',
+        'earningStrandedNote',
+        'earningWarning',
+        'earningWarningConfirm',
+        'earningNotConfirmed',
+        'earningSettingRefused',
         'earningYearlyEndName',
         'earningYearlyLegacy',
         'earningYearlyLegacyHelp',

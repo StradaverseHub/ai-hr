@@ -7,7 +7,8 @@
 import type {HealthLeaveType} from '../lib/leave-config-health';
 import type {listLeaveTypes} from './read';
 import {leaveTypeHasNoBalance} from '../lib/leave-entitlement-type';
-import {isEarnedAccrualType,isEarnedMethod,leaveTypeIs} from '../packs/leave/service';
+import {earningNotInUse} from '../lib/leave-earning';
+import {leaveTypeIs} from '../packs/leave/service';
 
 export type ListedLeaveType=Awaited<ReturnType<typeof listLeaveTypes>>[number];
 
@@ -34,9 +35,8 @@ export function healthLeaveType(x:ListedLeaveType,leaveCreditLive:boolean):Healt
    * optional, so the compiler catches the next reshape rather than a rendered page.
    */
   defaultEntitlementTemplateLineageId:x.defaultEntitlementTemplateLineageId??null,
-  // r299 (3de1453a) — REQUIRED for the reason above. `listLeaveTypes` projects `role`, which
-  // `isEarnedAccrualType` asks first.
-  earnedMethodNotAnnualLeave:isEarnedMethod(x.accrualMethod)&&!isEarnedAccrualType(x),
+  // r299 (3de1453a), 54667f1a — REQUIRED for the reason above: a stored earned method that no run uses (lib/leave-earning.ts).
+  earnedMethodNotAnnualLeave:earningNotInUse(x),
   // ea12f4c1 — decided here, so no caller can forget it and report a type with nothing to set up as incomplete.
   noBalance:leaveTypeHasNoBalance(x),
  };

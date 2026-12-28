@@ -91,8 +91,7 @@ import {
   isEarnedMethod,
   YEARLY_ACCRUAL_METHOD,
   YEARLY_END_ACCRUAL_METHOD,
-  // r299 (3de1453a) — Earned Accrual covers Annual Leave only, so an earned method on any other type is
-  // STRANDED; the breakdown's status says so, decided here with the engine's own predicate.
+  // r299 (3de1453a) — is this the Annual Leave. Whether a type earns over the year is lib/leave-earning.ts's (54667f1a).
   isEarnedAccrualType,
   // 31e39d74 — the bc36c768 not-configured marker, read (never written) so the breakdown can SAY that a
   // type grants nothing because no earning method was chosen, instead of showing the 0.00 that causes.
@@ -125,6 +124,7 @@ import {
   hireYearGrantShape,
   leaveCycleEnd,
   applyLeaveTypeRules,
+  leaveEarningColumns,
   leaveTypeRuleColumns,
   serviceYearsAt,
   // 6e9a126e RELEASE TWO — the entitlement TEMPLATE overlay, for the balance breakdown's past-date read.
@@ -161,6 +161,7 @@ import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
 import { allowedLeaveDurations, leaveDurationRuleOf } from '../lib/leave-durations';
 import { leaveReasonRuleColumns, leaveTypeReasonOptionsSql, type LeaveTypeReasonOption } from './leave-type-reasons';
+import { creditRunCovers, earningNotInUse, earnsOverYear } from '../lib/leave-earning';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
 import {
@@ -1972,6 +1973,8 @@ export function listLeaveTypes(
         // a76bbe93: the ENTITLEMENT rounding trio (845903a3) now rides this map too, because it rounds the
         // days credited for leave given up front; the editor reads it from here.
         ...leaveTypeRuleColumns,
+        // 54667f1a — since when an earned method is in use (lib/leave-earning.ts). Never compared by hand.
+        earningChangedAt: leaveType.earningChangedAt,
         // Leave Type master page (feedback 097de541): the free-text description shown in the master listing +
         // the identity edit form (MUST be projected here or the field renders empty on every reload).
         description: leaveType.description,
@@ -2140,6 +2143,8 @@ export type LeaveTypeScreenIdentity = {
   color: string | null;
   icon: string | null;
   accrualMethod: string | null;
+  /** 54667f1a — a stored earned method that is not in use, which a copy of the type does not keep (`duplicateLeaveType`). */
+  earningNotInUse: boolean;
   /** The leave type this one takes its balance from, by name; null when it has its own balance. */
   balanceSourceName: string | null;
   /** ef42c78b — "Follow RL Credit" is in force: the days come from approved credits and no table applies. */
@@ -2179,6 +2184,8 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
         color: leaveType.color,
         icon: leaveType.icon,
         accrualMethod: leaveType.accrualMethod,
+        earningChangedAt: leaveType.earningChangedAt,
+        balanceSourceTypeId: leaveType.balanceSourceTypeId,
         balanceSourceName: source.name,
         followReplacementCredit: leaveType.followReplacementCredit,
         entitlementType: leaveType.entitlementType,
@@ -2206,6 +2213,9 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
       role: row.role,
       code: row.code,
       accrualMethod: row.accrualMethod,
+      earningChangedAt: row.earningChangedAt,
+      followReplacementCredit: row.followReplacementCredit,
+      balanceSourceTypeId: row.balanceSourceTypeId,
       yearCycleOverride: row.yearCycleOverride,
       eventDaysPerEvent: row.eventDaysPerEvent == null ? null : Number(row.eventDaysPerEvent),
       accrualUnconfigured: row.accrualUnconfigured,
@@ -2231,6 +2241,7 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
       color: row.color,
       icon: row.icon,
       accrualMethod: row.accrualMethod,
+      earningNotInUse: earningNotInUse(row),
       balanceSourceName: noBalance ? null : row.balanceSourceName,
       followsReplacementCredit: follows,
       eventCycle,
@@ -5553,8 +5564,9 @@ export function leaveEntitlementBreakdown(
  * against the engine's 5. Built at call time, exactly as the inline select always was.
  */
 const breakdownTypeColumns = () => ({
-  id: leaveType.id, name: leaveType.name, code: leaveType.code, role: leaveType.role, i18n: leaveType.i18n, yearCycleOverride: leaveType.yearCycleOverride,
-  followReplacementCredit: leaveType.followReplacementCredit,
+  id: leaveType.id, name: leaveType.name, i18n: leaveType.i18n,
+  // 54667f1a — whether this type earns over the year (lib/leave-earning.ts), the role and the leave cycle among it.
+  ...leaveEarningColumns,
   // 845903a3 (r313) — the ENTITLEMENT rounding trio. a76bbe93 moved it into `leaveTypeRuleColumns`: it now
   // rounds the days credited for leave given up front, so the granting engines and the projection kernel
   // must read it identically, and this read gets it from the same map.
@@ -5934,6 +5946,8 @@ export async function leaveEntitlementBreakdownTx(
      * is written anywhere: `gradeDays` is still what every grant, projection and accrual reads, and
      * this is a second figure DERIVED from it for one column and its explanation.
      */
+    // 54667f1a — a type that is not Annual Leave and earns over the year, by the question the credit run asks.
+    const earnsAsOther = !isEarnedAccrualType(type) && earnsOverYear(type);
     const unsplitEntitlementView = displayEntitlementFor({
       type,
       annualEntitlementDays: gradeDays,
@@ -5948,6 +5962,7 @@ export async function leaveEntitlementBreakdownTx(
       },
       // 2e1666ba Part 2 — Yearly Accrual's year is credited whole on the anniversary: never prorated.
       method: policy?.method ?? null,
+      earns: earnsAsOther ? { calendarYear: effectiveCycle !== 'anniversary' } : undefined,
     });
     // 7ee0135e revision 3 — a leave benefit date puts part of this leave year on the earlier Job Grade's table. null for
     // everybody else, whose view is the object above, untouched.
@@ -5956,8 +5971,10 @@ export async function leaveEntitlementBreakdownTx(
       kept: gradeBand ? keptBand : null, type, floor: legalMinimumFor(emp.country), years: serviceYearsAtCycleStart, hiredOn: emp.hiredOn, cycleStart,
       leaveCycle: effectiveCycle, yearCycleOverride: type.yearCycleOverride, serviceEnd: emp.terminatedOn,
     };
-    // Annual Leave shows the whole year's figure; any other type steps from one table to the other on the date.
-    const displaySplit = displayEntitlementSplit(unsplitEntitlementView, { ...benefitDateParts, policy, asOf: isEarnedAccrualType(type) ? asOf : day });
+    // Annual Leave, and a type that earns over the year, shows the whole year's figure; any other type steps from one table to
+    // the other on the date.
+    const overYear = creditRunCovers(type);
+    const displaySplit = displayEntitlementSplit(unsplitEntitlementView, { ...benefitDateParts, policy, asOf: overYear ? asOf : day });
     // The table the words name. Before the date it is the earlier grade's, unless no day of this year's figure is on it (the
     // date falls in the first month, which counts as today's grade's): naming it would contradict the figure beside it.
     const bandInForce = templates.bandFor(employmentId, leaveTypeId, serviceYearsAtCycleStart, day);
@@ -5998,12 +6015,10 @@ export async function leaveEntitlementBreakdownTx(
       // the same shape of mistake. Both are decided HERE off the policy this function already resolved,
       // which is the same policy the engine composes — no second definition, no extra query.
       earnedMethod: earned,
-      // r299 (3de1453a) — THE SAME TWO PREDICATES EVERY ENGINE SKIPS A STRANDED TYPE ON (accrueEarnedLeave's
-      // filter, the profile recalculation's guard, Leave Balance Health's finding): an earned method on a type
-      // that is not Annual Leave gets no days from anything, so it must not read "Accrues through the year".
-      // `type` carries `role` and `code`, which is all `isEarnedAccrualType` reads. False for Annual Leave, so
-      // its status is exactly what it was.
-      earnedMethodNotAnnualLeave: earned && !isEarnedAccrualType(type),
+      // r299 (3de1453a), 54667f1a — THE PREDICATE EVERY ENGINE SKIPS A STRANDED TYPE ON (the credit run, the profile
+      // recalculation, Leave Balance Health's finding): a stored earned method that is not in use gets no days from
+      // anything, so it must not read "Accrues through the year". False for Annual Leave and for every type that earns.
+      earnedMethodNotAnnualLeave: earned && earningNotInUse(type),
       entitlementDays: Math.max(policy?.days ?? 0, displaySplit?.view.displayEntitlementDays ?? 0),
       hasAccrualRowInCycle,
       followsReplacementCredit: followsReplacementCredit(type, ctx),
@@ -6107,6 +6122,14 @@ export async function leaveEntitlementBreakdownTx(
       const earnedByRuleNode = (): LeaveSummaryDerivation['earned']['byRule'] => {
         if (!policy || !isEarnedMethod(policy.method) || !(Math.max(gradeDays, eligibleDays) > 0)) return null;
         if (a2cFirstYearGrantApplies(override, type.code, emp.hiredOn, asOf, policy.method)) return null;
+        // 54667f1a — in the calendar year HR moved the type to earning, a leave year that started later than 1 January also
+        // counts days given before it (`daysGivenBeforeEarning`), which this read does not hold: say nothing rather than a
+        // figure the credit run will not reach. The records below still list every credit.
+        const startedOn = earnsAsOther && type.earningChangedAt ? todayInKualaLumpur(type.earningChangedAt) : null;
+        if (startedOn?.slice(0, 4) === cycleStart.slice(0, 4) && !cycleStart.endsWith('-01-01')) return null;
+        // Nobody earns other leave after the last day of service, as the credit run counts it.
+        const lastDay = earnsAsOther ? emp.terminatedOn : null;
+        const until = lastDay !== null && lastDay < asOf ? lastDay : asOf;
         const input = {
           method: policy.method,
           accrualDay: policy.accrualDay ?? null,
@@ -6114,27 +6137,27 @@ export async function leaveEntitlementBreakdownTx(
           cycleStart,
           hiredOn: emp.hiredOn,
           leaveCycle: effectiveCycle,
-          asOf,
+          asOf: until,
           typeCode: type.code,
           yearCycleOverride: override ?? null,
           serviceEnd: emp.terminatedOn ?? null,
         };
         const { raw, figure, nextChangeOn, split } = earnedByRuleAt(input, creditRounding, (untickedRaw, on) => benefitDateSplit({
-          ...benefitDateParts, rules: type, policy, untickedRaw, currentDays: gradeDays, asOf: on,
+          ...benefitDateParts, overYear, rules: type, policy, untickedRaw, currentDays: gradeDays, asOf: on,
         }));
         const kept = split?.parts.some((part) => part.table === 'kept') ? split : undefined;
-        const kernelWorking = { cycleStart, hiredOn: emp.hiredOn, leaveCycle: effectiveCycle, asOf };
+        const kernelWorking = { cycleStart, hiredOn: emp.hiredOn, leaveCycle: effectiveCycle, asOf: until };
         const daily = policy.method === 'earned_daily' ? earnedDailyWorking(kernelWorking) : null;
         const periods =
           policy.method === 'earned_monthly' || policy.method === 'earned_quarterly'
             ? earnedPeriodWorking({ ...kernelWorking, method: policy.method, accrualDay: policy.accrualDay ?? null })
             : null;
         return {
-          asOf,
+          asOf: until,
           annualDays: eligibleDays,
           raw,
           figure,
-          nextChangeOn,
+          nextChangeOn: lastDay !== null && nextChangeOn !== null && nextChangeOn > lastDay ? null : nextChangeOn,
           maxBalanceDays: policy.maxBalanceDays ?? null,
           // 7ee0135e: over two tables neither method's one-table working holds; the parts are the working.
           ...(kept ? { benefitDate: { parts: kept.parts, legalMinimumUsed: kept.legalMinimumUsed } } : {}),

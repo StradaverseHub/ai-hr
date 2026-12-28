@@ -121,7 +121,7 @@ function mount(
     >
       <LeaveTypeTabs
         type={extra.data ?? typeData()}
-        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}

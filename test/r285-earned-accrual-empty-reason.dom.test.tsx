@@ -181,9 +181,9 @@ describe('§A every reason NAMES its subject, and none of them paints MISSING_ME
 describe('§A2 the production sentence, pinned whole', () => {
   it('reads as the answer to the question that cost a day', async () => {
     // ⚠️ THE REASON OBJECT BELOW IS THE PRODUCTION SHAPE. r285 pinned the engine's answer for an active `AL`
-    // "*Annual Leave" beside an archived `ANNUAL`. r299 (3de1453a) — UPDATED, NOT DELETED: the engine now
-    // covers Annual Leave only, so on that account, before the reporter switches "*Annual Leave" on, the
-    // Annual Leave list is EMPTY and the sentence names the switch. Pinning the WHOLE sentence rather than a
+    // "*Annual Leave" beside an archived `ANNUAL`. r299 (3de1453a), 54667f1a — UPDATED, NOT DELETED: on that account
+    // nothing earns over the year and no active type is Annual Leave, so the list is EMPTY and the sentence says what to
+    // do. Pinning the WHOLE sentence rather than a
     // substring is still the point: only a full-string assertion notices when a reason becomes a riddle.
     const text = await previewText({
       emptyReason: {
@@ -194,9 +194,8 @@ describe('§A2 the production sentence, pinned whole', () => {
       archivedHint: [{ id: 'eb16fd15', code: 'ANNUAL', name: 'Annual Leave' }],
     });
     expect(text).toBe(
-      'Not Annual Leave: *Annual Leave. Earned Accrual applies only to Annual Leave, and no active leave type ' +
-        'is marked as your Annual Leave — switch on “Annual Leave” on it under Leave config → ' +
-        'Entitlements → Leave types.',
+      'Not earned over the year: *Annual Leave. No active leave type earns its days over the year or is marked as your ' +
+        'Annual Leave, so this run had nothing to examine. Choose an Earning Method on Leave Policy.',
     );
     expect(screen.getByTestId('earned-archived-hint').textContent).toBe(
       'Also worth knowing: the leave type Annual Leave is archived. Archived types are hidden from every ' +
@@ -205,13 +204,13 @@ describe('§A2 the production sentence, pinned whole', () => {
   });
 });
 
-describe('§A3 r299 — once Annual Leave is switched on, a non-Annual pick names it in brackets', () => {
-  it('reads as the reporter’s rule, with the tenant’s Annual Leave name', async () => {
+describe('§A3 a pick that does not earn over the year names the types a run works on', () => {
+  it('by the tenant’s own names', async () => {
     const text = await previewText({
       emptyReason: { kind: 'type_not_swept', leaveTypeNames: ['Medical Leave'], sweptLeaveTypeNames: ['*Annual Leave'] },
     });
     expect(text).toBe(
-      'Not Annual Leave: Medical Leave. Earned Accrual applies only to Annual Leave (*Annual Leave); other ' +
+      'Not earned over the year: Medical Leave. Earned Accrual works on these leave types: *Annual Leave. Other ' +
         'leave types are entitlement-based, so this run had nothing to examine.',
     );
   });

@@ -60,6 +60,9 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, s
           sweep={{
             leaveTypeName: 'Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [],
             earnedMethods: ['earned_monthly', 'earned_daily', 'earned_quarterly', 'earned_yearly', 'earned_yearly_end'],
+            refusal: null,
+            needsConfirming: false,
+            notInUse: false,
           }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           view={tab}

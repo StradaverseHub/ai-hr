@@ -94,12 +94,12 @@ import {
   APPLICATION_LIMIT_PERIODS,
   type ApplicationLimitPeriod,
   type ServiceBand,
-  // r299 (3de1453a) — the ONE predicate for "Earned Accrual applies to this type" (Annual Leave, role first)
-  // and the engine's earned-method family. The Annual Leave switch and the earned-method refusal below ask
-  // exactly what `accrueEarnedLeave` asks, so the editor can never save a combination the sweep reads
-  // differently.
+  // r299 (3de1453a) — the ONE predicate for "is this the Annual Leave" (role first), and the engine's earned-method
+  // family. 54667f1a: whether a type may earn over the year is asked of lib/leave-earning.ts, as the engine asks it,
+  // so the editor can never save a combination a run reads differently.
   isEarnedAccrualType,
   isEarnedMethod,
+  leaveEarningColumns,
   type LeaveTypeRole,
 } from './leave';
 // Override Leave Application (56910869): the write validator reads the SAME vocabulary the engine acts on,
@@ -161,6 +161,7 @@ import { leaveDurationRuleOf, leaveMinimumOf, NEW_LEAVE_TYPE_MINIMUM, storedDura
 import { activeEmergencyTypeOf, LeaveEmergencyOfferError, withEmergencyLeaveOffer } from '../lib/leave-emergency-offer';
 // ea12f4c1 — Entitlement Type: the one "No Balance" question, and what the save refuses.
 import { isLeaveEntitlementType, leaveTypeHasNoBalance, noBalanceRefusedFor, type LeaveEntitlementType } from '../lib/leave-entitlement-type';
+import { earningNeedsConfirming, earningNotConfirmedError, earningNotInUse, earningRefusedError, earningRefusedFor, earnsOverYear, type LeaveEarningRow } from '../lib/leave-earning';
 import { LeaveTypeNoBalanceError, assertNoBalanceAllowedTx } from './leave-no-balance';
 import { findReplacementLeaveTypeIdTx } from './toil';
 
@@ -3631,8 +3632,8 @@ async function otherActiveAnnualLeaveNames(tx: Tx, tenantId: string, excludeId: 
 /**
  * r299 (3de1453a) — "THIS IS OUR ANNUAL LEAVE", DECIDED IN ONE PLACE FOR BOTH OF ITS WRITERS.
  *
- * The switch writes `leave_type.role = 'annual'`, and the reporter's rule ("only Annual Leave is subject to
- * Earned Accrual") makes that the fact the earned sweep keys on. Two services accept it — `updateLeaveType`
+ * The switch writes `leave_type.role = 'annual'`, the fact every Annual Leave rule keys on (and, for such a type, the
+ * earned run: lib/leave-earning.ts). Two services accept it — `updateLeaveType`
  * (the leave type's identity) and `setLeaveTypeRules` (because the switch sits on the Earning Method form,
  * and "switch on + choose Monthly Accrual" has to be ONE save or the method half would be refused against
  * the role the other half was about to write). Both call this, so there is one rule set, not two.
@@ -3642,9 +3643,9 @@ async function otherActiveAnnualLeaveNames(tx: Tx, tenantId: string, excludeId: 
  *           Sick or Maternity leave cannot also be Annual Leave — silently overwriting it would switch its
  *           own statutory protections off), and REFUSED when ANOTHER active type is already Annual Leave,
  *           naming it. A no-op when the role is already 'annual'.
- *   false ⇒ clears the role ONLY when it is 'annual'. REFUSED while the type would still store an earned
- *           method after this save ("change its earning method first") — switching off would otherwise
- *           create exactly the stranded state Leave Balance Health reports. REFUSED on an unclassified row
+ *   false ⇒ clears the role ONLY when it is 'annual'. 54667f1a: a type that earns over the year goes on earning
+ *           afterwards, as any other leave type may, so its days keep coming; REFUSED only where the type it
+ *           becomes may not earn (owner decision D1) or needs HR's confirmation (D2). REFUSED on an unclassified row
  *           recognised as Annual Leave by its code, because there is no role to clear and a silent no-op
  *           would tell the administrator their save worked. A no-op on any other row.
  *
@@ -3653,17 +3654,19 @@ async function otherActiveAnnualLeaveNames(tx: Tx, tenantId: string, excludeId: 
  *
  * `accrualMethodAfter` is the method the row will hold once THIS save commits (the posted one on the rules
  * path, the stored one on the identity path). Refusals throw `LeaveTypeRuleError`, which both actions
- * surface verbatim. Returns the column patch and the before/after role for the audit event.
+ * surface verbatim (54667f1a's own refusals are a `LeaveTypeEarningError`). Returns the column patch and the
+ * before/after role for the audit event. `earningSet` is the patch that keeps the method in use: a type that earned
+ * as Annual Leave has earned since it was created, so nothing given to it counts as given up front.
  */
 async function resolveAnnualLeaveSwitch(
   tx: Tx,
   tenantId: string,
-  row: { id: string; name: string; code: string; role: string | null },
+  row: LeaveEarningRow & { id: string; name: string; code: string; createdAt: Date },
   isAnnualLeave: boolean | undefined,
   accrualMethodAfter: string | null | undefined,
-): Promise<{ roleSet: { role?: LeaveTypeRole | null }; roleBefore: string | null; roleAfter: string | null }> {
+): Promise<{ roleSet: { role?: LeaveTypeRole | null }; earningSet: { earningChangedAt?: Date }; roleBefore: string | null; roleAfter: string | null }> {
   const roleBefore = row.role ?? null;
-  const unchanged = { roleSet: {} as { role?: LeaveTypeRole | null }, roleBefore, roleAfter: roleBefore };
+  const unchanged = { roleSet: {} as { role?: LeaveTypeRole | null }, earningSet: {}, roleBefore, roleAfter: roleBefore };
   if (isAnnualLeave === undefined) return unchanged;
   if (isAnnualLeave) {
     if (roleBefore === 'annual') return unchanged;
@@ -3678,7 +3681,7 @@ async function resolveAnnualLeaveSwitch(
         `${others.join(', ')} is already your Annual Leave. Only one active leave type can be your Annual Leave — switch off “Annual Leave” on ${others.join(', ')} first.`,
       );
     }
-    return { roleSet: { role: 'annual' as const }, roleBefore, roleAfter: 'annual' };
+    return { roleSet: { role: 'annual' as const }, earningSet: {}, roleBefore, roleAfter: 'annual' };
   }
   if (roleBefore !== 'annual') {
     if ((roleBefore == null || roleBefore === '') && isEarnedAccrualType(row)) {
@@ -3697,11 +3700,12 @@ async function resolveAnnualLeaveSwitch(
     );
   }
   if (isEarnedMethod(accrualMethodAfter)) {
-    throw new LeaveTypeRuleError(
-      `${row.name} earns its days through Earned Accrual, which applies only to Annual Leave. Change its earning method first, then switch off “Annual Leave”.`,
-    );
+    const refused = earningRefusedFor({ ...row, role: null });
+    if (refused) throw earningRefusedError(row.name, refused, 'method');
+    if (earningNeedsConfirming({ role: null, code: row.code })) throw earningNotConfirmedError(row.name);
   }
-  return { roleSet: { role: null }, roleBefore, roleAfter: null };
+  const keepsEarning = isEarnedMethod(accrualMethodAfter) && row.earningChangedAt == null;
+  return { roleSet: { role: null }, earningSet: keepsEarning ? { earningChangedAt: row.createdAt } : {}, roleBefore, roleAfter: null };
 }
 
 /** 2e1666ba Part 3 — the Event / Lifetime Quota columns a Leave Cycle save writes: the checked numbers when the cycle
@@ -4013,6 +4017,9 @@ export async function updateLeaveType(
      *  through the same payroll lock; going back to Balance-Based leaves `paid` as it is. What is refused:
      *  core/leave-no-balance.ts. */
     entitlementType?: LeaveEntitlementType;
+    /** 54667f1a — the earning method the same Save of the Leave Policy tab leaves (core/leave-type-tab-save.ts); undefined ⇒ the
+     *  stored one. Read by the refusal of settings that a type earning over the year cannot have; never written here. */
+    earningMethodAfter?: string | null;
     /** ea12f4c1 — how many employees with a balance HR was told about before confirming No Balance. More than that now
      *  refuses the save and says the new number. The balances themselves are never touched. */
     noBalanceEmployees?: number;
@@ -4505,9 +4512,11 @@ export async function updateLeaveType(
         // Balance Deduction Source (cdf9ca48) / Allow Unpaid Leave (a7fab30b): selected for the audit diff.
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
-        // r299 (3de1453a): the stored earning method is what "switch off while an earned method is stored"
-        // is refused on — this service does not write the method, so the stored value IS the after-value.
+        // r299 (3de1453a), 54667f1a: the stored earning method and since when it is in use, which the Annual Leave switch
+        // and the settings of a type that earns over the year are judged on. This service does not write the method.
         accrualMethod: leaveType.accrualMethod,
+        earningChangedAt: leaveType.earningChangedAt,
+        createdAt: leaveType.createdAt,
         // r301 (83511d3b): the Cancel Approved Leave card, for the before/after audit diff.
         employeeCancelApproved: leaveType.employeeCancelApproved,
         cancelNoticeDays: leaveType.cancelNoticeDays,
@@ -4557,8 +4566,8 @@ export async function updateLeaveType(
     // r299 (3de1453a) — the Annual Leave switch, decided (and refused) before anything is written.
     if (touchAnnualLeave && !before) throw new LeaveTypeRuleError('Leave type not found.');
     const annualSwitch = before
-      ? await resolveAnnualLeaveSwitch(tx, ctx.tenantId, { id: p.id, name: before.name, code: before.code, role: before.role }, p.isAnnualLeave, before.accrualMethod)
-      : { roleSet: {}, roleBefore: null, roleAfter: null };
+      ? await resolveAnnualLeaveSwitch(tx, ctx.tenantId, { ...before, id: p.id }, p.isAnnualLeave, before.accrualMethod)
+      : { roleSet: {}, earningSet: {}, roleBefore: null, roleAfter: null };
     const roleSet: { role?: LeaveTypeRole | null } = annualSwitch.roleSet;
     // Balance Deduction Source (cdf9ca48) — refuse a configuration that has no well-defined answer, AT SAVE,
     // rather than letting it fail (or quietly mis-deduct) the first time somebody applies for leave.
@@ -4738,6 +4747,20 @@ export async function updateLeaveType(
         confirmedEmployees: p.noBalanceEmployees,
       });
     }
+    // 54667f1a (owner decision D1), the other direction of the refusal in `setLeaveTypeRules`: a type whose days are earned over
+    // the year cannot become one whose days are not. Judged on what this save makes of it and on the method it will have.
+    if (before) {
+      const earning: LeaveEarningRow = { ...before, accrualMethod: p.earningMethodAfter !== undefined ? p.earningMethodAfter : before.accrualMethod };
+      const refused = earnsOverYear(earning) ? earningRefusedFor({
+        role: roleSet.role !== undefined ? roleSet.role : before.role,
+        code: codeSet.code ?? before.code,
+        yearCycleOverride: touchYearCycle ? (p.yearCycleOverride ?? null) : before.yearCycleOverride,
+        entitlementType: p.entitlementType !== undefined ? p.entitlementType : before.entitlementType,
+        followReplacementCredit: p.followReplacementCredit ?? before.followReplacementCredit,
+        balanceSourceTypeId: touchBalanceSource ? (p.balanceSourceTypeId ?? null) : before.balanceSourceTypeId,
+      }) : null;
+      if (refused) throw earningRefusedError(before.name, refused, 'setting');
+    }
     // Custom validation messages: read-then-patch-then-write on the SHARED JSONB column. Start from what is
     // already stored, apply the caller's touched keys: a value that is empty or all-whitespace after trim is
     // treated as "not configured" and the key is REMOVED (never stored as an empty string, so it round-trips
@@ -4836,6 +4859,7 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues((deferredA2cJobId ? { pendingYearCycleJobId: deferredA2cJobId } : touchYearCycle ? { ...yearCycleSet, pendingYearCycleJobId: null } : {}));
     // r299 (3de1453a): the Annual Leave switch's patch — empty unless the role actually moves.
     mergeLeaveTypeUpdateValues(roleSet);
+    mergeLeaveTypeUpdateValues(annualSwitch.earningSet);
     // r301 (83511d3b): the Cancel Approved Leave card — empty unless that card saved.
     mergeLeaveTypeUpdateValues(cancelApprovedSet);
     // b3a88b4c: "Follow RL Credit" — empty unless its card saved.
@@ -5122,6 +5146,12 @@ export async function setLeaveTypeRules(
     entitlementRoundingThreshold?: number | null;
     entitlementRoundingBands?: RoundingBand[] | null;
     maxBalanceDays?: number | null;
+    /** 54667f1a — HR chose the method on the Earning Method card. It matters only when the method is the one already stored
+     *  and not in use: without it, a page that posts back what it was given changes nothing. */
+    startEarning?: boolean;
+    /** 54667f1a (owner decision D2) — the earned method HR confirmed the warning for, on Medical, Hospitalization, Maternity
+     *  and Paternity Leave. Another method than the one being saved is no confirmation. */
+    confirmedEarningMethod?: string | null;
     /**
      * r299 (3de1453a) — the "Annual Leave" switch, posted by the Earning Method form it sits on. Same
      * tri-state and the same refusals as `updateLeaveType`'s field of that name (`resolveAnnualLeaveSwitch`
@@ -5327,7 +5357,7 @@ export async function setLeaveTypeRules(
     // r299 (3de1453a) — WHAT THIS TYPE IS, read apart from the rule row below so the rules event keeps
     // exactly the shape it always had. `role` + `code` are what `isEarnedAccrualType` reads.
     const [identity] = await tx
-      .select({ name: leaveType.name, code: leaveType.code, role: leaveType.role, entitlementType: leaveType.entitlementType })
+      .select({ id: leaveType.id, name: leaveType.name, createdAt: leaveType.createdAt, accrualMethod: leaveType.accrualMethod, ...leaveEarningColumns })
       .from(leaveType)
       .where(eq(leaveType.id, p.id))
       .limit(1);
@@ -5363,18 +5393,14 @@ export async function setLeaveTypeRules(
       .limit(1);
     if (!before) throw new LeaveTypeRuleError('Leave type not found.');
 
-    // r299 (3de1453a) — THE REPORTER'S RULE, ENFORCED WHERE THE METHOD IS WRITTEN. "Only Annual Leave is
-    // subject to the Earned Accrual concept. All other leave types are managed based on entitlement."
-    //
-    // Order matters and is the reason both fields arrive in one call: the Annual Leave switch is resolved
-    // FIRST, against the method this save will leave behind, and the earned-method refusal is then judged
-    // against the role that switch WRITES — so "switch on + Monthly Accrual" in one save is accepted, and
-    // "switch off + keep Monthly Accrual" is refused by the switch itself.
+    // Order matters and is the reason both fields arrive in one call (r299): the Annual Leave switch is resolved
+    // FIRST, against the method this save will leave behind, and the method is then judged against the role that
+    // switch WRITES.
     const methodAfter = 'accrualMethod' in set ? (set.accrualMethod as string | null) : before.accrualMethod;
     const annualSwitch = await resolveAnnualLeaveSwitch(
       tx,
       ctx.tenantId,
-      { id: p.id, name: identity.name, code: identity.code, role: identity.role },
+      identity,
       p.isAnnualLeave,
       methodAfter,
     );
@@ -5383,22 +5409,32 @@ export async function setLeaveTypeRules(
     if (leaveTypeHasNoBalance(identity) && annualSwitch.roleSet.role === 'annual') {
       throw new LeaveTypeNoBalanceError('statutory', `${identity.name} is No Balance, so it cannot be your Annual Leave. Change its Entitlement Type to Balance-Based first.`);
     }
-    // ⚠️ AN UNCHANGED STORED METHOD IS NEVER REFUSED, AND NEVER REWRITTEN. A non-Annual type that already
-    // stores an earned method (a SICK type set to Monthly Accrual before this round, say) re-posts that
-    // value verbatim on every save of its rounding half. Refusing it would make the rest of the form
-    // unsaveable; rewriting it would change people's balances. Only a CHANGE to an earned method is judged.
-    if (
-      p.accrualMethod !== undefined &&
-      isEarnedMethod(p.accrualMethod) &&
-      p.accrualMethod !== before.accrualMethod &&
-      !isEarnedAccrualType({ role: annualSwitch.roleAfter, code: identity.code })
-    ) {
-      throw new LeaveTypeRuleError(
-        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly Accrual, Daily Accrual, or Yearly Accrual credited on the last day of the year) applies only to Annual Leave; every other leave type is entitlement-based. Choose Yearly Accrual credited on the 1st day of the year, or switch on “Annual Leave” if this is your Annual Leave.`,
-      );
+    // 54667f1a — MAY THIS TYPE EARN OVER THE YEAR, JUDGED WHERE THE METHOD IS WRITTEN (lib/leave-earning.ts). It replaces
+    // r299's "only Annual Leave": every leave type may, except those whose days are not earned over a year (owner decision
+    // D1), and four kinds of leave once HR has confirmed the warning (D2).
+    //
+    // ⚠️ AN UNCHANGED STORED METHOD IS NEVER REFUSED, NEVER REWRITTEN AND NEVER STARTED. A type that already stores an
+    // earned method re-posts it on every save of its rounding half. Refusing it would make the rest of the form
+    // unsaveable; starting one that is not in use would give days nobody chose to give. Only a CHOICE of an earned
+    // method is judged: another method than the stored one, one chosen where none was set, or `startEarning`.
+    const afterSwitch = { ...identity, role: annualSwitch.roleAfter };
+    const configured = before.accrualUnconfigured == null;
+    const chosen = p.accrualMethod !== undefined && isEarnedMethod(p.accrualMethod)
+      && (p.accrualMethod !== before.accrualMethod || !configured || (p.startEarning === true && earningNotInUse(identity)));
+    const confirming = chosen && earningNeedsConfirming(afterSwitch);
+    if (chosen) {
+      const refused = earningRefusedFor(afterSwitch);
+      if (refused) throw earningRefusedError(identity.name, refused, 'method');
+      if (confirming && p.confirmedEarningMethod !== p.accrualMethod) throw earningNotConfirmedError(identity.name);
     }
+    // When the type moves between days given up front and days earned over the year, the moment is kept: the days given before
+    // it count towards the new method (`daysGivenBeforeEarning`), and a run may use an earned method on a type that is not the
+    // Annual Leave only with it.
+    const earnedBefore = configured && earnsOverYear(identity);
+    const earnsAfter = (configured || clearsUnconfigured) && (chosen || earnsOverYear({ ...afterSwitch, ...annualSwitch.earningSet, accrualMethod: methodAfter }));
+    const earningSet = { ...annualSwitch.earningSet, ...(earnedBefore !== earnsAfter ? { earningChangedAt: sql`now()` } : {}) };
     if (annualSwitch.roleAfter !== annualSwitch.roleBefore) {
-      await tx.update(leaveType).set(annualSwitch.roleSet).where(eq(leaveType.id, p.id));
+      await tx.update(leaveType).set({ ...annualSwitch.roleSet, ...annualSwitch.earningSet }).where(eq(leaveType.id, p.id));
       // The role is the leave type's IDENTITY, not one of its rules, so its change is recorded on the same
       // event `updateLeaveType` records it on — every role change lands in `leave-type.updated`, whichever
       // form made it.
@@ -5435,7 +5471,8 @@ export async function setLeaveTypeRules(
       !hasAnyLeaveTypeRule({ ...merged, roundingMethod: null } as Parameters<typeof hasAnyLeaveTypeRule>[0]);
     if (clearsToUnruled) set.roundingMethod = 'none';
 
-    await tx.update(leaveType).set(set).where(eq(leaveType.id, p.id));
+    // `earningSet` is not part of `set`: the event below keeps the shape it always had.
+    await tx.update(leaveType).set({ ...set, ...earningSet }).where(eq(leaveType.id, p.id));
 
     // The rules decide what every employee accrues, carries and forfeits, so the change is recorded with
     // both sides. `after` is the merge, not the posted patch — a reader must see the resulting state.
@@ -5445,7 +5482,8 @@ export async function setLeaveTypeRules(
       aggregateId: p.id,
       eventType: 'leave-type.rules.updated',
       actor: actorOf(ctx),
-      payload: { before, after: { ...before, ...set } },
+      // 54667f1a (D2) — that HR confirmed the warning is recorded with the save it allowed.
+      payload: { before, after: { ...before, ...set }, ...(confirming ? { earningWarningConfirmed: true } : {}) },
     });
     // bc36c768 — reported to the CALLER, not acted on here. The catch-up cohort reproject must run AFTER
     // this transaction commits (each per-employee recalc opens its own transaction and must read the
@@ -5473,6 +5511,9 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
           role: leaveType.role,
           archivedAt: leaveType.archivedAt,
           accrualMethod: leaveType.accrualMethod,
+          // 54667f1a — whether a stored earned method is in use.
+          earningChangedAt: leaveType.earningChangedAt,
+          balanceSourceTypeId: leaveType.balanceSourceTypeId,
           yearCycleOverride: leaveType.yearCycleOverride,
           eventDaysPerEvent: leaveType.eventDaysPerEvent,
           accrualUnconfigured: leaveType.accrualUnconfigured,
@@ -5551,11 +5592,10 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
  * audit events land together or not at all.
  *
  * THE COPY NEVER HOLDS A CONFIGURATION THE EXISTING WRITERS REFUSE:
- *  · Earned Accrual applies only to the Annual Leave (`setLeaveTypeRules`). The copy has no role and a new code, so it
- *    is never the Annual Leave: an earned method on the source is not copied — the copy's earning method is left
- *    "not configured" (accrual_method NULL with the bc36c768 marker, which grants and earns nothing), and Leave Policy
- *    asks for it, as the step bar says (Not completed). The blocking check `earnedMethodNotAnnual` refuses activation should one get
- *    there any other way.
+ *  · 54667f1a: the copy keeps an earning method that is in use on the source, Annual Leave included. One that is not in use
+ *    (lib/leave-earning.ts), or that the copy's own code would refuse or ask HR to confirm, is not copied: the copy's
+ *    earning method is left "not configured" (accrual_method NULL with the bc36c768 marker, which grants and earns
+ *    nothing), and Leave Policy asks for it, as the step bar says (Not completed).
  *  · A balance deduction source is re-checked as `setLeaveTypeRules` checks it: it must still exist, not be archived,
  *    not be an Event / Lifetime Quota type and not itself deduct from another. The copy then deducts from the SAME
  *    shared balance as the source; the Duplicate confirmation says so.
@@ -5601,7 +5641,14 @@ export async function duplicateLeaveType(
       ...settingColumns
     } = getTableColumns(leaveType);
     const [source] = await tx
-      .select({ sourceId: leaveType.id, sourceDefault: leaveType.defaultEntitlementTemplateLineageId, ...settingColumns })
+      .select({
+        sourceId: leaveType.id,
+        sourceDefault: leaveType.defaultEntitlementTemplateLineageId,
+        sourceRole: leaveType.role,
+        sourceCode: leaveType.code,
+        sourceFollows: leaveType.followReplacementCredit,
+        ...settingColumns,
+      })
       .from(leaveType)
       .where(eq(leaveType.id, p.sourceId))
       .limit(1);
@@ -5618,7 +5665,7 @@ export async function duplicateLeaveType(
       .where(sql`upper(${leaveType.code}) = ${code}`)
       .limit(1);
     if (sameCode) throw new DuplicateError(`A leave type with code “${code}” already exists.`);
-    const { sourceId, sourceDefault, ...settings } = source;
+    const { sourceId, sourceDefault, sourceRole, sourceCode, sourceFollows, ...settings } = source;
     if (settings.balanceSourceTypeId != null) {
       const [src] = await tx
         .select({ name: leaveType.name, source: leaveType.balanceSourceTypeId, archivedAt: leaveType.archivedAt, yearCycleOverride: leaveType.yearCycleOverride })
@@ -5637,14 +5684,20 @@ export async function duplicateLeaveType(
         throw new Error(`This leave type takes its balance from ${src.name}, which takes its own from another leave type, so it cannot be duplicated. Add a new leave type instead.`);
       }
     }
-    // The copy is never the Annual Leave (no role, a new code), so an Earned Accrual method is not carried over.
-    const earnedDropped = isEarnedMethod(settings.accrualMethod) && !isEarnedAccrualType({ role: null, code });
-    const earningReset = earnedDropped ? { accrualMethod: null, accrualUnconfigured: sql`now()` } : {};
     // ea12f4c1 — a code that makes the copy one of the leave types that must give days makes it Balance-Based.
     const mustGiveDays = noBalanceRefusedFor({ role: null, code }) ? { entitlementType: 'balance' as const } : {};
+    // 54667f1a — the copy has no role and does not follow Replacement Credit; the source's own answer needs both.
+    const copyFacts = { ...settings, ...mustGiveDays, role: null, code, followReplacementCredit: false };
+    const earnedKept = settings.accrualUnconfigured == null && earnsOverYear({ ...settings, role: sourceRole, code: sourceCode, followReplacementCredit: sourceFollows })
+      && earningRefusedFor(copyFacts) === null && !earningNeedsConfirming(copyFacts);
+    const earnedDropped = isEarnedMethod(settings.accrualMethod) && !earnedKept;
+    const earning = {
+      earningChangedAt: earnedKept ? sql`now()` : null,
+      ...(earnedDropped ? { accrualMethod: null, accrualUnconfigured: sql`now()` } : {}),
+    };
     const [row] = await tx
       .insert(leaveType)
-      .values({ ...settings, ...earningReset, ...mustGiveDays, tenantId: ctx.tenantId, code, name, role: null, archivedAt: sql`now()` })
+      .values({ ...settings, ...earning, ...mustGiveDays, tenantId: ctx.tenantId, code, name, role: null, archivedAt: sql`now()` })
       .returning({ id: leaveType.id })
       .catch((e) => {
         if (isUniqueViolation(e)) throw new DuplicateError(`A leave type with code “${code}” already exists.`);

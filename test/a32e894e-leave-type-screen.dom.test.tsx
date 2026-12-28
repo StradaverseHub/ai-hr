@@ -43,8 +43,6 @@ vi.mock('next-intl/server', () => ({
 }));
 vi.mock('@/app/admin/actions', () => ({ archiveLeaveTypeAction: edge.archive, deleteLeaveTypeAction: edge.remove, duplicateLeaveTypeAction: edge.duplicate }));
 vi.mock('../app/admin/leave-config/types/leave-type-check-actions', () => ({ checkLeaveTypeInactiveAction: edge.inactiveCheck, checkLeaveTypeDeleteAction: edge.deleteCheck }));
-/** The engine's own rule, which pulls the database in; its answer is pinned in test/leave-configuration-9fc1a7ab.test.ts. */
-vi.mock('@/core/leave-policy-review', () => ({ duplicateDropsEarnedMethod: () => false }));
 /** "Follow RL Credit" of Replacement Leave, a database read; null for every other leave type. */
 vi.mock('../app/admin/leave-config/types/leave-type-identity', () => ({ replacementSetupOf: async () => edge.replacement }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -62,7 +60,7 @@ const LIST = en.admin.leaveTypeList;
 const TABS = en.admin.leaveConfigMap;
 const ID = '00000000-0000-4000-8000-000000000003';
 const HREF = `/admin/leave-config/types?leaveType=${ID}`;
-const TYPE = { id: ID, name: 'Medical Leave', code: 'MEDICAL', icon: null, color: null, archivedAt: null, balanceSourceName: null, accrualMethod: 'lump_sum', noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false, payroll: true } } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
+const TYPE = { id: ID, name: 'Medical Leave', code: 'MEDICAL', icon: null, color: null, archivedAt: null, balanceSourceName: null, earningNotInUse: false, noBalance: false, completedSteps: { basic: true, policy: true, application: true, tables: false, payroll: true } } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
 const CURRENT = [
   ['leaveTypes', 'leaveTypes'],
   ['leavePolicy', 'leavePolicy'],

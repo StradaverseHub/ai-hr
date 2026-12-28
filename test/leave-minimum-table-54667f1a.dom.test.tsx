@@ -52,7 +52,7 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, locale: Locale = 'en', vie
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={CATALOGUES[locale]} onError={(e) => { errors.push(e.message); }}>
       <LeaveTypeTabs
         type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-000054667f1a', name: 'Fictional Family Leave', code: 'FAMILY_FIC', role: null, ...over })}
-        sweep={{ leaveTypeName: 'Fictional Family Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+        sweep={{ leaveTypeName: 'Fictional Family Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}

@@ -35,7 +35,7 @@ export type LeaveTypeControlData = {
   archived: boolean;
   /** The leave type it takes its balance from (and so will a duplicate), by name. */
   balanceSourceName: string | null;
-  /** It earns through the year (Earned Accrual, Annual Leave only), which a duplicate cannot. */
+  /** Its stored earning method is not in use, so a duplicate does not keep it. */
   earnedNotCopied: boolean;
 };
 

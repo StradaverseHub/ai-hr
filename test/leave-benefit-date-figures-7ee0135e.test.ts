@@ -344,11 +344,14 @@ describe('for every earning method', () => {
 describe('the entitlement a screen shows for the year, and its working', () => {
   const show = (ask: { method?: Method; hiredOn?: string; asOf?: string; role?: string | null; code?: string; benefitOn?: string }) => {
     const { method = 'earned_monthly', hiredOn = '2025-01-01', asOf = '2026-06-30', role = 'annual', code = 'AL', benefitOn = '2026-10-01' } = ask;
-    const type = { role, code, accrualMethod: method } as never;
+    // Annual Leave, or a type given up front: no other column of the row is asked.
+    const type = {
+      role, code, accrualMethod: method, yearCycleOverride: null, entitlementType: 'balance', followReplacementCredit: false, balanceSourceTypeId: null, earningChangedAt: null,
+    } as never;
     const policy = applyLeaveTypeRules(policyFromTemplateBand(band(18)), type)!;
     const view = displayEntitlementFor({ type: { role, code }, annualEntitlementDays: 18, hiredOn, cycleStart: '2026-01-01', asOf, method });
     const split = displayEntitlementSplit(view, {
-      kept: { benefitOn, band: band(14) }, type: { role, code, accrualMethod: method } as never, policy, floor: NO_FLOOR, years: 1, hiredOn,
+      kept: { benefitOn, band: band(14) }, type, policy, floor: NO_FLOOR, years: 1, hiredOn,
       cycleStart: '2026-01-01', leaveCycle: 'calendar', asOf, yearCycleOverride: null, serviceEnd: null,
     });
     return split?.view.displayEntitlementDays ?? view.displayEntitlementDays;
@@ -371,7 +374,7 @@ describe('the entitlement a screen shows for the year, and its working', () => {
     const input = { method: 'earned_monthly', annualDays: 18, cycleStart: '2026-01-01', hiredOn: '2025-01-01', leaveCycle: 'calendar', asOf: '2026-09-30' };
     const policy = applyLeaveTypeRules(policyFromTemplateBand(band(18)), { accrualMethod: 'earned_monthly' } as never)!;
     const answer = earnedByRuleAt(input, { method: null }, (untickedRaw, asOf) => benefitDateSplit({
-      kept: { benefitOn: '2026-10-01', band: band(14) }, type: { role: 'annual', code: 'AL' }, rules: null, policy, floor: NO_FLOOR, years: 1,
+      kept: { benefitOn: '2026-10-01', band: band(14) }, type: { role: 'annual', code: 'AL' }, overYear: true, rules: null, policy, floor: NO_FLOOR, years: 1,
       cycleStart: '2026-01-01', hiredOn: '2025-01-01', leaveCycle: 'calendar', asOf, untickedRaw, currentDays: 18,
     }));
     expect([answer.raw, answer.figure, answer.nextChangeOn]).toEqual([10.5, 10.5, '2026-10-01']);

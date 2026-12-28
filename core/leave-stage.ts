@@ -1,7 +1,7 @@
 /**
  * Staged leave ledger rows for all-or-nothing background leave jobs (draft migration 5031).
  *
- * The old synchronous runs (Generate Entitlement's year-open and its earned Annual Leave part, the A2C re-projection)
+ * The old synchronous runs (Generate Entitlement's year-open and its earned leave part, the A2C re-projection)
  * were each ONE transaction: a failure part-way rolled everything back. On the job kernel they run in short batches
  * of employees, so each batch writes its ledger rows STAGED: stamped with a stage id that only the job's own
  * transactions can see. When every batch is done the job releases the stage in one short transaction, so every

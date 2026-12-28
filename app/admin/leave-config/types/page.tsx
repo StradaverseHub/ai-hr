@@ -4,16 +4,15 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/core/read';
-// r288 (686dc512) → r299 (3de1453a) — WHAT THE EARNED SWEEP IS ACTUALLY DECIDED ON, read from the engine that
-// decides it: the earned-method family, and the ONE predicate for "Earned Accrual applies to this type"
-// (Annual Leave, role first). r288 imported `STANDING_LEAVE_CODES` here; the reporter's rule ("only Annual
-// Leave is subject to the Earned Accrual concept") retired that constant from the sweep. Imported on the
+// r288, r299, 54667f1a — what the Earning Method card is decided on: the earned-method family, the ONE predicate for
+// "is this the Annual Leave", and the owner of "may this type earn over the year" (lib/leave-earning.ts). Asked on the
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
 import { eventCycleRefusedFor, isEarnedMethod } from '@/core/leave';
 import { noBalanceRefusal } from '@/core/leave-no-balance';
 import { normalizeLeaveOverrideRules } from '@/core/leave-override';
+import { earningNeedsConfirming, earningNotInUse, earningRefusedFor } from '@/lib/leave-earning';
 import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
 import { activeEmergencyTypeOf, offersEmergencyLeave } from '@/lib/leave-emergency-offer';
 import { annualLeaveTypeOf, leaveTypeIs } from '@/lib/leave-type-role';
@@ -220,12 +219,11 @@ export default async function LeaveConfigTypesPage({
    * r299 (3de1453a) — THE TENANT'S ACTIVE ANNUAL LEAVE, READ FROM ITS OWN ROWS.
    *
    * ⚠️ NOT HARDCODED, and that is the load-bearing part. "Your Annual Leave is *Annual Leave" names whatever
-   * the tenant typed. The engine's own `type_not_swept` exit reads the same rows with the same filter
-   * (`isEarnedAccrualType` AND not archived) and the same A–Z order, and so does Run Earned Accrual.
+   * the tenant typed.
    *
    * DERIVED FROM THE READ THIS PAGE ALREADY MAKES — `types` is every leave type including the archived ones,
    * each carrying `role` — so the switch facts below cost no query. Archived rows are excluded because the
-   * sweep excludes them and so does the "only one active Annual Leave" rule. On the reporting account this
+   * "only one active Annual Leave" rule excludes them. On the reporting account this
    * is EMPTY until they switch "*Annual Leave" on.
    */
   const activeAnnualLeave = types
@@ -423,6 +421,9 @@ export default async function LeaveConfigTypesPage({
               annualSwitch: annualLeaveSwitchState(lt),
               otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),
               earnedMethods,
+              refusal: earningRefusedFor(lt),
+              needsConfirming: earningNeedsConfirming(lt),
+              notInUse: earningNotInUse(lt),
             }}
             /* 9fc1a7ab — each tab draws (and so renders on the server) only its own steps' nodes. */
             view={view}

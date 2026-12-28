@@ -12,7 +12,9 @@
  * ('ANNUAL', 'SICK', 'HOSPITALIZATION'). `AL` is not one of them, so the sweep returned before it read an
  * employment — whatever tables, rules or accrual method that type carried.
  *
- * r299 (3de1453a) — UPDATED, NOT DELETED. That filter is now `isEarnedAccrualType` (Annual Leave only, by
+ * 54667f1a — the filter is `creditRunCovers`: Annual Leave, and every type HR has set to earn over the year. A type whose
+ * earned method nobody chose is still declined by it, which is the case this file rebuilds.
+ * r299 (3de1453a) — UPDATED, NOT DELETED. That filter was `isEarnedAccrualType` (Annual Leave only, by
  * role first), on the reporter's rule. `type_not_swept` means "not Annual Leave"; §A's production case now
  * declines an UNCLASSIFIED `AL`, and its positive control is an `AL` switched on by role — where r285 used a
  * SICK type, which the rule now excludes. §I's "nothing earned" arm moved onto Annual Leave for the same
