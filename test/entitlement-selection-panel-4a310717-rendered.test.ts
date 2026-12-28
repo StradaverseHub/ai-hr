@@ -175,6 +175,9 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
   expect(await figures()).toEqual({ chosen: 30, inOther: 0, joining: 0, leaving: 0, noTable: 21 });
   await still('1280, by name', () => block('mode').getByRole('radio').nth(1).click());
   expect(await figures()).toEqual({ chosen: 30, inOther: 0, joining: 0, leaving: 0, noTable: 21 });
+  // The list starts with the group's filters, so "all matching" would be the group again.
+  await still('1280, the list of everybody', () => toggle(gradeLabel, 'Fictional G4', 'Fictional G5', 'Fictional G8'));
+  expect(await figures(), 'filters choose nobody by name').toMatchObject({ chosen: 30, joining: 0 });
   await still('1280, tick all matching', () => block('list-heading').getByRole('button', { name: words.panel.tickAll, exact: true }).click());
   expect(await figures()).toEqual({ chosen: 51, inOther: 0, joining: 21, leaving: 0, noTable: 0 });
   const grey = block('list').locator('tr[data-taken]');

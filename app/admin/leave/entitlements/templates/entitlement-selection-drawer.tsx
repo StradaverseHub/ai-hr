@@ -430,7 +430,7 @@ export function EntitlementSelectionDrawer({
               id={`selection-off-${templateLineageId}`}
               aria-live="polite"
               data-testid="entitlement-selection-off"
-              className={cn('flex h-10 min-w-0 flex-1 items-center overflow-y-auto text-sm', off?.waiting ? 'text-muted-foreground' : 'text-destructive')}
+              className={cn('flex h-10 min-w-0 shrink-0 items-center overflow-y-auto text-sm sm:flex-1 sm:shrink', off?.waiting ? 'text-muted-foreground' : 'text-destructive')}
             >
               {off?.text ?? ''}
             </p>
@@ -562,8 +562,8 @@ export function EntitlementSelectionDrawer({
                     onClick={() => setView(view === name ? everyView : name)}
                     data-testid={`selection-figure-${name}`}
                     className={cn(
-                      'h-20 overflow-hidden rounded-md border px-3 py-2 text-left hover:bg-muted/50',
-                      bad ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-50 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300' : 'border-border',
+                      'h-20 overflow-hidden rounded-md border px-3 py-2 text-left',
+                      bad ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300' : 'border-border hover:bg-muted/50',
                       view === name && 'ring-2 ring-foreground/70',
                     )}
                   >

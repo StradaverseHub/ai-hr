@@ -16,7 +16,9 @@ const bold = (chunks: ReactNode) => <b className="font-semibold">{chunks}</b>;
 
 /** What each limit asks for, in the order the panel shows its filters: "G3, G4 or G5". */
 function useLimitWords(fields: SelectionFilterField[], leftWords: (axis: string, count: number) => string) {
-  const either = new Intl.ListFormat(useLocale(), { type: 'disjunction' });
+  const locale = useLocale();
+  // British English writes no comma before the last "or", as the approved wording does.
+  const either = new Intl.ListFormat(locale === 'en' ? 'en-GB' : locale, { type: 'disjunction' });
   const place = new Map(fields.map((f, i) => [f.name, i]));
   return (criteria: GroupLimits) =>
     summariseOrgCriteria(criteria, [{ fields }])

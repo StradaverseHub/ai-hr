@@ -350,7 +350,7 @@ describe('saving', () => {
     await press(saveButton());
     expect(message()).toBe(words.errorStale);
     expect(reads()).toHaveLength(before + 1);
-    expect(sentence()).toContain('G3, G4, or G5');
+    expect(sentence()).toContain('G3, G4 or G5');
     expect(figure('chosen').textContent).toBe('13Chosen');
     await press(saveButton());
     expect(saves().map((s) => s.basis)).toEqual(['basis-1', 'basis-2']);
