@@ -120,6 +120,32 @@ describe('Overwrite All Existing Movement Records: what the file must hold',()=>
   expect(await recordsOf(a,ids[3])).toEqual([['hired','2018-01-01',FOODS],['confirmation','2018-06-01',FOODS],['entityTransfer','2020-01-01',HOLD]]);
  },180_000);
 
+ it('an Increment row gives the new Basic salary; without it the check asks for it, and an ordinary import keeps its own rule',async()=>{
+  const [id]=await Promise.all(['A011','A012','A013'].map(code=>f.hire(code)));
+  const raised=(code:string,cells?:Record<string,string>)=>{const [hired,confirmed,moved]=reportedRows(code);return[hired,confirmed,line(code,'2019-01-01','Increment',cells),moved];};
+  const checked=await upload(a,[...raised('A011',{'Basic salary':'4200'}),...raised('A012')]);
+  const incrementOf=(preview:typeof checked.preview,code:string)=>errorsOf(preview,code).find(([type])=>type==='increment');
+  expect(errorsOf(checked.preview,'A011')).toEqual([['hired','valid',[]],['confirmation','valid',[]],['increment','valid',[]],['entityTransfer','valid',[]]]);
+  expect(incrementOf(checked.preview,'A012')).toEqual(['increment','invalid',['required:basicSalary']]);
+  expect(keysOf(checked.preview)).toEqual([employeeOf(checked.preview,'A011').key]);
+  expect((await confirm(a,checked)).failed).toBe(0);
+  expect((await recordsOf(a,id)).map(([kind,date])=>[kind,date])).toEqual([['hired','2018-01-01'],['confirmation','2018-06-01'],['increment','2019-01-01'],['entityTransfer','2020-01-01']]);
+  const salaries=(await owner.db.select().from(s.compensation).where(and(eq(s.compensation.employmentId,id),isNull(s.compensation.supersededAt)))).map(row=>[row.validFrom,row.basicSalary]).sort();
+  expect(salaries).toContainEqual(['2019-01-01','4200.00']);
+
+  const ordinary=await upload(a,[line('A013',day(0),'Increment',{'Basic salary':'5200'})],false);
+  expect(incrementOf(ordinary.preview,'A013')).toEqual(['increment','invalid',['required:incrementAmount']]);
+ },180_000);
+
+ it('an ordinary import keeps asking for Remarks, and for a position or grade, where an overwrite does not',async()=>{
+  await Promise.all(['A014','A015','A016'].map(code=>f.hire(code)));
+  const rows:[string,string][]=[['A014','Salary Adjustment'],['A015','Promotion'],['A016','Demotion']];
+  const ordinary=await upload(a,rows.map(([code,type])=>line(code,day(0),type,{'Basic salary':'5200'})),false);
+  expect(rows.map(([code])=>errorsOf(ordinary.preview,code)[0].slice(1))).toEqual([['invalid',['required:remarks']],['invalid',['position_or_grade_required']],['invalid',['position_or_grade_required']]]);
+  const overwrite=await upload(a,rows.flatMap(([code,type])=>{const [hired,confirmed,moved]=reportedRows(code);return[hired,confirmed,line(code,'2019-01-01',type,{'Basic salary':'4200'}),moved];}));
+  expect(rows.map(([code])=>errorsOf(overwrite.preview,code)[2].slice(1))).toEqual(rows.map(()=>['valid',[]]));
+ },180_000);
+
  it('leaves out an employee whose recorded details the First Hired company cannot use, naming what the row must give',async()=>{
   const position=await f.hire('A007'),centre=await f.hire('A008');
   await owner.db.update(s.assignment).set({costCenterId:b.costCenterId}).where(eq(s.assignment.employmentId,centre));

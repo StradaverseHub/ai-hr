@@ -77,11 +77,19 @@ export async function capturePreviousHistoryTx(tx:Tx,ctx:SessionContext,p:{emplo
  const correctionIds=p.plan.corrections.map(correction=>correction.id);
  const corrections=correctionIds.length?await tx.select({id:domainEvent.id,actorId:domainEvent.actorId,payload:domainEvent.payload}).from(domainEvent).where(and(eq(domainEvent.tenantId,ctx.tenantId),anyUuid(domainEvent.id,correctionIds))):[];
  const recorded=await recordedByTx(tx,ctx,{employmentId:p.employmentId,postings:p.postings,actors:[origin?.actor??null,...p.records.map(record=>record.actorId),...corrections.map(row=>row.actorId)]});
+ // `groupJoinDate` is the date after every Group Join Date Correction, and a correction moves a Join Date that equals it. First
+ // Hired gives the Join Date they moved it to: with the older one, importing the file back would leave the two dates apart.
+ let joinDate=hire.joinDate;
+ const moves=joinDate===hire.groupJoinDate?[]:p.records.filter(record=>record.behaviour==='groupJoinDateCorrection').map(record=>record.id);
+ if(moves.length)for(const {payload} of await tx.select({payload:domainEvent.payload}).from(domainEvent).where(and(eq(domainEvent.tenantId,ctx.tenantId),anyUuid(domainEvent.id,moves))).orderBy(domainEvent.sequence)){
+  const {before,after}=(payload??{}) as {before?:Record<string,unknown>|null;after?:Record<string,unknown>|null};
+  if(joinDate&&before?.joinDate===joinDate&&before.hiredOn===joinDate)joinDate=text(after?.joinDate)??joinDate;
+ }
  const facts=hire.information,fields=new Map(hire.fields.map(field=>[field.field as string,field.currentId]));
  const hired:MovementPreviousCells={};
  for(const column of MOVEMENT_WIDE_KEYS){
   if(isMovementPayField(column)||column==='employeeId'||column==='employeeName'||column==='eventType'||column==='effectiveDate')continue;
-  const fact=column==='groupJoinDate'?hire.groupJoinDate:column==='joinDate'?hire.joinDate:column==='companyId'?hire.companyId:column==='gradeId'?hire.gradeId??null:column==='employmentType'?hire.employmentType
+  const fact=column==='groupJoinDate'?hire.groupJoinDate:column==='joinDate'?joinDate:column==='companyId'?hire.companyId:column==='gradeId'?hire.gradeId??null:column==='employmentType'?hire.employmentType
    :column==='contractEndDate'?(hire.endDate?.field==='contractEndDate'?hire.endDate.value:null):fields.has(column)?fields.get(column)??null
    :facts&&column in facts&&!['tenderResignationDate','resignationDate','lastWorkingDate'].includes(column)?facts[column as keyof typeof facts].value:null;
   if(fact)hired[column]=fact;

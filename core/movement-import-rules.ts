@@ -36,8 +36,12 @@ export async function movementImportRulesTx(tx:Tx,ctx:SessionContext,record:Move
   if(manager?.isTestRecord)throw new Error('test_superior_not_available:managerEmploymentId');
  }
  if(record.importVersion!==2)return {input,warnings,references,baselineDate};
- if(['promotion','demotion'].includes(behaviour)&&!input.positionId&&!input.gradeId)throw new Error('position_or_grade_required');
- if(['salaryAdjustment','demotion','joinDateChange','groupJoinDateCorrection'].includes(behaviour)&&!input.remarks?.trim())throw new Error('required:remarks');
+ // Board af21d85f (owner decision, 28 December 2026) — an overwrite rebuilds a history as it was recorded, and New Event asks for
+ // neither Remarks nor a new position or grade on these. Every other import keeps asking.
+ if(!rebuild){
+  if(['promotion','demotion'].includes(behaviour)&&!input.positionId&&!input.gradeId)throw new Error('position_or_grade_required');
+  if(['salaryAdjustment','demotion','joinDateChange','groupJoinDateCorrection'].includes(behaviour)&&!input.remarks?.trim())throw new Error('required:remarks');
+ }
  // Board ba3d0460 — a Transfer or Organisation Assignment Change row that changes nothing is no longer refused here:
  // the import records it as a record-only event (core/movement-import.ts, recordOnlyImportInput) with a warning.
  if(behaviour==='reportingLineChange'&&!input.managerEmploymentId)throw new Error('required:managerEmploymentId');
@@ -66,7 +70,12 @@ export async function movementImportRulesTx(tx:Tx,ctx:SessionContext,record:Move
   else if(next!.rank>=current!.rank)throw new Error('promotion_grade_not_higher:gradeId');
  }
  const amount=record.incrementAmount;
- if(behaviour==='increment'&&!amount&&!salaryAdapted)throw new Error('required:incrementAmount');
+ // Board af21d85f — the one-row template has no Increment Amount. In an overwrite the row gives the new Basic salary, as the
+ // file of previous records does; every other import keeps asking for the amount.
+ if(behaviour==='increment'&&!amount&&!salaryAdapted){
+  if(!rebuild||!record.wide)throw new Error('required:incrementAmount');
+  if(input.basicSalary===undefined)throw new Error('required:basicSalary');
+ }
  if(amount&&!salaryAdapted){
   if(!['increment','promotion','confirmation'].includes(behaviour))throw new Error('not_applicable:incrementAmount');
   if(input.basicSalary!==undefined)throw new Error('conflicting_salary_inputs');

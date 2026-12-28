@@ -164,6 +164,14 @@ Every rule below applies in replace mode only, taken from the sealed plan; an or
    the kept copy, with Information Corrected on a second sheet for reference. It is released like the original file, and only
    for employees the reader may maintain. Importing it with the option goes through the same check. A restore that skips the
    check is still not offered.
+   The template has no Increment Amount, so in an overwrite an Increment row gives the new Basic Salary (2026-12-28). Every
+   other import keeps asking for the amount.
+   Owner decision, 28 December 2026: an overwrite also accepts what New Event accepts. A Salary Adjustment, Demotion, Join Date
+   Change or Group Join Date Correction may have no Remarks, and a Promotion or Demotion no position or grade. This applies to
+   every overwrite, including a file typed by hand. Ordinary imports keep asking. A row dated before a Direct Superior change
+   that is kept still needs Remarks.
+   In that file First Hired gives the Group Join Date after every Group Join Date Correction, and the Join Date those
+   corrections moved with it, so importing it back leaves both dates as they were.
 10. **Payroll.** Closed payroll, payslips and the salary closed months used stay as they are. Processed, open runs are marked
     Reprocess Required by the existing owner. No arrears are created.
 

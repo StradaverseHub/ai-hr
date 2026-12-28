@@ -3,7 +3,7 @@
  * Records" import. Pure and shared by the client screen and the server page, so both describe a record the same way.
  */
 import {formatMoney} from './money';
-import {movementImportFieldLabel,movementIssueDate} from './movement-import-issues';
+import {movementImportFieldLabel,movementImportIsDetail,movementIssueDate,movementRecordOnlyLabel} from './movement-import-issues';
 import type {MovementEmploymentToday,MovementImportEmployee,MovementImportRow} from './movement-import-contract';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
 
@@ -27,8 +27,8 @@ export type MovementRecordDetail={kind:string;fields:readonly string[];company?:
 /** One record in a few words: where the employee is and what they are paid, then the other details it set. */
 export function movementRecordDetail(record:MovementRecordDetail,resolve:PersonnelLabelResolver,toCompany:(company:string)=>string):string{
  const company=record.company?record.kind==='hired'?record.company:toCompany(record.company):'',salary=record.basicSalary?movementOverwriteMoney(record.basicSalary,record.currency):'';
- const fields=record.fields.filter(field=>!(field==='basicSalary'&&salary)).map(field=>movementImportFieldLabel(field,resolve));
- return[company,salary,...new Set(fields)].filter(Boolean).join(', ');
+ const fields=record.fields.filter(field=>movementImportIsDetail(field)&&!(field==='basicSalary'&&salary)).map(field=>movementImportFieldLabel(field,resolve));
+ return[company,salary,...new Set(fields),record.fields.includes('recordOnly')?movementRecordOnlyLabel(resolve):''].filter(Boolean).join(', ');
 }
 /** The same words for a row of the file, from what the check says it does. */
 export function movementRowDetail(row:MovementImportRow,resolve:PersonnelLabelResolver,toCompany:(company:string)=>string):string{

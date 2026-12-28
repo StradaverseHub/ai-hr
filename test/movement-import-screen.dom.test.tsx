@@ -98,6 +98,13 @@ describe('single-template Movement import screen (ac6645ec)',()=>{
   expect(tableCells()).toEqual(expected);
   expect(expected.slice(1).map(r=>[r[1],r.at(-1)])).toEqual([['2',en.importProblems.result.refused],['3',en.importProblems.result.cancelled],['4',en.importProblems.result.stopped]]);
  });
+ it('says that an unchanged movement is recorded only, without the save’s own instruction among the details (af21d85f)',async()=>{
+  const unchanged={...row(4,'GOOD','valid'),warnings:['movement_record_only'],before:{departmentId:'Finance'},proposed:{departmentId:'Finance',recordOnly:'true'}};
+  mocks.fetch.mockResolvedValueOnce(response({ok:true,attemptId:'attempt-1',previewHash:'hash-1',preview:{...preview,employees:[{...preview.employees[1],rows:[unchanged]}]}}));
+  mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));
+  await waitFor(()=>expect(document.body.textContent).toContain(en.people.import.movement.issues.movement_record_only));
+  expect(document.body.textContent).not.toContain('recordOnly');
+ });
  it('shows the import history refusal message as returned',async()=>{
   mocks.fetch.mockResolvedValueOnce(response({ok:false,error:'workbook_old_layout'}));mount();choose();fireEvent.click(screen.getByRole('button',{name:'Check file'}));
   expect(await screen.findByRole('alert')).toHaveTextContent(en.people.import.movement.issues.workbook_old_layout);

@@ -24,7 +24,10 @@ vi.mock('next-intl/server',async()=>{
 
 import type {ImportAttemptDetail} from '../core/import-history';
 import type {MovementOverwrittenEmployee} from '../core/movement-import-previous';
-import {ImportOverwriteRecords} from '../app/admin/personnel/import/history/import-history-views';
+import {resolveServerTree} from './helpers/server-tree';
+import {movementRowDetail} from '../lib/movement-overwrite-view';
+import type {MovementImportRow} from '../lib/movement-import-contract';
+import {ImportAttemptItems,ImportOverwriteRecords} from '../app/admin/personnel/import/history/import-history-views';
 
 afterEach(()=>{cleanup();state.missing.length=0;});
 
@@ -80,5 +83,35 @@ describe('Import History of an overwrite',()=>{
   expect(section.textContent).not.toMatch(/RM\s?\d/);
   expect(section).toHaveTextContent(CATALOGUES[locale].people.import.movement.replace.option);
   expect(state.missing).toEqual([]);
+ });
+});
+
+/** Instructions to the save, and the hire date's own key, are kept with the values: HR reads words, never the keys. */
+describe('Words for what an import keeps with a movement',()=>{
+ const KEYS=/recordOnly|acknowledgeClosedPayroll|groupJoinDate/;
+ const words=(locale:Locale)=>{const root=CATALOGUES[locale].people;return{only:root.detail.movement.recordOnlyBadge,joined:root.import.movement.currentFields.hiredOn};};
+ const kept=(kind:string,label:string,before:Record<string,string|null>,after:Record<string,string|null>)=>{
+  const state={eventLabel:label,effectiveDate:'2020-01-01',movementId:'movement-1'};
+  return{id:kind,label:'100233',companyName:'Cendana Holdings Sdn Bhd',status:'applied',errors:[],before:{...state,values:before},after:{...state,values:after}};};
+ it.each(Object.keys(CATALOGUES) as Locale[])('Import History names the hire date, and says when a movement is a record only (%s)',async locale=>{
+  const {only,joined}=words(locale);
+  state.locale=locale;state.messages=CATALOGUES[locale] as never;
+  const items=[kept('hired','Hired',{groupJoinDate:'2020-01-01'},{groupJoinDate:'2018-01-01'}),kept('transfer','Transfer',{recordOnly:null},{recordOnly:'true'}),
+   kept('joinDateChange','Join Date Change',{joinDate:'2020-01-01',acknowledgeClosedPayroll:null},{joinDate:'2020-02-01',acknowledgeClosedPayroll:'true'})];
+  render(<NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={CATALOGUES[locale] as never}>{await resolveServerTree(await ImportAttemptItems({item:item({items})}))}</NextIntlClientProvider>);
+  const [hired,transfer,joinDate]=screen.getAllByRole('row').slice(1).map(line=>[...line.children].slice(3).map(cell=>cell.textContent??''));
+  expect(hired[0]).toContain(joined+': 2020-01-01');expect(hired[1]).toContain(joined+': 2018-01-01');
+  expect(transfer[0]).not.toContain(only);expect(transfer[1].endsWith(only)).toBe(true);
+  expect(joinDate[1]).toContain('2020-02-01');expect(joinDate[1]).not.toContain('true');
+  expect(document.body.textContent).not.toMatch(KEYS);expect(state.missing).toEqual([]);
+ });
+ it.each(Object.keys(CATALOGUES) as Locale[])('the check and the records side by side use the same words (%s)',async locale=>{
+  const {only}=words(locale);
+  const resolve=(key:string,fallback:string)=>key.split('.').reduce<unknown>((node,part)=>(node as Record<string,unknown>|undefined)?.[part],CATALOGUES[locale]) as string??fallback;
+  const row={row:2,employeeCode:'100233',eventType:'transfer',effectiveDate:'2020-01-01',status:'valid',errors:[],before:{departmentId:'Finance'},proposed:{departmentId:'Finance',recordOnly:'true',acknowledgeClosedPayroll:'true'}} as unknown as MovementImportRow;
+  expect(movementRowDetail(row,resolve,company=>company)).toBe(only);
+  await show(locale,item(),[employee({imported:[{label:null,kind:'transfer',effectiveDate:'2020-01-01',fields:['recordOnly']}]})]);
+  expect(lists()[1][0]!.endsWith(', '+only)).toBe(true);
+  expect(document.body.textContent).not.toMatch(KEYS);
  });
 });
