@@ -129,7 +129,6 @@
  "leaveStepDecisionSql",
  "leaveSubjectFactsSql",
  "leaveTypeCohortRecalcCandidatesTx",
- "leaveTypeHealthRows",
  "leaveTypeTablesReachUnselectedTx",
  "leaveWorkingDaysCounterTx",
  "legacyReplacementEligibilityCondition",

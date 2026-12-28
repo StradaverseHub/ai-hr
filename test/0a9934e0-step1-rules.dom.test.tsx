@@ -144,7 +144,7 @@ function mount(
   loc: Locale,
   openTab: TabKey,
   saveTab: SaveLeaveTypeTab = saveSpy(),
-  extra: { data?: LeaveTypeTabsData; view?: 'type' | 'policy' } = {},
+  extra: { data?: LeaveTypeTabsData; view?: 'type' | 'policy' | 'application' } = {},
 ) {
   const errors: string[] = [];
   const view = render(
@@ -195,9 +195,9 @@ async function pressSave(user: ReturnType<typeof userEvent.setup>) {
 
 
 const R = en.admin.leaveConfigTypes.step1Rules;
-/** 69d66f90 — the rules are on the Leave Policy page, whose one save panel is `policy`. */
-const policyPanel = (c: HTMLElement) => c.querySelector('[data-tab-save-panel="policy"]') as HTMLElement;
-/** Where the rule cards are: any section of the Leave Policy page opens it. */
+/** 565e61c4 — the rules are on a tab of their own (they were the lower half of Leave Policy, 69d66f90), whose one save panel
+ *  is `application`. */
+const rulesPanel = (c: HTMLElement) => c.querySelector('[data-tab-save-panel="application"]') as HTMLElement;
 const RULES_TAB = 'application' as const;
 /** 4a310717 — in the order an application meets them; carry forward is on each entitlement table. */
 const SECTIONS = [
@@ -207,21 +207,21 @@ const SECTIONS = [
   'step1-application-limits',
 ] as const;
 
-describe('0a9934e0 · 69d66f90 · the application rules are on the Leave Policy page, in the plan\'s order', () => {
-  it.each(LOCALES)('%s — the four sections are on Leave Policy, in order, with no missing message', (loc) => {
-    const { view, errors } = mount(loc, RULES_TAB, saveSpy(), { view: 'policy' });
-    const policy = policyPanel(view.container);
-    const found = SECTIONS.map((id) => policy.querySelector(`[data-testid="${id}"]`));
-    expect(found.every(Boolean), 'every section is on Leave Policy').toBe(true);
+describe('0a9934e0 · 69d66f90 · the application rules are on Application Rules, in the plan\'s order', () => {
+  it.each(LOCALES)('%s — the four sections are on Application Rules, in order, with no missing message', (loc) => {
+    const { view, errors } = mount(loc, RULES_TAB, saveSpy(), { view: 'application' });
+    const rules = rulesPanel(view.container);
+    const found = SECTIONS.map((id) => rules.querySelector(`[data-testid="${id}"]`));
+    expect(found.every(Boolean), 'every section is on Application Rules').toBe(true);
     for (let i = 1; i < found.length; i++) {
       expect(found[i - 1]!.compareDocumentPosition(found[i]!) & Node.DOCUMENT_POSITION_FOLLOWING, SECTIONS[i]).toBeTruthy();
     }
-    expect(policy.querySelector('input[name="payrollImpact"]')).toBeNull();
+    expect(rules.querySelector('input[name="payrollImpact"]')).toBeNull();
     expect(errors).toEqual([]);
   });
 
-  it('each moved setting has exactly one form, on Leave Policy, none on the Leave Type tab, and no read-only copy', () => {
-    const { view } = mount('en', RULES_TAB, saveSpy(), { view: 'policy' });
+  it('each moved setting has exactly one form, on Application Rules, none on the Leave Type or Leave Policy tab, and no read-only copy', () => {
+    const { view } = mount('en', RULES_TAB, saveSpy(), { view: 'application' });
     // a32e894e Stage 2 — carry forward left the leave type (each entitlement table has its own): no form anywhere, and
     // since 4a310717 no line about it either: the Entitlement Table step is where it is set.
     expect(view.container.querySelector('input[type="hidden"][name="carryBlockRendered"]'), 'no carry forward form').toBeNull();
@@ -229,14 +229,20 @@ describe('0a9934e0 · 69d66f90 · the application rules are on the Leave Policy 
     for (const marker of ['maxConsecutive', 'backdating', 'minAdvance', 'dayTypeInclusion', 'minDays', 'counting', 'applicationFields']) {
       const forms = view.container.querySelectorAll(`input[type="hidden"][name="${marker}"][value="1"]`);
       expect(forms, marker).toHaveLength(1);
-      expect(policyPanel(view.container).contains(forms[0]), `${marker} is on Leave Policy`).toBe(true);
+      expect(rulesPanel(view.container).contains(forms[0]), `${marker} is on Application Rules`).toBe(true);
     }
     expect(view.container.querySelector('[data-testid^="moved-"]')).toBeNull();
     expect(view.container.querySelector('[data-testid="carry-in-tables"]')).toBeNull();
     expect(screen.queryByRole('link', { name: R.movedEdit })).toBeNull();
     expect(screen.queryByRole('button', { name: R.movedEdit })).toBeNull();
     // The attachment details stay with the other document settings.
-    expect(policyPanel(view.container).querySelector('[name="mandatoryAfterDays"]')).not.toBeNull();
+    expect(rulesPanel(view.container).querySelector('[name="mandatoryAfterDays"]')).not.toBeNull();
+    cleanup();
+    const policyTab = mount('en', 'entitlement', saveSpy(), { view: 'policy' });
+    for (const field of ['maxConsecutiveDays', 'backdatingLimitDays', 'minAdvanceDays', 'minDaysPerApplication', 'countingValue', 'requiresDocumentValue', 'mandatoryAfterDays']) {
+      expect(policyTab.view.container.querySelector(`[name="${field}"]`), `${field} is not on Leave Policy`).toBeNull();
+    }
+    expect(policyTab.view.container.querySelector('[name="yearCycleValue"]'), 'the Leave Cycle is').not.toBeNull();
     cleanup();
     const typeTab = mount('en', 'identity', saveSpy(), { view: 'type' });
     for (const field of ['carryForwardMax', 'maxConsecutiveDays', 'backdatingLimitDays', 'minAdvanceDays', 'minDaysPerApplication', 'countingValue', 'requiresDocumentValue', 'yearCycleValue']) {
@@ -247,8 +253,8 @@ describe('0a9934e0 · 69d66f90 · the application rules are on the Leave Policy 
   // 69d66f90 — the attachment details are in the Supporting document card further down the same page.
   it.each(LOCALES)('%s — the attachment hint names the card that holds the attachment details', (loc) => {
     const C = CATALOGUES[loc].admin as unknown as typeof en.admin;
-    const { view, errors } = mount(loc, RULES_TAB, saveSpy(), { view: 'policy' });
-    const hint = (policyPanel(view.container).querySelector('[data-testid="step1-application-fields"]') as HTMLElement).textContent ?? '';
+    const { view, errors } = mount(loc, RULES_TAB, saveSpy(), { view: 'application' });
+    const hint = (rulesPanel(view.container).querySelector('[data-testid="step1-application-fields"]') as HTMLElement).textContent ?? '';
     expect(hint).toContain(C.leaveConfigTypes.step1Rules.fieldsHelp.replace('{place}', C.leave.documentSectionTitle));
     expect(errors).toEqual([]);
   });
@@ -260,7 +266,7 @@ describe('0a9934e0 stage 1 · Minimum days per application', () => {
     const saveTab = saveSpy();
     const { view } = mount('en', RULES_TAB, saveTab);
     const card = cardWith(view.container, 'minDays');
-    expect((policyPanel(view.container).querySelector('[data-testid="step1-application-limits"]') as HTMLElement).contains(card)).toBe(true);
+    expect((rulesPanel(view.container).querySelector('[data-testid="step1-application-limits"]') as HTMLElement).contains(card)).toBe(true);
     await user.type(card.querySelector('input[name="minDaysPerApplication"]') as HTMLInputElement, '1.5');
     await user.type(card.querySelector('textarea[name="customMessageMinDays"]') as HTMLTextAreaElement, 'Fictional wording');
     await pressSave(user);

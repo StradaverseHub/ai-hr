@@ -1,9 +1,10 @@
 /**
  * Board 4a310717 — LEAVE POLICY HOLDS STILL WHILE HR FILLS IT IN, measured in a real engine (jsdom computes no layout), at
- * 1280 and 390 pixels, in six languages:
+ * 1280 and 390 pixels, in six languages. 565e61c4: and so does Application Rules, the tab its lower half became:
  *
  *   · every control of the page is used once, in screen order (each list picked, each box ticked, each figure typed), and
  *     after each one every box, heading, field and button is where it was, to half a pixel;
+ *   · opening a rule moves only what stands below it: not its own heading, the one beside it, nor anything above;
  *   · one Save: the same while it saves and once it has saved;
  *   · nothing runs over the edge of the screen.
  *
@@ -46,7 +47,8 @@ const LOCALES = Object.keys(RAW) as Locale[];
 const WIDTHS = [1280, 390] as const;
 const noop = () => {};
 
-async function mount(width: (typeof WIDTHS)[number], locale: Locale, saveTab: SaveLeaveTypeTab) {
+type Tab = 'policy' | 'application';
+async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, saveTab: SaveLeaveTypeTab) {
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.body.style.margin = '0';
@@ -65,7 +67,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, saveTab: Sa
           }}
           orgAssignmentOptions={{}}
           balanceSourceOptions={[{ id: '0bbbbbbb-0000-4000-8000-00004a310717', name: 'Fictional Shared Leave' }]}
-          view="policy"
+          view={tab}
           updateTypeAction={noop}
           setTypeRulesAction={noop}
           saveTabAction={saveTab}
@@ -129,34 +131,42 @@ async function use(el: Element): Promise<boolean> {
   return true;
 }
 
-describe('Leave Policy holds still', () => {
-  const cases = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
-  it.each(cases)('%s at %i pixels: nothing moves while HR picks, ticks, types and saves', async (locale, width) => {
+describe('Leave Policy and Application Rules hold still', () => {
+  const cases = (['policy', 'application'] as const).flatMap((tab) => LOCALES.flatMap((locale) => WIDTHS.map((width) => [tab, locale, width] as const)));
+  it.each(cases)('%s, %s at %i pixels: nothing moves while HR picks, ticks, types and saves', async (tab, locale, width) => {
     let finish = noop;
     const saveTab = vi.fn<SaveLeaveTypeTab>((input) => new Promise((done) => { finish = () => done({ ok: true, saved: input.cards.length }); }));
-    const main = await mount(width, locale, saveTab);
+    const main = await mount(width, locale, tab, saveTab);
     expect(runsOver(main), 'folded').toEqual([]);
 
-    // Closed: opening a rule moves only what stands below it, never its own heading.
+    // Closed: opening a rule moves only what stands below it.
     const folds = [...main.querySelectorAll('details')];
-    expect(folds).toHaveLength(8);
+    expect(folds).toHaveLength(tab === 'application' ? 8 : 0);
+    const headings = () => folds.map((fold) => {
+      const r = fold.querySelector('summary')!.getBoundingClientRect();
+      const top = main.getBoundingClientRect().top;
+      return [r.left, r.top - top, r.width, r.height].map((n) => Math.round(n * 2) / 2);
+    });
     for (const fold of folds) {
       const summary = fold.querySelector('summary')!;
-      const before = summary.getBoundingClientRect();
+      const before = headings();
       await act(async () => { summary.click(); await new Promise((done) => setTimeout(done, 5)); });
       expect(fold.open).toBe(true);
-      const after = summary.getBoundingClientRect();
-      expect([after.left, after.top, after.width, after.height].map(Math.round), nameOf(fold)).toEqual([before.left, before.top, before.width, before.height].map(Math.round));
+      const after = headings();
+      const own = before[folds.indexOf(fold)]![1]!;
+      before.forEach((at, i) => {
+        if (at[1]! <= own) expect(after[i], `${nameOf(folds[i]!)} after opening ${nameOf(fold)}`).toEqual(at);
+      });
     }
     expect(runsOver(main), 'every rule open').toEqual([]);
 
     const start = places(main);
-    expect(start.length, 'non-vacuous').toBeGreaterThan(100);
+    expect(start.length, 'non-vacuous').toBeGreaterThan(tab === 'application' ? 70 : 20);
     const jumps: string[] = [];
     const check = (after: string) => { for (const line of moved(start, places(main))) jumps.push(`${after} | ${line}`); };
 
     // The lists that describe their choices: every choice of each.
-    for (const testId of ['leave-cycle-field', 'earning-method-field', 'credit-on-year'] as const) {
+    for (const testId of tab === 'policy' ? (['leave-cycle-field', 'earning-method-field', 'credit-on-year'] as const) : []) {
       const count = (await optionsOf(testId)).length;
       expect(count, testId).toBeGreaterThan(1);
       for (let i = 0; i < count; i++) {
@@ -175,7 +185,7 @@ describe('Leave Policy holds still', () => {
     for (const el of main.querySelectorAll('input:not([type="hidden"]),select,textarea')) {
       if (await use(el)) { used++; check(nameOf(el)); }
     }
-    expect(used, 'the controls were used').toBeGreaterThan(25);
+    expect(used, 'the controls were used').toBeGreaterThan(tab === 'application' ? 20 : 3);
     expect(jumps).toEqual([]);
 
     // One Save: while it saves, and once it has.

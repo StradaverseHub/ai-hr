@@ -249,3 +249,33 @@ migration changes.
   "Annual Leave" and does what it did (owner decision D4).
 - Read budget of the Leave Policy view: lower (`test/a32e894e-leave-type-screens-read-budget.test.ts`), which also holds the new
   page's own.
+
+## Amendment 2026-12-28 — five tabs: Application Rules is its own; Review & Activate is removed (board 565e61c4)
+
+Owner-approved plan, decisions D1 to D4. It replaces the parts of the amendment above about Review & Activate and about where
+the application rules are. Screens, addresses and wording only: no check, calculation, stored row, posted field name,
+permission or migration changes.
+
+- **Five tabs.** 1 Basic Information, 2 Leave Policy, 3 Application Rules, 4 Entitlement Table, 5 Payroll Impact. Replacement
+  Leave without Replacement Credit has no Entitlement Table, so four, numbered 1 to 4.
+- **Application Rules is `/admin/leave-config/types?view=application&leaveType=<id>`** (`LEAVE_APPLICATION_RULES_HREF`), a view
+  of the leave types page like Payroll Impact: the same `requireAdmin()` and the same permission, no route added. The eight
+  sections moved as they are, with their forms, markers and services. Each section holds everything about its rule.
+- **Two Saves over the same writer.** Leave Policy sends 5 cards under the tab name `policy`, Application Rules 14 under
+  `application`. `saveLeaveTypeTab` applies a card whichever tab names it, so a page opened before the update, which sends all
+  of them under `policy`, saves as it did. The overlap guard still runs only for the earning method and the default table, and
+  an `application` save holds neither.
+- **Step states.** Application Rules is Completed unless its own blocking check fails (minimum days above maximum
+  consecutive); that check no longer counts against Leave Policy. The checks are unchanged.
+- **Review & Activate is removed** (D2), with its reader `leaveTypeHealthRows`. A leave type is made active with the
+  Active/Inactive control at the top of its screen or on the list, which still refuses each blocking check and says what to
+  fix. The page's warnings are not shown elsewhere (D3), so a leave type that gives nobody any days can be made active with no
+  warning. `core/leave-policy-review.ts` stays: activation and the step states use it. `lib/leave-config-health.ts` stays:
+  Leave Balance Health uses it.
+- **Older addresses keep working** (D4). `?view=review`, `?openStep=review` and the retired set-up's `?step=review` open Basic
+  Information; `?openStep=application` and `?openStep=applicationLimits` open the new tab. "Make active" posted from a review
+  page that was still open is served and lands on Basic Information; `returnTo` in `archiveLeaveTypeAction` can go once no open
+  page sends it.
+- **The step bar reads in full.** Names and descriptions wrap instead of being cut; the steps share their rows, so the states
+  stand in one line and the bar is as tall on one step as on another (`components/ui/step-progress.tsx`). A bar whose steps have
+  no description is drawn as before.

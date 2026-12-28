@@ -150,7 +150,7 @@ import {
 // cross-module consumer, and the ratchet allowlist only ever shrinks.
 import { DEFAULT_PAYROLL_CYCLES, seedPayrollCycleCatalog } from '../packs/payroll/service';
 import { applyLeavePayrollEffectsTx, lockPayrollForLeavePaidSettingTx } from '../packs/payroll/service';
-// 9fc1a7ab — Review & Activate's blocking checks (the activation guard below) and the duplicate's table copy.
+// 9fc1a7ab — the blocking checks (the activation guard below) and the duplicate's table copy.
 import { LeavePolicyActivationError, leavePolicyBlockingFindings } from './leave-policy-review';
 import { copyEntitlementTablesTx } from './entitlement-template';
 import { leaveCreditRegisterLive } from './leave-credit-live';
@@ -5364,8 +5364,8 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
         .from(leaveType)
         .where(eq(leaveType.id, p.id))
         .limit(1);
-      // 9fc1a7ab — REVIEW & ACTIVATE: making an inactive leave type active is refused while its policy has a
-      // blocking finding (lib/leave-policy-review.ts — only rules the engine cannot act on as written). A new leave
+      // 9fc1a7ab — making an inactive leave type active is refused while its policy has a
+      // blocking finding (core/leave-policy-review.ts — only rules the engine cannot act on as written). A new leave
       // type starts inactive, so it stays inactive until they are fixed. Warnings never refuse.
       if (row && row.archivedAt != null) {
         const blocking = leavePolicyBlockingFindings({
@@ -5416,15 +5416,15 @@ export function archiveLeaveType(ctx: SessionContext, p: { id: string; archived:
  * approval rules and the "who gets which table" assignments, which the new type sets on Who approves it and Employee
  * Assignment.
  *
- * The new type starts INACTIVE (not offered to employees, not processed) until an administrator activates it after
- * Review & Activate — the same state "+ Add New Leave" can create. One transaction: the type, its tables and both
+ * The new type starts INACTIVE (not offered to employees, not processed) until an administrator makes it active — the
+ * same state "+ Add New Leave" can create. One transaction: the type, its tables and both
  * audit events land together or not at all.
  *
  * THE COPY NEVER HOLDS A CONFIGURATION THE EXISTING WRITERS REFUSE:
  *  · Earned Accrual applies only to the Annual Leave (`setLeaveTypeRules`). The copy has no role and a new code, so it
  *    is never the Annual Leave: an earned method on the source is not copied — the copy's earning method is left
- *    "not configured" (accrual_method NULL with the bc36c768 marker, which grants and earns nothing), and Review &
- *    Activate shows it to be chosen. The blocking check `earnedMethodNotAnnual` refuses activation should one get
+ *    "not configured" (accrual_method NULL with the bc36c768 marker, which grants and earns nothing), and Leave Policy
+ *    asks for it, as the step bar says (Not completed). The blocking check `earnedMethodNotAnnual` refuses activation should one get
  *    there any other way.
  *  · A balance deduction source is re-checked as `setLeaveTypeRules` checks it: it must still exist, not be archived,
  *    not be an Event / Lifetime Quota type and not itself deduct from another. The copy then deducts from the SAME

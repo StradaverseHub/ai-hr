@@ -231,7 +231,7 @@ import type { EmploymentStatus } from './employment-status';
 import { employmentStatusSql, type EmploymentStatusColumns } from './employment-status-sql';
 
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { leavePolicyStepCompleted } from './leave-policy-review';
+import { leaveApplicationStepCompleted, leavePolicyStepCompleted, type LeavePolicyRuleFacts } from './leave-policy-review';
 import { SIGNATORY_SEARCH_LIMIT, type SignatoryCandidate } from '../lib/signatory-candidate';
 import { directSuperiorRevision } from '../lib/direct-superior-period';
 
@@ -2135,15 +2135,16 @@ export type LeaveTypeScreenIdentity = {
   /** ef42c78b — the leave cycle is Event / Lifetime Quota: days are given per event, not from a table. */
   eventCycle: boolean;
   /**
-   * ef42c78b — which of the four steps are Completed, from what is SAVED: Basic Information and Payroll Impact once the
-   * leave type exists; Leave Policy by `leavePolicyStepCompleted`; Entitlement Table once a table is in force, or where
-   * none is needed (the event cycle, days from credits).
+   * ef42c78b — which of the steps are Completed, from what is SAVED: Basic Information and Payroll Impact once the leave
+   * type exists; Leave Policy by `leavePolicyStepCompleted`; Application Rules (565e61c4) by
+   * `leaveApplicationStepCompleted`; Entitlement Table once a table is in force, or where none is needed (the event cycle,
+   * days from credits).
    */
-  completedSteps: { basic: true; policy: boolean; tables: boolean; payroll: true };
+  completedSteps: { basic: true; policy: boolean; application: boolean; tables: boolean; payroll: true };
 };
 
 /**
- * a32e894e revision 4 — ONE leave type for its own screen: the header on all four steps, the browser title, and whether
+ * a32e894e revision 4 — ONE leave type for its own screen: the header on every step, the browser title, and whether
  * the address names a leave type at all (null when it does not, and the page is then the list). One statement, asked
  * before the screen's own reads; row security scopes it to the tenant.
  *
@@ -2185,6 +2186,25 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
     if (!row) return null;
     const follows = followsReplacementCredit(row, ctx);
     const eventCycle = row.yearCycleOverride === 'event';
+    const ruleFacts: LeavePolicyRuleFacts = {
+      role: row.role,
+      code: row.code,
+      accrualMethod: row.accrualMethod,
+      yearCycleOverride: row.yearCycleOverride,
+      eventDaysPerEvent: row.eventDaysPerEvent == null ? null : Number(row.eventDaysPerEvent),
+      accrualUnconfigured: row.accrualUnconfigured,
+      roundingMethod: row.roundingMethod,
+      roundingBands: row.roundingBands,
+      entitlementRoundingMethod: row.entitlementRoundingMethod,
+      entitlementRoundingBands: row.entitlementRoundingBands,
+      allowNegativeBalance: null,
+      maxNegativeBalance: null,
+      minDaysPerApplication: row.minDaysPerApplication == null ? null : Number(row.minDaysPerApplication),
+      maxConsecutiveDays: row.maxConsecutiveDays == null ? null : Number(row.maxConsecutiveDays),
+      maxDaysPerLeaveYear: null,
+      durations: null,
+      followsReplacementCredit: follows,
+    };
     return {
       id: row.id,
       name: row.name,
@@ -2199,25 +2219,8 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
       eventCycle,
       completedSteps: {
         basic: true,
-        policy: leavePolicyStepCompleted({
-          role: row.role,
-          code: row.code,
-          accrualMethod: row.accrualMethod,
-          yearCycleOverride: row.yearCycleOverride,
-          eventDaysPerEvent: row.eventDaysPerEvent == null ? null : Number(row.eventDaysPerEvent),
-          accrualUnconfigured: row.accrualUnconfigured,
-          roundingMethod: row.roundingMethod,
-          roundingBands: row.roundingBands,
-          entitlementRoundingMethod: row.entitlementRoundingMethod,
-          entitlementRoundingBands: row.entitlementRoundingBands,
-          allowNegativeBalance: null,
-          maxNegativeBalance: null,
-          minDaysPerApplication: row.minDaysPerApplication == null ? null : Number(row.minDaysPerApplication),
-          maxConsecutiveDays: row.maxConsecutiveDays == null ? null : Number(row.maxConsecutiveDays),
-          maxDaysPerLeaveYear: null,
-          durations: null,
-          followsReplacementCredit: follows,
-        }),
+        policy: leavePolicyStepCompleted(ruleFacts),
+        application: leaveApplicationStepCompleted(ruleFacts),
         tables: row.tableInForce || eventCycle || follows,
         payroll: true,
       },
