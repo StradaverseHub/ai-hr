@@ -90,7 +90,8 @@ const AINA_SAYS:Said[]=[
  ['2026-06-05','expired',8.08,-1,7.08,null,'(system)','expired'],
  ['2026-05-02','other',7.75,.33,8.08,null,null,null],
  ['2026-05-01','other',8,-.25,7.75,null,'(system)',null],
- ['2026-05-01','other',5,3,8,'CNY 2026',null,null],
+ // Written in one transaction with the line above it, so it was the same hand.
+ ['2026-05-01','other',5,3,8,'CNY 2026','(system)',null],
  ['2026-04-20','returned',4,1,5,'Trip',HR,null],
  ['2026-04-20','used',5,-1,4,'Trip',AINA,'used'],
  ['2026-04-02','used',5.5,-.5,5,null,AINA,'used'],
