@@ -1,5 +1,9 @@
 # Leave type approval priority rules on tab 5 "Who approves it" (board d2736b4c, part 2)
 
+> Amended 28 December 2026 by [the leave type's own approval workflow](2026-12-28-leave-type-approval-workflow.md) (board
+> ba72bef2): the section is called Approval and holds one field. The rules editor, "Test an employee" and the conversion card
+> described below are no longer on the screen.
+
 Date: 14 December 2026. Status: built on branch `claude/leave-approval-rules-d2736b4c` (stacked on part 1,
 `claude/leave-approval-templates-d2736b4c`). Migration: `8990_leave_approval_rules`. Not installed. The approved plan on
 item d2736b4c is the requirement. Part 1 is recorded in

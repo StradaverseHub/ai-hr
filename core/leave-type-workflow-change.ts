@@ -30,7 +30,7 @@ import {
 } from './leave-approval-policy';
 import { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
 import { readCurrentLeaveRulesTx, type LeaveApprovalRuleRow } from './leave-approval-rules';
-import { LeaveTypeWorkflowError, assertMayChooseLeaveTypeWorkflow, leaveWorkflowCoversEmployee } from './leave-type-workflow';
+import { LeaveTypeWorkflowError, assertMayChooseLeaveTypeWorkflow, leaveTypeRecordsOtherTypes, leaveWorkflowCoversEmployee } from './leave-type-workflow';
 
 /** One way a company's applications can be approved: the workflow's name, or null where the steps come from an assignment of its
  *  own or from the built-in steps; the steps; and the people copied. */
@@ -106,7 +106,11 @@ export async function previewLeaveTypeWorkflowChange(
 }
 
 async function previewLeaveTypeWorkflowChangeTx(tx: Tx, p: { leaveTypeId: string; approvalTemplateId: string | null }): Promise<LeaveTypeWorkflowChange | null> {
-  const [type] = await tx.select({ chosen: leaveType.approvalTemplateId }).from(leaveType).where(eq(leaveType.id, p.leaveTypeId)).limit(1);
+  const [type] = await tx
+    .select({ chosen: leaveType.approvalTemplateId, role: leaveType.role, code: leaveType.code, balanceSourceTypeId: leaveType.balanceSourceTypeId })
+    .from(leaveType)
+    .where(eq(leaveType.id, p.leaveTypeId))
+    .limit(1);
   if (!type) return null;
   const templates = await tx
     .select({ id: leaveApprovalTemplate.id, name: leaveApprovalTemplate.name, levels: leaveApprovalTemplate.levels, cc: leaveApprovalTemplate.cc,
@@ -128,6 +132,10 @@ async function previewLeaveTypeWorkflowChangeTx(tx: Tx, p: { leaveTypeId: string
   const converted = await leaveApprovalRulesActiveTx(tx);
   const priorityRules = converted ? await readCurrentLeaveRulesTx(tx, { leaveTypeId: p.leaveTypeId }) : [];
   const set = converted ? null : await loadApprovalRuleSet(tx);
+
+  // An Emergency Leave application is recorded as leave of other types, each approved as its own type (core/leave.ts), so a choice
+  // on Emergency Leave itself changes nobody's approver.
+  if (leaveTypeRecordsOtherTypes(type)) return { changed: [], unchanged: companies.length };
 
   const changed: LeaveTypeWorkflowChange['changed'] = [];
   for (const { id, name } of companies) {

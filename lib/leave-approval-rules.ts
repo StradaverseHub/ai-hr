@@ -1,7 +1,7 @@
 /**
- * d2736b4c part 2 — the client-safe half of leave type tab 5 "Who approves it": the shape of a priority rule, its
- * criteria and the checks a whole list must pass before it is saved. The server half (reads, matching, writes,
- * conversion) is core/leave-approval-rules.ts.
+ * d2736b4c part 2 — the shape of a leave type's priority rule, its criteria and the checks a whole list must pass before it is
+ * saved. The server half (reads, matching, writes, conversion) is core/leave-approval-rules.ts, whose header says why no
+ * screen writes these rules since ba72bef2.
  *
  * "WHO IT APPLIES TO" IS ATTENDANCE'S. The criteria are the Attendance approval workflow's OR groups
  * (`AttendanceCriteriaGroup`, validated by `validateAttendanceCriteria`, matched through core/org-criteria.ts), with
@@ -29,7 +29,7 @@ export const LEAVE_RULE_DAYS_MAX = 366;
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** The finite reasons a rule list is refused; the screen words each one (messages leaveApprovalRules.errors.*). */
+/** The finite reasons a rule list is refused. */
 export type LeaveRuleProblemCode =
   | 'invalid'
   | 'noCompany'
@@ -124,7 +124,7 @@ function dayBound(value: unknown, row: number): number | null {
   return value;
 }
 
-/** Validate one rule as received from the editor (shape only; the service checks the ids against the database). */
+/** Validate one rule as received (shape only; the service checks the ids against the database). */
 export function validateLeaveRuleDraft(raw: unknown, row: number): LeaveRuleDraft {
   if (!raw || typeof raw !== 'object') throw new LeaveRuleError('invalid', 'Enter the rule again.', row);
   const r = raw as Record<string, unknown>;
@@ -199,12 +199,5 @@ export function leaveRuleFitsDays(rule: Pick<LeaveRuleDraft, 'minDays' | 'maxDay
   if (rule.minDays !== null && (days === null || days < rule.minDays)) return false;
   if (rule.maxDays !== null && (days === null || days > rule.maxDays)) return false;
   return true;
-}
-
-/** The next free priority after the highest in use (the Add rule default). */
-export function nextLeaveRulePriority(priorities: Iterable<number>): number {
-  let max = 0;
-  for (const p of priorities) max = Math.max(max, p);
-  return Math.min(max + 1, LEAVE_RULE_PRIORITY_MAX);
 }
 

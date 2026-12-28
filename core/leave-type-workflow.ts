@@ -24,6 +24,7 @@ import { anyUuid } from '../db/sql-arrays';
 import { leaveApprovalTemplate, leaveType } from '../db/schema';
 import { isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
 import { sanitizeApprovalLevels } from '../lib/leave-approval-kinds';
+import { leaveTypeIs } from '../lib/leave-type-role';
 import { approvalDecisionOf, type ApprovalDecision, type ApprovalMatchAttrs } from './leave-approval-policy';
 
 // ──────────────────────────── routing ────────────────────────────
@@ -61,6 +62,14 @@ export function leaveTypeWorkflowDecision(
   if (levels.length === 0 || !leaveWorkflowCoversEmployee(stored, employee)) return null;
   return approvalDecisionOf(levels, null, 'leave-type', stored.id);
 }
+
+/**
+ * Whether applications for this type are recorded as leave of other types: Emergency Leave with no shared balance, split into sick,
+ * annual and unpaid leave (core/leave.ts requestEmergencyLeave asks the same two facts). Each part is approved as the type it is
+ * recorded as, as before, so what Emergency Leave itself chose decides nothing; its screen says so.
+ */
+export const leaveTypeRecordsOtherTypes = (type: { role: string | null; code: string; balanceSourceTypeId: string | null }): boolean =>
+  leaveTypeIs(type, 'emergency') && type.balanceSourceTypeId === null;
 
 // ──────────────────────────── choosing ────────────────────────────
 

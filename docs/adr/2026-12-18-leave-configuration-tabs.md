@@ -1,6 +1,8 @@
 # Leave Configuration: four tabs over today's owners (board 9fc1a7ab, Stage 1)
 
 > Employee Assignment (decisions 1, 2 and 7) was folded into Entitlement Table on 26 December 2026: see the last amendment.
+> "Who approves it" is called Approval since 28 December 2026 and holds
+> [the leave type's own approval workflow](2026-12-28-leave-type-approval-workflow.md).
 
 Date: 18 December 2026. Status: built on branch `claude/leave-config-tabs-9fc1a7ab` for review. No migration. Not
 installed. The approved plan on board item 9fc1a7ab (revision 2, Stage 1) is the requirement. This record grants no

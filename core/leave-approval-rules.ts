@@ -1,5 +1,10 @@
 /**
- * d2736b4c part 2 — leave type tab 5 "Who approves it": priority rules (migration 8990).
+ * d2736b4c part 2 — a leave type's priority rules (migration 8990).
+ *
+ * ba72bef2 — NO SCREEN WRITES THESE RULES ANY MORE. The leave type's Approval section has one field that chooses its workflow
+ * (core/leave-type-workflow.ts), and that choice comes before everything here. The editor, the card that moved the old
+ * assignments to these rules, and the reads only they used are gone. An account that did move is still routed by its rules
+ * below, so the matcher, the save and the conversion that writes them stay.
  *
  * THE MODEL. Each leave type has an ordered list of rules: Priority | Who it applies to | Approval workflow template.
  * The rules a request's company is in are checked from the lowest Priority; the first rule that fits the employee (and
@@ -15,7 +20,7 @@
  * predicate Attendance's workflowTargets uses), plus grade groups (translated to their member grades). All rules of a
  * request are resolved in ONE statement (`resolveOrgCriteriaTargetsBatch`), never one query per rule.
  */
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { inTenantTransaction } from './tenant-transaction';
@@ -23,15 +28,10 @@ import { actorOf, appendEvent } from '../db/events';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import {
   assignment,
-  businessUnit,
   company,
   department,
   employment,
-  gradeGroup,
   gradeGroupMember,
-  jobGrade,
-  position,
-  profileOption,
   leaveApprovalPolicy,
   leaveApprovalRule,
   leaveApprovalRuleCutover,
@@ -54,16 +54,8 @@ import {
 } from '../lib/leave-approval-rules';
 import { storedLeaveCcSources } from '../lib/leave-approval-cc';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
-import { CATEGORY_EMPLOYMENT_COLUMN, EMPLOYMENT_PROFILE_CATEGORIES } from './profile-options';
-import { visibleLabelIdsCondition } from './system-labels';
 import { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
 export { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
-/** The built-in chain "Everyone else" ends with, for tab 5's last line (the page reads no old-policy module). */
-export { LEAVE_APPROVAL_FALLBACK_CHAIN } from './leave-approval-policy';
-/** The companies whose staff the session may view, once per statement (7210's set reader; owner decision 14 Dec 2026,
- *  option A: tab 5 reads no per-row administration function). Used for the employee search, the picker's labels and
- *  which rows the editor shows as locked. An administrator with a Workforce view deny override gets none of them. */
-const WORKFORCE_VIEW_COMPANIES = sql`app.access_workforce_companies('workforce.view')`;
 import {
   LEAVE_APPROVAL_FALLBACK_CHAIN,
   approvalDecisionOf,
@@ -219,37 +211,6 @@ function decisionFor(rule: Pick<LeaveApprovalRuleRow, 'lineageId' | 'priority' |
   const fallbackLevels = templates.tenantDefaultId ? templates.levels.get(templates.tenantDefaultId) ?? [] : [];
   if (fallbackLevels.length) return { ...approvalDecisionOf(fallbackLevels, null, 'tenant-default', templates.tenantDefaultId), rule: null };
   return { ...approvalDecisionOf(LEAVE_APPROVAL_FALLBACK_CHAIN, null, 'fallback', null), rule: null };
-}
-
-// ──────────────────────────── the tab 5 read ────────────────────────────
-
-export type LeaveTypeRulesView = {
-  active: boolean;
-  /** The companies whose staff the administrator may view: a row shows as editable only when all its companies are
-   *  among them. Display only; row security decides the save. */
-  adminCompanyIds: string[];
-  rulesByLeaveType: Map<string, LeaveApprovalRuleRow[]>;
-  cutover: { convertedAt: string; report: unknown } | null;
-};
-
-/** Everything tab 5 shows for every leave type, in four reads whatever the number of leave types. */
-export async function loadLeaveTypeRulesView(ctx: SessionContext): Promise<LeaveTypeRulesView> {
-  return withTenant(ctx, async (tx) => {
-    const [cut] = await tx.select({ convertedAt: leaveApprovalRuleCutover.convertedAt, report: leaveApprovalRuleCutover.report })
-      .from(leaveApprovalRuleCutover).where(sql`${leaveApprovalRuleCutover.tenantId} = app.current_tenant_id()`).limit(1);
-    // Display only (which rows show as locked): the companies whose staff the administrator may view, read once per
-    // statement by the Workforce set reader (owner decision 14 Dec 2026, option A). Row security decides every write.
-    const [admin] = await tx.execute<{ ids: string[] | null }>(sql`select ${WORKFORCE_VIEW_COMPANIES} as ids`);
-    const rows = cut ? await readCurrentLeaveRulesTx(tx) : [];
-    const rulesByLeaveType = new Map<string, LeaveApprovalRuleRow[]>();
-    for (const r of rows) rulesByLeaveType.set(r.leaveTypeId, [...(rulesByLeaveType.get(r.leaveTypeId) ?? []), r]);
-    return {
-      active: !!cut,
-      adminCompanyIds: [...(admin?.ids ?? [])].sort(),
-      rulesByLeaveType,
-      cutover: cut ? { convertedAt: new Date(cut.convertedAt).toISOString(), report: cut.report } : null,
-    };
-  }, { readOnlySnapshot: true });
 }
 
 /** Per template: how many current rules use it and on which leave types (the template list's "Used by"). */
@@ -646,90 +607,4 @@ export async function templateUsedByLeaveRulesTx(tx: Tx, templateId: string): Pr
   const rows = await tx.select({ id: leaveApprovalRule.id }).from(leaveApprovalRule)
     .where(and(eq(leaveApprovalRule.templateId, templateId), isNull(leaveApprovalRule.supersededAt))).limit(1);
   return rows.length > 0;
-}
-
-
-// ──────────────────────────── employee search (criteria "Employees" and "Test an employee") ────────────────────────────
-
-export const LEAVE_RULE_EMPLOYEE_PAGE = 50;
-export type LeaveRuleEmployee = { id: string; name: string; employeeCode: string | null; company: string; terminatedOn: string | null };
-
-/** Employees of the administrator's chosen companies by name or Employee ID, 50 a page in (name, id) order — the same
- *  search as the Attendance workflow's criteria picker, over the companies the administrator looks after. */
-export async function searchLeaveRuleEmployees(ctx: SessionContext, input: { companyIds: string[]; query: string; after?: { name: string; id: string } | null }) {
-  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-  const companyIds = Array.isArray(input?.companyIds) ? [...new Set(input.companyIds)] : [];
-  if (!companyIds.length || companyIds.length > 5000 || companyIds.some((id) => typeof id !== 'string' || !uuid.test(id)) ||
-    typeof input.query !== 'string' || input.query.length > 100) throw new LeaveRuleError('invalid', 'Choose valid companies and search text.');
-  const after = input.after ?? null;
-  if (after !== null && (typeof after !== 'object' || typeof after.name !== 'string' || after.name.length > 500 || typeof after.id !== 'string' || !uuid.test(after.id)))
-    throw new LeaveRuleError('invalid', 'Choose valid companies and search text.');
-  const query = input.query.trim();
-  const pattern = '%' + query.replace(/[\\%_]/g, '\\$&') + '%';
-  return withTenant(ctx, async (tx) => {
-    const rows = Array.from(await tx.execute<LeaveRuleEmployee>(sql`select e.id, p.full_name as name, e.employee_code as "employeeCode",
-       co.legal_name as company, e.terminated_on as "terminatedOn"
-     from employment e join person p on p.id = e.person_id join company co on co.id = e.company_id
-     where e.company_id = any(${uuidArrayParam(companyIds)}) and e.company_id = any((select ${WORKFORCE_VIEW_COMPANIES})::uuid[])
-      ${query ? sql`and (p.full_name ilike ${pattern} or e.employee_code ilike ${pattern})` : sql``}
-      ${after ? sql`and (p.full_name, e.id) > (${after.name}::text, ${after.id}::uuid)` : sql``}
-     order by p.full_name, e.id limit ${LEAVE_RULE_EMPLOYEE_PAGE + 1}`));
-    return { rows: rows.slice(0, LEAVE_RULE_EMPLOYEE_PAGE), more: rows.length > LEAVE_RULE_EMPLOYEE_PAGE };
-  }, { readOnlySnapshot: true });
-}
-
-/** Labels of the employees the rules already name (one read), for the criteria summaries. */
-export async function leaveRuleEmployeeLabels(ctx: SessionContext, ids: readonly string[]): Promise<LeaveRuleEmployee[]> {
-  const unique = [...new Set(ids)];
-  if (!unique.length) return [];
-  return withTenant(ctx, async (tx) => Array.from(await tx.execute<LeaveRuleEmployee>(sql`select e.id, p.full_name as name,
-     e.employee_code as "employeeCode", co.legal_name as company, e.terminated_on as "terminatedOn"
-    from employment e join person p on p.id = e.person_id join company co on co.id = e.company_id
-    where e.id = any(${uuidArrayParam(unique)}) order by p.full_name, e.id`)), { readOnlySnapshot: true });
-}
-
-// ──────────────────────────── the criteria option lists ────────────────────────────
-
-export type LeaveRuleOption = { id: string; name: string };
-export type LeaveRuleCatalogue = {
-  companies: LeaveRuleOption[];
-  departments: LeaveRuleOption[];
-  businessUnits: LeaveRuleOption[];
-  grades: LeaveRuleOption[];
-  gradeGroups: LeaveRuleOption[];
-  positions: LeaveRuleOption[];
-  divisions: LeaveRuleOption[];
-  /** Attendance's "More conditions" fields, keyed as the criteria store them (orgDivision, orgBranch, …). */
-  profileFields: Record<string, LeaveRuleOption[]>;
-};
-
-/** The option lists of the "Who it applies to" picker: the same lists, from the same owners, as the Attendance
- *  workflow form (core/attendance-workflow.ts attendanceWorkflowCatalogueTx — the attendance pack's implementation,
- *  which Leave may not import), plus grade groups. The companies are the tenant's; labels are those any of the
- *  companies whose staff the administrator may view may use. Eight reads whatever the number of leave types. */
-export async function leaveRuleCatalogue(ctx: SessionContext): Promise<LeaveRuleCatalogue> {
-  return withTenant(ctx, async (tx) => {
-    const companies = await tx.select({ id: company.id, name: company.legalName }).from(company).orderBy(asc(company.legalName), asc(company.id));
-    const [admin] = await tx.execute<{ ids: string[] | null }>(sql`select ${WORKFORCE_VIEW_COMPANIES} as ids`);
-    // An administrator whose Workforce view is denied gets no labels, as the employee search gives no staff.
-    const ids = admin?.ids ?? [];
-    const departments = await tx.select({ id: department.id, name: department.name }).from(department)
-      .where(and(isNull(department.archivedAt), visibleLabelIdsCondition(department, 'department', ids))).orderBy(asc(department.name));
-    const businessUnits = await tx.select({ id: businessUnit.id, name: businessUnit.name }).from(businessUnit)
-      .where(and(isNull(businessUnit.archivedAt), visibleLabelIdsCondition(businessUnit, 'business_unit', ids))).orderBy(asc(businessUnit.name));
-    const grades = await tx.select({ id: jobGrade.id, name: jobGrade.name }).from(jobGrade).where(isNull(jobGrade.archivedAt)).orderBy(asc(jobGrade.rank), asc(jobGrade.name));
-    const gradeGroups = await tx.select({ id: gradeGroup.id, name: gradeGroup.name }).from(gradeGroup).where(isNull(gradeGroup.archivedAt)).orderBy(asc(gradeGroup.name), asc(gradeGroup.id));
-    const positions = await tx.select({ id: position.id, name: position.title }).from(position)
-      .where(and(isNull(position.archivedAt), visibleLabelIdsCondition(position, 'position', ids))).orderBy(asc(position.title), asc(position.id));
-    const options = await tx.select({ category: profileOption.category, id: profileOption.value, name: profileOption.label }).from(profileOption)
-      .where(and(inArray(profileOption.category, [...EMPLOYMENT_PROFILE_CATEGORIES]), eq(profileOption.isActive, true)))
-      .orderBy(asc(profileOption.sortOrder), asc(profileOption.label), asc(profileOption.id));
-    const profileFields: Record<string, LeaveRuleOption[]> = {};
-    for (const option of options) {
-      const category = EMPLOYMENT_PROFILE_CATEGORIES.find((value) => value === option.category);
-      const field = category ? CATEGORY_EMPLOYMENT_COLUMN[category]?.[0] : undefined;
-      if (field) (profileFields[field] ??= []).push({ id: option.id, name: option.name });
-    }
-    return { companies, departments, businessUnits, grades, gradeGroups, positions, divisions: profileFields.orgDivision ?? [], profileFields };
-  }, { readOnlySnapshot: true });
 }

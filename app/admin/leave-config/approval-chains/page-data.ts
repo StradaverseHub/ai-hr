@@ -1,7 +1,9 @@
 import 'server-only';
+import { getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
 import { listLeaveTypes } from '@/core/read';
 import type { ApprovalTemplate } from '@/core/leave-approval-template';
+import type { ChoosingLeaveType } from '@/core/leave-type-workflow';
 import { approversOf, type LeaveLevelKind } from '@/lib/leave-approval-kinds';
 import { levelInWords, type LevelWords } from './level-words';
 
@@ -34,4 +36,21 @@ export function levelsSummary(
 export async function leaveTypeNames(s: SessionContext) {
   const types = await listLeaveTypes(s);
   return new Map(types.map((t) => [t.id, t.name]));
+}
+
+/** The most leave types one sentence names; a refusal travels in the page's address. */
+const NAMED_LEAVE_TYPES = 10;
+
+/** ba72bef2 — the leave types that chose a workflow themselves, in words: one of them, and all of them for a sentence. */
+export async function choosingLeaveTypeWords() {
+  const t = await getTranslations('leaveApprovalTemplates.chosen');
+  const nameOf = (type: ChoosingLeaveType) => (type.inactive ? t('inactiveType', { name: type.name }) : type.name);
+  return {
+    nameOf,
+    namesOf: (types: readonly ChoosingLeaveType[]) => {
+      const names = types.slice(0, NAMED_LEAVE_TYPES).map(nameOf).join(', ');
+      const more = types.length - NAMED_LEAVE_TYPES;
+      return more > 0 ? t('andMore', { names, count: more }) : names;
+    },
+  };
 }
