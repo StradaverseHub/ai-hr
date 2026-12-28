@@ -438,8 +438,9 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
     // 9fc1a7ab — Leave Configuration (the `entitlements` row) has four tabs: Leave Type, Leave Policy, Entitlement Table
     // and Employee Assignment.
     expect(withTabs).toEqual([
-      // a32e894e Stage 1 — five, with Payroll Impact. ef42c78b — four, without Employee Assignment.
-      ['entitlements', 4],
+      // a32e894e Stage 1 — five, with Payroll Impact. ef42c78b — four, without Employee Assignment. 565e61c4 — five, with
+      // Application Rules.
+      ['entitlements', 5],
       // 864b2f2d — `['adjustments', 2]` stood here: Leave Balance Import is a button on Leave Adjustments, not a tab.
       // 75bdb706 — `['leaveCredit', 2]` stood here: Rules left the row for Leave > Settings, so Leave > HR >
       // Replacement Credit draws no tab strip.

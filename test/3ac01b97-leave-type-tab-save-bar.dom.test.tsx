@@ -406,7 +406,7 @@ describe('3ac01b97 · changes are kept until the administrator leaves the leave 
     const user = userEvent.setup();
     const { view } = mount('en', 'application');
     await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
-    await user.selectOptions(cardWith(view.container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
+    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_any"]') as HTMLInputElement);
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     expect(within(visibleBar()).queryByTestId('tab-save-reminder')).toBeNull();
     expect(screen.queryByRole('list', { name: en.admin.leaveConfigTypes.tabsLabel })).toBeNull();

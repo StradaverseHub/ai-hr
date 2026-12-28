@@ -24,7 +24,7 @@ vi.mock('next/headers', () => ({
 vi.mock('next-intl/server', () => ({
   getLocale: async () => state.locale,
   getTranslations: async (arg?: string | { namespace?: string }) =>
-    createTranslator({ locale: state.locale, messages: CATALOGUES[state.locale as Locale], namespace: (typeof arg === 'string' ? arg : arg?.namespace) as never }),
+    createTranslator({ locale: state.locale, messages: untyped(CATALOGUES[state.locale as Locale]), namespace: (typeof arg === 'string' ? arg : arg?.namespace) as never }),
 }));
 vi.mock('next/cache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/cache')>()),
@@ -52,6 +52,8 @@ import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base 
 
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof CATALOGUES;
+/** The catalogue without its type: the type of every key of six catalogues is more than the compiler follows. */
+const untyped = (catalogue: object) => JSON.parse(JSON.stringify(catalogue));
 type Columns = Partial<typeof schema.leaveType.$inferInsert>;
 
 let b: Base;

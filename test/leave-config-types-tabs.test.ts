@@ -921,14 +921,15 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
  * this pins the shape: every tab ends in the one bar, and no card form keeps a submit button of its own.
  */
 describe('3ac01b97 · one Save per tab', () => {
-  // 69d66f90 Stage 1 — one save panel per tab: Leave Type (its three sections), Leave Policy (its three sections and
-  // their places), Payroll Impact; each ends in the one bar.
+  // 69d66f90 Stage 1 — one save panel per tab: Leave Type (its three sections), Leave Policy, Application Rules (565e61c4),
+  // Payroll Impact; each ends in the one bar.
   it('each tab is ONE save panel that ends in the one save bar', () => {
     expect(rawTabsSrc).toContain('<TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity">');
     expect(rawTabsSrc).toContain('<TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy">');
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`application-${discards.application ?? 0}`} tab="application">');
     expect(rawTabsSrc).toContain('<TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll">');
-    expect(rawTabsSrc.match(/<TabSavePanel /g)).toHaveLength(3);
-    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(3);
+    expect(rawTabsSrc.match(/<TabSavePanel /g)).toHaveLength(4);
+    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(4);
     expect(rawTabsSrc).not.toContain('StepPanel');
     expect(rawTabsSrc).not.toContain('StackedPanel');
   });
