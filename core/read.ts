@@ -2235,10 +2235,15 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  * employee screens, the mobile app and the AI context, and these two only drive this admin panel (the minimum is
  * enforced in core/leave.ts from its own read; the application flag locks the Leave Duration Calculation choice,
  * which updateLeaveType refuses on its own as well).
+ *
+ * c3d7050f: also each type's "Allow Full-Day Deduction for Half-Day Shifts", and for the note beside it the number of
+ * companies the administrator manages that have the company-wide setting on (Special Setting, which lists the same
+ * companies). One count for the statement, the same on every row: the companies of the administrator's role are read once
+ * (migration 7760), whatever the number of companies or leave types.
  */
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
-): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean }[]> {
+): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean; halfShiftFullDeduction: boolean; halfShiftFullCompanies: number }[]> {
   return withTenant(ctx, async (tx) =>
     tx
       .select({
@@ -2247,6 +2252,11 @@ export function listLeaveTypeApplicationRules(
         // Written out in full: inside a one-table select drizzle renders ${'$'}{leaveType.id} unqualified ("id"), which the
         // subquery would resolve to lr.id and so never match.
         hasApplications: sql<boolean>`exists (select 1 from leave_request lr where lr.leave_type_id = leave_type.id)`,
+        halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
+        halfShiftFullCompanies: sql<number>`(with managed as materialized (select app.employment_admin_maps(true) -> 'a' as companies)
+          select count(*)::int from managed, company c
+           where c.leave_half_day_full_deduction and c.archived_at is null
+             and (managed.companies ? 'all' or managed.companies -> 'ids' ? c.id::text))`,
       })
       .from(leaveType),
   );
