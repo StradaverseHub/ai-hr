@@ -86,20 +86,26 @@ afterEach(async () => {
 const triggerOf = (testId: string) => screen.getByTestId(testId).querySelector<HTMLElement>('[role="combobox"]')!;
 
 type Place = { what: string; at: number[] };
+const isHeading = (what: string) => /^h[34] /.test(what);
 const nameOf = (el: Element) =>
   `${el.tagName.toLowerCase()} ${el.getAttribute('name') ?? el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 30) ?? ''}`;
-/** Every box, heading, field and button, from the top left corner of the page. */
+/** Every box, heading, field and button, from the top left corner of the page. The page is measured from its top: a field
+ *  that takes the focus scrolls it, and the Save bar stands at the foot of the window wherever the page is. */
 function places(main: HTMLElement): Place[] {
+  window.scrollTo(0, 0);
   const from = main.getBoundingClientRect();
   return [...main.querySelectorAll('section,details,summary,h3,h4,label,input:not([type="hidden"]),select,textarea,[role="combobox"],[role="switch"],button')].map((el) => {
     const r = el.getBoundingClientRect();
     return { what: nameOf(el), at: [r.left - from.left, r.top - from.top, r.width, r.height].map((n) => Math.round(n * 2) / 2) };
   });
 }
-/** What is somewhere else than before; one line each, so a failure says what jumped. */
+/** What is somewhere else than before; one line each, so a failure says what jumped. A section's heading gets its unsaved dot
+ *  after its words: the words stay, so its width is not asked for. */
 function moved(before: Place[], after: Place[]): string[] {
   if (before.length !== after.length) return [`${before.length} things on the page became ${after.length}`];
-  return before.flatMap((p, i) => (p.at.some((n, k) => Math.abs(n - after[i].at[k]) > 0.5) ? [`${p.what}: ${p.at.join(' ')} → ${after[i].at.join(' ')}`] : []));
+  return before.flatMap((p, i) =>
+    p.at.some((n, k) => !(k === 2 && isHeading(p.what)) && Math.abs(n - after[i].at[k]) > 0.5) ? [`${p.what}: ${p.at.join(' ')} → ${after[i].at.join(' ')}`] : [],
+  );
 }
 const runsOver = (main: HTMLElement) =>
   [...main.querySelectorAll('*')].filter((el) => !el.closest('.sr-only') && el.getBoundingClientRect().right > main.getBoundingClientRect().right + 0.5).map(nameOf);

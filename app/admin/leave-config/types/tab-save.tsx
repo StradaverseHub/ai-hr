@@ -408,7 +408,13 @@ export function TabSaveBar() {
           <span className="text-muted-foreground">{tBar('otherTabsHelp')}</span>
         </div>
       ) : null}
-      <div className="min-w-0 flex-1 text-sm" aria-live="polite">
+      {/* 4a310717 — the room of "10 cards changed" is kept while there is nothing to say (drawn, never read out), so the bar
+          does not grow and lift its buttons on a phone in a language where those words take three lines. */}
+      <div
+        data-room={tBar('changed', { count: 10 })}
+        className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-center text-sm *:col-start-1 *:row-start-1 before:invisible before:col-start-1 before:row-start-1 before:content-[attr(data-room)]"
+        aria-live="polite"
+      >
         {phase === 'failed' ? (
           <p role="alert" className="text-destructive">
             {general?.message ?? tBar('failed')}
