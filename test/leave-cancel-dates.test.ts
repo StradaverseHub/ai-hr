@@ -166,8 +166,8 @@ describe('a leave cancelled whole takes its dates with it', () => {
     expect(await adminCancelLeave(hrCtx, { leaveRequestId: id, reason: 'Fictional change of plan' })).toEqual({ previousStatus: 'approved', restoredDays: 5 });
 
     expect((await header(id)).status).toBe('cancelled');
-    expect(await statuses(id)).toEqual(WEEK.map((d) => [d, 'cancelled']));
     expect(await seen()).toEqual(NOTHING);
+    expect(await statuses(id)).toEqual(WEEK.map((d) => [d, 'cancelled']));
     // The balance is what it was before the leave, from ONE reversal row — unchanged from before this fix.
     expect(await balance()).toBe(OPENING);
     expect(await entriesFor(id)).toEqual([...debits, 5]);
@@ -191,8 +191,8 @@ describe('a leave cancelled whole takes its dates with it', () => {
     else expect(await adminCancelLeave(hrCtx, { leaveRequestId: id })).toEqual({ previousStatus: 'pending', restoredDays: 0 });
 
     expect((await header(id)).status).toBe('cancelled');
-    expect(await statuses(id)).toEqual(WEEK.map((d) => [d, 'cancelled']));
     expect(await seen()).toEqual(NOTHING);
+    expect(await statuses(id)).toEqual(WEEK.map((d) => [d, 'cancelled']));
     // Nothing had been taken, so nothing is given back: no ledger row at all.
     expect(await ledger()).toEqual(before);
     expect((await eventTypesFor(b.tenantId, id)).filter((t) => t.includes('cancelled')))
@@ -211,9 +211,9 @@ describe('a leave cancelled whole takes its dates with it', () => {
     if (who === 'employee') await cancelOwnLeave(subjectCtx, { leaveRequestId: id });
     else await adminCancelLeave(hrCtx, { leaveRequestId: id });
 
+    expect(await seen()).toEqual(NOTHING);
     expect(await statuses(id)).toEqual([[MON, 'cancelled'], [TUE, 'rejected'], [WED, 'cancelled'], [THU, 'cancelled'], [FRI, 'cancelled']]);
     expect((await dateRows(id))[1].rejectReason).toBe('cover');
-    expect(await seen()).toEqual(NOTHING);
     expect(await ledger()).toEqual(before);
   });
 
@@ -226,8 +226,8 @@ describe('a leave cancelled whole takes its dates with it', () => {
 
     expect(await adminCancelLeave(hrCtx, { leaveRequestId: id })).toEqual({ previousStatus: 'approved', restoredDays: 4 });
 
-    expect(await statuses(id)).toEqual([[MON, 'cancelled'], [TUE, 'rejected'], [WED, 'cancelled'], [THU, 'cancelled'], [FRI, 'cancelled']]);
     expect(await seen()).toEqual(NOTHING);
+    expect(await statuses(id)).toEqual([[MON, 'cancelled'], [TUE, 'rejected'], [WED, 'cancelled'], [THU, 'cancelled'], [FRI, 'cancelled']]);
     expect(await balance()).toBe(OPENING);
   });
 
@@ -246,10 +246,10 @@ describe('a leave cancelled whole takes its dates with it', () => {
     if (!early || !late || approved.length !== 2) throw new Error('two approved parts must survive the first cancellation');
 
     expect(await adminCancelLeave(hrCtx, { leaveRequestId: early.id })).toEqual({ previousStatus: 'approved', restoredDays: 3 });
-    expect(await statuses(early.id)).toEqual([[MON, 'cancelled'], [TUE, 'cancelled'], [WED, 'cancelled']]);
     // Friday is another leave now and is still on.
-    expect(await statuses(late.id)).toEqual([[FRI, 'approved']]);
     expect(await seen()).toEqual(onLeave([FRI]));
+    expect(await statuses(early.id)).toEqual([[MON, 'cancelled'], [TUE, 'cancelled'], [WED, 'cancelled']]);
+    expect(await statuses(late.id)).toEqual([[FRI, 'approved']]);
     expect(await balance()).toBe(OPENING - 1);
 
     expect(await adminCancelLeave(hrCtx, { leaveRequestId: late.id })).toEqual({ previousStatus: 'approved', restoredDays: 1 });
@@ -265,9 +265,9 @@ describe('a leave cancelled whole takes its dates with it', () => {
     await decide(cancelled, [MON, TUE], 'approved');
     await decide(kept, [THU, FRI], 'approved');
     await adminCancelLeave(hrCtx, { leaveRequestId: cancelled });
+    expect(await seen()).toEqual(onLeave([THU, FRI]));
     expect(await statuses(cancelled)).toEqual([[MON, 'cancelled'], [TUE, 'cancelled']]);
     expect(await statuses(kept)).toEqual([[THU, 'approved'], [FRI, 'approved']]);
-    expect(await seen()).toEqual(onLeave([THU, FRI]));
     expect(await balance()).toBe(OPENING - 2);
   });
 });
