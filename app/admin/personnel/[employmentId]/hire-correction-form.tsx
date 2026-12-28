@@ -1,7 +1,7 @@
 'use client';
 import {HIRE_INFORMATION_FORM_IDS,HIRE_INFORMATION_FORM_FIELDS} from '@/lib/hire-information-form-contract';
 import {DateField} from '@/components/ui/date-field';
-import {EMPLOYMENT_INFORMATION_ROW,EMPLOYMENT_INFORMATION_HEADER} from '@/lib/employment-information-layout';
+import {EMPLOYMENT_INFORMATION_ROW,EMPLOYMENT_INFORMATION_BESIDE_A_BOX,EMPLOYMENT_INFORMATION_HEADER} from '@/lib/employment-information-layout';
 import {PaymentMethodField} from '@/components/payment-method-field';
 import type {HireEmploymentInformationField} from '@/core/hire-employment-information';
 import type {PaymentMethod} from '@/lib/payment-methods';
@@ -67,8 +67,6 @@ export type HireInformationControl={field:HireEmploymentInformationField;label:s
 
 const selectCls =
   'flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20';
-/** As tall as the box beside it, once the columns stand side by side (44 px on a touch screen, app/globals.css). */
-const BESIDE_A_BOX = 'sm:flex sm:min-h-9 sm:items-center sm:pointer-coarse:min-h-11';
 const btnPrimary =
   'inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50';
 const btnGhost =
@@ -246,14 +244,14 @@ export function HireCorrectionForm({
               key={f.field}
               className={cn(EMPLOYMENT_INFORMATION_ROW, isGroup && 'sm:items-start', isChanged && 'bg-primary/5')}
             >
-              <div className={cn('flex items-center gap-2 text-sm text-muted-foreground', isGroup && BESIDE_A_BOX)}>
+              <div className={cn('flex items-center gap-2 text-sm text-muted-foreground', isGroup && EMPLOYMENT_INFORMATION_BESIDE_A_BOX)}>
                 <span>{fieldLabel(f.field)}</span>
                 {/* Its room is kept: it is taller than the caption, and a long caption breaks differently beside it. */}
                 <span className={cn('rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary', !isChanged && 'invisible')}>
                   {t('changed')}
                 </span>
               </div>
-              <div className={cn('text-sm text-foreground', isGroup && BESIDE_A_BOX)}>{f.currentLabel ?? '—'}</div>
+              <div className={cn('text-sm text-foreground', isGroup && EMPLOYMENT_INFORMATION_BESIDE_A_BOX)}>{f.currentLabel ?? '—'}</div>
               {isGroup ? (
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <BusinessGroupBox state={businessGroup} stored={storedGroup(f.currentLabel)} chooseCaption={tOrganisation('preparation')}>{list}</BusinessGroupBox>
