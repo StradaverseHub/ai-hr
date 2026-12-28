@@ -3790,6 +3790,9 @@ export async function updateLeaveType(
     // 'probation_only' set the rule. Validated against the closed set (the DB CHECK is defence-in-depth).
     probationEligibility?: ProbationEligibility | null;
     durations?: LeaveDurationType[] | null;
+    // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts", its OWN tri-state (undefined = column untouched). Read by
+    // core/leave.ts for a type that counts working days; stored, and without effect, for one that counts calendar days.
+    halfShiftFullDeduction?: boolean;
     // Supporting-document config (claims-style flat signature; each is tri-state — undefined = leave column).
     requiresDocument?: boolean;
     mandatoryAfterDays?: number | null;
@@ -4050,6 +4053,8 @@ export async function updateLeaveType(
   // 0a9934e0 stage 1 — the minimum and the counting choice each have their own tri-state.
   const touchMinDays = p.minDaysPerApplication !== undefined;
   const touchCounting = p.counting !== undefined;
+  // c3d7050f: the half-day shift rule, its own tri-state: only the card that shows it names it.
+  const touchHalfShift = p.halfShiftFullDeduction !== undefined;
   // Partial Leave Approval (ADR-0068): its OWN tri-state, mirroring touchPayroll/touchBackdating — a save
   // from any other sub-form omits perDateApproval, so per_date_approval stays untouched (no silent reset).
   const touchPartial = p.perDateApproval !== undefined;
@@ -4404,6 +4409,8 @@ export async function updateLeaveType(
         // Probation eligibility (d6bdbd55): selected for the before/after audit diff.
         probationEligibility: leaveType.probationEligibility,
         durations: leaveType.durations,
+        // c3d7050f: selected for the before/after audit diff.
+        halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
         requiresDocument: leaveType.requiresDocument,
         mandatoryAfterDays: leaveType.mandatoryAfterDays,
         allowedMimeTypes: leaveType.allowedMimeTypes,
@@ -4707,6 +4714,7 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues((touchEligibility ? { eligibility: nextEligibility } : {}));
     mergeLeaveTypeUpdateValues(probationSet);
     mergeLeaveTypeUpdateValues((touchDurations ? { durations: nextDurations } : {}));
+    mergeLeaveTypeUpdateValues((touchHalfShift ? { halfShiftFullDeduction: p.halfShiftFullDeduction } : {}));
     mergeLeaveTypeUpdateValues(docSet);
     mergeLeaveTypeUpdateValues(requestRuleSet);
     mergeLeaveTypeUpdateValues(minDaysSet);
@@ -4827,6 +4835,7 @@ export async function updateLeaveType(
             : {}),
           ...(touchMinDays ? { minDaysPerApplication: before?.minDaysPerApplication ?? null } : {}),
           ...(touchCounting ? { counting: before?.counting ?? null } : {}),
+          ...(touchHalfShift ? { halfShiftFullDeduction: before?.halfShiftFullDeduction ?? null } : {}),
           ...(touchPartial ? { perDateApproval: before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: before?.customMessages ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: before?.dayTypeInclusion ?? null } : {}),
@@ -4909,6 +4918,7 @@ export async function updateLeaveType(
             : {}),
           ...(touchMinDays ? { minDaysPerApplication: nextMinDays ?? null } : {}),
           ...(touchCounting ? { counting: p.counting ?? null } : {}),
+          ...(touchHalfShift ? { halfShiftFullDeduction: p.halfShiftFullDeduction ?? null } : {}),
           ...(touchPartial ? { perDateApproval: p.perDateApproval ?? before?.perDateApproval ?? null } : {}),
           ...(touchCustomMessages ? { customMessages: nextCustomMessages ?? null } : {}),
           ...(touchDayTypeInclusion ? { dayTypeInclusion: nextDayTypeInclusion ?? null } : {}),

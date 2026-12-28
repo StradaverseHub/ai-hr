@@ -177,6 +177,8 @@ import {
   type EventQuotaStatus,
   type EventQuotaUse,
 } from './leave-compute';
+import { planEmergencyPaidParts } from './leave-emergency-split';
+export { resolveEmergencyIllnessCascade } from './leave-emergency-split';
 import { carryPolicyForOpening, carryPolicyInForceOnOpening } from './leave-table-carry';
 // Override Leave Application (56910869) — the rule vocabulary. Pure (no db), so the engine, the write
 // validator and the admin panel all read ONE definition of what a rule is and when it engages.
@@ -3079,25 +3081,6 @@ export function resolveEmergencyCascade(
   return { alCovered, alShortfall };
 }
 
-/**
- * Pure SICK→ANNUAL→UPL cascade for an illness-driven emergency (Phase-B #12, ADR-0061). Cover as much of
- * the working-days span as the paid SICK balance allows FIRST (EA s.60F is paid), then Annual, then the
- * remainder as Unpaid. `sickCovered` + `alCovered` + `alShortfall` always sum to the span (within 2 dp).
- * Negative balances clamp to 0. No DB — unit-testable. When sickBalance ≤ 0 this degrades to exactly the
- * AL→UPL split (sickCovered 0), so the non-illness path can reuse the same shape.
- */
-export function resolveEmergencyIllnessCascade(
-  sickBalance: number,
-  alBalance: number,
-  workingDays: number,
-): { sickCovered: number; alCovered: number; alShortfall: number } {
-  const sickCovered = round2(Math.max(0, Math.min(sickBalance, workingDays)));
-  const afterSick = round2(workingDays - sickCovered);
-  const alCovered = round2(Math.max(0, Math.min(alBalance, afterSick)));
-  const alShortfall = round2(afterSick - alCovered);
-  return { sickCovered, alCovered, alShortfall };
-}
-
 /** Inclusive whole-day count between two ISO dates (Slice 0 — no public-holiday logic yet). */
 function dayCount(start: string, end: string): number {
   const s = Date.parse(`${start}T00:00:00Z`);
@@ -3208,9 +3191,48 @@ async function resolveSchedule(
   };
 }
 
+/**
+ * c3d7050f — "Allow Full-Day Deduction for Half-Day Shifts" on a leave type. It acts on a type that counts working days
+ * only: a calendar-day type already deducts 1 day for every date, so its stored choice is not read.
+ */
+function leaveTypeCountsHalfShiftFull(
+  // Both fields required, so a read that forgets the column does not compile.
+  type: { counting: string | null; halfShiftFullDeduction: boolean } | null | undefined,
+): boolean {
+  return type?.counting === 'working_days' && type.halfShiftFullDeduction;
+}
+
+/** c3d7050f — the same schedule with the half-day-shift rule that applies: true ⇒ a half-day shift weighs 1, false ⇒ 0.5.
+ *  Always a value of its own, never written back: one employment's schedule is resolved once and shared by requests of
+ *  several leave types. dayWeight stays the only place a date is weighed. */
+function scheduleForLeave(sched: LeaveResolvedSchedule, countsFull: boolean): LeaveResolvedSchedule {
+  return countsFull === sched.halfCountsFull ? sched : { ...sched, halfCountsFull: countsFull };
+}
+
+/** c3d7050f — an application being counted NOW (submission, preview, edit): the company setting or the leave type's own
+ *  choice, either is enough (owner decision D2). */
+function scheduleForLeaveType(
+  sched: LeaveResolvedSchedule,
+  type: Parameters<typeof leaveTypeCountsHalfShiftFull>[0],
+): LeaveResolvedSchedule {
+  return scheduleForLeave(sched, sched.halfCountsFull || leaveTypeCountsHalfShiftFull(type));
+}
+
+/** c3d7050f — an application already counted: the rule stamped on it (leave_request.half_shift_full_deduction), so what is
+ *  given back or shown is what was charged whatever HR changed since. No stamp (every request before migration 10850) ⇒
+ *  the company setting as it is now, as before. */
+function scheduleForRequest(
+  sched: LeaveResolvedSchedule,
+  request: { halfShiftFullDeduction: boolean | null },
+): LeaveResolvedSchedule {
+  return scheduleForLeave(sched, request.halfShiftFullDeduction ?? sched.halfCountsFull);
+}
+
 /** Feedback 31474452 (4b): the leave-deduction WEIGHT of a single date — 0 for a holiday or a date on
  *  neither roster (rest day), 1 for a Full working day, and either 1.0 (toggle ON) or 0.5 (toggle OFF, the
- *  default) for a Half working day. No rounding — weights are exactly 0 / 0.5 / 1 so sums stay exact
+ *  default) for a Half working day. The toggle is the schedule's `halfCountsFull`, which the caller sets for the leave
+ *  being weighed (c3d7050f: scheduleForLeaveType / scheduleForRequest).
+ *  No rounding — weights are exactly 0 / 0.5 / 1 so sums stay exact
  *  (rounding is only ever applied on the pre-existing hourly path). */
 function dayWeight(
   date: string,
@@ -3408,6 +3430,8 @@ async function insertLeaveRequest(
     durationType: LeaveDurationType;
     /** b19e17cd — the half day on the first or last date of a multi-day full-day request; null otherwise. */
     halfDayEdge?: LeaveHalfDayEdge | null;
+    /** c3d7050f — the half-day-shift rule `days` was counted under, for a working-day type; null for a calendar-day one. */
+    halfShiftFullDeduction: boolean | null;
     hours: number | null;
     // Hourly-leave time window (0129): the From/To window for an hourly request (HH:MM). Optional — null for
     // full_day / half_day rows and for the Emergency-Leave children (which are always full-day).
@@ -3480,6 +3504,7 @@ async function insertLeaveRequest(
       days: v.days.toFixed(2),
       durationType: v.durationType,
       halfDayEdge: v.halfDayEdge ?? null,
+      halfShiftFullDeduction: v.halfShiftFullDeduction,
       hours: v.hours != null ? v.hours.toFixed(2) : null,
       // Hourly-leave time window (0129): persisted only for hourly rows; null otherwise.
       fromTime: v.fromTime ?? null,
@@ -3674,6 +3699,8 @@ const leaveTypeRequestColumns = {
   // Day Type Inclusion (feedback ef6d7146): the re-inclusion vector — threaded into the working_days
   // counting below so the deducted `days` honours which day types this type counts.
   dayTypeInclusion: leaveType.dayTypeInclusion,
+  // c3d7050f — whether a half-day shift costs a full day of this type.
+  halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
   requiresDocument: leaveType.requiresDocument,
   allowedMimeTypes: leaveType.allowedMimeTypes,
   maxDocBytes: leaveType.maxDocBytes,
@@ -4380,7 +4407,8 @@ export async function requestLeave(
       // national (state null) ∪ those states, resolved holiday_group → work_state →
       // company.default_work_state → national-only (see resolveHolidaySet).
       const hols = await resolveHolidaySet(tx, p.employmentId, p.startDate, p.endDate);
-      const sched = noticeSchedule ?? await resolveSchedule(tx, p.employmentId);
+      // c3d7050f — the company setting or this type's own choice decides what a half-day shift costs.
+      const sched = scheduleForLeaveType(noticeSchedule ?? await resolveSchedule(tx, p.employmentId), lt);
       workingDayFacts = { schedule: sched, holidays: hols };
       // Day Type Inclusion (feedback ef6d7146): the type's re-inclusion vector (undefined ⇒ inert legacy
       // path). Both the deducted WEIGHT and the "any deductible day in range?" guard honour it so a type
@@ -4741,6 +4769,7 @@ export async function requestLeave(
       days,
       durationType,
       halfDayEdge,
+      halfShiftFullDeduction: workingDayFacts?.schedule.halfCountsFull ?? null,
       hours,
       fromTime,
       toTime,
@@ -4886,7 +4915,8 @@ export async function requestLeave(
  *  bogus or out-of-scope id simply yields no leave-type match / RLS-empty balance, never a throw here — the
  *  UI's own employment <select> is the real gate, same trust boundary as requestLeave itself).
  *  Emergency Leave: returns the weighted span total as `days` with `isEmergencySplit: true` — the actual
- *  sick/annual/unpaid split (and the unpaid-consent gate) is only resolved authoritatively at submission. */
+ *  sick/annual/unpaid split (and the unpaid-consent gate) is only resolved authoritatively at submission. c3d7050f: a
+ *  half-day shift in it weighs what Annual Leave deducts; Sick Leave's share is known only at submission. */
 export async function previewLeaveDeduction(
   ctx: SessionContext,
   p: {
@@ -4971,6 +5001,11 @@ export async function previewLeaveDeduction(
         code: leaveType.code,
         counting: leaveType.counting,
         dayTypeInclusion: leaveType.dayTypeInclusion,
+        // c3d7050f — what a half-day shift costs: this type's own choice, or for Emergency Leave the Annual Leave it is
+        // taken from (owner decision D4; `code = 'ANNUAL'` is how requestEmergencyLeave finds it). No statement of its own.
+        halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
+        annualHalfShiftFull: sql<boolean>`coalesce((select a.half_shift_full_deduction and a.counting = 'working_days'
+          from leave_type a where a.tenant_id = leave_type.tenant_id and a.code = 'ANNUAL' limit 1), false)`,
         // Balance Deduction Source (cdf9ca48) / Allow Unpaid Leave (a7fab30b): the preview must read the same
         // two settings requestLeave does, or the "balance before/after" line describes a ledger the
         // application will not touch.
@@ -5022,6 +5057,9 @@ export async function previewLeaveDeduction(
     if (lt?.counting === 'working_days') {
       hols = await resolveHolidaySet(tx, p.employmentId, p.startDate, p.endDate);
       sched = await resolveSchedule(tx, p.employmentId);
+      sched = isEmergencySplit
+        ? scheduleForLeave(sched, sched.halfCountsFull || lt.annualHalfShiftFull)
+        : scheduleForLeaveType(sched, lt);
       hasHalfScheduleDate = eachDate(p.startDate, p.endDate).some((d) => {const rotated=sched!.rotationKindOn?.(d);return rotated ? rotated==='half' : sched!.halfDaysIso.includes(isoWeekday(d));});
       if (durationType === 'full_day' || isEmergencySplit) {
         const incl = normalizeDayTypeInclusion(lt?.dayTypeInclusion);
@@ -5285,13 +5323,17 @@ type EmergencyLeavePart = {
   startDate: string;
   endDate: string;
   days: number;
+  /** c3d7050f — the half-day-shift rule its dates were weighed by, stamped on the application; null: calendar days. */
+  halfShiftFullDeduction: boolean | null;
 };
 
 /**
  * 4ba2e127 — THE SPLIT, WORKED OUT AND NOTHING WRITTEN: the applications an Emergency Leave submission over these dates
  * would be filed as, in the order they are written. requestEmergencyLeave writes exactly these, and the leave form asks the
- * same question to show who would approve each of them, so the two cannot disagree. Refuses what the submission refuses
- * (a part of a day, no days, Annual or Unpaid Leave not configured); the consent to unpaid days is the submission's own.
+ * same question to show who would approve each of them, so the two cannot disagree. This reads the leave types, balances,
+ * holidays and schedule and puts dates to the parts; how the days are shared is planEmergencyPaidParts. Refuses what the
+ * submission refuses (a part of a day, no days, Annual or Unpaid Leave not configured); the consent to unpaid days is the
+ * submission's own.
  */
 async function planEmergencyLeavePartsTx(
   tx: Tx,
@@ -5313,13 +5355,16 @@ async function planEmergencyLeavePartsTx(
   // Resolve ANNUAL + UNPAID (+ SICK for illness) type ids for the tenant. ANNUAL + UNPAID are required for the
   // decomposition; SICK is only needed (and only used) for the illness path.
   const childTypes = await tx
-    .select({ id: leaveType.id, code: leaveType.code, name: leaveType.name, i18n: leaveType.i18n })
+    .select({
+      id: leaveType.id, code: leaveType.code, name: leaveType.name, i18n: leaveType.i18n,
+      counting: leaveType.counting, halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
+    })
     .from(leaveType)
     .where(inArray(leaveType.code, ['ANNUAL', 'UNPAID', 'SICK']));
-  const annualId = childTypes.find((t) => t.code === 'ANNUAL')?.id;
-  const unpaidId = childTypes.find((t) => t.code === 'UNPAID')?.id;
-  const sickId = childTypes.find((t) => t.code === 'SICK')?.id;
-  if (!annualId || !unpaidId) {
+  const annualType = childTypes.find((t) => t.code === 'ANNUAL');
+  const unpaidType = childTypes.find((t) => t.code === 'UNPAID');
+  const sickType = childTypes.find((t) => t.code === 'SICK');
+  if (!annualType || !unpaidType) {
     throw new Error('Emergency Leave requires Annual and Unpaid leave types to be configured');
   }
 
@@ -5331,9 +5376,6 @@ async function planEmergencyLeavePartsTx(
   // paid portion in the byte-identical legacy working-days frame (no inclusion vector passed below).
   const hols = await resolveHolidaySet(tx, p.employmentId, p.startDate, p.endDate);
   const sched = await resolveSchedule(tx, p.employmentId);
-  // spanWorkingDays is the WEIGHTED total (Feedback 31474452 4d) — the balance-cover math below must consume
-  // the same weighted figure a half-day-aware span would deduct, not a plain date count.
-  const spanWorkingDays = workingDaysWeighted(p.startDate, p.endDate, hols, sched);
   const uplSpanDays = dayCount(p.startDate, p.endDate);
   if (uplSpanDays <= 0) throw new LeaveNoDaysInRangeError();
 
@@ -5342,73 +5384,51 @@ async function planEmergencyLeavePartsTx(
   const workingDates = eachDate(p.startDate, p.endDate).filter((d) => isDeductibleDay(d, sched, hols));
 
   // Build the ordered list of PAID segments and the unpaid remainder. SICK is prepended only for an illness
-  // emergency with a real SICK type + positive balance; ANNUAL always follows. Each segment's `cover` is its
-  // balance-limited WEIGHTED working-day count from resolveEmergencyIllnessCascade (sickCovered then
-  // alCovered) — which degrades to exactly the AL→UPL split when there is no sick component, so the
-  // non-illness path is unchanged.
-  const sickBalance = isIllness && sickId ? await leaveBalance(tx, p.employmentId, sickId) : 0;
-  const alBalance = await leaveBalance(tx, p.employmentId, annualId);
-  const { sickCovered, alCovered, alShortfall } = resolveEmergencyIllnessCascade(
+  // emergency with a real SICK type + positive balance; ANNUAL always follows.
+  const sickBalance = isIllness && sickType ? await leaveBalance(tx, p.employmentId, sickType.id) : 0;
+  const alBalance = await leaveBalance(tx, p.employmentId, annualType.id);
+  // Feedback 31474452 (4d): date-boundary WEIGHT WALK, not a naive floor/index whole-day carve — a Half-day date
+  // weighs 1.0 or 0.5 but can only ever be consumed WHOLE (never split across two paid segments or split paid/unpaid
+  // mid-date). The date count and the weight are tracked SEPARATELY: the unpaid remainder must compare a date count to
+  // workingDates.length, never a weight sum — that mismatch is exactly what would spuriously manufacture an unpaid
+  // child on a span with a half date and ample balance (the panel's Fri-Mon / Sat=half scenario).
+  // c3d7050f D4 — each date weighs what the leave type it is taken from deducts (planEmergencyPaidParts).
+  const sickSched = scheduleForLeaveType(sched, sickType);
+  const annualSched = scheduleForLeaveType(sched, annualType);
+  const plan = planEmergencyPaidParts(
+    workingDates.map((date) => ({ sick: dayWeight(date, sickSched, hols), annual: dayWeight(date, annualSched, hols) })),
     sickBalance,
     alBalance,
-    spanWorkingDays,
   );
 
-  // Each paid segment carves working-dates off the front, in order, up to its balance-limited WEIGHT.
-  const paidSegments: { typeId: string; code: 'SICK' | 'ANNUAL'; cover: number }[] = [];
-  if (isIllness && sickId && sickCovered > 0) paidSegments.push({ typeId: sickId, code: 'SICK', cover: sickCovered });
-  if (alCovered > 0) paidSegments.push({ typeId: annualId, code: 'ANNUAL', cover: alCovered });
-
-  // Feedback 31474452 (4d): date-boundary WEIGHT WALK, not a naive floor/index whole-day carve — a Half-day
-  // date with the toggle ON weighs 1.0 (so it consumes like a Full day) but with the toggle OFF weighs only
-  // 0.5, and a Half date can only ever be consumed WHOLE (never split across two paid segments or split
-  // paid/unpaid mid-date). datesConsumed (an index into workingDates) and weightConsumed are tracked
-  // SEPARATELY: hasUnpaid must compare datesConsumed to workingDates.length (a date count), never a weight
-  // sum to a date count — that mismatch is exactly what would spuriously manufacture an unpaid child on a
-  // span with a half date and ample balance (the panel's Fri-Mon / Sat=half scenario).
-  let datesConsumed = 0;
-  const plannedPaid: { typeId: string; code: 'SICK' | 'ANNUAL'; dateCount: number; segDays: number }[] = [];
-  for (const seg of paidSegments) {
-    let segDates = 0;
-    let segWeight = 0;
-    // Consume leading unconsumed working dates while the segment's remaining cover can absorb the NEXT
-    // date's weight whole (a date is never partially consumed across segments).
-    while (datesConsumed + segDates < workingDates.length) {
-      const nextDate = workingDates[datesConsumed + segDates];
-      const nextWeight = dayWeight(nextDate, sched, hols);
-      if (segWeight + nextWeight > seg.cover + 1e-9) break; // would exceed this segment's balance-limited cover
-      segWeight += nextWeight;
-      segDates += 1;
-    }
-    if (segDates > 0) {
-      plannedPaid.push({ typeId: seg.typeId, code: seg.code, dateCount: segDates, segDays: round2(segWeight) });
-      datesConsumed += segDates;
-    }
+  const parts: EmergencyLeavePart[] = [];
+  let cursor = 0; // index into workingDates of the next un-assigned working-date
+  const nextStart = () => cursor === 0 ? p.startDate : eachDate(workingDates[cursor - 1], p.endDate)[1];
+  // Each paid segment is a contiguous full-day application [nextStart, its last working day], at its WEIGHTED total.
+  for (const seg of [
+    { type: sickType, code: 'SICK' as const, sched: sickSched, ...plan.sick },
+    { type: annualType, code: 'ANNUAL' as const, sched: annualSched, ...plan.annual },
+  ]) {
+    if (!seg.type || seg.dates === 0) continue;
+    parts.push({
+      typeId: seg.type.id, code: seg.code, name: seg.type.name, i18n: seg.type.i18n,
+      startDate: nextStart(), endDate: workingDates[cursor + seg.dates - 1], days: seg.days,
+      halfShiftFullDeduction: seg.type.counting === 'working_days' ? seg.sched.halfCountsFull : null,
+    });
+    cursor += seg.dates;
   }
   // The unpaid remainder is every calendar day after the last paid working-DATE (or the whole span if no
-  // paid dates were carved) — a DATE-COUNT compare (datesConsumed < workingDates.length), never a weight
+  // paid dates were carved) — a DATE-COUNT compare (cursor < workingDates.length), never a weight
   // compare, so a half-weighted-but-fully-consumed span never manufactures a spurious unpaid child.
-  const hasUnpaid = datesConsumed < workingDates.length;
-
-  const parts: EmergencyLeavePart[] = [];
-  const typeOf = (id: string) => childTypes.find((t) => t.id === id)!;
-  const partOf = (typeId: string, code: EmergencyLeavePart['code'], startDate: string, endDate: string, days: number) => {
-    const { name, i18n } = typeOf(typeId);
-    parts.push({ typeId, code, name, i18n, startDate, endDate, days });
-  };
-  // Each paid segment is a contiguous full-day application [segStart, boundaryWorkingDay]. segDays is the segment's
-  // WEIGHTED total (asserted in tests to equal workingDaysWeighted(segStart, boundary)).
-  let cursor = 0; // index into workingDates of the next un-assigned working-date
-  for (const seg of plannedPaid) {
-    const segStart = cursor === 0 ? p.startDate : eachDate(workingDates[cursor - 1], p.endDate)[1];
-    partOf(seg.typeId, seg.code, segStart, workingDates[cursor + seg.dateCount - 1], seg.segDays);
-    cursor += seg.dateCount;
+  if (cursor < workingDates.length) {
+    const startDate = nextStart();
+    parts.push({
+      typeId: unpaidType.id, code: 'UNPAID', name: unpaidType.name, i18n: unpaidType.i18n,
+      startDate, endDate: p.endDate, days: dayCount(startDate, p.endDate),
+      halfShiftFullDeduction: null, // calendar days: no date of this part is weighed by the shift
+    });
   }
-  if (hasUnpaid) {
-    const uplStart = cursor > 0 ? eachDate(workingDates[cursor - 1], p.endDate)[1] : p.startDate;
-    partOf(unpaidId, 'UNPAID', uplStart, p.endDate, dayCount(uplStart, p.endDate));
-  }
-  return { parts, days: round2(sickCovered + alCovered + alShortfall) };
+  return { parts, days: plan.days };
 }
 
 /**
@@ -5470,6 +5490,7 @@ async function requestEmergencyLeave(
     const { id } = await insertLeaveRequest(tx, ctx, {
       employmentId: p.employmentId, leaveTypeId: part.typeId, startDate: part.startDate, endDate: part.endDate,
       days: part.days, durationType: 'full_day', hours: null, reason: p.reason ?? null,
+      halfShiftFullDeduction: part.halfShiftFullDeduction,
       leaveReasonId: p.leaveReasonId ?? null,
       employeeRemark: null, parentGroupId, mandatoryAfterDays: null,
       ...(part === unpaidPart ? { unpaidConsentAt: consentAt, unpaidConsentBy: ctx.userId ?? null } : {}),
@@ -8032,11 +8053,13 @@ export async function countedDatesForSpans(
  * (countedDayWeight: 1 per calendar date for a calendar-counted type; 0 / 0.5 / 1 by roster, holidays and the type's
  * day-type inclusion otherwise). Only dates that weigh more than 0 are returned, in date order. Nothing here decides a
  * deduction; the caller compares the sum with the application's recorded days before it relies on the split.
+ * c3d7050f — each span carries the half-day-shift rule stamped on its application; the shared schedule is never changed.
  */
 export async function countedDateWeightsForSpans(
   tx: Tx,
   employmentId: string,
-  spans: readonly { key: string; start: string; end: string; counting?: string | null; dayTypeInclusion?: unknown }[],
+  spans: readonly { key: string; start: string; end: string; counting?: string | null; dayTypeInclusion?: unknown;
+    halfShiftFullDeduction: boolean | null }[],
 ): Promise<Map<string, { date: string; weight: number }[]>> {
   const out = new Map<string, { date: string; weight: number }[]>();
   const working = spans.filter((span) => span.counting !== 'calendar_days');
@@ -8050,8 +8073,9 @@ export async function countedDateWeightsForSpans(
   }
   for (const span of spans) {
     const inclusion = normalizeDayTypeInclusion(span.dayTypeInclusion);
+    const own = schedule && scheduleForRequest(schedule, span);
     out.set(span.key, eachDate(span.start, span.end)
-      .map((date) => ({ date, weight: span.counting === 'calendar_days' ? 1 : countedDayWeight(date, span.counting, schedule!, holidays, inclusion) }))
+      .map((date) => ({ date, weight: span.counting === 'calendar_days' ? 1 : countedDayWeight(date, span.counting, own!, holidays, inclusion) }))
       .filter((day) => day.weight > 0));
   }
   return out;
@@ -8394,8 +8418,9 @@ export async function requestLeaveCancellation(
     // requestedDays = the WEIGHTED total of the counted cancel dates. Calendar dates each count as 1;
     // a working Half date contributes 0.5 (toggle OFF) or 1.0 (toggle ON),
     // so the manager's approval screen previews the real give-back amount decideLeaveCancellation will apply.
+    // c3d7050f — the toggle is the rule stamped on this leave when it was charged.
     const hols = await resolveHolidaySet(tx, req.employmentId, req.startDate, req.endDate);
-    const sched = await resolveSchedule(tx, req.employmentId);
+    const sched = scheduleForRequest(await resolveSchedule(tx, req.employmentId), req);
     // Day Type Inclusion (feedback ef6d7146): weigh each cancel date through the SAME vector the leave was
     // deducted under (cancelIncl above), so a re-included public-holiday/rest date previews its real weight.
     const requestedDays = round2(cancelDates.reduce((s, d) => s + countedDayWeight(d, lt?.counting, sched, hols, cancelIncl), 0));
@@ -8722,10 +8747,10 @@ async function applyLeaveCancellationApprovalTx(
     .where(eq(leaveType.id, req.leaveTypeId))
     .limit(1);
   const decIncl = normalizeDayTypeInclusion(decLt?.dayTypeInclusion);
-  // Feedback 31474452 (4e): resolve the CURRENT schedule/toggle config (as today — a pre-existing property,
-  // not a new behaviour) and thread each working date's real WEIGHT through the split, so a cancelled Half
-  // date gives back exactly the configured amount (0.5 OFF / 1.0 ON) instead of always 1.
-  const sched = await resolveSchedule(tx, req.employmentId);
+  // Feedback 31474452 (4e): resolve the CURRENT schedule and thread each working date's real WEIGHT through the split,
+  // so a cancelled Half date gives back 0.5 or 1.0 instead of always 1. c3d7050f — which of the two is the rule stamped
+  // on the leave when it was charged, not the setting as it is now; a leave without a stamp reads the company setting.
+  const sched = scheduleForRequest(await resolveSchedule(tx, req.employmentId), req);
   // r301 hand-fix (verifier defect 2) — A PER-DATE-APPROVED LEAVE SPLITS OVER ITS APPROVED DATES ONLY. This used
   // to split the whole span, so a date the approver REJECTED became part of a surviving row with no per-date
   // rows of its own — i.e. approved leave (approvedLeaveDates expands such a row's span) that /leave then
@@ -8871,6 +8896,8 @@ async function applyLeaveCancellationApprovalTx(
           days: segDays.toFixed(2),
           durationType: 'full_day',
           halfDayEdge: segmentEdge(seg),
+          // c3d7050f — every part keeps the rule the leave was charged under (the first part is the row itself).
+          halfShiftFullDeduction: req.halfShiftFullDeduction,
           status: isCancelled ? 'cancelled' : 'approved',
           reason: req.reason,
           employeeRemark: req.employeeRemark,
@@ -9395,6 +9422,7 @@ async function editLeaveRequestInTransaction(
         // Probation eligibility (d6bdbd55): merged into the eligibility object below (same as requestLeave).
         probationEligibility: leaveType.probationEligibility,
         dayTypeInclusion: leaveType.dayTypeInclusion,
+        halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
         requiresDocument: leaveType.requiresDocument,
         mandatoryAfterDays: leaveType.mandatoryAfterDays,
         employeeRemarkRequired: leaveType.employeeRemarkRequired,
@@ -9562,9 +9590,12 @@ async function editLeaveRequestInTransaction(
 
     let workingDayCount: number | null = null;
     let workingDayWeight: number | null = null;
+    // c3d7050f — an edit counts the days again, so it is charged under, and stamped with, the rule as it is now.
+    let halfShiftFullDeduction: boolean | null = null;
     if (lt.counting === 'working_days') {
       const hols = await resolveHolidaySet(tx, req.employmentId, p.startDate, p.endDate);
-      const sched = editNoticeSchedule ?? await resolveSchedule(tx, req.employmentId);
+      const sched = scheduleForLeaveType(editNoticeSchedule ?? await resolveSchedule(tx, req.employmentId), lt);
+      halfShiftFullDeduction = sched.halfCountsFull;
       const incl = normalizeDayTypeInclusion(lt.dayTypeInclusion);
       if (durationType === 'full_day') {
         assertLeaveHalfDayEdgeCounted(edgeSpan, lt.counting, sched, hols, incl);
@@ -9679,6 +9710,7 @@ async function editLeaveRequestInTransaction(
     const { steps: approvalSteps, cc: approvalCc } = await prepareApprovalSteps(tx, ctx.tenantId, req.id, req.employmentId, p.leaveTypeId, days);
 
     // ── Apply the edit ───────────────────────────────────────────────────────────────────────────────────
+    const halfShiftRuleChanged = (req.halfShiftFullDeduction ?? false) !== (halfShiftFullDeduction ?? false);
     const before = {
       leaveTypeId: req.leaveTypeId,
       startDate: req.startDate,
@@ -9688,6 +9720,8 @@ async function editLeaveRequestInTransaction(
       // b19e17cd — recorded only when the request had or now has a half-day edge, so every other edited
       // payload is byte-identical to before.
       ...(req.halfDayEdge != null || halfDayEdge != null ? { halfDayEdge: req.halfDayEdge ?? null } : {}),
+      // c3d7050f — recorded only when the half-day-shift rule itself changed with the edit.
+      ...(halfShiftRuleChanged ? { halfShiftFullDeduction: req.halfShiftFullDeduction } : {}),
       reason: req.reason,
       leaveReasonId: req.leaveReasonId,
       employeeRemark: req.employeeRemark,
@@ -9701,6 +9735,7 @@ async function editLeaveRequestInTransaction(
         days: days.toFixed(2),
         durationType,
         halfDayEdge,
+        halfShiftFullDeduction,
         hours: hours != null ? hours.toFixed(2) : null,
         fromTime,
         toTime,
@@ -9730,6 +9765,7 @@ async function editLeaveRequestInTransaction(
       days,
       durationType,
       ...(req.halfDayEdge != null || halfDayEdge != null ? { halfDayEdge } : {}),
+      ...(halfShiftRuleChanged ? { halfShiftFullDeduction } : {}),
       reason: editedReason.reason,
       leaveReasonId: editedReason.leaveReasonId,
       employeeRemark,
@@ -14704,6 +14740,8 @@ async function leaveProjectionTx(tx:Tx,p:{employmentIds:string[];from:string;to:
    for(const {request:req,type} of own){
     const stored=dates.filter(d=>d.leaveRequestId===req.id);
     const inclusion=normalizeDayTypeInclusion(type.dayTypeInclusion);
+    // c3d7050f — `sched` is shared by every request of this employee; each request weighs under its own stamped rule.
+    const ownSched=scheduleForRequest(sched,req);
     const session=req.durationType==='half_day_am' ? 'AM' as const : req.durationType==='half_day_pm' ? 'PM' as const : req.durationType==='hourly' ? 'hourly' as const : 'full_day' as const;
     // b19e17cd — a half day on the first or last date: that date weighs 0.5 (edgeAwareDayWeight) and carries its
     // own session (first → PM, the afternoon off; last → AM, the morning off). Every other date is the request's.
@@ -14712,7 +14750,7 @@ async function leaveProjectionTx(tx:Tx,p:{employmentIds:string[];from:string;to:
     const atEdge=(date:string):{session?:'AM'|'PM'}=>{const half=halfOn(date);return half?{session:half.edge==='first'?'PM':'AM'}:{};};
     type ProjectedDate={date:string;days:number;status:'approved'|'pending';session?:'AM'|'PM';measurementUnknown?:true};
     const legacyDates=():ProjectedDate[]=>{
-      if(p.purpose!=='allowance')return eachDate(req.startDate,req.endDate).filter(date=>isDeductibleDay(date,sched,hols,inclusion)).map(date=>({date,days:session==='full_day'?edgeAwareDayWeight(date,req,undefined,sched,hols,inclusion):Number(req.days),status:req.status as 'approved'|'pending',...atEdge(date)}));
+      if(p.purpose!=='allowance')return eachDate(req.startDate,req.endDate).filter(date=>isDeductibleDay(date,ownSched,hols,inclusion)).map(date=>({date,days:session==='full_day'?edgeAwareDayWeight(date,req,undefined,ownSched,hols,inclusion):Number(req.days),status:req.status as 'approved'|'pending',...atEdge(date)}));
       // A financial reader cannot redistribute an old approval using today's company/calendar.
       // One known date or a full one-day-per-calendar-date amount has a recoverable allocation.
       // Otherwise keep each affected date explicitly Unknown rather than inventing charge dates.

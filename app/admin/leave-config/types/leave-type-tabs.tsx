@@ -32,6 +32,7 @@ import {
 } from './leave-type-sub-forms';
 // 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
+import { HalfShiftCompanyNote } from './half-shift-company-note';
 import { HintWithNote, PolicyBox, TitleWithNote } from './policy-box';
 import { SectionMarker, TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 import { useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
@@ -165,6 +166,10 @@ export type LeaveTypeTabsData = {
   minDaysPerApplication?: number | null;
   /** 0a9934e0 stage 1 — the type has applications, so the counting choice is shown read-only. */
   hasApplications?: boolean;
+  /** c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" as stored (absent reads as off), and the company-wide setting
+   *  beside it: how many of the companies this administrator manages have it on, and the screen that sets it. */
+  halfShiftFullDeduction?: boolean;
+  halfShiftCompanies?: { count: number; href: string };
   perDateApproval: boolean;
   duplicateApplicationPolicy: string | null;
   overrideRules: { trigger: string; action: string; enabled: boolean }[] | null;
@@ -375,6 +380,8 @@ export function LeaveTypeTabs({
     counting,
     minDaysPerApplication = null,
     hasApplications = false,
+    halfShiftFullDeduction = false,
+    halfShiftCompanies,
     perDateApproval,
     duplicateApplicationPolicy,
     overrideRules,
@@ -421,11 +428,17 @@ export function LeaveTypeTabs({
     ...(overridesOn === 0 ? [] : [tTabs('step1Layout.overridesOn', { count: overridesOn })]),
   ].join(' · ');
   const allowedHalves = (['half_day_am', 'half_day_pm'] as const).filter((d) => durations?.includes(d));
+  // c3d7050f: the half-day shift rule is about days a leave type counts by the work schedule. Read from the SAVED choice, as
+  // the service does, not from the one being picked above it. A type that counts calendar days keeps a stored tick, unused.
+  const halfShiftApplies = counting === 'working_days';
   const allowedDurationsSummary = [
-    t('duration_full_day'),
-    ...(allowedHalves.length === 2 ? [tTabs('review.row.halfDay')] : allowedHalves.map((d) => t(`duration_${d}`))),
-    ...(durations?.includes('hourly') ? [t('duration_hourly')] : []),
-  ].join(', ');
+    [
+      t('duration_full_day'),
+      ...(allowedHalves.length === 2 ? [tTabs('review.row.halfDay')] : allowedHalves.map((d) => t(`duration_${d}`))),
+      ...(durations?.includes('hourly') ? [t('duration_hourly')] : []),
+    ].join(', '),
+    ...(halfShiftApplies && halfShiftFullDeduction ? [t('halfShiftSummary')] : []),
+  ].join(' · ');
   const documentSummary = !requiresDocument
     ? tTabs('review.notRequired')
     : mandatoryAfterDays == null
@@ -1286,6 +1299,26 @@ export function LeaveTypeTabs({
                       {t(`duration_${d}`)}
                     </label>
                   ))}
+                  {/* c3d7050f: what a full day on a half-day shift deducts. `halfShift=1`, its own marker inside this card's form:
+                      greyed out, neither the marker nor the box is sent, so saving the card keeps what is stored. */}
+                  <div data-testid="half-shift-deduction" className="space-y-2 border-t border-border pt-3">
+                    {halfShiftApplies && <input type="hidden" name="halfShift" value="1" />}
+                    <label className={cn('flex items-center gap-2 text-xs font-semibold', halfShiftApplies ? 'text-foreground' : 'text-muted-foreground')}>
+                      <input
+                        type="checkbox"
+                        name="halfShiftFullDeduction"
+                        defaultChecked={halfShiftFullDeduction}
+                        disabled={!halfShiftApplies}
+                        aria-describedby={`half-shift-help-${id}`}
+                        className="size-3.5 shrink-0 rounded border-border"
+                      />
+                      {t('halfShiftLabel')}
+                    </label>
+                    <p id={`half-shift-help-${id}`} className="text-xs text-muted-foreground">
+                      {t(halfShiftApplies ? 'halfShiftHelp' : 'halfShiftNotNeeded')}
+                    </p>
+                    {halfShiftApplies && halfShiftCompanies && <HalfShiftCompanyNote companies={halfShiftCompanies.count} href={halfShiftCompanies.href} />}
+                  </div>
                 </TabCardForm>
               </Step1Fold>
 

@@ -1569,6 +1569,10 @@ export const leaveType = pgTable('leave_type', {
   // ["full_day","half_day_am","half_day_pm","hourly"]. null ⇒ full-day-only (preserves existing types).
   // requestLeave rejects a chosen duration not in this list.
   durations: jsonb('durations').$type<string[]>(),
+  // c3d7050f (migration 10850) — "Allow Full-Day Deduction for Half-Day Shifts" in the Allowed durations card: a full-day
+  // application on a half-day shift deducts 1 day instead of 0.5. Either this or company.leaveHalfDayFullDeduction is
+  // enough. Read for a working-day type only (core/leave.ts leaveTypeCountsHalfShiftFull); it stays stored on others.
+  halfShiftFullDeduction: boolean('half_shift_full_deduction').notNull().default(false),
   // Partial Leave Approval (0131): when true, a multi-day full-day WORKING-DAYS request of this type is split
   // at submission into one full-day child per working date (sharing a parent_group_id, exactly as Emergency
   // Leave decomposes), so a manager can approve some dates and reject others. Default false = today's single
@@ -2727,6 +2731,11 @@ export const leaveRequest = pgTable(
     // The row stays duration_type 'full_day'; `days` already counts each edge date as 0.5. CHECKs: the three
     // values, and only on a full_day row.
     halfDayEdge: text('half_day_edge'),
+    // c3d7050f (migration 10850): the half-day-shift rule this row was charged under — true = a half-day shift weighed 1,
+    // false = 0.5 — as the company setting and the leave type stood when the days were counted. Every later weighing of
+    // the row reads it (core/leave.ts scheduleForRequest). NULL (every earlier row, every calendar-day type, every
+    // imported record) ⇒ the company setting as it is now, as before.
+    halfShiftFullDeduction: boolean('half_shift_full_deduction'),
     // ADR-0048: original hours for an 'hourly' request (null otherwise). Kept because round(hours/8,2)
     // can be lossy (1h → 0.13), so the displayed "1h" is recovered from here, not back-computed from days.
     hours: numeric('hours', { precision: 4, scale: 2 }),

@@ -3,16 +3,33 @@
 Reserve `10870_leave_submission_approvers`, journal index `14270`, timestamp `1795495010870`, SQL SHA-256
 `427137ca6784fcab5503a51175e11b8190959d2343c2f130a868df30c817c951`. PROVISIONAL: allocated by the release
 coordinator on 28 December 2026. Built on `10830_leave_superior_levels` (index `14230`) with release batch 46 at `6fb6c7dbac`.
-`10820`, `10840`, `10850` and `10860` belong to other items, so a gap below it is expected. A lower number arriving after a higher
-one is applied would be silently skipped, so nothing below 10870 may be installed after it. It needs `app.leave_superiors` (10830)
-and none of its other neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
-reservation. Applies as the restricted owner.
+`10850_leave_half_shift_full_deduction` (index `14250`) is in this branch too; `10820`, `10840` and `10860` belong to other items,
+so gaps below it are expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below
+10870 may be installed after it. It needs `app.leave_superiors` (10830) and none of its other neighbours. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
 
 One function, `app.leave_submission_approvers(uuid, uuid[])`: SECURITY DEFINER, read only, EXECUTE for `ai_hr_app` and nobody else.
 It names an approver the service has already worked out (name, Employee ID, position) to the employee or to somebody who may apply
 for them, and answers nothing else. No table, column, policy, index, stored value or grant on a table, no backfill and no data
 script. No read rule changes, so no timing evidence is needed; its cost is in `test/leave-approval-flow-4ba2e127-db.test.ts`. The
 previous build does not call it. This record carries no deployment authority.
+
+# Full-day deduction for half-day shifts, per leave type (board c3d7050f, revision 1), 28 December 2026
+
+Reserve `10850_leave_half_shift_full_deduction`, journal index `14250`, timestamp `1795495010850`, SQL SHA-256
+`d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 46, whose journal ends at `10810_leave_benefit_date_any_date`
+(index `14210`). 10820 to 10840 ARE NOT IN THIS BRANCH: 10850 must never be installed before them if they ship, because a lower
+number arriving after a higher one is applied would be silently skipped. It needs none of its neighbours. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Two columns: `leave_type.half_shift_full_deduction` (boolean, not null, default false), the checkbox "Allow Full-Day Deduction for
+Half-Day Shifts", and `leave_request.half_shift_full_deduction` (boolean, null allowed), the rule an application was charged
+under. Neither table is rewritten (a constant default, and a nullable column); each is locked briefly while the catalog changes,
+with a 5 second `lock_timeout`. Grants: none, both tables are granted as tables. Row security, policies, functions, triggers and
+indexes are unchanged; the leave type version trigger (10030) compares whole rows and covers the new column. No backfill and no
+data script: with every box unticked and no stored rule, every figure is what it was. The previous build never names the columns;
+an application it takes after the migration has no stored rule and is read as before. This record carries no deployment authority.
 
 # Leave approval by a superior up to the fifth level (board bf9cab9e, stage 1), 28 December 2026
 

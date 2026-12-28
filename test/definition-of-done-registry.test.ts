@@ -127,9 +127,12 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Owner's standing approval for staging, 2 Dec 2026 ("List like siblings"), applied 28 Dec 2026 to board b0cdd1da: OT Claimable
 // Condition (page:/admin/attendance/settings/ot-claimable) is listed beside the other Attendance settings pages, with its guide
 // link in place; a semantic read of it would be a new AI guidance purpose: 373/362/223/4/356.
+// Board c3d7050f (28 Dec 2026): admin-leave-attendance now links page:/admin/leave-config/special-setting, so its guide gap closed:
+// 373/362/222/4/356.
 // Board c7655244 (the owner's standing "List like siblings"): +1 entry, page:/leave/approval-status (semantic, corpus; its guide
 // gap is closed by employee-leave), beside Replacement Credit Request and Leave Details: 374/363/223/4/357.
-const CEILING={entries:374,semantic:363,guide:223,readiness:4,corpus:357} as const;
+// Combined with batch 46 (28 Dec 2026), both boards' changes kept: 374/363/222/4/357.
+const CEILING={entries:374,semantic:363,guide:222,readiness:4,corpus:357} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

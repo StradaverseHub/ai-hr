@@ -9299,6 +9299,13 @@
       "breakpoints": true
     },
     {
+      "idx": 14250,
+      "version": "7",
+      "when": 1795495010850,
+      "tag": "10850_leave_half_shift_full_deduction",
+      "breakpoints": true
+    },
+    {
       "idx": 14270,
       "version": "7",
       "when": 1795495010870,
