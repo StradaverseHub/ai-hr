@@ -80,6 +80,12 @@ it('shows a week, finds and chooses people, narrows by HR\'s filters, holds stil
       await soon(() => page.locator('#leave-calendar-period').innerText()).toBe(want);
       await rendered.settled(page);
     }
+    // Pressed again before the page has answered: every press counts.
+    for (const [step, want] of [['next', '1 to 7 February 2027'], ['previous', '11 to 17 January 2027']] as const) {
+      for (let press = 0; press < 3; press++) await page.getByTestId(`leave-calendar-${step}`).click();
+      await soon(() => page.locator('#leave-calendar-period').innerText()).toBe(want);
+      await rendered.settled(page);
+    }
 
     // By name and by Employee ID, with the keyboard alone; the second is added to the first.
     await box(page).focus();
