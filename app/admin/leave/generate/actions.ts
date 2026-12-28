@@ -36,6 +36,8 @@ export async function previewLeaveGenerationAction(p: {
   targetMode: 'criteria' | 'individual';
   criteria: Record<string, string[] | string>;
   employmentIds: string[];
+  /** 790f6fbc — absent when no leave type in the run uses Monthly Accrual. The service checks it as it checks the run's. */
+  untilMonth?: number;
 }): Promise<LeaveGenerationResult> {
   const s = await requireAdmin();
   const raw = p.criteria ?? {};
@@ -55,6 +57,7 @@ export async function previewLeaveGenerationAction(p: {
     targetMode: p.targetMode === 'individual' ? 'individual' : 'criteria',
     criteria,
     employmentIds: p.employmentIds ?? [],
+    ...(p.untilMonth == null ? {} : { untilMonth: Number(p.untilMonth) }),
   });
 }
 

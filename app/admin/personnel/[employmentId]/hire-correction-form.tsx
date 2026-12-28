@@ -6,6 +6,9 @@ import {PaymentMethodField} from '@/components/payment-method-field';
 import type {HireEmploymentInformationField} from '@/core/hire-employment-information';
 import type {PaymentMethod} from '@/lib/payment-methods';
 import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/derived-organisation-fields';
+import {BusinessGroupBox} from '@/components/business-group-field';
+import {businessGroupState} from '@/lib/business-group-state';
+import {cn} from '@/lib/utils';
 import {ChoiceSelect} from '@/components/ui/choice-select';
 import {legacyChoice} from '@/components/ui/choice-options';
 
@@ -55,6 +58,8 @@ export type HireInformationControl={field:HireEmploymentInformationField;label:s
 
 const selectCls =
   'flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20';
+/** As tall as the box beside it, once the columns stand side by side (44 px on a touch screen, app/globals.css). */
+const BESIDE_A_BOX = 'sm:flex sm:min-h-9 sm:items-center sm:pointer-coarse:min-h-11';
 const btnPrimary =
   'inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50';
 const btnGhost =
@@ -89,8 +94,13 @@ export function HireCorrectionForm({
   const informationChanged=information.filter(field=>(informationValues[field.field]||null)!==field.value);
   const informationLabel=(field:HireInformationControl,value:string|null)=>field.options?.find(option=>option.id===value)?.name??value??'—';
   const derivedOrganisation=useDerivedOrganisation({employmentId,companyId:informationValues.companyId||undefined,asOf:informationValues.hiredOn||undefined});
-  const editableFields=fields.filter(field=>field.field!=='businessUnitId'||derivedOrganisation.data?.status==='legacy'&&!derivedOrganisation.data.managed);
+  // The Business Group row is there from the first paint and keeps its place whatever Group structure answers. The last
+  // answer stays while a new date is read: it is about this employment, so another date only asks the same question again.
+  const groupRead=derivedOrganisation.loading?derivedOrganisation.last??{data:undefined,failed:false}:derivedOrganisation;
+  const businessGroup=businessGroupState(groupRead);
+  const editableFields=fields.filter(field=>field.field!=='businessUnitId'||businessGroup.kind==='choose');
   const t = useTranslations('people.detail.movement.hireCorrection');
+  const tOrganisation = useTranslations('derivedOrganisation');
   const tRoot=useTranslations();
   const fieldLabel=(field:keyof typeof HIRE_FORM_IDS)=>personnelFormLabel(hireField(field),(key,fallback)=>tRoot.has(key)?tRoot(key):fallback);
   const reasonLabel=personnelFormLabel('employment_history.original_hire_details_and_corrections.reason',(key,fallback)=>tRoot.has(key)?tRoot(key):fallback);
@@ -117,7 +127,7 @@ export function HireCorrectionForm({
 
   const changed = useMemo(
     () => editableFields.filter((f) => (values[f.field] || null) !== f.currentId),
-    [fields, values,derivedOrganisation.data],
+    [fields, values, businessGroup.kind],
   );
 
   /** Option label for an id, falling back to the field's own current label (an archived / out-of-scope value). */
@@ -135,7 +145,9 @@ export function HireCorrectionForm({
     return [...byRecord.entries()].map(([record, labels]) => t('recordFields', { record, fields: labels.join(', ') }));
   }, [changed, t]);
 
-  const canReview = (changed.length > 0 || informationChanged.length>0 || salaryChanged || endChanged || methodChanged) && reason.trim().length > 0;
+  // Whether a chosen Business Group is saved depends on the answer for the date on screen: wait for it.
+  const groupPending = derivedOrganisation.loading && changed.some((f) => f.field === 'businessUnitId');
+  const canReview = (changed.length > 0 || informationChanged.length>0 || salaryChanged || endChanged || methodChanged) && reason.trim().length > 0 && !groupPending;
 
   return (
     <form ref={formRef} aria-busy={pagePending} action={pageContext?pageAction:correctHireDetailsAction}>
@@ -181,18 +193,31 @@ export function HireCorrectionForm({
           </div>;
         })}
       </div>
-      <DerivedOrganisationFields state={derivedOrganisation}/>
-      <div className="divide-y divide-border">
-        {editableFields.map((f) => {
+      <div className="divide-y divide-border border-t border-border">
+        {fields.map((f) => {
           const isChanged = changed.includes(f);
           const value = values[f.field] ?? '';
           const known = !value || f.options.some((o) => o.id === value);
+          // This row has a caption under its box: the two texts beside it line up with the box, not with the middle.
+          const isGroup = f.field === 'businessUnitId';
+          // 9d152a92 — the 5-choice rule; None and the "unavailable" current row are not counted.
+          const list = (
+            <ChoiceSelect {...personnelControl(hireField(f.field),'draft')}
+              aria-label={fieldLabel(f.field)}
+              value={value}
+              onChange={(next) => setValues((prev) => ({ ...prev, [f.field]: next }))}
+              className={selectCls}
+              blank={personnelFormRequired(hireField(f.field),'record') ? null : t('none')}
+              legacy={known ? null : { value, label: t('unavailable', { name: f.currentLabel ?? value }) }}
+              options={f.options.map((o) => ({ value: o.id, label: o.name }))}
+            />
+          );
           return (
             <div
               key={f.field}
-              className={`${EMPLOYMENT_INFORMATION_ROW} ${isChanged ? 'bg-primary/5' : ''}`}
+              className={cn(EMPLOYMENT_INFORMATION_ROW, isGroup && 'sm:items-start', isChanged && 'bg-primary/5')}
             >
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <div className={cn('flex items-center gap-2 text-sm text-muted-foreground', isGroup && BESIDE_A_BOX)}>
                 <span>{fieldLabel(f.field)}</span>
                 {isChanged && (
                   <span className="rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary">
@@ -200,17 +225,12 @@ export function HireCorrectionForm({
                   </span>
                 )}
               </div>
-              <div className="text-sm text-foreground">{f.currentLabel ?? '—'}</div>
-              {/* 9d152a92 — the 5-choice rule; None and the "unavailable" current row are not counted. */}
-              <ChoiceSelect {...personnelControl(hireField(f.field),'draft')}
-                aria-label={fieldLabel(f.field)}
-                value={value}
-                onChange={(next) => setValues((prev) => ({ ...prev, [f.field]: next }))}
-                className={selectCls}
-                blank={personnelFormRequired(hireField(f.field),'record') ? null : t('none')}
-                legacy={known ? null : { value, label: t('unavailable', { name: f.currentLabel ?? value }) }}
-                options={f.options.map((o) => ({ value: o.id, label: o.name }))}
-              />
+              <div className={cn('text-sm text-foreground', isGroup && BESIDE_A_BOX)}>{f.currentLabel ?? '—'}</div>
+              {isGroup ? (
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <BusinessGroupBox state={businessGroup} stored={f.currentLabel} chooseCaption={tOrganisation('preparation')}>{list}</BusinessGroupBox>
+                </div>
+              ) : list}
             </div>
           );
         })}
@@ -346,6 +366,14 @@ export function HireCorrectionForm({
           </AlertDialog.Portal>
         </AlertDialog.Root>
       </div>
+      {/* The parent company, the reference date and the version. Folded, and there before the answer: its height is not
+          known until then, and another card with fields of its own stands below this one. */}
+      <details className="border-t border-border px-4 py-3 text-sm">
+        <summary className="cursor-pointer">{tOrganisation('title')}</summary>
+        <div className="mt-2">
+          <DerivedOrganisationFields state={{data:groupRead.data,failed:groupRead.failed,loading:businessGroup.kind==='waiting'}}/>
+        </div>
+      </details>
     </form>
   );
 }

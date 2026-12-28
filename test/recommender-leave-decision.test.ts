@@ -68,7 +68,7 @@ describe('the verdict is code',()=>{
   expect(evaluateLeaveDecision(floor)).toBe('needs_review');expect(failedRules(floor).map(rule=>rule.check)).toEqual(['balance_covers']);
   const overlap=leaveDecisionChecks(facts({ownLeave:{complete:true,overlappingApproved:1,overlappingPending:0}}));
   expect(evaluateLeaveDecision(overlap)).toBe('needs_review');
-  expect(failedRules(overlap)).toEqual([{check:'own_overlap',blocking:true,ruleVersion:'leave_decision_recommender:v1'}]);
+  expect(failedRules(overlap)).toEqual([{check:'own_overlap',blocking:true,ruleVersion:'leave_decision_recommender:v2'}]);
   expect(failedRules(leaveDecisionChecks(facts()))).toEqual([]);
   // The same blocking failure with another check missing or unusual: a person reviews it.
   expect(evaluateLeaveDecision(leaveDecisionChecks(facts({balanceNow:0.5,othersAway:null})))).toBe('needs_review');
@@ -100,7 +100,7 @@ describe('the verdict is code',()=>{
   walk(0,[]);expect(seen).toBe(4096);
   // The signed proposal's schema refuses a reject, and an approve that names a failed rule.
   const checks=leaveDecisionChecks(facts()).map(check=>({...check}));
-  const base={recommenderVersion:'leave_decision_recommender:v1',recordId:null,checks,failedRules:[]};
+  const base={recommenderVersion:'leave_decision_recommender:v2',recordId:null,checks,failedRules:[]};
   expect(ProposalRecommendation.safeParse({...base,verdict:'recommend_approve'}).success).toBe(true);
   expect(ProposalRecommendation.safeParse({...base,verdict:'recommend_reject'}).success).toBe(false);
   expect(ProposalRecommendation.safeParse({...base,verdict:'recommend_approve',failedRules:[{check:'balance_covers',blocking:true,ruleVersion:null}]}).success).toBe(false);
@@ -121,7 +121,7 @@ describe('the proposal carries the recommendation',()=>{
    forWhom:{tenantId,subject:'assigned_request',subjectId:randomUUID()},authority:{kind:'person',tenantId,userId,personId},
    checks:[{check:'ai_controls_unpaused',owner:'core/assistant-action-pause.ts#assertAssistantActionUnpaused',ruleVersion:null,result:'pass'}],
    review:{route:'/assistant/approvals',href:`/assistant/approvals?review=${randomUUID()}`,reference:randomUUID()},
-   recommendation:{verdict:evaluateLeaveDecision(checks),recommenderVersion:'leave_decision_recommender:v1',recordId:randomUUID(),checks:checks.map(check=>({...check})),
+   recommendation:{verdict:evaluateLeaveDecision(checks),recommenderVersion:'leave_decision_recommender:v2',recordId:randomUUID(),checks:checks.map(check=>({...check})),
     failedRules:failedRules(checks).map(rule=>({...rule}))},
    createdAt:now.toISOString(),expiresAt:new Date(now.getTime()+600_000).toISOString()});
   const caller={tenantId,userId,personId,roles:['manager']} as SessionContext;
@@ -172,10 +172,10 @@ describe('approver recommendations on fictional data',()=>{
   await setWorkerSwitch(hr,{workerId:'approver_recommendation',enabled:true});
   const result=await recommend(manager);
   expect(result.kind).toBe('recommendation');if(result.kind!=='recommendation')return;
-  expect(result.recommendation).toMatchObject({kind:'teras.recommendation',action:'approvals.leave.decide',verdict:'recommend_approve',recommenderVersion:'leave_decision_recommender:v1'});
+  expect(result.recommendation).toMatchObject({kind:'teras.recommendation',action:'approvals.leave.decide',verdict:'recommend_approve',recommenderVersion:'leave_decision_recommender:v2'});
   const policy=`leave_type:${b.annualLeaveTypeId}@v1`;
   expect(result.recommendation.checks.map(check=>[check.check,check.result,check.ruleVersion])).toEqual([
-   ['balance_covers','pass',policy],['own_overlap','pass','leave_decision_recommender:v1'],['team_coverage','pass','leave_decision_recommender:v1'],['policy_limits','pass',policy]]);
+   ['balance_covers','pass',policy],['own_overlap','pass','leave_decision_recommender:v2'],['team_coverage','pass','leave_decision_recommender:v2'],['policy_limits','pass',policy]]);
   // One outcome record, readable by the approver, holding verdict and check names, never the applicant.
   const [record]=await listOutcomeRecords(manager);
   expect(record).toMatchObject({id:result.recommendation.recordId,runKind:'turn',authorityKind:'person',askedByUserId:manager.userId,agentIdentity:RECOMMENDER_AGENT_IDENTITY,
@@ -206,6 +206,35 @@ describe('approver recommendations on fictional data',()=>{
   const records=await listOutcomeRecords(manager);
   expect(records[0].outcome).toMatchObject({verdict:'needs_review',failedRules:['balance_covers:blocking']});
   expect(records[0].checks).toContainEqual(expect.objectContaining({check:'balance_covers',result:'fail'}));
+ });
+
+ // a708233b: "Minimum people present" is gone. A minimum a company stored before stays in its column and is read by nobody.
+ it('says others are away in the same words whether or not the company still stores a minimum',async()=>{
+  await setWorkerSwitch(hr,{workerId:'approver_recommendation',enabled:true});
+  const coverage=async()=>{const result=await recommend(manager);if(result.kind!=='recommendation')throw Error('expected a recommendation');return result.recommendation;};
+  const storeMinimum=(value:number|null)=>owner.db.update(schema.company).set({leaveTeamMinimumPresent:value}).where(eq(schema.company.id,b.companyId));
+  // Far above the team of three: the old check failed here with nobody else away.
+  await storeMinimum(50);
+  const nobody=await coverage();
+  expect(nobody.verdict).toBe('recommend_approve');
+  expect(nobody.checks.find(check=>check.check==='team_coverage')).toEqual({check:'team_coverage',owner:'core/read.ts#plannedAbsences',ruleVersion:'leave_decision_recommender:v2',result:'pass',blocking:false});
+  const [away]=await owner.db.insert(schema.leaveRequest).values({tenantId:b.tenantId,employmentId:colleague.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,days:'1',status:'approved'}).returning({id:schema.leaveRequest.id});
+  await owner.db.insert(schema.leaveRequestDate).values({tenantId:b.tenantId,leaveRequestId:away.id,subjectEmploymentId:colleague.employmentId,leaveDate:date,days:'1',status:'approved'});
+  const seen=[];
+  // Met by one person, far from met, and not set: the approver is told the same.
+  for(const value of [1,50,null]){
+   await storeMinimum(value);
+   const result=await coverage();
+   seen.push(result.checks.find(check=>check.check==='team_coverage'));
+   expect(result.verdict,String(value)).toBe('needs_review');
+   expect(recommendationText(result),String(value)).toContain('Others you can see are away on some of these dates.');
+   expect(recommendationText(result),String(value)).not.toMatch(/minimum/i);
+   expect(JSON.stringify(result),String(value)).not.toMatch(/minimum|shortDays/i);
+  }
+  expect(seen).toEqual(Array(3).fill({check:'team_coverage',owner:'core/read.ts#plannedAbsences',ruleVersion:'leave_decision_recommender:v2',result:'unusual',blocking:false}));
+  // The record of the run names no minimum either.
+  for(const record of (await listOutcomeRecords(manager)).filter(row=>row.agentIdentity===RECOMMENDER_AGENT_IDENTITY))
+   expect(Object.keys(record.outcome as object).sort()).toEqual(['action','checks','failedRules','leaveRequestId','verdict']);
  });
 
  it('records a reload of the same recommendation once per request, step and HR day, and a changed one again',async()=>{

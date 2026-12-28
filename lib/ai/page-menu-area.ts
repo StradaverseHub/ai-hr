@@ -16,7 +16,6 @@ export const isPageMenuArea=(value:unknown):value is PageMenuArea=>typeof value=
 
 /** Each tool's menu row and its area. Kept equal to core/tool-catalogue/menu.ts by test/ask-page.test.ts. */
 export const PAGE_MENU_AREAS:Readonly<Record<string,PageMenuArea>>=Object.freeze({
- '/admin/leave-config/settings':'admin',
  '/admin/personnel':'admin',
  '/approvals':'approvals',
  '/attendance':'admin',

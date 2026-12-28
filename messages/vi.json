@@ -394,9 +394,7 @@
     "leaveApprovalWorkflow": "Quy trình phê duyệt",
     "leaveApproval": "Chuỗi phê duyệt",
     "leaveReplacement": "Nghỉ bù",
-    "leaveCompanyRules": "Quy định của [[legalEntity.oneLower]]",
     "employeeLeaveInquiry": "Tra cứu nghỉ phép nhân viên",
-    "leaveSpecialSetting": "Thiết lập đặc biệt",
     "leaveReasons": "Lý do nghỉ phép",
     "replacementCreditConfig": "Cấu hình tín dụng nghỉ bù",
     "holidays": "Ngày lễ",
@@ -664,6 +662,7 @@
     "searchErrorId": "Tra cứu mã lỗi",
     "organisationNames": "Tên tổ chức",
     "leaveManagement": "Quản lý nghỉ phép",
+    "leaveApplicationStatus": "Tình trạng đơn nghỉ phép",
     "leaveRequestOnBehalf": "Đăng ký thay",
     "leaveApproveOnBehalf": "Duyệt thay",
     "supportTickets": "Phiếu hỗ trợ",
@@ -4900,9 +4899,9 @@
       "statusEntitlementTable": "Bảng định mức: {name}",
       "pooledOwnEntitlement": "Loại nghỉ này không có định mức riêng: Định mức và Số đã tích lũy đều là 0,00, và mọi ngày nghỉ đều được trừ vào quỹ {pool}. Mọi số liệu bên dưới là của {pool}.",
       "statusNoEntitlementTableTitle": "Loại nghỉ phép này không có bảng định mức",
-      "statusNoEntitlementTableBody": "Loại nghỉ phép này chưa được thiết lập bảng định mức, nên không có số ngày nào để cấp cho bất kỳ ai và các con số bên dưới là 0,00. Quản trị viên có thể tạo trên màn hình Bảng định mức.",
+      "statusNoEntitlementTableBody": "Loại nghỉ phép này không có bảng định mức nào đang áp dụng, nên hiện không có bảng nào cấp ngày nghỉ. Các con số bên dưới chỉ cho thấy những gì đã được ghi nhận, chẳng hạn như điều chỉnh và số ngày chuyển sang. Quản trị viên có thể tạo trên màn hình Bảng định mức.",
       "statusNoEligibilityMatchTitle": "Không có bảng định mức nào đến được bạn",
-      "statusNoEligibilityMatchBody": "Không có bảng định mức nào đến được bạn cho {typeName}, nên chưa có ngày nào được cấp và các số liệu bên dưới là 0.00. Không ai được liệt kê trong một chế độ phúc lợi theo tên: chế độ là một mô tả — ngạch bậc, phòng ban, thâm niên — nó là tùy chọn và chỉ cần đến khi phải chọn giữa nhiều bảng định mức. Hãy đề nghị nhân sự thêm một chế độ có mô tả bao gồm bạn, hoặc đặt một bảng định mức mặc định cho loại nghỉ này.",
+      "statusNoEligibilityMatchBody": "Không có bảng định mức nào đến được bạn cho {typeName}, nên hiện không có bảng nào cấp ngày nghỉ cho bạn. Các con số bên dưới chỉ cho thấy những gì đã được ghi nhận, chẳng hạn như điều chỉnh và số ngày chuyển sang. Không ai được liệt kê trong một chế độ phúc lợi theo tên: chế độ là một mô tả — ngạch bậc, phòng ban, thâm niên — nó là tùy chọn và chỉ cần đến khi phải chọn giữa nhiều bảng định mức. Hãy đề nghị nhân sự thêm một chế độ có mô tả bao gồm bạn, hoặc đặt một bảng định mức mặc định cho loại nghỉ này.",
       "statusCappedByMaxBalanceTitle": "Bị giới hạn về 0 bởi Số dư tối đa",
       "statusCappedByMaxBalanceBody": "Có bảng định mức áp dụng và cấp ngày, nhưng Số dư tối đa của bảng là 0, nên mọi ngày được cấp đều bị cắt ngay khi được cấp. Quản trị viên nên đặt Số dư tối đa ít nhất bằng số ngày được cấp.",
       "eligibilityRulesTitle": "Các chế độ phúc lợi của loại nghỉ phép này",
@@ -6521,18 +6520,9 @@
     "pcbSingle": "Độc thân",
     "pcbMarriedSpouseNotWorking": "Đã kết hôn · vợ/chồng không đi làm",
     "pcbMarriedSpouseWorking": "Đã kết hôn · vợ/chồng đi làm",
-    "myPayslips": "Phiếu lương của tôi",
     "lastPayslip": "Phiếu lương gần nhất",
-    "noPayslipsYet": "Chưa có phiếu lương. Phiếu lương sẽ xuất hiện sau khi kỳ lương được chốt và phát hành.",
-    "selectMonth": "Tháng trả lương",
-    "selectCycle": "Chu kỳ trả lương",
-    "cycleLabel": "{runType} #{seq}",
-    "cycleLabelSingle": "{runType}",
     "colPeriod": "Kỳ",
     "colCompany": "[[legalEntity.one]]",
-    "colGross": "Tổng",
-    "colDeductions": "Khấu trừ",
-    "colNet": "Thực lãnh",
     "colStatus": "Trạng thái",
     "noPayslips": "Chưa có phiếu lương nào.",
     "taxReliefTp1": "Giảm trừ thuế cá nhân (TP1)",
@@ -6571,14 +6561,7 @@
       "cancelled": "Đã hủy",
       "partiallyApproved": "Duyệt một phần"
     },
-    "payrollStatus": {
-      "draft": "Nháp",
-      "processed": "Đã xử lý",
-      "closed": "Đã đóng",
-      "processing": "Đang xử lý"
-    },
     "payslip": {
-      "backToWorkspace": "Hồ sơ của tôi",
       "title": "Phiếu lương · {payPeriod}",
       "earnings": "Thu nhập",
       "basicSalary": "Lương cơ bản",
@@ -7001,8 +6984,6 @@
     "emergencyPhone2Label": "Điện thoại khẩn cấp 2",
     "emergencyAddressLabel": "Địa chỉ liên hệ khẩn cấp",
     "tabsEmpty": "Không có gì để hiển thị.",
-    "viewAttendanceHistory": "Xem toàn bộ lịch sử chấm công của tôi",
-    "fileAttendanceRequest": "Gửi đề nghị chấm công",
     "dateBreakdown": {
       "title": "Xem chi tiết theo ngày",
       "approved": "Đã duyệt",
@@ -8391,12 +8372,17 @@
       "closeBatch": "Đóng đợt",
       "disclaimer": "<strong>Số liệu nháp.</strong> Các khoản theo luật được tính từ các quy tắc Malaysia đã xác minh có hiệu lực tại thời điểm cuối kỳ. Hãy kiểm tra mọi phiếu lương trước khi đóng — sau khi đóng, đợt sẽ không thể thay đổi. Các tệp ngân hàng (<mono>CP39 / KWSP / PERKESO</mono>) được tạo riêng.",
       "leaversTitle": "Nhân viên nghỉ việc trong kỳ này",
-      "leaversHint": "Nhân viên chấm dứt hợp đồng trong kỳ này. Khoản thanh toán thay thế đề xuất chi trả số ngày phép năm chưa dùng theo mức <strong>1/26 lương tháng mỗi ngày</strong> — chỉ mang tính tư vấn, hãy thêm vào dưới dạng thưởng nếu bạn chọn chi trả.",
+      "leaversHint": "Số tiền đề xuất chi trả số ngày phép năm chưa dùng. Đây chỉ là thông tin tư vấn. Nếu bạn chọn chi trả, hãy thêm số tiền bằng khoản lương được hiển thị.",
       "colEmployee": "Nhân viên",
       "colLastDay": "Ngày cuối",
       "colUnusedAnnual": "Phép năm chưa dùng",
-      "colOrpPerDay": "ORP / ngày",
-      "colSuggestedInLieu": "Khoản thay thế đề xuất",
+      "colOrpPerDay": "Mỗi ngày",
+      "colSuggestedInLieu": "Số tiền đề xuất",
+      "colPayItemToUse": "Khoản lương cần dùng",
+      "payItemNoneNeeded": "Không cần",
+      "payItemNotSet": "Chưa đặt",
+      "payItemInactive": "{item} (không hoạt động)",
+      "payItemChoose": "Chọn khoản lương",
       "daysShort": "{d} ngày",
       "inputsTitle": "Dữ liệu đầu vào bảng lương",
       "inputsHint": "Dữ liệu tăng ca, thưởng và PCB theo từng nhân viên được nhập trước khi tạo. Tăng ca được nhập dưới dạng số tiền ringgit thủ công bạn tự tính (hệ thống không áp dụng tỷ lệ nào) — dùng cơ sở ORP / theo giờ hiển thị cho từng nhân viên, hoặc Prefill overtime để bộ tính s.60A tính từ chấm công. Ngày nghỉ không lương được tự động lấy từ nghỉ không lương đã duyệt.",
@@ -14279,7 +14265,6 @@
       "conditionStep": {
         "criteria": "Tiêu chí",
         "rules": "Quy tắc xin nghỉ phép",
-        "halfDayCompanyWideBadge": "Áp dụng toàn [[legalEntity.oneLower]]",
         "applicationLimitsTitle": "Giới hạn đơn xin nghỉ",
         "applicationLimitYearLabel": "Số ngày xin nghỉ tối đa mỗi năm nghỉ phép",
         "applicationLimitUnlimited": "Không giới hạn",
@@ -14514,15 +14499,7 @@
       "customMessagePlaceholder": "Để trống để dùng thông báo mặc định",
       "customMessageHelp": "Hiển thị cho nhân viên khi loại nghỉ phép này bị chặn vì lùi ngày quá xa. Tối đa 500 ký tự. Để trống để giữ thông báo tiêu chuẩn. Chỉ áp dụng cho loại nghỉ phép này.",
       "halfDayDeductionTitle": "Trừ lương nửa ngày",
-      "halfDayDeductionHelp": "Kiểm soát số ngày nghỉ bị trừ khi nhân viên xin nghỉ vào ngày làm việc “Nửa ngày” (thiết lập ở trang Cài đặt ca làm việc). Tắt: trừ 0.5 ngày. Bật: trừ 1.0 ngày đầy đủ. Các ngày làm việc đầy đủ không bị ảnh hưởng.",
       "halfDayDeductionFrozenNote": "Chỉ áp dụng cho đơn xin nghỉ mới — đơn đã gửi hoặc đã duyệt vẫn giữ nguyên số ngày trừ được hiển thị lúc gửi.",
-      "encashmentSectionTitle": "Chính sách quy đổi phép năm",
-      "encashmentHelp": "Khi đơn xin nghỉ việc của nhân viên được phê duyệt, số ngày phép năm chưa sử dụng có thể được khóa lại và quy đổi thành số ngày có thể quy đổi tiền cho bộ phận Tiền lương. Mô-đun này chỉ tính toán và khóa số ngày phép — bộ phận Tiền lương sẽ xử lý việc quy đổi sang tiền riêng.",
-      "encashmentEnabled": "Đã bật",
-      "encashmentAutoFreeze": "Tự động khóa khi đơn nghỉ việc được phê duyệt",
-      "encashmentSave": "Lưu",
-      "encashmentEligibleTypesFixed": "Loại phép đủ điều kiện: Chỉ Phép năm.",
-      "encashmentRoundingFixed": "Làm tròn: dưới 0,5 ngày làm tròn xuống 0; từ 0,5 ngày trở lên làm tròn lên ngày tiếp theo. Con số này không bao giờ thấp hơn 0.",
       "runAccrualAction": "Chạy tích lũy",
       "close": "Đóng",
       "import": {
@@ -14861,13 +14838,14 @@
         }
       },
       "carryPercentLabel": "Phần trăm chuyển tiếp (%)",
-      "halfDayDeductionCompaniesLabel": "Các [[legalEntity.otherLower]] áp dụng",
-      "halfDayDeductionCompaniesPlaceholder": "Chọn [[legalEntity.otherLower]]",
       "halfDayDeductionSelectAll": "Chọn tất cả",
       "halfDayDeductionClearAll": "Xóa tất cả",
-      "halfDayDeductionAllSelected": "Tất cả [[legalEntity.otherLower]]",
-      "halfDayDeductionCountSelected": "Đã chọn {count} [[legalEntity.otherLower]]",
       "halfDayDeductionEmptyNote": "Không chọn [[legalEntity.oneLower]] nào sẽ tắt quy tắc này ở mọi nơi: ngày làm nửa buổi lại trừ 0,5 ngày.",
+      "halfDayDeductionNone": "Chưa bật cho [[legalEntity.oneLower]] nào.",
+      "halfDayDeductionChange": "Đổi",
+      "halfDayDeductionDialogHelp": "Tại các [[legalEntity.otherLower]] được chọn ở đây, nghỉ cả ngày vào ca nửa ngày trừ 1 ngày, cho mọi loại nghỉ.",
+      "halfDayDeductionSearch": "Tìm [[legalEntity.otherLower]]",
+      "halfDayDeductionTicked": "Đã chọn {count}",
       "maxNegativeBalanceLabel": "Số dư âm tối đa (ngày)",
       "maxNegativeBalanceHelp": "Số dư có thể xuống dưới 0 bao nhiêu. Bắt buộc khi đã chọn.",
       "maxNegativeBalanceMore": "Mức tối đa được kiểm tra khi nhân viên nộp đơn và một lần nữa khi phê duyệt. Đơn vượt mức bị từ chối, và thông báo nêu rõ giới hạn.",
@@ -14912,12 +14890,15 @@
       "generateHelp": "Không có gì được ghi cho đến khi bạn nhấn Tạo quyền lợi ở bước cuối.",
       "generateButton": "Tạo quyền lợi",
       "generateToast": "Năm nghỉ phép {year}: đã cấp {granted} bản ghi quyền lợi (mỗi nhân viên một bản ghi cho mỗi loại nghỉ), {skipped} đã được cấp, ghi nhận {forfeits} lần hủy.",
+      "generateToastMonth": "Tích lũy theo tháng đã được tạo đến {month}.",
       "generateToastAccrualAdded": "Đã cộng Nghỉ phép năm tích lũy cho {posted} nhân viên, tổng cộng {days} ngày; {upToDate} nhân viên đã được cập nhật đầy đủ.",
       "generateToastAccrualNothing": "Nghỉ phép năm tích lũy: không cộng thêm gì — Tích lũy đã hưởng không tìm thấy quyền lợi tích lũy nào cho các nhân viên này tính đến {date}.",
       "generateToastAccrualFuture": "Nghỉ phép năm tích lũy của năm {year} không được cộng trước — sẽ được cộng dần trong năm.",
       "generateToastAccrualNotAnnualLeave": "{count} bản ghi nghỉ tích lũy thuộc loại nghỉ chưa được bật là Nghỉ phép năm, nên không cộng ngày tích lũy cho chúng.",
       "generateToastAccrualHeldBack": "{count} nhân viên không được cộng thêm cho năm {year}: năm {nextYear} đã bắt đầu với họ, và cộng ngày của năm {year} lúc này sẽ lách giới hạn chuyển sang năm sau.",
+      "generateToastAccrualHeldBackMonth": "{count} nhân viên không nhận thêm ngày tích lũy cho năm {year}: năm nghỉ phép tiếp theo của họ đã bắt đầu, và cộng ngày vào năm cũ lúc này sẽ lách giới hạn chuyển sang năm sau.",
       "generateToastAccrualFailed": "Quyền lợi năm {year} đã được tạo và được giữ lại, nhưng Nghỉ phép năm tích lũy CHƯA được cộng. Hãy cộng từ Chạy tích lũy đã hưởng. Lý do: {reason}",
+      "generateToastAccrualFailedMonth": "Quyền lợi năm {year} đã được tạo và được giữ lại, nhưng các ngày tích lũy của {types} CHƯA được cộng. Hãy chạy lại Tạo quyền lợi đến cùng tháng để cộng. Lý do: {reason}",
       "generateGrantTitle": "Quyền lợi sẽ cấp",
       "generateGrantNone": "Không có quyền lợi nào được cấp cho lựa chọn này.",
       "generateGrantColEmployees": "Nhân viên",
@@ -14926,11 +14907,14 @@
       "generateAccrualColToppedUp": "Được cộng thêm",
       "generateAccrualColUpToDate": "Đã cập nhật đầy đủ",
       "generateAccrualAsAt": "Tích lũy đến {date}. Nghỉ phép năm tích lũy không còn bị tính là Không đạt khi các ngày tích lũy được cộng.",
+      "generateAccrualAsAtMonth": "Tích lũy theo tháng tính đến {monthDate}. Các loại nghỉ tích lũy khác tính đến {date}.",
       "generateAccrualFuture": "Năm {year} chưa bắt đầu, nên Nghỉ phép năm tích lũy không được cộng trước — sẽ được cộng dần trong năm.",
       "generateAccrualFailed": "Không thể tính Nghỉ phép năm tích lũy ({reason}). Tạo quyền lợi vẫn cấp quyền lợi; sau đó có thể cộng các ngày tích lũy từ <link>Chạy tích lũy đã hưởng</link>.",
+      "generateAccrualFailedMonth": "Không thể tính các ngày tích lũy của {types} ({reason}). Tạo quyền lợi vẫn cấp mọi phần khác. Hãy tạo lại đến cùng tháng để cộng các ngày này.",
       "generateAccrualNothing": "Không có gì để cộng: Tích lũy đã hưởng không tìm thấy quyền lợi tích lũy nào cho các nhân viên này tính đến {date}.",
       "generateAccrualNotAnnualLeave": "{count} bản ghi nghỉ tích lũy thuộc loại nghỉ chưa được bật là Nghỉ phép năm, nên sẽ không cộng ngày tích lũy cho chúng.",
       "generateAccrualHeldBack": "{count} nhân viên sẽ không được cộng thêm cho năm {year}: năm {nextYear} đã bắt đầu với họ, và cộng ngày của năm {year} lúc này sẽ lách giới hạn chuyển sang năm sau.",
+      "generateAccrualHeldBackMonth": "{count} nhân viên sẽ không nhận thêm ngày tích lũy cho năm {year}: năm nghỉ phép tiếp theo của họ đã bắt đầu, và cộng ngày vào năm cũ lúc này sẽ lách giới hạn chuyển sang năm sau.",
       "generateIssuesAria": "Nhân viên và loại nghỉ cần kiểm tra",
       "multiSelectSelectAll": "Chọn tất cả",
       "multiSelectClearAll": "Bỏ chọn tất cả",
@@ -15005,7 +14989,7 @@
       "generateTreatmentLeavers": "Nhân viên nghỉ việc",
       "generateTreatmentLeaversNote": "Do các quy tắc nghỉ phép hiện có xử lý, ở những nơi quy tắc của loại nghỉ tính theo tỷ lệ khi nghỉ việc. Lần chạy này không quyết định việc này.",
       "generateTreatmentNotYet": "Chưa có",
-      "generateTreatmentNotYetNote": "Tạo đến một tháng được chọn, và Tính lại năm trước.",
+      "generateTreatmentNotYetNote": "Tính lại năm trước.",
       "generateReviewTitle": "Lựa chọn của bạn",
       "generateReviewJoiners": "Tự động, từ ngày vào làm",
       "generateReviewLeavers": "Theo quy tắc của chính loại nghỉ",
@@ -15138,6 +15122,7 @@
       "generateFigureWarn_leave_benefit_date": "Một phần của năm theo bảng của Cấp bậc trước: nghỉ phép theo ngày hiệu lực phúc lợi",
       "generateReason_no_band": "Không có quyền lợi: không có dòng quyền lợi nào bao gồm số năm làm việc của nhân viên này cho loại nghỉ này",
       "generateReason_prorated_to_zero": "Không có quyền lợi: vào làm quá muộn trong năm nên không tích lũy được ngày nào",
+      "generateReason_joined_after_month": "Vào làm ngày {date}, sau tháng đã chọn",
       "generateNotIncluded_joined_after_year": "Vào làm ngày {date}, sau khi năm nghỉ phép {year} kết thúc.",
       "generateNotIncluded_left_before_year": "Nghỉ việc ngày {date}, trước khi năm nghỉ phép {year} bắt đầu.",
       "generateNotIncluded_not_started_yet": "Vào làm ngày {date}, sau hôm nay. Hãy tạo lại sau khi nhân viên đã vào làm.",
@@ -15612,6 +15597,7 @@
         "rewardsDataCentre": "Trung tâm dữ liệu Reward Desk",
         "rewardsMatrices": "Ma trận Reward Desk",
         "leaveManagement": "Quản lý nghỉ phép",
+        "leaveApplicationStatus": "Tình trạng đơn nghỉ phép",
         "supportDesk": "Trả lời phiếu hỗ trợ"
       },
       "screenColumn": "Màn hình",
@@ -17786,14 +17772,10 @@
       "label": "Các thẻ của trang này",
       "item": {
         "leaveTypes": "Thông tin cơ bản",
-        "companyRules": "Quy định của [[legalEntity.oneLower]]",
-        "specialSetting": "Trừ lương nửa ngày",
         "entitlementTables": "Bảng định mức",
         "sharedGroups": "Nhóm nghỉ phép dùng chung",
         "balanceHealth": "Tình trạng số dư nghỉ phép",
         "approvalChain": "Chuỗi phê duyệt",
-        "replacementLeave": "Nghỉ bù",
-        "payrollImpact": "Ảnh hưởng lương",
         "generateEntitlement": "Tạo định mức",
         "earnedAccrual": "Chạy tích lũy đã hưởng",
         "adjustments": "Điều chỉnh số dư",
@@ -17976,17 +17958,30 @@
         }
       },
       "payrollItems": {
-        "unpaidTitle": "Nghỉ không lương: khoản lương",
-        "unpaidLabel": "Khoản khấu trừ",
-        "unpaidNone": "Không (hiển thị là Nghỉ không lương như hiện nay)",
-        "unpaidUnavailable": "Khoản đã lưu không còn dùng được",
-        "save": "Lưu khoản lương",
-        "unpaidHelp": "Nghỉ không lương của loại này được hiển thị trên phiếu lương và trong báo cáo theo mã và tên của khoản này.",
-        "unpaidTreatment": "Chỉ nhãn thay đổi. Số tiền khấu trừ và cách tính EPF, SOCSO, EIS và PCB giữ nguyên như hiện nay.",
-        "unpaidNoChoices": "Chưa có khoản khấu trừ nào. Hãy thêm một khoản trong Khoản lương trước.",
-        "takenTitle": "Phép đã nghỉ",
-        "negativeTitle": "Số dư phép âm",
-        "notUsed": "Hiện bảng lương không sử dụng."
+        "unpaidLabel": "Khoản lương",
+        "unpaidHint": "Hiển thị trên phiếu lương theo tên này. Số tiền không thay đổi.",
+        "resignTitle": "Khi nhân viên nghỉ việc",
+        "resignHelp": "Bảng lương hiển thị các khoản lương này bên cạnh mỗi nhân viên nghỉ việc. Bảng lương không tự thêm số tiền.",
+        "use": {
+          "unpaid": "Nghỉ không lương",
+          "encashment": "Quy đổi phép",
+          "overtaken": "Phép nghỉ vượt mức",
+          "negative": "Phép âm"
+        },
+        "hint": {
+          "encashment": "Cho số ngày chưa dùng. Chỉ các khoản thu nhập.",
+          "overtaken": "Phép đã nghỉ vượt quá số đã tích lũy. Bảng lương chưa sử dụng.",
+          "negative": "Cho số dư dưới 0. Chỉ các khoản khấu trừ."
+        },
+        "choose": "Chọn khoản lương",
+        "search": "Tìm khoản lương",
+        "chooseFor": "Chọn khoản lương cho {use}.",
+        "inactiveOption": "{item} (không hoạt động)",
+        "inactive": "{item} không còn hoạt động trong Bảng lương. Chọn khoản lương khác cho {use}.",
+        "notUsable": "Không thể dùng khoản lương đó cho {use}. Hãy chọn một khoản trong danh sách.",
+        "annualOnly": "Các khoản lương này chỉ được đặt ở Nghỉ phép năm.",
+        "noEarnings": "Chưa có khoản thu nhập nào. Hãy thêm một khoản trong Bảng lương trước.",
+        "noDeductions": "Chưa có khoản khấu trừ nào. Hãy thêm một khoản trong Bảng lương trước."
       }
     },
     "leaveTypeList": {
@@ -18209,6 +18204,16 @@
         "chosen": "{count, plural, =0 {Chưa chọn loại nghỉ nào} other {Đã chọn # loại nghỉ}}",
         "tags": "Loại nghỉ đã chọn"
       },
+      "month": {
+        "label": "Tạo quyền lợi đến tháng",
+        "notEarned": "{month} (Chưa tích lũy)",
+        "none": "Không có tháng",
+        "usedFor": "Dùng cho: {types} (Tích lũy theo tháng).",
+        "notStarted": "{left, plural, =1 {{from} chưa bắt đầu, nên chưa có ngày nào được tích lũy.} =2 {{from} và {to} chưa bắt đầu, nên chưa có ngày nào được tích lũy.} other {Từ {from} đến {to} chưa bắt đầu, nên chưa có ngày nào được tích lũy.}}",
+        "yearOver": "Nhân viên đã có phép của năm nghỉ phép tiếp theo sẽ không nhận thêm ngày cho năm {year}.",
+        "yearNotStarted": "Năm {year} chưa bắt đầu, nên chưa có ngày nào được tích lũy và không thể chọn tháng.",
+        "until": "đến {month}"
+      },
       "who": {
         "title": "Chọn những ai thuộc lần chạy này",
         "introPick": "Tìm nhân viên rồi thêm vào, hoặc dán Mã nhân viên của họ.",
@@ -18246,6 +18251,17 @@
         "calculationFor": "Cách tính cho {name}",
         "scrollHint": "Cuộn ngang để xem phần còn lại. Loại nghỉ luôn hiển thị."
       },
+      "summary": {
+        "aria": "Lần chạy này cấp gì cho {name}",
+        "month": "Tháng đã chọn",
+        "notUsed": "Không dùng",
+        "earned": "Quyền lợi đã tích lũy đến nay",
+        "existing": "Quyền lợi hiện có",
+        "additional": "Quyền lợi bổ sung sẽ tạo",
+        "working": "{type}: {annual} ngày mỗi năm ÷ 12 × {months} tháng = {result}.",
+        "adjusted": "{result} sau khi làm tròn, áp dụng số dư tối đa hoặc ngày hưởng phúc lợi nghỉ phép.",
+        "firstYear": "{type}: phần năm đầu tiên được cấp một lần, nên tháng không làm giảm phần này."
+      },
       "confirm": {
         "title": "Xác nhận và tạo",
         "intro": "Đọc phần tóm tắt, rồi nhấn Tạo quyền lợi. Lần chạy tiếp tục trong nền và trang này hiển thị tiến độ.",
@@ -18265,26 +18281,6 @@
     },
     "leaveConfigEarnedAccrual": {
       "pageDescription": "Bổ sung phần định mức đã tích lũy nhưng chưa ghi sổ — xem trước bản chạy thử trước, rồi xác nhận."
-    },
-    "leaveConfigCompanyRules": {
-      "pageDescription": "Các thiết lập nghỉ phép thuộc về một [[legalEntity.oneLower]] hoặc toàn tổ chức, được gom về một nơi.",
-      "intro": "Các thiết lập nghỉ phép ở đây thuộc về một [[legalEntity.oneLower]] hoặc toàn tổ chức chứ không thuộc riêng loại nghỉ phép nào, nên chỉ cần đặt một lần thay vì lặp lại trên từng loại nghỉ phép.",
-      "whoQualifies": "Ai được nghỉ một loại phép, và ai nhận bảng định mức nào, được đặt trong mục Loại nghỉ phép, không phải ở đây.",
-      "teamMinimum": {
-        "title": "Số người tối thiểu có mặt",
-        "help": "Đề xuất nghỉ phép sẽ báo cho người duyệt khi việc duyệt một đơn khiến số người có mặt trong nhóm của nhân viên vào một ngày ít hơn mức này, và nêu rõ các ngày đó. Người duyệt vẫn là người quyết định.",
-        "teamHelp": "Nhóm gồm quản lý trực tiếp của nhân viên và tất cả những người báo cáo cho quản lý đó. Người nghỉ phép đã được duyệt từ nửa ngày trở lên được tính là vắng mặt.",
-        "label": "Số người tối thiểu có mặt vào bất kỳ ngày nào (để trống nếu không có mức tối thiểu)",
-        "save": "Lưu",
-        "none": "Bạn không quản lý cài đặt nghỉ phép của [[legalEntity.oneLower]] nào.",
-        "error": {
-          "invalid": "Nhập số nguyên từ 0 đến 10.000, hoặc để trống nếu không có mức tối thiểu.",
-          "not_allowed": "Bạn không thể thay đổi cài đặt này cho [[legalEntity.oneLower]] đó."
-        }
-      }
-    },
-    "leaveConfigSpecialSetting": {
-      "pageDescription": "Các thiết lập áp dụng cho mọi loại nghỉ phép thay vì thuộc về riêng loại nào."
     },
     "leaveConfigSharedGroups": {
       "pageDescription": "Nhiều loại nghỉ phép cùng dùng một hạn mức chung."
@@ -20184,7 +20180,7 @@
     "navTitle": "Thanh điều hướng của bạn",
     "navBody": "Mọi phân hệ đều nằm trong thanh bên này. Những gì bạn thấy ở đây tùy thuộc vào vai trò của bạn — nhân viên, quản lý và quản trị viên nhân sự đều có công cụ riêng.",
     "workspaceTitle": "Hồ sơ của tôi",
-    "workspaceBody": "Trung tâm cá nhân của bạn: hồ sơ, phiếu lương, số ngày nghỉ phép và chấm công — mọi thứ về bạn, ở cùng một nơi.",
+    "workspaceBody": "Trung tâm cá nhân của bạn: hồ sơ, thông tin ngân hàng, số ngày nghỉ phép và chấm công — mọi thứ về bạn, ở cùng một nơi.",
     "kbTitle": "Cơ sở tri thức",
     "kbBody": "Hướng dẫn từng bước cho mọi phân hệ, cùng với chính sách và tài liệu của [[legalEntity.oneLower]] bạn. Hãy bắt đầu từ đây mỗi khi bạn chưa rõ điều gì đó hoạt động ra sao.",
     "approvalsTitle": "Phê duyệt",
@@ -20201,23 +20197,23 @@
       "me": {
         "intro": {
           "title": "Trang tự phục vụ của bạn",
-          "body": "Đây là trung tâm cá nhân của bạn. Chúng ta sẽ đi qua hồ sơ, thông tin ngân hàng và thông tin pháp định, phiếu lương, cùng tóm tắt nghỉ phép và chấm công của bạn."
+          "body": "Đây là trung tâm cá nhân của bạn. Chúng ta sẽ đi qua hồ sơ, thông tin ngân hàng và thông tin pháp định, cùng tóm tắt nghỉ phép và chấm công của bạn."
         },
         "contact": {
           "title": "Thông tin liên hệ của bạn",
-          "body": "Dùng Yêu cầu chỉnh sửa để thay đổi các trường được quản trị viên cho phép. Thông tin liên hệ có thể được lưu ngay; các thay đổi khác cần phê duyệt. Địa chỉ mâu thuẫn được giữ lại để HR xem xét."
+          "body": "Dùng Chỉnh sửa để thay đổi các trường được quản trị viên cho phép. Thông tin liên hệ có thể được lưu ngay; các thay đổi khác cần phê duyệt. Địa chỉ mâu thuẫn được giữ lại để HR xem xét."
         },
         "bank": {
           "title": "Ngân hàng và pháp định",
-          "body": "Xem thông tin ngân hàng và pháp định đã ghi nhận. Dùng Yêu cầu chỉnh sửa cho các trường được phép rồi Lưu để gửi theo quy trình phê duyệt hiện có."
+          "body": "Xem thông tin ngân hàng và pháp định đã ghi nhận. Dùng Chỉnh sửa cho các trường được phép rồi Lưu để gửi theo quy trình phê duyệt hiện có."
         },
         "payslips": {
           "title": "Phiếu lương của bạn",
-          "body": "Mỗi kỳ lương đều xuất hiện ở đây. Nhấp vào một kỳ để mở phiếu lương đầy đủ và tải xuống."
+          "body": "Phiếu lương của bạn nằm ở trang Phiếu lương của tôi. Chọn năm, tháng và chu kỳ lương để xem, và tải xuống dạng PDF."
         },
         "attendance": {
           "title": "Tóm tắt chấm công",
-          "body": "Chấm công vào và ra tại Chấm công của tôi. Các liên kết ở đây mở lịch sử chấm công và yêu cầu điều chỉnh của bạn."
+          "body": "Thông tin lịch làm việc của bạn được hiển thị ở đây. Chấm công vào và ra, và gửi yêu cầu chấm công, tại Chấm công của tôi."
         },
         "leave": {
           "title": "Số dư và yêu cầu nghỉ phép",
@@ -28906,10 +28902,7 @@
       "privacy": "Dữ liệu Trợ lý của bạn",
       "accessTitle": "Quyền dùng Trợ lý",
       "grantSelf": "Tự cấp quyền trong Cài đặt AI",
-      "privacyHelp": "Mỗi mục đều hỏi trước khi xóa. Hồ sơ nhân sự của bạn không bao giờ bị thay đổi.",
-      "dataTitle": "Dữ liệu Trợ lý của bạn",
-      "dataHelp": "Xóa nội dung trò chuyện, phản hồi, đánh giá và dữ liệu Trợ lý khác đã lưu, kể cả khi bạn không còn quyền dùng.",
-      "dataLink": "Quản lý dữ liệu Trợ lý của bạn"
+      "privacyHelp": "Mỗi mục đều hỏi trước khi xóa. Hồ sơ nhân sự của bạn không bao giờ bị thay đổi."
     },
     "launcher": {
       "open": "Hỏi Trợ lý",
@@ -36800,7 +36793,7 @@
     "tabPermission": "Quyền truy cập thẻ",
     "sectionPermission": "Quyền truy cập phần",
     "groupPermissionHelp": "Giới hạn thẻ và phần được ưu tiên. Có thể sửa tuân theo từng trường; Chỉ xem ngăn thay đổi; Ẩn loại bỏ thông tin khỏi Hồ sơ của tôi.",
-    "requestEdit": "Yêu cầu chỉnh sửa",
+    "requestEdit": "Chỉnh sửa",
     "save": "Lưu thay đổi",
     "cancel": "Hủy",
     "saving": "Đang lưu…",
@@ -36811,8 +36804,7 @@
     "unavailable": "Không khả dụng",
     "notRecorded": "Chưa ghi nhận",
     "recordedValue": "Giá trị đã ghi nhận",
-    "clear": "Xóa giá trị",
-    "undo": "Hoàn tác thay đổi",
+    "changed": "Đã thay đổi, chưa lưu",
     "leaveUnsaved": "Rời trang và bỏ các thay đổi chưa lưu?",
     "seedWithheld": "Chưa được điền sẵn: {fields}. Số tài khoản ngân hàng và số giấy tờ tùy thân không bao giờ được chuyển từ AI Centre, vì vậy hãy tự nhập tại đây.",
     "viewHelp": "Xem hồ sơ nhân sự của bạn. Yêu cầu chờ duyệt không thay thế dữ liệu chính.",
@@ -36861,8 +36853,8 @@
     "waitingFields": "Đang chờ phê duyệt: {fields}",
     "moduleUnavailable": "Mô-đun {module} không khả dụng. Các thông tin việc làm cốt lõi hiện có vẫn được hiển thị.",
     "statutoryUnavailable": "Thông tin ngân hàng và pháp định không khả dụng vì hồ sơ việc làm này không có gói quốc gia được hỗ trợ. Các trường hồ sơ khác được phép vẫn khả dụng.",
-    "notApplicable": "Trường này không áp dụng cho mối quan hệ đã chọn. Hãy hoàn tác hoặc khôi phục mối quan hệ trước khi lưu.",
-    "bankNotApplicable": "Giá trị này chỉ áp dụng khi bật tùy chọn người nhận tùy chỉnh tương ứng. Hãy bật tùy chọn đó hoặc hoàn tác thay đổi này trước khi lưu.",
+    "notApplicable": "Một giá trị đã nhập ở trên không áp dụng cho mối quan hệ đã chọn (ô xám có chấm xanh). Hãy khôi phục mối quan hệ, rồi sửa ô đó trước khi lưu.",
+    "bankNotApplicable": "Một giá trị đã nhập ở trên chỉ áp dụng khi bật tùy chọn người nhận tùy chỉnh tương ứng (ô xám có chấm xanh). Hãy bật lại tùy chọn đó, rồi sửa ô đó trước khi lưu.",
     "taxNotApplicable": "Không thể đổi mã loại số tương thích khi tình trạng thuế đã lưu là Không áp dụng. Hãy dùng quy trình lựa chọn thuế để thay đổi tình trạng đó.",
     "childCountDerived": "Số con đủ điều kiện này được xác định từ hồ sơ Gia đình hoặc bảng giảm trừ cho con đã ghi nhận. Nhân sự quản lý chế độ giảm trừ và hồ sơ nguồn.",
     "hide": "Ẩn",
@@ -36874,8 +36866,11 @@
     "savePhotoPermission": "Lưu quyền ảnh",
     "allowOwnPhoto": "Cho phép nhân viên tải lên hoặc thay ảnh của mình",
     "ownPhoto": "Ảnh hồ sơ",
+    "changePhoto": "Đổi ảnh hồ sơ",
     "uploadPhoto": "Tải ảnh lên",
     "photoFormats": "PNG hoặc JPG, tối đa 2 MB.",
+    "photoWrongType": "Chỉ có thể dùng ảnh PNG hoặc JPG.",
+    "photoTooLarge": "Ảnh lớn hơn 2 MB. Hãy chọn tệp nhỏ hơn.",
     "photoSaveFailed": "Không thể lưu ảnh. Hãy kiểm tra tệp và quyền hiện tại.",
     "namedRouting": "Người phê duyệt HR được chỉ định",
     "routingEnabled": "Dùng quy tắc người phê duyệt HR được chỉ định",
@@ -44797,11 +44792,6 @@
       "not_allowed": "Bạn không thể thực hiện thao tác này.",
       "unavailable": "Hiện không khả dụng. Vui lòng thử lại sau.",
       "conflict": "Nội dung đã thay đổi kể từ khi bạn mở. Vui lòng kiểm tra lại."
-    },
-    "entry": {
-      "title": "Hồ sơ riêng tư với bộ phận nhân sự",
-      "help": "Gửi khiếu nại, vấn đề quấy rối, mối lo ngại về an toàn hoặc vấn đề nhạy cảm khác bằng văn bản tới người xử lý hồ sơ nhân sự. AI Centre không bao giờ đọc nội dung này.",
-      "open": "Hồ sơ riêng tư"
     },
     "me": {
       "title": "Hồ sơ riêng tư với bộ phận nhân sự",
@@ -57936,6 +57926,135 @@
       "noteRequired": "Thêm ghi chú về lý do bạn quyết định thay người duyệt.",
       "stale": "Đơn này đã thay đổi kể từ khi bạn mở. Hãy tải lại trang trước khi quyết định.",
       "rejectReason": "Hãy nêu lý do từ chối."
+    }
+  },
+  "leaveApplicationStatus": {
+    "title": "Tình trạng đơn nghỉ phép",
+    "description": "Mọi đơn nghỉ phép trong [[legalEntity.otherLower]] của bạn và đơn đang chờ ai. Chỉ xem.",
+    "totals": "Tổng số",
+    "total": "{capped, select, yes {{count, number}+} other {{count, number}}}",
+    "choice": {
+      "waiting": "Đang chờ phê duyệt",
+      "not_started": "Chưa bắt đầu",
+      "in_progress": "Đang thực hiện",
+      "cancellation": "Đang chờ duyệt hủy",
+      "approved": "Đã duyệt",
+      "rejected": "Bị từ chối",
+      "cancelled": "Đã hủy",
+      "all": "Tất cả"
+    },
+    "cardNote": {
+      "waiting": "Gồm ba nhóm bên cạnh",
+      "not_started": "Chưa cấp nào phê duyệt",
+      "in_progress": "Ít nhất một cấp đã phê duyệt",
+      "cancellation": "Phép đã duyệt, có yêu cầu hủy"
+    },
+    "filter": {
+      "employee": "Nhân viên",
+      "employeePlaceholder": "Tìm mã hoặc tên nhân viên",
+      "company": "[[legalEntity.one]]",
+      "allCompanies": "Tất cả [[legalEntity.otherLower]] của tôi",
+      "department": "Phòng ban",
+      "allDepartments": "Tất cả phòng ban",
+      "leaveType": "Loại nghỉ phép",
+      "allLeaveTypes": "Tất cả loại nghỉ phép",
+      "inactiveType": "{name} (ngừng hoạt động)",
+      "status": "Trạng thái đơn",
+      "approver": "Người duyệt hiện tại",
+      "anyone": "Bất kỳ ai",
+      "role": "Bất kỳ người duyệt nào thuộc loại này",
+      "selectedPerson": "Người đã chọn",
+      "applied": "Ngày gửi đơn",
+      "leave": "Ngày nghỉ",
+      "from": "Từ",
+      "to": "Đến",
+      "fromLabel": "{field}, từ",
+      "toLabel": "{field}, đến",
+      "apply": "Áp dụng",
+      "clear": "Xóa",
+      "search": "Tìm kiếm…",
+      "noResults": "Không có kết quả phù hợp",
+      "loading": "Đang tải tên…",
+      "loadFailed": "Không tải được tên. Đóng danh sách này rồi mở lại.",
+      "more": "Chỉ liệt kê {count, number} người đầu tiên"
+    },
+    "orderOldest": "{from, number} đến {to, number} trong {total}, đơn cũ nhất trước",
+    "orderNewest": "{from, number} đến {to, number} trong {total}, đơn mới nhất trước",
+    "previous": "Trước",
+    "next": "Tiếp",
+    "empty": "Không có đơn nghỉ phép nào khớp với bộ lọc này.",
+    "emptyWaiting": "Không có đơn nghỉ phép nào đang chờ phê duyệt.",
+    "invalidQuery": "Không dùng được các bộ lọc này. Hãy xóa rồi thử lại.",
+    "clearFilters": "Xóa bộ lọc",
+    "col": {
+      "employee": "Nhân viên",
+      "department": "Phòng ban",
+      "leaveType": "Loại nghỉ phép",
+      "leaveDate": "Ngày nghỉ",
+      "duration": "Thời lượng",
+      "applied": "Ngày gửi",
+      "approver": "Người duyệt hiện tại",
+      "status": "Trạng thái",
+      "details": "Chi tiết"
+    },
+    "viewDetails": "Xem chi tiết",
+    "viewDetailsOf": "Xem chi tiết: {name}, {type}, {dates}",
+    "dateRange": "{from} đến {to}",
+    "dateRangeCell": "<d>{from}</d> đến <d>{to}</d>",
+    "days": "{days, plural, other {# ngày}}",
+    "hours": "{hours, plural, other {# giờ}}",
+    "halfDayAm": "Nửa ngày (sáng)",
+    "halfDayPm": "Nửa ngày (chiều)",
+    "approvedOf": "Đã duyệt {done, number}/{total, number}",
+    "partiallyApproved": "Duyệt một phần",
+    "kind": {
+      "direct_manager": "Cấp trên trực tiếp",
+      "manager_manager": "Cấp trên trực tiếp bậc 2",
+      "third_level_manager": "Cấp trên trực tiếp bậc 3",
+      "fourth_level_manager": "Cấp trên trực tiếp bậc 4",
+      "fifth_level_manager": "Cấp trên trực tiếp bậc 5",
+      "department_head": "Trưởng phòng",
+      "business_unit_head": "[[role.businessGroupHead]]",
+      "specific_employee": "Nhân viên được chọn",
+      "hr_admin": "HR",
+      "hr_manager": "Quản lý HR",
+      "payroll": "Bảng lương",
+      "custom_role": "Vai trò tùy chỉnh",
+      "other": "Người duyệt"
+    },
+    "anyHr": "Bất kỳ quản trị viên nhân sự nào",
+    "noOneAssigned": "Chưa chỉ định ai",
+    "levelLabel": "{kind}: {who}",
+    "submitted": "Đã nộp",
+    "submittedOnBehalf": "{name} nộp thay",
+    "approvedAt": "Đã duyệt, {time}",
+    "rejectedAt": "Bị từ chối, {time}",
+    "approvedNoTime": "Đã duyệt",
+    "rejectedNoTime": "Bị từ chối",
+    "notReached": "Chưa đến bước này",
+    "waitingFor": "Đang chờ phê duyệt, {days, plural, =0 {từ hôm nay} other {# ngày}}",
+    "waitingNow": "Đang chờ phê duyệt",
+    "panel": {
+      "applied": "Ngày gửi",
+      "reason": "Lý do",
+      "remark": "Ghi chú của nhân viên",
+      "document": "Tài liệu",
+      "rejectionReason": "Lý do từ chối",
+      "approvedDates": "Ngày được duyệt",
+      "rejectedDates": "Ngày bị từ chối",
+      "cancelledDates": "Ngày đã hủy sau đó",
+      "progress": "Tiến trình phê duyệt",
+      "cancellation": "Yêu cầu hủy",
+      "cancelRequested": "Đã yêu cầu hủy",
+      "cancelReason": "Lý do hủy",
+      "cancelDates": "Ngày cần hủy",
+      "cancelledBy": "{name} đã hủy",
+      "cancelledAutomatically": "Việc hủy được duyệt tự động",
+      "cancelled": "Đã hủy",
+      "originUnknown": "Đây là một phần của đơn nghỉ phép trước đó. Các cấp phê duyệt không được ghi lại ở đây.",
+      "viewOnly": "Chỉ xem. Việc phê duyệt, từ chối và hủy vẫn ở chỗ như hiện nay.",
+      "unavailable": "Bạn không xem được đơn nghỉ phép này hoặc liên kết đã cũ.",
+      "close": "Đóng chi tiết"
     }
   },
   "supportTickets": {

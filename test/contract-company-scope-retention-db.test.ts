@@ -89,6 +89,10 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   // Same treatment, with 10670's exact type, default and CHECK: present only while the fixture seeds, dropped before the
   // first snapshot, because 10670 adds it without IF NOT EXISTS.
   await storage.unsafe("ALTER TABLE public.leave_type ADD COLUMN follow_replacement_credit boolean NOT NULL DEFAULT false, ADD CONSTRAINT leave_type_follow_replacement_credit_check CHECK (NOT follow_replacement_credit OR role IS NOT DISTINCT FROM 'replacement' OR (coalesce(role, '') = '' AND lower(code) = 'replacement'))");
+  // 10820 (board d5444f97) adds leave_type's three pay items for leave when an employee resigns, which today's schema names on
+  // every insert (as DEFAULT; the harness's type leaves them NULL). Same treatment, with 10820's exact types and foreign keys:
+  // present only while the fixture seeds, dropped before the first snapshot, because 10820 adds them without IF NOT EXISTS.
+  await storage.unsafe('ALTER TABLE public.leave_type ADD COLUMN encashment_pay_item_id uuid CONSTRAINT leave_type_encashment_pay_item_id_pay_component_id_fk REFERENCES public.pay_component(id) ON DELETE SET NULL, ADD COLUMN overtaken_pay_item_id uuid CONSTRAINT leave_type_overtaken_pay_item_id_pay_component_id_fk REFERENCES public.pay_component(id) ON DELETE SET NULL, ADD COLUMN negative_pay_item_id uuid CONSTRAINT leave_type_negative_pay_item_id_pay_component_id_fk REFERENCES public.pay_component(id) ON DELETE SET NULL');
   // 10850 (board c3d7050f) adds half_shift_full_deduction to leave_type and leave_request, and 10880 (board ba72bef2) adds
   // leave_type.approval_template_id; today's schema names them on every insert (as DEFAULT). Same treatment, with each
   // migration's type and default, without 10880's foreign key (its key on leave_approval_template is 10880's own): present
@@ -246,6 +250,7 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN min_days_per_application');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN unpaid_pay_item_id, DROP COLUMN carry_by_table_from_year, DROP COLUMN carry_by_table_confirmed_at, DROP COLUMN carry_by_table_confirmed_by');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN follow_replacement_credit');
+  await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN encashment_pay_item_id, DROP COLUMN overtaken_pay_item_id, DROP COLUMN negative_pay_item_id');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN half_shift_full_deduction, DROP COLUMN approval_template_id');
   await storage.unsafe('ALTER TABLE public.leave_request DROP COLUMN half_shift_full_deduction');
   await storage.unsafe('DROP FUNCTION app.actor_display_names(uuid[])');

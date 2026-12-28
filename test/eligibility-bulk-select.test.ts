@@ -55,7 +55,7 @@ const CHIP_CALLERS = [
   'app/admin/leave-config/types/leave-type-tabs.tsx',
   'app/admin/leave-config/types/leave-type-sub-forms.tsx',
   'components/notice/notice-form.tsx',
-  'components/leave/half-day-company-picker.tsx',
+  // a708233b — `components/leave/half-day-company-picker.tsx` stood here: the half-day companies are a plain list now.
   'components/leave/eligibility-rule-form.tsx',
   'components/leave/generate-form.tsx',
   'components/leave/adjustment-form.tsx',

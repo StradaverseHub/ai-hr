@@ -5,6 +5,7 @@ import {withTenant, type SessionContext, type Tx} from '../db/client';
 import {isAdmin} from '../lib/authz-model';
 import {bulkJobActive, type BulkJobState} from '../lib/bulk-job';
 import {LEAVE_A2C_JOB_KIND, LEAVE_ACCRUAL_JOB_KIND, LEAVE_GENERATION_JOB_KIND, LEAVE_RECALC_JOB_KIND, type LeaveCohortJobKind, type LeaveCohortJobProgress, type LeaveCohortJobState} from '../lib/leave-cohort-job';
+import {assertGenerationMonth} from '../lib/leave-generation-month';
 import type {LeaveGenerationRequest} from './leave-generation';
 import type {EarnedAccrualRunInput} from './leave-cohort-run';
 import {BULK_JOB_ALREADY_RUNNING, BulkJobError, bulkJobTx, bulkJobWorkerStatusTx, enqueueBulkJobTx, isBulkJobId, listBulkJobsTx, type BulkJobRow} from './bulk-job';
@@ -55,9 +56,25 @@ async function enqueue(ctx: SessionContext, kind: LeaveCohortJobKind, input: unk
     }
   });
 }
-/** Generate Entitlement (year-open plus its earned Annual Leave top-up) in the background. */
-export function createLeaveGenerationJob(ctx: SessionContext, request: LeaveGenerationRequest) {
-  return enqueue(ctx, LEAVE_GENERATION_JOB_KIND, structuredClone(request));
+/**
+ * 790f6fbc — a run until a month, as the queue carries it: the year moves to `untilYear` and `year` is 0. A worker from before
+ * the month would drop an unknown `untilMonth` in silence and give every month to today, which HR did not choose; no worker
+ * accepts the year 0, so that worker refuses the run and writes nothing. A run without a month is queued exactly as before.
+ */
+export function leaveGenerationJobInput(request: LeaveGenerationRequest): LeaveGenerationRequest & {untilYear?: number} {
+  const {untilMonth, ...rest} = structuredClone(request);
+  return untilMonth === undefined ? rest : {...rest, year: 0, untilMonth, untilYear: request.year};
+}
+/** The request a queued run was made from: the worker's side of `leaveGenerationJobInput`. */
+export function leaveGenerationRequestOf(input: unknown): LeaveGenerationRequest {
+  const {untilYear, ...request} = input as ReturnType<typeof leaveGenerationJobInput>;
+  return untilYear === undefined ? request : {...request, year: untilYear};
+}
+/** Generate Entitlement (year-open plus its earned Annual Leave top-up) in the background. A month nobody can choose is
+ * refused here, before anything is queued, and again when the worker plans the run. */
+export async function createLeaveGenerationJob(ctx: SessionContext, request: LeaveGenerationRequest) {
+  assertGenerationMonth(request);
+  return enqueue(ctx, LEAVE_GENERATION_JOB_KIND, leaveGenerationJobInput(request));
 }
 /** Run Earned Accrual in the background, for the scope the review card previewed. */
 export function createEarnedAccrualJob(ctx: SessionContext, input: EarnedAccrualRunInput) {

@@ -463,3 +463,16 @@ runs exactly as before. The trace's timing is still recorded.
 **Provider-data contract.** Streaming changes how the same answer comes back, not which fields are sent, how they
 are transformed or why. The source closure of `teras_harness_turn_v1` moves (the runner, the spec, the wiring and
 the gateway). The release coordinator re-binds it; this addendum does not.
+
+## Addendum, 28 December 2026: where a person finds their own AI data controls (board item 07c1e459)
+
+On 28 October 2026 the owner put a "Your Assistant data" card on My Profile, because a login without AI access has no AI
+Centre menu row. At the reporter's request that card is removed. The only in-app way to the own-data controls is now AI
+Centre itself ("Your data and privacy").
+
+**Unchanged.** `/assistant?view=privacy` still asks only for a signed-in user and no AI grant: a person whose access was
+removed who opens that address still gets every clear control, for their own data only. No erasure rule, function or right
+changes.
+
+**The consequence.** After this change no menu or page offers those controls to a person without AI access. HR can send them
+the address, or the card can return: it was one static link in `app/me/page.tsx`.

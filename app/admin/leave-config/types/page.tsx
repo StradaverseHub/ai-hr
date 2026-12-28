@@ -13,6 +13,7 @@ import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
 import { eventCycleRefusedFor, isEarnedMethod } from '@/core/leave';
+import { annualLeaveTypeOf } from '@/lib/leave-type-role';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { ErrorBanner } from '@/components/ui';
@@ -47,11 +48,11 @@ import { LeaveTypeListScreen } from './leave-type-list-screen';
 import { LeaveTypeScreenHeader } from './leave-type-screen-header';
 import { LeaveTypeStepLinks } from './leave-type-steps';
 import { approvalWorkflowOf } from './approval-workflow-data';
-import { listUnpaidPayItemChoices } from '@/core/leave-unpaid-pay-item';
-import { PayrollImpactItems } from './payroll-impact-items';
+import { leaveTypePayItems } from '@/core/leave-unpaid-pay-item';
 import { tableCarryCardHref } from '../entitlement-tables/table-carry-card';
 import {
   saveLeaveTypeTabAction,
+  setLeaveHalfDayFullDeductionCompaniesAction,
   setLeaveTypeRulesAction,
   updateLeaveTypeAction,
 } from '../../actions';
@@ -93,9 +94,9 @@ import {
  * The area map and the tour anchor came across with them, for the reasons at their sites below.
  *
  * WHAT IS NOT HERE, and where it IS (IA §3.1, none of it dropped):
- *   · the company-wide Half-Day Deduction card is a COMPANY rule, not a property of a leave type —
- *     which is why it used to be drawn once per leave type. It went to Company rules at the cutover and
- *     to the Special Setting row at the reporter's request (r281, a73d1e14).
+ *   · nothing company-wide but Half-day deduction, which is a COMPANY rule and not a property of a leave type. It had a
+ *     page of its own (Special Setting, r281) until a708233b put it under the half-day shift box in Allowed durations,
+ *     beside that card's form and with its own Save (half-day-companies.tsx).
  *
  * ⚠️ WHAT CAME BACK, AND WHY IT IS DRAWN WHERE IT IS (r281, cdd7500b). SHARED LEAVE GROUPS is on this
  * screen again, at PAGE level, above the per-type workspace. It was taken off this screen at the cutover
@@ -188,11 +189,13 @@ export default async function LeaveConfigTypesPage({
 
   // 10b59703 — the job-grade list LEFT this read with Run earned accrual, whose scope selector was its
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
+  // a708233b — Application Rules sets Half-day deduction, the company setting, so it reads the companies this administrator
+  // manages (what the save may change) in place of every company: nothing else on that view names one.
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
   const [types, companies, profileOptionsAll, applicationRules] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
-    listCompanies(s),
+    listCompanies(s, { adminOnly: view === 'application' }),
     // The picker values for the eight org fields come from the SAME master list the profile Organisation
     // Assignment screen reads. b3170ce6: read every row (one query, as before) so the page can offer every
     // ACTIVE choice whatever its company scope, and still name a saved choice that was since switched off.
@@ -205,12 +208,8 @@ export default async function LeaveConfigTypesPage({
   const lt = types.find((x) => x.id === type.id);
   if (!lt) return <LeaveTypeListScreen s={s} notFound />;
   const applicationRule = applicationRules.find((r) => r.id === lt.id);
-  // a32e894e Stage 3 — the Payroll Impact tab's pay items, resolved here (the approval read-out's pattern, Stage 1): an
-  // async server component is never handed down through a non-children prop of the client tabs. Payroll view only.
-  const payrollItemsNode: ReactNode =
-    view === 'payroll'
-      ? await PayrollImpactItems({ typeId: lt.id, current: lt.unpaidPayItemId ?? null, choices: await listUnpaidPayItemChoices(s) })
-      : null;
+  // d5444f97 — the Payroll Impact tab's pay items: what this leave type names and what may be chosen. Payroll view only.
+  const payItems = view === 'payroll' ? await leaveTypePayItems(s, lt.id) : undefined;
   // e0a606e2 — no AI name mark read here: "Keep this type's name from the AI" left this screen (the mark stays stored).
 
   /**
@@ -342,9 +341,8 @@ export default async function LeaveConfigTypesPage({
     // 0a9934e0 stage 1 — the minimum, and the lock on the counting choice once applications exist.
     minDaysPerApplication: applicationRule?.minDaysPerApplication == null ? null : Number(applicationRule.minDaysPerApplication),
     hasApplications: applicationRule?.hasApplications === true,
-    // c3d7050f: the half-day shift rule, and the company-wide setting that deducts the full day for every leave type.
+    // c3d7050f: the half-day shift rule.
     halfShiftFullDeduction: applicationRule?.halfShiftFullDeduction === true,
-    halfShiftCompanies: { count: applicationRule?.halfShiftFullCompanies ?? 0, href: leaveConfigScreenHref('specialSetting') },
     perDateApproval: lt.perDateApproval ?? false,
     duplicateApplicationPolicy: lt.duplicateApplicationPolicy ?? null,
     // A plain array of plain objects — serialisable, so it may cross the boundary.
@@ -431,9 +429,14 @@ export default async function LeaveConfigTypesPage({
             /* The section an older saved address named. */
             openTab={openStep}
             accrualPointer={accrualPointer}
-            payrollItemsSection={payrollItemsNode}
             approvalWorkflow={approvalWorkflow}
             checkWorkflowAction={checkLeaveTypeWorkflowAction}
+            halfDayCompanies={view === 'application'
+              ? companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))
+              : undefined}
+            saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}
+            payItems={payItems}
+            isAnnualLeave={annualLeaveTypeOf(types)?.id === lt.id}
             replacement={replacement}
             checkFollowAction={checkFollowReplacementCreditAction}
             updateTypeAction={updateLeaveTypeAction}

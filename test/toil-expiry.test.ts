@@ -249,9 +249,8 @@ describe('TOIL expiry sweep (ADR-0033 33-4)', () => {
     //    ready to take effect the day it does. `setToilPolicy` asserts the same server-side
     //    (test/toil.test.ts covers the refusal).
     //
-    //    296fc027 MOVED THE FORM, NOT THE RULE, and a6fe37fc Round 5 moved it once more: the policy
-    //    editor lives on app/admin/leave-config/company-rules/page.tsx — a replacement-leave policy is a
-    //    COMPANY rule (IA §2.0.3) and now shares one screen with the other three — while the ledger and
+    //    296fc027 MOVED THE FORM, NOT THE RULE, and a6fe37fc Round 5 moved it once more, to Company
+    //    Rules — a replacement-leave policy is a COMPANY rule (IA §2.0.3) — while the ledger and
     //    the two sweeps stay HERE, precisely because the two halves are gated DIFFERENTLY and putting
     //    them on one screen is what made that easy to get wrong. So this section reads the OTHER file.
     //    Every assertion below is unchanged in substance; only the source path is.

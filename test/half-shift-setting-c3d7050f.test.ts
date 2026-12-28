@@ -7,12 +7,13 @@
  *   · the box has a marker of its own (`halfShift=1`): a card that does not send it (the box greyed out, or a page opened
  *     before the box existed, which also names the tab `policy`) keeps the stored choice;
  *   · an employee, a manager and another customer's administrator cannot change it;
- *   · the note counts only the companies the administrator manages, in the one statement the page already made;
+ *   · the page reads each leave type's choice in the one statement it already made (a708233b: the companies are read by the
+ *     page itself, test/half-day-companies-scope-a708233b.test.ts);
  *   · employee screens, the mobile app and the AI do not receive the choice (listLeaveTypes does not carry it).
  * Module mocks mirror test/3ac01b97-leave-type-tab-save.test.ts. All names are invented.
  */
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ session: undefined as unknown }));
@@ -145,31 +146,14 @@ describe('c3d7050f · who may save it', () => {
 });
 
 describe('c3d7050f · what the leave type page reads', () => {
-  it('each leave type\'s choice, and how many of the administrator\'s own companies have the company setting on', async () => {
+  it("each leave type's own choice, and nothing about a company", async () => {
     const ticked = await newType({ halfShiftFullDeduction: true });
     const plain = await newType();
-    const read = async (ctx: SessionContext) => new Map((await listLeaveTypeApplicationRules(ctx)).map((r) => [r.id, r]));
-    let rules = await read(adminCtx(b));
-    expect(rules.get(ticked)).toMatchObject({ halfShiftFullDeduction: true, halfShiftFullCompanies: 0 });
-    expect(rules.get(plain)).toMatchObject({ halfShiftFullDeduction: false, halfShiftFullCompanies: 0 });
-
-    const north = await newCompany('Fictional North Sdn Bhd', { leaveHalfDayFullDeduction: true });
-    await newCompany('Fictional South Sdn Bhd', { leaveHalfDayFullDeduction: true });
-    await newCompany('Fictional East Sdn Bhd');
-    await newCompany('Fictional Closed Sdn Bhd', { leaveHalfDayFullDeduction: true, archivedAt: new Date('2026-01-01T00:00:00Z') });
-    const elsewhere = await seedBase();
-    await owner.db.update(schema.company).set({ leaveHalfDayFullDeduction: true }).where(eq(schema.company.id, elsewhere.companyId));
-    rules = await read(adminCtx(b));
-    expect([...rules.values()].map((r) => r.halfShiftFullCompanies), 'the same count on every row').toEqual([...rules.values()].map(() => 2));
-
-    // An administrator of one company sees that company only, as Special Setting does.
-    const scoped = async (companyId: string): Promise<SessionContext> => {
-      const [user] = await owner.db.insert(schema.appUser).values({ tenantId: b.tenantId, workosUserId: `user_${randomUUID()}` }).returning({ id: schema.appUser.id });
-      await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: user.id, companyId, role: 'hr_admin' });
-      return { ...adminCtx(b), userId: user.id, grants: [{ role: 'hr_admin', companyId }] };
-    };
-    expect((await read(await scoped(north))).get(plain)?.halfShiftFullCompanies).toBe(1);
-    expect((await read(await scoped(b.companyId))).get(plain)?.halfShiftFullCompanies).toBe(0);
+    await newCompany('Fictional North Sdn Bhd', { leaveHalfDayFullDeduction: true });
+    const rules = new Map((await listLeaveTypeApplicationRules(adminCtx(b))).map((r) => [r.id, r]));
+    expect(rules.get(ticked)?.halfShiftFullDeduction).toBe(true);
+    expect(rules.get(plain)?.halfShiftFullDeduction).toBe(false);
+    expect(Object.keys(rules.get(plain)!).filter((key) => /compan/i.test(key))).toEqual([]);
   });
 
   it('is still one statement, whatever the number of companies', async () => {

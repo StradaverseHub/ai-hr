@@ -39,8 +39,26 @@ unpaid leave as one switch; HR asked for the deduction to print under one of the
    it by days among the named items (`unpaidLeavePayItemParts`), recorded on the payslip's `statutory.unpaidLeave.parts`.
    Payslips, the PDF, Transaction View and its export show those parts under the item's code and name; no item means
    today's output. The pay item's own statutory flags are not applied.
-6. **Taken Leave and Negative Leave: nothing.** The tab says "Not used by payroll today" with no choice. No deduction
+6. **Taken Leave and Negative Leave: nothing** (replaced by the amendment below). The tab says "Not used by payroll today" with no choice. No deduction
    rule is built for a negative balance (Employment Act deductions need the payroll adviser's view first).
+
+## Amendment, 28 December 2026: pay items when an employee resigns (board d5444f97, migration 10820)
+
+Replaces decision 6, and adds a requirement to decision 5. The owner approved the plan and its decisions D1 to D5.
+
+- **Three more names, still names only.** `leave_type.encashment_pay_item_id` (an earning item, for unused days),
+  `overtaken_pay_item_id` (a deduction item, for days taken beyond what was earned) and `negative_pay_item_id` (a deduction
+  item, for a balance below zero), each an active item of the tenant and no code payroll keeps for itself (statutory codes
+  and BASIC). They are on the one leave type that is Annual Leave (`annualLeaveTypeOf`), are saved all three together
+  (audited as `leave-type.resignation-pay-items-set`), and are left out of a copy of the leave type.
+- **"Leavers this period" shows the one that fits**, by the sign of the balance it already shows. Its days, divisor and
+  suggested amount do not depend on them, and payroll adds no line: HR does. Overtaken Leave is stored and read by nothing
+  yet. A figure frozen at the resignation (ADR-0069) is never below zero, so a leaver with a frozen balance is never shown
+  Negative Leave.
+- **A leave type marked as unpaid needs its pay item**, asked by the next save on its Payroll Impact tab. Until then it
+  prints as before.
+- Whether leave may be deducted from final pay is a question for the contract and employment law. No rule decides it, and
+  the Help guide tells HR to ask.
 
 ## Consequences
 

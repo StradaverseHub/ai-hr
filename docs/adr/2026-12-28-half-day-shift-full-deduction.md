@@ -37,3 +37,16 @@ different number of days from the number charged.
 First Half, Second Half and hourly leave, and a half day at the start or end of a leave, deduct what they did. A public holiday,
 a rest day and an off day are counted by the day types the leave type includes, as before. No permission, approval rule,
 statement count or AI tool changes, and no stored application is counted again.
+
+## Amendment, 28 December 2026 (board a708233b): the company setting is in the same section
+
+Special Setting is removed (approved plan, revision 3), so decision 2's "stays where it is" no longer holds for the place, only for
+the rule. The company setting is a line under the checkbox, in Allowed Durations, with a Change button that opens the list of
+companies. The line is there with no company switched on as well, and for a leave type that counts calendar days, because it is
+the only place to switch the setting on.
+
+It is still one setting for every leave type of a company, still `company.leave_half_day_full_deduction`, and still saved as a whole
+set by `setLeaveHalfDayFullDeductionCompanies`: the companies ticked go on and every other one the administrator manages goes off. It
+saves by itself, never with the leave type. An administrator of some companies is offered those companies only, by the same function
+the save uses (`app.is_admin_for`), and the save cannot reach another one. The deduction, the audit entries and the stored values are
+unchanged.

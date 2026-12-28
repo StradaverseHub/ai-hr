@@ -310,9 +310,9 @@ export const company = pgTable(
     escalationTarget: text('escalation_target').notNull().default('next_level'),
     escalationTargetRole: text('escalation_target_role'),
     escalationUpdatedAt: timestamp('escalation_updated_at', { withTimezone: true }),
-    // Owner decision 12 November 2026 (migration 5161): the fewest people of a team who must be present on any
-    // day, which the approver recommendation's team_coverage check reads. NULL = no minimum (the recommendation is
-    // unchanged). CHECK: NULL or >= 0. Written only by core/leave-team-minimum.ts setLeaveTeamMinimum.
+    // Owner decision 12 November 2026 (migration 5161): the fewest people of a team who must be present on any day.
+    // CHECK: NULL or >= 0. NOT READ AND NOT WRITTEN since board a708233b (28 December 2026), which removed "Minimum
+    // people present": the stored values are kept, and nothing in the product acts on them.
     leaveTeamMinimumPresent: integer('leave_team_minimum_present'),
     // r79a (4fb8b75a step 3) — two per-company HR defaults RELOCATED off company_payroll_config (migration
     // 0324), where they had nothing to do with payroll. Columns on `company` rather than a new table: the
@@ -1553,6 +1553,14 @@ export const leaveType = pgTable('leave_type', {
   // today) ⇒ the payslip is unchanged. The service accepts only a non-archived `kind = 'deduction'` item of the same
   // tenant; ON DELETE SET NULL returns the type to the unnamed line rather than refusing the pay item's delete.
   unpaidPayItemId: uuid('unpaid_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  // d5444f97 (migration 10820) — WHEN AN EMPLOYEE RESIGNS: the pay item HR uses for unused days (an earning item), for days
+  // taken beyond what was earned (a deduction item; stored, not used yet) and for a balance below zero (a deduction item).
+  // Set on Annual Leave only, all three together. Names HR chose, never a rule: `leaverAdvisory` (core/payroll.ts) shows the
+  // one that fits beside a leaver, and nothing computes with them or adds a line. NULL (every row today) ⇒ "Not set".
+  // Written only by core/leave-unpaid-pay-item.ts, with the same checks and the same ON DELETE rule as the column above.
+  encashmentPayItemId: uuid('encashment_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  overtakenPayItemId: uuid('overtaken_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  negativePayItemId: uuid('negative_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
   // a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
   // leave type's own carry forward, exactly as before. A year ⇒ carry forward posted at leave-year openings in that
   // calendar year and later is read from each employee's entitlement table (core/leave-table-carry.ts
@@ -10003,6 +10011,9 @@ export const leaveGenerationRun = pgTable(
     /** The entitlement year granted. Deliberately NOT a FK to leave_year_config: 4b0e76ae cleared that
      *  table and removed its screen, and the year list is computed by `entitlementYearOptions`. */
     leaveYear: integer('leave_year').notNull(),
+    /** 790f6fbc (10860): the month of `leave_year` that Monthly Accrual types were generated until, 1 to 12. NULL = no month
+     *  was used: every run before 10860, and a run with no Monthly Accrual type in it. */
+    untilMonth: integer('until_month'),
     /** The selected leave types, as posted. EMPTY = "every type this sweep grants" — a real, different
      *  value, and what the unscoped run has always done. */
     leaveTypeIds: jsonb('leave_type_ids').notNull().default(sql`'[]'::jsonb`),
@@ -10057,6 +10068,12 @@ export const leaveGenerationRunItem = pgTable(
     /** fa3f4ccb: ADVISORY. The floor stopped clamping at the reporter's written request, so this records a
      *  warning the engine computed and deliberately did not act on. */
     belowStatutoryFloor: boolean('below_statutory_floor').notNull().default(false),
+    /** 790f6fbc (10860): how the leave type gave its leave when the run was made: an `accrual_method` that earns, or
+     *  'grant_on_hire_prorated' for leave given up front. NULL = a run before 10860, or no method chosen. */
+    earningMethod: text('earning_method'),
+    /** 790f6fbc (10860): the earned days this run added, 0 when the accrual reached the line and had nothing to add. NULL = the
+     *  accrual did not reach it, or a run before 10860. `days` stays what the year opening granted. */
+    earnedDays: numeric('earned_days', { precision: 6, scale: 2 }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -10635,6 +10652,8 @@ export const feedbackAttachment = pgTable(
 // the money conversion downstream. See core/leave-encashment.ts for the service and docs/adr/0069 for the
 // full design (freeze enforcement, rounding rule, direct-termination bypass). ──────────────────────────
 
+// NOT READ AND NOT WRITTEN since board a708233b (28 December 2026), which removed the Encashment policy: accepting a
+// resignation freezes nothing, whatever a stored row says. The rows are kept. What follows describes them as they were made.
 // One row per company (0086/toil_policy pattern). Eligible leave is Annual only (resolved by the leave type's
 // role, same as leaverAdvisory: annualLeaveTypeIdTx) — no eligible-types column; the rounding rule is a code constant, not
 // configurable, so no rounding column either. Extension path when multi-type arrives: a nullable
@@ -10659,7 +10678,8 @@ export const leaveEncashmentStatusEnum = pgEnum('leave_encashment_status', ['fro
 
 // One row per (resignation, leave type) — currently always the tenant's ANNUAL type. balanceDays is the raw
 // signed ledger balance at the approval date; encashableDays is the auto-computed whole-day figure (clamped
-// >= 0, half-up rounding — see core/leave-encashment.ts computeEncashableDays). overrideDays/overrideReason
+// >= 0, half-up rounding). NO NEW ROW IS MADE since board a708233b; an existing frozen one still decides what payroll
+// pays, still blocks ledger writes, and can still be adjusted and unfrozen. overrideDays/overrideReason
 // are HR's manual adjustment (supports 2dp / half-day increments); when set, override_days is the effective
 // figure everywhere. status flips to 'unfrozen' while HR corrects the ledger, then back to 'frozen' on
 // adjust (adjust re-locks — there is no separate "recalculate" verb). The partial unique index enforces "at

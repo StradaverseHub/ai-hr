@@ -22,14 +22,10 @@
  *      mount points). A second copy of the adjustment flow or the importer is the exact defect this item
  *      exists to remove, and it is the cheapest mistake to make in a round whose brief is "add pages".
  *
- *   3. **Company rules — the one genuinely new screen — cannot silently write a default over a stored
- *      setting.** Its four editors post ABSOLUTE-SET forms: `setToilPolicy` reads
- *      `fd.get('expiryDays') ?? 90`, `fd.get('enabled') === 'on'`, and so on. There is no tri-state marker
- *      to omit and therefore no marker to protect them — a field dropped from one of these forms does not
- *      fail to save, it saves the DEFAULT over whatever the company had. Round 2 learned that one level
- *      down and this file starts there: for each action, every field its branch READS, checked against the
- *      FORM THAT CARRIES IT, and every entry checked back against app/admin/actions.ts so the table cannot
- *      go stale under the assertion.
+ *   3. **A company setting cannot silently write a default over what is stored.** The half-day deduction is an
+ *      ABSOLUTE SET: the companies posted are on and every other one the administrator manages goes off, so a field dropped
+ *      from it does not fail to save, it saves "off everywhere". What it posts is checked against what app/admin/actions.ts
+ *      reads. (Company rules, which held four such editors, is gone since a708233b: two moved, two were removed.)
  *
  *   4. **The permission column and the page land together, and the MENU does not move.** A guarded
  *      page.tsx absent from `lib/permissions.ts` is a route nobody can grant or revoke
@@ -53,11 +49,6 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 
 /** The seven pages this round adds: key → { file, route, the map id it renders as `current` }. */
 const SCREENS_BUILT = {
-  companyRules: {
-    file: 'app/admin/leave-config/company-rules/page.tsx',
-    route: '/admin/leave-config/company-rules',
-    mapId: 'companyRules',
-  },
   entitlementTables: {
     file: 'app/admin/leave-config/entitlement-tables/page.tsx',
     route: '/admin/leave-config/entitlement-tables',
@@ -99,16 +90,9 @@ const SCREENS_BUILT = {
     route: '/admin/leave-config/records',
     mapId: 'ledgerArchive',
   },
-  // r281 (a73d1e14) — SPECIAL SETTING, the eighth. Not a Round 3 screen, but the half-day card this file
-  // guards moved onto it, and the assertions follow the EDITOR rather than the address (the same rule the
-  // cutover table below already applies). Registering it here also holds it to this file's own
-  // per-screen rules: a declared route, a map mount with its own id, and no server action of its own.
-  specialSetting: {
-    file: 'app/admin/leave-config/special-setting/page.tsx',
-    route: '/admin/leave-config/special-setting',
-    mapId: 'specialSetting',
-  },
-  // r281 (cdd7500b) — THE LEAVE TYPE SCREEN, the ninth, and for the same reason as the eighth: the shared
+  // a708233b — SPECIAL SETTING, the eighth, and COMPANY RULES, the first, STOOD HERE and are gone. The half-day card, which
+  // had moved from one to the other, is on the leave type screen below.
+  // r281 (cdd7500b) — THE LEAVE TYPE SCREEN, the ninth: not a Round 3 screen, but the shared
   // leave groups this file guards moved onto it (at PAGE level, above the per-type workspace — see the
   // comment at the mount for why that distinction is the whole item), so the assertions follow the editor.
   leaveTypesScreen: {
@@ -178,7 +162,8 @@ const isRecord = (k: ScreenKey): k is (typeof RECORD_KEYS)[number] => (RECORD_KE
 const CUTOVER: Record<string, { to: string; cutOver: boolean }> = {
   leaveTypes: { to: '/admin/leave-config/types', cutOver: true },
   templates: { to: '/admin/leave-config/entitlement-tables', cutOver: true },
-  payroll: { to: '/admin/leave-config/company-rules', cutOver: true },
+  // a708233b — re-pointed ONE HOP: Company rules, which absorbed it, is gone, and the stub aims at Leave Settings itself.
+  payroll: { to: '/admin/leave-config/settings', cutOver: true },
   // 3fb1a611 (r299) — re-pointed ONE HOP: the replacement policy moved again, off Company rules onto Leave
   // Config › Leave Credit's Rules tab, and the stub aims straight there.
   replacement: { to: '/admin/leave-config/leave-credit/rules', cutOver: true },
@@ -289,7 +274,8 @@ describe('a6fe37fc R3 · the seven routes are registered, and the menu stays whe
     // 864b2f2d — and a second: the balance import, a button at the top of the same screen (the records link moved to its
     // View History page, which the same file draws).
     const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items).map((i) => i.href);
-    const offMenu = [OFF_MENU_SUB_SCREEN, LEAVE_BALANCE_IMPORT_HREF];
+    // a708233b — and Leave Settings, the page of cards: it is the menu row over the map, not a screen on it.
+    const offMenu = [OFF_MENU_SUB_SCREEN, LEAVE_BALANCE_IMPORT_HREF, '/admin/leave-config/settings'];
     for (const href of offMenu) expect(hrefs).not.toContain(href);
     expect(src.adjustments).toContain('<Link href={LEAVE_CONFIG_RECORDS_HREF}');
     expect(src.adjustments).toContain('<Link href={LEAVE_BALANCE_IMPORT_HREF}');
@@ -307,30 +293,12 @@ describe('a6fe37fc R3 · the seven routes are registered, and the menu stays whe
     }
   });
 
-  it('Company rules joined the map as ONE line, and the ids it absorbed left it', () => {
-    // ROUND 3: "Company rules is a screen id with NO map entry, which is what makes Round 5 a one-line
-    // change." This IS that change, so the case is inverted rather than dropped — and the inversion is
-    // what proves the early id was worth carrying: an addition, not a rename of a screen the customer had
-    // already learned. The heading still comes from the same key the menu entry uses.
+  it('a708233b — Company rules left the map, and so did every name it gave its sections', () => {
+    // Round 5 put it on the map as one line, for the screens it had absorbed. INVERTED with the page: neither its id, nor
+    // Special Setting's, nor the two absorbed ids it still headed its sections with, is a screen any more.
     const ids = LEAVE_CONFIG_MAP.flatMap((g) => g.items).map((i) => i.id as string);
-    expect(ids).toContain('companyRules');
-    // 10b59703 (r266) — the heading comes from the submenu ROW's key now (`leaveConfigPageHeader`),
-    // not the map item's; the two absorbed ids below still render as SECTION headings through the item
-    // key. Updated rather than loosened: the property is still "one string, one source".
-    expect(src.companyRules).toContain("leaveConfigPageHeader('companyRules')");
-    // `replacementLeave` and `payrollImpact` are the ids with no map entry now: their screens were
-    // ABSORBED, and two entries reaching one screen is what this component exists to stop.
-    if (CUTOVER.replacement.cutOver) expect(ids).not.toContain('replacementLeave');
-    if (CUTOVER.payroll.cutOver) expect(ids).not.toContain('payrollImpact');
-    // 3fb1a611 (r299) — UPDATED, NOT LOOSENED. Company rules used to render `replacementLeave` as a section
-    // heading; the section left for Leave Credit's Rules tab, so the heading must be GONE from Company rules
-    // (a heading left behind would announce a setting the page no longer holds). The Rules tab heads each
-    // card with the company, under the Leave Credit row's own title.
-    expect(src.companyRules).not.toContain("leaveConfigScreenTitle('replacementLeave')");
+    for (const gone of ['companyRules', 'specialSetting', 'replacementLeave', 'payrollImpact']) expect(ids).not.toContain(gone);
     expect(ids).toContain('leaveCredit');
-    // …and `payrollImpact`, the OTHER id whose screen this one absorbed. Both outlived their map entries
-    // so the administrator finds the words they knew each setting by.
-    expect(src.companyRules).toContain("leaveConfigScreenTitle('payrollImpact')");
   });
 
   it.each(KEYS)('%s renders the area map, so a new screen can reach its siblings', (k) => {
@@ -377,8 +345,8 @@ const MOUNTS: [string, ScreenKey, string][] = [
   ['F41 the five-step generate wizard', 'generate', '<GenerateForm'],
   ['F42 the four-step adjustment flow', 'newAdjustment', '<AdjustmentForm'],
   ['F44 the ledger importer', 'import', '<LeaveLedgerImport />'],
-  // r281 (a73d1e14) — the half-day card is on the Special Setting row now; the mount follows the editor.
-  ['F4/F26 the half-day company picker', 'specialSetting', '<HalfDayCompanyPicker'],
+  // r281 (a73d1e14), a708233b — the half-day companies are in the Allowed durations card now; the mount follows the editor.
+  ['F4/F26 the half-day companies', 'leaveTypesScreen', 'saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}'],
   // r281 (cdd7500b) — the shared groups moved to the leave TYPE screen, at page level.
   // 50d9b809 — and then to a Shared Leave Groups page of their own under Leave Settings; mount follows.
   ['F3 the shared leave group manager', 'sharedGroups', '<LeaveSharedGroupConfig'],
@@ -387,17 +355,16 @@ const MOUNTS: [string, ScreenKey, string][] = [
 ];
 
 /**
- * r281 — WHERE EACH OF THE FOUR COMPANY/TENANT SETTINGS IS EDITED TODAY, one screen each.
+ * r281 — WHERE EACH OF THE COMPANY/TENANT SETTINGS ROUND 3 GATHERED IS EDITED TODAY, one screen each.
  *
- * Round 3 gathered all four onto Company rules and this file asserted them there. The reporter has since
- * asked for some of them to move again — the half-day card to a "Special Setting" row of its own — so the
- * table says which file carries which editor, and the property this file has always guarded (exactly ONE
- * screen answers for each setting) is asserted against the current answer rather than against an address
- * that has stopped being true.
+ * Round 3 put four on Company rules. Each has been asked to move since, and a708233b removed the encashment policy with
+ * that page, so the table says which file carries which editor, and the property this file has always guarded (exactly ONE
+ * screen answers for each setting) is asserted against the current answer.
  */
 const POSTED_FROM: Record<string, string> = {
-  setLeaveHalfDayFullDeductionCompaniesAction: 'app/admin/leave-config/special-setting/page.tsx',
-  setLeaveEncashmentPolicyAction: 'app/admin/leave-config/company-rules/page.tsx',
+  // a708233b — Special Setting's page handed over to the leave type screen, which gives the action to its Allowed
+  // durations card (half-day-companies.tsx).
+  setLeaveHalfDayFullDeductionCompaniesAction: 'app/admin/leave-config/types/page.tsx',
   // 50d9b809 — off the leave type screen, onto the Shared Leave Groups page.
   // 0fad018e — create and edit are one save, posted from the form pages; the list posts the delete. Both actions live in
   // the page's own file (SHARED_GROUP_ACTIONS) and answer with a value instead of redirecting.
@@ -541,95 +508,29 @@ describe('a6fe37fc R3 · nothing the six unchanged screens do was dropped in the
     expect(src.recordsEntitlement).not.toContain('<form action=');
   });
 
-  it('the encashment tour anchor came across with the setting it is on', () => {
-    // lib/module-tours.json can repoint one route string at the cutover only if the anchor is already
-    // where the setting went.
-    expect(OLD.payroll).toContain('data-tour="leave-encashment"');
-    expect(src.companyRules).toContain('data-tour="leave-encashment"');
+  it('a708233b — the encashment tour anchor left with the setting it was on, and no tour names it', () => {
+    expect(OLD.payroll).not.toContain('data-tour=');
+    expect(read('lib/module-tours.json')).not.toContain('leave-encashment');
   });
 });
 
 // ────────────────────────────────────────────────────────────────────────────────────────────────────
-// 3. Company rules — the absolute-set forms, one level down
+// 3. The absolute-set forms, one level down
 // ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A field one action reads: how it appears in the form, and how the action reads it. */
-type PostedField = { label: string; inForm: RegExp; inAction: RegExp };
+/** The half-day companies: a line and a dialog in the Allowed durations card, which build their own FormData. */
+const HALF_DAY_COMPANIES = 'app/admin/leave-config/types/half-day-companies.tsx';
 
-/** `name="x"`, read as `fd.get('x')` / `formData.getAll('x')`. */
-const posted = (name: string): PostedField => ({
-  label: `name="${name}"`,
-  inForm: new RegExp(`name="${name}"`),
-  inAction: new RegExp(`\\.get(?:All)?\\('${name}'\\)`),
-});
-
-/**
- * Server action → the form on Company rules that posts it → every field its body READS.
- *
- * ⚠️ THESE ARE ABSOLUTE-SET FORMS, NOT TRI-STATE ONES, AND THAT IS WHY THIS TABLE EXISTS. `setEncashmentPolicy` reads both
- * switches by presence. There is no marker whose absence skips the branch — the branch ALWAYS runs. So a
- * field that is renamed, dropped, or drifts into a neighbouring form does not fail to save: it saves the
- * default (false, '') over whatever the company had, silently, on the next Save anyone presses.
- *
- * cc6006e7 — `setToilPolicyAction` LEFT THIS TABLE because it left the product. Replacement Credit Configuration sends every
- * setting as a value from one list, and a missing one is refused instead of read as a default (`checkReplacementCreditSettings`,
- * lib/replacement-credit-settings.ts; driven in test/replacement-credit-configuration-75bdb706.test.ts).
- */
-const ACTION_FIELDS: Record<string, { mountedIn?: string[]; fields: PostedField[] }> = {
-  setLeaveHalfDayFullDeductionCompaniesAction: {
-    // The one posted field is rendered by the picker, not by the page — `ChipMultiSelect` emits one
-    // hidden input per selected value under the name the wrapper passes it.
-    mountedIn: ['components/leave/half-day-company-picker.tsx'],
-    fields: [posted('companyIds')],
-  },
-  setLeaveEncashmentPolicyAction: {
-    fields: [posted('companyId'), posted('enabled'), posted('autoFreeze')],
-  },
-};
-
-/**
- * Every `<form>` on the screen that CARRIES the action, with the source of the components it mounts
- * folded in.
- *
- * r281 — it used to read `src.companyRules` unconditionally, because Round 3 gathered all four editors
- * there. Three of them have since been asked to move, so the screen is looked up in POSTED_FROM rather
- * than assumed: the property ("every field the action READS is posted by the form that posts it") is
- * about a form and an action, never about an address.
- */
-function scopeFor(action: string, mountedIn: string[] = []): string | null {
-  const body = read(POSTED_FROM[action])
-    .split('<form')
-    .slice(1)
-    .map((chunk) => chunk.slice(0, chunk.indexOf('</form>')))
-    .find((b) => b.includes(`action={${action}}`));
-  if (body == null) return null;
-  return [body, ...mountedIn.map(read)].join('\n');
-}
-
-describe('a6fe37fc R3 · Company rules — every form still posts every field its action READS', () => {
-  it.each(Object.entries(ACTION_FIELDS))('the %s form posts every field its body reads', (action, spec) => {
-    const scope = scopeFor(action, spec.mountedIn);
-    expect(scope, `no form on Company rules posts ${action}`).not.toBeNull();
-    for (const field of spec.fields) {
-      expect(
-        field.inForm.test(scope!),
-        `the ${action} form no longer posts ${field.label}, and the action still READS it — this form is ` +
-          `absolute-set, so every save through it would write the DEFAULT over whatever is stored`,
-      ).toBe(true);
-    }
-  });
-
-  it('every field in the table is one app/admin/actions.ts actually reads', () => {
-    // Kept honest in both directions: a stale row here makes the case above assert a field nothing
-    // consumes, which is a guard that has quietly stopped guarding.
-    for (const [action, spec] of Object.entries(ACTION_FIELDS)) {
-      for (const field of spec.fields) {
-        expect(
-          field.inAction.test(actionsSrc),
-          `${action} · ${field.label} is not read by app/admin/actions.ts — the table has gone stale`,
-        ).toBe(true);
-      }
-    }
+describe('a6fe37fc R3 · every form still posts every field its action READS', () => {
+  it('the half-day companies are posted under the one name the action reads', () => {
+    // ⚠️ AN ABSOLUTE SET, NOT A TRI-STATE ONE. The companies posted are on and every other one goes off, so a field that is
+    // renamed or dropped does not fail to save: it switches the setting off everywhere. What is posted, tick by tick, is
+    // driven in test/half-day-companies-a708233b.dom.test.tsx.
+    // cc6006e7 — `setToilPolicyAction` LEFT THIS TABLE because it left the product; a708233b — so did
+    // `setLeaveEncashmentPolicyAction`, and a table of one row is this case.
+    expect(read(HALF_DAY_COMPANIES)).toContain("if (ticked.has(c.id)) form.append('companyIds', c.id);");
+    const action = actionsSrc.slice(actionsSrc.indexOf('export async function setLeaveHalfDayFullDeductionCompaniesAction('));
+    expect(action.slice(0, action.indexOf('\n}\n'))).toMatch(/\.getAll\('companyIds'\)/);
   });
 
   it('the shared-group manager carries its own five fields, so mounting it carries the whole editor', () => {
@@ -645,7 +546,7 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
     }
   });
 
-  it('r281 — each of the four settings has exactly ONE editor, and the screen it is on is named', () => {
+  it('r281 — each of these settings has exactly ONE editor, and the screen it is on is named', () => {
     // ROUND 3's version read "the four settings are gathered from FOUR different surfaces — that is what
     // the screen is for", and asserted all four on Company rules. That premise has been overtaken by the
     // reporter: they asked for the half-day card to sit under a "Special Setting" heading of its own, and
@@ -653,10 +554,9 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
     // editor, and it is findable — so each is asserted on the file that carries it, and asserted ABSENT
     // from every other Leave Config page, which is the half that catches a move leaving a copy behind.
     const OWNER: Record<string, string> = {
-      // F4/F26, from every leave type → Company rules → Special Setting (r281, a73d1e14)
-      setLeaveHalfDayFullDeductionCompaniesAction: 'app/admin/leave-config/special-setting/page.tsx',
-      // F40, from Payroll impact. Stays on Company rules.
-      setLeaveEncashmentPolicyAction: 'app/admin/leave-config/company-rules/page.tsx',
+      // F4/F26, from every leave type → Company rules → Special Setting (r281, a73d1e14) → the Allowed durations card of
+      // Application Rules (a708233b). F40, the encashment policy, was removed by the same item.
+      setLeaveHalfDayFullDeductionCompaniesAction: 'app/admin/leave-config/types/page.tsx',
       // F3, from Leave types → Company rules → back to Leave types at PAGE level (r281, cdd7500b). The
       // reporter asked for it under leave types; the reason it left that screen was that it sat INSIDE
       // the per-type workspace, so the mount POINT — not the screen — is what changed on the way back.
@@ -684,15 +584,12 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
   it('the replacement section keeps its company filter, and keeps it OUT of the global scope cookie', () => {
     // 20e759a0: nine companies stacked is 180 controls. And `getScopeIds` is GLOBAL — narrowing this page
     // by writing the company_scope cookie would silently re-scope Roster, Payroll and everything else.
-    // 3fb1a611 (r299), cc6006e7 — RE-POINTED at Replacement Credit Configuration, which is one company at a time; Company
-    // rules carries none of it.
+    // 3fb1a611 (r299), cc6006e7 — RE-POINTED at Replacement Credit Configuration, which is one company at a time.
     // 29246f3d stage 2 — the list can open several companies at once, still through the address alone.
     expect(src.leaveCreditRules).toContain('resolveCompaniesFilter(asked, companies.map((c) => c.id))');
     expect(read(SETTING_FIELDS)).toContain('companiesQuery(');
     expect(src.leaveCreditRules).not.toContain('company_scope');
     expect(read(SETTING_FIELDS)).toContain('<CompanyPicker');
-    expect(src.companyRules).not.toContain('<CompanyFilterSelect');
-    expect(src.companyRules).not.toContain('resolveCompanyFilter(');
   });
 
   it('3fb1a611 — replacementLeaveFrom is TRI-STATE: not on the page, not reset', () => {
@@ -701,59 +598,20 @@ describe('a6fe37fc R3 · Company rules — every form still posts every field it
     expect(read('core/toil.ts')).toContain("replacementLeaveFrom: p.replacementLeaveFrom ?? before?.replacementLeaveFrom ?? 'overtime',");
   });
 
-  it('F4/F26 the half-day picker offers the adminOnly WRITE scope, never the page-wide company list', () => {
-    // ⚠️ SECURITY-ADJACENT, AND UNTIL r259 PINNED BY NOTHING AT ALL. The verify pass proved the gap at
-    // runtime rather than asserting it: swapping `listCompanies(s, { adminOnly: true })` for
-    // `listCompanies(s)` on this page passed this file, leave-config-map, leave-pack-drift,
-    // server-client-boundary and function-access — 87/87 green — because every one of them checks what
-    // the page RENDERS, never which company set it renders it from.
+  it('F4/F26 the half-day companies are the adminOnly WRITE scope, never the page-wide company list', () => {
+    // ⚠️ SECURITY-ADJACENT. The company UPDATE policy is admin-for-company (`app.is_admin_for`, migration 0016's WITH
+    // CHECK), so `listCompanies(s)` is WIDER than the set the write can reach. Feeding the choice that wider list would let
+    // a company-scoped hr_admin tick or untick a company whose row core.setLeaveHalfDayFullDeductionCompanies then leaves
+    // alone: the screen and the database disagreeing, with no error and nothing on screen to see.
     //
-    // The company UPDATE policy is admin-for-company (`app.is_admin_for`, migration 0016's WITH CHECK),
-    // so `listCompanies(s)` — what the rest of this page reads, for the filter and for the "who may
-    // SUBMIT" criterion — is WIDER than the set the write can reach. Feeding the picker that wider list
-    // would let a company-scoped hr_admin tick or untick a company whose row
-    // core.setLeaveHalfDayFullDeductionCompanies then silently refuses: the screen and the database
-    // disagreeing, with no error and nothing on screen to see. It is also the OLD screen's scope
-    // character for character — test/leave-condition-substeps.test.ts pins the same call on
-    // /admin/leave/entitlements, and a different scope here would be a different control.
-    //
-    // Asserted STRUCTURALLY — which name the adminOnly read is bound to, and which list the picker is
-    // handed — rather than by a bare `toContain('adminOnly')`: keeping the call while handing the picker
-    // `visible` is the same defect with the reassuring string still in the file.
-    //
-    // r281 (a73d1e14) — RE-POINTED AT THE SCREEN THAT CARRIES THE PICKER, exactly as the Round 3 note
-    // above instructed the next mover to do ("re-point this case at wherever `halfDayCompanies` is now
-    // bound, never drop it"). The card is the whole of the Special Setting page now, so the read is a
-    // single await rather than one slot of a batch; what is asserted is unchanged — which call the name
-    // is bound to, and which list the picker is handed.
-    const picker = read(POSTED_FROM.setLeaveHalfDayFullDeductionCompaniesAction);
-    const binding = /const halfDayCompanies = await (listCompanies\([^;]*?\));/.exec(picker);
-    expect(
-      binding,
-      '`halfDayCompanies` is no longer bound by a single read on the screen that carries the picker — ' +
-        're-point this case at wherever it is now bound, never drop it',
-    ).not.toBeNull();
-    expect(
-      binding![1],
-      "the half-day picker's company list is no longer the adminOnly scope — a company-scoped hr_admin " +
-        'would be offered companies whose row the write can never reach, and the untick would vanish on save',
-    ).toBe('listCompanies(s, { adminOnly: true })');
-
-    // …and that narrower list is what the PICKER is handed. Scoped to the form, so a wider list read
-    // elsewhere on the page for a different question cannot satisfy it.
-    const form = scopeFor('setLeaveHalfDayFullDeductionCompaniesAction');
-    expect(form, 'no form posts setLeaveHalfDayFullDeductionCompaniesAction').not.toBeNull();
-    expect(form!).toContain('companies={halfDayCompanies.map((c) => ({ value: c.id, label: c.name }))}');
-    for (const wider of ['companies', 'visible', 'shown']) {
-      expect(
-        new RegExp(`companies=\\{${wider}\\b`).test(form!),
-        `the half-day picker is fed \`${wider}\`, which is wider than the set the write can reach`,
-      ).toBe(false);
-    }
-    // The ticked state is derived from the SAME narrow list: derived from a wider one, the card would
-    // show ticks for companies the picker does not even offer.
-    expect(picker).toContain(
-      'const halfDayEnabledCompanyIds = halfDayCompanies.filter((c) => c.leaveHalfDayFullDeduction).map((c) => c.id);',
+    // Asserted STRUCTURALLY — which call the name is bound to, and which list the component is handed. r281 RE-POINTED it
+    // at Special Setting; a708233b — at the leave type page, whose Application Rules view names no company for any other
+    // reason, so the narrow read is the page's one company read there. Driven per person, against the database, in
+    // test/half-day-companies-scope-a708233b.test.ts.
+    const page = read(POSTED_FROM.setLeaveHalfDayFullDeductionCompaniesAction);
+    expect(page.match(/listCompanies\([^;\n]*\)/g)).toEqual(["listCompanies(s, { adminOnly: view === 'application' })"]);
+    expect(page).toMatch(
+      /halfDayCompanies=\{view === 'application'\s*\? companies\.map\(\(c\) => \(\{ id: c\.id, name: c\.name, on: c\.leaveHalfDayFullDeduction \}\)\)\s*: undefined\}/,
     );
   });
 
@@ -883,17 +741,15 @@ describe('a6fe37fc R5 · a function is live on exactly ONE screen, and the cutov
   const DESTINATION: Record<string, string> = {
     // ef42c78b — the explain panel's third home: the panel of one employee on the Entitlement Table step.
     'the explain panel': 'app/admin/leave-config/entitlement-tables/coverage-drawer.tsx',
-    'the half-day card': 'app/admin/leave-config/special-setting/page.tsx',
+    'the half-day card': 'app/admin/leave-config/types/page.tsx',
     // 50d9b809 — the shared groups' current home is their own page under Leave Settings.
     'shared leave groups': 'app/admin/leave-config/shared-groups/page.tsx',
   };
 
   const NEW_FILE: Record<string, string> = {
-    // Half-day and shared groups leave the leave TYPE page for Company rules, so `leaveTypes` names the
-    // file those needles must ARRIVE in, which is Company rules — not the new leave type screen.
-    leaveTypes: 'app/admin/leave-config/company-rules/page.tsx',
+    // Half-day and shared groups each have a line in DESTINATION above; `leaveTypes` names their old page's own successor.
+    leaveTypes: 'app/admin/leave-config/types/page.tsx',
     templates: 'app/admin/leave-config/entitlement-tables/page.tsx',
-    payroll: 'app/admin/leave-config/company-rules/page.tsx',
     // 3fb1a611 (r299), cc6006e7 — the replacement policy arrived at Replacement Credit Configuration.
     replacement: CONFIGURATION,
     generate: 'app/admin/leave-config/generate/page.tsx',
@@ -908,7 +764,8 @@ describe('a6fe37fc R5 · a function is live on exactly ONE screen, and the cutov
   it.each([
     ['the half-day card', 'leaveTypes', 'setLeaveHalfDayFullDeductionCompaniesAction', 'leaveTypes'],
     ['shared leave groups', 'leaveTypes', '<LeaveSharedGroupConfig', 'leaveTypes'],
-    ['leave encashment', 'payroll', 'setLeaveEncashmentPolicyAction', 'payroll'],
+    // a708233b — `['leave encashment', 'payroll', 'setLeaveEncashmentPolicyAction', 'payroll']` STOOD HERE: the policy is
+    // removed, not moved. That nothing offers it any more is pinned in test/company-rules-removed-a708233b.test.ts.
     ['the replacement policy', 'replacement', 'saveReplacementCreditSettingsAction(', 'replacement'],
     ['the entitlement tables', 'templates', '<EntitlementTablesBlock', 'templates'],
     ['the explain panel', 'templates', '<EligibilityRulesTable', 'templates'],
@@ -921,9 +778,8 @@ describe('a6fe37fc R5 · a function is live on exactly ONE screen, and the cutov
     '%s is live on exactly one screen (%s)',
     (_what, file, needle, absorbedBy) => {
       // `absorbedBy` is the CUTOVER entry whose commit actually moves the needle, which is not always
-      // the screen the needle is FOUND on. The half-day card and shared leave groups sit on the old leave
-      // TYPE screen and land on Company rules, so they move when the leave type page is emptied — with
-      // `leaveTypes`, not with the Company rules screen's own absorbed entries.
+      // the screen the needle is FOUND on. The half-day card and shared leave groups sat on the old leave
+      // TYPE screen, so they moved when that page was emptied — with `leaveTypes`.
       if (CUTOVER[absorbedBy].cutOver) {
         const arrivedAt = DESTINATION[_what] ?? NEW_FILE[absorbedBy];
         expect(read(arrivedAt), `${_what} did not arrive at ${arrivedAt}`).toContain(needle);
@@ -986,17 +842,14 @@ describe('a6fe37fc R3 · every new label ships in all six locales with real tran
   // the suite and next build. These pages call several namespaces each, so i18n-coverage's static-key
   // case skips them entirely and this is the pinning site.
   const NEW_KEYS: [string, string][] = [
-    ['admin.leaveConfigMap', 'item.companyRules'],
-    // `admin.leaveConfigPreview.note` STOOD HERE and is DELIBERATELY GONE (a6fe37fc Round 5): its last
-    // mount came off Company rules at the cutover and the component was deleted with it, so the key is
-    // pruned in all six catalogues rather than left as an orphan a copy-paste could revive.
-    ['admin.leaveConfigCompanyRules', 'pageDescription'],
-    ['admin.leaveConfigCompanyRules', 'intro'],
-    // `introTwoEditors` STOOD HERE and is DELIBERATELY GONE (a6fe37fc Round 5). It told the
-    // administrator each of the four settings was still editable on the screen it came from — true for
-    // exactly the three commits the cutover took to absorb them, and false the moment the last one
-    // landed. It came off the page with its key in all six catalogues: an obsolete reassurance teaches
-    // the reader the screen is provisional.
+    // `admin.leaveConfigPreview.note` STOOD HERE and is DELIBERATELY GONE (a6fe37fc Round 5): the component was deleted with
+    // its last mount, so the key is pruned in all six catalogues rather than left as an orphan a copy-paste could revive.
+    // a708233b — so are Company rules' own keys, with their page. The words of the half-day line and its dialog took over.
+    ['admin.leave', 'halfDayDeductionNone'],
+    ['admin.leave', 'halfDayDeductionChange'],
+    ['admin.leave', 'halfDayDeductionDialogHelp'],
+    ['admin.leave', 'halfDayDeductionSearch'],
+    ['admin.leave', 'halfDayDeductionTicked'],
   ];
 
   const at = (bundle: unknown, dotted: string): unknown =>

@@ -21,7 +21,6 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/personnel',
  ],
  'guide':[
- 'page:/me/payslip',
  // AI v2 W2 declared the own attendance correction and overtime request; their guide links are still to be written.
  'action:attendance.correction.request','action:attendance.overtime.request',
  ],
@@ -39,12 +38,12 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'semantic,corpus':[
  // Board ef42c78b: the leave guide links Entitlement Table, closing its guide gap.
  'page:/admin/leave-config/entitlement-tables',
- // Board c3d7050f: the leave guide links Special Setting, closing its guide gap.
- 'page:/admin/leave-config/special-setting',
  // Board 07fa93d7: the payroll guide now covers the PCB settings with their Tax Year, and TP1 and TP3 on the form of their tax year.
  'page:/payroll/configuration/pcb','page:/payroll/transactions/tp1','page:/payroll/transactions/tp3',
  // Board 4972accf: the API Builder guide links Roles and User Groups, closing its guide gap.
  'page:/admin/users/access',
+ // Board 07c1e459: the payslips guide links My Payslip and My EA, closing both guide gaps; My Payslip had no other and is done.
+ 'page:/me/ea',
  // AI-native P1-7 (owner decision, 21 Dec 2026, "List like siblings"): the Payroll team's Efficiency page, beside Teams. Its
  // semantic read would be a new AI guidance purpose over workforce figures, whose wording waits for the lawyer; its guide gap is
  // closed by admin-ai-payroll-loops.
@@ -105,7 +104,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance/settings/ot-claimable',
  'page:/admin/attendance/settings/overtime-patterns','page:/admin/audit','page:/admin/claims','page:/admin/claims/limits',
  'page:/admin/claims/mileage','page:/admin/claims/reimbursements','page:/admin/holidays','page:/admin/leave-config/adjustments',
- 'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health','page:/admin/leave-config/company-rules',
+ 'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health',
  'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
  'page:/admin/leave-config/leave-credit/rules',
  // 3f49a779 (owner's standing "List like siblings"): Add Replacement Credit became a page of its own under the credits list. It
@@ -139,6 +138,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // Board c7655244 (the owner's standing "List like siblings"): Leave › Approval Status, the Leave Application History on its
  // own screen again, beside the other own leave pages with the same two gaps; employee-leave links it.
  'page:/leave/approval-status','page:/leave/credit',
+ // Board 40efe4ea (the owner's standing "List like siblings"): Leave › HR › Application Status, beside Employee Leave Inquiry
+ // with the same two gaps; admin-leave-attendance links it.
+ 'page:/leave/application-status',
  'page:/leave/details','page:/leave/employee-balances','page:/leave/tracker','page:/lifecycle','page:/lifecycle/onboarding',
  'page:/manage/my-team','page:/me','page:/me/notifications','page:/me/performance','page:/me/tax-relief','page:/notices','page:/payroll',
  'page:/payroll/back-pay','page:/payroll/history-import','page:/payroll/payment-submission','page:/payroll/pcb-detail',
@@ -221,7 +223,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/letters/approval','page:/letters/fields','page:/letters/generate','page:/letters/generate/new',
  'page:/letters/register','page:/letters/reports','page:/letters/settings','page:/letters/settings/automation','page:/letters/settings/policy',
  'page:/letters/templates','page:/letters/templates/new','page:/lifecycle/acknowledgement','page:/lifecycle/onboarding/checklists',
- 'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/ea','page:/me/home','page:/me/letters',
+ 'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/home','page:/me/letters',
  'page:/me/lifecycle','page:/me/tp3','page:/payroll/borang-8a/preview','page:/payroll/borang-8b/preview','page:/payroll/borang-a/preview',
  'page:/payroll/borang-bbcd/preview','page:/payroll/configuration','page:/payroll/configuration/eis','page:/payroll/configuration/epf',
  'page:/payroll/configuration/hrdf','page:/payroll/configuration/ot','page:/payroll/configuration/skbbk','page:/payroll/configuration/socso',

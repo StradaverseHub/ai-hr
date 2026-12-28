@@ -137,9 +137,6 @@ const BOUNDARIES = [
   // app/admin/leave/, already always-allowed, and the correction script imports db/schema directly rather
   // than this module precisely so an operator one-off never becomes a leave-pack consumer.
   'core/leave-ledger-archive',
-  // Owner decision 12 November 2026 — the "minimum people present" setting and the team presence count. In BOTH lists
-  // for the reason every note above gives; its outside callers use packs/leave/service, so no allowlist entry.
-  'core/leave-team-minimum',
   // 3ac01b97 — one Save per leave type tab: runs the changed cards' existing leave services (entitlement-template,
   // leave-approval-rules, core/admin's leave type writers) in one transaction. In BOTH lists for the reason every note
   // above gives. No allowlist entry: its only outside importer, app/admin/actions.ts, is already audited debt there.
@@ -159,6 +156,10 @@ const BOUNDARIES = [
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
   'core/leave-on-behalf',
+  // 40efe4ea — HR > Application Status (the applications of HR's companies and who each one waits for, read only). In BOTH
+  // lists for the reason every note above gives. No allowlist entry: its outside callers (app/leave/application-status and
+  // app/api/leave/application-status) reach it through packs/leave/service.
+  'core/leave-application-status',
   // f03e1456 — Leave Settings > Leave Reasons (the list and the application's reason decision, which core/leave.ts
   // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
@@ -230,12 +231,12 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-template.ts', // 6e9a126e — see the BOUNDARIES note above
   'core/entitlement-archive.ts', // 6e9a126e — see the BOUNDARIES note above
   'core/leave-ledger-archive.ts', // c8052ae3 — see the BOUNDARIES note above
-  'core/leave-team-minimum.ts', // 12 November 2026 — see the BOUNDARIES note above
   'core/leave-type-tab-save.ts', // 3ac01b97 — see the BOUNDARIES note above
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
   'core/entitlement-selection-check.ts', // 4a310717 — see the BOUNDARIES note above
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
+  'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
   'core/leave-superiors.ts', // bf9cab9e — see the BOUNDARIES note above

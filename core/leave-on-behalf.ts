@@ -176,13 +176,31 @@ export function leaveOnBehalfPerson(ctx: SessionContext, purpose: LeaveOnBehalfP
  * always agrees with who may decide.
  */
 export function currentLeaveApproversSql(requests: SQL): SQL {
+  return leaveStepApproversSql({ of: 'application', requests });
+}
+
+/** Whose steps: a leave application's, or a request to cancel approved leave (its own copy of the steps, 0471). */
+const STEP_TABLES = {
+  application: { request: sql.raw('leave_request'), step: sql.raw('leave_approval_step'), key: sql.raw('leave_request_id') },
+  cancellation: { request: sql.raw('leave_cancellation_request'), step: sql.raw('leave_cancellation_step'), key: sql.raw('cancellation_request_id') },
+} as const;
+
+/**
+ * 40efe4ea — the rule above for either kind of request, so HR's Application Status and the decision screens cannot disagree
+ * on who an approver is. `requests` narrows `lr` (leave_request or leave_cancellation_request); `leave_request_id` is that
+ * row's own id.
+ *   levels 'current' (default): the level the request waits at. 'waiting': every level still to come, for a progress view.
+ *   roles: also one row per approver that names nobody (HR, Payroll, or a superior who is not set), with a null employment.
+ */
+export function leaveStepApproversSql(p: { of: keyof typeof STEP_TABLES; requests: SQL; levels?: 'current' | 'waiting'; roles?: boolean }): SQL {
+  const { request, step, key } = STEP_TABLES[p.of];
   return sql`with req as (
-      select lr.id,lr.employment_id as subject from leave_request lr where lr.status='pending' and ${requests}
+      select lr.id,lr.employment_id as subject from ${request} lr where lr.status='pending' and ${p.requests}
     ), cur as (
       select r.id,r.subject,s.step_index,coalesce(s.approver_kind,'direct_manager') as kind,s.approver_employment_id as emp_id,
         case when jsonb_typeof(s.approver_alternates)='array' then s.approver_alternates else '[]'::jsonb end as alts
       from req r left join lateral (select st.step_index,st.approver_kind,st.approver_employment_id,st.approver_alternates
-        from leave_approval_step st where st.leave_request_id=r.id and st.status='pending' order by st.step_index limit 1) s on true
+        from ${step} st where st.${key}=r.id and st.status='pending' order by st.step_index${p.levels === 'waiting' ? sql`` : sql` limit 1`}) s on true
     ), ap as (
       select c.id,c.step_index,0::bigint as ord,c.kind,c.emp_id,c.subject from cur c
       union all
@@ -201,7 +219,7 @@ export function currentLeaveApproversSql(requests: SQL): SQL {
       from app.leave_superiors(array(select distinct ap.subject from ap where ${isHigherSuperiorSql(sql`ap.kind`)})) s
     )
     select ap.id as leave_request_id,ap.step_index,ap.ord,ap.kind,x.approver as approver_employment_id
-    from ap join lateral (
+    from ap ${p.roles ? sql`left join` : sql`join`} lateral (
       select ap.emp_id as approver where ap.kind='specific_employee' and ap.emp_id is not null
       union select l.mgr from line l where ap.kind='direct_manager' and l.sub=ap.subject
       union select h.mgr from higher h where ${isHigherSuperiorSql(sql`ap.kind`)} and h.sub=ap.subject and h.depth=${superiorDepthSql(sql`ap.kind`)}

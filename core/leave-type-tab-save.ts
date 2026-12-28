@@ -5,7 +5,8 @@
  * only that card. The tab now has one Save, and it saves every changed card on the tab TOGETHER:
  *
  *   · each card is applied by the SAME service its own Save called (`updateLeaveType`, `setLeaveTypeRules`,
- *     `setLeaveTypeDefaultTemplate`), with the same validation, locks and audit event —
+ *     `setLeaveTypeDefaultTemplate`, and for Payroll Impact's pay items core/leave-unpaid-pay-item.ts), with the same
+ *     validation, locks and audit event —
  *     one event per card, exactly as before;
  *   · all of them run in ONE tenant transaction, in card order (the order on screen). Each card runs in its own
  *     savepoint so that every refusal is collected, not just the first; if ANY card is refused the whole
@@ -33,6 +34,7 @@ import { leaveType } from '../db/schema';
 import { setLeaveTypeRules, updateLeaveType } from './admin';
 import { setLeaveTypeDefaultTemplate } from './entitlement-template';
 import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
+import { assertUnpaidPayItemTx, setLeaveTypeResignationPayItems, setLeaveTypeUnpaidPayItem, type ResignationPayItem } from './leave-unpaid-pay-item';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
 /**
@@ -54,7 +56,11 @@ type SetLeaveTypeRulesParams = Parameters<typeof setLeaveTypeRules>[1];
 export type LeaveTypeTabCommand =
   | { kind: 'type'; identity: boolean; params: UpdateLeaveTypeParams }
   | { kind: 'rules'; params: SetLeaveTypeRulesParams }
-  | { kind: 'defaultTable'; templateLineageId: string | null };
+  | { kind: 'defaultTable'; templateLineageId: string | null }
+  /** d5444f97 — Payroll Impact's "Unpaid leave": the Paid setting, and the pay item it needs while it is ticked. */
+  | { kind: 'unpaidLeave'; params: UpdateLeaveTypeParams & { paid: boolean }; payItemId: string | null }
+  /** d5444f97 — Payroll Impact's "When an employee resigns", on Annual Leave. */
+  | { kind: 'resignationPayItems'; payItemIds: Record<ResignationPayItem, string | null> };
 
 /** A refusal of the whole request, before any card ran. */
 export class LeaveTypeTabError extends Error {
@@ -83,8 +89,9 @@ export async function saveLeaveTypeTab(
     leaveTypeId: string;
     commands: LeaveTypeTabCommand[];
     /** 16282297 — which tab's Save this is. 'entitlement' (the retired Leave Policy step, still accepted from an old
-     *  page) and 'policy' (69d66f90: the Leave Policy tab's one Save) add the entitlement table overlap guard below.
-     *  565e61c4: 'application' (Application Rules) never does: none of its cards decides who gets which table. A card is
+     *  page) and 'policy' (69d66f90: the Leave Policy tab's one Save) add the entitlement table overlap guard below;
+     *  'payroll' (d5444f97) checks the pay item of a leave type marked as unpaid.
+     *  565e61c4: 'application' (Application Rules) adds nothing: none of its cards decides who gets which table. A card is
      *  applied whichever tab names it, so an older page's application cards under 'policy' save as they did. */
     tab?: string;
   },
@@ -105,7 +112,7 @@ export async function saveLeaveTypeTab(
   try {
     await withTenant(ctx, async (tx) => {
       const [type] = await tx
-        .select({ id: leaveType.id, name: leaveType.name })
+        .select({ id: leaveType.id, name: leaveType.name, paid: leaveType.paid })
         .from(leaveType)
         .where(and(eq(leaveType.tenantId, ctx.tenantId), eq(leaveType.id, leaveTypeId)))
         .limit(1);
@@ -133,6 +140,17 @@ export async function saveLeaveTypeTab(
                 await setLeaveTypeDefaultTemplate(ctx, { leaveTypeId, templateLineageId: command.templateLineageId }, savepoint);
                 defaultTableSaved = true;
                 return;
+              case 'unpaidLeave':
+                // Each half is written, locked and recorded only when it changed. Not ticked, the pay item is greyed out on
+                // the screen and stays as saved.
+                if (command.params.paid !== type.paid) {
+                  await updateLeaveType(ctx, { ...command.params, id: leaveTypeId, name: nameToWrite }, savepoint);
+                }
+                if (!command.params.paid) await setLeaveTypeUnpaidPayItem(ctx, { leaveTypeId, payItemId: command.payItemId }, savepoint);
+                return;
+              case 'resignationPayItems':
+                await setLeaveTypeResignationPayItems(ctx, { leaveTypeId, payItemIds: command.payItemIds }, savepoint);
+                return;
               default:
                 throw new LeaveTypeTabError('invalid', 'That card cannot be saved here.');
             }
@@ -153,6 +171,17 @@ export async function saveLeaveTypeTab(
       if (failures.length === 0 && (p.tab === 'entitlement' || (p.tab === 'policy' && tablesTouched))) {
         try {
           await assertNoEntitlementTableOverlapTx(tx, { leaveTypeId, asOf: todayInKualaLumpur() });
+        } catch (error) {
+          failures.push({ index: -1, error });
+        }
+      }
+      // d5444f97 (D2) — a leave type marked as unpaid has a pay item: asked of every Payroll Impact save, whichever of its
+      // cards changed, and of any other card that marks a leave type as unpaid. Read after the cards, so it is what would be
+      // committed.
+      const marksUnpaid = commands.some((c) => c.kind === 'type' && c.params.paid === false);
+      if (failures.length === 0 && (p.tab === 'payroll' || marksUnpaid)) {
+        try {
+          await assertUnpaidPayItemTx(tx, ctx, leaveTypeId);
         } catch (error) {
           failures.push({ index: -1, error });
         }

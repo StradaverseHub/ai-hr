@@ -1,4 +1,4 @@
-Open [My Workspace](/me) to find the payslips and annual tax statements available for your employment. Payroll records are personal; another employee's link does not grant access.
+Open [My Payslip](/me/payslip) to find your released payslips, and [My EA](/me/ea) for the annual tax statements available for your employment. Payroll records are personal; another employee's link does not grant access.
 
 ## Before payroll
 

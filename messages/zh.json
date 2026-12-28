@@ -394,9 +394,7 @@
     "leaveApprovalWorkflow": "审批流程",
     "leaveApproval": "审批链",
     "leaveReplacement": "替假",
-    "leaveCompanyRules": "[[legalEntity.one]]规则",
     "employeeLeaveInquiry": "员工假期查询",
-    "leaveSpecialSetting": "特殊设置",
     "leaveReasons": "请假原因",
     "replacementCreditConfig": "替假额度配置",
     "holidays": "公共假期",
@@ -664,6 +662,7 @@
     "searchErrorId": "搜索错误编号",
     "organisationNames": "组织名称",
     "leaveManagement": "假期管理",
+    "leaveApplicationStatus": "申请状态",
     "leaveRequestOnBehalf": "代为申请",
     "leaveApproveOnBehalf": "代为审批",
     "supportTickets": "支持工单",
@@ -4900,9 +4899,9 @@
       "statusEntitlementTable": "额度表：{name}",
       "pooledOwnEntitlement": "此假期类型本身没有额度：其额度与至今获得均为 0.00，所有请假天数都从 {pool} 共用额度中扣除。下方所有数字均属于 {pool}。",
       "statusNoEntitlementTableTitle": "此假期类型没有额度表",
-      "statusNoEntitlementTableBody": "此假期类型尚未设置额度表，因此没有可发放给任何人的天数，下方数字为 0.00。管理员可在“额度表”页面创建。",
+      "statusNoEntitlementTableBody": "此假期类型没有生效的额度表，因此目前没有额度表发放天数。下方数字只显示已有的记录，例如调整和结转天数。管理员可在“额度表”页面创建。",
       "statusNoEligibilityMatchTitle": "没有额度表触及您",
-      "statusNoEligibilityMatchBody": "{typeName} 没有任何额度表触及您，因此未发放任何天数，下方数字为 0.00。没有人会按姓名被登记进福利方案：方案是一段描述——职级、部门、服务年资——它是可选的，只有在需要在多张额度表之间做选择时才用得上。请让人力资源添加一个描述涵盖您的方案，或为此假期类型设置默认额度表。",
+      "statusNoEligibilityMatchBody": "{typeName} 没有任何额度表触及您，因此目前没有额度表向您发放天数。下方数字只显示已有的记录，例如调整和结转天数。没有人会按姓名被登记进福利方案：方案是一段描述——职级、部门、服务年资——它是可选的，只有在需要在多张额度表之间做选择时才用得上。请让人力资源添加一个描述涵盖您的方案，或为此假期类型设置默认额度表。",
       "statusCappedByMaxBalanceTitle": "因最高余额为 0 而被清零",
       "statusCappedByMaxBalanceBody": "有适用的额度表并发放天数，但其最高余额为 0，因此发放的每一天在发放时即被清零。管理员应将最高余额设为至少等于发放的天数。",
       "eligibilityRulesTitle": "此假期类型的福利方案",
@@ -6521,18 +6520,9 @@
     "pcbSingle": "单身",
     "pcbMarriedSpouseNotWorking": "已婚 · 配偶无业",
     "pcbMarriedSpouseWorking": "已婚 · 配偶在职",
-    "myPayslips": "我的工资单",
     "lastPayslip": "最近一期工资单",
-    "noPayslipsYet": "暂无工资单。工资单将在薪资批次关闭并发布后显示。",
-    "selectMonth": "工资月份",
-    "selectCycle": "发薪周期",
-    "cycleLabel": "{runType} #{seq}",
-    "cycleLabelSingle": "{runType}",
     "colPeriod": "周期",
     "colCompany": "[[legalEntity.one]]",
-    "colGross": "应发",
-    "colDeductions": "扣除",
-    "colNet": "实发",
     "colStatus": "状态",
     "noPayslips": "暂无工资单。",
     "taxReliefTp1": "个人税务减免 (TP1)",
@@ -6571,14 +6561,7 @@
       "cancelled": "已取消",
       "partiallyApproved": "部分批准"
     },
-    "payrollStatus": {
-      "draft": "草稿",
-      "processed": "已处理",
-      "closed": "已关闭",
-      "processing": "处理中"
-    },
     "payslip": {
-      "backToWorkspace": "我的资料",
       "title": "工资单 · {payPeriod}",
       "earnings": "收入",
       "basicSalary": "基本工资",
@@ -7001,8 +6984,6 @@
     "emergencyPhone2Label": "紧急电话 2",
     "emergencyAddressLabel": "紧急联系人地址",
     "tabsEmpty": "这里暂无内容。",
-    "viewAttendanceHistory": "查看我的完整考勤记录",
-    "fileAttendanceRequest": "提交考勤申请",
     "dateBreakdown": {
       "title": "查看日期明细",
       "approved": "已批准",
@@ -8391,12 +8372,17 @@
       "closeBatch": "关闭批次",
       "disclaimer": "<strong>草稿数据。</strong>法定金额依据期末生效的已核实马来西亚规则计算。关闭前请核对每一份工资单 — 一旦关闭，批次即不可更改。银行文件（<mono>CP39 / KWSP / PERKESO</mono>）将单独生成。",
       "leaversTitle": "本周期离职人员",
-      "leaversHint": "本周期内离职的员工。建议的代偿金额按<strong>每日月薪的 1/26</strong> 支付其未使用的年假 — 仅供参考，如选择支付，请将其作为奖金添加。",
+      "leaversHint": "建议金额用于支付未使用的年假，仅供参考。如选择支付，请使用所示的薪资项目添加。",
       "colEmployee": "员工",
       "colLastDay": "最后工作日",
       "colUnusedAnnual": "未使用年假",
-      "colOrpPerDay": "ORP / 日",
-      "colSuggestedInLieu": "建议代偿",
+      "colOrpPerDay": "每天",
+      "colSuggestedInLieu": "建议金额",
+      "colPayItemToUse": "应使用的薪资项目",
+      "payItemNoneNeeded": "无需",
+      "payItemNotSet": "未设置",
+      "payItemInactive": "{item}（停用）",
+      "payItemChoose": "选择薪资项目",
       "daysShort": "{d} 天",
       "inputsTitle": "薪资输入项",
       "inputsHint": "生成前为每位员工录入的加班、奖金和 PCB 输入项。加班以你自行计算的手动令吉金额录入（系统不套用任何费率）——请使用为每位员工显示的 ORP / 每小时基准，或使用\"预填加班\"让 s.60A 引擎根据考勤计算。无薪假天数依据已批准的无薪假自动得出。",
@@ -14279,7 +14265,6 @@
       "conditionStep": {
         "criteria": "资格条件",
         "rules": "请假申请规则",
-        "halfDayCompanyWideBadge": "适用于全[[legalEntity.oneLower]]",
         "applicationLimitsTitle": "申请上限",
         "applicationLimitYearLabel": "每个假期年度的最高申请天数",
         "applicationLimitUnlimited": "不限",
@@ -14514,15 +14499,7 @@
       "customMessagePlaceholder": "留空则使用默认消息",
       "customMessageHelp": "当此假期类型因回溯天数过多被拦截时向员工显示。最多 500 个字符。留空则保留标准消息。仅适用于此假期类型。",
       "halfDayDeductionTitle": "半天扣除",
-      "halfDayDeductionHelp": "控制员工在“半天”工作日程日（在班次设置页面设置）请假时扣除多少天。关闭：扣除 0.5 天。开启：扣除 1.0 天。全天工作日不受影响。",
       "halfDayDeductionFrozenNote": "仅适用于新申请 — 已提交或已批准的请假将保留提交时显示的扣除金额。",
-      "encashmentSectionTitle": "年假折现政策",
-      "encashmentHelp": "当员工的离职申请获批后，未使用的年假余额可以被冻结并转换为可折现天数供薪资模块使用。本模块仅计算并冻结假期天数——薪资模块另行处理令吉金额的换算。",
-      "encashmentEnabled": "已启用",
-      "encashmentAutoFreeze": "离职申请获批后自动冻结",
-      "encashmentSave": "保存",
-      "encashmentEligibleTypesFixed": "合资格假期：仅限年假。",
-      "encashmentRoundingFixed": "四舍五入规则：不足0.5天的部分舍去为0；达到0.5天或以上的部分进位为下一个整天。该数值永远不会低于0。",
       "runAccrualAction": "运行累积",
       "close": "关闭",
       "import": {
@@ -14861,13 +14838,14 @@
         }
       },
       "carryPercentLabel": "结转百分比 (%)",
-      "halfDayDeductionCompaniesLabel": "适用的[[legalEntity.other]]",
-      "halfDayDeductionCompaniesPlaceholder": "选择[[legalEntity.otherLower]]",
       "halfDayDeductionSelectAll": "全选",
       "halfDayDeductionClearAll": "全部清除",
-      "halfDayDeductionAllSelected": "所有[[legalEntity.otherLower]]",
-      "halfDayDeductionCountSelected": "已选择 {count} 家[[legalEntity.otherLower]]",
       "halfDayDeductionEmptyNote": "若不选择任何[[legalEntity.oneLower]]，此规则将在所有[[legalEntity.one]]停用：半天将重新按 0.5 天扣除。",
+      "halfDayDeductionNone": "尚未对任何[[legalEntity.oneLower]]开启。",
+      "halfDayDeductionChange": "更改",
+      "halfDayDeductionDialogHelp": "在此处勾选的[[legalEntity.otherLower]]中，在半天班次请全天假时扣除 1 天，适用于所有假期类型。",
+      "halfDayDeductionSearch": "搜索[[legalEntity.otherLower]]",
+      "halfDayDeductionTicked": "已勾选 {count}",
       "maxNegativeBalanceLabel": "最大负余额（天）",
       "maxNegativeBalanceHelp": "余额最多可以低于零多少天。勾选后必填。",
       "maxNegativeBalanceMore": "员工申请时会检查最大值，审批时再次检查。超出的申请会被拒绝，提示信息会说明上限。",
@@ -14912,12 +14890,15 @@
       "generateHelp": "在最后一步按下“生成假期额度”之前，不会写入任何内容。",
       "generateButton": "生成假期额度",
       "generateToast": "假期年度 {year}：已发放 {granted} 条权益记录（每位员工每种假别一条），{skipped} 条已发放，作废 {forfeits} 项。",
+      "generateToastMonth": "按月累积已生成至 {month}。",
       "generateToastAccrualAdded": "已为 {posted} 位员工增加累积年假，共 {days} 天；{upToDate} 位员工已是最新。",
       "generateToastAccrualNothing": "累积年假：未增加任何天数——截至 {date}，已赚取累积未为这些员工找到可累积的权益。",
       "generateToastAccrualFuture": "{year} 年的累积年假不会提前增加，而是随年度推进逐步增加。",
       "generateToastAccrualNotAnnualLeave": "{count} 条累积假期记录所属的假别未设为年假，因此未为其增加累积天数。",
       "generateToastAccrualHeldBack": "{count} 名员工未补足 {year} 年的天数：他们的 {nextYear} 年已经开始，现在补入 {year} 年的天数会绕过结转上限。",
+      "generateToastAccrualHeldBackMonth": "{count} 名员工未再获得 {year} 年的累积天数：他们的下一休假年度已经开始，现在向旧年度补入天数会绕过结转上限。",
       "generateToastAccrualFailed": "{year} 年的权益已生成并保留，但累积年假未增加。请在“运行已赚取累积”中增加。原因：{reason}",
+      "generateToastAccrualFailedMonth": "{year} 年的权益已生成并保留，但{types}的累积天数未增加。请再次运行“生成假期额度”至同一月份以增加。原因：{reason}",
       "generateGrantTitle": "待发放权益",
       "generateGrantNone": "此选择不会发放任何权益。",
       "generateGrantColEmployees": "员工",
@@ -14926,11 +14907,14 @@
       "generateAccrualColToppedUp": "补足",
       "generateAccrualColUpToDate": "已是最新",
       "generateAccrualAsAt": "累积至 {date}。累积天数增加后，累积年假不再计为失败。",
+      "generateAccrualAsAtMonth": "按月累积计算至 {monthDate}。其他累积假期计算至 {date}。",
       "generateAccrualFuture": "{year} 年尚未开始，因此累积年假不会提前增加，而是随年度推进逐步增加。",
       "generateAccrualFailed": "无法计算累积年假（{reason}）。“生成假期额度”仍会发放权益；之后可在<link>运行已赚取累积</link>中增加累积天数。",
+      "generateAccrualFailedMonth": "无法计算{types}的累积天数（{reason}）。“生成假期额度”仍会发放其余权益。请再次生成至同一月份，以增加这些天数。",
       "generateAccrualNothing": "无需增加：截至 {date}，已赚取累积未为这些员工找到可累积的权益。",
       "generateAccrualNotAnnualLeave": "{count} 条累积假期记录所属的假别未设为年假，因此不会为其增加累积天数。",
       "generateAccrualHeldBack": "{count} 名员工将不会补足 {year} 年的天数：他们的 {nextYear} 年已经开始，现在补入 {year} 年的天数会绕过结转上限。",
+      "generateAccrualHeldBackMonth": "{count} 名员工不会再获得 {year} 年的累积天数：他们的下一休假年度已经开始，现在向旧年度补入天数会绕过结转上限。",
       "generateIssuesAria": "需检查的员工和假别",
       "multiSelectSelectAll": "全选",
       "multiSelectClearAll": "清除全部",
@@ -15005,7 +14989,7 @@
       "generateTreatmentLeavers": "离职员工",
       "generateTreatmentLeaversNote": "由现有休假规则处理：仅当该假别的规则在离职时按比例计算时才按比例计算。不由本次运行决定。",
       "generateTreatmentNotYet": "暂不可用",
-      "generateTreatmentNotYetNote": "生成至指定月份，以及重算上一年度。",
+      "generateTreatmentNotYetNote": "重算上一年度。",
       "generateReviewTitle": "您的选择",
       "generateReviewJoiners": "自动，自入职日起",
       "generateReviewLeavers": "按该假别自身的规则",
@@ -15138,6 +15122,7 @@
       "generateFigureWarn_leave_benefit_date": "部分年度按原职级的额度表计算：休假按福利生效日期计算",
       "generateReason_no_band": "无额度：此假别没有覆盖该员工服务年限的额度行",
       "generateReason_prorated_to_zero": "无额度：入职时间太晚，本年度未能累积任何天数",
+      "generateReason_joined_after_month": "入职日期为 {date}，晚于所选月份",
       "generateNotIncluded_joined_after_year": "入职日期为 {date}，晚于 {year} 休假年度结束。",
       "generateNotIncluded_left_before_year": "离职日期为 {date}，早于 {year} 休假年度开始。",
       "generateNotIncluded_not_started_yet": "入职日期为 {date}，晚于今天。请在其入职后再次生成。",
@@ -15612,6 +15597,7 @@
         "rewardsDataCentre": "Reward Desk 数据中心",
         "rewardsMatrices": "Reward Desk 矩阵",
         "leaveManagement": "假期管理",
+        "leaveApplicationStatus": "申请状态",
         "supportDesk": "回复支持工单"
       },
       "screenColumn": "屏幕",
@@ -17786,14 +17772,10 @@
       "label": "本页的标签页",
       "item": {
         "leaveTypes": "基本信息",
-        "companyRules": "[[legalEntity.one]]规则",
-        "specialSetting": "半天扣除",
         "entitlementTables": "额度表",
         "sharedGroups": "共享休假组",
         "balanceHealth": "假期余额健康检查",
         "approvalChain": "审批链",
-        "replacementLeave": "替假",
-        "payrollImpact": "薪资影响",
         "generateEntitlement": "生成额度",
         "earnedAccrual": "运行已赚取累积",
         "adjustments": "调整余额",
@@ -17976,17 +17958,30 @@
         }
       },
       "payrollItems": {
-        "unpaidTitle": "无薪假：薪资项目",
-        "unpaidLabel": "扣除类薪资项目",
-        "unpaidNone": "无（如目前一样显示为无薪假）",
-        "unpaidUnavailable": "已保存的项目不再可用",
-        "save": "保存薪资项目",
-        "unpaidHelp": "此类型的无薪假在工资单和报表中以该薪资项目的代码和名称显示。",
-        "unpaidTreatment": "只有标签改变。扣除金额及其 EPF、SOCSO、EIS 和 PCB 处理与目前完全相同。",
-        "unpaidNoChoices": "尚无扣除类薪资项目。请先在“薪资项目”下添加。",
-        "takenTitle": "已休假期",
-        "negativeTitle": "负假期余额",
-        "notUsed": "目前薪资未使用。"
+        "unpaidLabel": "薪资项目",
+        "unpaidHint": "以此名称显示在工资单上。金额不变。",
+        "resignTitle": "员工离职时",
+        "resignHelp": "薪资会在每位离职员工旁显示这些薪资项目，但不会自动添加金额。",
+        "use": {
+          "unpaid": "无薪假",
+          "encashment": "假期折现",
+          "overtaken": "超休假期",
+          "negative": "负数假期"
+        },
+        "hint": {
+          "encashment": "用于未使用的天数。仅限收入类薪资项目。",
+          "overtaken": "已休天数超出已赚取的天数。薪资目前尚未使用。",
+          "negative": "用于余额低于零的情况。仅限扣除类薪资项目。"
+        },
+        "choose": "选择薪资项目",
+        "search": "搜索薪资项目",
+        "chooseFor": "请为{use}选择薪资项目。",
+        "inactiveOption": "{item}（停用）",
+        "inactive": "{item} 已在薪资中停用。请为{use}选择其他薪资项目。",
+        "notUsable": "该薪资项目不能用于{use}。请从列表中选择。",
+        "annualOnly": "这些薪资项目只能在年假上设置。",
+        "noEarnings": "尚无收入类薪资项目。请先在薪资中添加。",
+        "noDeductions": "尚无扣除类薪资项目。请先在薪资中添加。"
       }
     },
     "leaveTypeList": {
@@ -18209,6 +18204,16 @@
         "chosen": "{count, plural, =0 {未选择假别} other {已选择 # 个假别}}",
         "tags": "已选择的假别"
       },
+      "month": {
+        "label": "生成假期额度至月份",
+        "notEarned": "{month}（尚未累积）",
+        "none": "无月份",
+        "usedFor": "适用于：{types}（按月累积）。",
+        "notStarted": "{left, plural, =1 {{from}尚未开始，因此还没有累积天数。} =2 {{from}和{to}尚未开始，因此还没有累积天数。} other {{from}至{to}尚未开始，因此还没有累积天数。}}",
+        "yearOver": "已有下一休假年度额度的员工，不会再获得 {year} 年的天数。",
+        "yearNotStarted": "{year} 年尚未开始，因此还没有累积天数，也不能选择月份。",
+        "until": "至{month}"
+      },
       "who": {
         "title": "选择本次运行涵盖的人员",
         "introPick": "搜索并添加员工，或粘贴他们的员工编号。",
@@ -18246,6 +18251,17 @@
         "calculationFor": "{name} 的计算",
         "scrollHint": "向侧面滚动查看其余内容。假别始终可见。"
       },
+      "summary": {
+        "aria": "本次运行给予 {name} 的额度",
+        "month": "所选月份",
+        "notUsed": "不使用",
+        "earned": "至今已累积额度",
+        "existing": "现有额度",
+        "additional": "将生成的新增额度",
+        "working": "{type}：每年 {annual} 天 ÷ 12 × {months} 个月 = {result}。",
+        "adjusted": "经舍入、最高余额或休假福利日期调整后为 {result}。",
+        "firstYear": "{type}：首个不足一年的部分一次性发放，因此月份不会减少它。"
+      },
       "confirm": {
         "title": "确认并生成",
         "intro": "阅读摘要，然后按“生成假期额度”。运行会在后台继续，本页会显示其进度。",
@@ -18265,26 +18281,6 @@
     },
     "leaveConfigEarnedAccrual": {
       "pageDescription": "补记已赚取但尚未入账的额度 — 先预览试运行结果，再确认执行。"
-    },
-    "leaveConfigCompanyRules": {
-      "pageDescription": "属于某家[[legalEntity.oneLower]]或整个机构的休假设置，集中在一处。",
-      "intro": "此处的休假设置属于某家[[legalEntity.oneLower]]或整个机构，而不属于任何单一休假类型，因此只需设置一次，无需在每个休假类型上重复设置。",
-      "whoQualifies": "谁可以休某种假期类型、谁获得哪一张额度表，在“休假类型”下设置，而不是这里。",
-      "teamMinimum": {
-        "title": "最少在岗人数",
-        "help": "当批准某项申请会使员工所在团队某一天的在岗人数少于此值时，休假建议会提醒审批人并列出这些日期。最终仍由审批人决定。",
-        "teamHelp": "团队指员工的直属经理以及所有向该经理汇报的人。已获批准请假半天或以上的人视为不在岗。",
-        "label": "任何一天的最少在岗人数（留空表示不设最低人数）",
-        "save": "保存",
-        "none": "您没有管理任何[[legalEntity.oneLower]]的休假设置。",
-        "error": {
-          "invalid": "请输入 0 到 10,000 之间的整数，或留空表示不设最低人数。",
-          "not_allowed": "您无法为该[[legalEntity.oneLower]]更改此设置。"
-        }
-      }
-    },
-    "leaveConfigSpecialSetting": {
-      "pageDescription": "适用于所有休假类型、而非属于其中任何一种的设置。"
     },
     "leaveConfigSharedGroups": {
       "pageDescription": "多个休假类型共用同一份额度。"
@@ -20184,7 +20180,7 @@
     "navTitle": "你的导航栏",
     "navBody": "所有模块都在左侧边栏。你能看到的内容取决于你的角色——员工、经理和 HR 管理员各有专属工具。",
     "workspaceTitle": "我的资料",
-    "workspaceBody": "你的专属中心：个人资料、工资单、休假余额和考勤——关于你的一切，尽在一处。",
+    "workspaceBody": "你的专属中心：个人资料、银行信息、休假余额和考勤——关于你的一切，尽在一处。",
     "kbTitle": "知识库",
     "kbBody": "每个模块的分步指南，以及[[legalEntity.oneLower]]的政策和文档。不确定如何操作时，先来这里查看。",
     "approvalsTitle": "审批",
@@ -20201,23 +20197,23 @@
       "me": {
         "intro": {
           "title": "你的自助服务中心",
-          "body": "这是你的专属中心。我们会带你了解个人资料、银行与法定信息、工资单，以及休假和考勤摘要。"
+          "body": "这是你的专属中心。我们会带你了解个人资料、银行与法定信息，以及休假和考勤摘要。"
         },
         "contact": {
           "title": "你的联系方式",
-          "body": "使用“申请编辑”修改管理员允许的字段。联系方式可能直接保存，其他更改需要审批。冲突的地址将保留供人力资源审核。"
+          "body": "使用“编辑”修改管理员允许的字段。联系方式可能直接保存，其他更改需要审批。冲突的地址将保留供人力资源审核。"
         },
         "bank": {
           "title": "银行与法定信息",
-          "body": "查看已记录的银行及法定资料。使用“申请编辑”修改允许的字段，再点击“保存”按现有流程提交审批。"
+          "body": "查看已记录的银行及法定资料。使用“编辑”修改允许的字段，再点击“保存”按现有流程提交审批。"
         },
         "payslips": {
           "title": "你的工资单",
-          "body": "每个发薪周期都会显示在这里。点击某个周期可打开完整工资单并下载。"
+          "body": "工资单在“我的工资单”中。选择年份、月份和薪资周期即可查看，并可下载 PDF。"
         },
         "attendance": {
           "title": "考勤摘要",
-          "body": "请在“我的考勤”打卡。这里的链接可打开考勤记录和考勤更正申请。"
+          "body": "这里显示你的工作时间表资料。请在“我的考勤”打卡并提交考勤申请。"
         },
         "leave": {
           "title": "休假余额与申请",
@@ -28906,10 +28902,7 @@
       "privacy": "您的助手数据",
       "accessTitle": "助手权限",
       "grantSelf": "在 AI 设置中为自己开通权限",
-      "privacyHelp": "每一项在删除前都会先确认。您的人事记录不会被更改。",
-      "dataTitle": "您的助手数据",
-      "dataHelp": "即使您已不再拥有权限，也可以清除已保存的聊天内容、反馈、评分和其他助手数据。",
-      "dataLink": "管理您的助手数据"
+      "privacyHelp": "每一项在删除前都会先确认。您的人事记录不会被更改。"
     },
     "launcher": {
       "open": "询问助手",
@@ -36800,7 +36793,7 @@
     "tabPermission": "页签权限",
     "sectionPermission": "分组权限",
     "groupPermissionHelp": "页签和分组限制优先。可编辑遵循各字段设置；只读禁止修改；隐藏会从“我的资料”移除信息。",
-    "requestEdit": "申请编辑",
+    "requestEdit": "编辑",
     "save": "保存更改",
     "cancel": "取消",
     "saving": "正在保存…",
@@ -36811,8 +36804,7 @@
     "unavailable": "不可用",
     "notRecorded": "未记录",
     "recordedValue": "已记录值",
-    "clear": "清空此值",
-    "undo": "撤销更改",
+    "changed": "已更改，尚未保存",
     "leaveUnsaved": "离开此页面并放弃尚未保存的更改？",
     "seedWithheld": "未为您填写：{fields}。银行账号和身份证件号码绝不会从 AI Centre 带入，请在此自行输入。",
     "viewHelp": "查看本人的人事记录。待审批申请不会替代主记录。",
@@ -36861,8 +36853,8 @@
     "waitingFields": "等待审批：{fields}",
     "moduleUnavailable": "{module}模块不可用。现有的核心雇佣资料仍可查看。",
     "statutoryUnavailable": "此雇佣记录没有受支持的国家包，因此银行及法定资料不可用。其他获准的个人资料字段仍可使用。",
-    "notApplicable": "此字段不适用于所选关系。保存前请撤销此更改或恢复原关系。",
-    "bankNotApplicable": "仅在启用相应自定义收款人选项时，此值才适用。请先启用该选项，或撤销此项更改后再保存。",
+    "notApplicable": "上方有一个已输入的值不适用于所选关系（带蓝点的灰色框）。请恢复原关系，更正该框后再保存。",
+    "bankNotApplicable": "上方有一个已输入的值仅在启用相应自定义收款人选项时适用（带蓝点的灰色框）。请重新启用该选项，更正该框后再保存。",
     "taxNotApplicable": "已保存的税务情形为“无”时，无法更改兼容用的数字类别。请通过税务选择流程更改该情形。",
     "childCountDerived": "此符合资格的子女人数来自家庭记录或已记录的子女减免表。减免模式和来源记录由人力资源部门维护。",
     "hide": "隐藏",
@@ -36874,8 +36866,11 @@
     "savePhotoPermission": "保存照片权限",
     "allowOwnPhoto": "允许员工上传或替换自己的照片",
     "ownPhoto": "个人照片",
+    "changePhoto": "更换个人照片",
     "uploadPhoto": "上传照片",
     "photoFormats": "PNG 或 JPG，最大 2 MB。",
+    "photoWrongType": "只能使用 PNG 或 JPG 照片。",
+    "photoTooLarge": "照片超过 2 MB。请选择较小的文件。",
     "photoSaveFailed": "无法保存照片。请检查文件及当前权限。",
     "namedRouting": "指定人事审批人",
     "routingEnabled": "使用指定人事审批规则",
@@ -44797,11 +44792,6 @@
       "not_allowed": "您无法执行此操作。",
       "unavailable": "暂时无法使用。请稍后再试。",
       "conflict": "自您打开后此内容已更改。请重新查看。"
-    },
-    "entry": {
-      "title": "向人力资源部门提交的私密个案",
-      "help": "以书面形式向人力资源个案处理人提出申诉、骚扰、安全问题或其他敏感事项。AI Centre 绝不会读取这些内容。",
-      "open": "私密个案"
     },
     "me": {
       "title": "向人力资源部门提交的私密个案",
@@ -57936,6 +57926,135 @@
       "noteRequired": "请添加备注，说明您为何代审批人作出决定。",
       "stale": "自您打开后此申请已有变动。请先刷新页面再作决定。",
       "rejectReason": "请填写拒绝原因。"
+    }
+  },
+  "leaveApplicationStatus": {
+    "title": "申请状态",
+    "description": "您所管[[legalEntity.otherLower]]的每一份假期申请，以及正在等待谁审批。仅供查看。",
+    "totals": "合计",
+    "total": "{capped, select, yes {{count, number}+} other {{count, number}}}",
+    "choice": {
+      "waiting": "等待审批",
+      "not_started": "未开始",
+      "in_progress": "进行中",
+      "cancellation": "等待取消审批",
+      "approved": "已批准",
+      "rejected": "已驳回",
+      "cancelled": "已取消",
+      "all": "全部"
+    },
+    "cardNote": {
+      "waiting": "旁边三组的合计",
+      "not_started": "尚无任何级别批准",
+      "in_progress": "至少一个级别已批准",
+      "cancellation": "已批准的假期，已申请取消"
+    },
+    "filter": {
+      "employee": "员工",
+      "employeePlaceholder": "搜索员工编号或姓名",
+      "company": "[[legalEntity.one]]",
+      "allCompanies": "我的全部[[legalEntity.otherLower]]",
+      "department": "部门",
+      "allDepartments": "所有部门",
+      "leaveType": "假期类型",
+      "allLeaveTypes": "所有假期类型",
+      "inactiveType": "{name}（已停用）",
+      "status": "申请状态",
+      "approver": "当前审批人",
+      "anyone": "任何人",
+      "role": "此类型的任何审批人",
+      "selectedPerson": "所选人员",
+      "applied": "申请日期",
+      "leave": "休假日期",
+      "from": "起",
+      "to": "止",
+      "fromLabel": "{field}，起",
+      "toLabel": "{field}，止",
+      "apply": "应用",
+      "clear": "清除",
+      "search": "搜索…",
+      "noResults": "没有匹配项",
+      "loading": "正在加载姓名…",
+      "loadFailed": "无法加载姓名。请关闭此列表后重新打开。",
+      "more": "仅列出前 {count, number} 人"
+    },
+    "orderOldest": "第 {from, number} 至 {to, number} 条，共 {total} 条，最早的申请在前",
+    "orderNewest": "第 {from, number} 至 {to, number} 条，共 {total} 条，最新的申请在前",
+    "previous": "上一页",
+    "next": "下一页",
+    "empty": "没有符合这些筛选条件的假期申请。",
+    "emptyWaiting": "没有等待审批的假期申请。",
+    "invalidQuery": "无法使用这些筛选条件。请清除后重试。",
+    "clearFilters": "清除筛选",
+    "col": {
+      "employee": "员工",
+      "department": "部门",
+      "leaveType": "假期类型",
+      "leaveDate": "休假日期",
+      "duration": "时长",
+      "applied": "申请于",
+      "approver": "当前审批人",
+      "status": "状态",
+      "details": "详情"
+    },
+    "viewDetails": "查看详情",
+    "viewDetailsOf": "查看详情：{name}，{type}，{dates}",
+    "dateRange": "{from} 至 {to}",
+    "dateRangeCell": "<d>{from}</d> 至 <d>{to}</d>",
+    "days": "{days, plural, other {# 天}}",
+    "hours": "{hours, plural, other {# 小时}}",
+    "halfDayAm": "半天（上午）",
+    "halfDayPm": "半天（下午）",
+    "approvedOf": "已批准 {done, number}/{total, number}",
+    "partiallyApproved": "部分批准",
+    "kind": {
+      "direct_manager": "直属上级",
+      "manager_manager": "第二级直属上级",
+      "third_level_manager": "第三级直属上级",
+      "fourth_level_manager": "第四级直属上级",
+      "fifth_level_manager": "第五级直属上级",
+      "department_head": "部门主管",
+      "business_unit_head": "[[role.businessGroupHead]]",
+      "specific_employee": "指定员工",
+      "hr_admin": "人力资源",
+      "hr_manager": "人力资源经理",
+      "payroll": "薪资",
+      "custom_role": "自定义角色",
+      "other": "审批人"
+    },
+    "anyHr": "任何人力资源管理员",
+    "noOneAssigned": "尚未指定人员",
+    "levelLabel": "{kind}：{who}",
+    "submitted": "已提交",
+    "submittedOnBehalf": "由 {name} 代为提交",
+    "approvedAt": "已批准，{time}",
+    "rejectedAt": "已驳回，{time}",
+    "approvedNoTime": "已批准",
+    "rejectedNoTime": "已驳回",
+    "notReached": "尚未到达",
+    "waitingFor": "等待审批，{days, plural, =0 {今天开始} other {# 天}}",
+    "waitingNow": "等待审批",
+    "panel": {
+      "applied": "申请于",
+      "reason": "原因",
+      "remark": "员工备注",
+      "document": "文档",
+      "rejectionReason": "驳回原因",
+      "approvedDates": "已批准的日期",
+      "rejectedDates": "已驳回的日期",
+      "cancelledDates": "之后取消的日期",
+      "progress": "审批进度",
+      "cancellation": "取消申请",
+      "cancelRequested": "已申请取消",
+      "cancelReason": "取消原因",
+      "cancelDates": "要取消的日期",
+      "cancelledBy": "由 {name} 取消",
+      "cancelledAutomatically": "取消已自动批准",
+      "cancelled": "已取消",
+      "originUnknown": "这是较早假期申请的一部分，此处未记录其审批级别。",
+      "viewOnly": "仅供查看。批准、驳回和取消仍在原来的位置进行。",
+      "unavailable": "您无法查看此假期申请，或者链接已过期。",
+      "close": "关闭详情"
     }
   },
   "supportTickets": {

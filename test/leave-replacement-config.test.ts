@@ -64,7 +64,6 @@ const ACTIONS_REL = 'app/admin/leave-config/leave-credit/rules/actions.ts';
 const SELECTION_REL = 'app/admin/leave-config/leave-credit/rules/request-selection.tsx';
 const RULES_PAGE_REL = 'app/admin/leave-config/leave-credit/rules/page.tsx';
 const CREDIT_PAGE_REL = 'app/admin/leave-config/leave-credit/page.tsx';
-const COMPANY_RULES_REL = 'app/admin/leave-config/company-rules/page.tsx';
 const TOIL_REL = 'app/admin/toil/page.tsx';
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 
@@ -104,7 +103,7 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     expect(read(CREDIT_PAGE_REL)).toContain('const windDown = !moduleOn && summary.activeAccruals > 0;');
   });
 
-  it('retains Company rules in the approved Settings destination set and leaves one menu owner', () => {
+  it('is one of the approved Settings destinations, and its row has one menu owner', () => {
     const node = leavePack.navNodes!.find(n => n.group === 'admin')!;
     expect(node.children.map(c => c.href)).toEqual([
       // 67ecc50f — Leave Data Import left the HR group for the last Settings card.
@@ -112,7 +111,9 @@ describe('296fc027 · Replacement Leave configuration page', () => {
       '/admin/leave-config/leave-credit', '/leave/employee-balances',
       // 73772a36 (revision 3) — Leave Management is a Leave > HR row directly after Employee Leave Inquiry.
       '/admin/leave-config/leave-management',
-      // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, after Leave Management and before Settings.
+      // 40efe4ea — Application Status, directly after Leave Management.
+      '/leave/application-status',
+      // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, after Application Status and before Settings.
       '/leave/on-behalf/request', '/leave/on-behalf/approve',
       '/admin/leave-config/settings',
     ]);
@@ -120,9 +121,9 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     expect(LEAVE_SETTINGS_DESTINATIONS.map(c => c.href)).toEqual([
       '/admin/leave-config/types', '/admin/leave-config/shared-groups', '/admin/leave-config/balance-health',
       '/admin/leave-config/generate', '/admin/leave-config/earned-accrual',
-      '/admin/leave-config/approval-chains', '/admin/leave-config/company-rules',
-      '/admin/leave-config/special-setting',
-      // f03e1456 — Leave Reasons, after Special Setting.
+      // a708233b — Company Rules and Special Setting stood after Approval Workflow and are gone.
+      '/admin/leave-config/approval-chains',
+      // f03e1456 — Leave Reasons, after Approval Workflow.
       '/admin/leave-config/reasons',
       // 75bdb706 — Replacement Credit Configuration, after Leave Reasons.
       '/admin/leave-config/leave-credit/rules',
@@ -133,8 +134,7 @@ describe('296fc027 · Replacement Leave configuration page', () => {
       '/admin/leave-config/bf-import',
     ]);
     // The approved consolidation changes menu placement, keeping the existing guarded route.
-    expect(REGISTERED_ROUTES.has('/admin/leave-config/company-rules')).toBe(true);
-    expect(node.children.filter(c => c.ownedSubpaths?.includes('/admin/leave-config/company-rules')).map(c => c.href))
+    expect(node.children.filter(c => c.ownedSubpaths?.includes('/admin/leave-config/leave-credit/rules')).map(c => c.href))
       .toEqual(['/admin/leave-config/settings']);
   });
 
@@ -147,16 +147,6 @@ describe('296fc027 · Replacement Leave configuration page', () => {
   it('is NO LONGER a placeholder — it carries the settings and saves them', () => {
     expect(read(PAGE_REL)).toContain('saveReplacementCreditSettingsAction(');
     expect(read(RULES_PAGE_REL)).toContain('listToilPolicies');
-  });
-
-  it('3fb1a611 — Company rules carries NONE of it any more (moved, not re-gated)', () => {
-    // The setting the reporter asked to remove from Company rules (8a494721) stays removed from Company rules.
-    // Checked against CODE with comments stripped: the page's header explains where the section went, by name.
-    const src = read(COMPANY_RULES_REL).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    expect(src).not.toContain('ReplacementCreditConfiguration');
-    expect(src).not.toContain('ReplacementCreditSettingsAction');
-    expect(src).not.toContain('listToilPolicies');
-    expect(src).not.toContain('accrualLive');
   });
 
   it('carries every one of the four new settings the request names', () => {
@@ -222,7 +212,6 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     // a lapsed module is absent from it rather than present-and-expired.
     const src = read(PAGE_REL);
     expect(src).not.toContain("tr('moduleOff')");
-    expect(read(COMPANY_RULES_REL)).not.toContain("tr('moduleOff')");
     for (const loc of LOCALES) {
       expect(
         getPath(load(loc), 'admin.replacementLeave.moduleOff'),

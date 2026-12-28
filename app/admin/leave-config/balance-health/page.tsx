@@ -44,7 +44,7 @@ import { parsePageQuery } from '@/lib/pagination';
  * keeps its two tabs (Leave types · Entitlement tables); Balance Health is its own group next to it,
  * because it reads EVERY leave type at once, which is the one thing neither of those tabs does. A group
  * of one renders NO tab row (`LeaveConfigMap` returns null below two items), exactly as Generate
- * Entitlement, Approval Workflow and Company rules already do — so the group buys the two things the
+ * Entitlement and Approval Workflow already do — so the group buys the two things the
  * module is built on rather than any furniture: this page's heading and description come from its ROW
  * through `leaveConfigPageHeader` (r266's heading-equals-row rule, one helper for every page in the
  * area), and the row↔group agreement stays 1:1 in both directions, which is what

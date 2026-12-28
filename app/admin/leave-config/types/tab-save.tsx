@@ -52,6 +52,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
 import { buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
+import { FLOATING_BAR_ATTR } from '@/components/ui/fit-to-view';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { employeeCoverageHref } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
@@ -84,6 +85,9 @@ type CardHandle = {
   showProblem: (problem: TabCardProblem | null) => void;
   /** Bring the card into view (opening a folded section around it) and point at what needs fixing. */
   reveal: () => void;
+  /** d5444f97 — asked of a card nobody changed when the tab is saved: whether what is stored for it may stay. False draws
+   *  its message and keeps the tab from saving. A card without one never holds the tab back. */
+  mayStay?: () => boolean;
 };
 
 type PanelApi = {
@@ -272,6 +276,12 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
         refusedIds.push(cardId);
       } else sent.push(collected.card);
     }
+    // d5444f97 — a card nobody changed is not sent, but it may still miss something this leave type needs.
+    for (const [cardId, card] of cards.current) {
+      if (dirtyRef.current.has(cardId) || card.mayStay?.() !== false) continue;
+      refused.push(card);
+      refusedIds.push(cardId);
+    }
     if (refused.length > 0) {
       // A card's own check refused (a required value missing, a number out of range, a rule list that does not
       // hold together): nothing is sent, so nothing on the tab is saved.
@@ -455,6 +465,8 @@ export function TabSaveBar() {
       role="region"
       aria-label={tBar('label')}
       data-testid="tab-save-bar"
+      // d5444f97 — drawn over what scrolls under it, so an open list ends above it (components/ui/fit-to-view.ts).
+      {...{ [FLOATING_BAR_ATTR]: '' }}
       className="sticky bottom-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-[1.25rem] border-t border-border bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80"
     >
       {elsewhere.length > 0 ? (
@@ -541,18 +553,24 @@ export function TabSaveBar() {
  *
  * `confirmFields`: the fields whose change asks "Save changes?" before saving (the details card's Name, Code and
  * Paid). `ask` (ba72bef2): what the card asks the server about its change before the tab is saved.
+ *
+ * `check` (d5444f97): the card's own check when the tab is saved, which draws its messages at its fields. It answers the id
+ * of the first field to correct, or null; that field is brought into view and focused. `changed` is false when only another
+ * card on the tab was changed: the card is not sent then, and answers whether what is stored for it may stay.
  */
 export function TabCardForm({
   kind,
   confirmFields,
   ask,
+  check,
   className,
   children,
   ...rest
 }: {
-  kind: 'type' | 'rules' | 'defaultTable';
+  kind: LeaveTypeTabCard['kind'];
   confirmFields?: string[];
   ask?: () => Promise<TabCardAnswer>;
+  check?: (changed: boolean) => string | null;
   children?: ReactNode;
 } & Omit<FormHTMLAttributes<HTMLFormElement>, 'children' | 'onSubmit'>) {
   const panel = useContext(PanelContext);
@@ -566,6 +584,10 @@ export function TabCardForm({
     latestAsk.current = ask;
   });
   const asks = ask !== undefined;
+  const checkRef = useRef(check);
+  useEffect(() => {
+    checkRef.current = check;
+  });
 
   useEffect(() => {
     const form = ref.current;
@@ -608,9 +630,14 @@ export function TabCardForm({
     for (const type of EDITS) doc.addEventListener(type, outside, true);
     const observer = new MutationObserver(later);
     observer.observe(form, { subtree: true, childList: true, attributes: true });
+    /** The field the card's own check asked for last, for `reveal`. */
+    let toCorrect: string | null = null;
+    const passes = (changed: boolean) => (toCorrect = checkRef.current?.(changed) ?? null) === null;
     const unregister = panel.register(id, {
       element: () => form,
+      mayStay: () => passes(false),
       collect: () => {
+        if (!passes(true)) return { refused: true };
         if (!form.checkValidity()) {
           setProblem({ invalid: true });
           return { refused: true };
@@ -633,8 +660,11 @@ export function TabCardForm({
       showProblem: setProblem,
       reveal: () => {
         openFoldsAround(form);
-        scrollToCard(form);
-        if (!form.checkValidity()) form.reportValidity();
+        const field = toCorrect ? doc.getElementById(toCorrect) : null;
+        scrollToCard(field ?? form);
+        // After the "Save changes?" dialog, if there was one, has given the focus back.
+        if (field) setTimeout(() => field.focus({ preventScroll: true }), 0);
+        else if (!form.checkValidity()) form.reportValidity();
       },
     });
     return () => {

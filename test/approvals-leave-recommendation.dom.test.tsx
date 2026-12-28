@@ -61,7 +61,7 @@ const ADMIN=ctx('login-admin',['admin']);
 // Fictional leave request ids (the view and the bulk parser accept UUIDs only).
 const LR_PASS='6a1e2b30-1111-4c4c-8d8d-000000000001',LR_REVIEW='6a1e2b30-1111-4c4c-8d8d-000000000002',LR_FOREIGN='6a1e2b30-1111-4c4c-8d8d-000000000003';
 const RECORD_PASS='9f00aa00-2222-4b4b-9e9e-000000000001',RECORD_REVIEW='9f00aa00-2222-4b4b-9e9e-000000000002';
-const POLICY='leave_type:5d1c0a2e-3333-4f4f-8a8a-000000000009@v3',RECOMMENDER='leave_decision_recommender:v1';
+const POLICY='leave_type:5d1c0a2e-3333-4f4f-8a8a-000000000009@v3',RECOMMENDER='leave_decision_recommender:v2';
 type Result='pass'|'fail'|'unusual'|'missing';
 const check=(name:string,result:Result,version:string,blocking=false)=>({check:name,owner:'fixture',ruleVersion:version,result,blocking});
 // The recommender's own shape: four checks, each with its rule version; the verdict from the checks.
@@ -97,7 +97,7 @@ describe('the recommendation on the approval pages',()=>{
   expect(pass.textContent).toContain("The leave type's document and date rules are met.");
   // The versions as labels, never the internal references.
   expect(within(pass as HTMLElement).getAllByText('Leave type rules, version 3')).toHaveLength(2);
-  expect(within(pass as HTMLElement).getAllByText('Recommendation checks, version 1')).toHaveLength(2);
+  expect(within(pass as HTMLElement).getAllByText('Recommendation checks, version 2')).toHaveLength(2);
   expect(pass.textContent).not.toContain('5d1c0a2e');expect(pass.textContent).not.toContain('leave_decision_recommender');
   expect(pass.textContent).toContain('This is advice. You decide with Approve or Reject.');
   const prepared=pass.querySelector('[data-recommendation-prepared]')!;

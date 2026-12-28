@@ -3320,3 +3320,26 @@ transform or provider data.
   one help line. The tools line, Run, the running state and the refusals are P4-4's.
 - **AI digest.** No file in the AI provider-data source closure changed (`core/teams`, `app/` and `components/` are
   outside it); the manifests need no regeneration for this slice.
+
+## Amendment, 28 December 2026 (board a708233b): three Leave tools are removed
+
+The owner approved the removal of Leave > Settings > Company Rules, and with it the company setting "Minimum people present"
+(ADR-0069's amendment of the same date covers the page's other card). The setting had three tools, and none of them has anything
+left to read or change:
+
+- `leave.set_team_minimum`, bound in slice S3b, with its steps, its preview and `core/leave-team-minimum.ts`;
+- `leave.team_minimums`, the administrator's read of the setting;
+- `leave.team_presence_for_request`, the count of the team against the setting for one request.
+
+The Leave pack now registers ten contracts: four reads, one preview and five changes. The rows and examples above that name the three
+stay as the record of what was built.
+
+- **A removed name is refused as a name that never existed** (`unknown_tool`), by describe, read, preview and run, to every
+  caller. The catalogue, the menu areas, the saved-ask choices and their titles in six languages no longer have it.
+- **An approver is still told who is away.** The leave recommendation keeps its "others away on the same dates" check, and gives it
+  also where a minimum is stored; it no longer compares a head count with the setting. Its version is now
+  `leave_decision_recommender:v2`.
+- **Saved asks (P4-4) are not rewritten.** An ask stored with one of the names still opens and runs with its other tools. An ask that
+  names only removed tools is not shown and stays as stored. It still counts towards the ten asks of its team.
+- **What the provider is sent does not grow.** No field, purpose or transform is added.
+- **Nothing is deleted.** `company.leave_team_minimum_present` and its check stay and are not read. There is no migration.

@@ -131,6 +131,7 @@ import { countEmployeesInScope, listEmployeePickOptions, listCompanies } from '@
 import { requireAdmin } from '@/lib/authz';
 import type { LeaveCategory } from '@/lib/leave-category';
 import { LeaveTypeTabError, saveLeaveTypeTab, type LeaveTypeTabCommand, type LeaveTypeTabOutcome } from '@/core/leave-type-tab-save';
+import { LeavePayItemError, NotAnnualLeaveError } from '@/core/leave-unpaid-pay-item';
 import {
   createGradeGroup,
   updateGradeGroup,
@@ -138,8 +139,7 @@ import {
 } from '@/core/benefit-scheme';
 import { inviteUser, revokeInvitation, setAppUserArchived } from '@/core/auth';
 import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_RUNNING } from '@/core/toil-sweep-job';
-import { setEncashmentPolicy } from '@/core/leave-encashment';
-import { LeaveTeamMinimumError, OverlappingEntitlementSelectionError, ReplacementLeaveLinkError, setLeaveTeamMinimum } from '@/packs/leave/service';
+import { OverlappingEntitlementSelectionError, ReplacementLeaveLinkError } from '@/packs/leave/service';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
 import { accountLast4 } from '@/lib/bank-account-last4';
@@ -161,11 +161,9 @@ import { packFor } from '@/localization/registry';
 // app/admin/leave-approval/actions.ts share ONE okEntitlements (a 'use server' file can only export
 // async functions, so these helpers could never be exported from here).
 import {
-  COMPANY_RULES,
   ENTITLEMENTS,
   GENERATE,
   ORGANIZATION,
-  SPECIAL_SETTING,
   SYSTEM_LABELS,
   fail,
   failCompany,
@@ -1185,24 +1183,22 @@ export async function runEarnedAccrualAction(
  * "applies nowhere", the same thing every box unticked meant before. That is why there is no guard
  * rejecting an empty post — treating empty as "nothing to do" would make it impossible to turn the last
  * company off, which is exactly the state the old per-row UI could reach trivially.
+ *
+ * a708233b — it answers with a value: the Change dialog in Allowed durations (types/half-day-companies.tsx) stays where it
+ * is, shows a refusal in place, and draws the page below the frame again after a save. The companies it may change are
+ * still decided in the core write alone (`app.is_admin_for`): a company the caller does not manage is neither switched on
+ * by naming it nor switched off by leaving it out.
  */
-export async function setLeaveHalfDayFullDeductionCompaniesAction(formData: FormData) {
-  const s = await getSession();
+export async function setLeaveHalfDayFullDeductionCompaniesAction(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+  const s = await requireAdmin();
   try {
     await setLeaveHalfDayFullDeductionCompanies(s, {
       companyIds: formData.getAll('companyIds').map(String).filter(Boolean),
     });
   } catch (e) {
-    // a6fe37fc ROUND 5 (cutover) — RETURNS TO WHERE THE CARD IS, not to the leave type screen. This is a
-    // COMPANY decision that used to be drawn once per leave type on the Leave types page; returning to
-    // ENTITLEMENTS would drop the administrator on a screen that no longer shows the setting they just
-    // changed — and, on the error path, would show a message about a form they can no longer see.
-    // r281 (a73d1e14) — SPECIAL_SETTING, not COMPANY_RULES. The card moved to a heading of its own (the
-    // reporter's "Special Setting" row) and the return address moves WITH it, for exactly the reason it
-    // moved off ENTITLEMENTS in the first place.
-    fail(SPECIAL_SETTING, e);
+    return { ok: false, error: await leaveTypeRefusalText(e) };
   }
-  ok(SPECIAL_SETTING);
+  return { ok: true };
 }
 
 // b1b81a08 — createJobGradeAction / updateJobGradeAction / archiveJobGradeAction / deleteJobGradeAction and
@@ -1500,8 +1496,12 @@ export async function openLeaveYearAction(formData: FormData) {
     const pickPopulation = targetMode === 'individual' ? await listEmployeePickOptions(s) : [];
     // The run itself happens in the background (core/leave-cohort-worker.ts runs `runLeaveGeneration`'s phases in
     // batches of employees); this request only checks authority and enqueues. The page follows the job.
+    // 790f6fbc — the form posts a month only while a leave type in the run uses Monthly Accrual. Anything that is posted is
+    // checked by the service, whatever the screen offered.
+    const untilMonth = String(formData.get('untilMonth') ?? '').trim();
     const request: LeaveGenerationRequest = {
       year,
+      ...(untilMonth ? { untilMonth: Number(untilMonth) } : {}),
       // Empty ⇒ every type this sweep grants, exactly as the bare button did.
       leaveTypeIds: formData.getAll('leaveTypeIds').map(String).filter(Boolean),
       targetMode,
@@ -2434,7 +2434,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
  * below the frame (lib/action-navigation.ts) and shows "Saved", or names each refused card's problem on that card.
  * Same guard as the page (`requireAdmin`); the per-card actions stay for every other caller.
  */
-export type LeaveTypeTabCard = { kind: 'type' | 'rules' | 'defaultTable'; entries: [string, string][] };
+export type LeaveTypeTabCard = { kind: 'type' | 'rules' | 'defaultTable' | 'unpaidLeave' | 'resignationPayItems'; entries: [string, string][] };
 export type LeaveTypeTabCardError = { index: number; error: string; code?: string };
 export type SaveLeaveTypeTabResult = { ok: true; saved: number } | { ok: false; errors: LeaveTypeTabCardError[] };
 
@@ -2465,6 +2465,29 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
     // an empty choice is the real instruction "no default".
     return { kind: 'defaultTable', templateLineageId: String(form.get('defaultTemplateLineageId') ?? '').trim() || null };
   }
+  // d5444f97 — Payroll Impact's pay items. The service checks every one of them; an empty choice is "nothing chosen".
+  const payItem = (name: string) => String(form.get(name) ?? '').trim() || null;
+  if (card.kind === 'unpaidLeave') {
+    form.set('id', leaveTypeId);
+    const { params } = leaveTypeUpdateFromForm(form);
+    // Only the Paid setting and the pay item are this card's: anything else it might have posted is not read.
+    if (params.paid === undefined) return null;
+    return {
+      kind: 'unpaidLeave',
+      params: { id: leaveTypeId, name: params.name, paid: params.paid, a2cInBackground: true },
+      payItemId: payItem('unpaidPayItemId'),
+    };
+  }
+  if (card.kind === 'resignationPayItems') {
+    return {
+      kind: 'resignationPayItems',
+      payItemIds: {
+        encashment: payItem('encashmentPayItemId'),
+        overtaken: payItem('overtakenPayItemId'),
+        negative: payItem('negativePayItemId'),
+      },
+    };
+  }
   return null;
 }
 
@@ -2493,6 +2516,7 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
     const payroll = await getTranslations('payrollLeaveFollowup');
     const leave = await getTranslations('admin.leave');
     const selection = await getTranslations('admin.entitlementSelection');
+    const payItems = await getTranslations('admin.leaveConfigTypes.payrollItems');
     const overlapMessage = (e: OverlappingEntitlementSelectionError) =>
       selection('overlapRefused', {
         count: e.conflictCount,
@@ -2510,6 +2534,16 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       }
       // ba72bef2 — the chosen approval workflow, refused with the reason.
       if (e instanceof LeaveTypeWorkflowError) return { index, error: await workflowRefusalText(e), code: e.reason };
+      // d5444f97 — each refused pay item in words, named for what it was chosen for.
+      if (e instanceof LeavePayItemError) {
+        const words = e.problems.map(({ use, reason, item }) =>
+          payItems(
+            reason === 'required' ? 'chooseFor' : reason === 'inactive' ? 'inactive' : 'notUsable',
+            { use: payItems(`use.${use}`), item: item ?? '' },
+          ));
+        return { index, error: words.join(' '), code: 'payItem' };
+      }
+      if (e instanceof NotAnnualLeaveError) return { index, error: payItems('annualOnly'), code: 'payItem' };
       if (e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError) {
         return { index, error: payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed') };
       }
@@ -2654,42 +2688,6 @@ export async function closeReplacementLeaveYearAction() {
   }
   revalidatePath(TOIL_POLICY);
   redirect(`${TOIL_POLICY}?job=${job!.id}`);
-}
-
-// ADR-0069 — upsert one company's leave encashment policy (Company Leave Settings -> Encashment Policy).
-// Checkboxes ⇒ presence test.
-export async function setLeaveEncashmentPolicyAction(fd: FormData) {
-  const s = await getSession();
-  try {
-    await setEncashmentPolicy(s, {
-      companyId: String(fd.get('companyId') ?? ''),
-      enabled: fd.get('enabled') === 'on',
-      autoFreeze: fd.get('autoFreeze') === 'on',
-    });
-  } catch (e) {
-    // a6fe37fc ROUND 5 (cutover) — RETURNS TO COMPANY RULES. The encashment policy was on Payroll impact
-    // and is on Company rules now (IA §2.0.3, F40); returning to the leave TYPE screen would leave the
-    // administrator looking at a list that does not contain what they just saved.
-    fail(COMPANY_RULES, e);
-  }
-  ok(COMPANY_RULES);
-}
-
-/** Owner decision 12 November 2026 — one company's "minimum people present" for the leave recommendation, from Company
- *  rules. The service authorizes (administrator of that company), changes the value and records the audit event in one
- *  transaction; an empty box clears the minimum. A refusal returns to the same screen in the reader's language. */
-export async function setLeaveTeamMinimumAction(fd: FormData) {
-  const s = await getSession();
-  try {
-    await setLeaveTeamMinimum(s, { companyId: fd.get('companyId'), minimum: fd.get('minimum') ?? '' });
-  } catch (e) {
-    if (e instanceof LeaveTeamMinimumError) {
-      const t = await getTranslations('admin.leaveConfigCompanyRules.teamMinimum.error');
-      fail(COMPANY_RULES, new Error(t(e.code)));
-    }
-    fail(COMPANY_RULES, e);
-  }
-  ok(COMPANY_RULES);
 }
 
 // ADR-0032 C7 — upsert one company's attendance policy (the no-roster default schedule).

@@ -1,11 +1,12 @@
 /**
  * Board c3d7050f: the checkbox inside Allowed Durations, MEASURED in a real engine (jsdom computes no layout), at 1360 and 375
  * pixels, in six languages:
- *   · it stands under the four durations and a thin line, its box in line with theirs, its help line and the company note below;
+ *   · it stands under the four durations and a thin line, its box in line with theirs, its help line and (a708233b) the company
+ *     line below;
  *   · ticking it, unticking it, saving and having saved move nothing on the page;
  *   · nothing runs over the edge of the screen or out of the card, however long the words are;
  *   · a leave type that counts calendar days shows the box greyed out in the same place, with the reason;
- *   · the approved pictures are printed once, for whoever reviews the run.
+ *   · the pictures are printed once, for whoever reviews the run.
  * The rest of the tab is held still by test/leave-policy-holds-still-4a310717.browser.test.tsx. Fictional values only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -51,7 +52,7 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, { counting,
         <LeaveTypeTabs
           type={replacementLeaveType({
             id: '0aaaaaaa-0000-4000-8000-0000c3d7050f', name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c',
-            counting, durations: ['full_day', 'half_day_am', 'half_day_pm'], halfShiftFullDeduction: ticked, halfShiftCompanies: { count: companies, href: '/admin/leave-config/special-setting' },
+            counting, durations: ['full_day', 'half_day_am', 'half_day_pm'], halfShiftFullDeduction: ticked,
           })}
           sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
           orgAssignmentOptions={{}}
@@ -60,6 +61,8 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, { counting,
           updateTypeAction={noop}
           setTypeRulesAction={noop}
           saveTabAction={saveTab}
+          halfDayCompanies={Array.from({ length: 12 }, (_, i) => ({ id: `c-${i}`, name: `Fictional Company ${i} Sdn Bhd`, on: i < companies }))}
+          saveHalfDayCompaniesAction={async () => ({ ok: true })}
         />
       </main>
     </NextIntlClientProvider>,
@@ -84,7 +87,7 @@ const nameOf = (el: Element) => `${el.tagName.toLowerCase()} ${el.getAttribute('
 function places(main: HTMLElement, card: HTMLElement) {
   window.scrollTo(0, 0);
   const from = main.getBoundingClientRect();
-  return [...card.querySelectorAll('label,input:not([type="hidden"]),p,a,form')].map((el) => {
+  return [...card.querySelectorAll('label,input:not([type="hidden"]),p,a,button,form')].map((el) => {
     const r = el.getBoundingClientRect();
     return `${nameOf(el)}: ${[r.left - from.left, r.top - from.top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' ')}`;
   });
@@ -108,10 +111,10 @@ describe('c3d7050f · the checkbox in Allowed Durations', () => {
       expect(at(other).bottom).toBeLessThan(at(block).top);
     }
     expect(parseFloat(getComputedStyle(block).borderTopWidth), 'a thin line above it').toBe(1);
-    const note = screen.getByTestId('half-shift-company-note');
+    const companyLine = screen.getByTestId('half-day-companies');
     const help = document.getElementById(box.getAttribute('aria-describedby')!)!;
     expect(at(help).top).toBeGreaterThanOrEqual(at(box.closest('label')!).bottom);
-    expect(at(note).top).toBeGreaterThanOrEqual(at(help).bottom);
+    expect(at(companyLine).top).toBeGreaterThanOrEqual(at(help).bottom);
     expect(overruns(main)).toEqual([]);
     expect(overruns(card)).toEqual([]);
 
@@ -148,13 +151,13 @@ describe('c3d7050f · the checkbox in Allowed Durations', () => {
     expect(Math.abs(box.getBoundingClientRect().top - card.getBoundingClientRect().top - inCard)).toBeLessThanOrEqual(0.5);
     expect(getComputedStyle(box.closest('label')!).color, 'greyed').not.toBe(live);
     expect(card.textContent).toContain(RAW[locale].admin.leave.halfShiftNotNeeded);
-    expect(screen.queryByTestId('half-shift-company-note')).toBeNull();
+    expect(screen.getByTestId('half-day-companies'), 'the company setting is not about this leave type').toBeTruthy();
     expect(overruns(main)).toEqual([]);
     expect(overruns(card)).toEqual([]);
   });
 });
 
-/** The approved pictures, as the real engine draws them: how it looks at first, after HR ticks it, and for a leave type that
+/** The pictures, as the real engine draws them: how it looks at first, after HR ticks it, and for a leave type that
  *  counts calendar days. */
 describe('the pictures', () => {
   it.each([[1360, 'en'], [375, 'en'], [1360, 'ta'], [375, 'ta']] as const)('at %i px, %s', async (width, locale) => {
