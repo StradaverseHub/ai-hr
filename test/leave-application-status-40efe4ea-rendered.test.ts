@@ -246,7 +246,12 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
   await own.context().close();
   for (const [who, person] of [['employee', f.nurul], ['manager', f.manager], ['payroll partner', partner]] as const) {
     const page = await as(person, SIZES.desktop);
+    // What the server itself sends them holds nothing of the page: it is refused before anything is read.
+    const reply = await (await page.context().request.get(`${origin}${PATH}?status=all&request=${first}`, { maxRedirects: 0 })).text();
+    // The manager's own shell may name their own team, so for them it is the page's parts alone.
+    for (const secret of ['application-status-filter', 'application-status-total', 'application-status-details', ...(who === 'manager' ? [] : ['Muhammad Hafizuddin', 'FIC-103', 'wedding'])]) expect(reply, `${who}: ${secret}`).not.toContain(secret);
     await page.goto(`${origin}${PATH}?status=all&request=${first}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+    await soon(() => new URL(page.url()).pathname).not.toBe(PATH);
     await page.waitForLoadState('networkidle');
     checks[`${who} is sent to`] = new URL(page.url()).pathname;
     save();
