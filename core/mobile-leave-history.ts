@@ -104,7 +104,12 @@ function approvalLevels(r: Row, trail: OwnApprovalTrail | undefined, kindLabel: 
       const status: LeaveRequestDetailV2['approvals'][number]['status'] = rejected ? 'rejected' : steps.some((s) => open.includes(s)) ? 'waiting' : asked.length ? 'not_reached' : 'approved';
       const shown = rejected ? [rejected] : asked.length ? asked : steps, decided = !asked.length || !!rejected;
       const together = steps.length > 1, kinds = new Set(shown.map((s) => s.kind));
-      const names = shown.flatMap((s) => decided ? s.decidedByName ?? [] : stepApproverNames(s).length || !together ? stepApproverNames(s) : label(s.kind) ?? []);
+      // A step without a person's name (a role's, or decided from a login without an employment) is named by its approver type
+      // beside the others. Alone, the entry's own label says it already.
+      const names = shown.flatMap((s) => {
+        const own = decided ? (s.decidedByName ? [s.decidedByName] : []) : stepApproverNames(s);
+        return own.length || kinds.size === 1 ? own : label(s.kind) ?? [];
+      });
       return { level: i + 1, kindLabel: kinds.size === 1 ? label(shown[0].kind) : null, status, names: together ? [...new Set(names)].slice(0, 20) : names,
         decidedAt: decided ? shown.map((s) => iso(s.decidedAt)).sort().at(-1) ?? null : null };
     });

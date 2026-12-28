@@ -176,6 +176,15 @@ describe('the words', () => {
     expect(said('rejected', 'Daniel', [decided(0, 'Aina', 4, cover), decided(1, 'Daniel', 3, { status: 'rejected' }), ownStep(2, 'Farah')])).toBe(tLeave('myLeave.rejectedBy', { name: 'Daniel' }));
     expect(said('approved', 'Daniel', [decided(0, 'Aina', 4, { ...cover, openTogether: false }), decided(1, 'Daniel', 3, { openTogether: false })]), 'in order: the last level').toBe(alone);
   });
+  it('an approval from a login without an employment has no name: the line says the approver type and the time, never an empty name', () => {
+    const steps = [ownStep(0, 'Aina', { status: 'approved', decidedByName: 'Aina', decidedAt: at(2) }), ownStep(1, null, { status: 'approved', decidedAt: at(3) })];
+    const level = (role: string, name?: string) => name ? tLeave('myLeave.progressLevelNamed', { level: 1, role, name }) : tLeave('myLeave.progressLevel', { level: 1, role });
+    const lines = (status: string, given: ApprovalTrailFull['steps']) => approvalProgress({ ...request, status, decidedAt: at(3) }, { ...trail(given), status }, null, own).slice(1).map((l) => [l.label, l.state]);
+    expect(lines('approved', steps)).toEqual([[level('Approver', 'Aina'), 'done'], [level('HR'), 'done'], [tLeave('myLeave.progressOutcomeApproved'), 'done']]);
+    expect(lines('rejected', [steps[0]!, { ...steps[1]!, status: 'rejected' }])).toEqual([[level('Approver', 'Aina'), 'done'], [level('HR'), 'rejected'], [tLeave('myLeave.progressOutcomeRejected'), 'rejected']]);
+    // The row's own cell has nobody to name, and says nothing: never "Approved by" and no name.
+    expect(approverLine({ ...request, status: 'approved' }, { ...trail(steps), status: 'approved', decidedByName: null }, null, own)).toBeNull();
+  });
   it('a level that runs in order still waits for one, and each step counts as a level, as before', () => {
     const steps = [ownStep(0, 'Aina', { openTogether: false }), ownStep(1, 'Daniel', { openTogether: false })];
     expect(pendingApprovalLine(trail(steps))).toEqual({ level: 1, of: 2, kind: 'specific_employee', names: ['Aina'] });

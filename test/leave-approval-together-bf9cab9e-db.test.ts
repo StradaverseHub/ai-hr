@@ -491,6 +491,30 @@ describe('every reader', () => {
     expect((phone as { request: { approvals: { names: string[] }[] } }).request.approvals[0]!.names[0], 'who has not decided').toBe('Marcus Manager');
   });
 
+  it('a decision without an employment leaves no empty name and no error, for the employee, the phone and HR', async () => {
+    await f.levels([everyone([f.daniel, 'hr_admin'])]);
+    const id = await f.apply(f.nurul);
+    const web = async () => (await ownLeaveApprovalTrails(f.nurul.ctx, [id])).get(id)!;
+    const phone = async () => {
+      const detail = await ownLeaveRequestDetail(f.nurul.ctx, f.nurul.employmentId, id, (key: string) => key);
+      return detail.outcome === 'found' ? detail.request.approvals : detail.outcome;
+    };
+    await decideLeave(f.daniel.ctx, { leaveRequestId: id, decision: 'approved', deciderEmploymentId: f.daniel.employmentId });
+    // Only HR is left: the phone's own label says so, and the name does not repeat it.
+    expect(await phone()).toMatchObject([{ level: 1, status: 'waiting', kindLabel: 'hr', names: [] }]);
+    // The administrator's login of this fixture has no employment, so there is none to send.
+    await decideLeave(f.hr, { leaveRequestId: id, decision: 'approved' });
+    expect(await f.status(id)).toBe('approved');
+    const seen = await web();
+    expect(seen.steps.map((s) => [s.kind, s.status, s.decidedByName, s.decidedAt !== null])).toEqual([['specific_employee', 'approved', 'Daniel Lim', true], ['hr_admin', 'approved', null, true]]);
+    expect(seen.decidedByName).toBeNull();
+    expect(await phone()).toMatchObject([{ level: 1, status: 'approved', kindLabel: null, names: ['Daniel Lim', 'hr'], decidedAt: expect.any(String) }]);
+    // HR's page names the login when the login has a name, and otherwise says the approver type alone: never an empty name.
+    const { details } = await leaveApplicationStatus(f.hr, [f.b.companyId], parseApplicationStatusQuery({ status: 'all', request: id }), 'en');
+    expect(details!.approval.map((l) => [l.kind, l.status, l.decidedByName === null || l.decidedByName.trim().length > 0, l.decidedAt !== null])).toEqual([['specific_employee', 'approved', true, true], ['hr_admin', 'approved', true, true]]);
+    expect(details!.approval[0]!.decidedByName).toBe('Daniel Lim');
+  });
+
   it('the phone gives each approver their own step', async () => {
     await f.levels([everyone([f.daniel, 'direct_manager', aina])]);
     const id = await f.apply(f.nurul);
