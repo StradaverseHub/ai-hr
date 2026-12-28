@@ -9,6 +9,7 @@
  * All names are invented.
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,7 +41,7 @@ import { archiveLeaveType, duplicateLeaveType, setLeaveTypeRules, updateLeaveTyp
 import { accrueEarnedLeave } from '../core/leave';
 import { LeavePolicyActivationError } from '../core/leave-policy-review';
 import { saveLeaveTypeTabAction, type LeaveTypeTabCard } from '../app/admin/actions';
-import { LeaveTypeEarningError, type EarningRefusal } from '../lib/leave-earning';
+import { LeaveTypeEarningError, earningNotInUse, earningRefusedFor, type EarningRefusal } from '../lib/leave-earning';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 
 let b: Base;
@@ -202,6 +203,30 @@ describe('§2 Medical, Hospitalization, Maternity and Paternity Leave (D2)', () 
 });
 
 describe('§3 duplicate, activation, the change record', () => {
+  it('the count the decision record asks for before release finds exactly the types whose stored method is not in use', async () => {
+    const adr = readFileSync(new URL('../docs/adr/2026-12-29-leave-earned-over-the-year.md', import.meta.url), 'utf8');
+    const statement = adr.match(/```sql\n([\s\S]+?)```/)![1]!;
+    expect(statement).not.toMatch(/\b(insert|update|delete|alter|create|drop)\b/i);
+    const count = async () => (await owner.db.execute<{ active: number; archived: number }>(sql.raw(statement)))[0]!;
+    expect(await count()).toEqual({ active: 0, archived: 0 });
+    const gone = new Date('2026-01-05T00:00:00Z');
+    const other = await addType({ accrualMethod: FULL });
+    // Counted: by role, by code, archived, and a method that is no longer offered.
+    await addType({ accrualMethod: 'earned_monthly' });
+    await addType({ accrualMethod: 'earned_daily', role: 'sick', code: 'ANNUAL_NOT' });
+    await addType({ accrualMethod: 'earned_quarterly', archivedAt: gone });
+    // Not counted: Annual Leave by its role, and the four kinds whose days are not earned over a year (D1).
+    await addType({ accrualMethod: 'earned_monthly', role: 'annual' });
+    await addType({ accrualMethod: 'earned_monthly', yearCycleOverride: 'event', eventDaysPerEvent: '3' });
+    await addType({ accrualMethod: 'earned_monthly', entitlementType: 'none' });
+    await addType({ accrualMethod: 'earned_monthly', role: 'replacement', followReplacementCredit: true });
+    await addType({ accrualMethod: 'earned_monthly', balanceSourceTypeId: other });
+    expect(await count()).toEqual({ active: 2, archived: 1 });
+    const rows = await owner.db.select().from(schema.leaveType);
+    const same = rows.filter((t) => earningNotInUse(t) && earningRefusedFor(t) === null);
+    expect([same.filter((t) => !t.archivedAt).length, same.filter((t) => t.archivedAt).length], 'as the application itself says').toEqual([2, 1]);
+  });
+
   it('a copy keeps a method that is in use, Annual Leave’s included, and leaves one to choose that is not', async () => {
     const copy = async (sourceId: string, code: string) => {
       const { id, earnedMethodNotCopied } = await duplicateLeaveType(hr, { sourceId, code, name: `Fictional copy ${code}` });

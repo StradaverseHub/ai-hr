@@ -56,7 +56,9 @@ export async function tellStory(b: Base, story: (typeof STORIES)[number]): Promi
       return value
         .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (id) => names.get(id) ?? 'an id')
         .replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d[\d:.]*(Z|[+-]\d\d(:?\d\d)?)?/g, 'a time')
-        .replace(/um_[0-9a-f]+@t\.local/g, 'an address');
+        .replace(/um_[0-9a-f]+@t\.local/g, 'an address')
+        // seedEntitlement (test/harness.ts) gives every table a name of its own.
+        .replace(/\bfixture [0-9a-f]{8} /g, 'fixture ');
     }
     if (value instanceof Map) return plain([...value.entries()]);
     if (value instanceof Set) return plain([...value]);

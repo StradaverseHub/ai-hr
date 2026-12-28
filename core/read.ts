@@ -158,10 +158,10 @@ import { stagedHomeReads } from './calendar-window-inputs';
 import type { LeaveSummaryDerivation } from '../lib/leave-summary-explain';
 import type { LeaveCategory } from '../lib/leave-category';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { creditRunCovers, earningNotInUse, earnsOverYear } from '../lib/leave-earning';
 import { leaveReasonRuleOf } from '../lib/leave-reason-choice';
 import { allowedLeaveDurations, leaveDurationRuleOf } from '../lib/leave-durations';
 import { leaveReasonRuleColumns, leaveTypeReasonOptionsSql, type LeaveTypeReasonOption } from './leave-type-reasons';
-import { creditRunCovers, earningNotInUse, earnsOverYear } from '../lib/leave-earning';
 // 31e39d74 — "configured but not yet generated" as a value, not as a silence. Pure + DB-free, so the
 // server read and the two presentation layers that show it share ONE definition (lib/entitlement-status.ts).
 import {

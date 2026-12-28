@@ -21,7 +21,7 @@ and which ones.
 2. **The ticks are rows.** `leave_type_reason` (leave type, leave reason, tenant) holds the reasons ticked for a Required
    leave type. Both foreign keys carry the tenant, so a reason or a leave type of another account cannot be ticked; the
    tenant reads it, only an administrator writes it. Ticks are kept, unread, while a type is Optional or Not shown.
-   Deleting a leave type deletes its ticks; duplicating one copies them. `core/leave-type-reasons.ts` owns them.
+   The ticks of a deleted leave type go with it (ON DELETE CASCADE); duplicating one copies them. `core/leave-type-reasons.ts` owns them.
 
 3. **Required needs an active reason.** Saving Required, or changing the ticks, with no active reason ticked is refused.
    A type that was Required before this change has none ticked: it offers every active reason until HR ticks some, and its

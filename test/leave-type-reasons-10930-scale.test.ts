@@ -32,10 +32,11 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {isIdentityStatement,observeStatements,type Captured} from './helpers/statement-observer';
 import {explainSteady} from './helpers/steady-explain';
 
-/** Ceilings per statement (ms on the CI runner, EXPLAIN ANALYZE overhead included; shared buffers of the whole statement). */
+/** Ceilings per statement (ms on the CI runner, EXPLAIN ANALYZE overhead included; shared buffers of the whole statement). Measured in
+ * CI run 52389183907: at most 0.6 ms, 0.4 ms of planning and 146 buffers. */
 const PLAN_LIMITS:Record<'read'|'write',{executionMs:number;planningMs:number;buffers:number}>={
- read:{executionMs:50,planningMs:100,buffers:3_000},
- write:{executionMs:100,planningMs:100,buffers:3_000},
+ read:{executionMs:50,planningMs:50,buffers:500},
+ write:{executionMs:50,planningMs:50,buffers:500},
 };
 const TABLE='leave_type_reason';
 const TYPES=40,REQUIRED=30,REASONS=60,TICKED=20;
@@ -135,7 +136,7 @@ describe('10930 leave_type_reason at group scale (71 companies, 3,000 employment
    from pg_class c where c.oid='public.leave_type_reason'::regclass`));
   expect(shape).toEqual({rls:true,forced:false,sel:true,ins:true,upd:false,del:true,trunc:false,
    policies:['leave_type_reason_delete DELETE','leave_type_reason_insert INSERT','leave_type_reason_read SELECT'],
-   keys:['FOREIGN KEY (leave_reason_id, tenant_id) REFERENCES leave_reason(id, tenant_id)','FOREIGN KEY (leave_type_id, tenant_id) REFERENCES leave_type(id, tenant_id)',
+   keys:['FOREIGN KEY (leave_reason_id, tenant_id) REFERENCES leave_reason(id, tenant_id)','FOREIGN KEY (leave_type_id, tenant_id) REFERENCES leave_type(id, tenant_id) ON DELETE CASCADE',
     'FOREIGN KEY (tenant_id) REFERENCES tenant(id)']});
   expect(atArrival.types,'non-vacuous: leave types existed').toBeGreaterThan(0);
   expect(atArrival).toEqual({types:atArrival.types,shown:atArrival.types,ticks:0});
@@ -200,7 +201,9 @@ describe('10930 leave_type_reason at group scale (71 companies, 3,000 employment
    await owner.db.delete(schema.leaveTypeReason).where(eq(schema.leaveTypeReason.leaveTypeId,spare.id));
    await owner.db.insert(schema.leaveTypeReason).values(before.map(leaveReasonId=>({leaveTypeId:spare.id,leaveReasonId,tenantId:b.tenantId})));
    const deleted=await expectBounded(`delete | ${persona}`,'write',{identity:removed.identity,statement:askedOf(removed.statement,type.id,spare.id)});
-   expect(Math.max(...deleted.tableNodes.map(n=>n['Actual Rows']??0)),`${persona}: non-vacuous, the delete found its rows`).toBe(TICKED/2);
+   // An index scan for a bitmap also counts the entries of rows deleted a moment ago; the rows themselves are what is left out here.
+   const found=deleted.tableNodes.filter(n=>n['Node Type']!=='Bitmap Index Scan').map(n=>n['Actual Rows']??0);
+   expect(Math.max(...found),`${persona}: non-vacuous, the delete found its rows`).toBe(TICKED/2);
    expect((await ticksOf(b.tenantId)).get(spare.id),`${persona}: and it was rolled back`).toEqual(before);
    await owner.db.delete(schema.leaveTypeReason).where(eq(schema.leaveTypeReason.leaveTypeId,spare.id));
    await owner.db.insert(schema.leaveTypeReason).values(spareTicks.map(leaveReasonId=>({leaveTypeId:spare.id,leaveReasonId,tenantId:b.tenantId})));

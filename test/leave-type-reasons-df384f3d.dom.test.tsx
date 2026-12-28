@@ -154,6 +154,7 @@ describe('§A the setting', () => {
     await userEvent.click(radio('Required'));
     expect(tags()).toEqual(['Funeral', 'Moving house', 'Wedding']);
     await userEvent.click(saveBar().getByRole('button', { name: en.admin.leave.discardChanges }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: en.admin.leave.discardChanges }));
     await waitFor(() => expect(tags()).toEqual(['Funeral', 'Wedding']));
     expect(radio('Required').checked).toBe(true);
   });

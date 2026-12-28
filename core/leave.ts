@@ -10825,7 +10825,7 @@ export async function openLeaveYear(
     // 790f6fbc — the preview's "Existing Entitlement": what each pair already holds for this leave year. One statement, on a
     // dry run only; a real run returns none of it, and reads it for the types of `movedUpFrontOn` alone, when there are any.
     const heldTypeIds = dryRun ? typeIds : [...movedUpFrontOn.keys()];
-    const heldForYearBy = new Map(
+    const heldForYearBy = new Map<string, number>(
       heldTypeIds.length
         ? (
             await tx
