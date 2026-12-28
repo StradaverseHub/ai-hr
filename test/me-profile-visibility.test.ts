@@ -50,6 +50,15 @@ describe('My Profile shared Personnel inventory and actual consumers',()=>{
   expect(editor).toContain('Object.hasOwn(changes,field.id)');expect(editor).toContain('workspace.baselines[field.id]');expect(editor).toContain('before:row.baselines[field.id]');expect(owner).toContain('await updateOwnContact(');expect(owner).toContain('await requestProfileChange(');expect(owner).toContain('await applyRegisterTx(tx,prepared.ctx');
   expect(page).toContain('profileProposalLines(');expect(page).toContain('{mask:true}');expect(editor).toContain("request.status==='pending'");expect(editor).toContain("t('pendingValue'");expect(editor).toContain('request.decisionReason');expect(page).not.toContain('<RequestChangeCard');
  });
+ it('draws a read-only fact as text on this page only: no box, no control, and the same look as the editor (07c1e459)',()=>{
+  const field=read('app/me/read-field.tsx'),look=read('app/me/field-look.ts');
+  expect(field.length).toBeGreaterThan(1000);expect(field).not.toMatch(/<input\b(?!>)|inputCls|<Field\b/);expect(field).toContain('<dt className={FIELD_LABEL}>');expect(field).toContain('<dl className=');
+  for(const source of [field,editor]){expect(source).toContain("from './field-look'");expect(source).toContain('FIELD_VALUE');}
+  // The mode is said once, on the page's root; no shared part of the Personnel screens was touched for it.
+  expect(editor).toContain("data-profile-mode={editing?'edit':'view'}");expect(look).toContain('group-data-[profile-mode=edit]/profile:bg-muted');
+  expect(page.match(/<ReadField /g)!.length).toBe(page.match(/<ReadField [^\n]*viewOnly=\{viewOnly\}/g)!.length);
+  expect(editor).not.toMatch(/t\('(?:clear|undo)'\)/);
+ });
  it('removes Today, clocking, payslips and the attendance links from My Profile while retaining its Leave/Performance destinations and released documents',()=>{
   for(const forbidden of ['AttendanceClockButton','action={myCheckIn}','action={myCheckOut}','<LocationNotice','todayHeading'])expect(page+editor).not.toContain(forbidden);
   // 07c1e459: payslips are on My Payslip and attendance under My Attendance; the AI data card and private cases card went too.
