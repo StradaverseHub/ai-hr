@@ -3031,7 +3031,7 @@ export const leaveRequestDate = pgTable(
 );
 
 // Wave 2 (ADR-0038 2B): instance approval steps generated for a leave request when its company runs a
-// multi-step chain. decideLeave advances the lowest-index pending step; the request is approved only
+// multi-step chain. decideLeave advances the open step (lib/leave-open-steps.ts); the request is approved only
 // when the final step clears, and rejected if any step is rejected. subject_employment_id is
 // denormalized from the request so RLS reuses can_see_employment (same rule as leave_request).
 export const leaveApprovalStep = pgTable(
@@ -3065,6 +3065,11 @@ export const leaveApprovalStep = pgTable(
     // to the escalation sweep's per-step dedup. Snapshotted here rather than re-read from the template for
     // the same reason approverEmploymentId is.
     approverAlternates: jsonb('approver_alternates'),
+    /** bf9cab9e (migration 10920): the level this step belongs to, counted from 0, and whether everybody in that level is
+     *  asked at once. Both NULL on a request submitted before it, which is asked one step at a time. Whose turn it is comes
+     *  from lib/leave-open-steps.ts or app.leave_open_steps, never from these columns alone. */
+    levelIndex: integer('level_index'),
+    openTogether: boolean('open_together'),
     status: leaveRequestStatusEnum('status').notNull().default('pending'),
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
@@ -3142,6 +3147,9 @@ export const leaveCancellationStep = pgTable(
     approverKind: text('approver_kind').notNull(),
     approverEmploymentId: uuid('approver_employment_id').references(() => employment.id),
     approverAlternates: jsonb('approver_alternates'),
+    /** bf9cab9e (migration 10920): copied from the request's own steps; read as on leave_approval_step. */
+    levelIndex: integer('level_index'),
+    openTogether: boolean('open_together'),
     status: leaveRequestStatusEnum('status').notNull().default('pending'),
     decidedByEmploymentId: uuid('decided_by_employment_id').references(() => employment.id),
     decidedAt: timestamp('decided_at', { withTimezone: true }),

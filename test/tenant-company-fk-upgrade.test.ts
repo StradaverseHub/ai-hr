@@ -616,6 +616,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14270,version:'7',when:1795495010870,tag:'10870_leave_submission_approvers',breakpoints:true},
  // 28 Dec 2026 (board ba72bef2, 10880, PROVISIONAL) — a leave type may choose its own approval workflow: leave_type.approval_template_id (null allowed), a foreign key that names the tenant with the workflow, and the unique key (tenant_id, id) it needs on leave_approval_template. No row, policy, grant, function or trigger change.
  {idx:14280,version:'7',when:1795495010880,tag:'10880_leave_type_approval_workflow',breakpoints:true},
+ // 29 Dec 2026 (board bf9cab9e stage 2, 10920, PROVISIONAL) — a leave level may ask everyone at once: level_index and open_together (null allowed) on leave_approval_step and leave_cancellation_step, app.leave_open_steps(uuid) and app.leave_cancellation_open_steps(uuid) with the caller's own rights, and seven functions that read the open steps instead of the lowest one. No row, policy, table grant, index or trigger change.
+ {idx:14320,version:'7',when:1795495010920,tag:'10920_leave_approval_levels_together',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2266,6 +2268,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.leave_superior_kinds()',app:false},
    {fn:'app.leave_superiors(uuid[])',app:true},
    {fn:'app.leave_superior_reach(uuid[],uuid)',app:false},
+   // 10920 (board bf9cab9e stage 2): whose turn it is, asked by the application with its own rights.
+   {fn:'app.leave_open_steps(uuid)',app:true},
+   {fn:'app.leave_cancellation_open_steps(uuid)',app:true},
    // 10870 (board 4ba2e127): the names shown on the leave form; the function itself decides who is answered.
    {fn:'app.leave_submission_approvers(uuid,uuid[])',app:true},
    // 10580 (board c507f512 stage 2): the trigger that keeps a resubmission's link as it was written. Nobody calls it.

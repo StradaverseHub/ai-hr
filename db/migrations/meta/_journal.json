@@ -9339,6 +9339,13 @@
       "when": 1795495010880,
       "tag": "10880_leave_type_approval_workflow",
       "breakpoints": true
+    },
+    {
+      "idx": 14320,
+      "version": "7",
+      "when": 1795495010920,
+      "tag": "10920_leave_approval_levels_together",
+      "breakpoints": true
     }
   ]
 }
