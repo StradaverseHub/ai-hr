@@ -15,9 +15,9 @@ import { mondayOfIso, shiftMonthIso } from './leave-calendar-range';
 import { parseKeysetPageQuery, type KeysetHrefOver, type KeysetPageQuery } from './pagination';
 
 export const LEAVE_CALENDAR_PATH = '/leave/calendar';
-export const LEAVE_CALENDAR_VIEWS = ['month', 'list'] as const;
+export const LEAVE_CALENDAR_VIEWS = ['month', 'week', 'list'] as const;
 export type LeaveCalendarView = (typeof LEAVE_CALENDAR_VIEWS)[number];
-/** People drawn on one day of Month before "+X more". */
+/** People drawn on one day of Month and Week before "+X more". */
 export const LEAVE_CALENDAR_DAY_SHOWN = 3;
 /** The longest range the List reads: one year, a leap year included. */
 export const LEAVE_CALENDAR_LIST_DAYS = 366;
@@ -25,6 +25,12 @@ export const LEAVE_CALENDAR_LIST_DAYS = 366;
 export const LEAVE_CALENDAR_MAX_PAGE = 200;
 /** People in one page of the day panel. */
 export const LEAVE_CALENDAR_DAY_PAGE = 50;
+/** The most employees chosen together. The address has to hold them. */
+export const LEAVE_CALENDAR_MAX_PEOPLE = 20;
+/** The longest text of the employee search. */
+export const LEAVE_CALENDAR_SEARCH_MAX = 100;
+/** Employees one search answers. */
+export const LEAVE_CALENDAR_SEARCH_ROWS = 20;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_MS = 86_400_000;
@@ -34,15 +40,26 @@ export const isoDaysBetween = (from: string, to: string): number => Math.round((
 const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;
 const monthEnd = (iso: string) => addIsoDays(shiftMonthIso(iso, 1), -1);
 
-export type LeaveCalendarQuery = {
+/** What narrows the calendar. Company, department and team are HR's; a choice outside the opener's own ones lists nothing. */
+export type LeaveCalendarFilters = {
+  /** Employments, in the order they were chosen. None: everybody the person may see. */
+  people: readonly string[];
+  companyId?: string;
+  departmentId?: string;
+  /** A team has no record of its own: it is the text on the employee's assignment details. */
+  team?: string;
+  leaveTypeId?: string;
+};
+export type LeaveCalendarQuery = LeaveCalendarFilters & {
   view: LeaveCalendarView;
+  /** Opened on a phone: the List is the view an address without one opens. */
+  phone: boolean;
   /** The day the period is built around. */
   date: string;
   /** Today, on the HR calendar: the address leaves a period out when it is today's. */
   today: string;
   /** From and To, when they were chosen. Only the List has them. */
   range: { from: string; to: string } | null;
-  leaveTypeId?: string;
   page: KeysetPageQuery;
   /** The day whose panel is open, and the page of it. */
   day?: string;
@@ -51,7 +68,7 @@ export type LeaveCalendarQuery = {
   leaveId?: string;
 };
 
-export function parseLeaveCalendarQuery(sp: InquiryParams, today: string): LeaveCalendarQuery {
+export function parseLeaveCalendarQuery(sp: InquiryParams, today: string, phone = false): LeaveCalendarQuery {
   const one = (key: string) => {
     const value = sp[key];
     if (Array.isArray(value)) throw new InquiryQueryError(`Repeated ${key}`);
@@ -71,15 +88,22 @@ export function parseLeaveCalendarQuery(sp: InquiryParams, today: string): Leave
   const from = day('from'), to = day('to');
   if ((from === undefined) !== (to === undefined)) throw new InquiryQueryError('Invalid date range');
   const range = from !== undefined && to !== undefined ? { from, to } : null;
-  // Choosing dates opens the List: Month always shows one whole month.
-  const view = one('view') ?? (range ? 'list' : 'month');
+  // Choosing dates opens the List: Month always shows one whole month, and Week one whole week.
+  const view = one('view') ?? (range || phone ? 'list' : 'month');
   if (!(LEAVE_CALENDAR_VIEWS as readonly string[]).includes(view) || (range && view !== 'list')) throw new InquiryQueryError('Invalid view');
-  const size = one('size');
+  const size = one('size'), people = [...new Set((one('people') ?? '').toLowerCase().split(',').filter(Boolean))], team = one('team');
+  if (people.some((employment) => !UUID.test(employment)) || people.length > LEAVE_CALENDAR_MAX_PEOPLE) throw new InquiryQueryError('Invalid people');
+  if (team !== undefined && team.length > 200) throw new InquiryQueryError('Invalid team');
   return {
     view: view as LeaveCalendarView,
+    phone,
     date: range?.from ?? day('date') ?? today,
     today,
     range,
+    people,
+    companyId: id('company'),
+    departmentId: id('department'),
+    team,
     leaveTypeId: id('type'),
     page: parseKeysetPageQuery({ page: one('page'), size: size === 'all' ? undefined : size, after: id('after'), before: id('before'), last: one('last') }),
     day: day('day'),
@@ -98,14 +122,14 @@ export function rangeProblem(query: Pick<LeaveCalendarQuery, 'range'>): 'order' 
 /** `from`..`to` is the period in the heading. Month reads whole weeks (`readFrom`..`readTo`), so its first and last week are full. */
 export type LeaveCalendarPeriod = { from: string; to: string; readFrom: string; readTo: string };
 export function calendarPeriod({ view, date, range }: Pick<LeaveCalendarQuery, 'view' | 'date' | 'range'>): LeaveCalendarPeriod {
-  const { from, to } = range ?? { from: monthStart(date), to: monthEnd(date) };
+  const { from, to } = range ?? (view === 'week' ? { from: mondayOfIso(date), to: addIsoDays(mondayOfIso(date), 6) } : { from: monthStart(date), to: monthEnd(date) });
   return view === 'month' ? { from, to, readFrom: mondayOfIso(from), readTo: addIsoDays(mondayOfIso(to), 6) } : { from, to, readFrom: from, readTo: to };
 }
 
 const isWholeMonths = (from: string, to: string) => from === monthStart(from) && to === monthEnd(to);
 /** The period before or after this one, of the same length. A range of whole months steps by whole months. */
 export function steppedPeriod(query: Pick<LeaveCalendarQuery, 'view' | 'date' | 'range'>, by: -1 | 1): Pick<LeaveCalendarQuery, 'date' | 'range'> {
-  if (!query.range) return { date: shiftMonthIso(query.date, by), range: null };
+  if (!query.range) return { date: query.view === 'week' ? addIsoDays(mondayOfIso(query.date), by * 7) : shiftMonthIso(query.date, by), range: null };
   const { from, to } = query.range;
   if (isWholeMonths(from, to)) {
     const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
@@ -116,18 +140,25 @@ export function steppedPeriod(query: Pick<LeaveCalendarQuery, 'view' | 'date' | 
   return { date: addIsoDays(from, by * days), range: { from: addIsoDays(from, by * days), to: addIsoDays(to, by * days) } };
 }
 
-type AddressOver = {
+export type AddressOver = {
   view?: LeaveCalendarView;
   period?: Pick<LeaveCalendarQuery, 'date' | 'range'>;
+  people?: readonly string[];
+  companyId?: string | null;
+  departmentId?: string | null;
+  team?: string | null;
   leaveTypeId?: string | null;
   page?: Partial<KeysetHrefOver> | null;
   day?: string | null;
   dayPage?: Partial<KeysetHrefOver> | null;
   leaveId?: string | null;
 };
+const FILTERS = ['people', 'companyId', 'departmentId', 'team', 'leaveTypeId'] as const;
+/** Everybody and every leave type again. */
+export const NO_LEAVE_CALENDAR_FILTERS = { people: [], companyId: null, departmentId: null, team: null, leaveTypeId: null } as const satisfies AddressOver;
 /** This view's address with something changed. Another period, view or filter starts from its first row and closes the panel. */
 export function leaveCalendarHref(query: LeaveCalendarQuery, over: AddressOver = {}): string {
-  const fresh = over.view !== undefined || over.period !== undefined || over.leaveTypeId !== undefined;
+  const fresh = over.view !== undefined || over.period !== undefined || FILTERS.some((key) => over[key] !== undefined);
   const view = over.view ?? query.view;
   const { date, range: chosen } = over.period ?? query;
   const range = view === 'list' ? chosen : null;
@@ -140,13 +171,17 @@ export function leaveCalendarHref(query: LeaveCalendarQuery, over: AddressOver =
   const day = over.day !== undefined ? over.day : fresh ? null : query.day;
   const dayAt = pick('dayPage', fresh || (over.day !== undefined && over.day !== query.day));
   const leaveId = over.leaveId !== undefined ? over.leaveId : fresh || over.day !== undefined || over.page !== undefined ? null : query.leaveId;
-  const type = over.leaveTypeId === undefined ? query.leaveTypeId : over.leaveTypeId;
+  const filter = <K extends 'companyId' | 'departmentId' | 'team' | 'leaveTypeId'>(key: K) => (over[key] === undefined ? query[key] : over[key]);
   const out = new URLSearchParams();
   const set = (key: string, value: string | number | undefined | null) => { if (value) out.set(key, String(value)); };
-  set('view', view === 'month' ? undefined : view);
+  // Only Month is left out, and not on a phone, where an address without a view opens the List.
+  set('view', view === 'month' && !query.phone ? undefined : view);
+  const start = view === 'week' ? mondayOfIso : monthStart;
   if (range) { set('from', range.from); set('to', range.to); }
-  else if (monthStart(date) !== monthStart(query.today)) set('date', monthStart(date));
-  set('type', type);
+  else if (start(date) !== start(query.today)) set('date', start(date));
+  set('people', (over.people ?? query.people).join(','));
+  set('company', filter('companyId')); set('department', filter('departmentId')); set('team', filter('team'));
+  set('type', filter('leaveTypeId'));
   if (view === 'list') {
     set('size', size === 25 ? undefined : size);
     set('page', at.page); set('after', at.after); set('before', at.before); set('last', at.last ? '1' : undefined);

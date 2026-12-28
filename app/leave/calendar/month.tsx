@@ -4,12 +4,12 @@ import { calendarWeeks, dayCode, leaveCalendarHref, shortDay, type CalendarDay, 
 import { cn } from '@/lib/utils';
 import { barLabel, dayText, dmySpanText, weekdayName, type CalendarWords, type TypeById } from './text';
 
-/** The calendar is this tall whatever the month: four to six weeks share it. Six weeks of three people and "+X more" fit. */
-const GRID = 'h-[46.5rem]';
+/** Month is this tall whatever the month: four to six weeks share it. Six weeks of three people and "+X more" fit. A week alone is as tall as one of six. */
+const GRID = 'h-[46.5rem]', ONE_WEEK = 'h-[9.875rem]';
 /** The app gives every button on a phone 2.75rem, and links and cells of a table a look of their own; a month has neither the room nor that meaning.
  * Entries stay 1.5rem apart, so that each still has the 24px that a finger needs, and the List has all of them at full size. */
 const DENSE = 'min-h-0! min-w-0!';
-const HEAD_REM = 2.25, DATE_REM = 1.5, ROW_REM = 1.5;
+const HEAD_REM = 2.25, DATE_REM = 1.5, ROW_REM = 1.5, WEEK_REM = 7.625;
 
 /** The code in a box, as the key below the calendar shows it. Cut off, never wrapped, when HR's code is a long one. */
 export function CodeChip({ children, className }: { children: string; className?: string }) {
@@ -17,17 +17,17 @@ export function CodeChip({ children, className }: { children: string; className?
 }
 
 /**
- * Board ff39792c — a month as a table: the days of the week are its columns, the weeks its rows. A leave of several days is one
+ * Board ff39792c — a month, or one week, as a table: the days of the week are its columns, the weeks its rows. A leave of several days is one
  * button across its days; it stands in the cell of its first day in that week, and every cell says how many people are away.
  */
 export function CalendarMonth({ days, query, month, words, typeOf, named, label }: {
-  days: CalendarDay[]; query: LeaveCalendarQuery; /** The month in the heading, "2027-01": the other days are lighter. */ month: string;
+  days: CalendarDay[]; query: LeaveCalendarQuery; /** The month in the heading, "2027-01": the other days are lighter. Null for a week: each day names its month. */ month: string | null;
   words: CalendarWords; typeOf: TypeById; /** Bars carry the person's name; without it, the leave type (somebody who sees only their own leave). */ named: boolean; label: string;
 }) {
   const { t, locale } = words, weeks = calendarWeeks(days);
   return (
     <div className="@container overflow-hidden rounded-lg border border-border bg-card" data-testid="leave-calendar-month">
-      <table aria-label={label} className={cn('w-full table-fixed border-separate border-spacing-0 text-sm', GRID)}>
+      <table aria-label={label} className={cn('w-full table-fixed border-separate border-spacing-0 text-sm', month === null ? ONE_WEEK : GRID)}>
         <colgroup><col style={{ width: 1 }} />{weeks[0]!.days.map((d) => <col key={d.day} />)}</colgroup>
         <thead>
           <tr style={{ height: `${HEAD_REM}rem` }}>
@@ -39,14 +39,14 @@ export function CalendarMonth({ days, query, month, words, typeOf, named, label 
         </thead>
         <tbody>
           {weeks.map((week, w) => (
-            <tr key={week.days[0]!.day} style={{ height: `calc((46.5rem - ${HEAD_REM}rem) / ${weeks.length})` }}>
+            <tr key={week.days[0]!.day} style={{ height: month === null ? `${WEEK_REM}rem` : `calc((46.5rem - ${HEAD_REM}rem) / ${weeks.length})` }}>
               <th scope="row" className="relative p-0!"><span className="sr-only">{t('weekOf', { date: dmySpanText(t, week.days[0]!.day, week.days[6]!.day) })}</span></th>
               {week.days.map((d, column) => {
-                const today = d.day === query.today, first = d.day.endsWith('-01');
+                const today = d.day === query.today, first = month === null || d.day.endsWith('-01');
                 return (
                   <td key={d.day} data-day={d.day} data-total={d.total} className={cn('relative border-border p-0! align-top', column < 6 && 'border-r', w < weeks.length - 1 && 'border-b')}>
                     <span aria-hidden className={cn('absolute left-1 top-0.5 inline-flex h-5 min-w-5 items-center justify-center whitespace-nowrap rounded-full px-1 text-xs font-medium tabular-nums',
-                      today ? 'bg-primary text-primary-foreground' : d.day.slice(0, 7) === month ? 'text-foreground' : 'text-muted-foreground')}>
+                      today ? 'bg-primary text-primary-foreground' : month === null || d.day.slice(0, 7) === month ? 'text-foreground' : 'text-muted-foreground')}>
                       {first ? shortDay(d.day) : Number(d.day.slice(8))}
                     </span>
                     <span className="sr-only">{t(today ? 'dayAwayToday' : 'dayAway', { date: dayText(words, d.day), count: d.total })}</span>

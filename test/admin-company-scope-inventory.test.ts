@@ -67,6 +67,7 @@ const ALLOWED_COMPANIES_CALLERS:Record<string,Entry>={
 const COMPANY_CONTEXT_CALLERS:Record<string,string>={
  'app/layout.tsx':'Frame: top-bar company context (labels employment companies as own records only)',
  'app/api/notifications/claim-tasks/route.ts':'Notification bell claim tasks of the signed-in person',
+ 'app/api/leave/calendar/people/route.ts':'Leave Calendar employee search (ff39792c): the same companies as the page it searches for, so that both leave out the same people',
  'app/leave/calendar/page.tsx':'Leave Calendar (ff39792c): which companies the header offers and which are not chosen, to leave those people out; HR admission and row security decide the rest',
  'app/lifecycle/onboarding/v31-actions.ts':'Onboarding task documents (mixed audience)',
  'app/shell-approval-facts-read.ts':'Frame approval facts of the signed-in person',

@@ -1,11 +1,13 @@
 import { getLocale, getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
 import Link from 'next/link';
-import { CalendarDates, CalendarLink, CalendarRegion, LeaveCalendarDrawer, LeaveCalendarShell, LeaveTypeFilter } from '@/components/leave/leave-calendar-client';
+import { CalendarDates, CalendarFilters, CalendarLink, CalendarRegion, LeaveCalendarDrawer, LeaveCalendarShell } from '@/components/leave/leave-calendar-client';
 import { Pager } from '@/components/pager';
 import { Card, PageHeader, btnGhost } from '@/components/ui';
 import { todayInKualaLumpur } from '@/lib/hr-date';
-import { LEAVE_CALENDAR_MAX_PAGE, LEAVE_CALENDAR_PATH, LEAVE_CALENDAR_VIEWS, calendarPeriod, leaveCalendarHref, parseLeaveCalendarQuery, rangeProblem, steppedPeriod } from '@/lib/leave-calendar';
+import { LEAVE_CALENDAR_MAX_PAGE, LEAVE_CALENDAR_PATH, LEAVE_CALENDAR_VIEWS, NO_LEAVE_CALENDAR_FILTERS, calendarPeriod, leaveCalendarHref, parseLeaveCalendarQuery, rangeProblem, steppedPeriod } from '@/lib/leave-calendar';
 import { InquiryQueryError } from '@/lib/leave-inquiry-query';
+import { isPhoneRequest } from '@/lib/phone-request';
 import { keysetPageState, type KeysetHrefOver } from '@/lib/pagination';
 import { companyContextForPage, scopedSession } from '@/lib/scope';
 import { cn } from '@/lib/utils';
@@ -29,12 +31,12 @@ import { dayText, periodText, type CalendarWords, type TypeById } from './text';
  */
 export default async function LeaveCalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { s: session, scopeIds } = await scopedSession();
-  const [{ allowed }, t, tLeave, locale, sp] = await Promise.all([companyContextForPage(session), getTranslations('leaveCalendar'), getTranslations('leave'), getLocale(), searchParams]);
+  const [{ allowed }, t, tLeave, locale, sp, asked] = await Promise.all([companyContextForPage(session), getTranslations('leaveCalendar'), getTranslations('leave'), getLocale(), searchParams, headers()]);
 
   let query: ReturnType<typeof parseLeaveCalendarQuery>;
   let screen: LeaveCalendarScreen;
   try {
-    query = parseLeaveCalendarQuery(sp, todayInKualaLumpur());
+    query = parseLeaveCalendarQuery(sp, todayInKualaLumpur(), isPhoneRequest(asked));
     screen = await leaveCalendar(session, { allowedIds: allowed.map((c) => c.id), scopeIds }, query, locale);
   } catch (error) {
     if (!(error instanceof InquiryQueryError)) throw error;
@@ -67,18 +69,17 @@ export default async function LeaveCalendarPage({ searchParams }: { searchParams
         <PageHeader title={t('title')} />
 
         <Card className="p-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" role="group" aria-label={t('filter.label')} data-testid="leave-calendar-filter">
-            <LeaveTypeFilter query={query} types={[...screen.leaveTypes].sort((a, b) => Number(b.active) - Number(a.active)).map(({ id, name, active }) => ({ id, name, active }))} />
-          </div>
+          <CalendarFilters query={query} people={screen.seesOthers ? screen.people : null} organisation={screen.organisation}
+            types={[...screen.leaveTypes].sort((a, b) => Number(b.active) - Number(a.active)).map(({ id, name, active }) => ({ id, name, active }))} />
         </Card>
 
         <CalendarDates query={query} from={period.from} to={period.to} />
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="leave-calendar-controls">
           <nav aria-label={t('nav.label')} className="flex shrink-0 items-center gap-2">
-            <CalendarLink href={step(-1)} label={t(range ? 'nav.previousPeriod' : 'nav.previousMonth')} className={stepCls} testId="leave-calendar-previous"><span aria-hidden>‹</span></CalendarLink>
+            <CalendarLink href={step(-1)} label={t(range ? 'nav.previousPeriod' : view === 'week' ? 'nav.previousWeek' : 'nav.previousMonth')} className={stepCls} testId="leave-calendar-previous"><span aria-hidden>‹</span></CalendarLink>
             <CalendarLink href={leaveCalendarHref(query, { period: { date: query.today, range: null } })} className={btnGhost} testId="leave-calendar-today">{t('nav.today')}</CalendarLink>
-            <CalendarLink href={step(1)} label={t(range ? 'nav.nextPeriod' : 'nav.nextMonth')} className={stepCls} testId="leave-calendar-next"><span aria-hidden>›</span></CalendarLink>
+            <CalendarLink href={step(1)} label={t(range ? 'nav.nextPeriod' : view === 'week' ? 'nav.nextWeek' : 'nav.nextMonth')} className={stepCls} testId="leave-calendar-next"><span aria-hidden>›</span></CalendarLink>
           </nav>
           {/* Always two lines tall, so a longer period moves nothing below it. It has a row of its own until there is room beside the buttons. */}
           <h2 id="leave-calendar-period" tabIndex={-1} aria-live="polite" className="order-last flex min-h-12 w-full min-w-0 items-center text-lg font-semibold leading-6 outline-none lg:order-none lg:w-auto lg:flex-1">{heading}</h2>
@@ -97,11 +98,11 @@ export default async function LeaveCalendarPage({ searchParams }: { searchParams
           {notice ? (
             <Card className="space-y-3 p-6" data-testid="leave-calendar-notice">
               <p role="alert" className="text-sm">{notice}</p>
-              {screen.unavailable && <Link href={leaveCalendarHref(query, { leaveTypeId: null })} className={btnGhost}>{t('clearFilters')}</Link>}
+              {screen.unavailable && <Link href={leaveCalendarHref(query, NO_LEAVE_CALENDAR_FILTERS)} className={btnGhost}>{t('clearFilters')}</Link>}
             </Card>
           ) : screen.days ? (
             <div className="space-y-3">
-              <CalendarMonth days={screen.days} query={query} month={period.from.slice(0, 7)} words={words} typeOf={typeOf} named={screen.seesOthers} label={label} />
+              <CalendarMonth days={screen.days} query={query} month={view === 'week' ? null : period.from.slice(0, 7)} words={words} typeOf={typeOf} named={screen.seesOthers} label={label} />
               <ul aria-label={t('key.label')} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground" data-testid="leave-calendar-key">
                 {screen.leaveTypes.filter((type) => type.active).map((type) => (
                   <li key={type.id} className="inline-flex max-w-full items-center gap-1.5"><ColorMark color={type.color} /><span className="font-medium text-foreground">{type.code}</span><span className="min-w-0 truncate">{type.name}</span></li>

@@ -98,6 +98,7 @@
  "leaveBenefitDateHistoryFor",
  "leaveBenefitDateInUse",
  "leaveCalendar",
+ "leaveCalendarPeople",
  "leaveCalendarPresenceByEmploymentTx",
  "leaveCalendarPresenceRowsJsonSql",
  "leaveCalendarScope",
