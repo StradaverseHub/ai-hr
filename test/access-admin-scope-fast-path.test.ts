@@ -36,7 +36,7 @@ import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {payrollReadAccessCheck,payrollReadAccessExitCode} from '../core/payroll-read-access-check';
 import {adminCtx,owner} from './harness';
-import {vacuumHorizonHolders,waitForVacuumHorizon} from './helpers/vacuum-horizon';
+import {vacuumHorizonHolders,waitForSnapshotPast,waitForVacuumHorizon} from './helpers/vacuum-horizon';
 import {a1,actors,approverId,b,beta,betaChild,buildFixture,day,leaf,level1,level2,other,root,teardownFixture} from './access-effective-company-fixture';
 
 const STEP='admin_scope_memo';
@@ -1302,6 +1302,9 @@ describe('administration-scope fast path (9660)',()=>{
    // ANALYZE, which the 5,000 rows just written can start) would keep every page, not one: gate 51351165171 kept all
    // 118. So those end first; a session that starts after this sees none of the bulk rows, and cannot hold them.
    expect(await waitForVacuumHorizon(owner.client,bulk.xid,60_000),'sessions older than the bulk delete, after 60 seconds').toEqual([]);
+   // The holder's own snapshot is as old as the oldest transaction still open in any database of the server. One that a
+   // neighbouring test file opened before the bulk delete would make it keep every page (gate 52248445987 kept all 118).
+   expect(await waitForSnapshotPast(owner.client,bulk.xid,60_000),'a transaction of another database is older than the bulk delete, after 60 seconds').toBe(true);
    let last='';
    await holder.begin('isolation level repeatable read',async tx=>{
     // The snapshot only, as an ANALYZE of another table holds: a lock on company would stop VACUUM returning any page.

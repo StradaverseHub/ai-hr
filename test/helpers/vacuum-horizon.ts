@@ -19,3 +19,15 @@ export async function waitForVacuumHorizon(client:Sql,xid:string,limitMs:number)
   await new Promise(resolve=>setTimeout(resolve,100));
  }
 }
+
+/** Waits until a snapshot opened now would see every transaction up to `xid` as finished, at most `limitMs`. Transaction
+ * numbers are shared by every database of the server, so a snapshot is as old as the oldest one still open in ANY of them,
+ * a neighbouring test file's included; vacuumHorizonHolders sees this database only. Once true it stays true. */
+export async function waitForSnapshotPast(client:Sql,xid:string,limitMs:number):Promise<boolean>{
+ const deadline=Date.now()+limitMs;
+ for(;;){
+  const[{past}]=await client<{past:boolean}[]>`select pg_snapshot_xmin(pg_current_snapshot())>${xid}::text::xid8 as past`;
+  if(past||Date.now()>=deadline)return past;
+  await new Promise(resolve=>setTimeout(resolve,100));
+ }
+}
