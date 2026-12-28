@@ -1,6 +1,5 @@
 // r397 — the page's reads, started together (app/leave/my-leave-data.ts documents each one and the graph).
 import { loadMyLeave } from './my-leave-data';
-import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect,notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -17,9 +16,9 @@ import { MyLeaveDashboard, type LeaveDashboardWhy, type MyLeaveDashboardCard } f
 import { LeaveBalanceWhy } from '@/components/why/sections';
 import { leaveBalanceExplanation } from '@/core/leave-balance-explain';
 import { UpcomingLeave } from '@/components/leave/upcoming-leave';
-// c507f512 — the Leave Application History, above the balances: its reads, and the list they draw.
-import { OwnLeaveHistory, OwnLeaveHistoryLoading, loadOwnLeaveHistory } from '@/components/leave/own-leave-history';
-import { ownLeaveParams, ownLeaveView, type OwnLeaveSearch } from '@/lib/own-leave-list';
+// c7655244 — the Leave Application History left this page for Leave › Approval Status (/leave/approval-status). An address
+// of this page that still asks for the list is forwarded there.
+import { OWN_LEAVE_LIST_PATH, asksForOwnLeaveList, leaveHistoryRedirect, type OwnLeaveSearch } from '@/lib/own-leave-list';
 import { Card, PageHeader } from '@/components/ui';
 // 388e53c2 — the Employee Details listing, its left-side rail, its filter panel and the People status
 // vocabulary all LEFT this page with the HR-admin inquiry surface. They live on app/leave/tracker/page.tsx
@@ -57,10 +56,11 @@ function eventQuotaOptionFor(type: { yearCycleOverride?: string | null; eventDay
 // nothing before it could reach SQL; with no filter left to tamper with, they have no subject. The same
 // vocabularies still live where the reads use them (core/read.ts listLeaveRequestsPage, ADR-0048).
 
-// c507f512 — ONE COLUMN, IN THIS ORDER: the title with Apply for Leave, the Leave Application History (filter row,
-// list), the leave balance dashboard with its Year, then Upcoming Leave. The list was a page of its own, Leave Request
-// Status (/leave/history); that address now opens this one. Asking for replacement credit left for its own screen,
-// Replacement Credit Request (/leave/credit), with the reason it is not offered.
+// c7655244 · 12fbab87 — ONE COLUMN, IN THIS ORDER: the title, My Leave Balance with its Year and the Apply Leave button
+// on its heading row, the line that leads to Approval Status, then Upcoming Leave. c507f512 had put the Leave Application
+// History between the title and the balances; it is a screen of its own again, Leave › Approval Status
+// (/leave/approval-status), and both /leave/history and an address here carrying the list's parameters open it. Asking
+// for replacement credit is on its own screen, Replacement Credit Request (/leave/credit), with the reason it is not offered.
 
 // Self-service Leave page (consultant feedback #8/#10): Balance + History + Apply only. Team
 // availability lives on the Dashboard (the "Planned absences" timeline); approvals live in the
@@ -99,8 +99,8 @@ export default async function LeavePage({
     // alternative was a second dialog, which the plan explicitly rules out.
     start?: string;
     // The Leave Application History's own view (`hStatus`, `hFrom`, `hTo`, `hType`, `hSort`, `hAfter`, `hBefore`, the
-    // older `hTab`, and `request`) is OwnLeaveSearch, read by lib/own-leave-list.ts, which says why each name starts
-    // with `h`.
+    // older `hTab`, and `request`) is OwnLeaveSearch (lib/own-leave-list.ts). The list is on Approval Status since
+    // c7655244: an address of this page carrying any of them is forwarded there, below.
     /**
      * 76dbcaa1 — the leave type a named Apply action asked to open the Request Leave form on.
      *
@@ -143,6 +143,10 @@ export default async function LeavePage({
     for (const key of ['credit', 'creditDate', 'creditStart', 'creditEnd'] as const) if (typeof sp[key] === 'string') query.set(key, sp[key]);
     redirect(`/leave/credit?${query}`);
   }
+  // c7655244 — the list's parameters belong to Approval Status now. Links, bookmarks and notices written while the list
+  // stood here (c507f512) open it there with their view kept. `?apply=1` is this page's own: it opens the apply form here.
+  // A temporary redirect, so that browsers keep no answer for this address.
+  if (sp.apply !== '1' && asksForOwnLeaveList(sp)) redirect(leaveHistoryRedirect(sp));
   // R37 e5a158d3: the balance view is the viewer's OWN detailed table (was an all-employee pivot). Resolved
   // BEFORE anything else because it is what decides whether this page has a subject at all.
   // r397 — through `viewerEmployment` (lib/viewer.ts), the React `cache()`d seam over THIS SAME read: the root
@@ -178,11 +182,6 @@ export default async function LeavePage({
   // Everything from here down is the viewer's OWN leave, whoever they are. `admin` changes two things only: the line under
   // the title, and that no employee list is read, so an administrator's form has nobody else to apply for.
   const locale = await getLocale();
-  // c507f512 — the Leave Application History starts beside the reads below and is awaited in its own boundary, so the
-  // balances never wait for it. A failure belongs to that boundary, not to an unhandled rejection.
-  const listView = ownLeaveView(sp);
-  const historyP = loadOwnLeaveHistory({ session, sp, locale });
-  historyP.catch(() => undefined);
   // r397 — EVERY READ BELOW IS MADE BY ONE LOADER, app/leave/my-leave-data.ts, which starts the independent ones
   // together instead of one after another. The calls themselves — which function, with which arguments, gated
   // on what — are unchanged and are documented there, read for read, with the dependency graph between them.
@@ -208,8 +207,6 @@ export default async function LeavePage({
   // anything consumes them — the same `byName` comparator, so both arrays arrive here already ordered.
   const active = employees.filter((e) => !e.terminatedOn);
 
-  // ad965821 — membership test for the Edit box's union below, and the self-service half of the offer set.
-  const eligibleTypeIds = new Set(eligibleLeaveTypes.map((lt) => lt.id));
   // Employee selector visibility (item 69088c13; the deciding question REPLACED by 5206539f): only an
   // on-behalf applicant needs to pick WHO the leave is for, and who that is is now A NAMED PERMISSION.
   //
@@ -437,17 +434,12 @@ export default async function LeavePage({
     };
   });
 
-  // The page's own state, carried by every link and form of the list so that none of them resets it. The holiday
-  // warning rides along: it is about a leave just applied for, and filtering the list does not answer it.
-  const pageState = (['employmentId', 'leaveYear', 'warnHoliday', 'loaded', 'state', 'year'] as const)
-    .flatMap((key) => (typeof sp[key] === 'string' && sp[key] ? [[key, sp[key]] as [string, string]] : []));
-
   // AI v2 W5 — each card's "Why?" opens its explanation in place, from the card's own figures (no further read). The
-  // links keep the leave year, the chosen employment and the list's view, never a dialog or a toast.
+  // links keep the leave year and the chosen employment, never a dialog or a toast.
   const leaveDashboardWhy = async () => {
     const tWhy = await getTranslations('today.glance');
     const keep = { ...(sp.leaveYear ? { leaveYear: sp.leaveYear } : {}), ...(typeof sp.employmentId === 'string' ? { employmentId: sp.employmentId } : {}) };
-    const href = (why?: string) => { const query = new URLSearchParams([...Object.entries({ ...keep, ...(why ? { why } : {}) }), ...ownLeaveParams(listView, listView)]); return query.size ? `/leave?${query}` : '/leave'; };
+    const href = (why?: string) => { const query = new URLSearchParams(Object.entries({ ...keep, ...(why ? { why } : {}) })); return query.size ? `/leave?${query}` : '/leave'; };
     const openId = sp.why?.startsWith('leave:') ? sp.why.slice('leave:'.length) : null;
     const open = dashboardCardsWithCeilings.find((c) => c.leaveTypeId === openId) ?? null;
     const why: LeaveDashboardWhy = {
@@ -505,47 +497,7 @@ export default async function LeavePage({
                 tracker: nav('teamLeaveTracker'),
                 link: (chunks) => <Link href="/leave/tracker" className="font-medium text-primary underline-offset-2 hover:underline">{chunks}</Link>,
               })
-            : t('description')}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Request Leave (feedback 48e69709): primary "+" trigger opening the apply form in a modal, for the
-                  viewer's own leave. c507f512 revision 5 gave it back to HR administrators, who had lost it with
-                  8ec63139. Neither they nor a line manager gets the employee selector inside it: being a line manager is
-                  not a permission (5206539f), and an administrator applies for others under Request on Behalf. */}
-              {/* ad965821 — and only when there is something to offer. An employee who qualifies for
-                  nothing gets no trigger rather than an empty form. */}
-              {requestLeaveTypeOptions.length > 0 && (
-                <RequestLeaveDialog
-                  key={me.employmentId}
-                  ownEmploymentId={me.employmentId}
-                  types={requestLeaveTypeOptionsGrouped}
-                  // 5206539f — the per-subject type map is NOT passed any more, and the dialog's optional
-                  // prop is left unset rather than fed an empty object. It existed to re-draw the offer as a
-                  // line manager switched between reports; with that selector gone the self-service path has
-                  // one subject and `types` is already exactly their set.
-                  // 2166ef79 — `?start=` when My Attendance sent the employee here to explain an absent
-                  // day, otherwise today, exactly as before. Shape-checked, never passed through raw: this
-                  // value seeds a date input and rides no further.
-                  startDefault={applyStart}
-                  // Issue 10 — the end date and duration, when a chat card's Edit sent the employee here. Seeds only.
-                  {...leaveApplyPrefill(sp, applyStart)}
-                  // 76dbcaa1 — `?type=` when a named Apply action sent the employee here (the Special
-                  // Leave details screen has one per reason). Shape-checked like `?start=` above and never
-                  // trusted: LeaveDurationFields falls back to the first option if the id is not one the
-                  // subject may take, so a stale or hand-typed link cannot preselect an ineligible type.
-                  defaultTypeId={
-                    typeof sp.applyType === 'string' && /^[0-9a-f-]{36}$/i.test(sp.applyType) ? sp.applyType : null
-                  }
-                  employeeOptions={canApplyOnBehalf ? requestLeaveEmployeeOptions : undefined}
-                  submitAction={requestLeaveAction}
-                  previewAction={previewLeaveDeductionAction}
-                  summaryAction={leaveApplySummaryAction}
-                  reasons={leaveReasons}
-                  replacementCredits={replacementCredits}
-                />
-              )}
-            </div>
-          }
+            : t('requestDescription')}
         />
       </div>
 
@@ -584,40 +536,28 @@ export default async function LeavePage({
         </div>
       )}
 
-      {/* c507f512 — THE LEAVE APPLICATION HISTORY, above the balances. It arrives in its own boundary, so a slow list
-          never holds the rest of the page back. */}
-      <Suspense fallback={<OwnLeaveHistoryLoading />}>
-        <OwnLeaveHistory
-          data={historyP}
-          session={session}
-          locale={locale}
-          leaveTypes={leaveTypes}
-          eligibleTypeIds={eligibleTypeIds}
-          offerFacts={offerFacts}
-          offerEmploymentId={me.employmentId}
-          leaveReasons={requestLeaveTypeOptions.length > 0 ? leaveReasons : null}
-          keep={pageState}
-        />
-      </Suspense>
-
       {/* ── r302 (6c9802c9) · THE LEAVE BALANCE DASHBOARD ─────────────────────────────────────────────────
           One card per leave type that applies to the employee — the Annual Leave type with its ring, every
           other type a smaller card with the same figures, a type with no entitlement showing Taken only — plus
           any shared leave group HR placed, all for the chosen leave year. It replaces the "My Leave Balance"
           tiles, the collapsible "My balances" table (and its As-at form and cookie), the "Shared leave
           balances" card and the "Other leave types" card. The `me-leave` tour anchor stays on this Card (the My
-          Profile walkthrough lands here) and the `leave-balance` anchor on the dashboard inside it. */}
-      {dashboard && (
-        <Card className="p-5" data-tour="me-leave">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">{t('myLeave.dashboardTitle')}</h2>
-            {/* r302 (6c9802c9) — THE YEAR these balances are for. A plain GET form (works without script): it posts
-                `leaveYear` and carries the list's view, so choosing a year resets nothing else. The options are the
-                current leave year and earlier years with records — never a future year. */}
-            <form method="GET" action="/leave" className="flex items-center gap-1.5">
-              {[...ownLeaveParams(listView, listView), ...pageState.filter(([k]) => k === 'employmentId')].map(([k, v]) => (
-                <input key={k} type="hidden" name={k} value={v} />
-              ))}
+          Profile walkthrough lands here) and the `leave-balance` anchor on the dashboard inside it.
+
+          12fbab87 — THE HEADING ROW IS ALWAYS DRAWN, with the Apply Leave button at its end: with no balance cards,
+          and when the balance read failed (the loader answers null, app/leave/my-leave-data.ts), so applying never
+          depends on the balances. Heading and button share one row; the Year choice follows the heading and, below
+          1024 px (a tablet beside the menu included), stands on its own line below them. In the reading and tab order: heading, Year, Apply Leave,
+          cards. */}
+      <Card className="p-5" data-tour="me-leave">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="leave-balance-heading">
+          <h2 className="text-sm font-semibold">{t('myLeave.dashboardTitle')}</h2>
+          {/* r302 (6c9802c9) — THE YEAR these balances are for. A plain GET form (works without script): it posts
+              `leaveYear` and keeps the chosen employment. The options are the current leave year and earlier years
+              with records — never a future year. */}
+          {dashboard && (
+            <form method="GET" action="/leave" className="order-last flex w-full items-center gap-1.5 lg:order-none lg:w-auto">
+              {typeof sp.employmentId === 'string' && sp.employmentId && <input type="hidden" name="employmentId" value={sp.employmentId} />}
               <label htmlFor="leave-year" className="text-xs text-muted-foreground">
                 {t('myLeave.yearLabel')}
               </label>
@@ -640,19 +580,71 @@ export default async function LeavePage({
                 {t('myLeave.yearApply')}
               </button>
             </form>
+          )}
+          <div className="ml-auto">
+            {/* Request Leave (feedback 48e69709): primary "+" trigger opening the apply form in a modal, for the
+                viewer's own leave. c507f512 revision 5 gave it back to HR administrators, who had lost it with
+                8ec63139. Neither they nor a line manager gets the employee selector inside it: being a line manager is
+                not a permission (5206539f), and an administrator applies for others under Request on Behalf. */}
+            {/* ad965821 — and only when there is something to offer. An employee who qualifies for
+                nothing gets no trigger rather than an empty form. */}
+            {requestLeaveTypeOptions.length > 0 && (
+              <RequestLeaveDialog
+                key={me.employmentId}
+                // 12fbab87 (decision D2) — the button reads "Apply Leave"; the form's own title is unchanged.
+                triggerLabel={t('applyLeaveButton')}
+                ownEmploymentId={me.employmentId}
+                types={requestLeaveTypeOptionsGrouped}
+                // 5206539f — the per-subject type map is NOT passed any more, and the dialog's optional
+                // prop is left unset rather than fed an empty object. It existed to re-draw the offer as a
+                // line manager switched between reports; with that selector gone the self-service path has
+                // one subject and `types` is already exactly their set.
+                // 2166ef79 — `?start=` when My Attendance sent the employee here to explain an absent
+                // day, otherwise today, exactly as before. Shape-checked, never passed through raw: this
+                // value seeds a date input and rides no further.
+                startDefault={applyStart}
+                // Issue 10 — the end date and duration, when a chat card's Edit sent the employee here. Seeds only.
+                {...leaveApplyPrefill(sp, applyStart)}
+                // 76dbcaa1 — `?type=` when a named Apply action sent the employee here (the Special
+                // Leave details screen has one per reason). Shape-checked like `?start=` above and never
+                // trusted: LeaveDurationFields falls back to the first option if the id is not one the
+                // subject may take, so a stale or hand-typed link cannot preselect an ineligible type.
+                defaultTypeId={
+                  typeof sp.applyType === 'string' && /^[0-9a-f-]{36}$/i.test(sp.applyType) ? sp.applyType : null
+                }
+                employeeOptions={canApplyOnBehalf ? requestLeaveEmployeeOptions : undefined}
+                submitAction={requestLeaveAction}
+                previewAction={previewLeaveDeductionAction}
+                summaryAction={leaveApplySummaryAction}
+                reasons={leaveReasons}
+                replacementCredits={replacementCredits}
+              />
+            )}
           </div>
-          <div className="mt-3" data-tour="leave-balance">
-            {/* r341 (8d3a7bff) — the cards carry any merged shared-group ceiling, and `sharedGroups` is now
-                only the groups with no pooled member to merge onto (they keep their own tile). */}
+        </div>
+        <div className="mt-3" data-tour="leave-balance">
+          {dashboard ? (
+            // r341 (8d3a7bff) — the cards carry any merged shared-group ceiling, and `sharedGroups` is now
+            // only the groups with no pooled member to merge onto (they keep their own tile).
             <MyLeaveDashboard
               cards={dashboardCardsWithCeilings}
               sharedGroups={standaloneSharedGroups}
               locale={locale}
               {...await leaveDashboardWhy()}
             />
-          </div>
-        </Card>
-      )}
+          ) : (
+            <p className="text-sm text-muted-foreground" data-testid="leave-balance-unavailable">{t('myLeave.dashboardUnavailable')}</p>
+          )}
+        </div>
+      </Card>
+
+      {/* c7655244 — the way to the Leave Application History, which left this page for Approval Status. */}
+      <p className="text-sm text-muted-foreground" data-testid="leave-approval-status-line">
+        {t.rich('approvalStatus.leaveRequestLine', {
+          screen: nav('leaveApprovalStatus'),
+          link: (chunks) => <Link href={OWN_LEAVE_LIST_PATH} className="font-medium text-primary underline-offset-2 hover:underline">{chunks}</Link>,
+        })}
+      </p>
 
       {/* r302 — UPCOMING LEAVE: approved and pending leave from today onwards, soonest first. This reverses
           11876072's removal of the side panel's upcoming list at the reporter's request — as a section of the

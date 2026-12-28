@@ -262,9 +262,11 @@ describe('§3 the Requests subsection is REMOVED — where each of its six capab
     expect(leavePage).toContain('if (me == null) {');
     // What EditLeaveDialog is built from is still the viewer's own rows.
     expect(ownHistory).toContain('const entries = list.rows.map(entryOf);');
-    // The early return really does precede the read it fences off.
-    const guard = leavePage.indexOf('if (me == null) {');
-    const load = leavePage.indexOf('loadOwnLeaveHistory({');
+    // The early return really does precede the read it fences off. c7655244: that read is on Approval Status, which
+    // has its own early return.
+    const statusPage = read('app/leave/approval-status/page.tsx');
+    const guard = statusPage.indexOf('if (me == null) {');
+    const load = statusPage.indexOf('loadOwnLeaveHistory({');
     expect(guard).toBeGreaterThan(-1);
     expect(load).toBeGreaterThan(guard);
     expect(recordsPage.includes('<EditLeaveDialog')).toBe(false);

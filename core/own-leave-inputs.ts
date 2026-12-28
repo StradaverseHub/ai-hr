@@ -163,8 +163,9 @@ export class OwnLeaveInputs implements TemplateResolverInputs{
  rulesAt(asOf:string):RuleSelect[]{
   return this.rules.filter(rule=>rule.validFrom<=asOf&&(rule.validTo===null||rule.validTo>asOf)).map(rule=>structuredClone(rule));
  }
- /** countingLeaveBenefitDatesTx: the live leave benefit date of this employment while its Job Grade is the date's own
-  *  (7ee0135e revision 3), so My Leave and HR's screens work the leave out from the same row. */
+ /** countingLeaveBenefitDatesTx: the live leave benefit date of this employment while its Job Grade is the date's own and an
+  *  earlier grade's tables are kept for it (7ee0135e revision 3, 52307561), so My Leave and HR's screens work the leave out from
+  *  the same row. */
  countingBenefitDates(employmentIds:readonly string[]):LeaveBenefitDate[]{
   return employmentIds.includes(this.employmentId)?this.raw.benefitDates.map(row=>decodeJsonColumns(BENEFIT_DATE_COLUMNS,row) as LeaveBenefitDate):[];
  }
@@ -255,7 +256,8 @@ async function readRawOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):P
   'benefitDates',(select coalesce(jsonb_agg(${jsonColumnsSql('b',BENEFIT_DATE_COLUMNS)}),'[]'::jsonb) from ${employmentLeaveBenefitDate} b
    join ${employment} e on ${a('e',employment.id)}=${a('b',employmentLeaveBenefitDate.employmentId)} and ${a('e',employment.tenantId)}=${a('b',employmentLeaveBenefitDate.tenantId)}
     and ${a('e',employment.gradeId)}=${a('b',employmentLeaveBenefitDate.gradeId)}
-   where ${a('b',employmentLeaveBenefitDate.employmentId)}=${id} and ${a('b',employmentLeaveBenefitDate.endedAt)} is null),
+   where ${a('b',employmentLeaveBenefitDate.employmentId)}=${id} and ${a('b',employmentLeaveBenefitDate.endedAt)} is null
+    and ${a('b',employmentLeaveBenefitDate.keptGradeId)} is not null),
   'nextApproved',(select jsonb_build_object('requestId',q."requestId",'date',q.date,'duration',q.duration)
    from (${nextApprovedLeavePresenceSql(employmentId,today)}) q)
  ) as inputs`);

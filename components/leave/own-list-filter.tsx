@@ -92,7 +92,7 @@ export function OwnListSort({ label, value, options, testId }: {
 }) {
   const router = useRouter();
   return (
-    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+    <label className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       {label}
       <select
         key={value}
@@ -102,7 +102,7 @@ export function OwnListSort({ label, value, options, testId }: {
           const next = options.find((o) => o.value === e.target.value);
           if (next) router.push(next.href, { scroll: false });
         }}
-        className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+        className="h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>

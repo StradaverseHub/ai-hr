@@ -96,12 +96,13 @@ describe('row security of employment_leave_benefit_date', () => {
     expect((await dateRows(id))[0].endedAt).not.toBeNull();
   });
 
-  it('the shape of a row is checked: never before the grade started, and ended with a reason or not at all', async () => {
+  // 52307561: a date before the grade started is allowed now (migration 10810).
+  it('the shape of a row is checked: no kept grade without a current one, and ended with a reason or not at all', async () => {
     const id = await aina(w);
-    const bad = (benefitOn: string, endedAt: string | null, kind: string | null) => message(owner.db.insert(schema.employmentLeaveBenefitDate).values({
-      tenantId: w.b.tenantId, employmentId: id, gradeId: w.jg2, keptGradeId: w.jg1, gradeStartedOn: '2026-07-01', benefitOn, endedAt: endedAt ? new Date(endedAt) : null, endedKind: kind as never,
+    const bad = (benefitOn: string, endedAt: string | null, kind: string | null, gradeId: string | null = w.jg2) => message(owner.db.insert(schema.employmentLeaveBenefitDate).values({
+      tenantId: w.b.tenantId, employmentId: id, gradeId, keptGradeId: w.jg1, gradeStartedOn: '2026-07-01', benefitOn, endedAt: endedAt ? new Date(endedAt) : null, endedKind: kind as never,
     }));
-    expect(await bad('2026-06-30', null, null)).toMatch(/check constraint/);
+    expect(await bad('2026-10-01', null, null, null)).toMatch(/check constraint/);
     expect(await bad('2026-10-01', '2026-11-01T00:00:00Z', null)).toMatch(/check constraint/);
     expect(await bad('2026-10-01', null, 'unticked')).toMatch(/check constraint/);
     expect(await bad('2026-10-01', '2026-11-01T00:00:00Z', 'something')).toMatch(/check constraint/);
@@ -178,7 +179,7 @@ describe('the server actions, whatever is posted', () => {
 
   it('a refusal in the service\'s words, with the figures as they are now; and an unticked save', async () => {
     const id = await aina(w);
-    expect(await saveLeaveBenefitDateAction({ ...input(id, 'old'), benefitOn: '2026-06-30' })).toMatchObject({ status: 'refused', message: 'The date cannot be before the current Job Grade started (01-Jul-2026).' });
+    expect(await saveLeaveBenefitDateAction({ ...input(id, 'old'), benefitOn: '2026-02-30' })).toMatchObject({ status: 'refused', message: 'Enter a benefit effective date.' });
     const answer = await saveLeaveBenefitDateAction(input(id, 'old'));
     expect(answer).toMatchObject({ status: 'refused', message: 'Nothing was saved: the figures changed while this page was open. The new figures are shown. Check them, then save again.', preview: { benefitOn: BENEFIT_ON } });
     if (answer.status !== 'refused') throw new Error('not refused');

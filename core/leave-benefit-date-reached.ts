@@ -49,14 +49,15 @@ type Due = { id: string; employmentId: string; benefitOn: string };
 
 /**
  * The dates that have come and are not recorded yet, one page by employment. A date counts only while its Job Grade is the
- * employee's own, and only if the employee was still employed on the day: a date after their last day never arrives.
+ * employee's own and an earlier grade's tables are kept for it (52307561), and only if the employee was still employed on the
+ * day: a date after their last day never arrives.
  */
 const dueTx = async (tx: Tx, tenantId: string, today: string, p: { employmentId?: string; after?: string; limit: number }): Promise<Due[]> => [
   ...(await tx.execute<Due>(sql`
     select d.id, d.employment_id as "employmentId", d.benefit_on::text as "benefitOn"
     from employment_leave_benefit_date d
     inner join employment e on e.id = d.employment_id and e.tenant_id = d.tenant_id and e.grade_id = d.grade_id
-    where d.tenant_id = ${tenantId}::uuid and d.ended_at is null and d.benefit_on <= ${today}::date
+    where d.tenant_id = ${tenantId}::uuid and d.ended_at is null and d.kept_grade_id is not null and d.benefit_on <= ${today}::date
       and e.voided_at is null and (e.terminated_on is null or e.terminated_on >= d.benefit_on)
       ${p.employmentId ? sql`and d.employment_id = ${p.employmentId}::uuid` : sql``}
       ${p.after ? sql`and d.employment_id > ${p.after}::uuid` : sql``}

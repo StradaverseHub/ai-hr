@@ -14,10 +14,16 @@
  * WHO: an administrator who may maintain this employee (`workforce.maintain`), in all three services, the preview included.
  * There is no AI tool and no import column for it.
  *
- * THE DATE may be to come, up to the end of the next leave year. Saving it corrects what is different today: a split Annual
- * Leave year, and leave given in full back to the earlier table. On the day itself the nightly check gives the days of today's
- * Job Grade's table (core/leave-benefit-date-reached.ts). Leave years opened ahead of today are corrected from their own first
- * day; a year before the current one never is.
+ * THE DATE may be any calendar date: before the employee joined, or years ahead (52307561, ADR 2026-12-28). Saving it corrects
+ * what is different today: a split Annual Leave year, and leave given in full back to the earlier table. On the day itself the
+ * nightly check gives the days of today's Job Grade's table (core/leave-benefit-date-reached.ts). Leave years opened ahead of
+ * today are corrected from their own first day; a year before the current one never is, and years of service always count from
+ * the Group Join Date.
+ *
+ * A DATE THAT KEEPS NO EARLIER GRADE'S TABLE is saved and shown like any other, and changes no leave: the employee has had one
+ * Job Grade or none, the date is before they joined, or the grade before it was never recorded. The preview says which
+ * (`noDifference`). Its row never reaches an engine (core/leave-benefit-date-row.ts), so the save corrects nothing either,
+ * unless it takes a date away that did count.
  */
 import { createHash } from 'node:crypto';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -30,6 +36,7 @@ import type {
   LeaveBenefitDateChange,
   LeaveBenefitDateFigure,
   LeaveBenefitDateIssue,
+  LeaveBenefitDateNoDifference,
   LeaveBenefitDatePreview,
   LeaveBenefitDateRecord,
   LeaveBenefitDateRefusal,
@@ -56,11 +63,11 @@ import {
 import {
   LEAVE_BENEFIT_DATE_ENDED_EVENT,
   LEAVE_BENEFIT_DATE_SET_EVENT,
-  countingLeaveBenefitDatesTx,
   endLeaveBenefitDateTx,
   insertLeaveBenefitDateTx,
-  type LeaveBenefitDate,
+  liveLeaveBenefitDateTx,
   type LeaveBenefitDateDays,
+  type LiveLeaveBenefitDate,
 } from './leave-benefit-date-row';
 import { lockLeaveDependenciesWaitTx } from './leave-dependency-lock';
 import { withPersonnelRead } from './personnel-read-bounds';
@@ -90,13 +97,14 @@ type Facts = {
   employment: EntitlementPlanEmployment;
   gradeName: string | null;
   keptGradeName: string | null;
-  /** The live row, while it counts (its grade is the employee's own). */
-  live: LeaveBenefitDate | null;
-  period: LeaveBenefitDatePeriod | null;
+  /** The live row while it is in use (its grade is the employee's own), whether or not it keeps a grade's tables. */
+  live: LiveLeaveBenefitDate | null;
+  /** Read for the date these facts were asked about: the kept grade follows the date. */
+  period: LeaveBenefitDatePeriod;
   unavailable: LeaveBenefitDateUnavailable | null;
 };
 
-async function factsTx(tx: Tx, ctx: SessionContext, employmentId: string, today: string): Promise<Facts> {
+async function factsTx(tx: Tx, ctx: SessionContext, employmentId: string, asked: string | undefined, today: string): Promise<Facts> {
   const [emp] = await tx
     .select({
       employmentId: employment.id,
@@ -112,44 +120,48 @@ async function factsTx(tx: Tx, ctx: SessionContext, employmentId: string, today:
     .where(and(eq(employment.tenantId, ctx.tenantId), eq(employment.id, employmentId)))
     .limit(1);
   if (!emp) throw new WorkforceAccessError();
-  const [live] = await countingLeaveBenefitDatesTx(tx, [employmentId]);
-  const period = await leaveBenefitDatePeriodTx(tx, ctx.tenantId, employmentId, today);
-  const gradeIds = [...new Set([emp.gradeId, period?.keptGradeId, live?.keptGradeId])].filter((id): id is string => !!id);
+  const found = await liveLeaveBenefitDateTx(tx, ctx.tenantId, employmentId);
+  const live = found?.inUse ? found : null;
+  const benefitOn = asked ?? live?.benefitOn ?? null;
+  // No movement facts for an employment this session can read: nothing is known about its grades.
+  const recorded = (await leaveBenefitDatePeriodTx(tx, ctx.tenantId, {
+    employmentId, gradeId: emp.gradeId, asOf: today, benefitOn: benefitOn !== null && isCalendarDate(benefitOn) ? benefitOn : null,
+  })) ?? { startedOn: emp.hiredOn, agrees: false, hasEarlier: false, keptGradeId: null };
+  // Where the history cannot tell, the date in use goes on as it was saved: that is what the engines read.
+  const period = !recorded.agrees && live && live.benefitOn === benefitOn
+    ? { ...recorded, startedOn: live.gradeStartedOn, keptGradeId: live.keptGradeId }
+    : recorded;
+  const gradeIds = [emp.gradeId, period.keptGradeId].filter((id): id is string => !!id);
   const names = new Map(
     (gradeIds.length
       ? await tx.select({ id: jobGrade.id, name: jobGrade.name }).from(jobGrade).where(and(eq(jobGrade.tenantId, ctx.tenantId), inArray(jobGrade.id, gradeIds)))
       : []
     ).map((g) => [g.id, g.name]),
   );
-  const unavailable = ((): LeaveBenefitDateUnavailable | null => {
-    if (emp.terminatedOn !== null && emp.terminatedOn < today) return 'employeeLeft';
-    if (!emp.gradeId) return 'noCurrentGrade';
-    if (!period?.hasEarlier) return 'noEarlierGrade';
-    // The history cannot name the grade before, or does not agree with the record about the grade today.
-    return !period.keptGradeId || period.gradeId !== emp.gradeId ? 'earlierGradeNotRecorded' : null;
-  })();
-  const keptGradeId = period?.keptGradeId ?? live?.keptGradeId ?? null;
   return {
     employment: emp,
     gradeName: emp.gradeId ? (names.get(emp.gradeId) ?? null) : null,
-    keptGradeName: keptGradeId ? (names.get(keptGradeId) ?? null) : null,
-    live: live ?? null,
+    keptGradeName: period.keptGradeId ? (names.get(period.keptGradeId) ?? null) : null,
+    live,
     period,
-    unavailable,
+    unavailable: emp.terminatedOn !== null && emp.terminatedOn < today ? 'employeeLeft' : null,
   };
 }
 
-/** The date's own rules, once the box can be used. */
-function issueOf(benefitOn: string | null, startedOn: string, latestOn: string): LeaveBenefitDateIssue | null {
-  if (!benefitOn || !isCalendarDate(benefitOn)) return 'dateMissing';
-  if (benefitOn < startedOn) return 'dateBeforeGrade';
-  return benefitOn > latestOn ? 'dateTooLate' : null;
+/** What leave follows without a tick, and the date the box starts with. */
+function defaultOf({ employment: emp, period }: Facts): Pick<LeaveBenefitDatePreview, 'joinedOn' | 'gradeStartedOn' | 'reference' | 'defaultOn'> {
+  const gradeStartedOn = emp.gradeId && period.agrees ? period.startedOn : null;
+  const reference = !emp.gradeId ? 'noGrade' : !period.agrees ? 'latestGradeUndated' : period.hasEarlier ? 'latestGrade' : 'oneGrade';
+  return { joinedOn: emp.hiredOn, gradeStartedOn, reference, defaultOn: gradeStartedOn ?? emp.hiredOn };
 }
 
-/** The end of the leave year after the current one, by the company's own leave cycle. */
-function latestBenefitDate(emp: Pick<EntitlementPlanEmployment, 'hiredOn' | 'leaveCycle'>, today: string): string {
-  const thisYear = earnedCycleStart(emp.hiredOn, today, emp.leaveCycle);
-  return leaveCycleEnd(`${Number(thisYear.slice(0, 4)) + 1}${thisYear.slice(4)}`);
+/** Why a date changes nothing in this leave year, once it has been found that it does not. The first that is true. */
+function noDifferenceOf({ employment: emp, period }: Facts, benefitOn: string, leaveYears: readonly { from: string }[]): LeaveBenefitDateNoDifference {
+  if (!emp.gradeId) return 'noGrade';
+  if (period.agrees && !period.hasEarlier) return 'oneGrade';
+  if (leaveYears.length > 0 && leaveYears.every((year) => benefitOn <= year.from)) return 'beforeLeaveYear';
+  if (benefitOn <= emp.hiredOn) return 'beforeJoining';
+  return period.keptGradeId ? 'sameDays' : 'earlierGradeNotRecorded';
 }
 
 /** One leave year the save would look at: the current one, then each later one that was already opened. */
@@ -195,12 +207,19 @@ async function balancesTx(tx: Tx, employmentId: string, until: readonly string[]
 }
 
 type SaveKind = 'set' | 'clear';
-type Planned = { facts: Facts; preview: LeaveBenefitDatePreview; years: PlannedYear[]; daysOf(kind: SaveKind): LeaveBenefitDateDays[] };
+type Planned = {
+  facts: Facts;
+  preview: LeaveBenefitDatePreview;
+  years: PlannedYear[];
+  /** Whether that save corrects any leave at all. */
+  moves(kind: SaveKind): boolean;
+  daysOf(kind: SaveKind): LeaveBenefitDateDays[];
+};
 
 /**
  * THE ONE PLAN, for the preview and for both saves. Read only.
  *
- * `benefitOn` undefined = the card was just opened: the date in use, or else the day the grade started.
+ * `benefitOn` undefined = the card was just opened: the date in use, or else the date the box starts with (`defaultOf`).
  */
 async function planTx(
   tx: Tx,
@@ -208,12 +227,14 @@ async function planTx(
   p: { employmentId: string; benefitOn?: string; locale?: string },
   today: string,
 ): Promise<Planned> {
-  const facts = await factsTx(tx, ctx, p.employmentId, today);
+  const facts = await factsTx(tx, ctx, p.employmentId, p.benefitOn, today);
   const { employment: emp, live, period, unavailable } = facts;
-  const benefitOn = (p.benefitOn ?? live?.benefitOn ?? period?.startedOn) || null;
-  const latestOn = latestBenefitDate(emp, today);
-  const issue = unavailable || !period ? null : issueOf(benefitOn, period.startedOn, latestOn);
-  const date = !unavailable && !issue && period?.keptGradeId && benefitOn ? { keptGradeId: period.keptGradeId, benefitOn } : null;
+  const defaults = defaultOf(facts);
+  const benefitOn = (p.benefitOn ?? live?.benefitOn ?? defaults.defaultOn) || null;
+  const issue: LeaveBenefitDateIssue | null = unavailable || (benefitOn && isCalendarDate(benefitOn)) ? null : 'dateMissing';
+  // The date to compare with, and the same date where it keeps an earlier grade's tables: only then can it change any leave.
+  const asked = unavailable || issue ? null : benefitOn;
+  const date = asked && period.keptGradeId ? { keptGradeId: period.keptGradeId, benefitOn: asked } : null;
 
   await assertInformationLeavePeriodTx(tx, today, { employmentIds: [p.employmentId] });
   const dates = new Map<string, ResolverBenefitDate>(date ? [[p.employmentId, date]] : []);
@@ -225,7 +246,7 @@ async function planTx(
   }
 
   const linesOf = (withBenefitDate: boolean) => years.map((year) => ({ year, lines: year.plan.lines(withBenefitDate) }));
-  const sides = { notTicked: linesOf(false), ticked: date ? linesOf(true) : null };
+  const sides = { notTicked: linesOf(false), ticked: asked ? linesOf(true) : null };
   const windowEnds = [...sides.notTicked, ...(sides.ticked ?? [])].flatMap(({ lines }) => lines.flatMap((line) => (line.projected ? [line.projected.windowEnd] : [])));
   const balanceOn = await balancesTx(tx, p.employmentId, [...new Set(windowEnds)].sort());
   const nameOf = (type: EntitlementPlanType) => pickName(type.name, type.i18n as LeaveTypeI18n, p.locale);
@@ -260,7 +281,11 @@ async function planTx(
 
   // ── The two boxes: the current leave year, one leave type at a time ─────────────────────────────────────────
   const tickedLines = new Map((sides.ticked?.[0].lines ?? []).map((line) => [line.type.id, line]));
-  const tickedInUse = !!live && !!date && live.benefitOn === date.benefitOn && live.keptGradeId === date.keptGradeId;
+  // Whether the box is ticked says the row, and never whether it keeps a grade.
+  const tickedInUse = !!live && live.benefitOn === asked && live.keptGradeId === (date?.keptGradeId ?? null);
+  // A save corrects leave where a date starts to count, or one stops. Between two dates that both keep nothing there is nothing
+  // to correct, and what the balances hold for other reasons is not this card's to change.
+  const moves = (kind: SaveKind) => !!live?.keptGradeId || (kind === 'set' && date !== null);
   const notTicked: LeaveBenefitDateFigure[] = [];
   const ticked: LeaveBenefitDateFigure[] = [];
   const same: LeaveBenefitDatePreview['same'] = [];
@@ -285,14 +310,20 @@ async function planTx(
         ? [{ grade: 'current', from: split.parts[0].from, to: projected.windowEnd, tableDays: split.currentDays, days: wholeYear }]
         : [],
       legalMinimumUsed: false,
-      balance: live ? round2(balance + posts(line)) : balance,
+      balance: moves('clear') ? round2(balance + posts(line)) : balance,
     };
     const tickedYear = other?.projected ? (current.plan.atYearEnd(type, true)?.expected ?? other.projected.expected) : null;
     if (date && !split) notSplit.push(base.leaveType);
     const differs = !!other?.projected && tickedYear !== null && (tickedYear !== wholeYear || other.projected.expected !== projected.expected);
     leaveYears.push({ from: projected.windowStart, to: projected.windowEnd, differs });
     if (!differs || !other?.projected || tickedYear === null) {
-      same.push({ ...base, days: wholeYear });
+      same.push({
+        ...base,
+        days: wholeYear,
+        ...(asked && asked <= projected.windowStart && emp.hiredOn <= projected.windowStart
+          ? { wholeYear: { tableDays: projected.annualDays, balance: figure.balance, tickedBalance: !tickedInUse && moves('set') && other ? round2(balance + posts(other)) : balance } }
+          : {}),
+      });
       continue;
     }
     notTicked.push(figure);
@@ -304,9 +335,10 @@ async function planTx(
       parts: (split?.parts ?? []).map((part) => ({ grade: part.table, from: part.from, to: part.to, tableDays: part.annualDays, days: part.days })),
       legalMinimumUsed: split?.legalMinimumUsed ?? false,
       balance: tickedInUse ? balance : round2(balance + posts(other)),
-      ...(benefitOn && benefitOn > today ? toComeOf(type, projected.windowEnd, benefitOn, tickedYear) : {}),
+      ...(asked && asked > today ? toComeOf(type, projected.windowEnd, asked, tickedYear) : {}),
     });
   }
+  const noDifference = asked && !ticked.length ? noDifferenceOf(facts, asked, leaveYears) : null;
 
   // ── What Save would do, each way ────────────────────────────────────────────────────────────────────────────
   // Saving the date in use again is offered when Employment History has since moved the start of the grade or named another
@@ -314,12 +346,12 @@ async function planTx(
   const sideOf = (kind: SaveKind) => {
     if (unavailable === 'employeeLeft') return null;
     if (kind === 'clear') return live ? sides.notTicked : null;
-    return tickedInUse && live?.gradeStartedOn === period?.startedOn ? null : sides.ticked;
+    return tickedInUse && live?.gradeStartedOn === period.startedOn ? null : sides.ticked;
   };
   const saveOf = (kind: SaveKind): LeaveBenefitDateSave | null => {
     const side = sideOf(kind);
     if (!side) return null;
-    const changes = changesOf(side);
+    const changes = moves(kind) ? changesOf(side) : [];
     const plan = side.flatMap(({ year, lines }) =>
       lines.map((line) => [
         year.asOf, line.type.id, line.state, line.projected?.expected ?? null, line.alreadyPosted, line.delta, line.reversal,
@@ -329,36 +361,41 @@ async function planTx(
       changes,
       belowZero: changes.some((change) => change.days < 0 && change.after < 0),
       notGivenYet: side[0].lines.some((line) => line.state === 'not_given' && ticked.some((figure) => figure.leaveTypeId === line.type.id)),
+      // The date itself is always in it, also one that keeps no grade: two dates never share a fingerprint. Taking the date away
+      // does not depend on what is typed in the box.
       fingerprint: createHash('sha256')
-        .update(JSON.stringify([kind, emp.employmentId, emp.gradeId, period, live, kind === 'set' ? date : null, plan]))
+        .update(JSON.stringify([
+          kind, emp.employmentId, emp.gradeId, period.startedOn, live, kind === 'set' ? [asked, period.keptGradeId] : null, moves(kind), plan,
+        ]))
         .digest('hex'),
     };
   };
   const daysOf = (kind: SaveKind): LeaveBenefitDateDays[] =>
-    (sideOf(kind) ?? []).flatMap(({ lines }) =>
+    ((moves(kind) && sideOf(kind)) || []).flatMap(({ lines }) =>
       lines.filter((line) => posts(line) !== 0).map((line) => ({ leaveTypeId: line.type.id, before: line.alreadyPosted, after: line.projected!.expected })));
 
   const leaveYear = leaveYears.find((year) => year.differs) ?? leaveYears[0];
   const preview: LeaveBenefitDatePreview = {
     asOf: today,
+    ...defaults,
     gradeName: facts.gradeName,
-    gradeStartedOn: period?.startedOn ?? null,
     keptGradeName: facts.keptGradeName,
     inUse: live?.benefitOn ?? null,
     benefitOn,
-    latestOn,
     unavailable,
     issue,
     leaveYear: leaveYear ? { from: leaveYear.from, to: leaveYear.to } : null,
     notTicked,
-    ticked: date ? ticked : null,
+    ticked: asked ? ticked : null,
+    noDifference,
     same,
-    notSplit,
+    // With today's table counting for the whole year, it does not matter that the earlier grade has none.
+    notSplit: noDifference === 'beforeLeaveYear' ? [] : notSplit,
     frozen: notTickedLines.filter((line) => line.state === 'frozen').map((line) => nameOf(line.type)),
     set: saveOf('set'),
     clear: saveOf('clear'),
   };
-  return { facts, preview, years, daysOf };
+  return { facts, preview, years, moves, daysOf };
 }
 
 export type LeaveBenefitDatePreviewInput = { employmentId: string; benefitOn?: string; locale?: string };
@@ -382,7 +419,7 @@ export type LeaveBenefitDateSaveInput = {
   locale?: string;
 };
 
-/** Tick the box, or move the date of a ticked one. */
+/** Tick the box, or move the date of a ticked one. Any calendar date, for any employee who has not left. */
 export function setLeaveBenefitDate(ctx: SessionContext, input: LeaveBenefitDateSaveInput & { benefitOn: string }): Promise<LeaveBenefitDatePreview> {
   return save(ctx, 'set', input);
 }
@@ -405,10 +442,9 @@ async function save(ctx: SessionContext, kind: SaveKind, input: LeaveBenefitDate
     await lockLeaveDependenciesWaitTx(tx, ctx.tenantId, [employmentId]);
 
     const benefitOn = kind === 'set' ? (input.benefitOn ?? '') : undefined;
-    const { facts, preview, years, daysOf } = await planTx(tx, ctx, { employmentId, benefitOn, locale: input.locale }, todayInKualaLumpur());
+    const { facts, preview, years, moves, daysOf } = await planTx(tx, ctx, { employmentId, benefitOn, locale: input.locale }, todayInKualaLumpur());
     const refuse = (code: LeaveBenefitDateRefusal) => new LeaveBenefitDateError(code, preview);
-    // Taking the date away needs no earlier grade: only an employee who has left is out of reach.
-    if (preview.unavailable && (kind === 'set' || preview.unavailable === 'employeeLeft')) throw refuse(preview.unavailable);
+    if (preview.unavailable) throw refuse(preview.unavailable);
     if (kind === 'set' && preview.issue) throw refuse(preview.issue);
     const planned = preview[kind];
     if (!planned) throw refuse('nothingChanged');
@@ -422,15 +458,15 @@ async function save(ctx: SessionContext, kind: SaveKind, input: LeaveBenefitDate
       await endLeaveBenefitDateTx(tx, ctx, { employmentId, kind: 'replaced' });
       await insertLeaveBenefitDateTx(tx, ctx, {
         employmentId,
-        gradeId: facts.employment.gradeId!,
-        keptGradeId: facts.period!.keptGradeId!,
-        gradeStartedOn: facts.period!.startedOn,
+        gradeId: facts.employment.gradeId,
+        keptGradeId: facts.period.keptGradeId,
+        gradeStartedOn: facts.period.startedOn,
         benefitOn: preview.benefitOn!,
         ...record,
       });
     }
     let posted = 0;
-    for (const year of years) {
+    for (const year of moves(kind) ? years : []) {
       const { totalDelta } = await reprojectEntitlementForEmployment(ctx, {
         employmentId,
         asOf: year.asOf,
@@ -451,7 +487,8 @@ async function save(ctx: SessionContext, kind: SaveKind, input: LeaveBenefitDate
 /** The date in use, for the first drawing of the card: one indexed read. null = the box is not ticked, or no administrator. */
 export async function leaveBenefitDateInUse(ctx: SessionContext, employmentId: string): Promise<string | null> {
   if (!isAdmin(ctx)) return null;
-  return withPersonnelRead(ctx, async (tx) => (await countingLeaveBenefitDatesTx(tx, [employmentId]))[0]?.benefitOn ?? null);
+  const live = await withPersonnelRead(ctx, (tx) => liveLeaveBenefitDateTx(tx, ctx.tenantId, employmentId));
+  return live?.inUse ? live.benefitOn : null;
 }
 
 /** View history: every benefit date this employee has had, newest first, with who, when and why. null = not an administrator. */
@@ -469,7 +506,7 @@ export async function leaveBenefitDateHistoryFor(ctx: SessionContext, employment
     const recordOf = sql<string>`${domainEvent.payload}->>'leaveBenefitDateId'`;
     const [grades, names, events] = await Promise.all([
       tx.select({ id: jobGrade.id, name: jobGrade.name }).from(jobGrade)
-        .where(and(eq(jobGrade.tenantId, ctx.tenantId), inArray(jobGrade.id, [...new Set(rows.flatMap((row) => [row.gradeId, row.keptGradeId]))]))),
+        .where(and(eq(jobGrade.tenantId, ctx.tenantId), inArray(jobGrade.id, [...new Set(rows.flatMap((row) => [row.gradeId, row.keptGradeId].filter((id) => id !== null)))]))),
       actorDisplayNamesTx(tx, rows.flatMap((row) => [row.setBy, row.endedBy])),
       // The reason is on the event only: the row is readable wherever the employee's own leave is worked out.
       tx.select({ type: domainEvent.eventType, recordId: recordOf, reason: sql<string | null>`${domainEvent.payload}->>'reason'`, copyOf: sql<string | null>`${domainEvent.payload}->>'copyOf'` })
@@ -487,13 +524,15 @@ export async function leaveBenefitDateHistoryFor(ctx: SessionContext, employment
       return {
         id: row.id,
         benefitOn: row.benefitOn,
-        gradeName: gradeOf.get(row.gradeId) ?? null,
-        keptGradeName: gradeOf.get(row.keptGradeId) ?? null,
+        gradeId: row.gradeId,
+        gradeName: row.gradeId ? (gradeOf.get(row.gradeId) ?? null) : null,
+        keptGradeId: row.keptGradeId,
+        keptGradeName: row.keptGradeId ? (gradeOf.get(row.keptGradeId) ?? null) : null,
         setAt: row.setAt.toISOString(),
         setBy: nameOf(row.setBy),
         reason: set?.reason ?? null,
         carriedOn: !!set?.copyOf,
-        toCome: row.endedAt === null && row.benefitOn > today,
+        toCome: row.endedAt === null && row.keptGradeId !== null && row.benefitOn > today,
         endedAt: row.endedAt?.toISOString() ?? null,
         endedBy: nameOf(row.endedBy),
         endedKind: row.endedKind as LeaveBenefitDateRecord['endedKind'],

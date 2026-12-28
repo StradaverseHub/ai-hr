@@ -16,7 +16,8 @@ describe('shared shell policy preserves the pre-extraction visibility contract',
     expect(empty).not.toContain('/attendance/clock');
     expect(empty).not.toContain('/assistant');
     // Exact independent expected order includes additional rows after the audience inventory.
-    expect(empty).toEqual(['/', '/me', '/me/cases', '/org', '/leave', '/leave/details',
+    // c7655244 — Leave › Approval Status is core leave, beside Leave Request.
+    expect(empty).toEqual(['/', '/me', '/me/cases', '/org', '/leave', '/leave/approval-status', '/leave/details',
       '/feedback', '/knowledge-base', '/tasks', '/personnel', '/leave/tracker']);
     expect(hrefs()).toEqual(hrefs({enabledModules:null}));
   });

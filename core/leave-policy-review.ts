@@ -1,7 +1,9 @@
 /**
- * 9fc1a7ab (Stage 1) — REVIEW & ACTIVATE: the checks a leave type's policy is read against before it is offered to
- * employees and processed. Pure, so the Review & Activate page, the activation guard in `archiveLeaveType` and the tests
- * read one definition.
+ * 9fc1a7ab (Stage 1) — the checks a leave type's policy is read against before it is offered to employees and processed.
+ * Pure, so the activation guard in `archiveLeaveType`, the step bar's states and the tests read one definition.
+ *
+ * 565e61c4 — the Review & Activate page, which listed them, is gone. The blocking ones are said where an administrator
+ * makes the leave type active (the Active/Inactive switch); the warnings are not shown on another screen (its D3).
  *
  * TWO KINDS OF FINDING, and the split is deliberately conservative:
  *
@@ -15,21 +17,20 @@
  *  · WARNING — the policy works but probably not as intended: no leave cycle of its own (the company's is used), the
  *    earning method was never chosen (the type grants and earns nothing), no entitlement table in force, employees no
  *    table reaches, employees in two tables, a negative balance with no limit, and two consequences of the Minimum
- *    days per application under rules the engine already applies (see below). They are shown with a link to fix
- *    them and do not stop activation, because a leave type with no table (unpaid leave) or with the company's cycle
- *    is a real and working configuration today.
+ *    days per application under rules the engine already applies (see below). They do not stop activation, because a
+ *    leave type with no table (unpaid leave) or with the company's cycle is a real and working configuration today.
  *
- * Each finding names the step that fixes it, so the screen can link straight to it.
+ * Each finding names the step that fixes it, which is the step whose state it takes away.
  */
 import { roundingBandErrors } from './leave-compute';
 import { isEarnedAccrualType, isEarnedMethod, leaveTypeIs } from './leave';
 import { normalizeLeaveOverrideRules, resolveLeaveOverrideRule } from './leave-override';
 
-/** `applicationLimits` is Application Limits (0a9934e0; on the Leave Policy page since 69d66f90), where the minimum and the maximums are edited. */
+/** `applicationLimits` is Application Limits (0a9934e0; on Application Rules since 565e61c4), where the minimum and the maximums are edited. */
 export type LeavePolicyStep = 'cycle' | 'earning' | 'carry' | 'balance' | 'application' | 'applicationLimits' | 'tables' | 'assignment';
 
 export type LeavePolicyFinding = {
-  /** Stable code; the screen's message key is `review.check.<code>`. */
+  /** Stable code; the words of a blocking one are `review.checkText.<code>`. */
   code:
     | 'eventDaysMissing'
     | 'roundingInvalid'
@@ -138,7 +139,7 @@ function appliedMinDays(r: LeavePolicyRuleFacts): number | null {
   return Number.isFinite(min) && min > 0 ? min : null;
 }
 
-/** Every finding for the Review & Activate page: the blocking ones first, then the warnings. */
+/** Every finding: the blocking ones first, then the warnings. */
 export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicyTableFacts): LeavePolicyFinding[] {
   const out = leavePolicyBlockingFindings(r);
   if (r.yearCycleOverride == null) out.push({ code: 'cycleNotChosen', severity: 'warning', step: 'cycle' });
@@ -206,17 +207,26 @@ export function leavePolicyFindings(r: LeavePolicyRuleFacts, tables: LeavePolicy
   return out;
 }
 
+/** 565e61c4 — whether a finding is fixed on Application Rules rather than on Leave Policy. */
+const onApplicationRules = (f: LeavePolicyFinding) => f.step === 'application' || f.step === 'applicationLimits';
+
 /**
- * ef42c78b — the Leave Policy step of the four-step bar is Completed when the leave cycle and the earning method have been
- * chosen and nothing blocks activation. Replacement Leave that follows Replacement Credit earns by credits, so no earning
- * method is asked of it.
+ * ef42c78b — the Leave Policy step of the bar is Completed when the leave cycle and the earning method have been chosen and
+ * nothing on that step blocks activation. Replacement Leave that follows Replacement Credit earns by credits, so no earning
+ * method is asked of it. 565e61c4: what blocks on Application Rules is that step's own state.
  */
 export function leavePolicyStepCompleted(r: LeavePolicyRuleFacts): boolean {
   return (
     r.yearCycleOverride != null &&
     (r.accrualUnconfigured == null || r.followsReplacementCredit === true) &&
-    leavePolicyBlockingFindings(r).length === 0
+    leavePolicyBlockingFindings(r).every(onApplicationRules)
   );
+}
+
+/** 565e61c4 — the Application Rules step is Completed unless a rule on it blocks activation. Every rule there has a working
+ *  answer when nothing is entered (no limit, not required), so nothing else is asked of it. */
+export function leaveApplicationStepCompleted(r: LeavePolicyRuleFacts): boolean {
+  return !leavePolicyBlockingFindings(r).some(onApplicationRules);
 }
 
 /** 9fc1a7ab — a duplicate is never the Annual Leave (no role, a new code), so `duplicateLeaveType` does not carry an
@@ -245,7 +255,7 @@ export class LeavePolicyActivationError extends Error {
     super(
       `This leave type cannot be made active yet: ${findings
         .map((f) => BLOCKING_TEXT_EN[f.code] ?? f.code)
-        .join('; ')}. Fix it, then make it active on Review & Activate.`,
+        .join('; ')}. Fix it, then make it active.`,
     );
     this.name = 'LeavePolicyActivationError';
   }

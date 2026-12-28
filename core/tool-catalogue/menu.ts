@@ -168,13 +168,14 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  // Approvals.
  'claims.decide_request':'/approvals',
  'claims.requests_to_decide':'/approvals',
- // Leave › Mine › Leave Request: the apply form and its preview, the person's own applications, the balance cards.
+ // Leave › Mine › Leave Request: the apply form and its preview, the balance cards.
  'leave.apply':'/leave',
  'leave.balance':'/leave',
- 'leave.cancel_own_request':'/leave',
- 'leave.edit_own_request':'/leave',
  'leave.preview_application':'/leave',
- 'leave.request_cancellation':'/leave',
+ // Leave › Mine › Approval Status (c7655244): the person's own applications, where each one is changed or cancelled.
+ 'leave.cancel_own_request':'/leave/approval-status',
+ 'leave.edit_own_request':'/leave/approval-status',
+ 'leave.request_cancellation':'/leave/approval-status',
  // Leave › Mine › Replacement Credit Request.
  'leave.own_credit_history':'/leave/credit',
  // My Team.

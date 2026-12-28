@@ -121,7 +121,7 @@ const BOUNDARIES = [
   // 73772a36 — the Leave Management workspace's reads (header, entitlement overview, details). BOTH lists, same
   // reasoning as its sibling above; outside callers reach it through packs/leave/service.
   'core/leave-management',
-  // 9fc1a7ab — Review & Activate's checks (the Leave Policy tab and the activation guard in archiveLeaveType). BOTH
+  // 9fc1a7ab — the checks of a leave type's rules (the step bar and the activation guard in archiveLeaveType). BOTH
   // lists, same reasoning as its siblings; it reads the rounding validator of core/leave-compute.
   'core/leave-policy-review',
   'core/leave-split-review',

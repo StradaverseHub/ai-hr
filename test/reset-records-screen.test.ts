@@ -244,7 +244,8 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
     const byGroup = Object.fromEntries(LEAVE_CONFIG_MAP.map((g) => [g.id, g.items.map((i) => i.id)]));
     // 9fc1a7ab — the Entitlements row became Leave Configuration with four tabs; still no record tab.
     // a32e894e Stage 1 — five, with Payroll Impact.
-    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'leavePayrollImpact']);
+    // 565e61c4 — and Application Rules.
+    expect(byGroup.entitlements).toEqual(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact']);
     // 864b2f2d — Leave Balance Import is a button at the top of Leave Adjustments, not its second tab.
     expect(byGroup.adjustments).toEqual(['adjustments']);
     const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href));
@@ -646,7 +647,8 @@ describe('7f69bd71 — Leave Adjustments draws no record tab, and the foot link 
     for (const current of ['leaveTypes', 'entitlementTables'] as const) {
       const html = await renderTabs(current);
       // a32e894e Stage 1 — tab 1 is named Basic Information. ef42c78b — four tabs, without Employee Assignment.
-      expect(count(html, '<li ')).toBe(4);
+      // 565e61c4 — five, with Application Rules.
+      expect(count(html, '<li ')).toBe(5);
       expect(html).toContain('Basic Information');
       expect(html).toContain('Entitlement Table');
       expect(html).not.toContain('Configuration record');
@@ -655,7 +657,7 @@ describe('7f69bd71 — Leave Adjustments draws no record tab, and the foot link 
     }
     // …and the pages really do mount it with those ids (the r266 rule, re-read here so this render is theirs).
     // a32e894e revision 4 — a leave type's screen draws them in its one header, the same on every step (ef42c78b: the numbered step bar).
-    expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain("current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}");
+    expect(withoutComments(read('app/admin/leave-config/types/page.tsx'))).toContain('current={STEP_OF_VIEW[view]}');
     expect(withoutComments(read('app/admin/leave-config/types/leave-type-screen-header.tsx'))).toContain('LeaveTypeStepBar({ type, current })');
     expect(withoutComments(read('app/admin/leave-config/entitlement-tables/page.tsx'))).toContain('<LeaveConfigMap current="entitlementTables" />');
     // 864b2f2d — a row of one screen draws no strip.

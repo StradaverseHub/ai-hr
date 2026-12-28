@@ -100,16 +100,17 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
     expect(ownHistory).not.toContain('FilterPanel');
     expect((ownHistory.match(/kind: 'date'/g) ?? []).length).toBe(2);
     for (const name of ['hFrom', 'hTo', 'hStatus', 'hType']) expect(ownHistory).toContain(`name: '${name}'`);
-    // It posts back to THIS page and carries the page's own state, so a filter resets neither the leave year nor the
-    // chosen employment.
-    expect(ownHistory).toMatch(/<OwnListFilter\s+action="\/leave"/);
+    // It posts back to the list's own page (Approval Status since c7655244) and carries the page's own state, so a filter
+    // resets neither the chosen employment nor a holiday warning on screen.
+    expect(ownHistory).toMatch(/<OwnListFilter\s+action=\{OWN_LEAVE_LIST_PATH\}/);
     expect(ownHistory).toMatch(/hidden=\{\[.*\.\.\.keep\]\}/);
     // THE PREFIX IS THE POINT: the retired register owned bare from/to/type/status on this same path, and a saved
     // admin link carrying them must keep arriving unfiltered.
     expect(ownLeaveView({ from: '2026-01-01', to: '2026-01-31', type: '00000000-0000-4000-8000-000000000001', status: 'approved' } as OwnLeaveSearch))
-      .toEqual({ status: 'pending', leaveTypeIds: [], from: undefined, to: undefined, oldestFirst: false, after: undefined, before: undefined, openId: undefined });
-    // Empty-with-filters says the filters matched nothing — NOT requestsEmpty, which means "no records at all".
-    expect(ownHistory).toContain("ownLeaveNarrowed(view) ? t('filters.emptyFiltered')");
+      .toEqual({ status: 'all', leaveTypeIds: [], from: undefined, to: undefined, oldestFirst: false, after: undefined, before: undefined, openId: undefined });
+    // Empty-with-filters says the filters matched nothing — NOT approvalStatus.empty, which means "no records at all".
+    expect(ownHistory).toContain('const narrowed = ownLeaveNarrowed(view);');
+    expect(ownHistory).toContain("narrowed ? t('filters.emptyFiltered')");
   });
 
   it('ad965821: the ESS apply dropdown is built from the ELIGIBILITY-filtered read', () => {

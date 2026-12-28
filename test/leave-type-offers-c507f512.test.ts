@@ -63,6 +63,7 @@ import { listEligibleLeaveTypesFor, listLeaveTypes } from '../core/read';
 import { leaveTypeOffer, leaveTypeEditOffer, type LeaveTypeOffer } from '../lib/leave-type-offer';
 import { leaveOfferFacts, ownLeaveOffers, readLeaveTypePositions } from '../app/leave/own-leave-offers';
 import LeavePage from '../app/leave/page';
+import ApprovalStatusPage from '../app/leave/approval-status/page';
 import { addDays } from './helpers/leave-booking-frame';
 import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 import { observeStatements } from './helpers/statement-observer';
@@ -122,7 +123,13 @@ async function partsOf(node: unknown, out: Part[] = []): Promise<Part[]> {
   for (const value of Object.values(props)) await partsOf(value, out);
   return out;
 }
-const page = async (who: Person) => { state.session = who.ctx; return partsOf(await LeavePage({ searchParams: Promise.resolve({ hStatus: 'all' }) as never })); };
+/** The person's two own leave screens, as one list of parts: Leave Request (the apply form, the balances) and, since c7655244,
+ *  Approval Status (the applications, each with its Edit form). */
+const page = async (who: Person) => {
+  state.session = who.ctx;
+  const request = await partsOf(await LeavePage({ searchParams: Promise.resolve({}) as never }));
+  return partsOf(await ApprovalStatusPage({ searchParams: Promise.resolve({}) as never }), request);
+};
 type FormProps = { types: { id: string; label: string; offer: LeaveTypeOffer | null }[]; employeeOptions?: unknown; replacementCredits: { credits: unknown[]; otherDays: number; waitingDays: number } | null };
 const applyForm = async (who: Person) => (await page(who)).find((part) => part.name === 'RequestLeaveDialog')!.props as unknown as FormProps;
 

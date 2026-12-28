@@ -8,6 +8,7 @@ import {bulkJobNoticeKeys} from '../lib/bulk-job';
 import {SUBMISSION_NOTICE_EVENTS,submissionNoticeText} from '../lib/payroll-txn-submission-model';
 import {ORGANISATION_NAME_DEFAULTS} from '../lib/organisation-names';
 import {formatDmy} from '../lib/date-display';
+import {OWN_LEAVE_LIST_PATH} from '../lib/own-leave-list';
 export type Rendered={severity:NotificationSeverity;title:string;body:string;linkPath:string};
 export type EventRef={id?:string;aggregateId:string;subjectEmploymentId:string|null};
 export type NotificationPayload=Record<string,unknown>|null;
@@ -98,6 +99,10 @@ function payloadGuardMatches(payload:NotificationPayload,guard:NotificationPaylo
  const matches=payload?.[guard.field]===guard.equals;return guard.not?!matches:matches;
 }
 const noRecipients=async()=>[];
+/** c7655244 — a leave application of one's own, opened on Leave › Approval Status; the list alone for anything not an id. */
+const ownLeaveApplicationPath=(leaveRequestId:string|null)=>
+ leaveRequestId&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(leaveRequestId)
+  ?`${OWN_LEAVE_LIST_PATH}?request=${leaveRequestId.toLowerCase()}`:OWN_LEAVE_LIST_PATH;
 const subjectRecipient=async<Reader>(_reader:Reader,event:EventRef)=>event.subjectEmploymentId?[event.subjectEmploymentId]:[];
 /** Definition validation only; this cannot issue native or application authority. */
 export function assertNotificationRecipeAudience<Reader>(value:unknown,readers:NotificationRecipientReaders<Reader>){
@@ -313,10 +318,12 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     category: 'leave',
     // Partial Leave Approval notification fix: a MIXED per-date outcome (finalizeLeaveApproval sets
     // payload.mixed === true when ≥1 date was approved AND ≥1 rejected) renders an honest "partially
-    // approved" body that deep-links to /me, where the existing per-date breakdown shows which dates were
-    // approved/rejected and why. Every other approval (whole-request, all-approved per-date) has no `mixed`
-    // flag and keeps the flat "approved" body — byte-identical to today.
-    render: (p) => {
+    // approved" body. Every other approval (whole-request, all-approved per-date) has no `mixed`
+    // flag and keeps the flat "approved" body.
+    // c7655244 — every leave decision notice opens Leave › Approval Status with the application's details open (the
+    // event's aggregate is the leave request), where the per-date breakdown says which dates were approved or rejected
+    // and why. Until then they opened My Profile. The link is stored on each notice, so older ones keep theirs.
+    render: (p, ev) => {
       if (p?.mixed === true) {
         // R17 600be8ac ask #5: list the approved + rejected dates and the rejection reason so the notice is
         // self-contained. perDateOutcome is attached by finalizeLeaveApproval only for the mixed case; fall
@@ -339,15 +346,15 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
         const body = parts.length
           ? `Some dates were approved and some were not. ${parts.join('. ')}.`
           : 'Some dates in your leave request were approved and some were not — tap to see the breakdown.';
-        return { severity: 'info', title: 'Leave partially approved', body, linkPath: '/me' };
+        return { severity: 'info', title: 'Leave partially approved', body, linkPath: ownLeaveApplicationPath(ev.aggregateId) };
       }
-      return { severity: 'info', title: 'Leave approved', body: 'Your leave request was approved.', linkPath: '/me' };
+      return { severity: 'info', title: 'Leave approved', body: 'Your leave request was approved.', linkPath: ownLeaveApplicationPath(ev.aggregateId) };
     },
   },
   'leave-request.rejected': {recipientAudience:'subject',
     kind: 'leave.rejected',
     category: 'leave',
-    render: () => ({ severity: 'warning', title: 'Leave not approved', body: 'Your leave request was rejected.', linkPath: '/me' }),
+    render: (_p, ev) => ({ severity: 'warning', title: 'Leave not approved', body: 'Your leave request was rejected.', linkPath: ownLeaveApplicationPath(ev.aggregateId) }),
   },
   // 60c7dca0 — Approve on Behalf: information only, to the approver it was decided FOR (the event's subject is that
   // approver's employment, set by decideLeaveOnBehalf). Nothing for them to do; the employee's own approved / rejected
@@ -431,7 +438,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
           `Your cancellation of ${p?.leaveTypeName ?? 'leave'}${dates ? ` on ${dates}` : ''} was approved` +
           `${p?.autoApproved === true ? ' automatically' : ''}. The leave is cancelled` +
           `${days != null ? ` and ${days} day(s) went back to your balance` : ''}.`,
-        linkPath: '/leave',
+        linkPath: ownLeaveApplicationPath(typeof p?.leaveRequestId === 'string' ? p.leaveRequestId : null),
       };
     },
   },
@@ -444,7 +451,7 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
         severity: 'warning',
         title: 'Leave cancellation not approved',
         body: `Your cancellation of ${p?.leaveTypeName ?? 'leave'}${dates ? ` on ${dates}` : ''} was not approved. The leave stays approved.`,
-        linkPath: '/leave',
+        linkPath: ownLeaveApplicationPath(typeof p?.leaveRequestId === 'string' ? p.leaveRequestId : null),
       };
     },
     // The subject — EXCEPT when HR cancelled the whole leave on the employee's behalf and the pending
