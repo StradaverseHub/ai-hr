@@ -179,6 +179,8 @@ it('the figures first, the history in a panel, and nothing moves', async ({ sign
     checks[`${name}: moved`] = { of: Object.keys(places).length, moved };
     save();
     expect.soft(Object.keys(places).length, `${name}: watched`).toBeGreaterThanOrEqual(atLeast);
+    // Boxes drawn in place of letters are wider and break a figure over two lines: recorded above, not judged, as in `judged`.
+    if (!canDraw(name.slice(0, 2))) return;
     expect.soft(moved, `${name}: nothing moves`).toEqual([]);
   };
   const choose = async (page: Page, root: string, typed: string, name: string) => {
