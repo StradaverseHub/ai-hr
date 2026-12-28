@@ -473,7 +473,8 @@ describe('every reader', () => {
     const listed = async () => (await listLeaveRequests(f.hr, undefined, 10, { status: 'pending', requestId: id }))[0]!;
     expect(await listed()).toMatchObject({ stepCount: 4, currentStepIndex: 0, openLevel: { approved: 0, total: 3 }, openStepKinds: ['specific_employee', 'direct_manager', 'hr_admin'] });
     expect(await countPendingTasks(f.manager.ctx, undefined, NO_MODULES)).toBe(1);
-    await approve(f.daniel, id);
+    // With the employment they decide from, as every screen sends it: the employee reads the name of the one who decided from it.
+    await decideLeave(f.daniel.ctx, { leaveRequestId: id, decision: 'approved', deciderEmploymentId: f.daniel.employmentId });
     expect(await listed()).toMatchObject({ stepCount: 4, currentStepIndex: 1, openLevel: { approved: 1, total: 3 }, openStepKinds: ['direct_manager', 'hr_admin'] });
 
     const status = (params: Record<string, string>) => leaveApplicationStatus(f.hr, [f.b.companyId], parseApplicationStatusQuery(params), 'en');
