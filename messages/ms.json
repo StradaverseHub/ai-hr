@@ -489,6 +489,7 @@
     "leaveApprovalStatus": "Status Kelulusan",
     "leaveCreditHistory": "Permohonan Kredit Ganti",
     "leaveDetails": "Butiran Cuti",
+    "leaveCalendar": "Kalendar Cuti",
     "myTeam": "Pasukan Saya",
     "lifecycle": "Orientasi & IT",
     "lifecycleConfig": "Konfigurasi Orientasi & IT",
@@ -15518,6 +15519,7 @@
         "leave": "Semua orang boleh membukanya; anda lihat cuti sendiri, pengurus dan pentadbir lihat laporan mereka.",
         "leaveApproval": "Pengurus dan pentadbir; apa yang dipaparkan mengikut garis pelaporan sebenar anda.",
         "leaveTracker": "Semua orang boleh membukanya; anda lihat cuti sendiri, pengurus lihat bawahan mereka, dan pentadbir mendapat carian pekerja dan bukan kalendar.",
+        "leaveCalendar": "Semua orang boleh membukanya. Anda melihat cuti anda sendiri yang diluluskan. Pengurus juga melihat orang yang melapor kepada mereka, ketua jabatan melihat jabatan mereka, dan pentadbir melihat [[legalEntity.otherLower]] yang mereka jaga.",
         "myAttendanceRecords": "Semua orang boleh membukanya. Ia memaparkan kehadiran pembaca itu sendiri hari demi hari, bagi julat tarikh yang mereka pilih, dan tidak sekali-kali kehadiran orang lain.",
         "myCalendar": "Hanya pekerjaan terpilih yang dipautkan kepada akaun anda sendiri. Tarikh gaji memerlukan hasil yang direkodkan; tiada butiran rakan sekerja atau cuti peribadi.",
         "myEa": "Hanya borang EA milik pekerjaan dan majikan pembayar anda tersedia di sini.",
@@ -58108,6 +58110,85 @@
       "viewOnly": "Lihat sahaja. Kelulusan, penolakan dan pembatalan kekal di tempat asalnya.",
       "unavailable": "Permohonan cuti ini tidak tersedia untuk anda, atau pautan sudah lapuk.",
       "close": "Tutup butiran"
+    }
+  },
+  "leaveCalendar": {
+    "title": "Kalendar Cuti",
+    "clearFilters": "Kosongkan penapis",
+    "invalidQuery": "Alamat ini tidak boleh digunakan. Kosongkan penapis dan cuba lagi.",
+    "unavailable": "Pilihan ini tidak tersedia untuk anda, atau pautan sudah lapuk.",
+    "empty": "Tiada cuti yang diluluskan dalam tempoh ini.",
+    "gridLabel": "Cuti yang diluluskan, {period}",
+    "range": "{from} hingga {to}",
+    "periodInMonth": "{fromDay} hingga {to}",
+    "dayHeading": "{weekday}, {date}",
+    "weekOf": "Minggu {date}",
+    "dayAway": "{count, plural, other {{date}: # orang bercuti}}",
+    "dayAwayToday": "{count, plural, other {{date}, hari ini: # orang bercuti}}",
+    "more": "+{count} lagi",
+    "moreOn": "{count, plural, other {# orang lagi bercuti pada {date}. Tunjukkan semua.}}",
+    "entryLeave": "{type}, {dates}, {part}",
+    "entryOf": "{name}: {leave}",
+    "fullDay": "Sehari penuh",
+    "halfDayAm": "Separuh hari (pagi)",
+    "halfDayPm": "Separuh hari (petang)",
+    "hours": "{hours, plural, other {# jam}}",
+    "days": "{days, plural, other {# hari}}",
+    "daysFull": "{days, plural, other {# hari, sehari penuh}}",
+    "problem": {
+      "order": "Tarikh Hingga lebih awal daripada tarikh Dari. Pilih tarikh semula.",
+      "long": "Senarai menunjukkan paling banyak satu tahun. Pilih tarikh yang lebih dekat."
+    },
+    "filter": {
+      "label": "Penapis",
+      "leaveType": "Jenis cuti",
+      "allLeaveTypes": "Semua jenis cuti",
+      "search": "Cari…",
+      "noResults": "Tiada padanan",
+      "inactiveType": "{name} (tidak aktif)",
+      "from": "Dari",
+      "to": "Hingga",
+      "rangeNote": "Memilih tarikh di sini membuka paparan Senarai."
+    },
+    "nav": {
+      "label": "Tempoh",
+      "today": "Hari ini",
+      "previousMonth": "Bulan sebelumnya",
+      "nextMonth": "Bulan seterusnya",
+      "previousPeriod": "Tempoh sebelumnya",
+      "nextPeriod": "Tempoh seterusnya"
+    },
+    "view": {
+      "label": "Paparan",
+      "month": "Bulan",
+      "list": "Senarai"
+    },
+    "key": {
+      "label": "Maksud warna dan kod",
+      "morning": "pagi sahaja",
+      "afternoon": "petang sahaja",
+      "approvedOnly": "Cuti yang diluluskan sahaja"
+    },
+    "panel": {
+      "title": "Butiran cuti",
+      "close": "Tutup",
+      "people": "{count, plural, other {# orang bercuti}}",
+      "pressPerson": "Tekan nama seseorang untuk melihat butiran.",
+      "nobody": "Tiada sesiapa bercuti pada hari tersebut.",
+      "previous": "Sebelumnya",
+      "next": "Seterusnya",
+      "shown": "{from} hingga {to} daripada {total}",
+      "leaveType": "Jenis cuti",
+      "leaveDate": "Tarikh cuti",
+      "duration": "Tempoh",
+      "status": "Status",
+      "approved": "Diluluskan",
+      "partiallyApproved": "Diluluskan sebahagian",
+      "cancelling": "Pekerja telah meminta untuk membatalkan sebahagian atau semua cuti ini. Cuti ini kekal di sini sehingga permintaan itu diluluskan.",
+      "lastDay": "Ditunjukkan sehingga {date}, hari terakhir bekerja.",
+      "viewOnly": "Lihat sahaja. Tiada apa-apa boleh diubah daripada kalendar ini.",
+      "unavailable": "Cuti ini tidak tersedia untuk anda, atau pautan sudah lapuk.",
+      "back": "Kembali ke {date}"
     }
   },
   "supportTickets": {

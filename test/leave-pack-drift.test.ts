@@ -163,6 +163,9 @@ const BOUNDARIES = [
   // lists for the reason every note above gives. No allowlist entry: its outside callers (app/leave/application-status and
   // app/api/leave/application-status) reach it through packs/leave/service.
   'core/leave-application-status',
+  // ff39792c — Leave > Leave Calendar (approved leave by day and who sees whom, read only). In BOTH lists for the reason every
+  // note above gives. No allowlist entry: its one outside caller, app/leave/calendar, reaches it through packs/leave/service.
+  'core/leave-calendar',
   // f03e1456 — Leave Settings > Leave Reasons (the list and the application's reason decision, which core/leave.ts
   // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
@@ -233,6 +236,7 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
+  'core/leave-calendar.ts', // ff39792c — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
   'core/leave-superiors.ts', // bf9cab9e — see the BOUNDARIES note above

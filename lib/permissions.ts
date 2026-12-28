@@ -312,6 +312,16 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/leave/tracker'],
     hasScopeNote: true,
   },
+  // ff39792c — Leave > Leave Calendar: approved leave by day. Everybody can open it, and its reader decides whose leave each
+  // person sees, so it is one row for all of them and says so in its note.
+  {
+    screenKey: 'leaveCalendar',
+    href: '/leave/calendar',
+    labelKey: 'nav.leaveCalendar',
+    guard: 'scopedSession',
+    routes: ['/leave/calendar'],
+    hasScopeNote: true,
+  },
 
   {
     screenKey: 'myTeam', href: '/manage/my-team', labelKey: 'nav.myTeam',

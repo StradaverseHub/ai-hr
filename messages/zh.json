@@ -489,6 +489,7 @@
     "leaveApprovalStatus": "审批状态",
     "leaveCreditHistory": "替假额度申请",
     "leaveDetails": "假期明细",
+    "leaveCalendar": "请假日历",
     "myTeam": "我的团队",
     "lifecycle": "入职与IT",
     "lifecycleConfig": "入职与IT配置",
@@ -15518,6 +15519,7 @@
         "leave": "所有人都可打开；你查看自己的假期，经理和管理员查看下属的假期。",
         "leaveApproval": "经理和管理员；显示内容取决于你实际的汇报线。",
         "leaveTracker": "所有人都可打开；你查看自己的假期，经理查看下属的假期，管理员看到的是员工查询而非日历。",
+        "leaveCalendar": "所有人都可以打开。您会看到自己已批准的休假。经理还会看到向其汇报的人员，部门主管会看到其部门，管理员会看到其负责的[[legalEntity.otherLower]]。",
         "myAttendanceRecords": "所有人都可打开。此页面按日显示阅读者本人在所选日期范围内的考勤，绝不显示他人的考勤。",
         "myCalendar": "仅限与本人账户关联的所选雇佣记录。发薪日期须有已记录的工资结果；不含同事或私人休假详情。",
         "myEa": "此处仅可查看属于您本人任职记录和支付薪资雇主的 EA 表格。",
@@ -58108,6 +58110,85 @@
       "viewOnly": "仅供查看。批准、驳回和取消仍在原来的位置进行。",
       "unavailable": "您无法查看此假期申请，或者链接已过期。",
       "close": "关闭详情"
+    }
+  },
+  "leaveCalendar": {
+    "title": "请假日历",
+    "clearFilters": "清除筛选",
+    "invalidQuery": "无法使用此网址。请清除筛选后重试。",
+    "unavailable": "您无法使用此选项，或者链接已过期。",
+    "empty": "此期间没有已批准的休假。",
+    "gridLabel": "已批准的休假，{period}",
+    "range": "{from} 至 {to}",
+    "periodInMonth": "{from} 至 {toDay}日",
+    "dayHeading": "{date}（{weekday}）",
+    "weekOf": "{date} 这一周",
+    "dayAway": "{count, plural, other {{date}：# 人休假}}",
+    "dayAwayToday": "{count, plural, other {{date}，今天：# 人休假}}",
+    "more": "另有 {count} 人",
+    "moreOn": "{count, plural, other {{date} 另有 # 人休假。显示所有人。}}",
+    "entryLeave": "{type}，{dates}，{part}",
+    "entryOf": "{name}：{leave}",
+    "fullDay": "全天",
+    "halfDayAm": "半天（上午）",
+    "halfDayPm": "半天（下午）",
+    "hours": "{hours, plural, other {# 小时}}",
+    "days": "{days, plural, other {# 天}}",
+    "daysFull": "{days, plural, other {# 天，全天}}",
+    "problem": {
+      "order": "“止”日期早于“起”日期。请重新选择日期。",
+      "long": "列表最多显示一年。请选择间隔更短的日期。"
+    },
+    "filter": {
+      "label": "筛选",
+      "leaveType": "假期类型",
+      "allLeaveTypes": "所有假期类型",
+      "search": "搜索…",
+      "noResults": "没有匹配项",
+      "inactiveType": "{name}（已停用）",
+      "from": "起",
+      "to": "止",
+      "rangeNote": "在此选择日期会打开列表视图。"
+    },
+    "nav": {
+      "label": "期间",
+      "today": "今天",
+      "previousMonth": "上一个月",
+      "nextMonth": "下一个月",
+      "previousPeriod": "上一段期间",
+      "nextPeriod": "下一段期间"
+    },
+    "view": {
+      "label": "视图",
+      "month": "月",
+      "list": "列表"
+    },
+    "key": {
+      "label": "颜色和代码的含义",
+      "morning": "仅上午",
+      "afternoon": "仅下午",
+      "approvedOnly": "仅显示已批准的休假"
+    },
+    "panel": {
+      "title": "休假详情",
+      "close": "关闭",
+      "people": "{count, plural, other {# 人休假}}",
+      "pressPerson": "点按姓名查看详情。",
+      "nobody": "这一天没有人休假。",
+      "previous": "上一页",
+      "next": "下一页",
+      "shown": "第 {from} 至 {to} 人，共 {total} 人",
+      "leaveType": "假期类型",
+      "leaveDate": "休假日期",
+      "duration": "时长",
+      "status": "状态",
+      "approved": "已批准",
+      "partiallyApproved": "部分批准",
+      "cancelling": "员工已申请取消部分或全部休假。在该申请获批之前，休假仍显示在此处。",
+      "lastDay": "显示至 {date}，即雇佣关系的最后一天。",
+      "viewOnly": "仅供查看。无法在此日历中更改任何内容。",
+      "unavailable": "您无法查看此休假，或者链接已过期。",
+      "back": "返回 {date}"
     }
   },
   "supportTickets": {

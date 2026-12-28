@@ -489,6 +489,7 @@
     "leaveApprovalStatus": "Trạng thái phê duyệt",
     "leaveCreditHistory": "Yêu cầu tín dụng nghỉ bù",
     "leaveDetails": "Chi tiết nghỉ phép",
+    "leaveCalendar": "Lịch nghỉ phép",
     "myTeam": "Nhóm của tôi",
     "lifecycle": "Tiếp nhận & IT",
     "lifecycleConfig": "Cấu hình Tiếp nhận & IT",
@@ -15518,6 +15519,7 @@
         "leave": "Mọi người đều có thể mở; bạn thấy phép của mình, quản lý và quản trị viên thấy của cấp dưới.",
         "leaveApproval": "Quản lý và quản trị viên; nội dung hiển thị theo tuyến báo cáo thực tế của bạn.",
         "leaveTracker": "Mọi người đều có thể mở; bạn thấy phép của mình, quản lý thấy của cấp dưới, còn quản trị viên nhận phần tra cứu nhân viên thay cho lịch.",
+        "leaveCalendar": "Mọi người đều có thể mở. Bạn thấy kỳ nghỉ đã duyệt của chính mình. Quản lý còn thấy những người báo cáo cho họ, trưởng phòng thấy phòng của họ, và quản trị viên thấy các [[legalEntity.otherLower]] mà họ phụ trách.",
         "myAttendanceRecords": "Mọi người đều có thể mở. Trang này hiển thị chấm công của chính người đọc theo từng ngày, trong khoảng ngày họ chọn, và không bao giờ hiển thị của người khác.",
         "myCalendar": "Chỉ công việc được chọn liên kết với tài khoản của bạn. Ngày trả lương phải có kết quả đã ghi nhận; không bao gồm đồng nghiệp hay chi tiết nghỉ phép riêng tư.",
         "myEa": "Chỉ mẫu EA thuộc quan hệ lao động và đơn vị trả lương của bạn được cung cấp tại đây.",
@@ -58108,6 +58110,85 @@
       "viewOnly": "Chỉ xem. Việc phê duyệt, từ chối và hủy vẫn ở chỗ như hiện nay.",
       "unavailable": "Bạn không xem được đơn nghỉ phép này hoặc liên kết đã cũ.",
       "close": "Đóng chi tiết"
+    }
+  },
+  "leaveCalendar": {
+    "title": "Lịch nghỉ phép",
+    "clearFilters": "Xóa bộ lọc",
+    "invalidQuery": "Không dùng được địa chỉ này. Hãy xóa bộ lọc rồi thử lại.",
+    "unavailable": "Bạn không dùng được lựa chọn này hoặc liên kết đã cũ.",
+    "empty": "Không có kỳ nghỉ nào đã duyệt trong khoảng thời gian này.",
+    "gridLabel": "Nghỉ phép đã duyệt, {period}",
+    "range": "{from} đến {to}",
+    "periodInMonth": "{fromDay} đến {to}",
+    "dayHeading": "{weekday}, {date}",
+    "weekOf": "Tuần {date}",
+    "dayAway": "{count, plural, other {{date}: # người nghỉ}}",
+    "dayAwayToday": "{count, plural, other {{date}, hôm nay: # người nghỉ}}",
+    "more": "+{count} người",
+    "moreOn": "{count, plural, other {Còn # người nghỉ vào {date}. Hiện tất cả.}}",
+    "entryLeave": "{type}, {dates}, {part}",
+    "entryOf": "{name}: {leave}",
+    "fullDay": "Cả ngày",
+    "halfDayAm": "Nửa ngày (sáng)",
+    "halfDayPm": "Nửa ngày (chiều)",
+    "hours": "{hours, plural, other {# giờ}}",
+    "days": "{days, plural, other {# ngày}}",
+    "daysFull": "{days, plural, other {# ngày, cả ngày}}",
+    "problem": {
+      "order": "Ngày Đến sớm hơn ngày Từ. Hãy chọn lại ngày.",
+      "long": "Danh sách chỉ hiện nhiều nhất một năm. Hãy chọn khoảng ngày ngắn hơn."
+    },
+    "filter": {
+      "label": "Bộ lọc",
+      "leaveType": "Loại nghỉ phép",
+      "allLeaveTypes": "Tất cả loại nghỉ phép",
+      "search": "Tìm kiếm…",
+      "noResults": "Không có kết quả phù hợp",
+      "inactiveType": "{name} (ngừng hoạt động)",
+      "from": "Từ",
+      "to": "Đến",
+      "rangeNote": "Chọn ngày ở đây sẽ mở chế độ xem Danh sách."
+    },
+    "nav": {
+      "label": "Khoảng thời gian",
+      "today": "Hôm nay",
+      "previousMonth": "Tháng trước",
+      "nextMonth": "Tháng sau",
+      "previousPeriod": "Khoảng thời gian trước",
+      "nextPeriod": "Khoảng thời gian sau"
+    },
+    "view": {
+      "label": "Chế độ xem",
+      "month": "Tháng",
+      "list": "Danh sách"
+    },
+    "key": {
+      "label": "Ý nghĩa của màu và mã",
+      "morning": "chỉ buổi sáng",
+      "afternoon": "chỉ buổi chiều",
+      "approvedOnly": "Chỉ nghỉ phép đã duyệt"
+    },
+    "panel": {
+      "title": "Chi tiết nghỉ phép",
+      "close": "Đóng",
+      "people": "{count, plural, other {# người nghỉ}}",
+      "pressPerson": "Nhấn vào một người để xem chi tiết.",
+      "nobody": "Không có ai nghỉ phép vào ngày này.",
+      "previous": "Trước",
+      "next": "Tiếp",
+      "shown": "{from} đến {to} trong {total}",
+      "leaveType": "Loại nghỉ phép",
+      "leaveDate": "Ngày nghỉ",
+      "duration": "Thời lượng",
+      "status": "Trạng thái",
+      "approved": "Đã duyệt",
+      "partiallyApproved": "Duyệt một phần",
+      "cancelling": "Nhân viên đã xin hủy một phần hoặc toàn bộ kỳ nghỉ này. Kỳ nghỉ vẫn hiện ở đây cho đến khi yêu cầu đó được duyệt.",
+      "lastDay": "Hiện đến {date}, ngày làm việc cuối cùng.",
+      "viewOnly": "Chỉ xem. Không thể thay đổi gì từ lịch này.",
+      "unavailable": "Bạn không xem được kỳ nghỉ này hoặc liên kết đã cũ.",
+      "back": "Quay lại {date}"
     }
   },
   "supportTickets": {
