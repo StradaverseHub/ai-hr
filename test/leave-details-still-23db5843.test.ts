@@ -32,7 +32,7 @@ import { detailsButtonId } from '../lib/leave-entitlement-overview';
 import { UI_THEME_COOKIE, UI_THEMES } from '../lib/ui-theme';
 import en from '../messages/en.json';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase } from './harness';
-import { moved, placesSeen, stillSeen, watchPlaces, watchStill } from './helpers/holds-still';
+import { bothInView, moved, placesSeen, stillSeen, watchPlaces, watchStill } from './helpers/holds-still';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
@@ -217,8 +217,14 @@ it('keeps the page still behind View Details, at three widths and in every theme
       const every = await rowsLeft();
       // Scrolled a little: a page that gets shorter would be scrolled back, and would lose its scroll bar.
       await scrollTo(page, 120);
+      // On a phone the search box can then stand below the edge. HR types in a box they can see; into one they cannot, the browser
+      // itself scrolls to the first letter. So the box, the filters and the count are on the screen before anything is recorded.
+      expect(await bothInView(page, '[data-testid="leave-entitlement-search"]', '[data-testid="leave-entitlement-filter-count"]', 'center'), at('the search and the filters are on the screen')).toBe(true);
       await find.evaluate((el) => el.focus({ preventScroll: true }));
+      const scrolled = () => main(page).evaluate((el) => Math.round(el.scrollTop)), before = await scrolled();
+      expect(before, at('the page is scrolled, so it could be scrolled back')).toBeGreaterThan(0);
       await watchPlaces(page, HEADS);
+      await page.waitForTimeout(150); // it is recorded before the first letter, so what that letter does is always seen
       await page.keyboard.type('fxm', { delay: 80 });
       await expect.poll(rowsLeft).toBe(1);
       await page.waitForTimeout(150);
@@ -228,12 +234,13 @@ it('keeps the page still behind View Details, at three widths and in every theme
       await find.fill('');
       for (const filter of ['with_balance', 'zero_balance', 'shared', 'all']) { await page.locator(`[data-filter="${filter}"]`).evaluate((el: HTMLElement) => el.click()); await page.waitForTimeout(150); }
       await expect.poll(rowsLeft).toBe(every);
-      const typed = await placesSeen(page), slid = moved(typed);
-      checks[at('searching the leave types')] = { parts: Object.keys(typed).length, changes: Object.fromEntries(slid) };
+      const typed = await placesSeen(page), slid = moved(typed), after = await scrolled();
+      checks[at('searching the leave types')] = { parts: Object.keys(typed).length, scroll: [before, after], changes: Object.fromEntries(slid) };
       (slid.length ? notStill : still).push(at('searching the leave types'));
       save();
       expect.soft(Object.keys(typed).length, `${at('searching')}: there was something to record`).toBeGreaterThan(20);
       expect.soft(slid.slice(0, 6), `${at('searching')}: the headings, the search and the filters stay`).toEqual([]);
+      expect.soft(after, `${at('searching')}: the page is scrolled as far as before`).toBe(before);
       if (theme === 'classic' && size === 'desktop') {
         // Without the widths the page gives them, the same search does slide the headings: the recording can see it.
         await find.fill('fxm');
