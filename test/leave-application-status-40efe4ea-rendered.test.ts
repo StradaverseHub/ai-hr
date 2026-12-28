@@ -2,7 +2,9 @@
  * Board 40efe4ea — LEAVE › HR › APPLICATION STATUS RENDERED in a real browser against the real page (Turbopack preview, test
  * database, fictional people). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
  *
- *  · At 1440, 1280 and 375 wide nothing is cut off: the page does not slide sideways and the last column is on the screen.
+ *  · At 1440, 1280 and 375 wide nothing is cut off in any of the six languages: the page and the list do not slide sideways, and
+ *    View Details stands inside the list's card without scrolling. It stays there when a word needs more room than there is.
+ *  · A superior above the first level is named by level, also one who works in another company.
  *  · The filter HOLDS STILL while a company is chosen, while the approvers' names arrive and while another total is opened.
  *  · A total, an approver, the pages and the panel each work, and the panel gives the focus back to its row.
  *  · Nothing HR does on it sends anything but a read.
@@ -46,15 +48,23 @@ const places = (page: Page) => page.evaluate(() => {
   });
   return out;
 });
-/** What is cut off: how far the page and the list slide sideways, and how far the last thing of a row lies beyond the screen. */
+/** What is cut off: how far the page and the list slide sideways, how many View Details links are not whole inside the list's card and the
+ *  window, and how many of them lie over the words of the status before them. */
 const cutOff = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!, doc = document.documentElement, table = main.querySelector('table');
   const links = [...main.querySelectorAll<HTMLElement>('[data-testid="application-status-view"]')];
   const cards = [...main.querySelectorAll<HTMLElement>('[data-testid^="application-status-total-"]')];
+  const card = table?.closest('[data-ui-card]')?.getBoundingClientRect();
+  const inside = (el: HTMLElement) => { const box = el.getBoundingClientRect(); return !!card && box.width > 0 && box.left >= Math.max(0, card.left) && box.right <= Math.min(window.innerWidth, card.right); };
+  const covers = (el: HTMLElement) => {
+    const cell = el.closest('td')!, before = cell.previousElementSibling!, words = document.createRange();
+    words.selectNodeContents(before);
+    return getComputedStyle(cell).position === 'sticky' && [...words.getClientRects()].some((box) => box.right > cell.getBoundingClientRect().left + 1);
+  };
   return { cards: Math.max(0, ...cards.map((c) => c.scrollWidth - c.clientWidth)), page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), list: table ? Math.max(0, table.parentElement!.scrollWidth - table.parentElement!.clientWidth) : 0,
-    beyond: links.filter((l) => l.getBoundingClientRect().right > window.innerWidth || l.getBoundingClientRect().width === 0).length };
+    beyond: links.filter((l) => !inside(l)).length, covering: links.filter(covers).length };
 });
-const NOTHING = { cards: 0, page: 0, main: 0, list: 0, beyond: 0 };
+const NOTHING = { cards: 0, page: 0, main: 0, list: 0, beyond: 0, covering: 0 };
 
 /** The focused workflow installs the pinned Noto fonts only beside a test it lists for them (test/security-center-sidebar.dom.test.tsx, for one): select this
  *  file together with it, or Tamil, Thai and Chinese are measured as empty boxes. */
@@ -71,10 +81,12 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
   await owner.db.execute(sql`update role_assignment set company_id=${f.b.companyId}::uuid where app_user_id in (${hr.ctx.userId}::uuid,${partner.ctx.userId}::uuid)`);
   await owner.db.execute(sql`update role_assignment set role='payroll_partner' where app_user_id=${partner.ctx.userId}::uuid`);
   const long = await f.hire('Muhammad Hafizuddin bin Abdul Rahman'), farah = await f.hire('Farah Contoh'), jason = await f.hire('Jason Contoh');
-  await f.line(long, f.manager);
+  // Two more people above Marcus; the third above the employee works only in the other company.
+  const siti = await f.hire('Siti Second', 'manager'), third = await f.hire('Tengku Third', 'employee', 'second');
+  await f.line(long, f.manager); await f.line(f.manager, siti); await f.line(siti, third);
   await owner.db.update(s.department).set({ name: 'Regional Stores and Merchandising' }).where(eq(s.department.id, f.b.deptA));
   await owner.db.update(s.appUser).set({ onboardedAt: new Date() }).where(eq(s.appUser.tenantId, f.b.tenantId));
-  for (const [n, who] of [f.nurul, f.manager, f.daniel, long, farah, jason].entries()) await owner.db.update(s.employment).set({ employeeCode: `FIC-${100 + n}` }).where(eq(s.employment.id, who.employmentId));
+  for (const [n, who] of [f.nurul, f.manager, f.daniel, long, farah, jason, siti, third].entries()) await owner.db.update(s.employment).set({ employeeCode: `FIC-${100 + n}` }).where(eq(s.employment.id, who.employmentId));
 
   await f.levels(['direct_manager', 'hr_admin']);
   const first = await f.apply(long, 0), second = await f.apply(long, 1), given = await f.apply(long, 2);
@@ -85,8 +97,10 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
   await f.apply(f.nurul, 0);
   await f.levels([f.named(f.daniel)]);
   await f.apply(f.nurul, 1);
+  await f.levels(['third_level_manager']);
+  const above = await f.apply(f.nurul, 2);
   // Enough of them for a second page.
-  await owner.db.insert(s.leaveRequest).values(Array.from({ length: 25 }, (_, i) => ({ tenantId: f.b.tenantId, employmentId: f.nurul.employmentId, leaveTypeId: f.b.annualLeaveTypeId,
+  await owner.db.insert(s.leaveRequest).values(Array.from({ length: 24 }, (_, i) => ({ tenantId: f.b.tenantId, employmentId: f.nurul.employmentId, leaveTypeId: f.b.annualLeaveTypeId,
     startDate: addDays(MON, 60 + i), endDate: addDays(MON, 60 + i), days: '1', status: 'pending' as const, createdAt: new Date(Date.now() + (i + 1) * 1000) })));
 
   const origin = 'http://127.0.0.1:3187';
@@ -147,7 +161,7 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     await choices.filter({ hasText: 'Jason Contoh' }).waitFor();
     await shot(page, `${size}-2-approvers`);
     const offered = await choices.allInnerTexts();
-    expect(offered.map((o) => o.split('\n')[0])).toEqual(expect.arrayContaining(['HR', 'Payroll', 'Daniel Lim', 'Farah Contoh', 'Jason Contoh', 'Marcus Manager']));
+    expect(offered.map((o) => o.split('\n')[0])).toEqual(expect.arrayContaining(['HR', 'Payroll', 'Daniel Lim', 'Farah Contoh', 'Jason Contoh', 'Marcus Manager', 'Tengku Third']));
     await choices.filter({ hasText: 'Jason Contoh' }).click();
     checks[`${size} moved while choosing`] = Object.entries(await places(page)).filter(([k, v]) => before[k] !== v);
     save();
@@ -198,6 +212,15 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     await soon(() => page.getByTestId('application-status-range').innerText()).toBe('26 to 30 of 30, oldest application first');
     await page.getByRole('link', { name: 'Previous', exact: true }).first().click();
     await soon(() => page.getByTestId('application-status-range').innerText()).toBe('1 to 25 of 30, oldest application first');
+    // The third person above the employee, who works only in the other company: the row, the filter and the panel name them.
+    await open(page, `?approver=${third.employmentId}&request=${above}`);
+    expect(await page.getByTestId('application-status-view').count()).toBe(1);
+    expect(await page.getByRole('dialog').innerText()).toContain('Third-Level Direct Superior: Tengku Third');
+    await page.waitForTimeout(500);
+    await shot(page, `${size}-6-third-level-panel`);
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    expect(await page.locator('main').innerText()).toMatch(/Tengku Third\s+Third-Level Direct Superior/);
     await open(page, `?request=${given}`);
     expect(await page.getByTestId('application-status-cancellation').innerText()).toContain('The wedding moved');
     await page.waitForTimeout(500);
@@ -273,15 +296,29 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     save();
     await page.context().close();
   }
-  for (const locale of locales) for (const size of ['wide', 'phone']) expect(checks[`${locale} ${size} cut off`], `${locale} ${size}`).toEqual(NOTHING);
-  // On a small laptop the longest language may need more than the list has: then the list scrolls by itself, never the page.
-  for (const locale of locales) expect(checks[`${locale} desktop cut off`], `${locale} desktop`).toMatchObject(locale === 'ta' ? { cards: 0, page: 0, main: 0 } : NOTHING);
+  for (const locale of locales) for (const size of Object.keys(SIZES)) expect(checks[`${locale} ${size} cut off`], `${locale} ${size}`).toEqual(NOTHING);
+
+  // A word longer than the list has room for: the list may slide, and View Details is there all the same.
+  await owner.db.update(s.department).set({ name: 'InternationalisationTelecommunicationsMerchandising' }).where(eq(s.department.id, f.b.deptA));
+  for (const locale of locales) for (const size of ['desktop', 'phone'] as const) {
+    const page = await as(hr, SIZES[size], locale);
+    await open(page);
+    checks[`${locale} ${size} with a long word`] = await cutOff(page);
+    if (locale === 'ta') await shot(page, `${locale}-${size}-long-word`);
+    save();
+    await page.context().close();
+  }
+  for (const locale of locales) {
+    expect(checks[`${locale} desktop with a long word`], locale).toMatchObject({ cards: 0, page: 0, main: 0, beyond: 0 });
+    expect(checks[`${locale} phone with a long word`], locale).toEqual(NOTHING);
+  }
+  expect((checks['ta desktop with a long word'] as { list: number }).list, 'the word is too long for the list').toBeGreaterThan(0);
 
   // HR alone.
   const names = `${origin}/api/leave/application-status/approvers`;
   const own = await as(hr, SIZES.desktop);
   const allowed = await own.context().request.get(names);
-  expect([allowed.status(), ((await allowed.json()) as { people: unknown[] }).people.length]).toEqual([200, 4]);
+  expect([allowed.status(), ((await allowed.json()) as { people: unknown[] }).people.length]).toEqual([200, 5]);
   await own.context().close();
   for (const [who, person] of [['employee', f.nurul], ['manager', f.manager], ['payroll partner', partner]] as const) {
     const page = await as(person, SIZES.desktop);
