@@ -31,13 +31,15 @@ const uuids = (ids: string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
 
 beforeAll(async () => {
   await migrateTestDb(); await resetDb(); b = await seedBase();
-  await buildScaleFixture(b, { employments: 1000, events: 200 });
+  const scale = await buildScaleFixture(b, { employments: 1000, events: 200 });
   await owner.db.execute(sql`delete from reporting_line where tenant_id=${b.tenantId}::uuid`);
   const people = [...await owner.db.execute<Node>(sql`select e.id,e.person_id,e.company_id from employment e where e.tenant_id=${b.tenantId}::uuid and e.terminated_on is null and e.voided_at is null
     and not exists(select 1 from app_user u where u.person_id=e.person_id) order by e.id limit ${NODES + 2}`)];
   expect(people).toHaveLength(NODES + 2);
   tree = people.slice(0, NODES);
-  const home = tree[0]!.company_id, [cover, ordinary] = people.slice(NODES);
+  // A company with none under it. A superior in a parent company sees their people in its subsidiaries in the ordinary way (7240),
+  // so with a home drawn by chance the number that comes through the turn depended on which company it was.
+  const home = scale.operatingCompanyIds[0]!, [cover, ordinary] = people.slice(NODES);
   const homely = [...tree.slice(0, HOME), cover!];
   await owner.db.execute(sql`update employment set company_id=${home}::uuid where id=any(${uuids(homely.map((n) => n.id))})`);
   for (const node of homely) node.company_id = home;
