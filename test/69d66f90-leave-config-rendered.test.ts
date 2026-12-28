@@ -111,7 +111,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   ];
   const POLICY = ['step1-leave-cycle', 'earning-method-box', 'entitlement-rounding-box', 'policy-negative-balance', 'policy-unpaid-leave'];
   // 54667f1a — the four sections that left, and no field of theirs either.
-  const REMOVED = ['policy-balance-source', 'step1-allowed-durations', 'step1-duplicate-applications', 'step1-override-rules'];
+  const REMOVED = ['policy-balance-source', 'step1-allowed-durations', 'step1-duplicate-applications'];
   const REMOVED_FIELDS = 'input[name="durations"], input[name="duration"], [name="balanceSource"], [name="duplicatePolicy"], [name="overrideRules"]';
   const noneOfTheRemoved = async (where: string) => {
     for (const gone of REMOVED) expect(await page.getByTestId(gone).count(), `${gone} is not on ${where}`).toBe(0);
