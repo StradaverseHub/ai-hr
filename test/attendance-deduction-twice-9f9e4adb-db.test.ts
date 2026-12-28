@@ -3,12 +3,14 @@
  * Fictional people on 09:00 to 18:00 without a break, so a half day is 270 minutes and a morning off ends at 13:30. The minutes
  * item pays RM 0.50 a minute, the days item RM 100.00 a day. "Paid as a colleague" compares the net pay with somebody who has the
  * same attendance, leave and pay and no setting at all: the difference must be the lines and nothing else. */
+import {eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {ensureStandardRule} from '../core/attendance-rule';
+import * as s from '../db/schema';
 import {assignPolicy,closeBatch,createPolicy,generatePayslips} from '../packs/payroll/service';
-import {closeAll,migrateTestDb} from './harness';
+import {closeAll,migrateTestDb,owner} from './harness';
 import {again,approvedLeave,clocked,dayRow,daysItem,deductionBase,exempted,group,lines,may,minutesItem,openRun,present,processed,savedSetting,sen,slip,worker,type Deductions,type Worker} from './helpers/attendance-deduction-fixture';
-import {PLAIN_RULES,assignPattern,clock,insertRevision,moveTo,overtimeEarning,rulesPattern,storedDay,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
+import {PLAIN_RULES,assignPattern,clock,insertRevision,moveTo,overtimeEarning,rulesPattern,storedDay,versionTwo,type FixtureOvertime,type FixtureScope} from './helpers/overtime-rules-fixture';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 
 let f:Deductions,late:string,days:string,plain:string,ruleId:string;
@@ -124,9 +126,9 @@ describe('9f9e4adb · late minutes already taken from overtime',()=>{
  // Overtime Patterns cannot start in the past, so these days lie just ahead of a clock that this file moves.
  const hrDay=createPinnedHrDay(),day=hrDay.day;let scope:FixtureScope;
  afterEach(()=>hrDay.release());
- async function offsetGroup(offsetLateness:boolean){
+ async function offsetGroup(offsetLateness:boolean,overtime:FixtureOvertime={}){
   hrDay.pin();f=await deductionBase();scope={b:f.b,ctx:f.ctx,day};late=await minutesItem(f);ruleId=await group(f,'Fictional offset group');
-  await insertRevision(scope,{ruleId,ordinal:1,effectiveFrom:day(1),policy:versionTwo()});await savedSetting(f,{ruleId,from:day(1),minutes:late});
+  await insertRevision(scope,{ruleId,ordinal:1,effectiveFrom:day(1),policy:versionTwo(overtime)});await savedSetting(f,{ruleId,from:day(1),minutes:late});
   const versionId=await rulesPattern(scope,{earningId:await overtimeEarning(scope),name:'Fictional offset pattern',rules:{...PLAIN_RULES,offsetLateness}});
   const at=[1,2,3].map(day).find(date=>[1,2,3,4,5].includes(new Date(date+'T00:00:00Z').getUTCDay()))!;
   return {versionId,at,after:async()=>moveTo(scope,4)};
@@ -149,6 +151,18 @@ describe('9f9e4adb · late minutes already taken from overtime',()=>{
   expect(await dayRow(part,at)).toMatchObject({lateInMinutes:23,overtimeOffsetMinutes:10,counted:13});
   expect(await facts(both)).toEqual([['late_early','15.00',[[at,15]]]]);
   expect(await dayRow(both,at)).toMatchObject({lateInMinutes:290,leaveMinutes:270,leaveSession:'AM',overtimeOffsetMinutes:5,counted:15});
+ },240_000);
+
+ it('stop the payroll while a request for that overtime waits: it may still take them. A day without a request, or with a rejected one, is deducted in full',async()=>{
+  const {versionId,at,after}=await offsetGroup(true,{approval:'manual'});
+  const waits=await clockedDay(versionId,'Fictional waiting request',at,'09:23:00','18:40:00'),rejected=await clockedDay(versionId,'Fictional rejected request',at,'09:23:00','18:40:00'),never=await clockedDay(versionId,'Fictional no request',at,'09:23:00','18:40:00');
+  const ask=(employmentId:string,status:'pending'|'rejected')=>owner.db.insert(s.attendanceCorrection).values({tenantId:f.b.tenantId,employmentId,attendanceDate:at,requestedOtMinutes:40,reason:'Fictional overtime',status});
+  await ask(waits,'pending');await ask(rejected,'rejected');await after();const run=await openRun(f,{period:at.slice(0,7)});
+  await expect(generatePayslips(f.ctx,{batchId:run})).rejects.toMatchObject({refusal:{reason:'overtimeUnsettled',date:at,employee:expect.stringContaining('Fictional waiting request') as string}});
+  for(const id of [waits,rejected,never])expect(await facts(id)).toEqual([]);
+  // The employee withdraws the request, so there is no overtime to take late minutes from.
+  await owner.db.delete(s.attendanceCorrection).where(eq(s.attendanceCorrection.employmentId,waits));await generatePayslips(f.ctx,{batchId:run});
+  for(const id of [waits,rejected,never])expect(await facts(id)).toEqual([['late_early','23.00',[[at,23]]]]);
  },240_000);
 
  it('a pattern that offsets nothing took nothing, so all late minutes are deducted',async()=>{
