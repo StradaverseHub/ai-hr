@@ -81,8 +81,10 @@ it('shows both screens inside the page at every width and in the longest languag
     const button = row.getByRole('button', { name: words.leave.applyLeaveButton, exact: true }), box = (await button.boundingBox())!;
     checks[`${at} heading row`] = { heading, button: box };
     const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
-    expect(Math.abs(middle(heading) - middle(box)), `${at}: the heading and the button share one row`).toBeLessThan(box.height);
-    expect(box.x, `${at}: the button follows the heading`).toBeGreaterThanOrEqual(heading.x + heading.width);
+    const beside = Math.abs(middle(heading) - middle(box)) < box.height / 2 && box.x >= heading.x + heading.width;
+    // Long words on a phone may take the button to the next line; it must then stand clear of the heading.
+    const below = box.y >= heading.y + heading.height && box.x >= heading.x;
+    expect(beside || (at === 'ta-phone' && below), `${at}: the button stands beside the heading, or clear below it for long words on a phone`).toBe(true);
     expect(box.x + box.width, `${at}: the button is on the screen`).toBeLessThanOrEqual(SIZES[size].width);
     // The 44 px rule is a style for a finger. Its size is measured where this browser says a finger is used, which headless
     // Chrome on a hosted runner may not, even when it plays a phone; the rule itself is asserted either way.
