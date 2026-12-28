@@ -70,15 +70,21 @@ import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, se
  *  each one, one read of seven statements for every type together. Measured on 26 December 2026: 22 transactions and 85
  *  statements with sixty applications (20 and 80 with one), and the same for 5 credit records as for 250. The room above
  *  that is again the one more holiday-calendar year. */
-/*  c7655244 moved the history to Approval Status. Leave Request must fall below what it was allowed with the history on it
- *  (BEFORE_C7655244); its new ceiling is one under each, until the CI measurement (LEAVE_REQUEST_BUDGET lines) lowers it to
- *  what was measured plus the holiday-year room. Approval Status is new: its first ceiling is set above the reads it makes
- *  (the history's, plus one read each for the leave types, the eligible types and the days beside them, and the reasons
- *  when a row can be edited) and is lowered to the CI measurement in the same way. */
+/*  c7655244 moved the history to Approval Status, and Leave Request must stay below what it was allowed with the history on
+ *  it (BEFORE_C7655244). Measured on CI on 28 December 2026 (focused run 52250135363):
+ *   - Leave Request: 16 transactions and 60 statements for one application and for sixty, and for a manager of forty (14 and
+ *     56 for an HR administrator, who gets no employee list); 18 and 72 with credits behind Replacement Leave, for 5 records
+ *     as for 250.
+ *   - Approval Status: 9 and 35 with one approved application, 12 and 42 with a full page of sixty (and for an HR
+ *     administrator with as many). The three more transactions are the cancelled and rejected rows' sets (one each) and the
+ *     Edit form's leave reasons, read once when a row on the page can still be edited. Leave Request used to read the reasons
+ *     for its apply form and hand them to the list; on a screen of its own the list reads them itself, and only then.
+ *  Each ceiling is the highest measured plus the same room as before: one more holiday-calendar year, which a leave period
+ *  across 31 December reads (one transaction, six statements). */
 const BEFORE_C7655244 = { leave: { transactions: 23, statements: 91 } };
 const BUDGETS = {
-  leave: { transactions: 22, statements: 90 },
-  status: { transactions: 18, statements: 75 },
+  leave: { transactions: 19, statements: 78 },
+  status: { transactions: 13, statements: 48 },
   credit: { transactions: 7, statements: 23 },
 };
 
@@ -198,7 +204,7 @@ describe('Leave Request, without the application history (c7655244)', () => {
     await expect(page.leave({ searchParams: Promise.resolve({ hStatus: 'approved', hSort: 'oldest', leaveYear: '2025' }) as never }))
       .rejects.toMatchObject({ digest: expect.stringContaining('NEXT_REDIRECT;replace;/leave/approval-status?hStatus=approved&hSort=oldest') });
     // ?apply=1 is Leave Request's own (it opens the apply form there), even beside a list parameter.
-    const stays = await page.leave({ searchParams: Promise.resolve({ apply: '1', hStatus: 'approved' }) as never }).then((tree) => JSON.stringify(serverTreeSnapshot(tree)));
+    const stays = await page.leave({ searchParams: Promise.resolve({ apply: '1', hStatus: 'approved' }) as never }).then(async (tree) => JSON.stringify(await serverTreeSnapshot(tree)));
     expect(stays.split('"triggerLabel":"leave.applyLeaveButton"').length - 1, 'one Apply Leave button').toBe(1);
   });
 });
@@ -215,8 +221,9 @@ describe('Approval Status, the application history (c7655244)', () => {
       expect(m.transactions).toBeLessThanOrEqual(BUDGETS.status.transactions);
       expect(m.statements).toBeLessThanOrEqual(BUDGETS.status.statements);
     }
-    // The one application is approved; a full page also has cancelled and rejected ones, each one more read of its set.
-    expect(full.transactions - few.transactions).toBeLessThanOrEqual(2);
+    // The one application is approved; a full page also has cancelled and rejected ones, each one more read of its set, and
+    // pending ones, which can be edited, so the Edit form's leave reasons are read once.
+    expect(full.transactions - few.transactions).toBeLessThanOrEqual(3);
   });
 
   it('a manager sees their own application only, not the 200 of forty reports, and pays nothing for them', async () => {

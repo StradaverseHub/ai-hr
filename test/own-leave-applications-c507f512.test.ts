@@ -223,9 +223,11 @@ describe('the filters and the counts', () => {
     expect(opening.entries.map((e) => e.id)).toEqual([id.old, id.march, id.oneDay, id.monthEnd, id.yearEnd]);
     expect((await screen(who.ctx, { hStatus: 'pending' })).entries.map((e) => e.id), 'Pending is one choice away').toEqual([id.monthEnd]);
     expect(opening.statuses).toEqual(['All (5)', 'Pending (1)', 'Approved (2)', 'Rejected (1)', 'Cancelled (1)']);
-    const none = await screen(who.ctx, { hFrom: '2026-02-28', hTo: '2026-02-28' });
-    expect(none.entries).toEqual([]);
-    expect(none.statuses).toEqual(['All (1)', 'Pending (0)', 'Approved (0)', 'Rejected (1)', 'Cancelled (0)']);
+    // A date with only a rejected application: every status lists it (with Pending chosen, none would be listed).
+    const oneDay = await screen(who.ctx, { hFrom: '2026-02-28', hTo: '2026-02-28' });
+    expect(oneDay.entries.map((e) => e.id)).toEqual([id.oneDay]);
+    expect(oneDay.statuses).toEqual(['All (1)', 'Pending (0)', 'Approved (0)', 'Rejected (1)', 'Cancelled (0)']);
+    expect((await screen(who.ctx, { hFrom: '2026-02-28', hTo: '2026-02-28', hStatus: 'pending' })).entries).toEqual([]);
   });
 });
 
