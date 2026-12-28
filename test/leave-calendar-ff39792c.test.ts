@@ -134,7 +134,7 @@ describe('colours', () => {
 describe('the words, in every language', () => {
   const load = async (locale: string) => {
     const messages = fillOrganisationCatalog((await import(`../messages/${locale}.json`)).default, ORGANISATION_NAME_DEFAULTS[locale as keyof typeof ORGANISATION_NAME_DEFAULTS]);
-    const make = (namespace: string) => createTranslator({ locale, messages, namespace, onError: (e) => { throw e; } } as never) as unknown as (key: string, values?: Record<string, string | number>) => string;
+    const make = (namespace: string) => createTranslator({ locale, messages, namespace, onError: (e: Error) => { throw e; } } as never) as unknown as (key: string, values?: Record<string, string | number>) => string;
     return { t: make('leaveCalendar'), tLeave: make('leave'), locale } satisfies CalendarWords;
   };
   const values = { count: 2, date: '11-Jan-2027', days: 4, from: 'F', to: 'T', fromDay: 11, toDay: 17, total: 12, hours: 2.5, leave: 'L', name: 'N', part: 'P', period: 'January', type: 'Y', dates: 'D', weekday: 'Mon' };

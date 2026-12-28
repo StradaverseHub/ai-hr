@@ -174,7 +174,7 @@ describe('ff39792c: the Leave Calendar at group scale',()=>{
  it('draws nothing that posts: no form and no action, on any view or in a panel',async()=>{
   state.session={...sessions.group};
   const [first]=having(await render({view:'list'}),'data-leave-request');
-  for(const sp of [{},{view:'list'},{day:DAY},{day:DAY,leave:String(first!['data-leave-request'])}]){
+  for(const sp of [{},{view:'list'},{day:DAY},{day:DAY,leave:String(first!['data-leave-request'])}] as Record<string,string>[]){
    const drawn=nodes(await render(sp));
    expect(drawn.length).toBeGreaterThan(50);
    expect(drawn.filter(n=>['form','input','textarea','select'].includes(n.type)).map(n=>n.type)).toEqual([]);
