@@ -196,6 +196,9 @@ const BOUNDARIES = [
   'core/leave-type-workflow',
   'core/leave-type-workflow-change',
   'core/leave-workflow-coverage',
+  // df384f3d: the leave reasons ticked for a leave type (migration 10930): what a save may store and what Leave Reasons may
+  // switch off. BOTH lists, no allowlist entry: its importers outside the pack (core/admin, core/read) are already on it.
+  'core/leave-type-reasons',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -253,6 +256,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-type-workflow.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-type-workflow-change.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-workflow-coverage.ts', // ba72bef2: see the BOUNDARIES note above
+  'core/leave-type-reasons.ts', // df384f3d: see the BOUNDARIES note above
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',
