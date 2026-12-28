@@ -11,6 +11,7 @@ import {createDb,type SessionContext} from '../db/client';
 import {seedCatalogs} from '../scripts/seed-catalogs';
 import {COMBINED_RELEASE_DEFAULT_COLUMNS,COMBINED_RELEASE_NULL_COLUMNS} from './helpers/approved-upgrade';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {apiBuilderAdministratorRoles,withoutApiBuilderAdministratorEvent} from './helpers/api-builder-administrator-event';
 it('retains genuine human Contract jobs, events, seals, actor bindings and old rows across the nullable-system-creator/default-actor upgrade',async()=>{
  const journal=JSON.parse(readFileSync('db/migrations/meta/_journal.json','utf8')) as {entries:{tag:string;when:number}[]};
  const boundary=journal.entries.findIndex(entry=>entry.tag==='6380_contract_native_system_kernel');expect(boundary).toBeGreaterThan(0);
@@ -37,7 +38,11 @@ it('retains genuine human Contract jobs, events, seals, actor bindings and old r
   const before=await snapshots(),ledger=[...await storage.client`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`];expect(before.jobs).toHaveLength(2);expect(before.events).toHaveLength(2);expect(before.seals).toHaveLength(2);expect(before.audit.length).toBeGreaterThan(0);
   expect(before.jobs.every(item=>item.row.created_by===user&&item.row.context.userId===user&&item.row.state==='queued')).toBe(true);expect(before.events.every(item=>item.row.actor_user_id===user&&item.row.actor_person_id===person&&!Object.hasOwn(item.row,'actor_type')&&!Object.hasOwn(item.row,'email_reconciliation'))).toBe(true);
   await migrate(storage.db,{migrationsFolder:'db/migrations'});
-  const after=await snapshots();expect(after.jobs).toEqual(before.jobs);expect(after.cases).toEqual(before.cases);expect(after.flows).toEqual(before.flows);expect(after.seals).toEqual(before.seals);expect(after.audit).toEqual(before.audit);
+  const after=await snapshots();expect(after.jobs).toEqual(before.jobs);expect(after.cases).toEqual(before.cases);expect(after.flows).toEqual(before.flows);expect(after.seals).toEqual(before.seals);
+  // 10800 (55958aa0) adds exactly one system event for this customer's System and HR Administrators roles: checked exactly
+  // and set aside, so any other audit change still fails.
+  const apiBuilderRoles=await apiBuilderAdministratorRoles(storage.client,tenant);expect(apiBuilderRoles.length).toBeGreaterThan(0);
+  expect(withoutApiBuilderAdministratorEvent(after.audit,item=>item.row as Record<string,unknown>,tenant,apiBuilderRoles)).toEqual(before.audit);
   expect(COMBINED_RELEASE_DEFAULT_COLUMNS).toContainEqual({tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'});
   expect(COMBINED_RELEASE_NULL_COLUMNS).toContainEqual({tag:'6420_contract_historical_email_recovery',table:'contract_shared_event',columns:['email_reconciliation']});
   expect(after.events.map(item=>{const {actor_type,email_reconciliation,...retained}=item.row;expect(actor_type).toBe('user');expect(email_reconciliation).toBeNull();return {row:retained};})).toEqual(before.events);

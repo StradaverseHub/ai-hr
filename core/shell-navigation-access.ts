@@ -16,7 +16,7 @@ import {workforceNavigationAllowedSql} from './workforce-access';
  * coordinate, or submissions of their own) to the SAME statement, so the frame costs no extra read.
  * Board 4972accf: `includeApiBuilder` adds whether the viewer holds "View API actions" for any company
  * (app.api_builder_company_ids, migration 10660, the function the API Builder pages read) to the same statement, so the
- * Settings › API Builder row follows the permission (nobody holds it at installation). */
+ * Settings › API Builder row follows the permission (System and HR Administrators hold it from installation, 10800). */
 export function readShellNavigationAccess(ctx:SessionContext,includeWorkforce:boolean,includePeopleGeneral=false,includeSupportDesk=false,includePayrollSubmission=false,includeApiBuilder=false){
  if(!ctx.userId)throw new AuthRequiredError();
  return withTenant(ctx,async tx=>{

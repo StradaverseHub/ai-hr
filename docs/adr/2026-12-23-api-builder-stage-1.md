@@ -22,6 +22,15 @@ one person approving their own transfer.
    and User Groups. Manage and Approve require View. No grant row is written for any customer, and
    `app.access_install_defaults` is restated (md5-checked predecessor) so a customer set up later does not give them to its
    System Administrators either.
+
+   **Superseded 28 December 2026 (board 55958aa0, migration 10800).** This left API Builder unreachable: Roles lets a
+   person give only a permission they already hold (the grant ceiling), and the System Administrators role cannot be
+   edited, so nobody could grant the three permissions. The owner decided that the System Administrators (every company)
+   and HR Administrators (their role's companies) roles hold all three, for existing customers by migration and for new
+   ones through `app.access_install_defaults`. Others are granted them in Roles by someone who holds them. A customer may
+   clear them from HR Administrators or deny one person; System Administrators stays protected. Approval still needs a
+   second person: holding Approve never lets anyone approve their own change. No other role changes, and the grant
+   ceiling, row security and services are unchanged.
 2. **Every company, not any company.** A connection, an action and a run list their companies; a person reaches one only
    with the permission in every listed company (`company_ids <@ app.api_builder_company_ids(...)`, one InitPlan per
    statement). Versions, approvals and batches are reached through their parent. Each service checks the permission again

@@ -15553,7 +15553,7 @@
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
         "orgChart": "ทุกคนเปิดได้ คุณเห็นตนเอง ผู้จัดการสายงานและหัวหน้าแผนกเห็นผู้ใต้บังคับบัญชาด้วย ผู้ดูแล HR เห็น[[legalEntity.otherLower]]ที่ตนดูแล",
         "employeeMasterReports": "ต้องมีสิทธิ์รายงาน หากไม่มี รายงานจะไม่ทำงาน",
-        "apiBuilder": "ต้องมีสิทธิ์ดู API Builder (บทบาทและกลุ่มผู้ใช้) ใน[[legalEntity.otherLower]]ที่เกี่ยวข้อง ไม่มีผู้ใดได้รับเมื่อติดตั้ง การตั้งค่าและเรียกใช้ต้องมีสิทธิ์ตั้งค่าและเรียกใช้ API Builder และการอนุมัติต้องมีสิทธิ์อนุมัติการดำเนินการ API Builder ใน[[legalEntity.oneLower]]ทุกแห่งของการดำเนินการนั้น"
+        "apiBuilder": "ต้องมีสิทธิ์ดู API Builder (บทบาทและกลุ่มผู้ใช้) ใน[[legalEntity.otherLower]]ที่เกี่ยวข้อง โดยค่าเริ่มต้นคือผู้ดูแลระบบ HR และผู้ดูแลระบบ การตั้งค่าและเรียกใช้ต้องมีสิทธิ์ตั้งค่าและเรียกใช้ API Builder และการอนุมัติต้องมีสิทธิ์อนุมัติการดำเนินการ API Builder ใน[[legalEntity.oneLower]]ทุกแห่งของการดำเนินการนั้น"
       },
       "scopedTo": "จำกัดขอบเขตที่ {company} และ[[legalEntity.otherLower]]ย่อย",
       "screen": {
@@ -38219,8 +38219,8 @@
         "probation": "ตั้งค่าการทดลองงานสำหรับทุก[[legalEntity.otherLower]]ที่มีสิทธิ์ ทั้งลูกค้า",
         "supportTickets": "อ่าน ตอบ มอบหมาย และปิดทิกเก็ตช่วยเหลือของ[[legalEntity.otherLower]]ที่เลือกในฝ่ายช่วยเหลือ ผู้ดูแลระบบ HR และผู้ดูแลระบบมีสิทธิ์นี้โดยค่าเริ่มต้น",
         "workforceInsights": "เปิดหน้าประสิทธิภาพของทีมใน AI Centre ซึ่งเปรียบเทียบคนในทีมแบบภาพรวมกับเอเจนต์ และตั้งเวลามาตรฐาน ใช้กับทั้งกลุ่ม โดยค่าเริ่มต้นมีเฉพาะผู้ดูแลระบบเท่านั้น",
-        "apiBuilder": "ดู: ดูการเชื่อมต่อ การดำเนินการ และประวัติการเรียกใช้ของ[[legalEntity.otherLower]]ที่เลือก เพิ่ม แก้ไข และลบ: ตั้งค่าการเชื่อมต่อและรหัสลับสำหรับลงชื่อเข้าใช้ สร้างการดำเนินการ ส่งการทดสอบ และเริ่มการเรียกใช้ ไม่มีผู้ใดได้รับโดยค่าเริ่มต้น",
-        "apiBuilderApproval": "อนุมัติหรือปฏิเสธการดำเนินการก่อนที่จะส่งข้อมูลพนักงานจริงได้ ผู้อนุมัติต้องไม่ใช่ผู้ขอหรือผู้ที่แก้ไขการดำเนินการล่าสุด ไม่มีผู้ใดได้รับโดยค่าเริ่มต้น"
+        "apiBuilder": "ดู: ดูการเชื่อมต่อ การดำเนินการ และประวัติการเรียกใช้ของ[[legalEntity.otherLower]]ที่เลือก เพิ่ม แก้ไข และลบ: ตั้งค่าการเชื่อมต่อและรหัสลับสำหรับลงชื่อเข้าใช้ สร้างการดำเนินการ ส่งการทดสอบ และเริ่มการเรียกใช้ ผู้ดูแลระบบ HR และผู้ดูแลระบบมีสิทธิ์นี้โดยค่าเริ่มต้น",
+        "apiBuilderApproval": "อนุมัติหรือปฏิเสธการดำเนินการก่อนที่จะส่งข้อมูลพนักงานจริงได้ ผู้อนุมัติต้องไม่ใช่ผู้ขอหรือผู้ที่แก้ไขการดำเนินการล่าสุด ผู้ดูแลระบบ HR และผู้ดูแลระบบมีสิทธิ์นี้โดยค่าเริ่มต้น"
       }
     },
     "members": {

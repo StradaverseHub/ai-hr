@@ -1,6 +1,7 @@
 /** Board 4972accf (API Builder, stage 1) — the services over a real database and the real bulk-job kernel, sending to
  * the local HTTPS test receiver (test/helpers/api-builder-receiver.ts). It proves:
- *  - nobody holds the three permissions at installation, and without View nothing is listed or reachable;
+ *  - System and HR Administrators hold the three permissions from installation (board 55958aa0), each in their own
+ *    companies; cleared from the role, and without View, nothing is listed or reachable;
  *  - a person reaches a connection or an action only with the permission in EVERY company it lists;
  *  - secrets: never returned to a page or written to an event, no application read of the table, and a sealed value
  *    moved to another connection does not open;
@@ -98,10 +99,31 @@ beforeAll(async()=>{
 },300_000);
 afterAll(async()=>{setApiDeliveryClientForTests(null);await receiver?.close();vi.unstubAllEnvs();await closeAll();});
 
-describe('4972accf: API Builder permissions',()=>{
- it('nobody holds them at installation, so even the group administrator reaches nothing',async()=>{
-  const [row]=await owner.db.execute<{n:number}>(sql`select count(*)::int as n from access_group_grant where tenant_id=${b.tenantId}::uuid and capability_id like 'integration.%'`);
-  expect(row.n).toBe(0);
+describe('4972accf + 55958aa0: API Builder permissions',()=>{
+ it('System and HR Administrators hold them from installation, each in their own companies; cleared from the role, they are gone',async()=>{
+  const held=await owner.db.execute<{legacy_key:string;capability_id:string;company_id:string|null}>(sql`select g.legacy_key,a.capability_id,a.company_id from access_group_grant a
+   join access_group g on g.id=a.group_id and g.tenant_id=a.tenant_id where a.tenant_id=${b.tenantId}::uuid and a.capability_id like 'integration.%' and a.retired_at is null order by 1,2`);
+  const three=['integration.api_approve','integration.api_manage','integration.api_view'];
+  expect(Array.from(held)).toEqual([...three.map(capability_id=>({legacy_key:'hr_admin',capability_id,company_id:null})),...three.map(capability_id=>({legacy_key:'system_administrator',capability_id,company_id:null}))]);
+  const group=await apiBuilderPageContext(fixture.personas.group);
+  expect(group.abilities).toMatchObject({view:true,manage:true,approve:true});
+  expect(group.companies.map(row=>row.id).sort()).toEqual([...fixture.companyIds].sort());
+  // A one-company HR Administrator holds them for that company only: their role's own scope narrows the grant.
+  const single=await apiBuilderPageContext(fixture.personas.single);
+  expect(single.abilities).toMatchObject({view:true,manage:true,approve:true});
+  expect(single.companies.map(row=>row.id)).toEqual([fixture.singleCompanyId]);
+  expect(await code(apiBuilderPageContext(outsider))).toBe('forbidden');
+  // A customer clears them from HR Administrators in Roles (decision D3): a company-by-company HR administrator, who
+  // holds them only through that role, no longer reaches API Builder.
+  const retire=(legacyKey:string)=>owner.db.execute(sql`update access_group_grant a set retired_at=now() from access_group g
+   where g.id=a.group_id and g.tenant_id=a.tenant_id and g.legacy_key=${legacyKey} and a.tenant_id=${b.tenantId}::uuid and a.capability_id like 'integration.%' and a.retired_at is null`);
+  await retire('hr_admin');
+  expect(await code(apiBuilderPageContext(approver))).toBe('forbidden');
+  // A group-wide HR administrator is also a System Administrator (0579), so still holds them through that role.
+  expect((await apiBuilderPageContext(manager)).abilities).toMatchObject({view:true,manage:true,approve:true});
+  // The rest of this file works on explicit grants only: the System Administrators' rows are retired too (owner only;
+  // that role is protected in Roles), after which nobody of the fixture reaches API Builder.
+  await retire('system_administrator');
   expect(await code(apiBuilderPageContext(manager))).toBe('forbidden');
   expect(await code(createConnection(manager,connectionInput()))).toBe('forbidden');
   // Granted from here on: the manager everywhere, the approver everywhere, a viewer in one company only.

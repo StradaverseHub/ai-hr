@@ -15553,7 +15553,7 @@
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
         "orgChart": "Mọi người đều có thể mở. Bạn thấy chính mình; quản lý trực tiếp và trưởng bộ phận thấy thêm nhân viên cấp dưới; quản trị viên HR thấy các [[legalEntity.otherLower]] họ quản trị.",
         "employeeMasterReports": "Cần quyền báo cáo. Nếu không có, báo cáo sẽ từ chối chạy.",
-        "apiBuilder": "Cần quyền xem API Builder (Vai trò và Nhóm người dùng) ở các [[legalEntity.otherLower]] liên quan; không ai có quyền này khi cài đặt. Thiết lập và chạy cần quyền thiết lập và chạy API Builder, phê duyệt cần quyền phê duyệt thao tác API Builder, ở mọi [[legalEntity.oneLower]] của thao tác."
+        "apiBuilder": "Cần quyền xem API Builder (Vai trò và Nhóm người dùng) ở các [[legalEntity.otherLower]] liên quan; mặc định là quản trị viên HR và Quản trị viên hệ thống. Thiết lập và chạy cần quyền thiết lập và chạy API Builder, phê duyệt cần quyền phê duyệt thao tác API Builder, ở mọi [[legalEntity.oneLower]] của thao tác."
       },
       "scopedTo": "Phạm vi đến {company} và các [[legalEntity.otherLower]] con của nó",
       "screen": {
@@ -38219,8 +38219,8 @@
         "probation": "Cấu hình Thử việc cho mọi [[legalEntity.otherLower]] được hưởng. Toàn khách hàng.",
         "supportTickets": "Đọc, trả lời, phân công và đóng phiếu hỗ trợ của các [[legalEntity.otherLower]] đã chọn trên Bộ phận hỗ trợ. Quản trị viên HR và Quản trị viên hệ thống có quyền này theo mặc định.",
         "workforceInsights": "Mở trang hiệu quả của nhóm trong AI Centre, trang so sánh nhân sự của nhóm (theo cả nhóm) với các tác nhân, và đặt thời gian chuẩn. Áp dụng cho toàn tập đoàn. Mặc định chỉ quản trị viên Hệ thống có quyền này.",
-        "apiBuilder": "Xem: xem kết nối, thao tác và lịch sử chạy của các [[legalEntity.otherLower]] đã chọn. Thêm, Sửa và Xóa: thiết lập kết nối và thông tin đăng nhập bí mật, tạo thao tác, gửi thử và bắt đầu chạy. Mặc định không ai có quyền này.",
-        "apiBuilderApproval": "Phê duyệt hoặc từ chối một thao tác trước khi nó có thể gửi dữ liệu nhân viên thật. Người phê duyệt không được là người yêu cầu hoặc người sửa thao tác gần nhất. Mặc định không ai có quyền này."
+        "apiBuilder": "Xem: xem kết nối, thao tác và lịch sử chạy của các [[legalEntity.otherLower]] đã chọn. Thêm, Sửa và Xóa: thiết lập kết nối và thông tin đăng nhập bí mật, tạo thao tác, gửi thử và bắt đầu chạy. Quản trị viên HR và Quản trị viên hệ thống có quyền này theo mặc định.",
+        "apiBuilderApproval": "Phê duyệt hoặc từ chối một thao tác trước khi nó có thể gửi dữ liệu nhân viên thật. Người phê duyệt không được là người yêu cầu hoặc người sửa thao tác gần nhất. Quản trị viên HR và Quản trị viên hệ thống có quyền này theo mặc định."
       }
     },
     "members": {

@@ -15553,7 +15553,7 @@
         "payrollTransactionSubmission": "People a payroll administrator names in a configuration, and the payroll administrators of a [[legalEntity.oneLower]]. A submitter sees their own submissions only, for the employees and Pay Items given to them, and gets no other payroll screen or data. Payroll administrators review and transfer the submissions of their [[legalEntity.otherLower]] and keep the settings.",
         "orgChart": "所有人都可打开。你只能看到自己；直属经理和部门主管还能看到其下属；HR 管理员可看到其管理的[[legalEntity.otherLower]]。",
         "employeeMasterReports": "需要报表权限。没有权限时，报表将拒绝运行。",
-        "apiBuilder": "需要在相关[[legalEntity.otherLower]]中拥有查看 API Builder 的权限（角色和用户组）；安装时无人拥有。设置和运行需要在该操作的每个[[legalEntity.oneLower]]中拥有设置并运行 API Builder 的权限，审批需要审批 API Builder 操作的权限。"
+        "apiBuilder": "需要在相关[[legalEntity.otherLower]]中拥有查看 API Builder 的权限（角色和用户组）；默认是 HR 管理员和系统管理员。设置和运行需要在该操作的每个[[legalEntity.oneLower]]中拥有设置并运行 API Builder 的权限，审批需要审批 API Builder 操作的权限。"
       },
       "scopedTo": "范围限定为 {company} 及其子[[legalEntity.otherLower]]",
       "screen": {
@@ -38219,8 +38219,8 @@
         "probation": "为所有有权[[legalEntity.otherLower]]配置试用期。适用于整个客户。",
         "supportTickets": "在支持服务台阅读、回复、分派并关闭所选[[legalEntity.otherLower]]的支持工单。HR 管理员和系统管理员默认拥有此权限。",
         "workforceInsights": "打开 AI Centre 中团队的效率页面（将团队人员作为整体与其代理进行比较），并设置标准时间。适用于整个集团。默认只有系统管理员拥有此权限。",
-        "apiBuilder": "查看：查看所选[[legalEntity.otherLower]]的连接、操作和运行记录。新增、编辑和删除：设置连接及其登录密钥、创建操作、发送测试并开始运行。默认无人拥有。",
-        "apiBuilderApproval": "在操作可以发送真实员工数据之前批准或拒绝它。审批人不能是提出申请的人或最后修改该操作的人。默认无人拥有。"
+        "apiBuilder": "查看：查看所选[[legalEntity.otherLower]]的连接、操作和运行记录。新增、编辑和删除：设置连接及其登录密钥、创建操作、发送测试并开始运行。HR 管理员和系统管理员默认拥有此权限。",
+        "apiBuilderApproval": "在操作可以发送真实员工数据之前批准或拒绝它。审批人不能是提出申请的人或最后修改该操作的人。HR 管理员和系统管理员默认拥有此权限。"
       }
     },
     "members": {

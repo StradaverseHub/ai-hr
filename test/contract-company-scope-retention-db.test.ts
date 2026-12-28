@@ -10,6 +10,7 @@ import {migrate} from 'drizzle-orm/postgres-js/migrator';
 import {sql} from 'drizzle-orm';
 import {expect,it} from 'vitest';
 import type {SessionContext} from '../db/client';
+import {apiBuilderAdministratorRoles,withoutApiBuilderAdministratorEvent} from './helpers/api-builder-administrator-event';
 
 const companyConstraints={
  'app.contract_system_digest':'contract_system_digest_company_tenant_fk',
@@ -262,7 +263,11 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   }
   // Ordinary journal migration, not executing the proposal body in a bespoke installer.
   await migrate(drizzle(storage),{migrationsFolder:'db/migrations'});
-  expect(await snapshot()).toEqual(before);
+  // 10800 (55958aa0) adds exactly one system event for this customer's System and HR Administrators roles; it is checked
+  // exactly and set aside, and every other snapshotted row, audit included, must be unchanged.
+  const apiBuilderRoles=await apiBuilderAdministratorRoles(h.owner.client,b.tenantId);expect(apiBuilderRoles.length).toBeGreaterThan(0);
+  const retainedAfterJournal=async()=>{const now=await snapshot();return {...now,audit:withoutApiBuilderAdministratorEvent(now.audit,item=>item.row as Record<string,unknown>,b.tenantId,apiBuilderRoles)};};
+  expect(await retainedAfterJournal()).toEqual(before);
   expect(await scaleReads()).toEqual(readsBefore);
   const functionAfter=await proc();expect(functionAfter.metadata).toEqual(functionBefore.metadata);expect(functionAfter.body).toBe(newBody);
   expect(functionAfter.definition).toBe(functionBefore.definition.replace(oldBody,newBody));
@@ -289,7 +294,7 @@ it('retains genuine scheduled Contract provenance and its scoped company without
     await expect(probe(foreign.companyId)).rejects.toMatchObject({code:'23503',constraint_name:constraint});
    }
   }
-  expect(await snapshot()).toEqual(before);
+  expect(await retainedAfterJournal()).toEqual(before);
   // Exercise the retained nullable scope through its native CAS writer, rather than creating an overlapping grant.
   expect(await contracts.saveContractSharedMember(admin,{id:tenantMemberId,roleId,userId:admin.userId,companyId:null,businessGroupId:null,validFrom:start,validTo:null,revoked:false,expectedRevision:1})).toEqual({id:tenantMemberId});
   expect(await h.owner.client`select company_id,revision from contract_access_member where tenant_id=${b.tenantId} and id=${tenantMemberId}`).toEqual([{company_id:null,revision:2}]);
