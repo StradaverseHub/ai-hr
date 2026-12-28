@@ -150,25 +150,32 @@ describe('Download previous records (Excel)',()=>{
   expect(await movementCurrentState(a,id,{asOf:'2021-12-31'})).toMatchObject({basicSalary:'4500.00'});
   expect(await movementCurrentState(a,id)).toMatchObject({companyId:b.companyId,basicSalary:'5000.00'});
  },300_000);
- it('brings back records New Event saved without Remarks, position or grade, exactly as they were',async()=>{
+ it('brings back records New Event saved without Remarks, position or grade, with the same dates, pay and position',async()=>{
   const position=(await owner.db.insert(s.position).values({tenantId:b.tenantId,companyId:b.companyId,title:'Senior Executive'}).returning({id:s.position.id}))[0].id;
   type Movement=Omit<Parameters<typeof createMovementEvent>[1],'employmentId'>;
-  const cases:Record<string,Movement>={
-   'B-ADJUST':{kind:'salaryAdjustment',effectiveDate:'2022-01-01',basicSalary:5500},'B-PROMO':{kind:'promotion',effectiveDate:'2022-01-01',basicSalary:5500},
-   'B-DEMO':{kind:'demotion',effectiveDate:'2022-01-01',basicSalary:4800},'B-DEMOPOS':{kind:'demotion',effectiveDate:'2022-01-01',positionId:position},
-   'B-JOIN':{kind:'joinDateChange',effectiveDate:'2020-03-01'},'B-GROUP':{kind:'groupJoinDateCorrection',effectiveDate:'2019-06-01'}};
+  const group=(effectiveDate:string):Movement=>({kind:'groupJoinDateCorrection',effectiveDate}),join=(effectiveDate:string):Movement=>({kind:'joinDateChange',effectiveDate});
+  // In the order they were recorded; every employee was hired on 2020-01-01.
+  const cases:Record<string,Movement[]>={
+   'B-ADJUST':[{kind:'salaryAdjustment',effectiveDate:'2022-01-01',basicSalary:5500}],'B-PROMO':[{kind:'promotion',effectiveDate:'2022-01-01',basicSalary:5500}],
+   'B-DEMO':[{kind:'demotion',effectiveDate:'2022-01-01',basicSalary:4800}],'B-DEMOPOS':[{kind:'demotion',effectiveDate:'2022-01-01',positionId:position}],
+   'B-JOIN':[join('2020-03-01')],'B-EARLIER':[group('2019-06-01')],'B-LATER':[group('2020-03-01')],
+   'B-GROUPJOIN':[group('2019-06-01'),join('2021-01-01')],'B-JOINGROUP':[join('2021-01-01'),group('2019-06-01')]};
   const codes=Object.keys(cases),ids=new Map<string,string>();
-  for(const code of codes){const id=await f.hire(code);ids.set(code,id);await createMovementEvent(a,{employmentId:id,...cases[code]});}
+  for(const code of codes){const id=await f.hire(code);ids.set(code,id);for(const movement of cases[code])await createMovementEvent(a,{employmentId:id,...movement});}
   const now=async()=>Object.fromEntries(await Promise.all(codes.map(async code=>{
    const id=ids.get(code)!,{hiredOn,joinDate,confirmationDate}=await employmentOf(id),{basicSalary,positionId,companyId}=await movementCurrentState(a,id);
-   return[code,{records:await recordsOf(a,id),hiredOn,joinDate,confirmationDate,basicSalary,positionId,companyId}] as const;})));
+   return[code,{records:(await recordsOf(a,id)).sort((x,y)=>String(x).localeCompare(String(y))),hiredOn,joinDate,confirmationDate,basicSalary,positionId,companyId}] as const;})));
   const before=await now(),attemptId=await overwritten(...codes);
+  expect(Object.fromEntries(codes.map(code=>[code,[before[code].hiredOn,before[code].joinDate]]))).toMatchObject({'B-ADJUST':['2020-01-01','2020-01-01'],'B-JOIN':['2020-01-01','2020-03-01'],
+   'B-EARLIER':['2019-06-01','2019-06-01'],'B-LATER':['2020-03-01','2020-03-01'],'B-GROUPJOIN':['2019-06-01','2021-01-01'],'B-JOINGROUP':['2019-06-01','2021-01-01']});
   expect(await now()).not.toEqual(before);
   const back=await previewMovementUpload(a,{name:'previous.xlsx',content:Buffer.from(await (await download(attemptId)).arrayBuffer()),resolve,replaceHistory:true});
   expect(back.preview.fileErrors).toEqual([]);
-  expect(Object.fromEntries(codes.map(code=>[code,errorsOf(back.preview,code)]))).toEqual(Object.fromEntries(codes.map(code=>[code,[['hired','valid',[]],[cases[code].kind,'valid',[]]]])));
+  const oldestFirst=(code:string)=>[...cases[code]].sort((x,y)=>x.effectiveDate!.localeCompare(y.effectiveDate!));
+  expect(Object.fromEntries(codes.map(code=>[code,errorsOf(back.preview,code)]))).toEqual(Object.fromEntries(codes.map(code=>[code,[['hired','valid',[]],...oldestFirst(code).map(movement=>[movement.kind,'valid',[]])]])));
   expect((await confirm(a,back)).failed).toBe(0);
-  expect(await now()).toEqual(before);
+  // First Hired is dated by the corrected Group Join Date, as the file gives it; everything else is as it was.
+  expect(await now()).toEqual(Object.fromEntries(codes.map(code=>[code,{...before[code],records:before[code].records.map(([kind,day,...rest])=>[kind,kind==='hired'?before[code].hiredOn:day,...rest])}])));
  },600_000);
  it('leaves pay blank without pay access, and is refused to anyone who may not have the original file',async()=>{
   await employeeWithHistory('100233');const attemptId=await overwritten('100233');
