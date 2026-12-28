@@ -48,11 +48,14 @@ const places = (page: Page) => page.evaluate(() => {
 const cutOff = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!, doc = document.documentElement, table = main.querySelector('table');
   const links = [...main.querySelectorAll<HTMLElement>('[data-testid="application-status-view"]')];
-  return { page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), list: table ? Math.max(0, table.parentElement!.scrollWidth - table.parentElement!.clientWidth) : 0,
+  const cards = [...main.querySelectorAll<HTMLElement>('[data-testid^="application-status-total-"]')];
+  return { cards: Math.max(0, ...cards.map((c) => c.scrollWidth - c.clientWidth)), page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), list: table ? Math.max(0, table.parentElement!.scrollWidth - table.parentElement!.clientWidth) : 0,
     beyond: links.filter((l) => l.getBoundingClientRect().right > window.innerWidth || l.getBoundingClientRect().width === 0).length };
 });
-const NOTHING = { page: 0, main: 0, list: 0, beyond: 0 };
+const NOTHING = { cards: 0, page: 0, main: 0, list: 0, beyond: 0 };
 
+/** The focused workflow installs the pinned Noto fonts only beside a test it lists for them (test/security-center-sidebar.dom.test.tsx, for one): select this
+ *  file together with it, or Tamil, Thai and Chinese are measured as empty boxes. */
 it('fits, holds still, reads only, in every language, and is HR\'s alone', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
   expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
@@ -99,7 +102,16 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     return page;
   };
   const save = () => writeFileSync(join(evidence, '40efe4ea-rendered-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks, sent, errors }, null, 2));
-  const shot = (page: Page, name: string, fullPage = false) => page.screenshot({ path: join(evidence, `40efe4ea-${name}.png`), fullPage });
+  const shot = (page: Page, name: string) => page.screenshot({ path: join(evidence, `40efe4ea-${name}.png`) });
+  /** The page to its end: `main` scrolls, not the window, so the window is made tall for the picture. */
+  const whole = async (page: Page, name: string) => {
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: size.width, height: 2600 });
+    await page.waitForTimeout(300);
+    await shot(page, name);
+    await page.setViewportSize(size);
+    await page.waitForTimeout(300);
+  };
   const open = async (page: Page, query = '') => {
     expect((await page.goto(origin + PATH + query, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
     await page.getByTestId('application-status-filter').waitFor();
@@ -113,7 +125,7 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     const page = await as(hr, viewport);
     await open(page);
     await shot(page, `${size}-1-opening`);
-    await shot(page, `${size}-1-opening-whole`, true);
+    await whole(page, `${size}-1-opening-whole`);
     checks[`${size} cut off`] = await cutOff(page);
     save();
     expect(checks[`${size} cut off`], size).toEqual(NOTHING);
@@ -203,7 +215,9 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     await shot(page, `${locale}-${size}-panel`);
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
-    await shot(page, `${locale}-${size}`, true);
+    // Opened by its address, the panel hid the page behind it; closed, it must not leave any of it hidden from a screen reader.
+    expect(await page.locator('main').evaluate((el) => el.closest('[aria-hidden="true"]') === null), `${locale} ${size}: the page is back`).toBe(true);
+    await whole(page, `${locale}-${size}`);
     checks[`${locale} ${size} cut off`] = await cutOff(page);
     save();
     await page.context().close();

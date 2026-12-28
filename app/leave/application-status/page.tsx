@@ -78,7 +78,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
             aria-current={status === card ? 'true' : undefined}
             data-testid={`application-status-total-${card}`}
             className={cn(
-              'block min-w-0 rounded-lg border px-4 py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40',
+              'block min-w-0 rounded-lg border px-4 py-3 [overflow-wrap:anywhere] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40',
               status === card ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-accent',
             )}
           >
@@ -122,7 +122,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
           </div>
         </div>
         {rows.length > 0 && (
-          <StackedTable label={t('title')} wrapHeadings>
+          <StackedTable label={t('title')} wrapHeadings tableClassName="@max-3xl:[overflow-wrap:anywhere]">
             <StackedHead>
               {(['employee', 'department', 'leaveType', 'leaveDate', 'duration', 'applied', 'approver', 'status'] as const).map((key) => (
                 <StackedTh key={key}>{t(`col.${key}`)}</StackedTh>
