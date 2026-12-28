@@ -1,11 +1,12 @@
 /**
  * 6c8fb705 — Mine > Leave Details in a real browser, against the real page (preview server, test database, fictional people):
- * the leave period, the balance that stands out, the table that scrolls inside its own box, and View Details, at 1366 and
- * 1920 wide, on a tablet and on a phone, in all three themes, for a person with 6 leave types and one with 30.
+ * the leave cycle, the balance that stands out, the table that scrolls inside its own box, and View Details, at 1440 and
+ * 1366 wide, on a tablet and on a phone, in all three themes, for a person with 6 leave types and one with 30.
  *
- * MEASURED: both scrollbars take up space where there is something to scroll to, the headings and Leave Code stay put with
- * nothing showing through them, the fields hold still while a year and a date are chosen, and the page behind View Details
- * does not move. Keyboard: the box scrolls, View Details opens, the focus stays inside and comes back to the same button.
+ * MEASURED: both scrollbars take up space where there is something to scroll to, or are drawn where the device's take none;
+ * the headings, Leave Type and Action (21d5254a) stay put with nothing showing through them, the fields hold still while a
+ * year and a date are chosen, and the page behind View Details does not move. Keyboard: the box scrolls, View Details opens,
+ * the focus stays inside and comes back to the same button, which is never left under a held heading or column.
  * Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR.
  */
 import { randomUUID } from 'node:crypto';
@@ -34,10 +35,18 @@ afterAll(async () => {
 const SIZES = [
   ['laptop', { width: 1366, height: 768 }, 'classic'],
   ['laptop-atelier', { width: 1366, height: 768 }, 'atelier'],
-  ['desktop', { width: 1920, height: 1080 }, 'monolith'],
-  ['tablet', { width: 820, height: 1180 }, 'classic'],
+  ['desktop', { width: 1440, height: 900 }, 'monolith'],
+  ['tablet', { width: 768, height: 1024 }, 'classic'],
   ['phone', { width: 390, height: 844 }, 'monolith'],
 ] as const;
+/** The other pairs of a size and a theme: the box, both scrolls, and one opening of View Details. */
+const PAIRS = [
+  ['desktop-classic', { width: 1440, height: 900 }, 'classic'], ['desktop-atelier', { width: 1440, height: 900 }, 'atelier'], ['laptop-monolith', { width: 1366, height: 768 }, 'monolith'],
+  ['tablet-atelier', { width: 768, height: 1024 }, 'atelier'], ['tablet-monolith', { width: 768, height: 1024 }, 'monolith'],
+  ['phone-classic', { width: 390, height: 844 }, 'classic'], ['phone-atelier', { width: 390, height: 844 }, 'atelier'],
+] as const;
+/** From this much room (57rem) the table shows whole, and Available is no longer repeated under the leave name. */
+const WHOLE = 912;
 const Y = Number(TODAY.slice(0, 4));
 const day = (n: number) => addDays(TODAY, n);
 /** What must stay where it is while a year, a date and a search are chosen and applied. */
@@ -53,15 +62,21 @@ const box = (page: Page) => page.getByTestId('leave-details-scroll').evaluate((n
   const solid = (x: Element) => { const c = getComputedStyle(x).backgroundColor; return c !== 'transparent' && !/rgba\([^)]*, ?0?\.?\d*\)$|\/ ?0?\.\d+\)$|\/ ?0\)$/.test(c); };
   const firsts = [...el.querySelectorAll('tbody th')], seen = firsts.filter((x) => { const b = x.getBoundingClientRect(); return b.top >= headBox.bottom - 1 && b.bottom <= r.top + el.clientHeight; });
   const owns = (x: Element) => { const b = x.getBoundingClientRect(); return x.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); };
-  const columns = [...el.querySelectorAll('thead th')].filter((x) => { const b = x.getBoundingClientRect(); return x === head || (b.left >= headBox.right - 1 && b.right <= r.left + el.clientWidth); });
+  // The last column is held as well: a column that lies under it is not one that can be seen.
+  const last = el.querySelector('thead th:last-child')!, lastBox = last.getBoundingClientRect(), right = r.left + el.clientWidth;
+  const lasts = [...el.querySelectorAll('tbody tr > :last-child')], seenLast = lasts.filter((x) => seen.includes(x.parentElement!.firstElementChild!));
+  const columns = [...el.querySelectorAll('thead th')].filter((x) => { const b = x.getBoundingClientRect(); return x === head || x === last || (b.left >= headBox.right - 1 && b.right <= lastBox.left + 1); });
+  const drawn = (id: string) => { const bar = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!, b = bar.getBoundingClientRect(), h = bar.firstElementChild!.getBoundingClientRect(); return bar.hidden ? null : { thick: Math.min(b.width, b.height), inside: b.right <= r.right + 0.5 && b.bottom <= r.bottom + 0.5 && b.left >= r.left - 0.5 && b.top >= r.top - 0.5, from: Math.round(Math.max(h.left - b.left, h.top - b.top)), over: getComputedStyle(bar).pointerEvents === 'none' }; };
   return {
     bars: { down: Math.round(el.offsetWidth - el.clientWidth - border), across: Math.round(el.offsetHeight - el.clientHeight) },
     more: { down: el.scrollHeight - el.clientHeight, across: el.scrollWidth - el.clientWidth }, at: { down: el.scrollTop, across: el.scrollLeft },
-    height: el.clientHeight, width: el.clientWidth, tall: el.offsetHeight, bottom: Math.round(r.bottom), screen: Math.round(el.closest('main')!.getBoundingClientRect().bottom), room: el.closest('main')!.clientHeight, headHeight: headBox.height, firstWidth: headBox.width,
+    height: el.clientHeight, width: el.clientWidth, tall: el.offsetHeight, bottom: Math.round(r.bottom), screen: Math.round(el.closest('main')!.getBoundingClientRect().bottom), room: el.closest('main')!.clientHeight, headHeight: headBox.height, firstWidth: headBox.width, lastWidth: lastBox.width,
+    drawn: { down: drawn('leave-details-bar-down'), across: drawn('leave-details-bar-across') },
     headHeld: [...el.querySelectorAll('thead th')].every((x) => Math.abs(x.getBoundingClientRect().top - r.top) < 1.5),
     firstHeld: Math.abs(headBox.left - r.left) < 1.5 && firsts.every((x) => Math.abs(x.getBoundingClientRect().left - r.left) < 1.5),
-    solid: [...el.querySelectorAll('thead th, tbody th, [data-testid="leave-details-available"]')].every(solid),
-    onTop: columns.length > 1 && columns.every(owns) && seen.length > 0 && seen.every(owns), wholeRows: seen.length,
+    lastHeld: Math.abs(lastBox.right - right) < 1.5 && lasts.length > 0 && lasts.every((x) => Math.abs(x.getBoundingClientRect().right - right) < 1.5),
+    solid: [...el.querySelectorAll('thead th, tbody th, tbody tr > :last-child, [data-testid="leave-details-available"]')].every(solid),
+    onTop: columns.length > 1 && columns.every(owns) && seen.length > 0 && seen.every(owns) && seenLast.length === seen.length && seenLast.every(owns), wholeRows: seen.length,
   };
 });
 
@@ -160,9 +175,11 @@ it('shows, scrolls and explains every balance at four widths and in all three th
       expect.soft(await sideways(page), label('the page does not scroll sideways')).toBe(true);
       expect.soft(start.bars.down, label('the bar for down is always there')).toBeGreaterThanOrEqual(10);
       if (count === 30) expect.soft(start.more.down, label('there is more below')).toBeGreaterThan(100);
-      if (size === 'desktop') expect.soft(start.more.across, label('every column fits')).toBeLessThanOrEqual(0);
+      expect.soft(start.drawn, label('where the browser has bars of its own none is drawn')).toEqual({ down: null, across: null });
+      const fits = viewport.width > 1000;
+      if (fits) expect.soft([start.more.across <= 0, start.bars.across], label('every column fits, without a bar for across')).toEqual([true, 0]);
       else {
-        expect.soft(start.more.across, label('there are more columns to the side')).toBeGreaterThan(100);
+        expect.soft(start.more.across, label('there are more columns to the side')).toBeGreaterThan(30);
         expect.soft(start.bars.across, label('the bar for across is there')).toBeGreaterThanOrEqual(10);
       }
       expect.soft(start.tall, label('the headings and the bar for across fit on one screen')).toBeLessThanOrEqual(start.room);
@@ -170,12 +187,12 @@ it('shows, scrolls and explains every balance at four widths and in all three th
       if (viewport.width > 1000) expect.soft(start.bottom, label('the whole box is on the screen')).toBeLessThanOrEqual(Math.min(start.screen, viewport.height));
       // Where the columns do not all fit, Available is under the leave name as well.
       const here = row(page, AL).getByTestId('leave-details-available-here');
-      expect.soft(await here.isVisible(), label('Available under the name')).toBe(start.width < 1360);
-      if (start.width < 1360) expect.soft(await here.innerText()).toBe(`Available: ${available}`);
-      const strong = await row(page, AL).evaluate((tr) => { const css = (x: Element) => { const c = getComputedStyle(x); return { size: parseFloat(c.fontSize), weight: Number(c.fontWeight), back: c.backgroundColor }; }; const cells = [...tr.children]; const a = tr.querySelector('[data-testid="leave-details-available"]')!; return { available: css(a), balance: css(cells[cells.indexOf(a) - 1]) }; });
+      expect.soft(await here.isVisible(), label('Available under the name')).toBe(start.width < WHOLE);
+      if (start.width < WHOLE) expect.soft(await here.innerText()).toBe(`Available: ${available}`);
+      const strong = await row(page, AL).evaluate((tr) => { const css = (x: Element) => { const c = getComputedStyle(x); return { size: parseFloat(c.fontSize), weight: Number(c.fontWeight), back: c.backgroundColor }; }; const cells = [...tr.children]; const a = tr.querySelector('[data-testid="leave-details-available"]')!; return { available: css(a), beside: css(cells[cells.indexOf(a) - 1]) }; });
       expect.soft(strong.available.weight, label('Available stands out')).toBeGreaterThanOrEqual(700);
-      expect.soft(strong.available.size).toBeGreaterThan(strong.balance.size);
-      expect.soft(strong.available.back).not.toBe(strong.balance.back);
+      expect.soft(strong.available.size).toBeGreaterThan(strong.beside.size);
+      expect.soft(strong.available.back).not.toBe(strong.beside.back);
 
       // ── Keyboard: the box takes the focus and the arrow keys scroll it.
       const region = page.getByTestId('leave-details-scroll');
@@ -184,7 +201,7 @@ it('shows, scrolls and explains every balance at four widths and in all three th
       for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); }
       await page.waitForTimeout(500);
       const byKeys = await box(page);
-      if (size !== 'desktop') expect.soft(byKeys.at.across, label('arrow keys scroll across')).toBeGreaterThan(50);
+      if (!fits) expect.soft(byKeys.at.across, label('arrow keys scroll across')).toBeGreaterThan(30);
       if (count === 30) expect.soft(byKeys.at.down, label('arrow keys scroll down')).toBeGreaterThan(50);
       // At the end of a short list the arrow keys scroll the page, as in any browser: the box is brought back before it is measured.
       await region.evaluate((el) => { el.scrollTo({ left: 420, top: 260 }); el.scrollIntoView({ block: 'end' }); });
@@ -193,16 +210,22 @@ it('shows, scrolls and explains every balance at four widths and in all three th
       checks[label('scrolled')] = scrolled;
       save();
       await shot(page, `${size}-${count}-2-scrolled`);
-      expect.soft([scrolled.headHeld, scrolled.firstHeld, scrolled.solid, scrolled.onTop], label('headings and Leave Code are held, solid and on top')).toEqual([true, true, true, true]);
-      expect.soft(scrolled.firstWidth / scrolled.width, label('Leave Code leaves room for the figures')).toBeLessThan(0.62);
+      expect.soft([scrolled.headHeld, scrolled.firstHeld, scrolled.lastHeld, scrolled.solid, scrolled.onTop], label('headings, Leave Type and Action are held, solid and on top')).toEqual([true, true, true, true, true]);
+      expect.soft(scrolled.width - scrolled.firstWidth - scrolled.lastWidth, label('Leave Type and Action leave room for the figures')).toBeGreaterThan(110);
       expect.soft(scrolled.wholeRows, label('whole rows are visible under the headings')).toBeGreaterThanOrEqual(3);
+      // A button above what is seen is brought out from under the heading, and stays clear of the held columns.
+      const first = page.getByTestId('leave-details-view').first();
+      await region.evaluate((el) => el.scrollTo({ left: el.scrollWidth, top: el.scrollHeight }));
+      await first.focus();
+      await page.waitForTimeout(300);
+      expect.soft(await first.evaluate((el) => { const b = el.getBoundingClientRect(), over = el.closest('table')!.querySelector('thead th')!.getBoundingClientRect(); return b.top >= over.bottom - 1 && el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }), label('a button reached by keyboard is seen whole')).toBe(true);
       await region.evaluate((el) => el.scrollTo({ left: 0, top: 0 }));
 
       // ── View Details by keyboard: the focus stays inside, comes back, and the page behind does not move.
       const panels: [string, string, RegExp[]][] = [
-        ['annual', AL, [/Earned \+ Brought Forward/, /Leave taken · 2\.00 days/, /Pending leave · 1\.00 day/, /Adjustments · \+1\.00 days\s/, /Fictional long service day/, /Booked after this date · 3\.00 days, not deducted yet/]],
-        ['replacement', RL, [/Total Approved Credits\s+3\.62/, /Credits Used\s+0\.00/, /Expired Credits\s+2\.00/, /Available[^\n]*\s+1\.62/, /1 request is waiting for approval and is not counted here/, /Rest day/i, /1\.25/, /0\.37/]],
-        ...(size === 'laptop' && count === 6 ? [['event', ML, [/Given per event: up to 3\.00 day\(s\) for each event/, /Pending leave · 3\.00 days/]], ['borrower', EL, [/This leave uses your .* balance/, /Leave taken · 1\.00 day/]]] as [string, string, RegExp[]][] : []),
+        ['annual', AL, [/Earned \+ Brought Forward/, /Leave taken · 2\.00 days/, /Pending leave · 1\.00 day/, /Adjustments · \+1\.00 days\s/, /Fictional long service day/, /Booked after this date · 3\.00 days, not deducted yet/, /How this balance is worked out/, /Other figures/, /Balance before pending leave\s+17\.00/, /Shares one balance with Fictional Emergency Leave/]],
+        ['replacement', RL, [/Total Approved Credits\s+3\.62/, /Credits Used\s+0\.00/, /Expired Credits\s+2\.00/, /Available[^\n]*\s+1\.62/, /1 request is waiting for approval and is not counted here/, /Rest day/i, /1\.25/, /0\.37/, /How this balance is worked out/]],
+        ...(size === 'laptop' && count === 6 ? [['event', ML, [/Given per event: up to 3\.00 day\(s\) for each event/, /Pending leave · 3\.00 days/]], ['borrower', EL, [/This leave uses your .* balance/, /Leave taken · 1\.00 day/, /has no entitlement of its own/]]] as [string, string, RegExp[]][] : []),
       ];
       for (const [name, id, words] of panels) {
         const view = row(page, id).getByTestId('leave-details-view');
@@ -217,7 +240,9 @@ it('shows, scrolls and explains every balance at four widths and in all three th
         const said = await panel.innerText();
         for (const w of words) expect.soft(said, label(name)).toMatch(w);
         expect.soft(said, label(name)).not.toMatch(/MISSING_MESSAGE|leaveDetails\.|RM ?\d/);
-        if (name === 'replacement') expect.soft(said, label('an expired credit is not leave taken')).not.toMatch(/Leave taken|Other deductions/);
+        if (name === 'replacement') expect.soft(await panel.getByTestId('leave-details-taken').count(), label('an expired credit is not leave taken')).toBe(0);
+        // One panel that says everything: the line it ends on is the figure of the table.
+        if (name !== 'event') expect.soft(await panel.getByTestId('leave-explain-available').evaluate((el) => (el.parentElement!.firstElementChild!.lastElementChild as HTMLElement).innerText), label(`${name}: the last line`)).toBe(await row(page, id).getByTestId('leave-details-available').innerText());
         expect.soft(new URL(page.url()).searchParams.get('type')).toBe(id);
         if (name === 'annual' || name === 'replacement') {
           const sum = await panel.getByTestId('leave-details-sum').evaluate((el) => [...el.querySelectorAll<HTMLElement>('[data-term]')].map((x) => ({ term: x.dataset.term, days: Number(x.innerText.replace('−', '-').replace(/[^\d.-]/g, '')) })));
@@ -286,6 +311,65 @@ it('shows, scrolls and explains every balance at four widths and in all three th
       await page.context().close();
     }
 
+    // ── Every other size in every other theme: both scrolls, and the page behind View Details.
+    for (const [size, viewport, theme] of PAIRS) {
+      const page = await open(thirty, viewport, theme), region = page.getByTestId('leave-details-scroll');
+      const start = await box(page);
+      expect.soft(await sideways(page), `${size}: the page does not scroll sideways`).toBe(true);
+      expect.soft(start.more.down, `${size}: there is more below`).toBeGreaterThan(100);
+      expect.soft(start.bars.down, `${size}: the bar for down`).toBeGreaterThanOrEqual(10);
+      expect.soft([start.more.across > 30, start.bars.across >= 10], `${size}: more to the side, and its bar`).toEqual(viewport.width > 1000 ? [false, false] : [true, true]);
+      await region.evaluate((el) => el.scrollTo({ left: 420, top: 260 }));
+      await page.waitForTimeout(300);
+      const scrolled = await box(page);
+      checks[`${size}: scrolled`] = scrolled;
+      await shot(page, `${size}-scrolled`);
+      expect.soft([scrolled.headHeld, scrolled.firstHeld, scrolled.lastHeld, scrolled.solid, scrolled.onTop], `${size}: held, solid and on top`).toEqual([true, true, true, true, true]);
+      await region.evaluate((el) => el.scrollTo({ left: 0, top: 0 }));
+      await row(page, AL).getByTestId('leave-details-view').focus();
+      await page.waitForTimeout(400);
+      await watchPlaces(page, WITH_ROWS);
+      await page.keyboard.press('Enter');
+      const opened = page.getByRole('dialog');
+      await opened.waitFor();
+      await page.waitForTimeout(800);
+      await shot(page, `${size}-panel`);
+      expect.soft(await opened.evaluate((el) => { const body = el.querySelector('[data-drawer-body]')!; return body.scrollWidth <= body.clientWidth; }), `${size}: nothing is cut off`).toBe(true);
+      await page.keyboard.press('Escape');
+      await opened.waitFor({ state: 'detached' });
+      await page.waitForURL((url) => !url.searchParams.has('type'));
+      await page.waitForTimeout(400);
+      const behind = await placesSeen(page);
+      checks[`${size}: behind`] = { parts: Object.keys(behind).length, moved: moved(behind) };
+      save();
+      expect.soft(Object.keys(behind).length).toBeGreaterThan(20);
+      expect.soft(moved(behind), `${size}: the page behind stays`).toEqual([]);
+      await page.context().close();
+    }
+
+    // ── A device whose bars take no room, as a phone's: here the browser's own are taken away, and the box draws its own.
+    for (const [size, viewport, theme] of [['phone', { width: 390, height: 844 }, 'classic'], ['phone', { width: 390, height: 844 }, 'monolith'], ['tablet', { width: 768, height: 1024 }, 'atelier']] as const) {
+      const page = await open(thirty, viewport, theme), region = page.getByTestId('leave-details-scroll');
+      await page.addStyleTag({ content: '.report-scroll::-webkit-scrollbar { display: none !important; } .report-scroll { scrollbar-gutter: auto !important; }' });
+      await page.waitForTimeout(400);
+      const start = await box(page);
+      await watchPlaces(page, '[data-testid="leave-details-table"] tr > *');
+      await region.evaluate((el) => el.scrollTo({ left: el.scrollWidth, top: el.scrollHeight }));
+      await page.waitForTimeout(300);
+      const end = await box(page);
+      await shot(page, `${size}-${theme}-drawn-bars`);
+      await placesSeen(page);
+      checks[`${size} ${theme}: drawn bars`] = { start: { bars: start.bars, more: start.more, drawn: start.drawn }, end: { at: end.at, drawn: end.drawn } };
+      save();
+      expect.soft(start.bars, `${size} ${theme}: the browser's bars take no room`).toEqual({ down: 0, across: 0 });
+      for (const way of ['down', 'across'] as const) {
+        expect.soft(start.drawn[way], `${size} ${theme}: a bar for ${way} is drawn, on the box, and lets touches through`).toMatchObject({ inside: true, from: 0, over: true });
+        expect.soft(end.drawn[way]!.from, `${size} ${theme}: and it follows the scrolling ${way}`).toBeGreaterThan(20);
+      }
+      expect.soft([end.headHeld, end.firstHeld, end.lastHeld], `${size} ${theme}: held to the end`).toEqual([true, true, true]);
+      await page.context().close();
+    }
+
     // ── A long list grows in place: 50 of 60, then all, without leaving the panel or its place in it.
     const long = await open(thirty, { width: 1366, height: 768 }, 'classic', `/leave/details?type=${others[0]}`);
     const panel = long.getByRole('dialog');
@@ -318,7 +402,7 @@ it('shows, scrolls and explains every balance at four widths and in all three th
     await panel.waitFor({ state: 'detached' });
     await long.context().close();
 
-    // ── A laptop at 200%: half the width and height. The box still shows whole rows and figures beside Leave Code.
+    // ── A laptop at 200%: half the width and height. The box still shows whole rows, and figures between the held columns.
     for (const theme of ['classic', 'monolith'] as const) {
       const zoomed = await open(thirty, { width: 683, height: 384 }, theme);
       await zoomed.getByTestId('leave-details-scroll').scrollIntoViewIfNeeded();
@@ -328,8 +412,8 @@ it('shows, scrolls and explains every balance at four widths and in all three th
       await shot(zoomed, `zoom-200-${theme}`);
       expect.soft(await sideways(zoomed)).toBe(true);
       expect.soft(usable.height - usable.headHeight, `${theme}: room for rows under the headings`).toBeGreaterThan(130);
-      expect.soft(usable.width - usable.firstWidth, `${theme}: room for figures beside Leave Code`).toBeGreaterThan(200);
-      expect.soft([usable.headHeld, usable.firstHeld]).toEqual([true, true]);
+      expect.soft(usable.width - usable.firstWidth - usable.lastWidth, `${theme}: room for figures between Leave Type and Action`).toBeGreaterThan(110);
+      expect.soft([usable.headHeld, usable.firstHeld, usable.lastHeld]).toEqual([true, true, true]);
       await zoomed.context().close();
     }
 

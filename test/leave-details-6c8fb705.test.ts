@@ -172,13 +172,13 @@ describe('2 · View Details adds up', () => {
     const w = await annualWorld();
     const { panel, terms } = await sumOf(w.nurul, w.AL, { asOf: AS_OF });
     expect(terms).toMatchObject({ adjustment: 1, taken: -9, share: -1, unpaid: 1, earlierYears: 4, pending: -2, pendingShare: -0.5 });
-    expect(panel.records.taken).toMatchObject({ count: 4, days: 9 });
-    expect(panel.records.taken.rows.map((r) => [r.startDate, r.days, r.notDeducted]), 'newest first; imported history says it was not deducted').toEqual([
+    expect(panel.records!.taken).toMatchObject({ count: 4, days: 9 });
+    expect(panel.records!.taken.rows.map((r) => [r.startDate, r.days, r.notDeducted]), 'newest first; imported history says it was not deducted').toEqual([
       [`${Y}-01-18`, 0, 2], [`${Y}-01-12`, 2, 0], [`${Y}-01-07`, 3, 0], [`${Y - 1}-05-04`, 4, 0],
     ]);
-    expect(panel.records.taken.rows[2]).toMatchObject({ id: w.taken, appliedOn: addDays(`${Y}-01-07`, -20), endDate: `${Y}-01-09` });
-    expect(panel.records.pending).toMatchObject({ count: 1, days: 2 });
-    expect(panel.records.booked).toMatchObject({ count: 0, days: 0, rows: [] });
+    expect(panel.records!.taken.rows[2]).toMatchObject({ id: w.taken, appliedOn: addDays(`${Y}-01-07`, -20), endDate: `${Y}-01-09` });
+    expect(panel.records!.pending).toMatchObject({ count: 1, days: 2 });
+    expect(panel.records!.booked).toMatchObject({ count: 0, days: 0, rows: [] });
     const earlier = await sumOf(w.nurul, w.AL, { asOf: `${Y - 1}-12-31` });
     expect(earlier.terms, 'as at the end of last year').toEqual({ earned: 12, taken: -4 });
     expect((await sumOf(w.nurul, w.SL, { asOf: AS_OF })).terms).toEqual({ earned: 2, taken: -0.5 });
@@ -196,8 +196,8 @@ describe('2 · View Details adds up', () => {
     const w = await annualWorld();
     const borrowed = (await open(w.nurul, { asOf: AS_OF, type: w.EL })).panel!;
     expect(borrowed.line).toBeNull();
-    expect(borrowed.records.taken).toMatchObject({ count: 1, days: 1 });
-    expect(borrowed.records.pending).toMatchObject({ count: 1, days: 0.5 });
+    expect(borrowed.records!.taken).toMatchObject({ count: 1, days: 1 });
+    expect(borrowed.records!.pending).toMatchObject({ count: 1, days: 0.5 });
     const page = await render(w.nurul, { asOf: AS_OF, type: w.EL });
     expect(page.one('leave-details-panel')).toContain('This leave uses your Fictional FXAL balance.');
     expect(page.one('leave-details-panel')).toContain('Taken from Fictional FXAL1.00');
@@ -257,7 +257,7 @@ describe('3 · Replacement Leave', () => {
     expect((await sumOf(who, RL)).terms, 'today the booked leave is not deducted yet').toEqual({ approved: 2 });
     await adminCancelLeave(admin, { leaveRequestId: gone, reason: 'Fictional change of plan' });
     const back = await step('cancelled leave');
-    expect([back.terms, back.by[sunday(6)], back.panel.records.taken.count]).toEqual([{ approved: 2 }, [2, 0, 2, 'available'], 0]);
+    expect([back.terms, back.by[sunday(6)], back.panel.records!.taken.count]).toEqual([{ approved: 2 }, [2, 0, 2, 'available'], 0]);
     await book(addDays(monday, 1));
     await book(addDays(monday, 2));
     expect((await step('used up')).by[sunday(6)]).toEqual([2, 2, 0, 'fully_used']);
@@ -311,7 +311,7 @@ describe('3 · Replacement Leave', () => {
     const { panel, terms } = await sumOf(who, RL);
     expect(terms).toEqual({ approved: 1 });
     expect(panel.replacement!.credits.map((c) => c.approvedDays)).toEqual([1]);
-    expect(panel.records.taken.count).toBe(0);
+    expect(panel.records!.taken.count).toBe(0);
   });
 });
 
@@ -325,13 +325,13 @@ describe('4 · leave booked after the date', () => {
     const before = await open(who, { type: AL });
     expect(rowOf(before, AL)).toMatchObject({ taken: 0, available: 14, pending: 0, bookedAfter: 2 });
     expect(rowOf(before, SL).bookedAfter).toBe(0);
-    expect(before.panel!.records.booked).toMatchObject({ count: 1, days: 2 });
+    expect(before.panel!.records!.booked).toMatchObject({ count: 1, days: 2 });
     const page = await render(who, { type: AL });
     expect(page.one('leave-details-booked-after')).toContain('Fictional FXAL: 2.00 days booked after this date, not deducted yet.');
     expect(page.one('leave-details-booked')).toContain('Booked after this date · 2.00 days, not deducted yet');
     const after = await open(who, { asOf: d(1), type: AL });
     expect(rowOf(after, AL)).toMatchObject({ taken: 2, available: 12, bookedAfter: 0 });
-    expect(after.panel!.records.booked.count).toBe(0);
+    expect(after.panel!.records!.booked.count).toBe(0);
   });
 
   it('for an earlier year looks only to the end of that leave year', async () => {
@@ -367,13 +367,13 @@ describe('5 · own records only', () => {
       const screen = await open(who, { asOf: AS_OF, type, emp: other.employmentId, employmentId: other.employmentId, personId: other.personId, request: request.get(other)! });
       expect(screen.me!.employmentId).toBe(who.employmentId);
       expect(rowOf(screen, type)).toMatchObject({ balance: days - 1, bookedAfter: 1 });
-      expect(screen.panel!.records.taken.rows.map((r) => r.id)).toEqual([request.get(who)]);
+      expect(screen.panel!.records!.taken.rows.map((r) => r.id)).toEqual([request.get(who)]);
       expect(JSON.stringify(screen)).not.toContain(other.employmentId);
       expect(JSON.stringify(screen)).not.toContain(request.get(other)!);
     }
   });
 
-  it('opens nothing for a leave type that is not one of the rows: another tenant’s, one with no days, a hidden figure, or nonsense', async () => {
+  it('opens nothing for a leave type that is not one of the rows: another tenant’s, one with no days, or nonsense', async () => {
     const AL = await leaveType('FXAL'), EMPTY = await leaveType('FXZZ'), who = await hire('Nurul Aina');
     await entry(who.employmentId, AL, 14, `${Y}-01-01`);
     const b2 = await seedBase(), theirs = await leaveType('FXAL', {}, b2);

@@ -17,9 +17,10 @@
  * screen print the same numbers. The self audience only narrows (hidden / ineligible / all-zero types out)
  * and blanks what the leave type's Employee Leave View hides; see `selfView` there.
  *
- * ── WHAT THE FILE HOLDS ───────────────────────────────────────────────────────────────────────────────────
- * Exactly the sixteen columns on screen, in screen order (`LEAVE_DETAILS_COLUMNS`, read by both), because
- * the reporter's plan says "the same columns and figures as the table on screen".
+ * ── THE FILE AND THE SCREEN ───────────────────────────────────────────────────────────────────────────────
+ * The file keeps the sixteen columns it always had (`LEAVE_DETAILS_COLUMNS`), HR's own. The table on screen shows seven
+ * (`LEAVE_DETAILS_SCREEN_COLUMNS`, 21d5254a), and every column that is not in it is in the panel View Details opens. Both
+ * print the same rows.
  *
  * Read-only, no DomainEvent: viewing or downloading one's own balance mutates nothing.
  */
@@ -31,6 +32,7 @@ import {
   type OwnLeaveRecords, type OwnLeaveTypeFacts, type OwnReplacementDetails,
 } from '@/core/own-leave-details';
 import { myEmployment } from '@/core/read';
+import { formatDays } from '@/lib/day-format';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { leaveBalanceLine, leaveCyclePeriod, leaveRecordsShown, replacementBalanceLine, type BalanceLine, type LeaveCyclePeriod } from '@/lib/leave-details';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
@@ -38,10 +40,9 @@ import { isPoolBorrower } from '@/lib/shared-leave-balance';
 import { employeeBalanceRows, type SelfBalanceRow } from '../employee-balances/rows';
 
 /**
- * THE SIXTEEN COLUMNS, in HR's order (the plan lists them; app/leave/employee-balances/page.tsx is the
- * reference). Each names the catalogue key HR's own screen reads for that heading, so the employee's
- * heading and HR's cannot drift apart, and the export resolves the very same list so the file's headings
- * are the screen's. `align` is the column's body alignment on screen and in the file.
+ * THE SIXTEEN COLUMNS OF THE FILE, in HR's order (app/leave/employee-balances/page.tsx is the reference). Each names the
+ * catalogue key HR's own screen reads for that heading, so the employee's heading and HR's cannot drift apart. `align` is
+ * the column's alignment.
  */
 export const LEAVE_DETAILS_COLUMNS = [
   { id: 'leaveCode', ns: 'leave.inquiry', key: 'colLeaveCode', align: 'left' },
@@ -63,6 +64,51 @@ export const LEAVE_DETAILS_COLUMNS = [
 ] as const;
 
 export type LeaveDetailsColumnId = (typeof LEAVE_DETAILS_COLUMNS)[number]['id'];
+
+/** 21d5254a — THE SEVEN COLUMNS ON SCREEN. A heading the file has as well uses the file's words, but for Pending. */
+export const LEAVE_DETAILS_SCREEN_COLUMNS = [
+  { id: 'leaveType', ns: 'leaveDetails', key: 'col.leaveType', align: 'left' },
+  { id: 'leaveCycle', ns: 'leaveDetails', key: 'col.leaveCycle', align: 'left' },
+  { id: 'fullEntitlement', ns: 'me.leaveBalanceTable', key: 'colFullEntitlement', align: 'right' },
+  { id: 'taken', ns: 'me.leaveBalanceTable', key: 'colTaken', align: 'right' },
+  { id: 'pending', ns: 'leaveDetails', key: 'col.pending', align: 'right' },
+  { id: 'available', ns: LEAVE_FIGURE_NS, key: LEAVE_FIGURE_LABEL_KEY.available, align: 'right' },
+  { id: 'action', ns: 'leave', key: 'colAction', align: 'left' },
+] as const;
+
+/**
+ * The four figures of a row on screen. HR's table and the file report the days of a leave type that uses another type's
+ * balance under Share, beside a Taken of 0.00. This table has no Share column, so here Taken and Pending ARE those days:
+ * a day that was taken never reads 0.00. A figure hidden from employees stays null.
+ */
+export function leaveDetailsScreenFigures(row: SelfBalanceRow) {
+  const borrower = isPoolBorrower(row);
+  return {
+    fullEntitlement: row.fullEntitlement,
+    taken: borrower ? row.share : row.taken,
+    pending: borrower ? row.pendingShare : row.pending,
+    available: row.available,
+  };
+}
+
+/** The columns of the file that the table does not have and no line of the working prints: always under Other figures. */
+const OTHER_FIGURES = ['balance', 'overutilized', 'share', 'pendingShare'] as const;
+/** The columns that are lines of the working. */
+const WORKED_FIGURES = ['ytdEntitled', 'broughtForward', 'adjustment', 'forfeitedBf'] as const;
+export type OtherFigure = (typeof OTHER_FIGURES)[number] | (typeof WORKED_FIGURES)[number];
+
+/**
+ * View Details, Other figures: every figure of the file that is not on screen somewhere else, so that each of the sixteen
+ * columns always has a place. Without the working that is its four lines as well. With it, a line that prints another number
+ * than the column is still listed: the lines give Brought Forward and Forfeited exactly as the balance holds them, the columns
+ * what is left of them after the limit on carrying forward. (Earned to Date says under its line what it is rounded to.)
+ */
+export function leaveDetailsOtherFigures(row: SelfBalanceRow, worked: boolean): { key: OtherFigure; days: number | null }[] {
+  const lines = row.breakdown && worked
+    ? { ytdEntitled: row.ytdEntitled, broughtForward: row.breakdown.broughtForward, adjustment: row.breakdown.adjustments, forfeitedBf: row.breakdown.forfeitedThisCycle }
+    : null;
+  return [...OTHER_FIGURES, ...WORKED_FIGURES.filter((key) => !lines || formatDays(lines[key]) !== formatDays(row[key]))].map((key) => ({ key, days: row[key] }));
+}
 
 /** The figure columns, in order — the cells a row prints through `formatDays`. */
 export const LEAVE_DETAILS_FIGURES = [
@@ -162,13 +208,12 @@ export type LeaveDetailsRow = SelfBalanceRow & {
   period: LeaveCyclePeriod | null;
   /** Approved leave of this type that starts after the date: days not in Taken and not off Available yet. */
   bookedAfter: number;
-  /** Available as the Explain panel states it, for a row on which it is shown as not applicable. */
-  explainAvailable: number | null;
 };
 
 export type LeaveDetailsPanel = {
   row: LeaveDetailsRow;
-  records: OwnLeaveRecords;
+  /** Null when a figure of this row is hidden from employees (or none was worked out): the records would tell it. */
+  records: OwnLeaveRecords | null;
   /** Replacement Leave only. */
   replacement: OwnReplacementDetails | null;
   /** How the figures add up to Available. Null for leave given per event and for a type using another type's balance. */
@@ -205,8 +250,9 @@ function withoutEventZeros(row: SelfBalanceRow, facts: OwnLeaveTypeFacts | undef
  * HR's screen agree), read here in one transaction with what the page says around them: the leave period of each type, the
  * leave booked after the date, the leave years to choose from, and the records behind the one row whose panel is open.
  *
- * `input` is the address. `asOf` and `q` as before; `type` opens a panel only when it is one of the rows just listed, with
- * nothing on it hidden from employees; `show` is how many records its lists hold. Nothing else is read.
+ * `input` is the address. `asOf` and `q` as before; `type` opens a panel only when it is one of the rows just listed;
+ * `show` is how many records its lists hold. Nothing else is read. A row with a figure hidden from employees opens too, but
+ * with its own visible figures only: no working, no sum and no records, and none of them is read.
  */
 export async function loadLeaveDetailsScreen(session: SessionContext, input: Record<string, unknown>, locale: string): Promise<LeaveDetailsScreen> {
   const today = todayInKualaLumpur();
@@ -229,13 +275,13 @@ export async function loadLeaveDetailsScreen(session: SessionContext, input: Rec
       ...withoutEventZeros(r, facts.get(storyOf(r))),
       period: leaveCyclePeriod({ cycleStart: r.cycleStart, cycleEnd: r.cycleEnd, hiredOn: me.hiredOn, event: facts.get(storyOf(r))?.event ?? null }),
       bookedAfter: booked.get(r.leaveTypeId) ?? 0,
-      explainAvailable: r.available,
     }));
 
     const wanted = first(input.type);
-    const index = listed.findIndex((r) => r.leaveTypeId === wanted && r.breakdown != null);
+    const index = listed.findIndex((r) => r.leaveTypeId === wanted);
     if (index < 0) return { me, asOf, q, today, rows, years, panel: null };
     const figures = listed[index], borrower = isPoolBorrower(figures), shown = leaveRecordsShown(input.show);
+    if (figures.breakdown == null) return { me, asOf, q, today, rows, years, panel: { row: rows[index], records: null, replacement: null, line: null, shown } };
     const sharedWith = borrower ? [] : (figures.sharedBalance?.contributions ?? []).map((c) => c.leaveTypeId).filter((id) => id !== figures.leaveTypeId);
     const records = await ownLeaveRecordsTx(tx, session, me.employmentId, { leaveTypeId: figures.leaveTypeId, sharedWith, asOf, bookedUntil: bookedUntil(figures), limit: shown });
     const isReplacement = !borrower && facts.get(figures.leaveTypeId)?.replacement === true;
@@ -248,7 +294,7 @@ export async function loadLeaveDetailsScreen(session: SessionContext, input: Rec
   });
 }
 
-/** Every figure is on the row here: a type that hides one from employees has no panel (`selfView` withholds the breakdown). */
+/** Every figure is on the row here: a type that hides one from employees has no breakdown (`selfView`) and never gets this far. */
 function balanceLineOf(row: SelfBalanceRow, records: OwnLeaveRecords, replacement: OwnReplacementDetails | null): BalanceLine {
   const bd = row.breakdown!, n = (v: number | null) => v ?? 0;
   const rest = { pending: n(row.pending), pendingShare: n(row.pendingShare), available: n(row.available) };

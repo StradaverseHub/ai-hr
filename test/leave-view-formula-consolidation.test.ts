@@ -186,7 +186,8 @@ describe('bcf3c0ce · admin: Employee Leave Summary Configuration is removed', (
 });
 
 describe('employee: hover tooltip on any explained row', () => {
-  const panel = read('/components/leave/LeaveDetailsPanel.tsx');
+  // 21d5254a: the sheet, and the lines inside it, which moved to a file of their own.
+  const panel = read('/components/leave/LeaveDetailsPanel.tsx') + read('/components/leave/leave-working.tsx');
 
   it('lookup is by field key for every row', () => {
     expect(panel.includes("section.key === 'calcBreakdown'")).toBe(false);

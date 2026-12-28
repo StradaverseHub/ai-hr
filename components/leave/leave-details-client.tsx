@@ -1,12 +1,12 @@
 'use client';
 /**
- * 6c8fb705 — the client parts of Mine > Leave Details (app/leave/details): the Leave Year and As at pair, the View
- * Details link and the panel it opens. Plain data and server-rendered children only; no figure is worked out here.
+ * 6c8fb705 — the client parts of Mine > Leave Details (app/leave/details): the Leave Year and As at pair, the box the
+ * table scrolls in, the View Details link and the panel it opens. Plain data and server-rendered children only; no figure is worked out here.
  */
 import Link, { useLinkStatus } from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Field } from '@/components/monolith';
 import { MONO_UNDERLINE_FIELD } from '@/components/monolith/classes';
 import { Input } from '@/components/ui';
@@ -57,6 +57,54 @@ export function LeaveYearAndDate({ asOf, today, years, yearLabel, currentLabel, 
         <Input type="date" name="asOf" value={date} onChange={(event) => typed(event.currentTarget.value)} />
       </Field>
     </>
+  );
+}
+
+/**
+ * 21d5254a — the box the table scrolls in. Two things in it have to be measured:
+ *  · how much of its edges the held headings and columns cover, so that a control reached by keyboard is never under them;
+ *  · whether the device gives its scrollbars room. A phone, and a Mac set that way, lays a bar over the content and fades it
+ *    out: there the box draws a thin bar of its own on the same edge for as long as there is more to scroll. It lies over the
+ *    cells' padding and takes no touches, so nothing moves or stops working when it appears.
+ */
+export function LeaveTableBox({ label, className, children }: { label: string; className: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null), down = useRef<HTMLSpanElement>(null), across = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = box.current!, bars = { down: down.current!, across: across.current! };
+    const place = () => {
+      const part = (track: HTMLElement, axis: 'Y' | 'X', seen: number, all: number, at: number) => {
+        if (track.hidden) return;
+        const room = axis === 'Y' ? track.clientHeight : track.clientWidth, size = Math.max(24, (room * seen) / all);
+        const handle = track.firstElementChild as HTMLElement;
+        handle.style[axis === 'Y' ? 'height' : 'width'] = `${size}px`;
+        handle.style.transform = `translate${axis}(${(room - size) * Math.min(1, Math.max(0, at / (all - seen)))}px)`;
+      };
+      part(bars.down, 'Y', el.clientHeight, el.scrollHeight, el.scrollTop);
+      part(bars.across, 'X', el.clientWidth, el.scrollWidth, el.scrollLeft);
+    };
+    const measure = () => {
+      const headings = el.querySelectorAll<HTMLElement>('thead th'), first = headings[0], last = headings[headings.length - 1];
+      if (first) el.style.scrollPadding = `${first.offsetHeight}px ${last.offsetWidth}px 0px ${first.offsetWidth}px`;
+      bars.down.hidden = el.offsetWidth > el.clientWidth || el.scrollHeight <= el.clientHeight + 1;
+      bars.across.hidden = el.offsetHeight > el.clientHeight || el.scrollWidth <= el.clientWidth + 1;
+      place();
+    };
+    measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(el);
+    for (const child of el.children) resized.observe(child);
+    el.addEventListener('scroll', place, { passive: true });
+    return () => { resized.disconnect(); el.removeEventListener('scroll', place); };
+  }, []);
+  const track = 'pointer-events-none absolute z-40 rounded-full bg-[color-mix(in_srgb,var(--muted-foreground)_22%,var(--popover))]';
+  return (
+    <div className="relative">
+      <div ref={box} className={className} data-testid="leave-details-scroll" role="region" tabIndex={0} aria-label={label}>
+        {children}
+      </div>
+      <span ref={down} hidden aria-hidden className={cn(track, 'inset-y-0 right-px w-1.5')} data-testid="leave-details-bar-down"><span className="block w-full rounded-full bg-muted-foreground" /></span>
+      <span ref={across} hidden aria-hidden className={cn(track, 'inset-x-0 bottom-px h-1.5')} data-testid="leave-details-bar-across"><span className="block h-full rounded-full bg-muted-foreground" /></span>
+    </div>
   );
 }
 

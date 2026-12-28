@@ -275,7 +275,8 @@ describe('Leave Details panel i18n: every descriptor label resolves in all 6 loc
 });
 
 describe('Leave Details panel: the inline expand is still a Radix right side-sheet', () => {
-  const panel = read('/components/leave/LeaveDetailsPanel.tsx');
+  // 21d5254a: the sheet, and the lines inside it, which moved to a file of their own.
+  const panel = read('/components/leave/LeaveDetailsPanel.tsx') + read('/components/leave/leave-working.tsx');
   const adapter = read('/components/leave/EntitlementBreakdown.tsx');
 
   it('panel is a DB-free client island using the app Dialog primitive', () => {
