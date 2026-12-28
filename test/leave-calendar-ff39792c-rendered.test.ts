@@ -65,11 +65,13 @@ const cutOff = (page: Page) => page.evaluate(() => {
   // Two entries of one day never lie over each other.
   const boxes = [...main.querySelectorAll<HTMLElement>('[data-testid="leave-calendar-month"] button')].map((b) => b.getBoundingClientRect());
   const over = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((c) => a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1)).length;
+  // The period takes two lines at most, the ones that are kept for it.
+  const period = Math.max(0, Math.round(main.querySelector('#leave-calendar-period')!.getBoundingClientRect().height) - 48);
   // The name of each day of the week is there in full.
   const heads = [...main.querySelectorAll<HTMLElement>('[data-testid="leave-calendar-month"] th[scope="col"]')].filter((th) => th.scrollWidth > th.clientWidth).length;
-  return { page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), beyond: beyond.length, over, heads };
+  return { page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), beyond: beyond.length, over, heads, period };
 });
-const FITS = { page: 0, main: 0, beyond: 0, over: 0, heads: 0 };
+const FITS = { page: 0, main: 0, beyond: 0, over: 0, heads: 0, period: 0 };
 /** The view on the screen is marked by its ground, the others are not, and all are as tall as each other. The app has looks of its own for links, so this is measured. */
 const viewSwitch = (page: Page) => page.locator('[data-testid^="leave-calendar-view-"]').evaluateAll((els) => {
   const ground = (el: Element) => getComputedStyle(el).backgroundColor, chosen = els.filter((el) => el.getAttribute('aria-current') === 'true'), others = els.filter((el) => !chosen.includes(el));

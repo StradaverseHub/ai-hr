@@ -80,8 +80,8 @@ export default async function LeaveCalendarPage({ searchParams }: { searchParams
             <CalendarLink href={leaveCalendarHref(query, { period: { date: query.today, range: null } })} className={btnGhost} testId="leave-calendar-today">{t('nav.today')}</CalendarLink>
             <CalendarLink href={step(1)} label={t(range ? 'nav.nextPeriod' : 'nav.nextMonth')} className={stepCls} testId="leave-calendar-next"><span aria-hidden>›</span></CalendarLink>
           </nav>
-          {/* Always two lines tall, so a longer period moves nothing below it. On a phone it has a row of its own. */}
-          <h2 id="leave-calendar-period" tabIndex={-1} aria-live="polite" className="order-last flex min-h-12 w-full min-w-0 items-center text-lg font-semibold leading-6 outline-none sm:order-none sm:w-auto sm:flex-1">{heading}</h2>
+          {/* Always two lines tall, so a longer period moves nothing below it. It has a row of its own until there is room beside the buttons. */}
+          <h2 id="leave-calendar-period" tabIndex={-1} aria-live="polite" className="order-last flex min-h-12 w-full min-w-0 items-center text-lg font-semibold leading-6 outline-none lg:order-none lg:w-auto lg:flex-1">{heading}</h2>
           <nav aria-label={t('view.label')} className="ml-auto flex shrink-0 divide-x divide-input overflow-hidden rounded-md border border-input">
             {LEAVE_CALENDAR_VIEWS.map((choice) => (
               <CalendarLink key={choice} href={leaveCalendarHref(query, { view: choice })} current={view === choice} testId={`leave-calendar-view-${choice}`}
