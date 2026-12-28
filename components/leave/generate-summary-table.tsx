@@ -30,7 +30,9 @@ export function GenerateSummaryTable({ lines, year, employeeName }: { lines: rea
   const tLeaveType = useTranslations('admin.leaveAdjustments.balances');
   const locale = useLocale();
   const cell = 'px-3 py-2';
-  const head = cn(cell, 'align-bottom font-medium');
+  // It is inside the list of employees, whose headings stay on one line. These are sentences, so they wrap, or the last
+  // figure cannot be read beside the leave type on a phone.
+  const head = cn(cell, 'align-bottom font-medium whitespace-normal!');
   const amount = cn(cell, tableAmountCls);
   /** The leave type stays in view. */
   const frozen = 'sticky left-0 z-10 border-r border-border';
@@ -40,7 +42,7 @@ export function GenerateSummaryTable({ lines, year, employeeName }: { lines: rea
     <div className="space-y-2">
       {/* It scrolls sideways on a phone, so the keyboard must be able to reach it. */}
       <div tabIndex={0} className="overflow-x-auto rounded-md border border-border bg-card">
-        <table aria-label={tSummary('aria', { name: employeeName })} data-testid="generate-summary-table" data-wrap-headings="" className="w-full min-w-[46rem] text-left text-sm">
+        <table aria-label={tSummary('aria', { name: employeeName })} data-testid="generate-summary-table" className="w-full min-w-[40rem] text-left text-sm">
           <thead className="bg-muted text-xs text-muted-foreground">
             <tr>
               <th scope="col" className={cn(head, frozen, 'bg-muted')}>{tLeaveType('leaveType')}</th>
