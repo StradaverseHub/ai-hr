@@ -29,14 +29,14 @@ import { resolveEntitlementForEmployment } from '../core/entitlement-template';
 import { explainOwnLeaveEntitlement } from '../core/explainers/entitlement';
 import { grantAssistant } from '../core/assistant-grant';
 import { accrueEarnedLeave, openLeaveYear, reprojectEntitlementForEmployment } from '../core/leave';
-import { LeaveBenefitDateError, clearLeaveBenefitDate, leaveBenefitDateHistoryFor, previewLeaveBenefitDate, setLeaveBenefitDate } from '../core/leave-benefit-date';
+import { clearLeaveBenefitDate, leaveBenefitDateHistoryFor, previewLeaveBenefitDate } from '../core/leave-benefit-date';
 import { previewLeaveGeneration, runLeaveGeneration } from '../core/leave-generation';
 import { myCurrentLeaveCards, myLeaveDashboard } from '../core/my-leave';
 import { employeeAssignmentOverviewFor, leaveEntitlementBreakdown } from '../core/read';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { entitlementCoverageDetail } from '../packs/leave/service';
 import { closeAll, migrateTestDb, owner, resetDb, setModule } from './harness';
-import { BENEFIT_ON, REASON, aina, dates, entries, hire, ledger, promote, promoted, recalculations, table, tick, type World } from './helpers/leave-benefit-date-fixture';
+import { BENEFIT_ON, aina, dates, entries, hire, ledger, promote, promoted, recalculations, table, tick, type World } from './helpers/leave-benefit-date-fixture';
 import { ONE_YEAR_IN_2027, SAVED_ON, TABLES, accrualContext, balances, left, seedTwoTypes, sessionOf, waiting } from './helpers/leave-benefit-date-waiting';
 
 const on = (day: string) => { clock.at = new Date(`${day}T12:00:00+08:00`); };
@@ -53,7 +53,7 @@ describe('saving a date that is still to come', () => {
   it('the comparison: Annual Leave is split at once, Medical Leave is 14.00, then 18.00', async () => {
     const id = await aina(w);
     const preview = await show(id, BENEFIT_ON);
-    expect([preview.asOf, preview.latestOn, preview.issue]).toEqual([SAVED_ON, '2027-12-31', null]);
+    expect([preview.asOf, preview.issue, preview.noDifference]).toEqual([SAVED_ON, null, null]);
     expect(preview.notTicked.map((row) => [row.leaveType, row.days, row.parts, row.balance])).toEqual([
       ['Annual Leave', 18, [{ grade: 'current', from: '2026-01-01', to: '2026-12-31', tableDays: 18, days: 18 }], 12],
       ['Medical Leave', 18, [{ grade: 'current', from: '2026-01-01', to: '2026-12-31', tableDays: 18, days: 18 }], 18],
@@ -106,18 +106,19 @@ describe('saving a date that is still to come', () => {
     }
   });
 
-  it('the last date that may be used is the end of the next leave year, by the company\'s own leave year', async () => {
+  // 52307561: there is no last date any more. The worked figures of a date years away are in
+  // test/leave-benefit-date-any-date-52307561.test.ts.
+  it('a date after the next leave year is accepted, by the company\'s own leave year too', async () => {
     const id = await aina(w);
-    const refused = async (benefitOn: string) => setLeaveBenefitDate(w.ctx, { employmentId: id, benefitOn, reason: REASON, fingerprint: 'none' }).then(() => null, (error: LeaveBenefitDateError) => error.code);
-    expect(await refused('2028-01-01')).toBe('dateTooLate');
-    expect((await show(id, '2027-12-31')).issue).toBeNull();
+    expect([(await show(id, '2027-12-31')).issue, (await show(id, '2028-01-01')).issue]).toEqual([null, null]);
     // A leave year that starts with the month an employee joined: this one ends on 28-Feb-2027, the next on 29-Feb-2028.
     await owner.db.update(schema.company).set({ leaveCycle: 'anniversary' }).where(eq(schema.company.id, w.b.companyId));
     const march = await hire(w, 'MARCH', { hiredOn: '2025-03-15' });
     await promote(w, march);
-    const shown = await show(march, '2028-03-01');
-    expect([shown.latestOn, shown.issue]).toEqual(['2028-02-29', 'dateTooLate']);
-    expect((await show(march, '2028-02-29')).issue).toBeNull();
+    for (const benefitOn of ['2028-02-29', '2028-03-01']) {
+      const shown = await show(march, benefitOn);
+      expect([shown.issue, shown.noDifference, shown.ticked!.map((row) => row.days)], benefitOn).toEqual([null, null, [14, 14]]);
+    }
   });
 
   it('a type only the earlier grade has a table for keeps its days until the date', async () => {

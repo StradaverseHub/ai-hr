@@ -59,16 +59,19 @@ function HistoryBody({ employmentId, load }: { employmentId: string; load: (empl
   }
   if (!history) return <p role="status" className="text-sm text-muted-foreground">{t('history.loading')}</p>;
   return (
-    <div className="space-y-6 text-sm" data-testid="benefit-effective-history">
-      <section>
-        <h3 className="font-medium">{t('history.dates')}</h3>
-        {history.dates.length === 0 ? <p className="mt-2 text-muted-foreground">{t('history.noDates')}</p> : <Dates dates={history.dates} />}
-      </section>
-      <section>
-        <h3 className="font-medium">{t('history.grades')}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{t('intro')}</p>
-        {history.periods.length === 0 ? <p className="mt-2 text-muted-foreground">{t('empty')}</p> : <Periods periods={history.periods} />}
-      </section>
+    // The panel's own room, scrolled here and not by the panel, so a long history is seen to go on. The bar is at the panel's edge.
+    <div className="relative h-full">
+      <ScrollRegion label={t('history.title')} testId="benefit-effective-history" className="-mr-5 h-full space-y-6 overflow-y-auto pr-5 text-sm">
+        <section>
+          <h3 className="font-medium">{t('history.dates')}</h3>
+          {history.dates.length === 0 ? <p className="mt-2 text-muted-foreground">{t('history.noDates')}</p> : <Dates dates={history.dates} />}
+        </section>
+        <section>
+          <h3 className="font-medium">{t('history.grades')}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">{t('intro')}</p>
+          {history.periods.length === 0 ? <p className="mt-2 text-muted-foreground">{t('empty')}</p> : <Periods periods={history.periods} />}
+        </section>
+      </ScrollRegion>
     </div>
   );
 }

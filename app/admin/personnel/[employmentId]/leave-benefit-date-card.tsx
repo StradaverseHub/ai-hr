@@ -124,9 +124,9 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
   }, []);
 
   const live = figures ? figures.inUse : inUse;
-  /** The date without HR's own: what the box goes back to when the tick is taken away. */
+  /** The date in use, or the one the box starts with: what the field goes back to when the tick is taken away. */
   const untouched = live ?? figures?.defaultOn ?? '';
-  const date = entered ?? untouched;
+  const date = entered ?? (ticked ? figures?.benefitOn : null) ?? untouched;
   const planned: LeaveBenefitDateSave | null = figures ? (ticked ? figures.set : figures.clear) : null;
   const blocked = figures?.unavailable ?? null;
   const usable = canEdit && !saving && !blocked;
@@ -155,12 +155,12 @@ export function LeaveBenefitDateCard({ employmentId, gradeName, inUse, canEdit, 
   const changeTick = (next: boolean) => {
     changed();
     setTicked(next);
-    if (next || entered === undefined) return;
-    // The date HR typed goes with the tick, and the comparison goes back with it. A save on its way is not touched: the box is
-    // disabled until it is answered.
+    // The date HR typed goes with the tick, and the comparison goes back with it.
+    const back = figures?.benefitOn === untouched && stage === 'answered';
+    if (next || (entered === undefined && (back || !figures))) return;
     setEntered(undefined);
     clearTimeout(waiting.current);
-    if (stage === 'answered' && figures?.benefitOn === untouched) return;
+    if (back) return;
     setProblem(null);
     ask(undefined);
   };
