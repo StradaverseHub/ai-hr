@@ -10608,8 +10608,8 @@ export const feedbackAttachment = pgTable(
 // the money conversion downstream. See core/leave-encashment.ts for the service and docs/adr/0069 for the
 // full design (freeze enforcement, rounding rule, direct-termination bypass). ──────────────────────────
 
-// One row per company (0086/toil_policy pattern). Eligible leave is Annual only (resolved by leaveType.code
-// = 'ANNUAL', same as leaverAdvisory) — no eligible-types column; the rounding rule is a code constant, not
+// One row per company (0086/toil_policy pattern). Eligible leave is Annual only (resolved by the leave type's
+// role, same as leaverAdvisory: annualLeaveTypeIdTx) — no eligible-types column; the rounding rule is a code constant, not
 // configurable, so no rounding column either. Extension path when multi-type arrives: a nullable
 // leave_type_id column, exactly how leave_approval_policy (0086) grew from a single default row.
 export const leaveEncashmentPolicy = pgTable(

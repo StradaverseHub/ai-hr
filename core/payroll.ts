@@ -96,7 +96,7 @@ import {
   PayrollCoverageIncompleteError,
   segmentedCoverage,
 } from './payroll-coverage';
-import { encashableDaysForEmployment } from './leave-encashment';
+import { annualLeaveTypeIdTx, encashableDaysForEmployment } from './leave-encashment';
 import { leaveDaysAreThisSystems } from './leave-charge';
 import { packFor } from '../localization/registry';
 import {
@@ -13631,19 +13631,16 @@ export function leaverAdvisory(ctx: SessionContext, batchId: string): Promise<Le
         ),
       );
     if (leavers.length === 0) return [];
-    const [annual] = await tx
-      .select({ id: leaveType.id })
-      .from(leaveType)
-      .where(eq(leaveType.code, 'ANNUAL'))
-      .limit(1);
+    // d5444f97 — the leave type that IS Annual Leave, whatever its code: the same answer the resignation freeze uses.
+    const annualId = await annualLeaveTypeIdTx(tx, ctx.tenantId);
     const out: LeaverAdvisoryRow[] = [];
     for (const l of leavers) {
       let balance = 0;
-      if (annual) {
+      if (annualId) {
         const [row] = await tx
           .select({ bal: sql<string>`coalesce(sum(${leaveLedger.days}), 0)` })
           .from(leaveLedger)
-          .where(and(eq(leaveLedger.employmentId, l.employmentId), eq(leaveLedger.leaveTypeId, annual.id)));
+          .where(and(eq(leaveLedger.employmentId, l.employmentId), eq(leaveLedger.leaveTypeId, annualId)));
         balance = Number(row?.bal ?? 0);
       }
       // ADR-0069: a frozen encashment snapshot (resignation-approval freeze), when present, wins over the

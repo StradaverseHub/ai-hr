@@ -42,7 +42,8 @@ deliverable: Payroll calls it in-process and gets back day-counts only, never mo
 One row per company (0086 `leave_approval_policy` / `toil_policy` pattern): `enabled` (master on/off),
 `autoFreeze` (freeze automatically on resignation approval — the only two toggles the request's UX section
 asks for, "General toggle" + "Freeze control"). No eligible-leave-types column: Annual is resolved by
-`leaveType.code = 'ANNUAL'`, identically to the existing `leaverAdvisory`. No rounding-rule column: the rule
+`leaveType.code = 'ANNUAL'`, identically to the existing `leaverAdvisory` (since 28 December 2026 by the leave
+type's role, see the amendment at the end). No rounding-rule column: the rule
 is a fixed code constant (`computeEncashableDays`), matching the request's own fixed rounding example. Both
 are rendered as **static descriptive text** in the admin UI, not dead controls — the request explicitly
 listed "Leave types" and "Rules" as UX sections without asking them to be configurable per company.
@@ -204,3 +205,20 @@ encashment display (the subject self-read RLS exists so the DB trigger + pre-che
 under the employee's own session — it is not exposed as a UI), freezing on a directly-typed termination, a
 "recalculate from ledger" admin action (superseded by unfreeze+adjust), and any change to the existing
 payroll-side `encashmentDivisor`.
+
+## Amendment, 28 December 2026 (board d5444f97): Annual Leave is found by its role
+
+The freeze and `leaverAdvisory` looked for the leave type with the code `ANNUAL`, archived or not. A tenant that
+archived the seeded type and runs Annual Leave under its own code was therefore read, and frozen, at the archived
+type's old balance. Both now ask `annualLeaveTypeIdTx` (`core/leave-encashment.ts`), which uses the one rule for
+"which leave type is Annual Leave" (`leaveTypeIs`, role first, the seeded code only for an unclassified type):
+
+- the active Annual Leave type answers; with none active, the one archived last answers, so a tenant that only
+  switched its Annual Leave off keeps its figures;
+- a tenant whose active Annual Leave is coded `ANNUAL` sees no change;
+- a snapshot that is already frozen is a locked figure and is not recomputed. HR corrects one that was frozen on the
+  archived type on the employee's profile (unfreeze, or adjust), as for any other frozen figure;
+- an employee can now hold one frozen snapshot per leave type over time, so `encashableDaysForEmployment` returns the
+  latest one, as the profile card does.
+
+The sums, the rounding, the day divisor and the suggested amount are unchanged.
