@@ -49,11 +49,12 @@ import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 // 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
 import { decidesUnseenEmployee, inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, approver resolution and acting-label leaf.
-import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
+import { currentLeaveApproversTx, leaveActingPayload, leaveOnBehalfCompaniesTx, LeaveOnBehalfError, leaveOnBehalfPersonTx, LEAVE_ON_BEHALF_NOTE_MAX, ordinaryLeaveActingTx, type LeaveActing } from './leave-on-behalf';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
 // derives from; a fixed-approver warning that used its own rule would disagree with the profile it points at.
 import { isEmploymentEnded } from './employment-status';
 import { storedLeaveCcSources, type LeaveCcRecipient, type LeaveCcSource } from '../lib/leave-approval-cc';
+import type { LeaveApprovalFlowQuestion, LeaveFlowApprover, LeaveFlowPart, LeaveFlowRole } from '../lib/leave-approval-flow';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { dayBefore } from '../lib/leave-benefit-date';
 import { leaveBenefitDatesByEmploymentTx } from './leave-benefit-date-row';
@@ -3718,6 +3719,12 @@ const leaveTypeRequestColumns = {
   // not met. NULL / empty ⇒ nothing at all changes — the refusals below stand exactly as they do today.
   overrideRules: leaveType.overrideRules,
 } as const;
+const leaveTypeRequestRows = (tx: Tx, where: SQL | undefined) =>
+  tx.select(leaveTypeRequestColumns).from(leaveType).where(where).orderBy(leaveType.id).limit(1);
+type LeaveTypeRequestRow = Awaited<ReturnType<typeof leaveTypeRequestRows>>[number];
+async function readLeaveTypeForRequestTx(tx: Tx, where: SQL | undefined): Promise<LeaveTypeRequestRow | undefined> {
+  return (await leaveTypeRequestRows(tx, where))[0];
+}
 
 /**
  * What an applied Override rule stamps on the submitted event (56910869).
@@ -3821,6 +3828,49 @@ async function resolveNoticeGivenTx(tx: Tx, p: {
   const roster = [...new Set([...schedule.workingDaysIso, ...schedule.halfDaysIso])];
   const holidays = await resolveHolidaySet(tx, p.employmentId, p.today, p.startDate);
   return { given: noticeDaysGiven(p.today, p.startDate, p.dayType, roster, holidays, schedule.rotationKindOn), schedule };
+}
+
+/**
+ * The rule that turns an application of this type into another one when it lacks the advance notice (56910869, 65f466e2),
+ * or null. One answer for the submission and for the approvers the form shows beforehand (4ba2e127).
+ *
+ * A conversion out of Emergency Leave is meaningless (it is where conversions GO), and a type converting to itself would
+ * loop. Both are refused by the vocabulary, but the guard is cheap and the failure would be an infinite re-entry rather
+ * than a wrong answer.
+ *
+ * 65f466e2 — the SELF-CONVERSION guard is identity-based, not code-based. `lt.code !== 'EMERGENCY'` was never true on a
+ * tenant whose code is `EL`, so it protected nothing there; and with a configurable target, "converts to itself" can only
+ * be answered by comparing ids. A rule whose target IS this very type is treated as no rule at all — the ordinary refusal —
+ * which is the same safe landing normalizeLeaveOverrideRules takes for anything it cannot make sense of.
+ */
+function noticeConversionRule(lt: { code: string; role?: string | null; overrideRules: unknown } | undefined, leaveTypeId: string) {
+  const rule = resolveLeaveOverrideRule(normalizeLeaveOverrideRules(lt?.overrideRules), 'advance_notice_not_met');
+  const convertsToSelf = rule?.targetLeaveTypeId != null && rule.targetLeaveTypeId === leaveTypeId;
+  return rule?.action === 'convert_to_emergency' && !convertsToSelf && !leaveTypeIs(lt, 'emergency') ? rule : null;
+}
+
+/**
+ * The leave type such a rule converts an application into, or undefined when there is none.
+ *
+ * 65f466e2 — THE TARGET IS CONFIGURATION, NOT A CODE THE SOFTWARE ASSUMES. This used to look up `code = 'EMERGENCY'`
+ * unconditionally. Production's Emergency Leave type is coded `EL`, so the query returned nothing and every employee who
+ * agreed to the conversion was refused before any entitlement was consulted. The reporter read that refusal as "it is
+ * demanding an Emergency Leave entitlement"; it never got that far.
+ *
+ * THREE STEPS, IN THIS ORDER — and step 2 is what fixed production on deploy day:
+ *   1. the target HR chose on the rule. If it has since been archived we do NOT silently fall through to another type —
+ *      converting into something the tenant did not pick would be worse than refusing;
+ *   2. failing that, the type whose ROLE is 'emergency' — 0387 classified production's `EL` row, so the conversion started
+ *      working with NO configuration change by the tenant;
+ *   3. failing that, the seeded code, which is the pre-65f466e2 behaviour for an unclassified tenant and must stay
+ *      reachable so nothing changes underneath them.
+ * Ordered by id so a tenant carrying two candidate rows resolves deterministically rather than by whatever the planner
+ * happened to return first (0387 raises a WARNING if it finds such a pair).
+ */
+async function noticeConversionTargetTx(tx: Tx, rule: { targetLeaveTypeId?: string | null }): Promise<LeaveTypeRequestRow | undefined> {
+  const find = (where: SQL) => readLeaveTypeForRequestTx(tx, and(where, isNull(leaveType.archivedAt)));
+  if (rule.targetLeaveTypeId) return find(eq(leaveType.id, rule.targetLeaveTypeId));
+  return (await find(eq(leaveType.role, 'emergency'))) ?? (await find(eq(leaveType.code, EMERGENCY_LEAVE_CODE)));
 }
 
 /**
@@ -4191,63 +4241,15 @@ export async function requestLeave(
       // An enabled `block` rule also lands on that same refusal, deliberately: HR having decided to refuse
       // and nobody having decided yet must produce the same answer for the employee, and differ only in
       // what the configuration screen can say about it.
-      const rule = resolveLeaveOverrideRule(normalizeLeaveOverrideRules(lt?.overrideRules), 'advance_notice_not_met');
-      // A conversion out of Emergency Leave is meaningless (it is where conversions GO), and a type
-      // converting to itself would loop. Both are refused by the vocabulary, but the guard is cheap and the
-      // failure would be an infinite re-entry rather than a wrong answer.
-      //
-      // 65f466e2 — the SELF-CONVERSION guard is now identity-based, not code-based. `lt.code !== 'EMERGENCY'`
-      // was never true on this tenant (its code is `EL`), so it protected nothing here; and with a
-      // configurable target, "converts to itself" can only be answered by comparing ids. A rule whose
-      // target IS this very type is treated as no rule at all — the ordinary refusal — which is the same
-      // safe landing normalizeLeaveOverrideRules takes for anything it cannot make sense of.
-      const convertsToSelf = rule?.targetLeaveTypeId != null && rule.targetLeaveTypeId === p.leaveTypeId;
-      if (rule?.action === 'convert_to_emergency' && !convertsToSelf && !leaveTypeIs(lt, 'emergency')) {
+      const rule = noticeConversionRule(lt, p.leaveTypeId);
+      if (rule) {
         // ROUTE THROUGH THE EXISTING ENGINE. The target type is read with the SAME column shape, so every
         // rule the ordinary path applies is applied to the converted application too — including, crucially,
         // Emergency Leave's own BALANCE DEDUCTION SOURCE. That is the point of 65f466e2 and the reason the
         // conversion must not invent a second path: Emergency is a CATEGORY, not an entitlement, so a
         // converted application still deducts from whatever source HR pointed Emergency Leave at (Annual),
         // exactly as a directly-filed Emergency application does.
-        // 65f466e2 — THE TARGET IS CONFIGURATION, NOT A CODE THE SOFTWARE ASSUMES.
-        //
-        // This used to look up `code = 'EMERGENCY'` unconditionally. Production's Emergency Leave type is
-        // coded `EL`, so the query returned nothing, this threw LeaveOverrideTargetMissingError, and every
-        // employee who clicked "Yes" to the conversion prompt was refused — before any entitlement was
-        // consulted. The reporter read that refusal as "it is demanding an Emergency Leave entitlement";
-        // it never got that far. Any tenant who names their codes differently hit the same wall.
-        //
-        // Precedence: the rule's chosen target wins; absent one, fall back to the code lookup so rules
-        // written before this field existed behave exactly as they do today rather than changing on deploy.
-        // THREE STEPS, IN THIS ORDER — and step 2 is what actually fixes production on deploy day.
-        //   1. the target HR chose on the rule;
-        //   2. failing that, the type whose ROLE is 'emergency' — 0387 classified production's `EL` row,
-        //      so the conversion starts working with NO configuration change by the tenant. Without this
-        //      step the fix would require HR to first open a rule editor and pick a target, which is not
-        //      a fix, it is a workaround with extra steps;
-        //   3. failing that, the seeded code, which is the pre-65f466e2 behaviour for an unclassified
-        //      tenant and must stay reachable so nothing changes underneath them.
-        // Ordered by id so a tenant that somehow carries two 'emergency' rows resolves deterministically
-        // rather than by whatever the planner returned first (0387 raises a WARNING in that case).
-        // Ordered by id so a tenant carrying two candidate rows resolves deterministically rather than by
-        // whatever the planner happened to return first (0387 raises a WARNING if it finds such a pair).
-        const findTarget = (where: SQL | undefined) =>
-          tx.select(leaveTypeRequestColumns).from(leaveType).where(where).orderBy(leaveType.id).limit(1);
-
-        let target: Awaited<ReturnType<typeof findTarget>>[number] | undefined;
-        if (rule.targetLeaveTypeId) {
-          // 1. What HR chose. If it has since been archived we do NOT silently fall through to another
-          //    type — converting into something the tenant did not pick would be worse than refusing.
-          [target] = await findTarget(and(eq(leaveType.id, rule.targetLeaveTypeId), isNull(leaveType.archivedAt)));
-        } else {
-          // 2. The type whose ROLE is emergency. 0387 classified production's `EL` row, so the conversion
-          //    starts working on deploy with NO configuration change by the tenant.
-          [target] = await findTarget(and(eq(leaveType.role, 'emergency'), isNull(leaveType.archivedAt)));
-          // 3. The seeded code — pre-65f466e2 behaviour, kept reachable for an unclassified tenant.
-          if (!target) {
-            [target] = await findTarget(and(eq(leaveType.code, EMERGENCY_LEAVE_CODE), isNull(leaveType.archivedAt)));
-          }
-        }
+        const target = await noticeConversionTargetTx(tx, rule);
         // Still a real state, and still loud: the chosen type can be archived after the rule was written.
         // The message names what was CHOSEN, so HR can see which configuration to repair.
         if (!target) throw new LeaveOverrideTargetMissingError(rule.targetLeaveTypeId ?? EMERGENCY_LEAVE_CODE);
@@ -5106,11 +5108,7 @@ export async function previewLeaveDeduction(
         if (noticeGiven < noticeMin) {
           let toTypeName: string | null = null;
           if (advance.action === 'convert_to_emergency') {
-            const findTarget = (where: SQL) => tx.select({name:leaveType.name}).from(leaveType).where(and(where,isNull(leaveType.archivedAt))).orderBy(leaveType.id).limit(1);
-            let target;
-            if (advance.targetLeaveTypeId) [target] = await findTarget(eq(leaveType.id,advance.targetLeaveTypeId));
-            else { [target] = await findTarget(eq(leaveType.role,'emergency')); if(!target) [target] = await findTarget(eq(leaveType.code,EMERGENCY_LEAVE_CODE)); }
-            toTypeName = target?.name ?? null;
+            toTypeName = (await noticeConversionTargetTx(tx, advance))?.name ?? null;
           }
           overrides.push({
             toTypeName,
@@ -5278,6 +5276,141 @@ async function readLeaveHolidayWarningWindows(
   return windows;
 }
 
+/** One application an Emergency Leave submission is filed as. */
+type EmergencyLeavePart = {
+  typeId: string;
+  code: 'SICK' | 'ANNUAL' | 'UNPAID';
+  name: string;
+  i18n: Record<string, { name: string }> | null;
+  startDate: string;
+  endDate: string;
+  days: number;
+};
+
+/**
+ * 4ba2e127 — THE SPLIT, WORKED OUT AND NOTHING WRITTEN: the applications an Emergency Leave submission over these dates
+ * would be filed as, in the order they are written. requestEmergencyLeave writes exactly these, and the leave form asks the
+ * same question to show who would approve each of them, so the two cannot disagree. Refuses what the submission refuses
+ * (a part of a day, no days, Annual or Unpaid Leave not configured); the consent to unpaid days is the submission's own.
+ */
+async function planEmergencyLeavePartsTx(
+  tx: Tx,
+  p: {
+    employmentId: string;
+    startDate: string;
+    endDate: string;
+    durationType?: LeaveDurationType;
+    halfDayEdge?: LeaveHalfDayEdge | null;
+    reasonCategory?: EmergencyReasonCategory;
+  },
+): Promise<{ parts: EmergencyLeavePart[]; days: number }> {
+  // EL is full-day-range only (no durations allow-list) — reject a non-full-day request explicitly.
+  // b19e17cd — and a half day on the first or last date: the decomposition carves whole days into its children.
+  if ((p.durationType && p.durationType !== 'full_day') || p.halfDayEdge != null) {
+    throw new LeaveDurationNotAllowedError();
+  }
+  const isIllness = p.reasonCategory === 'illness';
+  // Resolve ANNUAL + UNPAID (+ SICK for illness) type ids for the tenant. ANNUAL + UNPAID are required for the
+  // decomposition; SICK is only needed (and only used) for the illness path.
+  const childTypes = await tx
+    .select({ id: leaveType.id, code: leaveType.code, name: leaveType.name, i18n: leaveType.i18n })
+    .from(leaveType)
+    .where(inArray(leaveType.code, ['ANNUAL', 'UNPAID', 'SICK']));
+  const annualId = childTypes.find((t) => t.code === 'ANNUAL')?.id;
+  const unpaidId = childTypes.find((t) => t.code === 'UNPAID')?.id;
+  const sickId = childTypes.find((t) => t.code === 'SICK')?.id;
+  if (!annualId || !unpaidId) {
+    throw new Error('Emergency Leave requires Annual and Unpaid leave types to be configured');
+  }
+
+  // Count the span as the working-days (paid) children would (honouring the employee's holidays/state +
+  // configured rest-day roster + Half-day markers) and as the UNPAID child would (calendar-days).
+  // Day Type Inclusion (feedback ef6d7146): DELIBERATELY NOT applied here. Emergency Leave decomposes into
+  // ANNUAL (+ SICK) + UNPAID children; EA-1955 s.60E forbids counting rest days / public holidays inside paid
+  // ANNUAL leave, so re-including them via a day-type vector would be unlawful. EL therefore always counts its
+  // paid portion in the byte-identical legacy working-days frame (no inclusion vector passed below).
+  const hols = await resolveHolidaySet(tx, p.employmentId, p.startDate, p.endDate);
+  const sched = await resolveSchedule(tx, p.employmentId);
+  // spanWorkingDays is the WEIGHTED total (Feedback 31474452 4d) — the balance-cover math below must consume
+  // the same weighted figure a half-day-aware span would deduct, not a plain date count.
+  const spanWorkingDays = workingDaysWeighted(p.startDate, p.endDate, hols, sched);
+  const uplSpanDays = dayCount(p.startDate, p.endDate);
+  if (uplSpanDays <= 0) throw new LeaveNoDaysInRangeError();
+
+  // The span's working-day dates in order — paid segments cut at boundary working-days off the front. Rest
+  // days come from the SAME configured roster as the count above (audit H#3), not a hardcoded Sat/Sun.
+  const workingDates = eachDate(p.startDate, p.endDate).filter((d) => isDeductibleDay(d, sched, hols));
+
+  // Build the ordered list of PAID segments and the unpaid remainder. SICK is prepended only for an illness
+  // emergency with a real SICK type + positive balance; ANNUAL always follows. Each segment's `cover` is its
+  // balance-limited WEIGHTED working-day count from resolveEmergencyIllnessCascade (sickCovered then
+  // alCovered) — which degrades to exactly the AL→UPL split when there is no sick component, so the
+  // non-illness path is unchanged.
+  const sickBalance = isIllness && sickId ? await leaveBalance(tx, p.employmentId, sickId) : 0;
+  const alBalance = await leaveBalance(tx, p.employmentId, annualId);
+  const { sickCovered, alCovered, alShortfall } = resolveEmergencyIllnessCascade(
+    sickBalance,
+    alBalance,
+    spanWorkingDays,
+  );
+
+  // Each paid segment carves working-dates off the front, in order, up to its balance-limited WEIGHT.
+  const paidSegments: { typeId: string; code: 'SICK' | 'ANNUAL'; cover: number }[] = [];
+  if (isIllness && sickId && sickCovered > 0) paidSegments.push({ typeId: sickId, code: 'SICK', cover: sickCovered });
+  if (alCovered > 0) paidSegments.push({ typeId: annualId, code: 'ANNUAL', cover: alCovered });
+
+  // Feedback 31474452 (4d): date-boundary WEIGHT WALK, not a naive floor/index whole-day carve — a Half-day
+  // date with the toggle ON weighs 1.0 (so it consumes like a Full day) but with the toggle OFF weighs only
+  // 0.5, and a Half date can only ever be consumed WHOLE (never split across two paid segments or split
+  // paid/unpaid mid-date). datesConsumed (an index into workingDates) and weightConsumed are tracked
+  // SEPARATELY: hasUnpaid must compare datesConsumed to workingDates.length (a date count), never a weight
+  // sum to a date count — that mismatch is exactly what would spuriously manufacture an unpaid child on a
+  // span with a half date and ample balance (the panel's Fri-Mon / Sat=half scenario).
+  let datesConsumed = 0;
+  const plannedPaid: { typeId: string; code: 'SICK' | 'ANNUAL'; dateCount: number; segDays: number }[] = [];
+  for (const seg of paidSegments) {
+    let segDates = 0;
+    let segWeight = 0;
+    // Consume leading unconsumed working dates while the segment's remaining cover can absorb the NEXT
+    // date's weight whole (a date is never partially consumed across segments).
+    while (datesConsumed + segDates < workingDates.length) {
+      const nextDate = workingDates[datesConsumed + segDates];
+      const nextWeight = dayWeight(nextDate, sched, hols);
+      if (segWeight + nextWeight > seg.cover + 1e-9) break; // would exceed this segment's balance-limited cover
+      segWeight += nextWeight;
+      segDates += 1;
+    }
+    if (segDates > 0) {
+      plannedPaid.push({ typeId: seg.typeId, code: seg.code, dateCount: segDates, segDays: round2(segWeight) });
+      datesConsumed += segDates;
+    }
+  }
+  // The unpaid remainder is every calendar day after the last paid working-DATE (or the whole span if no
+  // paid dates were carved) — a DATE-COUNT compare (datesConsumed < workingDates.length), never a weight
+  // compare, so a half-weighted-but-fully-consumed span never manufactures a spurious unpaid child.
+  const hasUnpaid = datesConsumed < workingDates.length;
+
+  const parts: EmergencyLeavePart[] = [];
+  const typeOf = (id: string) => childTypes.find((t) => t.id === id)!;
+  const partOf = (typeId: string, code: EmergencyLeavePart['code'], startDate: string, endDate: string, days: number) => {
+    const { name, i18n } = typeOf(typeId);
+    parts.push({ typeId, code, name, i18n, startDate, endDate, days });
+  };
+  // Each paid segment is a contiguous full-day application [segStart, boundaryWorkingDay]. segDays is the segment's
+  // WEIGHTED total (asserted in tests to equal workingDaysWeighted(segStart, boundary)).
+  let cursor = 0; // index into workingDates of the next un-assigned working-date
+  for (const seg of plannedPaid) {
+    const segStart = cursor === 0 ? p.startDate : eachDate(workingDates[cursor - 1], p.endDate)[1];
+    partOf(seg.typeId, seg.code, segStart, workingDates[cursor + seg.dateCount - 1], seg.segDays);
+    cursor += seg.dateCount;
+  }
+  if (hasUnpaid) {
+    const uplStart = cursor > 0 ? eachDate(workingDates[cursor - 1], p.endDate)[1] : p.startDate;
+    partOf(unpaidId, 'UNPAID', uplStart, p.endDate, dayCount(uplStart, p.endDate));
+  }
+  return { parts, days: round2(sickCovered + alCovered + alShortfall) };
+}
+
 /**
  * Emergency-Leave decomposition (0106 + Phase-B #12 / ADR-0061). EL is an application type only: this resolves
  * the paid→UPL split at submission against the employee's balances and creates up to three ordinary child
@@ -5320,137 +5453,29 @@ async function requestEmergencyLeave(
    *  auditor can look at — the conversion has to be findable from any of them. */
   overrideAudit?: LeaveOverrideAudit | null,
 ): Promise<RequestLeaveResult> {
-  // EL is full-day-range only (no durations allow-list) — reject a non-full-day request explicitly.
-  // b19e17cd — and a half day on the first or last date: the decomposition carves whole days into its children.
-  if ((p.durationType && p.durationType !== 'full_day') || p.halfDayEdge != null) {
-    throw new LeaveDurationNotAllowedError();
-  }
-  const isIllness = p.reasonCategory === 'illness';
-  // Resolve ANNUAL + UNPAID (+ SICK for illness) type ids for the tenant. ANNUAL + UNPAID are required for the
-  // decomposition; SICK is only needed (and only used) for the illness path.
-  const childTypes = await tx
-    .select({ id: leaveType.id, code: leaveType.code })
-    .from(leaveType)
-    .where(inArray(leaveType.code, ['ANNUAL', 'UNPAID', 'SICK']));
-  const annualId = childTypes.find((t) => t.code === 'ANNUAL')?.id;
-  const unpaidId = childTypes.find((t) => t.code === 'UNPAID')?.id;
-  const sickId = childTypes.find((t) => t.code === 'SICK')?.id;
-  if (!annualId || !unpaidId) {
-    throw new Error('Emergency Leave requires Annual and Unpaid leave types to be configured');
-  }
-
-  // Count the span as the working-days (paid) children would (honouring the employee's holidays/state +
-  // configured rest-day roster + Half-day markers) and as the UNPAID child would (calendar-days).
-  // Day Type Inclusion (feedback ef6d7146): DELIBERATELY NOT applied here. Emergency Leave decomposes into
-  // ANNUAL (+ SICK) + UNPAID children; EA-1955 s.60E forbids counting rest days / public holidays inside paid
-  // ANNUAL leave, so re-including them via a day-type vector would be unlawful. EL therefore always counts its
-  // paid portion in the byte-identical legacy working-days frame (no inclusion vector passed below).
-  const hols = await resolveHolidaySet(tx, p.employmentId, p.startDate, p.endDate);
-  const sched = await resolveSchedule(tx, p.employmentId);
-  const workingDaysIso = [...new Set([...sched.workingDaysIso, ...sched.halfDaysIso])];
-  // spanWorkingDays is the WEIGHTED total (Feedback 31474452 4d) — the balance-cover math below must consume
-  // the same weighted figure a half-day-aware span would deduct, not a plain date count.
-  const spanWorkingDays = workingDaysWeighted(p.startDate, p.endDate, hols, sched);
-  const uplSpanDays = dayCount(p.startDate, p.endDate);
-  if (uplSpanDays <= 0) throw new LeaveNoDaysInRangeError();
-
-  // The span's working-day dates in order — paid segments cut at boundary working-days off the front. Rest
-  // days come from the SAME configured roster as the count above (audit H#3), not a hardcoded Sat/Sun.
-  const workingDates = eachDate(p.startDate, p.endDate).filter((d) => isDeductibleDay(d, sched, hols));
-
-  // Build the ordered list of PAID segments and the unpaid remainder. SICK is prepended only for an illness
-  // emergency with a real SICK type + positive balance; ANNUAL always follows. Each segment's `cover` is its
-  // balance-limited WEIGHTED working-day count from resolveEmergencyIllnessCascade (sickCovered then
-  // alCovered) — which degrades to exactly the AL→UPL split when there is no sick component, so the
-  // non-illness path is unchanged.
-  const sickBalance = isIllness && sickId ? await leaveBalance(tx, p.employmentId, sickId) : 0;
-  const alBalance = await leaveBalance(tx, p.employmentId, annualId);
-  const { sickCovered, alCovered, alShortfall } = resolveEmergencyIllnessCascade(
-    sickBalance,
-    alBalance,
-    spanWorkingDays,
-  );
-
-  // Each paid segment carves working-dates off the front, in order, up to its balance-limited WEIGHT.
-  const paidSegments: { typeId: string; code: string; cover: number }[] = [];
-  if (isIllness && sickId && sickCovered > 0) paidSegments.push({ typeId: sickId, code: 'SICK', cover: sickCovered });
-  if (alCovered > 0) paidSegments.push({ typeId: annualId, code: 'ANNUAL', cover: alCovered });
-
-  // Feedback 31474452 (4d): date-boundary WEIGHT WALK, not a naive floor/index whole-day carve — a Half-day
-  // date with the toggle ON weighs 1.0 (so it consumes like a Full day) but with the toggle OFF weighs only
-  // 0.5, and a Half date can only ever be consumed WHOLE (never split across two paid segments or split
-  // paid/unpaid mid-date). datesConsumed (an index into workingDates) and weightConsumed are tracked
-  // SEPARATELY: hasUnpaid must compare datesConsumed to workingDates.length (a date count), never a weight
-  // sum to a date count — that mismatch is exactly what would spuriously manufacture an unpaid child on a
-  // span with a half date and ample balance (the panel's Fri-Mon / Sat=half scenario).
-  let datesConsumed = 0;
-  const plannedPaid: { typeId: string; code: string; dateCount: number; segDays: number }[] = [];
-  for (const seg of paidSegments) {
-    let segDates = 0;
-    let segWeight = 0;
-    // Consume leading unconsumed working dates while the segment's remaining cover can absorb the NEXT
-    // date's weight whole (a date is never partially consumed across segments).
-    while (datesConsumed + segDates < workingDates.length) {
-      const nextDate = workingDates[datesConsumed + segDates];
-      const nextWeight = dayWeight(nextDate, sched, hols);
-      if (segWeight + nextWeight > seg.cover + 1e-9) break; // would exceed this segment's balance-limited cover
-      segWeight += nextWeight;
-      segDates += 1;
-    }
-    if (segDates > 0) {
-      plannedPaid.push({ typeId: seg.typeId, code: seg.code, dateCount: segDates, segDays: round2(segWeight) });
-      datesConsumed += segDates;
-    }
-  }
-  // The unpaid remainder is every calendar day after the last paid working-DATE (or the whole span if no
-  // paid dates were carved) — a DATE-COUNT compare (datesConsumed < workingDates.length), never a weight
-  // compare, so a half-weighted-but-fully-consumed span never manufactures a spurious unpaid child.
-  const hasUnpaid = datesConsumed < workingDates.length;
+  const plan = await planEmergencyLeavePartsTx(tx, p);
+  const unpaidPart = plan.parts.find((part) => part.code === 'UNPAID');
 
   // Consent gate (Phase-B #12A): an UNPAID child requires explicit consent — throw BEFORE any insert so a
-  // missing acknowledgement leaves nothing persisted.
-  if (hasUnpaid && !p.unpaidConsent) {
-    // The unpaid remainder in calendar-days, for the error message (the form shows the full split itself).
-    const lastPaidWorkingDay = datesConsumed > 0 ? workingDates[datesConsumed - 1] : null;
-    const uplStart = lastPaidWorkingDay ? eachDate(lastPaidWorkingDay, p.endDate)[1] : p.startDate;
-    const uplDays = dayCount(uplStart, p.endDate);
-    throw new UnpaidConsentRequiredError(uplDays);
-  }
+  // missing acknowledgement leaves nothing persisted. The unpaid remainder is in calendar-days, for the error
+  // message (the form shows the full split itself).
+  if (unpaidPart && !p.unpaidConsent) throw new UnpaidConsentRequiredError(unpaidPart.days);
 
   const parentGroupId = randomUUID();
-  const consentAt = hasUnpaid ? new Date() : null;
+  const consentAt = unpaidPart ? new Date() : null;
   const children: { id: string; code: string; days: number }[] = [];
 
-  // Insert each paid segment as a contiguous full-day child [segStart, boundaryWorkingDay]. segDays is the
-  // segment's WEIGHTED total (asserted in tests to equal workingDaysWeighted(segStart, boundary)).
-  let cursor = 0; // index into workingDates of the next un-assigned working-date
-  for (const seg of plannedPaid) {
-    const segStart = cursor === 0 ? p.startDate : eachDate(workingDates[cursor - 1], p.endDate)[1];
-    const boundaryWorkingDay = workingDates[cursor + seg.dateCount - 1];
+  // Insert each part as a full-day child, in order; the UNPAID remainder, if any, is the last and consent-stamped.
+  for (const part of plan.parts) {
     const { id } = await insertLeaveRequest(tx, ctx, {
-      employmentId: p.employmentId, leaveTypeId: seg.typeId, startDate: segStart, endDate: boundaryWorkingDay,
-      days: seg.segDays, durationType: 'full_day', hours: null, reason: p.reason ?? null,
+      employmentId: p.employmentId, leaveTypeId: part.typeId, startDate: part.startDate, endDate: part.endDate,
+      days: part.days, durationType: 'full_day', hours: null, reason: p.reason ?? null,
       leaveReasonId: p.leaveReasonId ?? null,
       employeeRemark: null, parentGroupId, mandatoryAfterDays: null,
+      ...(part === unpaidPart ? { unpaidConsentAt: consentAt, unpaidConsentBy: ctx.userId ?? null } : {}),
       overrideAudit: overrideAudit ?? null,
     });
-    children.push({ id, code: seg.code, days: seg.segDays });
-    cursor += seg.dateCount;
-  }
-
-  // Insert the UNPAID remainder child (consent-stamped), if any.
-  if (hasUnpaid) {
-    const uplStart = cursor > 0 ? eachDate(workingDates[cursor - 1], p.endDate)[1] : p.startDate;
-    const uplDays = dayCount(uplStart, p.endDate);
-    const { id } = await insertLeaveRequest(tx, ctx, {
-      employmentId: p.employmentId, leaveTypeId: unpaidId, startDate: uplStart, endDate: p.endDate,
-      days: uplDays, durationType: 'full_day', hours: null, reason: p.reason ?? null,
-      leaveReasonId: p.leaveReasonId ?? null,
-      employeeRemark: null, parentGroupId, mandatoryAfterDays: null,
-      unpaidConsentAt: consentAt, unpaidConsentBy: ctx.userId ?? null,
-      overrideAudit: overrideAudit ?? null,
-    });
-    children.push({ id, code: 'UNPAID', days: uplDays });
+    children.push({ id, code: part.code, days: part.days });
   }
 
   const sickChild = children.find((c) => c.code === 'SICK');
@@ -5478,7 +5503,7 @@ async function requestEmergencyLeave(
       uplDays: uplChild?.days ?? 0,
       startDate: p.startDate,
       endDate: p.endDate,
-      ...(hasUnpaid ? { unpaidConsent: true, unpaidConsentAt: consentAt!.toISOString() } : {}),
+      ...(unpaidPart ? { unpaidConsent: true, unpaidConsentAt: consentAt!.toISOString() } : {}),
       // Override Leave Application (56910869): this EL submission was CONVERTED from another leave type by
       // an advance-notice rule, not chosen by the employee. Only present on the conversion path, so the
       // ordinary EL payload is byte-identical to before.
@@ -5509,7 +5534,7 @@ async function requestEmergencyLeave(
   const firstChildId = (sickChild ?? alChild ?? uplChild)!.id;
   return {
     leaveRequestId: firstChildId,
-    days: round2(sickCovered + alCovered + alShortfall),
+    days: plan.days,
     parentGroupId,
     children,
   };
@@ -5810,6 +5835,18 @@ function approverResolves(a: ApprovalApprover, facts: ChainResolutionFacts): Dro
   return null;
 }
 
+/** The employment this ONE approver is, for the employee the facts were read for; null for a role, or for nobody. */
+function approverPerson(a: ApprovalApprover, facts: ChainResolutionFacts): string | null {
+  if (a.employmentId) return a.employmentId;
+  const depth = superiorDepthOf(a.kind);
+  if (depth !== null) return superiorAt(facts, depth);
+  switch (a.kind) {
+    case 'department_head': return facts.deptHead;
+    case 'business_unit_head': return facts.buHead;
+    default: return null;
+  }
+}
+
 export function applyChainDropRules(
   chain: readonly ApprovalLevel[],
   facts: ChainResolutionFacts,
@@ -5838,6 +5875,23 @@ export function applyChainDropRules(
     }
     return { ...base, kept: true, droppedBecause: null };
   });
+}
+
+/**
+ * Every step a resolved chain has for this employee, kept or skipped, with the facts that decided it: the one place where
+ * the levels, the facts and the drop rule are put together. Submission writes the kept ones; the Approval Workflow preview
+ * and the approvers on the leave form (4ba2e127) read the same answer.
+ *
+ * fda51b37 — a sequential level becomes consecutive plain steps FIRST, so the drop rule skips one source (or, for Everyone
+ * Needs to Approve, one approver) that resolves to nobody and keeps the others.
+ */
+async function resolveChainStepsTx(
+  tx: Tx,
+  employmentId: string,
+  resolved: NonNullable<Awaited<ReturnType<typeof resolveRequestApprovalChain>>>,
+): Promise<{ levels: ResolvedChainLevel[]; facts: ChainResolutionFacts }> {
+  const facts = await resolveChainFacts(tx, employmentId, resolved.attr, resolved.decision.resolvedLevels);
+  return { levels: applyChainDropRules(expandApprovalChain(resolved.decision.resolvedLevels), facts), facts };
 }
 
 /** r293 — what the Approval Workflow builder's PREVIEW shows: the chain a real employee's request would
@@ -5874,9 +5928,8 @@ export async function previewApprovalChain(
     const days = p.days ?? 1;
     const resolved = await resolveRequestApprovalChain(tx, p.employmentId, p.leaveTypeId, days);
     if (!resolved) return null;
-    const facts = await resolveChainFacts(tx, p.employmentId, resolved.attr, resolved.decision.resolvedLevels);
     // fda51b37 — the steps the request would run, as prepareApprovalSteps writes them.
-    const levels = applyChainDropRules(expandApprovalChain(resolved.decision.resolvedLevels), facts);
+    const { levels, facts } = await resolveChainStepsTx(tx, p.employmentId, resolved);
     return {
       levels,
       source: resolved.decision.source,
@@ -5934,16 +5987,7 @@ async function previewApprovalTemplateTx(
     if (!subject) return null;
     const facts = await resolveChainFacts(tx, p.employmentId, subject, p.levels);
     const resolved = applyChainDropRules(p.levels, facts);
-    const personFor = (a: ApprovalApprover): string | null => {
-      if (a.employmentId) return a.employmentId;
-      const depth = superiorDepthOf(a.kind);
-      if (depth !== null) return superiorAt(facts, depth);
-      switch (a.kind) {
-        case 'department_head': return facts.deptHead;
-        case 'business_unit_head': return facts.buHead;
-        default: return null;
-      }
-    };
+    const personFor = (a: ApprovalApprover) => approverPerson(a, facts);
     const cc = resolveLeaveCcSources(p.cc, p.employmentId, facts.manager ?? null);
     // applyChainDropRules keeps order and length, so level i of the result is level i of the draft.
     const ids = [...new Set([...p.levels.flatMap((l) => approversOf(l).map(personFor)), ...cc.map((c) => c.employmentId)]
@@ -6005,6 +6049,185 @@ export async function previewLeaveTypeApproval(
   }, { readOnlySnapshot: true });
 }
 
+/** 4ba2e127 — one application of the answer, before its leave type's name is put in the reader's language. */
+export type LeaveSubmissionFlowPart = Omit<LeaveFlowPart, 'heading'> & {
+  leaveTypeName: string;
+  leaveTypeI18n: Record<string, { name: string }> | null;
+  days: number;
+};
+export type LeaveSubmissionFlow = { state: 'dates_needed' } | { state: 'flow'; parts: LeaveSubmissionFlowPart[] };
+
+/**
+ * 4ba2e127 — WHO WOULD APPROVE this application, for the leave form, before it is submitted.
+ *
+ * It decides nothing of its own. The subject is authorised as requestLeave authorises it; the leave type an application is
+ * filed as, and the parts Emergency Leave is split into, come from the functions the submission calls
+ * (noticeConversionRule, noticeConversionTargetTx, planEmergencyLeavePartsTx); the levels come from
+ * resolveRequestApprovalChain, requiresApprovalSteps and resolveChainStepsTx, which write the steps. Nothing is stored: the
+ * submission works it all out again, and an administrator may have changed a workflow in between.
+ *
+ * NULL is the one answer for everything that is not shown: an employee who does not exist, one the caller may not apply for,
+ * a leave type that is gone. The caller cannot tell them apart. `requestOnBehalf` is the Request on Behalf page, whose own
+ * check (core/leave-on-behalf.ts) is asked as well, as its submission asks it.
+ *
+ * READ COST. One read-only snapshot and no Access lock. The statements do not grow with the levels of a workflow: the
+ * reporting line, the heads and the names are one statement each. Emergency Leave has at most three parts.
+ */
+export async function leaveSubmissionApprovalFlow(
+  ctx: SessionContext,
+  input: LeaveApprovalFlowQuestion & { today?: string },
+  options: { requestOnBehalf?: boolean } = {},
+): Promise<LeaveSubmissionFlow | null> {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(input.employmentId) || !uuid.test(input.leaveTypeId)) return null;
+  return withTenant(ctx, async (tx) => {
+    const { employmentId } = input;
+    const [subject] = await tx.select({ personId: employment.personId, companyId: employment.companyId })
+      .from(employment).where(eq(employment.id, employmentId)).limit(1);
+    if (!subject) return null;
+    // The two conditions of requestLeave's on-behalf gate, in its order.
+    const isSelfSubject = ctx.personId != null && ctx.personId === subject.personId;
+    if (!isSelfSubject && !(await resolveApplyOnBehalfTx(tx, ctx, subject.companyId))) return null;
+    if (options.requestOnBehalf && !(await leaveOnBehalfPersonTx(tx, ctx, 'request', employmentId))) return null;
+
+    const lt = await readLeaveTypeForRequestTx(tx, eq(leaveType.id, input.leaveTypeId));
+    if (!lt || lt.archivedAt != null) return null;
+    const applications = await submissionApplicationsTx(tx, ctx, lt, input);
+    if (applications === null) return null;
+    if (!applications.length) return { state: 'dates_needed' };
+
+    const planned: { application: SubmissionApplication; levels: SubmissionLevel[]; skipped: string[] }[] = [];
+    for (const application of applications) { // one, or the two or three of a split Emergency Leave
+      const resolved = await resolveRequestApprovalChain(tx, employmentId, application.leaveTypeId, application.days);
+      if (!resolved) return null;
+      const { levels, facts } = await resolveChainStepsTx(tx, employmentId, resolved);
+      // The gate prepareApprovalSteps applies, before the drop rule.
+      const written = requiresApprovalSteps(resolved.decision.resolvedLevels) ? levels.filter((level) => level.kept) : [];
+      planned.push({
+        application,
+        levels: written.length
+          ? written.map((level) => approversOf(level as ApprovalLevel)
+              .filter((approver) => approverResolves(approver, facts) === null)
+              .map((approver) => ({ kind: approver.kind, person: approverPerson(approver, facts) })))
+          // An application without steps is decided by the employee's superior or by HR (core/approvals.ts assertCanDecide).
+          // Where nobody is recorded as the superior, HR decides it.
+          : [[facts.manager ? { kind: 'direct_manager', person: facts.manager } : { kind: 'hr_admin', person: null }]],
+        skipped: [...new Set(levels.filter((level) => !level.kept)
+          .flatMap((level) => approversOf(level as ApprovalLevel).map((approver) => approver.kind as string)))],
+      });
+    }
+
+    const people = await leaveSubmissionApproversTx(tx, employmentId,
+      planned.flatMap((part) => part.levels.flatMap((level) => level.flatMap((approver) => approver.person ?? []))));
+    const parts = planned.map(({ application, levels, skipped }): LeaveSubmissionFlowPart => ({
+      leaveTypeName: application.name,
+      leaveTypeI18n: application.i18n,
+      days: application.days,
+      levels: levels.map((level) => ({ approvers: shownApprovers(level, people) })),
+      skipped,
+    }));
+    // The applications of one Emergency Leave usually have the same approvers, and are then shown once.
+    const sameApprovers = parts.every((part) => JSON.stringify([part.levels, part.skipped]) === JSON.stringify([parts[0].levels, parts[0].skipped]));
+    return { state: 'flow', parts: sameApprovers ? parts.slice(0, 1) : parts };
+  }, { readOnlySnapshot: true });
+}
+
+/** The approvers of one level who exist for this employee, each with the employment it is (null: a role). */
+type SubmissionLevel = { kind: ApprovalApprover['kind']; person: string | null }[];
+type SubmissionApplication = { leaveTypeId: string; name: string; i18n: Record<string, { name: string }> | null; days: number };
+
+/**
+ * 4ba2e127 — the applications this submission would be filed as: one, or the parts Emergency Leave is split into. An empty
+ * list means that the answer depends on dates the form does not have yet; null, that the submission would refuse it.
+ */
+async function submissionApplicationsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  lt: LeaveTypeRequestRow,
+  input: LeaveApprovalFlowQuestion & { today?: string },
+): Promise<SubmissionApplication[] | null> {
+  const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+  const { employmentId, durationType, halfDayEdge } = input;
+  const span = input.startDate && input.endDate && isoDate.test(input.startDate) && isoDate.test(input.endDate) && input.startDate <= input.endDate
+    ? { startDate: input.startDate, endDate: input.endDate } : null;
+  const today = input.today ?? todayInKualaLumpur();
+
+  let filedAs = lt;
+  let splits = leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null;
+  // Too little notice, where HR's rule files the application as another leave type (requestLeave, trigger 1).
+  const rule = !splits && span && !isAdmin(ctx) && lt.minAdvanceDays != null ? noticeConversionRule(lt, lt.id) : null;
+  if (rule && span) {
+    const minAdvance = lt.minAdvanceDays!;
+    const { given } = await resolveNoticeGivenTx(tx, {
+      employmentId, startDate: span.startDate, today, minAdvance, dayType: resolveAdvanceNoticeDayType(lt.minAdvanceDayType),
+    });
+    if (given < minAdvance) {
+      const target = await noticeConversionTargetTx(tx, rule);
+      if (!target) return null;
+      filedAs = target;
+      splits = target.balanceSourceTypeId == null;
+    }
+  }
+
+  if (splits) {
+    if (!span) return [];
+    if (durationType !== 'full_day' || halfDayEdge) return null;
+    const { parts } = await planEmergencyLeavePartsTx(tx, {
+      employmentId, ...span, reasonCategory: isEmergencyReasonCategory(input.reasonCategory) ? input.reasonCategory : undefined,
+    });
+    return parts.map((part) => ({ leaveTypeId: part.typeId, name: part.name, i18n: part.i18n, days: part.days }));
+  }
+
+  // The days were counted for the leave type on the form. Filed as another type, they are counted by that type's rules.
+  const days = filedAs !== lt && span
+    ? (await previewLeaveDeduction(ctx, { ...input, ...span, leaveTypeId: filedAs.id, today }, tx)).days
+    : submissionFlowDays(input);
+  return [{ leaveTypeId: filedAs.id, name: filedAs.name, i18n: null, days: days > 0 ? days : 1 }];
+}
+
+/** The day count a workflow's day range is matched on: the form's own count, or one day while there is none. */
+function submissionFlowDays(input: LeaveApprovalFlowQuestion): number {
+  if (input.durationType === 'half_day_am' || input.durationType === 'half_day_pm') return 0.5;
+  if (input.durationType === 'hourly') {
+    try {
+      return hourlyLeaveDays(hourlyLeaveWindow({ fromTime: input.fromTime, toTime: input.toTime }).hours);
+    } catch {
+      return 1; // From and To are not both entered yet, or not in order
+    }
+  }
+  return typeof input.days === 'number' && Number.isFinite(input.days) && input.days > 0 ? input.days : 1;
+}
+
+type SubmissionApprover = { full_name: string | null; employee_code: string | null; position_title: string | null };
+
+/** 4ba2e127 — the names behind the approvers, from app.leave_submission_approvers (migration 10870), which answers only for
+ *  people who can really be asked about this employee and only to somebody who may apply for them. A person the resolver
+ *  found and the function does not know means the two disagree: the form is then told that it cannot show the approvers. */
+async function leaveSubmissionApproversTx(tx: Tx, employmentId: string, ids: string[]): Promise<Map<string, SubmissionApprover>> {
+  const asked = [...new Set(ids)];
+  if (!asked.length) return new Map();
+  const rows = await tx.execute<SubmissionApprover & { employment_id: string }>(sql`select a.employment_id,a.full_name,a.employee_code,a.position_title
+    from app.leave_submission_approvers(${employmentId}::uuid,array[${sql.join(asked.map((id) => sql`${id}::uuid`), sql`,`)}]) a`);
+  const people = new Map([...rows].map((row) => [row.employment_id, row]));
+  if (asked.some((id) => !people.has(id))) throw new Error('An approver of this application cannot be named');
+  return people;
+}
+
+/** What the form shows for one level: each person or role once. Somebody who cannot act is left out while another approver
+ *  of the level can; when nobody else can, the level says that its approver is not available. */
+function shownApprovers(level: SubmissionLevel, people: ReadonlyMap<string, SubmissionApprover>): LeaveFlowApprover[] {
+  const shown = new Map<string, LeaveFlowApprover>();
+  for (const approver of level) {
+    if (approver.person === null) {
+      shown.set(approver.kind, { type: 'role', role: approver.kind as LeaveFlowRole });
+      continue;
+    }
+    const found = people.get(approver.person);
+    if (found?.full_name) shown.set(approver.person, { type: 'person', name: found.full_name, employeeCode: found.employee_code, position: found.position_title });
+  }
+  return shown.size ? [...shown.values()] : [{ type: 'unavailable' }];
+}
+
 /** Generate the approval chain for a new request whose resolved chain is multi-step (r79 0322 — the
  *  resolved chain's own step count is the gate; `company.leave_multi_approval` no longer takes part).
  *  2B-1 chain is fixed: direct manager (when one exists) then HR. 2B-2 made it configurable per
@@ -6026,7 +6249,6 @@ async function prepareApprovalSteps(
     ? await resolveRequestApprovalChain(tx, employmentId, leaveTypeId, days)
     : preResolved;
   if (!resolved) return { steps: [], cc: [] };
-  const { attr } = resolved;
   // d2736b4c — the CC people come from the SAME resolution as the steps, so they cannot disagree.
   const cc = await resolveRequestCcTx(tx, employmentId, resolved.decision);
   // The gate. Branching on the chain BEFORE the drop rules below is deliberate: a two-step template whose
@@ -6034,10 +6256,7 @@ async function prepareApprovalSteps(
   // chain that is one level BY CONFIGURATION collapses to the single-approver path.
   if (!requiresApprovalSteps(resolved.decision.resolvedLevels)) return { steps: [], cc };
 
-  const facts = await resolveChainFacts(tx, employmentId, attr, resolved.decision.resolvedLevels);
-  // fda51b37 — a sequential level becomes consecutive plain steps FIRST, so the drop rule skips one source (or, for
-  // Everyone Needs to Approve, one approver) that resolves to nobody and keeps the others.
-  const kept = applyChainDropRules(expandApprovalChain(resolved.decision.resolvedLevels), facts).filter((l) => l.kept);
+  const kept = (await resolveChainStepsTx(tx, employmentId, resolved)).levels.filter((l) => l.kept);
   // r293 phase 3 — the kind and the named approver are written TOGETHER, from one sanitised level.
   // That pairing is the invariant migration 0467 deliberately does not put in a check constraint, and
   // this is the single writer it is enforced in.

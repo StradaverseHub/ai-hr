@@ -434,6 +434,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'template preview and the leave type Test panel), classified at the phase 0 main sync (15 December 2026). Approval routing is '
   +'configuration a person keeps (9520 refuses an agent\'s write to it) and no Leave tool reads it; a contract for these is the '
   +'owner\'s decision, not the merge\'s.',names:['getApprovalTemplate','previewApprovalTemplate','previewLeaveTypeApproval']},
+ {reason:'The read behind Approval Flow on the leave form (board 4ba2e127): who would approve an application before it is '
+  +'submitted, by name. Both server actions are on the backlog in lib/ai/agent-capability-inventory.ts, and the database '
+  +'function that gives the names answers nothing to an agent. A contract is the owner\'s decision, not the build\'s.',
+  names:['leaveSubmissionApprovalFlow']},
  {reason:'A composition variant of the Event / Lifetime Quota cycle (board 2e1666ba Part 3): it reads the quota already used '
   +'inside the transaction its caller holds while applying, editing or previewing an application, so no tool call can run it on '
   +'its own. Classified at the phase 0 main merge (16 December 2026).',names:['readEventQuotaTx']},
