@@ -64,7 +64,8 @@ it('uses an explicit module endpoint while preserving default consumers and navi
  */
 const people=(from:number,to:number,over:Partial<EmployeeChoicePage>={}):EmployeeChoicePage=>({...page(from-1),rows:Array.from({length:to-from+1},(_,i)=>row(from+i)),...over});
 const ui=(initial:EmployeeChoicePage)=><NextIntlClientProvider locale="en" messages={messages}><EmployeeScopePanel remote={{initial}} selectedId="e99" basePath="/attendance/individual" selectParam="emp"/></NextIntlClientProvider>;
-const nameOf=(n:number)=>screen.getByRole('button',{name:new RegExp(`Employee ${n}\\b`)});
+/** The company follows the name without a space, so the number ends where the next digit would be. */
+const nameOf=(n:number)=>screen.getByRole('button',{name:new RegExp(`Employee ${n}(?!\\d)`)});
 function changesOf(container:HTMLElement,act:()=>void){
  const seen=new MutationObserver(()=>{});seen.observe(container,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','class']});
  act();
@@ -81,7 +82,7 @@ it('draws a new server page for the same choice at once: nothing is taken away, 
  expect(nameOf(3)).toBe(third);expect(screen.getByRole('button',{name:'Next'})).toBe(next);
  // The new page is what is on screen, not the old one kept by mistake.
  view.rerender(ui(people(1,24,{contextId:'later',total:24})));
- expect(screen.queryByRole('button',{name:/Employee 25\b/})).toBeNull();expect(screen.getByText('1–24 of 24')).toBeTruthy();
+ expect(screen.queryByRole('button',{name:/Employee 25(?!\d)/})).toBeNull();expect(screen.getByText('1–24 of 24')).toBeTruthy();
  await new Promise(done=>setTimeout(done,250));expect(fetcher).not.toHaveBeenCalled();
 });
 it('keeps the second page of names, its pager and its buttons until the new answer, then shows the answer',async()=>{
@@ -97,15 +98,15 @@ it('keeps the second page of names, its pager and its buttons until the new answ
  // It asks again behind them, and what it is told replaces them.
  await waitFor(()=>expect(reads).toHaveLength(2));expect(nameOf(26)).toBe(kept);
  await act(async()=>reads[1]({ok:true,json:async()=>people(26,49,{total:49})}));
- expect(screen.queryByRole('button',{name:/Employee 50\b/})).toBeNull();expect(screen.getByText('26–49 of 49')).toBeTruthy();
+ expect(screen.queryByRole('button',{name:/Employee 50(?!\d)/})).toBeNull();expect(screen.getByText('26–49 of 49')).toBeTruthy();
 });
 it('says so, with Retry, when the names behind the kept ones cannot be read; a new server page starts afresh',async()=>{
  const fetcher=vi.fn().mockResolvedValueOnce({ok:true,json:async()=>people(26,50)}).mockRejectedValueOnce(Error('down')).mockResolvedValue({ok:true,json:async()=>people(26,50)});vi.stubGlobal('fetch',fetcher);
  const view=render(ui(people(1,25,{contextId:'before'})));
- fireEvent.click(screen.getByRole('button',{name:'Next'}));await screen.findByRole('button',{name:/Employee 26\b/});
+ fireEvent.click(screen.getByRole('button',{name:'Next'}));await screen.findByRole('button',{name:/Employee 26(?!\d)/});
  view.rerender(ui(people(1,25,{contextId:'after'})));
  expect(await screen.findByRole('alert')).toHaveTextContent(messages.employeePanel.loadFailed);
- fireEvent.click(screen.getByRole('button',{name:'Retry'}));await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(3));await screen.findByRole('button',{name:/Employee 26\b/});
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(3));await screen.findByRole('button',{name:/Employee 26(?!\d)/});
  // Retry was for that page of the server. Its next one answers at once, as if Retry had never been pressed.
  view.rerender(ui({...people(26,50),contextId:'later'}));
  expect(nameOf(26)).toBeTruthy();await new Promise(done=>setTimeout(done,250));expect(fetcher).toHaveBeenCalledTimes(3);
