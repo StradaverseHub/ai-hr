@@ -47,11 +47,13 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { employeeCoverageHref } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
 import type { LeaveTypeTabCard, SaveLeaveTypeTabResult } from '@/app/admin/actions';
 
@@ -83,6 +85,9 @@ type PanelApi = {
   requestSave: () => void;
 };
 
+/** A problem of the whole tab, in the server's words. */
+type GeneralProblem = { message: string; code?: string };
+
 type Phase = 'idle' | 'saving' | 'saved' | 'failed';
 
 type PanelState = {
@@ -92,7 +97,7 @@ type PanelState = {
   unsavedSections: ReadonlySet<string>;
   failedSections: ReadonlySet<string>;
   phase: Phase;
-  general: string | null;
+  general: GeneralProblem | null;
   requestSave: () => void;
   discard: () => void;
 };
@@ -181,7 +186,7 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
   const cards = useRef(new Map<string, CardHandle>());
   const [dirty, setDirtyIds] = useState<ReadonlySet<string>>(() => new Set());
   const [phase, setPhase] = useState<Phase>('idle');
-  const [general, setGeneral] = useState<string | null>(null);
+  const [general, setGeneral] = useState<GeneralProblem | null>(null);
   const [confirming, setConfirming] = useState(false);
   // 69d66f90 — the cards the last Save refused (their own check, or the server), for their sections' failed dots.
   const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(EMPTY);
@@ -274,7 +279,7 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
     } catch {
       busy.current = false;
       setPhase('failed');
-      setGeneral(tBar('unexpected'));
+      setGeneral({ message: tBar('unexpected') });
       return;
     }
     busy.current = false;
@@ -290,7 +295,7 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
     for (const e of result.errors) {
       const card = e.index >= 0 ? list[e.index] : undefined;
       if (!card) {
-        setGeneral(e.error);
+        setGeneral({ message: e.error, code: e.code });
         continue;
       }
       card.showProblem({ message: e.error, code: e.code, row: e.row ?? null });
@@ -376,6 +381,8 @@ export function TabSaveBar() {
   const scope = useContext(ScopeContext);
   const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
   const tLeave = useTranslations('admin.leave');
+  const tReview = useTranslations('admin.leaveConfigTypes.review');
+  const tStep = useTranslations('admin.leaveConfigMap.item');
   // 5bd47b9c — Discard changes asks first; it is only enabled while something on the tab has changed.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   if (!state) return null;
@@ -403,7 +410,16 @@ export function TabSaveBar() {
       <div className="min-w-0 flex-1 text-sm" aria-live="polite">
         {phase === 'failed' ? (
           <p role="alert" className="text-destructive">
-            {general ?? tBar('failed')}
+            {general?.message ?? tBar('failed')}
+            {/* 4a310717 — the tables whose employees overlap are on the Entitlement Table step: straight to those employees. */}
+            {general?.code === 'overlap' && scope ? (
+              <>
+                {' '}
+                <Link href={employeeCoverageHref(scope.leaveTypeId, { status: 'review' })} className="font-medium underline underline-offset-4">
+                  {tReview('goTo', { step: tStep('entitlementTables') })}
+                </Link>
+              </>
+            ) : null}
           </p>
         ) : phase === 'saved' && changed === 0 ? (
           <p role="status" className="text-emerald-700 dark:text-emerald-400">
@@ -559,12 +575,13 @@ export function TabCardForm({
       data-card-problem={problem ? 'true' : undefined}
       className={cn(className, problem && 'ring-2 ring-destructive/60')}
     >
+      {children}
+      {/* 4a310717 — under the fields, so the ones HR has to correct do not move when the reason appears. */}
       {problem ? (
         <p role="alert" className="col-span-full w-full basis-full text-xs font-medium text-destructive">
           {problem.invalid ? tBar('cardInvalid') : problem.message}
         </p>
       ) : null}
-      {children}
     </form>
   );
 }
