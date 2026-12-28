@@ -108,7 +108,7 @@ export function LeaveDetailsDrawer({ openTypeId, title, context, closeHref, chil
       closeLabel={t('close')}
       onCloseAutoFocus={(event) => {
         event.preventDefault();
-        if (body?.openTypeId) document.getElementById(leaveDetailsButtonId(body.openTypeId))?.focus();
+        if (body?.openTypeId) document.getElementById(leaveDetailsButtonId(body.openTypeId))?.focus({ preventScroll: true });
       }}
     >
       {body?.children}

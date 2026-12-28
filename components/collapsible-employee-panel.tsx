@@ -2,7 +2,7 @@
 import { ActionButton } from '@/components/ui/action-button';
 import { organisationFilterChoices } from '@/lib/organisation-choice-label';
 
-import { useEffect, useId, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { INQUIRY_PICKER_KEYS } from '@/lib/inquiry-picker-context';
 import {employeeChoiceKey,isEmployeeChoicePage,type EmployeeChoicePage,type EmployeeChoice} from '@/lib/employee-choice';
 import { EMPLOYEE_PANEL_SELECT_EVENT, type EmployeePanelSelectDetail } from '@/lib/employee-panel-events';
@@ -213,6 +213,10 @@ function preservedParams(preserve?: Record<string, string | string[]>): URLSearc
   return qs;
 }
 
+/** 23db5843 — both pages were read for the same companies: names of one may stay on screen until the other's arrive. */
+const sameCompanies=(a:EmployeeChoicePage,b:EmployeeChoicePage)=>a===b||a.companyOptions.length===b.companyOptions.length
+  &&a.companyOptions.every(company=>b.companyOptions.some(other=>other.id===company.id));
+
 /** Same cap Fixed Transaction has always used: the list is a picker, not a report. */
 const SCOPE_PANEL_CAP = 25;
 
@@ -344,20 +348,35 @@ export function EmployeeScopePanel({
     ...(showGradeFilter ? { pickerGrade: gradeId } : {}),
     ...(showSort ? { pickerSort: sort } : {}),
   });
-  const [offset,setOffset]=useState(()=>remote?.initial.offset??0),[retry,setRetry]=useState(0);
+  const [offset,setOffset]=useState(()=>remote?.initial.offset??0);
+  /**
+   * 23db5843 — WHICH PAGE OF NAMES IS ON SCREEN, WORKED OUT WHILE DRAWING. Every navigation of the page around this list
+   * (opening a side panel, closing it) brings a new server page with a new `contextId`, and that alone used to empty the
+   * list for a moment: the rows were taken away first and an effect put the server's own rows back after them.
+   *  - The server's page IS the answer when it was read for what HR has chosen here: it is drawn in the same render.
+   *  - When HR has chosen something else (page 2, a search the address does not carry), the names on screen stay, usable,
+   *    until the new answer replaces them. Only for the same choice, and only while the companies HR may see are the same:
+   *    otherwise the list empties and loads. Choosing a name is checked again on the server in any case.
+   *  - A change HR makes here (a search, a filter, another page) loads as it always did, in a box that keeps its height.
+   */
+  const [retry,setRetry]=useState<{contextId:string;n:number}>({contextId:'',n:0});
   const remoteFilters={query,companyId,businessUnitId,departmentId,status,positionId,gradeId,sort};
-  const remoteKey=remote?remote.initial.contextId+employeeChoiceKey(remoteFilters,offset,remote.initial.labelMode)+':'+retry:'';
-  const [remoteState,setRemoteState]=useState<{key:string;data?:EmployeeChoicePage;error?:boolean}>(()=>({
-    key:remote?remote.initial.contextId+employeeChoiceKey(remote.initial.filters,remote.initial.offset,remote.initial.labelMode)+':0':'',data:remote?.initial,
-  }));
-  const remoteLoading=Boolean(remote&&remoteState.key!==remoteKey);
-  const remoteError=Boolean(remote&&remoteState.key===remoteKey&&remoteState.error);
-  const remoteData=remote&&remoteState.key.startsWith(remote.initial.contextId)?remoteState.data??remote.initial:remote?.initial;
+  const context=remote?.initial.contextId??'',labelMode=remote?.initial.labelMode??'names';
+  const choice=employeeChoiceKey(remoteFilters,offset,labelMode);
+  const remoteKey=remote?context+choice+':'+(retry.contextId===context?retry.n:0):'';
+  const initialKey=remote?context+employeeChoiceKey(remote.initial.filters,remote.initial.offset,labelMode)+':0':'';
+  const [remoteState,setRemoteState]=useState<{key:string;data?:EmployeeChoicePage;error?:boolean}>({key:''});
+  const answer=!remote?null:remoteKey===initialKey?{data:remote.initial,error:false}:remoteState.key===remoteKey?remoteState:null;
+  /** The last page of names that was drawn, and the choice it answered. */
+  const [drawn,setDrawn]=useState<{choice:string;page:EmployeeChoicePage}|null>(()=>answer?.data?{choice,page:answer.data}:null);
+  if(answer?.data&&(drawn?.page!==answer.data||drawn.choice!==choice))setDrawn({choice,page:answer.data});
+  const lastPage=remote&&drawn&&sameCompanies(drawn.page,remote.initial)?drawn.page:null;
+  const kept=!answer&&drawn?.choice===choice?lastPage:null;
+  const remoteLoading=Boolean(remote&&!answer&&!kept);
+  const remoteError=Boolean(answer?.error);
+  const remoteData=remote?answer?.data??lastPage??remote.initial:undefined;
   useEffect(()=>{
-    if(!remote||remoteState.key===remoteKey)return;
-    if(remoteKey===remote.initial.contextId+employeeChoiceKey(remote.initial.filters,remote.initial.offset,remote.initial.labelMode)+':0'){
-      setRemoteState({key:remoteKey,data:remote.initial});return;
-    }
+    if(!remote||remoteKey===initialKey||remoteState.key===remoteKey)return;
     const controller=new AbortController();let current=true;
     const timer=setTimeout(()=>{
       const input={query,companyId,businessUnitId,departmentId,status:status||undefined,offset,limit:remote.initial.limit,labelMode:remote.initial.labelMode,selectedId:selectedId??undefined,
@@ -366,12 +385,20 @@ export function EmployeeScopePanel({
         .then(async response=>{
           if(!response.ok)throw Error('Employee choices unavailable');
           const data:unknown=await response.json();
-          if(!isEmployeeChoicePage(data)||data.limit!==remote.initial.limit||employeeChoiceKey(data.filters,data.offset,data.labelMode)!==employeeChoiceKey(remoteFilters,offset,remote.initial.labelMode))throw Error('Employee choices unavailable');
+          if(!isEmployeeChoicePage(data)||data.limit!==remote.initial.limit||employeeChoiceKey(data.filters,data.offset,data.labelMode)!==choice)throw Error('Employee choices unavailable');
           if(current)setRemoteState({key:remoteKey,data});
-        }).catch(()=>{if(current&&!controller.signal.aborted)setRemoteState({key:remoteKey,data:remoteData,error:true});});
+        }).catch(()=>{if(current&&!controller.signal.aborted)setRemoteState({key:remoteKey,error:true});});
     },180);
     return()=>{current=false;clearTimeout(timer);controller.abort();};
-  },[remoteKey,remoteState.key,remote,query,companyId,businessUnitId,departmentId,status,offset,selectedId,positionId,gradeId,sort,extended]);
+  },[remoteKey,initialKey,remoteState.key,remote,choice,query,companyId,businessUnitId,departmentId,status,offset,selectedId,positionId,gradeId,sort,extended]);
+  /** While names are on their way the box is as tall as it was, so that nothing under it moves up and down again. */
+  const namesBox=useRef<HTMLDivElement>(null),namesHeight=useRef(0);
+  useLayoutEffect(()=>{
+    const box=namesBox.current;
+    if(!remote||!box)return;
+    if(remoteLoading){if(namesHeight.current)box.style.minHeight=`${namesHeight.current}px`;}
+    else{box.style.minHeight='';namesHeight.current=box.offsetHeight;}
+  });
   useEffect(() => {
     if (!preservePicker) return;
     const url = new URL(window.location.href);
@@ -573,7 +600,7 @@ export function EmployeeScopePanel({
       )}
 
       {/* ── 2. THE NAMES, directly under the search box. ── */}
-      <div className="max-h-[28rem] divide-y divide-border overflow-y-auto rounded-md border border-border">
+      <div ref={namesBox} className="max-h-[28rem] divide-y divide-border overflow-y-auto rounded-md border border-border">
         {/* bd14b7e2 — the opt-in "All employees" row, FIRST and inside the same list box, so clearing the
             selection is the same gesture as making one. It is deliberately NOT filtered out by the search
             box: a reader who has typed a name and changed their mind must not have to clear the search to
@@ -598,7 +625,7 @@ export function EmployeeScopePanel({
           </ActionButton>
         )}
         {remoteLoading&&<p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">{t('loadingEmployees')}</p>}
-        {remoteError&&<div role="alert" className="px-4 py-6 text-sm text-muted-foreground">{t('loadFailed')} <button type="button" className="underline" onClick={()=>setRetry(value=>value+1)}>{t('retry')}</button></div>}
+        {remoteError&&<div role="alert" className="px-4 py-6 text-sm text-muted-foreground">{t('loadFailed')} <button type="button" className="underline" onClick={()=>setRetry(value=>({contextId:context,n:value.contextId===context?value.n+1:1}))}>{t('retry')}</button></div>}
         {!remoteLoading&&!remoteError&&results.length === 0 && (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('noEmployees')}</p>
         )}
@@ -635,10 +662,10 @@ export function EmployeeScopePanel({
           {t('showingCapped', { cap: SCOPE_PANEL_CAP, total: filtered.length })}
         </p>
       )}
-      {remote&&!remoteLoading&&!remoteError&&remoteData&&<div className="flex items-center justify-between gap-2 text-xs text-muted-foreground" aria-label={t('heading')}>
-        <button type="button" disabled={offset===0||isPending} onClick={()=>setOffset(Math.max(0,offset-remoteData.limit))} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('previousPage')}</button>
-        <span>{t('pageRange',{from:results.length?offset+1:0,to:results.length?offset+results.length:0,total:remoteData.total})}</span>
-        <button type="button" disabled={offset+results.length>=remoteData.total||isPending} onClick={()=>setOffset(offset+remoteData.limit)} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('nextPage')}</button>
+      {remote&&!remoteError&&remoteData&&<div className="flex items-center justify-between gap-2 text-xs text-muted-foreground" aria-label={t('heading')} aria-busy={remoteLoading||undefined}>
+        <button type="button" disabled={offset===0||isPending||remoteLoading} onClick={()=>setOffset(Math.max(0,offset-remoteData.limit))} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('previousPage')}</button>
+        <span>{t('pageRange',{from:remoteData.rows.length?remoteData.offset+1:0,to:remoteData.rows.length?remoteData.offset+remoteData.rows.length:0,total:remoteData.total})}</span>
+        <button type="button" disabled={remoteData.offset+remoteData.rows.length>=remoteData.total||isPending||remoteLoading} onClick={()=>setOffset(offset+remoteData.limit)} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('nextPage')}</button>
       </div>}
 
       {/* ── 3. THE FOUR NARROWERS, folded away and closed on arrival. ── */}

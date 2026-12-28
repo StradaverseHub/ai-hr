@@ -152,7 +152,8 @@ export function EntitlementDrawer({
       onCloseAutoFocus={(event) => {
         event.preventDefault();
         const button = returnId ? document.getElementById(detailsButtonId(returnId)) : null;
-        button?.focus();
+        // 23db5843: the page stays where it is, also when the button is partly out of sight or on another row by now.
+        button?.focus({ preventScroll: true });
       }}
     >
       <div className="space-y-4" data-testid="leave-entitlement-drawer" data-leave-type-id={typeId ?? undefined}>
