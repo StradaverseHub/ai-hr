@@ -85,6 +85,7 @@ import {
 // 87bd9656 — the Overtime Backdate Control refusal (thrown by the submission owner), printed in the employee's
 // (or, on behalf, HR's) own language.
 import { OvertimeBackdateNotAllowedError } from '@/lib/overtime-backdate';
+import { overtimeClaimRefusalMessage } from '@/lib/overtime-claim-message';
 import {
   ATTENDANCE_REQUEST_KINDS,
   OT_REASON_CATEGORIES,
@@ -764,7 +765,7 @@ const PLAN_OT_PAGE = '/attendance/plan-ot';
  * Anything else falls through to its raw message, exactly as before — the shape localizeClockError and
  * localizeLeaveError already use in this file.
  */
-async function localizeOvertimeRequestError(e: unknown): Promise<string> {
+async function localizeOvertimeRequestError(e: unknown, onBehalf: boolean): Promise<string> {
   if (e instanceof AttendanceLevelError || e instanceof AttendanceWorkflowSubmissionError) return attendanceWorkflowErrorMessage(e);
   if (e instanceof OvertimePlanAlreadyApprovedError || e instanceof OvertimeAlreadyCountedError) {
     const t = await getTranslations('me');
@@ -774,7 +775,7 @@ async function localizeOvertimeRequestError(e: unknown): Promise<string> {
   }
   if (e instanceof OvertimeBackdateNotAllowedError)
     return (await getTranslations('scheduleOvertimeSetting'))('backdateRefused', { days: e.limitDays, date: e.earliestDate });
-  return publicErrorMessage(e);
+  return (await overtimeClaimRefusalMessage(e, onBehalf)) ?? publicErrorMessage(e);
 }
 
 // R45 3707cba9 — "Overtime Request": OT-only, reusing the proven correction engine (requestedOtMinutes set,
@@ -864,7 +865,7 @@ export async function myRequestOvertime(formData: FormData) {
     // included. A post without the mark (no JavaScript) still goes back to the form with the date: a refusal
     // that loses the date resets the form to tomorrow.
     if (e instanceof AttendanceWorkflowSubmissionError) return { error: await attendanceWorkflowErrorMessage(e) };
-    const msg = await localizeOvertimeRequestError(e);
+    const msg = await localizeOvertimeRequestError(e, onBehalfOf !== null);
     if (requestsClientNavigation(formData)) return { error: msg };
     redirect(`${PLAN_OT_PAGE}/apply?date=${encodeURIComponent(date)}${behalf}&error=${encodeURIComponent(msg)}`);
   }
@@ -915,7 +916,7 @@ async function submitOvertimeForDates(formData: FormData, s: SessionContext, p: 
     if (result.state === 'refused')
       return refuse(t('otRangeRefused', { count: result.changed.length, dates: result.changed.map(formatDmy).join(', ') }), { changed: result.changed, rows: result.rows });
   } catch (e) {
-    return refuse(await localizeOvertimeRequestError(e));
+    return refuse(await localizeOvertimeRequestError(e, p.onBehalfOf !== null));
   }
   const toast = encodeURIComponent(dates.length === 1 ? 'Overtime plan submitted' : t('otRangeSubmitted', { count: dates.length }));
   const back = p.onBehalfOf ? '' : selfOvertimeReturnQuery(String(formData.get('returnQuery') ?? ''), dates[0].date, todayInKualaLumpur(), dates[dates.length - 1].date);

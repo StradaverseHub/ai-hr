@@ -39,7 +39,7 @@ purpose for a record that only says that something happened.
    event; the rule for a history movement is unchanged.
 8. **View and delete, no edit.** Deleting one record needs the movement delete permission, as for every movement. Revert in
    Import History removes all the import's records in one step; a record that was already deleted on its own does not stop it.
-   "Remove all existing movements before import" is not offered with historical records (the two together are refused), but a
+   "Overwrite All Existing Movement Records" (until 28 December 2026 "Remove all existing movements before import") is not offered with historical records (the two together are refused), but a
    normal import that removes the existing movements removes historical records too.
 9. **The mode is stated by whoever did the work.** The browser sends the choice once, with the file. The check states it in its
    result and in the attempt's sealed plan, which the save follows; the save never takes it from the browser. A check worker of an

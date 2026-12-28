@@ -8,7 +8,8 @@ import {activeMovementImportRevertJob} from '@/core/movement-import-revert-job';
 import {informationImportLog} from '@/core/information-correction-import';
 import {importAttemptStatus} from '@/lib/import-history';
 import {PageHeader,pageWideCls} from '@/components/ui';
-import {ImportAttemptEvents,ImportAttemptItems,ImportAttemptSummary,InformationImportLog,IMPORT_HISTORY_PATH} from '../import-history-views';
+import {ImportAttemptEvents,ImportAttemptItems,ImportAttemptSummary,ImportOverwriteRecords,InformationImportLog,IMPORT_HISTORY_PATH} from '../import-history-views';
+import {movementOverwriteRecords} from '@/core/movement-import-previous';
 import {ImportRevertControl} from '../import-revert-control';
 import {EmployeeImportErrorReport} from '../employee-import-error-report';
 import {employeeImportErrorReportFor} from '@/core/employee-import-history';
@@ -31,14 +32,18 @@ export default async function ImportAttemptPage({params,searchParams}:{params:Pr
  // A background revert of this attempt (an employee import or a movement import) that the signed-in user started and
  // that is still running.
  const activeRevert=!revertible?null:item.kind==='employee_full'?await activeEmployeeImportRevertJob(ctx,item.id):item.kind==='movement'?await activeMovementImportRevertJob(ctx,item.id):null;
+ // Board af21d85f — the records a Movement overwrite replaced beside the ones it saved; pay only under the viewer's own
+ // pay access, in this list and in the item list below.
+ const overwritten=item.kind==='movement'?await movementOverwriteRecords(ctx,item.items):null;
  return <div className={pageWideCls}><PageHeader title={item.sourceName} description={formatImportBatch(labels,item.id)} back={{href:`${IMPORT_HISTORY_PATH}?kind=${item.kind}`,label:t('title')}}/>
   <ImportAttemptSummary item={summaryItem}/>
   {/* 1859cce0 — the employee import's error report (every row and problem, with the column to correct). */}
   {errorReport&&<EmployeeImportErrorReport attemptId={item.id} report={errorReport.report} problems={employeeFullErrorLogLines(item,errorReport,problemT)} showAll={showAll} full={errorReport.full}/>}
   {/* Board d3ba1e9f — every other kind with a registered Error Log source offers the same download. */}
   {item.kind!=='employee_full'&&hasImportErrorLog(item.kind)&&<p><ExportDownloadLink className="inline-flex rounded-lg border px-4 py-2 text-sm font-medium" href={`${IMPORT_HISTORY_PATH}/${item.id}/error-log`}>{shared('downloadLog')}</ExportDownloadLink></p>}
+  {overwritten&&<ImportOverwriteRecords item={item} employees={overwritten.employees}/>}
   {/* ccd3a65c — an Information-Only Correction file lists every row, including rows refused at the check. */}
-  {item.kind==='information_correction'?<InformationImportLog rows={await informationImportLog(ctx,item)}/>:<ImportAttemptItems item={item}/>}
+  {item.kind==='information_correction'?<InformationImportLog rows={await informationImportLog(ctx,item)}/>:<ImportAttemptItems item={overwritten?{...item,items:overwritten.items}:item}/>}
   <ImportAttemptEvents item={item}/>
   {revertible&&(item.canRevert?<ImportRevertControl attemptId={item.id} activeJobId={activeRevert?.id??null}/>:<p className="rounded-xl border p-5 text-sm text-muted-foreground">{t('revert.noPermission')}</p>)}
  </div>;

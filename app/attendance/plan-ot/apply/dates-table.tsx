@@ -29,7 +29,11 @@ const BLOCK_NOTE = {
   creditRequested: 'otRangeHasCreditRequest',
   creditGiven: 'otRangeHasCredit',
   notEmployed: 'otRangeNoEmployer',
+  notClaimable: 'otRangeNotClaimable',
+  leaveOnly: 'otRangeLeaveOnly',
 } as const;
+/** The same, said to somebody who files for the employee: these two sentences are about the reader. */
+const BLOCK_NOTE_BEHALF: Partial<Record<string, 'otRangeNotClaimableBehalf' | 'otRangeLeaveOnlyBehalf'>> = { notClaimable: 'otRangeNotClaimableBehalf', leaveOnly: 'otRangeLeaveOnlyBehalf' };
 
 const AREAS = "[grid-template-areas:'tick_date_pill'_'tick_day_day'_'tick_shift_shift'_'tick_time_time'_'tick_note_note'] gap-y-1 @3xl:[grid-template-areas:'tick_date_shift_time_check'_'tick_day_shift_time_check'] @3xl:grid-rows-[auto_1fr] @3xl:gap-y-0 @5xl:[grid-template-areas:'tick_date_day_shift_time_check'] @5xl:grid-rows-none";
 const COLUMNS = 'grid-cols-[1.5rem_minmax(0,1fr)_7.5rem] @3xl:grid-cols-[1.5rem_8.5rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)] @5xl:grid-cols-[1.5rem_8.5rem_9rem_minmax(0,1fr)_14.5rem_minmax(0,1.4fr)]';
@@ -40,7 +44,8 @@ const never = () => () => {};
 /** False in the server's HTML and until the page runs. */
 const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
 
-export function OvertimeDatesTable() {
+/** `onBehalf`: somebody else files the application, so a sentence about the employee does not say "you". */
+export function OvertimeDatesTable({ onBehalf = false }: { onBehalf?: boolean }) {
   const t = useTranslations('me');
   const { items, ticked } = useApplyDates();
   const { loading } = useApplyRange();
@@ -59,14 +64,14 @@ export function OvertimeDatesTable() {
           <span role="columnheader" className={heading}>{t('otPlannedTimeColumn')}</span>
           <span role="columnheader" className={heading}>{t('otRangeCheck')}</span>
         </div>
-        {items.map((item) => <DateRow key={item.row.date} item={item} />)}
+        {items.map((item) => <DateRow key={item.row.date} item={item} onBehalf={onBehalf} />)}
       </div>
       {items.some(({ row }) => row.payrollClosed) && <p className="mt-1.5 text-[11px] text-muted-foreground">{t('otRangePayrollHelp')}</p>}
     </div>
   );
 }
 
-function DateRow({ item }: { item: ApplyDateItem }) {
+function DateRow({ item, onBehalf }: { item: ApplyDateItem; onBehalf: boolean }) {
   const t = useTranslations('me'), locale = useLocale();
   const { oneDate, toggle, edit } = useApplyDates();
   const [open, setOpen] = useState(false);
@@ -80,7 +85,7 @@ function DateRow({ item }: { item: ApplyDateItem }) {
   // Facts of the day itself: the same words whether or not the date is ticked.
   const facts = [row.onLeave ? t('otRangeOnLeave') : null, row.payrollClosed ? t('otRangePayrollClosed') : null].filter(Boolean).join(' · ');
   const shiftName = row.shiftCode ?? row.shiftName, shiftTimes = row.shiftStart && row.shiftEnd ? `${row.shiftStart} – ${row.shiftEnd}` : '';
-  const { state, text } = verdict(item, t);
+  const { state, text } = verdict(item, t, onBehalf);
   return (
     <div
       role="row"
@@ -160,12 +165,13 @@ function DateRow({ item }: { item: ApplyDateItem }) {
   );
 }
 
-type State = 'canApply' | 'notSelected' | 'notIncluded' | 'changed';
-const PILL_LABEL = { canApply: 'otRangeCanApply', notSelected: 'otRangeNotSelected', notIncluded: 'otRangeNotIncluded', changed: 'otRangeChanged' } as const;
+type State = 'canApply' | 'notSelected' | 'notIncluded' | 'notClaimable' | 'changed';
+const PILL_LABEL = { canApply: 'otRangeCanApply', notSelected: 'otRangeNotSelected', notIncluded: 'otRangeNotIncluded', notClaimable: 'otRangeNotClaimablePill', changed: 'otRangeChanged' } as const;
 const PILL_TONE = {
   canApply: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200',
   notSelected: 'bg-muted text-muted-foreground',
   notIncluded: 'bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-200',
+  notClaimable: 'bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-200',
   changed: 'bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200',
 } as const;
 function CheckPill({ state, label }: { state: State; label: string }) {
@@ -173,11 +179,11 @@ function CheckPill({ state, label }: { state: State; label: string }) {
 }
 
 /** One sentence per date, the one that matters most first: what changed, why it cannot be applied for, what it runs into. */
-function verdict({ row, selectable, ticked, changed, followsShift, overlap }: ApplyDateItem, t: ReturnType<typeof useTranslations<'me'>>): { state: State; text: string } {
+function verdict({ row, selectable, ticked, changed, followsShift, overlap }: ApplyDateItem, t: ReturnType<typeof useTranslations<'me'>>, onBehalf: boolean): { state: State; text: string } {
   const { check } = row;
   if (check.state === 'blocked' && !selectable) {
-    const text = check.reason === 'tooLate' ? t('otRecTooLateHelp', { date: row.backdate ? formatDmy(row.backdate.earliestDate) : '—' }) : t(BLOCK_NOTE[check.reason]);
-    return { state: changed ? 'changed' : 'notIncluded', text };
+    const text = check.reason === 'tooLate' ? t('otRecTooLateHelp', { date: row.backdate ? formatDmy(row.backdate.earliestDate) : '—' }) : t((onBehalf && BLOCK_NOTE_BEHALF[check.reason]) || BLOCK_NOTE[check.reason]);
+    return { state: changed ? 'changed' : check.reason === 'notClaimable' || check.reason === 'leaveOnly' ? 'notClaimable' : 'notIncluded', text };
   }
   if (changed) return { state: 'changed', text: t('otRangeDayChanged') };
   if (!ticked) return { state: 'notSelected', text: t(check.state === 'optional' ? 'otRangeTickIfWork' : 'otRangeTickToInclude') };

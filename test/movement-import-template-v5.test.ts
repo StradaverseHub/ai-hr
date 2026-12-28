@@ -71,7 +71,7 @@ describe('New events template (version 5)',()=>{
   const shipped=(key:string,fallback:string)=>key==='people.detail.movement.eventType.hired'?'First Hired':fallback;
   const {records}=movementRowsToRecords(rows,types,[resolve,shipped]);
   // Board 0fa3eb53 step 1 — the parser no longer refuses it. Board 3d0e6c77 — the check corrects the first hire with it,
-  // with or without "Remove all existing Movement events before import".
+  // with or without "Overwrite All Existing Movement Records".
   expect(records.map(r=>({errors:r.errors,hired:r.hired,kind:r.cells.kind}))).toEqual([{errors:[],hired:true,kind:'hired'},{errors:[],hired:true,kind:'hired'}]);
  });
 

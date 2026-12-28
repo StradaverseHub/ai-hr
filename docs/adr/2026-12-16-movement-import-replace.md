@@ -1,5 +1,7 @@
 # Movement import "Remove all existing Movement events": roll back, correct the hire, fold; never delete (board 0fa3eb53 step 1)
 
+The option is called **Overwrite All Existing Movement Records** since the amendment of 28 December 2026 below.
+
 Date: 16 December 2026. Status: built on branch `claude/movement-import-replace-step1-0fa3eb53` for review, stacked on
 PR 545 (steps 2 and 3 of the same item) and PR 544, with PR 543 (five-digit migration numbering) merged in. Migration:
 `10000_movement_check_replace_history` (journal index 13400). Not installed. The approved plan on board item 0fa3eb53
@@ -119,3 +121,50 @@ Owner-approved plan 0eb763ed. The Direct Superior is maintained independently by
   dated while they were employed.
 - The check shows the Direct Superior in force on each row's date ("kept, since …" or "from this row"); Employment
   History shows it under each event that did not itself change the superior. The two records are never merged.
+
+## Amendment, 28 December 2026 (board af21d85f stage 1): Overwrite All Existing Movement Records
+
+Owner-approved plan af21d85f, revision 1. The option is renamed **Overwrite All Existing Movement Records** and now does
+what the reported migration correction needs. It is the same option, the same writer and the same sealed plan; nothing is
+erased (D1). Migration: `10770_movement_replace_postings` (journal index 14170), one reader function and no table change.
+Every rule below applies in replace mode only, taken from the sealed plan; an ordinary import keeps its rules.
+
+1. **The file is the complete history.** Each employee has exactly one First Hired row (`movement_replace_hire_required`)
+   and no row before it (`movement_replace_before_hire`). This replaces "without a Hired row the hire is kept" in
+   decision 4. A First Hired row without a Group Join Date is dated by its own Effective Date.
+2. **Each row is judged on its own date.** A Confirmation or Probation Extension is compared with the rows before it in the
+   file, not with today. A confirmation before the probation end is a warning (`movement_confirmation_early`); a probation
+   end must be later than the end the rebuilt rows give. A confirmation date that came with the original employee import is
+   no movement, so the removal leaves it: it is cleared when the file states the confirmation itself, otherwise kept and
+   shown as kept.
+3. **The employee ends where they are today.** If the rebuilt history ends in another company, the employee is left out
+   (`finalCompany`); an import never moves an employee between companies as a side effect of an incomplete file. The payroll
+   policy and the cost sharing, which a hire company correction and an Entity Transfer both clear, are put back through
+   their own owners; an employee for whom that is impossible is left out (`settings`).
+4. **What First Hired leaves blank must fit its company.** A blank cell keeps the recorded value, as before. When First
+   Hired names another company, a recorded Department, Position, Business Group or Work Location that company cannot use is
+   refused by name (`movement_replace_hire_detail`), and so is a Cost Centre (`movement_replace_hire_cost_center`), for
+   which the file has no column. The database refused these only at commit, when the check had already passed. Where
+   Business Groups follow the company, the rebuilt first period takes its own company's Business Group.
+5. **Waiting decisions.** A pending Personnel Posting, or a future movement scheduled by an approved Offboarding posting,
+   leaves the employee out (`waitingDecision`). Postings are visible to their approvers only, so
+   `app.movement_replace_postings(employment)` returns source, type, status and movement id, and nothing of the proposal, to
+   a caller who may maintain that employee. It refuses anyone else.
+6. **Present pay and status.** The check compares today's details before and after. An employee whose Basic Salary, Pay
+   Mode, Rate or Employee Status would change is valid but not ticked: ticking is the decision. The details after the import
+   are part of the reviewed fingerprint, so a save that would give another result is refused as stale.
+7. **Permissions (D3).** No new permission. The caller must maintain every company of the employee's history, before and
+   after, otherwise the employee is left out whole (`companies`).
+8. **What is kept (audit).** The attempt's per-employee item keeps a copy of the replaced records: type, date, who recorded
+   it, the values it set, and references to the salary records. It repeats no pay figure. The check, Import History and the
+   Excel file read the figures by reference and show them only under the reader's own pay permission for every company of
+   that history. Import History shows the previous and the imported records side by side in a fixed number of reads. Items
+   saved before this change say that the previous records were not kept.
+9. **The way back.** Revert is unchanged (decision 7). **Download previous records (Excel)** fills the one-row template from
+   the kept copy, with Information Corrected on a second sheet for reference. It is released like the original file, and only
+   for employees the reader may maintain. Importing it with the option goes through the same check. A restore that skips the
+   check is still not offered.
+10. **Payroll.** Closed payroll, payslips and the salary closed months used stay as they are. Processed, open runs are marked
+    Reprocess Required by the existing owner. No arrears are created.
+
+Limits stay at 50 employees and 200 rows per file; raising them is stage 2 (D5).

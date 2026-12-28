@@ -2,7 +2,7 @@
  * Board 0eb763ed — Direct Superior effective dates on Movement import. The Direct Superior is its own dated record:
  *  - an earlier-dated Direct Superior change entered after a later movement (the Employment tab writes it bounded by
  *    the next line and never re-applies the movements after it) no longer blocks rolling that movement back, by
- *    "Remove all existing Movement events" or by a manual Roll Back, and is kept with its own date;
+ *    "Overwrite All Existing Movement Records" or by a manual Roll Back, and is kept with its own date;
  *  - a rolled-back movement that changed the Direct Superior restores the superior in force before it by date;
  *  - a blank Direct Superior cell, or one repeating the superior in force, is no change and writes no Direct Superior
  *    event; a value replaces the superior from the row's date;
@@ -69,13 +69,14 @@ describe('Movement import: Direct Superior effective dates (0eb763ed)',()=>{
   await employmentTabSuperior(emp,m2,day(-160));
   expect(await lines(emp)).toEqual([[m1,day(-400),day(-160)],[m2,day(-160),null]]);
   const setsBefore=await superiorSets(emp);
-  const checked=await upload([create('CHF0043',day(-40),'Transfer','departmentId','Operations')],true);
+  // Board af21d85f — the file holds the complete history, First Hired included.
+  const checked=await upload([create('CHF0043',day(-400),'Hired','departmentId','Finance'),create('CHF0043',day(-40),'Transfer','departmentId','Operations')],true);
   const employee=employeeOf(checked.preview,'CHF0043');
   expect(employee.replace?.blocked,JSON.stringify(employee.replace)).toBeUndefined();
   expect(employee.fingerprint,JSON.stringify(rowErrors(checked.preview,'CHF0043'))).toBeTruthy();
   // Only the Transfer is rolled back: the Direct Superior change is kept.
   expect(employee.replace?.removedEvents?.map(row=>row.kind)).toEqual(['transfer']);
-  expect(employee.rows[0].superior).toEqual({name:'SUP002 · Fictional SUP002',since:day(-160),fromRow:false});
+  expect(employee.rows.find(row=>row.eventType==='transfer')?.superior).toEqual({name:'SUP002 · Fictional SUP002',since:day(-160),fromRow:false});
   expect((await confirm(checked,true)).failed).toBe(0);
   expect(await lines(emp)).toEqual([[m1,day(-400),day(-160)],[m2,day(-160),null]]);
   expect(await superiorSets(emp)).toBe(setsBefore);
@@ -121,19 +122,22 @@ describe('Movement import: Direct Superior effective dates (0eb763ed)',()=>{
 
  for(const replace of [false,true]){
   const mode=replace?'Remove and re-import':'ordinary import';
+  // Board af21d85f — with the option the file holds the complete history, so it starts with First Hired.
+  const complete=(rows:string[][])=>replace?[create('CHF0043',day(-400),'Hired','departmentId','Finance'),...rows]:rows;
+  const movements=(employee:MovementImportPreview['employees'][number])=>employee.rows.filter(row=>row.eventType!=='hired');
   it(`${mode}: same Effective Date and earlier Direct Superior are kept with their own date; a blank or repeated cell writes no Direct Superior event`,async()=>{
    await employmentTabSuperior(emp,m2,day(-160));
    const setsBefore=await superiorSets(emp);
-   const checked=await upload([
+   const checked=await upload(complete([
     // Same date as the Direct Superior change, blank Direct Superior.
     create('CHF0043',day(-160),'Transfer','departmentId','Operations'),
     // Later date; the Direct Superior cell repeats the superior in force.
     create('CHF0043',day(-30),'Transfer','departmentId','Finance'),
     create('CHF0043',day(-30),'Transfer','managerEmploymentId','SUP002'),
-   ],replace);
+   ]),replace);
    const employee=employeeOf(checked.preview,'CHF0043');
    expect(employee.fingerprint,JSON.stringify(rowErrors(checked.preview,'CHF0043'))).toBeTruthy();
-   expect(employee.rows.map(row=>[row.effectiveDate,row.superior])).toEqual([
+   expect(movements(employee).map(row=>[row.effectiveDate,row.superior])).toEqual([
     [day(-160),{name:'SUP002 · Fictional SUP002',since:day(-160),fromRow:false}],
     [day(-30),{name:'SUP002 · Fictional SUP002',since:day(-160),fromRow:false}],
    ]);
@@ -145,13 +149,13 @@ describe('Movement import: Direct Superior effective dates (0eb763ed)',()=>{
 
   it(`${mode}: a Direct Superior value replaces the superior from the row's date and keeps the earlier record`,async()=>{
    await employmentTabSuperior(emp,m2,day(-160));
-   const checked=await upload([
+   const checked=await upload(complete([
     create('CHF0043',day(-30),'Transfer','departmentId','Operations'),
     create('CHF0043',day(-30),'Transfer','managerEmploymentId','SUP003'),
-   ],replace);
+   ]),replace);
    const employee=employeeOf(checked.preview,'CHF0043');
    expect(employee.fingerprint,JSON.stringify(rowErrors(checked.preview,'CHF0043'))).toBeTruthy();
-   expect(employee.rows[0].superior).toEqual({name:'SUP003 · Fictional SUP003',since:day(-30),fromRow:true});
+   expect(movements(employee)[0].superior).toEqual({name:'SUP003 · Fictional SUP003',since:day(-30),fromRow:true});
    expect((await confirm(checked,replace)).failed).toBe(0);
    expect(await lines(emp)).toEqual([[m1,day(-400),day(-160)],[m2,day(-160),day(-30)],[m3,day(-30),null]]);
   });

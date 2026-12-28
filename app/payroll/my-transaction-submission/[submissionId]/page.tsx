@@ -37,7 +37,6 @@ export default async function MyTransactionSubmissionDetailPage({ params, search
   const importing = x.importJob?.running === true;
   const correcting = isEditableBySubmitter(x.status) && !x.purged;
   const editable = correcting && x.submitterHasAccess;
-  const accepts = x.periodState === 'open' || x.periodState === 'processed';
   // The cut-off day holds back a first submission only: one HR returned can always be corrected and sent again.
   const today = todayInKualaLumpur(), first = x.status === 'draft';
   const tooLate = first && x.config?.afterCutoff === 'refuse' && isLateSubmission(today, x.submitBy);
@@ -47,7 +46,7 @@ export default async function MyTransactionSubmissionDetailPage({ params, search
   const month = formatPayPeriodMonth(x.payPeriod, await getLocale());
   return (
     <div className={pageWideCls}>
-      <PageHeader title={x.configuration ? `${x.reference} · ${x.configuration}` : x.reference} description={t('ownDescription', { company: x.company, month, cycle: x.cycle ?? t('regularPayroll') })}
+      <PageHeader title={x.configuration ? `${x.reference} · ${x.configuration}` : x.reference} description={t('ownDescription', { company: x.company, month })}
         back={{ href: `${BASE}?tab=submissions`, label: t('mySubmissions') }} actions={<SubmissionBadges x={x} own />} />
       {!correcting && <SubmissionViewOnly x={x} />}
       <SubmissionNotices x={x} />
@@ -60,14 +59,14 @@ export default async function MyTransactionSubmissionDetailPage({ params, search
       {editable && (
         <Card className="p-4">
           <HeaderEditor id={x.id} version={x.version} company={x.company} companyId={x.companyId} configs={x.configChoices} configId={x.config?.id ?? null} payPeriod={x.payPeriod}
-            cycleId={x.cycleId} description={x.description} choices={x.choices} importing={importing} today={first ? today : null} />
+            monthOpen={x.monthOpen} description={x.description} importing={importing} today={first ? today : null} />
         </Card>
       )}
       {editable && x.config && (
         <SubmissionWorkspace scope={{ configId: x.config.id, companyId: x.companyId, company: x.company, currency: x.currency, payPeriod: x.payPeriod, payItems: x.payItems }} target={{ id: x.id }}
           employees={x.entryEmployees} attachments={x.attachments.map((a) => ({ id: a.id, fileName: a.fileName }))} viewHref={viewHref} canAdd canRemoveFiles={first && x.round === 0}
           state={{ id: x.id, reference: x.reference, version: x.version, rows: x.lineCount, employees: x.employees, total: x.keyedTotal, pricedRows: x.pricedRows, employmentId: null, lineCount: 0, lines: [] }}
-          canSubmit={accepts && !tooLate && !x.blockedPayItems.length && !x.blockedEmployees.length} importing={importing} importErrors={!importing && x.importJob ? x.importJob.errors : []}
+          canSubmit={x.monthOpen && !tooLate && !x.blockedPayItems.length && !x.blockedEmployees.length} importing={importing} importErrors={!importing && x.importJob ? x.importJob.errors : []}
           edit={editing && { line: { id: editing.id, lineNo: editing.lineNo, componentId: editing.componentId, payItemCode: editing.payItemCode, payItemName: editing.payItemName, txnDate: editing.txnDate,
             unit: editing.unit, quantity: editing.quantity, amount: editing.amount, remarks: editing.remarks },
           employee: { employmentId: editing.employmentId, employeeCode: editing.employeeCode, name: editing.employeeName, employedInPeriod: true, rows: 1, self: false } }} />

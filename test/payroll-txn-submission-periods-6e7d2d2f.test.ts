@@ -2,7 +2,7 @@
  * (core/payroll-txn-submission.ts, core/payroll-txn-submission-transfer.ts, lib/payroll-collecting-run.ts, migration 10480),
  * against the real database and under each person's own session. Fictional people, companies and amounts only.
  *
- *  - CYCLE: the cycle chosen on the submission reaches the payroll writer. Before revision 2 it was dropped and the money
+ *  - CYCLE: the cycle HR chooses for the submission (c464e05a) reaches the payroll writer. Before revision 2 it was dropped and the money
  *    landed in the regular run; here a row for a bonus cycle lands in that cycle's run and in no other;
  *  - CLOSED AND PROCESSING: refused at create, header change, submit, confirm and transfer, and row by row when the run
  *    closes after the transfer was admitted; a processed run takes the row and is marked for recalculation. The submission
@@ -17,7 +17,7 @@ import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import {
   addSubmissionLine, addSubmissionReviewer, createIndividualTxnsBulk, createSubmission, decideSubmission, deleteIndividualTxn, getSubmission, importSubmissionLines,
-  payrollTxnSubmissionTransferJobHandler, removeSubmissionReviewer, saveSubmissionHeader, startSubmissionTransfer, submissionCompanySettings, submissionPeriodChoices,
+  payrollTxnSubmissionTransferJobHandler, removeSubmissionReviewer, saveSubmissionHeader, startSubmissionTransfer, submissionCompanySettings, submissionMonthOpen,
   submitSubmission, updateSubmissionLine,
 } from '../packs/payroll/service';
 import { dispatchNotifications } from '../core/notifications';
@@ -44,30 +44,28 @@ beforeEach(async () => {
   await giveSubmissionAccess(w.admin, { appUserId: clerk.userId, companyIds: [w.companyA], componentIds: [comm] });
 });
 
-describe('6e7d2d2f: the payroll cycle chosen on the submission', () => {
+describe('6e7d2d2f: the payroll cycle HR chooses for the submission', () => {
   it('is required when the company has cycles, and puts the money in that cycle\'s run', async () => {
     const monthly = await w.cycle('Fictional Monthly', 'regular'), bonusCycle = await w.cycle('Fictional Commission', 'bonus', w.companyA, 'COM');
     const regularRun = await w.run({ status: 'processed', cycleId: monthly });
     const bonusRun = await w.run({ status: 'processed', runType: 'bonus', cycleId: bonusCycle });
-    expect(await submissionPeriodChoices(clerk, { companyId: w.companyA, payPeriod: PERIOD })).toEqual({ regular: 'processed', offersRegular: false,
-      cycles: expect.arrayContaining([{ id: monthly, name: 'Fictional Monthly', state: 'processed' }, { id: bonusCycle, name: 'Fictional Commission', state: 'processed' }]) });
-    expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY }))).toBe('cycleRequired');
+    const { id } = await createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY });
+    // Older files name a pay cycle: its rows are taken whatever stands there, and the answer says that it was not used.
+    const csv = ['Employee ID,Pay Cycle,Pay Item,Effective Date,Amount', `${worker.code},Fictional Monthly,TC_COMM,${PERIOD}-01,1.00`, `${worker.code},fictional commission,TC_COMM,${PERIOD}-02,2.00`,
+      `${worker.code},No such cycle,TC_COMM,${PERIOD}-03,3.00`, `${worker.code},,TC_COMM,${PERIOD}-04,4.00`].join('\n');
+    expect(await importSubmissionLines(clerk, { id, expectedVersion: await versionOf(id), csvText: csv })).toMatchObject({ added: 4, errors: [], cycleIgnored: true });
+    await submitSubmission(clerk, { id, expectedVersion: await versionOf(id), today: TODAY });
+    expect((await getSubmission(hr, id))!).toMatchObject({ cyclePending: true, cycleId: null, cycle: null, monthOpen: true, choices: { regular: 'processed', offersRegular: false,
+      cycles: expect.arrayContaining([{ id: monthly, name: 'Fictional Monthly', state: 'processed' }, { id: bonusCycle, name: 'Fictional Commission', state: 'processed' }]) } });
+    await w.confirm(hr, id);
+    expect(await codeOf(check(hr, id))).toBe('cycleRequired');
     // A cycle of another company is not one of this company's.
     const elsewhere = await w.cycle('Fictional Elsewhere', 'regular', await w.company('Fictional Gamma Sdn Bhd'));
-    expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: elsewhere, today: TODAY }))).toBe('cycle');
-
-    const { id } = await createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: bonusCycle, today: TODAY });
-    // In the file a different cycle is refused with its row number; the cycle's name, its code or a blank is this one.
-    const csv = ['Employee ID,Pay Cycle,Pay Item,Effective Date,Amount', `${worker.code},Fictional Monthly,TC_COMM,${PERIOD}-01,1.00`, `${worker.code},fictional commission,TC_COMM,${PERIOD}-02,2.00`,
-      `${worker.code},COM,TC_COMM,${PERIOD}-03,3.00`, `${worker.code},,TC_COMM,${PERIOD}-04,4.00`].join('\n');
-    expect(await importSubmissionLines(clerk, { id, expectedVersion: await versionOf(id), csvText: csv })).toMatchObject({ added: 3, errors: [{ rowNumber: 2, problems: ['cycle'] }] });
-    await submitSubmission(clerk, { id, expectedVersion: await versionOf(id), today: TODAY });
-    expect((await getSubmission(hr, id))!).toMatchObject({ cycle: 'Fictional Commission', periodState: 'processed' });
-    await w.confirm(hr, id);
-    expect(await transfer(hr, id)).toMatchObject({ state: 'completed' });
-    expect(await statusOf(id)).toBe('transferred');
+    expect(await codeOf(check(hr, id, elsewhere))).toBe('cycle');
+    expect(await transfer(hr, id, bonusCycle)).toMatchObject({ state: 'completed' });
+    expect((await getSubmission(hr, id))!).toMatchObject({ status: 'transferred', cyclePending: false, cycleId: bonusCycle, cycle: 'Fictional Commission' });
     const written = await w.txns(worker.id);
-    expect(written.map((t) => t.amount).sort()).toEqual(['2.00', '3.00', '4.00']);
+    expect(written.map((t) => t.amount).sort()).toEqual(['1.00', '2.00', '3.00', '4.00']);
     // Every row is in the commission run, none in the regular one, and only the commission run asks to be calculated again.
     expect([...new Set(written.map((t) => t.batch_id))]).toEqual([bonusRun]);
     expect([...new Set(written.map((t) => t.intended_cycle_id))]).toEqual([bonusCycle]);
@@ -79,43 +77,42 @@ describe('6e7d2d2f: the payroll cycle chosen on the submission', () => {
     const commission = await w.cycle('Fictional Commission', 'bonus');
     const regularRun = await w.run({ status: 'processed' });
     await w.run({ status: 'closed', runType: 'bonus', cycleId: commission });
-    expect(await submissionPeriodChoices(clerk, { companyId: w.companyA, payPeriod: PERIOD })).toEqual({ regular: 'processed', offersRegular: true,
-      cycles: [{ id: commission, name: 'Fictional Commission', state: 'closed' }] });
-    // It is chosen, never assumed.
-    expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY }))).toBe('cycleRequired');
-    expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: commission, today: TODAY }))).toBe('periodClosed');
-    const { id } = await w.send(clerk, { payrollCycleId: REGULAR_PAYROLL, lines: [lineOf(worker.id, comm, '10.00')] });
-    expect((await getSubmission(hr, id))!).toMatchObject({ cycleId: null, cycle: null, periodState: 'processed' });
+    const { id } = await w.send(clerk, { lines: [lineOf(worker.id, comm, '10.00')] });
+    const later = await w.send(clerk, { lines: [lineOf(worker.id, comm, '11.00')] });
+    expect((await getSubmission(hr, id))!.choices).toEqual({ regular: 'processed', offersRegular: true, cycles: [{ id: commission, name: 'Fictional Commission', state: 'closed' }] });
     await w.confirm(hr, id);
-    expect(await transfer(hr, id)).toMatchObject({ state: 'completed' });
+    await w.confirm(hr, later.id);
+    // It is chosen, never assumed.
+    expect(await codeOf(check(hr, id))).toBe('cycleRequired');
+    expect(await codeOf(check(hr, id, commission))).toBe('periodClosed');
+    expect(await transfer(hr, id, REGULAR_PAYROLL)).toMatchObject({ state: 'completed' });
+    expect((await getSubmission(hr, id))!).toMatchObject({ cyclePending: false, cycleId: null, cycle: null });
     expect((await w.txns(worker.id)).map((t) => [t.amount, t.batch_id, t.intended_cycle_id])).toEqual([['10.00', regularRun, null]]);
-    // A draft can be moved to it as well.
-    const draft = await createSubmission(clerk, { companyId: w.companyA, payPeriod: '2026-12', payrollCycleId: commission, today: TODAY });
-    await saveSubmissionHeader(clerk, { id: draft.id, expectedVersion: await versionOf(draft.id), payPeriod: '2026-12', payrollCycleId: REGULAR_PAYROLL });
-    expect((await getSubmission(clerk, draft.id))!).toMatchObject({ cycleId: null, choices: { offersRegular: true } });
-    // Once the company has a regular cycle, that is the choice, for a draft kept without one too.
-    await addSubmissionLine(clerk, { id: draft.id, expectedVersion: await versionOf(draft.id), line: lineOf(worker.id, comm, '11.00', { txnDate: '2026-12-01' }) });
+    // Once the company has a cycle for its regular payroll, that is the choice.
     await w.cycle('Fictional Monthly', 'regular');
-    expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: REGULAR_PAYROLL, today: TODAY }))).toBe('cycleRequired');
-    expect(await codeOf(submitSubmission(clerk, { id: draft.id, expectedVersion: await versionOf(draft.id), today: TODAY }))).toBe('cycleRequired');
+    expect((await getSubmission(hr, later.id))!).toMatchObject({ cyclePending: true, choices: { offersRegular: false } });
+    expect(await codeOf(check(hr, later.id, REGULAR_PAYROLL))).toBe('cycleRequired');
   });
 
-  it('can be changed with the month while the submission is a draft or returned, and not after', async () => {
-    const monthly = await w.cycle('Fictional Monthly', 'regular'), bonusCycle = await w.cycle('Fictional Commission', 'bonus');
-    const { id } = await createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: monthly, today: TODAY });
+  it('leaves the month to the submitter while it is a draft or returned, and never the cycle', async () => {
+    const monthly = await w.cycle('Fictional Monthly', 'regular');
+    await w.cycle('Fictional Commission', 'bonus');
+    const { id } = await createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY });
     await addSubmissionLine(clerk, { id, expectedVersion: await versionOf(id), line: lineOf(worker.id, comm, '10.00') });
     const [line] = (await getSubmission(clerk, id))!.lines;
     // A row is changed in place: the same row, not a new one.
     await updateSubmissionLine(clerk, { id, expectedVersion: await versionOf(id), lineId: line.id, line: lineOf(worker.id, comm, '15.50', day(12)) });
     expect((await getSubmission(clerk, id))!.lines.map((l) => [l.id, l.lineNo, l.amount, l.txnDate])).toEqual([[line.id, line.lineNo, '15.50', `${PERIOD}-12`]]);
     expect(await codeOf(updateSubmissionLine(clerk, { id, expectedVersion: 1, lineId: line.id, line: lineOf(worker.id, comm, '1.00') }))).toBe('stale');
-    expect(await codeOf(saveSubmissionHeader(clerk, { id, expectedVersion: await versionOf(id), payPeriod: PERIOD, payrollCycleId: null }))).toBe('cycleRequired');
-    await saveSubmissionHeader(clerk, { id, expectedVersion: await versionOf(id), payPeriod: '2026-12', payrollCycleId: bonusCycle, description: 'Fictional' });
-    expect((await getSubmission(clerk, id))!).toMatchObject({ payPeriod: '2026-12', cycleId: bonusCycle, cycle: 'Fictional Commission', description: 'Fictional' });
+    await saveSubmissionHeader(clerk, { id, expectedVersion: await versionOf(id), payPeriod: '2026-12', description: 'Fictional' });
+    expect((await getSubmission(clerk, id))!).toMatchObject({ payPeriod: '2026-12', cyclePending: null, cycleId: null, cycle: null, choices: null, description: 'Fictional' });
     await submitSubmission(clerk, { id, expectedVersion: await versionOf(id), today: TODAY });
-    expect(await codeOf(saveSubmissionHeader(clerk, { id, expectedVersion: await versionOf(id), payPeriod: PERIOD, payrollCycleId: monthly }))).toBe('notEditable');
-    // Neither the submitter nor HR can move a sent submission to another month or cycle directly.
-    for (const who of [clerk, hr]) expect(await sqlStateOf(direct(who, sql`update payroll_txn_submission set payroll_cycle_id = ${monthly}::uuid, version = version + 1 where id = ${id}::uuid`))).toBe('42501');
+    expect(await codeOf(saveSubmissionHeader(clerk, { id, expectedVersion: await versionOf(id), payPeriod: PERIOD }))).toBe('notEditable');
+    // Neither the submitter nor HR can move a submission that is not confirmed yet to another month or cycle directly.
+    for (const who of [clerk, hr]) {
+      expect(await sqlStateOf(direct(who, sql`update payroll_txn_submission set payroll_cycle_id = ${monthly}::uuid, cycle_pending = false, version = version + 1 where id = ${id}::uuid`))).toBe('42501');
+      expect(await sqlStateOf(direct(who, sql`update payroll_txn_submission set pay_period = ${PERIOD}, version = version + 1 where id = ${id}::uuid`))).toBe('42501');
+    }
   });
 });
 
@@ -132,20 +129,22 @@ describe('6e7d2d2f: a closed or processing payroll', () => {
     for (const id of [sent, reviewing, confirmed]) await send(id);
     await decideSubmission(hr, { id: reviewing, expectedVersion: await versionOf(reviewing), decision: 'start' });
     await w.confirm(hr, confirmed);
+    const { jobId: checkId } = await check(hr, confirmed);
     const run = await w.run({ status: 'processing' });
     for (const status of ['processing', 'closed'] as const) {
       await w.setRun(run, status);
-      expect((await submissionPeriodChoices(clerk, { companyId: w.companyA, payPeriod: PERIOD }))!.regular, status).toBe(status);
+      expect(await submissionMonthOpen(clerk, { companyId: w.companyA, payPeriod: PERIOD }), status).toBe(false);
       expect(await codeOf(createSubmission(clerk, { companyId: w.companyA, payPeriod: PERIOD, today: TODAY })), status).toBe('periodClosed');
       expect(await codeOf(saveSubmissionHeader(clerk, { id: later.id, expectedVersion: await versionOf(later.id), payPeriod: PERIOD })), status).toBe('periodClosed');
       expect(await codeOf(send(draft)), status).toBe('periodClosed');
       expect(await codeOf(decideSubmission(hr, { id: reviewing, expectedVersion: await versionOf(reviewing), decision: 'confirm' })), status).toBe('periodClosed');
-      expect(await codeOf(startSubmissionTransfer(hr, { id: confirmed, expectedVersion: await versionOf(confirmed) })), status).toBe('periodClosed');
+      expect(await codeOf(startSubmissionTransfer(hr, { id: confirmed, expectedVersion: await versionOf(confirmed), checkId })), status).toBe('periodClosed');
+      expect(await codeOf(check(hr, confirmed)), status).toBe('periodClosed');
       expect((await getSubmission(hr, confirmed))!.periodState, status).toBe(status);
     }
     expect(await w.txns(worker.id)).toEqual([]);
     // Another month of the company is not affected, and HR can still return what can no longer be confirmed.
-    expect((await submissionPeriodChoices(clerk, { companyId: w.companyA, payPeriod: '2026-12' }))!.regular).toBe('open');
+    expect(await submissionMonthOpen(clerk, { companyId: w.companyA, payPeriod: '2026-12' })).toBe(true);
     await decideSubmission(hr, { id: reviewing, expectedVersion: await versionOf(reviewing), decision: 'return', reason: 'Fictional: use December' });
     expect(await statusOf(reviewing)).toBe('returned');
     // The Individual Transaction screen's own save refuses the same month: one rule, not two.

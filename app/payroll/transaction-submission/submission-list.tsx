@@ -14,7 +14,7 @@ const todo = (status: SubmissionListRow['status']) => (status === 'draft' ? 'con
 /**
  * Boards 6e7d2d2f and aa66fa72 — the submissions tables (server-rendered, one page): `mine` on Payroll > Management
  * Transaction Submission > My Submissions, with the configuration and what can still be done with each, and `review` on Payroll >
- * Transaction Submission, which adds who submitted it and the keyed total.
+ * Transaction Submission, which adds the payroll cycle HR chose, who submitted it and the keyed total.
  */
 export async function SubmissionTable({ rows, state, basePath, params, view }: {
   rows: SubmissionListRow[]; state: KeysetPageState; basePath: string; params: Record<string, string>; view: 'mine' | 'review';
@@ -33,7 +33,7 @@ export async function SubmissionTable({ rows, state, basePath, params, view }: {
               {!review && <th className="px-3 py-2">{t('configuration')}</th>}
               <th className="px-3 py-2">{t('company')}</th>
               <th className="px-3 py-2">{t('payMonth')}</th>
-              <th className="px-3 py-2">{t('payCycle')}</th>
+              {review && <th className="px-3 py-2">{t('payCycle')}</th>}
               {review && <th className="px-3 py-2">{t('submittedBy')}</th>}
               {review && <th className="px-3 py-2">{t('submittedOn')}</th>}
               {review && <th className="px-3 py-2 text-right">{t('employees')}</th>}
@@ -51,7 +51,7 @@ export async function SubmissionTable({ rows, state, basePath, params, view }: {
                 {!review && <td className="px-3 py-2">{r.configuration ?? '—'}</td>}
                 <td className="px-3 py-2">{r.company}</td>
                 <td className="px-3 py-2 tabular-nums">{review ? r.payPeriod : formatPayPeriodMonth(r.payPeriod, locale)}</td>
-                <td className="px-3 py-2">{r.cycle ?? t('regularPayroll')}</td>
+                {review && <td className="px-3 py-2">{r.cyclePending ? <Badge variant="warning" data-cycle-pending>{t('cycleNotChosen')}</Badge> : r.cycle ?? t('regularPayroll')}</td>}
                 {review && <td className="px-3 py-2">{r.submittedBy}</td>}
                 {review && <td className="px-3 py-2 tabular-nums">{r.submittedAt ? formatDmy(r.submittedAt) : '—'}</td>}
                 {review && <td className="px-3 py-2 text-right tabular-nums">{r.employees}</td>}

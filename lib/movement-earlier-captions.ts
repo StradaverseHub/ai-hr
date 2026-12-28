@@ -14,7 +14,8 @@ export const EARLIER_MOVEMENT_CAPTIONS={
  /** The Movement Event ID column of the "Correct existing events" template (version 4). */
  movementId:['Movement Event ID','ID Peristiwa Pergerakan','异动事件编号','நகர்வு நிகழ்வு ID','รหัสเหตุการณ์การเคลื่อนไหว','Mã sự kiện biến động'],
 } as const satisfies Record<string,readonly string[]>;
-/** The version 5 Event Type drop-down entry for Hired. */
+/** The version 5 Event Type drop-down entry for Hired: before "Event" became "Movement" (6d246b0b), and before the option
+ * was renamed Overwrite All Existing Movement Records (af21d85f). */
 export const EARLIER_MOVEMENT_HIRED_ENTRIES:readonly string[]=[
  'Hired (only with Remove all existing Movement events)',
  'Diambil Bekerja (hanya dengan Alih keluar semua peristiwa Pergerakan sedia ada)',
@@ -22,4 +23,10 @@ export const EARLIER_MOVEMENT_HIRED_ENTRIES:readonly string[]=[
  'பணியமர்த்தல் (ஏற்கனவே உள்ள அனைத்து நகர்வு நிகழ்வுகளையும் அகற்றும்போது மட்டும்)',
  'การจ้างงาน (เฉพาะเมื่อนำเหตุการณ์ความเคลื่อนไหวที่มีอยู่ทั้งหมดออก)',
  'Tuyển dụng (chỉ khi Gỡ bỏ tất cả sự kiện Biến động hiện có)',
+ 'Hired (only with Remove all existing movements)',
+ 'Diambil Bekerja (hanya dengan Alih keluar semua pergerakan sedia ada)',
+ '入职（仅在移除所有现有变动时）',
+ 'பணியமர்த்தல் (ஏற்கனவே உள்ள அனைத்து நகர்வுகளையும் அகற்றும்போது மட்டும்)',
+ 'การจ้างงาน (เฉพาะเมื่อนำความเคลื่อนไหวที่มีอยู่ทั้งหมดออก)',
+ 'Tuyển dụng (chỉ khi Gỡ bỏ tất cả biến động hiện có)',
 ];

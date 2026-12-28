@@ -1887,8 +1887,10 @@ export type CostAllocationEntry = { companyId: string; percent: number };
 export async function setCostAllocation(
   ctx: SessionContext,
   p: { employmentId: string; allocations: CostAllocationEntry[] },
+  /** Board af21d85f — joins the caller's transaction (an import that puts the split back after rebuilding the history). */
+  outerTx?: Tx,
 ) {
-  return withTenant(ctx, async (tx) => {
+  const run = async (tx: Tx) => {
     await tx
       .update(employment)
       .set({ costAllocation: p.allocations })
@@ -1903,7 +1905,8 @@ export async function setCostAllocation(
       payload: { allocations: p.allocations },
     });
     return { id: p.employmentId };
-  });
+  };
+  return outerTx ? run(outerTx) : withTenant(ctx, run);
 }
 
 /**

@@ -105,6 +105,8 @@ const AGGREGATE: Record<string, { label: string; href?: (id: string) => string; 
   'attendance-correction': { label: 'Attendance correction' },
   // 4197534a — Overtime Patterns (drafts, activation, Eligibility, deletion) are recorded on this aggregate.
   'overtime-pattern': { label: 'Overtime pattern', href: (id) => `/admin/attendance/settings/overtime-patterns?pattern=${id}&mode=view`, adminOnly: true },
+  // b0cdd1da — OT Claimable Condition: each template's versions, order, status and deletion. The details never carry a salary figure.
+  'overtime-claim-template': { label: 'OT claimable template', href: (id) => `/admin/attendance/settings/ot-claimable?edit=${id}`, adminOnly: true },
   'profile-change': { label: 'Profile change' },
   'payroll-batch': { label: 'Payroll batch', href: (id) => `/payroll/${id}`, adminOnly: true },
   payslip: { label: 'Payslip' },
@@ -208,6 +210,8 @@ const AGGREGATE_MODULE: Record<string, string> = {
   'roster-assignment': 'attendance',
   // 4197534a — the plan promises each Overtime Pattern deletion appears in the Audit Trail under Attendance.
   'overtime-pattern': 'attendance',
+  // b0cdd1da — the same promise for OT Claimable Condition.
+  'overtime-claim-template': 'attendance',
   'payroll-batch': 'payroll',
   payslip: 'payroll',
   compensation: 'payroll',
