@@ -18,7 +18,7 @@ describe('the three groups', () => {
 
   it('are the reporter\'s groups, in the reporter\'s order, by the words HR reads', () => {
     expect(ORGANISATION_ASSIGNMENT_GROUPS.map((group) => [group.key, group.fields.map((field) => personnelFormLabel(ORGANISATION_ASSIGNMENT_FIELD_IDS[field], (key, fallback) => captions(key) ?? fallback))])).toEqual([
-      ['organisation', ['[[legalEntity.one]]', '[[businessGroup.one]]', 'Division', 'Department', 'Branch', 'Region']],
+      ['organisation', ['Company', 'Business Group', 'Division', 'Department', 'Branch', 'Region']],
       ['job', ['Position', 'Job Grade', 'Employment Type', 'Category']],
       ['other', ['Section', 'Team', 'Line', 'Base']],
     ]);

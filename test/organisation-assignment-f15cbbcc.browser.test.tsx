@@ -19,7 +19,11 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/personnel/emp-fictional',
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock('../app/admin/personnel/new/actions', () => ({ saveDraftAction: vi.fn(), discardDraftAction: vi.fn(), createEmployeeAction: vi.fn() }));
+// A real browser links every name a module asks for, so each action the form and its photo import has to be here.
+vi.mock('../app/admin/personnel/new/actions', () => ({
+  createDraftAction: vi.fn(), saveDraftAction: vi.fn(), checkEmployeeCodeAction: vi.fn(), discardDraftAction: vi.fn(),
+  createEmployeeAction: vi.fn(), uploadDraftPhotoAction: vi.fn(), removeDraftPhotoAction: vi.fn(),
+}));
 /** Group structure as the browser asks for it: every answer waits until the test lets it through. */
 const group = vi.hoisted(() => ({ waiting: [] as { asOf?: string; answer: (data: unknown) => void; fail: () => void }[] }));
 vi.mock('../app/admin/personnel/derived-organisation-actions', () => ({

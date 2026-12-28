@@ -77,7 +77,6 @@ import * as schema from '../db/schema';
 import { changeEmploymentCompanyAction, saveMovementPageAction } from '../app/admin/personnel/[employmentId]/actions';
 import { createBusinessUnit } from '../core/admin';
 import { companyOrganisationRunReport, decideCompanyOrganisationRun, prepareCompanyOrganisationRun, processCompanyOrganisationRun } from '../core/company-organisation';
-import { correctHireDetails } from '../core/hire-correction';
 import { createLocation } from '../core/location';
 import { createMovementEvent } from '../core/movement';
 import { hireEmployee, setReportingLine } from '../core/org';
@@ -163,7 +162,7 @@ describe('the Employment tab, for HR who may change the employee', () => {
     expect(panel.querySelector('[name="companyChange"], [name="newCompanyId"]')).toBeNull();
     // This company keeps no list for any of the eight, and the employee has no value: they are not shown, and neither is an empty group.
     expect(fieldsOf(panel)).toEqual([
-      ['Organisation', [['[[legalEntity.one]]', 'Acme Sdn Bhd'], ['[[businessGroup.one]]', 'Not set'], ['Department', 'Finance']]],
+      ['Organisation', [['Company', 'Acme Sdn Bhd'], ['Business Group', 'Not set'], ['Department', 'Finance']]],
       ['Job Assignment', [['Position', 'Executive'], ['Job Grade', 'Not set'], ['Employment Type', 'Full-time']]],
     ]);
     expect(section('Organisation Assignment')).toMatch(new RegExp(`^Organisation AssignmentCurrent assignment from ${formatDmy(HIRED)}`));
@@ -219,7 +218,7 @@ describe('the Business Group on the tab', () => {
     for (let i = 0; result.state === 'staging' && i < 20; i += 1) result = await processCompanyOrganisationRun(ctx, runId);
     expect(result.state).toBe('published');
   };
-  const cell = (panel: Element) => (fieldsOf(panel)[0][1] as [string, string][]).find(([caption]) => caption === '[[businessGroup.one]]')![1];
+  const cell = (panel: Element) => (fieldsOf(panel)[0][1] as [string, string][]).find(([caption]) => caption === 'Business Group')![1];
 
   it('comes from Group structure once a mapping is published, in the same place, with where it is set', async () => {
     const reads = group.reads;
@@ -253,7 +252,7 @@ describe('HR who may only view', () => {
       const reads = group.reads;
       const { panel, section, links } = await employmentTab(id);
       expect(panel.querySelector('[data-organisation-assignment]')!.querySelectorAll('input, select, textarea, button, [role="combobox"]')).toHaveLength(0);
-      expect(fieldsOf(panel)[0]).toEqual(['Organisation', [['[[legalEntity.one]]', 'Acme Sdn Bhd'], ['[[businessGroup.one]]', 'Not set'], ['Department', 'Finance']]]);
+      expect(fieldsOf(panel)[0]).toEqual(['Organisation', [['Company', 'Acme Sdn Bhd'], ['Business Group', 'Not set'], ['Department', 'Finance']]]);
       expect(section('Organisation Assignment').endsWith(`${NOTE}View movement history`)).toBe(true);
       expect(links).not.toContain(movementPageHref(id, 'correct-hire'));
       // Group structure needs maintenance access: it is not asked, so nothing can be refused on the page.
@@ -271,7 +270,7 @@ describe('the company correction, on Movement > First Hired > Edit', () => {
     // Step 1: the current company and every company this HR administers.
     const first = await correctHire();
     const choose = block(first)!.querySelector('form')!;
-    expect(words(block(first))).toContain('Wrong [[legalEntity.oneLower]]?Only while the employee has no activity yet. The correct [[legalEntity.oneLower]] applies from the Group Join Date.');
+    expect(words(block(first))).toContain('Wrong company?Only while the employee has no activity yet. The correct company applies from the Group Join Date.');
     expect(choose.getAttribute('action')).toBe(movementPageHref(id, 'correct-hire'));
     expect(optionsOf(choose, 'companyChange').sort()).toEqual([[b.companyId, 'Acme Sdn Bhd'], [harbour, 'Fictional Harbour Pte Ltd']].sort());
     // One way to change the company: Correct hire details below has no row for it while this is shown.
@@ -309,7 +308,7 @@ describe('the company correction, on Movement > First Hired > Edit', () => {
     expect(await saveMovementPageAction(null, other)).toEqual(expect.stringMatching(/\S/));
     // Activity recorded after the page was drawn.
     await activity();
-    expect(await saveMovementPageAction(null, post(move, { departmentId: harbourSales }))).toBe('Locked after the first activity. Record a Transfer in Movement to change the [[legalEntity.oneLower]].');
+    expect(await saveMovementPageAction(null, post(move, { departmentId: harbourSales }))).toBe('Locked after the first activity. Record a Transfer in Movement to change the company.');
     expect(await stored()).toEqual(before);
     // A post from the page as it was before this change still lands on the record with the message.
     const old = post(move, { departmentId: harbourSales });
@@ -346,6 +345,8 @@ describe('the company correction, on Movement > First Hired > Edit', () => {
     id = (await hire('FUTURE', day(30))).employmentId;
     expect((await employmentTab(id)).section('Organisation Assignment')).toContain(`Current assignment from ${formatDmy(day(30))}`);
     expect(block(await correctHire())).not.toBeNull();
+    // Loaded here, after the page: it and core/movement import each other, and the pages reach core/movement first.
+    const { correctHireDetails } = await import('../core/hire-correction');
     await correctHireDetails(ctx, { employmentId: id, changes: { departmentId: b.deptB }, reason: 'Fictional wrong first entry' });
     expect((await stored()).departmentId).toBe(b.deptB);
     const move = block(await correctHire(harbour))!.querySelector('form')!;
