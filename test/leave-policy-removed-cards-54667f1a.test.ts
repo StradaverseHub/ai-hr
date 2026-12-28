@@ -194,7 +194,7 @@ describe('54667f1a · Offer Emergency Leave when the notice is too short', () =>
     expect(await row(id)).toMatchObject({ minAdvanceDays: 7, overrideRules: [rule()] });
   });
 
-  it.each([['by its seeded code', {}], ['by its role', { code: 'EL_FIC', role: 'emergency' as const }]])('is refused on Emergency Leave itself, %s', async (_name, over) => {
+  it.each<[string, { code?: string; role?: 'emergency' }]>([['by its seeded code', {}], ['by its role', { code: 'EL_FIC', role: 'emergency' }]])('is refused on Emergency Leave itself, %s', async (_name, over) => {
     await owner.db.update(schema.leaveType).set(over.code ? over : { code: 'EMERGENCY' }).where(eq(schema.leaveType.id, emergency));
     const before = await wholeRow(emergency);
     expect(await save(emergency, card(emergency, [['minAdvance', '1'], ['minAdvanceDays', '2'], ['minAdvanceDayType', 'calendar_days'], BOX, TICKED], 'Emergency Leave')))
