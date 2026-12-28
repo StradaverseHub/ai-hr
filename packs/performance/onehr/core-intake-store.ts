@@ -18,7 +18,7 @@ import {
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import type { CoreScope } from './core-permissions';
 import type { CorePerson, ReachBasis } from './core-read-service';
-import type { IntakeSeatType, IntakeSnapshot } from './core-intake';
+import type { IntakeGrant, IntakeSeatType, IntakeSnapshot } from './core-intake';
 import { createIntake } from './core-intake';
 import type { CoreImportFile } from './core-intake-import';
 import { onehrInstant } from './core-intake-import';
@@ -76,14 +76,39 @@ export async function loadIntakeSnapshot(tx: Tx, tenantId: string, today: string
   };
 }
 
+/** A session's grants. As db/client.ts: a context with only `roles` reads them as group-wide grants (companyId null). */
+export const sessionGrants = (s: SessionContext): IntakeGrant[] =>
+  [...(s.grants ?? (s.roles ?? []).map((role) => ({ role, companyId: null as string | null })))];
+
+/**
+ * What an admin's reach needs, and no more: the companies and the viewer's own employment (two queries, whatever the
+ * size of the group). `createIntake` over it answers the grants and `adminCompanyIds`; it holds nobody else, so it gives
+ * no leader role and no population.
+ */
+export async function loadAdminScopeSnapshot(tx: Tx, tenantId: string, viewerEmploymentId: string, today: string): Promise<IntakeSnapshot> {
+  const companies = await tx.select({ id: company.id, name: company.legalName, parentId: company.parentCompanyId })
+    .from(company).where(eq(company.tenantId, tenantId));
+  const own = await tx.select({
+    id: employment.id, personId: employment.personId, employeeCode: employment.employeeCode, companyId: employment.companyId, terminatedOn: employment.terminatedOn,
+  }).from(employment).where(and(eq(employment.tenantId, tenantId), eq(employment.id, viewerEmploymentId)));
+  return {
+    tenantId,
+    companies: companies.map((c) => ({ tenantId, ...c })),
+    employments: own.map((e) => ({
+      tenantId, id: e.id, personId: e.personId, employeeCode: e.employeeCode, name: '', companyId: e.companyId,
+      departmentId: null, departmentName: null, terminated: e.terminatedOn !== null && e.terminatedOn <= today,
+    })),
+    lmLines: [], hodLinks: [], seats: [], groupMembers: [],
+  };
+}
+
 /** The live resolver for one session: the people a viewer reaches, and the viewer's Core roles. */
 export async function intakeForSession(tx: Tx, s: SessionContext): Promise<{
   rolesOf(viewerEmploymentId: string): ReturnType<ReturnType<typeof createIntake>['viewerRolesOf']>;
   peopleInReach(viewerEmploymentId: string, reach: CoreScope, basis: ReachBasis): Promise<CorePerson[]>;
 }> {
   const intake = createIntake(await loadIntakeSnapshot(tx, s.tenantId, todayInKualaLumpur()));
-  // As db/client.ts: a context with only `roles` reads them as group-wide grants (companyId null).
-  const grants = s.grants ?? (s.roles ?? []).map((role) => ({ role, companyId: null as string | null }));
+  const grants = sessionGrants(s);
   return {
     rolesOf: (v) => intake.viewerRolesOf(v, grants),
     peopleInReach: async (v, reach, basis) => intake.peopleInReach(v, reach, grants, basis),

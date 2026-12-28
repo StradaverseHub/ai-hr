@@ -18,6 +18,7 @@ import {
   type KpiRecord, type ResultHistoryRow, canReadKpiRecord, historyBandFor, myKpisRows, peopleKpisRows,
 } from './core-kpi-record';
 import { type CoreRole, type CoreScope, type LeaderRelation, scopesFor } from './core-permissions';
+import type { KeysetPageQuery, KeysetRead } from '../../../lib/pagination';
 
 // ---- The store port: one call per table per population ------------------------------------------------------------
 
@@ -108,7 +109,11 @@ export interface PersonView {
 
 /** One reach: the people, then ONE call for every record and ONE for every history row. */
 async function peopleView(store: CoreReadStore, viewer: CoreViewer, basis: ReachBasis, reach: CoreScope, o: CoreReadOptions, withRecords: boolean, withHistory: boolean): Promise<PersonView[]> {
-  const people = await store.peopleInReach(viewer.employmentId, reach, basis);
+  return viewsOf(store, viewer, await store.peopleInReach(viewer.employmentId, reach, basis), reach, o, withRecords, withHistory);
+}
+
+/** The people given, with ONE call for every record and ONE for every history row. */
+async function viewsOf(store: Pick<CoreReadStore, 'kpiRecords' | 'history'>, viewer: CoreViewer, people: readonly CorePerson[], reach: CoreScope, o: CoreReadOptions, withRecords: boolean, withHistory: boolean): Promise<PersonView[]> {
   const ids = people.map((p) => p.employmentId).filter((id) => id !== viewer.employmentId);
   if (!ids.length) return [];
   const [records, hist] = await Promise.all([store.kpiRecords(ids, o.year), withHistory ? store.history(ids, o.historyLabel) : Promise.resolve([])]);
@@ -173,6 +178,32 @@ export async function adminKpiList(store: CoreReadStore, viewer: CoreViewer, o: 
   const reach = widest(viewer.roles, 'performance.admin_kpis.view');
   if (!reach) throw Error('The KPI list is for Group People admins.');
   return peopleView(store, viewer, 'admin', reach, o, true, scopesFor(viewer.roles, 'performance.admin_history.view').includes(reach));
+}
+
+/** What the KPI list page asks for: a search over name, Employee ID and department, and one keyset page. */
+export interface AdminListQuery {
+  search: string;
+  page: Pick<KeysetPageQuery, 'limit' | 'size' | 'after' | 'before' | 'last' | 'exactCount'>;
+}
+/** One page of the people an admin's grant covers. */
+export interface AdminPeoplePage extends KeysetRead {
+  people: CorePerson[];
+  /** Whether anyone the viewer may read holds a result of this cycle, so every page shows the same columns. */
+  hasResults: boolean;
+}
+/** The list page's store: it finds the page's people itself (core-kpi-list-store.ts), never the whole population. */
+export interface AdminListStore extends Pick<CoreReadStore, 'kpiRecords' | 'history'> {
+  adminPeoplePage(viewerEmploymentId: string, reach: CoreScope, q: AdminListQuery, historyLabel: string): Promise<AdminPeoplePage>;
+}
+export interface AdminKpiListPage extends KeysetRead { people: PersonView[]; showResults: boolean }
+
+/** One page of `adminKpiList`: the same gate, the same people and the same results, read a page at a time. */
+export async function adminKpiListPage(store: AdminListStore, viewer: CoreViewer, o: CoreReadOptions, q: AdminListQuery): Promise<AdminKpiListPage> {
+  const reach = widest(viewer.roles, 'performance.admin_kpis.view');
+  if (!reach) throw Error('The KPI list is for Group People admins.');
+  const withHistory = scopesFor(viewer.roles, 'performance.admin_history.view').includes(reach);
+  const { people, hasResults, ...read } = await store.adminPeoplePage(viewer.employmentId, reach, q, o.historyLabel);
+  return { ...read, people: await viewsOf(store, viewer, people, reach, o, true, withHistory), showResults: withHistory && hasResults };
 }
 
 // ---- The three downloads (formula-safe cells, slice B) ------------------------------------------------------------------

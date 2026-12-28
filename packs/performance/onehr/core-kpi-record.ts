@@ -141,7 +141,6 @@ export type CorrectionField = (typeof LINE_FIELDS)[number] | (typeof PLAN_FIELDS
 
 /** OneHR's two methods (`_kpe_method_unit`, app.py at cc994df2). */
 export const KPI_METHODS = ['more', 'less'] as const;
-export const KPI_METHOD_LABELS = { more: 'More is better', less: 'Less is better' } as const;
 /** OneHR's unit list. A line may also keep the unit it already has. */
 export const KPI_UNITS: readonly string[] = [
   'RM', "RM ('000)", 'RM (mil)', 'RM (bil)', 'RM per m³', 'RM per tonne', 'RM per sq ft',

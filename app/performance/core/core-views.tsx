@@ -9,54 +9,48 @@
  *  - Leader: per seat reach, the unit counts OneHR's progress abilities give (hod/bu/cg/bg/gc.progress, "never a
  *    result"), and people's records only where the service returns them (hod/bu/bg.kpi_view, app.py:13677/13683/13697).
  * Layout: ai-hr's PageHeader with the one action (Download) on the right; the ADR-0152 theme comes from
- * app/performance/layout.tsx. Wording says Group People, never HR.
+ * app/performance/layout.tsx. Wording says Group People, never HR, in the reader's language (`performanceCore` messages);
+ * what a person typed (KPI names, units, plans) stays as it is stored.
  */
+import { useTranslations } from 'next-intl';
 import { Button, PageHeader, SectionHeader, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import type { HistoryView, LeaderReach, MyKpisView, PersonView } from '@/packs/performance/onehr/core-read-service';
 import type { KpiRecord } from '@/packs/performance/onehr/core-kpi-record';
-import type { CoreScope } from '@/packs/performance/onehr/core-permissions';
+import { refusalWords } from './refusal-words';
 
-export const CORE_VIEW_LABELS = {
-  myKpisTitle: 'My KPIs 2027',
-  myTeamTitle: 'My team',
-  leaderTitle: 'Leader',
-  download: 'Download',
-  noRecord: 'No 2027 KPIs yet. Your line manager or Group People sets them.',
-  noPeople: 'No one to show yet.',
-  plan: 'Development plan',
-  history: '2026 Year-End',
-  kinds: { pm: 'Performance', pot: 'Potential' },
-  planParts: [['experience70', '70% Experience'], ['exposure20', '20% Exposure'], ['education10', '10% Education']] as const,
-  reach: {
-    self: 'Me', reports: 'My team', department: 'Department', calibration_group: 'Calibration group',
-    unit: 'Business unit', business_group: 'Business group', tenant: 'Group',
-  } satisfies Record<CoreScope, string>,
-} as const;
-const L = CORE_VIEW_LABELS;
+/** The `performanceCore` messages (messages/<locale>.json). Read once a screen and passed down, never once a row. */
+type Words = ReturnType<typeof useTranslations>;
+const useWords = (): Words => useTranslations('performanceCore');
+
+const PLAN_PARTS = ['experience70', 'exposure20', 'education10'] as const;
 
 const td = 'px-3 py-2 align-top';
 const num = (n: number | null) => (n === null ? '' : String(n));
 
 /** `Button asChild`, never the button's class helper: this is a server component and that helper lives in a client module. */
-function DownloadAction({ href }: { href: string }) {
-  return <Button asChild size="sm"><a href={href} download data-core-action="download">{L.download}</a></Button>;
+export function DownloadAction({ href, t }: { href: string; t: Words }) {
+  return <Button asChild size="sm"><a href={href} download data-core-action="download">{t('download')}</a></Button>;
 }
 
+const LINE_COLUMNS = ['no', 'kpi', 'description', 'method', 'unit', 'weight', 'midYear', 'yearEnd'] as const;
+/** OneHR's two methods in words; any other stored word as it is. */
+const methodWords = (t: Words, method: string) => (method === 'more' || method === 'less' ? t(`methods.${method}`) : method);
+
 /** The KPI lines as stored: no total row, no score. */
-export function KpiLinesTable({ record }: { record: KpiRecord }) {
+function KpiLinesTable({ record, t }: { record: KpiRecord; t: Words }) {
   return (
     <div className={tableWrapCls}>
       <table className="w-full text-sm" data-core-kpi-lines>
         <thead className={theadCls}>
-          <tr>{['No.', 'KPI', 'Description', 'Method', 'Unit', 'Weight %', 'Mid-Year', 'Year-End'].map((h) => <th key={h} className={`${thCls} whitespace-nowrap`}>{h}</th>)}</tr>
+          <tr>{LINE_COLUMNS.map((c) => <th key={c} className={`${thCls} whitespace-nowrap`}>{t(`lines.${c}`)}</th>)}</tr>
         </thead>
         <tbody className={tbodyCls}>
           {record.lines.map((l) => (
             <tr key={l.id} data-core-kpi-line>
               <td className={td}>{l.position}</td>
-              <td className={td}>{l.kpiName}{l.buLevel && <span className="ml-2 text-xs text-muted-foreground">BU</span>}{l.csfLabel && <span className="ml-2 text-xs text-muted-foreground">{l.csfLabel}</span>}</td>
+              <td className={td}>{l.kpiName}{l.buLevel && <span className="ml-2 text-xs text-muted-foreground">{t('lines.unitKpi')}</span>}{l.csfLabel && <span className="ml-2 text-xs text-muted-foreground">{l.csfLabel}</span>}</td>
               <td className={td}>{l.description ?? ''}</td>
-              <td className={td}>{l.method}</td>
+              <td className={td}>{methodWords(t, l.method)}</td>
               <td className={td}>{l.unit ?? ''}</td>
               <td className={td}>{l.weight}</td>
               <td className={td}>{num(l.midYearTarget)}</td>
@@ -69,14 +63,14 @@ export function KpiLinesTable({ record }: { record: KpiRecord }) {
   );
 }
 
-function PlanBlock({ record }: { record: KpiRecord }) {
+function PlanBlock({ record, t }: { record: KpiRecord; t: Words }) {
   const plan = record.plan;
   if (!plan) return null;
   return (
     <section className="space-y-2" data-core-plan>
-      <SectionHeader title={L.plan} />
+      <SectionHeader title={t('plan')} />
       <dl className="grid gap-2 text-sm">
-        {L.planParts.map(([k, label]) => plan[k] ? (<div key={k}><dt className="font-medium">{label}</dt><dd className="text-muted-foreground">{plan[k]}</dd></div>) : null)}
+        {PLAN_PARTS.map((k) => plan[k] ? (<div key={k}><dt className="font-medium">{t(`planParts.${k}`)}</dt><dd className="text-muted-foreground">{plan[k]}</dd></div>) : null)}
       </dl>
     </section>
   );
@@ -85,39 +79,45 @@ function PlanBlock({ record }: { record: KpiRecord }) {
 /** A band per kind, only from the service's history (withheld = no entry = blank). */
 const bandOf = (history: readonly HistoryView[], kind: HistoryView['kind']) => history.find((h) => h.kind === kind)?.band ?? '';
 
-function HistoryBlock({ history }: { history: readonly HistoryView[] }) {
+function HistoryBlock({ history, t }: { history: readonly HistoryView[]; t: Words }) {
   if (!history.length) return null;
   return (
     <section className="space-y-2" data-core-history>
-      <SectionHeader title={L.history} />
+      <SectionHeader title={t('yearEnd2026')} />
       <dl className="flex flex-wrap gap-6 text-sm">
-        {history.map((h) => (<div key={h.kind} data-core-band={h.kind}><dt className="text-muted-foreground">{L.kinds[h.kind]}</dt><dd className="font-medium">{h.band}</dd></div>))}
+        {history.map((h) => (<div key={h.kind} data-core-band={h.kind}><dt className="text-muted-foreground">{t(`kinds.${h.kind}`)}</dt><dd className="font-medium">{h.band}</dd></div>))}
       </dl>
     </section>
   );
 }
 
 export function MyKpisScreen({ view, downloadHref }: { view: MyKpisView; downloadHref: string }) {
+  const t = useWords();
   return (
     <div className="w-full space-y-6">
-      <PageHeader title={L.myKpisTitle} actions={<DownloadAction href={downloadHref} />} />
-      {view.record && view.record.lines.length ? <KpiLinesTable record={view.record} /> : <p className="text-sm text-muted-foreground">{L.noRecord}</p>}
-      {view.record && <PlanBlock record={view.record} />}
-      <HistoryBlock history={view.history} />
+      <PageHeader title={t('titles.myKpis')} actions={<DownloadAction href={downloadHref} t={t} />} />
+      {view.record && view.record.lines.length ? <KpiLinesTable record={view.record} t={t} /> : <p className="text-sm text-muted-foreground">{t('noRecord')}</p>}
+      {view.record && <PlanBlock record={view.record} t={t} />}
+      <HistoryBlock history={view.history} t={t} />
     </div>
   );
 }
 
-/** People with their status, bands only where the service returns them, and each record folded under its row. */
-export function PeopleTable({ people }: { people: readonly PersonView[] }) {
-  if (!people.length) return <p className="text-sm text-muted-foreground">{L.noPeople}</p>;
-  const showBands = people.some((p) => p.history.length > 0);
+/**
+ * People with their status, bands only where the service returns them, and each record folded under its row. A list read
+ * a page at a time says itself whether the band columns show (`showBands`), so they do not come and go between pages.
+ */
+export function PeopleTable({ people, showBands = people.some((p) => p.history.length > 0) }: { people: readonly PersonView[]; showBands?: boolean }) {
+  const t = useWords();
+  if (!people.length) return <p className="text-sm text-muted-foreground">{t('noPeople')}</p>;
+  const columns = ['people.employeeId', 'people.name', 'people.department', 'people.kpis', 'people.plan', ...(showBands ? ['kinds.pm', 'kinds.pot'] : [])];
+  const status = (set: boolean) => t(set ? 'people.set' : 'people.notSet');
   return (
     <div className={tableWrapCls}>
       <table className="w-full text-sm" data-core-people>
         <thead className={theadCls}>
           <tr>
-            {['Employee ID', 'Name', 'Department', 'KPIs', 'Plan', ...(showBands ? [L.kinds.pm, L.kinds.pot] : [])].map((h) => <th key={h} className={`${thCls} whitespace-nowrap`}>{h}</th>)}
+            {columns.map((c) => <th key={c} className={`${thCls} whitespace-nowrap`}>{t(c)}</th>)}
           </tr>
         </thead>
         <tbody className={tbodyCls}>
@@ -126,12 +126,12 @@ export function PeopleTable({ people }: { people: readonly PersonView[] }) {
               <td className={td}>{p.employeeNo}</td>
               <td className={td}>
                 {p.record && p.record.lines.length ? (
-                  <details className="fold"><summary className="cursor-pointer">{p.name}</summary><div className="mt-2 space-y-3"><KpiLinesTable record={p.record} /><PlanBlock record={p.record} /></div></details>
+                  <details className="fold"><summary className="cursor-pointer">{p.name}</summary><div className="mt-2 space-y-3"><KpiLinesTable record={p.record} t={t} /><PlanBlock record={p.record} t={t} /></div></details>
                 ) : p.name}
               </td>
               <td className={td}>{p.department ?? ''}</td>
-              <td className={td}>{p.hasRecord ? 'Set' : 'Not set'}</td>
-              <td className={td}>{p.hasPlan ? 'Set' : 'Not set'}</td>
+              <td className={td}>{status(p.hasRecord)}</td>
+              <td className={td}>{status(p.hasPlan)}</td>
               {showBands && <td className={td}>{bandOf(p.history, 'pm')}</td>}
               {showBands && <td className={td}>{bandOf(p.history, 'pot')}</td>}
             </tr>
@@ -143,25 +143,29 @@ export function PeopleTable({ people }: { people: readonly PersonView[] }) {
 }
 
 export function MyTeamScreen({ people, downloadHref }: { people: readonly PersonView[]; downloadHref: string }) {
+  const t = useWords();
   return (
     <div className="w-full space-y-6">
-      <PageHeader title={L.myTeamTitle} actions={<DownloadAction href={downloadHref} />} />
+      <PageHeader title={t('titles.team')} actions={<DownloadAction href={downloadHref} t={t} />} />
       <PeopleTable people={people} />
     </div>
   );
 }
 
+const UNIT_COLUMNS = ['group', 'company', 'department', 'people', 'withKpis', 'withPlan'] as const;
+
 export function LeaderScreen({ reaches }: { reaches: readonly LeaderReach[] }) {
+  const t = useWords();
   return (
     <div className="w-full space-y-6">
-      <PageHeader title={L.leaderTitle} />
+      <PageHeader title={t('titles.leader')} />
       {reaches.map((r) => (
         <section key={r.reach} className="space-y-3" data-core-reach={r.reach}>
-          <SectionHeader title={L.reach[r.reach]} count={r.units.length} />
+          <SectionHeader title={t(`reach.${r.reach}`)} count={r.units.length} />
           {r.units.length ? (
             <div className={tableWrapCls}>
               <table className="w-full text-sm" data-core-units>
-                <thead className={theadCls}><tr>{['Business group', 'Company', 'Department', 'People', 'With KPIs', 'With plan'].map((h) => <th key={h} className={`${thCls} whitespace-nowrap`}>{h}</th>)}</tr></thead>
+                <thead className={theadCls}><tr>{UNIT_COLUMNS.map((c) => <th key={c} className={`${thCls} whitespace-nowrap`}>{t(`units.${c}`)}</th>)}</tr></thead>
                 <tbody className={tbodyCls}>
                   {r.units.map((u) => (
                     <tr key={JSON.stringify([u.businessGroup, u.company, u.department])} data-core-unit>
@@ -172,7 +176,7 @@ export function LeaderScreen({ reaches }: { reaches: readonly LeaderReach[] }) {
                 </tbody>
               </table>
             </div>
-          ) : <p className="text-sm text-muted-foreground">{L.noPeople}</p>}
+          ) : <p className="text-sm text-muted-foreground">{t('noPeople')}</p>}
           {r.people.some((p) => p.record || p.history.length) && <PeopleTable people={r.people} />}
         </section>
       ))}
@@ -180,12 +184,13 @@ export function LeaderScreen({ reaches }: { reaches: readonly LeaderReach[] }) {
   );
 }
 
-/** A refusal from the service, in its own words (e.g. My team before the viewer leads anyone). */
-export function CoreRefusal({ title, message }: { title: string; message: string }) {
+/** A refusal from the service, in the reader's language (e.g. My team before the viewer leads anyone). */
+export function CoreRefusal({ screen, message }: { screen: 'myKpis' | 'team' | 'leader' | 'list'; message: string }) {
+  const t = useWords();
   return (
     <div className="w-full space-y-6">
-      <PageHeader title={title} />
-      <p className="text-sm text-muted-foreground" data-core-refusal>{message}</p>
+      <PageHeader title={t(`titles.${screen}`)} />
+      <p className="text-sm text-muted-foreground" data-core-refusal>{refusalWords(t, message)}</p>
     </div>
   );
 }

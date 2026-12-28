@@ -4,6 +4,7 @@
  * The four Core tables come from migration 10710 (db/migrations/10710_performance_core_record.sql). Measured on the
  * fictional 71-company group fixture (1,000 employments), with a KPI record for every person of one operating company:
  *  - transactions and statements stay within BUDGETS and are the same for one person's page and the whole tenant's list;
+ *  - the KPI list, walked page by page or searched, holds exactly the people the full reader (`adminKpiList`) lists;
  *  - each viewer reads the people of their own relation and nobody else; the HR master's row-level security is narrower
  *    than the leader seats today, so a HOD, BU CEO, BG CEO or Group Chief reads fewer people here than their seat covers.
  * Budgets only go down. All names are invented. */
@@ -27,7 +28,9 @@ import { onehrKpiCorrection, onehrKpiLine, onehrKpiPlan, onehrResultHistory } fr
 import * as s from '../db/schema';
 import { loadCoreImport } from '../packs/performance/onehr/core-intake-store';
 import type { CoreImportFile } from '../packs/performance/onehr/core-intake-import';
-import type { PersonView } from '../packs/performance/onehr/core-read-service';
+import { adminKpiList, type PersonView } from '../packs/performance/onehr/core-read-service';
+import { coreViewsRuntime } from '../packs/performance/onehr/core-views-runtime';
+import type { KeysetPageState } from '../lib/pagination';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { observeStatements } from './helpers/statement-observer';
@@ -35,7 +38,7 @@ import { observeStatements } from './helpers/statement-observer';
 type Key = 'my-kpis' | 'team' | 'leader' | 'kpi-list' | 'correctKpiRecordAction';
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
   'my-kpis': { transactions: 2, statements: 14 }, team: { transactions: 2, statements: 14 }, leader: { transactions: 2, statements: 14 },
-  'kpi-list': { transactions: 2, statements: 14 }, correctKpiRecordAction: { transactions: 1, statements: 15 },
+  'kpi-list': { transactions: 2, statements: 12 }, correctKpiRecordAction: { transactions: 1, statements: 15 },
 };
 const TABLES = ['onehr_kpi_line', 'onehr_kpi_plan', 'onehr_kpi_correction', 'onehr_result_history'];
 const HIRED = '2020-01-01';
@@ -55,7 +58,7 @@ async function measure<T>(key: Key, name: Name, work: () => Promise<T>) {
   return { ...row, result: o.result };
 }
 /** The rendered screen's own props: a page returns one element, a screen or the refusal. */
-type Props = { message?: string; people?: PersonView[]; reaches?: { reach: string; people: PersonView[]; units: { people: number }[] }[]; view?: { record: { employmentId: string; lines: { id: string }[] } | null; history: unknown[] }; canCorrect?: boolean };
+type Props = { message?: string; showResults?: boolean; search?: string; pager?: { props: { state: KeysetPageState } }; people?: PersonView[]; reaches?: { reach: string; people: PersonView[]; units: { people: number }[] }[]; view?: { record: { employmentId: string; lines: { id: string }[] } | null; history: unknown[] }; canCorrect?: boolean };
 const props = (element: unknown) => (element as { props: Props }).props;
 const nameOf = (id: string) => PEOPLE.find((n) => P[n].employmentId === id) ?? 'fixture person';
 const names = (people: readonly PersonView[] | undefined) => [...new Set((people ?? []).map((p) => nameOf(p.employmentId)))].sort();
@@ -145,25 +148,102 @@ describe('Performance Core on a real database', () => {
     }
   }, 120_000);
 
+  type Query = Record<string, string>;
+  const openList = async (name: Name, query: Query = {}) => props((await measure('kpi-list', name, () => KpiListPage({ searchParams: Promise.resolve(query) }))).result);
+  const shownIds = (p: Props) => p.people!.map((x) => x.employmentId);
+  /** Follow Next (or, from the last page, Previous) to the end, as a reader would. */
+  const walk = async (name: Name, query: Query = {}, back = false) => {
+    const pages: string[][] = [];
+    let at: Query = { size: '200', ...query, ...(back ? { last: '1' } : {}) };
+    for (;;) {
+      const p = await openList(name, at), state = p.pager!.props.state;
+      if (back) pages.unshift(shownIds(p)); else pages.push(shownIds(p));
+      if (!(back ? state.hasPrev : state.hasNext)) return pages.flat();
+      expect(pages.length, 'the walk ends').toBeLessThan(20);
+      at = { size: '200', ...query, page: String(state.page + (back ? -1 : 1)), ...(back ? { before: state.firstId! } : { after: state.lastId! }) };
+    }
+  };
+  const ADMINS = ['unitAdmin', 'groupAdmin', 'superAdmin', 'partner'] as const;
+  /** Everyone the full reader lists: the download and the correction still ask it. */
+  const everyone = (name: Name) => withTenant(U[name], async (tx) => { const rt = await coreViewsRuntime(tx, U[name]); return adminKpiList(rt.store, rt.viewer!, rt.options); });
+
   it('KPI list: a unit admin, a group admin and the super admin read their own scope; a tenant-wide hr_admin is refused', async () => {
-    const list = async (name: Name) => props((await measure('kpi-list', name, KpiListPage)).result);
     const inUnit = await owner.db.select({ id: s.employment.id }).from(s.employment).where(eq(s.employment.companyId, unit));
-    const unitList = await list('unitAdmin'), groupList = await list('groupAdmin'), all = await list('superAdmin'), partnerList = await list('partner');
     const own = new Set(inUnit.map((e) => e.id));
-    expect(unitList.people!.length).toBeGreaterThan(PEOPLE.length);
-    expect(unitList.people!.every((p) => own.has(p.employmentId) && p.employmentId !== P.unitAdmin.employmentId)).toBe(true);
-    expect(groupList.people!.length).toBeGreaterThan(900);
-    expect(names(groupList.people)).not.toContain('outsider');
-    expect(names(all.people)).toContain('outsider');
-    expect([unitList.canCorrect, groupList.canCorrect, all.canCorrect, partnerList.canCorrect]).toEqual([false, false, true, false]);
+    for (const name of ADMINS) {
+      const p = await openList(name);
+      expect(p.people!.length, name).toBeLessThanOrEqual(25);
+      expect(p.people!.length, name).toBeGreaterThan(0);
+      expect(p.canCorrect, name).toBe(name === 'superAdmin');
+      expect(p.showResults, name).toBe(true);
+      if (name === 'unitAdmin' || name === 'partner') expect(p.people!.every((x) => own.has(x.employmentId) && x.employmentId !== P[name].employmentId), name).toBe(true);
+    }
     // A company's performance partner reads that company's records too, as on performance_goal: never "no record" for one held.
-    expect(partnerList.people!.length).toBeGreaterThan(0);
-    expect(partnerList.people!.every((p) => own.has(p.employmentId) && p.employmentId !== P.partner.employmentId && p.hasRecord)).toBe(true);
-    // The list runs in the browser: the Total KPI score and a result's stage are held, and never sent.
-    const sent = all.people!.flatMap((p) => p.history);
+    expect((await openList('partner', { size: '200' })).people!.every((x) => x.hasRecord && x.record!.lines.length === 3)).toBe(true);
+    // The screen is given only what it shows: the Total KPI score and a result's stage are held, and never sent.
+    const sent = (await openList('superAdmin', { q: 'Fictional staff' })).people!.flatMap((x) => x.history);
     expect(sent.length).toBeGreaterThan(0);
     expect(sent.every((h) => h.band === 'ME' && h.kpiTotal === null && h.stage === null)).toBe(true);
-    for (const name of PEOPLE.filter((n) => !['unitAdmin', 'groupAdmin', 'superAdmin', 'partner'].includes(n))) expect((await list(name)).message, name).toBe(refusals.list);
+    for (const name of PEOPLE.filter((n) => !(ADMINS as readonly string[]).includes(n))) expect((await openList(name)).message, name).toBe(refusals.list);
+  }, 120_000);
+
+  it('KPI list: every page together is the full list, nobody twice or missing, forwards and backwards', async () => {
+    const sizes: Record<string, number> = {};
+    for (const name of ADMINS) {
+      const full = (await everyone(name)).map((x) => x.employmentId).sort();
+      const forwards = await walk(name);
+      sizes[name] = forwards.length;
+      expect([...forwards].sort(), name).toEqual(full);
+      expect(new Set(forwards).size, name).toBe(forwards.length);
+      expect(forwards, name).not.toContain(P[name].employmentId);
+      expect(await walk(name, {}, true), name).toEqual(forwards);
+    }
+    expect(sizes.unitAdmin).toBeGreaterThan(PEOPLE.length);
+    expect(sizes.groupAdmin).toBeGreaterThan(900);
+    expect(await walk('superAdmin')).toContain(P.outsider.employmentId);
+    expect(await walk('groupAdmin')).not.toContain(P.outsider.employmentId);
+  }, 300_000);
+
+  it('KPI list: a page carries the same record, results and names as the full list', async () => {
+    const full = new Map((await everyone('superAdmin')).map((x) => [x.employmentId, x]));
+    const p = await openList('superAdmin', { q: 'Fictional', size: '200' });
+    expect(p.people!.length).toBeGreaterThan(PEOPLE.length - 2);
+    for (const x of p.people!) {
+      const want = full.get(x.employmentId)!;
+      expect(x).toEqual({ ...want, history: want.history.map((h) => ({ ...h, stage: null, kpiTotal: null })) });
+    }
+  }, 120_000);
+
+  it('KPI list: the search runs over the whole list by name, Employee ID or department, and reads its signs as plain text', async () => {
+    const full = await everyone('superAdmin');
+    const by = (test: (x: PersonView) => boolean) => full.filter(test).map((x) => x.employmentId).sort();
+    const found = async (name: Name, q: string) => [...await walk(name, { q })].sort();
+    expect(await found('superAdmin', 'fictional STAFF')).toEqual([P.staff.employmentId]);
+    const code = full.find((x) => x.employmentId === P.colleague.employmentId)!.employeeNo;
+    expect(code).not.toBe('');
+    expect(await found('superAdmin', `  ${code}  `)).toContain(P.colleague.employmentId);
+    const works = by((x) => [x.name, x.employeeNo, x.department ?? ''].some((v) => v.toLowerCase().includes('works')));
+    expect(works.length).toBeGreaterThan(PEOPLE.length - 3);
+    expect(await found('superAdmin', 'works')).toEqual(works);
+    // Someone outside the grant is not found by it, whatever is typed.
+    expect(await found('superAdmin', 'Fictional outsider')).toEqual([P.outsider.employmentId]);
+    expect(await found('groupAdmin', 'Fictional outsider')).toEqual([]);
+    expect(await found('unitAdmin', 'Fictional unitAdmin')).toEqual([]);
+    const plain = (sign: string) => by((x) => [x.name, x.employeeNo, x.department ?? ''].some((v) => v.includes(sign)));
+    for (const sign of ['%', '_', '\\', "'"]) expect(await found('superAdmin', sign), sign).toEqual(plain(sign));
+    expect((await openList('superAdmin', { q: 'staff\u0000' })).search).toBe('staff');
+  }, 300_000);
+
+  it('KPI list: a link whose person has gone, or that is no id at all, opens the first page; a repeated value is ignored', async () => {
+    const first = shownIds(await openList('superAdmin'));
+    for (const query of [{ after: randomUUID(), page: '3' }, { before: randomUUID(), page: '3' }, { after: "x' or 1=1" }, { size: 'all' }, { q: '   ' }]) {
+      const p = await openList('superAdmin', query as unknown as Query);
+      expect(shownIds(p).slice(0, first.length), JSON.stringify(query)).toEqual(first);
+      expect(p.pager!.props.state.page, JSON.stringify(query)).toBe(0);
+      expect(p.people!.length).toBeLessThanOrEqual(200);
+    }
+    const twice = props(await as('superAdmin', () => KpiListPage({ searchParams: Promise.resolve({ q: ['staff', 'manager'], after: [first[0]!, first[1]!] }) })));
+    expect(shownIds(twice)).toEqual(first);
   }, 120_000);
 
   const lineOf = async (name: Name) => (await owner.db.select().from(onehrKpiLine).where(and(eq(onehrKpiLine.employmentId, P[name].employmentId), eq(onehrKpiLine.position, 1))))[0]!;

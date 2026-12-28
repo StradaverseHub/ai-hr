@@ -16,7 +16,7 @@ vi.mock('../lib/ai/provider-egress', () => egress);
 
 import * as egressModule from '../lib/ai/provider-egress';
 import {
-  CORE_HELP_HINT, CORE_HELP_QA, HELP_HINT_ADMIN, HELP_HINT_CHECKIN, HELP_LIST_MAX, coreHelpItems, coreHelpList, mineKpiKeys,
+  CORE_HELP_HINT, CORE_HELP_QA, CORE_PAGE_HELP, HELP_HINT_ADMIN, HELP_HINT_CHECKIN, HELP_LIST_MAX, coreHelpItems, coreHelpList, mineKpiKeys,
 } from '../packs/performance/onehr/core-help';
 
 const expected = new Map(fixture.results.map((r) => [r.id, r.expected as unknown]));
@@ -71,6 +71,33 @@ describe('Help wording', () => {
       }
     }
     expect(coreHelpList('kpi-list').hint).toBe(HELP_HINT_ADMIN);
+  });
+});
+
+describe('What the pages show', () => {
+  type Item = { q: string; a: string };
+  const itemsOf = (locale: string) => (JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8')) as { performanceCore: { help: { items: Record<string, Item> } } }).performanceCore.help.items;
+  const shown = [...new Set(Object.values(CORE_PAGE_HELP).flat())];
+
+  it.each(['en', 'ms', 'ta', 'th', 'vi', 'zh'])('%s: every question a page lists has its words, and no words are left over', (locale) => {
+    const items = itemsOf(locale);
+    expect(Object.keys(items).sort()).toEqual([...shown].sort());
+    for (const key of shown) for (const words of [items[key]!.q, items[key]!.a]) expect(words.trim(), `${locale} ${key}`).not.toBe('');
+  });
+  it('one to HELP_LIST_MAX questions a page, none twice', () => {
+    for (const [screen, keys] of Object.entries(CORE_PAGE_HELP)) {
+      expect(keys.length, screen).toBeGreaterThan(0);
+      expect(keys.length, screen).toBeLessThanOrEqual(HELP_LIST_MAX);
+      expect(new Set(keys).size, screen).toBe(keys.length);
+    }
+  });
+  // The pages only show the 2027 record: they save no result, take no file and have no chat.
+  const ABSENT = /agent|chat|attach|upload|evidence|submit|save your|reopen|\bHR\b|HRBP/i;
+  it('names nothing these pages do not have', () => {
+    for (const [key, { q, a }] of Object.entries(itemsOf('en'))) expect(`${q} ${a}`, key).not.toMatch(ABSENT);
+  });
+  it("falsified: OneHR's own check-in list does name them", () => {
+    expect(JSON.stringify(coreHelpList('my-kpis').items)).toMatch(ABSENT);
   });
 });
 
