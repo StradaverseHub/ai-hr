@@ -135,6 +135,7 @@ function HistoryEntry({ entry, filterFields }: { entry: ReplacementCreditHistory
 
 /** A setting's name, in the words of the box that holds it. The ones that left the page keep their old names here. */
 export function useFieldLabel() {
+  const t = useTranslations('admin.replacementCreditConfig');
   const tf = useTranslations('admin.replacementLeave');
   const labels: Record<string, string> = {
     accrualBasis: tf('accrualBasis'),
@@ -151,7 +152,7 @@ export function useFieldLabel() {
     expiryFixedDate: tf('expiryUnitFixed'),
     onExpiry: tf('onExpiry'),
     carryForwardAtYearEnd: tf('carryForwardLabel'),
-    employeeRequestEnabled: tf('employeeRequestLabel'),
+    employeeRequestEnabled: t('requestsSwitch'),
     enabled: tf('enabledLabel'),
     autoAccrueOnApproval: tf('autoAccrueLabel'),
     replacementLeaveFrom: tf('leaveFrom'),

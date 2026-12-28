@@ -11,7 +11,6 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { employment, person, resignationRequest, resignationRequestAttachment } from '../db/schema';
 import { administersCompanySql, administersCompanyWhere, adminStandingTx, adminStandingsTx, assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, isApprovalDecisionRefusal, type AdminStanding, type TaskCallerSql } from './approvals';
-import { freezeOnResignationApprovalTx } from './leave-encashment';
 import { validateLeaveDocument } from './leave';
 import { terminateEmploymentTx } from './org';
 import { lockAccessAdministratorSetTx, lockAccessConfigurationTx } from './access-configuration-lock';
@@ -163,20 +162,8 @@ export async function decideResignation(
         terminationType: 'voluntary',
         terminationReason: req.reason ?? 'Resignation',
       });
-
-      // ADR-0069: freeze + calculate Annual Leave encashment in the SAME tx. "As of resignation approval
-      // date" (the request's own wording) — i.e. today, when this decision is being recorded. Silent
-      // no-op when the company's policy is off/absent, autoFreeze is off, or the tenant has no ANNUAL
-      // leave type — a resignation approval must never fail because of this feature (ADR-0069 §7).
-      const [emp] = await tx.select({ companyId: employment.companyId }).from(employment).where(eq(employment.id, req.employmentId)).limit(1);
-      if (emp) {
-        await freezeOnResignationApprovalTx(tx, ctx, {
-          employmentId: req.employmentId,
-          companyId: emp.companyId,
-          resignationRequestId: req.id,
-          asOf: todayInKualaLumpur(),
-        });
-      }
+      // a708233b: a resignation used to freeze the Annual Leave balance here when the company's encashment policy said so.
+      // Nothing freezes one now, whatever policy row is still stored; waiting leave keeps its own approval.
     }
 
     await tx

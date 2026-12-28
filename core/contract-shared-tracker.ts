@@ -38,7 +38,7 @@ export async function openContractSharedPeriod(ctx:SessionContext,raw:{employmen
   const state=pgSqlState(error);
   if(state==='42501')throw new ContractManagementError('forbidden','You cannot start a case for this employment.');
   if(state==='40001')throw new ContractManagementError('conflict','The Personnel contract period changed. Reload the tracker.');
-  if(state==='22023')throw new ContractManagementError('invalid','Verify the contract number and dates in Personnel Management before opening a case.');
+  if(state==='22023')throw new ContractManagementError('invalid','Verify the contract number and dates in Employee Management before opening a case.');
   throw error;
  }
 }

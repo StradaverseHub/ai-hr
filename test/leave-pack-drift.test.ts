@@ -137,9 +137,6 @@ const BOUNDARIES = [
   // app/admin/leave/, already always-allowed, and the correction script imports db/schema directly rather
   // than this module precisely so an operator one-off never becomes a leave-pack consumer.
   'core/leave-ledger-archive',
-  // Owner decision 12 November 2026 — the "minimum people present" setting and the team presence count. In BOTH lists
-  // for the reason every note above gives; its outside callers use packs/leave/service, so no allowlist entry.
-  'core/leave-team-minimum',
   // 3ac01b97 — one Save per leave type tab: runs the changed cards' existing leave services (entitlement-template,
   // leave-approval-rules, core/admin's leave type writers) in one transaction. In BOTH lists for the reason every note
   // above gives. No allowlist entry: its only outside importer, app/admin/actions.ts, is already audited debt there.
@@ -191,6 +188,14 @@ const BOUNDARIES = [
   // a32e894e revision 4 — whether a leave type can be deleted (the Delete dialog and core/admin's deleteLeaveType). BOTH
   // lists, no allowlist entry, for the reason the notes above give.
   'core/leave-type-delete',
+  // c3d7050f: how one Emergency Leave application is shared between Sick Leave, Annual Leave and unpaid days (pure, called
+  // by core/leave.ts). BOTH lists, no allowlist entry, for the reason the notes above give.
+  'core/leave-emergency-split',
+  // ba72bef2: the approval workflow a leave type chooses for itself, whom a workflow covers, and the confirmation's comparison of
+  // who approves before and after. BOTH lists, no allowlist entry: its importers outside the pack (core/admin, app/admin/actions) are already on it.
+  'core/leave-type-workflow',
+  'core/leave-type-workflow-change',
+  'core/leave-workflow-coverage',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -229,7 +234,6 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-template.ts', // 6e9a126e — see the BOUNDARIES note above
   'core/entitlement-archive.ts', // 6e9a126e — see the BOUNDARIES note above
   'core/leave-ledger-archive.ts', // c8052ae3 — see the BOUNDARIES note above
-  'core/leave-team-minimum.ts', // 12 November 2026 — see the BOUNDARIES note above
   'core/leave-type-tab-save.ts', // 3ac01b97 — see the BOUNDARIES note above
   'core/entitlement-selection.ts', // 16282297 — see the BOUNDARIES note above
   'core/entitlement-selection-check.ts', // 4a310717 — see the BOUNDARIES note above
@@ -245,6 +249,10 @@ const ALWAYS_ALLOWED = [
   'core/table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/leave-unpaid-pay-item.ts', // a32e894e Stage 3 — see the BOUNDARIES note above
   'core/leave-type-delete.ts', // a32e894e revision 4 — see the BOUNDARIES note above
+  'core/leave-emergency-split.ts', // c3d7050f: see the BOUNDARIES note above
+  'core/leave-type-workflow.ts', // ba72bef2: see the BOUNDARIES note above
+  'core/leave-type-workflow-change.ts', // ba72bef2: see the BOUNDARIES note above
+  'core/leave-workflow-coverage.ts', // ba72bef2: see the BOUNDARIES note above
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',

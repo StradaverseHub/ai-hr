@@ -44,7 +44,7 @@ it('submits the edited offboarding fields together and retains input after a rej
 
 it('distinguishes a retained case fact from Personnel truth while keeping it locked',()=>{
   render(<CaseFormFields fields={resolveV9CaseFields('onb',defaultV9CaseFields('onb')).filter(field=>field.key==='supervisor')} facts={{}} values={{supervisor:'Fictional historical supervisor'}} retained={['supervisor']} hr editing change={vi.fn()}/>);
-  expect(screen.getByText(/Retained case value; missing in Personnel Management/)).toBeVisible();
+  expect(screen.getByText(/Retained case value; missing in Employee Management/)).toBeVisible();
   expect(screen.getByLabelText('Retained case value, locked')).toBeVisible();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });

@@ -31,6 +31,7 @@ export function RequestLeaveDialog({
   summaryAction,
   reasons,
   replacementCredits,
+  approvalFlowAction,
   triggerLabel,
 }: {
   types: LeaveTypeOption[];
@@ -58,6 +59,8 @@ export function RequestLeaveDialog({
   reasons?: readonly LeaveReasonChoice[];
   /** c507f512 revision 5 — forwarded to LeaveDurationFields: the approved credits behind Replacement Leave. */
   replacementCredits?: ComponentProps<typeof LeaveDurationFields>['replacementCredits'];
+  /** 4ba2e127 — forwarded to LeaveDurationFields: who would approve the application. */
+  approvalFlowAction?: ComponentProps<typeof LeaveDurationFields>['approvalFlowAction'];
   /** 12fbab87 — the button's own words ("Apply Leave" on My Leave Balance). The form's title stays `leave.requestLeave`,
    *  which is also the button's words where none are given (Request on Behalf). */
   triggerLabel?: string;
@@ -149,6 +152,7 @@ export function RequestLeaveDialog({
               summaryAction={summaryAction}
               onZeroDaysChange={setZeroDays}
               replacementCredits={replacementCredits}
+              approvalFlowAction={approvalFlowAction}
             />
             <LeaveReasonField reasons={reasons} />
             {error&&<p ref={errorRef} role="alert" tabIndex={-1} className="rounded-md border border-destructive p-3 text-sm text-destructive sm:col-span-2">{error}</p>}

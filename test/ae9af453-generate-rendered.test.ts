@@ -361,7 +361,8 @@ it('the four steps, the records and View Results, holding still on a desktop, a 
     await details.waitFor();
     await centre(details);
     const scrolled = await details.evaluate((row) => {
-      const box = row.querySelector<HTMLElement>('div[tabindex="0"]')!;
+      // The calculation is the second table: the six columns of what the run gives are above it (790f6fbc).
+      const box = [...row.querySelectorAll<HTMLElement>('div[tabindex="0"]')].at(-1)!;
       const type = box.querySelector<HTMLElement>('tbody th')!;
       const who = row.querySelector<HTMLElement>('p span')!;
       const at = () => ({ type: Math.round(type.getBoundingClientRect().left), who: Math.round(who.getBoundingClientRect().left) });

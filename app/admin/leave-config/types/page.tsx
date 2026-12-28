@@ -13,6 +13,7 @@ import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
 import { eventCycleRefusedFor, isEarnedMethod } from '@/core/leave';
+import { annualLeaveTypeOf } from '@/lib/leave-type-role';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { ErrorBanner } from '@/components/ui';
@@ -39,25 +40,19 @@ import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
 import { followsReplacementCredit } from '@/packs/leave/service';
 import { entitlementTableForRuleLineage } from '@/core/entitlement-template';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
-import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
 import { leaveTypeMetadata, leaveTypeOfAddress, replacementSetupOf } from './leave-type-identity';
 import type { ReplacementLeaveCardData } from './follow-replacement-credit';
-import { checkFollowReplacementCreditAction } from './leave-type-check-actions';
+import { checkFollowReplacementCreditAction, checkLeaveTypeWorkflowAction } from './leave-type-check-actions';
 import { LeaveTypeListScreen } from './leave-type-list-screen';
 import { LeaveTypeScreenHeader } from './leave-type-screen-header';
 import { LeaveTypeStepLinks } from './leave-type-steps';
-import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
-import { LEAVE_APPROVAL_FALLBACK_CHAIN, leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
-import { listApprovalTemplates } from '@/core/leave-approval-template';
-import { listUnpaidPayItemChoices } from '@/core/leave-unpaid-pay-item';
-import { PayrollImpactItems } from './payroll-impact-items';
+import { approvalWorkflowOf } from './approval-workflow-data';
+import { leaveTypePayItems } from '@/core/leave-unpaid-pay-item';
 import { tableCarryCardHref } from '../entitlement-tables/table-carry-card';
-import { leaveRuleGroups } from '@/lib/leave-approval-rules';
-import { approvalTemplateLabels } from '../approval-chains/labels';
-import { levelsSummary } from '../approval-chains/page-data';
 import {
   saveLeaveTypeTabAction,
+  setLeaveHalfDayFullDeductionCompaniesAction,
   setLeaveTypeRulesAction,
   updateLeaveTypeAction,
 } from '../../actions';
@@ -99,9 +94,9 @@ import {
  * The area map and the tour anchor came across with them, for the reasons at their sites below.
  *
  * WHAT IS NOT HERE, and where it IS (IA §3.1, none of it dropped):
- *   · the company-wide Half-Day Deduction card is a COMPANY rule, not a property of a leave type —
- *     which is why it used to be drawn once per leave type. It went to Company rules at the cutover and
- *     to the Special Setting row at the reporter's request (r281, a73d1e14).
+ *   · nothing company-wide but Half-day deduction, which is a COMPANY rule and not a property of a leave type. It had a
+ *     page of its own (Special Setting, r281) until a708233b put it under the half-day shift box in Allowed durations,
+ *     beside that card's form and with its own Save (half-day-companies.tsx).
  *
  * ⚠️ WHAT CAME BACK, AND WHY IT IS DRAWN WHERE IT IS (r281, cdd7500b). SHARED LEAVE GROUPS is on this
  * screen again, at PAGE level, above the per-type workspace. It was taken off this screen at the cutover
@@ -194,11 +189,13 @@ export default async function LeaveConfigTypesPage({
 
   // 10b59703 — the job-grade list LEFT this read with Run earned accrual, whose scope selector was its
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
+  // a708233b — Application Rules sets Half-day deduction, the company setting, so it reads the companies this administrator
+  // manages (what the save may change) in place of every company: nothing else on that view names one.
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
   const [types, companies, profileOptionsAll, applicationRules] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
-    listCompanies(s),
+    listCompanies(s, { adminOnly: view === 'application' }),
     // The picker values for the eight org fields come from the SAME master list the profile Organisation
     // Assignment screen reads. b3170ce6: read every row (one query, as before) so the page can offer every
     // ACTIVE choice whatever its company scope, and still name a saved choice that was since switched off.
@@ -211,12 +208,8 @@ export default async function LeaveConfigTypesPage({
   const lt = types.find((x) => x.id === type.id);
   if (!lt) return <LeaveTypeListScreen s={s} notFound />;
   const applicationRule = applicationRules.find((r) => r.id === lt.id);
-  // a32e894e Stage 3 — the Payroll Impact tab's pay items, resolved here (the approval read-out's pattern, Stage 1): an
-  // async server component is never handed down through a non-children prop of the client tabs. Payroll view only.
-  const payrollItemsNode: ReactNode =
-    view === 'payroll'
-      ? await PayrollImpactItems({ typeId: lt.id, current: lt.unpaidPayItemId ?? null, choices: await listUnpaidPayItemChoices(s) })
-      : null;
+  // d5444f97 — the Payroll Impact tab's pay items: what this leave type names and what may be chosen. Payroll view only.
+  const payItems = view === 'payroll' ? await leaveTypePayItems(s, lt.id) : undefined;
   // e0a606e2 — no AI name mark read here: "Keep this type's name from the AI" left this screen (the mark stays stored).
 
   /**
@@ -244,7 +237,6 @@ export default async function LeaveConfigTypesPage({
     profileOptionsAll,
     companies,
   );
-  const companyOptions = companies.map((c) => ({ id: c.id, name: c.name }));
 
   // b3a88b4c — "Follow RL Credit", and whether Replacement Leave still has settings of its own to show; null for any other
   // type. A setting that still acts is shown whatever the box says: a table that gives days, an earning method that keeps
@@ -268,52 +260,9 @@ export default async function LeaveConfigTypesPage({
     },
   };
 
-  /**
-   * a6fe37fc ROUND 4 — TAB 5's READ-OUT. `loadLeaveTypeApprovalReadout` (../approval-readout.tsx owns what it reads)
-   * takes the tenant's active approval rules in ONE `loadApprovalRuleSet` call; the leave type's answer is then
-   * `decideApproval` over that set, in memory (core/leave-approval-policy.ts's `ApprovalRuleSet` note).
-   */
-  // 9fc1a7ab — "Who approves it" is a Leave Type tab step; the Leave Policy tab does not read the approval rules.
-  // On the Leave Policy tab `active: true` with no rules stands in, so neither the read-out nor the rules are read.
-  const rulesView: Awaited<ReturnType<typeof loadLeaveTypeRulesView>> =
-    view === 'type'
-      ? await loadLeaveTypeRulesView(s)
-      : { active: true, rulesByLeaveType: new Map(), adminCompanyIds: [], cutover: null };
-  // After the conversion the old assignments are archived and decide nothing: the read-out is not read.
-  const approvalReadout = rulesView.active ? null : await loadLeaveTypeApprovalReadout(s, companyOptions);
-  // a32e894e Stage 1 — Who approves it is drawn on first paint, so the read-out is rendered here, already resolved, rather
-  // than handed down as an async server element inside a prop. `LeaveTypeApprovalReadout` only awaits its translations.
-  const approvalReadoutNode: ReactNode = approvalReadout
-    ? await LeaveTypeApprovalReadout({ data: approvalReadout, leaveTypeId: lt.id })
-    : null;
-  /**
-   * d2736b4c part 2 — TAB 5's PRIORITY RULES: one read of the current rules and the cutover; after the conversion, one
-   * catalogue read, one template read and one read of the employees this leave type's rules name.
-   */
-  const leaveTypeRules = rulesView.rulesByLeaveType.get(lt.id) ?? [];
-  let rulesData: ApprovalRulesEditorData | null = null;
-  if (view === 'type' && rulesView.active) {
-    const namedEmployees = leaveTypeRules.flatMap((r) => leaveRuleGroups(r.criteria).flatMap((g) => g.employeeIds ?? []));
-    const [catalogue, templates, employees, approvalLabels] = await Promise.all([
-      leaveRuleCatalogue(s),
-      listApprovalTemplates(s),
-      leaveRuleEmployeeLabels(s, namedEmployees),
-      approvalTemplateLabels(),
-    ]);
-    const words = approvalLabels.words;
-    rulesData = {
-      ...catalogue,
-      active: true,
-      adminCompanyIds: rulesView.adminCompanyIds,
-      templates: templates.map((x) => ({ id: x.id, name: x.name, active: x.active, isTenantDefault: x.isTenantDefault,
-        summary: levelsSummary(x, approvalLabels.kindLabels, words, () => null) })),
-      employees,
-      fallbackSummary: levelsSummary({ levels: [...LEAVE_APPROVAL_FALLBACK_CHAIN] }, approvalLabels.kindLabels, words, () => null),
-      previewLabels: approvalLabels.preview,
-    };
-  }
-  const ruleRows: LeaveRuleRowData[] = leaveTypeRules.map((r) => ({ lineageId: r.lineageId, version: r.version, priority: r.priority,
-    companyIds: r.companyIds, criteria: r.criteria, minDays: r.minDays, maxDays: r.maxDays, templateId: r.templateId }));
+  // ba72bef2 — the Approval section's one field: the workflows the leave type can choose, its own choice, and whether this
+  // administrator may change it. Read on Basic Information only, which draws the section on first paint.
+  const approvalWorkflow = view === 'type' ? await approvalWorkflowOf(s, lt, applicationRule?.approvalTemplateId ?? null) : null;
   /**
    * 10b59703 — RUN EARNED ACCRUAL LEFT THIS TAB. It runs a calculation across employees, so by the
    * reporter's rule for that round it sits with the other run actions rather than inside a leave type's
@@ -392,6 +341,8 @@ export default async function LeaveConfigTypesPage({
     // 0a9934e0 stage 1 — the minimum, and the lock on the counting choice once applications exist.
     minDaysPerApplication: applicationRule?.minDaysPerApplication == null ? null : Number(applicationRule.minDaysPerApplication),
     hasApplications: applicationRule?.hasApplications === true,
+    // c3d7050f: the half-day shift rule.
+    halfShiftFullDeduction: applicationRule?.halfShiftFullDeduction === true,
     perDateApproval: lt.perDateApproval ?? false,
     duplicateApplicationPolicy: lt.duplicateApplicationPolicy ?? null,
     // A plain array of plain objects — serialisable, so it may cross the boundary.
@@ -478,20 +429,14 @@ export default async function LeaveConfigTypesPage({
             /* The section an older saved address named. */
             openTab={openStep}
             accrualPointer={accrualPointer}
-            payrollItemsSection={payrollItemsNode}
-            /* a6fe37fc Round 4 — tab 5's read-out, sliced per type from the ONE rule set read
-               above. Server-composed and handed across the boundary as a rendered node: no closure
-               crosses it (r123). */
-            approvalReadoutSection={view === 'type' &&
-              /* d2736b4c part 2 — before the conversion: the read-out plus the conversion card; after it: the
-                 leave type's editable priority rules (approval-rules-editor.tsx). */
-              <LeaveTypeApprovalRules
-                leaveTypeId={lt.id}
-                rules={ruleRows}
-                data={rulesData ?? { active: false } as ApprovalRulesEditorData}
-                readout={approvalReadoutNode}
-              />
-            }
+            approvalWorkflow={approvalWorkflow}
+            checkWorkflowAction={checkLeaveTypeWorkflowAction}
+            halfDayCompanies={view === 'application'
+              ? companies.map((c) => ({ id: c.id, name: c.name, on: c.leaveHalfDayFullDeduction }))
+              : undefined}
+            saveHalfDayCompaniesAction={setLeaveHalfDayFullDeductionCompaniesAction}
+            payItems={payItems}
+            isAnnualLeave={annualLeaveTypeOf(types)?.id === lt.id}
             replacement={replacement}
             checkFollowAction={checkFollowReplacementCreditAction}
             updateTypeAction={updateLeaveTypeAction}

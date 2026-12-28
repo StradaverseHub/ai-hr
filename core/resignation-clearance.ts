@@ -20,12 +20,12 @@ export async function createResignationRetentionPostingTx(tx:Tx,_ctx:SessionCont
  const proposed:PersonnelPostingValues={effectiveDate:input.offer.effectiveDate};
  if(fields.includes('position')){
   const positions=resolved.terms.positions;
-  if(positions.length!==1)throw new PersonnelPostingError('invalid','Choose one unambiguous Position from Personnel Management before retrying the offer posting.');
+  if(positions.length!==1)throw new PersonnelPostingError('invalid','Choose one unambiguous Position from Employee Management before retrying the offer posting.');
   proposed.positionId=positions[0].id;proposed.position=positions[0].title;
  }
  if(fields.includes('jobGrade')){
   const grades=resolved.terms.grades;
-  if(grades.length!==1)throw new PersonnelPostingError('invalid','Choose one unambiguous Job Grade from Personnel Management before retrying the offer posting.');
+  if(grades.length!==1)throw new PersonnelPostingError('invalid','Choose one unambiguous Job Grade from Employee Management before retrying the offer posting.');
   proposed.gradeId=grades[0].id;proposed.jobGrade=grades[0].code;
  }
  if(fields.includes('basicSalary'))proposed.basicSalary=input.offer.basicSalary;

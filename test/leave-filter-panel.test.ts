@@ -181,7 +181,9 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
     // gone; the guard is not, because the single resolved type can still be absent — a tenant with no
     // Replacement Leave type in its catalogue — and an unguarded dialog would render a leave-type box with
     // no name in it and post leaveTypeId='' by the one route still open.
-    expect(creditPage).toContain('{request?.availability.allowed && replacementType != null && (');
+    // 2af612d5 gave the condition a name, because the empty list's hint asks it too.
+    expect(creditPage).toContain('const mayApply = request?.availability.allowed && replacementType != null;');
+    expect(creditPage).toMatch(/\{mayApply && \(\s+<ReplacementLeaveRequestDialog/);
     // The unfiltered catalogue is STILL read — two consumers need it and would break silently otherwise.
     expect(ownHistory).toContain("const unpaidTypeName = leaveTypes.find((lt) => lt.code === 'UNPAID' && lt.archivedAt == null)?.name;");
     expect(ownHistory).toContain('eligibleTypeIds.has(lt.id) || lt.id === r.leaveTypeId');

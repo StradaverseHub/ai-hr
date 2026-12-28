@@ -61,6 +61,12 @@ describe('rule-version labels',()=>{
   // A rule drawing its levels from a template names both versions.
   await owner.db.update(schema.leaveApprovalPolicy).set({templateId:template.id,levels:[]}).where(eq(schema.leaveApprovalPolicy.id,id));
   expect(await label()).toBe(`leave_approval_policy:${id}@v3+leave_approval_template:${template.id}@v2`);
+  // ba72bef2 — a leave type's own workflow is named by itself, with no rule; choosing it is a content edit of the leave type.
+  const typeVersion=await version('leave_type',b.annualLeaveTypeId);
+  await updateLeaveType(admin,{id:b.annualLeaveTypeId,name:'Annual Leave',approvalTemplateId:template.id});
+  expect(await version('leave_type',b.annualLeaveTypeId)).toBe(typeVersion+1);
+  expect(await withTenant(admin,tx=>approvalChainVersionTx(tx,{source:'leave-type',ruleId:null,templateId:template.id})))
+   .toBe(`leave_approval_template:${template.id}@v2`);
  });
 
  it('labels the entitlement table by its existing lineage and the version in force on the date',async()=>{

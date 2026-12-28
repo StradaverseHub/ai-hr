@@ -80,6 +80,7 @@ describe('Own Home deterministic summary and current action capability',()=>{
  });
  it('keeps all fixed destinations on the chosen employer and applies leave only for the quick action',()=>{
   for(const key of ['leave','claim','payslip','profile','calendar','notices'] as const){expect(new URL(homeQuickActionHref(key,'second-own'),'http://local').searchParams.get('employmentId')).toBe('second-own');}
+  expect(homeSummaryHref('payslip','own')).toBe('/me/payslip?employmentId=own'); // 07c1e459: not My Profile, which no longer lists payslips
   expect(homeSummaryHref('tasks','own')).toBeNull();expect(homeSummaryHref('leave','own')).not.toContain('apply=');expect(homeQuickActionHref('leave','own')).toContain('apply=1');
  });
  it('rejects extra private fields, arbitrary destinations, incoherent calm and duplicate transport identities',async()=>{

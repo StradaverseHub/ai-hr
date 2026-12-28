@@ -4,7 +4,7 @@
  * on a tablet and on a phone, in both themes.
  *
  * THE PAGE HOLDS STILL is measured: the browser records, frame by frame, where the title, every tab, every filter field and
- * button stands (and the rows, while a panel opens and closes). The test fails when one of them moves. Keyboard: a tab,
+ * button stands, Export and Apply Credit too (and the rows, while a panel opens and closes). The test fails when one of them moves. Keyboard: a tab,
  * Apply and View work with it, the focus stays inside the panel, and Escape gives it back to the same View button.
  * Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR.
  */
@@ -28,6 +28,7 @@ import { addDays, outsideApproverFixture, TODAY } from './helpers/outside-approv
 import { bothInView, moved, placesSeen, watchPlaces } from './helpers/holds-still';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 import { recordWorkedHours } from './helpers/replacement-credit-claims';
+import { canDraw } from './helpers/script-fonts';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
 afterAll(async () => {
@@ -40,11 +41,11 @@ afterAll(async () => {
 const SIZES = [
   ['laptop', { width: 1366, height: 768 }, 'classic'],
   ['desktop', { width: 1920, height: 1080 }, 'monolith'],
-  ['tablet', { width: 820, height: 1180 }, 'classic'],
+  ['tablet', { width: 768, height: 1024 }, 'classic'],
   ['phone', { width: 390, height: 844 }, 'monolith'],
 ] as const;
 /** Everything that must stay where it is while tabs and filters are used. */
-const FRAME = 'h1, [data-testid="lch-employee"], [data-testid^="lch-tab-"], [data-testid="lch-filters-toggle"], [data-testid="lch-filter-form"] :is(label, button, a)';
+const FRAME = 'h1, [data-testid="lch-employee"], [data-testid="lch-export"], [data-tour="replacement-leave-request"], [data-testid^="lch-tab-"], [data-testid="lch-filters-toggle"], [data-testid="lch-filter-form"] :is(label, button, a)';
 /** …and while a panel opens and closes, the rows too. */
 const WITH_ROWS = `${FRAME}, [data-testid="lch-row"], [data-testid="lch-card"], [data-testid="lch-footnote"]`;
 
@@ -99,8 +100,10 @@ it('lists, filters and explains every record at four widths and in both themes, 
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
     expect((await page.goto(origin + address, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
-    await page.getByTestId('lch-tabs').waitFor();
+    // A hidden copy can stand beside the page for a moment while it streams in: wait for what is seen, then for exactly one.
+    await page.getByTestId('lch-tabs').filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
+    await expect.poll(() => page.getByTestId('lch-tabs').count(), { timeout: 30_000 }).toBe(1);
     await page.waitForTimeout(600);
     return page;
   };
@@ -119,7 +122,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
     expect(await page.getByTestId('lch-tabs').getByRole('link').allInnerTexts().then((all) => all.map((x) => x.replace(/\s+/g, ' ')))).toEqual(['All 31', 'Pending 2', 'Approved 1', 'Rejected 0', 'Cancelled 0']);
     const text = await page.locator('main').innerText();
     expect(text).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCreditHistory\./);
-    for (const words of ['Request Credit', '−0.37', '+0.37', '+1.25', '−2.00', `Reversed by HR on ${formatDmy(TODAY)}`]) expect(text, words).toContain(words);
+    for (const words of ['Apply Credit', '−0.37', '+0.37', '+1.25', '−2.00', `Reversed by HR on ${formatDmy(TODAY)}`]) expect(text, words).toContain(words);
     // Nothing about use, in the page or in the data sent with it.
     expect(await page.content()).not.toMatch(/\\?"(used|remaining|usage|settled|daysTaken)\\?":/);
 
@@ -164,7 +167,7 @@ it('lists, filters and explains every record at four widths and in both themes, 
     expect(moved(using).filter(([key]) => !(phone && key.includes('lch-filters-toggle'))), label('nothing moves while tabs and filters are used')).toEqual([]);
     expect(await page.locator('main').innerText(), 'an older deduction has no year').not.toContain('−2.00');
     await shot(page, `${size}-3-filtered`);
-    await page.getByTestId('lch-filter-form').getByRole('link', { name: 'Clear' }).click();
+    await page.getByTestId('lch-filter-form').getByRole('link', { name: 'Clear Filter' }).click();
     await page.waitForURL((url) => !url.searchParams.has('day'));
     await expect.poll(() => rows.count(), { timeout: 30_000 }).toBe(31);
     await page.waitForTimeout(500);
@@ -208,8 +211,8 @@ it('lists, filters and explains every record at four widths and in both themes, 
 
   // ── The form opens from its new button, and a cancellation returns to the same view with new counts.
   const page = await open({ width: 1366, height: 768 }, 'classic', '/leave/credit?status=pending');
-  await page.getByRole('button', { name: 'Request Credit' }).click();
-  await page.getByRole('dialog').getByText('Replacement Credit request').first().waitFor();
+  await page.getByRole('button', { name: 'Apply Credit' }).click();
+  await page.getByRole('dialog').getByText('Apply Credit').first().waitFor();
   await shot(page, 'laptop-5-form');
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -233,10 +236,12 @@ it('lists, filters and explains every record at four widths and in both themes, 
     const other = await context.newPage();
     other.setDefaultTimeout(90_000);
     expect((await other.goto(`${origin}/leave/credit`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
-    await other.getByTestId('lch-table').waitFor();
+    await other.getByTestId('lch-table').filter({ visible: true }).first().waitFor();
     await other.waitForLoadState('networkidle');
+    await expect.poll(() => other.getByTestId('lch-table').count(), { timeout: 30_000 }).toBe(1);
     expect(await other.evaluate(() => document.documentElement.classList.contains('dark')), name).toBe(!light);
-    expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth), name).toBe(true);
+    // Without a font for the language its letters are wide empty boxes, and the width says nothing (test/helpers/script-fonts.ts).
+    if (canDraw(locale)) expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth), name).toBe(true);
     expect(await other.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCreditHistory\./);
     await shot(other, `laptop-7-${name}`);
     await other.getByTestId('lch-table').getByTestId('lch-view').first().click();

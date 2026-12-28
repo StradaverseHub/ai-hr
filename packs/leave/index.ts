@@ -19,7 +19,7 @@
  *   `core/leave-approval-template.ts` (reusable approval templates + assignments),
  *   `core/leave-compute.ts` (PURE entitlement/proration/carry math — grade bands, service bands,
  *   `previewEntitlement`; the client-safe engine both the widgets and the grant sweeps reuse),
- *   `core/leave-encashment.ts` (encashable-day computation + resignation-freeze snapshots + policy),
+ *   `core/leave-encashment.ts` (frozen Annual Leave balances: payroll exposure, adjust, unfreeze),
  *   `core/leave-escalation.ts` (overnight approval-escalation sweep),
  *   `core/leave-formula.ts` (the entitlement-formula vocabulary/explanations config),
  *   `core/leave-import.ts` (leave-ledger bulk import validate/commit),
@@ -121,7 +121,6 @@ import {
   ListChecks,
   Play,
   Settings2,
-  Repeat2,
   SlidersHorizontal,
   UserCheck,
   UserPen,
@@ -397,17 +396,17 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     { href: '/admin/leave-config/approval-chains', labelKey: 'leaveApprovalWorkflow', icon: GitBranch },
     // a6fe37fc ROUND 5 (cutover) — `{ '/admin/leave/payroll', 'leavePayroll' }` STOOD HERE and is
     // DELIBERATELY GONE, not lost. Payroll Related was two settings that were never one subject: the
-    // per-leave-type switch is on the Leave types row above (tab 1) and the encashment policy is on the
-    // Company rules row below. This list is an exact-set guard, so the only correct way to retire a
+    // per-leave-type switch is on the Leave types row above (tab 1) and the encashment policy is gone (a708233b). This list is an exact-set guard, so the only correct way to retire a
     // destination is to delete its line in the commit that does it — and the ROUTE still resolves, as a
     // stub, so no bookmark 404s. `nav.leavePayroll` is pruned in all six catalogues with the row.
-    // a6fe37fc ROUND 5 (cutover) — `{ '/admin/leave/replacement', 'leaveReplacement' }` STOOD HERE and is
-    // DELIBERATELY GONE, replaced by the destination that absorbed it. Replacement-leave configuration is
-    // a COMPANY rule (IA §2.0.3), and it now shares one screen with the half-day deduction, the
-    // encashment policy and the shared leave groups. `nav.leaveReplacement` is NOT pruned — it labels the
+    // a6fe37fc ROUND 5 (cutover) — `{ '/admin/leave/replacement', 'leaveReplacement' }` STOOD HERE; the replacement-leave
+    // rules are the Replacement Credit Configuration card below. `nav.leaveReplacement` is NOT pruned — it labels the
     // screen name inside components/leave/replacement-availability-notice.tsx, which is a different
     // sentence to an employee about why they cannot request replacement leave.
-    { href: '/admin/leave-config/company-rules', labelKey: 'leaveCompanyRules', icon: Repeat2 },
+    // a708233b — COMPANY RULES (`/admin/leave-config/company-rules`) and SPECIAL SETTING
+    // (`/admin/leave-config/special-setting`) STOOD IN THIS LIST and are DELIBERATELY GONE, at the administrators'
+    // request. The half-day deduction is on Leave Configuration › Application Rules › Allowed Durations; the encashment
+    // policy and the minimum people present no longer exist. Both addresses are redirect stubs.
     // f1b994e3 — `{ '/admin/leave/audit', 'leaveAudit' }` STOOD HERE and is DELIBERATELY GONE.
     //
     // "The Audit submenu under Leave Configuration is unnecessary because the system already has a
@@ -457,22 +456,6 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
       icon: UserSearch,
       ownedSubpaths: ['/leave/employee-records'],
     },
-    // r281 (a73d1e14) — SPECIAL SETTING, LAST, where the reporter drew it, holding Half Day Deduction.
-    //
-    // ⚠️ THE REPORTER'S SKETCH HAS THREE LEVELS AND THE RAIL HAS TWO. `NavChildDescriptor` (packs/registry
-    // .ts) carries href/labelKey/icon/adminOnly/managerUp and NO `children`, so a row cannot hold a row.
-    // Rather than refuse the shape, the row IS Special Setting and Half Day Deduction is the page it
-    // opens: same destination, same grouping, one click instead of two. A second special setting later
-    // becomes a second item in the map group and the tab strip appears by itself, with this row's name
-    // unchanged — which is why the row is named for the CATEGORY and not for the half-day rule.
-    //
-    // WHY IT IS BELOW THE INQUIRY ROW rather than with the configuration rows it resembles: the reporter
-    // drew it there. The map group order still agrees with the row order, because that agreement is
-    // asserted over the rows whose destinations live under `app/admin/leave-config/**`, and the inquiry
-    // row is not one of them (see its note above).
-    //
-    // NO `ownedSubpaths`: one screen, no tabs, no sub-screen.
-    { href: '/admin/leave-config/special-setting', labelKey: 'leaveSpecialSetting', icon: Settings2 },
     // f03e1456 — LEAVE REASONS, a Settings card (its key is in LEAVE_SETTINGS_KEYS below): the tenant's flat list of
     // reasons an application picks from. Configuration, so it stays under Settings and not Leave > HR. Same
     // `leaveConfig` permission column and `requireAdmin` guard as every Leave Settings page. NO `ownedSubpaths`.
@@ -485,7 +468,7 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     { href: '/admin/leave-config/leave-credit/rules', labelKey: 'replacementCreditConfig', icon: CalendarClock },
     // 73772a36 — LEAVE MANAGEMENT, its own entry under Leave > HR (revision 3; revision 2 made it a Settings card).
     // A rail row: the key is NOT in LEAVE_SETTINGS_KEYS, so the rail keeps the row and lights it on its own href,
-    // and lib/navigation-workspaces.ts places the href in the HR section. Special Setting and Leave Data Import
+    // and lib/navigation-workspaces.ts places the href in the HR section. The rows
     // around it are Settings keys and leave the rail, so the row lands DIRECTLY AFTER Employee Leave Inquiry.
     // The workspace: the shared employee panel, the selected employee's header and four tabs. Same people as
     // Employee Leave Inquiry (lib/permissions.ts `leaveManagement`, guard scopedAdmin); same address.
@@ -522,7 +505,7 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
 // 50d9b809 — `leaveSharedGroups` joins the Settings cards (its page used to be a pop-up on Entitlements).
 const LEAVE_SETTINGS_KEYS = new Set([
   'leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth', 'leaveGenerate', 'leaveEarnedAccrual',
-  'leaveApprovalWorkflow', 'leaveCompanyRules', 'leaveSpecialSetting', 'leaveReasons',
+  'leaveApprovalWorkflow', 'leaveReasons',
   // 75bdb706 — the replacement credit rules, moved here from Leave > HR > Replacement Credit.
   'replacementCreditConfig',
   // 73772a36 (revision 3) — 'leaveManagement' left the Settings cards: it is a Leave > HR rail row.
@@ -641,7 +624,7 @@ export const leavePack: ModulePack = {
     // year-open the way leave_year_config was mistaken for one.
     { table: 'leave_generation_run', note: 'one row per Generate Entitlement run: who, which year/types, which criteria, the counts' },
     { table: 'leave_generation_run_item', note: 'per (employment, leave type) verdict of a generation run — the downloadable log' },
-    { table: 'leave_encashment_policy', note: 'encashment ORP divisor + eligibility policy' },
+    { table: 'leave_encashment_policy', note: 'the former per-company encashment policy; nothing reads it since a708233b' },
     { table: 'leave_encashment_snapshot', note: 'resignation-approval frozen encashable-day snapshot (ADR-0069)' },
   ],
   serviceFacade: 'packs/leave/service',

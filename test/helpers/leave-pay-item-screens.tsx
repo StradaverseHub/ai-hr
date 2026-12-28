@@ -1,0 +1,44 @@
+/** d5444f97 — Payroll Impact of a fictional leave type with a long pay item list, for the DOM and browser tests. */
+import { LeaveTypeTabs } from '../../app/admin/leave-config/types/leave-type-tabs';
+import type { SaveLeaveTypeTab } from '../../app/admin/leave-config/types/tab-save';
+import type { LeaveTypePayItems } from '../../core/leave-unpaid-pay-item';
+import { replacementLeaveType } from './follow-rl-credit-screens';
+
+const itemId = (n: number) => `0eeeeeee-0000-4000-8000-${String(n).padStart(12, '0')}`;
+/** Forty of each kind, by name as the server sends them, with the ones the tests look for among them. */
+const many = (kind: 'earning' | 'deduction', from: number) =>
+  Array.from({ length: 40 }, (_, i) => ({ id: itemId(from + i), code: `${kind === 'earning' ? 'E' : 'D'}${100 + i}`, name: `Fictional ${kind} ${String(i + 1).padStart(2, '0')}` }));
+export const ENCASH = { id: itemId(901), code: 'LV_ENCASH', name: 'Leave encashment' };
+export const NEGATIVE = { id: itemId(902), code: 'NEG_LV', name: 'Negative leave' };
+export const OVERTAKEN = { id: itemId(903), code: 'OVR_LV', name: 'Overtaken leave' };
+export const UNPAID = { id: itemId(904), code: 'UPL', name: 'Unpaid leave' };
+export const NOTHING_SAVED: LeaveTypePayItems['saved'] = { unpaid: null, encashment: null, overtaken: null, negative: null };
+export const payItems = (saved: Partial<LeaveTypePayItems['saved']> = {}): LeaveTypePayItems => ({
+  earnings: [...many('earning', 100), ENCASH],
+  deductions: [...many('deduction', 200), NEGATIVE, OVERTAKEN, UNPAID],
+  saved: { ...NOTHING_SAVED, ...saved },
+});
+
+const noop = () => {};
+export function PayrollImpactTab({ annual, paid = true, items = payItems(), saveTab }: {
+  annual: boolean;
+  paid?: boolean;
+  items?: LeaveTypePayItems;
+  saveTab: SaveLeaveTypeTab;
+}) {
+  const name = annual ? 'Annual Leave' : 'Study Leave';
+  return (
+    <LeaveTypeTabs
+      type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-0000d5444f97', name, code: annual ? 'AL' : 'STUDY', role: annual ? 'annual' : null, paid })}
+      sweep={{ leaveTypeName: name, annualSwitch: annual ? 'on' : 'off', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+      orgAssignmentOptions={{}}
+      balanceSourceOptions={[]}
+      view="payroll"
+      payItems={items}
+      isAnnualLeave={annual}
+      updateTypeAction={noop}
+      setTypeRulesAction={noop}
+      saveTabAction={saveTab}
+    />
+  );
+}

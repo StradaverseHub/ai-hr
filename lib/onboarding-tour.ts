@@ -135,7 +135,8 @@ const GUIDE_TOUR: Record<string, string> = {
   'admin-mobile-app': 'mobileDesign',
   'employee-notifications': 'notifications',
   'admin-communications': 'communications',
-  // ADR-0173: the private cases guide offers the My Profile walkthrough, where its entry card is.
+  // ADR-0173: the private cases guide offers the My Profile walkthrough, the person's own pages. No step shows private
+  // cases: they have no card or menu row since 28 Dec 2026 (07c1e459).
   'private-cases': 'me',
   // AI v2 W8: the loops guide offers the AI Centre walkthrough, as the AI Centre operations guide does.
   'admin-ai-loops': 'intelligence',

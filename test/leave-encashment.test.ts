@@ -1,11 +1,10 @@
 /**
- * Leave Encashment (ADR-0069) — leave-side freeze + calculate + expose. Covers: pure rounding; policy
- * on/off gating; the freeze itself (figures, event, idempotency, company scope); the DB trigger (post-freeze
- * writes blocked); the pre-check (requestLeave throws before the trigger); the four sweeps skipping a
- * frozen employment; pending-AL auto-reject at freeze time; unfreeze/adjust overrides + RLS; no-ANNUAL-type
- * failure isolation; the direct-termination bypass; and the payroll (leaverAdvisory) exposure.
+ * Leave Encashment (ADR-0069, amended by a708233b) — accepting a resignation freezes nothing, whatever encashment policy is
+ * still stored; and a balance that was frozen before still counts as it did: its figure wins in payroll (leaverAdvisory), the
+ * DB trigger blocks ledger writes, requestLeave refuses before the trigger, the sweeps skip the employee, and HR can adjust or
+ * unfreeze it (RLS). The frozen rows here are written straight into the table: no code creates one any more.
  */
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { lockLeaveDependenciesTx } from '../core/leave-dependency-lock';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { randomUUID } from 'node:crypto';
@@ -16,14 +15,13 @@ import { hireEmployee, terminateEmployment } from '../core/org';
 import { decideResignation, submitResignation } from '../core/offboarding';
 import {
   adjustEncashment,
-  computeEncashableDays,
   encashableDaysForEmployment,
   encashmentSnapshotForEmployment,
   LeaveBalanceFrozenError,
-  setEncashmentPolicy,
   unfreezeEncashment,
 } from '../core/leave-encashment';
 import { accrueEarnedLeave, decideLeave, openLeaveYear, requestLeave } from '../core/leave';
+import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { createBatch, leaverAdvisory } from '../core/payroll';
 import {
   adminCtx,
@@ -64,8 +62,9 @@ async function grantAnnual(employmentId: string, days: string, effectiveOn = '20
   });
 }
 
-async function enablePolicy(autoFreeze = true) {
-  await setEncashmentPolicy(adminCtx(b), { companyId: b.companyId, enabled: true, autoFreeze });
+/** A company's encashment policy as Company Rules used to store it, with both boxes on. Nothing reads it any more. */
+async function storePolicy(companyId = b.companyId) {
+  await owner.db.insert(schema.leaveEncashmentPolicy).values({ tenantId: b.tenantId, companyId, enabled: true, autoFreeze: true });
 }
 
 async function resign(employmentId: string, lastWorkingDay: string) {
@@ -81,6 +80,22 @@ async function approveResignation(requestId: string) {
   return decideResignation(adminCtx(b), { requestId, decision: 'accepted' });
 }
 
+type Frozen = { balance: number; days: number; leaveTypeId?: string };
+/** The row an accepted resignation used to leave behind when the policy was on: the balance, and its whole days. */
+async function freeze(employmentId: string, requestId: string, frozen: Frozen) {
+  const [row] = await owner.db.insert(schema.leaveEncashmentSnapshot).values({
+    tenantId: b.tenantId, employmentId, resignationRequestId: requestId, leaveTypeId: frozen.leaveTypeId ?? b.annualLeaveTypeId,
+    balanceDays: frozen.balance.toFixed(2), encashableDays: frozen.days.toFixed(2), calculatedAsOf: '2026-07-03', status: 'frozen',
+  }).returning({ id: schema.leaveEncashmentSnapshot.id });
+  return row.id;
+}
+/** An employee whose resignation was accepted while balances were still frozen. */
+async function resignedAndFrozen(employmentId: string, lastWorkingDay: string, frozen: Frozen) {
+  const requestId = await resign(employmentId, lastWorkingDay);
+  await approveResignation(requestId);
+  return freeze(employmentId, requestId, frozen);
+}
+
 beforeAll(async () => {
   await migrateTestDb();
 });
@@ -92,138 +107,70 @@ afterAll(async () => {
   await closeAll();
 });
 
-describe('ADR-0069 — pure rounding (computeEncashableDays)', () => {
-  it('rounds half-up to whole days, clamped at 0', () => {
-    expect(computeEncashableDays(-3)).toBe(0);
-    expect(computeEncashableDays(0)).toBe(0);
-    expect(computeEncashableDays(0.4)).toBe(0);
-    expect(computeEncashableDays(0.5)).toBe(1);
-    expect(computeEncashableDays(8.4)).toBe(8);
-    expect(computeEncashableDays(8.5)).toBe(9);
-    expect(computeEncashableDays(8.87)).toBe(9);
+describe('a708233b — accepting a resignation freezes nothing', () => {
+  it.each([['no policy', false], ['a policy still stored, both boxes on', true]] as const)('%s: the balance and the waiting Annual Leave stay as they are, and payroll reads the live balance', async (_name, stored) => {
+    const emp = await hire();
+    await grantAnnual(emp, '8.4');
+    if (stored) await storePolicy();
+    const policies = await owner.db.select().from(schema.leaveEncashmentPolicy);
+    expect(policies).toHaveLength(stored ? 1 : 0);
+    // Thursday and Friday, decided date by date (which needs a single approval level): the freeze used to turn down each
+    // waiting date as well as the request.
+    await setLeaveApprovalPolicy(adminCtx(b), { companyId: b.companyId, levels: ['hr_admin'] });
+    await owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: true }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
+    const waiting = await requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: b.annualLeaveTypeId, startDate: '2026-07-09', endDate: '2026-07-10' });
+    const reqId = await resign(emp, '2026-07-15');
+    await approveResignation(reqId);
+
+    // The termination itself is as before.
+    const [employee] = await owner.db.select().from(schema.employment).where(eq(schema.employment.id, emp));
+    expect(employee.terminatedOn).toBe('2026-07-15');
+    const [resignation] = await owner.db.select().from(schema.resignationRequest).where(eq(schema.resignationRequest.id, reqId));
+    expect(resignation.status).toBe('accepted');
+
+    // Nothing was frozen, and no request was turned down.
+    expect(await owner.db.select().from(schema.leaveEncashmentSnapshot)).toHaveLength(0);
+    expect(await encashmentSnapshotForEmployment(adminCtx(b), emp)).toBeNull();
+    expect(await withTenant(adminCtx(b), (tx) => encashableDaysForEmployment(tx, emp))).toBeNull();
+    expect(await ledgerBalance(emp, b.annualLeaveTypeId)).toBe(8.4);
+    const [request] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.id, waiting.leaveRequestId));
+    expect(request.status).toBe('pending');
+    const dates = await owner.db.select().from(schema.leaveRequestDate).where(eq(schema.leaveRequestDate.leaveRequestId, waiting.leaveRequestId));
+    expect(dates.map((d) => [d.leaveDate, d.status, d.rejectReason]).sort()).toEqual([['2026-07-09', 'pending', null], ['2026-07-10', 'pending', null]]);
+    const events = await owner.db.select({ type: schema.domainEvent.eventType }).from(schema.domainEvent).where(eq(schema.domainEvent.tenantId, b.tenantId));
+    expect(events.map((e) => e.type)).toContain('resignation.accepted');
+    expect(events.map((e) => e.type).filter((type) => type.startsWith('leave-encashment.') || type === 'leave-request.rejected')).toEqual([]);
+
+    // The leaver list: the live balance, with its decimals.
+    await owner.db.insert(schema.compensation).values({ tenantId: b.tenantId, employmentId: emp, basicSalary: '2600.00', validFrom: '2020-01-01' });
+    const batch = await createBatch(adminCtx(b), { companyId: b.companyId, payPeriod: '2026-07' });
+    const row = (await leaverAdvisory(adminCtx(b), batch.batchId)).find((r) => r.employmentId === emp);
+    expect(row).toMatchObject({ encashmentSource: 'live_balance', annualBalance: 8.4 });
+    expect(row!.suggested).toBeCloseTo(840, 2);
+
+    // The stored policy row is left alone.
+    expect(await owner.db.select().from(schema.leaveEncashmentPolicy)).toEqual(policies);
+  });
+
+  it('with a policy stored, the approver still decides the waiting Annual Leave, and the balance follows', async () => {
+    const emp = await hire();
+    await grantAnnual(emp, '10');
+    await storePolicy();
+    const waiting = await requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: b.annualLeaveTypeId, startDate: '2026-07-10', endDate: '2026-07-10' });
+    await approveResignation(await resign(emp, '2026-08-01'));
+    expect((await decideLeave(adminCtx(b), { leaveRequestId: waiting.leaveRequestId, decision: 'approved' })).status).toBe('approved');
+    expect(await ledgerBalance(emp, b.annualLeaveTypeId)).toBe(9);
+    // And another request, in the notice period, is taken as from anyone else.
+    const later = await requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: b.annualLeaveTypeId, startDate: '2026-07-15', endDate: '2026-07-15' });
+    expect(later.leaveRequestId).toBeTruthy();
   });
 });
 
-describe('ADR-0069 — policy gating', () => {
-  it('policy OFF (default): resignation approval does not freeze, ledger untouched', async () => {
-    const emp = await hire();
-    await grantAnnual(emp, '10');
-    const reqId = await resign(emp, '2026-08-01');
-    await approveResignation(reqId);
-    const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
-    expect(snap).toBeNull();
-    expect(await ledgerBalance(emp, b.annualLeaveTypeId)).toBe(10);
-  });
-
-  it('policy ON: freeze produces correct figures + event + one committed tx', async () => {
-    const emp = await hire();
-    await grantAnnual(emp, '10.4');
-    await enablePolicy();
-    const reqId = await resign(emp, '2026-08-01');
-    await approveResignation(reqId);
-
-    const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
-    expect(snap).not.toBeNull();
-    expect(snap!.balanceDays).toBe(10.4);
-    expect(snap!.encashableDays).toBe(10); // 10.4 -> floor(10.4+0.5)=10
-    expect(snap!.status).toBe('frozen');
-    expect(snap!.days).toBe(10);
-
-    const payload = await latestEventPayload(b.tenantId, snap!.id, 'leave-encashment.frozen');
-    expect(payload).toMatchObject({ balanceDays: 10.4, encashableDays: 10, resignationRequestId: reqId });
-  });
-
-  it('company scope: an employee of a non-enabled company is not frozen', async () => {
-    // Second company, policy left off.
-    const [c2] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Other Sdn Bhd' }).returning({ id: schema.company.id });
-    const [d2] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: c2.id, name: 'Ops2' }).returning({ id: schema.department.id });
-    await enablePolicy(); // enabled only for b.companyId
-    const e2 = await hireEmployee(adminCtx(b), {
-      person: { fullName: 'Other', primaryEmail: `other_${randomUUID().slice(0, 8)}@t.local` },
-      companyId: c2.id,
-      departmentId: d2.id,
-      employmentType: 'full_time',
-      hiredOn: '2020-01-01',
-    });
-    await grantAnnual(e2.employmentId, '5');
-    const reqId = await resign(e2.employmentId, '2026-08-01');
-    await approveResignation(reqId);
-    const snap = await encashmentSnapshotForEmployment(adminCtx(b), e2.employmentId);
-    expect(snap).toBeNull();
-  });
-
-  it('once-only: freezing twice for the same resignation returns the same snapshot, no duplicate', async () => {
-    const emp = await hire();
-    await grantAnnual(emp, '6');
-    await enablePolicy();
-    const reqId = await resign(emp, '2026-08-01');
-    await approveResignation(reqId);
-    const snap1 = await encashmentSnapshotForEmployment(adminCtx(b), emp);
-
-    // Directly re-invoke the freeze path via the same resignation — simulate a retry.
-    const { freezeOnResignationApprovalTx } = await import('../core/leave-encashment');
-    const [emprow] = await owner.db.select({ companyId: schema.employment.companyId }).from(schema.employment).where(eq(schema.employment.id, emp)).limit(1);
-    await withTenant(adminCtx(b), (tx) =>
-      freezeOnResignationApprovalTx(tx, adminCtx(b), { employmentId: emp, companyId: emprow!.companyId, resignationRequestId: reqId, asOf: '2026-07-03' }),
-    );
-    const rows = await owner.db.select().from(schema.leaveEncashmentSnapshot).where(eq(schema.leaveEncashmentSnapshot.resignationRequestId, reqId));
-    expect(rows.length).toBe(1);
-    expect(rows[0].id).toBe(snap1!.id);
-  });
-
-  it('negative balance clamps to 0', async () => {
-    const emp = await hire();
-    await grantAnnual(emp, '-2');
-    await enablePolicy();
-    const reqId = await resign(emp, '2026-08-01');
-    await approveResignation(reqId);
-    const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
-    expect(snap!.balanceDays).toBe(-2);
-    expect(snap!.encashableDays).toBe(0);
-  });
-
-  it('no ANNUAL type in tenant: resignation approval still succeeds, no snapshot (failure isolation)', async () => {
-    // Archive the seeded ANNUAL type so annualLeaveTypeIdTx() finds no active one.
-    await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
-    // An archived Annual Leave still answers when no active one does (annualLeaveTypeOf) — so the code goes too, to truly
-    // have no Annual Leave type and exercise the no-op path.
-    await owner.db.update(schema.leaveType).set({ code: 'NOT_ANNUAL' }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
-    const emp = await hire();
-    await enablePolicy();
-    const reqId = await resign(emp, '2026-08-01');
-    await expect(approveResignation(reqId)).resolves.toBeTruthy();
-    const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
-    expect(snap).toBeNull();
-  });
-});
-
-describe('ADR-0069 — pending AL + freeze enforcement', () => {
-  it('pending AL at freeze time is auto-rejected with a system note + event; inbox not jammed', async () => {
-    const emp = await hire();
-    await grantAnnual(emp, '10');
-    await enablePolicy();
-    // Submit a pending Annual Leave request BEFORE the resignation is approved.
-    const leaveReq = await requestLeave(adminCtx(b), {
-      employmentId: emp,
-      leaveTypeId: b.annualLeaveTypeId,
-      startDate: '2026-07-10',
-      endDate: '2026-07-10',
-    });
-    const reqId = await resign(emp, '2026-08-01');
-    await approveResignation(reqId);
-
-    const [lr] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.id, leaveReq.leaveRequestId)).limit(1);
-    expect(lr.status).toBe('rejected');
-    const payload = await latestEventPayload(b.tenantId, leaveReq.leaveRequestId, 'leave-request.rejected');
-    expect(payload).toMatchObject({ decision: 'rejected', auto: true });
-  });
-
+describe('ADR-0069 — a balance frozen before stays closed', () => {
   it('post-freeze: a new AL requestLeave throws LeaveBalanceFrozenError; SICK still works', async () => {
     const emp = await hire();
     await grantAnnual(emp, '10');
-    await enablePolicy();
-    const reqId = await resign(emp, '2026-08-01');
-    await approveResignation(reqId);
+    await resignedAndFrozen(emp, '2026-08-01', { balance: 10, days: 10 });
 
     await expect(
       requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: b.annualLeaveTypeId, startDate: '2026-07-15', endDate: '2026-07-15' }),
@@ -245,9 +192,7 @@ describe('ADR-0069 — pending AL + freeze enforcement', () => {
   it('an admin-attempted ledger write for the frozen type is blocked by the DB trigger', async () => {
     const emp = await hire();
     await grantAnnual(emp, '10');
-    await enablePolicy();
-    const reqId = await resign(emp, '2026-08-01');
-    await approveResignation(reqId);
+    await resignedAndFrozen(emp, '2026-08-01', { balance: 10, days: 10 });
 
     let caught: unknown;
     try {
@@ -282,9 +227,7 @@ describe('ADR-0069 — sweeps skip a frozen employment', () => {
     const frozenEmp = await hire('Frozen');
     const otherEmp = await hire('Other');
     await grantAnnual(frozenEmp, '10');
-    await enablePolicy();
-    const reqId = await resign(frozenEmp, '2026-07-31');
-    await approveResignation(reqId);
+    await resignedAndFrozen(frozenEmp, '2026-07-31', { balance: 10, days: 10 });
 
     const before = await ledgerBalance(frozenEmp, b.annualLeaveTypeId);
     await accrueEarnedLeave(adminCtx(b), { asOf: '2026-07-03' });
@@ -299,9 +242,7 @@ describe('ADR-0069 — sweeps skip a frozen employment', () => {
   it('openLeaveYear skips a frozen employment', async () => {
     const frozenEmp = await hire('FrozenOY');
     await grantAnnual(frozenEmp, '3', '2025-06-01');
-    await enablePolicy();
-    const reqId = await resign(frozenEmp, '2026-07-31');
-    await approveResignation(reqId);
+    await resignedAndFrozen(frozenEmp, '2026-07-31', { balance: 3, days: 3 });
     const before = await ledgerBalance(frozenEmp, b.annualLeaveTypeId);
     // year 2026: hiredOn (2020-01-01) < yearStart and terminatedOn (2026-07-31) >= yearStart (2026-01-01),
     // so the frozen employment is still in scope for this sweep (and thus exercises the skip).
@@ -316,9 +257,7 @@ describe('ADR-0069 — overrides (unfreeze / adjust)', () => {
   it('unfreeze re-opens the ledger; adjust sets override + re-locks; events carry before/after', async () => {
     const emp = await hire();
     await grantAnnual(emp, '10');
-    await enablePolicy();
-    const reqId = await resign(emp, '2026-08-01');
-    await approveResignation(reqId);
+    await resignedAndFrozen(emp, '2026-08-01', { balance: 10, days: 10 });
     const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
 
     // Cannot write while frozen.
@@ -351,19 +290,21 @@ describe('ADR-0069 — overrides (unfreeze / adjust)', () => {
   it('unfreeze/adjust require a mandatory reason', async () => {
     const emp = await hire();
     await grantAnnual(emp, '10');
-    await enablePolicy();
-    const reqId = await resign(emp, '2026-08-01');
-    await approveResignation(reqId);
+    await resignedAndFrozen(emp, '2026-08-01', { balance: 10, days: 10 });
     const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
     await expect(unfreezeEncashment(adminCtx(b), { snapshotId: snap!.id, reason: '  ' })).rejects.toThrow();
     await expect(adjustEncashment(adminCtx(b), { snapshotId: snap!.id, overrideDays: 5, reason: '' })).rejects.toThrow();
   });
 
-  it('non-admin ctx cannot write the policy (RLS)', async () => {
+  it('an employee cannot adjust or unfreeze their own frozen balance (RLS)', async () => {
     const emp = await hire();
-    const uE = await createAppUser(b.tenantId, (await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, emp)).limit(1))[0].personId, 'employee');
-    const empCtx: SessionContext = { tenantId: b.tenantId, userId: uE, roles: ['employee'], entitlements: harnessSnapshot(b.tenantId) };
-    await expect(setEncashmentPolicy(empCtx, { companyId: b.companyId, enabled: true, autoFreeze: true })).rejects.toThrow();
+    await grantAnnual(emp, '10');
+    const snapshotId = await resignedAndFrozen(emp, '2026-08-01', { balance: 10, days: 10 });
+    const [{ personId }] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, emp)).limit(1);
+    const empCtx: SessionContext = { tenantId: b.tenantId, userId: await createAppUser(b.tenantId, personId, 'employee'), roles: ['employee'], personId, entitlements: harnessSnapshot(b.tenantId) };
+    await expect(adjustEncashment(empCtx, { snapshotId, overrideDays: 30, reason: 'Fictional own change' })).rejects.toThrow();
+    await expect(unfreezeEncashment(empCtx, { snapshotId, reason: 'Fictional own change' })).rejects.toThrow();
+    expect(await encashmentSnapshotForEmployment(adminCtx(b), emp)).toMatchObject({ id: snapshotId, status: 'frozen', overrideDays: null, days: 10 });
   });
 });
 
@@ -371,7 +312,7 @@ describe('ADR-0069 — direct termination bypass', () => {
   it('a directly-typed termination creates no snapshot; leaverAdvisory shows live_balance', async () => {
     const emp = await hire();
     await grantAnnual(emp, '7');
-    await enablePolicy();
+    await storePolicy();
     await terminateEmployment(adminCtx(b), { employmentId: emp, terminationDate: '2026-07-03', terminationType: 'voluntary' });
     const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
     expect(snap).toBeNull();
@@ -381,30 +322,32 @@ describe('ADR-0069 — direct termination bypass', () => {
 });
 
 describe('ADR-0069 — payroll exposure (leaverAdvisory)', () => {
-  it('a frozen snapshot wins over the live balance in leaverAdvisory suggested figure', async () => {
+  it('a frozen snapshot wins over the live balance in leaverAdvisory, until HR adjusts or unfreezes it', async () => {
     const emp = await hire();
-    await grantAnnual(emp, '10');
-    await enablePolicy();
-    const reqId = await resign(emp, '2026-07-15');
-    await approveResignation(reqId);
+    await grantAnnual(emp, '10.4');
+    const snapshotId = await resignedAndFrozen(emp, '2026-07-15', { balance: 10.4, days: 10 });
 
     await owner.db.insert(schema.compensation).values({
       tenantId: b.tenantId, employmentId: emp, basicSalary: '2600.00', validFrom: '2020-01-01',
     });
     const batch = await createBatch(adminCtx(b), { companyId: b.companyId, payPeriod: '2026-07' });
+    const leaver = async () => (await leaverAdvisory(adminCtx(b), batch.batchId)).find((r) => r.employmentId === emp);
 
-    const rows = await leaverAdvisory(adminCtx(b), batch.batchId);
-    const row = rows.find((r) => r.employmentId === emp);
+    const row = await leaver();
     expect(row).toBeTruthy();
     expect(row!.encashmentSource).toBe('frozen_snapshot');
-    expect(row!.annualBalance).toBe(10); // the frozen/effective day-count
+    expect(row!.annualBalance).toBe(10); // the frozen whole days, not the live 10.4
     expect(row!.suggested).toBeCloseTo((2600 / 26) * 10, 2);
+
+    await adjustEncashment(adminCtx(b), { snapshotId, overrideDays: 6, reason: 'Fictional correction' });
+    expect(await leaver()).toMatchObject({ encashmentSource: 'frozen_snapshot', annualBalance: 6, suggested: 600 });
+    await unfreezeEncashment(adminCtx(b), { snapshotId, reason: 'Fictional correction' });
+    expect(await leaver()).toMatchObject({ encashmentSource: 'live_balance', annualBalance: 10.4 });
   });
 
   it('no snapshot: leaverAdvisory falls back to the live balance unchanged', async () => {
     const emp = await hire();
     await grantAnnual(emp, '4');
-    // policy left OFF
     const reqId = await resign(emp, '2026-07-15');
     await approveResignation(reqId);
     await owner.db.insert(schema.compensation).values({ tenantId: b.tenantId, employmentId: emp, basicSalary: '2600.00', validFrom: '2020-01-01' });
@@ -452,19 +395,15 @@ describe('d5444f97 — Annual Leave is found by its role, not by the code ANNUAL
     expect(await leaverRow(emp)).toMatchObject({ encashmentSource: 'live_balance', annualBalance: LIVE_DAYS, basic: 2600, suggested: 700 });
   });
 
-  it('the resignation freeze takes the same leave type, and closes that type for new and pending applications', async () => {
+  it('a figure frozen on the active type answers, and that type is closed for new applications', async () => {
     const emp = await hire();
     const alId = await recode('annual');
     await grant(emp, b.annualLeaveTypeId, OLD_DAYS);
     await grant(emp, alId, LIVE_DAYS);
-    await enablePolicy();
-    const pending = await requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: alId, startDate: '2026-07-10', endDate: '2026-07-10' });
-    await approveResignation(await resign(emp, '2026-07-15'));
+    await resignedAndFrozen(emp, '2026-07-15', { balance: LIVE_DAYS, days: LIVE_DAYS, leaveTypeId: alId });
 
     const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
     expect(snap).toMatchObject({ leaveTypeId: alId, balanceDays: LIVE_DAYS, days: LIVE_DAYS, status: 'frozen' });
-    const [request] = await owner.db.select().from(schema.leaveRequest).where(eq(schema.leaveRequest.id, pending.leaveRequestId));
-    expect(request.status).toBe('rejected');
     await expect(requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: alId, startDate: '2026-07-13', endDate: '2026-07-13' }))
       .rejects.toThrow(LeaveBalanceFrozenError);
     expect(await leaverRow(emp)).toMatchObject({ encashmentSource: 'frozen_snapshot', annualBalance: LIVE_DAYS, suggested: 700 });
@@ -473,8 +412,7 @@ describe('d5444f97 — Annual Leave is found by its role, not by the code ANNUAL
   it('a figure frozen earlier on the archived type stays locked until HR unfreezes it; then the active type answers', async () => {
     const emp = await hire();
     await grant(emp, b.annualLeaveTypeId, OLD_DAYS);
-    await enablePolicy();
-    await approveResignation(await resign(emp, '2026-07-15')); // frozen while ANNUAL was still the active type
+    await resignedAndFrozen(emp, '2026-07-15', { balance: OLD_DAYS, days: OLD_DAYS }); // frozen while ANNUAL was still the active type
     const alId = await recode('annual');
     await grant(emp, alId, LIVE_DAYS);
     const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
@@ -523,9 +461,7 @@ describe('ADR-0069 — RLS smoke', () => {
   it('employee session CAN read own snapshot, CANNOT write it', async () => {
     const emp = await hire();
     await grantAnnual(emp, '6');
-    await enablePolicy();
-    const reqId = await resign(emp, '2026-08-01');
-    await approveResignation(reqId);
+    await resignedAndFrozen(emp, '2026-08-01', { balance: 6, days: 6 });
     const snap = await encashmentSnapshotForEmployment(adminCtx(b), emp);
 
     const [empRow] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, emp)).limit(1);
@@ -545,10 +481,10 @@ describe('ADR-0069 — RLS smoke', () => {
 
 
 describe('participating encashment override ownership — authored, unrun acceptance', () => {
-  it.each(['unfreeze-employment', 'unfreeze-row', 'adjust-employment', 'adjust-row', 'policy-employment'] as const)('%s refuses contention without snapshot/event effects, then succeeds', async mode => {
+  it.each(['unfreeze-employment', 'unfreeze-row', 'adjust-employment', 'adjust-row'] as const)('%s refuses contention without snapshot/event effects, then succeeds', async mode => {
     const ctx = adminCtx(b), employeeId = await hire('FictionalEncashmentOwnership');
     const today = todayInKualaLumpur(), lastDay = new Date(Date.parse(`${today}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
-    await grantAnnual(employeeId, '5', `${today.slice(0, 4)}-01-01`); await enablePolicy();
+    await grantAnnual(employeeId, '5', `${today.slice(0, 4)}-01-01`);
     const [employee] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment)
       .where(eq(schema.employment.id, employeeId));
     const userId = await createAppUser(b.tenantId, employee.personId, 'employee');
@@ -556,17 +492,14 @@ describe('participating encashment override ownership — authored, unrun accept
       personId: employee.personId, entitlements: harnessSnapshot(b.tenantId) };
     const requested = await submitResignation(asEmployee, { employmentId: employeeId, lastWorkingDay: lastDay });
     await approveResignation(requested.requestId);
+    await freeze(employeeId, requested.requestId, { balance: 5, days: 5 });
     const snap = await encashmentSnapshotForEmployment(ctx, employeeId);
     expect(snap).not.toBeNull();
     const snapshotId = snap!.id;
-    const mutate = () => mode.startsWith('policy')
-      ? setEncashmentPolicy(ctx, { companyId: b.companyId, enabled: false, autoFreeze: false })
-      : mode.startsWith('unfreeze')
+    const mutate = () => mode.startsWith('unfreeze')
       ? unfreezeEncashment(ctx, { snapshotId, reason: 'Fictional source correction' })
       : adjustEncashment(ctx, { snapshotId, overrideDays: 3.5, reason: 'Fictional source correction' });
     const state = async () => ({
-      policies: await owner.db.select().from(schema.leaveEncashmentPolicy)
-        .where(eq(schema.leaveEncashmentPolicy.companyId, b.companyId)),
       snapshots: await owner.db.select().from(schema.leaveEncashmentSnapshot)
         .where(eq(schema.leaveEncashmentSnapshot.id, snapshotId)),
       events: await owner.db.select({ id: schema.domainEvent.id }).from(schema.domainEvent)
@@ -598,19 +531,16 @@ describe('participating encashment override ownership — authored, unrun accept
     expect(after.snapshots).toHaveLength(1);
     expect(after.snapshots[0].status).toBe(mode.startsWith('unfreeze') ? 'unfrozen' : 'frozen');
     if (mode.startsWith('adjust')) expect(Number(after.snapshots[0].overrideDays)).toBe(3.5);
-    if (mode.startsWith('policy')) {
-      expect(after.policies).toHaveLength(1); expect(after.policies[0].enabled).toBe(false); expect(after.policies[0].autoFreeze).toBe(false);
-    }
     expect(after.events).toHaveLength(before.events.length + 1);
   });
 });
 
 
-describe('participating resignation acceptance and freeze — authored, unrun acceptance', () => {
-  it.each(['employee-interval', 'request-row'] as const)('refuses a held %s without termination/freeze effects, then accepts once', async heldKind => {
+describe('participating resignation acceptance — authored, unrun acceptance', () => {
+  it.each(['employee-interval', 'request-row'] as const)('refuses a held %s without termination effects, then accepts once and freezes nothing', async heldKind => {
     const ctx = adminCtx(b), employeeId = await hire('FictionalResignationOwnership');
     const today = todayInKualaLumpur(), lastDay = new Date(Date.parse(`${today}T00:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
-    await grantAnnual(employeeId, '5', `${today.slice(0, 4)}-01-01`); await enablePolicy();
+    await grantAnnual(employeeId, '5', `${today.slice(0, 4)}-01-01`); await storePolicy();
     const [employee] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment)
       .where(eq(schema.employment.id, employeeId));
     const userId = await createAppUser(b.tenantId, employee.personId, 'employee');
@@ -650,8 +580,7 @@ describe('participating resignation acceptance and freeze — authored, unrun ac
     await approveResignation(requested.requestId);
     const accepted = await state();
     expect(accepted.requests[0].status).toBe('accepted'); expect(accepted.employment[0].terminatedOn).toBe(lastDay);
-    expect(accepted.snapshots).toHaveLength(1); expect(Number(accepted.snapshots[0].balanceDays)).toBe(5);
-    expect(accepted.snapshots[0].status).toBe('frozen');
+    expect(accepted.snapshots).toHaveLength(0);
     await expect(approveResignation(requested.requestId)).rejects.toThrow('already accepted');
     expect(await state()).toEqual(accepted);
   });

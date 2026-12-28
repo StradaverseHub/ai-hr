@@ -19,7 +19,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
-import { type SessionContext } from '../db/client';
+import { withTenant, type SessionContext } from '../db/client';
+import { actorOf, appendEvent } from '../db/events';
 import { resolveEntitlementsTx } from '../core/entitlements';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
@@ -27,7 +28,6 @@ import { decideLeave, decideLeaveDate, requestLeave } from '../core/leave';
 import { createClaimType, decideClaim, submitClaim } from '../core/claims';
 import { decideAttendanceCorrection, requestAttendanceCorrection } from '../core/attendance';
 import { decideResignation, submitResignation } from '../core/offboarding';
-import { setEncashmentPolicy } from '../core/leave-encashment';
 import { approvalHistoryCount, listApprovalHistory } from '../core/read';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -280,7 +280,8 @@ describe('Approval activity history (44a89810)', () => {
     expect(approved.some((r) => r.eventType === 'resignation.accepted')).toBe(true);
   });
 
-  it('(g) an encashment auto-rejection surfaces as System (automatic), not the approving admin', async () => {
+  // a708233b: accepting a resignation turns down no leave any more. The ones it turned down before are still in the history.
+  it('(g) an encashment auto-rejection recorded before surfaces as System (automatic), not the approving admin', async () => {
     const emp = await hire('Leaver');
     await owner.db.insert(schema.leaveLedger).values({
       tenantId: b.tenantId,
@@ -290,8 +291,6 @@ describe('Approval activity history (44a89810)', () => {
       days: '10',
       effectiveOn: '2026-01-01',
     });
-    await setEncashmentPolicy(A(b), { companyId: b.companyId, enabled: true, autoFreeze: true });
-    // A pending AL request BEFORE the resignation is approved → auto-rejected at freeze time.
     const { leaveRequestId } = await requestLeave(A(b), {
       employmentId: emp.employmentId,
       leaveTypeId: b.annualLeaveTypeId,
@@ -301,6 +300,16 @@ describe('Approval activity history (44a89810)', () => {
     const empCtx = await userCtx(emp.personId, 'employee');
     const { requestId } = await submitResignation(empCtx, { employmentId: emp.employmentId, lastWorkingDay: futureLastWorkingDay() });
     await decideResignation(A(b), { requestId, decision: 'accepted' });
+    // As the freeze recorded it: by the admin who accepted the resignation, marked automatic.
+    await withTenant(A(b), (tx) => appendEvent(tx, {
+      tenantId: b.tenantId,
+      aggregateType: 'leave-request',
+      aggregateId: leaveRequestId,
+      eventType: 'leave-request.rejected',
+      actor: actorOf(A(b)),
+      subjectEmploymentId: emp.employmentId,
+      payload: { decision: 'rejected', rejectReason: 'Leave balance frozen for encashment (resignation approved).', auto: true },
+    }));
 
     const rows = await listApprovalHistory(A(b));
     const autoRow = rows.find((r) => r.aggregateId === leaveRequestId && r.eventType === 'leave-request.rejected');

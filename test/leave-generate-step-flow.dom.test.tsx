@@ -119,7 +119,7 @@ describe('9e2b2778 · step 1', () => {
     expect(facts(panel)).toEqual([
       ['New employees', 'Automatic: anyone who joins during the year earns from their join date, on the leave type’s own earning method. This run does not decide it.'],
       ['Employees who leave', 'Handled by the existing leave rules, where the leave type’s rules prorate on leaving. This run does not decide it.'],
-      ['Not available yet', 'Generate leave until a chosen month, and Recalculate previous year.'],
+      ['Not available yet', 'Recalculate previous year.'],
     ]);
     expect(panel.querySelectorAll('input, select, textarea, button, [role="switch"], [role="checkbox"]')).toHaveLength(0);
   });

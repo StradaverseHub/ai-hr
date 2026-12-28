@@ -32,20 +32,20 @@
         "placement": "left"
       },
       {
-        "id": "payslips",
-        "target": "[data-tour=\"me-payslips\"]",
-        "route": "/me",
-        "titleKey": "tour.me.payslips.title",
-        "bodyKey": "tour.me.payslips.body",
-        "placement": "top"
-      },
-      {
         "id": "attendance",
         "target": "[data-tour=\"me-attendance\"]",
         "route": "/me",
         "titleKey": "tour.me.attendance.title",
         "bodyKey": "tour.me.attendance.body",
         "placement": "right"
+      },
+      {
+        "id": "payslips",
+        "target": "[data-tour=\"me-payslips\"]",
+        "route": "/me/payslip",
+        "titleKey": "tour.me.payslips.title",
+        "bodyKey": "tour.me.payslips.body",
+        "placement": "top"
       },
       {
         "id": "leave",

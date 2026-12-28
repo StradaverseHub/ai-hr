@@ -6,7 +6,8 @@
  *
  * ONE FORM, ONE SUBMIT, EVERY STEP MOUNTED. A step is hidden, never removed, so its fields still post, under the names they
  * always had: `year`, `leaveTypeIds`, `targetMode`, the criteria fields of core/org-criteria.ts, `employmentIds` and
- * `employmentIdsRaw` (test/9e2b2778-generate-payload.dom.test.tsx). No field carries `required`: a hidden required control
+ * `employmentIdsRaw` (test/9e2b2778-generate-payload.dom.test.tsx), and `untilMonth` (790f6fbc) only while a leave type in the
+ * run uses Monthly Accrual. No field carries `required`: a hidden required control
  * makes the browser refuse to submit with nothing to focus. The form posts to `openLeaveYearAction`, the one route from a
  * browser to the grant sweep, and `runLeaveGeneration` remains the authority.
  *
@@ -20,11 +21,12 @@
  * THE FILTERS ARE KEPT while people are picked one by one, and the other way round: only the chosen method posts.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import { CriteriaFilter } from '@/components/criteria-filter';
 import { EmployeePicker, useEmployeePick, type ResolvePasted, type SearchEmployees } from '@/components/employee-picker';
 import { EmployeeCount, MatchedEmployees, RehearsalFailed, type RehearsalState } from '@/components/leave/generate-employee-panes';
+import { UntilMonthField } from '@/components/leave/generate-until-month';
 import { Fact, Facts, GenerateChoices, GenerateValidation, type GenerationQuestion, type GenerationRun } from '@/components/leave/generate-validation';
 import { Button, Card, Field, inputCls } from '@/components/ui';
 import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
@@ -32,6 +34,7 @@ import { StepProgress } from '@/components/ui/step-progress';
 import type { LeaveGenerationResult } from '@/core/leave-generation';
 import type { CriteriaSection } from '@/core/org-criteria-form';
 import type { CriteriaValues } from '@/lib/criteria-values';
+import { canGenerateUntilMonth, defaultUntilMonth, generationMonthName } from '@/lib/leave-generation-month';
 import { generationFigures, type GenerationResultFilter } from '@/lib/leave-generation-results';
 import { cn } from '@/lib/utils';
 
@@ -67,6 +70,7 @@ export function GenerateForm({
   readPasted,
   years,
   defaultYear,
+  today,
   leaveTypes,
   criteriaSections,
 }: {
@@ -77,12 +81,16 @@ export function GenerateForm({
   years: number[];
   /** The current year. */
   defaultYear: number;
-  leaveTypes: Opt[];
+  /** A Malaysian calendar day. */
+  today: string;
+  /** `usesMonthlyAccrual` is the server's answer (core/leave-generation.ts): the month applies to these leave types only. */
+  leaveTypes: (Opt & { usesMonthlyAccrual?: boolean })[];
   criteriaSections: CriteriaSection[];
 }) {
   const t = useTranslations('admin.leave');
   const tGenerate = useTranslations('admin.leaveGenerate');
   const tCriteria = useTranslations('components.criteriaFilter');
+  const locale = useLocale();
   // A server action gets a new identity each time the page is drawn again, which turning a page of Recent Generation Records
   // does. The first one is kept, so that never asks for another rehearsal or empties the employee list.
   const [ask] = useState(() => ({ preview: previewAction, search: searchEmployees, pasted: readPasted }));
@@ -90,6 +98,9 @@ export function GenerateForm({
   // ── What HR entered ─────────────────────────────────────────────────────────────────────────────────────────────────
   const [year, setYear] = useState(String(defaultYear));
   const [leaveTypeIds, setLeaveTypeIds] = useState<string[]>([]);
+  /** The month HR chose. Null = none chosen: the current month, or December of a past year, which gives what a run without a
+   *  month gives. */
+  const [chosenMonth, setChosenMonth] = useState<number | null>(null);
   const [mode, setMode] = useState<'criteria' | 'individual'>('criteria');
   const [criteria, setCriteria] = useState<CriteriaValues>(NO_CRITERIA);
   const pick = useEmployeePick(ask.pasted);
@@ -120,10 +131,18 @@ export function GenerateForm({
   // ── The rehearsal: asked again on every change ──────────────────────────────────────────────────────────────────────
   const usedCriteria = mode === 'criteria' ? criteria : NO_CRITERIA;
   const usedIds = mode === 'individual' ? pick.ids : NOBODY;
+  /** No leave type chosen is every leave type. */
+  const monthlyTypes = leaveTypes.filter((o) => o.usesMonthlyAccrual && (leaveTypeIds.length === 0 || leaveTypeIds.includes(o.value)));
+  const month = chosenMonth ?? defaultUntilMonth(Number(year), today);
+  const untilMonth = monthlyTypes.length > 0 && month !== null ? month : undefined;
   const question = useMemo<GenerationQuestion>(
-    () => ({ year: Number(year), leaveTypeIds, targetMode: mode, criteria: usedCriteria, employmentIds: usedIds }),
-    [year, leaveTypeIds, mode, usedCriteria, usedIds],
+    () => ({ year: Number(year), leaveTypeIds, targetMode: mode, criteria: usedCriteria, employmentIds: usedIds, ...(untilMonth === undefined ? {} : { untilMonth }) }),
+    [year, leaveTypeIds, mode, usedCriteria, usedIds, untilMonth],
   );
+  const chooseYear = (next: string) => {
+    setYear(next);
+    if (chosenMonth !== null && !canGenerateUntilMonth(Number(next), chosenMonth, today)) setChosenMonth(null);
+  };
   const [answered, setAnswered] = useState<{ to: GenerationQuestion; run: GenerationRun | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
   /** A pasted list still being read, or that could not be read, posts people this screen has not rehearsed. */
@@ -262,7 +281,7 @@ export function GenerateForm({
         allowUpcoming
         onSelect={(key) => show(key as StepKey)}
         steps={[
-          { key: 'types', label: t('generateStepTypes'), summary: [year, leaveTypeIds.length ? leaveTypeIds.map(typeName).join(', ') : t('generateReviewAllTypes')].join(', ') },
+          { key: 'types', label: t('generateStepTypes'), summary: [year, untilMonth === undefined ? null : tGenerate('month.until', { month: generationMonthName(untilMonth, locale) }), leaveTypeIds.length ? leaveTypeIds.map(typeName).join(', ') : t('generateReviewAllTypes')].filter(Boolean).join(', ') },
           { key: 'employees', label: t('generateStepWho'), summary: run ? t('generateMatched', { count: run.figures.matched }) : null },
           { key: 'validate', label: t('generateStepValidate'), summary: run ? tGenerate('toReview', { count: run.figures.toReview }) : null },
           { key: 'process', label: t('generateStepProcess') },
@@ -280,13 +299,19 @@ export function GenerateForm({
 
         {/* 1 Leave Selection */}
         <section hidden={step !== 'types'} data-generate-step="types">
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-4">
               <Field label={tGenerate('year')} className="w-32">
-                <select name="year" value={year} onChange={(e) => setYear(e.target.value)} className={inputCls}>
+                <select name="year" value={year} onChange={(e) => chooseYear(e.target.value)} className={inputCls}>
                   {years.map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </Field>
+              {/* Only where it could be used: it keeps its place while the chosen leave types do not use it. */}
+              {leaveTypes.some((o) => o.usesMonthlyAccrual) ? (
+                <UntilMonthField year={Number(year)} today={today} month={month} typeNames={monthlyTypes.map((o) => o.label)} onChange={setChosenMonth} />
+              ) : null}
+            </div>
+            <div className="min-w-0 max-w-2xl space-y-4">
               <div>
                 <ChipMultiSelect
                   name="leaveTypeIds"
@@ -334,9 +359,9 @@ export function GenerateForm({
               </div>
               <Info>{t('generateAllTypesNote')}</Info>
             </div>
-            <div role="group" aria-labelledby="generate-treatment-title" className="min-w-0 self-start rounded-lg border border-border p-4">
+            <div role="group" aria-labelledby="generate-treatment-title" className="min-w-0 rounded-lg border border-border p-4 lg:col-span-2">
               <h3 id="generate-treatment-title" className="text-sm font-semibold">{t('generateTreatmentTitle')}</h3>
-              <dl className="mt-3 space-y-3 text-sm">
+              <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm lg:grid-cols-3">
                 {treatment.map((row) => (
                   <div key={row.key}>
                     <dt className="font-medium">{row.label}</dt>

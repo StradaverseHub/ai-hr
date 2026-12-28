@@ -5,7 +5,7 @@ This guide covers leave setup and its attendance/payroll dependencies. Work with
 1. Open [Leave Settings](/admin/leave-config/settings), then [Leave Configuration](/admin/leave-config/types). It lists every leave type with its status. Search by name or code, or show only the active or the inactive ones. Click a leave type to open its five steps: Basic Information, Leave Policy, Application Rules, Entitlement Table and Payroll Impact. You can open any step at any time; each says whether it is completed. "← Leave Configuration" goes back to the list. To add a leave type, use "+ Add Leave" at the top right; it opens on the same steps.
 2. Use [Shared Leave Groups](/admin/leave-config/shared-groups), also under Leave Settings, when several leave types draw on one pooled allowance — for example a yearly limit shared by compassionate and marriage leave. A group combines leave types, not employees, and a leave type belongs to at most one group. The page lists the groups; open a row to see its leave types. Use [Create group](/admin/leave-config/shared-groups/new) or Edit for the full page: a name, the shared allowance in days for each employee, an optional maximum for one application, at least two leave types, and where employees see the group. The allowance counts from 1 January to 31 December, and the maximum counts calendar days, weekends included. Changing a group never recalculates approved leave; pending applications are checked against the new limits when they are approved. A group cannot be deleted while pending or approved leave of this year or later counts towards it. Deleting a group never deletes its leave types.
 3. Use [Leave Reasons](/admin/leave-config/reasons), also under Leave Settings, to keep one list of reasons employees choose from when they apply for leave. Add a reason, rename it or deactivate it; a reason is never deleted. Deactivating takes it off new applications, and an application keeps the reason wording it was submitted with. Until the first reason is added, employees type their reason as before.
-4. Review [Company rules](/admin/leave-config/company-rules) and [Approval workflow](/admin/leave-config/approval-chains). Check who approves, which cases route to HR, and the applicable rules for each company. Use [New template](/admin/leave-config/approval-chains/new) to set up an approval workflow template: its approval levels and who is copied (CC) on each decision. Choose which employees use a template on the leave type itself: open it in [Leave entitlements](/admin/leave-config/types) and go to "Who approves it". Approval workflow shows Assignment Template only while those older assignments still decide who approves. An HR administrator of every company moves them to the leave types once: in "Who approves it", choose "Check the conversion", then "Convert now". Nothing is converted if any employee's approver would change.
+4. Review [Approval workflow](/admin/leave-config/approval-chains). Check who approves and which cases route to HR. Use [New template](/admin/leave-config/approval-chains/new) to set up an approval workflow template: its approval levels and who is copied (CC) on each decision. To make one leave type follow one workflow, open the leave type in [Leave Configuration](/admin/leave-config/types) and choose it in Approval Workflow, under Approval on Basic Information. See "Approval workflow of a leave type" below. A leave type with no choice follows the assignments and the organisation default on the Approval workflow page, as before.
 5. Maintain [Holidays](/admin/holidays) and the employee's work schedule. Non-working days and holidays affect deductions; a date range is not necessarily the number of days deducted.
 6. Use [Generate entitlements](/admin/leave-config/generate) and [Earned accrual](/admin/leave-config/earned-accrual) for the relevant cycle. Review previews and results before repeating an operation.
 7. Use the two import cards at the end of Leave Settings: Import Leave History loads leave already taken, and Import Carry Forward loads the brought-forward days a leave year opens with. Each card has its own template and import log, and refuses the other card's file. Imported usage and opening entitlement represent different facts.
@@ -16,8 +16,21 @@ This guide covers leave setup and its attendance/payroll dependencies. Work with
 These controls are on every row of [Leave Configuration](/admin/leave-config/types) and at the top of each leave type's own screen.
 
 - **Status.** An inactive leave type is not offered: employees cannot see it or apply for it, and HR cannot apply for them. Applications already waiting can still be approved, rejected, changed or cancelled, and past leave, balances, reports and payslips stay. Switch it back to Active at any time; it is checked first, and if something must be fixed first it stays inactive and the message says what. A leave type can be made active even when no employee is in an entitlement table, so check its Entitlement Table step first. The leave type that receives Replacement Credit cannot be made inactive while a company has Replacement Credit switched on.
-- **Duplicate.** Creates a new, inactive leave type with the same settings and entitlement tables, under its own name and code. Employees, balances and history are not copied.
+- **Duplicate.** Creates a new, inactive leave type with the same settings, approval workflow and entitlement tables, under its own name and code. Employees, balances and history are not copied.
 - **Delete.** Only for a leave type nobody uses and that has no records in any company. It is removed with its settings and cannot be brought back. Otherwise the reason is shown. If employees can get the leave now but have no records yet, make it inactive first, then delete it. If it has records, make it inactive instead.
+
+## Approval workflow of a leave type
+
+Basic Information has one Approval Workflow field under Approval. Select it, search by name and choose a workflow. Its steps are shown under the field. Save applies it to new applications for this leave type in every company. Applications already submitted keep their approvers. One that is edited while it waits is sent to the approvers that apply on that day.
+
+- **Before it is saved.** If the choice changes who approves, you see the companies it changes, with who approves now and after, and confirm first.
+- **Not chosen.** Applications follow the order in Settings > Approval Workflow. Use the X in the field to go back to this.
+- **Who can change it.** Only an administrator who looks after every company. Other administrators can read it.
+- **Adding or changing a workflow.** This is done in [Approval workflow](/admin/leave-config/approval-chains), not on the leave type. A workflow that a leave type has chosen cannot be made inactive or deleted until another one is chosen for that leave type; the message names the leave types.
+- **Assignments marked "Not used".** The leave type of that assignment has its own workflow. The assignment applies again if the choice is cleared.
+- **Emergency Leave.** Its applications are recorded as sick, annual or unpaid leave, and follow the approval of those leave types.
+
+Per-date approval is below the field and works as before.
 
 ## Leave Policy
 
@@ -30,6 +43,16 @@ How much leave employees receive, with carry forward, the maximum balance and th
 The Application Rules step says what an employee's application must meet, in eight sections: Application Timing, Leave Duration Calculation, Application Fields, Allowed Durations, Supporting Document, Application Limits, Duplicate Applications and Cancel Approved Leave. Each section shows what is set, and opens when you select it. The step has its own Save, which changes nothing on Leave Policy. If you leave a step with changes you have not saved, you are asked first.
 
 A minimum number of days for one application that is higher than the maximum consecutive days must be corrected here before the leave type can be made active.
+
+### Full-day leave on a half-day shift
+
+A full day of leave on a half-day shift deducts 0.5 day. To deduct 1 day for one leave type, open Allowed Durations, tick "Allow Full-Day Deduction for Half-Day Shifts" and save. The full day is then deducted automatically. First Half, Second Half and Hourly leave deduct what they did before.
+
+Half-day deduction, under that box, does the same for every leave type in the companies you choose. It says how many of your companies have it on. Select Change, tick the companies and save; the change is stored at once, whichever leave type you opened it from. Either setting is enough: while a company has Half-day deduction on, unticking the box on a leave type changes nothing there. You see and change only the companies you manage.
+
+The box is greyed out for a leave type that counts every calendar day, because each date already deducts 1 day. Emergency Leave follows the box of the leave type its days are taken from, such as Annual Leave.
+
+The choice applies to new applications and to waiting applications that are edited afterwards. Leave already submitted keeps the days shown when it was submitted, and a cancellation gives back the days that were deducted. Applications made before this setting was added have no stored rule: their cancellation follows the company's setting, as before.
 
 ## Leave cycle and earning method
 
@@ -52,16 +75,16 @@ The Entitlement Table step of a leave type says how many days employees get and 
 
 [Generate Entitlement](/admin/leave-config/generate) gives employees their leave for a leave year in four steps. You can go to any step at any time, and nothing is written until you press Generate Entitlement on the last one.
 
-1. Leave Selection. Choose the leave year, then the leave types. With no leave type chosen, the run covers every leave type that has entitlement set up.
+1. Leave Selection. Choose the leave year, then the leave types. With no leave type chosen, the run covers every leave type that has entitlement set up. When a leave type in the run uses Monthly Accrual, choose Generate Entitlement Until Month: the run then gives the days earned up to the end of that month, or up to today for the current month. A month that has not started cannot be chosen, and other leave types are not affected by the month.
 2. Employee Selection. By Criteria covers everyone who matches the filters on 1 January or on the later date shown, and with no filter it covers every employee. Pick Individually takes the people you search for or paste by Employee ID; correct or remove any Employee ID that is not recognised before you go on. Employee count shows how many will get new entitlement, already have it, or need a review.
-3. Validation & Preview. This is a rehearsal of the same calculation. Click a card to see only those employees, and Show details for the full calculation of one employee. Each reason says what to fix and links to it.
-4. Process. Read the summary, then press Generate Entitlement. The run continues in the background. An employee already granted for the year is skipped, so running it again is safe.
+3. Validation & Preview. This is a rehearsal of the same calculation. Click a card to see only those employees, and Show details for one employee. The first table there shows, for each leave type, what is earned to date, what the employee already has and what this run adds; the full calculation is below it. Each reason says what to fix and links to it.
+4. Process. Read the summary, then press Generate Entitlement. The run continues in the background. An employee already granted for the year is skipped, so running it again is safe. With Monthly Accrual, a later month adds only the months in between, and an earlier month adds nothing and takes nothing away. When the employee already has leave for the next leave year, no more days are added to the old one.
 
-Recent Generation Records, below the steps, keeps every run with who made it and its figures. View Results lists the employees that run did not grant, and Download Log saves the full log.
+Recent Generation Records, below the steps, keeps every run with who made it, its figures and, when one was chosen, the month. View Results lists the employees that run did not grant, and Download Log saves the full log, with the earning method, the month and the earned days added at the end of each line.
 
 ## Requests, corrections and replacement credit
 
-Employees apply from [Leave Request](/leave). Review the deduction preview, duration and any unpaid portion before submission. Half-day or hourly choices depend on the selected type and rules. Approval, rejection, withdrawal and cancellation are separate states. Cancelling an approved request may require approval and can cover selected dates; use the action offered by that record.
+Employees apply from [Leave Request](/leave). Review the deduction preview, duration and any unpaid portion before submission. The form shows Approval Flow, below the dates: the approvers of that application, by the workflow set for the leave type. Under Request on Behalf it shows the chosen employee's approvers, not yours. If it says a level is skipped, nobody is recorded for that level: add the employee's Direct Superior, or the head of the department, in their records. Half-day or hourly choices depend on the selected type and rules. Approval, rejection, withdrawal and cancellation are separate states. Cancelling an approved request may require approval and can cover selected dates; use the action offered by that record.
 
 [Application Status](/leave/application-status), under Leave › HR, shows where every leave application stands and who it is waiting for. It opens on the applications waiting for approval, oldest first. The four boxes at the top count what is waiting, not started, in progress, and waiting for a cancellation decision; select one to list only those. Search by name or employee code, or filter by department, leave type, current approver, status and dates, then choose Apply. The current approver filter finds everything one person, or one role such as HR, still has to decide. View Details opens one application beside the list, with each approval level, who decided it and when. The screen is for viewing only: decide an application in [Approvals](/approvals), or for an absent approver on Leave › HR › Approve on Behalf. It lists only the employees of the companies you look after. Employees follow their own applications on Leave › Mine › Approval Status, which is a different screen.
 
@@ -94,6 +117,19 @@ The box cannot be ticked while an entitlement table for Replacement Leave is in 
 ## Attendance and payroll
 
 Check schedules and attendance records when leave deductions look surprising. Approved unpaid leave can affect payroll, but a processed run is not evidence that a later leave change has been incorporated. Review and use the payroll correction/reprocess workflow for the affected run.
+
+### Pay items for leave
+
+Open a leave type from the list of [leave types](/admin/leave-config/types) and go to its last step, Payroll Impact. The lists offer only active pay items of the right kind, and you can search them by name or code.
+
+- **Unpaid leave**: when a leave type is marked as unpaid it needs a deduction pay item. The unpaid leave deduction is shown on the payslip and in reports under that name. The amount, and how EPF, SOCSO, EIS and PCB treat it, do not change.
+- **When an employee resigns** is on Annual Leave only. Choose Leave Encashment (an earning pay item, for unused days), Overtaken Leave (a deduction pay item, for leave taken beyond what was earned) and Negative Leave (a deduction pay item, for a balance below zero). Once you change one of them, all three are needed before you can save. You may choose the same pay item twice.
+
+On a draft payroll, **Leavers this period** then shows which pay item to use beside each leaver: Leave Encashment when days are left, Negative Leave when the balance is below zero. Payroll does not add the amount by itself. The suggested amount is advisory, and you add the line yourself. Overtaken Leave is saved but payroll does not use it yet.
+
+If a pay item is switched off in Payroll later, both pages say so. Choose another one on Payroll Impact.
+
+Whether leave may be deducted from an employee's final pay depends on the employment contract and on employment law. Ask your HR lead or a legal adviser before you use the two deduction pay items.
 
 ## Troubleshooting
 

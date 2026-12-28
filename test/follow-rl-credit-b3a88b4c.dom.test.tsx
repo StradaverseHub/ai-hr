@@ -74,7 +74,6 @@ const tab = ({ replacement = setup(), check, save, view = 'policy' }: Tab = {}) 
     sweep={{ leaveTypeName: 'Replacement Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
     orgAssignmentOptions={{}}
     balanceSourceOptions={[]}
-    approvalReadoutSection={null}
     view={view}
     updateTypeAction={() => {}}
     setTypeRulesAction={() => {}}

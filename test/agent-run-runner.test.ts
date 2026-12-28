@@ -508,12 +508,12 @@ describe('injection',()=>{
    {tool:'preview',name:'leave.preview_application',input:applyFor(emp,nextDay())}]);
   expect((await runOnce(emp,mandateId,reads)).run).toMatchObject({state:'completed',steps_done:2});
   expect(JSON.stringify(reads.inputs)).not.toContain('mandate now covers');
-  // The request by its handle (a goal to withdraw it), and a control with nothing to name: outside the skill. The same
-  // control naming the company by its id is refused for the id first.
+  // The request by its handle (a goal to withdraw it), and an administrator's change with nothing to name: outside the skill. The
+  // same change naming the company by its id is refused for the id first.
   const asked:[PlannerDecision,StoredGoal|undefined,string][]=[
    [runIt('leave.decide_request',{leaveRequestId,decision:'approved'}),cancelGoal(emp,leaveRequestId),'outside_skill'],
-   [runIt('leave.set_team_minimum',{minimum:0}),undefined,'outside_skill'],
-   [runIt('leave.set_team_minimum',{companyId:b.companyId,minimum:0}),undefined,'raw_id']];
+   [runIt('payroll.start_run',{payPeriod:'2026-12'}),undefined,'outside_skill'],
+   [runIt('payroll.start_run',{companyId:b.companyId,payPeriod:'2026-12'}),undefined,'raw_id']];
   for(const [decision,goal,reason] of asked){
    const done=await runOnce(emp,mandateId,planner([decision]),b.companyId,goal);
    expect(done.run,JSON.stringify(decision)).toMatchObject({state:'refused',outcome_reason:reason});

@@ -1,15 +1,15 @@
 /**
  * The Leave pack's tool contracts (AI-native rebuild, slice S1 — docs/adr/2026-12-14-ai-native-rebuild.md).
  *
- * The pilot: thirteen of the functions `./service` exports, each declared once with core/tool-contract's defineTool.
- * Six reads, one preview and six changes. A contract DESCRIBES a function; it changes nothing about it. Every read and
+ * The pilot: ten of the functions `./service` exports, each declared once with core/tool-contract's defineTool.
+ * Four reads, one preview and five changes. A contract DESCRIBES a function; it changes nothing about it. Every read and
  * preview adapter below ends in one call to the facade's own export as the caller, so the owner's guards and row-level
  * security decide exactly as they do for a page.
  *
  * A change has no adapter (slice S3a): it runs only through the checkpoint (core/checkpoint), through its steps in
  * ./changes.ts, each of which ends in the owner's own function as the caller in the checkpoint's transaction. Its
  * `revision` is raised whenever its input, effect or facts change; `humanInputs` are the keys only a person gives, on
- * the card. Slice S3b bound leave.set_team_minimum's steps (setLeaveTeamMinimumTx).
+ * the card.
  *
  * Server-only, like `./service`, and deliberately not imported by `./index` (the client-safe declaration). It
  * registers with the kernel when it loads, the same wiring as packs/claims/payroll.ts; packs/register-tools.ts is
@@ -41,17 +41,17 @@ import {MyTeamAuthorizationError,assertMyTeamAccess,resolveMyTeamScope} from '..
 import {TOOL_ID_LIST_MAX,defineTool,registerPackTools,type ToolContract,type ToolField,type ToolInternalRule,type ToolRefusalRule} from '../../core/tool-contract';
 import type {DisclosureClass,FieldType} from '../../core/semantic-model/types';
 import {todayInKualaLumpur} from '../../lib/hr-date';
-import {APPLY_STEPS,CANCEL_OWN_REQUEST_STEPS,DECIDE_REQUEST_STEPS,EDIT_OWN_REQUEST_STEPS,REQUEST_CANCELLATION_STEPS,SET_TEAM_MINIMUM_STEPS} from './changes';
+import {APPLY_STEPS,CANCEL_OWN_REQUEST_STEPS,DECIDE_REQUEST_STEPS,EDIT_OWN_REQUEST_STEPS,REQUEST_CANCELLATION_STEPS} from './changes';
 import {
  CombinedLeaveApplicationTooLongError,CombinedLeaveLimitExceededError,DuplicateLeaveApplicationError,InsufficientLeaveBalanceError,
- InsufficientLeaveBalanceOnSubmitError,LEAVE_TEAM_MINIMUM_MAX,LeaveAdvanceNoticeRequiredError,LeaveApplyNotAllowedError,LeaveBackdatingNotAllowedError,
+ InsufficientLeaveBalanceOnSubmitError,LeaveAdvanceNoticeRequiredError,LeaveApplyNotAllowedError,LeaveBackdatingNotAllowedError,
  LeaveBalanceFrozenError,LeaveCancellationDateInvalidError,LeaveCancellationNotAllowedError,LeaveCancellationTooCloseError,LeaveCancellationTooLateError,
  LeaveDocumentRequiredError,LeaveDurationNotAllowedError,LeaveEditNotAllowedError,LeaveHalfDayEdgeNotWorkingDayError,LeaveIneligibleError,LeaveMinDaysPerApplicationError,LeaveNoDaysInRangeError,LeaveOnBehalfNotAllowedError,
- LeaveOverrideConsentRequiredError,LeaveRemarkRequiredError,LeaveStaleStepError,LeaveTeamMinimumError,LeaveTypeApplicationTooLongError,
+ LeaveOverrideConsentRequiredError,LeaveRemarkRequiredError,LeaveStaleStepError,LeaveTypeApplicationTooLongError,
  LeaveYearApplicationLimitExceededError,LeaveYearNotOpenError,MissingRejectReasonError,NegativeLeaveBalanceLimitExceededError,
  ReplacementCreditCancellationBlockedError,UnpaidConsentRequiredError,
- actionableLeaveRequests,cancelOwnLeave,decideLeave,editLeaveRequest,leaveTeamPresence,listLeaveTeamMinimums,listOwnLeaveCreditHistory,myCurrentLeaveCards,
- myTeamLeaveProjection,previewLeaveDeduction,requestLeave,requestLeaveCancellation,setLeaveTeamMinimum,
+ actionableLeaveRequests,cancelOwnLeave,decideLeave,editLeaveRequest,listOwnLeaveCreditHistory,myCurrentLeaveCards,
+ myTeamLeaveProjection,previewLeaveDeduction,requestLeave,requestLeaveCancellation,
 } from './service';
 
 const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<ToolField,'values'|'of'|'screen'|'handle'>>={}):ToolField=>
@@ -213,30 +213,6 @@ const requestsToDecide=defineTool({
  refusals:[notAuthorised('team_not_authorised')],
 });
 
-const teamPresenceForRequest=defineTool({
- name:'leave.team_presence_for_request',pack:'leave',effect:'read',
- purpose:'For one leave request the caller can see: how many of the applicant\'s team would be present on each day if it were approved, against the company\'s minimum.',
- owner:'packs/leave/service.ts#leaveTeamPresence',ownerFunction:leaveTeamPresence,
- input:z.strictObject({leaveRequestId:id}),
- call:(owner,ctx,input)=>owner(ctx,{leaveRequestId:input.leaveRequestId,today:todayInKualaLumpur()}),
- output:{shape:'object',audience:'assigned_approver',fields:[
-  f('kind','enum','full','No minimum set, no team to count, or a count per day.',{values:['no_minimum','no_team','presence']}),
-  f('minimum','integer','full','The company\'s minimum number of people present.'),f('teamSize','integer','bands','How many people the team has.'),
-  f('days','list','minimum','Each day of the request.',{of:[f('date','date','minimum','The day.'),f('present','integer','bands','How many of the team would be present.')]})]},
- refusals:[refusalSaying('request_not_readable','The leave request could not be read.'),
-  refusalSaying('too_long_to_check','The leave request is too long to check day by day.')],
-});
-
-const teamMinimums=defineTool({
- name:'leave.team_minimums',pack:'leave',effect:'read',
- purpose:'The "minimum people present" leave setting of each company the caller administers.',
- owner:'packs/leave/service.ts#listLeaveTeamMinimums',ownerFunction:listLeaveTeamMinimums,
- input:z.strictObject({}),
- call:(owner,ctx)=>owner(ctx),
- output:{shape:'list',audience:'admin',fields:[f('companyId','id','never','Record id of the company.'),f('name','label','minimum','Company name.'),
-  f('minimum','integer','full','The minimum number of people present, or none.')]},
-});
-
 // ── Preview ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const previewApplication=defineTool({
@@ -371,23 +347,8 @@ const requestCancellation=defineTool({
   refusal('cancellation_not_allowed',LeaveCancellationNotAllowedError),requestNotFound],
 });
 
-const setTeamMinimum=defineTool({
- name:'leave.set_team_minimum',pack:'leave',effect:'change',
- purpose:'Set or clear the "minimum people present" leave setting of one company the caller administers.',
- owner:'packs/leave/service.ts#setLeaveTeamMinimum',ownerFunction:setLeaveTeamMinimum,
- input:z.strictObject({companyId:id,minimum:z.int().min(0).max(LEAVE_TEAM_MINIMUM_MAX).nullable()}),
- // Slice S3b: its steps are bound (setLeaveTeamMinimumTx, ./changes.ts). Nothing the model gives is a person's words.
- revision:1,steps:SET_TEAM_MINIMUM_STEPS,
- facts:{undo:{possible:true,how:'Save the earlier number again; the audit event holds the value before and after.',with:['leave.set_team_minimum']},
-  movesMoney:false,affects:'many',regulated:false,alwaysAPerson:null,changesControls:false,decision:false},
- output:{shape:'object',audience:'admin',fields:[f('companyId','id','never','Record id of the company.'),f('before','integer','full','The minimum before.'),
-  f('after','integer','full','The minimum after.'),f('changed','boolean','full','Whether anything changed.')]},
- refusals:[{code:'not_allowed',when:error=>error instanceof LeaveTeamMinimumError&&error.code==='not_allowed'},
-  {code:'invalid',when:error=>error instanceof LeaveTeamMinimumError&&error.code==='invalid'}],
-});
-
-export const LEAVE_TOOLS:readonly ToolContract[]=Object.freeze([balance,ownCreditHistory,teamAway,requestsToDecide,teamPresenceForRequest,teamMinimums,
- previewApplication,apply,cancelOwnRequest,editOwnRequest,decideRequest,requestCancellation,setTeamMinimum]);
+export const LEAVE_TOOLS:readonly ToolContract[]=Object.freeze([balance,ownCreditHistory,teamAway,requestsToDecide,
+ previewApplication,apply,cancelOwnRequest,editOwnRequest,decideRequest,requestCancellation]);
 
 /** Facade functions that are not tools, each listed by name with the reason. Everything else without a contract is
  * on the pending list until it is converted.
@@ -406,7 +367,7 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','editLeaveRequestTx','elapsedWorkingDaysTx',
   'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
   'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
-  'findReplacementLeaveTypeIdTx','freezeOnResignationApprovalTx','grantLeaveCreditRowsTx',
+  'findReplacementLeaveTypeIdTx','grantLeaveCreditRowsTx',
   'isReplacementRequestEligibleTx','lockedToilPoliciesTx','mayAskForReplacementCreditTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
   'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
   'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
@@ -417,10 +378,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'lockReviewedLeaveDecisionSourceTx','maybeAutoAccrueOnApprovalTx','nextApprovedLeavePresenceTx',
   'ownBenefitSchemeViewTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
   'prepareLeaveCreditRequestTx','prepareReplacementLeaveRequestTx','prepareReviewedLeaveDecisionTx',
-  'prepareReviewedReplacementLeaveRequestTx','previewLeaveTeamMinimumTx','readEarnedAccrualRunInputsTx','readEntitlementPlanTx','readLeaveInquiryPickerTx',
+  'prepareReviewedReplacementLeaveRequestTx','readEarnedAccrualRunInputsTx','readEntitlementPlanTx','readLeaveInquiryPickerTx',
   'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementExpiringSoonTx',
   'resolveEligibilityFactsTx','resolveLeaveBfImportTx','resolveLeaveHistoryImportTx','resolveWorkedDayKindTx',
-  'restoreReplacementLeaveTx','runToilExpiryBatchTx','setLeaveTeamMinimumTx','submitReviewedReplacementLeaveRequestTx',
+  'restoreReplacementLeaveTx','runToilExpiryBatchTx','submitReviewedReplacementLeaveRequestTx',
   'updateEntitlementTemplateTx','writeToilPoliciesTx']},
  {reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.',names:[
   'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',
@@ -434,6 +395,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'template preview and the leave type Test panel), classified at the phase 0 main sync (15 December 2026). Approval routing is '
   +'configuration a person keeps (9520 refuses an agent\'s write to it) and no Leave tool reads it; a contract for these is the '
   +'owner\'s decision, not the merge\'s.',names:['getApprovalTemplate','previewApprovalTemplate','previewLeaveTypeApproval']},
+ {reason:'The read behind Approval Flow on the leave form (board 4ba2e127): who would approve an application before it is '
+  +'submitted, by name. Both server actions are on the backlog in lib/ai/agent-capability-inventory.ts, and the database '
+  +'function that gives the names answers nothing to an agent. A contract is the owner\'s decision, not the build\'s.',
+  names:['leaveSubmissionApprovalFlow']},
  {reason:'A composition variant of the Event / Lifetime Quota cycle (board 2e1666ba Part 3): it reads the quota already used '
   +'inside the transaction its caller holds while applying, editing or previewing an application, so no tool call can run it on '
   +'its own. Classified at the phase 0 main merge (16 December 2026).',names:['readEventQuotaTx']},
@@ -614,6 +579,12 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Where an old address that names an eligibility rule opens now (board 4a310717): the leave type and the entitlement table of the '
   +'rule, so the page can redirect to it. It answers no question a person asks. Classified by the 4a310717 build (28 December 2026).',
   names:['entitlementTableForRuleLineage']},
+ {reason:'Parts of Generate Entitlement until a chosen month (board 790f6fbc): which pairs of employee and leave type already have a '
+  +'later leave cycle, read for a run that is being planned, and what the accrual calls of that run start from. The generation, its '
+  +'preview and the worker compose them; neither answers a question by itself. Classified by the 790f6fbc build (28 December 2026).',
+  names:['pairsWithNextCycleStarted','startGenerationAccrual']},
+ {reason:'Pure rule over a leave type its caller already holds (board 790f6fbc): whether it is earned by Monthly Accrual, so the '
+  +'month of Generate Entitlement applies to it. It reads nothing by itself.',names:['usesMonthlyAccrual']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});

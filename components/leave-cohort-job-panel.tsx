@@ -2,10 +2,11 @@
 
 import {useEffect, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
-import {useTranslations} from 'next-intl';
+import {useLocale, useTranslations} from 'next-intl';
 import {toast} from 'sonner';
 import {Card} from '@/components/ui';
 import {leaveCohortJobActive, leaveCohortJobPercent, type EarnedAccrualJobResult, type LeaveCohortJobProgress} from '@/lib/leave-cohort-job';
+import {formatPayPeriodMonth} from '@/lib/hr-date';
 import {leaveGenerationMessages} from '@/lib/leave-generation-message';
 import type {LeaveGenerationResult} from '@/core/leave-generation';
 
@@ -19,6 +20,7 @@ const POLL_MS = 2000;
 export function LeaveCohortJobPanel({job: initial, onDone}: {job: LeaveCohortJobProgress; onDone?: (job: LeaveCohortJobProgress) => void}) {
   const t = useTranslations('admin.leave');
   const tj = useTranslations('admin.leave.processingJob');
+  const locale = useLocale();
   const router = useRouter();
   const [job, setJob] = useState(initial);
   const [checkedAt, setCheckedAt] = useState(0);
@@ -51,7 +53,7 @@ export function LeaveCohortJobPanel({job: initial, onDone}: {job: LeaveCohortJob
       if (job.kind === 'leave_recalc' || job.kind === 'leave_a2c') {
         // Nothing to add: the save's own message stood alone when this ran inside it.
       } else if (job.kind === 'leave_generation') {
-        const message = leaveGenerationMessages((key, values) => t(key as never, values as never), job.result as LeaveGenerationResult);
+        const message = leaveGenerationMessages((key, values) => t(key as never, values as never), job.result as LeaveGenerationResult, month => formatPayPeriodMonth(month, locale));
         toast.success(message.toast);
         if (message.error) toast.error(message.error);
       } else {
@@ -65,7 +67,7 @@ export function LeaveCohortJobPanel({job: initial, onDone}: {job: LeaveCohortJob
     }
     router.refresh();
     onDone?.(job);
-  }, [job, onDone, router, t, tj]);
+  }, [job, locale, onDone, router, t, tj]);
   if (!leaveCohortJobActive(job.state)) return null;
   const stateText = tj(`state.${job.state}`);
   return (

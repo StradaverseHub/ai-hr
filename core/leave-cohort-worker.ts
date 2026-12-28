@@ -9,10 +9,10 @@ import {withTenant, type SessionContext, type Tx} from '../db/client';
 import {isAdmin} from '../lib/authz-model';
 import {publicErrorMessage} from '../lib/public-error';
 import {applyGenerationAccrual, assertInformationLeavePeriodTx, readEarnedAccrualRunInputsTx, type EarnedAccrualRunInputs, completeLeaveGeneration, leaveGenerationHandover, openLeaveYear, planLeaveGeneration,
-  type EarnedAccrualResult, type LeaveGenerationPlan, type LeaveGenerationRequest, type LeaveGenerationResult, type LeaveYearGrantRow} from '../packs/leave/service';
+  startGenerationAccrual, type EarnedAccrualResult, type LeaveGenerationAccrualCall, type LeaveGenerationPlan, type LeaveGenerationResult, type LeaveYearGrantRow} from '../packs/leave/service';
 import {isTransientBulkJobError, type BulkJobHandler, type BulkJobPrepared, type BulkJobRefused, type BulkJobStepOutcome, type BulkJobUnit} from './bulk-job-worker';
 import type {BulkJobRow} from './bulk-job';
-import {LEAVE_ACCRUAL_JOB_KIND, LEAVE_GENERATION_JOB_KIND} from './leave-cohort-job';
+import {LEAVE_ACCRUAL_JOB_KIND, LEAVE_GENERATION_JOB_KIND, leaveGenerationRequestOf} from './leave-cohort-job';
 import {lockAccessConfigurationWriteTx} from './access-configuration-lock';
 import {lockLeaveDependencyReadConfigurationTx} from './leave-dependency-lock';
 import {discardLeaveStageRows, dropLeaveStageRowsTx, leaveConfigFingerprintTx, leaveRunInputFingerprintsTx, leaveStageConflictsTx, leaveStageFingerprintsTx, lockLeaveStageSubjectsTx,
@@ -154,7 +154,13 @@ export const earnedAccrualJobHandler: BulkJobHandler<Batch> = {
 // stays and the earned part reads as not run, exactly as the old run reported it. Release is one short transaction
 // under every selected employee's lock that first re-checks what each batch read; a changed employee is computed
 // again before release is tried again. The two summary events are written in the release transaction, with the rows.
-type GenerationStage = {open: string; accrue: string};
+// 790f6fbc — a run until a month has a second earned part (`accrue_month`, its own stage) for the leave types the month
+// applies to, worked out as at that month. The two parts have different leave types and stand or fall alone: a refused
+// batch drops its own part's stage only. A run without a month, and a job prepared before this, has the one part it had.
+type GenerationStage = {open: string; accrue: string; accrueMonth?: string};
+type AccrualPart = {part: LeaveGenerationAccrualCall['part']; kind: 'accrue' | 'accrue_month'; stage: string};
+const accrualPartsOf = (s: GenerationStage): AccrualPart[] => [{part: 'rest', kind: 'accrue', stage: s.accrue},
+  ...(s.accrueMonth ? [{part: 'monthly', kind: 'accrue_month', stage: s.accrueMonth} as const] : [])];
 type GenerationStoredPlan = {generation?: LeaveGenerationPlan; empty?: LeaveGenerationResult; finalized?: boolean;
   stage?: GenerationStage; released?: boolean; settled?: boolean; restage?: number[]; releaseAttempts?: number};
 type OpenStepResult = {rows: LeaveYearGrantRow[]; summary: LeaveCohortSummary | null; granted: number; skipped: number; forfeits: number;
@@ -165,7 +171,7 @@ const isAccrued = (r: AccrueStepResult): r is AccrualBatchOutcome & {skip?: unde
 const generationPlanOf = (job: BulkJobRow) => (job.plan ?? {}) as GenerationStoredPlan;
 /** Release attempts before the job gives up because the selected employees keep changing (then nothing is kept). */
 export const LEAVE_STAGE_RELEASE_ATTEMPTS = 40;
-const stagesOf = (s: GenerationStage) => [s.open, s.accrue];
+const stagesOf = (s: GenerationStage) => [s.open, ...accrualPartsOf(s).map(p => p.stage)];
 
 /** Every year-open line written so far, in step order (the accrual hand-over reads the whole run's lines). */
 async function openRowsTx(tx: Tx, job: BulkJobRow, cache?: Map<string, unknown>) {
@@ -175,12 +181,12 @@ async function openRowsTx(tx: Tx, job: BulkJobRow, cache?: Map<string, unknown>)
   cache?.set('openRows', rows);
   return rows;
 }
-/** Whether an earned batch was refused (the earned part then fails as a whole, as the single accrual call did). */
-async function accrualFailedTx(tx: Tx, job: BulkJobRow) {
-  const [row] = await tx.execute<{failed: boolean}>(sql`select exists(select 1 from bulk_job_step where job_id=${job.id}::uuid and kind='accrue' and result ? 'error') as failed`);
+/** Whether an earned batch of this part was refused (the part then fails as a whole, as its one accrual call did). */
+async function accrualFailedTx(tx: Tx, job: BulkJobRow, kind: AccrualPart['kind']) {
+  const [row] = await tx.execute<{failed: boolean}>(sql`select exists(select 1 from bulk_job_step where job_id=${job.id}::uuid and kind=${kind} and result ? 'error') as failed`);
   return Boolean(row?.failed);
 }
-const handoverKey = (call: ReturnType<typeof leaveGenerationHandover>['call']) => call ? JSON.stringify([call.asOf, [...call.leaveTypeIds].sort()]) : '';
+const handoverKey = ({calls}: Pick<ReturnType<typeof leaveGenerationHandover>, 'calls'>) => JSON.stringify(calls.map(call => [call.part, call.asOf, [...call.leaveTypeIds].sort()]));
 
 /** One year-open batch, staged, with what it read. */
 async function openBatchTx(tx: Tx, ctx: SessionContext, plan: LeaveGenerationPlan, stage: GenerationStage, employmentIds: string[]): Promise<OpenStepResult> {
@@ -190,17 +196,17 @@ async function openBatchTx(tx: Tx, ctx: SessionContext, plan: LeaveGenerationPla
   const fp = await leaveStageFingerprintsTx(tx, employmentIds, stagesOf(stage));
   return {rows: res.rows, summary, granted: res.granted, skipped: res.skipped, forfeits: res.forfeits, fp, configFp: await leaveConfigFingerprintTx(tx)};
 }
-/** One earned batch, staged: the batch's own handed employees across the run's handed leave types. A refusal is
- * returned (its writes rolled back by the savepoint), never thrown: it fails the earned part only. */
-async function accrueBatchTx(tx: Tx, ctx: SessionContext, plan: LeaveGenerationPlan, stage: GenerationStage, opens: OpenStepResult[], batch: string[]): Promise<AccrueStepResult> {
+/** One earned batch of one part, staged: the batch's own handed employees across the part's handed leave types. A
+ * refusal is returned (its writes rolled back by the savepoint), never thrown: it fails that earned part only. */
+async function accrueBatchTx(tx: Tx, ctx: SessionContext, plan: LeaveGenerationPlan, stage: GenerationStage, part: AccrualPart, opens: OpenStepResult[], batch: string[]): Promise<AccrueStepResult> {
   // The hand-over is decided on the WHOLE run's year-open lines, as in the synchronous run.
-  const handover = leaveGenerationHandover(plan, opens.flatMap(o => o.rows));
+  const call = leaveGenerationHandover(plan, opens.flatMap(o => o.rows)).calls.find(c => c.part === part.part);
   const mine = new Set(batch);
-  const employmentIds = handover.call?.employmentIds.filter(id => mine.has(id)) ?? [];
-  if (!handover.call || !employmentIds.length) return {skip: true};
-  await useLeaveStageTx(tx, stage.accrue, stagesOf(stage));
+  const employmentIds = call?.employmentIds.filter(id => mine.has(id)) ?? [];
+  if (!call || !employmentIds.length) return {skip: true};
+  await useLeaveStageTx(tx, part.stage, stagesOf(stage));
   try {
-    return await tx.transaction(savepoint => earnedAccrualBatchTx(savepoint, ctx, {asOf: handover.call!.asOf}, employmentIds, {leaveTypeIds: handover.call!.leaveTypeIds}));
+    return await tx.transaction(savepoint => earnedAccrualBatchTx(savepoint, ctx, {asOf: call.asOf}, employmentIds, {leaveTypeIds: call.leaveTypeIds}));
   } catch (error) {
     if (isTransientBulkJobError(error)) throw error;
     // As in the synchronous run, a failed earned part is reported and never undoes the entitlement.
@@ -223,27 +229,28 @@ async function restageUnit(ctx: SessionContext, job: BulkJobRow, unit: BulkJobUn
     const opens = await stepRowsTx<OpenStepResult>(tx, job, 'open');
     const index = opens.findIndex(o => o.seq === seq);
     const batch = opens[index].payload.employmentIds;
-    const before = handoverKey(leaveGenerationHandover(plan, opens.flatMap(o => o.result.rows)).call);
+    const before = handoverKey(leaveGenerationHandover(plan, opens.flatMap(o => o.result.rows)));
     await dropLeaveStageRowsTx(tx, stagesOf(stage), batch);
     const fresh = await openBatchTx(tx, ctx, plan, stage, batch);
     await unit.step(tx, seq, {result: fresh});
     opens[index] = {...opens[index], result: fresh};
     const results = opens.map(o => o.result);
-    const accrueSeq = opens.length + index;
     let restage = (stored.restage ?? []).filter(s => s !== seq);
-    if (handoverKey(leaveGenerationHandover(plan, results.flatMap(r => r.rows)).call) !== before) {
+    if (handoverKey(leaveGenerationHandover(plan, results.flatMap(r => r.rows))) !== before) {
       // The run's handed leave types moved, which changes every earned batch: compute them all again.
       restage = opens.map(o => o.seq).filter(s => s !== seq);
     }
-    if (!await accrualFailedTx(tx, job)) {
-      const acc = await accrueBatchTx(tx, ctx, plan, stage, results, batch);
-      await unit.step(tx, accrueSeq, {result: acc});
+    // Each part's steps follow the year-open's, in the same order of batches (see `prepare`).
+    for (const [i, part] of accrualPartsOf(stage).entries()) {
+      if (await accrualFailedTx(tx, job, part.kind)) continue;
+      const acc = await accrueBatchTx(tx, ctx, plan, stage, part, results, batch);
+      await unit.step(tx, opens.length * (i + 1) + index, {result: acc});
     }
     await setPlanTx(tx, unit, {restage});
   });
 }
 
-/** The release: every selected employee's lock, the re-check, then the stages and the two summary events at once. */
+/** The release: every selected employee's lock, the re-check, then the stages and their summary events at once. */
 async function releaseUnit(ctx: SessionContext, job: BulkJobRow, unit: BulkJobUnit) {
   const stored = generationPlanOf(job), plan = stored.generation!, stage = stored.stage!;
   const started = performance.now();
@@ -265,17 +272,23 @@ async function releaseUnit(ctx: SessionContext, job: BulkJobRow, unit: BulkJobUn
       await setPlanTx(tx, unit, {restage, releaseAttempts: attempts});
       return;
     }
-    const accrueFailed = await accrualFailedTx(tx, job);
-    if (accrueFailed) await dropLeaveStageRowsTx(tx, [stage.accrue]);
+    const written: AccrualPart[] = [];
+    for (const part of accrualPartsOf(stage)) {
+      if (await accrualFailedTx(tx, job, part.kind)) await dropLeaveStageRowsTx(tx, [part.stage]);
+      else written.push(part);
+    }
     await releaseLeaveStageTx(tx, job.id, stage.open);
-    if (!accrueFailed) await releaseLeaveStageTx(tx, job.id, stage.accrue);
+    for (const part of written) await releaseLeaveStageTx(tx, job.id, part.stage);
     const results = opens.map(o => o.result);
     const yearOpen = yearOpenRunSummary(results.map(o => o.summary));
     if (yearOpen) await appendLeaveCohortSummaryTx(tx, ctx, 'leave-year.opened', yearOpen);
     const handover = leaveGenerationHandover(plan, results.flatMap(o => o.rows));
-    const accrues = (await appliedResults<AccrueStepResult>(tx, job, 'accrue')).filter(isAccrued);
-    const accrual = handover.call && !accrueFailed ? earnedAccrualRunSummary(accrues, handover.call.employmentIds) : null;
-    if (accrual) await appendLeaveCohortSummaryTx(tx, ctx, 'leave.earned-accrual.run', accrual);
+    for (const part of written) {
+      const call = handover.calls.find(c => c.part === part.part);
+      const accrues = (await appliedResults<AccrueStepResult>(tx, job, part.kind)).filter(isAccrued);
+      const accrual = call ? earnedAccrualRunSummary(accrues, call.employmentIds) : null;
+      if (accrual) await appendLeaveCohortSummaryTx(tx, ctx, 'leave.earned-accrual.run', accrual);
+    }
     await setPlanTx(tx, unit, {released: true, restage: []});
   });
   unit.metric('releaseTxMs', performance.now() - started);
@@ -295,7 +308,7 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
     if (!isAdmin(ctx)) return {refused: notAdmin};
     const holder: {planned?: Awaited<ReturnType<typeof planLeaveGeneration>>} = {};
     const refused = await refusal(async () => {
-      const planned = holder.planned = await planLeaveGeneration(ctx, job.input as LeaveGenerationRequest);
+      const planned = holder.planned = await planLeaveGeneration(ctx, leaveGenerationRequestOf(job.input));
       const plan = planned.plan;
       // The year-open's whole-scope check, made before anything is written (it refused the whole run).
       if (plan) await withTenant(ctx, tx => assertInformationLeavePeriodTx(tx, `${plan.year}-01-01`, {employmentIds: plan.targets}));
@@ -304,11 +317,11 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
     const {plan, empty} = holder.planned;
     if (empty) return {steps: [], counters: {employees: 0}, plan: {empty} satisfies GenerationStoredPlan};
     const batches = batchesOf(plan.targets);
+    const stage: GenerationStage = {open: randomUUID(), accrue: randomUUID(), ...(plan.month ? {accrueMonth: randomUUID()} : {})};
     return {
-      steps: [...batches.map((employmentIds, i) => ({kind: 'open', rowNum: i + 1, payload: {employmentIds}})),
-        ...batches.map((employmentIds, i) => ({kind: 'accrue', rowNum: i + 1, payload: {employmentIds}}))],
+      steps: ['open', ...accrualPartsOf(stage).map(part => part.kind)].flatMap(kind => batches.map((employmentIds, i) => ({kind, rowNum: i + 1, payload: {employmentIds}}))),
       counters: {employees: plan.targets.length, granted: 0, skipped: 0, forfeits: 0},
-      plan: {generation: plan, stage: {open: randomUUID(), accrue: randomUUID()}} satisfies GenerationStoredPlan,
+      plan: {generation: plan, stage} satisfies GenerationStoredPlan,
     };
   },
   async applyStepTx(tx, ctx, job, step, cache): Promise<BulkJobStepOutcome> {
@@ -317,9 +330,12 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
       const result = await openBatchTx(tx, ctx, plan, stage, step.payload.employmentIds);
       return {result, counters: {granted: result.granted, skipped: result.skipped, forfeits: result.forfeits}};
     }
-    if (cache.get('accrueFailed') || await accrualFailedTx(tx, job)) { cache.set('accrueFailed', true); return {result: {skip: true} satisfies AccrueStepResult}; }
-    const result = await accrueBatchTx(tx, ctx, plan, stage, await openRowsTx(tx, job, cache), step.payload.employmentIds);
-    if (result.error) cache.set('accrueFailed', true);
+    const part = accrualPartsOf(stage).find(p => p.kind === step.kind);
+    if (!part) throw new Error(`Leave generation has no "${step.kind}" step.`);
+    const failed = `${part.kind}Failed`;
+    if (cache.get(failed) || await accrualFailedTx(tx, job, part.kind)) { cache.set(failed, true); return {result: {skip: true} satisfies AccrueStepResult}; }
+    const result = await accrueBatchTx(tx, ctx, plan, stage, part, await openRowsTx(tx, job, cache), step.payload.employmentIds);
+    if (result.error) cache.set(failed, true);
     return {result, counters: isAccrued(result) ? {forfeits: result.forfeits} : {}};
   },
   /** Release (re-checking and re-computing changed batches first), settle, then the processing log and result. */
@@ -348,25 +364,32 @@ export const leaveGenerationJobHandler: BulkJobHandler<Batch> = {
       if (!settled) return 'more';
     }
     const plan = stored.generation!;
-    const {opens, accrues} = await withTenant(ctx, async tx => ({opens: await openRowsTx(tx, job), accrues: await appliedResults<AccrueStepResult>(tx, job, 'accrue')}));
+    const {opens, accrues} = await withTenant(ctx, async tx => {
+      const accrues = new Map<AccrualPart['part'], AccrueStepResult[]>();
+      for (const part of accrualPartsOf(stored.stage!)) accrues.set(part.part, await appliedResults<AccrueStepResult>(tx, job, part.kind));
+      return {opens: await openRowsTx(tx, job), accrues};
+    });
     const engineRows = opens.flatMap(o => o.rows);
     const counts = {granted: 0, skipped: 0, forfeits: 0};
     for (const o of opens) { counts.granted += o.granted; counts.skipped += o.skipped; counts.forfeits += o.forfeits; }
     const handover = leaveGenerationHandover(plan, engineRows);
-    const failure = accrues.find(r => Boolean(r.error));
-    const written = failure ? [] : accrues.filter(isAccrued);
-    const acc = {pairs: written.flatMap(r => r.pairs) as EarnedAccrualResult['pairs'], forfeits: written.reduce((n, r) => n + r.forfeits, 0),
-      breakdown: [...new Map(written.flatMap(r => r.typeNames)).entries()].map(([leaveTypeId, leaveTypeName]) => ({leaveTypeId, leaveTypeName}))};
-    // As in the synchronous run: the accrual half from what the engine wrote, or its failure (and nothing of it).
+    // As in the synchronous run: the accrual half from what the engine wrote, or its failure (and nothing of that part).
     const accrual = handover.accrualStart();
     let accrued: EarnedAccrualResult['pairs'] = [];
-    if (accrual && handover.call) {
-      accrual.asOf = handover.call.asOf;
-      if (failure) accrual.error = failure.error!;
-      else { accrued = applyGenerationAccrual(accrual, handover, acc); counts.forfeits += acc.forfeits; }
+    const failed: LeaveGenerationAccrualCall[] = [];
+    if (accrual) startGenerationAccrual(accrual, plan, handover.calls);
+    for (const call of accrual ? handover.calls : []) {
+      const results = accrues.get(call.part) ?? [];
+      const failure = results.find(r => Boolean(r.error));
+      if (failure) { accrual!.error = accrual!.error ?? failure.error!; failed.push(call); continue; }
+      const written = results.filter(isAccrued);
+      const acc = {pairs: written.flatMap(r => r.pairs) as EarnedAccrualResult['pairs'], forfeits: written.reduce((n, r) => n + r.forfeits, 0),
+        breakdown: [...new Map(written.flatMap(r => r.typeNames)).entries()].map(([leaveTypeId, leaveTypeName]) => ({leaveTypeId, leaveTypeName}))};
+      accrued = [...accrued, ...applyGenerationAccrual(accrual!, handover, acc)];
+      counts.forfeits += acc.forfeits;
     }
     let result: unknown = null;
-    await completeLeaveGeneration(ctx, plan, engineRows, counts, accrual, accrued, false, async (tx, runId, done) => {
+    await completeLeaveGeneration(ctx, plan, engineRows, counts, {accrual, accrued, failed}, false, async (tx, runId, done) => {
       await unit.fenceTx(tx);
       if (!isAdmin(ctx)) throw new Error(notAdmin);
       result = {...done, runId};

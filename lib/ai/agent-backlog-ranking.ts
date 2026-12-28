@@ -22,6 +22,7 @@ export const BACKLOG_PROCESS_LINKS: Readonly<Record<string, readonly ProcessId[]
   'app/claims/actions.ts#submitClaimAction': ['claims'],
   'app/leave/actions.ts#adminCancelLeaveAction': ['leave'],
   'app/leave/actions.ts#leaveApplySummaryAction': ['leave'],
+  'app/leave/actions.ts#previewLeaveApprovalFlowAction': ['leave'],
   'app/leave/actions.ts#previewLeaveDeductionAction': ['leave'],
   'app/leave/actions.ts#requestLeaveCancellationAction': ['leave'],
   'app/leave/resubmit-actions.ts#leaveResubmissionFormAction': ['leave'],

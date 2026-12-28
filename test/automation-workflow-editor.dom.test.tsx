@@ -42,7 +42,7 @@ describe('shared workflow editor',()=>{
   expect(screen.getByRole('button',{name:'Make it live'})).toBeDisabled();
  });
  it('includes the returned Contract warning in the go-live confirmation and retains the warning panel',async()=>{
-  const warning='This decision workflow never reaches Personnel Management or Offboarding.';
+  const warning='This decision workflow never reaches Employee Management or Offboarding.';
   m.save.mockResolvedValue({ok:true,result:{revision:2,problems:[],warnings:[warning]}});
   const initial=workflow({module:'contract_staff',name:'Contract follow-up',required:false,trigger:{event:'decisionSubmitted',days:0,workdays:false,repeat:false},conditions:[],steps:[{id:'notice',type:'notify',conditions:[],to:[{kind:'role',role:'employee'}],cc:[],params:{subject:'Decision received',body:'Review the current case.'}}]});
   render(<NextIntlClientProvider locale="en" messages={messages}><WorkflowEditor catalogue={CONTRACT_AUTOMATION_CATALOGUE} initial={initial} revision={1} refs={refs} onClose={vi.fn()}/></NextIntlClientProvider>);
@@ -200,7 +200,7 @@ describe('shared workflow list',()=>{
   render(<NextIntlClientProvider locale="en" messages={messages}><WorkflowsWorkspace filter="all" access={{legacy:true,probation:true,contractStaff:false,any:true}} workflows={[{workflow:confirm,revision:3},{workflow:reminder,revision:1}]} refs={refs} defaultsMissing={0}/></NextIntlClientProvider>);
   // Prototype rows (lane M3): the trigger line with the step count, then the step chain.
   expect(screen.getByText('When the probation outcome is decided · if Outcome is Confirm · 3 steps')).toBeInTheDocument();
-  expect(screen.getByText('Generate a document → Send an email → Create Personnel Management posting')).toBeInTheDocument();
+  expect(screen.getByText('Generate a document → Send an email → Create Employee Management posting')).toBeInTheDocument();
   expect(screen.getByText('7 days before a review due date, then every morning · if Part is not Part 1 · Week 1 Success Plan · 1 step')).toBeInTheDocument();
   expect(screen.getByText('Notify someone')).toBeInTheDocument();
   expect(screen.getByRole('heading',{level:3,name:'Probation · Review reminder'})).toBeInTheDocument();

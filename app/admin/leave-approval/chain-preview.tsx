@@ -44,6 +44,8 @@ export type ChainPreviewLabels = {
   flowEnd: string;
   skipped: string;
   skippedReasons: Record<DropReason, string>;
+  /** ba72bef2 — the leave type's own approval workflow decided it. */
+  sourceLeaveType: string;
   sourceRule: string;
   sourceTenantDefault: string;
   sourceFallback: string;
@@ -87,11 +89,13 @@ export function ApprovalChainPreview({
 }) {
   const level = (n: number) => labels.levelTemplate.replace('{n}', String(n));
   const sourceLabel =
-    result?.source === 'rule'
-      ? labels.sourceRule
-      : result?.source === 'tenant-default'
-        ? labels.sourceTenantDefault
-        : labels.sourceFallback;
+    result?.source === 'leave-type'
+      ? labels.sourceLeaveType
+      : result?.source === 'rule'
+        ? labels.sourceRule
+        : result?.source === 'tenant-default'
+          ? labels.sourceTenantDefault
+          : labels.sourceFallback;
   const kept = result ? result.levels.filter((l) => l.kept) : [];
   const employeeName = (id: string) => {
     const hit = people.find((e) => e.id === id);
