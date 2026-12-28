@@ -1,51 +1,72 @@
 /**
- * 9fc1a7ab (Stage 1) — REVIEW & ACTIVATE, the last section of the Leave Policy tab (69d66f90: the tab is one page; this
- * is its last section, and each Fix / Edit link scrolls to the section that fixes it).
+ * REVIEW & ACTIVATE (9fc1a7ab; a page of its own since 4a310717, ./review-screen.tsx).
  *
- * The leave type's whole policy on one page, read from the leave type's own columns (the values every other step of
- * the tab edits and the engine reads — nothing is copied), the checks of core/leave-policy-review.ts with a link to the
- * step that fixes each, and, for an inactive leave type, "Make active" — the existing archive/restore action, which
- * refuses while a blocking check is open. Server component: composed by the page and handed to the client workspace as
- * a rendered node (test/server-client-boundary.test.ts).
+ * ONE SHORT SUMMARY PER STEP, in the order of the step bar, each with one Edit link that opens that step. A setting is
+ * shown once. Under the summary of the step that fixes it stands each check of core/leave-policy-review.ts that is open:
+ * what is wrong, why it matters, and the way there. Under Entitlement Table stand also the warnings of the leave
+ * configuration health derivation that those checks do not make (./review-health.ts). At the foot of an inactive leave type
+ * stands "Make active", the existing status action, which refuses while a blocking check is open.
+ *
+ * Every figure is read from the leave type's own columns and its tables (./review-screen.tsx); nothing is copied. Server
+ * component: it holds no state and saves nothing.
  */
+import type { ReactNode } from 'react';
+import { CircleAlert, CircleCheck } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import type { CoverageDefaultTable } from '@/lib/entitlement-coverage';
+import { formatDmy } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
-import { leavePolicyMayActivate, type LeavePolicyFinding, type LeavePolicyStep } from '@/core/leave-policy-review';
+import { employeeCoverageHref, leavePolicyPlaceFor, leavePolicySectionHref } from '@/lib/leave-configuration-tabs';
+import { leavePolicyMayActivate, type LeavePolicyFinding } from '@/core/leave-policy-review';
+import type { OwnCarry } from '../../leave/entitlements/templates/entitlement-tier-display';
+import type { ReviewHealthWarning } from './review-health';
+
+type DayRange = { from: number; to: number };
 
 export type LeavePolicyReviewData = {
   id: string;
   name: string;
-  archived: boolean;
+  code: string;
+  active: boolean;
+  eligibility: 'everyone' | 'conditions' | 'replacementCredit';
   yearCycleOverride: string | null;
-  accrualMethod: string | null;
-  accrualUnconfigured: boolean;
-  accrualDay: number | null;
-  roundingMethod: string | null;
-  entitlementRoundingMethod: string | null;
-  carryForwardEnabled: boolean | null;
-  carryForwardMax: number | null;
-  carryForwardPercent: number | null;
-  carryForwardExpiryMode: string | null;
-  carryForwardExpiryMonths: number | null;
-  maxBalanceDays: number | null;
-  allowNegativeBalance: boolean;
-  maxNegativeBalance: number | null;
-  durations: string[] | null;
-  backdatingLimitDays: number | null;
+  /** Shown for the Event / Lifetime Quota only. */
+  eventDaysPerEvent: number | null;
+  /** b3a88b4c — null for these three: a setting that no longer acts on Replacement Leave whose days come from credits. */
+  earning: { method: string | null; unconfigured: boolean; entitlementRoundingMethod: string | null } | null;
+  negativeBalance: { allowed: boolean; max: number | null } | null;
+  /** `otherTypeName`: the leave type whose balance it takes; null, its own. */
+  balanceSource: { otherTypeName: string | null } | null;
   minAdvanceDays: number | null;
-  /** 0a9934e0 stage 1 — Minimum days per application; null is no minimum. */
+  /** Shown when one is set: three of the checks compare other settings with it. */
   minDaysPerApplication: number | null;
-  maxConsecutiveDays: number | null;
   requiresDocument: boolean;
-  employeeRemarkRequired: boolean;
-  tablesInForce: number;
-  /** b3a88b4c — Replacement Leave whose days come from credits: the box, and which of its own settings are still shown on
-   *  this tab. The rest are not listed here either. Absent for every other leave type. */
-  replacement?: { follows: boolean; shows: { tables: boolean; earning: boolean; negativeBalance: boolean } } | null;
+  durations: string[] | null;
+  /** Null: not Replacement Leave on an account with Replacement Credit. */
+  followsReplacementCredit: boolean | null;
+  /** Null: this leave type gives no days from a table (`daysFrom` says where they come from, when its step is drawn). */
+  tables: {
+    inUse: number;
+    entitledDays: DayRange | null;
+    /** The leave type's own carry forward, while it is the one in use; null: each table has its own. */
+    carry: OwnCarry | null;
+    expiry: { mode: string | null; months: number | null };
+    maxBalance: DayRange | null;
+    /** Null, with `employees`: they could not be read. */
+    defaultTable: { state: CoverageDefaultTable; name: string | null } | null;
+    employees: { receive: number; receiveNone: number } | null;
+  } | null;
+  daysFrom: 'event' | 'replacementCredit' | null;
+  paid: boolean;
+  sendToPayroll: boolean;
 };
+
+type StepId = 'basic' | 'policy' | 'tables' | 'payroll';
+export type ReviewSteps = Record<StepId, { name: string; href: string }>;
 
 const CYCLE_KEY: Record<string, string> = {
   c2c: 'subStep.yearTypeC2c',
@@ -56,211 +77,304 @@ const CYCLE_KEY: Record<string, string> = {
 const EARNING_KEY: Record<string, string> = {
   earned_monthly: 'subStep.earningByMonth',
   earned_daily: 'subStep.earningDaily',
-  earned_yearly: 'subStep.earningYearlyStartName',
+  earned_quarterly: 'earnedMethodQuarterly',
+  earned_yearly: 'subStep.earningYearlyLegacy',
   earned_yearly_end: 'subStep.earningYearlyEndName',
 };
+
+/** The step that fixes a check, and the exact place on it. */
+function fixOf(finding: LeavePolicyFinding, leaveTypeId: string, steps: ReviewSteps): { step: 'policy' | 'tables'; href: string } {
+  const place = leavePolicyPlaceFor(finding.step);
+  if (place) return { step: 'policy', href: leavePolicySectionHref(leaveTypeId, place) };
+  // The employees a check counted are listed by Employee Coverage, already narrowed to them.
+  if (finding.code === 'employeesUncovered') return { step: 'tables', href: employeeCoverageHref(leaveTypeId, { status: 'uncovered' }) };
+  if (finding.code === 'employeesInTwoTables') return { step: 'tables', href: employeeCoverageHref(leaveTypeId, { status: 'review' }) };
+  return { step: 'tables', href: steps.tables.href };
+}
+
+const LINK = 'text-sm font-medium text-primary underline underline-offset-4';
 
 export async function LeavePolicyReview({
   data,
   findings,
-  stepHref,
-  stepPlace,
+  health,
+  steps,
+  replacementCreditHref,
   activateAction,
 }: {
   data: LeavePolicyReviewData;
   findings: LeavePolicyFinding[];
-  /** The address of the place that fixes a finding (a section of this page, or the Entitlement Table step) for this
-   *  leave type. ef42c78b: `finding` is the check it is asked for, so the employees it counted can be listed. */
-  stepHref: (step: LeavePolicyStep, finding?: string) => string;
-  /** 69d66f90 — the place on the Leave Policy page that fixes a finding (null: it is fixed on another tab). The link
-   *  carries it as `data-leave-section`, so the workspace around this section scrolls there, and unfolds it, without
-   *  reloading the page; the address still opens it from anywhere else. */
-  stepPlace?: (step: LeavePolicyStep) => string | null;
+  /** Warnings about the entitlement tables. Shown and counted with the findings; they never decide "Make active". */
+  health: ReviewHealthWarning[];
+  /** The four steps' names, as the bar shows them, and their addresses for this leave type. */
+  steps: ReviewSteps;
+  /** Where Replacement Leave that follows RL Credit has its employees chosen. */
+  replacementCreditHref: string;
   activateAction: (fd: FormData) => Promise<unknown>;
 }) {
-  const t = await getTranslations('admin.leaveConfigTypes.review');
-  const tLeave = await getTranslations('admin.leave');
-  const yes = t('yes');
-  const no = t('no');
-  const none = t('none');
-  const days = (n: number | null) => (n == null ? none : t('days', { days: formatDays(n) }));
+  const [t, tLeave, tTabs, tFollow, tCoverage, tTables] = await Promise.all([
+    getTranslations('admin.leaveConfigTypes.review'),
+    getTranslations('admin.leave'),
+    getTranslations('admin.leaveConfigTypes'),
+    getTranslations('admin.followReplacementCredit'),
+    getTranslations('admin.entitlementCoverage'),
+    getTranslations('admin.entitlementTemplates'),
+  ]);
+  const yesNo = (v: boolean) => (v ? t('yes') : t('no'));
+  const days = (n: number) => t('days', { days: formatDays(n) });
+  const dayRange = (r: DayRange | null) => (r == null ? t('none') : r.from === r.to ? days(r.from) : t('daysRange', { from: formatDays(r.from), to: formatDays(r.to) }));
 
-  const cycle = data.yearCycleOverride ? tLeave(CYCLE_KEY[data.yearCycleOverride] ?? 'subStep.yearTypeC2c') : t('companyCycle');
-  const earning = data.accrualUnconfigured
-    ? tLeave('subStep.earningNotConfigured')
-    : data.accrualMethod === 'earned_quarterly'
-      ? tLeave('earnedMethodQuarterly')
-      : tLeave(EARNING_KEY[data.accrualMethod ?? ''] ?? 'subStep.earningYearly');
-  const rounding = (m: string | null) => (m === 'custom' ? t('roundingCustom') : m && m !== 'none' ? t('roundingStandard') : t('roundingNone'));
-  const carry = !data.carryForwardEnabled
-    ? no
-    : data.carryForwardPercent != null
-      ? t('carryPercent', { percent: data.carryForwardPercent })
-      : data.carryForwardMax != null
-        ? t('carryCap', { days: formatDays(data.carryForwardMax) })
-        : yes;
-  const expiry = !data.carryForwardEnabled
-    ? none
-    : data.carryForwardExpiryMode === 'months' && data.carryForwardExpiryMonths != null
-      ? t('expiryMonths', { months: data.carryForwardExpiryMonths })
-      : data.carryForwardExpiryMode === 'date'
-        ? t('expiryDate')
-        : none;
-  const negative = !data.allowNegativeBalance ? no : data.maxNegativeBalance == null ? t('negativeNoLimit') : days(data.maxNegativeBalance);
-  const halfDay = (data.durations ?? []).some((d) => d === 'half_day_am' || d === 'half_day_pm');
+  const { earning, negativeBalance, balanceSource, tables } = data;
+  const halves = ['half_day_am', 'half_day_pm'].filter((d) => data.durations?.includes(d));
+  const allowedDurations = [
+    tLeave('duration_full_day'),
+    ...(halves.length === 2 ? [t('row.halfDay')] : halves.map((d) => tLeave(`duration_${d as 'half_day_am' | 'half_day_pm'}`))),
+    ...(data.durations?.includes('hourly') ? [tLeave('duration_hourly')] : []),
+  ].join(', ');
+  const carry = tables?.carry;
+  const ownCarry =
+    carry == null || carry.kind === 'off'
+      ? t('no')
+      : carry.kind === 'percent'
+        ? t('carryPercent', { percent: carry.percent })
+        : t('carryCap', { days: formatDays(carry.days) });
+  const ownExpiry =
+    carry == null || carry.kind === 'off'
+      ? t('none')
+      : tables?.expiry.mode === 'months' && tables.expiry.months != null
+        ? t('expiryMonths', { months: tables.expiry.months })
+        : tables?.expiry.mode === 'date'
+          ? t('expiryDate')
+          : t('none');
 
-  const shows = data.replacement?.shows ?? { tables: true, earning: true, negativeBalance: true };
-  const tFollow = await getTranslations('admin.followReplacementCredit');
-  const sections: { title: string; step: LeavePolicyStep; rows: [string, string][] }[] = [
+  type Row = [label: string, value: ReactNode];
+  const groups: { id: StepId; rows: Row[]; note?: string }[] = [
     {
-      title: shows.earning ? t('section.cycleEarning') : tFollow('title'),
-      step: 'cycle',
+      id: 'basic',
       rows: [
-        ...(data.replacement ? [[tFollow('label'), data.replacement.follows ? yes : no] as [string, string]] : []),
-        [t('row.cycle'), cycle],
-        ...(shows.earning
-          ? ([
-              [t('row.earning'), earning],
-              [t('row.postingDay'), data.accrualDay == null ? none : String(data.accrualDay)],
-            ] as [string, string][])
-          : []),
+        [tLeave('nameLabel'), data.name],
+        [tLeave('codeLabel'), data.code],
+        [
+          tTabs('tab.eligibility'),
+          data.eligibility === 'replacementCredit' ? (
+            <Link key="credit" href={replacementCreditHref} className={LINK}>
+              {tFollow('openConfiguration')}
+            </Link>
+          ) : (
+            t(data.eligibility === 'everyone' ? 'everyone' : 'withConditions')
+          ),
+        ],
+        [t('row.status'), data.active ? t('statusActive') : t('statusInactive')],
       ],
     },
-    ...(shows.earning
+    {
+      id: 'policy',
+      rows: [
+        ...(data.followsReplacementCredit == null ? [] : [[tFollow('label'), yesNo(data.followsReplacementCredit)] as Row]),
+        [t('row.cycle'), data.yearCycleOverride ? tLeave(CYCLE_KEY[data.yearCycleOverride] ?? 'subStep.yearTypeC2c') : t('companyCycle')],
+        ...(data.yearCycleOverride === 'event'
+          ? [[tLeave('subStep.eventDaysPerEvent'), data.eventDaysPerEvent == null ? t('none') : days(data.eventDaysPerEvent)] as Row]
+          : []),
+        ...(earning
+          ? ([
+              [
+                t('row.earning'),
+                earning.unconfigured
+                  ? tLeave('subStep.earningNotConfigured')
+                  : tLeave(EARNING_KEY[earning.method ?? ''] ?? 'subStep.earningYearlyStartName'),
+              ],
+              [t('row.entitlementRounding'), earning.entitlementRoundingMethod === 'custom' ? t('roundingCustom') : t('roundingNone')],
+            ] as Row[])
+          : []),
+        ...(negativeBalance
+          ? [
+              [
+                t('row.negative'),
+                !negativeBalance.allowed ? t('notAllowed') : negativeBalance.max == null ? t('negativeNoLimit') : t('negativeUpTo', { days: formatDays(negativeBalance.max) }),
+              ] as Row,
+            ]
+          : []),
+        ...(balanceSource ? [[t('row.balanceSource'), balanceSource.otherTypeName ?? tLeave('balanceSourceOwn')] as Row] : []),
+        [t('row.notice'), data.minAdvanceDays == null ? t('none') : days(data.minAdvanceDays)],
+        ...(data.minDaysPerApplication == null ? [] : [[t('row.minDays'), days(data.minDaysPerApplication)] as Row]),
+        [tLeave('documentSectionTitle'), data.requiresDocument ? t('required') : t('notRequired')],
+        [tLeave('allowedDurationsLabel'), allowedDurations],
+      ],
+    },
+    ...(tables
       ? [
           {
-            title: t('section.prorationRounding'),
-            step: 'earning' as const,
+            id: 'tables' as const,
             rows: [
-              [t('row.rounding'), rounding(data.roundingMethod)],
-              [t('row.entitlementRounding'), rounding(data.entitlementRoundingMethod)],
-            ] as [string, string][],
+              [t('row.tablesInForce'), String(tables.inUse)],
+              [t('row.entitledDays'), dayRange(tables.entitledDays)],
+              ...((carry == null
+                ? [[t('row.carryAndExpiry'), t('inEachTable')]]
+                : [
+                    [t('row.carry'), ownCarry],
+                    [t('row.expiry'), ownExpiry],
+                  ]) as Row[]),
+              [t('row.maxBalance'), dayRange(tables.maxBalance)],
+              [
+                t('row.defaultTable'),
+                tables.defaultTable == null
+                  ? '—'
+                  : tables.defaultTable.state === 'none'
+                    ? t('none')
+                    : tables.defaultTable.state === 'stopped'
+                      ? t('defaultStopped')
+                      : tables.defaultTable.name,
+              ],
+              [tCoverage('cardNote.covered'), tables.employees ? tCoverage('employees', { total: tables.employees.receive }) : '—'],
+              [tCoverage('cardNote.uncovered'), tables.employees ? tCoverage('employees', { total: tables.employees.receiveNone }) : '—'],
+            ] as Row[],
+            note: tables.employees ? undefined : t('employeesFailed'),
           },
         ]
-      : []),
-    ...(shows.tables
-      ? [
-          {
-            title: t('section.carryBalance'),
-            step: 'carry' as const,
-            rows: [
-              [t('row.carry'), carry],
-              [t('row.expiry'), expiry],
-              [t('row.maxBalance'), days(data.maxBalanceDays)],
-              [t('row.negative'), negative],
-            ] as [string, string][],
-          },
-        ]
-      : shows.negativeBalance
-        ? [{ title: t('row.negative'), step: 'balance' as const, rows: [[t('row.negative'), negative]] as [string, string][] }]
+      : data.daysFrom
+        ? [{ id: 'tables' as const, rows: [], note: data.daysFrom === 'event' ? tTables('stepEventCycle') : tFollow('help') }]
         : []),
     {
-      title: t('section.application'),
-      step: 'application',
+      id: 'payroll',
       rows: [
-        [t('row.halfDay'), halfDay ? yes : no],
-        [t('row.backdating'), data.backdatingLimitDays == null ? none : days(data.backdatingLimitDays)],
-        [t('row.notice'), data.minAdvanceDays == null ? none : days(data.minAdvanceDays)],
-        [t('row.minDays'), days(data.minDaysPerApplication)],
-        [t('row.maxConsecutive'), days(data.maxConsecutiveDays)],
-        [t('row.reason'), data.employeeRemarkRequired ? yes : no],
-        [t('row.attachment'), data.requiresDocument ? yes : no],
+        [t('row.paid'), yesNo(data.paid)],
+        [t('row.sendToPayroll'), yesNo(data.sendToPayroll)],
       ],
     },
-    ...(shows.tables
-      ? [{ title: t('section.tables'), step: 'tables' as const, rows: [[t('row.tablesInForce'), String(data.tablesInForce)]] as [string, string][] }]
-      : []),
   ];
 
   const blocking = findings.filter((f) => f.severity === 'blocking');
   const warnings = findings.filter((f) => f.severity === 'warning');
-  const mayActivate = leavePolicyMayActivate(findings);
+  const toCheck = warnings.length + health.length;
+  const counted = !tables || tables.employees != null;
+
+  type Check = { code: string; severity: LeavePolicyFinding['severity']; step: StepId; href: string; title: string; text: string };
+  /** Every open check: what is wrong, why it matters, and the way there. Each is drawn under the step that fixes it. */
+  const checks: Check[] = [
+    ...[...blocking, ...warnings].map((f) => ({
+      code: f.code,
+      severity: f.severity,
+      ...fixOf(f, data.id, steps),
+      title: t(`checkTitle.${f.code}`),
+      text: t(`checkText.${f.code}`, { count: f.count ?? 0 }),
+    })),
+    ...health.map(({ code, about }) => ({
+      code,
+      severity: 'warning' as const,
+      step: 'tables' as const,
+      href: steps.tables.href,
+      title: t(`healthTitle.${code}`),
+      text: t(`healthText.${code}`, {
+        count: about.length,
+        names: about.map((x) => (x.from ? `${x.name} (${formatDmy(x.from)})` : x.name)).join(', '),
+      }),
+    })),
+  ];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-xs text-muted-foreground">{t('intro')}</p>
-        <div className="grid gap-3 md:grid-cols-2">
-          {sections.map((sec) => (
-            <section key={sec.title} className="space-y-1.5 rounded-lg border border-border p-3" data-testid={`review-section-${sec.step}`}>
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-medium">{sec.title}</h3>
-                <Link href={stepHref(sec.step)} data-leave-section={stepPlace?.(sec.step) ?? undefined} className="text-xs text-primary underline underline-offset-4">
-                  {t('edit')}
-                </Link>
-              </div>
-              <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-xs">
-                {sec.rows.map(([label, value]) => (
-                  <div key={label} className="contents">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="text-right text-foreground">{value}</dd>
+    <div className="space-y-4" data-testid="leave-policy-review">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold">{t('title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('intro')}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2" data-testid="review-result">
+          {blocking.length > 0 ? (
+            <Badge variant="danger" className="gap-1 normal-case" data-testid="review-to-fix">
+              <CircleAlert className="size-3.5" aria-hidden />
+              {t('toFix', { count: blocking.length })}
+            </Badge>
+          ) : null}
+          {toCheck > 0 ? (
+            <Badge variant="warning" className="gap-1 normal-case" data-testid="review-to-check">
+              <CircleAlert className="size-3.5" aria-hidden />
+              {t('toCheck', { count: toCheck })}
+            </Badge>
+          ) : null}
+          {/* Employees who could not be counted are not "no problem found". */}
+          {checks.length === 0 && counted ? (
+            <Badge variant="success" className="gap-1 normal-case" data-testid="review-all-clear">
+              <CircleCheck className="size-3.5" aria-hidden />
+              {t('allClear')}
+            </Badge>
+          ) : null}
+        </div>
+      </div>
+
+      {groups.map((group, i) => (
+        <Card key={group.id} role="region" aria-labelledby={`review-${group.id}`} data-testid={`review-group-${group.id}`}>
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h3 id={`review-${group.id}`} className="text-sm font-semibold">
+                {i + 1}. {steps[group.id].name}
+              </h3>
+              <Link href={steps[group.id].href} aria-label={t('editStep', { step: steps[group.id].name })} className={LINK}>
+                {t('edit')}
+              </Link>
+            </div>
+            {group.rows.length > 0 ? (
+              <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                {group.rows.map(([label, value]) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="text-sm [overflow-wrap:anywhere]">{value}</dd>
                   </div>
                 ))}
               </dl>
-            </section>
-          ))}
-        </div>
-
-        <section className="space-y-2" data-testid="review-checks">
-          <h3 className="text-sm font-medium">{t('checksTitle')}</h3>
-          {findings.length === 0 ? (
-            <p className="text-xs text-emerald-700 dark:text-emerald-400" data-testid="review-all-clear">
-              {t('allClear')}
-            </p>
-          ) : (
-            <ul className="space-y-1.5">
-              {[...blocking, ...warnings].map((f) => (
-                <li
-                  key={f.code}
-                  data-testid={`review-check-${f.code}`}
-                  data-severity={f.severity}
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs ${
-                    f.severity === 'blocking'
+            ) : null}
+            {group.note ? <p className="text-sm text-muted-foreground">{group.note}</p> : null}
+            {checks
+              .filter((c) => c.step === group.id)
+              .map((c) => (
+                <div
+                  key={c.code}
+                  data-testid={`review-check-${c.code}`}
+                  data-severity={c.severity}
+                  className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg border px-4 py-3 text-sm ${
+                    c.severity === 'blocking'
                       ? 'border-red-300 bg-red-50/60 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200'
                       : 'border-amber-300 bg-amber-50/60 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'
                   }`}
                 >
-                  <span>
-                    <span className="font-medium">{f.severity === 'blocking' ? t('mustFix') : t('check')}: </span>
-                    {t(`checkText.${f.code}`, { count: f.count ?? 0 })}
-                  </span>
-                  <Link href={stepHref(f.step, f.code)} data-leave-section={stepPlace?.(f.step) ?? undefined} className="underline underline-offset-4">
-                    {t('fix')}
+                  <div className="min-w-0 flex-1 basis-64">
+                    <p className="flex items-center gap-1.5 font-semibold">
+                      <CircleAlert className="size-4 shrink-0" aria-hidden />
+                      {c.severity === 'blocking' ? <span>{t('mustFix')}:</span> : null}
+                      {c.title}
+                    </p>
+                    <p className="[overflow-wrap:anywhere]">{c.text}</p>
+                  </div>
+                  <Link href={c.href} className={LINK}>
+                    {t('goTo', { step: steps[c.step].name })}
                   </Link>
-                </li>
+                </div>
               ))}
-            </ul>
-          )}
-        </section>
+          </CardContent>
+        </Card>
+      ))}
 
-        <section className="space-y-2 border-t border-border pt-3" data-testid="review-activation">
-          <p className="text-xs">
-            {t('statusLine', { status: data.archived ? t('statusInactive') : t('statusActive') })}
-          </p>
-          {data.archived ? (
-            mayActivate ? (
-              <form action={activateAction as (fd: FormData) => Promise<void>} className="flex flex-wrap items-center gap-2">
+      {/* Switching off is the Status switch at the top of the page; only an inactive leave type has something to do here. */}
+      {data.active ? null : (
+        <Card data-testid="review-activation">
+          <CardContent>
+            {leavePolicyMayActivate(findings) ? (
+              <form action={activateAction as (fd: FormData) => Promise<void>} className="flex flex-wrap items-center gap-3">
                 <input type="hidden" name="id" value={data.id} />
                 <input type="hidden" name="archived" value="false" />
-                <input type="hidden" name="returnTo" value="policy" />
+                <input type="hidden" name="returnTo" value="review" />
                 <Button type="submit" size="sm" data-testid="review-activate">
                   {t('activate')}
                 </Button>
-                <span className="text-xs text-muted-foreground">{t('activateHelp')}</span>
+                <span className="text-sm text-muted-foreground">{t('activateHelp')}</span>
               </form>
             ) : (
-              <p className="text-xs text-red-800 dark:text-red-300" data-testid="review-activate-blocked">
+              <p className="text-sm text-red-800 dark:text-red-300" data-testid="review-activate-blocked">
                 {t('activateBlocked')}
               </p>
-            )
-          ) : (
-            <p className="text-xs text-muted-foreground">{t('activeHelp')}</p>
-          )}
-        </section>
-      </CardContent>
-    </Card>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 }

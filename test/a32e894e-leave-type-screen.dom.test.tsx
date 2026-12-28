@@ -117,9 +117,9 @@ describe('§A one header on all four steps', () => {
     expect(new Set(drawn).size).toBe(1);
   });
 
-  it('Review & Activate opens that section of Leave Policy, from every step', async () => {
+  it('Review & Activate opens its own page (4a310717), from every step', async () => {
     const { unmount } = wrap(await header('entitlementTables'));
-    expect(screen.getByRole('link', { name: 'Review & Activate' })).toHaveAttribute('href', `/admin/leave-config/policy?leaveType=${ID}&openStep=review`);
+    expect(screen.getByRole('link', { name: 'Review & Activate' })).toHaveAttribute('href', `/admin/leave-config/types?view=review&leaveType=${ID}`);
     unmount();
     // The links at the foot: the step before, the step after, and after the last one Review & Activate.
     const foot = async (current: (typeof CURRENT)[number][0]) => {
@@ -133,7 +133,26 @@ describe('§A one header on all four steps', () => {
       ['← Back: Leave Policy', `/admin/leave-config/policy?leaveType=${ID}`],
       ['Next: Payroll Impact →', `/admin/leave-config/types?view=payroll&leaveType=${ID}`],
     ]);
-    expect((await foot('leavePayrollImpact'))[1]).toEqual(['Next: Review & Activate →', `/admin/leave-config/policy?leaveType=${ID}&openStep=review`]);
+    expect((await foot('leavePayrollImpact'))[1]).toEqual(['Next: Review & Activate →', `/admin/leave-config/types?view=review&leaveType=${ID}`]);
+  });
+
+  it('on Review & Activate the same header stands: it is where the reader is, no step is the current one, and only the way back is at the foot', async () => {
+    const { unmount } = wrap(await LeaveTypeScreenHeader({ type: TYPE, current: 'review' }));
+    const top = screen.getByTestId('leave-type-header');
+    expect(within(top).getByText('Review & Activate')).toHaveAttribute('aria-current', 'page');
+    expect(within(top).queryByRole('link', { name: 'Review & Activate' })).toBeNull();
+    const nav = screen.getByRole('navigation', { name: TABS.stepsLabel });
+    expect(nav.querySelector('[aria-current="step"]')).toBeNull();
+    // Every step is behind the reader: done, or not completed. None is still to come.
+    expect(within(nav).getAllByRole('listitem').map((li) => li.firstElementChild!.querySelector('.sr-only')!.textContent)).toEqual(
+      CURRENT.map(([id]) => `${TABS.item[id]}: ${id === 'entitlementTables' ? 'Not completed' : 'Completed'}`),
+    );
+    expect(within(nav).getAllByRole('link')).toHaveLength(4);
+    unmount();
+    wrap(await LeaveTypeStepLinks({ type: TYPE, current: 'review' }));
+    expect(within(screen.getByTestId('leave-type-step-links')).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['← Back: Payroll Impact', `/admin/leave-config/types?view=payroll&leaveType=${ID}`],
+    ]);
   });
 
   it('Replacement Leave keeps the Entitlement Table step while it follows RL Credit, and has none with nothing to show there', async () => {

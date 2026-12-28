@@ -36,7 +36,7 @@ export function StepProgress({
   className,
 }: {
   steps: readonly ProgressStep[];
-  /** Key of the step on screen. */
+  /** Key of the step on screen. A key that is not among the steps: a page after them all, and no step is current. */
   current: string;
   /** Keys of the steps that carry a tick. */
   finished: readonly string[];
@@ -57,7 +57,7 @@ export function StepProgress({
           const done = !isCurrent && finished.includes(step.key);
           const state = isCurrent ? 'current' : done ? 'finished' : 'upcoming';
           const page = step.href != null;
-          const word = isCurrent ? t('stateCurrent') : done ? t('stateCompleted') : i < at ? t('stateNotCompleted') : t('stateUpcoming');
+          const word = isCurrent ? t('stateCurrent') : done ? t('stateCompleted') : at < 0 || i < at ? t('stateNotCompleted') : t('stateUpcoming');
           const note = page
             ? word
             : isCurrent ? t('current') : done ? step.summary || t('finished') : i === at + 1 ? t('next') : null;

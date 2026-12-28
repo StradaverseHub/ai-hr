@@ -147,16 +147,22 @@ describe('Yearly Accrual — Credit on the 1st or the last day of the year', () 
     expect(sent(form)).toEqual({ method: 'earned_yearly_end', accrualDay: 'absent' });
     // An earned method on Annual Leave holds the switch on, as Monthly and Daily do.
     expect(screen.getByRole('switch', { name: S.annualLeaveSwitchLabel })).toBeDisabled();
-    expect(screen.getByTestId('annual-leave-switch-held')).toBeInTheDocument();
+    // 4a310717 — why it cannot be moved is behind the "i" beside its name, and read out with the switch.
+    expect(screen.getByRole('switch', { name: S.annualLeaveSwitchLabel })).toHaveAccessibleDescription(/To switch this off, first change the earning method/);
     await choose(user, creditField(), 'start');
     expect(sent(form)).toEqual({ method: 'grant_on_hire_prorated', accrualDay: 'absent' });
   });
 
-  it('a stored earned_yearly_end reads as Yearly Accrual, last day of the year, and re-posts it', () => {
+  it('a stored earned_yearly_end reads as Yearly Accrual, last day of the year, and re-posts it', async () => {
+    const user = userEvent.setup();
     const { form } = mount({ accrualMethod: 'earned_yearly_end' });
     expect(methodField()).toHaveTextContent('Yearly Accrual');
     expect(creditField()).toHaveTextContent('Last day of the year');
-    expect(screen.getByTestId('credit-on-year').querySelector('[data-described-select-help]')?.textContent).toBe(S.yearEndHelp);
+    expect(sent(form)).toEqual({ method: 'earned_yearly_end', accrualDay: 'absent' });
+    // 4a310717 — each choice is described where it is chosen, once.
+    await user.click(creditField());
+    expect(screen.getByRole('listbox').querySelector('[data-value="end"]')).toHaveTextContent(S.yearEndHelp);
+    await user.keyboard('{Escape}');
     expect(sent(form)).toEqual({ method: 'earned_yearly_end', accrualDay: 'absent' });
   });
 

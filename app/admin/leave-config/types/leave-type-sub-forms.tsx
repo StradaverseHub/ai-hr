@@ -34,6 +34,7 @@ import {
 import { Button, Field, inputCls } from '@/components/ui';
 import { AnchoredPanel, useAnchoredPanel } from '@/components/ui/anchored-panel';
 import { DescribedSelect } from '@/components/ui/described-select';
+import { OneOf, PolicyBox, TitleWithNote } from './policy-box';
 // 3ac01b97 — every card here takes part in its tab's one Save (tab-save.tsx).
 import { TabCardForm } from './tab-save';
 
@@ -241,7 +242,8 @@ function RoundingBandsEditor({
     <div className="space-y-2 rounded-lg border border-border p-2">
       {/* The ONE posted field: the whole table as JSON, on the rounding form's existing tri-state marker. */}
       <input type="hidden" name={fieldName} value={JSON.stringify(rowsToBands(rows))} />
-      <span className="text-xs font-medium text-muted-foreground">{t('subStep.roundingBandsTitle')}</span>
+      <TitleWithNote title={t('subStep.roundingBandsTitle')} more={[t('subStep.roundingBandsMore')]} />
+      <p className="text-xs text-muted-foreground">{t('subStep.roundingBandsHelp')}</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[26rem] text-xs">
           <thead>
@@ -279,7 +281,8 @@ function RoundingBandsEditor({
         {t('subStep.roundingBandAddRow')}
       </Button>
       {/* Errors first, ONE MESSAGE PER PROBLEM (r303), then the gap warning: an overlapping table is refused,
-          an incomplete one is not. */}
+          an incomplete one is not. 4a310717: one line is kept for them, so a figure being typed moves nothing below. */}
+      <div className="min-h-4 space-y-1">
       {(has('shape') || has('blank')) && (
         <p data-problem="blank" className="text-xs text-destructive">{t('subStep.roundingBandBlank')}</p>
       )}
@@ -307,7 +310,7 @@ function RoundingBandsEditor({
           {t('subStep.roundingBandGap', { from: bandText(g.from), to: bandText(g.to) })}
         </p>
       ))}
-      <p className="text-xs text-muted-foreground">{t('subStep.roundingBandsHelp')}</p>
+      </div>
     </div>
   );
 }
@@ -347,7 +350,7 @@ const earningChoiceOf = (m?: string, unconfigured?: boolean): EarningChoice =>
  * r288 WARNED — and deliberately did not refuse — when an earned method sat on a code the sweep could not
  * reach ("a tenant may legitimately keep such a type for a non-accruing purpose"). The reporter's rule
  * REVERSES that: `setLeaveTypeRules` now refuses a change to an earned method on anything that is not Annual
- * Leave, and this form offers Monthly and Daily Accrual only while "This is our Annual Leave" is on. What
+ * Leave, and this form offers Monthly and Daily Accrual only while the "Annual Leave" switch is on. What
  * r288 got right survives: the facts are decided on the server by the engine's OWN predicate
  * (`isEarnedAccrualType`) and cross as plain data (test/server-client-boundary.test.ts), because a client
  * island may not import the engine module and a second statement of the rule here would drift from it.
@@ -356,7 +359,7 @@ export type EarnedSweepFacts = {
   /** This leave type's own name, for the sentences that talk about it ("Medical Leave is entitlement-based"). */
   leaveTypeName: string;
   /**
-   * Where "This is our Annual Leave" stands for THIS row, decided on the server:
+   * Where the "Annual Leave" switch stands for THIS row, decided on the server:
    *  · `on`         — the row is recorded as Annual Leave (its role). The switch can be turned off.
    *  · `off`        — unclassified and not Annual Leave. The switch can be turned on, unless another active
    *                   type already is Annual Leave (`otherAnnualLeaveTypeNames`).
@@ -450,7 +453,7 @@ export function EarningMethodForm({
   const [entBandRows, setEntBandRows] = useState<BandRow[]>(() => rowsFromStored(rules.entitlementRoundingBands));
   const showEntBands = entRounding === 'custom';
   /**
-   * r299 (3de1453a) — "THIS IS OUR ANNUAL LEAVE", LIVE.
+   * r299 (3de1453a) — THE "ANNUAL LEAVE" SWITCH, LIVE.
    *
    * The switch and the method are ONE save (`setLeaveTypeRules` takes both and judges the method against
    * the role it writes), so turning the switch on offers Monthly and Daily Accrual immediately, before
@@ -489,6 +492,10 @@ export function EarningMethodForm({
    *  before this rule existed, because Monthly and Daily are not selectable here. It is NEVER rewritten: the
    *  hidden `method` re-posts it verbatim and the service accepts an unchanged value. */
   const stranded = !annualOn && methodIsEarned;
+  // 4a310717 — the two notes that say this type gives nothing as it is stand here from the start or not at all, and keep
+  // their place once HR has chosen, so the fields under them do not jump.
+  const [openedStranded] = useState(stranded);
+  const [openedUnconfigured] = useState(unconfigured);
   const annualNames = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(
     sweep.otherAnnualLeaveTypeNames,
   );
@@ -502,8 +509,29 @@ export function EarningMethodForm({
           : sweep.otherAnnualLeaveTypeNames.length > 0
             ? t('subStep.annualLeaveSwitchOtherHelp', { names: annualNames })
             : t('subStep.annualLeaveSwitchOffHelp');
+  /** What the switch means for this leave type, and why it cannot be moved: read out with it, and behind its "i". */
+  const switchNotes = [
+    switchHelp,
+    switchHeldByMethod &&
+      t('subStep.annualLeaveSwitchHeldHelp', {
+        none: t('subStep.earningYearlyStartName'),
+        monthly: t('subStep.earningByMonth'),
+        daily: t('subStep.earningDaily'),
+        yearly: t('subStep.earningYearlyEndName'),
+      }),
+  ].filter((line): line is string => !!line);
+  /** The one sentence under the heading: the chosen method in a few words. */
+  const methodSentence: Record<EarningChoice, string> = {
+    '': t('subStep.earningHelp'),
+    legacy: t('subStep.earningHelp'),
+    monthly: t('subStep.earningByMonthHelp'),
+    daily: t('subStep.earningDailyHelp'),
+    yearly: t('subStep.earningYearlyHelp'),
+  };
+  const creditsOn = !legacyReadOnly && (choice === 'monthly' || choice === 'yearly');
   return (
-    <TabCardForm kind="rules" action={action} className="space-y-2 rounded-lg bg-background p-3">
+    // 4a310717 — ONE form and one save, drawn as two boxes: the earning method, and the rounding of the entitlement.
+    <TabCardForm kind="rules" action={action} className="space-y-4 rounded-lg">
       <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
       {/* r299 — THE SWITCH'S OWN TRI-STATE MARKER, posted only while the switch is editable. The value rides a
           hidden input rather than a checkbox's presence: a control disabled while an earned method is chosen
@@ -514,124 +542,136 @@ export function EarningMethodForm({
           <input type="hidden" name="isAnnualLeave" value={annualOn ? '1' : '0'} />
         </>
       )}
-      <div
-        data-testid="annual-leave-switch"
-        className={cn(
-          'flex items-start gap-3 rounded-lg border p-3',
-          annualOn ? 'border-primary/40 bg-primary/5' : 'border-border bg-muted/30',
-        )}
-      >
-        <button
-          type="button"
-          role="switch"
-          aria-checked={annualOn}
-          aria-labelledby={switchLabelId}
-          aria-describedby={switchHelpId}
-          disabled={!switchEditable || switchHeldByMethod}
-          onClick={() => setAnnualOn((on) => !on)}
-          className={cn(
-            'relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-            annualOn ? 'bg-primary' : 'bg-muted-foreground/30',
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              'inline-block size-4 rounded-full bg-background shadow transition-transform',
-              annualOn ? 'translate-x-4' : 'translate-x-0.5',
-            )}
-          />
-        </button>
-        <div className="space-y-0.5">
-          <span id={switchLabelId} className="text-sm font-medium text-foreground">
-            {t('subStep.annualLeaveSwitchLabel')}
-          </span>
-          <p id={switchHelpId} className="text-xs text-muted-foreground">
-            {switchHelp}
-          </p>
-          {switchHeldByMethod && (
-            <p data-testid="annual-leave-switch-held" className="text-xs text-muted-foreground">
-              {t('subStep.annualLeaveSwitchHeldHelp', {
-                none: t('subStep.earningYearlyStartName'),
-                monthly: t('subStep.earningByMonth'),
-                daily: t('subStep.earningDaily'),
-                yearly: t('subStep.earningYearlyEndName'),
-              })}
-            </p>
-          )}
-        </div>
-      </div>
       {/* Tri-state marker: names the HALF of the rule row this form renders. The carry half is a separate
           form, and without this marker an earning-only save would clear its configuration. */}
       <input type="hidden" name="earningRendered" value="1" />
-      {legacyReadOnly ? (
-        <>
-          {/* BELT AND BRACES: re-post a method this editor cannot render VERBATIM, so an unrelated save
-              of the ROUNDING half is not a silent downgrade of the earning method to the lump path. */}
-          <input type="hidden" name="method" value={storedMethod} />
-          {/* A SPAN, not a read-only <input>: a disabled control still reads as a control, and would be
-              the second element here carrying the earning-method label. */}
-          <Field label={t('subStep.earningMethodLabel')}>
-            <span className={cn(inputCls, 'w-72 bg-muted text-muted-foreground')}>{storedMethod}</span>
-          </Field>
-          <p className="text-xs text-amber-600 dark:text-amber-400">{t('subStep.earningLegacyMethodNote')}</p>
-        </>
-      ) : (
-        <>
-          {/* the mapped engine value — the select speaks the reporter's vocabulary. r299: on a type that is
-              not annual leave this re-posts a stored earned method VERBATIM until the administrator picks
-              something else, which is how a stranded method is kept rather than rewritten. */}
-          <input type="hidden" name="method" value={methodToStore} />
-          {/* 2e1666ba rev 4 — Monthly, Daily and Yearly Accrual, each described inside the list. Monthly, Daily and
-              Yearly on the last day are earned over time, so only annual leave may choose them: greyed out, with
-              no reason, while the annual leave switch is off. Yearly on the 1st day (leave given up front) is
-              open to every type. (Lower case on purpose: see the r288 note on the legacy option below.) */}
-          <DescribedSelect
-            label={t('subStep.earningMethodLabel')}
-            value={choice}
-            onValueChange={(v) => setChoice(v as EarningChoice)}
-            placeholder={t('subStep.earningNotConfigured')}
-            testId="earning-method-field"
-            options={[
-              // The NOT-CONFIGURED placeholder, offered only while the type actually is. Not disabled: someone who
-              // opens the dropdown and thinks better of it must be able to leave the type unconfigured.
-              ...(choice === '' ? [{ value: '', label: t('subStep.earningNotConfigured') }] : []),
-              // r299 — the stored legacy earned method, named. Disabled unless the switch is on: only annual leave
-              // may choose an earned method, so once HR moves off it, it is not offered back. (Lower case on
-              // purpose: test/r288-earned-sweep-warning.test.ts scans this file for hardcoded type names.)
-              ...(legacyReplaceable
-                ? [
-                    {
-                      value: 'legacy',
-                      label:
-                        storedMethod === 'earned_quarterly'
-                          ? t('earnedMethodQuarterly')
-                          : storedMethod === 'earned_yearly'
-                            ? t('subStep.earningYearlyLegacy')
-                            : storedMethod,
-                      description: storedMethod === 'earned_yearly' ? t('subStep.earningYearlyLegacyHelp') : undefined,
-                      disabled: !annualOn,
-                    },
-                  ]
-                : []),
-              { value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: !annualOn },
-              { value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: !annualOn },
-              { value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') },
-            ]}
-          />
-          {choice === '' && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">{t('subStep.earningNotConfiguredNote')}</p>
-          )}
-          {/* 2e1666ba rev 4 — CREDIT ON. Monthly: the 1st (accrual day 1, or a stored NULL) or the last day of the
-              month (31, which the engine clamps to each month's end); a day saved earlier stays as "Day N (current
-              setting)". Yearly: the 1st day of the leave year (up front) or its last day ('earned_yearly_end'). */}
-          {choice === 'monthly' && (
-            <>
-              <input type="hidden" name="accrualDay" value={accrualDayToPost} />
+      <PolicyBox
+        testId="earning-method-box"
+        title={t('subStep.earning')}
+        hint={<OneOf lines={Object.values(methodSentence)} shown={methodSentence[legacyReadOnly ? 'legacy' : choice]} />}
+        more={[t('subStep.earningMore'), t('subStep.earningMappingHelp')]}
+      >
+        {legacyReadOnly ? (
+          <>
+            {/* BELT AND BRACES: re-post a method this editor cannot render VERBATIM, so an unrelated save
+                of the ROUNDING half is not a silent downgrade of the earning method to the lump path. */}
+            <input type="hidden" name="method" value={storedMethod} />
+            {/* A SPAN, not a read-only <input>: a disabled control still reads as a control, and would be
+                the second element here carrying the earning-method label. */}
+            <Field label={t('subStep.earningMethodLabel')}>
+              <span className={cn(inputCls, 'max-w-md bg-muted text-muted-foreground')}>{storedMethod}</span>
+            </Field>
+            <p className="text-xs text-amber-600 dark:text-amber-400">{t('subStep.earningLegacyMethodNote')}</p>
+          </>
+        ) : (
+          <>
+            {/* the mapped engine value — the select speaks the reporter's vocabulary. r299: on a type that is
+                not annual leave this re-posts a stored earned method VERBATIM until the administrator picks
+                something else, which is how a stranded method is kept rather than rewritten. */}
+            <input type="hidden" name="method" value={methodToStore} />
+            {/* 2e1666ba rev 4 — Monthly, Daily and Yearly Accrual, each described inside the list. Monthly, Daily and
+                Yearly on the last day are earned over time, so only annual leave may choose them: greyed out, with
+                no reason, while the annual leave switch is off. Yearly on the 1st day (leave given up front) is
+                open to every type. (Lower case on purpose: see the r288 note on the legacy option below.) */}
+            <DescribedSelect
+              label={t('subStep.earningMethodLabel')}
+              value={choice}
+              onValueChange={(v) => setChoice(v as EarningChoice)}
+              placeholder={t('subStep.earningNotConfigured')}
+              showChosenDescription={false}
+              testId="earning-method-field"
+              options={[
+                // The NOT-CONFIGURED placeholder, offered only while the type actually is. Not disabled: someone who
+                // opens the dropdown and thinks better of it must be able to leave the type unconfigured.
+                ...(choice === '' ? [{ value: '', label: t('subStep.earningNotConfigured') }] : []),
+                // r299 — the stored legacy earned method, named. Disabled unless the switch is on: only annual leave
+                // may choose an earned method, so once HR moves off it, it is not offered back. (Lower case on
+                // purpose: test/r288-earned-sweep-warning.test.ts scans this file for hardcoded type names.)
+                ...(legacyReplaceable
+                  ? [
+                      {
+                        value: 'legacy',
+                        label:
+                          storedMethod === 'earned_quarterly'
+                            ? t('earnedMethodQuarterly')
+                            : storedMethod === 'earned_yearly'
+                              ? t('subStep.earningYearlyLegacy')
+                              : storedMethod,
+                        description: storedMethod === 'earned_yearly' ? t('subStep.earningYearlyLegacyHelp') : undefined,
+                        disabled: !annualOn,
+                      },
+                    ]
+                  : []),
+                { value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: !annualOn },
+                { value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: !annualOn },
+                { value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') },
+              ]}
+            />
+            {openedUnconfigured && (
+              <p aria-hidden={choice === '' ? undefined : true} className={cn('text-xs text-amber-600 dark:text-amber-400', choice !== '' && 'invisible')}>
+                {t('subStep.earningNotConfiguredNote')}
+              </p>
+            )}
+          </>
+        )}
+        {/* r299 (3de1453a) — WHAT THE ADMINISTRATOR IS TOLD WHEN THIS IS NOT ANNUAL LEAVE. Rendered OUTSIDE the
+            unknown/known branch so a legacy stored method is covered too, and LIVE on the switch.
+              · stranded — an earned method is still stored on a type Earned Accrual does not cover. Nothing is
+                rewritten; the note names the fix. Leave Balance Health raises the same fact as a finding.
+            2e1666ba rev 4 — the "entitlement-based" note is no longer shown: the reporter asked for greyed-out
+            options with no explanation. The stranded warning stays, because it names a fix. */}
+        {(stranded || openedStranded) && (
+          <p
+            role={stranded ? 'note' : undefined}
+            aria-hidden={stranded ? undefined : true}
+            data-testid={stranded ? 'earning-stranded' : undefined}
+            className={cn('text-xs text-amber-600 dark:text-amber-400', !stranded && 'invisible')}
+          >
+            {/* The option is named through its OWN label, so the note and the dropdown cannot disagree. */}
+            {t('subStep.earningStrandedNote', { type: sweep.leaveTypeName, none: t('subStep.earningYearlyStartName') })}
+          </p>
+        )}
+        {/* D4 (4a310717) — the switch stays: it says which leave type may earn its days through the year. */}
+        <div data-testid="annual-leave-switch" className="flex items-center gap-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={annualOn}
+            aria-labelledby={switchLabelId}
+            aria-describedby={switchHelpId}
+            disabled={!switchEditable || switchHeldByMethod}
+            onClick={() => setAnnualOn((on) => !on)}
+            className={cn(
+              'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+              annualOn ? 'bg-primary' : 'bg-muted-foreground/30',
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'inline-block size-4 rounded-full bg-background shadow transition-transform',
+                annualOn ? 'translate-x-4' : 'translate-x-0.5',
+              )}
+            />
+          </button>
+          <TitleWithNote id={switchLabelId} title={t('subStep.annualLeaveSwitchLabel')} more={switchNotes} />
+          <span id={switchHelpId} data-testid="annual-leave-switch-help" className="sr-only">
+            {switchNotes.join(' ')}
+          </span>
+        </div>
+        {/* 2e1666ba rev 4 — CREDIT ON. Monthly: the 1st (accrual day 1, or a stored NULL) or the last day of the
+            month (31, which the engine clamps to each month's end); a day saved earlier stays as "Day N (current
+            setting)". Yearly: the 1st day of the leave year (up front) or its last day ('earned_yearly_end').
+            4a310717: a method with no such choice leaves its place empty, so choosing another method moves nothing. */}
+        {!legacyReadOnly && choice === 'monthly' && <input type="hidden" name="accrualDay" value={accrualDayToPost} />}
+        {!legacyReadOnly && (
+          <div aria-hidden={creditsOn ? undefined : true} className={cn(!creditsOn && 'invisible')}>
+            {choice === 'monthly' ? (
               <DescribedSelect
                 label={t('subStep.creditOn')}
                 value={monthCredit}
                 onValueChange={(v) => setMonthCredit(v as CreditOn)}
+                showChosenDescription={false}
                 testId="credit-on-month"
                 options={[
                   { value: 'start', label: t('subStep.monthStart'), description: t('subStep.monthStartHelp') },
@@ -647,105 +687,105 @@ export function EarningMethodForm({
                     : []),
                 ]}
               />
-            </>
-          )}
-          {choice === 'yearly' && (
-            <DescribedSelect
-              label={t('subStep.creditOn')}
-              value={yearCredit}
-              onValueChange={(v) => setYearCredit(v as CreditOn)}
-              testId="credit-on-year"
-              options={[
-                { value: 'start', label: t('subStep.yearStart'), description: t('subStep.yearStartHelp') },
-                { value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: !annualOn },
-              ]}
-            />
-          )}
-        </>
-      )}
-      {/* r299 (3de1453a) — WHAT THE ADMINISTRATOR IS TOLD WHEN THIS IS NOT ANNUAL LEAVE. Rendered OUTSIDE the
-          unknown/known branch so a legacy stored method is covered too, and LIVE on the switch.
-            · stranded — an earned method is still stored on a type Earned Accrual does not cover. Nothing is
-              rewritten; the note names the fix. Leave Balance Health raises the same fact as a finding.
-          2e1666ba rev 4 — the "entitlement-based" note is no longer shown: the reporter asked for greyed-out
-          options with no explanation. The stranded warning stays, because it names a fix. */}
-      {stranded && (
-        <p role="note" data-testid="earning-stranded" className="text-xs text-amber-600 dark:text-amber-400">
-          {/* The option is named through its OWN label, so the note and the dropdown cannot disagree. */}
-          {t('subStep.earningStrandedNote', { type: sweep.leaveTypeName, none: t('subStep.earningYearlyStartName') })}
-        </p>
-      )}
-      <p className="text-xs text-muted-foreground">{t('subStep.earningMappingHelp')}</p>
-      {/* a76bbe93 — THE EARNED TO DATE RULE, READ-ONLY. "Rounding method" and its table are gone from this
-          form; an earned (accrual) type that already has a rule keeps it, and this line says so. Shown only
-          for the method this form would store (live, like the annual-switch notes above) and only when the
-          stored rule rounds something. No input, no marker: nothing here can post `rounding_*`. */}
-      {methodIsEarned && earnedRule && (
-        <div
-          role="note"
-          data-testid="earned-to-date-rounding"
-          className="space-y-1 rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground"
-        >
-          <p>
-            {t('subStep.earnedToDateRoundingLine', {
-              rule:
-                earnedRule.kind === 'bands'
-                  ? earnedRule.ranges
-                  : earnedRule.kind === 'up'
-                    ? t('subStep.earnedToDateRoundingUp')
-                    : earnedRule.kind === 'down'
-                      ? t('subStep.earnedToDateRoundingDown')
-                      : t('subStep.earnedToDateRoundingNearestHalf'),
-            })}
-          </p>
-          {/* Daily Accrual applies rounding to the RUNNING TOTAL, so a table that rounds upward hands the
-              employee a whole day from their first day. WARN rather than block — a combination that is
-              wrong for most tenants is not necessarily wrong for all of them. a76bbe93: moved here, beside
-              the rule it is about. */}
-          {choice === 'daily' && (
-            <p data-testid="daily-rounding-warning" className="text-amber-600 dark:text-amber-400">
-              {t('subStep.dailyRoundingWarning')}
-            </p>
-          )}
-        </div>
-      )}
+            ) : (
+              <DescribedSelect
+                label={t('subStep.creditOn')}
+                value={yearCredit}
+                onValueChange={(v) => setYearCredit(v as CreditOn)}
+                showChosenDescription={false}
+                testId={creditsOn ? 'credit-on-year' : undefined}
+                options={[
+                  { value: 'start', label: t('subStep.yearStart'), description: t('subStep.yearStartHelp') },
+                  { value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: !annualOn },
+                ]}
+              />
+            )}
+          </div>
+        )}
+      </PolicyBox>
 
       {/* 845903a3 (r313) — ENTITLEMENT ROUNDING. a76bbe93: the ONE rounding setting on this form. It rounds
           the Entitlement shown after proration and the days credited for leave given up front. The
           tri-state marker: without it a save that does not render this block would clear the column. */}
-      <input type="hidden" name="entitlementRoundingMethodRendered" value="1" />
-      <Field label={t('subStep.entitlementRoundingMethodLabel')}>
-        <select
-          name="entitlementRoundingMethod"
-          value={entRounding}
-          onChange={(e) => setEntRounding(e.target.value as LeaveRoundingMethod)}
-          aria-label={t('subStep.entitlementRoundingMethodLabel')}
-          className={cn(inputCls, 'w-72')}
-        >
-          <option value="none">{t('subStep.roundingNone')}</option>
-          <option value="custom">{t('subStep.roundingCustom')}</option>
-        </select>
-      </Field>
-      {showEntBands && (
-        <RoundingBandsEditor
-          t={t}
-          rows={entBandRows}
-          setRows={setEntBandRows}
-          fieldName="entitlementRoundingBands"
-        />
-      )}
-      <p className="text-xs text-muted-foreground">{t('subStep.entitlementRoundingHelp')}</p>
-      {/* The worked example, on the rule it illustrates. a76bbe93: shown for leave given up front only, where
-          this rule rounds the days CREDITED, which is what the sentence says; for an earned type it only
-          rounds the Entitlement shown. */}
-      {entRounding !== 'none' && !methodIsEarned && (
-        <p className="text-xs text-muted-foreground">
-          {t('subStep.roundingWorkedExample', {
-            raw: formatDays(ROUNDING_EXAMPLE_RAW),
-            rounded: formatDays(applyRounding(ROUNDING_EXAMPLE_RAW, entRounding, null, rowsToBands(entBandRows))),
-          })}
-        </p>
-      )}
+      <PolicyBox
+        testId="entitlement-rounding-box"
+        title={t('subStep.entitlementRoundingTitle')}
+        hint={t('subStep.entitlementRoundingHelp')}
+        more={[t('subStep.entitlementRoundingMore')]}
+      >
+        <input type="hidden" name="entitlementRoundingMethodRendered" value="1" />
+        <Field label={t('subStep.entitlementRoundingMethodLabel')}>
+          <select
+            name="entitlementRoundingMethod"
+            value={entRounding}
+            onChange={(e) => setEntRounding(e.target.value as LeaveRoundingMethod)}
+            aria-label={t('subStep.entitlementRoundingMethodLabel')}
+            className={cn(inputCls, 'max-w-md')}
+          >
+            <option value="none">{t('subStep.roundingNone')}</option>
+            <option value="custom">{t('subStep.roundingCustom')}</option>
+          </select>
+        </Field>
+        {showEntBands && (
+          <RoundingBandsEditor
+            t={t}
+            rows={entBandRows}
+            setRows={setEntBandRows}
+            fieldName="entitlementRoundingBands"
+          />
+        )}
+        {/* The worked example, on the rule it illustrates. a76bbe93: shown for leave given up front only, where
+            this rule rounds the days CREDITED, which is what the sentence says; for an earned type it only
+            rounds the Entitlement shown. */}
+        {entRounding !== 'none' && (
+          <p
+            aria-hidden={methodIsEarned ? true : undefined}
+            data-testid={methodIsEarned ? undefined : 'rounding-example'}
+            className={cn('text-xs text-muted-foreground', methodIsEarned && 'invisible')}
+          >
+            {t('subStep.roundingWorkedExample', {
+              raw: formatDays(ROUNDING_EXAMPLE_RAW),
+              rounded: formatDays(applyRounding(ROUNDING_EXAMPLE_RAW, entRounding, null, rowsToBands(entBandRows))),
+            })}
+          </p>
+        )}
+        {/* a76bbe93 — THE EARNED TO DATE RULE, READ-ONLY. "Rounding method" and its table are gone from this
+            form; an earned (accrual) type that already has a rule keeps it, and this line says so. Shown only
+            for the method this form would store (live, like the annual-switch notes above) and only when the
+            stored rule rounds something. No input, no marker: nothing here can post `rounding_*`. */}
+        {earnedRule && (
+          <div
+            role={methodIsEarned ? 'note' : undefined}
+            aria-hidden={methodIsEarned ? undefined : true}
+            data-testid={methodIsEarned ? 'earned-to-date-rounding' : undefined}
+            className={cn('space-y-1 rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground', !methodIsEarned && 'invisible')}
+          >
+            <p>
+              {t('subStep.earnedToDateRoundingLine', {
+                rule:
+                  earnedRule.kind === 'bands'
+                    ? earnedRule.ranges
+                    : earnedRule.kind === 'up'
+                      ? t('subStep.earnedToDateRoundingUp')
+                      : earnedRule.kind === 'down'
+                        ? t('subStep.earnedToDateRoundingDown')
+                        : t('subStep.earnedToDateRoundingNearestHalf'),
+              })}
+            </p>
+            {/* Daily Accrual applies rounding to the RUNNING TOTAL, so a table that rounds upward hands the
+                employee a whole day from their first day. WARN rather than block — a combination that is
+                wrong for most tenants is not necessarily wrong for all of them. a76bbe93: moved here, beside
+                the rule it is about. */}
+            <p
+              aria-hidden={choice === 'daily' ? undefined : true}
+              data-testid={choice === 'daily' ? 'daily-rounding-warning' : undefined}
+              className={cn('text-amber-600 dark:text-amber-400', choice !== 'daily' && 'invisible')}
+            >
+              {t('subStep.dailyRoundingWarning')}
+            </p>
+          </div>
+        )}
+      </PolicyBox>
     </TabCardForm>
   );
 }
@@ -1015,51 +1055,43 @@ export function NegativeBalanceForm({
 }) {
   const [allowed, setAllowed] = useState<boolean>(allowNegativeBalance);
   return (
-    <TabCardForm kind="type" action={action} className="space-y-2">
+    <TabCardForm kind="type" action={action} className="space-y-2 rounded-lg">
       <input type="hidden" name="id" value={id} />
       {/* preserve the name — this form does not edit it */}
       <input type="hidden" name="name" value={name} />
       {/* marker: tells the action to touch the allow_negative_balance column (tri-state guard) */}
       <input type="hidden" name="negativeBalance" value="1" />
-      <span className="text-xs font-medium text-foreground">{t('negativeBalanceLabel')}</span>
-      <div className="space-y-1.5">
-        {(['no', 'yes'] as const).map((opt) => (
-          <label key={opt} className="flex items-start gap-2 text-xs text-foreground">
-            <input
-              type="radio"
-              name="allowNegativeBalanceValue"
-              value={opt}
-              checked={allowed === (opt === 'yes')}
-              onChange={() => setAllowed(opt === 'yes')}
-              className="mt-0.5 size-3.5 border-border"
-            />
-            <span>{opt === 'yes' ? t('negativeBalanceYes') : t('negativeBalanceNo')}</span>
-          </label>
-        ))}
-      </div>
-      {allowed ? (
-        <>
-          <Field label={t('maxNegativeBalanceLabel')}>
-            <input
-              name="maxNegativeBalance"
-              type="number"
-              min="0.5"
-              step="0.5"
-              // REQUIRED: "Yes with no figure" would mean "may go arbitrarily far below zero", which
-              // nobody should be able to set by leaving a box empty.
-              required
-              defaultValue={formatDayInput(maxNegativeBalance)}
-              onBlur={normalizeDayFieldOnBlur}
-              className={cn(inputCls, 'w-full')}
-            />
-          </Field>
-          <p className="text-xs text-muted-foreground">{t('maxNegativeBalanceHelp')}</p>
-        </>
-      ) : (
-        // Switching to No clears any floor: a floor with no permission to go negative is refused by the
-        // database, and posting the field blank is what makes that unreachable from this screen.
-        <input type="hidden" name="maxNegativeBalance" value="" />
-      )}
+      {/* The action reads yes or no from this field; an unticked box alone would post nothing. */}
+      <input type="hidden" name="allowNegativeBalanceValue" value={allowed ? 'yes' : 'no'} />
+      {allowed ? null : <input type="hidden" name="maxNegativeBalance" value="" />}
+      <label className="flex items-start gap-2 text-sm text-foreground">
+        <input
+          type="checkbox"
+          checked={allowed}
+          onChange={(e) => setAllowed(e.target.checked)}
+          className="mt-0.5 size-4 rounded border-border"
+        />
+        <span>{t('negativeBalanceHelp')}</span>
+      </label>
+      {/* 4a310717: the limit is always here, greyed out while a negative balance is not allowed. A disabled field posts
+          nothing, and the blank above clears any floor: a floor with no permission to go negative is refused by the
+          database. */}
+      <Field label={t('maxNegativeBalanceLabel')}>
+        <input
+          name="maxNegativeBalance"
+          type="number"
+          min="0.5"
+          step="0.5"
+          // REQUIRED: "Yes with no figure" would mean "may go arbitrarily far below zero", which
+          // nobody should be able to set by leaving a box empty.
+          required
+          disabled={!allowed}
+          defaultValue={formatDayInput(maxNegativeBalance)}
+          onBlur={normalizeDayFieldOnBlur}
+          className={cn(inputCls, 'max-w-md disabled:cursor-not-allowed disabled:opacity-50')}
+        />
+      </Field>
+      <p className="text-xs text-muted-foreground">{t('maxNegativeBalanceHelp')}</p>
     </TabCardForm>
   );
 }
@@ -1086,45 +1118,43 @@ export function BalanceSourceForm({
 }) {
   const [mode, setMode] = useState<'own' | 'other'>(balanceSourceTypeId ? 'other' : 'own');
   return (
-    <div className="space-y-1.5">
-      <span className="text-xs font-medium text-muted-foreground">{t('balanceSourceSectionTitle')}</span>
-      <TabCardForm kind="type" action={action} className="space-y-2">
-        <input type="hidden" name="id" value={id} />
-        {/* preserve the name — this form does not edit it */}
-        <input type="hidden" name="name" value={name} />
-        {/* marker: tells the action to touch the balance_source_type_id column (tri-state guard) */}
-        <input type="hidden" name="balanceSource" value="1" />
-        <Field label={t('balanceSourceLabel')}>
+    <TabCardForm kind="type" action={action} className="space-y-2 rounded-lg">
+      <input type="hidden" name="id" value={id} />
+      {/* preserve the name — this form does not edit it */}
+      <input type="hidden" name="name" value={name} />
+      {/* marker: tells the action to touch the balance_source_type_id column (tri-state guard) */}
+      <input type="hidden" name="balanceSource" value="1" />
+      <Field label={t('balanceSourceLabel')}>
+        <select
+          name="balanceSourceMode"
+          value={mode}
+          onChange={(e) => setMode(e.target.value === 'other' ? 'other' : 'own')}
+          className={cn(inputCls, 'max-w-md')}
+        >
+          <option value="own">{t('balanceSourceOwn')}</option>
+          <option value="other">{t('balanceSourceOther')}</option>
+        </select>
+      </Field>
+      {/* 4a310717: its place is kept while the type uses its own balance; disabled, it posts nothing then. */}
+      <div aria-hidden={mode === 'other' ? undefined : true} className={cn(mode !== 'other' && 'invisible')}>
+        <Field label={t('balanceSourceMapLabel')}>
           <select
-            name="balanceSourceMode"
-            value={mode}
-            onChange={(e) => setMode(e.target.value === 'other' ? 'other' : 'own')}
-            className={`${inputCls} w-full`}
+            name="balanceSourceTypeId"
+            defaultValue={balanceSourceTypeId ?? ''}
+            disabled={mode !== 'other'}
+            className={cn(inputCls, 'max-w-md')}
           >
-            <option value="own">{t('balanceSourceOwn')}</option>
-            <option value="other">{t('balanceSourceOther')}</option>
+            {/* Blank first: someone who switches to "another leave type" has not yet chosen one. */}
+            <option value="">{t('balanceSourceMapPlaceholder')}</option>
+            {options.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
           </select>
         </Field>
-        {mode === 'other' && (
-          <Field label={t('balanceSourceMapLabel')}>
-            <select
-              name="balanceSourceTypeId"
-              defaultValue={balanceSourceTypeId ?? ''}
-              className={`${inputCls} w-full`}
-            >
-              {/* Blank first: someone who switches to "another leave type" has not yet chosen one. */}
-              <option value="">{t('balanceSourceMapPlaceholder')}</option>
-              {options.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-      </TabCardForm>
-      <p className="text-xs text-muted-foreground">{t('balanceSourceHelp')}</p>
-    </div>
+      </div>
+    </TabCardForm>
   );
 }
 
@@ -1153,12 +1183,21 @@ export function ApplicationLimitsForm({
 }) {
   const [limited, setLimited] = useState<boolean>(maxDaysPerLeaveYear != null);
   return (
-    <TabCardForm kind="type" action={action} className="space-y-2">
+    <TabCardForm kind="type" action={action} className="space-y-2 rounded-lg">
       <input type="hidden" name="id" value={id} />
       {/* preserve the name — this form does not edit it */}
       <input type="hidden" name="name" value={name} />
       {/* marker: tells the action to touch the max_days_per_leave_year column (tri-state guard) */}
       <input type="hidden" name="applicationLimits" value="1" />
+      {limited ? null : (
+        // Unlimited posts the field EXPLICITLY EMPTY rather than omitting it: the marker is present, so
+        // an omitted field and a blank one would both have to mean something, and only one of them can.
+        // Kept above the fields: a last child that comes and goes changes the spacing under them.
+        <>
+          <input type="hidden" name="maxDaysPerLeaveYear" value="" />
+          <input type="hidden" name="maxDaysPeriod" value="" />
+        </>
+      )}
       <Field label={t('conditionStep.applicationLimitYearLabel')}>
         <div className="flex flex-col gap-1.5">
           <label className="flex items-center gap-2 text-xs">
@@ -1185,40 +1224,31 @@ export function ApplicationLimitsForm({
           </label>
         </div>
       </Field>
-      {limited ? (
-        <>
-          <Field label={t('conditionStep.applicationLimitMaxLabel')}>
-            <input
-              name="maxDaysPerLeaveYear"
-              type="number"
-              min="0.5"
-              step="0.5"
-              defaultValue={formatDayInput(maxDaysPerLeaveYear)}
-              onBlur={normalizeDayFieldOnBlur}
-              className={cn(inputCls, 'w-full')}
-            />
-          </Field>
-          <Field label={t('conditionStep.applicationLimitPeriodLabel')}>
-            <select
-              name="maxDaysPeriod"
-              defaultValue={maxDaysPeriod ?? 'leave_year'}
-              className={cn(inputCls, 'w-full')}
-            >
-              <option value="leave_year">{t('conditionStep.applicationLimitPeriodLeaveYear')}</option>
-              <option value="calendar_year">{t('conditionStep.applicationLimitPeriodCalendarYear')}</option>
-              <option value="employment">{t('conditionStep.applicationLimitPeriodEmployment')}</option>
-            </select>
-          </Field>
-          <p className="text-xs text-muted-foreground">{t('conditionStep.applicationLimitPeriodHelp')}</p>
-        </>
-      ) : (
-        // Unlimited posts the field EXPLICITLY EMPTY rather than omitting it: the marker is present, so
-        // an omitted field and a blank one would both have to mean something, and only one of them can.
-        <>
-          <input type="hidden" name="maxDaysPerLeaveYear" value="" />
-          <input type="hidden" name="maxDaysPeriod" value="" />
-        </>
-      )}
+      {/* 4a310717: greyed out in their place while unlimited, so the choice moves nothing. */}
+      <Field label={t('conditionStep.applicationLimitMaxLabel')}>
+        <input
+          name="maxDaysPerLeaveYear"
+          type="number"
+          min="0.5"
+          step="0.5"
+          disabled={!limited}
+          defaultValue={formatDayInput(maxDaysPerLeaveYear)}
+          onBlur={normalizeDayFieldOnBlur}
+          className={cn(inputCls, 'w-full disabled:cursor-not-allowed disabled:opacity-50')}
+        />
+      </Field>
+      <Field label={t('conditionStep.applicationLimitPeriodLabel')}>
+        <select
+          name="maxDaysPeriod"
+          disabled={!limited}
+          defaultValue={maxDaysPeriod ?? 'leave_year'}
+          className={cn(inputCls, 'w-full disabled:cursor-not-allowed disabled:opacity-50')}
+        >
+          <option value="leave_year">{t('conditionStep.applicationLimitPeriodLeaveYear')}</option>
+          <option value="calendar_year">{t('conditionStep.applicationLimitPeriodCalendarYear')}</option>
+          <option value="employment">{t('conditionStep.applicationLimitPeriodEmployment')}</option>
+        </select>
+      </Field>
     </TabCardForm>
   );
 }
@@ -1244,12 +1274,17 @@ export function MaxConsecutiveForm({
 }) {
   const [limited, setLimited] = useState<boolean>(maxConsecutiveDays != null);
   return (
-    <TabCardForm kind="type" action={action} className="space-y-2">
+    <TabCardForm kind="type" action={action} className="space-y-2 rounded-lg">
       <input type="hidden" name="id" value={id} />
       {/* preserve the name — this form does not edit it */}
       <input type="hidden" name="name" value={name} />
       {/* marker: tells the action to touch the max_consecutive_days / _unit pair (tri-state guard) */}
       <input type="hidden" name="maxConsecutive" value="1" />
+      {limited ? null : (
+        // Unlimited posts the maximum EXPLICITLY EMPTY and forwards no unit: the action reads a blank
+        // maximum as a clear of BOTH columns, which is the only state the DB's CHECK allows.
+        <input type="hidden" name="maxConsecutiveDays" value="" />
+      )}
       <Field label={t('conditionStep.maxConsecutiveLabel')}>
         <div className="flex flex-col gap-1.5">
           <label className="flex items-center gap-2 text-xs">
@@ -1276,35 +1311,30 @@ export function MaxConsecutiveForm({
           </label>
         </div>
       </Field>
-      {limited ? (
-        <>
-          <Field label={t('conditionStep.maxConsecutiveMaxLabel')}>
-            <input
-              name="maxConsecutiveDays"
-              type="number"
-              min="0.5"
-              step="0.5"
-              defaultValue={formatDayInput(maxConsecutiveDays)}
-              onBlur={normalizeDayFieldOnBlur}
-              className={cn(inputCls, 'w-full')}
-            />
-          </Field>
-          <Field label={t('conditionStep.maxConsecutiveUnitLabel')}>
-            <select
-              name="maxConsecutiveUnit"
-              defaultValue={maxConsecutiveUnit ?? 'calendar_days'}
-              className={cn(inputCls, 'w-full')}
-            >
-              <option value="calendar_days">{t('conditionStep.maxConsecutiveUnitCalendar')}</option>
-              <option value="working_days">{t('conditionStep.maxConsecutiveUnitWorking')}</option>
-            </select>
-          </Field>
-        </>
-      ) : (
-        // Unlimited posts the maximum EXPLICITLY EMPTY and forwards no unit: the action reads a blank
-        // maximum as a clear of BOTH columns, which is the only state the DB's CHECK allows.
-        <input type="hidden" name="maxConsecutiveDays" value="" />
-      )}
+      {/* 4a310717: greyed out in their place while unlimited, as the yearly limit's. */}
+      <Field label={t('conditionStep.maxConsecutiveMaxLabel')}>
+        <input
+          name="maxConsecutiveDays"
+          type="number"
+          min="0.5"
+          step="0.5"
+          disabled={!limited}
+          defaultValue={formatDayInput(maxConsecutiveDays)}
+          onBlur={normalizeDayFieldOnBlur}
+          className={cn(inputCls, 'w-full disabled:cursor-not-allowed disabled:opacity-50')}
+        />
+      </Field>
+      <Field label={t('conditionStep.maxConsecutiveUnitLabel')}>
+        <select
+          name="maxConsecutiveUnit"
+          disabled={!limited}
+          defaultValue={maxConsecutiveUnit ?? 'calendar_days'}
+          className={cn(inputCls, 'w-full disabled:cursor-not-allowed disabled:opacity-50')}
+        >
+          <option value="calendar_days">{t('conditionStep.maxConsecutiveUnitCalendar')}</option>
+          <option value="working_days">{t('conditionStep.maxConsecutiveUnitWorking')}</option>
+        </select>
+      </Field>
     </TabCardForm>
   );
 }

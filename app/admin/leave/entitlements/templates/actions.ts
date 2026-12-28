@@ -23,7 +23,7 @@ import {
 import type { SessionContext } from '@/db/client';
 import { createLeaveRecalcJob } from '@/core/leave-cohort-job';
 import { tableCarryFromForm } from '@/core/leave-table-carry';
-import { leaveConfigTabHref, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
+import { leaveConfigTabHref } from '@/lib/leave-configuration-tabs';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 
 /**
@@ -91,8 +91,8 @@ function returnFor(fd: FormData): string {
 
 /**
  * 9fc1a7ab (Stage 1) — the Leave Configuration steps a table form can be typed on besides the one above:
- *  · `embeddedReturnView=policy` beside `embeddedLeaveTypeId` — the leave type's "What they are entitled to" section of
- *    Leave Policy;
+ *  · `embeddedReturnView=policy` beside `embeddedLeaveTypeId` — the tables as Leave Policy drew them until 4a310717. A page
+ *    that was already open then returns to the Entitlement Table step of the leave type, where its tables are;
  *  · `tablesLeaveTypeId` — the leave type's Entitlement Table step (a32e894e revision 4): the save returns to that step of
  *    the same leave type, not to the list of every leave type's tables. ef42c78b: `assignmentLeaveTypeId` (Employee
  *    Assignment) and `setupLeaveTypeId` (the retired set-up of a new leave type) mean the same step; they are read for a
@@ -110,10 +110,8 @@ function idIn(fd: FormData, field: string): string {
 }
 /** The Leave Configuration step this form was typed on, for one leave type, or null for the other returns. */
 function leaveTabReturnFor(fd: FormData, message: { toast?: string; error?: string }): string | null {
-  const closed = idIn(fd, 'setupLeaveTypeId') || idIn(fd, 'assignmentLeaveTypeId');
+  const closed = idIn(fd, 'setupLeaveTypeId') || idIn(fd, 'assignmentLeaveTypeId') || policyReturnFor(fd);
   if (closed) return leaveConfigTabHref(ENTITLEMENT_TEMPLATES, closed, message);
-  const policy = policyReturnFor(fd);
-  if (policy) return leaveTypeScreenHref(policy, 'policy', message);
   // `embeddedLeaveTypeId` ("+ New table" pressed on the leave type, `?returnTo=`) wins over the step it is typed on.
   const tables = returnFor(fd) ? '' : idIn(fd, 'tablesLeaveTypeId');
   return tables ? leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, message) : null;

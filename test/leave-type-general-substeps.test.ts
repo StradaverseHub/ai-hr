@@ -358,7 +358,7 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     expect(earningForm).toContain("{ value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') }");
     // Exactly three real choices (the Not configured placeholder is value '' and the legacy hold is 'legacy'),
     // counted in the earning field only — the Credit on fields below carry 'start' / 'end'.
-    const creditAt = earningForm.indexOf("choice === 'monthly' && (");
+    const creditAt = earningForm.indexOf("label={t('subStep.creditOn')}");
     expect(creditAt, 'the Credit on fields').toBeGreaterThan(0);
     const earningSelect = earningForm.slice(earningForm.indexOf('<DescribedSelect'), creditAt);
     expect([...earningSelect.matchAll(/\{ value: '(none|monthly|daily|yearly)'/g)].map((m) => m[1])).toEqual([
@@ -380,8 +380,10 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    const monthly = earningForm.slice(earningForm.indexOf("choice === 'monthly' && ("), earningForm.indexOf("choice === 'yearly' && ("));
-    expect(monthly).toContain('<input type="hidden" name="accrualDay" value={accrualDayToPost} />');
+    // 4a310717 — the field keeps its place when another method is chosen; the post still belongs to Monthly Accrual alone.
+    expect(earningForm).toContain(`{!legacyReadOnly && choice === 'monthly' && <input type="hidden" name="accrualDay" value={accrualDayToPost} />}`);
+    const monthly = earningForm.slice(earningForm.indexOf('testId="credit-on-month"'), earningForm.indexOf("testId={creditsOn ? 'credit-on-year' : undefined}"));
+    expect(monthly.length).toBeGreaterThan(200);
     expect(monthly).toContain("t('subStep.monthStart')");
     expect(monthly).toContain("t('subStep.monthEnd')");
     expect(monthly).toContain("t('subStep.accrualDayCurrent', { n: currentAccrualDay })");

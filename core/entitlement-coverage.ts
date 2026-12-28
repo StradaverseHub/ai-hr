@@ -367,10 +367,11 @@ export async function entitlementCoverageSummary(
   const asOf = asked.asOf ?? todayInKualaLumpur();
   return readAsHr(ctx, async (tx) => {
     const config = await coverageConfigTx(tx, ctx, { leaveTypeId: asked.leaveTypeId, asOf });
-    const groups = await tx.execute<{ status: CoverageStatus; lineage_id: string | null; years: number; n: number }>(
-      sql`${coverageCtes(config)} select c.status, c.lineage_id, c.years, count(*)::int as n from coverage c group by c.status, c.lineage_id, c.years`,
+    const groups = await tx.execute<{ status: CoverageStatus; lineage_id: string | null; years: number; n: number; several: number }>(
+      sql`${coverageCtes(config)} select c.status, c.lineage_id, c.years, count(*)::int as n, (count(*) filter (where c.tables > 1))::int as several from coverage c group by c.status, c.lineage_id, c.years`,
     );
     const counts: Record<CoverageStatus, number> = { covered: 0, uncovered: 0, review: 0 };
+    let severalTables = 0;
     const perTable = new Map<string, EntitlementCoverageSummary['perTable'][number] & { ranges: ServiceBand[] }>();
     for (const [lineageId, t] of config.tables) {
       // Ranges the engine cannot read give nobody days, so the table shows none (`bandFor`'s own rule).
@@ -379,6 +380,7 @@ export async function entitlementCoverageSummary(
     }
     for (const g of groups) {
       counts[g.status] += g.n;
+      severalTables += g.several;
       const table = g.lineage_id ? perTable.get(g.lineage_id) : undefined;
       if (!table) continue;
       table.employees += g.n;
@@ -389,8 +391,10 @@ export async function entitlementCoverageSummary(
       leaveTypeId: config.leaveTypeId,
       asOf,
       ...counts,
+      severalTables,
       tables: config.tables.size,
       defaultTable: config.defaultTable,
+      defaultTableLineageId: config.defaultLineageId,
       hasOwnEligibility: hasAnyEligibilityRestriction(config.eligibility),
       perTable: [...perTable.values()].map(({ lineageId, employees, bands }) => ({ lineageId, employees, bands })),
     };

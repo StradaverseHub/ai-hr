@@ -76,13 +76,19 @@ const actionsSrc = read(ACTIONS);
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 const catalogue = (loc: string) => JSON.parse(read(`/messages/${loc}.json`));
 
-describe('§1 ee6b7c69 · one definition of the tables, two mount points', () => {
-  it('both hosts mount the shared block and neither re-declares the forms', () => {
+/**
+ * 4a310717 — ONE MOUNT POINT. ee6b7c69 put the tables on the leave type as well as on their own screen; the reporter has since
+ * found the second copy confusing, and Leave Policy no longer draws it. What this file protects stays: one definition of the
+ * tables, no copy of its forms on the leave type's page, and every address keeps the leave type in view.
+ */
+describe('§1 ee6b7c69 · one definition of the tables, on the Entitlement Table step', () => {
+  it('the step mounts the shared block, the leave type page does not, and neither re-declares the forms', () => {
+    expect(standaloneCode, 'the Entitlement Table step must render the shared block').toContain('<EntitlementTablesBlock');
+    expect(entitlementsCode, 'the leave type page must not draw the tables a second time').not.toContain('<EntitlementTablesBlock');
     for (const [name, code] of [
       ['the standalone screen', standaloneCode],
-      ['the Entitlements page', entitlementsCode],
+      ['the leave type page', panelCode],
     ] as const) {
-      expect(code, `${name} must render the shared block`).toContain('<EntitlementTablesBlock');
       // The two client forms are the parts that could plausibly be copied — they are the editors.
       expect(code, `${name} must not carry its own bands editor`).not.toContain('<EntitlementBandsEditor');
       expect(code, `${name} must not carry its own rule form`).not.toContain('<EligibilityRuleForm');
@@ -91,7 +97,7 @@ describe('§1 ee6b7c69 · one definition of the tables, two mount points', () =>
     expect(blockSrc).toContain('<EligibilityRuleForm');
   });
 
-  it('the standalone screen mounts it with NO HARDCODED type and the step mounts it FILTERED', () => {
+  it('the Entitlement Table step mounts it with NO HARDCODED leave type', () => {
     /**
      * 3a4efe9f (r369) — UPDATED, NOT LOOSENED, AND THE OLD CLAIM IS QUOTED BECAUSE IT IS NO LONGER THE
      * WHOLE TRUTH.
@@ -113,23 +119,13 @@ describe('§1 ee6b7c69 · one definition of the tables, two mount points', () =>
     // …and the filter it does carry is read from the URL, so the default render is still every type. A prop
     // spelling a literal id here would be the hardcoded filter wearing a different name.
     expect(standaloneProps, 'the filter is a URL parameter, not a constant').toContain('typeFilter={sp.leaveType}');
-    // a32e894e revision 4 — the page draws one leave type, so the filter is that row's own id.
-    expect(entitlementsCode).toContain('leaveTypeId={lt.id}');
-    // The step must NOT also carry the operator filter: its type is a host decision, and a filter inside a
-    // tab already about one leave type could only contradict its own heading.
-    const stepMount = entitlementsCode.slice(entitlementsCode.indexOf('<EntitlementTablesBlock'));
-    expect(stepMount.slice(0, stepMount.indexOf('/>'))).not.toContain('typeFilter');
   });
 
-  it('the reads happen ONCE per page, not once per panel', () => {
-    // The Entitlements page composes a panel for EVERY leave type (they are props of a client workspace,
-    // so all of them render). A block that loaded for itself would multiply eleven queries by the number
-    // of leave types — 264 on this tenant — for a screen that shows one type's tables.
-    expect(entitlementsCode).toContain('await loadEntitlementTablesData(s)');
-    expect(entitlementsCode.match(/loadEntitlementTablesData\(/g)).toHaveLength(1);
+  it('the reads happen ONCE on the step, and not at all on the leave type page', () => {
+    // 4a310717 — the leave type page draws no table, so it reads none (test/a32e894e-leave-type-screens-read-budget.test.ts
+    // counts what it does read).
+    expect(entitlementsCode).not.toContain('loadEntitlementTablesData');
     expect(standaloneCode.match(/loadEntitlementTablesData\(/g)).toHaveLength(1);
-    // …and the per-type node is composed from that ONE bundle.
-    expect(entitlementsCode).toContain('data={entitlementTablesData}');
   });
 });
 
@@ -185,9 +181,9 @@ describe('§2 ee6b7c69 · the panel shows its own type’s tables, and its own t
 });
 
 describe('§3 ee6b7c69 · the Open Entitlement tables link is gone from the step', () => {
-  it('the step renders the tables themselves, not a pointer at another screen', () => {
-    expect(entitlementsCode).toContain('entitlementTablesSection');
-    expect(panelCode).toContain('{entitlementTablesSection}');
+  it('the leave type page carries neither the tables nor the old link to them: the step bar is the way there', () => {
+    expect(entitlementsCode).not.toContain('entitlementTablesSection');
+    expect(panelCode).not.toContain('entitlementTablesSection');
     // The old slot name and the link it wrapped.
     expect(entitlementsCode).not.toContain('entitlementTablesLink');
     expect(panelCode).not.toContain('entitlementTablesLink');

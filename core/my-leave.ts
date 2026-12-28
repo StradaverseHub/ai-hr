@@ -85,7 +85,7 @@ export type MyLeaveCard = {
   /** leave_type.role — what the type IS (65f466e2), so a screen can ask the role rather than a code. */
   role: string | null;
   placement: 'primary' | 'secondary';
-  /** `isEarnedAccrualType` — the "This is our Annual Leave" type. Only this card gets the ring. */
+  /** `isEarnedAccrualType` — the type its "Annual Leave" switch is on for. Only this card gets the ring. */
   annualLeave: boolean;
   cycleStart: string;
   cycleEnd: string;

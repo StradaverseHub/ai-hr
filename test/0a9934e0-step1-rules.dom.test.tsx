@@ -39,7 +39,7 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { LeaveTypeTabs, TAB_KEYS, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
-import { TabCardForm, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
+import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import {
   LeaveTypeApprovalRules,
   type ApprovalRulesEditorData,
@@ -122,16 +122,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
   };
 }
 
-/** Stand-in for the server-composed default table card (entitlement-tables-block.tsx): the same card, same fields. */
-const defaultTableSection = (
-  <TabCardForm kind="defaultTable" action={noop} className="flex flex-wrap items-end gap-3">
-    <input type="hidden" name="leaveTypeId" value={LEAVE_TYPE} />
-    <select name="defaultTemplateLineageId" aria-label="Default table (fictional)" defaultValue="">
-      <option value="">No default (fictional)</option>
-      <option value="tpl-fictional-a">Fictional Table A</option>
-    </select>
-  </TabCardForm>
-);
 const rulesData: ApprovalRulesEditorData = {
   active: true,
   adminCompanyIds: [COMPANY],
@@ -172,7 +162,6 @@ function mount(
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         orgAssignmentOptions={{}}
         balanceSourceOptions={[]}
-        entitlementTablesSection={defaultTableSection}
         approvalReadoutSection={rulesSection as ReactNode}
         openTab={openTab}
         view={extra.view}
@@ -211,16 +200,16 @@ const R = en.admin.leaveConfigTypes.step1Rules;
 const policyPanel = (c: HTMLElement) => c.querySelector('[data-tab-save-panel="policy"]') as HTMLElement;
 /** Where the rule cards are: any section of the Leave Policy page opens it. */
 const RULES_TAB = 'application' as const;
+/** 4a310717 — in the order an application meets them; carry forward is on each entitlement table. */
 const SECTIONS = [
-  'step1-carry-forward',
-  'step1-application-limits',
-  'step1-duration-calculation',
   'step1-application-timing',
+  'step1-duration-calculation',
   'step1-application-fields',
+  'step1-application-limits',
 ] as const;
 
 describe('0a9934e0 · 69d66f90 · the application rules are on the Leave Policy page, in the plan\'s order', () => {
-  it.each(LOCALES)('%s — the five sections are on Leave Policy, in order, with no missing message', (loc) => {
+  it.each(LOCALES)('%s — the four sections are on Leave Policy, in order, with no missing message', (loc) => {
     const { view, errors } = mount(loc, RULES_TAB, saveSpy(), { view: 'policy' });
     const policy = policyPanel(view.container);
     const found = SECTIONS.map((id) => policy.querySelector(`[data-testid="${id}"]`));
@@ -234,9 +223,10 @@ describe('0a9934e0 · 69d66f90 · the application rules are on the Leave Policy 
 
   it('each moved setting has exactly one form, on Leave Policy, none on the Leave Type tab, and no read-only copy', () => {
     const { view } = mount('en', RULES_TAB, saveSpy(), { view: 'policy' });
-    // a32e894e Stage 2 — carry forward left the leave type (each entitlement table has its own): no form anywhere.
+    // a32e894e Stage 2 — carry forward left the leave type (each entitlement table has its own): no form anywhere, and
+    // since 4a310717 no line about it either: the Entitlement Table step is where it is set.
     expect(view.container.querySelector('input[type="hidden"][name="carryBlockRendered"]'), 'no carry forward form').toBeNull();
-    expect(policyPanel(view.container).querySelector('[data-testid="carry-in-tables-note"]'), 'it says where it went').not.toBeNull();
+    expect(view.container.querySelector('[data-testid="carry-in-tables-note"], [data-testid="step1-carry-forward"]')).toBeNull();
     for (const marker of ['maxConsecutive', 'backdating', 'minAdvance', 'dayTypeInclusion', 'minDays', 'counting', 'applicationFields']) {
       const forms = view.container.querySelectorAll(`input[type="hidden"][name="${marker}"][value="1"]`);
       expect(forms, marker).toHaveLength(1);
@@ -308,14 +298,16 @@ describe('0a9934e0 stage 1 · Minimum days per application', () => {
 });
 
 describe('0a9934e0 stage 1 · Leave Duration Calculation', () => {
-  it('a calendar-day type hides the ticks; choosing working days shows them, and the choice posts on its marker', async () => {
+  // 4a310717 — the ticks keep their place, greyed out, so choosing a way to count moves nothing on the page.
+  it('a calendar-day type cannot use the ticks; choosing working days makes them usable, and the choice posts on its marker', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', RULES_TAB, saveTab, { data: typeData({ counting: 'calendar_days' }) });
     const ticks = view.container.querySelector('[data-testid="inclusion-ticks"]') as HTMLElement;
-    expect(ticks.hidden).toBe(true);
+    expect(ticks.hasAttribute('inert')).toBe(true);
+    expect(ticks.hidden, 'greyed out in its place').toBe(false);
     await user.click(screen.getByRole('radio', { name: R.durationWorking }));
-    expect(ticks.hidden).toBe(false);
+    expect(ticks.hasAttribute('inert')).toBe(false);
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     expect(fieldsOf(saveTab.mock.calls[0][0].cards[0])).toMatchObject({ counting: '1', countingValue: 'working_days' });
@@ -333,7 +325,7 @@ describe('0a9934e0 stage 1 · Leave Duration Calculation', () => {
     expect(locked.textContent).toContain(R.durationWorking);
     expect(locked.textContent).toContain(R.durationLocked);
     // The ticks stay editable on a working-day type.
-    expect((view.container.querySelector('[data-testid="inclusion-ticks"]') as HTMLElement).hidden).toBe(false);
+    expect((view.container.querySelector('[data-testid="inclusion-ticks"]') as HTMLElement).hasAttribute('inert')).toBe(false);
   });
 
   it('repeats the statutory note for Annual and Sick only', () => {

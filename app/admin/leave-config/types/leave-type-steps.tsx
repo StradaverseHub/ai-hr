@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import Link from '@/components/intent-link';
 import { LEAVE_CONFIG_MAP, type MappedLeaveConfigScreenId } from '@/components/leave-config-map';
 import { StepProgress } from '@/components/ui/step-progress';
 import type { LeaveTypeScreenIdentity } from '@/core/read';
-import { leaveConfigTabHref, leavePolicySectionHref } from '@/lib/leave-configuration-tabs';
+import { leaveConfigTabHref, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { replacementSetupOf } from './leave-type-identity';
 
 /**
@@ -25,12 +24,15 @@ const DONE: Record<LeaveTypeStepId, keyof LeaveTypeScreenIdentity['completedStep
 };
 const isStep = (id: string): id is LeaveTypeStepId => id in DONE;
 
+/** The page these are drawn on: one of the steps, or Review & Activate (4a310717), which comes after them and is none. */
+export type LeaveTypeScreenPlace = MappedLeaveConfigScreenId | 'review';
+
 /**
  * The steps of one leave type. b3a88b4c — Replacement Leave with neither a table nor "Follow RL Credit" has nothing to show
  * on Entitlement Table, so that step is left out, as its tab was. ef42c78b keeps the step for one that follows RL Credit: it
  * shows who is chosen there. The step the reader is on is always drawn.
  */
-async function stepsOf(type: LeaveTypeScreenIdentity, current: MappedLeaveConfigScreenId): Promise<{ id: LeaveTypeStepId; href: string }[]> {
+async function stepsOf(type: LeaveTypeScreenIdentity, current: LeaveTypeScreenPlace): Promise<{ id: LeaveTypeStepId; href: string }[]> {
   const setup = await replacementSetupOf(type);
   const noTables = !!setup && !setup.follows && setup.tables.length === 0;
   const items = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!.items;
@@ -41,7 +43,7 @@ async function stepsOf(type: LeaveTypeScreenIdentity, current: MappedLeaveConfig
   );
 }
 
-export async function LeaveTypeStepBar({ type, current }: { type: LeaveTypeScreenIdentity; current: MappedLeaveConfigScreenId }) {
+export async function LeaveTypeStepBar({ type, current }: { type: LeaveTypeScreenIdentity; current: LeaveTypeScreenPlace }) {
   const [t, steps] = await Promise.all([getTranslations('admin.leaveConfigMap'), stepsOf(type, current)]);
   return (
     <StepProgress
@@ -54,23 +56,29 @@ export async function LeaveTypeStepBar({ type, current }: { type: LeaveTypeScree
 }
 
 /**
- * The two links at the foot of a step: the one before and the one after. The last step goes on to Review & Activate, the last
- * section of Leave Policy. Links, not a Save: each page keeps its own Save, and unsaved changes are asked about first
- * (components/leave-type-unsaved-guard.tsx).
+ * The two links at the foot of a page: the one before and the one after. The last step goes on to Review & Activate, which has
+ * only the way back. Links, not a Save: each page keeps its own Save, and unsaved changes are asked about first
+ * (components/leave-type-unsaved-guard.tsx). `hint` says so between them.
  */
 export async function LeaveTypeStepLinks({
   type,
   current,
+  hint = false,
   className = '',
 }: {
   type: LeaveTypeScreenIdentity;
-  current: MappedLeaveConfigScreenId;
+  current: LeaveTypeScreenPlace;
+  hint?: boolean;
   className?: string;
 }) {
   const [t, steps] = await Promise.all([getTranslations('admin.leaveConfigMap'), stepsOf(type, current)]);
-  const at = steps.findIndex((s) => s.id === current);
-  const before = steps[at - 1];
-  const after = steps[at + 1];
+  const pages: { name: string; href: string }[] = [
+    ...steps.map((s) => ({ name: t(`item.${s.id}`), href: s.href })),
+    { name: t('reviewActivate'), href: leaveTypeScreenHref(type.id, 'review') },
+  ];
+  const at = current === 'review' ? steps.length : steps.findIndex((s) => s.id === current);
+  const before = pages[at - 1];
+  const after = pages[at + 1];
   const link =
     'inline-flex min-h-10 items-center rounded-full border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-accent pointer-coarse:min-h-11';
   return (
@@ -79,29 +87,9 @@ export async function LeaveTypeStepLinks({
       data-testid="leave-type-step-links"
       className={`flex flex-wrap items-center justify-between gap-3 ${className}`}
     >
-      {before ? <Link href={before.href} className={link}>← {t('stepBack', { step: t(`item.${before.id}`) })}</Link> : <span />}
-      {after ? (
-        <Link href={after.href} className={link}>{t('stepNext', { step: t(`item.${after.id}`) })} →</Link>
-      ) : (
-        <LeaveTypeReviewLink type={type} className={link}>{t('stepNext', { step: t('reviewActivate') })} →</LeaveTypeReviewLink>
-      )}
+      {before ? <Link href={before.href} className={link}>← {t('stepBack', { step: before.name })}</Link> : <span />}
+      {hint ? <p className="order-last w-full text-center text-xs text-muted-foreground sm:order-none sm:w-auto">{t('stepLinksHint')}</p> : null}
+      {after ? <Link href={after.href} className={link}>{t('stepNext', { step: after.name })} →</Link> : <span />}
     </nav>
-  );
-}
-
-/** Opens Review & Activate, the last section of Leave Policy: on that page it scrolls there, from another it opens it. */
-export function LeaveTypeReviewLink({
-  type,
-  className,
-  children,
-}: {
-  type: Pick<LeaveTypeScreenIdentity, 'id'>;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Link href={leavePolicySectionHref(type.id, 'review')} data-leave-section="review" className={className}>
-      {children}
-    </Link>
   );
 }

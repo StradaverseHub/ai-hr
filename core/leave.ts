@@ -11074,7 +11074,7 @@ export function isEarnedAccrualType(lt: { role?: string | null; code?: string | 
 }
 
 /**
- * r299 (3de1453a) — where the "This is our Annual Leave" switch stands for one row, for the leave type editor.
+ * r299 (3de1453a) — where the "Annual Leave" switch stands for one row, for the leave type editor.
  * `on` — recorded as Annual Leave by role (switchable off) · `off` — unclassified, not Annual Leave
  * (switchable on) · `by_code` — unclassified, Annual Leave by its seeded code (no role to clear, locked) ·
  * `other_role` — recorded as a different kind of leave (locked). It agrees with `isEarnedAccrualType` by

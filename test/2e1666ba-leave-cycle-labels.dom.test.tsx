@@ -158,8 +158,14 @@ const choose = async (user: User, field: HTMLElement, value: string) => {
   await user.click(field);
   await user.click(screen.getByRole('listbox').querySelector(`[data-value="${value}"]`) as HTMLElement);
 };
-/** The description shown under the closed field (the chosen option's). */
+/** A description under the closed field. 4a310717: none — each choice is described once, in the list. */
 const chosenHelp = (testId: string) => screen.getByTestId(testId).querySelector('[data-described-select-help]')?.textContent ?? null;
+/** The one sentence under "Earning Method": the chosen method in a few words (the others hold its place, unread). */
+const methodSentence = () => {
+  const shown = [...screen.getByTestId('earning-method-box').querySelectorAll('.grid > span:not([aria-hidden="true"])')];
+  expect(shown, 'one sentence').toHaveLength(1);
+  return shown[0].textContent;
+};
 const posted = (form: HTMLFormElement) => [...new FormData(form).entries()].map(([k, v]) => `${k}=${String(v)}`);
 
 describe('Leave Cycle — four cycles, each described in the list, no Company default', () => {
@@ -170,7 +176,7 @@ describe('Leave Cycle — four cycles, each described in the list, no Company de
     expect(screen.queryByText('Leave Year Type')).toBeNull();
     const field = fieldNamed(sub('en').yearTypeLabel);
     expect(field).toHaveTextContent('Calendar Year');
-    expect(chosenHelp('leave-cycle-field')).toBe('1 January to 31 December.');
+    expect(chosenHelp('leave-cycle-field')).toBeNull();
     // The option VALUES are the stored values, untouched; only the words beside them changed.
     expect(await listOf(user, field)).toEqual([
       ['c2c', 'Calendar Year', '1 January to 31 December.', false],
@@ -241,16 +247,13 @@ describe('Earning Method — Monthly, Daily and Yearly Accrual, each described i
     const { view, errors } = mountEarning('en', { accrualMethod: 'grant_on_hire_prorated' });
     const field = fieldNamed(sub('en').earningMethodLabel);
     expect(field).toHaveTextContent('Yearly Accrual');
-    expect(chosenHelp('earning-method-field')).toBe(sub('en').earningYearlyHelp);
+    expect(chosenHelp('earning-method-field')).toBeNull();
+    expect(methodSentence()).toBe(sub('en').earningYearlyHelp);
     expect(fieldNamed(sub('en').creditOn)).toHaveTextContent('1st day of the year');
     expect(await listOf(user, field)).toEqual([
       ['monthly', 'Monthly Accrual', 'One twelfth of the entitlement is earned each month, credited on the 1st or the last day of the month.', false],
-      [
-        'daily',
-        'Daily Accrual',
-        'Earned day by day: entitlement × days completed ÷ days in the leave year. 16 days after 180 days = 7.89 days.',
-        false,
-      ],
+      // 4a310717 — the reporter's own sentence; the worked figure (16 days, 180 days, 7.89) is behind the "i".
+      ['daily', 'Daily Accrual', 'Employees earn leave daily based on their annual entitlement.', false],
       ['yearly', 'Yearly Accrual', "The year's entitlement is credited once a year, on the 1st or the last day of the leave year.", false],
     ]);
     // No Full Entitlement (Upfront) option, and the grey description box is gone.
@@ -260,6 +263,8 @@ describe('Earning Method — Monthly, Daily and Yearly Accrual, each described i
     expect(posted(form)).toContain('method=grant_on_hire_prorated');
     await choose(user, field, 'daily');
     expect(posted(form)).toContain('method=earned_daily');
+    expect(methodSentence()).toBe(sub('en').earningDailyHelp);
+    expect(sub('en').earningMappingHelp).toContain('7.89 days after 180 days');
     expect(screen.queryByRole('combobox', { name: sub('en').creditOn })).toBeNull();
     // Back to Yearly: the 1st day of the year stores what this type stored, exactly.
     await choose(user, field, 'yearly');
@@ -282,11 +287,7 @@ describe('Earning Method — Monthly, Daily and Yearly Accrual, each described i
     const rows = await listOf(user, fieldNamed(sub('ms').earningMethodLabel));
     expect(rows.map(([v, label, help]) => [v, label, help])).toEqual([
       ['monthly', 'Akruan Bulanan', 'Satu perdua belas daripada kelayakan diperoleh setiap bulan, dikreditkan pada hari pertama atau hari terakhir bulan.'],
-      [
-        'daily',
-        'Akruan Harian',
-        'Diperoleh hari demi hari: kelayakan × hari yang telah dilalui ÷ bilangan hari dalam tahun cuti. 16 hari selepas 180 hari = 7.89 hari.',
-      ],
+      ['daily', 'Akruan Harian', 'Pekerja memperoleh cuti setiap hari berdasarkan kelayakan tahunan mereka.'],
       ['yearly', 'Akruan Tahunan', 'Kelayakan setahun dikreditkan sekali setahun, pada hari pertama atau hari terakhir tahun cuti.'],
     ]);
     expect(fieldNamed(sub('ms').creditOn)).toHaveTextContent('Hari pertama bulan');

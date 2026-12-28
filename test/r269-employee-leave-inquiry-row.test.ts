@@ -257,8 +257,10 @@ describe('5ca446db — six rows in the Leave Config fly-out, the new one last', 
     // still pinned, and the card's new home is asserted instead, so this cannot go green on a page that
     // simply lost it.
     // a32e894e revision 4 — the page is one leave type's screen (or the list): its header carries the tab row now.
-    for (const kept of ['<LeaveTypeScreenHeader', '<EntitlementTablesBlock', '<LeaveTypeTabs'])
+    for (const kept of ['<LeaveTypeScreenHeader', '<LeaveTypeTabs'])
       expect(src, kept).toContain(kept);
+    // 4a310717 — the tables are on the Entitlement Table step, and there only.
+    expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('<EntitlementTablesBlock');
     expect(read('app/admin/leave-config/balance-health/page.tsx')).toContain('<LeaveConfigHealthCard');
   });
 });

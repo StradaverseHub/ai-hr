@@ -257,7 +257,10 @@ describe('§E the worked example belongs to the Entitlement rounding of leave gi
     const opening = S.roundingWorkedExample.split('{raw}')[0]!;
     expect(opening.length).toBeGreaterThan(5);
     let view = mount(earned('earned_monthly', { entitlementRoundingMethod: 'custom', entitlementRoundingBands: TABLE }));
-    expect(view.container.textContent).not.toContain(opening);
+    // 4a310717 — its place is kept (choosing another method moves nothing), but nobody sees or hears it.
+    expect(screen.queryByTestId('rounding-example')).toBeNull();
+    const kept = [...view.container.querySelectorAll('p')].filter((p) => p.textContent?.includes(opening));
+    expect(kept.map((p) => [p.getAttribute('aria-hidden'), p.classList.contains('invisible')])).toEqual([['true', true]]);
     view.unmount();
     view = mount({ accrualMethod: 'grant_on_hire_prorated', entitlementRoundingMethod: null });
     expect((screen.getByRole('combobox', { name: S.entitlementRoundingMethodLabel }) as HTMLSelectElement).value).toBe('none');

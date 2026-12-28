@@ -11,7 +11,8 @@
  * slide: without the fix this test fails. test/table-wrapper-holds-hidden-labels.test.ts reads every other screen's source.
  *
  * ONE SCREEN SLID FOR ANOTHER REASON. The entitlement table cards of Leave Policy had no wrapper at all: the five columns made
- * the card, and with it the page, wider than the phone. Measured the same way.
+ * the card, and with it the page, wider than the phone. 4a310717: no page draws those cards any more. Leave Policy has no table,
+ * and the Entitlement Table step lists them its own way (ef42c78b); both are measured with a table in force.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -113,33 +114,23 @@ it('only the table scrolls sideways on a phone, never the page', async ({ signal
 
   const page = await context.newPage();
   page.setDefaultTimeout(90_000);
-  // ef42c78b — Leave Policy is the one screen that still draws the cards (Employee Assignment and the set-up are gone).
-  const path = `/admin/leave-config/policy?leaveType=${b.annualLeaveTypeId}`;
-  expect((await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), path).toBe(200);
-  const tiers = page.locator('main table[data-testid^="entitlement-tiers-"]');
-  await tiers.first().waitFor();
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(500);
-  const fixed = await sideways(page);
-  await tiers.first().scrollIntoViewIfNeeded();
-  await page.screenshot({ path: join(evidence, 'phone-width-entitlement-cards.png') });
-  const card = await tiers.first().evaluate((table) => {
-    const w = table.parentElement!;
-    w.scrollLeft = w.scrollWidth;
-    const reached = table.getBoundingClientRect().right <= w.getBoundingClientRect().right + 1;
-    w.scrollLeft = 0;
-    return { wider: w.scrollWidth - w.clientWidth, reached };
-  });
-  await tiers.evaluateAll((tables) => tables.forEach((table) => {
-    table.parentElement!.style.overflow = 'visible';
-    table.closest<HTMLElement>('section')!.style.minWidth = 'auto';
-  }));
-  const without = await sideways(page);
-  checks['entitlement-cards'] = { path, fixed, without, card };
-  writeFileSync(join(evidence, 'phone-width-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks }, null, 2));
-  expect(fixed, `${path}: the page does not slide sideways`).toEqual([0, 0]);
-  expect(card.wider, `${path}: the table scrolls inside its card`).toBeGreaterThan(0);
-  expect(card.reached, `${path}: its last column can be reached`).toBe(true);
-  expect(without[0], `${path}: without the fix it slides`).toBeGreaterThan(40);
+  for (const [path, name, there] of [
+    [`/admin/leave-config/policy?leaveType=${b.annualLeaveTypeId}`, 'leave-policy', '[data-tab-save-panel="policy"]'],
+    [`/admin/leave-config/entitlement-tables?leaveType=${b.annualLeaveTypeId}`, 'entitlement-table-step', '[data-testid="entitlement-table-list"]'],
+  ] as const) {
+    expect((await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), path).toBe(200);
+    await page.locator(there).waitFor();
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>('main details').forEach((d) => { d.open = true; }));
+    await page.waitForTimeout(500);
+    const named = await page.locator('main').getByText('Annual Leave, Executive').count();
+    const fixed = await sideways(page);
+    await page.screenshot({ path: join(evidence, `phone-width-${name}.png`) });
+    checks[name] = { path, named, fixed };
+    writeFileSync(join(evidence, 'phone-width-results.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, checks }, null, 2));
+    if (name === 'leave-policy') expect(named, `${path}: no table`).toBe(0);
+    else expect(named, `${path}: the table is listed`).toBeGreaterThan(0);
+    expect(fixed, `${path}: the page does not slide sideways`).toEqual([0, 0]);
+  }
   await preview.stop();
 }, 600_000);

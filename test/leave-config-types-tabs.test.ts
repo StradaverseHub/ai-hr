@@ -107,15 +107,19 @@ describe('a6fe37fc R2 · storage-key tripwire — the guard c9e18c7e deleted, re
   });
 
   // 69d66f90 Stage 1 — no step buttons on any tab: every section of a tab is drawn at once, under its heading, gated
-  // only by whether the tab (view) draws that section. Nothing is hidden behind a button.
+  // only by whether the tab (view) draws that section. Nothing is hidden behind a button. 4a310717 — Review & Activate is a
+  // page of its own (policy/review-screen.tsx), so it is no section here.
   it('draws every section its tab owns, each on its own key, and hides none', () => {
     expect(tabsSrc).toContain('const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);');
-    for (const key of [...tabKeysFromSource(), 'review', 'payroll']) {
+    for (const key of [...tabKeysFromSource(), 'payroll']) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
     }
+    expect(tabsSrc).not.toContain("drawn('review')");
+    expect(pageSrc).toContain("if (view === 'review') return <LeaveTypeReviewScreen s={s} type={type} error={sp.error} />;");
     expect(tabsSrc).not.toContain('hiddenStep');
     expect(tabsSrc).not.toContain('const [activeTab');
-    expect(tabsSrc).not.toMatch(/hidden=\{(?!countingChoice)/);
+    // `aria-hidden` keeps the place of a note that does not apply; nothing is taken off the page with `hidden`.
+    expect(tabsSrc).not.toMatch(/(?<!aria-)hidden=\{/);
   });
 });
 
@@ -621,12 +625,12 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
       expect(newScreen, gone).not.toContain(gone);
   });
 
-  it('F11 the entitlement tables are MOUNTED, not re-implemented; F12 run accrual left a pointer behind', () => {
-    // IA §2.3: one component, two mount points. A filtered copy for the tab would be the second
-    // implementation this item exists to remove.
-    expect(pageSrc).toContain('<EntitlementTablesBlock');
-    expect(pageSrc).toContain('leaveTypeId={lt.id}');
-    expect(tabsSrc).toContain('{entitlementTablesSection}');
+  it('F11 the entitlement tables have one home, the Entitlement Table step; F12 run accrual left a pointer behind', () => {
+    // IA §2.3: a second implementation of the tables is what this item exists to remove. 4a310717 — the second MOUNT is gone
+    // too: Leave Policy says how the leave type works, and the step after it says who receives which table.
+    expect(pageSrc).not.toContain('<EntitlementTablesBlock');
+    expect(tabsSrc).not.toContain('entitlementTablesSection');
+    expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('<EntitlementTablesBlock');
     // 10b59703 — F12 moved OFF the leave type (it runs a calculation over employees); the tab keeps a
     // one-line pointer in the slot the button occupied, resolved through the map. IA §3.1 F12 carries the
     // dates. r281 (09386e29) — UPDATED, NOT LOOSENED: the tool moved once more, from Generate Entitlement

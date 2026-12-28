@@ -182,7 +182,7 @@ import {
   okEntitlements,
   failEntitlements,
 } from './_redirects';
-import { LEAVE_POLICY_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
+import { LEAVE_REVIEW_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
 import { followRefusalText, leaveTypeRefusalText } from './leave-config/types/leave-type-refusals';
 
@@ -1021,7 +1021,7 @@ function leaveTypeRulesFromForm(formData: FormData): Parameters<typeof setLeaveT
   };
   const earningRendered = formData.get('earningRendered') != null;
   const carryRendered = formData.get('carryBlockRendered') != null;
-  // r299 (3de1453a) — "This is our Annual Leave", on its OWN marker. The Earning Method form renders the
+  // r299 (3de1453a) — the "Annual Leave" switch, on its OWN marker. The Earning Method form renders the
   // switch only where the administrator may change it; where it is locked (another type already is Annual
   // Leave, the type is classified as something else, or it is Annual Leave by its code) it posts NO marker,
   // so the role is untouched. The value is a hidden '1' / '0' rather than a checkbox's presence, because a
@@ -2552,8 +2552,9 @@ export type LeaveTypeActionResult = { ok: true; navigate?: string } | { ok: fals
  * The Active / Inactive switch of a leave type (a32e894e revision 4), on the list and in the leave type's header.
  *
  * It answers with a value and never redirects: the switch moves when the save is accepted and stays, with the reason, when
- * it is refused. The one caller that navigates is "Make active" on Leave Policy › Review & Activate (`returnTo=policy`,
- * 9fc1a7ab), a plain form: it returns to the same leave type there, so a refusal is read beside the checks that explain it.
+ * it is refused. The one caller that navigates is "Make active" on Review & Activate (`returnTo=review`, 4a310717), a plain
+ * form: it returns to the same leave type there, so a refusal is read beside the checks that explain it. `policy` is what
+ * that form sent while the review was the last section of Leave Policy; a page already open then still sends it.
  */
 export async function archiveLeaveTypeAction(fd: FormData): Promise<LeaveTypeActionResult> {
   const s = await requireAdmin();
@@ -2565,13 +2566,14 @@ export async function archiveLeaveTypeAction(fd: FormData): Promise<LeaveTypeAct
   } catch (e) {
     error = await leaveTypeRefusalText(e);
   }
-  if (fd.get('returnTo') === 'policy') redirect(leaveConfigTabHref(LEAVE_POLICY_HREF, id, error ? { error } : undefined));
+  const returnTo = fd.get('returnTo');
+  if (returnTo === 'review' || returnTo === 'policy') redirect(leaveConfigTabHref(LEAVE_REVIEW_HREF, id, error ? { error } : undefined));
   return error ? { ok: false, error } : { ok: true };
 }
 /**
  * 9fc1a7ab (Stage 1) — DUPLICATE. Copies the source type's settings and entitlement tables (never balances or history)
- * into a new, INACTIVE type and opens it on its Leave Policy tab, where Review & Activate says what is left to do before
- * it is made active. requireAdmin, like every other leave type command here; the service runs under the session's tenant
+ * into a new, INACTIVE type and opens it on its Leave Policy step; Review & Activate says what is left to do before it is
+ * made active. requireAdmin, like every other leave type command here; the service runs under the session's tenant
  * and row-level security. a32e894e revision 4: it answers with where to go, so a refused code or name is read in the
  * dialog that asked for it.
  */

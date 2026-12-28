@@ -1411,10 +1411,19 @@ export async function leaveTypeIdForRuleLineage(
   ctx: SessionContext,
   ruleLineageId: string,
 ): Promise<string | null> {
+  return (await entitlementTableForRuleLineage(ctx, ruleLineageId))?.leaveTypeId ?? null;
+}
+
+/** The entitlement table an eligibility rule gives, and that table's leave type: where an older address naming the rule
+ *  opens (4a310717). */
+export async function entitlementTableForRuleLineage(
+  ctx: SessionContext,
+  ruleLineageId: string,
+): Promise<{ leaveTypeId: string; lineageId: string } | null> {
   if (!ruleLineageId) return null;
   return withTenant(ctx, async (tx) => {
     const [row] = await tx
-      .select({ leaveTypeId: entitlementTemplate.leaveTypeId })
+      .select({ leaveTypeId: entitlementTemplate.leaveTypeId, lineageId: entitlementTemplate.lineageId })
       .from(entitlementEligibilityRule)
       .innerJoin(
         entitlementTemplate,
@@ -1422,7 +1431,7 @@ export async function leaveTypeIdForRuleLineage(
       )
       .where(eq(entitlementEligibilityRule.lineageId, ruleLineageId))
       .limit(1);
-    return row?.leaveTypeId ?? null;
+    return row ?? null;
   });
 }
 
@@ -1442,19 +1451,51 @@ export async function listEligibilityRules(
   ctx: SessionContext,
   p?: { asOf?: string },
 ): Promise<EligibilityRuleRow[]> {
-  return withTenant(ctx, async (tx) => {
-    const conds = [];
-    if (p?.asOf) {
-      conds.push(lte(entitlementEligibilityRule.validFrom, p.asOf));
-      conds.push(or(isNull(entitlementEligibilityRule.validTo), gt(entitlementEligibilityRule.validTo, p.asOf))!);
-    }
-    const rows = await tx
-      .select()
-      .from(entitlementEligibilityRule)
-      .where(conds.length ? and(...conds) : undefined)
-      .orderBy(asc(entitlementEligibilityRule.name), asc(entitlementEligibilityRule.validFrom));
-    return rows.map(toRuleRow);
-  });
+  return withTenant(ctx, (tx) => listEligibilityRulesTx(tx, p));
+}
+
+/** listEligibilityRules inside a caller's transaction, or only the rules that name a table of one leave type, in any of the
+ *  table's versions (a rule has no leave type of its own). Same rows and order. */
+async function listEligibilityRulesTx(tx: Tx, p?: { asOf?: string; leaveTypeId?: string }): Promise<EligibilityRuleRow[]> {
+  const conds = [];
+  if (p?.asOf) {
+    conds.push(lte(entitlementEligibilityRule.validFrom, p.asOf));
+    conds.push(or(isNull(entitlementEligibilityRule.validTo), gt(entitlementEligibilityRule.validTo, p.asOf))!);
+  }
+  if (p?.leaveTypeId) {
+    conds.push(
+      inArray(
+        entitlementEligibilityRule.templateLineageId,
+        tx.select({ lineageId: entitlementTemplate.lineageId }).from(entitlementTemplate).where(eq(entitlementTemplate.leaveTypeId, p.leaveTypeId)),
+      ),
+    );
+  }
+  const rows = await tx
+    .select()
+    .from(entitlementEligibilityRule)
+    .where(conds.length ? and(...conds) : undefined)
+    .orderBy(asc(entitlementEligibilityRule.name), asc(entitlementEligibilityRule.validFrom));
+  return rows.map(toRuleRow);
+}
+
+/**
+ * 4a310717 — WHAT `leaveTypeConfigHealth` (lib/leave-config-health.ts) IS ASKED WITH FOR ONE LEAVE TYPE: every version of its
+ * tables, every version of the selections that name them, and the active job grades. One transaction and three statements,
+ * whatever the number of tables, selections and grades. Leave Balance Health loads the same rows for every leave type at once.
+ */
+export async function leaveTypeHealthRows(
+  ctx: SessionContext,
+  p: { leaveTypeId: string },
+): Promise<{ templates: EntitlementTemplateRow[]; rules: EligibilityRuleRow[]; grades: { id: string; name: string }[] }> {
+  return withTenant(ctx, async (tx) => ({
+    templates: await listEntitlementTemplatesTx(tx, ctx, { leaveTypeId: p.leaveTypeId }),
+    rules: await listEligibilityRulesTx(tx, { leaveTypeId: p.leaveTypeId }),
+    grades: await tx
+      .select({ id: jobGrade.id, name: jobGrade.name })
+      .from(jobGrade)
+      .where(isNull(jobGrade.archivedAt))
+      .orderBy(asc(jobGrade.rank), asc(jobGrade.name)),
+  }));
 }
 
 // ── Resolution ───────────────────────────────────────────────────────────────────────────────────────

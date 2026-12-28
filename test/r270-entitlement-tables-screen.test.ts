@@ -394,8 +394,8 @@ describe('§B · which mount switches what off, and what was gated rather than d
     expect(page).not.toContain('data-testid="scheme-explainer"');
     expect(page).not.toContain('entitlementStep.schemeExplainer');
     expect(page).not.toContain("getTranslations('admin.leaveConfigTypes')");
-    // Still rendered where the schemes actually are.
-    expect(read('app/admin/leave-config/types/leave-type-tabs.tsx')).toContain("tTabs('entitlementStep.schemeExplainer')");
+    // 4a310717 — and gone from Leave Policy with the tables: which employees a table holds is chosen on this page only.
+    expect(read('app/admin/leave-config/types/leave-type-tabs.tsx')).not.toContain('schemeExplainer');
   });
 
   it('the page comment no longer names a health card this page does not render', () => {

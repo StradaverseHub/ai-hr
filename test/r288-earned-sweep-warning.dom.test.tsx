@@ -122,7 +122,9 @@ const choose = async (user: User, field: HTMLElement, value: string) => {
 const posted = (container: HTMLElement) =>
   [...new FormData(container.querySelector('form') as HTMLFormElement).entries()].map(([k, v]) => `${k}=${String(v)}`).sort();
 
-describe('§A "This is our Annual Leave" — five states, each says what is true', () => {
+// 4a310717 — the switch is called "Annual Leave" now, and what it means stands behind its "i"; it is still read out with the
+// switch, so it is asserted as the switch's own description. Behaviour and posted fields are unchanged.
+describe('§A the "Annual Leave" switch — five states, each says what is true', () => {
   it('ON (recorded as Annual Leave): checked, editable, posts its marker and 1', () => {
     const view = mount(NOT_EARNED, facts({ annualSwitch: 'on' }));
     expect(theSwitch()).toHaveAttribute('aria-checked', 'true');
@@ -142,7 +144,7 @@ describe('§A "This is our Annual Leave" — five states, each says what is true
   it('OFF while another type IS Annual Leave: locked, names it (the mockup’s sentence), posts NO marker', () => {
     const view = mount(NOT_EARNED, facts({ otherAnnualLeaveTypeNames: [THEIR_ANNUAL] }));
     expect(theSwitch()).toBeDisabled();
-    expect(screen.getByTestId('annual-leave-switch')).toHaveTextContent(`Your Annual Leave is ${THEIR_ANNUAL}.`);
+    expect(screen.getByTestId('annual-leave-switch')).toHaveTextContent(`Annual Leave is already set on ${THEIR_ANNUAL}.`);
     expect(posted(view.container).some((p) => p.startsWith('annualLeaveRendered') || p.startsWith('isAnnualLeave'))).toBe(false);
   });
 
@@ -332,14 +334,15 @@ describe('§E the switch is HELD where the save would be refused', () => {
     const user = userEvent.setup();
     const view = mount(EARNED_MONTHLY, facts({ annualSwitch: 'on' }));
     expect(theSwitch()).toBeDisabled();
-    expect(screen.getByTestId('annual-leave-switch-held').textContent).toBe(
-      'To switch this off, first change the earning method to Yearly Accrual on the 1st day of the year — only Annual Leave ' +
+    expect(theSwitch()).toHaveAccessibleDescription(
+      S.annualLeaveSwitchOnHelp + ' To switch this off, first change the earning method to Yearly Accrual on the 1st day of the year — only Annual Leave ' +
         'can use Monthly Accrual, Daily Accrual or Yearly Accrual on the last day of the year.',
     );
     // Still POSTED as on — a disabled control must not read as OFF.
     expect(posted(view.container)).toContain('isAnnualLeave=1');
     await choose(user, methodField(), 'yearly');
     expect(theSwitch()).toBeEnabled();
+    expect(theSwitch(), 'nothing holds it any more').toHaveAccessibleDescription(S.annualLeaveSwitchOnHelp);
     await user.click(theSwitch());
     expect(posted(view.container)).toEqual(expect.arrayContaining(['isAnnualLeave=0', 'method=grant_on_hire_prorated']));
   });
@@ -365,12 +368,15 @@ describe('§F all six catalogues render real sentences', () => {
     for (const [where, text] of [
       ['switch', within(other).getByTestId('annual-leave-switch').textContent],
       ['stranded note', within(stranded).getByTestId('earning-stranded').textContent],
-      ['held note', within(held).getByTestId('annual-leave-switch-held').textContent],
+      ['held note', within(held).getByTestId('annual-leave-switch-help').textContent],
     ] as const) {
       expect(text, `${loc}: ${where}`).not.toMatch(/MISSING_MESSAGE|FORMATTING_ERROR|\{(names|type|none|monthly|daily|yearly)\}/);
       expect((text ?? '').trim().length, `${loc}: ${where} empty`).toBeGreaterThan(10);
     }
     expect(within(other).getByTestId('annual-leave-switch').textContent, `${loc}: lost the tenant's name`).toContain(THEIR_ANNUAL);
+    const words = (messages as unknown as typeof en).admin.leave.subStep;
+    const [onHelp, heldHelp] = [words.annualLeaveSwitchOnHelp, words.annualLeaveSwitchHeldHelp.split('{')[0]];
+    expect(within(held).getByTestId('annual-leave-switch-help').textContent, `${loc}: both notes`).toContain(`${onHelp} ${heldHelp}`);
     expect(within(stranded).getByTestId('earning-stranded').textContent, `${loc}: lost this type's name`).toContain(THIS_TYPE);
     for (const v of views) v.unmount();
     // r299 fix pass — the replaceable LEGACY method names itself from the catalogue, never as a raw key path.

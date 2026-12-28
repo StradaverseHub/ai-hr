@@ -10,7 +10,9 @@
  *   · every moved setting saves from the Leave Policy page with the value the Leave Type tab used to save;
  *   · one refused card — a rules card (the earning method) or a leave type card (backdating) — means nothing on the page
  *     is saved, and the refusal names that card;
- *   · the page's cards fit in one save: LEAVE_TYPE_TAB_MAX_CARDS is 20 (the page draws 20 cards; see
+ *   · 4a310717: the entitlement tables, the default table and carry forward left the page for the Entitlement Table step,
+ *     so a save of EVERY card the page draws leaves them exactly as they were;
+ *   · the page's cards fit in one save: LEAVE_TYPE_TAB_MAX_CARDS is 20 (the page draws 19 cards; see
  *     test/69d66f90-leave-policy-one-page.dom.test.tsx), and a 21st is refused before anything runs;
  *   · anyone who is not an HR administrator is sent away before anything runs (unchanged).
  *
@@ -56,6 +58,7 @@ vi.mock('../lib/session', async (importOriginal) => ({
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { createLeaveType } from '../core/admin';
+import { createEntitlementTemplate, setLeaveTypeDefaultTemplate } from '../core/entitlement-template';
 import { LEAVE_TYPE_TAB_MAX_CARDS } from '../core/leave-type-tab-save';
 import { saveLeaveTypeTabAction, type LeaveTypeTabCard } from '../app/admin/actions';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
@@ -88,6 +91,17 @@ const cards = {
   yearLimit: (id: string, n: string) =>
     typeCard(id, n, [['applicationLimits', '1'], ['maxDaysPerLeaveYearMode', 'limited'], ['maxDaysPerLeaveYear', '10'], ['maxDaysPeriod', 'leave_year']]),
   duplicatePolicy: (id: string, n: string) => typeCard(id, n, [['duplicatePolicy', '1'], ['duplicatePolicyValue', 'restrict_same']]),
+  balanceSource: (id: string, n: string) => typeCard(id, n, [['balanceSource', '1'], ['balanceSourceMode', 'own']]),
+  negativeBalance: (id: string, n: string) =>
+    typeCard(id, n, [['negativeBalance', '1'], ['allowNegativeBalanceValue', 'yes'], ['maxNegativeBalance', '3']]),
+  applyNotice: (id: string, n: string) =>
+    typeCard(id, n, [['applyNotice', '1'], ['enableApplyNotice', 'on'], ['customMessageApplyNotice', 'Tell your team first (fictional).']]),
+  durations: (id: string, n: string) => typeCard(id, n, [['durations', '1'], ['duration', 'full_day'], ['duration', 'half_day_am']]),
+  document: (id: string, n: string) =>
+    typeCard(id, n, [['document', '1'], ['mandatoryAfterDays', '2'], ['maxFileSizeMb', '5'], ['allowedMimeType', 'application/pdf'], ['hrRemarkRequired', 'on']]),
+  overrideRules: (id: string, n: string) => typeCard(id, n, [['overrideRules', '1']]),
+  cancelApproved: (id: string, n: string) =>
+    typeCard(id, n, [['cancelApproved', '1'], ['employeeCancelApproved', 'on'], ['cancelNoticeDays', '2'], ['cancelApproval', 'reapproval'], ['cancelNotify', 'on']]),
 };
 
 /** Every column of the row as Postgres renders it, so "unchanged" means byte-identical, not merely equal in JS. */
@@ -201,6 +215,69 @@ describe('69d66f90 · the Leave Policy page saves every changed card in one call
   });
 });
 
+describe('4a310717 · what employees receive is not on the Leave Policy page, and its Save never touches it', () => {
+  it('saving every card the page draws keeps carry forward, the maximum balance, the default table and the tables as stored', async () => {
+    const name = 'Fictional Family Leave';
+    const id = await newType(name);
+    // A leave type with everything the Entitlement Table step owns filled in: its own carry forward and maximum balance,
+    // two tables with a carry of their own, the scheme that gives one of them, and a default table.
+    await owner.db
+      .update(schema.leaveType)
+      .set({
+        carryForwardEnabled: true, carryForwardMax: '5', carryForwardPercent: '50', carryForwardExpiryMode: 'months', carryForwardExpiryMonths: 3,
+        carryForwardIncludeEarned: true, maxBalanceDays: '30', carryByTableFromYear: 2027,
+      })
+      .where(eq(schema.leaveType.id, id));
+    const table = (n: string, days: number) =>
+      createEntitlementTemplate(ctx(), {
+        leaveTypeId: id, name: n, validFrom: '2026-01-01',
+        serviceBands: [{ fromYears: 0, toYears: 2, days }, { fromYears: 2, toYears: null, days: days + 4, maxBalanceDays: 40 }],
+      });
+    const first = await table('Fictional Table A', 8);
+    await table('Fictional Table B', 10);
+    await owner.db.update(schema.entitlementTemplate).set({ carryMethod: 'fixed', carryDays: '4', carryPercent: null }).where(eq(schema.entitlementTemplate.id, first.id));
+    const scheme = randomUUID();
+    await owner.db.insert(schema.entitlementEligibilityRule).values({
+      id: scheme, lineageId: scheme, tenantId: b.tenantId, name: 'Fictional scheme', templateLineageId: first.lineageId, criteria: {}, validFrom: '2026-01-01',
+    });
+    await setLeaveTypeDefaultTemplate(ctx(), { leaveTypeId: id, templateLineageId: first.lineageId });
+
+    const received = async () => {
+      const cols = await columnsOf(id);
+      const own = Object.fromEntries(Object.entries(cols).filter(([k]) => /^carry_|^max_balance_days$|^default_entitlement_template/.test(k)));
+      const [tables] = await owner.db.execute<{ j: unknown }>(
+        sql`select jsonb_agg(to_jsonb(t) order by t.id) as j from public.entitlement_template t where t.leave_type_id = ${id}::uuid`,
+      );
+      const [schemes] = await owner.db.execute<{ j: unknown }>(
+        sql`select jsonb_agg(to_jsonb(r) order by r.id) as j from public.entitlement_eligibility_rule r where r.template_lineage_id = ${first.lineageId}::uuid`,
+      );
+      return { own, tables: tables.j as unknown[], schemes: schemes.j as unknown[] };
+    };
+    const before = await received();
+    expect(before.own, 'non-vacuous: every one of them holds a value').toMatchObject({
+      carry_forward_enabled: 'true', carry_forward_max: '5', carry_forward_percent: '50', carry_forward_expiry_mode: '"months"',
+      carry_forward_expiry_months: '3', carry_forward_include_earned: 'true', carry_by_table_from_year: '2027', max_balance_days: '30',
+      default_entitlement_template_lineage_id: JSON.stringify(first.lineageId),
+    });
+    expect(before.tables).toHaveLength(2);
+    expect(before.schemes).toHaveLength(1);
+
+    const everyCard = [
+      cards.cycle(id, name), cards.earning(id, 'grant_on_hire_prorated'), cards.balanceSource(id, name), cards.negativeBalance(id, name),
+      cards.allowUpl(id, name), cards.minAdvance(id, name), cards.backdating(id, name, '7'), cards.counting(id, name),
+      cards.dayTypeInclusion(id, name), cards.applicationFields(id, name), cards.applyNotice(id, name), cards.durations(id, name),
+      cards.document(id, name), cards.minDays(id, name), cards.maxConsecutive(id, name), cards.yearLimit(id, name),
+      cards.overrideRules(id, name), cards.duplicatePolicy(id, name), cards.cancelApproved(id, name),
+    ];
+    expect(everyCard, 'as many as the page draws (69d66f90-leave-policy-one-page.dom.test.tsx)').toHaveLength(19);
+    expect(await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'policy', cards: everyCard })).toEqual({ ok: true, saved: 19 });
+
+    const r = await row(id);
+    expect(r, 'the save did write the page').toMatchObject({ yearCycleOverride: 'a2a', accrualMethod: 'grant_on_hire_prorated', allowNegativeBalance: true, hrRemarkRequired: true, employeeCancelApproved: true });
+    expect(await received()).toEqual(before);
+  });
+});
+
 describe('69d66f90 · one refused card: nothing on the Leave Policy page is saved', () => {
   it('a refused rules card (the earning method) rolls back the leave type cards around it', async () => {
     const name = 'Fictional Sabbatical';
@@ -238,7 +315,7 @@ describe('69d66f90 · one refused card: nothing on the Leave Policy page is save
 });
 
 describe('69d66f90 · the page fits in one save, and the guard is unchanged', () => {
-  it('LEAVE_TYPE_TAB_MAX_CARDS is the 20 cards the Leave Policy page draws; a 21st card is refused before anything runs', async () => {
+  it('LEAVE_TYPE_TAB_MAX_CARDS holds the 19 cards the Leave Policy page draws; a 21st card is refused before anything runs', async () => {
     expect(LEAVE_TYPE_TAB_MAX_CARDS).toBe(20);
     const name = 'Fictional Jury Leave';
     const id = await newType(name);

@@ -195,7 +195,7 @@ describe('§A2 the production sentence, pinned whole', () => {
     });
     expect(text).toBe(
       'Not Annual Leave: *Annual Leave. Earned Accrual applies only to Annual Leave, and no active leave type ' +
-        'is marked as your Annual Leave — switch on “This is our Annual Leave” on it under Leave config → ' +
+        'is marked as your Annual Leave — switch on “Annual Leave” on it under Leave config → ' +
         'Entitlements → Leave types.',
     );
     expect(screen.getByTestId('earned-archived-hint').textContent).toBe(
