@@ -284,6 +284,8 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     const box = (await choice.boundingBox())!;
     checks[`${size}: the switch on the page the link opens`] = box;
     expect.soft(box.y >= 0 && box.y + box.height <= SIZES[size].height, `${size}: the switch is on the screen`).toBe(true);
+    // Neither the heading nor the bar with Save, which both stay in place, covers it.
+    expect.soft(await choice.evaluate((el) => { const r = el.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return top !== null && (el.contains(top) || top.contains(el)) && document.getElementById('employee-request-permission')!.contains(top); }), `${size}: nothing covers the switch`).toBe(true);
     expect(await hr.locator('main').innerText()).toContain('Contoh Retail Sdn Bhd');
     await hr.context().close();
   }

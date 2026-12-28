@@ -139,8 +139,9 @@ export function SettingsSection({
 }) {
   const t = useTranslations('admin.replacementCreditConfig');
   return (
-    // A link from another screen opens Employee Request Permission by its name in the address (2af612d5).
-    <Card id={section === 'requests' ? REPLACEMENT_REQUEST_SECTION_ID : undefined} className="scroll-mt-6" data-testid={`replacement-credit-section-${section}`}>
+    // A link from another screen opens Employee Request Permission by its name in the address (2af612d5; configuration.tsx
+    // goes there). Except on a phone the page heading stays at the top, so the section stops below it.
+    <Card id={section === 'requests' ? REPLACEMENT_REQUEST_SECTION_ID : undefined} className="scroll-mt-6 sm:scroll-mt-28" data-testid={`replacement-credit-section-${section}`}>
       <h2>
         <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left monolith:px-0">
           <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
