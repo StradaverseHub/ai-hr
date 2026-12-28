@@ -5274,6 +5274,16 @@
     "submittingRequest": "Sedang menghantar…",
     "submitUnconfirmed": "Keputusan tidak dapat disahkan. Semak status permohonan sebelum mencuba lagi.",
     "zeroDaysHint": "Pilihan ini tidak menolak cuti. Pilih tarikh bekerja sebelum menghantar.",
+    "approvalFlow": {
+      "title": "Aliran Kelulusan",
+      "chooseType": "Pilih jenis cuti untuk melihat pelulus.",
+      "enterDates": "Masukkan tarikh untuk melihat pelulus.",
+      "failed": "Pelulus tidak dapat dipaparkan sekarang. Anda masih boleh menghantar permohonan.",
+      "approverUnavailable": "Pelulus ini tidak tersedia. Hubungi HR.",
+      "anyOne": "Mana-mana seorang daripada mereka boleh meluluskan",
+      "skipped": "{approver} dilangkau. Tiada yang direkodkan untuk pekerja ini.",
+      "part": "{leaveType}, {days, number} hari"
+    },
     "applications": {
       "from": "Tarikh Dari",
       "to": "Tarikh Hingga",

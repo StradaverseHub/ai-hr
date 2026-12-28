@@ -1,3 +1,19 @@
+# Approvers shown on the leave form (board 4ba2e127, revision 1), 28 December 2026
+
+Reserve `10870_leave_submission_approvers`, journal index `14270`, timestamp `1795495010870`, SQL SHA-256
+`ad683db90c3d065ab190c2cf9848d385c2f6487e219097efdeae10991e859b4c`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10830_leave_superior_levels` (index `14230`) with release batch 46 at `6fb6c7dbac`.
+`10850_leave_half_shift_full_deduction` (index `14250`) is in this branch too; `10820`, `10840` and `10860` belong to other items,
+so gaps below it are expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below
+10870 may be installed after it. It needs `app.leave_superiors` (10830) and none of its other neighbours. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One function, `app.leave_submission_approvers(uuid, uuid[])`: SECURITY DEFINER, read only, EXECUTE for `ai_hr_app` and nobody else.
+It names an approver the service has already worked out (name, Employee ID, position) to the employee or to somebody who may apply
+for them, and answers nothing else. No table, column, policy, index, stored value or grant on a table, no backfill and no data
+script. No read rule changes, so no timing evidence is needed; its cost is in `test/leave-approval-flow-4ba2e127-db.test.ts`. The
+previous build does not call it. This record carries no deployment authority.
+
 # Generate Entitlement Until Month (board 790f6fbc, revision 1), 28 December 2026
 
 Reserve `10860_leave_generation_until_month`, journal index `14260`, timestamp `1795495010860`, SQL SHA-256
@@ -46,7 +62,6 @@ ID of the people a leave request waits for or was decided by, for requests of em
 It is needed because 10360 stops a company's HR from reading a person employed only in another company, and an approver can be
 exactly that. No table, column, index, policy or data change and no data script. No timing evidence is needed: no read rule changes.
 This record carries no deployment authority.
-
 # Leave approval by a superior up to the fifth level (board bf9cab9e, stage 1), 28 December 2026
 
 Reserve `10830_leave_superior_levels`, journal index `14230`, timestamp `1795495010830`, SQL SHA-256
@@ -62,7 +77,6 @@ No table, column, rule, stored value or grant on a table. Three new functions (`
 steps (`leave_approval_step_pending_kind_idx`, `leave_cancellation_step_pending_kind_idx`), deferred to the post-migration step on
 a large table. The previous build keeps working on it. Timing evidence: `test/leave-approval-levels-10830-timing.test.ts`. No data
 script. This record carries no deployment authority.
-
 # Pay items for leave when an employee resigns (board d5444f97, plan revision 1), 28 December 2026
 
 Reserve `10820_leave_resignation_pay_items`, journal index `14220`, timestamp `1795495010820`, SQL SHA-256

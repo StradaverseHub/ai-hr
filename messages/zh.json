@@ -5274,6 +5274,16 @@
     "submittingRequest": "正在提交…",
     "submitUnconfirmed": "无法确认结果。请先检查申请状态，再尝试提交。",
     "zeroDaysHint": "此选择不会扣除假期。请先选择工作日期再提交。",
+    "approvalFlow": {
+      "title": "审批流程",
+      "chooseType": "请选择休假类型以查看审批人。",
+      "enterDates": "请输入日期以查看审批人。",
+      "failed": "目前无法显示审批人。您仍可提交申请。",
+      "approverUnavailable": "此审批人不可用。请联系 HR。",
+      "anyOne": "其中任意一位均可审批",
+      "skipped": "已跳过{approver}。未为此员工记录相关人员。",
+      "part": "{leaveType}，{days, number} 天"
+    },
     "applications": {
       "from": "日期从",
       "to": "日期至",

@@ -5274,6 +5274,16 @@
     "submittingRequest": "Đang gửi…",
     "submitUnconfirmed": "Chưa thể xác nhận kết quả. Hãy kiểm tra trạng thái yêu cầu trước khi thử lại.",
     "zeroDaysHint": "Lựa chọn này không trừ ngày nghỉ. Hãy chọn ngày làm việc trước khi gửi.",
+    "approvalFlow": {
+      "title": "Luồng phê duyệt",
+      "chooseType": "Chọn loại phép để xem người duyệt.",
+      "enterDates": "Nhập ngày để xem người duyệt.",
+      "failed": "Hiện không thể hiển thị người duyệt. Bạn vẫn có thể gửi yêu cầu.",
+      "approverUnavailable": "Người duyệt này hiện không khả dụng. Hãy liên hệ HR.",
+      "anyOne": "Bất kỳ ai trong số này đều có thể duyệt",
+      "skipped": "Bỏ qua {approver}. Chưa ghi nhận ai cho nhân viên này.",
+      "part": "{leaveType}, {days, number} ngày"
+    },
     "applications": {
       "from": "Từ ngày",
       "to": "Đến ngày",

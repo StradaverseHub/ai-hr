@@ -9325,6 +9325,13 @@
       "when": 1795495010860,
       "tag": "10860_leave_generation_until_month",
       "breakpoints": true
+    },
+    {
+      "idx": 14270,
+      "version": "7",
+      "when": 1795495010870,
+      "tag": "10870_leave_submission_approvers",
+      "breakpoints": true
     }
   ]
 }

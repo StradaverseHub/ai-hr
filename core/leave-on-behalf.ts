@@ -73,8 +73,10 @@ export type PermittedCompany = { id: string; name: string };
 /**
  * Companies of the tenant where the caller holds the key. A role counts for the company its grant names and that
  * company's descendants (a group-wide grant counts everywhere), read once with the companies themselves.
+ * `forEmployment` asks about that employee's company alone, so the cost does not grow with the companies and grants of the
+ * caller; an employee the caller cannot see has no company here.
  */
-export async function leaveOnBehalfCompaniesTx(tx: Tx, ctx: SessionContext, purpose: LeaveOnBehalfPurpose): Promise<PermittedCompany[]> {
+export async function leaveOnBehalfCompaniesTx(tx: Tx, ctx: SessionContext, purpose: LeaveOnBehalfPurpose, forEmployment?: string): Promise<PermittedCompany[]> {
   const key = LEAVE_ON_BEHALF_KEYS[purpose];
   const overrides = await tx.select({ role: payrollPermissionGrant.role, allowed: payrollPermissionGrant.allowed, companyId: payrollPermissionGrant.companyId })
     .from(payrollPermissionGrant).where(and(eq(payrollPermissionGrant.tenantId, ctx.tenantId), eq(payrollPermissionGrant.permissionKey, key)));
@@ -86,7 +88,8 @@ export async function leaveOnBehalfCompaniesTx(tx: Tx, ctx: SessionContext, purp
       coalesce(array_agg(distinct candidate.role) filter (where candidate.role is not null),'{}') as roles
     from company c left join jsonb_to_recordset(${JSON.stringify(candidates)}::jsonb) as candidate(role text,"companyId" uuid)
       on candidate."companyId" is null or candidate."companyId"=c.id or app.is_company_descendant(c.id,candidate."companyId")
-    where c.tenant_id=${ctx.tenantId}::uuid group by c.id,c.legal_name order by c.legal_name,c.id`);
+    where c.tenant_id=${ctx.tenantId}::uuid ${forEmployment ? sql`and c.id in (select e.company_id from employment e where e.id=${forEmployment}::uuid)` : sql``}
+    group by c.id,c.legal_name order by c.legal_name,c.id`);
   return held.filter((row) => decidePayrollPermission({
     key,
     callerRoles: row.roles,
@@ -149,7 +152,7 @@ export async function searchLeaveOnBehalfPeople(ctx: SessionContext, input: { pu
  *  visible and in a company where the caller holds the key. Null otherwise (one answer for all four). */
 export async function leaveOnBehalfPersonTx(tx: Tx, ctx: SessionContext, purpose: LeaveOnBehalfPurpose, employmentId: string): Promise<LeaveOnBehalfPerson | null> {
   if (!ctx.userId || typeof employmentId !== 'string' || !UUID.test(employmentId)) return null;
-  const companies = await leaveOnBehalfCompaniesTx(tx, ctx, purpose);
+  const companies = await leaveOnBehalfCompaniesTx(tx, ctx, purpose, employmentId);
   if (!companies.length) return null;
   const [row] = await tx.execute<LeaveOnBehalfPerson>(sql`select e.id as "employmentId",p.full_name as name,e.employee_code as "employeeCode",e.company_id as "companyId",c.legal_name as company
     from employment e join person p on p.id=e.person_id and p.tenant_id=e.tenant_id join company c on c.id=e.company_id and c.tenant_id=e.tenant_id
