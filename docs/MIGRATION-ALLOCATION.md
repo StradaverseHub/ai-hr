@@ -1,3 +1,21 @@
+# A leave type's own approval workflow (board ba72bef2, revision 2), 28 December 2026
+
+Reserve `10880_leave_type_approval_workflow`, journal index `14280`, timestamp `1795495010880`, SQL SHA-256
+`991917cbc59c0b414f11ba88da4c14158bda5db9dc74d9c9209d02785379a7a7`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10870_leave_submission_approvers` (index `14270`) with release batch 46 at `6fb6c7dbac`.
+`10820`, `10840` and `10860` belong to other items, so gaps below it are expected. A lower number arriving after a higher one is
+applied would be silently skipped, so nothing below 10880 may be installed after it. It needs none of its neighbours; 10870 already
+reads the new column when it is there. Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation. Applies as the restricted owner.
+
+One nullable column, `leave_type.approval_template_id`: the approval workflow a leave type has chosen for its applications. Its
+foreign key `leave_type_approval_template_tenant_fk` names the tenant with the workflow, for which `leave_approval_template` gains
+the unique key `leave_approval_template_tenant_id_uq` (tenant, id). No cascade: a chosen workflow is not deleted. Both tables hold
+tens of rows per account and are locked briefly, with a 5 second `lock_timeout`. Grants: none, both tables are granted as tables.
+Row security, policies, functions and triggers are unchanged; the leave type version trigger (10030) compares whole rows and covers
+the new column. No backfill and no data script: a leave type without a choice follows the assignments as before. The previous build
+never names the column. This record carries no deployment authority.
+
 # Approvers shown on the leave form (board 4ba2e127, revision 1), 28 December 2026
 
 Reserve `10870_leave_submission_approvers`, journal index `14270`, timestamp `1795495010870`, SQL SHA-256

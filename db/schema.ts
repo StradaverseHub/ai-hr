@@ -1791,6 +1791,11 @@ export const leaveType = pgTable('leave_type', {
   // graph of depth 1 has none) without a recursive walk at every application, and it means the resolved
   // source is always one read. The self-reference case is additionally refused by a DB CHECK.
   balanceSourceTypeId: uuid('balance_source_type_id').references((): AnyPgColumn => leaveType.id),
+  // ba72bef2 (migration 10880) — the approval workflow this leave type's applications follow, for every employee it covers.
+  // NULL (every row before 10880) ⇒ the assignments of Settings > Approval Workflow decide, exactly as before. Never read on
+  // its own: core/leave-type-workflow.ts answers whether the workflow is available and covers the employee. The foreign key
+  // (end of this table) names the tenant too, so another customer's workflow can never be stored.
+  approvalTemplateId: uuid('approval_template_id'),
   // Allow Unpaid Leave (feedback a7fab30b, migration 0316): whether an application of this type may exceed
   // the available balance, with the uncovered part becoming unpaid leave instead of being refused. NOT NULL
   // DEFAULT false ⇒ every existing type keeps the allow_negative_balance gate exactly as it is today.
@@ -2107,7 +2112,13 @@ export const leaveType = pgTable('leave_type', {
   cancelNotify: boolean('cancel_notify').notNull().default(false),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
   createdAt: createdAt(),
-});
+}, (t) => [
+  foreignKey({
+    name: 'leave_type_approval_template_tenant_fk',
+    columns: [t.tenantId, t.approvalTemplateId],
+    foreignColumns: [leaveApprovalTemplate.tenantId, leaveApprovalTemplate.id],
+  }),
+]);
 
 // Wave 2 (ADR-0041 2E): tenant grade catalog — seniority bands (Executive, Non-Executive, G1…).
 // `rank` orders them (1 = most senior). Employees and leave policies reference a grade; null = ungraded
@@ -3226,6 +3237,8 @@ export const leaveApprovalTemplate = pgTable(
     uniqueIndex('leave_approval_template_default_uq')
       .on(t.tenantId)
       .where(sql`is_tenant_default and active`),
+    // ba72bef2 (migration 10880) — what leave_type.approval_template_id refers to, tenant included.
+    unique('leave_approval_template_tenant_id_uq').on(t.tenantId, t.id),
   ],
 );
 
