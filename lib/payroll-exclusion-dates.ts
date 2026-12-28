@@ -63,12 +63,18 @@ export function windowOverlaps(w: ExclusionWindow, start: string, end: string): 
  */
 export type PaidWindow = { kind: 'full' } | { kind: 'none' } | { kind: 'window'; from: string; to: string } | { kind: 'split' };
 export function paidWindowFor(start: string, end: string, exclusions: readonly ExclusionWindow[]): PaidWindow {
+  if (!exclusions.some((w) => windowOverlaps(w, start, end))) return { kind: 'full' };
+  const paid = paidStretches(start, end, exclusions);
+  if (paid.length === 0) return { kind: 'none' };
+  if (paid.length > 1) return { kind: 'split' };
+  return { kind: 'window', from: paid[0].from, to: paid[0].to };
+}
+/** The paid stretches of [start, end]: the gaps between the merged excluded stretches, in date order. */
+export function paidStretches(start: string, end: string, exclusions: readonly ExclusionWindow[]): { from: string; to: string }[] {
   const inside = exclusions
     .filter((w) => windowOverlaps(w, start, end))
     .map((w) => ({ from: w.from > start ? w.from : start, to: w.to === null || w.to > end ? end : w.to }))
     .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
-  if (inside.length === 0) return { kind: 'full' };
-  // The paid stretches: the gaps between the merged excluded stretches.
   const paid: { from: string; to: string }[] = [];
   let cursor = start;
   for (const x of inside) {
@@ -77,9 +83,7 @@ export function paidWindowFor(start: string, end: string, exclusions: readonly E
     if (next > cursor) cursor = next;
   }
   if (cursor <= end) paid.push({ from: cursor, to: end });
-  if (paid.length === 0) return { kind: 'none' };
-  if (paid.length > 1) return { kind: 'split' };
-  return { kind: 'window', from: paid[0].from, to: paid[0].to };
+  return paid;
 }
 
 export type ExclusionInputProblem = 'fromRequired' | 'invalidDate' | 'endBeforeStart' | 'reasonRequired' | 'reasonTooLong';

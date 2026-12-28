@@ -1,5 +1,5 @@
 /** Explicit entry pricing. Legacy ledger rows keep their original payroll interpretation. */
-import {and,asc,eq,inArray,isNotNull,isNull,or,sql} from 'drizzle-orm';
+import {and,asc,eq,inArray,isNotNull,isNull,not,or,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
 import {actorOf,appendEvent} from '../../db/events';
 import {payComponent,payrollIndividualTxn,employment,person} from '../../db/schema';
@@ -14,6 +14,7 @@ import type {PayRule} from '../../core/pay-rule';
 import {loadSavedFormulaProgramTx} from '../../core/pay-formula';
 import {simulatePayFormulaTx} from '../../core/pay-formula-runtime';
 import {isPayFormulaQuantityUnit,payFormulaKeyedInput} from '../../lib/pay-formula-input';
+import {attendanceDeductionLineSql} from '../../core/attendance-deduction-line';
 
 export type IndividualCalculationMethod='amount'|'formula';
 export type IndividualCalculationInput={componentId:string|null;employmentId:string;companyId:string;payPeriod:string;txnDate:string;quantity:number|null;unit:string|null;amount:number;cycleId?:string|null;batchId?:string|null;method:IndividualCalculationMethod};
@@ -67,8 +68,8 @@ async function calculationCycleTx(tx:Tx,ctx:SessionContext,p:{companyId:string;p
 }
 /** The one Formula Builder evaluation of a Pay Item's saved formula with `{#Input}` = `input`, shared by entry pricing and
  * overtime posting. Loading refuses an unavailable formula with PayFormulaError; each caller judges the result. */
-async function savedFormulaEvaluationTx(tx:Tx,ctx:SessionContext,p:{code:string;formulaId:string;companyId:string;employmentId:string;payPeriod:string;asOf:string;workDate:string;cycleId:string;batchId:string|null;input:string}){
- const formula=await loadSavedFormulaProgramTx(tx,ctx,p.formulaId,p.companyId);
+async function savedFormulaEvaluationTx(tx:Tx,ctx:SessionContext,p:{code:string;formulaId:string;companyId:string;employmentId:string;payPeriod:string;asOf:string;workDate:string;cycleId:string;batchId:string|null;input:string;formula?:Awaited<ReturnType<typeof loadSavedFormulaProgramTx>>}){
+ const formula=p.formula??await loadSavedFormulaProgramTx(tx,ctx,p.formulaId,p.companyId);
  const result=await simulatePayFormulaTx(tx,ctx,formula,{companyId:p.companyId,employmentId:p.employmentId,period:p.payPeriod,asOf:p.asOf,cycleId:p.cycleId,currentCode:p.code,input:p.input,...(p.batchId?{batchId:p.batchId}:{})},{workDate:p.workDate});
  return {result,formula};
 }
@@ -93,6 +94,50 @@ export async function priceOvertimeFormulaQuantityTx(tx:Tx,ctx:SessionContext,p:
  if(!result.passed||result.amount==null)throw new PayFormulaError(result.error??'The formula could not calculate this overtime.');
  const amount=String(result.amount),value=Number(amount);if(!Number.isFinite(value)||value<0)throw new PayFormulaError('The formula must produce a payable amount of zero or more.');
  return {amount,formulaId:formula.id,formulaRevisionId:formula.revisionId};
+}
+/** One attendance deduction line to price: the total of an employee's minutes or days for one Pay Item. */
+export type AttendanceDeductionLineInput={componentId:string;employmentId:string;quantity:number;unit:'minutes'|'days';
+ /** The last date counted. */
+ workDate:string;
+ /** The last day of the pay month on which the run's company employed them. */
+ asOf:string};
+/** `amount` has two decimals and may be '0.00'. `failed` gives the pricing owner's reason, for the log and not for the screen. */
+export type AttendanceDeductionPrice={amount:string;calculationMethod:'formula'|null;pricingSource:'saved_formula'|'pay_item_rule';pricingRef:string}|{failed:string}|{negative:true};
+/**
+ * 9f9e4adb — price the attendance deduction lines of a run, each ONCE on its total, through the two owners that price a keyed
+ * transaction: a Formula ID item takes the minutes or days as `{#Input}`, exactly as priceOvertimeFormulaQuantityTx does; any
+ * other item takes the days through deriveIndividualTxnAmountTx. The pay items, the cycle and each saved formula are read once
+ * for all lines. An item that cannot price a line answers `failed` or `negative`; the caller stops the run and names it.
+ */
+export async function priceAttendanceDeductionLinesTx(tx:Tx,ctx:SessionContext,p:{batch:{id:string;companyId:string;payPeriod:string};lines:readonly AttendanceDeductionLineInput[]}):Promise<AttendanceDeductionPrice[]>{
+ if(!p.lines.length)return [];
+ const items=new Map((await tx.select({id:payComponent.id,code:payComponent.code,rule:payComponent.rule,hash:ruleHashSql}).from(payComponent)
+  .where(and(eq(payComponent.tenantId,ctx.tenantId),inArray(payComponent.id,[...new Set(p.lines.map(line=>line.componentId))]),isNull(payComponent.archivedAt)))).map(item=>[item.id,item]));
+ const formulas=new Map<string,Awaited<ReturnType<typeof loadSavedFormulaProgramTx>>>(),out:AttendanceDeductionPrice[]=[];let cycleId:string|undefined;
+ const priced=(value:number,rest:{calculationMethod:'formula'|null;pricingSource:'saved_formula'|'pay_item_rule';pricingRef:string}):AttendanceDeductionPrice=>
+  !Number.isFinite(value)?{failed:'The pay item did not produce an amount.'}:value<0?{negative:true}:{amount:ledgerMoney(value),...rest};
+ for(const line of p.lines){
+  const item=items.get(line.componentId),rule=item?.rule as PayRule|null|undefined;
+  if(!item||!rule||!(line.quantity>0)){out.push({failed:'The pay item is unavailable.'});continue;}
+  try{
+   if(rule.kind==='formula_builder'){
+    cycleId??=await calculationCycleTx(tx,ctx,{companyId:p.batch.companyId,payPeriod:p.batch.payPeriod,cycleId:null,batchId:p.batch.id});
+    const {result,formula}=await savedFormulaEvaluationTx(tx,ctx,{code:item.code,formulaId:rule.formulaId,companyId:p.batch.companyId,employmentId:line.employmentId,payPeriod:p.batch.payPeriod,
+     asOf:line.asOf,workDate:line.workDate,cycleId,batchId:p.batch.id,input:String(line.quantity),formula:formulas.get(rule.formulaId)});
+    formulas.set(rule.formulaId,formula);
+    out.push(!result.passed||result.amount==null?{failed:result.error??'The formula could not calculate.'}
+     :priced(Number(result.amount),{calculationMethod:'formula',pricingSource:'saved_formula',pricingRef:formula.revisionId}));
+   }else{
+    const price=await deriveIndividualTxnAmountTx(tx,ctx,{componentId:line.componentId,employmentId:line.employmentId,companyId:p.batch.companyId,payPeriod:p.batch.payPeriod,quantity:line.quantity,unit:line.unit,effectiveDate:line.workDate,employedInPeriod:true});
+    out.push(!price.derived?{failed:'The pay item does not calculate its amount.'}:price.zeroDivisor?{failed:'The formula divides by zero.'}
+     :priced(price.amount,{calculationMethod:null,pricingSource:'pay_item_rule',pricingRef:'rule:'+item.hash}));
+   }
+  }catch(e){
+   if(!(e instanceof Error)||isDatabaseError(e))throw e;
+   out.push({failed:e.message});
+  }
+ }
+ return out;
 }
 export function previewIndividualTxnInput(ctx:SessionContext,p:IndividualCalculationInput){return withTenant(ctx,tx=>priceIndividualTxnInputTx(tx,ctx,p));}
 
@@ -208,7 +253,9 @@ export async function repriceIndividualLedgerTx(tx:Tx,ctx:SessionContext,p:{batc
   intendedCycleId:payrollIndividualTxn.intendedCycleId,code:payComponent.code,name:payComponent.name,rule:payComponent.rule,ruleHash:ruleHashSql})
   .from(payrollIndividualTxn).innerJoin(payComponent,eq(payComponent.id,payrollIndividualTxn.componentId))
   .where(and(eq(payrollIndividualTxn.batchId,p.batch.id),or(isNull(payrollIndividualTxn.consumedBatchId),eq(payrollIndividualTxn.consumedBatchId,p.batch.id)),
-   inArray(payrollIndividualTxn.employmentId,[...p.employmentIds]),isNotNull(payrollIndividualTxn.pricingSource)))
+   inArray(payrollIndividualTxn.employmentId,[...p.employmentIds]),isNotNull(payrollIndividualTxn.pricingSource),
+   // 9f9e4adb — a line payroll wrote from attendance was priced a moment ago, by its writer (attendance-deduction.ts).
+   not(attendanceDeductionLineSql(payrollIndividualTxn))))
   .orderBy(asc(payrollIndividualTxn.employmentId),asc(payrollIndividualTxn.txnDate),asc(payrollIndividualTxn.id));
  if(!rows.length)return out;
  const failures=new Map<string,{row:typeof rows[number];dates:string[];reason:PayItemRepriceReason;detail:string|null;leftOn:string|null}>();

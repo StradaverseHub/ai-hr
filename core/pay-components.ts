@@ -1731,6 +1731,9 @@ export function deriveIndividualTxnAmount(
     /** 7fbcc1e0 (plan revision 2) — re-pricing a row the profile daily rate priced: an employee no longer paid by the
      *  day on the rate date is refused by name ('not_daily'), never silently left at the old figure or re-typed. */
     requireProfileDailyRate?: boolean;
+    /** 9f9e4adb — a payroll run prices a line for the days its company employed somebody who has moved to another company
+     *  since. The run has already established both, so the employment may be another company's today. */
+    employedInPeriod?: true;
   },
 ): Promise<IndividualTxnAmountDerivation> {
   if (p.effectiveDate != null && !isTransactionEffectiveDate(p.effectiveDate)) {
@@ -1756,7 +1759,7 @@ export async function deriveIndividualTxnAmountTx(
       .from(employment)
       .where(eq(employment.id, p.employmentId))
       .limit(1);
-    if (!emp || emp.companyId !== p.companyId) return { derived: false };
+    if (!emp || (emp.companyId !== p.companyId && !p.employedInPeriod)) return { derived: false };
 
     const [item] = await tx
       .select({ code: payComponent.code, kind: payComponent.kind, rule: payComponent.rule, archivedAt: payComponent.archivedAt, pendingInputKind: payComponent.pendingInputKind })

@@ -38,7 +38,9 @@ import {
 import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, assertNoHeldOvertimeDaysTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
 import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
 import { assertOvertimeLimitSplitUnchangedTx, overtimeLimitPayslipHours } from '../packs/payroll/overtime-limit';
-import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
+import { attendanceDeductionPayable, releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
+import { writeAttendanceDeductionLinesTx } from '../packs/payroll/attendance-deduction';
+import { attendanceDeductionRefusalOf, attendanceLineKind, isAttendanceDeductionRefusal, type AttendanceDeductionRefusal } from '../lib/attendance-deduction';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
 import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
 import { businessUnit, payslipInformationSetting } from '../db/schema';
@@ -606,6 +608,8 @@ export type ReprocessEmployeeOutcome = {
    *  import, so this calculation used the imported amounts. Read back from the recalculated payslip's own stamp
    *  (`statutory.taxBasisSupersededCorrections`); absent on every other outcome and on outcomes saved before it. */
   taxCorrectionsReplaced?: { period: string; replacedAt: string | null }[];
+  /** 9f9e4adb — why the deduction for Late In, Early Out or Absent could not be worked out (validationCode 'attendance_deduction'). */
+  attendanceDeduction?: AttendanceDeductionRefusal;
   /** 792053e5 — the Pay Item whose updated formula could not price this employee's transactions (PAY_ITEM_FORMULA_FAILED). */
   formulaFailure?: { componentId: string; code: string; name: string; dates: string[]; reason: string; detail: string | null;
     /** ad6ed930 — reason 'after_leaving_date': the employee's last day (ISO). Absent on outcomes written before it. */
@@ -650,7 +654,10 @@ function taxSchemeOutcomeDetails(error:Error): Pick<ReprocessEmployeeOutcome,'co
 }
 
 function employeeReprocessValidation(error: unknown): Pick<ReprocessEmployeeOutcome,
-  'status' | 'reasonCode' | 'validationCode' | 'validationDetails' | 'configuredTaxScheme' | 'effectiveTaxScheme' | 'formulaFailure'> | null {
+  'status' | 'reasonCode' | 'validationCode' | 'validationDetails' | 'configuredTaxScheme' | 'effectiveTaxScheme' | 'formulaFailure' | 'attendanceDeduction'> | null {
+  // 9f9e4adb — an outcome that says what to correct; the savepoint rolled back this employee and the previous result stays.
+  const attendanceDeduction=attendanceDeductionRefusalOf(error);
+  if (attendanceDeduction) return {status:'validation_failed',reasonCode:'PAYROLL_CONFIGURATION_INCOMPLETE',validationCode:'attendance_deduction',attendanceDeduction};
   if (error instanceof PayrollTaxBasisError) return {
     status:'validation_failed',reasonCode:'PAYROLL_CONFIGURATION_INCOMPLETE',
     validationCode:'payroll_tax_evidence',validationDetails:[{gap:error.message}],
@@ -1994,9 +2001,13 @@ export async function resolveEmploymentOvertimeWindowTx(tx: Tx, p: { companyId: 
 /** The same window for many employments (board cd72cebb): the company schedule once and every assigned policy in one bulk
  *  read, instead of both per held day. */
 export async function resolveEmploymentOvertimeWindowsTx(tx: Tx, p: { companyId: string; employmentIds: readonly string[]; payPeriod: string }) {
+  return employmentTypeWindowsTx(tx, { ...p, type: 'overtime' });
+}
+/** One transaction type's window for many employments (9f9e4adb: attendance). */
+async function employmentTypeWindowsTx(tx: Tx, p: { companyId: string; employmentIds: readonly string[]; payPeriod: string; type: CutOffType }) {
   const sched = await loadBatchCutOffSchedule(tx, p.companyId);
   const policies = await resolveAssignedPoliciesTx(tx, p.employmentIds);
-  return new Map([...policies].map(([id, policy]) => [id, cutOffWindowFor('overtime', policy?.config ?? null, sched.companyCfg, p.payPeriod)] as const));
+  return new Map([...policies].map(([id, policy]) => [id, cutOffWindowFor(p.type, policy?.config ?? null, sched.companyCfg, p.payPeriod)] as const));
 }
 
 /**
@@ -4979,6 +4990,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // branches below (the rate source moved here from policy.payRule in migration 0290).
         payMode: compensation.payMode,
         rateAmount: compensation.rateAmount,
+        // 9f9e4adb — did any Schedule Group ever save a payroll deduction for Late In, Early Out or Absent? Asked in this
+        // statement, once and not per row, so a run of an account without one takes no statement more than before.
+        attendanceDeductions: sql<boolean>`exists(select 1 from attendance_deduction_revision)`,
         taxCategory: employeeStatutoryMy.taxCategory,
         numChildren: employeeStatutoryMy.numChildren,
         // Item d64d0df4 — registered disabled individual (OKU). Drives the FURTHER annual deduction in the
@@ -5149,6 +5163,16 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       await assertNoPendingPayComponentsTx(tx, { batchId: p.batchId, employmentIds, periodStart, periodEnd });
       const plan: PayrollProcessingPlan = { employmentIds, prefillOvertime };
       return { processingPlan: plan };
+    }
+
+    // ── 9f9e4adb — LATE IN, EARLY OUT AND ABSENT, BEFORE ANY READER OF THE LEDGER ──
+    // Regular payroll only. The lines of the employees generated now are made equal to what attendance says now, in this
+    // transaction (packs/payroll/attendance-deduction.ts). While one-off transactions are record only
+    // (`payroll.individual_txn_pay_enabled` off), or Typed Pay Items is off, nothing would reach a payslip, so nothing is
+    // written and the setting's screen says so.
+    if (batch.runType === 'regular' && emps[0]?.attendanceDeductions && attendanceDeductionPayable(ctx)) {
+      await writeAttendanceDeductionLinesTx(tx, ctx, { batch: { id: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod }, employees: emps,
+        windows: await employmentTypeWindowsTx(tx, { companyId: batch.companyId, employmentIds: emps.map((e) => e.employmentId), payPeriod: batch.payPeriod, type: 'attendance' }) });
     }
 
     // ── 792053e5 — RE-PRICE FORMULA-PRICED ONE-OFF ROWS WITH THE LATEST SAVED FORMULA, BEFORE ANY READER SEES THEM ──
@@ -6496,7 +6520,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
                 // ORP must not thereby have a single keyed one-off raise a daily rate for one month.
                 orpOvertime: false,
                 orpUnpaidLeave: false,
-                prorates: t.calculationMethod!=null||postEmploymentIds.has(t.employmentId)?false:(t.compProrates ?? false),
+                // 9f9e4adb — an attendance line is the price of minutes and days already counted, never a part of a month.
+                prorates: t.calculationMethod!=null||postEmploymentIds.has(t.employmentId)||attendanceLineKind(t)!==null?false:(t.compProrates ?? false),
                 prorateOverride: null,
                 rule: t.compRule?.kind==='formula_builder'&&(t.calculationMethod==null)?t.compRule:null, // keyed amount is authoritative — never re-derive via a catalog rule
                 // r168 verification — a BATCH row. Forcing rule:null here is what let it satisfy the
@@ -11685,7 +11710,7 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
     .where(and(eq(nativePayrollPayslip.batchId,run.batchId),eq(nativePayrollPayslip.employmentId,employmentId))).limit(1);
   let classification: ReprocessEmployeeOutcome['classification'];
   let historyId: string | null = null;
-  let outcomeState: Pick<ReprocessEmployeeOutcome,'status'|'reasonCode'|'validationCode'|'validationDetails'|'configuredTaxScheme'|'effectiveTaxScheme'|'formulaFailure'>;
+  let outcomeState: Pick<ReprocessEmployeeOutcome,'status'|'reasonCode'|'validationCode'|'validationDetails'|'configuredTaxScheme'|'effectiveTaxScheme'|'formulaFailure'|'attendanceDeduction'>;
   let repricedItems: RepricedPayItem[] | undefined;
   let taxBasisRecalculated = false;
   // a1a80747 — TAX READINESS, AT THE MOMENT THIS EMPLOYEE IS PROCESSED. The rules are `reviewReprocessTaxReadiness`'s,
@@ -11718,7 +11743,8 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
   }
   // 792053e5 — an employee whose updated formula could not be priced still owes a recalculation, whatever marked (or
   // did not mark) the run: the mark is what makes closeBatch refuse until the formula is fixed and they are reprocessed.
-  if (outcomeState.reasonCode === 'PAY_ITEM_FORMULA_FAILED' && before) {
+  // 9f9e4adb — and so does one whose attendance deduction could not be worked out.
+  if ((outcomeState.reasonCode === 'PAY_ITEM_FORMULA_FAILED' || outcomeState.attendanceDeduction) && before) {
     await markBatchNeedsRecalc(tx, ctx, { batchId: run.batchId, employmentIds: [employmentId] });
   }
   // 3244584c — AN EXCLUDED EMPLOYEE'S OLD RESULT LEAVES THE RUN, through the removal owner itself
@@ -12270,6 +12296,7 @@ export function decodeReprocessEmployeeOutcomes(result: unknown, selection: read
       || typeof r.formulaFailure.code !== 'string' || typeof r.formulaFailure.name !== 'string' || typeof r.formulaFailure.reason !== 'string'
       || !Array.isArray(r.formulaFailure.dates) || r.formulaFailure.dates.some(d => typeof d !== 'string')
       || (r.formulaFailure.leftOn !== undefined && typeof r.formulaFailure.leftOn !== 'string'))) return null;
+    if (r.attendanceDeduction !== undefined && (r.validationCode !== 'attendance_deduction' || !isAttendanceDeductionRefusal(r.attendanceDeduction))) return null;
     if (r.repricedItems !== undefined && (r.status !== 'reprocessed' || !Array.isArray(r.repricedItems)
       || r.repricedItems.some(i => !i || typeof i.code !== 'string' || typeof i.name !== 'string'
         || ![i.count,i.quantity,i.before,i.after].every(n => typeof n === 'number' && Number.isFinite(n))))) return null;
