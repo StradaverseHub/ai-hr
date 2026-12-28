@@ -1553,6 +1553,14 @@ export const leaveType = pgTable('leave_type', {
   // today) ⇒ the payslip is unchanged. The service accepts only a non-archived `kind = 'deduction'` item of the same
   // tenant; ON DELETE SET NULL returns the type to the unnamed line rather than refusing the pay item's delete.
   unpaidPayItemId: uuid('unpaid_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  // d5444f97 (migration 10820) — WHEN AN EMPLOYEE RESIGNS: the pay item HR uses for unused days (an earning item), for days
+  // taken beyond what was earned (a deduction item; stored, not used yet) and for a balance below zero (a deduction item).
+  // Set on Annual Leave only, all three together. Names HR chose, never a rule: `leaverAdvisory` (core/payroll.ts) shows the
+  // one that fits beside a leaver, and nothing computes with them or adds a line. NULL (every row today) ⇒ "Not set".
+  // Written only by core/leave-unpaid-pay-item.ts, with the same checks and the same ON DELETE rule as the column above.
+  encashmentPayItemId: uuid('encashment_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  overtakenPayItemId: uuid('overtaken_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
+  negativePayItemId: uuid('negative_pay_item_id').references((): AnyPgColumn => payComponent.id, { onDelete: 'set null' }),
   // a32e894e Stage 2 (migration 10370) — THE CARRY FORWARD SWITCH. NULL (every row today) ⇒ the engines read this
   // leave type's own carry forward, exactly as before. A year ⇒ carry forward posted at leave-year openings in that
   // calendar year and later is read from each employee's entitlement table (core/leave-table-carry.ts

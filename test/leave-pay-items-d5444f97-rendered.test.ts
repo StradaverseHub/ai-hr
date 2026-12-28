@@ -1,0 +1,178 @@
+/**
+ * Board d5444f97 — RENDERED in a real browser against the real pages (Turbopack preview, test database, fictional HR
+ * administrator). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR (uploaded as the focused evidence artifact).
+ *
+ *   · "Leavers this period" on a draft payroll: with nothing chosen it says "Not set" and links to Payroll Impact of the
+ *     leave type that is Annual Leave (coded AL here, with the seeded ANNUAL archived);
+ *   · Payroll Impact there: the three choices of "When an employee resigns" are made with the keyboard from a list of more
+ *     than a hundred, saved with the tab's one Save, and are still there after a reload; the two removed lines are gone;
+ *   · back on the payroll: Leave Encashment for days left, Negative Leave below zero, "None needed" at zero, with the days
+ *     and amounts as they were;
+ *   · both at the width of a phone, with nothing over the edge of the page.
+ */
+import { afterAll, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { chromium, type Browser, type Page } from 'playwright';
+import { eq } from 'drizzle-orm';
+import type { SessionContext } from '../db/client';
+import { setCompensation } from '../core/comp';
+import { decideResignation, submitResignation } from '../core/offboarding';
+import { hireEmployee } from '../core/org';
+import { createBatch } from '../core/payroll';
+import * as s from '../db/schema';
+import { LOCALE_COOKIE } from '../i18n/config';
+import en from '../messages/en.json';
+import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase } from './harness';
+import { OwnedVisualPreview } from './helpers/owned-visual-preview';
+
+let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
+afterAll(async () => {
+  const results = await Promise.allSettled([browser?.close(), preview?.close()]);
+  await closeAll();
+  const failures = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []));
+  if (failures.length) throw new AggregateError(failures, 'd5444f97 rendered cleanup failed');
+}, 30000);
+
+const T = en.admin.leaveConfigTypes.payrollItems;
+const P = en.payroll.batch;
+
+it('names the pay items on Annual Leave and shows the one that fits beside each leaver', async ({ signal }) => {
+  const database = new URL(process.env.TEST_DATABASE_URL!);
+  expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
+  expect(database.pathname).toMatch(/test/);
+  const evidence = resolve(process.env.AIHR_FOCUSED_EVIDENCE_DIR ?? '/tmp/aihr-d5444f97-evidence');
+  mkdirSync(evidence, { recursive: true });
+  await migrateTestDb();
+  await resetDb();
+  const b = await seedBase();
+  const hr = adminCtx(b);
+  const employee = async (fullName: string) => {
+    const e = await hireEmployee(hr, {
+      person: { fullName, primaryEmail: `${randomUUID()}@fixture.invalid` }, companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: '2020-01-01',
+    });
+    await setCompensation(hr, { employmentId: e.employmentId, basicSalary: 2600, monthlyAllowance: 0, effectiveFrom: '2020-01-01' });
+    return e;
+  };
+  const reviewer = await employee('Fictional Payroll Reviewer');
+  await owner.db.update(s.appUser).set({ personId: reviewer.personId, onboardedAt: new Date() }).where(eq(s.appUser.id, b.adminUserId));
+
+  // The account recoded its Annual Leave: the seeded ANNUAL is archived, the active one is AL.
+  await owner.db.update(s.leaveType).set({ archivedAt: new Date('2026-06-01T00:00:00Z') }).where(eq(s.leaveType.id, b.annualLeaveTypeId));
+  const [annual] = await owner.db.insert(s.leaveType)
+    .values({ tenantId: b.tenantId, code: 'AL', name: 'Annual Leave', role: 'annual', paid: true, allowNegativeBalance: true }).returning({ id: s.leaveType.id });
+  for (const [name, days] of [['Fictional Plus', '8.00'], ['Fictional Minus', '-2.00'], ['Fictional Level', null]] as const) {
+    const e = await employee(name);
+    if (days) await owner.db.insert(s.leaveLedger).values({ tenantId: b.tenantId, employmentId: e.employmentId, leaveTypeId: annual.id, entryType: 'adjustment', days, effectiveOn: '2026-01-01' });
+    const userId = await createAppUser(b.tenantId, e.personId, 'employee');
+    const self: SessionContext = { tenantId: b.tenantId, userId, roles: ['employee'], personId: e.personId, entitlements: harnessSnapshot(b.tenantId) };
+    const { requestId } = await submitResignation(self, { employmentId: e.employmentId, lastWorkingDay: '2026-07-15', today: '2026-07-03' });
+    await decideResignation(hr, { requestId, decision: 'accepted' });
+  }
+  const { batchId } = await createBatch(hr, { companyId: b.companyId, payPeriod: '2026-07' });
+  const item = (code: string, name: string, kind: 'allowance' | 'deduction') => ({ tenantId: b.tenantId, code, name, kind }) as typeof s.payComponent.$inferInsert;
+  await owner.db.insert(s.payComponent).values([
+    ...Array.from({ length: 60 }, (_, i) => item(`E${100 + i}`, `Fictional earning ${i + 1}`, 'allowance')),
+    ...Array.from({ length: 60 }, (_, i) => item(`D${100 + i}`, `Fictional deduction ${i + 1}`, 'deduction')),
+    item('LV_ENCASH', 'Leave encashment', 'allowance'), item('OVR_LV', 'Overtaken leave', 'deduction'), item('NEG_LV', 'Negative leave', 'deduction'),
+  ]);
+
+  const origin = 'http://127.0.0.1:3190';
+  preview = new OwnedVisualPreview(origin, join(evidence, 'd5444f97-preview.log'), signal, evidence);
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1200 } });
+  await context.addCookies([{ name: 'dev_user', value: b.adminUserId, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }]);
+  await preview.start();
+  const page = await context.newPage();
+  page.setDefaultTimeout(90000);
+  const open = async (path: string) => {
+    expect((await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status(), path).toBe(200);
+    await page.waitForLoadState('load');
+    expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
+  };
+  const shot = (name: string) => page.screenshot({ path: join(evidence, `d5444f97-${name}.png`), fullPage: true });
+  /** Each leaver's cells after the code, as read on the page. */
+  const leavers = async () => {
+    const rows = await page.getByTestId('leavers-table').locator('tbody tr').evaluateAll((trs) =>
+      trs.map((tr) => [...tr.querySelectorAll('td')].slice(1).map((td) => (td as HTMLElement).innerText.replace(/\s+/g, ' ').trim())));
+    return Object.fromEntries(rows.map(([name, ...cells]) => [name, cells]));
+  };
+  const sideways = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+  // Nothing chosen yet.
+  const payroll = `/payroll/${batchId}`;
+  const impact = `/admin/leave-config/types?view=payroll&leaveType=${annual.id}`;
+  await open(payroll);
+  const figures = {
+    'Fictional Plus': ['15-Jul-2026', '8.00 days', 'RM 100.00', 'RM 800.00'],
+    'Fictional Minus': ['15-Jul-2026', '-2.00 days', 'RM 100.00', 'RM 0.00'],
+    'Fictional Level': ['15-Jul-2026', '0.00 days', 'RM 100.00', 'RM 0.00'],
+  };
+  const notSet = `${P.payItemNotSet} ${P.payItemChoose}`;
+  expect(await leavers()).toEqual({
+    'Fictional Plus': [...figures['Fictional Plus'], notSet], 'Fictional Minus': [...figures['Fictional Minus'], notSet], 'Fictional Level': [...figures['Fictional Level'], P.payItemNoneNeeded],
+  });
+  await shot('leavers-not-set');
+  const link = page.getByTestId('leavers-table').getByRole('link', { name: P.payItemChoose }).first();
+  const target = new URL((await link.getAttribute('href'))!, origin);
+  expect([target.pathname, target.searchParams.get('view'), target.searchParams.get('leaveType')]).toEqual(['/admin/leave-config/types', 'payroll', annual.id]);
+
+  // Payroll Impact, with the keyboard.
+  await open(impact);
+  expect(await page.locator('main').innerText()).not.toContain('Not used by payroll today');
+  const section = page.getByTestId('payroll-resignation-section');
+  const bar = page.getByTestId('tab-save-bar');
+  const saveButton = bar.getByRole('button', { name: en.admin.leave.save, exact: true });
+  const choose = async (use: 'encashment' | 'overtaken' | 'negative', code: string, name: string) => {
+    const field = section.getByRole('button', { name: T.use[use], exact: true });
+    await field.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('combobox', { name: T.search }).fill(code);
+    await expect.poll(() => page.getByRole('option').count()).toBe(1);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => field.innerText()).toBe(`${name} (${code})`);
+  };
+  await choose('encashment', 'LV_ENCASH', 'Leave encashment');
+  await saveButton.click();
+  await section.getByText(T.chooseFor.replace('{use}', T.use.overtaken), { exact: true }).waitFor();
+  await shot('payroll-impact-missing');
+  await choose('overtaken', 'OVR_LV', 'Overtaken leave');
+  await choose('negative', 'NEG_LV', 'Negative leave');
+  await saveButton.click();
+  await bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
+  await open(impact);
+  const texts = () => section.locator('button[aria-haspopup="listbox"]').allInnerTexts();
+  expect(await texts(), 'kept after a reload').toEqual(['Leave encashment (LV_ENCASH)', 'Overtaken leave (OVR_LV)', 'Negative leave (NEG_LV)']);
+  await shot('payroll-impact');
+
+  // The list again: the names, and every figure as it was.
+  await open(payroll);
+  const chosen = {
+    'Fictional Plus': [...figures['Fictional Plus'], 'Leave encashment (LV_ENCASH)'], 'Fictional Minus': [...figures['Fictional Minus'], 'Negative leave (NEG_LV)'],
+    'Fictional Level': [...figures['Fictional Level'], P.payItemNoneNeeded],
+  };
+  expect(await leavers()).toEqual(chosen);
+  const table = page.getByTestId('leavers-table');
+  const [last, card] = [await table.locator('th').last().boundingBox(), await table.locator('xpath=..').boundingBox()];
+  expect(last!.x + last!.width, 'the new column is on the screen at 1440').toBeLessThanOrEqual(card!.x + card!.width + 1);
+  await shot('leavers');
+
+  // A phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(payroll);
+  expect(await leavers()).toEqual(chosen);
+  expect(await sideways(page), 'the table scrolls inside its card, not the page').toBeLessThanOrEqual(0);
+  await shot('leavers-phone');
+  await open(impact);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await section.getByRole('button', { name: T.use.negative, exact: true }).click();
+  const list = await page.getByRole('listbox').boundingBox();
+  expect(list!.x).toBeGreaterThanOrEqual(0);
+  expect(list!.x + list!.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: join(evidence, 'd5444f97-payroll-impact-phone.png') });
+
+  await page.close();
+  await context.close();
+  await preview.stop();
+}, 900_000);

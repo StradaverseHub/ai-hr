@@ -78,6 +78,9 @@ type CardHandle = {
   showProblem: (problem: TabCardProblem | null) => void;
   /** Bring the card into view (opening a folded section around it) and point at what needs fixing. */
   reveal: () => void;
+  /** d5444f97 — asked of a card nobody changed when the tab is saved: whether what is stored for it may stay. False draws
+   *  its message and keeps the tab from saving. A card without one never holds the tab back. */
+  mayStay?: () => boolean;
 };
 
 type PanelApi = {
@@ -263,6 +266,12 @@ export function TabSavePanel({ tab, hidden, children }: { tab: string; hidden?: 
         refused.push(card);
         refusedIds.push(cardId);
       } else sent.push(collected.card);
+    }
+    // d5444f97 — a card nobody changed is not sent, but it may still miss something this leave type needs.
+    for (const [cardId, card] of cards.current) {
+      if (dirtyRef.current.has(cardId) || card.mayStay?.() !== false) continue;
+      refused.push(card);
+      refusedIds.push(cardId);
     }
     if (refused.length > 0) {
       // A card's own check refused (a required value missing, a number out of range, a rule list that does not
@@ -481,16 +490,22 @@ export function TabSaveBar() {
  *
  * `confirmFields`: the fields whose change asks "Save changes?" before saving (the details card's Name, Code and
  * Paid).
+ *
+ * `check` (d5444f97): the card's own check when the tab is saved, which draws its messages at its fields. It answers the id
+ * of the first field to correct, or null; that field is brought into view and focused. `changed` is false when only another
+ * card on the tab was changed: the card is not sent then, and answers whether what is stored for it may stay.
  */
 export function TabCardForm({
   kind,
   confirmFields,
+  check,
   className,
   children,
   ...rest
 }: {
-  kind: 'type' | 'rules' | 'defaultTable';
+  kind: Exclude<LeaveTypeTabCard['kind'], 'approvalRules'>;
   confirmFields?: string[];
+  check?: (changed: boolean) => string | null;
   children?: ReactNode;
 } & Omit<FormHTMLAttributes<HTMLFormElement>, 'children' | 'onSubmit'>) {
   const panel = useContext(PanelContext);
@@ -499,6 +514,10 @@ export function TabCardForm({
   const id = useId();
   const [problem, setProblem] = useState<TabCardProblem | null>(null);
   const confirmKey = (confirmFields ?? []).join('\u0001');
+  const checkRef = useRef(check);
+  useEffect(() => {
+    checkRef.current = check;
+  });
 
   useEffect(() => {
     const form = ref.current;
@@ -541,9 +560,14 @@ export function TabCardForm({
     for (const type of EDITS) doc.addEventListener(type, outside, true);
     const observer = new MutationObserver(later);
     observer.observe(form, { subtree: true, childList: true, attributes: true });
+    /** The field the card's own check asked for last, for `reveal`. */
+    let toCorrect: string | null = null;
+    const passes = (changed: boolean) => (toCorrect = checkRef.current?.(changed) ?? null) === null;
     const unregister = panel.register(id, {
       element: () => form,
+      mayStay: () => passes(false),
       collect: () => {
+        if (!passes(true)) return { refused: true };
         if (!form.checkValidity()) {
           setProblem({ invalid: true });
           return { refused: true };
@@ -565,8 +589,11 @@ export function TabCardForm({
       showProblem: setProblem,
       reveal: () => {
         openFoldsAround(form);
-        scrollToCard(form);
-        if (!form.checkValidity()) form.reportValidity();
+        const field = toCorrect ? doc.getElementById(toCorrect) : null;
+        scrollToCard(field ?? form);
+        // After the "Save changes?" dialog, if there was one, has given the focus back.
+        if (field) setTimeout(() => field.focus({ preventScroll: true }), 0);
+        else if (!form.checkValidity()) form.reportValidity();
       },
     });
     return () => {

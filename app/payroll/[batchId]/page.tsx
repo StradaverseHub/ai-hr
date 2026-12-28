@@ -8,6 +8,8 @@ import { payrollCloseCycleLabel, payrollRunLabel } from '@/core/payslip-cycle-la
 import { notFound, redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { formatPayPeriodMonth } from '@/lib/hr-date';
+import { formatDmy } from '@/lib/date-display';
+import { leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { requireAdmin } from '@/lib/authz';
 import { payrollRunRegisterPage, payrollHasRetiredAttendanceFormulaInputs, listBatchRecalcPayslipIdentities, listRecalcChangeCategories, listReprocessEmployeeOutcomes, leaverAdvisory, preProcessAdvisory, type PreProcessAdvisory, type BatchScope } from '@/core/payroll';
 import { payrollReadiness, type PayrollReadiness } from '@/core/payroll-readiness';
@@ -17,7 +19,7 @@ import {PendingMoneyStatus,PendingOvertimeCashAmount,PendingOvertimeCashDetails,
 import { payrollPrecheckProfileHref } from '@/lib/payroll-precheck-profile';
 import { statutoryPackStale } from '@/lib/statutory-readiness';
 import { auditEvents } from '@/core/read';
-import { Button, Card, EmployeeCode, ErrorBanner, PageHeader, SectionHeader, inputCls, pageWideCls } from '@/components/ui';
+import { Button, Card, EmployeeCode, ErrorBanner, PageHeader, SectionHeader, inputCls, pageWideCls, tableAmountCls, tableDateCls } from '@/components/ui';
 import { Pager } from '@/components/pager';
 import { parsePageQuery } from '@/lib/pagination';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
@@ -61,6 +63,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const rm = (n: unknown) =>
   `RM ${Number(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Leave days as the leaver list shows them: two decimals, and the third and fourth when the balance has them. */
+const leaveDays = (days: number) => days.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 export default async function BatchPage({
   params,
@@ -1196,11 +1201,10 @@ export default async function BatchPage({
         <Card className="overflow-hidden border-blue-200 dark:border-blue-500/30">
           <SectionHeader title={t('leaversTitle')} count={leavers.length} />
           <p className="px-4 pt-3 text-xs text-muted-foreground">
-            {t.rich('leaversHint', {
-              strong: (chunks) => <span className="font-medium">{chunks}</span>,
-            })}
+            {t('leaversHint')}
           </p>
-          <table className="w-full text-sm">
+          <div className="relative overflow-x-auto">
+          <table className="w-full text-sm" data-testid="leavers-table">
             <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-4 py-2 font-medium">{t('colCode')}</th>
@@ -1209,6 +1213,7 @@ export default async function BatchPage({
                 <th className="px-4 py-2 text-right font-medium">{t('colUnusedAnnual')}</th>
                 <th className="px-4 py-2 text-right font-medium">{t('colOrpPerDay')}</th>
                 <th className="px-4 py-2 text-right font-medium">{t('colSuggestedInLieu')}</th>
+                <th className="px-4 py-2 font-medium">{t('colPayItemToUse')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -1230,14 +1235,35 @@ export default async function BatchPage({
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{l.terminatedOn}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{t('daysShort', { d: l.annualBalance })}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{rm(l.basic / 26)}</td>
-                  <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{rm(l.suggested)}</td>
+                  <td className={`px-4 py-2.5 text-muted-foreground ${tableDateCls}`}>{formatDmy(l.terminatedOn)}</td>
+                  <td className={`px-4 py-2.5 ${tableAmountCls}`}>{t('daysShort', { d: leaveDays(l.annualBalance) })}</td>
+                  <td className={`px-4 py-2.5 text-muted-foreground ${tableAmountCls}`}>{rm(l.basic / 26)}</td>
+                  <td className={`px-4 py-2.5 font-semibold ${tableAmountCls}`}>{rm(l.suggested)}</td>
+                  {/* d5444f97 — the pay item HR named for a balance like this one. Payroll adds no line by itself. */}
+                  <td className="min-w-40 px-4 py-2.5" data-testid="leaver-pay-item">
+                    {l.payItem.use === 'none' ? (
+                      <span className="text-muted-foreground">{t('payItemNoneNeeded')}</span>
+                    ) : (
+                      <>
+                        {l.payItem.item === null
+                          ? t('payItemNotSet')
+                          : l.payItem.item.active
+                            ? `${l.payItem.item.name} (${l.payItem.item.code})`
+                            : t('payItemInactive', { item: `${l.payItem.item.name} (${l.payItem.item.code})` })}
+                        {/* This page is for administrators, who set the pay items on Annual Leave's Payroll Impact tab. */}
+                        {!l.payItem.item?.active && l.payItem.leaveTypeId ? (
+                          <Link href={leaveTypeScreenHref(l.payItem.leaveTypeId, 'payroll')} className="block text-primary underline-offset-4 hover:underline">
+                            {t('payItemChoose')}
+                          </Link>
+                        ) : null}
+                      </>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         </Card>
       )}
 

@@ -1,9 +1,10 @@
-/** ADR 0181 read budgets for board a32e894e Stages 2 and 3 (docs/architecture/FUTURE-BUILD-CONTRACT.md "Database read
- * cost"; docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3) — the three new server actions
+/** ADR 0181 read budgets for board a32e894e Stage 2 (docs/architecture/FUTURE-BUILD-CONTRACT.md "Database read
+ * cost"; docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3) — the two new server actions
  * (app/admin/leave-config/types/carry-and-payroll-actions.ts):
  *  - confirmTableCarryAction (HR confirms a leave type after the read-only comparison, which it re-runs inside);
- *  - cancelTableCarryAction (takes the switch back while its year has not opened);
- *  - setLeaveTypeUnpaidPayItemAction (Payroll Impact › Unpaid Leave: name the deduction pay item).
+ *  - cancelTableCarryAction (takes the switch back while its year has not opened).
+ * d5444f97: the third, the unpaid-leave pay item's own action, is gone; its card is measured with the tab's one Save in
+ * test/3ac01b97-leave-type-tab-save.test.ts.
  *
  * On the fictional 71-company group fixture (test/helpers/ai-centre-scale-fixture.ts, 2,000 employments), each is
  * called as the browser calls it (real modules; session and translations mocked at the Next.js edge only) for the
@@ -13,7 +14,7 @@
  *  - budget: no measurement exceeds BUDGETS (transactions, statements). Budgets only go down;
  *  - no per-company or per-employee loop: over 71 companies and 2,000 employments each costs no more statements than
  *    over one company;
- *  - the answers are right: the switch is set for the next leave year and taken back; the pay item is saved.
+ *  - the answers are right: the switch is set for the next leave year and taken back.
  * Every measurement is printed as one `CARRY32E894E_BUDGET {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {eq} from 'drizzle-orm';
@@ -39,28 +40,26 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
-import {cancelTableCarryAction,confirmTableCarryAction,setLeaveTypeUnpaidPayItemAction} from '../app/admin/leave-config/types/carry-and-payroll-actions';
+import {cancelTableCarryAction,confirmTableCarryAction} from '../app/admin/leave-config/types/carry-and-payroll-actions';
 import {createEntitlementTemplate} from '../core/entitlement-template';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {observeStatements} from './helpers/statement-observer';
 
-type Key='confirmTableCarryAction'|'cancelTableCarryAction'|'setLeaveTypeUnpaidPayItemAction';
+type Key='confirmTableCarryAction'|'cancelTableCarryAction';
 /** Recorded budgets: the largest (transactions, statements) over every persona below, as measured on the GitHub
- * runner (run 50820763383, 21 December 2026: confirm 1/15 for all three personas, cancel 1/6, pay item name 1/6 and
- * clear 1/5). Budgets only go down; raising one needs an ADR note. Confirm re-runs the comparison inside its one
+ * runner (run 50820763383, 21 December 2026: confirm 1/15 for all three personas, cancel 1/6). Budgets only go down; raising one needs an ADR note. Confirm re-runs the comparison inside its one
  * transaction: the leave type, the active employments, the posted openings, the table resolver's reads and one grouped
  * balance statement, whatever the number of employees. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  confirmTableCarryAction:{transactions:1,statements:15},
  cancelTableCarryAction:{transactions:1,statements:6},
- setLeaveTypeUnpaidPayItemAction:{transactions:1,statements:6},
 };
 type Persona='group'|'multi'|'single';
 const PERSONAS:Persona[]=['group','multi','single'];
 const NEXT_YEAR=Number(todayInKualaLumpur().slice(0,4))+1;
-let b:Base,fixture:ScaleFixture,leaveTypeId='',payItemId='';
+let b:Base,fixture:ScaleFixture,leaveTypeId='';
 const measured:Record<string,{transactions:number;statements:number}>={};
 const driverSetUp=(text:string)=>/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
 
@@ -73,9 +72,6 @@ beforeAll(async()=>{
  const lineageId=(await createEntitlementTemplate(adminCtx(b),{leaveTypeId,name:'Everyone',serviceBands:[{fromYears:0,toYears:null,days:14}],validFrom:'2026-01-01'})).lineageId;
  const id=randomUUID();
  await owner.db.insert(schema.entitlementEligibilityRule).values({id,tenantId:b.tenantId,lineageId:id,name:'Everyone',templateLineageId:lineageId,criteria:{},validFrom:'2026-01-01'});
- const [item]=await owner.db.insert(schema.payComponent).values({tenantId:b.tenantId,code:'DFUPL',name:'Fictional unpaid leave',kind:'deduction'} as typeof schema.payComponent.$inferInsert)
-  .returning({id:schema.payComponent.id});
- payItemId=item.id;
  await owner.client.unsafe('analyze public.employment, public.leave_ledger, public.entitlement_template, public.entitlement_eligibility_rule, public.leave_type');
 },600_000);
 afterAll(async()=>{console.log('CARRY32E894E_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
@@ -100,7 +96,7 @@ async function measure(key:Key,label:string,persona:Persona,work:()=>Promise<URL
 const fd=(fields:Record<string,string>)=>{const f=new FormData();for(const [k,v] of Object.entries(fields))f.set(k,v);return f;};
 const typeRow=async()=>(await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id,leaveTypeId)))[0];
 
-describe('a32e894e Stages 2 and 3 at group scale (71 companies, 2,000 employments)',()=>{
+describe('a32e894e Stage 2 at group scale (71 companies, 2,000 employments)',()=>{
  it('confirm and take back the switch, in one transaction each, at the same cost over 71 companies as over one',async()=>{
   const confirm:Record<Persona,number>={} as never,cancel:Record<Persona,number>={} as never;
   for(const persona of PERSONAS){
@@ -120,18 +116,4 @@ describe('a32e894e Stages 2 and 3 at group scale (71 companies, 2,000 employment
   expect(confirm.group,'71 companies cost no more than one').toBeLessThanOrEqual(confirm.single);
   expect(cancel.group,'71 companies cost no more than one').toBeLessThanOrEqual(cancel.single);
  },600_000);
-
- it('names and clears the unpaid-leave pay item in one transaction for every administrator',async()=>{
-  const set:Record<Persona,number>={} as never;
-  for(const persona of PERSONAS){
-   const named=await measure('setLeaveTypeUnpaidPayItemAction','name',persona,()=>landing(()=>setLeaveTypeUnpaidPayItemAction(fd({leaveTypeId,unpaidPayItemId:payItemId}))));
-   expect(named.result.searchParams.get('error'),persona).toBeNull();
-   expect((await typeRow()).unpaidPayItemId,persona).toBe(payItemId);
-   set[persona]=named.row.statements;
-   const cleared=await measure('setLeaveTypeUnpaidPayItemAction','clear',persona,()=>landing(()=>setLeaveTypeUnpaidPayItemAction(fd({leaveTypeId,unpaidPayItemId:''}))));
-   expect(cleared.result.searchParams.get('error'),persona).toBeNull();
-   expect((await typeRow()).unpaidPayItemId,persona).toBeNull();
-  }
-  expect(set.group,'71 companies cost no more than one').toBeLessThanOrEqual(set.single);
- },300_000);
 });

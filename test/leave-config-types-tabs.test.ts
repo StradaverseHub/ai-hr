@@ -46,7 +46,7 @@ const PAGE = 'app/admin/leave-config/types/page.tsx';
  */
 const asForms = (src: string) =>
   src
-    .replace(/<TabCardForm\s+kind="(?:type|rules|defaultTable)"(?:\s+confirmFields=\{[A-Z_]+\})?/g, '<form')
+    .replace(/<TabCardForm\s+kind="(?:type|rules|defaultTable|unpaidLeave|resignationPayItems)"(?:\s+confirmFields=\{[A-Z_]+\})?/g, '<form')
     .replaceAll('</TabCardForm>', '</form>');
 const rawTabsSrc = read(TABS);
 const rawFormsSrc = read(FORMS);

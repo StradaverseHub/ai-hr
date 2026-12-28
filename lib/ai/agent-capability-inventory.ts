@@ -152,7 +152,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  // the page's own file; saving is one action. A person keeps them through the screen (Confirm), as before.
  "app/admin/leave-config/shared-groups/actions.ts":{"deleteLeaveSharedGroupAction":"backlog:confirm","saveLeaveSharedGroupAction":"backlog:confirm"},
  "app/admin/leave-config/types/approval-rules-actions.ts":{"convertLeaveApprovalAssignmentsAction":"backlog:approve","previewLeaveTypeApprovalAction":"backlog:automatic","saveLeaveTypeApprovalRulesAction":"backlog:approve","searchLeaveRuleEmployeesAction":"backlog:automatic"},
- "app/admin/leave-config/types/carry-and-payroll-actions.ts":{"cancelTableCarryAction":"backlog:approve","confirmTableCarryAction":"backlog:approve","setLeaveTypeUnpaidPayItemAction":"backlog:approve"},
+ "app/admin/leave-config/types/carry-and-payroll-actions.ts":{"cancelTableCarryAction":"backlog:approve","confirmTableCarryAction":"backlog:approve"},
  // Board a32e894e revision 4: what the leave type's two prompts ask before a person makes it inactive or deletes it.
  // Read-only checks of one leave type (Automatic); the change itself is app/admin/actions.ts's own action.
  "app/admin/leave-config/types/leave-type-check-actions.ts":{"checkFollowReplacementCreditAction":"backlog:automatic","checkLeaveTypeDeleteAction":"backlog:automatic","checkLeaveTypeInactiveAction":"backlog:automatic"},

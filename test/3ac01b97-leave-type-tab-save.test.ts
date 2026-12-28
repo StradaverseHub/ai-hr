@@ -75,6 +75,8 @@ import { observeStatements } from './helpers/statement-observer';
 const BUDGETS = {
   '2 cards': { transactions: 1, statements: 13 },
   '5 cards': { transactions: 1, statements: 28 },
+  /** d5444f97 — Payroll Impact on Annual Leave: "Unpaid leave" with its pay item, and the three for a resignation. */
+  'pay items': { transactions: 1, statements: 22 },
 } as const;
 
 let b: Base;
@@ -358,8 +360,8 @@ describe('3ac01b97 · read budget (ADR 0181)', () => {
   it('saves a tab in one transaction, and its statements grow only with the cards that changed', async () => {
     const name = 'Community Leave (fictional)';
     const id = await newType(name);
-    const measure = async (label: keyof typeof BUDGETS, cards: LeaveTypeTabCard[]) => {
-      const observed = await observeStatements(() => saveLeaveTypeTabAction({ leaveTypeId: id, cards }));
+    const measure = async (label: keyof typeof BUDGETS, cards: LeaveTypeTabCard[], leaveTypeId = id, tab?: string) => {
+      const observed = await observeStatements(() => saveLeaveTypeTabAction({ leaveTypeId, cards, tab }));
       expect(observed.result).toEqual({ ok: true, saved: cards.length });
       const measured = { label, transactions: observed.transactions, statements: observed.statements.length, ms: Math.round(observed.ms) };
       console.log('TAB_SAVE_BUDGET ' + JSON.stringify(measured));
@@ -378,5 +380,15 @@ describe('3ac01b97 · read budget (ADR 0181)', () => {
     // Per card, not per anything else: three more cards cost no more than three times what one card costs.
     const perCard = (five.statements - two.statements) / 3;
     expect(perCard, 'statements per extra card').toBeLessThanOrEqual(Math.ceil(two.statements / 2) + 2);
+
+    const payItem = async (itemCode: string, kind: 'deduction' | 'allowance') =>
+      (await owner.db.insert(schema.payComponent).values({ tenantId: b.tenantId, code: itemCode, name: `Fictional ${itemCode}`, kind } as typeof schema.payComponent.$inferInsert)
+        .returning({ id: schema.payComponent.id }))[0].id;
+    const [earning, deduction] = [await payItem('FENC', 'allowance'), await payItem('FDED', 'deduction')];
+    const annual = b.annualLeaveTypeId;
+    await measure('pay items', [
+      { kind: 'unpaidLeave', entries: [['id', annual], ['name', 'Annual Leave'], ['paidSetting', '1'], ['unpaid', 'on'], ['unpaidPayItemId', deduction]] },
+      { kind: 'resignationPayItems', entries: [['encashmentPayItemId', earning], ['overtakenPayItemId', deduction], ['negativePayItemId', deduction]] },
+    ], annual, 'payroll');
   });
 });
