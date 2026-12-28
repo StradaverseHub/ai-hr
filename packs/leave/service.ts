@@ -231,6 +231,9 @@ export * from '../../core/leave-on-behalf';
 // 40efe4ea — HR > Application Status: every leave application in HR's companies and who it waits for, read only. In BOTH
 // drift lists.
 export * from '../../core/leave-application-status';
+// ff39792c — Leave > Leave Calendar: approved leave by day, inside the one relation that says who sees whom, read only. In BOTH
+// drift lists.
+export * from '../../core/leave-calendar';
 // 10420 — a request that waits for an approver outside the reporting line: its reads and the neutral refusal. In BOTH drift
 // lists. The decision turn and the SQL pieces stay inside the pack (core/leave.ts) and the account task statement.
 export { LeaveOutsideApproverReviewError, listOutsideLeaveWaiting, outsideLeaveCancellation, outsideLeaveCancellationTx, outsideLeaveFromJson,

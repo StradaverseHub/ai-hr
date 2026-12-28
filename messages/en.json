@@ -487,6 +487,7 @@
     "leaveApprovalStatus": "Approval Status",
     "leaveCreditHistory": "Replacement Credit Request",
     "leaveDetails": "Leave Details",
+    "leaveCalendar": "Leave Calendar",
     "myTeam": "My Team",
     "lifecycle": "Onboarding & IT",
     "lifecycleConfig": "Onboarding & IT config",
@@ -15553,6 +15554,7 @@
         "leave": "Everyone can open this; you see your own leave, managers and admins see their reports.",
         "leaveApproval": "Managers and admins; what appears follows your actual reporting lines.",
         "leaveTracker": "Everyone can open this; you see your own leave, managers see their reports, and administrators get the employee lookups instead of the calendar.",
+        "leaveCalendar": "Everyone can open this. You see your own approved leave. Managers also see the people who report to them, department heads their department, and administrators the [[legalEntity.otherLower]] they look after.",
         "myAttendanceRecords": "Everyone can open this. It shows the reader their own attendance day by day, for a date range they choose, and never anybody else’s.",
         "myCalendar": "Only the selected employment linked to your own account. Payroll dates require a recorded result; no peer or private leave details are included.",
         "myEa": "Only your own retained employment and paying-employer EA forms are available here.",
@@ -58165,6 +58167,85 @@
       "viewOnly": "View only. Approving, rejecting and cancelling stay where they are today.",
       "unavailable": "This leave request is not available to you, or the link is out of date.",
       "close": "Close details"
+    }
+  },
+  "leaveCalendar": {
+    "title": "Leave Calendar",
+    "clearFilters": "Clear filters",
+    "invalidQuery": "This address cannot be used. Clear the filters and try again.",
+    "unavailable": "This choice is not available to you, or the link is out of date.",
+    "empty": "No approved leave in this period.",
+    "gridLabel": "Approved leave, {period}",
+    "range": "{from} to {to}",
+    "periodInMonth": "{fromDay} to {to}",
+    "dayHeading": "{weekday}, {date}",
+    "weekOf": "Week of {date}",
+    "dayAway": "{count, plural, one {{date}: # person on leave} other {{date}: # people on leave}}",
+    "dayAwayToday": "{count, plural, one {{date}, today: # person on leave} other {{date}, today: # people on leave}}",
+    "more": "+{count} more",
+    "moreOn": "{count, plural, one {# more person on leave on {date}. Show everyone.} other {# more people on leave on {date}. Show everyone.}}",
+    "entryLeave": "{type}, {dates}, {part}",
+    "entryOf": "{name}: {leave}",
+    "fullDay": "Full day",
+    "halfDayAm": "Half day (AM)",
+    "halfDayPm": "Half day (PM)",
+    "hours": "{hours, plural, one {# hour} other {# hours}}",
+    "days": "{days, plural, one {# day} other {# days}}",
+    "daysFull": "{days, plural, one {# day, full day} other {# days, full day}}",
+    "problem": {
+      "order": "The To date is before the From date. Choose the dates again.",
+      "long": "The list shows one year at the most. Choose dates that are closer together."
+    },
+    "filter": {
+      "label": "Filters",
+      "leaveType": "Leave type",
+      "allLeaveTypes": "All leave types",
+      "search": "Search…",
+      "noResults": "Nothing matches",
+      "inactiveType": "{name} (inactive)",
+      "from": "From",
+      "to": "To",
+      "rangeNote": "Choosing dates here opens the List view."
+    },
+    "nav": {
+      "label": "Period",
+      "today": "Today",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "previousPeriod": "Previous period",
+      "nextPeriod": "Next period"
+    },
+    "view": {
+      "label": "View",
+      "month": "Month",
+      "list": "List"
+    },
+    "key": {
+      "label": "What the colours and codes mean",
+      "morning": "morning only",
+      "afternoon": "afternoon only",
+      "approvedOnly": "Approved leave only"
+    },
+    "panel": {
+      "title": "Leave details",
+      "close": "Close",
+      "people": "{count, plural, one {# person on leave} other {# people on leave}}",
+      "pressPerson": "Press a person to see the details.",
+      "nobody": "Nobody is on approved leave on this day.",
+      "previous": "Previous",
+      "next": "Next",
+      "shown": "{from} to {to} of {total}",
+      "leaveType": "Leave type",
+      "leaveDate": "Leave date",
+      "duration": "Duration",
+      "status": "Status",
+      "approved": "Approved",
+      "partiallyApproved": "Partially approved",
+      "cancelling": "The employee has asked to cancel some or all of this leave. It stays here until that is approved.",
+      "lastDay": "Shown up to {date}, the last day of employment.",
+      "viewOnly": "View only. Nothing can be changed from this calendar.",
+      "unavailable": "This leave is not available to you, or the link is out of date.",
+      "back": "Back to {date}"
     }
   },
   "supportTickets": {

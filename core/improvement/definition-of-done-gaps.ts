@@ -155,6 +155,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:typed_pay_components.create',
  ],
  'semantic,guide,corpus':[
+ // Board ff39792c (the owner's standing "List like siblings"): Leave Calendar, beside the other own leave pages. Its menu row and its
+ // guide link come together in the change after this one, which leaves the same two gaps as its siblings.
+ 'page:/leave/calendar',
  // AI Centre restructure (owner decision 27): the payroll_readiness entity's page is the person's own page,
  // /me/payroll-readiness, which has its guide link and corpus turn; Today (/) shows only its count and link, so it has no
  // semantic entry of its own now.
