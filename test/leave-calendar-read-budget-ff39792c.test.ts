@@ -4,7 +4,7 @@
  * first with 2,000 leave requests over five years and then with 100,000, a tenth of them decided date by date, for the group administrator, an
  * administrator granted all 71 companies one by one, a one-company administrator, the manager at the top of a line of everybody (five levels), and
  * an employee:
- *  - Month, the List of a month and of a whole year, the day panel and the details panel stay within BUDGETS, whoever asks and whatever the size;
+ *  - Month, Week, Month with every filter set, the employee search, the List of a month and of a whole year, the day panel and the details panel stay within BUDGETS, whoever asks and whatever the size;
  *  - no statement is sent per company, per person or per day;
  *  - the counts equal an independent count by the owner, and the month carries at most three people a day;
  *  - nothing the page draws on the server posts or changes anything (No control on the page changes a record).
@@ -35,13 +35,16 @@ vi.mock('../lib/hr-date',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import LeaveCalendarPage from '../app/leave/calendar/page';
+import {leaveCalendarPeople} from '../core/leave-calendar';
 import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-/** Three transactions: the session's companies, asked by the session and by the page (one read in a request, where React keeps it), then the screen's one snapshot. */
-const BUDGETS={month:{transactions:3,statements:11},list:{transactions:3,statements:11},day:{transactions:3,statements:12},details:{transactions:3,statements:14}};
+/** Three transactions: the session's companies, asked by the session and by the page (one read in a request, where React keeps it), then the screen's one snapshot.
+ *  HR's own choices (departments and teams) are one statement, and so are the people chosen. The search is one snapshot. */
+const BUDGETS={month:{transactions:3,statements:12},week:{transactions:3,statements:12},filtered:{transactions:3,statements:13},list:{transactions:3,statements:12},day:{transactions:3,statements:13},
+ details:{transactions:3,statements:15},search:{transactions:1,statements:6}};
 const PERSONAS=['group','multi','single','manager','employee'] as const;
 type Persona=(typeof PERSONAS)[number];
 let b:Base,fixture:ScaleFixture;
@@ -86,7 +89,10 @@ afterAll(async()=>{console.log('LEAVE_CALENDAR_BUDGET_SUMMARY '+JSON.stringify(m
 const render=(sp:Record<string,string>)=>serverTreeSnapshot(createElement(LeaveCalendarPage,{searchParams:Promise.resolve(sp)}));
 async function page(label:string,persona:Persona,sp:Record<string,string>,budget:keyof typeof BUDGETS){
  state.session={...sessions[persona]};
- const observed=await observeStatements(()=>render(sp)),row={transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
+ return measure(label,persona,()=>render(sp),budget);
+}
+async function measure<T>(label:string,persona:Persona,read:()=>Promise<T>,budget:keyof typeof BUDGETS){
+ const observed=await observeStatements(read),row={transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
  let database=0;
  const slow:unknown[]=[];
  for(const e of await explainStatements(observed.statements)){
@@ -141,6 +147,18 @@ async function everyView(size:string){
   if(size==='100k'&&persona!=='employee'&&persona!=='single')expect(drawnPerDay.length,'a crowded month').toBeGreaterThan(20);
   expect(having(month.tree,'data-leave-request').length,'at most three people a day').toBeLessThanOrEqual(35*3);
 
+  const week=await page(`${size} week`,persona,{view:'week'},'week'),weekDays=having(week.tree,'data-total').filter(p=>p['data-day']);
+  expect(weekDays.map(d=>[d['data-day'],Number(d['data-total'])]),`${size} ${persona} week`).toEqual(Array.from({length:7},(_,i)=>`2027-01-${11+i}`).map(d=>[d,want.get(d)??0]));
+
+  const companies={allowedIds:persona==='group'||persona==='multi'?fixture.companyIds:[fixture.singleCompanyId],scopeIds:persona==='group'||persona==='multi'?fixture.companyIds:[fixture.singleCompanyId]};
+  await measure(`${size} search`,persona,()=>leaveCalendarPeople(sessions[persona],companies,'a'),'search');
+  const first20=await measure(`${size} search, nothing typed`,persona,()=>leaveCalendarPeople(sessions[persona],companies,''),'search');
+  const some=first20.tree.people.slice(0,5).map(p=>p.id).join(',');
+  if(some){
+   const hr=persona==='group'||persona==='multi'||persona==='single';
+   await page(`${size} month, filtered`,persona,{people:some,type:b.annualLeaveTypeId,...(hr?{company:fixture.singleCompanyId}:{})},'filtered');
+  }
+
   const list=await page(`${size} list`,persona,{view:'list'},'list');
   const rows=having(list.tree,'data-leave-request');
   expect(rows.length).toBeLessThanOrEqual(25);
@@ -174,7 +192,7 @@ describe('ff39792c: the Leave Calendar at group scale',()=>{
  it('draws nothing that posts: no form and no action, on any view or in a panel',async()=>{
   state.session={...sessions.group};
   const [first]=having(await render({view:'list'}),'data-leave-request');
-  for(const sp of [{},{view:'list'},{day:DAY},{day:DAY,leave:String(first!['data-leave-request'])}] as Record<string,string>[]){
+  for(const sp of [{},{view:'week'},{view:'list'},{day:DAY},{day:DAY,leave:String(first!['data-leave-request'])}] as Record<string,string>[]){
    const drawn=nodes(await render(sp));
    expect(drawn.length).toBeGreaterThan(50);
    expect(drawn.filter(n=>['form','input','textarea','select'].includes(n.type)).map(n=>n.type)).toEqual([]);

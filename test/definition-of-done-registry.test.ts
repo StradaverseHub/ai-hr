@@ -138,9 +138,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Board c3d7050f, 28 Dec 2026, closes one more guide gap: 374/364/220/4/358.
 // Board a708233b (28 Dec 2026): Company Rules and Special Setting are gone, and so are their two entries (semantic, corpus):
 // 372/362/220/4/356.
-// Board ff39792c (the owner's standing "List like siblings"): +1 entry, page:/leave/calendar (semantic, guide, corpus until its menu row
-// and guide link follow in the next change), beside Leave Details: 373/363/221/4/357.
-const CEILING={entries:373,semantic:363,guide:221,readiness:4,corpus:357} as const;
+// Board ff39792c (the owner's standing "List like siblings"): +1 entry, page:/leave/calendar (semantic, corpus; its guide gap is
+// closed by employee-leave), beside Leave Details: 373/363/220/4/357.
+const CEILING={entries:373,semantic:363,guide:220,readiness:4,corpus:357} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

@@ -3,8 +3,8 @@
  * function returns anything a write needs. The reason, the remark and the document of a request are never read.
  *
  * WHO SEES WHOM is `leaveCalendarScopeSql`, and only that. It is one relation, `calendar_scope`, that the grid, the list, the
- * day panel, the details, the counts and the filter choices all join. A request, a day or a leave type named in the address is
- * looked up inside it, so what is outside it reads as nothing, the same as what does not exist.
+ * day panel, the details, the counts, the employee search and the filter choices all join. A request, a day, an employee or a leave
+ * type named in the address is looked up inside it, so what is outside it reads as nothing, the same as what does not exist.
  *   - An HR administrator or Super Admin: every employee of the companies their role covers, within the companies chosen in the
  *     header (the admission of Employee Leave Record and Application Status, core/leave-inquiry.ts).
  *   - Everybody, those administrators too: their own leave; the people who report to them, directly or through others; and the
@@ -29,11 +29,12 @@ import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { isAdmin } from '../lib/authz-model';
-import { LEAVE_CALENDAR_DAY_PAGE, LEAVE_CALENDAR_DAY_SHOWN, LEAVE_CALENDAR_MAX_PAGE, addIsoDays, calendarPeriod, dayPartOf, isoDaysBetween, rangeProblem,
+import { LEAVE_CALENDAR_DAY_PAGE, LEAVE_CALENDAR_DAY_SHOWN, LEAVE_CALENDAR_MAX_PAGE, LEAVE_CALENDAR_SEARCH_MAX, LEAVE_CALENDAR_SEARCH_ROWS, addIsoDays, calendarPeriod, dayPartOf, isoDaysBetween, rangeProblem,
   type CalendarDay, type DayLeave, type LeaveCalendarQuery, type StoredDuration } from '../lib/leave-calendar';
 import { InquiryQueryError } from '../lib/leave-inquiry-query';
 import { isPartiallyApproved } from '../lib/my-leave-history';
 import { keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
+import { employeeSearchSql } from './employee-selection';
 import { admittedInquiryCompaniesTx } from './leave-inquiry';
 import { applicationPerDateOutcomesTx, splitRootsTx } from './my-leave';
 import { ownPersonPredicate } from './own-person';
@@ -117,8 +118,16 @@ function approvedLeaveSql(where: SQL): SQL {
 }
 
 const touching = (from: string, to: string) => sql`lr.start_date<=${to}::date and lr.end_date>=${from}::date`;
-/** The filters, over `lr`: the same for the grid, the day panel and the list, so their counts agree. */
-const filterSql = (query: LeaveCalendarQuery): SQL => (query.leaveTypeId ? sql`lr.leave_type_id=${query.leaveTypeId}::uuid` : sql`true`);
+/** The filters, over `lr` and `e`: the same for the grid, the day panel and the list, so their counts agree. */
+function filterSql(query: LeaveCalendarQuery): SQL {
+  const parts: SQL[] = [sql`true`];
+  if (query.people.length > 0) parts.push(sql`${anyUuid(sql`e.id`, query.people)}`);
+  if (query.companyId) parts.push(sql`e.company_id=${query.companyId}::uuid`);
+  if (query.departmentId) parts.push(sql`exists(select 1 from assignment a where a.employment_id=e.id and a.department_id=${query.departmentId}::uuid and ${placeNow('a')})`);
+  if (query.team) parts.push(sql`trim(e.org_team)=${query.team}`);
+  if (query.leaveTypeId) parts.push(sql`lr.leave_type_id=${query.leaveTypeId}::uuid`);
+  return sql.join(parts, sql` and `);
+}
 
 /** What one stored request says about a run of its days, in the shape lib/leave-calendar.ts reads. */
 const DURATION = sql`q.start_date::text as "startDate",q.end_date::text as "endDate",q.duration_type as "durationType",q.half_day_edge as "halfDayEdge",q.hours::float8 as hours`;
@@ -257,6 +266,10 @@ export type LeaveCalendarDetails = {
   })[];
 };
 
+/** The position of an employment today. */
+const positionSql = (employment: string) => sql`(select coalesce(nullif(trim(o.label),''),nullif(trim(o.description),''),o.title) from assignment a join position o on o.id=a.position_id
+        where a.employment_id=${sql.raw(employment)} and ${placeNow('a')} order by a.valid_from desc,a.id limit 1)`;
+
 /** One leave: the request in the address, when it is in the scope and has approved dates, and what else covers those dates. */
 async function detailsTx(tx: Tx, ctx: SessionContext, viewer: LeaveCalendarViewer, requestId: string): Promise<LeaveCalendarDetails | null> {
   type Row = StoredDuration & { requestId: string; leaveTypeId: string; status: string; personId: string; name: string; employeeCode: string | null; position: string | null;
@@ -273,8 +286,7 @@ async function detailsTx(tx: Tx, ctx: SessionContext, viewer: LeaveCalendarViewe
       case when q.terminated_on<q.end_date then q.terminated_on::text end as "lastDay",
       exists(select 1 from leave_request_date d where d.leave_request_id=q.id and d.status='rejected') as "rejectedDates",
       exists(select 1 from leave_cancellation_request c where c.leave_request_id=q.id and c.status='pending') as cancelling,
-      (select coalesce(nullif(trim(o.label),''),nullif(trim(o.description),''),o.title) from assignment a join position o on o.id=a.position_id
-        where a.employment_id=q.employment_id and ${placeNow('a')} order by a.valid_from desc,a.id limit 1) as position
+      ${positionSql('q.employment_id')} as position
     from calendar_request q join person p on p.id=q.person_id
     where exists(select 1 from calendar_run r join calendar_asked_run k on r.run_from<=k.run_to and r.run_to>=k.run_from where r.request_id=q.id)
     order by (q.id=${requestId}::uuid) desc,q.start_date,q.leave_type_id,q.id`);
@@ -294,12 +306,20 @@ async function detailsTx(tx: Tx, ctx: SessionContext, viewer: LeaveCalendarViewe
   };
 }
 
+/** An employee who can be chosen on the calendar. */
+export type LeaveCalendarPerson = { id: string; name: string; employeeCode: string | null; position: string | null };
+/** What HR narrows by. A department without a company is shared by all of them. */
+export type LeaveCalendarOrganisation = { companies: { id: string; name: string }[]; departments: { id: string; name: string; companyId: string | null }[]; /** Empty while no employee has a team: the filter is not shown then. */ teams: string[] };
 export type LeaveCalendarType = { id: string; code: string; name: string; color: string | null; active: boolean };
 export type LeaveCalendarScreen = {
   /** The person can see somebody else's leave: entries carry names. An employee sees only their own, so theirs carry the leave type. */
   seesOthers: boolean;
   /** The leave types that can be chosen. HR: all of them. Everybody else: the ones on approved leave they can see. */
   leaveTypes: LeaveCalendarType[];
+  /** The employees chosen, by name, in the order they were chosen. */
+  people: LeaveCalendarPerson[];
+  /** Null for everybody who is not HR: those filters are not theirs. */
+  organisation: LeaveCalendarOrganisation | null;
   /** Something in the address is outside what this person can choose. Nothing is listed, and it is not said whether it exists. */
   unavailable: boolean;
   days: CalendarDay[] | null;
@@ -323,7 +343,25 @@ async function personalChoicesTx(tx: Tx, viewer: LeaveCalendarViewer): Promise<{
 
 /** The companies this person administers among the chosen ones; none for everybody else. */
 const hrCompaniesTx = async (tx: Tx, ctx: SessionContext, scopeIds: readonly string[]) =>
-  isAdmin(ctx) && scopeIds.length > 0 ? (await admittedInquiryCompaniesTx(tx, ctx, scopeIds)).map((c) => c.id) : [];
+  isAdmin(ctx) && scopeIds.length > 0 ? admittedInquiryCompaniesTx(tx, ctx, scopeIds) : [];
+
+/** The departments of HR's companies and the teams of the employees in them, in one statement. */
+async function organisationTx(tx: Tx, companies: LeaveCalendarOrganisation['companies']): Promise<LeaveCalendarOrganisation> {
+  const ids = companies.map((c) => c.id);
+  const [row] = await tx.execute<Pick<LeaveCalendarOrganisation, 'departments' | 'teams'>>(sql`select
+    coalesce((select jsonb_agg(jsonb_build_object('id',d.id,'name',d.name,'companyId',case when d.is_global then null else d.company_id end) order by d.name,d.id)
+      from department d where d.archived_at is null and (d.is_global or ${anyUuid(sql`d.company_id`, ids)})),'[]'::jsonb) as departments,
+    coalesce((select array_agg(distinct trim(e.org_team) order by trim(e.org_team)) from employment e where ${anyUuid(sql`e.company_id`, ids)} and nullif(trim(e.org_team),'') is not null),'{}') as teams`);
+  return { companies: companies.map(({ id, name }) => ({ id, name })), departments: row!.departments, teams: row!.teams };
+}
+
+/** The employees of the scope that `where` picks, over `e` and `p`: `rows` of them at most, the ones who have not left first. */
+const peopleTx = async (tx: Tx, viewer: LeaveCalendarViewer, where: SQL, rows: number): Promise<LeaveCalendarPerson[]> =>
+  [...await tx.execute<LeaveCalendarPerson>(sql`with recursive ${leaveCalendarScopeSql(viewer)}, calendar_found as materialized (
+      select e.id,p.full_name as name,e.employee_code,e.terminated_on is null as active from calendar_scope s join employment e on e.id=s.id join person p on p.id=e.person_id
+      where ${where} order by e.terminated_on is null desc,p.full_name,e.id limit ${rows}
+    ) select f.id,f.name,f.employee_code as "employeeCode",${positionSql('f.id')} as position from calendar_found f order by f.active desc,f.name,f.id`)]
+    .map(({ id, name, employeeCode, position }) => ({ id, name, employeeCode, position }));
 
 /** The companies of the header: every one offered, and the ones chosen. */
 export type LeaveCalendarCompanies = { allowedIds: readonly string[]; scopeIds: readonly string[] };
@@ -333,17 +371,22 @@ export function leaveCalendar(actor: SessionContext, companies: LeaveCalendarCom
   const ctx = structuredClone(actor), q = structuredClone(query), scopeIds = [...companies.scopeIds], hiddenCompanyIds = companies.allowedIds.filter((id) => !scopeIds.includes(id));
   if (q.page.limit > LEAVE_CALENDAR_MAX_PAGE || q.dayPage.limit > LEAVE_CALENDAR_DAY_PAGE) throw new InquiryQueryError('Invalid page');
   return withTenant(ctx, async (tx) => {
-    const asked: LeaveCalendarViewer = { ctx, hrCompanyIds: await hrCompaniesTx(tx, ctx, scopeIds), hiddenCompanyIds };
-    const hr = asked.hrCompanyIds.length > 0;
+    const hrCompanies = await hrCompaniesTx(tx, ctx, scopeIds), hr = hrCompanies.length > 0;
+    const asked: LeaveCalendarViewer = { ctx, hrCompanyIds: hrCompanies.map((c) => c.id), hiddenCompanyIds };
     const personal = hr ? null : await personalChoicesTx(tx, asked);
     const viewer: LeaveCalendarViewer = personal ? { ...asked, resolvedIds: personal.scopeIds } : asked;
     const leaveTypes = (await listLeaveTypes(ctx, { locale, includeArchived: true }, tx))
       .filter((t) => personal === null || personal.typeIds.includes(t.id))
       .map((t) => ({ id: t.id, code: t.code, name: t.name, color: t.color ?? null, active: t.archivedAt == null }));
-    const unavailable = q.leaveTypeId !== undefined && !leaveTypes.some((t) => t.id === q.leaveTypeId);
+    const organisation = hr ? await organisationTx(tx, hrCompanies) : null;
+    const chosen = q.people.length > 0 ? await peopleTx(tx, viewer, anyUuid(sql`e.id`, q.people), q.people.length) : [];
+    const people = q.people.flatMap((id) => chosen.find((p) => p.id === id) ?? []);
+    const outside = (id: string | undefined, offered: readonly { id: string }[] | undefined) => id !== undefined && !offered?.some((o) => o.id === id);
+    const unavailable = people.length !== q.people.length || outside(q.leaveTypeId, leaveTypes) || outside(q.companyId, organisation?.companies)
+      || outside(q.departmentId, organisation?.departments) || (q.team !== undefined && !organisation?.teams.includes(q.team));
     const period = calendarPeriod(q), readable = !unavailable && rangeProblem(q) === null, isList = q.view === 'list';
     return {
-      seesOthers: hr || personal!.seesOthers, leaveTypes, unavailable,
+      seesOthers: hr || personal!.seesOthers, leaveTypes, people, organisation, unavailable,
       days: isList ? null : readable ? await gridTx(tx, viewer, q, period.readFrom, period.readTo) : [],
       list: !isList ? null : readable ? await listTx(tx, viewer, q, period.from, period.to) : { rows: [], read: NOTHING_READ },
       dayPanel: q.day && !unavailable ? await dayPanelTx(tx, viewer, q, q.day) : null,
@@ -356,7 +399,18 @@ export function leaveCalendar(actor: SessionContext, companies: LeaveCalendarCom
 export function leaveCalendarScope(actor: SessionContext, companies: LeaveCalendarCompanies): Promise<string[]> {
   const ctx = structuredClone(actor), scopeIds = [...companies.scopeIds], hiddenCompanyIds = companies.allowedIds.filter((id) => !scopeIds.includes(id));
   return withTenant(ctx, async (tx) => {
-    const rows = await tx.execute<{ id: string }>(sql`with recursive ${leaveCalendarScopeSql({ ctx, hrCompanyIds: await hrCompaniesTx(tx, ctx, scopeIds), hiddenCompanyIds })} select s.id from calendar_scope s order by s.id`);
+    const rows = await tx.execute<{ id: string }>(sql`with recursive ${leaveCalendarScopeSql({ ctx, hrCompanyIds: (await hrCompaniesTx(tx, ctx, scopeIds)).map((c) => c.id), hiddenCompanyIds })} select s.id from calendar_scope s order by s.id`);
     return rows.map((r) => r.id);
+  }, { readOnlySnapshot: true });
+}
+
+/** The employee search: the people of the calendar whose name or Employee ID holds `search`; the first ones when nothing is typed. `more`: there are others. */
+export function leaveCalendarPeople(actor: SessionContext, companies: LeaveCalendarCompanies, search: string): Promise<{ people: LeaveCalendarPerson[]; more: boolean }> {
+  const ctx = structuredClone(actor), scopeIds = [...companies.scopeIds], hiddenCompanyIds = companies.allowedIds.filter((id) => !scopeIds.includes(id));
+  if (typeof search !== 'string' || search.length > LEAVE_CALENDAR_SEARCH_MAX) throw new InquiryQueryError('Invalid search');
+  return withTenant(ctx, async (tx) => {
+    const viewer = { ctx, hrCompanyIds: (await hrCompaniesTx(tx, ctx, scopeIds)).map((c) => c.id), hiddenCompanyIds };
+    const found = await peopleTx(tx, viewer, employeeSearchSql(search, sql`p.full_name`, sql`e.employee_code`), LEAVE_CALENDAR_SEARCH_ROWS + 1);
+    return { people: found.slice(0, LEAVE_CALENDAR_SEARCH_ROWS), more: found.length > LEAVE_CALENDAR_SEARCH_ROWS };
   }, { readOnlySnapshot: true });
 }

@@ -5,11 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { barLabel, dayText, partText, periodText, spanText, type CalendarWords } from '../app/leave/calendar/text';
 import { calendarColor } from '../components/leave/leave-calendar-colors';
 import { locales } from '../i18n/config';
-import { LEAVE_CALENDAR_DAY_PAGE, addIsoDays, calendarPeriod, calendarWeeks, dayCode, dayPartOf, isoDaysBetween, leaveCalendarHref, parseLeaveCalendarQuery, rangeProblem, shortDay, shortSpan, steppedPeriod,
+import { LEAVE_CALENDAR_DAY_PAGE, LEAVE_CALENDAR_MAX_PEOPLE, NO_LEAVE_CALENDAR_FILTERS, addIsoDays, calendarPeriod, calendarWeeks, dayCode, dayPartOf, isoDaysBetween, leaveCalendarHref, parseLeaveCalendarQuery, rangeProblem, shortDay, shortSpan, steppedPeriod,
   type CalendarDay, type DayLeave, type DayPerson, type StoredDuration } from '../lib/leave-calendar';
 import { InquiryQueryError } from '../lib/leave-inquiry-query';
 import { LEAVE_COLOR_TOKENS } from '../lib/leave-visual';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
+import { isPhoneRequest } from '../lib/phone-request';
 
 const TODAY = '2027-01-13';
 const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222';
@@ -25,7 +26,8 @@ describe('the address', () => {
 
   it('refuses what is malformed, and never drops it: a filter that is dropped shows more than was asked for', () => {
     for (const sp of [{ type: 'annual' }, { type: `${A}'` }, { leave: '1' }, { day: '2027-02-30' }, { day: '13-01-2027' }, { date: '0002-01-01' }, { date: '9999-12-31' }, { view: 'year' }, { from: '2027-01-01' }, { to: '2027-01-01' },
-      { from: '2027-01-01', to: '2027-01-31', view: 'month' }, { type: [A, B] }, { day: ['2027-01-01', '2027-01-02'] }, { after: 'x' }, { dayAfter: 'x' }] as Record<string, string | string[]>[])
+      { from: '2027-01-01', to: '2027-01-31', view: 'month' }, { type: [A, B] }, { day: ['2027-01-01', '2027-01-02'] }, { after: 'x' }, { dayAfter: 'x' },
+      { people: `${A},x` }, { people: Array.from({ length: LEAVE_CALENDAR_MAX_PEOPLE + 1 }, (_, i) => A.slice(0, -2) + String(i + 10)).join(',') }, { company: 'x' }, { department: 'x' }, { team: 'x'.repeat(201) }, { from: '2027-01-01', to: '2027-01-31', view: 'week' }] as Record<string, string | string[]>[])
       expect(() => parse(sp), JSON.stringify(sp)).toThrow(InquiryQueryError);
   });
 
@@ -53,6 +55,39 @@ describe('the address', () => {
   });
 });
 
+describe('people, HR\'s filters and the phone', () => {
+  it('several people, a company, a department and a team are kept by every link, and "Show everyone" and Clear drop them', () => {
+    const sp = { view: 'week', date: '2027-01-14', people: `${A},${B}`, company: A, department: B, team: 'Day & Night', type: A }, q = parse(sp);
+    expect([q.people, q.companyId, q.departmentId, q.team, q.leaveTypeId]).toEqual([[A, B], A, B, 'Day & Night', A]);
+    // This week is today's, so it is left out.
+    expect(params(leaveCalendarHref(q))).toEqual({ view: 'week', people: `${A},${B}`, company: A, department: B, team: 'Day & Night', type: A });
+    expect(params(leaveCalendarHref(q, { period: steppedPeriod(q, 1) }))).toEqual({ ...params(leaveCalendarHref(q)), date: '2027-01-18' });
+    expect(params(leaveCalendarHref(q, { people: q.people.filter((p) => p !== A) }))).toMatchObject({ people: B, team: 'Day & Night' });
+    expect(params(leaveCalendarHref(q, { people: [] }))).not.toHaveProperty('people');
+    expect(params(leaveCalendarHref(q, NO_LEAVE_CALENDAR_FILTERS))).toEqual({ view: 'week' });
+    // The same person twice is once.
+    expect(parse({ people: `${A},${A.toUpperCase()},${B}` }).people).toEqual([A, B]);
+  });
+
+  it('choosing somebody starts the List at its first row and closes the panel', () => {
+    expect(params(leaveCalendarHref(parse({ view: 'list', page: '2', after: B, day: '2027-01-11' }), { people: [A] }))).toEqual({ view: 'list', people: A });
+  });
+
+  it('a phone opens on the List, and a link says its view, so it opens the same for whoever gets it', () => {
+    const phone = parseLeaveCalendarQuery({}, TODAY, true);
+    expect([phone.view, parseLeaveCalendarQuery({ view: 'month' }, TODAY, true).view]).toEqual(['list', 'month']);
+    expect([params(leaveCalendarHref(phone)), params(leaveCalendarHref(phone, { view: 'month' }))]).toEqual([{ view: 'list' }, { view: 'month' }]);
+  });
+
+  it('a phone is known by what its browser says; a tablet and a small window on a computer are not one', () => {
+    const asked = (h: Record<string, string>) => isPhoneRequest(new Headers(h));
+    const agent = (name: string) => asked({ 'user-agent': name });
+    expect([asked({ 'sec-ch-ua-mobile': '?1' }), asked({ 'sec-ch-ua-mobile': '?0', 'user-agent': 'Mozilla/5.0 (Linux; Android 15; Tablet) Mobile' }), asked({})]).toEqual([true, false, false]);
+    expect([agent('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'), agent('Mozilla/5.0 (Android 16; Mobile; rv:148.0) Gecko/148.0 Firefox/148.0'), agent('Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 Chrome/146.0.0.0 Mobile Safari/537.36')]).toEqual([true, true, true]);
+    expect([agent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15'), agent('Mozilla/5.0 (Linux; Android 16; SM-X910) AppleWebKit/537.36 Chrome/146.0.0.0 Safari/537.36')]).toEqual([false, false]);
+  });
+});
+
 describe('the period', () => {
   it('Month shows one month and reads its whole weeks, Monday to Sunday', () => {
     expect(calendarPeriod(parse())).toEqual({ from: '2027-01-01', to: '2027-01-31', readFrom: '2026-12-28', readTo: '2027-01-31' });
@@ -60,6 +95,12 @@ describe('the period', () => {
     expect(calendarPeriod(parse({ date: '2027-02-10' }))).toMatchObject({ readFrom: '2027-02-01', readTo: '2027-02-28' });
     const may = calendarPeriod(parse({ date: '2027-05-01' }));
     expect(isoDaysBetween(may.readFrom, may.readTo) + 1).toBe(42);
+  });
+
+  it('Week shows Monday to Sunday of the day asked for, across a month and a year, and steps by seven days', () => {
+    expect(calendarPeriod(parse({ view: 'week' }))).toEqual({ from: '2027-01-11', to: '2027-01-17', readFrom: '2027-01-11', readTo: '2027-01-17' });
+    expect(calendarPeriod(parse({ view: 'week', date: '2027-01-01' }))).toMatchObject({ from: '2026-12-28', to: '2027-01-03' });
+    expect([steppedPeriod(parse({ view: 'week', date: '2027-01-17' }), 1), steppedPeriod(parse({ view: 'week', date: '2027-01-17' }), -1)]).toEqual([{ date: '2027-01-18', range: null }, { date: '2027-01-04', range: null }]);
   });
 
   it('steps by a month, by whole months of a range, and by the length of any other range', () => {
@@ -137,7 +178,7 @@ describe('the words, in every language', () => {
     const make = (namespace: string) => createTranslator({ locale, messages, namespace, onError: (e: Error) => { throw e; } } as never) as unknown as (key: string, values?: Record<string, string | number>) => string;
     return { t: make('leaveCalendar'), tLeave: make('leave'), locale } satisfies CalendarWords;
   };
-  const values = { count: 2, date: '11-Jan-2027', days: 4, from: 'F', to: 'T', fromDay: 11, toDay: 17, total: 12, hours: 2.5, leave: 'L', name: 'N', part: 'P', period: 'January', type: 'Y', dates: 'D', weekday: 'Mon' };
+  const values = { count: 2, date: '11-Jan-2027', days: 4, from: 'F', to: 'T', fromDay: 11, toDay: 17, total: 12, hours: 2.5, leave: 'L', name: 'N', part: 'P', period: 'January', type: 'Y', dates: 'D', weekday: 'Mon', max: 20 };
   const keys = (node: unknown, path = ''): string[] => (typeof node === 'string' ? [path] : Object.entries(node as object).flatMap(([k, v]) => keys(v, path ? `${path}.${k}` : k)));
 
   it.each(locales)('%s says everything, and leaves no value out', async (locale) => {

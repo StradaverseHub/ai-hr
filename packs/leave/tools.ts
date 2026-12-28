@@ -480,10 +480,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'approver filter offers. For an HR administrator on that screen; it changes nothing. Whether an AI helper may list who holds '
   +'each application is the owner\'s decision, not the build\'s. Classified by the 40efe4ea build (28 December 2026).',
   names:['leaveApplicationApprovers','leaveApplicationStatus']},
- {reason:'The reads of Leave > Leave Calendar (board ff39792c): the whole screen in one snapshot, and the employments the signed-in '
-  +'person sees on it, which its tests hold against each role. It changes nothing. Whether an AI helper may say who is away is the '
+ {reason:'The reads of Leave > Leave Calendar (board ff39792c): the whole screen in one snapshot, its search for an employee, and the '
+  +'employments the signed-in person sees on it, which its tests hold against each role. They change nothing. Whether an AI helper may say who is away is the '
   +'owner\'s decision, not the build\'s. Classified by the ff39792c build (28 December 2026).',
-  names:['leaveCalendar','leaveCalendarScope']},
+  names:['leaveCalendar','leaveCalendarPeople','leaveCalendarScope']},
  {reason:'Composition variants the Application Status reader shares with the leave screens (board 40efe4ea): the companies an HR '
   +'administrator is admitted for, read inside a snapshot its caller already holds, so no tool call can run it on its own.',
   names:['admittedInquiryCompaniesTx']},
