@@ -61,7 +61,8 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
   const row = kept && typedSame ? null : rowOfTyped(minimum);
 
   return (
-    <TabCardForm kind="type" action={action} className="space-y-4 rounded-lg">
+    // `relative`: it holds the hidden caption and status line, which would otherwise lengthen the page around the scrolling form.
+    <TabCardForm kind="type" action={action} className="relative space-y-4 rounded-lg">
       <input type="hidden" name="id" value={id} />
       {/* preserve the name — this form does not edit it */}
       <input type="hidden" name="name" value={name} />
