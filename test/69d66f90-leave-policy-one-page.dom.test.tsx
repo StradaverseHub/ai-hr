@@ -312,7 +312,10 @@ describe('69d66f90 · one Save for the whole tab', () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { container } = mount('policy', { saveTab });
-    await user.click(cardWith(container, 'negativeBalance').querySelector('input[type="checkbox"]') as HTMLInputElement);
+    const negative = cardWith(container, 'negativeBalance');
+    await user.click(negative.querySelector('input[type="checkbox"]') as HTMLInputElement);
+    // A negative balance needs its limit: the field is required once it is allowed, as before.
+    await user.type(negative.querySelector('input[type="number"][name="maxNegativeBalance"]') as HTMLInputElement, '2');
     await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
     const backdating = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.clear(backdating);
@@ -324,7 +327,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
     expect(input.tab).toBe('policy');
     expect(input.leaveTypeId).toBe(LEAVE_TYPE);
     expect(input.cards.map((c) => c.kind)).toEqual(['type', 'type', 'type']);
-    expect(fieldsOf(input.cards[0])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes' });
+    expect(fieldsOf(input.cards[0])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });
     expect(fieldsOf(input.cards[1])).toMatchObject({ allowUpl: '1', allowUnpaidLeaveValue: 'yes' });
     expect(fieldsOf(input.cards[2])).toMatchObject({ backdating: '1', backdatingLimitDays: '7' });
     await waitFor(() => expect(bar().textContent).toContain(BAR.saved));

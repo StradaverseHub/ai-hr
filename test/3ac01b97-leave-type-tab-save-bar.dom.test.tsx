@@ -271,9 +271,9 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     });
     await user.selectOptions(view.container.querySelector('select[name="entitlementRoundingMethod"]') as HTMLSelectElement, 'none');
     const negative = cardWith(view.container, 'negativeBalance');
-    await user.click(negative.querySelector('input[name="allowNegativeBalanceValue"][value="yes"]') as HTMLInputElement);
-    // Yes needs its floor (required) — the card's own check, as before.
-    await user.type(negative.querySelector('input[name="maxNegativeBalance"]') as HTMLInputElement, '2');
+    await user.click(negative.querySelector('input[type="checkbox"]') as HTMLInputElement);
+    // Allowed needs its floor (required) — the card's own check, as before.
+    await user.type(negative.querySelector('input[type="number"][name="maxNegativeBalance"]') as HTMLInputElement, '2');
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));

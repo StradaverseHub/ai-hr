@@ -118,7 +118,8 @@ describe('a6fe37fc R2 · storage-key tripwire — the guard c9e18c7e deleted, re
     expect(pageSrc).toContain("if (view === 'review') return <LeaveTypeReviewScreen s={s} type={type} error={sp.error} />;");
     expect(tabsSrc).not.toContain('hiddenStep');
     expect(tabsSrc).not.toContain('const [activeTab');
-    expect(tabsSrc).not.toMatch(/hidden=\{(?!countingChoice)/);
+    // `aria-hidden` keeps the place of a note that does not apply; nothing is taken off the page with `hidden`.
+    expect(tabsSrc).not.toMatch(/(?<!aria-)hidden=\{/);
   });
 });
 
