@@ -457,6 +457,12 @@ it('the page holds still, says one number everywhere, and the form stores what i
   expect(await page.locator(`#table-${standard}`).evaluate((el) => el.getBoundingClientRect().top), 'it starts out of sight').toBeGreaterThan(600);
   await open(entitlementTableHref(type.id, standard));
   await inView(`#table-${standard}`);
+  // The carry forward comparison stopped with its title behind the pinned header (69d66f90). Opening it saves nothing.
+  await open(`${TABLES}#table-carry-compare`);
+  await inView('#table-carry-compare');
+  await page.getByTestId('table-carry-compare-link').click();
+  await page.getByTestId('table-carry-comparison').waitFor();
+  await inView('#table-carry-compare');
   await page.setViewportSize({ width: 1280, height: 1000 });
   // The employee list is read when it comes near the window. Its "Showing" line is empty until then, so it is here before anything is measured.
   await page.getByTestId('employee-coverage').scrollIntoViewIfNeeded();

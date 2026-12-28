@@ -8,6 +8,7 @@ import { compareTableCarry } from '@/core/table-carry';
 import { tableCarryExpirySummary, tableCarrySummary, type TableCarry } from '@/core/leave-table-carry';
 import { cancelTableCarryAction, confirmTableCarryAction } from '@/app/admin/leave-config/types/carry-and-payroll-actions';
 import { leaveConfigScreenHref } from '@/components/leave-config-map';
+import { BELOW_LEAVE_TYPE_HEADER } from '@/lib/leave-configuration-tabs';
 
 /**
  * a32e894e Stage 2 — CARRY FORWARD BY ENTITLEMENT TABLE, on the Entitlement tables tab when it is filtered to one leave
@@ -58,7 +59,7 @@ export async function TableCarryCard({
   };
   return (
     <Card>
-      <div id="table-carry-compare" data-testid="table-carry-card" className="space-y-3 p-4 text-sm">
+      <div id="table-carry-compare" data-testid="table-carry-card" className={`${BELOW_LEAVE_TYPE_HEADER} space-y-3 p-4 text-sm`}>
         <p className="font-medium text-foreground">{t('tableCarryCardTitle', { type: leaveTypeName })}</p>
         <p className="text-muted-foreground" data-testid="table-carry-status">
           {fromYear != null ? t('tableCarryStatusTables', { year: fromYear }) : t('tableCarryStatusType')}
