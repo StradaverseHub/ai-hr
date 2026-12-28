@@ -2,11 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Lock } from 'lucide-react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { ORG_ASSIGNMENT_CRITERIA, type OrgAssignmentCriterionKey } from '@/core/leave-org-criteria';
 import { STATUTORY_APPLY_SEEDED_CODES } from '@/lib/leave-statutory';
-import { ELIGIBILITY_GENDERS, MARITAL_STATUSES } from '@/lib/person-vocabulary';
+import type { LeaveEntitlementType } from '@/lib/leave-entitlement-type';
 import { cn } from '@/lib/utils';
 import { isStatutoryDayCountLeaveType } from '@/lib/leave-statutory';
 import type { LeaveWorkspaceSection, LeaveWorkspaceStep, LeaveWorkspaceView } from '@/lib/leave-configuration-tabs';
@@ -14,7 +12,6 @@ import { LEAVE_WORKSPACE_STEPS, leaveWorkspaceSectionId, leaveWorkspaceViewOf } 
 import { LEAVE_COLOR_TOKENS, LEAVE_ICON_KEYS, leaveVisual, type LeaveColorToken, type LeaveIconKey } from '@/lib/leave-visual';
 import { Field, inputCls } from '@/components/ui';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
 import { DescribedSelect } from '@/components/ui/described-select';
 import {
   ApplicationLimitsForm,
@@ -24,13 +21,12 @@ import {
   LeaveIconPicker,
   MaxConsecutiveForm,
   NegativeBalanceForm,
-  asEligList,
   type Action,
   type EarnedSweepFacts,
-  type LeaveEligibilityRule,
   type LeaveTypeRules,
 } from './leave-type-sub-forms';
 // 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
+import { EntitlementTypeChoice, type CheckNoBalance } from './entitlement-type';
 import { FollowReplacementCreditCard, type CheckFollowReplacementCredit, type ReplacementLeaveCardData } from './follow-replacement-credit';
 import { HalfDayCompanies, type HalfDayCompany, type SaveHalfDayCompanies } from './half-day-companies';
 import { HintWithNote, PolicyBox, TitleWithNote } from './policy-box';
@@ -48,10 +44,11 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * tabs of IA §2, in the order the decisions are actually made —
  *
  *   1 identity     what the leave type is        (F6 F8 F32 + F39 arriving from Payroll impact; bcf3c0ce removed F27 F28 F30)
- *   2 eligibility  who may take it at all        (F13)
- *   3 entitlement  how many days, and who gets which table (F9 F10 F11 F12 F20 F21 F22)
- *   4 application  what an application must satisfy (F14–F19 F23 F24 F25 F29)
- *   5 approvers    who approves it               (F7, moved out of General setting)
+ *   2 entitlement  how many days, and who gets which table (F9 F10 F11 F12 F20 F21 F22)
+ *   3 application  what an application must satisfy (F14–F19 F23 F24 F25 F29)
+ *   4 approvers    who approves it               (F7, moved out of General setting)
+ * ea12f4c1 (owner-approved plan) removed a fifth, "Who is eligible" (F13): saved conditions stay in force and are read, not
+ * edited (eligibility-conditions.tsx). Basic Information gained Entitlement Type (entitlement-type.tsx).
  *
  * ⚠️ THE STORAGE-KEY RULE, AND WHY IT HAS A TEST OF ITS OWN.
  * The tab keys must NEVER be named `approval`, `display` or `calculation`. Those are the RETIRED
@@ -84,8 +81,8 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * 69d66f90 Stage 1 (owner-approved plan, revision 2) — NO STEP BUTTONS ON ANY TAB. Leave Type and Leave Policy are each
  * one scrolling page: their sections one below the other under plain headings, one Save bar per tab that saves every
  * changed card on the tab in one transaction (all or nothing, the failing card outlined), and the unsaved / failed dots
- * on the section headings. Leave Type: Basic Information (Name, Code, the AI line), Visual Appearance, Who is eligible,
- * Who approves it. Leave Policy: Leave Cycle, Earning Method with Entitlement Rounding, the balance rules (4a310717: carry
+ * on the section headings. Leave Type: Basic Information (Name, Code, the AI line), Visual Appearance, Who is eligible (gone
+ * since ea12f4c1), Who approves it. Leave Policy: Leave Cycle, Earning Method with Entitlement Rounding, the balance rules (4a310717: carry
  * forward and the tables were here too). 565e61c4: the application rules, each folded, stood below them and are a tab of
  * their own now, Application Rules, with its own Save. The Leave Cycle and the rule sections MOVED from Leave Type to
  * Leave Policy with their forms, markers and writers unchanged; the read-only copies and "Edit in Step 1" are gone. No
@@ -94,8 +91,9 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * A link naming a section (`?openStep=`) scrolls to it and unfolds it.
  */
 
-/** The five tabs, in walk order. THE KEYS ARE STORAGE KEYS (see the header's storage-key rule). */
-export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
+/** The sections with a key of their own, in walk order. THE KEYS ARE STORAGE KEYS (see the header's storage-key rule); ea12f4c1
+ *  retired `eligibility`, which must not be used again for something else. */
+export const TAB_KEYS = ['identity', 'entitlement', 'application', 'approvers'] as const;
 /** 2e1666ba rev 4 — the Leave Cycle values the dropdown offers (the service's closed set; no "Company default"). */
 const LEAVE_CYCLE_CHOICES = ['c2c', 'a2a', 'a2c', 'event'] as const;
 /** a32e894e — plus `payroll`, the Payroll Impact tab, which is not one of the storage-keyed TAB_KEYS. */
@@ -114,15 +112,6 @@ const DOC_MIME_OPTIONS = [
 /** The five day types, in the order the reporter listed them; mirrors core/leave.ts. */
 const DAY_TYPE_INCLUSION_OPTIONS = ['offDay', 'restDay', 'publicHoliday', 'companyHoliday', 'shutdownDay'] as const;
 
-/** Gender stays a SHORTER, deliberate list: 'undisclosed' is a valid PROFILE value but never a rule value.
- *  d272834b — drawn from the shared module instead of a hand-synced copy, for the same reason the marital
- *  list already was, and now with teeth: the GATE (core/leave.ts `eligibilityRuleList`) reads a saved list
- *  containing every option THIS PICKER offers as carrying no restriction at all. If this copy and the
- *  gate's copy ever disagreed about the option set, the form and the engine would disagree about whether a
- *  saved rule restricts anybody. */
-const ELIGIBILITY_GENDER_OPTIONS = ELIGIBILITY_GENDERS;
-const ELIGIBILITY_MARITAL_OPTIONS = MARITAL_STATUSES;
-
 /** Everything one leave type stores that these tabs render. Plain, serialisable data only — the page
  *  that mounts this is a SERVER component (test/server-client-boundary.test.ts). */
 export type LeaveTypeTabsData = {
@@ -131,7 +120,6 @@ export type LeaveTypeTabsData = {
   code: string;
   description: string | null;
   paid: boolean;
-  eligibility: LeaveEligibilityRule | null;
   durations: string[] | null;
   requiresDocument: boolean;
   mandatoryAfterDays: number | null;
@@ -161,7 +149,11 @@ export type LeaveTypeTabsData = {
    *  days the law decides (Annual, Maternity, Paternity) may not use the Event / Lifetime Quota. Decided on the server,
    *  never re-spelt here. Optional for older callers and fixtures: absent reads as not refused. */
   eventCycleRefused?: boolean;
-  probationEligibility: string | null;
+  /** ea12f4c1 — Entitlement Type as stored. Optional for older callers and fixtures: absent reads as Balance-Based. */
+  entitlementType?: LeaveEntitlementType;
+  /** ea12f4c1 — why this leave type can never be No Balance, in words, or null when it can. Decided on the server
+   *  (core/leave-no-balance.ts) and asked again by the save. */
+  noBalanceRefused?: string | null;
   role: string | null;
   counting: string;
   /** 0a9934e0 stage 1 — Minimum days per application (null ⇒ no minimum). */
@@ -258,8 +250,6 @@ function Step1Fold({
 export function LeaveTypeTabs({
   type,
   sweep,
-  orgAssignmentOptions,
-  orgInactiveLabels,
   balanceSourceOptions,
   accrualPointer,
   approvalReadoutSection,
@@ -271,6 +261,8 @@ export function LeaveTypeTabs({
   isAnnualLeave = false,
   replacement = null,
   checkFollowAction,
+  conditionsLine = null,
+  checkNoBalanceAction,
   updateTypeAction,
   setTypeRulesAction,
   saveTabAction,
@@ -296,7 +288,7 @@ export function LeaveTypeTabs({
   openTab?: LeaveWorkspaceSection;
   /**
    * 9fc1a7ab (Stage 1) — WHICH LEAVE CONFIGURATION TAB this workspace is drawn on. `type` (the Leave Type tab) shows
-   * the leave type, Who is eligible and Who approves it; `policy` (the Leave Policy tab) shows the rules: cycle, earning,
+   * the leave type and Who approves it; `policy` (the Leave Policy tab) shows the rules: cycle, earning,
    * rounding and balance; `application` (565e61c4) shows the application rules. Every card keeps its own form, marker and
    * writer; only the tab it is drawn on changed. Absent ⇒ the tab that draws `openTab`, else Leave Type (the component's
    * own tests mount it that way).
@@ -312,12 +304,11 @@ export function LeaveTypeTabs({
   /** d5444f97 — whether this is the leave type that counts as Annual Leave (`annualLeaveTypeOf`), the only one with "When
    *  an employee resigns". The server decides again on save. */
   isAnnualLeave?: boolean;
-  /** The ACTIVE picker values for each of the eight org fields, keyed by profile_option category. A choice limited
-   *  to particular companies carries their names as `description` (b3170ce6). */
-  orgAssignmentOptions: Record<string, { value: string; label: string; description?: string }[]>;
-  /** b3170ce6 — names of INACTIVE values per category (value → label), used only to show a value a rule already
-   *  holds; never offered as a new choice. */
-  orgInactiveLabels?: Record<string, Record<string, string>>;
+  /** ea12f4c1 — the saved conditions of a No Balance leave type, as one read-only line (such a type has no Entitlement Table
+   *  tab to read them on). Server-composed; null when it has none, and for every other leave type. */
+  conditionsLine?: ReactNode;
+  /** ea12f4c1 — asks the server whether No Balance can be chosen, and how many employees still have a balance. */
+  checkNoBalanceAction: CheckNoBalance;
   /** The types THIS one may draw its balance from — prepared once at page level, not per panel. */
   balanceSourceOptions: { id: string; name: string }[];
   /** 10b59703 — WHERE Run Earned Accrual WENT. The tool itself is out of the leave type entirely (it runs
@@ -352,16 +343,12 @@ export function LeaveTypeTabs({
   const tTabs = useTranslations('admin.leaveConfigTypes');
   const tMapItem = useTranslations('admin.leaveConfigMap.item');
   const tFollow = useTranslations('admin.followReplacementCredit');
-  // The eight criterion labels REUSE the existing profile_option category labels (already shipped in all
-  // six locales) — zero new keys.
-  const tOrg = useTranslations('admin.profileOptions.category');
 
   const {
     id,
     name,
     code,
     paid,
-    eligibility,
     durations,
     requiresDocument,
     mandatoryAfterDays,
@@ -385,7 +372,8 @@ export function LeaveTypeTabs({
     eventMaxEvents = null,
     eventMaxTotalDays = null,
     eventCycleRefused = false,
-    probationEligibility,
+    entitlementType = 'balance',
+    noBalanceRefused = null,
     role,
     counting,
     minDaysPerApplication = null,
@@ -483,7 +471,7 @@ export function LeaveTypeTabs({
   const steps: readonly LeaveWorkspaceStep[] = LEAVE_WORKSPACE_STEPS[shownView];
   /** Drawn: a section of this tab. Every section of the tab is on the page (69d66f90: no step buttons, nothing hidden). */
   const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);
-  const typeTabDrawn = drawn('identity') || drawn('eligibility') || drawn('approvers');
+  const typeTabDrawn = drawn('identity') || drawn('approvers');
   const sectionId = (section: LeaveWorkspaceSection) => leaveWorkspaceSectionId(section, id);
   const [unsaved, setUnsaved] = useState<Record<string, number>>({});
   // 5bd47b9c — the rail's unsaved dot and "Leave without saving?" read this type's total.
@@ -503,8 +491,10 @@ export function LeaveTypeTabs({
   // b3a88b4c — what the Leave Policy tab draws of this type's own settings (everything, except for Replacement Leave).
   const shows = replacement?.shows ?? { tables: true, earning: true, negativeBalance: true, balanceSource: true };
   const isReplacementType = role ? role === 'replacement' : code === 'REPLACEMENT';
+  // ea12f4c1 — every day of a No Balance leave type is unpaid leave.
+  const alwaysUnpaid = entitlementType === 'none';
   // d5444f97 — the pay item cards are drawn afresh from what is stored once a save has changed it.
-  const savedPayItems = [paid, ...Object.values(payItems.saved).map((item) => item?.id)].join();
+  const savedPayItems = [paid, entitlementType, ...Object.values(payItems.saved).map((item) => item?.id)].join();
   /*
    * r258 restored a Rename toggle here so that a stray keystroke could not rename a leave type. 73cbffa1
    * (owner-approved plan) retires it: the identity fields are always shown, and the toggle's safety is
@@ -589,43 +579,6 @@ export function LeaveTypeTabs({
     },
   };
 
-  // Composable labels for the eligibility values (avoids a key-per-permutation matrix across 6 locales).
-  const genderLabel = (g: string) =>
-    g === 'male' ? t('eligibilityGenderMale') : g === 'female' ? t('eligibilityGenderFemale') : null;
-  const maritalLabel = (m: string) =>
-    m === 'single'
-      ? t('eligibilityMaritalSingle')
-      : m === 'married'
-        ? t('eligibilityMaritalMarried')
-        : m === 'divorced'
-          ? t('eligibilityMaritalDivorced')
-          : m === 'widowed'
-            ? t('eligibilityMaritalWidowed')
-            : m === 'separated'
-              ? t('eligibilityMaritalSeparated')
-              : m === 'other'
-                ? t('eligibilityMaritalOther')
-                : null;
-  // ChipMultiSelect DROPS any defaultSelected absent from its options, so an option list that omitted a
-  // stored value would let a plain Save erase a rule nobody meant to touch. Union what is stored on.
-  // b3170ce6: `labelFor` names a stored value that is no longer offered (default: the value itself).
-  const withStored = <O extends { value: string; label: string }>(
-    options: O[],
-    stored: string[],
-    labelFor: (v: string) => string = (v) => v,
-  ) => [
-    ...options,
-    ...stored.filter((v) => !options.some((o) => o.value === v)).map((v) => ({ value: v, label: labelFor(v) })),
-  ];
-  // b3170ce6 — an org value a rule holds that is no longer offered stays selected (so Save never drops it) and reads
-  // as its catalogue name marked "(inactive)" when the catalogue still knows it; an unknown value shows as stored.
-  const orgCriterionOptions = (category: string, key: OrgAssignmentCriterionKey) => {
-    const inactive = orgInactiveLabels?.[category] ?? {};
-    return withStored(orgAssignmentOptions[category] ?? [], asEligList(eligibility?.[key]), (v) =>
-      inactive[v] ? t('eligibilityInactiveChoice', { label: inactive[v] }) : v,
-    );
-  };
-
   const dayTypeLabel = (k: string) => t(`dayTypeInclusion.${k}`);
 
   return (
@@ -642,7 +595,7 @@ export function LeaveTypeTabs({
           stored. The section gates keep their keys (`drawn('identity')`…), which are the deep-link and storage keys. */}
       <TabSaveScope value={saveScope}>
       <div data-testid="leave-type-scroll-body" className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
-        {/* ── LEAVE TYPE · what the leave is: Basic Information, Visual Appearance, Who is eligible, Who approves it ── */}
+        {/* ── LEAVE TYPE · what the leave is: Basic Information, Visual Appearance, Who approves it ── */}
         {typeTabDrawn && (
         <TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity">
         <div className="space-y-4">
@@ -663,13 +616,16 @@ export function LeaveTypeTabs({
                   successful save, which re-renders this page with new props, remounts the form clean
                   (snapshot = what is stored). */}
               <LeaveTypeIdentityForm
-                key={[code, name, icon ?? '', color ?? ''].join('\u0001')}
+                key={[code, name, icon ?? '', color ?? '', entitlementType].join('\u0001')}
                 id={id}
                 code={code}
                 codeLocked={codeLocked}
                 name={name}
                 icon={icon}
                 color={color}
+                entitlementType={entitlementType}
+                noBalanceRefused={noBalanceRefused}
+                checkNoBalanceAction={checkNoBalanceAction}
                 updateTypeAction={updateTypeAction}
               />
               {/* e0a606e2 (owner-approved plan, replaces 808b50ea for leave types) — "Keep this type's name from the
@@ -679,129 +635,12 @@ export function LeaveTypeTabs({
 
               {/* bcf3c0ce (owner-approved plan) — Employee Visibility, Employee Tab Placement and Employee Leave
                   View Configuration are gone. Eligibility alone decides who sees and applies for the type, so
-                  this one line of help (not a setting) points HR to where that is set. */}
+                  this one line of help (not a setting) says who that is. ea12f4c1: a No Balance leave type has no
+                  Entitlement Table, so its line is its own, and conditions saved earlier are read here. */}
               <p data-testid="employee-access-note" className="text-xs text-muted-foreground">
-                {tTabs('employeeAccessNote')}
+                {tTabs(entitlementType === 'none' ? (conditionsLine ? 'employeeAccessNoteConditions' : 'employeeAccessNoteNone') : 'employeeAccessNote')}
               </p>
-            </CardContent>
-          </Card>
-          </section>
-        )}
-
-        {/* ── TAB 2 · Who is eligible ────────────────────────────────────────────────────────────── */}
-        {drawn('eligibility') && (
-          <section data-step-section="eligibility" id={sectionId('eligibility')} className="scroll-mt-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                {tTabs('tab.eligibility')}
-                <SectionMarker section="eligibility" />
-              </CardTitle>
-            </CardHeader>
-            <CardContent id={`tab-eligibility-${id}`} className="space-y-4">
-              <p className="text-xs text-muted-foreground">{tTabs('tabHint.eligibility')}</p>
-              {/* b3a88b4c (owner decision D4) — these conditions rest while the type follows Replacement Credit. */}
-              {replacement?.follows ? (
-                <p role="note" data-testid="eligibility-not-used" className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-foreground">
-                  {tFollow('conditionsNotUsed')}{' '}
-                  <Link href={replacement.configurationHref} className="text-primary underline underline-offset-4">
-                    {tFollow('openConfiguration')}
-                  </Link>
-                </p>
-              ) : null}
-              {/* F13 — the gate: gender, marital status, minimum service, probation and the eight
-                  organisation-assignment axes. ONE form, ONE `eligibility=1` marker. Saving stays an
-                  explicit Save: a mis-click quietly changing who may take leave is not worth one click. */}
-              <div className="space-y-1.5">
-                <span className="text-sm font-medium text-foreground">{t('eligibilityTitle')}</span>
-                <TabCardForm kind="type" action={updateTypeAction} className="space-y-3 rounded-lg bg-background p-3">
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch the eligibility column (tri-state guard) */}
-                  <input type="hidden" name="eligibility" value="1" />
-                  <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {/* No <Field> wrapper on the chip pickers: ChipMultiSelect owns its caption, so no
-                        <label> element exists to re-activate the trigger after an outside click. */}
-                    <ChipMultiSelect
-                      name="maritalStatus"
-                      label={t('eligibilityMaritalLabel')}
-                      options={withStored(
-                        ELIGIBILITY_MARITAL_OPTIONS.map((m) => ({ value: m, label: maritalLabel(m) ?? m })),
-                        asEligList(eligibility?.maritalStatus),
-                      )}
-                      defaultSelected={asEligList(eligibility?.maritalStatus)}
-                      addPlaceholder={t('eligibilityChipAddPlaceholder')}
-                      removeLabelFor={(label) => t('chipRemoveAria', { name: label })}
-                    />
-                    <ChipMultiSelect
-                      name="gender"
-                      label={t('eligibilityGenderLabel')}
-                      options={withStored(
-                        ELIGIBILITY_GENDER_OPTIONS.map((g) => ({ value: g, label: genderLabel(g) ?? g })),
-                        asEligList(eligibility?.gender),
-                      )}
-                      defaultSelected={asEligList(eligibility?.gender)}
-                      addPlaceholder={t('eligibilityChipAddPlaceholder')}
-                      removeLabelFor={(label) => t('chipRemoveAria', { name: label })}
-                    />
-                    <Field label={t('eligibilityMinServiceLabel')}>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          name="minServiceMonths"
-                          type="number"
-                          min="0"
-                          step="1"
-                          defaultValue={eligibility?.minServiceMonths ?? ''}
-                          placeholder={t('eligibilityProbationNone')}
-                          className={cn(inputCls, 'min-w-0 flex-1')}
-                        />
-                        {/* cn(), not a template string: `inputCls` ends in w-full and Tailwind resolves
-                            same-property conflicts by stylesheet order, so a concatenated w-28 loses. */}
-                        <select
-                          name="minServiceUnit"
-                          defaultValue={eligibility?.minServiceUnit ?? 'months'}
-                          aria-label={t('eligibilityMinServiceUnitLabel')}
-                          className={cn(inputCls, 'w-28 shrink-0')}
-                        >
-                          <option value="months">{t('expiryUnitMonths')}</option>
-                          <option value="days">{t('expiryUnitDays')}</option>
-                        </select>
-                      </div>
-                    </Field>
-                    <Field label={t('eligibilityProbationLabel')}>
-                      <select
-                        name="probation"
-                        defaultValue={probationEligibility ?? ''}
-                        aria-label={t('eligibilityProbationLabel')}
-                        className={inputCls}
-                      >
-                        <option value="">{t('eligibilityProbationNone')}</option>
-                        <option value="confirmed_only">{t('eligibilityProbationConfirmedOnly')}</option>
-                        <option value="probation_only">{t('eligibilityProbationProbationOnly')}</option>
-                      </select>
-                    </Field>
-                    {/* One picker per org field, driven by the single ORG_ASSIGNMENT_CRITERIA descriptor.
-                        Options are the ACTIVE catalogue values unioned with anything already stored. */}
-                    {ORG_ASSIGNMENT_CRITERIA.map((c) => (
-                      <ChipMultiSelect
-                        key={c.key}
-                        name={c.key}
-                        label={tOrg(c.labelKey)}
-                        options={orgCriterionOptions(c.category, c.key)}
-                        defaultSelected={asEligList(eligibility?.[c.key])}
-                        addPlaceholder={t('eligibilityChipAddPlaceholder')}
-                        searchPlaceholder={t('eligibilitySearchPlaceholder')}
-                        noResultsLabel={t('eligibilityNoResults')}
-                        removeLabelFor={(label) => t('chipRemoveAria', { name: label })}
-                      />
-                    ))}
-                  </div>
-                  <p className="text-xs text-muted-foreground">{t('eligibilityMultiHint')}</p>
-                </TabCardForm>
-                <p className="text-xs text-muted-foreground">{t('eligibilityHelp')}</p>
-                <p className="text-xs text-muted-foreground">{t('eligibilityUndisclosedNote')}</p>
-              </div>
+              {conditionsLine}
             </CardContent>
           </Card>
           </section>
@@ -1655,7 +1494,7 @@ export function LeaveTypeTabs({
                 <UnpaidLeaveCard
                   key={`unpaid-${savedPayItems}`}
                   payItems={payItems}
-                  unpaid={!paid}
+                  unpaid={!paid || alwaysUnpaid}
                   confirmFields={UNPAID_CONFIRM_FIELDS}
                   action={updateTypeAction}
                 >
@@ -1669,12 +1508,25 @@ export function LeaveTypeTabs({
                       <label className="flex items-center gap-2 text-sm text-foreground">
                         <input
                           type="checkbox"
-                          name="unpaid" defaultChecked={!paid}
+                          name="unpaid" defaultChecked={!paid || alwaysUnpaid}
+                          disabled={alwaysUnpaid}
+                          aria-describedby={alwaysUnpaid ? `unpaid-always-${id}` : undefined}
                           onChange={(event) => onUnpaid(event.target.checked)}
                           className="size-4 rounded border-border"
                         />
                         {t('unpaidLeaveLabel')}
                       </label>
+                      {/* ea12f4c1 — a No Balance leave type is always unpaid: ticked, locked, and said why. A disabled box posts
+                          nothing, so the value goes in a field of its own. */}
+                      {alwaysUnpaid ? (
+                        <>
+                          <input type="hidden" name="unpaid" value="on" />
+                          <p id={`unpaid-always-${id}`} data-testid="unpaid-always" className="flex items-start gap-1.5 text-xs text-foreground">
+                            <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                            {tTabs('entitlementType.alwaysUnpaid')}
+                          </p>
+                        </>
+                      ) : null}
                     </>
                   )}
                 </UnpaidLeaveCard>
@@ -1714,9 +1566,10 @@ export function LeaveTypeTabs({
   );
 }
 
-/** 3ac01b97 — the details card's fields whose change still asks "Save changes?" (Name, Code). a32e894e: Paid moved to
+/** 3ac01b97 — the details card's fields whose change still asks "Save changes?" (Name, Code, and ea12f4c1's Entitlement
+ *  Type). a32e894e: Paid moved to
  *  the Payroll Impact tab's "Unpaid leave" card, which keeps its own confirmation (UNPAID_CONFIRM_FIELDS). */
-const IDENTITY_CONFIRM_FIELDS = ['code', 'name'];
+const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'entitlementType'];
 /** a32e894e — "Unpaid leave" still asks "Save changes?" before the tab saves, as the Paid switch did. */
 const UNPAID_CONFIRM_FIELDS = ['unpaid'];
 /** d5444f97 — what the Payroll Impact tab draws when its page read no pay items (the other tabs never draw it). */
@@ -1745,7 +1598,7 @@ const asColorToken = (v: string | null): LeaveColorToken | '' =>
  * cards, and a change to the Name or Code still opens the "Save changes?" confirmation before
  * anything is saved (`confirmFields`). Discard changes resets every field, the two pickers included.
  *
- * Layout: Name and Code side by side; then Visual Appearance. The locked statutory code is a read-only input with NO `name`,
+ * Layout: Name and Code side by side, Entitlement Type below them (ea12f4c1); then Visual Appearance. The locked statutory code is a read-only input with NO `name`,
  * so it is never posted.
  */
 function LeaveTypeIdentityForm({
@@ -1755,6 +1608,9 @@ function LeaveTypeIdentityForm({
   name,
   icon,
   color,
+  entitlementType,
+  noBalanceRefused,
+  checkNoBalanceAction,
   updateTypeAction,
 }: {
   id: string;
@@ -1763,6 +1619,9 @@ function LeaveTypeIdentityForm({
   name: string;
   icon: string | null;
   color: string | null;
+  entitlementType: LeaveEntitlementType;
+  noBalanceRefused: string | null;
+  checkNoBalanceAction: CheckNoBalance;
   updateTypeAction: Action;
 }) {
   const t = useTranslations('admin.leave');
@@ -1830,6 +1689,7 @@ function LeaveTypeIdentityForm({
               shown or asked for (saved text is kept; the action leaves it alone when the field is absent). Paid is the
               Payroll Impact tab's "Unpaid leave", the same setting on its own card (`paidSetting=1`). */}
         </div>
+        <EntitlementTypeChoice id={id} name={name} stored={entitlementType} refused={noBalanceRefused} check={checkNoBalanceAction} />
       </fieldset>
       {/* 5bd47b9c stage 2 — B. Visual Appearance: Icon and Colour together, a live preview, and the note that they are
           appearance only. */}

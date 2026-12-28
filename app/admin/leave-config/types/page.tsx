@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { buildOrgEligibilityOptions } from '@/lib/leave-org-eligibility-options';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -13,6 +12,8 @@ import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
 import { eventCycleRefusedFor, isEarnedMethod } from '@/core/leave';
+import { noBalanceRefusal } from '@/core/leave-no-balance';
+import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
 import { annualLeaveTypeOf } from '@/lib/leave-type-role';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
@@ -29,6 +30,7 @@ import {
   leaveConfigTabHref,
   leaveReviewMovedHref,
   leaveTypeIdFrom,
+  leaveTypeScreenHref,
   leaveTypeSetupMovedHref,
   leaveTypeViewFrom,
   leaveWorkspaceMovedHref,
@@ -44,8 +46,10 @@ import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../appro
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
 import { leaveTypeMetadata, leaveTypeOfAddress, replacementSetupOf } from './leave-type-identity';
 import type { ReplacementLeaveCardData } from './follow-replacement-credit';
-import { checkFollowReplacementCreditAction } from './leave-type-check-actions';
+import { SavedConditionsLine, savedConditions } from './eligibility-conditions';
+import { checkFollowReplacementCreditAction, checkNoBalanceAction } from './leave-type-check-actions';
 import { LeaveTypeListScreen } from './leave-type-list-screen';
+import { noBalanceRefusalText } from './leave-type-refusals';
 import { LeaveTypeScreenHeader } from './leave-type-screen-header';
 import { LeaveTypeStepLinks } from './leave-type-steps';
 import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
@@ -189,6 +193,8 @@ export default async function LeaveConfigTypesPage({
   const asked = [sp.leaveType, sp.openType, sp.duplicate].find((value) => leaveTypeIdFrom(value));
   const type = await leaveTypeOfAddress(asked);
   if (!type) return <LeaveTypeListScreen s={s} error={sp.error} notFound={!!(sp.leaveType || asked)} />;
+  // ea12f4c1 — a No Balance leave type has no Leave Policy: the address opens Basic Information.
+  if (view === 'policy' && type.noBalance) redirect(leaveTypeScreenHref(type.id, 'type', { error: sp.error }));
 
   const { error } = sp;
   const t = await getTranslations('admin.leave');
@@ -199,13 +205,9 @@ export default async function LeaveConfigTypesPage({
   // manages (what the save may change) in place of every company: nothing else on that view names one.
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
-  const [types, companies, profileOptionsAll, applicationRules] = await Promise.all([
+  const [types, companies, applicationRules] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
     listCompanies(s, { adminOnly: view === 'application' }),
-    // The picker values for the eight org fields come from the SAME master list the profile Organisation
-    // Assignment screen reads. b3170ce6: read every row (one query, as before) so the page can offer every
-    // ACTIVE choice whatever its company scope, and still name a saved choice that was since switched off.
-    listAllProfileOptions(s),
     // 0a9934e0 stage 1 — each type's minimum days per application and whether it has applications (one statement).
     listLeaveTypeApplicationRules(s),
   ]);
@@ -237,12 +239,14 @@ export default async function LeaveConfigTypesPage({
   /** The engine's earned-method family, handed over verbatim rather than respelled in the editor. */
   const earnedMethods = [...EARNED_METHODS];
 
-  // b3170ce6 — every ACTIVE choice whatever its company scope (a scoped one names its companies); inactive ones only
-  // name a value a rule already holds. See lib/leave-org-eligibility-options.ts.
-  const { options: orgAssignmentOptions, inactiveLabels: orgInactiveLabels } = buildOrgEligibilityOptions(
-    profileOptionsAll,
-    companies,
-  );
+  // ea12f4c1 — Entitlement Type, on Basic Information. Why this leave type can never be No Balance, by the rule the save asks;
+  // and, for one that is, its saved conditions in words. The organisation choices are read only to name them.
+  const noBalance = leaveTypeHasNoBalance(lt);
+  const refusal =
+    view === 'type' && !noBalance ? noBalanceRefusal(lt, types.filter((x) => x.balanceSourceTypeId === lt.id).map((x) => x.name)) : null;
+  const noBalanceRefused = refusal ? await noBalanceRefusalText(refusal) : null;
+  const conditions =
+    view === 'type' && noBalance && (lt.eligibility || lt.probationEligibility) ? await savedConditions(lt, await listAllProfileOptions(s)) : [];
   const companyOptions = companies.map((c) => ({ id: c.id, name: c.name }));
 
   // b3a88b4c — "Follow RL Credit", and whether Replacement Leave still has settings of its own to show; null for any other
@@ -350,7 +354,8 @@ export default async function LeaveConfigTypesPage({
     code: lt.code,
     description: lt.description ?? null,
     paid: lt.paid,
-    eligibility: (lt.eligibility as LeaveTypeTabsData['eligibility']) ?? null,
+    entitlementType: noBalance ? 'none' : 'balance',
+    noBalanceRefused,
     durations: (lt.durations as string[] | null) ?? null,
     requiresDocument: lt.requiresDocument,
     mandatoryAfterDays: lt.mandatoryAfterDays ?? null,
@@ -385,7 +390,6 @@ export default async function LeaveConfigTypesPage({
     eventMaxTotalDays: lt.eventMaxTotalDays == null ? null : Number(lt.eventMaxTotalDays),
     // The statutory refusal is the engine's own predicate (role first, then the seeded code).
     eventCycleRefused: eventCycleRefusedFor(lt),
-    probationEligibility: lt.probationEligibility ?? null,
     role: lt.role ?? null,
     counting: lt.counting ?? 'working_days',
     // 0a9934e0 stage 1 — the minimum, and the lock on the counting choice once applications exist.
@@ -464,8 +468,6 @@ export default async function LeaveConfigTypesPage({
               otherAnnualLeaveTypeNames: activeAnnualLeave.filter((a) => a.id !== lt.id).map((a) => a.name),
               earnedMethods,
             }}
-            orgAssignmentOptions={orgAssignmentOptions}
-            orgInactiveLabels={orgInactiveLabels}
             /* The candidates THIS type may point at: exclude self, exclude archived, and exclude any
                type that already borrows — the service refuses chains, so offering one would only
                produce a rejected save. */
@@ -473,6 +475,8 @@ export default async function LeaveConfigTypesPage({
               .filter((x) => x.id !== lt.id && !x.archivedAt && x.balanceSourceTypeId == null)
               // b3a88b4c — days that come only from credits are not shared (the service refuses it).
               .filter((x) => !followsReplacementCredit(x, s))
+              // ea12f4c1 — a leave type that is given no days has none to share.
+              .filter((x) => !leaveTypeHasNoBalance(x))
               .map((x) => ({ id: x.id, name: x.name }))}
             /* 9fc1a7ab — each tab draws (and so renders on the server) only its own steps' nodes. */
             view={view}
@@ -500,6 +504,8 @@ export default async function LeaveConfigTypesPage({
             }
             replacement={replacement}
             checkFollowAction={checkFollowReplacementCreditAction}
+            conditionsLine={conditions.length > 0 ? await SavedConditionsLine({ conditions }) : null}
+            checkNoBalanceAction={checkNoBalanceAction}
             updateTypeAction={updateLeaveTypeAction}
             setTypeRulesAction={setLeaveTypeRulesAction}
             saveTabAction={saveLeaveTypeTabAction}

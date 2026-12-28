@@ -24,22 +24,26 @@ const DONE: Record<LeaveTypeStepId, keyof LeaveTypeScreenIdentity['completedStep
   entitlementTables: 'tables',
   leavePayrollImpact: 'payroll',
 };
+/** ea12f4c1 — a No Balance leave type is given no days, so these two have nothing to set. */
+const NOT_FOR_NO_BALANCE: readonly LeaveTypeStepId[] = ['leavePolicy', 'entitlementTables'];
 const isStep = (id: string): id is LeaveTypeStepId => id in DONE;
 
 /**
  * The steps of one leave type. b3a88b4c — Replacement Leave with neither a table nor "Follow RL Credit" has nothing to show
  * on Entitlement Table, so that step is left out, as its tab was. ef42c78b keeps the step for one that follows RL Credit: it
- * shows who is chosen there. The step the reader is on is always drawn.
+ * shows who is chosen there. The step the reader is on is always drawn. ea12f4c1 — a No Balance leave type is given no days:
+ * neither Leave Policy nor Entitlement Table is one of its steps, and the numbers follow (their addresses open Basic
+ * Information).
  */
 async function stepsOf(type: LeaveTypeScreenIdentity, current: MappedLeaveConfigScreenId): Promise<{ id: LeaveTypeStepId; href: string }[]> {
   const setup = await replacementSetupOf(type);
   const noTables = !!setup && !setup.follows && setup.tables.length === 0;
   const items = LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!.items;
-  return items.flatMap((item) =>
-    isStep(item.id) && (item.id === current || item.id !== 'entitlementTables' || !noTables)
-      ? [{ id: item.id, href: leaveConfigTabHref(item.href, type.id) }]
-      : [],
-  );
+  return items.flatMap((item) => {
+    if (!isStep(item.id)) return [];
+    const left = (item.id === 'entitlementTables' && noTables) || (type.noBalance && NOT_FOR_NO_BALANCE.includes(item.id));
+    return left && item.id !== current ? [] : [{ id: item.id, href: leaveConfigTabHref(item.href, type.id) }];
+  });
 }
 
 export async function LeaveTypeStepBar({ type, current }: { type: LeaveTypeScreenIdentity; current: MappedLeaveConfigScreenId }) {

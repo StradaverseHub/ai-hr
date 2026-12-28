@@ -1,0 +1,166 @@
+'use client';
+/**
+ * ea12f4c1 — ENTITLEMENT TYPE, on Basic Information: Balance-Based (employees are given days) or No Balance (no days are given,
+ * every day taken is unpaid leave).
+ *
+ * It is part of the details card, so the tab's one Save sends it with the name and the code, and it asks "Save changes?" like
+ * they do. The value travels in one hidden field, `entitlementType`; a form without it leaves the setting as stored.
+ *
+ * CHOOSING NO BALANCE ASKS THE SERVER FIRST (`checkNoBalanceAction`): refused, the reason is said and the choice goes back;
+ * employees who still have a balance are counted, and HR confirms the number, which is sent with the save. Nothing here
+ * decides: the save asks every condition again (core/leave-no-balance.ts).
+ *
+ * THE PAGE HOLDS STILL. The two choices and the line under them are drawn from what is stored, so choosing moves nothing.
+ * The steps above and Next below follow what is stored too: they change once the save has.
+ */
+import { useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { ConfirmDialog, NoticeDialog } from '@/components/ui/confirm-submit';
+import { LEAVE_ENTITLEMENT_TYPES, type LeaveEntitlementType } from '@/lib/leave-entitlement-type';
+import { cn } from '@/lib/utils';
+import type { NoBalanceCheck } from './leave-type-check-actions';
+
+export type CheckNoBalance = (leaveTypeId: string) => Promise<NoBalanceCheck>;
+
+type Prompt = { kind: 'confirm'; employees: number } | { kind: 'refused'; reason: string };
+
+const WORDS: Record<LeaveEntitlementType, { label: 'balance' | 'none'; help: 'balanceHelp' | 'noneHelp' }> = {
+  balance: { label: 'balance', help: 'balanceHelp' },
+  none: { label: 'none', help: 'noneHelp' },
+};
+
+export function EntitlementTypeChoice({
+  id,
+  name,
+  stored,
+  refused,
+  check,
+}: {
+  id: string;
+  /** The leave type's saved name, for the question about balances. */
+  name: string;
+  stored: LeaveEntitlementType;
+  /** Why No Balance cannot be chosen for this leave type, in words, or null. Decided on the server. */
+  refused: string | null;
+  check: CheckNoBalance;
+}) {
+  const t = useTranslations('admin.leaveConfigTypes.entitlementType');
+  const [choice, setChoice] = useState<LeaveEntitlementType>(stored);
+  /** The number of employees with a balance HR has confirmed, sent with the save. */
+  const [confirmed, setConfirmed] = useState<number | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [prompt, setPrompt] = useState<Prompt | null>(null);
+  const radios = useRef<Partial<Record<LeaveEntitlementType, HTMLInputElement | null>>>({});
+  /** Counts the choices made, so the answer to one that was changed meanwhile is dropped. */
+  const turn = useRef(0);
+  /** The confirmation closes itself after its button: closing is only a "no" when the button was not the reason. */
+  const accepted = useRef(false);
+  const refusedId = `entitlement-type-refused-${id}`;
+
+  const choose = async (next: LeaveEntitlementType) => {
+    const asked = ++turn.current;
+    setChoice(next);
+    setConfirmed(null);
+    setAsking(false);
+    // Going back to what is stored, or to Balance-Based, asks nothing.
+    if (next === stored || next === 'balance') return;
+    setAsking(true);
+    let answer: NoBalanceCheck;
+    try {
+      answer = await check(id);
+    } catch {
+      answer = { ok: false, error: t('checkFailed') };
+    }
+    if (asked !== turn.current) return;
+    setAsking(false);
+    if (!answer.ok) {
+      setChoice(stored);
+      setPrompt({ kind: 'refused', reason: answer.error });
+    } else if (answer.employees > 0) {
+      accepted.current = false;
+      setPrompt({ kind: 'confirm', employees: answer.employees });
+    }
+  };
+  const backToTheChoice = (event: Event) => {
+    event.preventDefault();
+    (radios.current.none?.checked ? radios.current.none : radios.current.balance)?.focus();
+  };
+
+  return (
+    <fieldset data-testid="entitlement-type" className="min-w-0" aria-describedby={refused ? refusedId : undefined}>
+      <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{t('title')}</legend>
+      {/* The value and the confirmed number. Hidden fields, because a dialog's answer sets them after the click. */}
+      <input type="hidden" name="entitlementType" value={choice} />
+      <input type="hidden" name="noBalanceEmployees" value={confirmed ?? ''} />
+      <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2">
+        {LEAVE_ENTITLEMENT_TYPES.map((option) => {
+          const disabled = option === 'none' && refused !== null;
+          return (
+            <label
+              key={option}
+              className={cn(
+                'flex min-w-0 items-start gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50',
+                choice === option ? 'border-primary bg-primary/5' : 'border-border',
+                disabled ? 'cursor-not-allowed' : 'cursor-pointer',
+              )}
+            >
+              <input
+                ref={(element) => {
+                  radios.current[option] = element;
+                }}
+                type="radio"
+                name={`entitlement-type-${id}`}
+                value={option}
+                checked={choice === option}
+                disabled={disabled}
+                aria-busy={(option === 'none' && asking) || undefined}
+                aria-describedby={`entitlement-type-${option}-${id}`}
+                onChange={() => void choose(option)}
+                className="mt-0.5 size-4 shrink-0 accent-primary outline-none"
+              />
+              <span className="min-w-0">
+                <span className={cn('block text-sm font-medium', disabled ? 'text-muted-foreground' : 'text-foreground')}>{t(WORDS[option].label)}</span>
+                <span id={`entitlement-type-${option}-${id}`} className="mt-0.5 block text-xs text-muted-foreground">
+                  {t(WORDS[option].help)}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {refused ? (
+        <p id={refusedId} data-testid="entitlement-type-refused" className="mt-1.5 text-xs text-muted-foreground">
+          {refused}
+        </p>
+      ) : null}
+      {prompt?.kind === 'confirm' ? (
+        <ConfirmDialog
+          variant="default"
+          title={t('confirmTitle')}
+          description={t('confirmBody', { count: prompt.employees, name })}
+          confirmLabel={t('confirmButton')}
+          onConfirm={() => {
+            accepted.current = true;
+            setConfirmed(prompt.employees);
+            setPrompt(null);
+          }}
+          onCancel={() => {
+            if (accepted.current) return;
+            setChoice(stored);
+            setPrompt(null);
+          }}
+          onCloseAutoFocus={backToTheChoice}
+        />
+      ) : null}
+      {prompt?.kind === 'refused' ? (
+        <NoticeDialog
+          title={t('refusedTitle')}
+          description={prompt.reason}
+          closeLabel={t('close')}
+          onClose={() => setPrompt(null)}
+          onCloseAutoFocus={backToTheChoice}
+        />
+      ) : null}
+    </fieldset>
+  );
+}

@@ -48,21 +48,34 @@ export class LeaveTypeNoBalanceError extends Error {
 }
 
 type JudgedType = { id: string; name: string; role: string | null; code: string; followReplacementCredit: boolean };
+/** How many of the leave types that use its days a refusal names. */
+const NAMED_BORROWERS = 5;
 
-/** Why this type cannot be No Balance, or null when it can. One bounded read, of the types that take their days from it. */
-async function noBalanceRefusalTx(tx: Tx, type: JudgedType): Promise<LeaveTypeNoBalanceError | null> {
+/** Why this type cannot be No Balance, or null when it can. `borrowers`: the leave types that take their days from it. Pure,
+ *  so the screen greys the choice out by the rule the save asks. */
+export function noBalanceRefusal(type: JudgedType, borrowers: readonly string[]): LeaveTypeNoBalanceError | null {
   if (type.followReplacementCredit) {
     return new LeaveTypeNoBalanceError('follows_credit', `${type.name} follows Replacement Credit, so its days come from approved credits. Untick “Follow RL Credit” first.`);
   }
   if (noBalanceRefusedFor(type)) {
     return new LeaveTypeNoBalanceError('statutory', `${type.name} gives employees days, so it must stay Balance-Based.`);
   }
-  const borrowers = await tx.select({ name: leaveType.name }).from(leaveType).where(eq(leaveType.balanceSourceTypeId, type.id)).orderBy(leaveType.name).limit(5);
   if (borrowers.length > 0) {
-    const names = borrowers.map((b) => b.name);
+    const names = borrowers.slice(0, NAMED_BORROWERS);
     return new LeaveTypeNoBalanceError('balance_used', `${names.join(', ')} takes its days from ${type.name}, so ${type.name} must stay Balance-Based.`, { names });
   }
   return null;
+}
+
+/** The same question with the types that use its days read: one bounded statement. */
+async function noBalanceRefusalTx(tx: Tx, type: JudgedType): Promise<LeaveTypeNoBalanceError | null> {
+  const borrowers = await tx
+    .select({ name: leaveType.name })
+    .from(leaveType)
+    .where(eq(leaveType.balanceSourceTypeId, type.id))
+    .orderBy(leaveType.name)
+    .limit(NAMED_BORROWERS);
+  return noBalanceRefusal(type, borrowers.map((b) => b.name));
 }
 
 /** The current employees who have a balance of the type, above or below zero. One statement, by (employment, type). */

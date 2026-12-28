@@ -16,8 +16,9 @@
  */
 
 /** The leave type workspace's step keys (app/admin/leave-config/types/leave-type-tabs.tsx `TAB_KEYS`). The keys are storage
- *  keys, so the existing five keep their names. a32e894e Stage 1 adds `payroll`, the Payroll Impact tab's one section. */
-export type LeaveWorkspaceStep = 'identity' | 'eligibility' | 'entitlement' | 'application' | 'approvers' | 'payroll';
+ *  keys, so the ones left keep their names. a32e894e Stage 1 adds `payroll`, the Payroll Impact tab's one section.
+ *  ea12f4c1: `eligibility` ("Who is eligible") was one more; its section is gone (`OLD_ELIGIBILITY_VALUE`). */
+export type LeaveWorkspaceStep = 'identity' | 'entitlement' | 'application' | 'approvers' | 'payroll';
 
 /** Which workspace a leave type page draws. `type` is the Basic Information tab (was Leave Type), `policy` the Leave
  *  Policy tab, `application` the Application Rules tab (565e61c4), `payroll` the Payroll Impact tab (a32e894e Stage 1). */
@@ -25,7 +26,8 @@ export type LeaveWorkspaceView = 'type' | 'policy' | 'application' | 'payroll';
 
 /**
  * The sections of each workspace tab, in page order.
- *  · Leave Type — what the leave is: Basic Information and Visual Appearance (identity), Who is eligible, Who approves it.
+ *  · Leave Type — what the leave is: Basic Information with its Entitlement Type and Visual Appearance (identity), and Who
+ *    approves it. ea12f4c1 removed Who is eligible; conditions already saved stay in force and are read on Entitlement Table.
  *  · Leave Policy — how it works: the Leave Cycle, earning, rounding and the balance rules (the `entitlement` section).
  *    4a310717: how much leave employees receive (the tables, the default table, carry forward) is the Entitlement Table
  *    step's alone.
@@ -37,7 +39,7 @@ export type LeaveWorkspaceView = 'type' | 'policy' | 'application' | 'payroll';
  * heading, and the tab has one Save. The keys stay (storage keys, deep links, test keys): they name SECTIONS now.
  */
 export const LEAVE_WORKSPACE_STEPS: Record<LeaveWorkspaceView, readonly LeaveWorkspaceStep[]> = {
-  type: ['identity', 'eligibility', 'approvers'],
+  type: ['identity', 'approvers'],
   policy: ['entitlement'],
   application: ['application'],
   payroll: ['payroll'],
@@ -104,6 +106,9 @@ export const LEAVE_APPLICATION_RULES_HREF = `/admin/leave-config/types?${LEAVE_P
 /** 565e61c4 — what a saved address of the removed Review & Activate page says, as `?view=`, `?openStep=` or the old set-up's
  *  `?step=`. It opens Basic Information (`leaveReviewMovedHref`). */
 const OLD_REVIEW_VALUE = 'review';
+/** ea12f4c1 — a saved address of the removed "Who is eligible" section, as `?openStep=`. It opens Basic Information, where the
+ *  section stood. */
+const OLD_ELIGIBILITY_VALUE = 'eligibility';
 export const LEAVE_POLICY_HREF = '/admin/leave-config/policy';
 /** The Leave Type tab's address (the leave types page). */
 export const LEAVE_TYPE_HREF = '/admin/leave-config/types';
@@ -153,7 +158,8 @@ export function leaveTypeSectionHref(leaveTypeId: string, section: LeaveWorkspac
  * (`/admin/leave-config/types?openStep=application`) and the Leave Policy tab linked to Step 1 of the Leave Type tab
  * for the rules that were edited there. 4a310717 moved the tables (`tables`) to the Entitlement Table step only, and with
  * them carry forward (`carry`), whose place there `tableCarryCardHref` owns, so the page asks that first. 565e61c4: an
- * application rule opens Application Rules, and `review` (the page it removed) opens Basic Information. The address is
+ * application rule opens Application Rules, and `review` (the page it removed) opens Basic Information; so does ea12f4c1's
+ * `eligibility`. The address is
  * moved to the page that draws the section now, with the same leave type; null when this page draws it (or nothing does).
  */
 export function leaveWorkspaceMovedHref(
@@ -164,7 +170,7 @@ export function leaveWorkspaceMovedHref(
   const id = leaveTypeIdFrom(openType);
   if (!id) return null;
   if (openStep === 'tables') return withLeaveType(LEAVE_TABLES_HREF, id);
-  if (openStep === OLD_REVIEW_VALUE) return view === 'type' ? null : leaveTypeScreenHref(id);
+  if (openStep === OLD_REVIEW_VALUE || openStep === OLD_ELIGIBILITY_VALUE) return view === 'type' ? null : leaveTypeScreenHref(id);
   const owner = leaveWorkspaceViewOf(openStep);
   if (!owner || owner === view || owner === 'payroll') return null;
   return leaveTypeSectionHref(id, openStep as LeaveWorkspaceSection);

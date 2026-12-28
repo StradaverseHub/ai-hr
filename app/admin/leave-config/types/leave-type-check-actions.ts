@@ -9,11 +9,12 @@
  * kind of record only (migration 10540), so the reason never names or counts anything there.
  *
  * b3a88b4c adds the question "Follow RL Credit" asks before it is ticked, with the same rules: numbers for the companies this
- * administrator manages, and nothing written.
+ * administrator manages, and nothing written. ea12f4c1 adds the question Entitlement Type asks before No Balance is chosen.
  */
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { leaveTypeArchiveCheck } from '@/core/admin';
+import { noBalancePreview } from '@/core/leave-no-balance';
 import { leaveTypeDeleteCheck } from '@/core/leave-type-delete';
 import { leaveTypeIdFrom } from '@/lib/leave-configuration-tabs';
 import { followReplacementCreditPreview, type FollowReplacementCreditPreview } from '@/packs/leave/service';
@@ -54,6 +55,20 @@ export async function checkFollowReplacementCreditAction(leaveTypeId: string): P
     if (preview.counts) return { ok: true, counts: preview.counts };
     const t = await getTranslations('admin.followReplacementCredit');
     return { ok: false, error: t('refused.entitlement_table', { count: preview.tables.length, tables: preview.tables.map((x) => `“${x.name}”`).join(', ') }) };
+  } catch (e) {
+    return { ok: false, error: await leaveTypeRefusalText(e) };
+  }
+}
+
+export type NoBalanceCheck = { ok: true; employees: number } | { ok: false; error: string };
+
+/** ea12f4c1 — "No Balance": how many employees still have a balance of this leave type, or why it cannot be chosen. */
+export async function checkNoBalanceAction(leaveTypeId: string): Promise<NoBalanceCheck> {
+  const s = await requireAdmin();
+  const id = leaveTypeIdFrom(leaveTypeId);
+  if (!id) return { ok: false, error: (await getTranslations('admin.leaveTypeList.reason'))('gone') };
+  try {
+    return { ok: true, employees: (await noBalancePreview(s, { leaveTypeId: id })).employees };
   } catch (e) {
     return { ok: false, error: await leaveTypeRefusalText(e) };
   }
