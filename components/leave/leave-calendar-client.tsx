@@ -80,7 +80,7 @@ export function LeaveTypeFilter({ query, types }: { query: LeaveCalendarQuery; t
     <div className={field}>
       <span className={fieldLabel} aria-hidden>{t('leaveType')}</span>
       <Combobox controlled value={chosen.id} onValueChange={(id) => { setChosen({ id, stored }); go(leaveCalendarHref(query, { leaveTypeId: id || null })); }} ariaLabel={t('leaveType')}
-        placeholder={t('allLeaveTypes')} searchPlaceholder={t('search')} noResultsLabel={t('noResults')} legacySuffix="" data-testid="leave-calendar-type"
+        placeholder={t('allLeaveTypes')} searchPlaceholder={t('search')} noResultsLabel={t('noResults')} searchValue={false} legacySuffix="" data-testid="leave-calendar-type"
         options={types.map((type) => ({ value: type.id, label: type.active ? type.name : t('inactiveType', { name: type.name }) }))} />
     </div>
   );
