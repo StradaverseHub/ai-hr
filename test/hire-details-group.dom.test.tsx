@@ -38,6 +38,8 @@ const row = () => screen.getByText('Business Group', { selector: 'span' }).close
 const box = () => row().querySelector('[data-business-group]');
 const list = () => within(row()).queryByRole('combobox', { name: 'Business Group' });
 const posted = () => [...new FormData(document.querySelector('form')!).entries()].filter(([name]) => name === 'businessUnitId').map(([, value]) => value);
+/** The folded part at the foot of the form: the parent company, the group and the mapping version. */
+const details = () => screen.getByText(G.title, { selector: 'summary' }).closest('details')!;
 /** What the box and its line say: a caption that is only keeping its place is not read. */
 const says = () => [box()?.textContent ?? null, ...[...row().querySelectorAll('.col-start-1')].filter((el) => !el.classList.contains('invisible')).map((el) => el.textContent)];
 
@@ -45,6 +47,7 @@ describe('Correct hire details: the Business Group row', () => {
   it('is there before the answer, and becomes the list with its note when nothing is published', async () => {
     mount();
     expect(says()).toEqual([G.loading]);
+    expect(details().open, 'folded, and there before the answer').toBe(false);
     expect(list()).toBeNull();
     await answer(GROUP_ANSWERS.none);
     expect(says()).toEqual([null, G.preparation]);
@@ -52,7 +55,7 @@ describe('Correct hire details: the Business Group row', () => {
     expect(posted(), 'an untouched list posts nothing').toEqual([]);
     fireEvent.change(list()!, { target: { value: 'bg-2' } });
     expect(posted()).toEqual(['bg-2']);
-    expect(screen.queryByRole('region', { name: G.title }), 'no mapping, no details').toBeNull();
+    expect(details().querySelector('section'), 'no mapping, no details').toBeNull();
   });
 
   it.each([
@@ -60,13 +63,13 @@ describe('Correct hire details: the Business Group row', () => {
     ['a company outside the mapping', GROUP_ANSWERS.pending, [G.pending, G.derived], 1],
     ['no mapping for the date', GROUP_ANSWERS.kept, ['Fictional Group One'], 1],
     ['no answer', 'fail' as const, ['Fictional Group One', G.unavailable], 0],
-  ])('%s: nobody can choose, and nothing is posted', async (_name, data, words, details) => {
+  ])('%s: nobody can choose, and nothing is posted', async (_name, data, words, tags) => {
     mount();
     await answer(data);
     expect(says()).toEqual(words);
     expect(list()).toBeNull();
     expect(posted()).toEqual([]);
-    expect(screen.queryAllByRole('region', { name: G.title })).toHaveLength(details);
+    expect(details().querySelectorAll('section')).toHaveLength(tags);
   });
 
   it('an employee without a Business Group is told so when no mapping covers the date', async () => {

@@ -114,9 +114,9 @@ it('the sentence above those figures is true, on the employee’s own page at 14
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
     for (const [name, id, title, body, figures] of [
-      ['stopped-table', stopped, T.statusNoEntitlementTable, T.statusNoEntitlementTableBody, ['14.00', '3.00', '2.00', '15.50']],
-      ['no-match', unmatched, T.statusNoEligibilityMatch, T.statusNoEligibilityMatchBody.replace('{typeName}', 'Fictional Medical Leave'), ['14.00', '3.00', '2.00', '15.50']],
-      ['never-a-table', never, T.statusNoEntitlementTable, T.statusNoEntitlementTableBody, ['2.00']],
+      ['stopped-table', stopped, T.statusNoEntitlementTableTitle, T.statusNoEntitlementTableBody, ['14.00', '3.00', '2.00', '15.50']],
+      ['no-match', unmatched, T.statusNoEligibilityMatchTitle, T.statusNoEligibilityMatchBody.replace('{typeName}', 'Fictional Medical Leave'), ['14.00', '3.00', '2.00', '15.50']],
+      ['never-a-table', never, T.statusNoEntitlementTableTitle, T.statusNoEntitlementTableBody, ['2.00']],
     ] as const) {
       const label = `${viewport.width}: ${name}`;
       expect((await preview.goto(page, `/leave/details?asOf=${AS_OF}&type=${id}`, { waitUntil: 'domcontentloaded' }))?.status(), label).toBe(200);

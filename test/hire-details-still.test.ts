@@ -3,7 +3,8 @@
  * browser against the real page (Turbopack preview, test database), at 1440 and 390 wide.
  *
  * The form asks Group structure for the Business Group after it is drawn. That answer is held back here, every frame notes
- * where each row, caption and field stands from before the answer until after it, and nothing may have stood in two places:
+ * where each row, caption and field of the page stands, and how long the page is, from before the answer until after it, and
+ * nothing may have stood in two places:
  *   · nothing published: the list and "No reviewed mapping…"; then HR chooses a Business Group and changes the join date;
  *   · the answer does not come (the request fails);
  *   · a mapping in use from today: an employee hired before it, one hired today, and one in a company it does not name.
@@ -32,8 +33,10 @@ import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
 const SIZES = [{ width: 1440, height: 900 }, { width: 390, height: 844 }];
 const CARD = '#section-hire-correction', FORM = `${CARD} form`;
-/** Every row, its caption, every field above the assignment rows, the reason, and Cancel beside Review. */
-const PARTS = `${CARD} :is(h2, h3), ${FORM} div.grid, ${FORM} div.grid > :first-child, ${FORM} [id^="hire-information-"], ${FORM} textarea, ${FORM} a`;
+/** The whole page: every row of the form, its caption and its field, the reason, Cancel beside Review, and the headings, fields
+ *  and buttons of the cards above and below. Not the Business Group's own field (its box is compared below) and not Review,
+ *  which is off or on. */
+const PARTS = `main :is(h1, h2, h3, label, summary, textarea, a), main button:not(${FORM} button), ${FORM} div.grid, ${FORM} div.grid > :first-child, ${FORM} [id^="hire-information-"]`;
 const G = en.derivedOrganisation, H = en.people.detail.movement.hireCorrection;
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
@@ -152,7 +155,8 @@ it('no row of Correct hire details moves when Group structure answers, at 1440 a
   };
   /** Records from before `act` until the page has nothing left to do after it. */
   const record = async (page: Page, act: () => Promise<unknown>) => {
-    await watchStill(page, PARTS, '[data-nothing-scrolls]');
+    // `main` is what scrolls: a page that grows by a line somewhere shows in it.
+    await watchStill(page, PARTS, 'main');
     await page.waitForTimeout(200);
     await act();
     await page.waitForTimeout(600);
@@ -195,9 +199,9 @@ it('no row of Correct hire details moves when Group structure answers, at 1440 a
       const page = await open(nadia, viewport, gate);
       const after = await arrives(`${width}: nothing published`, page, gate, 'none');
       inside(`${width}: nothing published`, after.line);
+      expect.soft(after.says).toContain(G.preparation);
       const group = page.locator(FORM).getByLabel('Business Group', { exact: true });
       expect(await group.inputValue(), 'the stored value').toBe(stored);
-      expect(await page.locator(FORM).getByText(G.preparation, { exact: true }).isVisible()).toBe(true);
 
       // A Business Group is chosen, then the join date is changed: the same question for another day.
       await group.selectOption(chosen);
@@ -260,16 +264,18 @@ it('no row of Correct hire details moves when Group structure answers, at 1440 a
       expect.soft(after.state, label).toBe(state);
       if (name === 'kept') expect.soft([after.stored, after.says], `${label}: the stored value stays`).toEqual(['Fictional Consumer Group', 'Fictional Consumer Group']);
       expect.soft(await page.locator(FORM).getByLabel('Business Group', { exact: true }).count(), `${label}: nobody can choose one`).toBe(0);
-      // The parent company, the group and the version stand under the last button.
-      const details = page.locator(FORM).getByRole('region', { name: G.title, exact: true });
-      expect.soft(await details.count(), label).toBe(1);
-      const under = await details.evaluate((el) => {
-        const form = el.closest('form')!, at = el.getBoundingClientRect(), card = form.getBoundingClientRect();
-        return { left: Math.round(at.left - card.left), right: Math.round(card.right - at.right), below: at.top - Math.max(...[...form.querySelectorAll('a, button, textarea, select')].map((part) => part.getBoundingClientRect().bottom)) };
+      // The parent company, the group and the version are in the folded part at the foot of the form.
+      const details = page.locator(`${FORM} details`), tags = details.getByRole('region', { name: G.title, exact: true });
+      expect.soft(await tags.isVisible(), `${label}: folded`).toBe(false);
+      await details.locator('summary').click();
+      await tags.waitFor();
+      const space = await tags.evaluate((el) => {
+        const at = el.getBoundingClientRect(), card = el.closest('form')!.getBoundingClientRect();
+        return Math.round(Math.min(at.left - card.left, card.right - at.right));
       });
-      expect.soft(Math.min(under.left, under.right), `${label}: space to the edges of the card`).toBeGreaterThanOrEqual(16);
-      expect.soft(under.below, `${label}: after everything HR uses`).toBeGreaterThan(0);
-      if (name === 'set') { await details.scrollIntoViewIfNeeded(); await picture(page, 'set-3-details'); }
+      expect.soft(space, `${label}: space to the edges of the card`).toBeGreaterThanOrEqual(16);
+      expect.soft(await tags.innerText(), label).toContain(name === 'set' ? 'Fictional Acme Trading Sdn Bhd' : name === 'kept' ? G.historical : G.groupingHint);
+      if (name === 'set') await picture(page, 'set-3-details');
       await page.context().close();
     }
     checks.complete = true;

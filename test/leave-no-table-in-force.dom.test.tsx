@@ -39,8 +39,8 @@ afterEach(cleanup);
 describe.each(Object.keys(CATALOGUES) as (keyof typeof CATALOGUES)[])('%s: the notice over figures that are not zero', (locale) => {
   const words = CATALOGUES[locale].leave.breakdown;
   it.each([
-    ['no_entitlement_table', words.statusNoEntitlementTable, words.statusNoEntitlementTableBody],
-    ['no_eligibility_match', words.statusNoEligibilityMatch, words.statusNoEligibilityMatchBody.replace('{typeName}', DATA.leaveType)],
+    ['no_entitlement_table', words.statusNoEntitlementTableTitle, words.statusNoEntitlementTableBody],
+    ['no_eligibility_match', words.statusNoEligibilityMatchTitle, words.statusNoEligibilityMatchBody.replace('{typeName}', DATA.leaveType)],
   ] as const)('%s', (entitlementStatus, title, body) => {
     render(
       <NextIntlClientProvider locale={locale} messages={CATALOGUES[locale]} onError={(error) => { throw error; }}>

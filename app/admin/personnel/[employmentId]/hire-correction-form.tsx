@@ -96,7 +96,7 @@ export function HireCorrectionForm({
   const derivedOrganisation=useDerivedOrganisation({employmentId,companyId:informationValues.companyId||undefined,asOf:informationValues.hiredOn||undefined});
   // The Business Group row is there from the first paint and keeps its place whatever Group structure answers. The last
   // answer stays while a new date is read: it is about this employment, so another date only asks the same question again.
-  const groupRead=derivedOrganisation.loading?derivedOrganisation.last??{}:derivedOrganisation;
+  const groupRead=derivedOrganisation.loading?derivedOrganisation.last??{data:undefined,failed:false}:derivedOrganisation;
   const businessGroup=businessGroupState(groupRead);
   const editableFields=fields.filter(field=>field.field!=='businessUnitId'||businessGroup.kind==='choose');
   const t = useTranslations('people.detail.movement.hireCorrection');
@@ -366,11 +366,14 @@ export function HireCorrectionForm({
           </AlertDialog.Portal>
         </AlertDialog.Root>
       </div>
-      {/* The parent company, the reference date and the version, once a mapping is in use. Last, as in Information-Only
-          Correction: its height is not known before the answer, and nothing HR fills in or presses stands below it. */}
-      {groupRead.data&&businessGroup.kind!=='choose'&&<div className="border-t border-border p-4">
-        <DerivedOrganisationFields state={{data:groupRead.data,failed:false,loading:false}}/>
-      </div>}
+      {/* The parent company, the reference date and the version. Folded, and there before the answer: its height is not
+          known until then, and another card with fields of its own stands below this one. */}
+      <details className="border-t border-border px-4 py-3 text-sm">
+        <summary className="cursor-pointer">{tOrganisation('title')}</summary>
+        <div className="mt-2">
+          <DerivedOrganisationFields state={{data:groupRead.data,failed:groupRead.failed,loading:businessGroup.kind==='waiting'}}/>
+        </div>
+      </details>
     </form>
   );
 }
