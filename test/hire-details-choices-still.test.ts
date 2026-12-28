@@ -253,8 +253,9 @@ it('no choice on Correct hire details moves another field, at 1440 and 390 wide'
       }
       await picture(page, `${slug}-2-end-date`, INTERNSHIP);
 
-      for (const one of await controlsOf(page)) {
-        if (one.name === 'Employment Type' || !one.other) continue;
+      for (const { name, other } of await controlsOf(page)) {
+        if (name === 'Employment Type' || !other) continue;
+        const one = await control(page, name); // asked for again: the Business Group list is a new one once another company is read
         await centre(one);
         await stands(at(one.name), page, () => choose(page, one, one.name === 'Company' ? harbour : one.name === 'Department' ? 'Human Resources' : undefined));
       }
