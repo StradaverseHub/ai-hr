@@ -887,6 +887,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14210,when:1795495010810,tag:'10810_leave_benefit_date_any_date'},
  // 28 Dec 2026 (board d5444f97, 10820, PROVISIONAL) — leave_type.encashment_pay_item_id, overtaken_pay_item_id and negative_pay_item_id: the pay items HR names for leave when an employee resigns (nullable, ON DELETE SET NULL, NULL on every existing type). No backfill, grant, policy, function, trigger or index.
  {idx:14220,when:1795495010820,tag:'10820_leave_resignation_pay_items'},
+ // 28 Dec 2026 (board 9f9e4adb, 10890, PROVISIONAL) — Late In, Early Out and Absent payroll deductions from attendance: attendance_deduction_revision (dated, append only) and payroll_attendance_deduction_day (the dates behind a payroll line), one unique index on payroll_individual_txn (deferred on a large table), and the dates a leave decision reads. Nothing is switched on. Additive.
+ {idx:14290,when:1795495010890,tag:'10890_attendance_payroll_deduction'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1061,6 +1063,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10800_api_builder_administrator_access':'a9d9aefb6c49f21fb45506cfc30742f8cc2495b9f3c524e1521379e9785f99bf',
  '10810_leave_benefit_date_any_date':'39ad53f0c30021545b95156212700d741c306b119ba84317296e889df82750c8',
  '10820_leave_resignation_pay_items':'c3886726ab3821a7f4fa7af83c320922be4a34e5838e473a743e16ee7aef9b1e',
+ '10890_attendance_payroll_deduction':'acd9ea3236cee35bd18f3d6f5b37d9cfc9624f782bef05c2ed28a7b73df11ee0',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

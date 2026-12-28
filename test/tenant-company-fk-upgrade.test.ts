@@ -604,6 +604,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14210,version:'7',when:1795495010810,tag:'10810_leave_benefit_date_any_date',breakpoints:true},
  // 28 Dec 2026 (board d5444f97, 10820, PROVISIONAL) — leave_type.encashment_pay_item_id, overtaken_pay_item_id and negative_pay_item_id: the pay items HR names for leave when an employee resigns (nullable, ON DELETE SET NULL, NULL on every existing type). No backfill, grant, policy, function, trigger or index.
  {idx:14220,version:'7',when:1795495010820,tag:'10820_leave_resignation_pay_items',breakpoints:true},
+ // 28 Dec 2026 (board 9f9e4adb, 10890, PROVISIONAL) — Late In, Early Out and Absent payroll deductions from attendance: attendance_deduction_revision (dated, append only) and payroll_attendance_deduction_day (the dates behind a payroll line), one unique index on payroll_individual_txn (deferred on a large table), and the dates a leave decision reads. Nothing is switched on. Additive.
+ {idx:14290,version:'7',when:1795495010890,tag:'10890_attendance_payroll_deduction',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2521,6 +2523,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.overtime_claim_company_in_use(uuid)',app:true},
    {fn:'app.overtime_claim_company_delete_guard()',app:false},
    // 10780 end.
+   // 10890 (board 9f9e4adb): Late In, Early Out and Absent payroll deductions. The guard is a trigger; the dates are read by a leave decision (it checks the tenant and the caller itself).
+   {fn:'app.attendance_deduction_revision_guard()',app:false},
+   {fn:'app.leave_attendance_deduction_days(uuid[],uuid[])',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3949,6 +3954,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'overtime_claim_version_salary':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'overtime_claim_decision':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 10780 end.
+   // 10890 (board 9f9e4adb): settings are only added; the dates behind a payroll line are added and removed with it, never changed.
+   'attendance_deduction_revision':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'payroll_attendance_deduction_day':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -4571,6 +4579,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:"overtime_claim_decision",name:"overtime_claim_decision_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND EXISTS (SELECT 1 FROM public.employment e WHERE e.id = overtime_claim_decision.employment_id AND e.tenant_id = overtime_claim_decision.tenant_id AND e.company_id = ANY ((SELECT app.admin_company_ids())::uuid[]))",check:null},
    {table:"overtime_claim_decision",name:"overtime_claim_decision_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id())"},
    // 10780 end.
+   // 10890 (board 9f9e4adb): the account reads the settings and an administrator adds them in their own name; the dates belong to the payroll administrators of the line's company.
+   {table:"attendance_deduction_revision",name:"attendance_deduction_revision_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id())",check:null},
+   {table:"attendance_deduction_revision",name:"attendance_deduction_revision_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND (SELECT app.is_admin()) AND created_by = (SELECT app.current_user_id())"},
+   {table:"payroll_attendance_deduction_day",name:"payroll_attendance_deduction_day_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"payroll_attendance_deduction_day",name:"payroll_attendance_deduction_day_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])"},
+   {table:"payroll_attendance_deduction_day",name:"payroll_attendance_deduction_day_delete",cmd:"DELETE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

@@ -13,6 +13,9 @@
 --    payroll_attendance_deduction_day_once_uq. The rows go with their line (ON DELETE CASCADE) and are replaced, never changed.
 -- 3. payroll_individual_txn_attendance_line_uq: one attendance line per employee, company, payroll month, kind and Pay Item.
 --    The kind is source_ref, 'deduction:late_early' or 'deduction:absent'; nothing else writes those two values.
+-- 4. app.leave_attendance_deduction_days: the dates a leave decision must know, so that approving or cancelling leave asks for
+--    the processed payroll that charged the date to be processed again, and puts a closed one in Payroll's leave follow-up.
+--    Whoever decides leave has no payroll rights, so this answers for the requests they may decide: dates, never an amount.
 --
 -- THE INDEX ON A BUSY TABLE. payroll_individual_txn may be large, so its index must not be built inside the migration.
 -- online_migration.index_or_defer (2103) builds plain indexes only, so this adds its twin for a unique one: the table is
@@ -27,7 +30,7 @@
 -- txn_id names payroll_individual_txn by id alone: that table has no (id, tenant_id) key and gets none here, because it would
 -- be a second index on the busy table. The day names its own tenant, company and employee by tenant-bearing keys.
 --
--- Additive: no existing row, rule or function changes, no backfill, no data script. The previous web version ignores both
+-- Additive: no existing row, rule or function changes, no backfill, no data script (deferred_index gains is_unique, false). The previous web version ignores both
 -- tables. It would pay a line written by the new version as an ordinary one-off transaction and let HR change it, so after a
 -- code rollback process the open months again before closing them. Applies as the restricted owner. Rollback of the feature:
 -- save an empty setting for the Schedule Group.
