@@ -36,13 +36,14 @@ export function inCreditScope(p: CreditScope): SQL {
 }
 
 /**
- * `who`: these employees, worked out once for a statement, and `ofWho`: the rows of a table that are theirs. The table gets their
- * ids as ONE LIST, so it is read through its own index on the employee. Joined to `employment` instead, a table is read whole and
- * row security is asked about every row of every other company: 2 seconds, in a group of 5,000 employees, for an administrator of
- * 120 (test/replacement-credit-list-read-budget-939767d3.test.ts prints the plans).
+ * `who`: these employees, worked out once for a statement, and `theirRows`: a table's rows of each of them, read through its index
+ * on the employee. OFFSET 0 keeps it so. Joined freely, the table may be read whole, and row security is then asked about every row
+ * of every other company: 2 seconds, in a group of 5,000 employees, for an administrator of 120
+ * (test/replacement-credit-list-read-budget-939767d3.test.ts prints the plans).
  */
 export const whoCte = (whose: SQL): SQL => sql`who as materialized (select e.id, p.full_name as name from ${CREDIT_EMPLOYEES} where ${whose})`;
-export const ofWho = (employmentId: SQL): SQL => sql`${employmentId} = any(array(select who.id from who))`;
+export const theirRows = (table: 'leave_ledger' | 'toil_accrual', only = sql`true`): SQL =>
+  sql`who cross join lateral (select r.* from ${sql.raw(table)} r where r.employment_id = who.id and ${only} offset 0)`;
 
 /** Employees the search box lists at once. */
 export const CREDIT_EMPLOYEE_MATCHES = 20;

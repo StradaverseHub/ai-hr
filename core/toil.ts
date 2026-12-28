@@ -1041,7 +1041,7 @@ export function extendedMinutesAfterShiftEnd(p: { otMinutes: number | null; calc
 // half a day, rounded down, capped at one" agree only until a company changes a threshold. See that file.
 import { attendanceClaimWindow, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
 import { actorDisplayNameSql } from './actor-display-names';
-import { inCreditScope, ofWho, whoCte } from './replacement-credit-scope';
+import { inCreditScope, theirRows, whoCte } from './replacement-credit-scope';
 // r406 — `leaveCreditWindowCredit` joins the re-export: the one Leave Credit row window → days step.
 export { eligibleExtendedMinutes, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
 
@@ -3648,8 +3648,7 @@ async function earnedCreditRegisterTx(tx:Tx,ctx:SessionContext,p:CreditRegisterR
       with ${whoCte(whose)},lot as (
         select a.id,a.employment_id,who.name,a.worked_date,a.created_at,a.expires_on,a.status::text as state,
             a.days_credited as earned,a.days_taken as used,greatest(a.days_credited-a.days_taken,0) as remaining
-          from toil_accrual a join who on who.id=a.employment_id
-         where ${ofWho(sql`a.employment_id`)}
+          from ${theirRows('toil_accrual')} a
       ),credit as (select lot.*,${creditStatusSql(today)} as status from lot
       ),matched as materialized (
         select c.*,row_number() over (order by c.worked_date desc,c.created_at desc,c.id desc)::int as position,
