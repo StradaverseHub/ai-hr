@@ -37,6 +37,7 @@ import {
   type ApprovalLevel,
   type LeaveLevelKind,
 } from './leave-approval-policy';
+import { assertLeaveWorkflowNotChosenTx, type ChoosingLeaveType } from './leave-type-workflow';
 import { MAX_APPROVAL_STEPS, approvalLevelProblem, expandApprovalChain, type ApprovalLevelProblem } from '../lib/leave-approval-kinds';
 import { narrowedOrgCriteriaAxes, type OrgCriteria } from './org-criteria';
 import { LeaveCcConfigError, parseLeaveCcSources, storedLeaveCcSources, type LeaveCcSource } from '../lib/leave-approval-cc';
@@ -60,6 +61,9 @@ export type ApprovalTemplate = {
    *  of them covers every leave type (a rule with no leave type). */
   leaveTypeIds: string[];
   allLeaveTypes: boolean;
+  /** ba72bef2 — the leave types that chose this workflow themselves (leave_type.approval_template_id), active or not, by name.
+   *  While there is one, the workflow can be neither made inactive nor deleted. */
+  chosenBy: ChoosingLeaveType[];
 };
 
 export type ApprovalTemplateInput = {
@@ -167,11 +171,18 @@ const usageColumns = {
     select 1 from leave_approval_policy p
     where p.template_id = ${leaveApprovalTemplate.id} and p.active = true and p.leave_type_id is null
   )`,
+  // The outer row is named in full: a one-table selection renders its columns unqualified, which would bind to the leave type.
+  chosenBy: sql<ChoosingLeaveType[] | null>`(
+    select jsonb_agg(jsonb_build_object('id', y.id, 'name', y.name, 'inactive', y.archived_at is not null) order by y.name, y.id)
+    from public.leave_type y
+    where y.tenant_id = leave_approval_template.tenant_id and y.approval_template_id = leave_approval_template.id
+  )`,
 };
 
 type TemplateRow = {
   id: string; name: string; description: string | null; levels: unknown; isTenantDefault: boolean; active: boolean;
   cc: unknown; assignedCount: number | null; leaveTypeIds: string[] | null; allLeaveTypes: boolean | null;
+  chosenBy: ChoosingLeaveType[] | null;
 };
 function templateFromRow(r: TemplateRow): ApprovalTemplate {
   return {
@@ -185,6 +196,7 @@ function templateFromRow(r: TemplateRow): ApprovalTemplate {
     cc: storedLeaveCcSources(r.cc),
     leaveTypeIds: r.leaveTypeIds ?? [],
     allLeaveTypes: r.allLeaveTypes === true,
+    chosenBy: r.chosenBy ?? [],
   };
 }
 const templateSelection = {
@@ -493,6 +505,8 @@ export async function setApprovalTemplateActive(ctx: SessionContext, id: string,
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     if (!active) {
+      // ba72bef2 (D6) — first, because this refusal names the leave types HR has to change.
+      await assertLeaveWorkflowNotChosenTx(tx, id, 'makeInactive');
       // Block deactivation while any ACTIVE rule references the template — admin must reassign first
       // (deterministic; avoids silently repointing live routing to the fallback chain).
       const [ref] = await tx
@@ -544,6 +558,8 @@ export async function deleteApprovalTemplate(ctx: SessionContext, id: string) {
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    // ba72bef2 (D6) — a leave type that chose it holds it, with its own names in the refusal.
+    await assertLeaveWorkflowNotChosenTx(tx, id, 'delete');
     // Hard delete only when NO policy row (active OR archived) references it — the FK enforces this too,
     // but a pre-check gives a friendly error instead of a raw constraint failure.
     const [ref] = await tx

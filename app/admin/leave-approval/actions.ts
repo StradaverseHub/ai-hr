@@ -24,6 +24,7 @@ import {
   unassignApprovalTemplate,
   updateApprovalTemplate,
 } from '@/core/leave-approval-template';
+import { LeaveWorkflowChosenError } from '@/core/leave-type-workflow';
 
 // 0d147b78: the approval editor now lives on the Approval Workflow tab of Leave Settings; post-action
 // redirects land there (the old /admin/leave-approval route 308-redirects here too).
@@ -116,7 +117,19 @@ export async function saveApprovalTemplateAction(formData: FormData): Promise<Sa
 // that goes through saveApprovalTemplateAction like every other template save, so nothing is created until
 // the administrator saves. The service `duplicateApprovalTemplate` is untouched.
 
-/** Activate / deactivate a template. Deactivation is blocked while an active rule references it. */
+/** The most leave types a refusal names; it travels in the page's address. */
+const NAMED_LEAVE_TYPES = 10;
+/** ba72bef2 (D6) — a workflow a leave type has chosen stays: the refusal names those leave types, so HR knows where to choose
+ *  another. Any other refusal keeps the words it had. */
+async function templateRefusal(e: unknown): Promise<string> {
+  if (!(e instanceof LeaveWorkflowChosenError)) return publicErrorMessage(e);
+  const t = await getTranslations('leaveApprovalTemplates.chosen');
+  const names = e.leaveTypes.slice(0, NAMED_LEAVE_TYPES).map((y) => (y.inactive ? t('inactiveType', { name: y.name }) : y.name));
+  const more = e.leaveTypes.length - names.length;
+  return t(e.act, { names: more > 0 ? t('andMore', { names: names.join(', '), count: more }) : names.join(', ') });
+}
+
+/** Activate / deactivate a template. Deactivation is blocked while a leave type has chosen it, or an active rule references it. */
 export async function setApprovalTemplateActiveAction(formData: FormData) {
   const s = await getSession();
   const templateId = String(formData.get('templateId') ?? '');
@@ -124,7 +137,7 @@ export async function setApprovalTemplateActiveAction(formData: FormData) {
   try {
     await setApprovalTemplateActive(s, templateId, active);
   } catch (e) {
-    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(e))}`);
+    redirect(`${PAGE}?error=${encodeURIComponent(await templateRefusal(e))}`);
   }
   redirect(`${PAGE}?toast=${encodeURIComponent(active ? 'Template activated' : 'Template deactivated')}`);
 }
@@ -136,7 +149,7 @@ export async function deleteApprovalTemplateAction(formData: FormData) {
   try {
     await deleteApprovalTemplate(s, templateId);
   } catch (e) {
-    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(e))}`);
+    redirect(`${PAGE}?error=${encodeURIComponent(await templateRefusal(e))}`);
   }
   redirect(`${PAGE}?toast=${encodeURIComponent('Template deleted')}`);
 }

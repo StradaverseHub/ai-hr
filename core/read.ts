@@ -2240,10 +2240,12 @@ export function leaveTypeScreenIdentity(ctx: SessionContext, p: { leaveTypeId: s
  * companies the administrator manages that have the company-wide setting on (Special Setting, which lists the same
  * companies). One count for the statement, the same on every row: the companies of the administrator's role are read once
  * (migration 7760), whatever the number of companies or leave types.
+ *
+ * ba72bef2: and the approval workflow each type chose, by id. The page has the workflows and their names already.
  */
 export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
-): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean; halfShiftFullDeduction: boolean; halfShiftFullCompanies: number }[]> {
+): Promise<{ id: string; minDaysPerApplication: string | null; hasApplications: boolean; halfShiftFullDeduction: boolean; halfShiftFullCompanies: number; approvalTemplateId: string | null }[]> {
   return withTenant(ctx, async (tx) =>
     tx
       .select({
@@ -2257,6 +2259,7 @@ export function listLeaveTypeApplicationRules(
           select count(*)::int from managed, company c
            where c.leave_half_day_full_deduction and c.archived_at is null
              and (managed.companies ? 'all' or managed.companies -> 'ids' ? c.id::text))`,
+        approvalTemplateId: leaveType.approvalTemplateId,
       })
       .from(leaveType),
   );

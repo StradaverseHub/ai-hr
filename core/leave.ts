@@ -45,6 +45,8 @@ import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps, superiorDep
 // bf9cab9e — the people above an employee: the one walk every Direct Superior level reads.
 import { assertHigherSuperiorTx, HIGHER_SUPERIOR_REFUSALS, higherSuperiorDecisionSql, isHigherSuperiorSql, leaveSuperiorsTx } from './leave-superiors';
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
+// ba72bef2 — the approval workflow a leave type chose for itself, asked before the assignments.
+import { leaveTypeWorkflowDecision, leaveTypeWorkflowSql } from './leave-type-workflow';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 // 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
 import { decidesUnseenEmployee, inLeaveDecisionTurnTx, outsideDateRange, outsideLeaveWaitingSql, outsideTurnPayload } from './leave-outside-approver';
@@ -5569,17 +5571,21 @@ async function requestEmergencyLeave(
  * flag and the assigned template could disagree and the flag always won. The flag is gone (the column
  * survives, unread — no migration); the resolved chain decides, exactly as the assignment screen implies.
  *
- * Returns the chain as resolved (`resolveApprovalChain` — most-specific matching active rule, else the
- * tenant-default template, else the built-in direct_manager → hr_admin fallback) TOGETHER with the
+ * Returns the chain as resolved (the workflow the leave type chose, ba72bef2; else `resolveApprovalChain` — most-specific
+ * matching active rule, else the tenant-default template, else the built-in direct_manager → hr_admin fallback) TOGETHER with the
  * requester's scoping attributes, so the one resolution serves both callers (the per-date-approval gate in
  * requestLeave and generateApprovalSteps below) and the two can never disagree about a request's shape.
  * Null only when the employment row is not visible.
  */
 async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTypeId: string, days: number) {
-  const subject = await readApprovalSubjectTx(tx, employmentId);
+  const subject = await readApprovalSubjectTx(tx, employmentId, leaveTypeId);
   if (!subject) return null;
-  const { companyId, gradeGroupId, ...attr } = subject;
+  const { companyId, gradeGroupId, ownWorkflow, ...attr } = subject;
 
+  // ba72bef2 — THE LEAVE TYPE'S OWN WORKFLOW COMES FIRST, for an employee it covers. It was read with the requester above, so a
+  // leave type without a choice costs no statement and falls through to exactly the lookup below. Everything that needs a
+  // request's approvers asks this function, so all of it follows the choice.
+  //
   // 2B-2 / ADR-0071: the chain is data — resolve the most-specific matching rule for this request.
   //
   // r293 — `resolveApprovalDecision` rather than its `resolveApprovalChain` wrapper, because the admin
@@ -5591,6 +5597,7 @@ async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTy
   // priority rules decide (tab 5): first rule that fits, then the organisation default, then the built-in chain.
   // Before that, `resolveLeaveRuleDecisionTx` answers null and leave_approval_policy routes exactly as before.
   const decision =
+    leaveTypeWorkflowDecision(ownWorkflow, { companyId, gradeGroupId, ...attr, days }) ??
     (await resolveLeaveRuleDecisionTx(tx, { employmentId, companyId, leaveTypeId, days })) ??
     (await resolveApprovalDecision(tx, companyId, leaveTypeId, { ...attr, gradeGroupId, days }));
   // fda51b37 — `chain` is the steps the request runs: a sequential level counts once per step it compiles to, so the
@@ -5600,8 +5607,9 @@ async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTy
 
 /** The requester's company and current assignment, read together (d2736b4c: shared with the template
  *  preview, which resolves a draft chain for an employee without matching any rule). The optional grade
- *  group is unique per tenant and grade, so it does not multiply the requester's assignment rows. */
-async function readApprovalSubjectTx(tx: Tx, employmentId: string) {
+ *  group is unique per tenant and grade, so it does not multiply the requester's assignment rows.
+ *  ba72bef2 — with the workflow the leave type chose, in the same statement; the preview of a draft has no leave type. */
+async function readApprovalSubjectTx(tx: Tx, employmentId: string, leaveTypeId: string | null = null) {
   const [subject] = await tx
     .select({
       companyId: company.id,
@@ -5611,6 +5619,7 @@ async function readApprovalSubjectTx(tx: Tx, employmentId: string) {
       positionId: assignment.positionId,
       employmentType: assignment.employmentType,
       businessUnitId: department.businessUnitId,
+      ownWorkflow: leaveTypeWorkflowSql(leaveTypeId),
     })
     .from(employment)
     .innerJoin(company, eq(company.id, employment.companyId))
@@ -5792,7 +5801,7 @@ export function resolveLeaveCcSources(sources: readonly LeaveCcSource[], subject
 }
 
 async function readDecisionCcSourcesTx(tx: Tx, decision: ApprovalDecision): Promise<LeaveCcSource[]> {
-  // d2736b4c part 2 — a priority-rule decision names its template; read its CC directly.
+  // d2736b4c part 2 — a priority-rule decision names its template; read its CC directly. ba72bef2 — so does a leave type's choice.
   if (decision.templateId) {
     const [row] = await tx
       .select({ cc: leaveApprovalTemplate.cc })
@@ -5920,7 +5929,8 @@ async function resolveChainStepsTx(
 export type ApprovalChainPreview = {
   /** Every level of the RESOLVED template chain, in order, kept or dropped. */
   levels: ResolvedChainLevel[];
-  /** Where the chain came from: a scoped rule, the org-wide default template, or the built-in fallback. */
+  /** Where the chain came from: the leave type's own workflow, a scoped rule, the org-wide default template, or the built-in
+   *  fallback. */
   source: ApprovalDecisionSource;
   /** The winning rule's id when `source === 'rule'`. */
   ruleId: string | null;

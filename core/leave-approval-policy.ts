@@ -161,9 +161,12 @@ function beats(a: RuleRow, b: RuleRow): boolean {
   return a.id < b.id;
 }
 
-/** Where a resolved chain came from. `'rule'` is the only source that names a rule — the other two mean
+/** Where the assignments' own answer came from. `'rule'` is the only source that names a rule — the other two mean
  *  no rule won, so there is nothing to name. */
-export type ApprovalDecisionSource = 'rule' | 'tenant-default' | 'fallback';
+export type AssignmentDecisionSource = 'rule' | 'tenant-default' | 'fallback';
+/** Where a request's chain came from: ba72bef2 — the workflow the leave type itself chose (core/leave-type-workflow.ts,
+ *  asked first), else the assignments. */
+export type ApprovalDecisionSource = 'leave-type' | AssignmentDecisionSource;
 
 /** The whole answer to "who approves this request", not only the chain: WHICH rule won, and WHERE the
  *  chain came from when none did. The extra two fields are what lets the approval replay report coverage —
@@ -180,10 +183,12 @@ export type ApprovalDecision = {
    *  d2736b4c cutover this is the priority rule's lineage id (core/leave-approval-rules.ts). */
   ruleId: string | null;
   source: ApprovalDecisionSource;
-  /** d2736b4c part 2 — the template the chain came from, when the priority rules decided (null for the built-in chain).
-   *  Absent on a leave_approval_policy decision, whose template is read through `ruleId`. */
+  /** d2736b4c part 2 — the template the chain came from, when the priority rules decided (null for the built-in chain) or the
+   *  leave type chose it. Absent on a leave_approval_policy decision, whose template is read through `ruleId`. */
   templateId?: string | null;
 };
+/** ba72bef2 — a decision of the assignments alone, which never says 'leave-type'. */
+export type AssignmentDecision = ApprovalDecision & { source: AssignmentDecisionSource };
 
 /**
  * Every active rule and template a decision can draw on, READ ONCE.
@@ -290,7 +295,7 @@ export function decideApproval(
   companyId: string,
   leaveTypeId: string | null,
   attrs: ApprovalMatchAttrs = {},
-): ApprovalDecision {
+): AssignmentDecision {
   // The effective ordered chain of a rule: the template's levels when template-driven (and the template is
   // active), else the row's own levels.
   const effectiveLevels = (r: RuleRow): ApprovalLevel[] =>
@@ -319,22 +324,23 @@ export function decideApproval(
   return decision(FALLBACK_CHAIN, null, 'fallback');
 }
 
-/** d2736b4c part 2 — the same builder for the priority-rule resolver (core/leave-approval-rules.ts). */
-export function approvalDecisionOf(
+/** d2736b4c part 2 — the same builder for the priority-rule resolver (core/leave-approval-rules.ts) and, ba72bef2, for the
+ *  workflow a leave type chose (core/leave-type-workflow.ts). */
+export function approvalDecisionOf<S extends ApprovalDecisionSource>(
   resolvedLevels: readonly ApprovalLevel[],
   ruleId: string | null,
-  source: ApprovalDecisionSource,
+  source: S,
   templateId: string | null,
-): ApprovalDecision {
+): ApprovalDecision & { source: S } {
   return { ...decision([...resolvedLevels], ruleId, source), templateId };
 }
 
 /** The ONE place an ApprovalDecision is built, so `levels` can only ever be `resolvedLevels`' kinds. */
-function decision(
+function decision<S extends ApprovalDecisionSource>(
   resolvedLevels: ApprovalLevel[],
   ruleId: string | null,
-  source: ApprovalDecisionSource,
-): ApprovalDecision {
+  source: S,
+): ApprovalDecision & { source: S } {
   return { levels: resolvedLevels.map((l) => l.kind), resolvedLevels, ruleId, source };
 }
 
