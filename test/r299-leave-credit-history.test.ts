@@ -166,13 +166,15 @@ describe('Leave Credit history — derived, classified, and the running total is
     await decideLeave(mgrCtx, { leaveRequestId: leave.leaveRequestId, decision: 'approved' });
     const beforeReturn = await listEarnedLeaveCredits(admin,{companyIds:[b.companyId],employmentId:emp.employmentId,today:TODAY,limit:1});
     expect(beforeReturn.matched).toBe(4);expect(beforeReturn.rows).toHaveLength(1);
-    expect(beforeReturn.summary).toEqual({earned:4.5,used:1,expired:.5,available:2});
+    // 939767d3: with the days paid out, and what expires first. The request's credit runs for longer than this one.
+    const soonest=(days:number)=>({on:addDays(SOON.applyOn,20),days,employees:1,employeeName:'Aisyah History'});
+    expect(beforeReturn.summary).toEqual({earned:4.5,used:1,expired:.5,available:2,paidOut:0,nextExpiry:soonest(1)});
     const usedCredit=(await listEarnedLeaveCredits(admin,{employmentId:emp.employmentId,status:'partially_used',today:TODAY})).rows[0];
     expect(usedCredit.workedDate).toBe(worked(5));expect(usedCredit.used).toBe(1);
     expect(usedCredit.usage).toEqual([{requestId:leave.leaveRequestId,date:mon,days:1}]);
     await adminCancelLeave(admin, { leaveRequestId: leave.leaveRequestId, reason: 'Plans changed' });
     const afterReturn=await listEarnedLeaveCredits(admin,{companyIds:[b.companyId],employmentId:emp.employmentId,today:TODAY});
-    expect(afterReturn.rows).toHaveLength(4);expect(afterReturn.summary).toEqual({earned:4.5,used:0,expired:.5,available:3});
+    expect(afterReturn.rows).toHaveLength(4);expect(afterReturn.summary).toEqual({earned:4.5,used:0,expired:.5,available:3,paidOut:0,nextExpiry:soonest(2)});
     expect(afterReturn.rows.find(row=>row.workedDate===worked(2))).toMatchObject({actorName:'Mahmud Manager',actorIsSystem:false});
     expect(afterReturn.rows.find(row=>row.accrualId===usedCredit.accrualId)).toMatchObject({used:0,available:2,status:'available',usage:[]});
     expect(afterReturn.rows.find(row=>row.accrualId===toReverse.accrualId)).toMatchObject({status:'reversed',reversible:false});
@@ -261,7 +263,7 @@ describe('Leave Credit history — derived, classified, and the running total is
     await decideLeave(approver,{leaveRequestId:leave.leaveRequestId,decision:'approved'});
     const register=await listEarnedLeaveCredits(admin,{employmentId:emp.employmentId,today:TODAY});
     expect(await listOwnEarnedLeaveCredits(employee,{today:TODAY})).toEqual(register);
-    expect(register.summary).toEqual({earned:2,used:2,expired:0,available:0});
+    expect(register.summary).toEqual({earned:2,used:2,expired:0,available:0,paidOut:0,nextExpiry:null});
     expect(register.rows.find(row=>row.accrualId===first.accrualId)?.usage).toEqual([{requestId:leave.leaveRequestId,date:mon,days:.75}]);
     expect(register.rows.find(row=>row.accrualId===second.accrualId)?.usage).toEqual([{requestId:leave.leaveRequestId,date:mon,days:.25},{requestId:leave.leaveRequestId,date:tue,days:1}]);
     expect(register.rows.every(row=>row.status==='fully_used'&&row.unattributedUsed===0)).toBe(true);
@@ -270,7 +272,8 @@ describe('Leave Credit history — derived, classified, and the running total is
     await decideLeaveCancellation(approver,{cancellationRequestId:cancel.cancellationRequestId,decision:'approved'});
     const remaining=await listEarnedLeaveCredits(admin,{employmentId:emp.employmentId,today:TODAY});
     expect(await listOwnEarnedLeaveCredits(employee,{today:TODAY})).toEqual(remaining);
-    expect(remaining.summary).toEqual({earned:2,used:1,expired:0,available:1});
+    const next=(on:string,days:number)=>({on,days,employees:1,employeeName:'Split credit employee'});
+    expect(remaining.summary).toEqual({earned:2,used:1,expired:0,available:1,paidOut:0,nextExpiry:next(addDays(TODAY,100),1)});
     expect(remaining.rows.find(row=>row.accrualId===first.accrualId)).toMatchObject({used:.75,available:0,usage:[{date:tue,days:.75}]});
     expect(remaining.rows.find(row=>row.accrualId===second.accrualId)).toMatchObject({used:.25,available:1,usage:[{date:tue,days:.25}]});
     expect(remaining.rows.every(row=>row.unattributedUsed===0)).toBe(true);
@@ -278,7 +281,7 @@ describe('Leave Credit history — derived, classified, and the running total is
     await adminCancelLeave(admin,{leaveRequestId:survivor.requestId,reason:'Cancel remaining date'});
     const restored=await listEarnedLeaveCredits(admin,{employmentId:emp.employmentId,today:TODAY});
     expect(await listOwnEarnedLeaveCredits(employee,{today:TODAY})).toEqual(restored);
-    expect(restored.summary).toEqual({earned:2,used:0,expired:0,available:2});
+    expect(restored.summary).toEqual({earned:2,used:0,expired:0,available:2,paidOut:0,nextExpiry:next(addDays(TODAY,90),.75)});
     expect(restored.rows.find(row=>row.accrualId===first.accrualId)).toMatchObject({available:.75,usage:[]});
     expect(restored.rows.find(row=>row.accrualId===second.accrualId)).toMatchObject({available:1.25,usage:[]});
   });

@@ -16,6 +16,7 @@ import {remainingDatedToilCredit,calculateDatedToilCredit,toilMeasuredCreditDays
  */
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { assertCanDecide } from './approvals';
 import { earnedCycleStart } from './leave';
@@ -1041,7 +1042,8 @@ export function extendedMinutesAfterShiftEnd(p: { otMinutes: number | null; calc
 // A second copy in the component would have been the alternative, and two implementations of "240 minutes is
 // half a day, rounded down, capped at one" agree only until a company changes a threshold. See that file.
 import { attendanceClaimWindow, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
-import { actorDisplayNamesTx } from './actor-display-names';
+import { actorDisplayNameSql, actorDisplayNamesTx } from './actor-display-names';
+import { CREDIT_EMPLOYEES, inCreditScope } from './replacement-credit-scope';
 // r406 — `leaveCreditWindowCredit` joins the re-export: the one Leave Credit row window → days step.
 export { eligibleExtendedMinutes, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
 
@@ -3886,40 +3888,116 @@ export type EarnedLeaveCreditRow = {
   datedCredits?:{sequence:number;date:string;dayClass:DatedToilCreditEvidence['parts'][number]['dayClass'];countedMinutes:number;earned:number;used:number;available:number;expired:number}[];
 };
 
-/** One row per actual earned lot; its ledger and allocation events remain the audit authority. */
+/** 939767d3 — the figures of ALL the filtered credits, not of one page of them: the list's own columns added up, with the days
+ * paid out and the earliest date on which something still available expires. */
+export type CreditRegisterSummary = {
+  earned:number;used:number;expired:number;available:number;paidOut:number;
+  /** Several employees may lose credit on the same day: `days` is theirs together, and `employeeName` is given for one only. */
+  nextExpiry:{on:string;days:number;employees:number;employeeName:string|null}|null;
+};
+type EarnedCreditRegister = {
+  rows:EarnedLeaveCreditRow[];matched:number;truncated:boolean;summary:CreditRegisterSummary;
+  /** The page read. One past the end answers with the last. */
+  page:number;
+};
 type CreditRegisterFilters = { status?:CreditRegisterStatus; from?:string; to?:string; today?:string };
-type CreditRegisterRead = CreditRegisterFilters & { companyIds?:string[]; employmentId?:string; limit?:number; offset?:number };
+/** `page` (from 1, of `limit` rows) or `offset`, never both. */
+type CreditRegisterRead = CreditRegisterFilters & { companyIds?:string[]; employmentId?:string; limit?:number; offset?:number; page?:number };
 
-/** HR and personal entry points share every accounting projection, but never share their authorization. */
+/** One row per actual earned lot; its ledger and allocation events remain the audit authority.
+ * HR and personal entry points share every accounting projection, but never share their authorization. */
 export async function listEarnedLeaveCredits(ctx:SessionContext,p:CreditRegisterRead={}) {
   if(!isAdminCtx(ctx))throw new ToilSweepForbiddenError('Only HR administrators may view the earned credit register.');
-  return withTenant(ctx,tx=>earnedCreditRegisterTx(tx,ctx,p,'hr'));
+  return withTenant(ctx,tx=>earnedCreditRegisterTx(tx,ctx,p,'hr'),{readOnlySnapshot:true});
 }
 
 export async function listOwnEarnedLeaveCredits(ctx:SessionContext,p:CreditRegisterFilters & {limit?:number;offset?:number}={}) {
   // This entry point cannot be redirected to another subject, even by a manager or HR operator.
   const allowed=new Set(['status','from','to','today','limit','offset']);
   if(Object.keys(p).some(key=>!allowed.has(key)))throw new ToilSweepForbiddenError('A personal credit register cannot select another employee.');
-  return withTenant(ctx,tx=>earnedCreditRegisterTx(tx,ctx,p,'own'));
+  return withTenant(ctx,tx=>earnedCreditRegisterTx(tx,ctx,p,'own'),{readOnlySnapshot:true});
 }
 
-async function earnedCreditRegisterTx(tx:Tx,ctx:SessionContext,p:CreditRegisterRead,audience:'hr'|'own') {
+/** `creditRegisterFigures` (lib/leave-credit-register.ts) over the columns of `lot`, so credits can be filtered, counted and added
+ * up without reading every one of them. test/replacement-credit-register-939767d3.test.ts holds the two rules equal over every
+ * stored state, use and expiry date. */
+const creditStatusSql=(today:string)=>sql`case
+    when lot.state='reversed' then 'reversed' when lot.state='converted_to_pay' then 'paid_out' when lot.remaining=0 then 'fully_used'
+    when lot.state='lapsed' or lot.expires_on<${today}::date then 'expired' when lot.used>0 then 'partially_used' else 'available' end`;
+
+type RegisterPageRow={matched:number;earned:string;used:string;expired:string;available:string;paid_out:string;
+  next_on:string|null;next_days:string|null;next_employees:number;next_name:string|null;position:number|null;id:string|null};
+
+async function earnedCreditRegisterTx(tx:Tx,ctx:SessionContext,p:CreditRegisterRead,audience:'hr'|'own'):Promise<EarnedCreditRegister> {
     const today=p.today??todayInKualaLumpur();
     const requestedLimit=Number.isFinite(p.limit)?Math.trunc(p.limit!):500;
     const limit=Math.max(1,Math.min(audience==='own'?2000:500,requestedLimit));
-    const offset=Number.isSafeInteger(p.offset)&&(p.offset??0)>0?p.offset!:0;
-    const empty={rows:[] as EarnedLeaveCreditRow[],matched:0,truncated:false,summary:{earned:0,used:0,expired:0,available:0}};
+    const skip=Number.isSafeInteger(p.offset)&&(p.offset??0)>0?p.offset!:0;
+    const askedPage=Number.isSafeInteger(p.page)&&p.page!>0?p.page!-1:null;
+    const empty:EarnedCreditRegister={rows:[],matched:0,truncated:false,summary:{earned:0,used:0,expired:0,available:0,paidOut:0,nextExpiry:null},page:1};
     if(p.companyIds?.length===0||(audience==='own'&&!ctx.personId))return empty;
-    const accruals=await tx.select({lot:toilAccrual,name:person.fullName,code:employment.employeeCode})
+    // WHICH credits, how many, and their totals: one statement over every filtered credit, whatever the number of employees.
+    const whose=audience==='own'?sql`e.person_id=${ctx.personId}::uuid`:inCreditScope(p);
+    const page=Array.from(await tx.execute<RegisterPageRow>(sql`
+      with lot as (
+        select a.id,a.employment_id,p.full_name as name,a.worked_date,a.created_at,a.expires_on,a.status::text as state,
+            a.days_credited as earned,a.days_taken as used,greatest(a.days_credited-a.days_taken,0) as remaining
+          from ${CREDIT_EMPLOYEES} join toil_accrual a on a.employment_id=e.id
+         where ${whose}
+      ),credit as (select lot.*,${creditStatusSql(today)} as status from lot
+      ),matched as materialized (
+        select c.*,row_number() over (order by c.worked_date desc,c.created_at desc,c.id desc)::int as position,
+            case when c.status in ('available','partially_used') then c.remaining else 0 end as available,
+            case when c.status='expired' then c.remaining else 0 end as expired,
+            case when c.status='paid_out' then c.remaining else 0 end as paid_out
+          from credit c
+         where true ${p.status?sql`and c.status=${p.status}`:sql``}
+           ${p.from?sql`and c.worked_date>=${p.from}::date`:sql``} ${p.to?sql`and c.worked_date<=${p.to}::date`:sql``}
+      ),total as (
+        select count(*)::int as matched,coalesce(sum(earned),0) as earned,coalesce(sum(used),0) as used,coalesce(sum(expired),0) as expired,
+            coalesce(sum(available),0) as available,coalesce(sum(paid_out),0) as paid_out,min(expires_on) filter (where available>0) as next_on
+          from matched
+      ),soonest as (
+        select sum(m.available) as days,count(distinct m.employment_id)::int as employees,min(m.name) as name
+          from matched m join total t on m.expires_on=t.next_on where m.available>0
+      )
+      select t.matched,t.earned::text,t.used::text,t.expired::text,t.available::text,t.paid_out::text,t.next_on::text,
+          s.days::text as next_days,s.employees as next_employees,s.name as next_name,m.position,m.id
+        from total t cross join soonest s left join matched m on
+          m.position>${askedPage===null?sql`${skip}::bigint`:sql`${limit}::bigint*least(${askedPage}::bigint,greatest(t.matched-1,0)/${limit}::bigint)`}
+          and m.position<=${limit}::bigint+${askedPage===null?sql`${skip}::bigint`:sql`${limit}::bigint*least(${askedPage}::bigint,greatest(t.matched-1,0)/${limit}::bigint)`}
+       order by m.position`));
+    const total=page[0],matched=total.matched,first=page[0].position,sum=(value:string)=>round2(Number(value));
+    const summary:CreditRegisterSummary={earned:sum(total.earned),used:sum(total.used),expired:sum(total.expired),available:sum(total.available),paidOut:sum(total.paid_out),
+      nextExpiry:total.next_on?{on:total.next_on,days:sum(total.next_days!),employees:total.next_employees,employeeName:total.next_employees===1?total.next_name:null}:null};
+    const lotIds=page.flatMap(row=>row.id?[row.id]:[]);
+    if(first===null)return {...empty,matched,summary,page:askedPage===null?Math.floor(skip/limit)+1:1};
+    // WHAT THE PAGE SAYS about each of its credits. Everything below is read for these credits, or for their employees, only.
+    const facts=await tx.select({lot:toilAccrual,name:person.fullName,code:employment.employeeCode,recordedAt:sql`coalesce(leave_ledger.created_at,toil_accrual.created_at)`.mapWith(toilAccrual.createdAt),
+        claimReason:sql<string|null>`(select r.reason from replacement_leave_request_date d join replacement_leave_request r on r.id=d.request_id
+          where d.subject_employment_id=toil_accrual.employment_id and d.accrual_id=toil_accrual.id order by d.id limit 1)`,
+        // 0bf0b3f9 D3 option A: the acting login's name through app.actor_display_names. The event of the grant itself first; a
+        // credit from before that event named it takes the one its ledger row was written with.
+        grant:sql<{id:string;type:string;name:string|null}|null>`(select json_build_object('id',g.id,'type',g.actor_type,'name',${actorDisplayNameSql(sql`g.actor_id`)})
+          from (select de.id,de.actor_type,de.actor_id from domain_event de
+             where de.tenant_id=toil_accrual.tenant_id and de.subject_employment_id=toil_accrual.employment_id
+               and date_trunc('milliseconds',de.occurred_at)=date_trunc('milliseconds',coalesce(leave_ledger.created_at,toil_accrual.created_at))
+               and (de.aggregate_id=toil_accrual.id or leave_ledger.id is not null)
+             order by (de.aggregate_id=toil_accrual.id) desc,de.sequence limit 1) g)`})
       .from(toilAccrual).innerJoin(employment,eq(employment.id,toilAccrual.employmentId)).innerJoin(person,eq(person.id,employment.personId))
-      .where(and(audience==='own'?eq(employment.personId,ctx.personId!):sql`app.is_admin_for(${employment.companyId})`,p.companyIds?inArray(employment.companyId,p.companyIds):undefined,p.employmentId?eq(toilAccrual.employmentId,p.employmentId):undefined))
-      .orderBy(asc(toilAccrual.workedDate),asc(toilAccrual.createdAt),asc(toilAccrual.id));
-    if(!accruals.length)return empty;
-    const lotIds=accruals.map(x=>x.lot.id),empIds=[...new Set(accruals.map(x=>x.lot.employmentId))];
+      .leftJoin(leaveLedger,eq(leaveLedger.id,toilAccrual.ledgerEntryId))
+      .where(anyUuid(toilAccrual.id,lotIds));
+    const byId=new Map(facts.map(row=>[row.lot.id,row]));
+    const empIds=[...new Set(facts.map(row=>row.lot.employmentId))];
+    // Every credit of these employees, in the consuming writer's FEFO order: event sequence is per aggregate, so it cannot order
+    // different credit lots.
+    const lotOrder=await tx.select({id:toilAccrual.id}).from(toilAccrual).where(anyUuid(toilAccrual.employmentId,empIds))
+      .orderBy(asc(toilAccrual.expiresOn),asc(toilAccrual.workedDate),asc(toilAccrual.id));
+    const lotRank=new Map(lotOrder.map((row,index)=>[row.id,index]));
     const events=await tx.select({aggregateId:domainEvent.aggregateId,eventType:domainEvent.eventType,sequence:domainEvent.sequence,
       payload:sql<Record<string,unknown>>`jsonb_build_object('requestId', ${domainEvent.payload}->'requestId', 'daysConsumed', ${domainEvent.payload}->'daysConsumed', 'daysRestored', ${domainEvent.payload}->'daysRestored', 'splitFromRequestId', ${domainEvent.payload}->'splitFromRequestId', 'creditDates', ${domainEvent.payload}->'creditDates')`})
-      .from(domainEvent).where(and(eq(domainEvent.tenantId,ctx.tenantId),
-      inArray(domainEvent.subjectEmploymentId,empIds),or(inArray(domainEvent.aggregateId,lotIds),inArray(domainEvent.eventType,['leave-request.split','leave-request.credit-dates.frozen']))))
+      .from(domainEvent).where(and(eq(domainEvent.tenantId,ctx.tenantId),anyUuid(domainEvent.subjectEmploymentId,empIds),
+        inArray(domainEvent.eventType,['toil.consumed','toil.restored','leave-request.split','leave-request.credit-dates.frozen'])))
       .orderBy(asc(domainEvent.sequence));
     const net=new Map<string,{accrualId:string;requestId:string;days:number;seq:number}>();
     const roots=new Map<string,string>();
@@ -3928,20 +4006,22 @@ async function earnedCreditRegisterTx(tx:Tx,ctx:SessionContext,p:CreditRegisterR
       const payload=event.payload as Record<string,unknown>;
       if(event.eventType==='leave-request.credit-dates.frozen'){const rows=frozenCreditDates(payload.creditDates);if(rows&&!frozenDates.has(event.aggregateId))frozenDates.set(event.aggregateId,rows);}
       if(event.eventType==='leave-request.split'&&typeof payload.splitFromRequestId==='string')roots.set(event.aggregateId,payload.splitFromRequestId);
-      if((event.eventType==='toil.consumed'||event.eventType==='toil.restored')&&typeof payload.requestId==='string'){
+      if((event.eventType==='toil.consumed'||event.eventType==='toil.restored')&&lotRank.has(event.aggregateId)&&typeof payload.requestId==='string'){
         const key=event.aggregateId+'|'+payload.requestId,old=net.get(key);
         const amount=Number(event.eventType==='toil.consumed'?payload.daysConsumed:payload.daysRestored)*(event.eventType==='toil.consumed'?1:-1);
         if(Number.isFinite(amount))net.set(key,{accrualId:event.aggregateId,requestId:payload.requestId,days:round2((old?.days??0)+amount),seq:old?.seq??Number(event.sequence)});
       }
     }
     const rootOf=(id:string)=>{const seen=new Set<string>();while(roots.has(id)&&!seen.has(id)){seen.add(id);id=roots.get(id)!;}return id;};
-    const requests=await tx.select().from(leaveRequest).where(inArray(leaveRequest.employmentId,empIds)).orderBy(asc(leaveRequest.startDate),asc(leaveRequest.id));
-    const requestIds=requests.map(x=>x.id);
-    const dates=requestIds.length?await tx.select().from(leaveRequestDate).where(inArray(leaveRequestDate.leaveRequestId,requestIds)).orderBy(asc(leaveRequestDate.leaveDate),asc(leaveRequestDate.id)):[];
-    // Event sequence is per aggregate, so it cannot order different credit lots. Match the consuming writer's FEFO order.
-    const lotRank=new Map([...accruals].sort((a,b)=>a.lot.expiresOn.localeCompare(b.lot.expiresOn)||a.lot.workedDate.localeCompare(b.lot.workedDate)||a.lot.id.localeCompare(b.lot.id)).map((row,index)=>[row.lot.id,index]));
+    // Only the leave that used one of these credits, and the parts it was split into.
+    const usedBy=new Set([...net.values()].map(x=>x.requestId));
+    const wanted=[...new Set([...usedBy,...roots.keys()])].filter(id=>usedBy.has(rootOf(id)));
+    const requests=await tx.select({id:leaveRequest.id,startDate:leaveRequest.startDate,endDate:leaveRequest.endDate,status:leaveRequest.status,days:leaveRequest.days})
+      .from(leaveRequest).where(and(anyUuid(leaveRequest.id,wanted),anyUuid(leaveRequest.employmentId,empIds))).orderBy(asc(leaveRequest.startDate),asc(leaveRequest.id));
+    const dates=await tx.select({leaveRequestId:leaveRequestDate.leaveRequestId,leaveDate:leaveRequestDate.leaveDate,days:leaveRequestDate.days,status:leaveRequestDate.status})
+      .from(leaveRequestDate).where(anyUuid(leaveRequestDate.leaveRequestId,requests.map(x=>x.id))).orderBy(asc(leaveRequestDate.leaveDate),asc(leaveRequestDate.id));
     const usageByLot=new Map<string,CreditUsageDate[]>();
-    for(const root of [...new Set([...net.values()].map(x=>x.requestId))]){
+    for(const root of usedBy){
       const approved:CreditUsageDate[]=[];
       for(const request of requests.filter(x=>rootOf(x.id)===root)){
         const stored=dates.filter(x=>x.leaveRequestId===request.id);
@@ -3957,29 +4037,15 @@ async function earnedCreditRegisterTx(tx:Tx,ctx:SessionContext,p:CreditRegisterR
       const split=projectCreditUsage([...net.values()].filter(x=>x.requestId===root&&x.days>0).sort((a,b)=>(lotRank.get(a.accrualId)??Infinity)-(lotRank.get(b.accrualId)??Infinity)||a.accrualId.localeCompare(b.accrualId)),approved);
       for(const [id,rows]of split)usageByLot.set(id,[...(usageByLot.get(id)??[]),...rows]);
     }
-    const creditIds=accruals.map(x=>x.lot.ledgerEntryId).filter((x):x is string=>!!x);
-    const ledger=creditIds.length?await tx.select().from(leaveLedger).where(inArray(leaveLedger.id,creditIds)):[];
-    const grantEvents=await tx.select({event:{id:domainEvent.id,aggregateId:domainEvent.aggregateId,occurredAt:domainEvent.occurredAt,subjectEmploymentId:domainEvent.subjectEmploymentId,actorType:domainEvent.actorType},actorId:domainEvent.actorId}).from(domainEvent)
-      .where(and(inArray(domainEvent.subjectEmploymentId,empIds),eq(domainEvent.tenantId,ctx.tenantId)))
-      .orderBy(asc(domainEvent.sequence));
-    // 0bf0b3f9 D3 option A: the acting login's name through app.actor_display_names, once for these events.
-    const grantActorNames=await actorDisplayNamesTx(tx,grantEvents.map(row=>row.actorId));
-    const grantActors=grantEvents.map(({event,actorId})=>({event,name:actorId?grantActorNames.get(actorId)??null:null}));
     // The employee can read their grant event, but RLS deliberately hides the HR actor's person row.
     // The name-only reader independently checks login ownership of each lot, and returns only the same
-    // grant event selected below. It does not make that actor's profile readable.
+    // grant event selected above. It does not make that actor's profile readable.
     const ownActorRows=audience==='own'?await tx.execute(sql`
-      SELECT event_id, actor_name FROM app.own_earned_credit_actors(${`{${lotIds.join(',')}}`}::uuid[])
+      SELECT event_id, actor_name FROM app.own_earned_credit_actors(${uuidArrayParam(lotIds)})
     `) as unknown as {event_id:string;actor_name:string|null}[]:[];
     const ownActorNames=new Map(ownActorRows.map(row=>[row.event_id,row.actor_name]));
-    const claims=await tx.select({accrualId:replacementLeaveRequestDate.accrualId,reason:replacementLeaveRequest.reason})
-      .from(replacementLeaveRequestDate).innerJoin(replacementLeaveRequest,eq(replacementLeaveRequest.id,replacementLeaveRequestDate.requestId))
-      .where(inArray(replacementLeaveRequestDate.accrualId,lotIds));
-    const all:EarnedLeaveCreditRow[]=accruals.map(({lot,name,code})=>{
+    const rows:EarnedLeaveCreditRow[]=lotIds.flatMap(id=>byId.get(id)??[]).map(({lot,name,code,recordedAt,claimReason,grant})=>{
       const facts=creditRegisterFigures({earned:Number(lot.daysCredited),taken:Number(lot.daysTaken),state:lot.status,expiresOn:lot.expiresOn,today});
-      const credit=ledger.find(x=>x.id===lot.ledgerEntryId);
-      const actor=grantActors.find(x=>x.event.aggregateId===lot.id&&x.event.subjectEmploymentId===lot.employmentId&&x.event.occurredAt.getTime()===(credit?.createdAt??lot.createdAt).getTime())??
-        grantActors.find(x=>credit&&x.event.occurredAt.getTime()===credit.createdAt.getTime()&&x.event.subjectEmploymentId===lot.employmentId);
       const usage=usageByLot.get(lot.id)??[];
       const datedCredits=lot.datedCredit?remainingDatedToilCredit(lot.datedCredit,round2(Math.max(0,facts.earned-facts.used))).map(part=>({
         sequence:part.sequence,date:part.date,dayClass:part.dayClass,countedMinutes:part.countedMinutes,
@@ -3993,14 +4059,12 @@ async function earnedCreditRegisterTx(tx:Tx,ctx:SessionContext,p:CreditRegisterR
         ||round2(datedCredits.reduce((n,part)=>n+part.expired,0))!==facts.expired))
         throw new ToilNotEligibleError('The recorded dated credit balance does not match its earned lot.');
       return {accrualId:lot.id,employmentId:lot.employmentId,employeeName:name,employeeCode:code,workedDate:lot.workedDate,
-        workedDayKind:lot.workedDayKind??lot.dayType,expiresOn:lot.expiresOn,...facts,reason:lot.note??claims.find(x=>x.accrualId===lot.id)?.reason??null,
-        actorName:actor?(audience==='own'?ownActorNames.get(actor.event.id)??null:actor.name):null,actorIsSystem:actor?.event.actorType==='system',recordedAt:(credit?.createdAt??lot.createdAt).toISOString(),
+        workedDayKind:lot.workedDayKind??lot.dayType,expiresOn:lot.expiresOn,...facts,reason:lot.note??claimReason,
+        actorName:grant?(audience==='own'?ownActorNames.get(grant.id)??null:grant.name):null,actorIsSystem:grant?.type==='system',recordedAt:recordedAt.toISOString(),
         ...(datedCredits?{datedCredits}:{}),usage,unattributedUsed:round2(Math.max(0,facts.used-usage.reduce((sum,x)=>sum+x.days,0))),settled:lot.settledLedgerEntryId!=null,reversalReason:lot.reversalReason};
     });
-    const filtered=all.filter(row=>(!p.status||row.status===p.status)&&(!p.from||row.workedDate>=p.from)&&(!p.to||row.workedDate<=p.to));
-    filtered.sort((a,b)=>b.workedDate.localeCompare(a.workedDate)||b.recordedAt.localeCompare(a.recordedAt)||b.accrualId.localeCompare(a.accrualId));
-    const summary=filtered.reduce((sum,row)=>({earned:round2(sum.earned+row.earned),used:round2(sum.used+row.used),expired:round2(sum.expired+row.expired),available:round2(sum.available+row.available)}),empty.summary);
-    return {rows:filtered.slice(offset,offset+limit),matched:filtered.length,truncated:filtered.length>offset+limit,summary};
+    const last=first+rows.length-1;
+    return {rows,matched,truncated:matched>last,summary,page:Math.floor((first-1)/limit)+1};
 }
 
 // ─── expiry sweep (ADR-0033 33-4) ────────────────────────────────────────────────────────────────────

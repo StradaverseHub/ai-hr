@@ -4,7 +4,7 @@ export type CreditRegisterStatus = typeof CREDIT_REGISTER_STATUSES[number];
 export function creditRegisterFigures(p:{earned:number;taken:number;state:'active'|'taken'|'converted_to_pay'|'lapsed'|'reversed';expiresOn:string;today:string}) {
   const earned=Math.round(p.earned*100),used=Math.round(p.taken*100),remaining=Math.max(0,earned-used);
   const status:CreditRegisterStatus=p.state==='reversed'?'reversed':p.state==='converted_to_pay'?'paid_out':remaining===0?'fully_used':p.state==='lapsed'||p.expiresOn<p.today?'expired':used>0?'partially_used':'available';
-  return {earned:earned/100,used:used/100,available:status==='available'||status==='partially_used'?remaining/100:0,expired:status==='expired'?remaining/100:0,status,reversible:status==='available'&&used===0};
+  return {earned:earned/100,used:used/100,available:status==='available'||status==='partially_used'?remaining/100:0,expired:status==='expired'?remaining/100:0,paidOut:status==='paid_out'?remaining/100:0,status,reversible:status==='available'&&used===0};
 }
 export type CreditUsageDate={requestId:string;date:string;days:number};
 /** Existing request-to-lot events own the amounts. Approved date rows only describe that allocation.
