@@ -3018,7 +3018,7 @@ export const leaveApprovalStep = pgTable(
       .notNull()
       .references(() => employment.id),
     stepIndex: integer('step_index').notNull(),
-    approverKind: text('approver_kind').notNull(), // 'direct_manager' | 'hr_admin' (2B-2: named roles)
+    approverKind: text('approver_kind').notNull(), // one of LEVEL_KINDS (lib/leave-approval-kinds.ts)
     // r293 phase 3 (migration 0467) — the NAMED person a FIXED step belongs to. Non-null for exactly the
     // fixed kinds (`specific_employee`), NULL for every kind that resolves a relationship at decision time
     // from `approver_kind` alone. It has to live on the SNAPSHOT rather than be re-read from the template:
@@ -3052,6 +3052,8 @@ export const leaveApprovalStep = pgTable(
     // Migration 10420: the pending steps that name an employment, as the step's approver or as one of its alternates.
     index('leave_approval_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
     index('leave_approval_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
+    // Migration 10830: which kinds the pending steps of a tenant ask for.
+    index('leave_approval_step_pending_kind_idx').on(t.tenantId, t.approverKind).where(sql`${t.status}='pending'`),
   ],
 );
 
@@ -3122,6 +3124,8 @@ export const leaveCancellationStep = pgTable(
     // Migration 10420: as on leave_approval_step.
     index('leave_cancellation_step_pending_approver_idx').on(t.approverEmploymentId).where(sql`${t.status}='pending' AND ${t.approverEmploymentId} IS NOT NULL`),
     index('leave_cancellation_step_pending_alternates_idx').using('gin', t.approverAlternates.op('jsonb_path_ops')).where(sql`${t.status}='pending' AND ${t.approverAlternates} IS NOT NULL`),
+    // Migration 10830: as on leave_approval_step.
+    index('leave_cancellation_step_pending_kind_idx').on(t.tenantId, t.approverKind).where(sql`${t.status}='pending'`),
   ],
 );
 
