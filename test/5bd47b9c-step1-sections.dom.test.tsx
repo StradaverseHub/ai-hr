@@ -79,7 +79,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'COMPASSION_FIC',
     description: 'For a death in the family (fictional).',
     paid: true,
-    aiSensitive: true,
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -239,7 +238,8 @@ describe('5bd47b9c stage 2 · Step 1 in its final sections', () => {
       expect(byId(type.view.container, id).tagName, id).not.toBe('DETAILS');
     }
     expect(byId(type.view.container, 'more-settings'), '808b50ea — no More settings section').toBeNull();
-    expect(byId(type.view.container, 'step1-basic-info').contains(byId(type.view.container, 'ai-sensitive-line'))).toBe(true);
+    // e0a606e2 — "Keep this type's name from the AI" is no longer under Name (nor anywhere on the screen).
+    expect(byId(type.view.container, 'ai-sensitive-line'), 'e0a606e2 — no AI line').toBeNull();
     cleanup();
     const { view } = mount('en', 'entitlement', saveSpy(), {
       data: typeData({ backdatingLimitDays: 3, requiresDocument: true, sendToPayroll: true, minDaysPerApplication: 1.5 }),

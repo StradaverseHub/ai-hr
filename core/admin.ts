@@ -18,7 +18,7 @@ import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { actorOf, appendEvent } from '../db/events';
-import { assertAiMarkChangedByPerson } from './ai-sensitivity';
+import { seededLeaveTypeAiSensitive } from './ai-sensitive-names';
 // ADR-0077 slice 5 — the per-company install hook (see createCompany).
 import { companyInstallersFor } from './module-activation';
 import { CrossCompanyError } from './org';
@@ -3966,10 +3966,9 @@ export async function updateLeaveType(
     cancelNoticeDays?: number;
     cancelAutoApprove?: boolean;
     cancelNotify?: boolean;
-    /** AI-native S6b (migration 9500): "Keep this type's name from the AI". OWN tri-state (undefined ⇒ column
-     *  untouched); the identity form posts the `aiSensitivity=1` marker beside the checkbox. Recorded in this
-     *  service's `leave-type.updated` event; like every edit of the type, it moves the type's rule version. */
-    aiSensitive?: boolean;
+    /* e0a606e2 (owner-approved plan, replaces S6b's administrator choice for leave types): no `aiSensitive` input.
+     * The stored mark (leave_type.ai_sensitive, migration 9500) is never cleared here; the only change this service
+     * makes to it is the rename rule below (`aiMarkRaised`). */
     /** b3a88b4c (migration 10670) — "Follow RL Credit", Replacement Leave only. OWN tri-state (undefined ⇒ column
      *  untouched); its card posts `followRlCredit=1`. Every refusal is in `assertFollowReplacementCreditTx`; recorded in
      *  this service's `leave-type.updated` event. */
@@ -4059,10 +4058,6 @@ export async function updateLeaveType(
   // untouched. Fixes the bug where paid/unpaid was immutable after creation.
   const touchPaid = p.paid !== undefined;
   const paidSet = touchPaid ? { paid: p.paid } : {};
-  // AI-native S6b: the sensitive mark's OWN tri-state, mirroring touchPaid.
-  const touchAiSensitive = p.aiSensitive !== undefined;
-  if (touchAiSensitive) assertAiMarkChangedByPerson(ctx);
-  const aiSensitiveSet = touchAiSensitive ? { aiSensitive: p.aiSensitive === true } : {};
   // Duplicate Leave Application Restriction (d5e51c34): OWN tri-state, mirroring touchPartial — the "Duplicate
   // leave applications" sub-form posts `duplicatePolicy=1`, any other save omits it so the column stays
   // untouched. Validate against the closed 3-value set (the DB CHECK is defence-in-depth).
@@ -4418,8 +4413,9 @@ export async function updateLeaveType(
         sendToPayroll: leaveType.sendToPayroll,
         // Edit Paid/Unpaid on rename (75953777): selected for the before/after audit diff.
         paid: leaveType.paid,
-        // AI-native S6b: selected for the before/after audit diff of the sensitive mark.
+        // e0a606e2: the stored AI name mark and the localized names, for the rename rule (`aiMarkRaised`) and its diff.
         aiSensitive: leaveType.aiSensitive,
+        i18n: leaveType.i18n,
         backdatingLimitDays: leaveType.backdatingLimitDays,
         minAdvanceDays: leaveType.minAdvanceDays,
         // Advance Notice — calendar days or working days (7daac043): selected for the before/after audit
@@ -4592,6 +4588,13 @@ export async function updateLeaveType(
         .limit(1);
       if (dupe) throw new DuplicateError(`A leave type named “${name}” already exists.`);
     }
+    // e0a606e2 (owner-approved plan) — "Keep this type's name from the AI" is no longer on the screen, so a rename is
+    // the one way a type's name can come to say something about health or family. When the name changes, the stored
+    // mark is off and the new name (or a stored localized name) matches the frozen word list, the type becomes
+    // protected in this same update and the change is recorded in this service's leave-type.updated event. It only
+    // ever raises the mark: a rename never clears it, and nothing else here writes it.
+    const aiMarkRaised =
+      !!before && name !== before.name && before.aiSensitive === false && seededLeaveTypeAiSensitive(name, before.i18n);
     // Edit Leave Type Code (a7194511): only act when the code actually changes (codes are canonical uppercase,
     // so this is an exact compare after normalization). Statutory codes (ANNUAL / SICK / HOSPITALIZATION /
     // MATERNITY / PATERNITY per EA-1955 + EMERGENCY) are LOCKED both ways: the CURRENT code cannot be renamed
@@ -4713,7 +4716,7 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues(visualSet);
     mergeLeaveTypeUpdateValues((touchPayroll ? { sendToPayroll: p.sendToPayroll } : {}));
     mergeLeaveTypeUpdateValues(paidSet);
-    mergeLeaveTypeUpdateValues(aiSensitiveSet);
+    if (aiMarkRaised) mergeLeaveTypeUpdateValues({ aiSensitive: true });
     mergeLeaveTypeUpdateValues(duplicatePolicySet);
     mergeLeaveTypeUpdateValues(negativeBalanceSet);
     mergeLeaveTypeUpdateValues((touchBalanceSource ? { balanceSourceTypeId: p.balanceSourceTypeId ?? null } : {}));
@@ -4790,7 +4793,7 @@ export async function updateLeaveType(
             : {}),
           ...(touchPayroll ? { sendToPayroll: before?.sendToPayroll ?? null } : {}),
           ...(touchPaid ? { paid: before?.paid ?? null } : {}),
-          ...(touchAiSensitive ? { aiSensitive: before?.aiSensitive ?? null } : {}),
+          ...(aiMarkRaised ? { aiSensitive: false } : {}),
           ...(touchDuplicatePolicy ? { duplicateApplicationPolicy: before?.duplicateApplicationPolicy ?? null } : {}),
           ...(touchNegativeBalance
             ? {
@@ -4866,7 +4869,7 @@ export async function updateLeaveType(
             : {}),
           ...(touchPayroll ? { sendToPayroll: p.sendToPayroll ?? before?.sendToPayroll ?? null } : {}),
           ...(touchPaid ? { paid: p.paid ?? before?.paid ?? null } : {}),
-          ...(touchAiSensitive ? { aiSensitive: p.aiSensitive === true } : {}),
+          ...(aiMarkRaised ? { aiSensitive: true } : {}),
           ...(touchDuplicatePolicy
             ? { duplicateApplicationPolicy: p.duplicateApplicationPolicy ?? before?.duplicateApplicationPolicy ?? null }
             : {}),

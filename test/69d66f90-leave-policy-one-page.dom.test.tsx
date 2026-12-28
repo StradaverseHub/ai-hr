@@ -84,7 +84,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'STUDY_FIC',
     description: null,
     paid: true,
-    aiSensitive: true,
     eligibility: null,
     durations: null,
     requiresDocument: false,
@@ -244,12 +243,11 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
     const sections = [...container.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section'));
     expect(sections).toEqual(['identity', 'eligibility', 'approvers']);
     inOrder(
-      ['step1-basic-info', 'ai-sensitive-line', 'step1-visual'].map((id) => container.querySelector(`[data-testid="${id}"]`)),
-      ['basic', 'ai line', 'visual'],
+      ['step1-basic-info', 'step1-visual'].map((id) => container.querySelector(`[data-testid="${id}"]`)),
+      ['basic', 'visual'],
     );
-    // The AI line stays one line under Name (owner decision D1).
-    const basic = container.querySelector('[data-testid="step1-basic-info"]')!;
-    expect(basic.contains(container.querySelector('[data-testid="ai-sensitive-line"]'))).toBe(true);
+    // e0a606e2 (replaces owner decision D1 here) — the AI line under Name is gone.
+    expect(container.querySelector('[data-testid="ai-sensitive-line"]'), 'no AI line').toBeNull();
     // The Leave Cycle and the rule sections are not on this tab any more.
     for (const id of POLICY_ORDER) expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull();
     for (const name of ['yearCycle', 'minDays', 'maxConsecutive', 'counting', 'dayTypeInclusion', 'backdating', 'minAdvance', 'applicationFields']) {

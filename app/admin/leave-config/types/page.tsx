@@ -5,7 +5,6 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { listLeaveTypes, listCompanies, listLeaveTypeApplicationRules } from '@/core/read';
-import { readTypeSensitivity } from '@/core/ai-sensitivity';
 // r288 (686dc512) → r299 (3de1453a) — WHAT THE EARNED SWEEP IS ACTUALLY DECIDED ON, read from the engine that
 // decides it: the earned-method family, and the ONE predicate for "Earned Accrual applies to this type"
 // (Annual Leave, role first). r288 imported `STANDING_LEAVE_CODES` here; the reporter's rule ("only Annual
@@ -221,8 +220,7 @@ export default async function LeaveConfigTypesPage({
     view === 'payroll'
       ? await PayrollImpactItems({ typeId: lt.id, current: lt.unpaidPayItemId ?? null, choices: await listUnpaidPayItemChoices(s) })
       : null;
-  // AI-native S6b: the "Keep this type's name from the AI" mark.
-  const aiMarks = await readTypeSensitivity(s, [{ kind: 'leave_type', id: lt.id }]);
+  // e0a606e2 — no AI name mark read here: "Keep this type's name from the AI" left this screen (the mark stays stored).
 
   /**
    * r299 (3de1453a) — THE TENANT'S ACTIVE ANNUAL LEAVE, READ FROM ITS OWN ROWS.
@@ -487,7 +485,6 @@ export default async function LeaveConfigTypesPage({
     code: lt.code,
     description: lt.description ?? null,
     paid: lt.paid,
-    aiSensitive: aiMarks.sensitive('leave_type', lt.id),
     eligibility: (lt.eligibility as LeaveTypeTabsData['eligibility']) ?? null,
     durations: (lt.durations as string[] | null) ?? null,
     requiresDocument: lt.requiresDocument,

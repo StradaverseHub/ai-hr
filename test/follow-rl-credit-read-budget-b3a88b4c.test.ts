@@ -50,7 +50,8 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  check:{transactions:1,statements:7},
  // ef42c78b: the leave type's Replacement Credit settings are read once for the header, the page and the links at its foot
  // (25 / 57 from 26 / 63), and Employee Assignment's list is on the Entitlement Table step (20 / 49; the tab had 21 / 52).
- policyScreen:{transactions:25,statements:57},
+ // e0a606e2: the leave type page no longer reads the AI name mark (one transaction of two statements): 24 / 55.
+ policyScreen:{transactions:24,statements:55},
  tablesScreen:{transactions:20,statements:49},
  audience:{transactions:1,statements:5},
 };

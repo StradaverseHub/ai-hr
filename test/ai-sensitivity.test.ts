@@ -1,8 +1,9 @@
 /** AI-native S6b — the sensitive mark on leave, claim and pay item types and the tenant's strict disclosure setting
  * (core/ai-sensitivity.ts, migration 9500), against the real database and its row security:
  *  - a new type starts sensitive, whichever service creates it (a create that asks otherwise is ignored);
- *  - each type's own update changes the mark only when it is supplied, records it on the type's audit event, and an AI
- *    principal is refused;
+ *  - each claim and pay item type's own update changes the mark only when it is supplied, records it on the type's audit
+ *    event, and an AI principal is refused; a leave type's update takes no mark (e0a606e2) and only ever raises it, when
+ *    a rename gives an unprotected type a name on the frozen word list, recorded on the same event;
  *  - the set-based reader answers every kind in one statement, the same for one id or hundreds, sees only the caller's
  *    tenant, and fails closed (another tenant's, unknown and malformed ids are sensitive);
  *  - a mark-only change leaves the leave type's rule version where it is (9500's trigger condition);
@@ -45,6 +46,11 @@ async function storedMarks(ids:{leave:string;claim:string;item:string;pay:string
  const [pay]=await owner.db.select({mark:schema.payComponent.aiSensitive}).from(schema.payComponent).where(eq(schema.payComponent.id,ids.pay));
  return {leave:leave.mark,leaveVersion:Number(leave.version),claim:claim.mark,item:item.mark,pay:pay.mark};
 }
+/** e0a606e2 — a leave type's mark has no screen or service input any more; the owner stores it as 9500 left an
+ * unprotected type (a mark-only change, so the rule version stays). */
+async function unprotectLeave(id:string){
+ await owner.db.update(schema.leaveType).set({aiSensitive:false}).where(eq(schema.leaveType.id,id));
+}
 async function strictEvents(tenantId:string){
  const [row]=await owner.db.select({n:sql<number>`count(*)::int`}).from(schema.domainEvent)
   .where(and(eq(schema.domainEvent.tenantId,tenantId),eq(schema.domainEvent.eventType,'ai-disclosure.strict-changed')));
@@ -74,14 +80,13 @@ describe('S6b: the sensitive mark on each leave, claim and pay item type',()=>{
  });
 
  it('changes a mark only through the type\'s own update, records it, and leaves it alone when not supplied',async()=>{
-  await updateLeaveType(admin,{id:ids.leave,name:'Fictional S6b leave',aiSensitive:false});
+  // e0a606e2: a leave type's mark is no longer an administrator's choice. Stored here as 9500 left an unprotected type.
+  await unprotectLeave(ids.leave);
   await updateClaimType(admin,{id:ids.claim,...claimTypeInput,aiSensitive:false});
   await updateClaimItem(admin,{id:ids.item,name:'Fictional S6b item',aiSensitive:false});
   const pay=await updatePayComponent(admin,payItem('FIC_S6B',{aiSensitive:false})) as {changed:string[]};
   // A change to only the mark leaves the leave type's rule version where it was (9500's trigger condition).
   expect(await storedMarks(ids)).toEqual({leave:false,leaveVersion:1,claim:false,item:false,pay:false});
-  const leaveEvent=await latestEventPayload(b.tenantId,ids.leave,'leave-type.updated');
-  expect(leaveEvent).toMatchObject({before:{aiSensitive:true},after:{aiSensitive:false}});
   expect(await latestEventPayload(b.tenantId,ids.claim,'claim-type.updated')).toMatchObject({aiSensitive:false});
   expect(await latestEventPayload(b.tenantId,ids.item,'claim-item.updated')).toEqual({name:'Fictional S6b item',aiSensitive:false});
   // A pay item's mark is presentation to the AI: it is a recorded change but never makes a processed run stale.
@@ -103,15 +108,35 @@ describe('S6b: the sensitive mark on each leave, claim and pay item type',()=>{
   expect(renamedLeave?.before).not.toHaveProperty('aiSensitive');expect(renamedLeave?.after).not.toHaveProperty('aiSensitive');
   expect(await latestEventPayload(b.tenantId,ids.item,'claim-item.updated')).toEqual({name:'Fictional S6b item renamed'});
 
-  // And a person can mark it sensitive again, still without moving the rule version.
-  await updateLeaveType(admin,{id:ids.leave,name:'Fictional S6b leave renamed',aiSensitive:true});
-  expect(await storedMarks(ids)).toMatchObject({leave:true,leaveVersion:2});
+  // e0a606e2 — a rename that gives an unprotected leave type a name on the frozen word list protects it in the same
+  // update and records the change on the same event; the rename itself moves the rule version.
+  expect(seededLeaveTypeAiSensitive('Fictional Medical Leave',null)).toBe(true);
+  await updateLeaveType(admin,{id:ids.leave,name:'Fictional Medical Leave'});
+  expect(await storedMarks(ids)).toMatchObject({leave:true,leaveVersion:3});
+  expect(await latestEventPayload(b.tenantId,ids.leave,'leave-type.updated'))
+   .toMatchObject({before:{name:'Fictional S6b leave renamed',aiSensitive:false},after:{name:'Fictional Medical Leave',aiSensitive:true}});
+  // It never lowers the mark: renaming a protected type to a name off the list keeps it protected, with no mark diff.
+  expect(seededLeaveTypeAiSensitive('Fictional Wellness Leave',null)).toBe(false);
+  await updateLeaveType(admin,{id:ids.leave,name:'Fictional Wellness Leave'});
+  expect(await storedMarks(ids)).toMatchObject({leave:true,leaveVersion:4});
+  const kept=await latestEventPayload(b.tenantId,ids.leave,'leave-type.updated');
+  expect(kept?.before).not.toHaveProperty('aiSensitive');expect(kept?.after).not.toHaveProperty('aiSensitive');
+ },120_000);
+
+ it('e0a606e2: a stale mark posted to the leave type update is ignored, and a stored localized name counts',async()=>{
+  await unprotectLeave(ids.leave);
+  // An old caller that still passes the retired input cannot clear or set the mark.
+  await updateLeaveType(admin,{id:ids.leave,name:'Fictional S6b leave',aiSensitive:true} as Parameters<typeof updateLeaveType>[1]);
+  expect(await storedMarks(ids)).toMatchObject({leave:false});
+  // A rename to a neutral name raises the mark when a stored localized name is on the list (9500's reading).
+  await owner.db.update(schema.leaveType).set({i18n:{ms:{name:'Cuti Rekaan Perubatan'}}}).where(eq(schema.leaveType.id,ids.leave));
+  await updateLeaveType(admin,{id:ids.leave,name:'Fictional S6b leave two'});
+  expect(await storedMarks(ids)).toMatchObject({leave:true});
  },120_000);
 
  it('refuses an AI principal that tries to change a mark, and changes nothing',async()=>{
   const agent=agentOf(admin);
   const person=/Only a person can change/;
-  await expect(updateLeaveType(agent,{id:ids.leave,name:'Fictional S6b leave',aiSensitive:false})).rejects.toThrow(person);
   await expect(updateClaimType(agent,{id:ids.claim,...claimTypeInput,aiSensitive:false})).rejects.toThrow(person);
   await expect(updateClaimItem(agent,{id:ids.item,name:'Fictional S6b item',aiSensitive:false})).rejects.toThrow(person);
   await expect(updatePayComponent(agent,payItem('FIC_S6B',{aiSensitive:false}))).rejects.toThrow(person);
@@ -123,10 +148,10 @@ describe('S6b: the sensitive mark on each leave, claim and pay item type',()=>{
   const other=await seedBase();const otherAdmin=adminCtx(other);
   const otherLeave=await createLeaveType(otherAdmin,{category:'operational',code:'FIC_S6B',name:'Fictional other leave'}) as {id:string};
   const otherPay=await createPayComponent(otherAdmin,payItem('FIC_S6B_OTHER'));
-  await updateLeaveType(otherAdmin,{id:otherLeave.id,name:'Fictional other leave',aiSensitive:false});
+  await unprotectLeave(otherLeave.id);
   await updatePayComponent(otherAdmin,payItem('FIC_S6B_OTHER',{aiSensitive:false}));
   expect((await readTypeSensitivity(otherAdmin,[{kind:'leave_type',id:otherLeave.id}])).sensitive('leave_type',otherLeave.id)).toBe(false);
-  await updateLeaveType(admin,{id:ids.leave,name:'Fictional S6b leave',aiSensitive:false});
+  await unprotectLeave(ids.leave);
   const missing=randomUUID();
   const marks=await readTypeSensitivity(admin,[
    {kind:'leave_type',id:otherLeave.id},{kind:'pay_component',id:otherPay.id},

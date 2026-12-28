@@ -143,10 +143,9 @@ const MARKERS = [
   // Employee Tab Placement and Employee Leave View Configuration. The action ignores them (pinned below), so a
   // stale form posting one changes nothing.
   'visual',
-  // AI-native S6b — "Keep this type's name from the AI". Its OWN marker: a form that ever renders the identity
-  // fields without the box must leave the mark alone, not clear it. 5dce39eb moved the box (and this marker)
-  // off the identity form into its own form under More settings — which is exactly that case.
-  'aiSensitivity',
+  // e0a606e2 — `aiSensitivity` is DELIBERATELY GONE with "Keep this type's name from the AI": the box, its line under
+  // Name and its card form left the screen, and the action no longer reads the marker (pinned below), so a stale
+  // post from an old tab keeps the stored mark.
   'payrollImpact',
   // a32e894e Stage 1 — Paid left Basic Information for the Payroll Impact tab as "Unpaid leave". Its OWN marker:
   // the identity card no longer posts `paid`, so an identity save leaves Paid exactly as stored, and only the
@@ -199,7 +198,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting)', () => {
+  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -299,7 +298,6 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   identity: [posted('code')],
   yearCycle: [posted('yearCycleValue')],
   visual: [posted('color'), posted('icon')],
-  aiSensitivity: [posted('aiSensitive')],
   payrollImpact: [posted('sendToPayroll')],
   paidSetting: [posted('unpaid')],
   eligibility: [
@@ -394,8 +392,9 @@ function withMountedComponents(body: string, seen = new Set<string>()): string {
 }
 
 /**
- * 808b50ea — a control drawn OUTSIDE a form that posts with it through the HTML `form` attribute (the AI name box,
- * drawn under Name but owned by the AI card's form, `id={aiFormId}`). It belongs to that form's scope, and only to it.
+ * 808b50ea — a control drawn OUTSIDE a form that posts with it through the HTML `form` attribute. It belongs to that
+ * form's scope, and only to it. (The AI name box that first needed this left the screen with e0a606e2; kept so a
+ * future associated control is still scoped correctly.)
  */
 function associatedControls(body: string): string {
   const id = body.match(/\sid=\{(\w+)\}/)?.[1];
@@ -721,16 +720,16 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     const formClose = tabsSrc.indexOf('</form>', formOpen);
     const identityForm = tabsSrc.slice(formOpen, formClose);
     // TWO markers on ONE submit: identity and visual — plus the id and the name. 5dce39eb took leaveUnit off
-    // with the Leave Unit field, and moved the AI box with its aiSensitivity marker to its own form under More
-    // settings, so an identity save now leaves leave_unit and the AI mark exactly as they are.
+    // with the Leave Unit field; e0a606e2 removed the AI box, so an identity save posts neither leave_unit nor the
+    // AI mark.
     expect(identityForm).toContain('<input type="hidden" name="identity" value="1" />');
     expect(identityForm).toContain('<input type="hidden" name="visual" value="1" />');
     expect(identityForm).not.toContain('name="leaveUnit"');
     expect(identityForm).not.toContain('name="leaveUnitValue"');
     expect(identityForm).not.toContain('name="aiSensitivity"');
-    // 808b50ea — the AI box is DRAWN under Name inside this form's markup, but belongs to the AI card's own form
-    // through the HTML `form` attribute, so the identity card never posts it.
-    expect(identityForm).toMatch(/name="aiSensitive"\s+form=\{aiFormId\}/);
+    // e0a606e2 — the AI box under Name is gone (808b50ea had drawn it here, joined to its own card by `form=`).
+    expect(identityForm).not.toContain('name="aiSensitive"');
+    expect(identityForm).not.toContain('aiFormId');
     expect(identityForm).not.toContain('name="reason"');
     expect(identityForm).toContain('name="id" value={id}');
     // 5bd47b9c stage 2 — the Name input gained the live-preview onChange, so its attributes sit on separate lines.
@@ -787,15 +786,12 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
  * (an Hour type stays Hour, a save with no reason still records its event) in
  * test/5dce39eb-leave-type-identity-save.test.ts.
  */
-describe('5dce39eb → 808b50ea · tab 1 — no Reason, no Leave Unit, and no More settings section', () => {
+describe('5dce39eb → 808b50ea → e0a606e2 · tab 1 — no Reason, no Leave Unit, no More settings, no AI box', () => {
   const tab1 = tabsSrc.slice(
     tabsSrc.indexOf("{drawn('identity') && ("),
     tabsSrc.indexOf("{drawn('eligibility') && ("),
   );
-  // 808b50ea — the AI card's own form, right after the identity form; its box is drawn under Name.
-  const aiStart = tab1.indexOf('id={aiFormId}');
-  const aiCard = tab1.slice(tab1.lastIndexOf('<form', aiStart), tab1.indexOf('</form>', aiStart));
-  const outside = tab1.slice(0, tab1.lastIndexOf('<form', aiStart)) + tab1.slice(tab1.indexOf('</form>', aiStart));
+  const outside = tab1;
 
   it('the screen renders no Reason input and no Leave Unit control anywhere', () => {
     expect(newScreen).not.toContain('name="reason"');
@@ -810,21 +806,16 @@ describe('5dce39eb → 808b50ea · tab 1 — no Reason, no Leave Unit, and no Mo
     expect(tabsSrc).not.toContain("tTabs('moreSettings.hint')");
   });
 
-  it('808b50ea — the AI card keeps its own form, marker, id and preserved name; its box is under Name', () => {
-    expect(aiStart, 'the AI card is on tab 1').toBeGreaterThan(-1);
-    expect(aiCard).toContain('<input type="hidden" name="aiSensitivity" value="1" />');
-    expect(aiCard).toContain('action={updateTypeAction}');
-    expect(aiCard).toContain('name="id" value={id}');
-    expect(aiCard).toContain('name="name" value={name}');
-    // 3ac01b97 — no Save of its own: the tab's one save bar saves it with the tab's other changed cards.
-    expect(aiCard).not.toContain("{t('save')}");
-    // The box: in the identity form's Basic Information, after Name and before Description, joined to the AI card.
-    const identity = tabsSrc.slice(tabsSrc.indexOf('function LeaveTypeIdentityForm('));
-    const nameAt = identity.indexOf('name="name"');
-    const boxAt = identity.indexOf('name="aiSensitive"');
-    expect(boxAt).toBeGreaterThan(nameAt);
-    expect(identity.slice(boxAt, boxAt + 80)).toContain('form={aiFormId}');
-    expect(identity.slice(boxAt)).toContain('defaultChecked={aiSensitive}');
+  it('e0a606e2 — the AI box, its card form, its form id and its props are gone; the page no longer reads the mark', () => {
+    for (const gone of ['name="aiSensitivity"', 'name="aiSensitive"', 'aiFormId', 'data-testid="ai-sensitive-line"', 'data-testid="ai-sensitive-card"', "t('aiSensitiveLabel')", "t('aiSensitiveHelp')", 'aiSensitive']) {
+      expect(tabsSrc, gone).not.toContain(gone);
+    }
+    expect(pageSrc).not.toContain('readTypeSensitivity');
+    expect(pageSrc).not.toContain('aiSensitive');
+    // The action no longer reads the marker or the box: a stale post from an old tab keeps the stored mark.
+    const typeAction = actionsSrc.slice(actionsSrc.indexOf("const leaveTypeId = String(fd.get('id'));"));
+    expect(typeAction.slice(0, 2000)).not.toContain("fd.get('aiSensitivity')");
+    expect(typeAction.slice(0, 2000)).not.toContain("fd.get('aiSensitive')");
   });
 
   it('the removed settings appear nowhere on the screen, and the others keep their own forms', () => {
@@ -835,7 +826,6 @@ describe('5dce39eb → 808b50ea · tab 1 — no Reason, no Leave Unit, and no Mo
     // a32e894e Stage 1 — payrollImpact left tab 1 for the Payroll Impact tab (pinned above). 69d66f90 — the Leave Cycle
     // (yearCycle) left it for Leave Policy, where it keeps its own form.
     expect(outside).not.toContain('name="yearCycle"');
-    expect(aiCard).not.toContain('name="yearCycle"');
     const policy = tabsSrc.slice(tabsSrc.indexOf("{drawn('entitlement') && ("), tabsSrc.indexOf("{drawn('application') && ("));
     expect(policy).toContain('<input type="hidden" name="yearCycle" value="1" />');
     // The one line of help that replaces them (not a setting).

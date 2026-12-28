@@ -129,9 +129,6 @@ export type LeaveTypeTabsData = {
   code: string;
   description: string | null;
   paid: boolean;
-  /** AI-native S6b: "Keep this type's name from the AI" (leave_type.ai_sensitive). Absent ⇒ shown ticked, so a save
-   *  from a screen that did not read the mark never clears it. */
-  aiSensitive?: boolean;
   eligibility: LeaveEligibilityRule | null;
   durations: string[] | null;
   requiresDocument: boolean;
@@ -371,7 +368,6 @@ export function LeaveTypeTabs({
     name,
     code,
     paid,
-    aiSensitive = true,
     eligibility,
     durations,
     requiresDocument,
@@ -468,8 +464,6 @@ export function LeaveTypeTabs({
   // silently switch those rules off. Mirrors the service guard as a local literal.
   const codeLocked =
     (STATUTORY_APPLY_SEEDED_CODES as readonly string[]).includes(code) || code === 'EMERGENCY';
-  /** 808b50ea — the AI name card's form id: the box under Name posts with that card (HTML `form` attribute). */
-  const aiFormId = `ai-sensitive-${id}`;
 
   /** 9fc1a7ab / 69d66f90 — the sections this workspace tab draws, in page order. The page always names its tab; with no
    *  `view` (the component's own tests) the tab is the one that draws the section asked for, else Leave Type — one tab,
@@ -671,30 +665,12 @@ export function LeaveTypeTabs({
                 name={name}
                 icon={icon}
                 color={color}
-                aiSensitive={aiSensitive}
-                aiFormId={aiFormId}
                 updateTypeAction={updateTypeAction}
               />
-              {/* 808b50ea (owner decision 21 Dec 2026) — "Keep this type's name from the AI" left the More Settings
-                  section, which is gone, and is drawn as one line under Name in Basic Information. It is still its
-                  OWN card: this form carries the same `aiSensitivity=1` marker, `id` and preserved `name`, and the box
-                  under Name belongs to it through the HTML `form` attribute (it cannot sit inside this <form>, because
-                  the details card around it is a form too). So the details card never posts the mark, and the mark is
-                  sent, by the tab's one Save, only when the box changed. Keyed on the stored mark so a save remounts it
-                  clean. */}
-              <TabCardForm
-                kind="type"
-                key={aiSensitive ? 'ai-on' : 'ai-off'}
-                id={aiFormId}
-                data-testid="ai-sensitive-card"
-                action={updateTypeAction}
-              >
-                <input type="hidden" name="id" value={id} />
-                {/* preserve the name — this form does not edit it */}
-                <input type="hidden" name="name" value={name} />
-                {/* marker: tells the action to touch the AI sensitive mark (tri-state guard, AI-native S6b) */}
-                <input type="hidden" name="aiSensitivity" value="1" />
-              </TabCardForm>
+              {/* e0a606e2 (owner-approved plan, replaces 808b50ea for leave types) — "Keep this type's name from the
+                  AI" is no longer on this screen. The stored mark (leave_type.ai_sensitive) is kept and still read by
+                  every AI turn; a new type is stored protected, and a rename to a health or family name protects it in
+                  the service (updateLeaveType). See docs/adr/2026-12-28-leave-type-ai-name-mark-no-box.md. */}
 
               {/* bcf3c0ce (owner-approved plan) — Employee Visibility, Employee Tab Placement and Employee Leave
                   View Configuration are gone. Eligibility alone decides who sees and applies for the type, so
@@ -1806,17 +1782,16 @@ const asColorToken = (v: string | null): LeaveColorToken | '' =>
  * 5dce39eb (owner-approved plan) — "Reason for change" and "Leave Unit" are GONE from this form, and with them
  * the `leaveUnit=1` marker. With the select gone, a marker left behind would make every identity save write
  * 'day' over an Hour type; without it a save here leaves leave_unit untouched, so an Hour type stays Hour.
- * The event simply carries no reason. "Keep this type's name from the AI" has its own form with its own
- * `aiSensitivity=1` marker; this form never carries that marker, so an identity save leaves the AI mark exactly as it
- * is (absent marker = column untouched). 808b50ea: its box is DRAWN here, under Name, but belongs to that other form
- * through the HTML `form` attribute, so `new FormData(thisForm)` never includes it.
+ * The event simply carries no reason. e0a606e2: "Keep this type's name from the AI" is no longer drawn here (nor
+ * anywhere on this screen); this form never posts the AI mark, so an identity save leaves it as stored, except that
+ * the service protects the type when a rename gives it a health or family name.
  *
  * ⚠️ WHAT REPLACED THE RENAME TOGGLE. 3ac01b97 (owner-approved plan) moved this card's Save and Discard into the tab's
  * one save bar (tab-save.tsx): Save is greyed out until something on the tab changes, the bar counts the changed
  * cards, and a change to the Name or Code still opens the "Save changes?" confirmation before
  * anything is saved (`confirmFields`). Discard changes resets every field, the two pickers included.
  *
- * Layout: Name and Code side by side, the AI line under them; then Visual Appearance. The locked statutory code is a read-only input with NO `name`,
+ * Layout: Name and Code side by side; then Visual Appearance. The locked statutory code is a read-only input with NO `name`,
  * so it is never posted.
  */
 function LeaveTypeIdentityForm({
@@ -1826,8 +1801,6 @@ function LeaveTypeIdentityForm({
   name,
   icon,
   color,
-  aiSensitive,
-  aiFormId,
   updateTypeAction,
 }: {
   id: string;
@@ -1836,9 +1809,6 @@ function LeaveTypeIdentityForm({
   name: string;
   icon: string | null;
   color: string | null;
-  /** 808b50ea — the stored AI name mark, and the id of the separate card form its box under Name posts with. */
-  aiSensitive: boolean;
-  aiFormId: string;
   updateTypeAction: Action;
 }) {
   const t = useTranslations('admin.leave');
@@ -1902,23 +1872,6 @@ function LeaveTypeIdentityForm({
               />
             )}
           </Field>
-          {/* 808b50ea — "Keep this type's name from the AI", one line under Name. `form={aiFormId}` makes the box part
-              of the AI card's own form (rendered beside this one), so this details card never posts it. Keyed on the
-              stored mark so a save that changes it redraws the box from what is stored. */}
-          <div data-testid="ai-sensitive-line" className="space-y-0.5 sm:col-span-2">
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <input
-                key={aiSensitive ? 'ai-on' : 'ai-off'}
-                type="checkbox"
-                name="aiSensitive"
-                form={aiFormId}
-                defaultChecked={aiSensitive}
-                className="size-4 rounded"
-              />
-              {t('aiSensitiveLabel')}
-            </label>
-            <p className="pl-6 text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
-          </div>
           {/* a32e894e Stage 1 (owner-approved plan) — Description and Paid are no longer here. Description is not
               shown or asked for (saved text is kept; the action leaves it alone when the field is absent). Paid is the
               Payroll Impact tab's "Unpaid leave", the same setting on its own card (`paidSetting=1`). */}

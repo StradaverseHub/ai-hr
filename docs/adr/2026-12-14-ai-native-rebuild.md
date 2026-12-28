@@ -138,6 +138,9 @@ The four field classes and identifier screening stay. Phase 0 closes four gaps:
 1. Names of other people in a typed question become placeholders before the question leaves.
 2. Each leave, claim and pay item type carries a "sensitive" mark, replacing the fixed word list. A new type
    starts as sensitive until an administrator says otherwise.
+   *Amended 28 December 2026 for leave types only:* the administrator's choice was removed; a new leave type stays
+   sensitive and a rename can only raise the mark. See
+   [the leave type AI name mark record](2026-12-28-leave-type-ai-name-mark-no-box.md).
 3. A strict setting per company sends no names at all, with a plain notice of what does leave.
 4. A privacy specialist reviews the four classes, and the legal advice signs them off before the pilot. Today's
    approvals are provisional owner approvals.

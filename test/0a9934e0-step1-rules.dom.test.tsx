@@ -80,7 +80,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'COMPASSION_FIC',
     description: 'For a death in the family (fictional).',
     paid: true,
-    aiSensitive: true,
     eligibility: null,
     durations: null,
     requiresDocument: false,

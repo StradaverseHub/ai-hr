@@ -132,6 +132,8 @@ setting added, removed, duplicated or stored differently; none of the moved sett
   Entitlement Rounding, Carry Forward, the entitlement tables, the balance rules, the application rules (Application
   Limits, Duration Calculation, Application Timing, Application Fields, then the others), and Review & Activate last.
   Payroll Impact keeps its own tab as a32e894e built it (D3); the "+ Add New Leave" set-up keeps its three steps (D4).
+  *Amended 28 December 2026 (board e0a606e2):* the "Keep this type's name from the AI" line is removed from Basic
+  Information; see [the leave type AI name mark record](2026-12-28-leave-type-ai-name-mark-no-box.md).
 - The Leave Cycle and the rule sections are edited on Leave Policy (they had moved to the Leave Type tab's first step in
   0a9934e0 / 5bd47b9c). Every card kept its form, tri-state marker and writer; the read-only copies on Leave Policy and
   their "Edit in Step 1" links are gone.

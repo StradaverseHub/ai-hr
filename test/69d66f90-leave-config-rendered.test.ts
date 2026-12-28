@@ -86,7 +86,9 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
   expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   expect(await stepsOf(page, 'identity'), 'no step buttons inside Leave Type').toEqual({ inside: 0, bar: ['leaveTypes'] });
   expect(await sectionsOf(page)).toEqual(['identity', 'eligibility', 'approvers']);
-  expect(await inOrder(page, ['step1-basic-info', 'ai-sensitive-line', 'step1-visual'])).toBe('ok');
+  expect(await inOrder(page, ['step1-basic-info', 'step1-visual'])).toBe('ok');
+  // e0a606e2 — "Keep this type's name from the AI" is no longer on the screen.
+  expect(await page.locator('[data-testid="ai-sensitive-line"], input[name="aiSensitive"]').count(), 'no AI box').toBe(0);
   expect(await page.locator('[data-testid="step1-leave-cycle"]').count(), 'the Leave Cycle is on Leave Policy').toBe(0);
   expect(await page.getByTestId('tab-save-bar').count()).toBe(1);
   await page.screenshot({ path: join(evidence, '69d66f90-leave-type.png'), fullPage: true });

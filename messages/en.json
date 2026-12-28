@@ -14265,8 +14265,6 @@
       "nameLabel": "Name",
       "namePlaceholder": "Sick Leave",
       "paidLabel": "Paid",
-      "aiSensitiveLabel": "Keep this type's name from the AI",
-      "aiSensitiveHelp": "When ticked, the AI is not told what this leave type is called; it sees only “a withheld leave type”. New leave types start ticked.",
       "typesHelp": "Statutory minimums come from the country pack (EA 1955; bands are <2 / 2–5 / 5+ years of service) and are not configurable. Grants apply the entitlement you <strong>configure</strong> — the statutory minimum is shown as guidance and a figure below it is flagged, not overridden. Days are typed in each type's <strong>Entitlement</strong> step, where each table is effective-dated and an eligibility rule decides who receives it. Annual leave pro-rates in the hire year; sick and hospitalization grant in full.",
       "yearLabel": "Year",
       "accrualMethodLabel": "Accrual",

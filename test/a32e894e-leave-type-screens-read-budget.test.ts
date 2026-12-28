@@ -59,12 +59,13 @@ import {observeStatements} from './helpers/statement-observer';
 type Key='list'|'typeScreen'|'policyScreen'|'payrollScreen'|'inactiveCheck'|'deleteCheck'|'archive'|'delete';
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising one
  * needs an ADR note (ADR 0181 or ADR-0057). Measured in CI runs 51256660620 and 51268151694 (the two for Delete), the same
- * for all three personas. */
+ * for all three personas. e0a606e2: the page no longer reads the leave type's AI name mark (one tenant transaction of two
+ * statements, run on every leave type view), so the three screens each drop by 1 / 2. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
- typeScreen:{transactions:11,statements:24},
- policyScreen:{transactions:23,statements:49},
- payrollScreen:{transactions:9,statements:18},
+ typeScreen:{transactions:10,statements:22},
+ policyScreen:{transactions:22,statements:47},
+ payrollScreen:{transactions:8,statements:16},
  inactiveCheck:{transactions:1,statements:3},
  deleteCheck:{transactions:1,statements:10},
  archive:{transactions:1,statements:5},
