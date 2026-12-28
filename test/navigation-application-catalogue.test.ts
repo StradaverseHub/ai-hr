@@ -27,7 +27,8 @@ describe('composed application navigation declarations, not permission or execut
   // Same day: Record readiness is a row of People and Policies a tab of the Knowledge Base (+3); Policies, How it works and
   // Record readiness leave the AI Centre (-3): 229.
   // Board c7655244 adds Leave › Approval Status as a shell row (+1): 230.
-  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(230);
+  // Board 40efe4ea adds Leave › HR › Application Status as a shell row (+1): 231.
+  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(231);
   expect(app.declarations.slice(0,shell.declarations.length)).toEqual(shell.declarations);
   // Board 8fa0a31d: the overview row's binding is retired; the moved Security Center rows keep their identities, in the
   // revision-2 menu order.
@@ -51,8 +52,8 @@ describe('composed application navigation declarations, not permission or execut
   expect(app.declarations.filter(row=>row.id.startsWith('submenu.aiCentre.')).map(row=>row.id)).toEqual(['submenu.aiCentre.ask','submenu.aiCentre.operations','submenu.aiCentre.insights','submenu.aiCentre.administration','submenu.aiCentre.teams','submenu.aiCentre.exceptions']);
   expect(sources).toHaveLength(52);
   for(const descriptor of sources)expect(app.declarations.filter(row=>row.descriptor===descriptor)).toHaveLength(1);
-  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(230);
-  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(230);
+  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(231);
+  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(231);
   // Board f25224d0 (Reward Desk v42): the menu's own lines; earlier rows became owned subpaths and Quick actions entries.
   expect(app.declarations.find(row=>row.id==='shell.rewardDeskHome')).toMatchObject({
    sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardDeskHome',declaredHref:'/rewards',

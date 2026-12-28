@@ -232,6 +232,9 @@ export * from '../../core/leave-reason';
 // 60c7dca0 — Request on Behalf / Approve on Behalf: the permission, picker, queue and acting-label leaf. In BOTH drift
 // lists; the decision itself (decideLeaveOnBehalf) is core/leave's, exported above.
 export * from '../../core/leave-on-behalf';
+// 40efe4ea — HR > Application Status: every leave application in HR's companies and who it waits for, read only. In BOTH
+// drift lists.
+export * from '../../core/leave-application-status';
 // 10420 — a request that waits for an approver outside the reporting line: its reads and the neutral refusal. In BOTH drift
 // lists. The decision turn and the SQL pieces stay inside the pack (core/leave.ts) and the account task statement.
 export { LeaveOutsideApproverReviewError, listOutsideLeaveWaiting, outsideLeaveCancellation, outsideLeaveCancellationTx, outsideLeaveFromJson,

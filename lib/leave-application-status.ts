@@ -1,0 +1,220 @@
+/**
+ * Board 40efe4ea — Leave > HR > Application Status: what the address asks for, and the lines the list and the panel print.
+ *
+ * A CLIENT-SAFE LEAF (no db, no core imports). The reader is core/leave-application-status.ts; the page is
+ * app/leave/application-status. A malformed filter is refused, never ignored: a filter that is dropped shows more than was
+ * asked for. The employee's own list is lib/own-leave-list.ts (Leave > Approval Status), a different screen.
+ */
+import { formatDmy, formatDmyTime } from './date-display';
+import { todayInKualaLumpur } from './hr-date';
+import { LEVEL_KINDS } from './leave-approval-kinds';
+import { InquiryQueryError, inquiryDate, type InquiryParams } from './leave-inquiry-query';
+import { actingDeciderName, type LeaveTranslate } from './my-leave-history';
+import { parseKeysetPageQuery, type KeysetHrefOver, type KeysetPageQuery } from './pagination';
+
+export const APPLICATION_STATUS_PATH = '/leave/application-status';
+/** The longest page this screen reads. "All rows" is not offered: HR narrows with the filters instead. */
+export const APPLICATION_STATUS_MAX_PAGE = 200;
+
+/** The four totals, in the order of the cards. "Waiting" is the other three together. */
+export const APPLICATION_STATUS_CARDS = ['waiting', 'not_started', 'in_progress', 'cancellation'] as const;
+export type ApplicationStatusCard = (typeof APPLICATION_STATUS_CARDS)[number];
+/** Every choice of Request status, the four totals first. The screen opens on `waiting`. */
+export const APPLICATION_STATUSES = [...APPLICATION_STATUS_CARDS, 'approved', 'rejected', 'cancelled', 'all'] as const;
+export type ApplicationStatusChoice = (typeof APPLICATION_STATUSES)[number];
+export const isWaitingChoice = (status: ApplicationStatusChoice): status is ApplicationStatusCard =>
+  (APPLICATION_STATUS_CARDS as readonly string[]).includes(status);
+
+/** The approvers a level can name without naming a person. */
+export const APPROVER_ROLES = ['hr_admin', 'hr_manager', 'payroll', 'custom_role'] as const;
+export type ApproverRole = (typeof APPROVER_ROLES)[number];
+export type ApproverFilter = { employmentId: string } | { role: ApproverRole };
+
+export type ApplicationStatusFilters = {
+  q?: string;
+  companyId?: string;
+  departmentId?: string;
+  leaveTypeId?: string;
+  approver?: ApproverFilter;
+  appliedFrom?: string;
+  appliedTo?: string;
+  from?: string;
+  to?: string;
+};
+export type ApplicationStatusQuery = {
+  status: ApplicationStatusChoice;
+  filters: ApplicationStatusFilters;
+  page: KeysetPageQuery;
+  /** The application whose panel is open. */
+  requestId?: string;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ROLE_PREFIX = 'role:';
+
+/** Reads `?approver=`: an employment, or `role:hr_admin` and its like. */
+function approverFilter(value: string | undefined): ApproverFilter | undefined {
+  if (value === undefined) return undefined;
+  if (UUID.test(value)) return { employmentId: value.toLowerCase() };
+  const role = value.startsWith(ROLE_PREFIX) ? value.slice(ROLE_PREFIX.length) : '';
+  if ((APPROVER_ROLES as readonly string[]).includes(role)) return { role: role as ApproverRole };
+  throw new InquiryQueryError('Invalid approver');
+}
+export const approverFilterValue = (approver: ApproverFilter | undefined): string =>
+  approver === undefined ? '' : 'role' in approver ? ROLE_PREFIX + approver.role : approver.employmentId;
+
+export function parseApplicationStatusQuery(sp: InquiryParams): ApplicationStatusQuery {
+  const one = (key: string) => {
+    const value = sp[key];
+    if (Array.isArray(value)) throw new InquiryQueryError(`Repeated ${key}`);
+    return value?.trim() || undefined;
+  };
+  const id = (key: string) => {
+    const value = one(key);
+    if (value !== undefined && !UUID.test(value)) throw new InquiryQueryError(`Invalid ${key}`);
+    return value?.toLowerCase();
+  };
+  const range = (fromKey: string, toKey: string) => {
+    const from = one(fromKey), to = one(toKey);
+    if ([from, to].some((v) => v !== undefined && !inquiryDate(v)) || (from && to && from > to)) throw new InquiryQueryError('Invalid date range');
+    return [from, to] as const;
+  };
+  const status = one('status') ?? 'waiting';
+  if (!(APPLICATION_STATUSES as readonly string[]).includes(status)) throw new InquiryQueryError('Invalid status');
+  const q = one('q');
+  if (q && q.length > 100) throw new InquiryQueryError('Search is too long');
+  const [appliedFrom, appliedTo] = range('appliedFrom', 'appliedTo');
+  const [from, to] = range('from', 'to');
+  const size = one('size');
+  return {
+    status: status as ApplicationStatusChoice,
+    filters: { q, companyId: id('company'), departmentId: id('department'), leaveTypeId: id('type'), approver: approverFilter(one('approver')), appliedFrom, appliedTo, from, to },
+    page: parseKeysetPageQuery({ page: one('page'), size: size === 'all' ? undefined : size, after: one('after'), before: one('before'), last: one('last'), count: one('count') }),
+    requestId: id('request'),
+  };
+}
+
+type AddressOver = { status?: ApplicationStatusChoice; page?: Partial<KeysetHrefOver> | null; requestId?: string | null };
+/** This view's address with something changed. `page: null` starts from the first row again; `requestId: null` closes the panel. */
+export function applicationStatusHref(query: ApplicationStatusQuery, over: AddressOver = {}): string {
+  const { filters: f, page: p } = query;
+  const status = over.status ?? query.status;
+  const at = over.page === null ? {} : over.page ?? { page: p.page, after: p.after, before: p.before, last: p.last, count: p.exactCount ? ('exact' as const) : undefined };
+  const size = at.size ?? p.size;
+  const requestId = over.requestId === undefined ? query.requestId : over.requestId;
+  const out = new URLSearchParams();
+  const set = (key: string, value: string | undefined | null) => { if (value) out.set(key, value); };
+  set('q', f.q);
+  set('company', f.companyId);
+  set('department', f.departmentId);
+  set('type', f.leaveTypeId);
+  set('status', status === 'waiting' ? undefined : status);
+  set('approver', approverFilterValue(f.approver));
+  set('appliedFrom', f.appliedFrom);
+  set('appliedTo', f.appliedTo);
+  set('from', f.from);
+  set('to', f.to);
+  set('size', size === 25 ? undefined : String(size));
+  set('page', at.page ? String(at.page) : undefined);
+  set('after', at.after);
+  set('before', at.before);
+  set('last', at.last ? '1' : undefined);
+  set('count', at.count);
+  set('request', requestId);
+  const qs = out.toString();
+  return qs ? `${APPLICATION_STATUS_PATH}?${qs}` : APPLICATION_STATUS_PATH;
+}
+
+// ── What the list and the panel print ────────────────────────────────────────────────────────────────────────────────
+
+/** Somebody a level waits for. `name` is null for a role, and for a superior or unit head who is not set. */
+export type StatusApprover = { kind: string; name: string | null; code: string | null };
+export type StatusLevel = {
+  kind: string;
+  status: string;
+  /** Who a level still to be decided waits for. */
+  approvers: StatusApprover[];
+  decidedByName: string | null;
+  decidedAt: Date | null;
+  actingMode: string | null;
+  onBehalfOfName: string | null;
+};
+export type StatusTextDeps = {
+  /** The `leaveApplicationStatus` namespace. */
+  t: LeaveTranslate;
+  /** The `leave` namespace, for the acting wording the employee's history uses. */
+  tLeave: LeaveTranslate;
+  /** Several names as one phrase ("Farah or Jason"). */
+  either: (names: string[]) => string;
+};
+
+const isRole = (kind: string): kind is ApproverRole => (APPROVER_ROLES as readonly string[]).includes(kind);
+/** The approver type in words, as the approval template names it (leaveApproval.*). A type this build does not know is an approver
+ *  all the same, never a raw code. */
+export const approverKindText = (t: LeaveTranslate, kind: string): string =>
+  t(`kind.${(LEVEL_KINDS as readonly string[]).includes(kind) ? kind : 'other'}`);
+
+/**
+ * Who a level waits for, as two lines: the name(s), then the kind of approver. A role reads "HR" and "Any HR administrator".
+ * A level whose superior or unit head is not set still says which approver it is, and that nobody is assigned: never a blank.
+ */
+export function approverText(approvers: readonly StatusApprover[], { t, either }: StatusTextDeps): { who: string; note: string | null } {
+  const people = approvers.filter((a) => a.name !== null);
+  const roles = approvers.filter((a) => a.name === null && isRole(a.kind));
+  const unique = (values: string[]) => [...new Set(values)];
+  if (people.length === 0 && roles.length === 0) {
+    const missing = unique(approvers.map((a) => approverKindText(t, a.kind)));
+    return missing.length ? { who: either(missing), note: t('noOneAssigned') } : { who: t('kind.other'), note: t('noOneAssigned') };
+  }
+  const who = either([...people.map((a) => a.name!), ...unique(roles.map((a) => approverKindText(t, a.kind)))]);
+  if (people.length === 0) return { who, note: roles.every((a) => a.kind === 'payroll') ? null : t('anyHr') };
+  return { who, note: unique(people.map((a) => approverKindText(t, a.kind))).join(', ') };
+}
+
+export type ProgressLine = { state: 'done' | 'current' | 'upcoming' | 'rejected'; level: number | null; label: string; detail: string | null };
+
+/** Whole Malaysian calendar days from an instant to another. */
+export function malaysiaDaysBetween(from: Date, to: Date): number {
+  const day = (d: Date) => Date.parse(`${todayInKualaLumpur(d)}T00:00:00Z`);
+  return Math.max(0, Math.round((day(to) - day(from)) / 86_400_000));
+}
+
+/** The levels of one approval, in order. `since` is when the first level started to wait. */
+export function levelLines(levels: readonly StatusLevel[], since: Date | null, waiting: boolean, now: Date, deps: StatusTextDeps): ProgressLine[] {
+  const { t, tLeave } = deps;
+  const current = waiting ? levels.findIndex((l) => l.status === 'pending') : -1;
+  let waitingSince = since;
+  return levels.map((l, i) => {
+    const kind = approverKindText(t, l.kind);
+    if (l.status === 'approved' || l.status === 'rejected') {
+      if (l.decidedAt) waitingSince = l.decidedAt;
+      const who = l.decidedByName ? actingDeciderName(tLeave, l.decidedByName, l.actingMode, l.onBehalfOfName) : null;
+      return {
+        state: l.status === 'approved' ? 'done' as const : 'rejected' as const,
+        level: i + 1,
+        label: who ? t('levelLabel', { kind, who }) : kind,
+        detail: l.decidedAt ? t(l.status === 'approved' ? 'approvedAt' : 'rejectedAt', { time: formatDmyTime(l.decidedAt) }) : t(l.status === 'approved' ? 'approvedNoTime' : 'rejectedNoTime'),
+      };
+    }
+    const { who, note } = approverText(l.approvers, deps);
+    // "Direct Superior: Daniel", "HR: Any HR administrator", "Direct Superior: No one assigned".
+    // A level that no longer waits (the application was withdrawn first) names its approver type alone.
+    const named = l.approvers.some((a) => a.name !== null);
+    const label = l.approvers.length === 0 ? kind
+      : named ? t('levelLabel', { kind: note ?? kind, who }) : note ? t('levelLabel', { kind: who, who: note }) : who;
+    if (i !== current) return { state: 'upcoming' as const, level: i + 1, label, detail: waiting ? t('notReached') : null };
+    return { state: 'current' as const, level: i + 1, label, detail: waitingSince ? t('waitingFor', { days: malaysiaDaysBetween(waitingSince, now) }) : t('waitingNow') };
+  });
+}
+
+/** "28-Jan-2027 to 29-Jan-2027", or the one date. */
+export const leaveDatesText = (t: LeaveTranslate, start: string, end: string): string =>
+  start === end ? formatDmy(start) : t('dateRange', { from: formatDmy(start), to: formatDmy(end) });
+
+/** "2 days", "Half day (PM)", "4 hours". */
+export function durationText(t: LeaveTranslate, r: { days: number; durationType: string; hours: number | null }): string {
+  if (r.durationType === 'half_day_am') return t('halfDayAm');
+  if (r.durationType === 'half_day_pm') return t('halfDayPm');
+  if (r.durationType === 'hourly' && r.hours !== null) return t('hours', { hours: r.hours });
+  return t('days', { days: r.days });
+}

@@ -679,6 +679,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.leaveApplicationStatus",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveApplicationStatus",
+      "declaredHref": "/leave/application-status",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.leaveRequestOnBehalf",
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:leaveRequestOnBehalf",

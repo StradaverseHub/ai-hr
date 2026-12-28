@@ -604,6 +604,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14210,version:'7',when:1795495010810,tag:'10810_leave_benefit_date_any_date',breakpoints:true},
  // 28 Dec 2026 (board bf9cab9e stage 1, 10830, PROVISIONAL) — leave approval by a superior up to the fifth level: app.leave_superior_kinds, app.leave_superiors and app.leave_superior_reach, the three functions that named the second level (0472, 10420, 10430) replaced with the same signatures and grants, and two partial indexes on the waiting steps. No table or rule change.
  {idx:14230,version:'7',when:1795495010830,tag:'10830_leave_superior_levels',breakpoints:true},
+ // 28 Dec 2026 (board 40efe4ea, 10840, PROVISIONAL) — Application Status: app.leave_request_approver_names(uuid[]), the name and Employee ID of the people a leave request waits for or was decided by, for HR of the employee's company. Superiors above the first level come from 10830's app.leave_superiors, which it checks for. One definer function and its grant. No table, column, policy or data change.
+ {idx:14240,version:'7',when:1795495010840,tag:'10840_leave_approver_names',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2526,6 +2528,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.overtime_claim_company_in_use(uuid)',app:true},
    {fn:'app.overtime_claim_company_delete_guard()',app:false},
    // 10780 end.
+   // 10840 (board 40efe4ea): the people a leave request waits for or was decided by, for HR of the employee's company (PUBLIC
+   // revoked, ai_hr_app executes; it checks the tenant, the caller's companies and the signed-in principal itself).
+   {fn:'app.leave_request_approver_names(uuid[])',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

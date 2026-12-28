@@ -159,6 +159,10 @@ const BOUNDARIES = [
   // for the reason every note above gives. No allowlist entry: its outside callers (app/leave/on-behalf/) are
   // always-allowed and reach it through packs/leave/service.
   'core/leave-on-behalf',
+  // 40efe4ea — HR > Application Status (the applications of HR's companies and who each one waits for, read only). In BOTH
+  // lists for the reason every note above gives. No allowlist entry: its outside callers (app/leave/application-status and
+  // app/api/leave/application-status) reach it through packs/leave/service.
+  'core/leave-application-status',
   // f03e1456 — Leave Settings > Leave Reasons (the list and the application's reason decision, which core/leave.ts
   // calls). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
@@ -228,6 +232,7 @@ const ALWAYS_ALLOWED = [
   'core/entitlement-selection-check.ts', // 4a310717 — see the BOUNDARIES note above
   'core/entitlement-coverage.ts', // ef42c78b — see the BOUNDARIES note above
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
+  'core/leave-application-status.ts', // 40efe4ea — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
   'core/leave-superiors.ts', // bf9cab9e — see the BOUNDARIES note above
