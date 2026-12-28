@@ -129,7 +129,9 @@ it('no choice on Correct hire details moves another field, at 1440 and 390 wide'
     const questions = { open: 0 }, isQuestion = (request: Request) => !!request.headers()['next-action'] && !!request.postData()?.includes('"asOf"');
     asked.set(page, questions);
     page.on('request', (request) => { if (isQuestion(request)) questions.open++; });
-    for (const over of ['requestfinished', 'requestfailed'] as const) page.on(over, (request: Request) => { if (isQuestion(request)) questions.open--; });
+    const over = (request: Request) => { if (isQuestion(request)) questions.open--; };
+    page.on('requestfinished', over);
+    page.on('requestfailed', over);
     onFailure = async () => {
       await page.screenshot({ path: join(evidence, 'hire-choices-failure.png') });
       writeFileSync(join(evidence, 'hire-choices-failure.html'), await page.content());
