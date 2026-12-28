@@ -186,6 +186,7 @@
  "previewLeaveTeamMinimumTx",
  "previewLeaveTypeApproval",
  "readEarnedAccrualRunInputsTx",
+ "readEmployeePicks",
  "readEntitlementPlanTx",
  "readEventQuotaTx",
  "readLeaveAdjustmentDetails",
