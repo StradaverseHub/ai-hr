@@ -30,7 +30,8 @@ import {
 } from './leave-approval-policy';
 import { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
 import { readCurrentLeaveRulesTx, type LeaveApprovalRuleRow } from './leave-approval-rules';
-import { LeaveTypeWorkflowError, assertMayChooseLeaveTypeWorkflow, leaveTypeRecordsOtherTypes, leaveWorkflowCoversEmployee } from './leave-type-workflow';
+import { LeaveTypeWorkflowError, assertMayChooseLeaveTypeWorkflow, leaveTypeRecordsOtherTypes } from './leave-type-workflow';
+import { leaveWorkflowCoversEmployee } from './leave-workflow-coverage';
 
 /** One way a company's applications can be approved: the workflow's name, or null where the steps come from an assignment of its
  *  own or from the built-in steps; the steps; and the people copied. */

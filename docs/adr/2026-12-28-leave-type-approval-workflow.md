@@ -21,7 +21,8 @@ priority rules. HR asked for one field: which approval workflow does this leave 
    existing lookup. The choice is read in the same statement as the requester's facts, so no request path gains a query.
    Submission, on behalf, edit, resubmit, the per-date gate, CC, the previews, mobile, the assistant and the leave form's
    approval flow all resolve through it. Only an active workflow with at least one level is followed.
-3. **"Does this workflow cover this employee" is one function**, `leaveWorkflowCoversEmployee` (core/leave-type-workflow.ts).
+3. **"Does this workflow cover this employee" is one function**, `leaveWorkflowCoversEmployee`
+   (core/leave-workflow-coverage.ts).
    A workflow has no scope today, so it answers yes. The routing and the confirmation both ask it.
 4. **The screen can only choose.** The card posts the workflow's id. The service refuses an unknown id, another tenant's id,
    an inactive workflow and one without levels. Workflows are added, changed and copied in Settings > Approval Workflow.

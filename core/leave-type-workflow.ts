@@ -7,9 +7,9 @@
  *   · ROUTING. core/leave.ts resolveRequestApprovalChain asks `leaveTypeWorkflowDecision` first. An employee the workflow covers
  *     follows it, with its own CC people. No choice, a workflow that is inactive or has no level, or an employee it does not
  *     cover: the assignments of Settings > Approval Workflow decide exactly as they did before.
- *   · COVERAGE. `leaveWorkflowCoversEmployee` is the only place that says whether a workflow covers an employee. A workflow has no
- *     company or eligibility of its own today, so it covers everyone. When it gets them (board 86f2a191), that function changes
- *     and nothing else here does.
+ *   · COVERAGE. `leaveWorkflowCoversEmployee` (core/leave-workflow-coverage.ts) is the only place that says whether a workflow
+ *     covers an employee. A workflow has no company or eligibility of its own today, so it covers everyone. When it gets them
+ *     (board 86f2a191), that function changes and nothing else here does.
  *   · CHOOSING. Only an existing, active workflow with levels, in this account, by its id. A leave type belongs to every company,
  *     so only an administrator of every company may choose (D5). Nothing here creates, edits or copies a workflow.
  *   · KEEPING IT. A workflow a leave type has chosen is not made inactive and not deleted (D6). Both sides take the leave
@@ -25,7 +25,8 @@ import { leaveApprovalTemplate, leaveType } from '../db/schema';
 import { isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
 import { sanitizeApprovalLevels } from '../lib/leave-approval-kinds';
 import { leaveTypeIs } from '../lib/leave-type-role';
-import { approvalDecisionOf, type ApprovalDecision, type ApprovalMatchAttrs } from './leave-approval-policy';
+import { approvalDecisionOf, type ApprovalDecision } from './leave-approval-policy';
+import { leaveWorkflowCoversEmployee, type LeaveWorkflowEmployee } from './leave-workflow-coverage';
 
 // ──────────────────────────── routing ────────────────────────────
 
@@ -39,17 +40,6 @@ export function leaveTypeWorkflowSql(leaveTypeId: string | null): SQL<StoredLeav
     from public.leave_type chosen
     join public.leave_approval_template own on own.tenant_id = chosen.tenant_id and own.id = chosen.approval_template_id and own.active
     where chosen.id = ${leaveTypeId}::uuid)`;
-}
-
-/** Who asks, as the assignments see them. */
-export type LeaveWorkflowEmployee = { companyId: string } & ApprovalMatchAttrs;
-
-/**
- * DOES THIS WORKFLOW COVER THIS EMPLOYEE? Yes for everyone: a workflow has no company or eligibility of its own. Board 86f2a191
- * gives it those, and answers here; every reader of a leave type's choice goes through this one function.
- */
-export function leaveWorkflowCoversEmployee(_workflow: { id: string }, _employee: LeaveWorkflowEmployee): boolean {
-  return true;
 }
 
 /** The leave type's own answer for this employee, or null when the assignments decide. */

@@ -187,10 +187,11 @@ const BOUNDARIES = [
   // c3d7050f: how one Emergency Leave application is shared between Sick Leave, Annual Leave and unpaid days (pure, called
   // by core/leave.ts). BOTH lists, no allowlist entry, for the reason the notes above give.
   'core/leave-emergency-split',
-  // ba72bef2: the approval workflow a leave type chooses for itself, and the confirmation's comparison of who approves before
-  // and after. BOTH lists, no allowlist entry: its importers outside the pack (core/admin, app/admin/actions) are already on it.
+  // ba72bef2: the approval workflow a leave type chooses for itself, whom a workflow covers, and the confirmation's comparison of
+  // who approves before and after. BOTH lists, no allowlist entry: its importers outside the pack (core/admin, app/admin/actions) are already on it.
   'core/leave-type-workflow',
   'core/leave-type-workflow-change',
+  'core/leave-workflow-coverage',
 ];
 
 /** The pack surface (see packs/leave/index.ts header): wiring/facade, implementation, routes. */
@@ -246,6 +247,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-emergency-split.ts', // c3d7050f: see the BOUNDARIES note above
   'core/leave-type-workflow.ts', // ba72bef2: see the BOUNDARIES note above
   'core/leave-type-workflow-change.ts', // ba72bef2: see the BOUNDARIES note above
+  'core/leave-workflow-coverage.ts', // ba72bef2: see the BOUNDARIES note above
   // a32e894e Stage 2 — the operator form of the pack's own read-only carry forward comparison (owner: "a CLI form for
   // operators is OK"). Part of the feature, like the screen that shows the same comparison; it writes nothing.
   'scripts/table-carry-compare.ts',
