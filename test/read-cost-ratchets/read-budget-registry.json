@@ -140,6 +140,7 @@
  "app/assistant/change-card-actions.ts#discardChangeCardAction": "test/change-cards-db.test.ts",
  "app/assistant/launcher-actions.ts#renderStreamedTurnAction": "test/teras-turn-stream.test.ts",
  "app/control-tower/agents/disclosure-actions.ts#setAiStrictDisclosureAction": "test/ai-strict-disclosure-read-budget.test.ts",
+ "app/leave/approval-status/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
  "app/leave/credit-details/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
  "app/leave/credit/page.tsx": "test/my-leave-request-read-budget-c507f512.test.ts",
  "app/leave/details/page.tsx": "test/leave-details-read-budget-6c8fb705.test.ts",

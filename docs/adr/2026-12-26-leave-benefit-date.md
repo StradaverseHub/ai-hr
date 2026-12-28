@@ -5,6 +5,10 @@ Date: 26 December 2026; stage 2 added 27 December 2026. Status: stage 1 (dates u
 One migration, `10700_leave_benefit_date`; stage 2 needs none. The approved plan's decisions are used as written. This record
 grants no deployment authority.
 
+Amended 28 December 2026 by [Any benefit effective date, for every current employee](2026-12-28-leave-benefit-date-any-date.md) (board
+52307561): decision 14 and the consequence "The rule needs the earlier grade" no longer hold, and decision 7 no longer asks that the date
+is not before the corrected start.
+
 ## Context
 
 `employment.grade_id` has no dates, and eligibility rules are matched with today's grade. So when an employee moves to another

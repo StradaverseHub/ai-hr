@@ -4,18 +4,20 @@
  *   · No step buttons on either tab: no "tabs" list, no aria-current="step"; every section is on the page, in the plan's
  *     order (Leave Type: Basic Information, Visual Appearance, Who is eligible, Who approves it; Leave Policy since board
  *     4a310717: the six boxes Leave Cycle, Earning Method, Entitlement Rounding, Balance Deduction Source, Negative Balance
- *     and UPL Rules, then the folded Application Rules).
+ *     and UPL Rules).
+ *   · 565e61c4: the eight folded application rules are a tab of their own, Application Rules, with its own Save. Every
+ *     application field is drawn once, there; neither tab posts anything of the other.
  *   · 4a310717: how much leave employees receive is not on Leave Policy. No table, count, default table or carry forward is
- *     drawn there, none is posted by its Save, and Review & Activate is a page of its own.
+ *     drawn there, and none is posted by its Save.
  *   · The Leave Cycle and the rule sections are edited on Leave Policy, once; the read-only copies and "Edit in Step 1"
  *     are gone, and the Leave Type tab draws none of them.
  *   · One Save per tab: changed cards in different sections go in ONE call (`tab: 'policy'`), in screen order; a refused
  *     card is outlined, its section heading carries the failed dot, nothing is reported saved; unsaved dots sit on the
  *     section headings; Discard asks "Discard your changes on this tab?" and redraws every section from what is stored.
  *   · Name and Code still ask "Save changes?".
- *   · A link to a place on the page scrolls there without leaving the page and unfolds it; `openTab` (Review & Activate's
- *     links, an old or saved `?openStep=` address) does the same.
- *   · The page draws 19 card forms on Leave Policy, one fewer than LEAVE_TYPE_TAB_MAX_CARDS allows.
+ *   · A link to a place on the page scrolls there without leaving the page and unfolds it; `openTab` (an old or saved
+ *     `?openStep=` address) does the same.
+ *   · Leave Policy draws 5 card forms and Application Rules 14, within what LEAVE_TYPE_TAB_MAX_CARDS allows one Save.
  * Harness copied from test/0a9934e0-step1-rules.dom.test.tsx. Fictional data only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -145,7 +147,7 @@ const rulesSection = <LeaveTypeApprovalRules leaveTypeId={LEAVE_TYPE} rules={RUL
 /** Links to places on the page, as any part of it may draw them (`data-leave-section`). */
 const placeLinks = (
   <>
-    <a href={`/admin/leave-config/policy?leaveType=${LEAVE_TYPE}&openStep=applicationLimits`} data-leave-section="applicationLimits">
+    <a href={`/admin/leave-config/types?view=application&leaveType=${LEAVE_TYPE}&openStep=applicationLimits`} data-leave-section="applicationLimits">
       Fix limits (fictional)
     </a>
     <a href={`/admin/leave-config/entitlement-tables?leaveType=${LEAVE_TYPE}`}>Fix tables (fictional)</a>
@@ -156,7 +158,7 @@ type SaveSpy = Mock<SaveLeaveTypeTab>;
 const saveSpy = (): SaveSpy => vi.fn<SaveLeaveTypeTab>(async (input) => ({ ok: true, saved: input.cards.length }));
 
 function mount(
-  view: 'type' | 'policy',
+  view: 'type' | 'policy' | 'application',
   opts: { loc?: Locale; saveTab?: SaveLeaveTypeTab; data?: LeaveTypeTabsData; openTab?: LeaveWorkspaceSection } = {},
 ) {
   const loc = opts.loc ?? 'en';
@@ -210,9 +212,9 @@ async function pressSave(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(barSave().disabled, 'Save is enabled once something changed').toBe(false));
   await user.click(barSave());
 }
-/** The mock-up's order (4a310717 revision 2): the six boxes, then the folded application rules. */
+/** The mock-ups' order: the six boxes of Leave Policy (4a310717), the eight folded rules of Application Rules (565e61c4). */
 const POLICY_BOXES = ['step1-leave-cycle', 'earning-method-box', 'entitlement-rounding-box', 'policy-balance-source', 'policy-negative-balance', 'policy-unpaid-leave'] as const;
-const POLICY_FOLDS = [
+const APPLICATION_FOLDS = [
   'step1-application-timing',
   'step1-duration-calculation',
   'step1-application-fields',
@@ -222,10 +224,10 @@ const POLICY_FOLDS = [
   'step1-duplicate-applications',
   'step1-cancellation',
 ] as const;
-const POLICY_ORDER = [...POLICY_BOXES, ...POLICY_FOLDS] as const;
-/** The marker of every card on Leave Policy, in screen order: what one Save may write. */
-const POLICY_CARDS = [
-  'yearCycle', 'earningRendered', 'balanceSource', 'negativeBalance', 'allowUpl', 'minAdvance', 'backdating', 'counting', 'dayTypeInclusion',
+/** The marker of every card on each tab, in screen order: what one Save may write. */
+const POLICY_CARDS = ['yearCycle', 'earningRendered', 'balanceSource', 'negativeBalance', 'allowUpl'] as const;
+const APPLICATION_CARDS = [
+  'minAdvance', 'backdating', 'counting', 'dayTypeInclusion',
   'applicationFields', 'applyNotice', 'durations', 'document', 'minDays', 'maxConsecutive', 'applicationLimits', 'overrideRules', 'duplicatePolicy',
   'cancelApproved',
 ] as const;
@@ -244,7 +246,7 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
     // e0a606e2 (replaces owner decision D1 here) — the AI line under Name is gone.
     expect(container.querySelector('[data-testid="ai-sensitive-line"]'), 'no AI line').toBeNull();
     // The Leave Cycle and the rule sections are not on this tab any more.
-    for (const id of POLICY_ORDER) expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+    for (const id of [...POLICY_BOXES, ...APPLICATION_FOLDS]) expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull();
     for (const name of ['yearCycle', 'minDays', 'maxConsecutive', 'counting', 'dayTypeInclusion', 'backdating', 'minAdvance', 'applicationFields']) {
       expect(container.querySelector(`input[name="${name}"]`), name).toBeNull();
     }
@@ -252,55 +254,86 @@ describe('69d66f90 · no step buttons; every section on the page, in the plan\'s
     expect(errors).toEqual([]);
   });
 
-  it.each(LOCALES)('%s — Leave Policy: exactly the six boxes, then exactly the eight folded application rules', (loc) => {
+  it.each(LOCALES)('%s — Leave Policy: exactly the six boxes, and nothing of the application rules', (loc) => {
     const { container, errors } = mount('policy', { loc });
     expect(container.querySelector('[aria-current="step"]'), 'no step buttons').toBeNull();
     expect(screen.queryByRole('list', { name: CATALOGUES[loc].admin.leaveConfigTypes.tabsLabel })).toBeNull();
     const sections = [...container.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section'));
-    expect(sections).toEqual(['entitlement', 'application']);
-    inOrder(POLICY_ORDER.map((id) => container.querySelector(`[data-testid="${id}"]`)), POLICY_ORDER);
-    // Nothing else: every box stands in the first section, every fold in the second, all closed.
+    expect(sections).toEqual(['entitlement']);
+    inOrder(POLICY_BOXES.map((id) => container.querySelector(`[data-testid="${id}"]`)), POLICY_BOXES);
     const boxes = [...container.querySelectorAll('[data-step-section="entitlement"] section')].map((el) => el.getAttribute('data-testid'));
     expect(boxes).toEqual([...POLICY_BOXES]);
-    const folds = [...container.querySelectorAll<HTMLDetailsElement>('[data-step-section="application"] details')];
-    expect(folds.map((el) => el.getAttribute('data-testid'))).toEqual([...POLICY_FOLDS]);
-    expect(folds.filter((el) => el.open)).toEqual([]);
-    // Each fold says in one line what is set, so nothing has to be opened to read it.
-    for (const fold of folds) {
-      expect(fold.querySelector(`summary [data-testid="${fold.dataset.testid}-summary"]`)?.textContent?.trim(), fold.dataset.testid).toBeTruthy();
-    }
-    // The one Save bar comes after the last rule, at the foot of the card.
-    expect(folds.at(-1)!.compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const id of APPLICATION_FOLDS) expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+    // The one Save bar comes after the last box, at the foot of the card.
+    expect(container.querySelector(`[data-testid="${POLICY_BOXES.at(-1)}"]`)!.compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The Leave Type tab's sections are not drawn here.
     expect(container.querySelector('input[name="identity"]')).toBeNull();
     expect(container.querySelector('input[name="eligibility"]')).toBeNull();
     expect(errors).toEqual([]);
   });
 
-  it('every moved setting has exactly one form, on Leave Policy, and no read-only copy or "Edit in Step 1" is left', () => {
-    const { container } = mount('policy');
-    for (const name of ['yearCycle', 'minDays', 'maxConsecutive', 'counting', 'dayTypeInclusion', 'backdating', 'minAdvance', 'applicationFields']) {
-      expect(container.querySelectorAll(`input[type="hidden"][name="${name}"][value="1"]`), name).toHaveLength(1);
+  it.each(LOCALES)('%s — Application Rules: exactly the eight folded rules, closed, each saying what is set', (loc) => {
+    const { container, errors } = mount('application', { loc });
+    const sections = [...container.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section'));
+    expect(sections).toEqual(['application']);
+    for (const id of POLICY_BOXES) expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+    const folds = [...container.querySelectorAll<HTMLDetailsElement>('[data-step-section="application"] details')];
+    expect(folds.map((el) => el.getAttribute('data-testid'))).toEqual([...APPLICATION_FOLDS]);
+    expect(folds.filter((el) => el.open)).toEqual([]);
+    // Each fold says what is set beside its name, so nothing has to be opened to read it.
+    for (const fold of folds) {
+      expect(fold.querySelector(`summary [data-testid="${fold.dataset.testid}-summary"]`)?.textContent?.trim(), fold.dataset.testid).toBeTruthy();
     }
-    expect(container.querySelector('[data-testid^="moved-"]')).toBeNull();
-    expect(container.textContent).not.toContain(T.step1Rules.movedEdit);
+    expect(folds.at(-1)!.compareDocumentPosition(bar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('input[name="identity"]')).toBeNull();
+    expect(errors).toEqual([]);
   });
 
-  it('draws 19 card forms on Leave Policy, in screen order; the server accepts 20 in one Save (LEAVE_TYPE_TAB_MAX_CARDS)', () => {
-    const { container } = mount('policy');
-    const forms = [...container.querySelectorAll<HTMLFormElement>('form[data-tab-card]')];
-    expect(forms.map((form) => POLICY_CARDS.find((name) => form.querySelector(`input[type="hidden"][name="${name}"][value="1"]`)))).toEqual([...POLICY_CARDS]);
-    expect(forms).toHaveLength(19);
+  it('the eight rules are named as the approved picture names them', () => {
+    const { container } = mount('application');
+    expect(APPLICATION_FOLDS.map((id) => container.querySelector(`[data-testid="${id}"] summary .font-medium`)!.textContent)).toEqual([
+      'Application Timing', 'Leave Duration Calculation', 'Application Fields', 'Allowed Durations',
+      'Supporting Document', 'Application Limits', 'Duplicate Applications', 'Cancel Approved Leave',
+    ]);
   });
 
-  it('4a310717 — draws and posts nothing about tables, counts, the default table, carry forward or Review & Activate', () => {
-    const { container } = mount('policy');
+  it('Emergency Leave has no timing cards, minimum or cancellation of its own on Application Rules', () => {
+    const { container, errors } = mount('application', { data: typeData({ code: 'EMERGENCY', role: 'emergency' }) });
+    for (const name of ['minAdvance', 'backdating', 'minDays', 'cancelApproved']) expect(container.querySelector(`input[name="${name}"]`), name).toBeNull();
+    expect(container.querySelector('[data-testid="step1-application-timing"]')!.textContent).toContain(T.step1Rules.timingEmergency);
+    expect(container.querySelector('[data-testid="step1-cancellation"]')).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  it('every setting has exactly one form, on one of the two tabs, and no read-only copy or "Edit in Step 1" is left', () => {
+    const drawn = { policy: mount('policy').container, application: mount('application').container };
+    const count = (view: keyof typeof drawn, name: string) => drawn[view].querySelectorAll(`form[data-tab-card] input[type="hidden"][name="${name}"][value="1"]`).length;
+    for (const name of POLICY_CARDS) expect([count('policy', name), count('application', name)], name).toEqual([1, 0]);
+    for (const name of APPLICATION_CARDS) expect([count('policy', name), count('application', name)], name).toEqual([0, 1]);
+    for (const container of Object.values(drawn)) {
+      expect(container.querySelector('[data-testid^="moved-"]')).toBeNull();
+      expect(container.textContent).not.toContain(T.step1Rules.movedEdit);
+    }
+  });
+
+  it.each([['policy', POLICY_CARDS, 5], ['application', APPLICATION_CARDS, 14]] as const)(
+    'draws the card forms of %s in screen order; the server accepts 20 in one Save (LEAVE_TYPE_TAB_MAX_CARDS)',
+    (view, cards, count) => {
+      const { container } = mount(view);
+      const forms = [...container.querySelectorAll<HTMLFormElement>('form[data-tab-card]')];
+      expect(forms.map((form) => cards.find((name) => form.querySelector(`input[type="hidden"][name="${name}"][value="1"]`)))).toEqual([...cards]);
+      expect(forms).toHaveLength(count);
+    },
+  );
+
+  it.each(['policy', 'application'] as const)('%s draws and posts nothing about tables, counts, the default table or carry forward (4a310717)', (view) => {
+    const { container } = mount(view);
     for (const id of ['policy-tables', 'step1-carry-forward', 'carry-in-tables', 'carry-in-tables-note', 'leave-policy-review', 'default-table-card']) {
       expect(container.querySelector(`[data-testid="${id}"]`), id).toBeNull();
     }
     for (const place of ['tables', 'carry', 'review']) expect(document.getElementById(`section-${place}-${LEAVE_TYPE}`), place).toBeNull();
     const posted = new Set([...container.querySelectorAll('form[data-tab-card]')].flatMap((form) => [...new FormData(form as HTMLFormElement).keys()]));
-    expect(posted.size, 'non-vacuous').toBeGreaterThan(20);
+    expect(posted.size, 'non-vacuous').toBeGreaterThan(10);
     expect([...posted].filter((name) => /carry|default|table|serviceBand|maxBalance|template/i.test(name))).toEqual([]);
   });
 });
@@ -315,19 +348,37 @@ describe('69d66f90 · one Save for the whole tab', () => {
     // A negative balance needs its limit: the field is required once it is allowed, as before.
     await user.type(negative.querySelector('input[type="number"][name="maxNegativeBalance"]') as HTMLInputElement, '2');
     await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
-    const backdating = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
-    await user.clear(backdating);
-    await user.type(backdating, '7');
-    await waitFor(() => expect(bar().textContent).toContain('3 cards changed'));
+    await waitFor(() => expect(bar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const input = saveTab.mock.calls[0][0];
     expect(input.tab).toBe('policy');
     expect(input.leaveTypeId).toBe(LEAVE_TYPE);
-    expect(input.cards.map((c) => c.kind)).toEqual(['type', 'type', 'type']);
+    expect(input.cards.map((c) => c.kind)).toEqual(['type', 'type']);
     expect(fieldsOf(input.cards[0])).toMatchObject({ negativeBalance: '1', allowNegativeBalanceValue: 'yes', maxNegativeBalance: '2' });
     expect(fieldsOf(input.cards[1])).toMatchObject({ allowUpl: '1', allowUnpaidLeaveValue: 'yes' });
-    expect(fieldsOf(input.cards[2])).toMatchObject({ backdating: '1', backdatingLimitDays: '7' });
+    await waitFor(() => expect(bar().textContent).toContain(BAR.saved));
+  });
+
+  it('565e61c4 — Application Rules saves its own changed cards in ONE call, as the Application Rules tab, and sends no other card', async () => {
+    const user = userEvent.setup();
+    const saveTab = saveSpy();
+    const { container } = mount('application', { saveTab });
+    const backdating = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
+    await user.clear(backdating);
+    await user.type(backdating, '7');
+    await user.click(cardWith(container, 'duplicatePolicy').querySelector('input[type="radio"][value="restrict_any"]') as HTMLInputElement);
+    await waitFor(() => expect(bar().textContent).toContain('2 cards changed'));
+    await pressSave(user);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    const input = saveTab.mock.calls[0][0];
+    expect(input.tab).toBe('application');
+    expect(input.leaveTypeId).toBe(LEAVE_TYPE);
+    expect(input.cards.map((c) => c.kind)).toEqual(['type', 'type']);
+    expect(fieldsOf(input.cards[0])).toMatchObject({ backdating: '1', backdatingLimitDays: '7' });
+    expect(fieldsOf(input.cards[1])).toMatchObject({ duplicatePolicy: '1' });
+    // Only the marker of the card itself: nothing of Leave Policy, and no unchanged rule.
+    for (const card of input.cards) expect([...POLICY_CARDS, ...APPLICATION_CARDS].filter((name) => fieldsOf(card)[name] === '1')).toHaveLength(1);
     await waitFor(() => expect(bar().textContent).toContain(BAR.saved));
   });
 
@@ -335,14 +386,14 @@ describe('69d66f90 · one Save for the whole tab', () => {
     const user = userEvent.setup();
     const { container } = mount('policy');
     expect(marker(container, 'unsaved', 'entitlement')).toBeNull();
-    expect(marker(container, 'unsaved', 'application')).toBeNull();
     await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
     await waitFor(() => expect(marker(container, 'unsaved', 'entitlement')).not.toBeNull());
-    expect(marker(container, 'unsaved', 'application'), 'no change in the application rules').toBeNull();
     expect(marker(container, 'unsaved', 'entitlement')!.textContent).toBe(T.stepUnsaved);
-    const backdating = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
-    await user.type(backdating, '1');
-    await waitFor(() => expect(marker(container, 'unsaved', 'application')).not.toBeNull());
+    cleanup();
+    const rules = mount('application').container;
+    expect(marker(rules, 'unsaved', 'application')).toBeNull();
+    await user.type(cardWith(rules, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '1');
+    await waitFor(() => expect(marker(rules, 'unsaved', 'application')).not.toBeNull());
   });
 
   it('a refused card: nothing is reported saved, the card is outlined and its section heading carries the failed dot', async () => {
@@ -351,8 +402,8 @@ describe('69d66f90 · one Save for the whole tab', () => {
     const saveTab = vi.fn<SaveLeaveTypeTab>(async (input) =>
       fail ? { ok: false, errors: [{ index: 1, error: 'Refused for the test (fictional).' }] } : { ok: true, saved: input.cards.length },
     );
-    const { container } = mount('policy', { saveTab });
-    await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
+    const { container } = mount('application', { saveTab });
+    await user.type(cardWith(container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '2');
     const backdating = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.clear(backdating);
     await user.type(backdating, '9');
@@ -362,11 +413,10 @@ describe('69d66f90 · one Save for the whole tab', () => {
     await waitFor(() => expect(within(refused).getByRole('alert').textContent).toBe('Refused for the test (fictional).'));
     expect(refused.getAttribute('data-card-problem')).toBe('true');
     expect(refused.closest('details')?.open, 'its folded section opened').toBe(true);
-    expect(within(cardWith(container, 'allowUpl')).queryByRole('alert')).toBeNull();
+    expect(within(cardWith(container, 'minAdvance')).queryByRole('alert'), 'the accepted card is not marked').toBeNull();
     expect(within(bar()).getByRole('alert').textContent).toBe(BAR.failed);
     await waitFor(() => expect(marker(container, 'failed', 'application')).not.toBeNull());
     expect(marker(container, 'failed', 'application')!.textContent).toBe(T.stepFailed);
-    expect(marker(container, 'failed', 'entitlement'), 'the accepted card’s section is not marked failed').toBeNull();
     expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
     expect(replace).not.toHaveBeenCalled();
     fail = false;
@@ -379,8 +429,8 @@ describe('69d66f90 · one Save for the whole tab', () => {
   it('a card whose own check refuses sends nothing at all', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
-    const { container } = mount('policy', { saveTab });
-    await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
+    const { container } = mount('application', { saveTab });
+    await user.type(cardWith(container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '2');
     const backdating = cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.clear(backdating);
     await user.type(backdating, '-4');
@@ -392,8 +442,10 @@ describe('69d66f90 · one Save for the whole tab', () => {
 
   it('Discard asks "Discard your changes on this tab?" and redraws every section from what is stored', async () => {
     const user = userEvent.setup();
-    const { container } = mount('policy');
-    await user.selectOptions(cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement, 'yes');
+    const { container } = mount('application');
+    const cancel = () => cardWith(container, 'cancelApproved').querySelector('input[name="employeeCancelApproved"]') as HTMLInputElement;
+    await user.click(cancel());
+    expect(cancel().checked).toBe(true);
     const backdating = () => cardWith(container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.clear(backdating());
     await user.type(backdating(), '9');
@@ -405,10 +457,9 @@ describe('69d66f90 · one Save for the whole tab', () => {
     expect(within(dialog).getByText(BAR.discardConfirmDescription)).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: en.admin.leave.discardChanges }));
     expect(backdating().value).toBe('3');
-    expect((cardWith(container, 'allowUpl').querySelector('select[name="allowUnpaidLeaveValue"]') as HTMLSelectElement).value).toBe('no');
+    expect(cancel().checked, 'a switch the page itself holds goes back too').toBe(false);
     expect(barSave().disabled).toBe(true);
-    await waitFor(() => expect(marker(container, 'unsaved', 'entitlement')).toBeNull());
-    expect(marker(container, 'unsaved', 'application')).toBeNull();
+    await waitFor(() => expect(marker(container, 'unsaved', 'application')).toBeNull());
   });
 
   it('Leave Type: Name still asks "Save changes?", and the eligibility and approver sections save in the same call', async () => {
@@ -439,7 +490,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
 
 describe('69d66f90 · links open their section on the page', () => {
   it('a Fix link to a folded place scrolls there and unfolds it, without leaving the page', () => {
-    const { container } = mount('policy');
+    const { container } = mount('application');
     const limits = container.querySelector('[data-testid="step1-application-limits"]') as HTMLDetailsElement;
     expect(limits.open).toBe(false);
     expect(limits.id).toBe(`section-applicationLimits-${LEAVE_TYPE}`);
@@ -456,13 +507,12 @@ describe('69d66f90 · links open their section on the page', () => {
   });
 
   it('a modified click (new tab) is left to the browser', () => {
-    mount('policy');
+    mount('application');
     expect(fireEvent.click(screen.getByRole('link', { name: 'Fix limits (fictional)' }), { ctrlKey: true })).toBe(true);
   });
 
   it.each([
     ['entitlement', 'section-entitlement'],
-    ['application', 'section-application'],
     ['cycle', 'section-cycle'],
     ['earning', 'section-earning'],
     ['balance', 'section-balance'],
@@ -471,8 +521,18 @@ describe('69d66f90 · links open their section on the page', () => {
     expect(scrolled.at(-1)?.id).toBe(`${anchor}-${LEAVE_TYPE}`);
   });
 
+  it('a link to a place on the other tab is left to the browser', () => {
+    mount('policy');
+    expect(fireEvent.click(screen.getByRole('link', { name: 'Fix limits (fictional)' }))).toBe(true);
+  });
+
+  it('?openStep=application scrolls to the section on Application Rules', () => {
+    mount('application', { openTab: 'application' });
+    expect(scrolled.at(-1)?.id).toBe(`section-application-${LEAVE_TYPE}`);
+  });
+
   it('?openStep=applicationLimits unfolds its section', () => {
-    const { container } = mount('policy', { openTab: 'applicationLimits' });
+    const { container } = mount('application', { openTab: 'applicationLimits' });
     expect((container.querySelector('[data-testid="step1-application-limits"]') as HTMLDetailsElement).open).toBe(true);
   });
 
@@ -484,10 +544,7 @@ describe('69d66f90 · links open their section on the page', () => {
   it('an old remembered step in storage is ignored without error', () => {
     window.localStorage.setItem(`leaveTypeCards:${LEAVE_TYPE}`, JSON.stringify({ activeTab: 'application', policyTab: 'review', activeStep: 'general' }));
     const { container, errors } = mount('policy');
-    expect([...container.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section'))).toEqual([
-      'entitlement',
-      'application',
-    ]);
+    expect([...container.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section'))).toEqual(['entitlement']);
     expect(errors).toEqual([]);
     // Nothing is written back either.
     expect(JSON.parse(window.localStorage.getItem(`leaveTypeCards:${LEAVE_TYPE}`)!)).toEqual({ activeTab: 'application', policyTab: 'review', activeStep: 'general' });

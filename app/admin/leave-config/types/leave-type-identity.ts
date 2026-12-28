@@ -1,6 +1,6 @@
 import 'server-only';
 /**
- * a32e894e revision 4 — WHICH LEAVE TYPE A LEAVE CONFIGURATION ADDRESS OPENS. The four steps of a leave type share this
+ * a32e894e revision 4 — WHICH LEAVE TYPE A LEAVE CONFIGURATION ADDRESS OPENS. The steps of a leave type share this
  * one read: the header, the browser title, and whether the address names a leave type of this organisation at all (null
  * when it does not). `cache` keeps it at one statement for a request that draws both the title and the page.
  *

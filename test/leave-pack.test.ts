@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CalendarClock, CalendarDays, ClipboardList, CalendarRange, SlidersHorizontal, UserSearch } from 'lucide-react';
+import { CalendarClock, CalendarDays, ClipboardList, CalendarRange, ListChecks, SlidersHorizontal, UserSearch } from 'lucide-react';
 import { leavePack } from '../packs/leave';
 import { listPacks, modulePackById, packById } from '../packs/registry';
 import * as facade from '../packs/leave/service';
@@ -148,7 +148,9 @@ describe('ADR-0080 rung 6: nav parity with the pre-retrofit sidebar', () => {
   // Replacement Credit Request, so the exact set is three. The parent node stays ungated; the credit ROW is gated on
   // the `toil` module in the sidebar (test/r299-leave-credit-screens.test.ts pins that mapping), which is a module
   // gate, not a role flag — so the "no adminOnly / managerUp" loop still holds for all self-service rows.
-  it('declares the exact approved three self-service destinations under the ungated My Leave flyout', () => {
+  // c7655244 — UPDATED, NOT LOOSENED: the Leave Application History has its own row again, Approval Status, directly below
+  // Leave Request, so the exact set is four. Core, like Leave Request: no module gate, no role flag.
+  it('declares the exact approved four self-service destinations under the ungated My Leave flyout', () => {
     const self = leavePack.navNodes!.filter(n => n.group === 'main');
     expect(self).toHaveLength(1);
     expect(self[0].labelKey).toBe('myLeave');
@@ -157,6 +159,7 @@ describe('ADR-0080 rung 6: nav parity with the pre-retrofit sidebar', () => {
     expect(self[0].activeMatch).toBe('children');
     expect(self[0].children.map(c => [c.href,c.labelKey,c.exactHref,c.icon])).toEqual([
       ['/leave','leaveOverview',true,CalendarDays],
+      ['/leave/approval-status','leaveApprovalStatus',true,ListChecks],
       ['/leave/credit','leaveCreditHistory',true,CalendarClock],
       // r404 (42e55e2b) — core Leave Details stays last, after the credit destination.
       ['/leave/details','leaveDetails',true,ClipboardList],

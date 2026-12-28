@@ -210,7 +210,7 @@ describe('ef42c78b: the coverage answer is the resolver’s, for every employee'
       // The Entitlement tab's overlap check counts the same conflicts.
       const overlap = await checkEntitlementTableOverlap(ctx, { leaveTypeIds: [type.id], asOf });
       expect(rows.filter((r) => r.reason?.kind === 'several_tables').length, `${label}: conflicts`).toBe(overlap.conflictCountByType.get(type.id) ?? 0);
-      // 4a310717: the summary itself says how many, for Review & Activate.
+      // 4a310717: the summary itself says how many.
       expect(summary.severalTables, `${label}: conflicts in the summary`).toBe(overlap.conflictCountByType.get(type.id) ?? 0);
 
       // One employee opened: which selections, in what order, and why the first one won.

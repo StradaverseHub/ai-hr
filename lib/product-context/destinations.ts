@@ -342,7 +342,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/control-tower/loops/payroll-cycle/settings','admin',null],
  ['/control-tower/readiness','admin',null],['/control-tower/teams','admin',null],['/control-tower/teams/efficiency','admin',null],
  ['/delegations','everyone',null],['/feedback','everyone',null],['/knowledge-base','everyone',null],['/leave','admin','leave'],
- ['/leave/credit','everyone','leave'],['/leave/details','everyone','leave'],
+ ['/leave/approval-status','admin','leave'],['/leave/credit','everyone','leave'],['/leave/details','everyone','leave'],
  ['/leave/employee-balances','admin','leave'],['/leave/employee-records','admin','leave'],
  ['/leave/on-behalf/approve','everyone','leave'],['/leave/on-behalf/request','everyone','leave'],
  ['/leave/tracker','admin','leave'],['/letters/approval','admin','employees'],['/letters/fields','admin','employees'],

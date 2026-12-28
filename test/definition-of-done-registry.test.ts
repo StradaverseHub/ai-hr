@@ -127,9 +127,11 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Owner's standing approval for staging, 2 Dec 2026 ("List like siblings"), applied 28 Dec 2026 to board b0cdd1da: OT Claimable
 // Condition (page:/admin/attendance/settings/ot-claimable) is listed beside the other Attendance settings pages, with its guide
 // link in place; a semantic read of it would be a new AI guidance purpose: 373/362/223/4/356.
+// Board c7655244 (the owner's standing "List like siblings"): +1 entry, page:/leave/approval-status (semantic, corpus; its guide
+// gap is closed by employee-leave), beside Replacement Credit Request and Leave Details: 374/363/223/4/357.
 // Board 07c1e459, 28 Dec 2026: the payslips guide opens page:/me/payslip and page:/me/ea themselves instead of My Profile, so both
-// guide gaps close and My Payslip has none left: 372/362/221/4/356.
-const CEILING={entries:372,semantic:362,guide:221,readiness:4,corpus:356} as const;
+// guide gaps close and My Payslip has none left: 373/363/221/4/357.
+const CEILING={entries:373,semantic:363,guide:221,readiness:4,corpus:357} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

@@ -67,8 +67,8 @@ describe('27136ea6 · 69d66f90 · each section is named by its heading, with its
     }
     expect(panelSrc).not.toContain('hiddenStep');
     expect(panelSrc).toContain('const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);');
-    // Every view that draws the cards stacks. 4a310717 — Review & Activate is a page of its own and draws none of them.
-    expect(stepsSrc).toMatch(/export function leaveWorkspaceStacked\(view: LeaveWorkspaceView\): boolean \{\s*return view !== 'review';/);
+    // Every view stacks the sections it owns (565e61c4: there is no view that draws none, so nothing asks any more).
+    expect(stepsSrc).toMatch(/type: \['identity', 'eligibility', 'approvers'\],\s*policy: \['entitlement'\],\s*application: \['application'\],\s*payroll: \['payroll'\],/);
     expect(panelSrc.includes('openCards')).toBe(false);
     expect(panelSrc.includes("{activeStep === '")).toBe(false);
   });

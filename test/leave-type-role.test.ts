@@ -23,6 +23,7 @@ import {
   leaveTypeIs,
   type LeaveTypeRole,
 } from '../core/leave';
+import { annualLeaveTypeOf } from '../lib/leave-type-role';
 import type { LeaveTypeRoleValue } from '../db/schema';
 import { normalizeLeaveOverrideRules } from '../core/leave-override';
 
@@ -97,6 +98,33 @@ describe('leaveTypeIs — role wins, code is the fallback for unclassified rows'
     expect(leaveTypeIs(null, 'emergency')).toBe(false);
     expect(leaveTypeIs(undefined, 'emergency')).toBe(false);
     expect(leaveTypeIs({}, 'emergency')).toBe(false);
+  });
+});
+
+describe('annualLeaveTypeOf — the one leave type that is Annual Leave (d5444f97)', () => {
+  const type = (id: string, code: string, role: string | null, archivedAt: string | null = null) =>
+    ({ id, code, role, archivedAt: archivedAt ? new Date(archivedAt) : null });
+
+  it('takes the active type with the role over an archived one coded ANNUAL, in either order', () => {
+    const old = type('1', 'ANNUAL', 'annual', '2026-09-15'), active = type('2', 'AL', 'annual');
+    expect(annualLeaveTypeOf([old, active])?.id).toBe('2');
+    expect(annualLeaveTypeOf([active, old])?.id).toBe('2');
+  });
+
+  it('still takes the seeded code of an unclassified type, and never one recorded as another kind of leave', () => {
+    expect(annualLeaveTypeOf([type('1', 'SICK', 'sick'), type('2', 'ANNUAL', null)])?.id).toBe('2');
+    expect(annualLeaveTypeOf([type('1', 'ANNUAL', 'sick'), type('2', 'AL', null)])).toBeNull();
+    expect(annualLeaveTypeOf([])).toBeNull();
+  });
+
+  it('with none active takes the one archived last', () => {
+    expect(annualLeaveTypeOf([type('1', 'ANNUAL', 'annual', '2026-03-01'), type('2', 'AL', 'annual', '2026-09-15')])?.id).toBe('2');
+  });
+
+  it('answers the same for old data with two active rows: a recorded role first, then the lowest id', () => {
+    const byCode = type('1', 'ANNUAL', null), byRole = type('3', 'AL', 'annual'), second = type('2', 'VAC', 'annual');
+    expect(annualLeaveTypeOf([byCode, byRole, second])?.id).toBe('2');
+    expect(annualLeaveTypeOf([second, byRole, byCode])?.id).toBe('2');
   });
 });
 

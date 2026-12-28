@@ -1,5 +1,5 @@
 /**
- * Board b3a88b4c — Leave Balance Health and Review & Activate no longer ask Replacement Leave for a table or an earning
+ * Board b3a88b4c — Leave Balance Health and the checks of a leave type's own rules no longer ask Replacement Leave for a table or an earning
  * method it does not need, and ask the one question that matters when it follows Replacement Credit: does any company use
  * it? Every other leave type is judged as before. Pure rules, no database.
  */
@@ -39,7 +39,7 @@ describe('Leave Balance Health', () => {
   });
 });
 
-describe('Review & Activate', () => {
+describe('the checks of a leave type\'s rules (activation asks the blocking ones)', () => {
   type Rules = Parameters<typeof leavePolicyFindings>[0];
   type Tables = Parameters<typeof leavePolicyFindings>[1];
   const rules = (over: Partial<Rules> = {}) => ({ code: 'REPLACEMENT', role: 'replacement', yearCycleOverride: 'c2c', accrualUnconfigured: 'legacy', ...over }) as unknown as Rules;

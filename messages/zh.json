@@ -486,6 +486,7 @@
     "leaveDataImport": "导入休假历史",
     "myLeave": "我的休假",
     "leaveOverview": "休假申请",
+    "leaveApprovalStatus": "审批状态",
     "leaveCreditHistory": "替假额度申请",
     "leaveDetails": "假期明细",
     "myTeam": "我的团队",
@@ -2504,6 +2505,10 @@
         "gradeSince": "自 {date} 起。通过个人资料 › 变动更改。",
         "gradeChanges": "通过个人资料 › 变动更改。",
         "dateLabel": "福利生效日期",
+        "dateHint": {
+          "tick": "勾选方框后即可输入日期。",
+          "any": "可输入任何日期，包括集团入职日期之前的日期。"
+        },
         "follow": "休假按此福利生效日期计算",
         "viewOnly": "只有可维护此员工的管理员才能更改。",
         "bothWays": "两种算法的休假天数",
@@ -2512,6 +2517,13 @@
         "notTicked": "未勾选",
         "ticked": "已勾选",
         "tickedFrom": "已勾选，自 {date} 起",
+        "reference": {
+          "noGrade": "按集团入职日期 {date} 计算。没有职级。",
+          "oneGrade": "按集团入职日期 {date} 计算。入职以来只有一个职级。",
+          "latestGrade": "整个休假年度按最新职级计算：{grade}，自 {date} 起。",
+          "latestGradeUndated": "整个休假年度按最新职级 {grade} 计算。其开始日期未记录。",
+          "entered": "按输入的日期 {date} 计算。"
+        },
         "toCome": "今天适用 {kept} 额度表。自 {date} 起适用 {grade} 额度表。",
         "inUseNow": "目前使用",
         "afterSave": "保存后",
@@ -2535,9 +2547,16 @@
         "sameToday": "今天两种算法相同：{list}。",
         "changeTables": "更改额度表",
         "noDifference": "没有差别：两种算法的天数相同。",
+        "why": {
+          "noGrade": "此员工没有职级，因此无论输入什么日期，都适用同一额度表。",
+          "oneGrade": "此员工只有过一个职级，因此无论输入什么日期，都适用同一额度表。",
+          "beforeLeaveYear": "没有差别：该日期不晚于本休假年度的第一天，因此全年已适用 {grade} 额度表。以前的年度不会补给天数。服务年数仍从集团入职日期 {joined} 起计算。",
+          "beforeJoining": "没有差别：该日期不晚于集团入职日期 {joined}，因此从第一天起已适用 {grade} 额度表。服务年数仍从集团入职日期起计算。",
+          "earlierGradeNotRecorded": "此日期之前的职级未记录，因此不知道其额度表，不会有任何变化。"
+        },
         "noComparison": "无法比较：请看下方信息。",
         "working": "正在计算休假天数…",
-        "notUsed": "方框未勾选，因此不使用此日期，也不会有任何变化。",
+        "notUsed": "方框未勾选，因此使用默认算法。",
         "inUse": "休假目前按此日期计算。没有需要保存的内容。",
         "inUseToCome": "已保存。{until} 及之前适用 {kept} 额度表，自 {date} 起自动适用 {grade} 额度表。",
         "leaveTypeYear": "{leaveType}（{year}）",
@@ -2552,6 +2571,11 @@
         "notSplit": "原职级没有{list}的额度表，因此保持现状。",
         "frozen": "因休假折现已冻结，不作更改：{list}。",
         "belowZeroConfirm": "我确认余额将低于零。不会从工资中扣除。",
+        "scroll": {
+          "days": "{way}：休假天数",
+          "notes": "休假天数的说明",
+          "message": "保存的影响"
+        },
         "reasonLabel": "原因（必填）",
         "save": "保存",
         "savedSet": "已保存。休假按福利生效日期 {date} 计算。",
@@ -2562,13 +2586,8 @@
         "failed": "无法计算休假天数。",
         "tryAgain": "重试",
         "refusal": {
-          "noCurrentGrade": "此员工没有职级，因此休假不能按福利生效日期计算。",
-          "noEarlierGrade": "此员工只有过一个职级，因此没有可沿用的原额度表。",
-          "earlierGradeNotRecorded": "原职级未记录，因此不知道其额度表。",
           "employeeLeft": "此员工已离职，其休假不再在此更改。",
           "dateMissing": "请输入福利生效日期。",
-          "dateBeforeGrade": "日期不能早于现职级的开始日期（{date}）。",
-          "dateTooLate": "日期不能晚于 {date}，即下一个休假年度的最后一天。",
           "reasonRequired": "请输入原因。",
           "nothingChanged": "没有更改，因此没有需要保存的内容。",
           "previewChanged": "未保存：此页面打开期间数字已变化。现在显示新的数字，请核对后再次保存。",
@@ -4525,6 +4544,7 @@
     "ownLeaveOnly": "这是您自己的假期。其他员工的假期在<link>{tracker}</link>中。",
     "title": "休假",
     "description": "您的休假申请、其状态及审批进度。",
+    "requestDescription": "查看您的假期余额、申请休假并查看即将到来的休假。",
     "chipRequested": "已申请",
     "chipApproved": "已批准",
     "chipPending": "待审",
@@ -4559,6 +4579,7 @@
     "requestsEmptyFiltered": "无{status}申请。",
     "requestLeaveToggle": "+ 申请休假",
     "requestLeave": "申请休假",
+    "applyLeaveButton": "申请休假",
     "submittedToast": "请假申请已成功提交。",
     "updatedToast": "请假申请已更新。",
     "withdrawnToast": "请假申请已取消。",
@@ -5242,7 +5263,8 @@
       "progressSubmittedOnBehalf": "由 {name} 代为提交",
       "actingOnBehalf": "{name}，代表 {approver}（代为审批）",
       "actingAdministrator": "{name}（HR，代 {approver}）",
-      "actingDelegate": "{name}（代理 {approver}）"
+      "actingDelegate": "{name}（代理 {approver}）",
+      "dashboardUnavailable": "暂时无法加载您的假期余额。您仍可申请休假；请刷新页面重试。"
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -5277,6 +5299,13 @@
       "showAll": "显示全部",
       "datesReversed": "“日期至”不得早于“日期从”。",
       "separatedOn": "于 {date} 因退回部分天数而拆分"
+    },
+    "approvalStatus": {
+      "title": "审批状态",
+      "empty": "未找到休假申请。",
+      "toBalance": "前往我的假期余额",
+      "clearFilters": "清除筛选",
+      "leaveRequestLine": "要查看您的休假申请进度，请打开<link>{screen}</link>。"
     }
   },
   "leaveTracker": {
@@ -17744,20 +17773,21 @@
         "leaveBfImport": "导入休假结转",
         "leaveDataImport": "导入休假历史",
         "leavePolicy": "假期政策",
+        "leaveApplicationRules": "申请规则",
         "leavePayrollImpact": "薪资影响"
       },
       "stepsLabel": "此假期类型的步骤",
       "stepDescription": {
-        "leaveTypes": "假期详情",
-        "leavePolicy": "规则与设置",
-        "entitlementTables": "额度与资格",
+        "leaveTypes": "假期详情与资格",
+        "leavePolicy": "政策规则与设置",
+        "leaveApplicationRules": "申请要求与限制",
+        "entitlementTables": "额度与资格配置",
         "leavePayrollImpact": "薪资处理"
       },
       "stepLinksLabel": "上一步和下一步",
       "stepBack": "上一步：{step}",
       "stepNext": "下一步：{step}",
-      "stepLinksHint": "“上一步”和“下一步”只用于切换页面。保存按钮在上方。",
-      "reviewActivate": "审核与启用"
+      "stepLinksHint": "“上一步”和“下一步”只用于切换页面。保存按钮在上方。"
     },
     "leaveConfigRecords": {
       "pageTitle": "重置记录",
@@ -17812,7 +17842,7 @@
       "stepUnsaved": "此部分有未保存的更改",
       "stepFailed": "此部分上次保存失败",
       "step1Rules": {
-        "limitsTitle": "限制与例外",
+        "limitsTitle": "申请限制",
         "limitsHint": "此假期类型单次申请的最短和最长天数。",
         "minDaysLabel": "每次申请最少天数",
         "minDaysPlaceholder": "无最少天数",
@@ -17835,9 +17865,9 @@
         "carryNone": "不结转",
         "carryFixed": "最多 {n} 天",
         "carryPercent": "剩余余额的 {n}%",
-        "timingTitle": "时间",
+        "timingTitle": "申请时间",
         "timingEmergency": "紧急假没有补申请期限或提前通知要求：它在事件发生后申请。",
-        "fieldsTitle": "字段",
+        "fieldsTitle": "申请字段",
         "attachmentLabel": "附件",
         "reasonLabel": "原因",
         "required": "必填",
@@ -17873,8 +17903,7 @@
       },
       "policyTab": {
         "entitlement": "假期政策",
-        "application": "申请规则",
-        "review": "审核与启用"
+        "application": "申请规则"
       },
       "policyTabHint": {
         "entitlement": "定义此假期类型如何运作。"
@@ -17886,7 +17915,7 @@
       "duplicate": {
         "button": "复制",
         "title": "复制 {name}",
-        "intro": "为新假期类型设置自己的代码和名称。它创建后为停用状态，在您于“审核与启用”中启用之前，不会提供给员工，也不会被处理。",
+        "intro": "为新假期类型设置自己的代码和名称。它创建后为停用状态，在您于其页面顶部将它切换为“启用”之前，不会提供给员工，也不会被处理。",
         "code": "代码",
         "name": "名称",
         "defaultName": "{name}（副本）",
@@ -17898,137 +17927,21 @@
         "earnedNotCopied": "此假期类型按全年累积（按工作累积），只有年假可以这样设置。副本的获得方式留待在请假政策中选择。"
       },
       "review": {
-        "title": "审核与启用",
-        "intro": "检查此假期类型的设置。",
         "yes": "是",
         "no": "否",
-        "none": "无",
-        "days": "{days} 天",
-        "daysRange": "{from} 至 {to} 天",
-        "everyone": "所有员工",
-        "withConditions": "有条件",
         "required": "需要",
         "notRequired": "不需要",
-        "companyCycle": "[[legalEntity.one]]的假期周期",
-        "roundingCustom": "自定义表",
-        "roundingStandard": "标准",
-        "roundingNone": "不舍入",
-        "carryPercent": "余额的 {percent}%",
-        "carryCap": "最多 {days} 天",
-        "expiryMonths": "{months} 个月后",
-        "expiryDate": "固定日期",
-        "inEachTable": "在每张额度表中设置",
-        "defaultStopped": "所选额度表未生效",
-        "employeesFailed": "无法统计员工人数。请重新加载页面再试。",
-        "negativeNoLimit": "允许，但未填写上限",
-        "negativeUpTo": "最多低于零 {days} 天",
-        "notAllowed": "不允许",
-        "section": {
-          "cycleEarning": "假期周期与累计",
-          "prorationRounding": "按比例计算与舍入",
-          "carryBalance": "结转与余额",
-          "application": "申请规则",
-          "tables": "额度表"
-        },
-        "row": {
-          "cycle": "假期周期",
-          "earning": "累计方式",
-          "postingDay": "入账日",
-          "rounding": "舍入",
-          "entitlementRounding": "额度舍入",
-          "carry": "结转",
-          "expiry": "结转到期",
-          "maxBalance": "最高余额",
-          "negative": "负余额",
-          "halfDay": "半天",
-          "backdating": "补请期限",
-          "notice": "提前通知",
-          "minDays": "每次申请最少天数",
-          "maxConsecutive": "最多连续天数",
-          "reason": "需填写原因",
-          "attachment": "需上传附件",
-          "tablesInForce": "今天生效的额度表",
-          "status": "状态",
-          "balanceSource": "扣减自",
-          "entitledDays": "应享天数",
-          "carryAndExpiry": "结转与到期",
-          "defaultTable": "默认额度表",
-          "paid": "带薪假",
-          "sendToPayroll": "发送至薪资"
-        },
-        "checkTitle": {
-          "eventDaysMissing": "未填写每次事件的天数",
-          "roundingInvalid": "自定义舍入表有错误",
-          "entitlementRoundingInvalid": "额度舍入表有错误",
-          "cycleNotChosen": "未选择休假周期",
-          "earningNotChosen": "未选择获取方式",
-          "noTableInForce": "没有生效的额度表",
-          "employeesUncovered": "没有额度的员工",
-          "employeesInTwoTables": "员工同时在多张额度表中",
-          "negativeWithoutLimit": "负余额没有上限",
-          "earnedMethodNotAnnual": "此获取方式仅适用于年假",
-          "minDaysAboveMaxConsecutive": "最大值低于最小值",
-          "minDaysAboveYearLimit": "年度上限低于最少天数",
-          "minDaysRefusesHalfDay": "半天申请会被拒绝",
-          "minDaysRefusesHourly": "较短的按小时申请会被拒绝",
-          "minDaysAboveEventDays": "每次事件的天数低于最少天数",
-          "minDaysAboveTables": "额度低于最少天数"
-        },
-        "edit": "编辑",
-        "editStep": "编辑{step}",
         "goTo": "前往{step} →",
-        "toFix": "{count, plural, other {# 项需要修正}}",
-        "toCheck": "{count, plural, other {# 项需要检查}}",
-        "checksTitle": "检查",
-        "allClear": "未发现问题。",
-        "mustFix": "必须修正",
-        "check": "检查",
-        "fix": "修正",
+        "row": {
+          "halfDay": "半天"
+        },
         "checkText": {
           "eventDaysMissing": "此假期类型按事件给予天数，但尚未填写天数。请在“假期政策”中填写。",
           "roundingInvalid": "用于舍入至今已累计天数的自定义表无效。在更正之前，无法启用此假期类型。",
           "entitlementRoundingInvalid": "用于舍入额度的自定义表无效。在更正之前，无法启用此假期类型。",
-          "cycleNotChosen": "在“假期政策”中选择之前，使用[[legalEntity.one]]的休假周期。",
-          "earningNotChosen": "在“假期政策”中选择获取方式之前，此假期类型不会发放或累积任何天数。",
-          "noTableInForce": "在有额度表生效之前，员工可能不会获得假期额度。",
-          "employeesUncovered": "{count, plural, other {# 名员工不在任何额度表的范围内。}}按当前设置，这些员工可能不会获得假期额度。",
-          "employeesInTwoTables": "{count, plural, other {# 名员工同时在多张额度表中。}}每名员工只能适用一张额度表，请检查每张表适用于谁。",
-          "negativeWithoutLimit": "员工可以申请超出可用余额的假期，但在“假期政策”中填写最大值之前，审批时会被拒绝。",
           "earnedMethodNotAnnual": "只有年假可以在全年中逐步累积天数，因此此假期类型不会累积任何天数。请在“假期政策”中选择其他获取方式。",
-          "minDaysAboveMaxConsecutive": "“最长连续请假”少于“每次申请最少天数”，因此没有申请能同时满足两者。",
-          "minDaysAboveYearLimit": "每个假期年度的最高申请天数少于每次申请最少天数，因此所有申请都会被拒绝。",
-          "minDaysRefusesHalfDay": "允许半天申请，但每次申请最少天数超过半天，因此所有半天申请都会被拒绝。",
-          "minDaysRefusesHourly": "允许按小时申请，但每次申请最少天数超过一天，因此按小时申请必须长于一个工作日（8 小时）。",
-          "minDaysAboveEventDays": "每个事件给予的天数少于每次申请最少天数，因此除非设置了“允许无薪假（UPL）”或拆分申请的“Override Leave Application”规则，否则所有申请都会被拒绝。",
-          "minDaysAboveTables": "所有生效中的额度表每年给予的天数都少于每次申请最少天数，且不允许负余额，因此员工只能凭结转、调整或单独设定的天数申请。"
-        },
-        "healthTitle": {
-          "no_rule_in_force": "所有额度表都没有选择员工",
-          "table_without_rule": "有额度表没有选择员工",
-          "rule_expired": "员工选择已结束",
-          "rule_expiring": "员工选择即将结束",
-          "grades_without_table": "没有额度表的职级",
-          "max_balance_zero": "最高余额为 0",
-          "replacement_leave_has_entitlement_table": "仍有额度表在给予天数",
-          "no_company_uses_replacement_credit": "没有任何[[legalEntity.oneLower]]使用替假额度"
-        },
-        "healthText": {
-          "no_rule_in_force": "{count, plural, other {今天没有人获得以下额度表}}：{names}。请选择符合资格的员工，或选择默认额度表。",
-          "table_without_rule": "{count, plural, other {今天没有人获得以下额度表}}：{names}。请选择符合资格的员工；如不需要，请停用该表。",
-          "rule_expired": "{count, plural, other {自所示日期起，以下选择不再涵盖任何人}}：{names}。请检查这些员工是否仍能获得额度表。",
-          "rule_expiring": "{count, plural, other {从所示日期起，以下选择将不再涵盖任何人}}：{names}。请检查这些员工之后是否仍能获得额度表。",
-          "grades_without_table": "{count, plural, other {没有任何员工选择涵盖以下职级}}：{names}。这些职级的员工可能不会获得假期额度。请把它们加入某张额度表的选择，或选择默认额度表。",
-          "max_balance_zero": "{count, plural, other {最高余额为 0 会抵销以下额度表给予的天数}}：{names}。请输入更高的上限，或留空表示不限。",
-          "replacement_leave_has_entitlement_table": "{count, plural, other {替假的天数应只来自替假额度，但以下额度表仍在给予天数}}：{names}。请停用该表。",
-          "no_company_uses_replacement_credit": "替假的天数只来自替假额度，因此在有[[legalEntity.oneLower]]开始使用之前，没有人能获得天数。"
-        },
-        "statusLine": "状态：{status}",
-        "statusActive": "启用",
-        "statusInactive": "停用",
-        "activate": "启用",
-        "activateHelp": "启用后员工即可申请，“生成额度”和累计也会处理它。",
-        "activateBlocked": "请先修正标记为“必须修正”的检查项，才能启用此假期类型。",
-        "activeHelp": "此假期类型已启用。如需停止使用，请在本页顶部将其关闭。"
+          "minDaysAboveMaxConsecutive": "“最长连续请假”少于“每次申请最少天数”，因此没有申请能同时满足两者。"
+        }
       },
       "payrollItems": {
         "unpaidTitle": "无薪假：薪资项目",
@@ -19716,7 +19629,7 @@
       "help": "替假的天数只来自已批准的替假额度。谁可以享有，以替假额度配置为准。",
       "usedBy": "{total, plural, other {# 家[[legalEntity.otherLower]]}}中有 {used, number} 家使用。",
       "openConfiguration": "打开替假额度配置",
-      "policyHint": "天数的来源、假期周期，以及员工如何申请。",
+      "policyHint": "天数的来源、假期周期，以及无薪假。",
       "conditionsNotUsed": "已勾选“Follow RL Credit”，因此这些条件会保留但不使用。谁能看到替假以替假额度配置为准，已持有天数的员工会继续看到。",
       "checkFailed": "无法统计员工人数。请重试。",
       "refusedTitle": "现在不能勾选“Follow RL Credit”",

@@ -6,7 +6,7 @@ export const architectureHrReadRoutes=Object.freeze(['/analytics','/roster','/ad
 const aiAdminRoutes=['/assistant?view=insights','/control-tower/exceptions','/control-tower/readiness','/control-tower/agents','/control-tower/agents?show=on','/control-tower/agents?show=history','/control-tower/agents?show=list','/control-tower/teams'];
 export const employeeRoutes=Object.freeze([
  ...aiCentreRoutes,...attendanceReadRoutes,
- '/','/me','/claims','/leave','/attendance/individual','/me/payslip','/notices','/performance/home','/lifecycle',
+ '/','/me','/claims','/leave','/leave/approval-status','/attendance/individual','/me/payslip','/notices','/performance/home','/lifecycle',
  '/tasks','/org','/delegations','/leave/credit','/leave/tracker',
  '/me/calendar','/me/letters','/me/notifications','/me/payroll-readiness','/me/ea','/me/tp3','/me/tax-relief',
 ]);
@@ -29,7 +29,7 @@ export const wholeSystemRouteCount=concreteReadRoutes.size;
 /** Keep known static views distinct; discard arbitrary query values from measurement labels. */
 export function readRouteForMeasurement(path){return concreteReadRoutes.has(path)?path:path.split('?')[0];}
 export const additionalBrowserRoutes=Object.freeze({
- employee:[...aiCentreRoutes,'/tasks','/org','/me/calendar','/me/letters','/me/notifications'],
+ employee:[...aiCentreRoutes,'/tasks','/org','/me/calendar','/me/letters','/me/notifications','/leave/approval-status'],
  manager:['/tasks','/delegations','/leave/tracker'],
  companyHR:['/lifecycle',...aiAdminRoutes,...architectureHrReadRoutes,'/admin/claims','/admin/attendance/schedule','/roster/import'],
  groupHR:['/lifecycle',...architectureHrReadRoutes,'/control-tower/agents?show=spending','/control-tower/agents/build-list','/letters/templates','/letters/settings','/admin/rewards','/admin/notice-board'],
@@ -70,7 +70,7 @@ const roleContentWitness=new Map([
 export function nativePreflightContentWitness(role,requested){
  return roleContentWitness.get(role+':'+requested)??null;
 }
-const expectedCounts=Object.freeze({employee:28,manager:16,companyHR:71,groupHR:73});
+const expectedCounts=Object.freeze({employee:29,manager:16,companyHR:71,groupHR:73});
 const nativeRoutes=Object.freeze(Object.entries(routePools).flatMap(([role,routes])=>
  routes.map(requested=>{
   const compatibility=compatibilityRoutes.get(requested);
