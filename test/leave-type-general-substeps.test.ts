@@ -386,7 +386,9 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     expect(monthly).toContain("t('subStep.monthStart')");
     expect(monthly).toContain("t('subStep.monthEnd')");
     expect(monthly).toContain("t('subStep.accrualDayCurrent', { n: currentAccrualDay })");
-    expect([...earningForm.matchAll(/name="accrualDay"/g)]).toHaveLength(1);
+    // 54667f1a — a method that nobody chose for this type and that is only shown posts the day it holds; the two never render together.
+    expect(earningForm).toContain(`{choice === 'legacy' && storedMethod === 'earned_monthly' && <input type="hidden" name="accrualDay" value={rules.accrualDay ?? ''} />}`);
+    expect([...earningForm.matchAll(/name="accrualDay"/g)]).toHaveLength(2);
     expect(earningForm).toContain("monthCredit === 'end' ? '31'");
   });
 
