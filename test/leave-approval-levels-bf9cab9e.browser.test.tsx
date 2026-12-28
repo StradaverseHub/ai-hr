@@ -5,6 +5,7 @@
  *     to touch, and choosing a mode, an order, a superior level or an employee moves nothing that is being used.
  *  2. The same work with the keyboard alone, at both widths: a second-level superior and two employees are chosen, everyone is
  *     made to approve, and the page is saved. The focus always shows and is never lost.
+ *  3. The pictures: the approved mock-up's levels, printed for whoever reviews the run.
  *
  * The server's answers are stand-ins (test/helpers/leave-approval-template-form-mount.tsx). All names are invented.
  */
@@ -39,13 +40,13 @@ const id = (n: number) => `44444444-4444-4444-8444-${String(n).padStart(12, '0')
 const EMPLOYEES = Array.from({ length: 45 }, (_, i) => ({ id: id(i + 1), name: `Fictional Person With A Long Name ${String(i + 1).padStart(2, '0')}`,
   employeeCode: `FIC-${String(i + 1).padStart(4, '0')}`, position: 'Fictional Assistant Operations Manager' }));
 
-async function mount(size: Screen, locale: Locale, stored: unknown[]) {
+async function mount(size: Screen, locale: Locale, stored: unknown[], employees = EMPLOYEES) {
   const { width, column, side } = SCREENS[size];
   await page.viewport(width, 900);
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   document.body.style.margin = '0';
   const mounted = mountTemplateForm({
-    initial: { name: 'Fictional template', levels: sanitizeApprovalLevels(stored) }, employees: EMPLOYEES, language: { locale, messages: CATALOGUES[locale] as unknown as typeof en },
+    initial: { name: 'Fictional template', levels: sanitizeApprovalLevels(stored) }, employees, language: { locale, messages: CATALOGUES[locale] as unknown as typeof en },
     frame: (form) => <main data-testid="main" style={{ boxSizing: 'border-box', width: column, padding: `0 ${side}px` }}>{form}</main>,
   });
   await document.fonts.ready;
@@ -209,4 +210,49 @@ describe('with the keyboard alone', () => {
       // One card, one source; each person in it is asked on their own, in this order (test/leave-approval-level-modes-fda51b37.test.ts).
       { kind: 'specific_employee', employmentId: id(21), source: 2 }, { kind: 'specific_employee', employmentId: id(20), source: 2 }] }]);
   }, 60_000);
+});
+
+/**
+ * THE PICTURES, as the real engine draws them: one line of JSON each, for whoever reviews the run. The levels and the invented
+ * people are the approved mock-up's (r2-1).
+ *
+ * A browser draws the open list of a `select` in a window of its own, outside the page, so no picture of the page can hold it.
+ * The picture shows the Superior level in use, and its line says what the list offers, in order.
+ */
+describe('the pictures', () => {
+  const STAFF = ['Farah Contoh', 'Grace Contoh', 'Hafiz Contoh', 'Jason Contoh', 'Kumar Contoh', 'Lina Contoh', 'Mei Contoh', 'Nadia Contoh', 'Omar Contoh']
+    .map((name, i) => ({ id: id(i + 1), name, employeeCode: `CB-00${21 + i}`, position: ['Sales Manager', 'Warehouse Manager', 'Operations Lead'][i % 3]! }));
+  const MOCKUP = ['third_level_manager', { kind: 'fifth_level_manager', source: 1, sequentialSources: true,
+    alternates: [{ kind: 'specific_employee', employmentId: id(1), source: 2 }, { kind: 'specific_employee', employmentId: id(2), source: 2 }] }];
+  const EVERYONE = [{ kind: 'specific_employee', employmentId: id(1), source: 1, sequentialSources: true, mode: 'all_required',
+    alternates: [{ kind: 'specific_employee', employmentId: id(4), source: 2 }, { kind: 'specific_employee', employmentId: id(2), source: 3 }] }];
+
+  /** The whole page fits the window first, so its save bar stands under the levels and not on them. */
+  const shot = async (name: string, more: Record<string, unknown> = {}) => {
+    await page.viewport(window.innerWidth, document.documentElement.scrollHeight + 8);
+    window.scrollTo(0, 0);
+    const image = await page.screenshot({ element: levels(), path: `../.vitest-attachments/bf9cab9e-${name}.png`, animations: 'disabled', scale: 'css', base64: true });
+    expect(image.base64.length).toBeGreaterThan(1_000);
+    console.info('LEAVE_LEVELS_PREVIEW ' + JSON.stringify({ name: `bf9cab9e-${name}`, ...more, png: image.base64 }));
+  };
+
+  it.each([['desktop', 'en'], ['phone', 'en'], ['phone', 'ta']] as const)('a Direct Superior open at its Superior level: %s, %s', async (size, locale) => {
+    await mount(size, locale, MOCKUP, STAFF);
+    await press(edit(cards()[0]!));
+    act(() => superiorSelect().focus());
+    const words = CATALOGUES[locale].leaveApproval, list = [...superiorSelect().options].map((option) => option.textContent);
+    expect(list).toEqual([words.firstLevelManager, words.managerManager, words.thirdLevelManager, words.fourthLevelManager, words.fifthLevelManager]);
+    expect(superiorSelect().selectedOptions[0]!.textContent).toBe(words.thirdLevelManager);
+    await shot(`superior-level-${SCREENS[size].width}-${locale}`, { list });
+  });
+
+  it.each(SIZES)('Everyone Needs to Approve with three chosen people: %s', async (size) => {
+    await mount(size, 'en', EVERYONE, STAFF);
+    expect(cards()).toHaveLength(1);
+    expect([radio(1).checked, sequential().checked, sequential().disabled]).toEqual([true, true, true]);
+    if (size === 'desktop') await shot('everyone-closed-1280-en');
+    await press(edit(cards()[0]!));
+    await waitFor(() => expect(ticks().filter((tick) => tick.checked)).toHaveLength(3));
+    await shot(`everyone-open-${SCREENS[size].width}-en`);
+  });
 });
