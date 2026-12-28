@@ -309,19 +309,21 @@ describe('4a310717 · what employees receive is not on the Leave Policy page, an
 
 describe('69d66f90 · one refused card: nothing on the Leave Policy page is saved', () => {
   it('a refused rules card (the earning method) rolls back the leave type cards around it', async () => {
-    const name = 'Fictional Sabbatical';
+    const name = 'Fictional Medical Leave';
     const id = await newType(name);
+    await owner.db.update(schema.leaveType).set({ role: 'medical' }).where(eq(schema.leaveType.id, id));
     const before = await columnsOf(id);
     const events = await eventsOn(id, 'leave-type.updated');
     const result = await saveLeaveTypeTabAction({
       leaveTypeId: id,
       tab: 'policy',
-      // Monthly Accrual is only for the Annual Leave type; this one is not.
+      // Monthly Accrual for Medical Leave needs HR's confirmation of the legal minimum (54667f1a, D2); this card brings none.
       cards: [cards.cycle(id, name), cards.earning(id, 'earned_monthly'), cards.backdating(id, name, '7')],
     });
     expect(result.ok).toBe(false);
     const errors = result.ok ? [] : result.errors;
     expect(errors.map((e) => e.index), 'only the refused card is named').toEqual([1]);
+    expect(errors[0].error).toContain('Read the warning under Earning Method and confirm it');
     expect(await columnsOf(id), 'the cycle before it and the backdating after it were rolled back').toEqual(before);
     expect(await eventsOn(id, 'leave-type.updated')).toBe(events);
   });
