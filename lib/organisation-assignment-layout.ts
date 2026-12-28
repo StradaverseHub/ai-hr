@@ -38,6 +38,8 @@ export const ORGANISATION_LABEL_CATEGORY = {
 export type OrganisationLabelField = keyof typeof ORGANISATION_LABEL_CATEGORY;
 
 export const ORGANISATION_ASSIGNMENT_GRID = 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4';
+/** Text where a neighbour has a control: as tall as the control, which app/globals.css makes 44 px on a phone or touch screen. */
+export const ORGANISATION_TEXT_BOX = 'flex min-h-9 min-w-0 items-center text-sm pointer-coarse:min-h-11 [@media(max-width:640px)]:min-h-11';
 export const ORGANISATION_GROUP_HEADING = 'text-[0.8125rem] font-semibold text-foreground';
 
 export const isOrganisationLabel = (field: OrganisationAssignmentField): field is OrganisationLabelField => Object.hasOwn(ORGANISATION_LABEL_CATEGORY, field);

@@ -74,15 +74,14 @@ vi.mock('../core/derived-organisation-display', async (importOriginal) => {
 
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
-import { changeEmploymentCompanyAction, saveMovementPageAction } from '../app/admin/personnel/[employmentId]/actions';
+import { createMovementEvent } from '../core/movement';
+import { hireEmployee, setReportingLine } from '../core/org';
 import { createBusinessUnit } from '../core/admin';
 import { companyOrganisationRunReport, decideCompanyOrganisationRun, prepareCompanyOrganisationRun, processCompanyOrganisationRun } from '../core/company-organisation';
 import { createLocation } from '../core/location';
-import { createMovementEvent } from '../core/movement';
-import { hireEmployee, setReportingLine } from '../core/org';
 import { setLabelGlobal } from '../core/system-labels';
 import { formatDmy } from '../lib/date-display';
-import { movementHistoryHref, movementPageHref } from '../lib/personnel-movement-navigation';
+import { movementPageHref } from '../lib/personnel-movement-navigation';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { asViewOnlyHr, employmentTab, everyLinkOpens, open, words } from './helpers/employment-tab-page';
 import { day } from './helpers/movement-historical-fixture';
@@ -98,7 +97,16 @@ let managerId: string;
 let harbour: string;
 let harbourSales: string;
 
-beforeAll(migrateTestDb);
+/** The page's own actions, loaded after the page: core/movement and core/hire-correction import each other, and every
+ *  screen reaches core/movement first. Loaded the other way round, movement history has no name for a hire correction. */
+type PageActions = typeof import('../app/admin/personnel/[employmentId]/actions');
+let saveMovementPageAction: PageActions['saveMovementPageAction'];
+let changeEmploymentCompanyAction: PageActions['changeEmploymentCompanyAction'];
+
+beforeAll(async () => {
+  ({ saveMovementPageAction, changeEmploymentCompanyAction } = await import('../app/admin/personnel/[employmentId]/actions'));
+  await migrateTestDb();
+});
 beforeEach(async () => {
   group.fails = false;
   await resetDb();
@@ -288,11 +296,12 @@ describe('the company correction, on Movement > First Hired > Edit', () => {
 
     const landed = await sentTo(saveMovementPageAction(null, post(move, { departmentId: harbourSales })));
     expect(landed.split('#')[0]).toContain('toast=Saved');
-    expect(new URL(landed, 'https://hr.example.test').pathname).toBe(new URL(movementHistoryHref(id), 'https://hr.example.test').pathname);
+    expect(new URL(landed, 'https://hr.example.test').pathname).toBe(movementPageHref(id, 'history'));
     // The reporting line to the old company's manager is gone, and a position of the old company with it.
     expect(await stored()).toEqual({ companyId: harbour, departmentId: harbourSales, positionId: null, businessUnitId: null, locationId: null, managers: [] });
 
     session.scopeIds = [b.companyId, harbour];
+    await open(landed);
     const { section } = await employmentTab(id);
     expect(section('Organisation Assignment')).toContain('Fictional Harbour Pte Ltd');
     // A correction, not a movement: from the first day, though the wrong version is still on record.
@@ -345,7 +354,6 @@ describe('the company correction, on Movement > First Hired > Edit', () => {
     id = (await hire('FUTURE', day(30))).employmentId;
     expect((await employmentTab(id)).section('Organisation Assignment')).toContain(`Current assignment from ${formatDmy(day(30))}`);
     expect(block(await correctHire())).not.toBeNull();
-    // Loaded here, after the page: it and core/movement import each other, and the pages reach core/movement first.
     const { correctHireDetails } = await import('../core/hire-correction');
     await correctHireDetails(ctx, { employmentId: id, changes: { departmentId: b.deptB }, reason: 'Fictional wrong first entry' });
     expect((await stored()).departmentId).toBe(b.deptB);

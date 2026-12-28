@@ -1,7 +1,7 @@
 'use client';
 import {useDerivedOrganisation} from '@/components/derived-organisation-fields';
 import {BusinessGroupBox,useBusinessGroupState} from '@/components/business-group-field';
-import {ORGANISATION_ASSIGNMENT_FIELD_IDS,ORGANISATION_ASSIGNMENT_GRID,ORGANISATION_ASSIGNMENT_GROUPS,ORGANISATION_GROUP_HEADING,ORGANISATION_LABEL_CATEGORY,type OrganisationAssignmentField,type OrganisationLabelField} from '@/lib/organisation-assignment-layout';
+import {ORGANISATION_ASSIGNMENT_FIELD_IDS,ORGANISATION_ASSIGNMENT_GRID,ORGANISATION_ASSIGNMENT_GROUPS,ORGANISATION_GROUP_HEADING,ORGANISATION_LABEL_CATEGORY,ORGANISATION_TEXT_BOX,type OrganisationAssignmentField,type OrganisationLabelField} from '@/lib/organisation-assignment-layout';
 
 /**
  * A DRAFT EMPLOYEE RECORD — the same tabs an activated employee opens (item 6d671f44, reshaped by
@@ -854,7 +854,7 @@ export function DraftFormTabs({
         <span className="text-xs font-medium text-muted-foreground">
           {personnelFormLabel('employment.organisation_assignment.companyname', (key, fallback) => (tRoot.has(key) ? tRoot(key) : fallback))}
         </span>
-        <span {...personnelDisplay('employment.organisation_assignment.companyname')} className="flex min-h-9 min-w-0 items-center text-sm">
+        <span {...personnelDisplay('employment.organisation_assignment.companyname')} className={ORGANISATION_TEXT_BOX}>
           <span className="min-w-0 break-words">{companyName || '—'}</span>
         </span>
         <span className="text-xs text-muted-foreground">

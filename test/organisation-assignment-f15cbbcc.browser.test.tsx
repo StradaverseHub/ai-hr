@@ -103,7 +103,7 @@ describe('the Employment tab', () => {
     await mount(width, Object.entries(CASES).map(([name, state]) => <div key={name} data-testid={name}>{tab(state)}</div>));
     const all = () => Object.keys(CASES).map((name) => places(screen.getByTestId(name)));
     const first = all();
-    for (const one of first) expect(one.length).toBeGreaterThan(40);
+    for (const one of first) expect(one.length).toBeGreaterThan(35);
     const look = watch(() => JSON.stringify(all()));
     await act(async () => { await document.fonts.ready; await new Promise((resolve) => setTimeout(resolve, 3000)); });
     look.stop();

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { businessGroupState, type BusinessGroupAnswer, type BusinessGroupState } from '@/lib/business-group-state';
+import { ORGANISATION_TEXT_BOX } from '@/lib/organisation-assignment-layout';
 
 /**
  * The Business Group answer for a form. While a new date is read the last answer for the SAME company stays on screen,
@@ -35,7 +36,7 @@ export function BusinessGroupBox({ state, children, chooseCaption }: { state: Bu
     <>
       {state.kind === 'choose' ? children : (
         <span data-business-group={state.kind} role={state.kind === 'waiting' ? 'status' : undefined}
-          className={cn('flex h-9 min-w-0 items-center text-sm', state.kind === 'set' ? 'text-foreground' : 'text-muted-foreground')}>
+          className={cn(ORGANISATION_TEXT_BOX, 'h-9', state.kind === 'set' ? 'text-foreground' : 'text-muted-foreground')}>
           <span className="line-clamp-2 break-words leading-tight">{text}</span>
         </span>
       )}

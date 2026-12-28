@@ -18,7 +18,7 @@ import { PersonnelField } from '@/components/personnel-field';
 import { btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
 import type { BusinessGroupState } from '@/lib/business-group-state';
-import { ORGANISATION_ASSIGNMENT_GRID } from '@/lib/organisation-assignment-layout';
+import { ORGANISATION_ASSIGNMENT_GRID, ORGANISATION_TEXT_BOX } from '@/lib/organisation-assignment-layout';
 import { personnelControl, personnelWorkflowCarry } from '@/lib/personnel-form-contract';
 import { movementPageHref, type MovementPageContext } from '@/lib/personnel-movement-navigation';
 import { firstDirtyGuard } from '@/lib/unsaved-changes';
@@ -82,7 +82,7 @@ function MoveCompany({ employmentId, context, state }: Props & { state: Extract<
       <div className={ORGANISATION_ASSIGNMENT_GRID}>
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-xs font-medium text-muted-foreground">{t('employmentInfo.companyCorrectionMovingTo')}</span>
-          <span className="flex min-h-9 min-w-0 items-center text-sm"><span className="min-w-0 break-words">{state.company.name}</span></span>
+          <span className={ORGANISATION_TEXT_BOX}><span className="min-w-0 break-words">{state.company.name}</span></span>
         </div>
         <PersonnelField fieldId="employment.organisation_assignment.departmentname" mode="record">
           <ChoiceSelect {...personnelControl('employment.organisation_assignment.departmentname', 'record')} className={inputCls}
