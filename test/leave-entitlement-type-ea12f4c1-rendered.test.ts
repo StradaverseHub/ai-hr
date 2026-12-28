@@ -188,7 +188,6 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       expect(await places(page), `${where}: No Balance chosen, not saved`).toEqual(before);
       expect(await steps(), `${where}: the steps wait for the save`).toEqual(FIVE);
       expect(await next(), where).toContain(steps5.leavePolicy);
-      await picture(`before-save-${width}-${locale}`);
       await card('balance').click();
       expect(await places(page), `${where}: back to Balance-Based`).toEqual(before);
       expect(await stored(study), `${where}: nothing is saved by choosing`).toEqual({ type: 'balance', paid: true });
@@ -196,6 +195,8 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       await card('none').click();
       await dialog.waitFor();
       await press(words.entitlementType.confirmButton);
+      // After the last measurement: a picture is taken at another height, which scrolls the page back to its top.
+      await picture(`before-save-${width}-${locale}`);
       await saveButton(locale).click();
       await dialog.waitFor();
       await press(leave.saveConfirmConfirm);
