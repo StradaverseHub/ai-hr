@@ -21,6 +21,7 @@ import {
   unfreezeEncashment,
 } from '../core/leave-encashment';
 import { accrueEarnedLeave, decideLeave, openLeaveYear, requestLeave } from '../core/leave';
+import { setLeaveApprovalPolicy } from '../core/leave-approval-policy';
 import { createBatch, leaverAdvisory } from '../core/payroll';
 import {
   adminCtx,
@@ -113,7 +114,9 @@ describe('a708233b — accepting a resignation freezes nothing', () => {
     if (stored) await storePolicy();
     const policies = await owner.db.select().from(schema.leaveEncashmentPolicy);
     expect(policies).toHaveLength(stored ? 1 : 0);
-    // Thursday and Friday, decided date by date: the freeze used to turn down each waiting date as well as the request.
+    // Thursday and Friday, decided date by date (which needs a single approval level): the freeze used to turn down each
+    // waiting date as well as the request.
+    await setLeaveApprovalPolicy(adminCtx(b), { companyId: b.companyId, levels: ['hr_admin'] });
     await owner.db.update(schema.leaveType).set({ counting: 'working_days', perDateApproval: true }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
     const waiting = await requestLeave(adminCtx(b), { employmentId: emp, leaveTypeId: b.annualLeaveTypeId, startDate: '2026-07-09', endDate: '2026-07-10' });
     const reqId = await resign(emp, '2026-07-15');
