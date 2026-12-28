@@ -253,7 +253,7 @@ describe('570e3311 — employee detail page wiring pins', () => {
     const start = PAGE.indexOf('<OrganisationAssignment\n');
     expect(start).toBeGreaterThan(-1);
     const section = PAGE.slice(start, PAGE.indexOf('/>', start));
-    for (const expr of ['businessUnit: current?.businessUnit,', 'department: current?.department,', 'position: current?.position,']) {
+    for (const expr of ['businessUnit: current?.businessUnitName,', 'department: current?.department,', 'position: current?.position,']) {
       expect(section, `${expr} must hand over the stored label directly`).toContain(expr);
     }
     // And the selects that needed pinning are really gone.
