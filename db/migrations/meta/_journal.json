@@ -9297,6 +9297,13 @@
       "when": 1795495010830,
       "tag": "10830_leave_superior_levels",
       "breakpoints": true
+    },
+    {
+      "idx": 14270,
+      "version": "7",
+      "when": 1795495010870,
+      "tag": "10870_leave_submission_approvers",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,19 @@
+# Approvers shown on the leave form (board 4ba2e127, revision 1), 28 December 2026
+
+Reserve `10870_leave_submission_approvers`, journal index `14270`, timestamp `1795495010870`, SQL SHA-256
+`427137ca6784fcab5503a51175e11b8190959d2343c2f130a868df30c817c951`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on `10830_leave_superior_levels` (index `14230`) with release batch 46 at `6fb6c7dbac`.
+`10820`, `10840`, `10850` and `10860` belong to other items, so a gap below it is expected. A lower number arriving after a higher
+one is applied would be silently skipped, so nothing below 10870 may be installed after it. It needs `app.leave_superiors` (10830)
+and none of its other neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+One function, `app.leave_submission_approvers(uuid, uuid[])`: SECURITY DEFINER, read only, EXECUTE for `ai_hr_app` and nobody else.
+It names an approver the service has already worked out (name, Employee ID, position) to the employee or to somebody who may apply
+for them, and answers nothing else. No table, column, policy, index, stored value or grant on a table, no backfill and no data
+script. No read rule changes, so no timing evidence is needed; its cost is in `test/leave-approval-flow-4ba2e127-db.test.ts`. The
+previous build does not call it. This record carries no deployment authority.
+
 # Leave approval by a superior up to the fifth level (board bf9cab9e, stage 1), 28 December 2026
 
 Reserve `10830_leave_superior_levels`, journal index `14230`, timestamp `1795495010830`, SQL SHA-256
