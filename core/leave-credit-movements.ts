@@ -37,7 +37,7 @@ import {
   type NumberedPage,
 } from '../lib/leave-credit-movements';
 import { actorDisplayNameSql } from './actor-display-names';
-import { CREDIT_EMPLOYEES, ReplacementCreditAccessError, inCreditScope, type CreditScope } from './replacement-credit-scope';
+import { ReplacementCreditAccessError, inCreditScope, ofWho, whoCte, type CreditScope } from './replacement-credit-scope';
 
 /** Which of LEAVE_CREDIT_MOVEMENTS a ledger row is, over the row `g` and the credit it links to, `k`. */
 const MOVEMENT = sql`case k.link
@@ -73,20 +73,20 @@ export async function listLeaveCreditMovements(
   const rows = await withTenant(
     ctx,
     async (tx) => Array.from(await tx.execute<Row>(sql`
-      with ledger as (
+      with ${whoCte(inCreditScope(p))}, ledger as (
         select l.id, l.employment_id, l.leave_type_id, l.days, l.effective_on, l.created_at, l.source_request_id,
             sum(l.days) over (partition by l.employment_id, l.leave_type_id
               order by l.effective_on, l.created_at, l.id rows unbounded preceding) as balance_after
-          from ${CREDIT_EMPLOYEES} join leave_ledger l on l.employment_id = e.id
-         where ${inCreditScope(p)}
+          from leave_ledger l
+         where ${ofWho(sql`l.employment_id`)}
            and l.leave_type_id = any(array(select lt.id from leave_type lt
              where lt.role = 'replacement' or (coalesce(lt.role, '') = '' and upper(lt.code) = 'REPLACEMENT')))
       ), credit_line as (
         -- A ledger row belongs to one credit at most; if two ever named it, the first link decides, never two rows.
         select distinct on (line.entry_id) line.entry_id, line.link, a.id as accrual_id, a.source, a.status::text as state
-          from employment e join toil_accrual a on a.employment_id = e.id
+          from toil_accrual a
             cross join lateral (values (a.ledger_entry_id, 1), (a.reversal_ledger_entry_id, 2), (a.settled_ledger_entry_id, 3)) line(entry_id, link)
-         where ${inCreditScope(p)} and line.entry_id is not null
+         where ${ofWho(sql`a.employment_id`)} and line.entry_id is not null
          order by line.entry_id, line.link, a.id
       ), movement as (
         select g.*, k.accrual_id, ${MOVEMENT} as movement from ledger g left join credit_line k on k.entry_id = g.id

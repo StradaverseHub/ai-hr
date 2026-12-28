@@ -158,7 +158,6 @@
  "core/system-labels.ts | is_admin_for": 10,
  "core/today-admin-reads.ts | can_admin_payroll_for": 1,
  "core/today-admin-reads.ts | is_admin_for": 1,
- "core/toil.ts | is_admin_for": 1,
  "core/tp3-import-job.ts | is_admin_for": 2,
  "core/workforce-access.ts | access_workforce_company": 3,
  "core/workforce-metrics.ts | is_admin_for": 1,

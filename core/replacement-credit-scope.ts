@@ -26,7 +26,7 @@ const ADMINISTERED_COMPANIES = sql`array(select c.id from company c, (select app
   where managed.companies -> 'all' is not null or managed.companies -> 'ids' -> c.id::text is not null)`;
 
 /** The employees this session may see: their person record is read too, so one whose record is hidden is in no count either. */
-export const CREDIT_EMPLOYEES = sql`employment e join person p on p.id = e.person_id`;
+const CREDIT_EMPLOYEES = sql`employment e join person p on p.id = e.person_id`;
 /** Which of them the screen covers, over `employment e`. */
 export type CreditScope = { companyIds?: readonly string[]; employmentId?: string };
 export function inCreditScope(p: CreditScope): SQL {
@@ -34,6 +34,15 @@ export function inCreditScope(p: CreditScope): SQL {
     ${p.companyIds ? sql`and ${anyUuid(sql`e.company_id`, p.companyIds)}` : sql``}
     ${p.employmentId ? sql`and e.id = ${p.employmentId}::uuid` : sql``}`;
 }
+
+/**
+ * `who`: these employees, worked out once for a statement, and `ofWho`: the rows of a table that are theirs. The table gets their
+ * ids as ONE LIST, so it is read through its own index on the employee. Joined to `employment` instead, a table is read whole and
+ * row security is asked about every row of every other company: 2 seconds, in a group of 5,000 employees, for an administrator of
+ * 120 (test/replacement-credit-list-read-budget-939767d3.test.ts prints the plans).
+ */
+export const whoCte = (whose: SQL): SQL => sql`who as materialized (select e.id, p.full_name as name from ${CREDIT_EMPLOYEES} where ${whose})`;
+export const ofWho = (employmentId: SQL): SQL => sql`${employmentId} = any(array(select who.id from who))`;
 
 /** Employees the search box lists at once. */
 export const CREDIT_EMPLOYEE_MATCHES = 20;

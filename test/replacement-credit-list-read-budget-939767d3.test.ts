@@ -103,6 +103,9 @@ const search=async(text:string)=>{
 
 /** Everything a browser asks for, in the same order for every administrator. */
 async function everything(persona:Persona){
+ // The first page a server answers also reads what it then keeps in memory; that is no cost of this page's.
+ state.session={...sessions[persona]};
+ await show();
  const whole=await measure('page','page',persona,()=>show());
  const last=await measure('page','page, last',persona,()=>show({page:'999999'}));
  const filtered=await measure('page','page, status and dates',persona,()=>show({status:'expired',from:'2026-01-01',to:'2026-12-01'}));

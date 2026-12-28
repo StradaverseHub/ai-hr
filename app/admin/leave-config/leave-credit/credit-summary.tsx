@@ -34,7 +34,7 @@ export async function CreditSummary({ summary, employee }: { summary: CreditRegi
         ))}
       </dl>
       <p className="mt-2 flex flex-col gap-x-1 text-xs text-muted-foreground @2xl:flex-row" data-testid="credit-summary-whose">
-        <span title={whose} className="min-w-0 truncate">{whose}</span>
+        <span title={whose} className="min-w-0 truncate font-medium text-foreground">{whose}</span>
         <span className="shrink-0">{t('summaryFollows')}</span>
       </p>
     </section>

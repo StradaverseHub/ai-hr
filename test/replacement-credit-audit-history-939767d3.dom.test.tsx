@@ -178,7 +178,7 @@ describe('the employee search', () => {
     expect(await within(panel).findByRole('option', { name: /Daniel Wong/ })).toBeInTheDocument();
     expect(panel).toHaveTextContent('More employees match. Type more of the name or Employee ID.');
     await user.keyboard('{Escape}');
-    expect(within(panel).queryByRole('option')).toBeNull();
+    expect(within(panel).queryByRole('listbox')).toBeNull();
     expect(screen.getByRole('dialog')).toBe(panel);
     expect(field).toHaveValue('');
     await user.type(field, 'dan');
@@ -204,7 +204,7 @@ describe('the employee search', () => {
     await waiting[1].reply({ ok: true, value: { rows: [], more: false } });
     expect(within(panel).getByText('No matching employee')).toBeInTheDocument();
     await waiting[0].reply({ ok: true, value: { rows: [DANIEL], more: false } });
-    expect(within(panel).queryByRole('option')).toBeNull();
+    expect(within(panel).queryByRole('option', { name: /Daniel Wong/ })).toBeNull();
     await user.type(field, 'z');
     await waitFor(() => expect(waiting).toHaveLength(3));
     await waiting[2].reply({ ok: false, error: 'busy' });

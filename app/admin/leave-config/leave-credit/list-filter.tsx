@@ -27,7 +27,7 @@ export function FilterField({ id, label, wide, children }: { id: string; label: 
 /**
  * 939767d3 — the filters of the list of Replacement Credits. The address is the filter: Apply puts the fields into it, so a copied
  * link opens the same list, and the figures above follow it too. A To before its From says so and asks for nothing: what is on the
- * page stays, and the message lies in the free space under the fields, so nothing moves.
+ * page stays, and the message has its place under the fields before it is there, so nothing moves.
  */
 export function CreditListFilter({
   filters,
@@ -97,7 +97,7 @@ export function CreditListFilter({
           </button>
         </div>
       </div>
-      <div className="absolute inset-x-0 top-full">
+      <div className="mt-2 @4xl:absolute @4xl:inset-x-0 @4xl:top-full @4xl:mt-0">
         <DatesMessage id="credit-filter-dates" shown={reversed} text={tr('datesReversed')} />
       </div>
     </form>

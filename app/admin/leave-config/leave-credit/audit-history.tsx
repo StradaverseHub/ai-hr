@@ -151,7 +151,8 @@ function AuditHistory({ employee, read, search }: Reads & { employee: CreditEmpl
               go={{
                 open: (page) => {
                   setAsked({ ...asked, page });
-                  top.current?.closest('[data-drawer-body]')?.scrollTo({ top: 0 });
+                  const lines = top.current?.closest('[data-drawer-body]');
+                  if (lines) lines.scrollTop = 0;
                 },
               }}
             />
@@ -200,7 +201,7 @@ const COLUMNS = [
   { column: 'after', share: 'w-[6%] text-right', least: 'text-[13px]', figure: '000.00' },
   { column: 'expires', share: 'w-[9.5%]', least: 'min-w-[4.9rem]' },
   { column: 'reason', share: 'w-[9%]', least: 'min-w-[4.3rem]' },
-  { column: 'by', share: 'w-[9.5%]', least: 'min-w-[4.7rem]' },
+  { column: 'by', share: 'w-[9.5%]', least: 'min-w-[5.1rem]' },
   { column: 'status', share: 'w-[9%]', least: 'max-w-[8.4rem] px-2 text-xs', words: Object.values(STATUS).map((status) => status.key) },
 ] as const satisfies readonly { column: string; share: string; least: string; words?: readonly string[]; figure?: string }[];
 
