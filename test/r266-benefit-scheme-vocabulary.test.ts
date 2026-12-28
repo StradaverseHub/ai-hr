@@ -291,7 +291,7 @@ describe('§B · the mounts: one explainer key on both tables-block mounts, the 
   });
 
   it('the breakdown panel passes the leave type name so the no-scheme body can name it', () => {
-    const src = read('components/leave/LeaveDetailsPanel.tsx');
+    const src = read('components/leave/leave-working.tsx');
     expect(src).toContain('.body, { typeName: data.leaveType })');
     expect(en.leave.breakdown.statusNoEligibilityMatchBody).toContain('{typeName}');
   });

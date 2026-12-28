@@ -298,7 +298,10 @@ describe('4a1abc4a · ONE formatter, and it stays one', () => {
   const SURFACES = [
     '/components/leave/leave-balance-table.tsx',
     '/components/leave/leave-cards.tsx',
-    '/components/leave/LeaveDetailsPanel.tsx',
+    // 21d5254a: the figures of the Leave Details sheet are drawn here, for the sheet and for My Leave's View Details.
+    '/components/leave/leave-working.tsx',
+    '/app/leave/details/page.tsx',
+    '/app/leave/details/panel.tsx',
     '/components/leave/secondary-leave-groups.tsx',
     '/components/leave/ReplacementLeavePanel.tsx',
     '/components/leave/leave-request-cells.tsx',

@@ -763,7 +763,7 @@ describe('31e39d74: every surface that shows the figure also shows the reason', 
   });
 
   it('the balance breakdown panel states it in full, above the column of figures', () => {
-    const src = read('components/leave/LeaveDetailsPanel.tsx');
+    const src = read('components/leave/leave-working.tsx');
     expect(src).toContain('entitlementStatusNeedsNotice(data.entitlementStatus)');
     expect(src).toContain("statusNotGeneratedTitle");
     expect(src).toContain("statusEarningMethodMissingTitle");
@@ -791,8 +791,8 @@ describe('31e39d74: every surface that shows the figure also shows the reason', 
   it('the panel has copy for EVERY announced state — none of them borrows another’s remedy', () => {
     // The map is `Partial<Record<…>>`, so a status added to the union without copy here is a TypeScript
     // success and a runtime crash on `PANEL_STATUS_COPY[status]!.title`. This is the check that catches it.
-    const src = read('components/leave/LeaveDetailsPanel.tsx');
-    const map = src.slice(src.indexOf('const PANEL_STATUS_COPY'), src.indexOf('export function LeaveDetailsPanel'));
+    const src = read('components/leave/leave-working.tsx');
+    const map = src.slice(src.indexOf('const PANEL_STATUS_COPY'), src.indexOf('export function useLeaveWorking'));
     for (const s of ALL_STATUSES.filter(entitlementStatusNeedsNotice)) {
       expect(map, `panel copy for ${s}`).toContain(`${s}: { title:`);
     }

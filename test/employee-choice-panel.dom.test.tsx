@@ -56,3 +56,79 @@ it('uses an explicit module endpoint while preserving default consumers and navi
  fireEvent.click(screen.getByRole('button',{name:/Employee 26/}));
  const url=new URL(push.mock.calls[0][0],'https://fixture.invalid');expect(url.pathname).toBe('/leave/employee-balances');expect(url.searchParams.getAll('type')).toEqual(['annual','pool']);expect(url.searchParams.get('asOf')).toBe('2026-07-01');expect(url.searchParams.get('emp')).toBe('e26');
 });
+
+/**
+ * 23db5843 — the page around the list is read again whenever something on it opens or closes (View Details): the server sends a
+ * new page of names with a new contextId. The list used to empty itself for a moment every time. What was taken away and put
+ * back is read from the browser's own record of every change, so a list that empties between two drawings is caught too.
+ */
+const people=(from:number,to:number,over:Partial<EmployeeChoicePage>={}):EmployeeChoicePage=>({...page(from-1),rows:Array.from({length:to-from+1},(_,i)=>row(from+i)),...over});
+const ui=(initial:EmployeeChoicePage)=><NextIntlClientProvider locale="en" messages={messages}><EmployeeScopePanel remote={{initial}} selectedId="e99" basePath="/attendance/individual" selectParam="emp"/></NextIntlClientProvider>;
+/** The company follows the name without a space, so the number ends where the next digit would be. */
+const nameOf=(n:number)=>screen.getByRole('button',{name:new RegExp(`Employee ${n}(?!\\d)`)});
+function changesOf(container:HTMLElement,act:()=>void){
+ const seen=new MutationObserver(()=>{});seen.observe(container,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','class']});
+ act();
+ const words=(nodes:NodeList)=>[...nodes].map(node=>node.textContent??'');
+ const records=seen.takeRecords();seen.disconnect();
+ return{added:records.flatMap(r=>words(r.addedNodes)),removed:records.flatMap(r=>words(r.removedNodes)),switched:records.filter(r=>r.type==='attributes').length};
+}
+it('draws a new server page for the same choice at once: nothing is taken away, nothing is asked for',async()=>{
+ const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
+ const view=render(ui(people(1,25,{contextId:'before'})));
+ const third=nameOf(3),next=screen.getByRole('button',{name:'Next'});
+ const changes=changesOf(view.container,()=>view.rerender(ui(people(1,25,{contextId:'after'}))));
+ expect(changes).toEqual({added:[],removed:[],switched:0});
+ expect(nameOf(3)).toBe(third);expect(screen.getByRole('button',{name:'Next'})).toBe(next);
+ // The new page is what is on screen, not the old one kept by mistake.
+ view.rerender(ui(people(1,24,{contextId:'later',total:24})));
+ expect(screen.queryByRole('button',{name:/Employee 25(?!\d)/})).toBeNull();expect(screen.getByText('1–24 of 24')).toBeTruthy();
+ await new Promise(done=>setTimeout(done,250));expect(fetcher).not.toHaveBeenCalled();
+});
+it('keeps the second page of names, its pager and its buttons until the new answer, then shows the answer',async()=>{
+ const reads:((value:unknown)=>void)[]=[];vi.stubGlobal('fetch',vi.fn(()=>new Promise(resolve=>reads.push(resolve))));
+ const view=render(ui(people(1,25,{contextId:'before'})));
+ fireEvent.click(screen.getByRole('button',{name:'Next'}));await waitFor(()=>expect(reads).toHaveLength(1));
+ await act(async()=>reads[0]({ok:true,json:async()=>people(26,50)}));
+ const kept=nameOf(26);expect(screen.getByText('26–50 of 50')).toBeTruthy();
+ const changes=changesOf(view.container,()=>view.rerender(ui(people(1,25,{contextId:'after'}))));
+ expect(changes).toEqual({added:[],removed:[],switched:0});
+ expect(nameOf(26)).toBe(kept);expect(kept).toBeEnabled();expect(screen.getByRole('button',{name:'Previous'})).toBeEnabled();
+ expect(screen.queryByText(messages.employeePanel.loadingEmployees)).toBeNull();
+ // It asks again behind them, and what it is told replaces them.
+ await waitFor(()=>expect(reads).toHaveLength(2));expect(nameOf(26)).toBe(kept);
+ await act(async()=>reads[1]({ok:true,json:async()=>people(26,49,{total:49})}));
+ expect(screen.queryByRole('button',{name:/Employee 50(?!\d)/})).toBeNull();expect(screen.getByText('26–49 of 49')).toBeTruthy();
+});
+it('says so, with Retry, when the names behind the kept ones cannot be read; a new server page starts afresh',async()=>{
+ const fetcher=vi.fn().mockResolvedValueOnce({ok:true,json:async()=>people(26,50)}).mockRejectedValueOnce(Error('down')).mockResolvedValue({ok:true,json:async()=>people(26,50)});vi.stubGlobal('fetch',fetcher);
+ const view=render(ui(people(1,25,{contextId:'before'})));
+ fireEvent.click(screen.getByRole('button',{name:'Next'}));await screen.findByRole('button',{name:/Employee 26(?!\d)/});
+ view.rerender(ui(people(1,25,{contextId:'after'})));
+ expect(await screen.findByRole('alert')).toHaveTextContent(messages.employeePanel.loadFailed);
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(3));await screen.findByRole('button',{name:/Employee 26(?!\d)/});
+ // Retry was for that page of the server. Its next one answers at once, as if Retry had never been pressed.
+ view.rerender(ui({...people(26,50),contextId:'later'}));
+ expect(nameOf(26)).toBeTruthy();await new Promise(done=>setTimeout(done,250));expect(fetcher).toHaveBeenCalledTimes(3);
+});
+it('never carries names over when the companies HR may see have changed',async()=>{
+ const reads:((value:unknown)=>void)[]=[];vi.stubGlobal('fetch',vi.fn(()=>new Promise(resolve=>reads.push(resolve))));
+ const view=render(ui(people(1,25,{contextId:'before'})));
+ fireEvent.click(screen.getByRole('button',{name:'Next'}));await waitFor(()=>expect(reads).toHaveLength(1));
+ await act(async()=>reads[0]({ok:true,json:async()=>people(26,50)}));expect(nameOf(26)).toBeTruthy();
+ view.rerender(ui(people(1,25,{contextId:'after',companyOptions:[{id:'co-b',name:'Company B'}]})));
+ expect(screen.queryByRole('button',{name:/Employee \d+/})).toBeNull();expect(screen.getByRole('status')).toHaveTextContent(messages.employeePanel.loadingEmployees);
+});
+it('keeps the height of the list and the place of the pager while a change of page or search loads',async()=>{
+ vi.spyOn(HTMLElement.prototype,'offsetHeight','get').mockReturnValue(448);
+ const reads:((value:unknown)=>void)[]=[];vi.stubGlobal('fetch',vi.fn(()=>new Promise(resolve=>reads.push(resolve))));
+ render(ui(people(1,25)));
+ const names=nameOf(1).parentElement!;expect(names.style.minHeight).toBe('');
+ fireEvent.click(screen.getByRole('button',{name:'Next'}));
+ expect(screen.getByRole('status')).toHaveTextContent(messages.employeePanel.loadingEmployees);
+ expect(names.style.minHeight).toBe('448px');
+ expect(screen.getByText('1–25 of 50')).toBeTruthy();for(const name of ['Previous','Next'])expect(screen.getByRole('button',{name})).toBeDisabled();
+ await waitFor(()=>expect(reads).toHaveLength(1));await act(async()=>reads[0]({ok:true,json:async()=>people(26,50)}));
+ expect(names.style.minHeight).toBe('');expect(screen.getByText('26–50 of 50')).toBeTruthy();expect(screen.getByRole('button',{name:'Previous'})).toBeEnabled();
+ vi.restoreAllMocks();
+});

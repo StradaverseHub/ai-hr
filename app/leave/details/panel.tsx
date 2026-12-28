@@ -1,17 +1,18 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ShowMoreLink } from '@/components/leave/leave-details-client';
+import { LeaveWorking } from '@/components/leave/leave-working';
 import { dayPluralCategory, formatDays, formatSignedDays } from '@/lib/day-format';
 import { DAY_TYPE_LABEL_KEY } from '@/lib/leave-credit-history';
 import {
   CREDIT_STATUS_LABEL_KEY, LEAVE_RECORDS_MAX, LEAVE_RECORDS_STEP, spacedDate, spacedRange, type BalanceLine,
 } from '@/lib/leave-details';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
-import { isPoolBorrower } from '@/lib/shared-leave-balance';
+import { isPoolBorrower, otherContributors, poolBadges } from '@/lib/shared-leave-balance';
 import { cn } from '@/lib/utils';
 import type { OwnLeaveRecordList } from '@/core/own-leave-details';
-import type { LeaveDetailsPanel } from './data';
+import { leaveDetailsOtherFigures, type LeaveDetailsPanel } from './data';
 
 const th = 'px-2 py-1 font-medium';
 const td = 'px-2 py-1 align-top';
@@ -22,9 +23,22 @@ const num = 'text-right tabular-nums';
  * row's own; the sum under them comes from lib/leave-details.ts and always ends on the row's Available; the lists are the
  * records behind each part, and a list with nothing in it is not shown.
  *
+ * 21d5254a — and everything about the balance that is not in the table, in one place and in this order: the leave year and
+ * where the days come from, the balance in short, how it is worked out line by line, the other figures, the records. The
+ * lines and their sentences are the calculation's own (components/leave/leave-working.tsx, which HR's Explain shows too).
+ * Leave given per event has no such lines: it would say 0.00 where the table shows a dash. Where a figure is hidden from
+ * employees there are no lines, no sum and no records, since any of them would tell it.
+ *
  * Replacement Leave shows its credits as well, with how much of each was used and is left. No other employee screen says so.
  */
-export async function LeaveDetailsPanelBody({ panel, today, moreHref }: { panel: LeaveDetailsPanel; today: string; moreHref: (show: number) => string }) {
+export async function LeaveDetailsPanelBody({ panel, asOf, today, period, moreHref }: {
+  panel: LeaveDetailsPanel;
+  asOf: string;
+  today: string;
+  /** The leave year as the table writes it. */
+  period: string | null;
+  moreHref: (show: number) => string;
+}) {
   const locale = await getLocale();
   const t = await getTranslations('leaveDetails.panel');
   const tDays = await getTranslations('leaveDetails');
@@ -33,10 +47,22 @@ export async function LeaveDetailsPanelBody({ panel, today, moreHref }: { panel:
   const tQuota = await getTranslations('leave.eventQuota');
   const tStatus = await getTranslations('leave.status');
   const tSystem = await getTranslations('admin.leaveManagement.details');
+  const tInq = await getTranslations('leave.inquiry');
   const { row, records, replacement, line, shown } = panel;
   const daysText = (v: number, text = formatDays(v)) => tDays('days', { v: text, cat: dayPluralCategory(Math.abs(v), locale) });
   const borrower = isPoolBorrower(row), pool = row.sharedBalance?.sourceLeaveTypeName ?? '';
   const event = row.period?.kind === 'event' ? row.period : null;
+  // The lines of the working, for a balance that has them and may be shown whole.
+  const worked = row.breakdown != null && !event && row.available != null;
+
+  // ── Which leave year, and where the days come from ────────────────────────────────────────────────────
+  const sharedWith = row.sharedBalance ? otherContributors(row.sharedBalance, row.leaveType) : [];
+  const facts = ([
+    ['cycle', tDays('col.leaveCycle'), event ? `${period} · ${tDays('perEventUpTo', { v: formatDays(event.perEvent), cat: dayPluralCategory(event.perEvent, locale) })}` : period],
+    ['year', tInq('colEntitlementYear'), row.entitlementYear],
+    ['table', t('entitlementTable'), row.entitlementTemplateName],
+    ['shared', t('sharedBalance'), sharedWith.length > 0 ? tInq('sharedBalanceWith', { pool, types: sharedWith.join(', ') }) : null],
+  ] as const).filter(([, , value]) => value);
 
   // ── The figures on top ────────────────────────────────────────────────────────────────────────────────
   const available = { key: 'available', label: tFigure(LEAVE_FIGURE_LABEL_KEY.available), value: formatDays(row.available) };
@@ -53,11 +79,30 @@ export async function LeaveDetailsPanelBody({ panel, today, moreHref }: { panel:
       : event && row.available == null
         ? [taken]
         : [
-            { key: 'earned', label: t('earned'), value: formatDays((row.ytdEntitled ?? 0) + (row.broughtForward ?? 0)) },
+            // A part that is hidden from employees leaves the sum of the two unsaid as well.
+            { key: 'earned', label: t('earned'), value: formatDays(!row.breakdown && (row.ytdEntitled == null || row.broughtForward == null) ? null : (row.ytdEntitled ?? 0) + (row.broughtForward ?? 0)) },
             { key: 'adjustment', label: tMe('colAdjustment'), value: formatSignedDays(row.adjustment) },
             taken,
             available,
           ];
+
+  // ── The figures that are neither in the table nor a line of the working ───────────────────────────────
+  /** Share is made of other leave types' days: which ones, and how many of each when there is more than one. */
+  const sharedBy = (which: 'share' | 'pendingShare') => {
+    const types = borrower || row[which] == null ? [] : poolBadges(row.sharedBalance, which);
+    return types.length === 0 ? '' : ` (${types.map((c) => (types.length > 1 ? `${c.leaveType} ${formatDays(c[which])}` : c.leaveType)).join(', ')})`;
+  };
+  const otherLabel = {
+    balance: t('balanceBeforePending'),
+    overutilized: tMe('colOverutilized'),
+    share: `${tMe('colShare')}${sharedBy('share')}`,
+    pendingShare: `${tMe('colPendingShare')}${sharedBy('pendingShare')}`,
+    ytdEntitled: tFigure(LEAVE_FIGURE_LABEL_KEY.ytdEntitled),
+    broughtForward: worked ? t('withinLimit', { figure: tInq('colBroughtForward') }) : tInq('colBroughtForward'),
+    adjustment: tMe('colAdjustment'),
+    forfeitedBf: tInq('colForfeitedBf'),
+  };
+  const others = leaveDetailsOtherFigures(row, worked);
 
   // ── The records ───────────────────────────────────────────────────────────────────────────────────────
   const section = (key: string, heading: ReactNode, body: ReactNode) => (
@@ -129,7 +174,7 @@ export async function LeaveDetailsPanelBody({ panel, today, moreHref }: { panel:
       ].filter((a) => a.days !== 0).sort((a, b) => b.on.localeCompare(a.on));
   const adjusted = replacement ? replacement.totals.adjustment : row.adjustment ?? 0;
 
-  const sections = [
+  const sections = !records ? [] : [
     replacement && replacement.credits.length > 0 && <Credits key="credits" replacement={replacement} shown={shown} today={today} more={more} table={table} headRow={headRow} />,
     // The row's Taken also holds credits that expired, were paid out or were taken back by HR. For Replacement Leave those
     // have their own part in the sum above, so this list is the leave alone.
@@ -148,9 +193,10 @@ export async function LeaveDetailsPanelBody({ panel, today, moreHref }: { panel:
     applications('booked', records.booked, t('booked'), records.booked.days, tStatus('approved'), t('notDeductedYet')),
   ].filter(Boolean);
 
-  return (
-    <div className="space-y-5" data-testid="leave-details-panel" data-leave-type={row.leaveTypeId}>
-      <dl aria-label={t('figures')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+  const inShort = (
+    <section className="space-y-2" data-testid="leave-details-in-short">
+      <h3 className="text-sm font-semibold text-foreground">{t('figures')}</h3>
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {tiles.map((f) => (
           <div
             key={f.key}
@@ -189,8 +235,37 @@ export async function LeaveDetailsPanelBody({ panel, today, moreHref }: { panel:
           <Link href="/leave/credit?status=pending" className="font-medium text-primary underline underline-offset-4">{t('credit.open')}</Link>
         </p>
       )}
+    </section>
+  );
 
-      {sections.length > 0 ? sections : <p className="text-xs text-muted-foreground">{t('none')}</p>}
+  return (
+    <div className="space-y-5" data-testid="leave-details-panel" data-leave-type={row.leaveTypeId}>
+      <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-6 gap-y-1 text-sm" data-testid="leave-details-facts">
+        {facts.map(([key, label, value]) => (
+          <Fragment key={key}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 break-words text-foreground" data-fact={key}>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      {row.breakdown && (worked || row.ytdEntitled != null) ? (
+        <LeaveWorking data={row.breakdown} available={worked ? row.available : null} asOf={asOf} hrExplanation={row.hrExplanation} heading={t('workedOut')}>
+          {inShort}
+        </LeaveWorking>
+      ) : inShort}
+      {!records && <p className="text-xs text-muted-foreground" data-testid="leave-details-no-working">{t('noWorking')}</p>}
+      {section('others', t('otherFigures'), (
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
+          {others.map(({ key, days }) => (
+            <div key={key} className="flex items-baseline justify-between gap-3" data-other={key}>
+              <dt className="min-w-0 break-words text-muted-foreground">{otherLabel[key]}</dt>
+              <dd className="shrink-0 tabular-nums text-foreground">{key === 'adjustment' ? formatSignedDays(days) : formatDays(days)}</dd>
+            </div>
+          ))}
+        </dl>
+      ))}
+
+      {sections.length > 0 ? sections : records && <p className="text-xs text-muted-foreground">{t('none')}</p>}
     </div>
   );
 }

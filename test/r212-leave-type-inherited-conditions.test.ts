@@ -417,7 +417,7 @@ describe('r212 — the explain panel\'s five rule-state keys resolve, in all six
 describe('r212 — one verdict, read by both screens', () => {
   const renderers = {
     'app/admin/leave/entitlements/templates/eligibility-explain.tsx': 'notice.verdict',
-    'components/leave/LeaveDetailsPanel.tsx': 'eligibility.verdict',
+    'components/leave/leave-working.tsx': 'eligibility.verdict',
   } as const;
 
   for (const [file, reader] of Object.entries(renderers)) {

@@ -26,6 +26,16 @@ const FILTER_LABEL_KEY: Record<OverviewFilter, string> = {
 
 export type FilterRow = { id: string; group: string | null; facts: OverviewFilterFacts };
 
+/** Fixes the width of every column of the overview table, or (null) lets the rows decide again. */
+function keepColumns(table: HTMLElement, widths: number[] | null) {
+  const headings = table.querySelectorAll<HTMLElement>('thead th');
+  // Nothing to keep where nothing is laid out.
+  const keep = widths && widths.length === headings.length && widths.every((w) => w > 0) ? widths : null;
+  table.style.tableLayout = keep ? 'fixed' : '';
+  table.style.width = keep ? `${keep.reduce((sum, w) => sum + w, 0)}px` : '';
+  headings.forEach((th, i) => { th.style.width = keep ? `${keep[i]}px` : ''; });
+}
+
 export function OverviewFilters({
   tableId,
   rows,
@@ -41,21 +51,42 @@ export function OverviewFilters({
   const searchId = useId();
   const visible = new Set(rows.filter((r) => overviewRowVisible(r.facts, filter, search)).map((r) => r.id));
   const visibleKey = [...visible].join(',');
+  const filtered = visible.size < rows.length;
   useEffect(() => {
     // Visibility only: the server-rendered rows keep every figure; a pool's heading hides with its last row.
     const table = document.getElementById(tableId);
     if (!table) return;
     const shown = new Set(visibleKey ? visibleKey.split(',') : []);
-    const groups = new Set<string>();
-    for (const row of table.querySelectorAll<HTMLTableRowElement>('tr[data-filter-row]')) {
-      const on = shown.has(row.dataset.leaveTypeId ?? '');
-      row.hidden = !on;
-      if (on && row.dataset.group) groups.add(row.dataset.group);
-    }
-    for (const heading of table.querySelectorAll<HTMLTableRowElement>('tr[data-group-heading]')) {
-      heading.hidden = !groups.has(heading.dataset.groupHeading ?? '');
-    }
-  }, [tableId, visibleKey]);
+    const show = (every: boolean) => {
+      const groups = new Set<string>();
+      for (const row of table.querySelectorAll<HTMLTableRowElement>('tr[data-filter-row]')) {
+        const on = every || shown.has(row.dataset.leaveTypeId ?? '');
+        row.hidden = !on;
+        if (on && row.dataset.group) groups.add(row.dataset.group);
+      }
+      for (const heading of table.querySelectorAll<HTMLTableRowElement>('tr[data-group-heading]')) {
+        heading.hidden = !groups.has(heading.dataset.groupHeading ?? '');
+      }
+    };
+    // 639fc85c: a column is as wide as its widest row, so the headings would slide with every letter typed; and a page that
+    // gets shorter loses its scroll bar, which moves whatever stands at the right, or is scrolled back by the browser. While
+    // a search or a filter hides rows, each column keeps the width and the page the height it has with all of them. Measured
+    // again for new rows and when the window changes size; the rows come and go within one step, before anything is drawn.
+    const room = table.closest<HTMLElement>('[data-filter-room]');
+    const release = () => { keepColumns(table, null); if (room) room.style.minHeight = ''; };
+    if (!filtered) { release(); show(true); return; }
+    const hold = () => {
+      release();
+      show(true);
+      const widths = [...table.querySelectorAll('thead th')].map((th) => th.getBoundingClientRect().width), height = room?.getBoundingClientRect().height ?? 0;
+      keepColumns(table, widths);
+      if (room && height > 0) room.style.minHeight = `${height}px`;
+      show(false);
+    };
+    hold();
+    window.addEventListener('resize', hold);
+    return () => { window.removeEventListener('resize', hold); release(); };
+  }, [tableId, visibleKey, filtered, rows]);
   const counts = { shown: visible.size, total: rows.length };
 
   return (
@@ -88,14 +119,15 @@ export function OverviewFilters({
           </button>
         ))}
       </div>
-      <p role="status" aria-live="polite" className="text-xs text-muted-foreground" data-testid="leave-entitlement-filter-count">
-        {counts.shown === 0 ? t('filterNone') : counts.shown < counts.total ? t('filterShowing', { shown: counts.shown, total: counts.total }) : null}
+      {/* 639fc85c: always there and always asking for the same room, so what is under it stays where it is. */}
+      <p role="status" aria-live="polite" className="min-h-8 min-w-0 flex-1 basis-80 text-xs leading-4 text-muted-foreground sm:min-h-0" data-testid="leave-entitlement-filter-count">
+        {counts.shown === 0 ? t('filterNone') : t('filterShowing', { shown: counts.shown, total: counts.total })}
       </p>
     </div>
   );
 }
 
-export type DrawerFigure = { key: string; label: string; value: string; negative?: boolean };
+export type DrawerFigure = { key: string; label: string; value: string; negative?: boolean; /** Why there is a dash. */ title?: string };
 export type DrawerTypeOption = { id: string; label: string; href: string };
 
 export function EntitlementDrawer({
@@ -152,7 +184,8 @@ export function EntitlementDrawer({
       onCloseAutoFocus={(event) => {
         event.preventDefault();
         const button = returnId ? document.getElementById(detailsButtonId(returnId)) : null;
-        button?.focus();
+        // 23db5843: the page stays where it is, also when the button is partly out of sight or on another row by now.
+        button?.focus({ preventScroll: true });
       }}
     >
       <div className="space-y-4" data-testid="leave-entitlement-drawer" data-leave-type-id={typeId ?? undefined}>
@@ -192,7 +225,7 @@ export function EntitlementDrawer({
           {(body?.figures ?? []).map((f) => (
             <div key={f.key} data-figure-key={f.key} className={f.key === 'available' ? 'rounded bg-muted/70 px-1' : 'px-1'}>
               <dt className="text-[11px] text-muted-foreground">{f.label}</dt>
-              <dd className={`text-sm tabular-nums ${f.key === 'available' ? 'font-semibold' : ''} ${f.negative ? 'text-destructive' : 'text-foreground'}`}>{f.value}</dd>
+              <dd className={`text-sm tabular-nums ${f.key === 'available' ? 'font-semibold' : ''} ${f.negative ? 'text-destructive' : 'text-foreground'}`} title={f.title}>{f.value}</dd>
             </div>
           ))}
         </dl>

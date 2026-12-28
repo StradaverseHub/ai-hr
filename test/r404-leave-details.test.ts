@@ -73,6 +73,7 @@ import {
 } from '../app/leave/employee-balances/rows';
 import {
   LEAVE_DETAILS_COLUMNS,
+  LEAVE_DETAILS_SCREEN_COLUMNS,
   LEAVE_DETAILS_FIGURES,
   leaveDetailsAsOf,
   leaveDetailsExportHref,
@@ -484,8 +485,8 @@ describe('r404 · 3. VISIBILITY — what the employee may and may not see', () =
   });
 });
 
-describe('r404 · 4. THE FILE IS THE SCREEN', () => {
-  it('the workbook carries exactly the sixteen on-screen headings, in order, and the screen’s digits', async () => {
+describe('r404 · 4. THE FILE', () => {
+  it('the workbook carries exactly HR’s sixteen headings, in order, and the same digits; the table shows seven columns', async () => {
     const w = await world();
     sessionHolder.s = w.aisyah.ctx;
     const res = await exportGET(new Request(`http://t.local/leave/details/export?asOf=${AS_OF_END}`));
@@ -493,12 +494,12 @@ describe('r404 · 4. THE FILE IS THE SCREEN', () => {
     const grid = XLSX.utils.sheet_to_json<(string | number | null)[]>(wb.Sheets[wb.SheetNames[0]!]!, { header: 1, defval: null });
     const headings = LEAVE_DETAILS_COLUMNS.map((c) => dig(EN, `${c.ns}.${c.key}`));
     expect(LEAVE_DETAILS_COLUMNS).toHaveLength(16);
-    expect(grid[0], 'the sixteen headings, in screen order').toEqual(headings);
+    expect(grid[0], 'the sixteen headings, in HR’s order').toEqual(headings);
     expect(headings, 'every heading resolves to a real string').not.toContain(undefined);
-    // The page renders the same list.
+    // 21d5254a: the page has seven of its own. That nothing of the file is lost on screen is test/leave-details-table-21d5254a.test.ts.
     const tree = JSON.stringify(await LeaveDetailsPage({ searchParams: Promise.resolve({ asOf: AS_OF_END }) }));
-    const onScreen = headings.map((h) => (h === EN.leave.inquiry.colEntitlementYear ? EN.leaveDetails.cyclePeriod : h));
-    expect(onScreen.filter((h) => !headings.includes(h)), 'one heading differs from the file').toEqual(['Leave Cycle Period']);
+    const onScreen = LEAVE_DETAILS_SCREEN_COLUMNS.map((c) => dig(EN, `${c.ns}.${c.key}`));
+    expect(onScreen).toEqual(['Leave Type', 'Leave Cycle', 'Entitlement', 'Taken', 'Pending', 'Available Balance', 'Action']);
     for (const h of onScreen) expect(tree, `the page prints "${h}"`).toContain(JSON.stringify(h));
     // Figures: the cell is the number formatDays prints on screen, an empty cell where the screen has "—".
     const rows = await employeeBalanceRows(w.aisyah.ctx, w.aisyah.employmentId, AS_OF_END, 'en', {}, { audience: 'self' });
@@ -546,25 +547,26 @@ describe('r404 · the Explain panel speaks to "you", in six languages', () => {
         expect(typeof self, `${l} leave.breakdown.explainSelf.${k}`).toBe('string');
         expect(placeholders(self), `${l} ${k} keeps its placeholders`).toEqual(placeholders(c.leave.breakdown.explain[k]));
       }
-      for (const k of ['title', 'description', 'viewOnly', 'searchLabel', 'searchPlaceholder', 'downloadExcel', 'footnote', 'noRows', 'noMatch', 'tableLabel', 'scrollHint', 'cyclePeriod', 'viewDetails', 'bookedNote'])
+      for (const k of ['title', 'description', 'viewOnly', 'searchLabel', 'searchPlaceholder', 'downloadExcel', 'footnote', 'noRows', 'noMatch', 'tableLabel', 'scrollHint', 'viewDetails', 'bookedNote'])
         expect(typeof c.leaveDetails?.[k], `${l} leaveDetails.${k}`).toBe('string');
+      for (const k of ['leaveType', 'leaveCycle', 'pending']) expect(typeof c.leaveDetails.col?.[k], `${l} leaveDetails.col.${k}`).toBe('string');
       expect(typeof c.nav.leaveDetails, `${l} nav.leaveDetails`).toBe('string');
     }
     expect(EN.leave.breakdown.explainSelf.eligibleViaScheme).not.toMatch(/employee/i);
   });
 
-  it('the page mounts the panel in the self voice with the Employee Leave View applied', () => {
-    const page = codeOnly(read('app/leave/details/page.tsx'));
-    const at = page.indexOf('<EntitlementBreakdown');
-    expect(at, 'the panel is mounted').toBeGreaterThanOrEqual(0);
-    const mount = page.slice(at, page.indexOf('/>', at));
-    expect(mount.length).toBeGreaterThan(200);
-    expect(mount).toContain('voice="self"');
-    expect(mount).toContain('applyEssConfig');
-    expect(mount).toContain('action="/leave/details"');
-    const panel = codeOnly(read('components/leave/LeaveDetailsPanel.tsx'));
-    expect(panel).toContain("voice === 'self' && SELF_VOICED_EXPLAIN_KEYS.has(s.key)");
-    expect(panel).toContain('t(`explainSelf.${s.key}`');
+  it('View Details shows the working in the self voice with the Employee Leave View applied, and the page has no second panel', () => {
+    const page = codeOnly(read('app/leave/details/page.tsx')), body = codeOnly(read('app/leave/details/panel.tsx'));
+    expect(page.length).toBeGreaterThan(500);
+    expect(page).not.toContain('EntitlementBreakdown');
+    expect(page).toContain('<LeaveDetailsPanelBody');
+    expect(body).toContain('<LeaveWorking');
+    const working = codeOnly(read('components/leave/leave-working.tsx'));
+    const own = working.slice(working.indexOf('export function LeaveWorking('));
+    expect(own).toContain("voice: 'self'");
+    expect(own).toContain('applyEssConfig: true');
+    expect(working).toContain("voice === 'self' && SELF_VOICED_EXPLAIN_KEYS.has(s.key)");
+    expect(working).toContain('t(`explainSelf.${s.key}`');
   });
 });
 

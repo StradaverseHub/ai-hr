@@ -828,6 +828,7 @@ describe('§6 FIX PASS — a stranded type READS as stranded, and Annual Leave r
       'components/leave/generate-employee-panes.tsx',
       'lib/leave-generation-results.ts',
       'components/leave/LeaveDetailsPanel.tsx',
+      'components/leave/leave-working.tsx',
       'components/leave/leave-balance-table.tsx',
       'lib/entitlement-status.ts',
     ]) {

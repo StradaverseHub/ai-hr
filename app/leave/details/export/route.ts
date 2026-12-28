@@ -1,6 +1,6 @@
 /**
- * r404 (42e55e2b) · MY LEAVE › LEAVE DETAILS, DOWNLOADED — "the same columns and figures as the table on screen,
- * for the employee's own record only, as at the chosen date".
+ * r404 (42e55e2b) · MY LEAVE › LEAVE DETAILS, DOWNLOADED — the same rows and figures as the page, for the employee's own
+ * record only, as at the chosen date.
  *
  * WHOSE ROWS. The page's own loader (`loadLeaveDetails`), which resolves `myEmployment(session)` itself and
  * reads only `asOf` and `q` off the query string. `?emp=`, `?employmentId=` or anything else that names a
@@ -8,8 +8,8 @@
  * an employee, a manager or an HR session alike (test/r404-leave-details.test.ts). The filename's Employee No.
  * is the session's own, for the same reason.
  *
- * WHAT IS IN IT. Exactly `LEAVE_DETAILS_COLUMNS` — the sixteen on-screen headings, in screen order, through
- * the same catalogue keys — and one row per on-screen row. A figure hidden from employees is an EMPTY cell
+ * WHAT IS IN IT. Exactly `LEAVE_DETAILS_COLUMNS` — HR's sixteen headings, in HR's order, through the same catalogue keys —
+ * and one row per on-screen row. The table on screen shows seven columns since 21d5254a; the file keeps all sixteen (D2). A figure hidden from employees is an EMPTY cell
  * (never "0.00", which is a claim; never "—", which is text a spreadsheet cannot sum), as HR's export does.
  * Figures are numeric cells. The Explanation column cannot hold a button, so it holds the words the row's
  * notes carry on screen: the resolved entitlement table, and the Earned to Date status (pooled or not).

@@ -28,7 +28,7 @@ import { EntitlementDrawer, type DrawerFigure } from './entitlement-drawer';
 import { formatDays } from '@/lib/day-format';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
 import { isPoolBorrower } from '@/lib/shared-leave-balance';
-import { groupOverviewRows } from '@/lib/leave-entitlement-overview';
+import { applicableOverview, groupOverviewRows } from '@/lib/leave-entitlement-overview';
 
 /** One collapse state for this screen alone (r369): folding the list here says nothing about Employee Balances. */
 const PANEL_COOKIE = 'leave-management-panel';
@@ -91,6 +91,8 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
   let profile: LeaveManagementHeader | null;
   let overview: LeaveEntitlementOverview | null;
   let details: LeaveEntitlementDetails | null;
+  /** 639fc85c — leave types with entitlement tables of which none covers this employee: counted in a line, not listed. */
+  let notCovered: number;
   let report: ReportTabData | null;
   // e69ea031 — `?type=`: the leave type whose Details section is open under the overview.
   const rawType = typeof sp.type === 'string' && sp.type ? sp.type : undefined;
@@ -103,15 +105,20 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     const frame = await leaveInquirySnapshot(session, scopeIds, query, async (tx, scope) => {
       const picker = await readLeaveInquiryPickerTx(tx, session, scope.companyIds, leaveInquiryPickerInput(sp, scope.selected?.employmentId, { extended: true }), locale);
       const profile = scope.selected ? await leaveManagementHeaderTx(tx, session, scope, query, today) : null;
-      const overview = scope.selected && tab === 'entitlement' ? await leaveEntitlementOverviewTx(tx, session, scope, query, { today, rawYear, locale }) : null;
+      const every = scope.selected && tab === 'entitlement' ? await leaveEntitlementOverviewTx(tx, session, scope, query, { today, rawYear, locale }) : null;
+      // 639fc85c — the employee's own leave types only, decided here once: the table, its search and filters, the drawer, its
+      // picker and Previous and Next all read this list. Never inside the reader, which the Leave Taken tab needs whole.
+      const own = every && applicableOverview(every.rows);
+      const overview = every && own ? { ...every, rows: own.rows } : null;
       const details = overview ? await leaveEntitlementDetailsTx(tx, session, scope, query, overview, rawType) : null;
       const report = scope.selected && tab !== 'entitlement' ? await readReportTabTx(tx, session, scope, query, { tab, sp, today, locale }) : null;
-      return { picker, profile, overview, details, report };
+      return { picker, profile, overview, details, report, notCovered: own?.notCovered ?? 0 };
     });
     picker = frame.picker;
     profile = frame.profile;
     overview = frame.overview;
     details = frame.details;
+    notCovered = frame.notCovered;
     report = frame.report;
   } catch (error) {
     if (!(error instanceof InquiryQueryError)) throw error;
@@ -173,12 +180,14 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
     return `${ROUTE}?${qs.toString()}`;
   };
   const openRow = details?.open ? details.row : null;
+  /** 639fc85c — a leave type that uses another one's balance has no brought forward or adjustment of its own: a dash. */
+  const pooled = openRow && isPoolBorrower(openRow) ? { value: dashFigure, title: t('usesPoolBalance', { pool: openRow.sharedBalance!.sourceLeaveTypeName }) } : null;
   /** The row's seven figures, exactly as the overview prints them, repeated in the drawer's header. */
   const drawerFigures: DrawerFigure[] = openRow ? [
     { key: 'fullEntitlement', label: t('colAnnualEntitlement'), value: openRow.fullEntitlement == null ? dashFigure : formatDays(openRow.fullEntitlement) },
     { key: 'ytdEntitled', label: tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled), value: openRow.ytdEntitled == null ? dashFigure : formatDays(openRow.ytdEntitled) },
-    { key: 'broughtForward', label: tInq('colBroughtForward'), value: openRow.broughtForward == null ? dashFigure : formatDays(openRow.broughtForward) },
-    { key: 'adjustment', label: tMe('leaveBalanceTable.colAdjustment'), value: openRow.adjustment == null ? dashFigure : formatDays(openRow.adjustment) },
+    { key: 'broughtForward', label: tInq('colBroughtForward'), ...(pooled ?? { value: openRow.broughtForward == null ? dashFigure : formatDays(openRow.broughtForward) }) },
+    { key: 'adjustment', label: tMe('leaveBalanceTable.colAdjustment'), ...(pooled ?? { value: openRow.adjustment == null ? dashFigure : formatDays(openRow.adjustment) }) },
     { key: 'taken', label: t('colLeaveTaken'), value: openRow.taken == null ? dashFigure : formatDays(openRow.taken) },
     { key: 'pending', label: t('colPendingDuration'), value: formatDays(openRow.pending) },
     isPoolBorrower(openRow)
@@ -255,13 +264,14 @@ export default async function LeaveManagementPage({ searchParams }: { searchPara
               <WorkspaceSwitchGuard employeeId={profile.employmentId} viewKey={overview ? `${tab}|${overview.selectedYear}` : reportView} watchViews loadingLabel={t('loading')}>
                 {tab === 'entitlement' ? (
                   overview && (
-                    <div className="space-y-3">
+                    // 639fc85c: `data-filter-room` keeps its height while a search hides rows (OverviewFilters).
+                    <div className="space-y-3" data-filter-room="">
                       {details && !details.open && (
                         <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="leave-details-closed-note">
                           {t('details.closedNote', { year: overview.selectedYear })}
                         </p>
                       )}
-                      <EntitlementOverview overview={overview} action={ROUTE} hidden={yearHidden} selectedType={openRow?.leaveTypeId ?? null} />
+                      <EntitlementOverview overview={overview} notCovered={notCovered} action={ROUTE} hidden={yearHidden} selectedType={openRow?.leaveTypeId ?? null} />
                       {/* 6da9ffc4 — the Details drawer, beside the overview (full screen below `lg`). */}
                       <EntitlementDrawer
                         open={openRow != null}

@@ -5,6 +5,7 @@ import { AlertTriangle } from 'lucide-react';
 import { Card } from '@/components/ui';
 import { formatDays } from '@/lib/day-format';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
+import { leaveAssignmentForwardHref } from '@/lib/leave-configuration-tabs';
 import { detailsButtonId, groupOverviewRows, overviewFilterFacts, zeroBalanceReason } from '@/lib/leave-entitlement-overview';
 import { isPoolBorrower, poolBadges } from '@/lib/shared-leave-balance';
 import type { LeaveEntitlementOverview, LeaveEntitlementOverviewRow } from './overview-data';
@@ -35,16 +36,23 @@ import { OverviewFilters } from './entitlement-drawer';
  * (`zeroBalanceReason`, lib/leave-entitlement-overview.ts): amber with a warning sign only where HR must change a
  * setting, grey for a normal state, nothing for a generated row.
  *
+ * THE EMPLOYEE'S OWN LEAVE TYPES ONLY (639fc85c, `applicableOverview`): the page hands over a list without the leave types no
+ * entitlement table gives them. One grey line under the table says how many were left out although they have tables, with a
+ * link to this employee's tables: a table set up wrongly looks exactly like a leave type that does not apply.
+ *
  * Details opens the right-side drawer for the row (`?type=`, ./entitlement-drawer.tsx); the row is highlighted while
  * its drawer is open and focus returns to its Details button when the drawer closes.
  */
 export async function EntitlementOverview({
   overview,
+  notCovered = 0,
   action,
   hidden,
   selectedType = null,
 }: {
   overview: LeaveEntitlementOverview;
+  /** 639fc85c — leave types with entitlement tables that are not listed because none of the tables covers this employee. */
+  notCovered?: number;
   /** The workspace address and the parameters a year change keeps (employee, tab, panel search, open leave type). */
   action: string;
   hidden: Record<string, string>;
@@ -55,6 +63,7 @@ export async function EntitlementOverview({
   const tMy = await getTranslations('leave.myLeave');
   const tInq = await getTranslations('leave.inquiry');
   const tMe = await getTranslations('me');
+  const tOwn = await getTranslations('leaveDetails');
   const tf = await getTranslations(LEAVE_FIGURE_NS);
   const { rows, years, selectedYear, currentYear } = overview;
   const missing = t('missingFigure');
@@ -63,6 +72,14 @@ export async function EntitlementOverview({
 
   const figure = (v: number | null) =>
     v == null ? <span title={missing} aria-label={missing} data-figure="missing">—</span> : formatDays(v);
+
+  /** 639fc85c — Brought Forward and Adjustment belong to a balance. A leave type that uses another one's has none of its own, and
+   *  repeating that balance's here would show one balance twice. */
+  const ownFigure = (r: LeaveEntitlementOverviewRow, v: number | null) => {
+    if (!isPoolBorrower(r)) return figure(v);
+    const uses = t('usesPoolBalance', { pool: r.sharedBalance!.sourceLeaveTypeName });
+    return <span title={uses} aria-label={uses} data-figure="pooled">—</span>;
+  };
 
   const captions = (r: LeaveEntitlementOverviewRow) => {
     const notes: string[] = [];
@@ -82,6 +99,8 @@ export async function EntitlementOverview({
     if (!z) return null;
     const text = z.kind === 'pooled' ? tMe(`leaveBalanceTable.${z.labelKey}`, { pool: z.pool })
       : z.kind === 'fully_used' ? t('zeroFullyUsed')
+      : z.kind === 'per_event' ? tOwn('perEvent')
+      : z.kind === 'recorded_only' ? t('reasonRecordedOnly')
       : tMe(`leaveBalanceTable.${z.labelKey}`);
     const tip = z.kind === 'status' && z.tipKey ? tMe(`leaveBalanceTable.${z.tipKey}`) : undefined;
     return (
@@ -98,8 +117,9 @@ export async function EntitlementOverview({
     );
   };
 
-  /** Expired Brought Forward and Overutilized, under the name, only when not zero. */
+  /** Expired Brought Forward and Overutilized, under the name, only when not zero; both belong to the balance (639fc85c). */
   const labels = (r: LeaveEntitlementOverviewRow) => {
+    if (isPoolBorrower(r)) return null;
     const out: ReactNode[] = [];
     if ((r.forfeitedBf ?? 0) !== 0) {
       out.push(<span key="bf" data-label="forfeitedBf" className="rounded border border-border px-1 text-muted-foreground">{t('labelExpiredBf', { v: formatDays(r.forfeitedBf!) })}</span>);
@@ -163,8 +183,8 @@ export async function EntitlementOverview({
         </th>
         <td className={tdNum} data-col="fullEntitlement">{figure(r.fullEntitlement)}</td>
         <td className={tdNum} data-col="ytdEntitled">{figure(r.ytdEntitled)}</td>
-        <td className={tdNum} data-col="broughtForward">{figure(r.broughtForward)}</td>
-        <td className={tdNum} data-col="adjustment">{figure(r.adjustment)}</td>
+        <td className={tdNum} data-col="broughtForward">{ownFigure(r, r.broughtForward)}</td>
+        <td className={tdNum} data-col="adjustment">{ownFigure(r, r.adjustment)}</td>
         <td className={tdNum} data-col="taken">{figure(r.taken)}</td>
         <td className={tdNum} data-col="pending">{figure(r.pending)}</td>
         {borrower ? (
@@ -270,6 +290,12 @@ export async function EntitlementOverview({
         </>
       )}
 
+      {notCovered > 0 && (
+        <p className="text-xs text-muted-foreground" data-testid="leave-entitlement-overview-not-covered">
+          {t('notCoveredNotice', { count: notCovered })}{' '}
+          <Link href={leaveAssignmentForwardHref({ explainEmployment: overview.employmentId, explainAsOf: overview.asOf })} className="text-primary underline underline-offset-4">{t('notCoveredLink')}</Link>
+        </p>
+      )}
       {overview.ineligibleWithDays > 0 && (
         <p className="text-xs text-muted-foreground" data-testid="leave-entitlement-overview-ineligible">
           {t('ineligibleNotice', { count: overview.ineligibleWithDays })}{' '}

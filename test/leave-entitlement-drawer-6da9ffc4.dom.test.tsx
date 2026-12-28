@@ -52,7 +52,7 @@ const rows = [
   row({ sharedBalance: pool as never, share: 1, available: 4 }),
   row({ leaveTypeId: EL, leaveType: 'Fictional Emergency', code: 'FEL', sharedBalance: pool as never, entitlementFromPool: 'Fictional Annual',
     entitlementStatus: 'no_entitlement_table', taken: 0, pending: 0, share: 1, available: 4, ytdEntitled: 0, fullEntitlement: 0 }),
-  row({ leaveTypeId: ML, leaveType: 'Fictional Medical', code: 'FML', entitlementStatus: 'no_eligibility_match', available: 0, taken: 0, ytdEntitled: 0, fullEntitlement: 0, broughtForward: 0, pending: 0 }),
+  row({ leaveTypeId: ML, leaveType: 'Fictional Medical', code: 'FML', entitlementStatus: 'not_generated', available: 0, taken: 0, ytdEntitled: 0, fullEntitlement: 0, broughtForward: 0, pending: 0 }),
   row({ leaveTypeId: SL, leaveType: 'Fictional Study', code: 'FSL', available: -0.5, taken: 4.5, overutilized: 0.5, forfeitedBf: 1, pending: 0 }),
 ];
 const overview: LeaveEntitlementOverview = {
@@ -82,9 +82,10 @@ describe('6da9ffc4 Leave Entitlement Overview', () => {
     render(await EntitlementOverview({ overview, action: ROUTE, hidden }));
     const medical = within(byType(ML)).getByTestId('leave-entitlement-reason');
     expect(medical.getAttribute('data-tone')).toBe('warn');
-    expect(medical.textContent).toBe('Needs attention: No entitlement table applies');
+    // 639fc85c: a leave type no table gives this employee is no longer listed; amber is for the ones that do apply.
+    expect(medical.textContent).toBe(`Needs attention: ${messages.me.leaveBalanceTable.statusNotGenerated}`);
     expect(medical.querySelector('svg')).not.toBeNull();
-    expect(medical.getAttribute('title')).toBe(messages.me.leaveBalanceTable.statusNoEligibilityMatchTip);
+    expect(medical.getAttribute('title')).toBe(messages.me.leaveBalanceTable.statusNotGeneratedTip);
     // The borrower's status is the pool's: the pooled caption outranks it, muted, no warning.
     const emergency = within(byType(EL)).getByTestId('leave-entitlement-reason');
     expect(emergency.getAttribute('data-tone')).toBe('muted');
@@ -100,6 +101,9 @@ describe('6da9ffc4 Leave Entitlement Overview', () => {
       .toEqual(['heading', AL, EL, ML, SL]);
     expect(byType(AL).querySelector('[data-col="available"]')!.textContent).toBe('4.00');
     expect(byType(EL).querySelector('[data-col="available"]')!.textContent).toBe('Uses Fictional Annual balance');
+    // 639fc85c: so are its brought forward and adjustment.
+    for (const col of ['broughtForward', 'adjustment']) expect(byType(EL).querySelector(`[data-col="${col}"]`)!.textContent, col).toBe('—');
+    expect(byType(AL).querySelector('[data-col="broughtForward"]')!.textContent).toBe('2.00');
     expect(byType(EL).getAttribute('data-group')).toBe(AL);
   });
 
@@ -221,11 +225,13 @@ describe('6da9ffc4 Details drawer', () => {
     await waitFor(() => expect(document.activeElement?.id).toBe(`leave-entitlement-details-button-${ML}`));
   });
 
-  it('the Close button does the same', async () => {
+  it('the Close button does the same, and never scrolls the page to the row', async () => {
     render(drawer(ML));
+    const focus = vi.spyOn(document.getElementById(`leave-entitlement-details-button-${ML}`)!, 'focus');
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     expect(push).toHaveBeenCalledWith(CLOSE, { scroll: false });
     await waitFor(() => expect(document.activeElement?.id).toBe(`leave-entitlement-details-button-${ML}`));
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
   });
 
   it('renders nothing while no leave type is open', () => {
