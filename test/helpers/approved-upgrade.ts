@@ -889,12 +889,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14220,when:1795495010820,tag:'10820_leave_resignation_pay_items'},
  // 28 Dec 2026 (board bf9cab9e stage 1, 10830, PROVISIONAL) — leave approval by a superior up to the fifth level: app.leave_superior_kinds, app.leave_superiors and app.leave_superior_reach, the three functions that named the second level (0472, 10420, 10430) replaced with the same signatures and grants, and two partial indexes on the waiting steps. No table or rule change.
  {idx:14230,when:1795495010830,tag:'10830_leave_superior_levels'},
- // 28 Dec 2026 (board bf9cab9e stage 1, 10830, PROVISIONAL) — leave approval by a superior up to the fifth level: app.leave_superior_kinds, app.leave_superiors and app.leave_superior_reach, the three functions that named the second level (0472, 10420, 10430) replaced with the same signatures and grants, and two partial indexes on the waiting steps. No table or rule change.
- {idx:14230,when:1795495010830,tag:'10830_leave_superior_levels'},
  // 28 Dec 2026 (board 40efe4ea, 10840, PROVISIONAL) — Application Status: app.leave_request_approver_names(uuid[]), the name and Employee ID of the people a leave request waits for or was decided by, for HR of the employee's company. Superiors above the first level come from 10830's app.leave_superiors, which it checks for. One definer function and its grant. No table, column, policy or data change.
  {idx:14240,when:1795495010840,tag:'10840_leave_approver_names'},
- // 28 Dec 2026 (board c3d7050f, 10850, PROVISIONAL) — a full day on a half-day shift may cost a full day, per leave type: leave_type.half_shift_full_deduction (not null, default false) and leave_request.half_shift_full_deduction (null allowed, the rule an application was charged under). No row, policy, grant, function or index changes.
- {idx:14250,when:1795495010850,tag:'10850_leave_half_shift_full_deduction'},
  // 28 Dec 2026 (board c3d7050f, 10850, PROVISIONAL) — a full day on a half-day shift may cost a full day, per leave type: leave_type.half_shift_full_deduction (not null, default false) and leave_request.half_shift_full_deduction (null allowed, the rule an application was charged under). No row, policy, grant, function or index changes.
  {idx:14250,when:1795495010850,tag:'10850_leave_half_shift_full_deduction'},
  // 28 Dec 2026 (board 790f6fbc, 10860, PROVISIONAL) — Generate Entitlement Until Month: leave_generation_run.until_month (1 to 12), leave_generation_run_item.earning_method and earned_days, all NULL on every row that predates it, and two optional keys in the leave_generation job's input shape.
@@ -1076,9 +1072,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10810_leave_benefit_date_any_date':'39ad53f0c30021545b95156212700d741c306b119ba84317296e889df82750c8',
  '10820_leave_resignation_pay_items':'c3886726ab3821a7f4fa7af83c320922be4a34e5838e473a743e16ee7aef9b1e',
  '10830_leave_superior_levels':'ee1c9a03b9031701cdadb3db0bad57a02dcaf39f21e03301713e815c8c6df7fe',
- '10830_leave_superior_levels':'ee1c9a03b9031701cdadb3db0bad57a02dcaf39f21e03301713e815c8c6df7fe',
  '10840_leave_approver_names':'0b7a548cdb473f1b3d76a8a5e52f85e6a4acddbc77278443ace9314464c87a42',
- '10850_leave_half_shift_full_deduction':'d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8',
  '10850_leave_half_shift_full_deduction':'d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8',
  '10860_leave_generation_until_month':'7912e5c80b5c0141335de2e5982ea6f1403206a22c0deaeef7b9b24755a8f5c3',
  '10870_leave_submission_approvers':'ad683db90c3d065ab190c2cf9848d385c2f6487e219097efdeae10991e859b4c',
