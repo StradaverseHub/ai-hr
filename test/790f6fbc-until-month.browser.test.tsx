@@ -32,7 +32,7 @@ import { GenerateRecords } from '../components/leave/generate-records';
 import type { LeaveGenerationLine } from '../core/leave-generation';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import type { LeaveGenerationRunRecord } from '../packs/leave/service';
-import { TODAY, answerOf, criteriaSections, line, person, stubServer } from './helpers/generate-form';
+import { TODAY, answerOf, criteriaSections, line, person, stubServer } from './helpers/generate-form-data';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
