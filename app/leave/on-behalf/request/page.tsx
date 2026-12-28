@@ -6,7 +6,7 @@ import { RequestLeaveDialog } from '@/components/leave/request-leave-dialog';
 import { listEligibleLeaveTypesFor } from '@/core/read';
 import { leaveOnBehalfPerson, leaveOnBehalfPurposesHeld, listActiveLeaveReasons } from '@/packs/leave/service';
 import { previewLeaveDeductionAction, leaveApplySummaryAction } from '@/app/leave/actions';
-import { requestLeaveOnBehalfAction } from '../actions';
+import { previewLeaveOnBehalfApprovalFlowAction, requestLeaveOnBehalfAction } from '../actions';
 import { LeaveOnBehalfBanner, LeaveOnBehalfPicker, parseAfter, parseQuery } from '../picker';
 
 /**
@@ -48,6 +48,7 @@ export default async function LeaveRequestOnBehalfPage({ searchParams }: { searc
             submitAction={requestLeaveOnBehalfAction}
             previewAction={previewLeaveDeductionAction}
             summaryAction={leaveApplySummaryAction}
+            approvalFlowAction={previewLeaveOnBehalfApprovalFlowAction}
             reasons={reasons}
           />
         ) : <p className="text-sm">{t('noLeaveTypes')}</p>}

@@ -83,21 +83,13 @@ const RETIRED_STRIP: readonly { href: string; labelKey: string }[] = [
   { href: '/admin/leave-config/generate', labelKey: 'leaveGenerate' },
   // a6fe37fc ROUND 5 (cutover) — re-pointed, not deleted (see the Generate entry below).
   { href: '/admin/leave-config/approval-chains', labelKey: 'leaveApprovalWorkflow' },
-  // a6fe37fc ROUND 5 (cutover) — `{ '/admin/leave/payroll', 'leavePayroll' }` STOOD HERE and is
-  // DELIBERATELY GONE, not lost. Payroll Related was two settings that were never one subject: the
-  // per-leave-type "Send to payroll module" switch is on the Leave types row above (tab 1) and the
-  // encashment policy is on the Company rules row below. This list is an exact-set guard, so the only
-  // correct way to retire a destination is to delete its line in the commit that does it — which is what
-  // this is. The ROUTE still resolves as a stub and the label key is pruned, both asserted below.
-  // a6fe37fc ROUND 5 (cutover) — `{ '/admin/leave/replacement', 'leaveReplacement' }` STOOD HERE and is
-  // DELIBERATELY REPLACED, not lost. Its screen was ABSORBED: a replacement-leave policy is a COMPANY
-  // rule (IA §2.0.3), so the row now names Company rules — the destination that carries that policy plus
-  // the half-day deduction, the encashment policy and the shared leave groups. This list is an exact-set
-  // guard, so the only correct way to record an absorption is to edit its line in the commit that does
-  // it, which is what this is. The ROUTE still resolves as a stub (asserted below) and the old label key
-  // is NOT pruned — `nav.leaveReplacement` names the screen inside
-  // components/leave/replacement-availability-notice.tsx, a different sentence to a different reader.
-  { href: '/admin/leave-config/company-rules', labelKey: 'leaveCompanyRules' },
+  // a6fe37fc ROUND 5 (cutover) — `{ '/admin/leave/payroll', 'leavePayroll' }` and `{ '/admin/leave/replacement',
+  // 'leaveReplacement' }` STOOD HERE. Payroll Related was two settings: "Send to payroll module" is on the leave type, and
+  // the encashment policy went to Company rules, the row that ABSORBED Replacement leave and closed this strip.
+  // a708233b — `{ '/admin/leave-config/company-rules', 'leaveCompanyRules' }` STOOD HERE and is DELIBERATELY GONE, not
+  // lost: the encashment policy and "Minimum people present" were removed with it. This list is an exact-set guard, so the
+  // only correct way to retire a destination is to delete its line in the commit that does it. Its ROUTE, like the two
+  // above, still resolves as a stub and its label key is pruned, all asserted below.
   // f1b994e3 — `{ '/admin/leave/audit', 'leaveAudit' }` STOOD HERE and is DELIBERATELY GONE, not lost,
   // for the reason the df00b85f note above states: this list is an exact-set guard, so the ONLY correct
   // way to retire a destination is to delete its line here in the same commit that deletes the row. The
@@ -123,13 +115,8 @@ const RETIRED_STRIP: readonly { href: string; labelKey: string }[] = [
  */
 const ADDED_SINCE: readonly { href: string; labelKey: string }[] = [
   { href: '/leave/employee-balances', labelKey: 'employeeLeaveInquiry' },
-  // r281 (a73d1e14) — Special Setting, appended BELOW the inquiry row because that is where the reporter
-  // drew it. It holds Half Day Deduction, which came off Company rules. The rail is two levels deep
-  // (`NavChildDescriptor` has no `children`), so the sketch's third level is the PAGE this row opens
-  // rather than a nested row; the plan says that to the reporter and offers reject-and-say-so.
-  { href: '/admin/leave-config/special-setting', labelKey: 'leaveSpecialSetting' },
-  // f03e1456 — Leave Reasons, a Leave > Settings card (LEAVE_SETTINGS_KEYS) after Special Setting, so the rail shows it
-  // under the Settings row.
+  // a708233b — Special Setting (r281) STOOD HERE and is gone: the half-day deduction it held is on Leave Configuration.
+  // f03e1456 — Leave Reasons, a Leave > Settings card (LEAVE_SETTINGS_KEYS), so the rail shows it under the Settings row.
   { href: '/admin/leave-config/reasons', labelKey: 'leaveReasons' },
   // 75bdb706 — Replacement Credit Configuration, a Leave > Settings card (LEAVE_SETTINGS_KEYS) after Leave Reasons. It
   // was the Rules tab of the Leave Credit row; the address did not move.
@@ -278,7 +265,6 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
         // Generate Entitlement page, so anybody who could open that screen could already run it. A screen
         // key of its own would invent a permission for a card that changed address.
         '/admin/leave-config/earned-accrual': 'leaveConfig',
-      '/admin/leave-config/company-rules': 'leaveConfig',
       // …and Approval Workflow, which has answered to the SEPARATE `leaveApproval` column since 0d147b78
       // absorbed the standalone approval-chain route. The substring scan this case replaced could not see
       // that, so the old doc comment's "registered on the leaveConfig screen" was already untrue for this
@@ -292,10 +278,6 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
       // payroll and perf-comp partners), which shows every adminOnly row to a non-admin partner who is then
       // redirected at the page. Disclosed, predates this row, not fixed here with a bespoke flag.
       '/leave/employee-balances': 'leaveEmployeeBalances',
-        // r281 (a73d1e14) — Special Setting is on `leaveConfig`, like every other Leave Config
-        // destination: the half-day card it holds was already behind that column on Company rules, so a
-        // screen key of its own would invent a permission for a card that changed address.
-        '/admin/leave-config/special-setting': 'leaveConfig',
         // f03e1456 — Leave Reasons is on `leaveConfig` like every Leave Settings page (configuration, requireAdmin).
         '/admin/leave-config/reasons': 'leaveConfig',
         // 75bdb706 — Replacement Credit Configuration keeps the column its page has always been on.
@@ -536,10 +518,11 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     expect(stub).not.toContain("redirect(`/admin/leave-config/company-rules");
     expect(/requireAdmin|scopedAdmin|scopedSession/.test(stub)).toBe(false);
     expect(read('lib/permissions.ts')).not.toContain("'/admin/leave/replacement',");
-    // `nav.leaveCompanyRules` is the row's own key, in all six catalogues, with real translations.
+    // a708233b — Company rules and Special Setting are gone, and their labels retire WITH the rows.
     for (const loc of LOCALES) {
       const nav = JSON.parse(read(`messages/${loc}.json`)).nav as Record<string, string>;
-      expect(nav.leaveCompanyRules, `${loc}: the Company rules row needs its own label`).toBeTruthy();
+      expect(nav.leaveCompanyRules, `${loc}: nav.leaveCompanyRules should be retired with the row`).toBeUndefined();
+      expect(nav.leaveSpecialSetting, `${loc}: nav.leaveSpecialSetting should be retired with the row`).toBeUndefined();
     }
   });
 
@@ -549,7 +532,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // retires WITH the row rather than lingering as an untranslatable orphan.
     const stub = read('app/admin/leave/payroll/page.tsx');
     expect(stub).toContain('redirect(');
-    expect(stub).toContain('/admin/leave-config/company-rules');
+    // a708233b — to Leave Settings, in one hop: Company rules, where it went before, only redirects there now.
+    expect(stub).toContain("redirect(`/admin/leave-config/settings");
     expect(stub).not.toMatch(/requireAdmin|scopedAdmin|scopedSession|requirePayrollAccess/);
     expect(read('lib/permissions.ts')).not.toContain("'/admin/leave/payroll',");
     for (const loc of LOCALES) {
@@ -558,32 +542,15 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     }
   });
 
-  it('the Audit row is gone, Company rules closes the ORIGINAL config rows, and the rows added since sit where they were asked for', () => {
+  it('the Audit row is gone, Approval Workflow closes the ORIGINAL config rows, and the rows added since sit where they were asked for', () => {
     expect(DESTINATIONS.children.map((c) => c.href)).not.toContain('/admin/leave/audit');
-    // a6fe37fc Round 5 — the row that ABSORBED Replacement leave closes the five CONFIGURE rows. The
-    // position the reporter's team reads is unchanged; only what sits in it moved.
-    //
-    // 5ca446db (r269) — UPDATED, NOT LOOSENED. "Company rules is last" was the assertion; it is now "last
-    // of the five configuration rows", because the reporter asked for the inquiry row to sit at the BOTTOM,
-    // after Company rules ("Add a sixth row to the Leave Config menu, at the bottom, after Company rules").
-    // Both halves are pinned so neither the fifth position nor the sixth can drift.
-    // r281 (a73d1e14) — UPDATED, NOT LOOSENED, and the two promises are separated rather than blurred.
-    // "Company rules closes the config rows" and "the inquiry row is last" were both spellings of
-    // POSITIONS, and this round adds a row BELOW the inquiry row because that is where the reporter drew
-    // it (Special Setting, holding Half Day Deduction). What each round actually promised is a NEIGHBOUR
-    // relationship, so each is pinned as a neighbour pair: Company rules immediately before the inquiry
-    // row, and the inquiry row immediately before the row r281 added. A row inserted anywhere between
-    // them still fails, and a row appended below Special Setting must name itself here — the same
-    // discipline the ADDED_SINCE list above applies.
-    // 73772a36 — UPDATED, NOT LOOSENED: Leave Management is appended below Special Setting and names itself here.
-    // 67ecc50f — UPDATED, NOT LOOSENED: Leave Data Import is appended below Leave Management and names itself here.
-    // f03e1456 — UPDATED, NOT LOOSENED: Leave Reasons is inserted between Special Setting and Leave Management.
-    // 623cd002 — UPDATED, NOT LOOSENED: Import Carry Forward is appended below Import Leave History and names itself here.
-    // 75bdb706 — UPDATED, NOT LOOSENED: Replacement Credit Configuration is inserted between Leave Reasons and Leave Management.
-    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-8)).toEqual([
-      'leaveCompanyRules',
+    // What each round promised is a NEIGHBOUR relationship, so the end of the list is pinned as a list: a row inserted
+    // anywhere in it, or appended to it, has to name itself here, as the ADDED_SINCE list above asks.
+    // a708233b — UPDATED, NOT LOOSENED: Company rules (which closed the strip, directly before the inquiry row) and Special
+    // Setting (directly after it) are gone, so Approval Workflow is what the inquiry row follows now.
+    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-7)).toEqual([
+      'leaveApprovalWorkflow',
       'employeeLeaveInquiry',
-      'leaveSpecialSetting',
       'leaveReasons',
       'replacementCreditConfig',
       'leaveManagement',
@@ -591,10 +558,9 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
       'leaveBfImport',
     ]);
     expect(DESTINATIONS.children.at(-1)!.href).toBe('/admin/leave-config/bf-import');
-    // Company rules is still the last of the rows the a6fe37fc cutover left, which is what that round
-    // promised: the only config row below it is the one r281 named above.
+    // Approval Workflow is the last of the rows the a6fe37fc cutover left; every config row below it is named above.
     const CONFIG_ROWS = DESTINATIONS.children.filter((c) => c.href.startsWith('/admin/leave-config/'));
-    expect(CONFIG_ROWS.at(-7)!.href).toBe('/admin/leave-config/company-rules');
+    expect(CONFIG_ROWS.at(-6)!.href).toBe('/admin/leave-config/approval-chains');
     expect(read('packs/leave/index.ts')).not.toContain("labelKey: 'leaveAudit'");
   });
 

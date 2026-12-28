@@ -280,7 +280,7 @@ it('keeps Native case-form answers private and enforces matching required fields
   await v9SaveConfig(admin,config.revision,config);
   const draft=await saveEmployeeDraft(admin,{currentStep:1,data:{profile:{fullName:'Fictional private case form',primaryEmail:'form-source@test.invalid'},employment:{companyId:base.companyId,departmentId:base.deptA,positionId:base.positionId,hiredOn:addDays(todayInKualaLumpur(),5),reportingManagerEmploymentId:employmentId}}});
   const row=(await onboardingList(admin)).find(row=>row.case.sourceDraftId===draft.id)!;
-  await expect(onboardingCommand(admin,row.case.id,row.revision,{type:'save',patch:{local:{employeeId:'FORGED-PM-ID'}}})).rejects.toThrow('Personnel Management');
+  await expect(onboardingCommand(admin,row.case.id,row.revision,{type:'save',patch:{local:{employeeId:'FORGED-PM-ID'}}})).rejects.toThrow('Employee Management');
   await expect(onboardingCommand(admin,row.case.id,row.revision,{type:'saveSubmit',patch:{hiring:'replacement',replacedEmployee:'Fictional departing employee'}})).rejects.toThrow('Private replacement detail');
   expect((await onboardingList(admin)).find(candidate=>candidate.case.id===row.case.id)!.revision).toBe(row.revision);
   await onboardingCommand(admin,row.case.id,row.revision,{type:'saveSubmit',patch:{hiring:'replacement',replacedEmployee:'Fictional departing employee',caseValues:{privateDetail:'Private HR replacement answer',sharedDetail:'Ordinary source answer'},caseContactEmail:'form-contact@test.invalid'}});

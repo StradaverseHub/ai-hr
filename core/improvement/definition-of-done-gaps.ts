@@ -21,7 +21,6 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/personnel',
  ],
  'guide':[
- 'page:/me/payslip',
  // AI v2 W2 declared the own attendance correction and overtime request; their guide links are still to be written.
  'action:attendance.correction.request','action:attendance.overtime.request',
  ],
@@ -43,6 +42,8 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/payroll/configuration/pcb','page:/payroll/transactions/tp1','page:/payroll/transactions/tp3',
  // Board 4972accf: the API Builder guide links Roles and User Groups, closing its guide gap.
  'page:/admin/users/access',
+ // Board 07c1e459: the payslips guide links My Payslip and My EA, closing both guide gaps; My Payslip had no other and is done.
+ 'page:/me/ea',
  // AI-native P1-7 (owner decision, 21 Dec 2026, "List like siblings"): the Payroll team's Efficiency page, beside Teams. Its
  // semantic read would be a new AI guidance purpose over workforce figures, whose wording waits for the lawyer; its guide gap is
  // closed by admin-ai-payroll-loops.
@@ -103,7 +104,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance/settings/ot-claimable',
  'page:/admin/attendance/settings/overtime-patterns','page:/admin/audit','page:/admin/claims','page:/admin/claims/limits',
  'page:/admin/claims/mileage','page:/admin/claims/reimbursements','page:/admin/holidays','page:/admin/leave-config/adjustments',
- 'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health','page:/admin/leave-config/company-rules',
+ 'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health',
  'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
  'page:/admin/leave-config/leave-credit/rules',
  // 3f49a779 (owner's standing "List like siblings"): Add Replacement Credit became a page of its own under the credits list. It
@@ -187,7 +188,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // ef42c78b: Employee Assignment, listed with it, is part of Entitlement Table now, so its entry is gone.
  'page:/admin/leave-config/policy',
  'page:/admin/leave-config/records','page:/admin/leave-config/records/balances','page:/admin/leave-config/records/entitlement',
- 'page:/admin/leave-config/special-setting','page:/admin/leave/adjustments','page:/admin/leave/application-rules',
+ 'page:/admin/leave/adjustments','page:/admin/leave/application-rules',
  'page:/admin/leave/approval','page:/admin/leave/audit','page:/admin/leave/entitlements','page:/admin/leave/entitlements/archive',
  'page:/admin/leave/entitlements/ledger-archive','page:/admin/leave/entitlements/templates','page:/admin/leave/generate','page:/admin/leave/import',
  'page:/admin/leave/payroll','page:/admin/leave/replacement','page:/admin/lifecycle/onboarding','page:/admin/lifecycle/onboarding/access',
@@ -225,7 +226,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/letters/approval','page:/letters/fields','page:/letters/generate','page:/letters/generate/new',
  'page:/letters/register','page:/letters/reports','page:/letters/settings','page:/letters/settings/automation','page:/letters/settings/policy',
  'page:/letters/templates','page:/letters/templates/new','page:/lifecycle/acknowledgement','page:/lifecycle/onboarding/checklists',
- 'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/ea','page:/me/home','page:/me/letters',
+ 'page:/lifecycle/requisitions/onboarding','page:/me/calendar','page:/me/home','page:/me/letters',
  'page:/me/lifecycle','page:/me/tp3','page:/payroll/borang-8a/preview','page:/payroll/borang-8b/preview','page:/payroll/borang-a/preview',
  'page:/payroll/borang-bbcd/preview','page:/payroll/configuration','page:/payroll/configuration/eis','page:/payroll/configuration/epf',
  'page:/payroll/configuration/hrdf','page:/payroll/configuration/ot','page:/payroll/configuration/skbbk','page:/payroll/configuration/socso',

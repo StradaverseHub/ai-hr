@@ -51,7 +51,7 @@ export function validateContractFlowSettings(value: ContractFlowSettings): void 
   if (value.automaticSuperior.permissions.some(p => !['view', 'seePay', 'decide', 'decline', 'manual'].includes(p))) refuse('Automatic team access cannot grant module administration.');
 }
 export function newContractFlow(period: ContractFlow['period'], at: string): ContractFlow {
-  if (!period.id || !period.sourceRevision || !isCalendarDate(period.startOn) || !isCalendarDate(period.endOn) || period.endOn < period.startOn) refuse('Verify the current contract period in Personnel Management.');
+  if (!period.id || !period.sourceRevision || !isCalendarDate(period.startOn) || !isCalendarDate(period.endOn) || period.endOn < period.startOn) refuse('Verify the current contract period in Employee Management.');
   timestamp(at);
   return {version: 2, revision: 1, stage: 'open', period: {...period}, decision: null, decisionHistory: [], flags: [], lastActivityAt: at, posting: null, payConfirmation: null, offboardingId: null, declined: null};
 }
@@ -63,7 +63,7 @@ export function validateContractFlowDecision(record: ContractFlow, draft: Contra
   if (draft.reason.length > 5000) refuse('Use no more than 5,000 characters for the reason.');
   if (!isCalendarDate(record.period.endOn)) refuse('A current contract end date is required.');
   if (draft.kind === 'end') {
-    if (!draft.endReason?.trim()) refuse('Choose a Personnel Management reason for ending.');
+    if (!draft.endReason?.trim()) refuse('Choose an Employee Management reason for ending.');
     return {kind: 'end', startOn: null, endOn: null, months: null, payChanges: false, salaryCents: null, reason: draft.reason.trim(), endReason: draft.endReason!.trim()};
   }
   const startOn = draft.startOn || addDaysIso(record.period.endOn, 1);

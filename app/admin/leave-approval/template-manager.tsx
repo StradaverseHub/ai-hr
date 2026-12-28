@@ -32,6 +32,8 @@ export type AssignmentRow = {
   employmentType: string | null;
   minDays: number | null;
   maxDays: number | null;
+  /** ba72bef2 — the leave type has its own approval workflow, so this assignment decides nothing while it does. */
+  notUsed: boolean;
 };
 
 /** 22de47c4 — one named employee POPULATION as the Assign Template picker offers it. 6e9a126e release three
@@ -113,6 +115,9 @@ export type TemplateManagerLabels = StepListLabels & {
   unassign: string;
   unassignConfirm: string;
   rolesGatedNote: string;
+  /** ba72bef2 — the mark on an assignment whose leave type has its own approval workflow, and why. */
+  assignmentNotUsed: string;
+  assignmentNotUsedHelp: string;
   /** r304 — the plain common "Save". */
   save: string;
   cancel: string;
@@ -244,6 +249,7 @@ export function ApprovalAssignmentManager({
                       <details className="group">
                         <summary className="flex cursor-pointer list-none flex-wrap items-center gap-1.5 [&::-webkit-details-marker]:hidden">
                           <Badge variant="accent">{nameOf(leaveTypes, g.firstLeaveTypeId)}</Badge>
+                          {g.rows[0].notUsed && <Badge variant="default">{labels.assignmentNotUsed}</Badge>}
                           {g.overflowCount > 0 && (
                             <span className="text-xs text-muted-foreground underline decoration-dotted">
                               {t('leaveTypesMore', { n: g.overflowCount })}
@@ -273,6 +279,12 @@ export function ApprovalAssignmentManager({
                                 </>
                               )}
                               {conditionText(a) && <Badge variant="default">{conditionText(a)}</Badge>}
+                              {a.notUsed && (
+                                <>
+                                  <Badge variant="default">{labels.assignmentNotUsed}</Badge>
+                                  <span className="text-xs text-muted-foreground">{labels.assignmentNotUsedHelp}</span>
+                                </>
+                              )}
                               <form action={actions.unassign}>
                                 <input type="hidden" name="ruleId" value={a.ruleId} />
                                 <input type="hidden" name="companyId" value={a.companyId} />

@@ -12,8 +12,8 @@ const sidebar = leavePack.navNodes!.find(node => node.group === 'admin')!;
 const expectedSettings = [
   '/admin/leave-config/types', '/admin/leave-config/shared-groups', '/admin/leave-config/balance-health', '/admin/leave-config/generate',
   '/admin/leave-config/earned-accrual', '/admin/leave-config/approval-chains',
-  '/admin/leave-config/company-rules', '/admin/leave-config/special-setting',
-  // f03e1456 — Leave Reasons, after Special Setting.
+  // a708233b — Company Rules and Special Setting stood here and are gone (their addresses only redirect).
+  // f03e1456 — Leave Reasons, after Approval Workflow.
   '/admin/leave-config/reasons',
   // 75bdb706 — Replacement Credit Configuration, after Leave Reasons and before the import cards (it was the Rules tab
   // of Leave > HR > Replacement Credit; same address).

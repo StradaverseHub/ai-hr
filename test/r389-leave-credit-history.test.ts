@@ -759,9 +759,9 @@ describe('r389 · the My Leave menu, the renamed row, the retired link and the s
       expect(trigger.trim().startsWith('+'), `${l}: "${trigger}"`).toBe(false);
       expect(trigger.length, l).toBeGreaterThan(3);
     }
-    // c507f512 revision 5 (decision D2) — the button reads Request Credit; the form it opens keeps its own title.
-    expect(cat('en').replacementRequest.trigger).toBe('Request Credit');
-    expect(cat('en').replacementRequest.title).toBe('Replacement Credit request');
+    // 2af612d5 (decision D2) — the button reads Apply Credit, and the form it opens says the same, in every language.
+    expect(cat('en').replacementRequest.trigger).toBe('Apply Credit');
+    for (const l of LOCALES) expect(cat(l).replacementRequest.title, l).toBe(cat(l).replacementRequest.trigger);
   });
 
   it('the old list’s four headings are retired in place in all six, and nothing renders them', () => {
@@ -833,7 +833,46 @@ describe('c507f512 · a request sent from the form returns to Replacement Credit
     const bad = new URL(await redirectOf(() => submitLeaveCreditRequestAction(form('   '))), 'http://x');
     expect(bad.pathname).toBe('/leave/credit');
     expect(bad.searchParams.get('error')).toBe(en.replacementRequest.table.reasonRequired);
+  });
 
+  it('2af612d5: when the permission went while the form was open, nothing is written and the screen says why', async () => {
+    const emp = await hire('Aisyah Late');
+    const empCtx = await ctxFor(emp, 'employee');
+    const worked = d(-2);
+    await setRestDay(adminCtx(b), { employmentId: emp.employmentId, shiftDate: worked });
+    await recordWorkedHours(adminCtx(b), emp.employmentId, [{ workedDate: worked, days: 1 }]);
+    sessionHolder.s = empCtx;
+    const form = (dayType = 'rest_day') => {
+      const f = new FormData();
+      f.append('workedDate', worked);
+      f.append('dayType', dayType);
+      f.append('claimStart', '09:00');
+      f.append('claimEnd', '17:00');
+      f.set('reason', 'Covered the stocktake');
+      return f;
+    };
+    const requests = () => owner.db.select({ id: schema.replacementLeaveRequest.id }).from(schema.replacementLeaveRequest).where(eq(schema.replacementLeaveRequest.employmentId, emp.employmentId));
+    const chosen = (mode: Record<string, unknown>) =>
+      setToilPolicy(admin, POLICY(b.companyId, { extendedHoursEnabled: true, extendedHalfDayMinutes: 240, extendedFullDayMinutes: 480, extendedBreakMinutes: 0, extendedGraceMinutes: 0, ...mode }));
+
+    for (const [why, gone] of [
+      ['employees may not ask', { employeeRequestEnabled: false }],
+      ['the company stopped using it', { enabled: false }],
+      ['this employee is not chosen', { requestEligibility: { departmentIds: [b.deptB] } }],
+    ] as const) {
+      await chosen(gone);
+      expect(await redirectOf(() => submitLeaveCreditRequestAction(form())), why).toBe('/leave/credit?refused=1');
+      expect(await requests(), why).toEqual([]);
+    }
+    // Asked again with the permission back, the same form goes through: the refusal was about the permission and nothing else.
+    await chosen({ requestEligibility: null });
+    expect(new URL(await redirectOf(() => submitLeaveCreditRequestAction(form())), 'http://x').searchParams.has('toast')).toBe(true);
+    expect(await requests()).toHaveLength(1);
+    // A refusal about the date itself is still the service's own answer: this employee may ask, but that day was no holiday.
+    const wrongDay = new URL(await redirectOf(() => submitLeaveCreditRequestAction(form('holiday'))), 'http://x');
+    expect(wrongDay.searchParams.has('refused')).toBe(false);
+    expect(wrongDay.searchParams.get('error')).toBeTruthy();
+    expect(await requests()).toHaveLength(1);
   });
 });
 

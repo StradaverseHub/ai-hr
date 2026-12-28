@@ -19,6 +19,7 @@ import { afterAll, expect, it } from 'vitest';
 import * as s from '../db/schema';
 import { decideLeave } from '../core/leave';
 import { LOCALE_COOKIE, locales } from '../i18n/config';
+import { canDraw } from './helpers/script-fonts';
 import en from '../messages/en.json';
 import ta from '../messages/ta.json';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
@@ -67,7 +68,7 @@ const cutOff = (page: Page) => page.evaluate(() => {
 const NOTHING = { cards: 0, page: 0, main: 0, list: 0, beyond: 0, covering: 0 };
 
 /** The focused workflow installs the pinned Noto fonts only beside a test it lists for them (test/security-center-sidebar.dom.test.tsx, for one): select this
- *  file together with it, or Tamil, Thai and Chinese are measured as empty boxes. */
+ *  file together with it, or the widths of Tamil, Thai and Chinese are recorded but not judged (test/helpers/script-fonts.ts). */
 it('fits, holds still, reads only, in every language, and is HR\'s alone', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
   expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
@@ -306,7 +307,11 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     save();
     await page.context().close();
   }
-  for (const locale of locales) for (const size of Object.keys(SIZES)) expect(checks[`${locale} ${size} cut off`], `${locale} ${size}`).toEqual(NOTHING);
+  const drawn = locales.filter(canDraw);
+  checks['languages with a font here'] = drawn;
+  save();
+  expect(drawn).toEqual(expect.arrayContaining(['en', 'ms', 'vi']));
+  for (const locale of drawn) for (const size of Object.keys(SIZES)) expect(checks[`${locale} ${size} cut off`], `${locale} ${size}`).toEqual(NOTHING);
 
   // A word longer than the list has room for: the list may slide, and View Details is there all the same.
   await owner.db.update(s.department).set({ name: 'InternationalisationTelecommunicationsMerchandising' }).where(eq(s.department.id, f.b.deptA));
@@ -318,7 +323,7 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     save();
     await page.context().close();
   }
-  for (const locale of locales) {
+  for (const locale of drawn) {
     expect(checks[`${locale} desktop with a long word`], locale).toMatchObject({ cards: 0, page: 0, main: 0, beyond: 0 });
     expect(checks[`${locale} phone with a long word`], locale).toEqual(NOTHING);
   }

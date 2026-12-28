@@ -94,16 +94,8 @@ describe('§A · 995387c6 — neither link points at a parameter nobody reads an
     expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('<OpenSelectionFromHash');
   });
 
-  it('Company rules points at Leave types, where the schemes are, and still hosts no editor', () => {
-    const src = read('app/admin/leave-config/company-rules/page.tsx');
-    expect(src).toContain("leaveConfigScreenHref('leaveTypes')");
-    expect(src, 'the pointer must not name the tab the schemes left').not.toContain(
-      "leaveConfigScreenHref('entitlementTables')",
-    );
-    // The property r266 put there is untouched: this page only POINTS at eligibility.
-    expect(src).not.toContain('<EntitlementTablesBlock');
-    expect(src).not.toContain('EligibilityRuleForm');
-  });
+  // a708233b — "Company rules points at Leave types, where the schemes are" STOOD HERE. The page is gone; where its
+  // address goes is pinned in test/company-rules-removed-a708233b.test.ts.
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────

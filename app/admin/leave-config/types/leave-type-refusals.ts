@@ -18,6 +18,7 @@ import {
 } from '@/core/leave-type-delete';
 import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
 import { LeavePolicyActivationError } from '@/core/leave-policy-review';
+import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
 import { publicErrorMessage } from '@/lib/public-error';
 import { ReplacementLeaveLinkError } from '@/packs/leave/service';
 
@@ -41,8 +42,14 @@ export async function followRefusalText(e: ReplacementLeaveLinkError): Promise<s
     : t(e.reason);
 }
 
+/** ba72bef2 — why the approval workflow chosen for a leave type was refused. */
+export async function workflowRefusalText(e: LeaveTypeWorkflowError): Promise<string> {
+  return (await getTranslations('admin.leaveTypeWorkflow.refused'))(e.reason);
+}
+
 export async function leaveTypeRefusalText(e: unknown): Promise<string> {
   const t = await getTranslations('admin.leaveTypeList.reason');
+  if (e instanceof LeaveTypeWorkflowError) return workflowRefusalText(e);
   if (e instanceof ReplacementLeaveLinkError) return followRefusalText(e);
   if (e instanceof LeaveTypeDeleteBlockedError) return (await leaveTypeDeleteReason(e.verdict)) ?? t('busy');
   if (e instanceof LeaveTypeGoneError) return t('gone');

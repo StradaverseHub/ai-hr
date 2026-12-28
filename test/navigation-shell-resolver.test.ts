@@ -18,7 +18,7 @@ describe('shared shell policy preserves the pre-extraction visibility contract',
     // Exact independent expected order includes additional rows after the audience inventory.
     // c7655244 — Leave › Approval Status is core leave, beside Leave Request.
     // ff39792c — Leave › Leave Calendar is core leave, and everybody's.
-    expect(empty).toEqual(['/', '/me', '/me/cases', '/org', '/leave', '/leave/approval-status', '/leave/details', '/leave/calendar',
+    expect(empty).toEqual(['/', '/me', '/org', '/leave', '/leave/approval-status', '/leave/details', '/leave/calendar',
       '/feedback', '/knowledge-base', '/tasks', '/personnel', '/leave/tracker']);
     expect(hrefs()).toEqual(hrefs({enabledModules:null}));
   });

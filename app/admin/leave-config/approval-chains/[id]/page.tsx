@@ -9,7 +9,7 @@ import { readEmployeePicks } from '@/packs/leave/service';
 import { previewApprovalTemplateAction } from '../../../leave-approval/actions';
 import { searchEmployeePicksAction } from '../../employee-picker-actions';
 import { approvalTemplateLabels } from '../labels';
-import { leaveTypeNames, levelsSummary, namedInTemplates } from '../page-data';
+import { choosingLeaveTypeWords, leaveTypeNames, levelsSummary, namedInTemplates } from '../page-data';
 import { TemplatePreviewPanel } from '../template-preview';
 import { approvalTemplatesRoot, copyTemplateHref, editTemplateHref, isTemplateId } from '../navigation';
 
@@ -37,11 +37,13 @@ export default async function LeaveApprovalTemplatePage({
     leaveTypeNames(s),
   ]);
   const employeeName = new Map(people.map((e) => [e.id, e.name]));
-  const usedBy = template.allLeaveTypes
-    ? p('list.usedByAll')
-    : template.leaveTypeIds.length
-      ? template.leaveTypeIds.map((x) => typeNames.get(x) ?? p('list.unknownType')).join(', ')
-      : p('list.usedByNone');
+  // ba72bef2 — the leave types its assignments cover, then those that chose it themselves.
+  const { nameOf } = await choosingLeaveTypeWords();
+  const assignedTypes = template.allLeaveTypes ? [] : template.leaveTypeIds;
+  const usedBy = [
+    ...(template.allLeaveTypes ? [p('list.usedByAll')] : assignedTypes.map((x) => typeNames.get(x) ?? p('list.unknownType'))),
+    ...template.chosenBy.filter((y) => !assignedTypes.includes(y.id)).map(nameOf),
+  ].join(', ') || p('list.usedByNone');
   const ccNames = template.cc.map((c) =>
     c.kind === 'direct_manager' ? p('list.ccSuperior') : (employeeName.get(c.employmentId) ?? p('view.unavailableEmployee')),
   );

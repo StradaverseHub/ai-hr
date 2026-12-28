@@ -51,6 +51,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { applicationDatabaseBudget } from '../db/capacity';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { pageState, parsePageQuery, type PageQuery, type PageState } from '../lib/pagination';
 import { foldEmployeeCode } from '../lib/employee-search';
 import { type SessionContext, type Tx } from '../db/client';
@@ -13570,7 +13571,41 @@ export type LeaverAdvisoryRow = {
   encashmentSource: 'frozen_snapshot' | 'live_balance';
   frozenAsOf?: string;
   overridden?: boolean;
+  /** d5444f97 — which pay item HR named on Annual Leave for a balance like this one: Leave Encashment above zero, Negative
+   *  Leave below it, none at zero. A name to key the amount in with; no figure above depends on it. */
+  payItem: LeaverPayItem;
 };
+
+export type LeaverPayItem =
+  | { use: 'none' }
+  /** `item` null: HR has not named one. `active` false: it was switched off in Payroll since. `leaveTypeId`: where to set it. */
+  | { use: 'encashment' | 'negative'; leaveTypeId: string | null; item: { code: string; name: string; active: boolean } | null };
+
+/** d5444f97 — the two pay items the leaver list shows, as HR named them on that leave type. One read for the whole list. */
+async function leaverPayItemsTx(tx: Tx, tenantId: string, leaveTypeId: string | null) {
+  const encash = alias(payComponent, 'leaver_encashment_item');
+  const minus = alias(payComponent, 'leaver_negative_item');
+  const [row] = leaveTypeId
+    ? await tx
+        .select({
+          encashment: { code: encash.code, name: encash.name, archivedAt: encash.archivedAt },
+          negative: { code: minus.code, name: minus.name, archivedAt: minus.archivedAt },
+        })
+        .from(leaveType)
+        .leftJoin(encash, and(eq(encash.id, leaveType.encashmentPayItemId), eq(encash.tenantId, tenantId)))
+        .leftJoin(minus, and(eq(minus.id, leaveType.negativePayItemId), eq(minus.tenantId, tenantId)))
+        .where(and(eq(leaveType.tenantId, tenantId), eq(leaveType.id, leaveTypeId)))
+        .limit(1)
+    : [];
+  const named = (item: { code: string; name: string; archivedAt: Date | null } | null | undefined) =>
+    item ? { code: item.code, name: item.name, active: item.archivedAt == null } : null;
+  const items = { encashment: named(row?.encashment), negative: named(row?.negative) };
+  return (balance: number): LeaverPayItem => {
+    if (balance === 0) return { use: 'none' };
+    const use = balance > 0 ? 'encashment' : 'negative';
+    return { use, leaveTypeId, item: items[use] };
+  };
+}
 
 /**
  * Final-pay ADVISORY for employees terminating within a draft batch's period: unused annual
@@ -13578,7 +13613,8 @@ export type LeaverAdvisoryRow = {
  * EPF/PCB treatment of encashment is not yet sourced, so the admin keys the amount into the
  * bonus input consciously (documented in STATUTORY-SOURCES.md). f3148da1 Step 5: the ORP day-divisor
  * used for the `suggested` figure is policy-configurable (`leave.encashmentDivisor`), defaulting to the
- * statutory 26-day divisor — see encashmentDivisorDays.
+ * statutory 26-day divisor — see encashmentDivisorDays. d5444f97: each row also names the pay item HR chose for
+ * it (`payItem`); the run still adds no line by itself.
  */
 export function leaverAdvisory(ctx: SessionContext, batchId: string): Promise<LeaverAdvisoryRow[]> {
   return withTenant(ctx, async (tx) => {
@@ -13633,6 +13669,7 @@ export function leaverAdvisory(ctx: SessionContext, batchId: string): Promise<Le
     if (leavers.length === 0) return [];
     // d5444f97 — the leave type that IS Annual Leave, whatever its code: the same answer the resignation freeze uses.
     const annualId = await annualLeaveTypeIdTx(tx, ctx.tenantId);
+    const payItemFor = await leaverPayItemsTx(tx, ctx.tenantId, annualId);
     const out: LeaverAdvisoryRow[] = [];
     for (const l of leavers) {
       let balance = 0;
@@ -13678,6 +13715,7 @@ export function leaverAdvisory(ctx: SessionContext, batchId: string): Promise<Le
         suggested: effectiveBalance > 0 ? round2((basic / encDivisor) * effectiveBalance) : 0,
         encashmentSource: encashment ? 'frozen_snapshot' : 'live_balance',
         ...(encashment ? { frozenAsOf: encashment.calculatedAsOf, overridden: encashment.overridden } : {}),
+        payItem: payItemFor(effectiveBalance),
       });
     }
     return out;

@@ -72,8 +72,6 @@ const ENTITLEMENTS = path.join(ROOT, 'app/admin/leave-config/types/page.tsx');
 const APPROVAL = path.join(ROOT, 'app/admin/leave-config/approval-chains/page.tsx');
 /** 9a65f808 — the editor's third and current home: beside Job Grades on the Organisation tab. */
 const SYSTEM_LABELS = path.join(ROOT, 'app/admin/settings/system-labels/page.tsx');
-/** a6fe37fc Round 5 — the screen that absorbed the shared-group editor and the half-day card. */
-const COMPANY_RULES = path.join(ROOT, 'app/admin/leave-config/company-rules/page.tsx');
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 
 const entitlementsSrc = fs.readFileSync(ENTITLEMENTS, 'utf8');
@@ -168,12 +166,11 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     // 50d9b809 — AND IT LEFT THIS SCREEN AGAIN, for a page of its own (Leave Settings › Shared Leave
     // Groups): the reporter found the pop-up here hard to find and cramped. The property f12d77e5 cared
     // about is unchanged and is asserted against the new home — the editor still EXISTS on a real screen
-    // after the relocation — and it is gone from here and from Company rules, so no copy was left behind.
+    // after the relocation — and it is gone from here, so no copy was left behind. (a708233b — Company rules is gone.)
     expect(entitlementsCode).not.toContain('<LeaveSharedGroupConfig');
     expect(
       stripComments(fs.readFileSync(path.join(ROOT, 'app/admin/leave-config/shared-groups/page.tsx'), 'utf8')),
     ).toContain('<LeaveSharedGroupConfig');
-    expect(stripComments(fs.readFileSync(COMPANY_RULES, 'utf8'))).not.toContain('<LeaveSharedGroupConfig');
     // ee6b7c69 renamed this slot, and the rename IS the surface change: `entitlementTablesLink` held a
     // caption and a link to a separate screen; `entitlementTablesSection` holds the tables themselves,
     // filtered to the panel's leave type. Updated rather than loosened — the guard's job is to fail if the
@@ -228,10 +225,6 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     expect(entitlementsCode).not.toContain('listLeaveTypeCategories(');
     expect(calls[names.indexOf('applicationRules')]).toMatch(/^listLeaveTypeApplicationRules\(/);
     expect(entitlementsCode).not.toContain('listLeaveSharedGroups(');
-    // …and the read did NOT stay behind on the screen the editor left: an unmounted card's data prep is a
-    // query per render for a surface nobody sees (the e4238594 precedent this file cites twice).
-    const companyRules = stripComments(fs.readFileSync(COMPANY_RULES, 'utf8'));
-    expect(companyRules).not.toContain('listLeaveSharedGroups(');
   });
 });
 

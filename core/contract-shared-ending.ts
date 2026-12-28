@@ -44,5 +44,5 @@ export async function activateContractSharedOffboarding(tx:SqlExecutor,ctx:Sessi
  if(row.intent.offboardingCaseId)return {status:'done' as const,message:'Already handed to Offboarding; Personnel termination remains manual.'};
  const offboardingId=await v9CreateOffboardingTx(tx,ctx,{employmentId:row.intent.employmentId,type:row.intent.type,noticeDate:row.intent.noticeDate,lastDay:row.intent.lastDay},{kind:'shared-contract',caseId,runId:step.run.id,stepId:step.step.id});
  await tx.execute(sql`select app.contract_shared_complete_offboarding(${caseId}::uuid,${step.run.id}::uuid,${step.step.id},${offboardingId}::uuid)`);
- return {status:'done' as const,message:'Handed to Offboarding. People Ops records termination in Personnel Management; clearance is pending.'};
+ return {status:'done' as const,message:'Handed to Offboarding. People Ops records termination in Employee Management; clearance is pending.'};
 }

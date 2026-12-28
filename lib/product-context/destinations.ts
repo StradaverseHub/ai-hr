@@ -62,9 +62,10 @@ const SIDEBAR:readonly (readonly [string,string,DestinationAudience,string|null]
  ['/personnel','people','everyone','employees'],['/approvals','approvals','manager',null],
  ['/me/payslip','myPayslips','everyone','payroll'],['/me/letters','myLetters','everyone','employees'],['/me/tax-relief','taxRelief','everyone','payroll'],
  ['/me/tp3','myTp3','everyone','payroll'],['/me/ea','myEa','everyone','payroll'],
- // AI v2 W11: a person's own private cases (everyone); the handlers' queue is shown in the rail only to handlers, so it
- // is offered to the model for administrators alone (audience is a coarse hint; /cases shows each login only its own).
- ['/me/cases','myPrivateCases','everyone',null],['/cases','privateCases','admin',null],
+ // AI v2 W11: the handlers' queue of private cases is shown in the rail only to handlers, so it is offered to the model
+ // for administrators alone (audience is a coarse hint; /cases shows each login only its own). A person's own cases have
+ // no menu row since 28 Dec 2026 (07c1e459); their pages stay in the linkable list below.
+ ['/cases','privateCases','admin',null],
  ['/admin/personnel','personnelAdmin','admin','employees'],['/admin/job-descriptions','jobDescriptions','admin',null],
  ['/admin/personnel/profile-changes','profileChanges','admin','employees'],['/admin/claims/reimbursements','reimbursementsDue','admin','claims'],
  ['/payroll/transaction-submission','payrollTransactionSubmission','admin','payroll'],
@@ -164,6 +165,8 @@ export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/contr
  '/admin/security-center',
  // Board ef42c78b: Employee Assignment is part of Entitlement Table; its address forwards there.
  '/admin/leave-config/assignment',
+ // Board a708233b: Company Rules and Special Setting are removed; the half-day deduction is on Leave Configuration.
+ '/admin/leave-config/company-rules','/admin/leave-config/special-setting',
  // Board 6e7d2d2f revision 2: the review list is /payroll/transaction-submission, the settings /payroll/setup/transaction-submission.
  '/payroll/transaction-submission/review','/payroll/transaction-submission/settings']);
 /** Native workflow grants and an active View As session cannot be inferred from a coarse role or module. */
@@ -290,7 +293,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/job-descriptions/configuration','admin',null],['/admin/job-descriptions/new','admin',null],['/admin/leave','admin',null],
  ['/admin/leave-approval','admin',null],['/admin/leave-config/adjustments','admin',null],['/admin/leave-config/adjustments/history','admin',null],['/admin/leave-config/adjustments/new','admin',null],['/admin/leave-config/approval-chains','admin',null],['/admin/leave-config/approval-chains/new','admin',null],
  ['/admin/leave-config/balance-health','admin',null],['/admin/leave-config/bf-import','admin',null],
- ['/admin/leave-config/company-rules','admin',null],['/admin/leave-config/data-import','admin',null],
+ ['/admin/leave-config/data-import','admin',null],
  ['/admin/leave-config/earned-accrual','admin',null],['/admin/leave-config/entitlement-tables','admin',null],
  ['/admin/leave-config/generate','admin',null],['/admin/leave-config/history-import','admin',null],['/admin/leave-config/import','admin',null],
  ['/admin/leave-config/leave-credit','admin',null],['/admin/leave-config/leave-credit/new','admin',null],['/admin/leave-config/leave-credit/rules','admin','toil'],
@@ -298,7 +301,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/leave-config/reasons','admin',null],
  ['/admin/leave-config/records','admin',null],['/admin/leave-config/records/balances','admin',null],
  ['/admin/leave-config/records/entitlement','admin',null],['/admin/leave-config/settings','admin',null],
- ['/admin/leave-config/shared-groups','admin',null],['/admin/leave-config/shared-groups/new','admin',null],['/admin/leave-config/special-setting','admin',null],['/admin/leave-config/types','admin',null],['/admin/leave/adjustments','admin',null],
+ ['/admin/leave-config/shared-groups','admin',null],['/admin/leave-config/shared-groups/new','admin',null],['/admin/leave-config/types','admin',null],['/admin/leave/adjustments','admin',null],
  ['/admin/leave/application-rules','admin',null],['/admin/leave/approval','admin',null],['/admin/leave/audit','admin',null],
  ['/admin/leave/entitlements','admin',null],['/admin/leave/entitlements/archive','admin',null],
  ['/admin/leave/entitlements/ledger-archive','admin',null],['/admin/leave/entitlements/templates','admin',null],

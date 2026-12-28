@@ -248,7 +248,17 @@ describe('Replacement Credit Request', () => {
       const m = await measure(name, 'credit', who);
       expect(m.transactions).toBeLessThanOrEqual(BUDGETS.credit.transactions);
       expect(m.statements).toBeLessThanOrEqual(BUDGETS.credit.statements);
+      expect(m.html, `${name} is offered no setting`).toContain('"setting":null');
     }
+  });
+
+  it('2af612d5: the link to the setting costs HR one read of the companies they manage, inside the same budget, and nobody else anything', async () => {
+    // This group does not use Replacement Credit, so an administrator is offered the setting that starts it.
+    const m = await measure('credit, HR administrator with the link', 'credit', administrator);
+    expect(m.html).toMatch(/"href":"\/admin\/leave-config\/leave-credit\/rules\?company=[0-9a-f-]{36}"/);
+    expect(m.transactions).toBeLessThanOrEqual(BUDGETS.credit.transactions);
+    expect(m.statements).toBeLessThanOrEqual(BUDGETS.credit.statements);
+    expect(m.transactions - measured['credit, employee'].transactions).toBeLessThanOrEqual(1);
   });
 });
 

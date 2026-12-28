@@ -15,7 +15,6 @@ type Binding = {id:string;sourceOwner:string;sourceKey:string;status:'declared'|
 export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/sectionHome/dashboard": {"id": "shell.dashboard", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:dashboard", "status": "declared"},
   "audience/sectionHome/myWorkspace": {"id": "shell.myWorkspace", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:myWorkspace", "status": "declared"},
-  "audience/sectionHome/myPrivateCases": {"id": "shell.myPrivateCases", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:myPrivateCases", "status": "declared"},
   "audience/sectionHome/privateCases": {"id": "shell.privateCases", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:privateCases", "status": "declared"},
   "audience/sectionHome/mySystemTesting": {"id": "shell.mySystemTesting", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:mySystemTesting", "status": "declared"},
   "audience/sectionHome/orgChart": {"id": "shell.orgChart", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:orgChart", "status": "declared"},

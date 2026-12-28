@@ -64,8 +64,8 @@ import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,see
 
 const FIXED=['find','describe','read','preview','run','final_answer'];
 const INSTRUCTION='How much annual leave can I still apply for, and which leave tools can I use?';
-/** In an administrator's menu only (Leave settings), so an employee's catalogue never holds it. */
-const ADMIN_ONLY='leave.team_minimums';
+/** In an administrator's menu only (Personnel), so an employee's catalogue never holds it. */
+const ADMIN_ONLY='employees.compliance_deadlines';
 const NOT_FOUND='This saved ask was removed, or you are not on its team.',NOT_AVAILABLE='Saved asks cannot be run here yet.';
 let b:Base,other:Base,hr:string,worker:string,outsider:string,stranger:string,companies:string[];
 /** The teams, by the letter of their fictional name; Foxtrot is another tenant's. */
@@ -187,7 +187,7 @@ describe('the list in the floating chat',()=>{
    {name:'Fictional crew Delta',archived:false,asks:0},{name:'Fictional crew Echo',archived:true,asks:1}]);
   // The asks as stored: the tools in the rules' order, each ask whole.
   expect((await storedAsks(team.bravo)).map(ask=>({instruction:ask.instruction,tools:ask.tools})))
-   .toEqual([{instruction:INSTRUCTION,tools:['leave.balance',ADMIN_ONLY]},{instruction:'Who is away this week?',tools:['leave.team_away']}]);
+   .toEqual([{instruction:INSTRUCTION,tools:[ADMIN_ONLY,'leave.balance']},{instruction:'Who is away this week?',tools:['leave.team_away']}]);
  },120_000);
  it('gives a group administrator only the teams they are on here, though they may read every team',async()=>{
   const session=await as(hr);

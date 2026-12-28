@@ -19,7 +19,11 @@ const flat = (words: Words, at = ''): Record<string, string> =>
 const places = (message: string) => [...new Set([...message.matchAll(/\{\s*(\w+)\s*[,}]/g)].map((m) => m[1]))].sort();
 
 const english = flat(read('en').leaveGenerate);
-const VALUES = { year: 2026, name: 'Fictional Aina', fresh: 3, already: 2 };
+const VALUES = {
+  year: 2026, name: 'Fictional Aina', fresh: 3, already: 2,
+  // 790f6fbc: the month field and the table of what a run gives.
+  month: 'September', from: 'November', to: 'December', left: 2, type: 'Annual Leave', types: 'Annual Leave', annual: '16.00', months: 9, result: '12.00',
+};
 
 describe.each([...locales])('the words of the screen in %s', (locale) => {
   const admin = read(locale);

@@ -93,7 +93,7 @@ function Choice({ query, stored, name, all, options, onChoose }: {
     <div className={field} data-testid={`leave-calendar-filter-${name}`}>
       <span className={fieldLabel} aria-hidden>{t(name)}</span>
       <Combobox controlled value={chosen.value} onValueChange={(value) => { setChosen({ value, stored }); change(query, (from) => onChoose(value || null, from)); }} ariaLabel={t(name)}
-        placeholder={all} searchPlaceholder={t('search')} noResultsLabel={t('noResults')} legacySuffix="" options={options} />
+        placeholder={all} searchPlaceholder={t('search')} noResultsLabel={t('noResults')} searchValue={false} legacySuffix="" options={options} />
     </div>
   );
 }

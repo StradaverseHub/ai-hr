@@ -822,11 +822,11 @@ export const SCREENS: readonly ScreenEntry[] = [
       // `/admin/leave/generate/export` (the per-run CSV) is a route handler, was never listed, and stays.
       // a6fe37fc ROUND 5 (cutover) — `'/admin/leave/payroll'` STOOD HERE and is DELIBERATELY GONE. The
       // screen is absorbed: F39 (send to payroll module) is on the leave TYPE screen's tab 1 and F40 (the
-      // encashment policy) is on Company rules. The old address is an unguarded redirect stub, so it left
+      // encashment policy) is gone (a708233b). The old address is an unguarded redirect stub, so it left
       // `routes` in the SAME commit that emptied the page.
       // a6fe37fc ROUND 5 (cutover) — `'/admin/leave/replacement'` (645e67c4 / 296fc027) STOOD HERE and is
-      // DELIBERATELY GONE. Replacement-leave CONFIGURATION is on Company rules
-      // (`/admin/leave-config/company-rules`) now and the old address is an unguarded redirect stub, so it
+      // DELIBERATELY GONE. Replacement-leave CONFIGURATION is on Replacement Credit Configuration
+      // (`/admin/leave-config/leave-credit/rules`) now and the old address is an unguarded redirect stub, so it
       // left `routes` in the SAME commit that emptied the page. `toilPolicy` (/admin/toil) is untouched
       // and stays registered separately: 296fc027 split that route in two ON PURPOSE — the ledger and the
       // two settlement sweeps must stay reachable when the `toil` entitlement lapses, and configuration
@@ -874,7 +874,9 @@ export const SCREENS: readonly ScreenEntry[] = [
       // area and the menu moves at the Round 5 cutover; test/leave-config-map.test.ts carries the
       // `/admin/leave-config/` prefix exemption by name and test/leave-config-round3.test.ts pins the
       // absence so it cannot happen by accident.
-      '/admin/leave-config/company-rules',
+      // a708233b — `'/admin/leave-config/company-rules'` STOOD HERE and `'/admin/leave-config/special-setting'` below, and are
+      // DELIBERATELY GONE: both screens are removed and their addresses are unguarded redirect stubs. The half-day deduction
+      // they held is on `/admin/leave-config/types`, a route on this same key.
       '/admin/leave-config/entitlement-tables',
       // 9fc1a7ab (Stage 1) — LEAVE CONFIGURATION's Leave Policy step. Same admin surface behind the same `requireAdmin`
       // guard as the steps beside it, so it is a ROUTE on this screen key and no new permission is created.
@@ -905,7 +907,7 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/leave-config/leave-credit',
       // 3f49a779 — Add Replacement Credit, the pop-up that list opened until it became a page of its own. Same guard, same key.
       '/admin/leave-config/leave-credit/new',
-      // …and Replacement Credit Configuration, the replacement-leave policy form that left Company rules (same
+      // …and Replacement Credit Configuration, the replacement-leave policy form (same
       // guard, same key). 75bdb706 — a Leave › Settings card; it was the row above's Rules tab, at this address.
       '/admin/leave-config/leave-credit/rules',
       '/admin/leave-config/import',
@@ -944,15 +946,6 @@ export const SCREENS: readonly ScreenEntry[] = [
       // handlers were never listed and have not moved: the reverse-completeness scan reads page.tsx
       // files only, and a route handler has no screen column to describe.
       '/admin/leave-config/records',
-      // r281 (a73d1e14) — SPECIAL SETTING's own address, the last row of the fly-out, holding Half Day
-      // Deduction. The card is a COMPANY-wide rule that was drawn on Company rules with three other
-      // settings; the reporter asked for it under a heading of its own that a second setting of the same
-      // kind can later join. Same admin surface behind the same `requireAdmin` guard as every other
-      // `/admin/leave-config/` screen, so it is a ROUTE on this screen key rather than a new one, and no
-      // new permission is created: anybody who could open Company rules could already edit this card.
-      // REGISTERING IT IS NOT PAPERWORK: test/function-access.test.ts fails BOTH ways — a guarded
-      // page.tsx absent from REGISTERED_ROUTES, and a registered route with no page on disk.
-      '/admin/leave-config/special-setting',
       // 50d9b809 — SHARED LEAVE GROUPS' own address, a Leave Settings card. The group editor was a pop-up
       // on the Entitlements screen (`/admin/leave-config/types`, a route on this key behind the same
       // `requireAdmin` guard), so it is a ROUTE on this screen key rather than a new one: the people who

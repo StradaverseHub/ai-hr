@@ -262,8 +262,7 @@ describe('the Leave pilot',()=>{
     'leave.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
     'leave.decide_request':[true,true,'others',false,true,1,['decision','rejectReason'],'bound'],
     'leave.edit_own_request':[false,true,'self',false,false,1,['reason','employeeRemark'],'bound'],
-    'leave.request_cancellation':[true,true,'self',false,false,1,['reason'],'bound'],
-    'leave.set_team_minimum':[false,false,'many',false,false,1,[],'bound']});
+    'leave.request_cancellation':[true,true,'self',false,false,1,['reason'],'bound']});
   // ADR-0151: a decision on another person's leave is the person's, never the model's.
   expect(tool('leave.decide_request').input.safeParse({leaveRequestId:GUID}).success).toBe(true);
   // Editing one's own pending request is undone by editing it again, by that person only.

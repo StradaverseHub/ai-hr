@@ -22,23 +22,26 @@ export function useBusinessGroupState(read: { data?: BusinessGroupAnswer | null;
  * the row keeps its height when the answer arrives. Goes inside the Business Group field, which owns the label.
  *
  * `settled`: the answer came with the page and nothing on screen asks again, so no room is kept for another caption.
+ * `stored`: the value an existing record already holds. It stays on it when Group structure gives none for the date or
+ * cannot be read, so it is what the box shows then.
  */
-export function BusinessGroupBox({ state, children, chooseCaption, settled = false }: { state: BusinessGroupState; children: ReactNode; chooseCaption?: ReactNode; settled?: boolean }) {
+export function BusinessGroupBox({ state, children, chooseCaption, settled = false, stored }: { state: BusinessGroupState; children: ReactNode; chooseCaption?: ReactNode; settled?: boolean; stored?: string | null }) {
   const t = useTranslations('derivedOrganisation');
   const captions: { key: string; on: boolean; content: ReactNode; alert?: boolean }[] = [
     ...(chooseCaption ? [{ key: 'choose', on: state.kind === 'choose', content: chooseCaption }] : []),
-    { key: 'derived', on: state.kind === 'set' || state.kind === 'open' || state.kind === 'kept', content: t('derived') },
+    { key: 'derived', on: state.kind === 'set' || state.kind === 'open' || (state.kind === 'kept' && !stored), content: t('derived') },
     { key: 'unavailable', on: state.kind === 'unavailable', content: t('unavailable'), alert: true },
   ].filter((caption) => caption.on || !settled);
   const text = state.kind === 'set' ? state.value
     : state.kind === 'open' ? t(state.reason)
-    : state.kind === 'kept' ? t('missingBusinessUnit')
-    : state.kind === 'waiting' ? t('loading') : '—';
+    : state.kind === 'kept' ? stored || t('missingBusinessUnit')
+    : state.kind === 'waiting' ? t('loading') : stored || '—';
+  const known = state.kind === 'set' || (!!stored && (state.kind === 'kept' || state.kind === 'unavailable'));
   return (
     <>
       {state.kind === 'choose' ? children : (
         <span data-business-group={state.kind} role={state.kind === 'waiting' ? 'status' : undefined}
-          className={cn(ORGANISATION_TEXT_BOX, 'h-9', state.kind === 'set' ? 'text-foreground' : 'text-muted-foreground')}>
+          className={cn(ORGANISATION_TEXT_BOX, 'h-9', known ? 'text-foreground' : 'text-muted-foreground')}>
           <span className="line-clamp-2 break-words leading-tight">{text}</span>
         </span>
       )}

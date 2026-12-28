@@ -28,7 +28,7 @@ import { ApprovalRuleScopes, loadApprovalRuleScopes } from '../approval-readout'
 import { searchEmployeePicksAction } from '../employee-picker-actions';
 import { ApprovalChainPreview, type ChainPreviewLabels } from '../../leave-approval/chain-preview';
 import { approvalTemplateLabels } from './labels';
-import { levelsSummary, namedInTemplates } from './page-data';
+import { choosingLeaveTypeWords, levelsSummary, namedInTemplates } from './page-data';
 import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, approvalTemplatesRoot } from './navigation';
 
 /**
@@ -66,8 +66,11 @@ import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, 
  * ═══ d8f83691 — THE PAGE IS THE TEMPLATES AND THE PREVIEW ═══
  *
  * ASSIGNMENT TEMPLATE SHOWS ONLY WHILE ITS ROWS DECIDE WHO APPROVES: the tenant has not run the one-off
- * conversion (d2736b4c part 2) AND it has at least one active assignment. The leave type's "Who approves it"
- * section owns assignment after that.
+ * conversion (d2736b4c part 2) AND it has at least one active assignment.
+ *
+ * ba72bef2 — a leave type can choose its own workflow (its Approval section), and that choice comes before every row here. A row
+ * for such a leave type is still listed and marked "Not used": it decides again if the choice is cleared. A workflow that a
+ * leave type has chosen cannot be made inactive or deleted; the list says which leave types those are.
  *
  * ⚠️ THE COUNT IS THE WHOLE TENANT'S, NOT THE COMPANIES' IN VIEW. A company-scoped administrator whose own
  * companies have no assignment still sees the section: other companies' assignments exist, the tenant has not
@@ -165,6 +168,9 @@ export default async function LeaveConfigApprovalChainsPage({
   const rulesActive = ruleUsage.active;
   /* d8f83691 — `allAssignments`, before the company filter: see the header. */
   const showAssignments = !rulesActive && allAssignments.length > 0;
+  /* ba72bef2 — the leave types that chose their own workflow; only a workflow that can be followed takes over the assignments. */
+  const choosing = await choosingLeaveTypeWords();
+  const ownWorkflow = new Set(templates.filter((x) => x.active && x.levels.length > 0).flatMap((x) => x.chosenBy.map((y) => y.id)));
   const ruleScopes = rulesActive ? [] : await loadApprovalRuleScopes(s, companies, templates, tr('scopeUnknown'));
 
   /* Keyed by LEVEL_KINDS value, so a kind added to the vocabulary without a hint renders no hint rather
@@ -266,6 +272,8 @@ export default async function LeaveConfigApprovalChainsPage({
     unassign: t('unassign'),
     unassignConfirm: t('unassignConfirm'),
     rolesGatedNote: t('rolesGatedNote'),
+    assignmentNotUsed: p('chosen.assignmentNotUsed'),
+    assignmentNotUsedHelp: p('chosen.assignmentNotUsedHelp'),
     save: tc('save'),
     cancel: t('cancel'),
     chain: t('chain'),
@@ -342,6 +350,7 @@ export default async function LeaveConfigApprovalChainsPage({
     flowEnd: t('flowEnd'),
     skipped: t('previewSkipped'),
     skippedReasons: shared.preview.skippedReasons,
+    sourceLeaveType: t('previewSourceLeaveType'),
     sourceRule: t('previewSourceRule'),
     sourceTenantDefault: t('previewSourceTenantDefault'),
     sourceFallback: t('previewSourceFallback'),
@@ -413,11 +422,19 @@ export default async function LeaveConfigApprovalChainsPage({
                       ];
                       const usage = ruleUsage.byTemplate.get(tpl.id);
                       const inUse = rulesActive ? (usage?.rules ?? 0) : tpl.assignedCount;
-                      const usedTypes = rulesActive
-                        ? (usage?.leaveTypeIds ?? []).map((id) => leaveTypeName.get(id) ?? p('list.unknownType'))
-                        : tpl.allLeaveTypes ? [p('list.usedByAll')] : tpl.leaveTypeIds.map((id) => leaveTypeName.get(id) ?? p('list.unknownType'));
+                      const assignedTypes = rulesActive ? (usage?.leaveTypeIds ?? []) : tpl.allLeaveTypes ? [] : tpl.leaveTypeIds;
+                      const usedTypes = [
+                        ...(!rulesActive && tpl.allLeaveTypes ? [p('list.usedByAll')] : assignedTypes.map((id) => leaveTypeName.get(id) ?? p('list.unknownType'))),
+                        ...tpl.chosenBy.filter((y) => !assignedTypes.includes(y.id)).map(choosing.nameOf),
+                      ];
                       // Deactivate/delete are refused by the service while in use or the default; say why here.
-                      const locked = tpl.isTenantDefault ? p('list.defaultLocked') : inUse > 0 ? p('list.inUseLocked') : null;
+                      const locked = tpl.isTenantDefault
+                        ? p('list.defaultLocked')
+                        : tpl.chosenBy.length > 0
+                          ? p('chosen.locked', { names: choosing.namesOf(tpl.chosenBy) })
+                          : inUse > 0
+                            ? p('list.inUseLocked')
+                            : null;
                       return (
                         <tr key={tpl.id} className="align-top">
                           <td className="p-3">
@@ -519,6 +536,7 @@ export default async function LeaveConfigApprovalChainsPage({
                 employmentType: a.employmentType,
                 minDays: a.minDays,
                 maxDays: a.maxDays,
+                notUsed: a.leaveTypeId !== null && ownWorkflow.has(a.leaveTypeId),
               }))}
               companies={companies.map((c) => ({ id: c.id, label: c.name }))}
               leaveTypes={leaveTypesAll.map((x) => ({ id: x.id, label: x.name }))}

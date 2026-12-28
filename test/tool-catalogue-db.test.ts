@@ -13,7 +13,7 @@
  *     them on an approval step; never across tenants.
  *  3. Isolation: another tenant's administrator, naming this tenant's company, gets an empty session, and the tools
  *     answer it as if no tool existed. So does a context claiming a role its login does not hold.
- *  4. A hidden tool answers exactly as a name that does not exist, for every fixed tool.
+ *  4. A hidden tool answers exactly as a name that does not exist, for every fixed tool. So does a tool that was removed.
  *  5. read runs only reads, preview only previews, run only changes; run commits nothing (rows counted): a change
  *     whose steps are not built answers "checkpoint required", a human input from the model is refused, and without
  *     the Assistant the checkpoint's guard refuses before any record.
@@ -37,6 +37,7 @@ import {ToolFailedError,defineTool,invokePreview,invokeRead,listTools,revealInPr
  type ToolOwner} from '../core/tool-contract';
 import {pgSqlState} from '../lib/db-error';
 import {describeTool,findTool,openToolSession,previewTool,readTool,runTool,type FixedToolReply,type ToolSession} from '../core/tool-catalogue';
+import {isSavedAskTool} from '../core/teams/saved-ask-rules';
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
@@ -68,8 +69,7 @@ const LEAVE_OWN=['leave.apply','leave.balance','leave.cancel_own_request','leave
 // My Leave › Leave Credit History: offered only with the paid `toil` add-on, which test/env.ts leaves off.
 const LEAVE_CREDIT=['leave.own_credit_history'];
 const LEAVE_TEAM=['leave.team_away'];
-const LEAVE_APPROVALS=['leave.decide_request','leave.requests_to_decide','leave.team_presence_for_request'];
-const LEAVE_ADMIN=['leave.set_team_minimum','leave.team_minimums'];
+const LEAVE_APPROVALS=['leave.decide_request','leave.requests_to_decide'];
 const sorted=(...lists:string[][])=>lists.flat().sort();
 // Phase 1: the Claims, Attendance and Payroll tools, placed by the same menu. Every one of those modules is on in these tenants.
 // Phase 4 (P4-1): the person's own Performance reads; Performance is on in these tenants too (packs/catalog.ts gates it with
@@ -86,7 +86,7 @@ const EMPLOYEES_OWN=['employees.own_profile_gaps','employees.own_profile_request
 const EMPLOYEES_APPROVALS=['employees.profile_requests_to_decide','employees.reject_profile_request'];
 const EMPLOYEES_ADMIN=['employees.compliance_deadlines','employees.delete_document','employees.documents','employees.update_document_details'];
 const OWN=sorted(LEAVE_OWN,OTHER_OWN,EMPLOYEES_OWN),LEAD=sorted(OWN,LEAVE_TEAM,LEAVE_APPROVALS,OTHER_LEAD,EMPLOYEES_APPROVALS);
-const WITHOUT_TOIL=sorted(LEAD,LEAVE_ADMIN,OTHER_ADMIN,EMPLOYEES_ADMIN);
+const WITHOUT_TOIL=sorted(LEAD,OTHER_ADMIN,EMPLOYEES_ADMIN);
 /** Every pack with a registered contract, for the incident switch. */
 const ALL_PACKS=[...new Set(listTools().map(contract=>contract.pack))].join(',');
 const EMPTY={companyId:null,tools:[]};
@@ -271,7 +271,7 @@ describe('opening a session',()=>{
 describe('the fixed tools in a session',()=>{
  it('answer a hidden tool exactly as a tool that does not exist, and reach no owner for either',async()=>{
   const session=await open(applicant);
-  const hidden=[...LEAVE_CREDIT,...LEAVE_TEAM,...LEAVE_APPROVALS,...LEAVE_ADMIN,...OTHER_LEAD,...OTHER_ADMIN,...EMPLOYEES_APPROVALS,...EMPLOYEES_ADMIN];
+  const hidden=[...LEAVE_CREDIT,...LEAVE_TEAM,...LEAVE_APPROVALS,...OTHER_LEAD,...OTHER_ADMIN,...EMPLOYEES_APPROVALS,...EMPLOYEES_ADMIN];
   for(const name of hidden)expect(toolNames(session)).not.toContain(name);
   const ask=async(tool:'describe'|'read'|'preview'|'run',name:string):Promise<FixedToolReply>=>
    tool==='describe'?describeTool(session,{name}):tool==='read'?readTool(session,{name,input:{}}):tool==='preview'?previewTool(session,{name,input:{}}):runTool(session,{name,input:{}});
@@ -285,14 +285,29 @@ describe('the fixed tools in a session',()=>{
     expect(observed.statements).toEqual([]);
    }
   }
-  // find never lists them either. "team" and "minimum" are in the names of four of them; of this employee's tools,
-  // only the balance has one of the words, "team", in its purpose. And Leave Credit History, without the add-on, is
+  // find never lists them either. "team" is in the names of two of them; of this employee's tools, only the balance has
+  // it, in its purpose. And Leave Credit History, without the add-on, is
   // not found by its own words (the add-on test below finds it by the same query).
   const credit=findTool(session,{query:'credit history'});
   if(!credit.ok||!('matches' in credit))throw Error('expected matches, got '+JSON.stringify(credit));
   expect(credit.matches.map(match=>match.name)).not.toContain('leave.own_credit_history');
-  const found=findTool(session,{query:'team minimum'});
+  const found=findTool(session,{query:'team'});
   expect(found.ok&&'matches' in found?found.matches.map(match=>match.name):null).toEqual(['leave.balance']);
+ });
+
+ it('a tool that was removed is refused by its name, to the administrator who had it too (a708233b)',async()=>{
+  const session=await open(hr);
+  for(const name of ['leave.set_team_minimum','leave.team_minimums','leave.team_presence_for_request']){
+   expect(toolByName(name),name).toBeUndefined();
+   expect(toolNames(session)).not.toContain(name);
+   expect(isSavedAskTool(name),name).toBe(false);
+   const input={companyId:b.companyId,minimum:1,leaveRequestId:requestId};
+   const observed=await observeStatements(async()=>[describeTool(session,{name}),await readTool(session,{name,input}),await previewTool(session,{name,input}),await runTool(session,{name,input})]);
+   expect(observed.result,name).toEqual((['describe','read','preview','run'] as const).map(tool=>({ok:false,tool,refusal:{kind:'unknown_tool'}})));
+   expect(observed.statements,name).toEqual([]);
+  }
+  const found=findTool(session,{query:'minimum people present'});
+  expect(found.ok&&'matches' in found?found.matches.map(match=>match.name).filter(name=>name.startsWith('leave.')):null).toEqual([]);
  });
 
  it('describe gives the session\'s entry, and find and describe send nothing',async()=>{
@@ -310,8 +325,8 @@ describe('the fixed tools in a session',()=>{
   const session=await open(hr);
   const cases:[string,(name:string)=>Promise<FixedToolReply>|FixedToolReply,string,'read'|'preview'|'change','read'|'preview'|'run'][]=[
    ['read',name=>readTool(session,{name,input:{}}),'leave.preview_application','preview','preview'],
-   ['read',name=>readTool(session,{name,input:{}}),'leave.set_team_minimum','change','run'],
-   ['preview',name=>previewTool(session,{name,input:{}}),'leave.team_minimums','read','read'],
+   ['read',name=>readTool(session,{name,input:{}}),'leave.request_cancellation','change','run'],
+   ['preview',name=>previewTool(session,{name,input:{}}),'leave.requests_to_decide','read','read'],
    ['preview',name=>previewTool(session,{name,input:{}}),'leave.apply','change','run'],
    ['run',name=>runTool(session,{name,input:{}}),'leave.balance','read','read'],
    ['run',name=>runTool(session,{name,input:{}}),'leave.preview_application','preview','preview'],
@@ -327,7 +342,7 @@ describe('the fixed tools in a session',()=>{
   const before=await rowCounts(),reviews=async()=>(await owner.db.execute<{n:string}>(sql`select count(*)::text as n from app.ai_change_review`))[0]?.n;
   expect(await statusOf(requestId)).toBe('pending');
   expect(await reviews()).toBe('0');
-  // Slice S3b bound the last change without steps (leave.set_team_minimum); a change without steps is still answered
+  // Every registered change has its steps (slice S3b); a change without steps is still answered
   // checkpoint_required before anything is sent (test/tool-contract.test.ts, with a fixture contract).
   // The decision is the person's, typed on the card (ADR-0151): sent by a model, it is a key the tool does not take.
   const decider=await open(boss);
@@ -341,8 +356,8 @@ describe('the fixed tools in a session',()=>{
    [applicant,'leave.edit_own_request',{leaveRequestId:requestId,startDate:date,endDate:date}],
    [applicant,'leave.request_cancellation',{leaveRequestId:requestId,cancelDates:[date]}],
    [colleague,'leave.apply',{employmentId:colleague.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day'}],
-   // Slice S3b: its steps are bound, so the same guard answers first.
-   [hr,'leave.set_team_minimum',{companyId:b.companyId,minimum:1}],
+   // An administrator is answered by the same guard.
+   [hr,'leave.decide_request',{leaveRequestId:requestId}],
   ];
   for(const [who,name,input] of changes){
    const reply=await runTool(await open(who),{name,input});
@@ -360,8 +375,8 @@ describe('the fixed tools in a session',()=>{
    [applicantSession,'read','leave.balance',{employmentId:secret,smuggledKey:secret},[{path:'',code:'unrecognized_keys'},{path:'employmentId',code:'invalid_format'}]],
    [applicantSession,'run','leave.request_cancellation',{leaveRequestId:requestId,cancelDates:['2026-13-45',secret]},
     [{path:'cancelDates.0',code:'invalid_format'},{path:'cancelDates.1',code:'invalid_format'}]],
-   [adminSession,'run','leave.set_team_minimum',{companyId:b.companyId,minimum:-1},[{path:'minimum',code:'too_small'}]],
-   [adminSession,'read','leave.team_minimums',{[secret]:1},[{path:'',code:'unrecognized_keys'}]],
+   [adminSession,'read','attendance.applications',{companyIds:[b.companyId],page:-1},[{path:'page',code:'too_small'}]],
+   [adminSession,'read','claims.requests_to_decide',{[secret]:1},[{path:'',code:'unrecognized_keys'}]],
   ];
   for(const [session,tool,name,input,issues] of cases){
    const reply=tool==='read'?await readTool(session,{name,input}):await runTool(session,{name,input});

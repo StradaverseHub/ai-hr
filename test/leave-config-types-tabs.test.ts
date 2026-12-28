@@ -47,7 +47,10 @@ const PAGE = 'app/admin/leave-config/types/page.tsx';
 const asForms = (src: string) =>
   src
     .replace(/<TabCardForm\s+kind="(?:type|rules|defaultTable)"(?:\s+confirmFields=\{[A-Z_]+\})?/g, '<form')
-    .replaceAll('</TabCardForm>', '</form>');
+    .replaceAll('</TabCardForm>', '</form>')
+    // d5444f97 — "Unpaid leave" is a card of its own (payroll-impact-items.tsx) around the markup this screen still writes.
+    .replace(/<UnpaidLeaveCard(?=\s)/g, '<form')
+    .replaceAll('</UnpaidLeaveCard>', '</form>');
 const rawTabsSrc = read(TABS);
 const rawFormsSrc = read(FORMS);
 const tabsSrc = asForms(rawTabsSrc);
@@ -182,6 +185,9 @@ const MARKERS = [
   'allowUpl',
   // TAB 4 — how it is applied for
   'durations',
+  // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" shares the Allowed durations form under a marker of its own,
+  // drawn only while the box can be used (test/half-shift-deduction-card-c3d7050f.dom.test.tsx).
+  'halfShift',
   'document',
   'applicationLimits',
   'maxConsecutive',
@@ -202,7 +208,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity)', () => {
+  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity, c3d7050f added halfShift)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -334,6 +340,7 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   balanceSource: [posted('balanceSourceMode'), posted('balanceSourceTypeId')],
   allowUpl: [posted('allowUnpaidLeaveValue')],
   durations: [posted('duration')],
+  halfShift: [posted('halfShiftFullDeduction')],
   // 0a9934e0 stage 1 — the attachment and reason Required / Optional switches LEFT this card for Step 1's
   // Application Fields (below); the card keeps the attachment details and the HR remark.
   document: [
@@ -887,7 +894,6 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     'tabHint.eligibility',
     'tabHint.entitlement',
     'tabHint.application',
-    'tabHint.approvers',
     // 5dce39eb's `moreSettings.title` / `moreSettings.hint` STOOD HERE: 808b50ea removed the section, and the two keys
     // are retired in place in all six catalogues (nothing renders them).
   ];
@@ -911,7 +917,8 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     // a32e894e Stage 1 — plus `payroll`, the Payroll Impact tab's section (not a TAB_KEYS step: it is drawn by its view).
     const keys = [...tabKeysFromSource(), 'payroll'];
     expect(Object.keys(en.admin.leaveConfigTypes.tab).sort()).toEqual([...keys].sort());
-    expect(Object.keys(en.admin.leaveConfigTypes.tabHint).sort()).toEqual([...keys].sort());
+    // ba72bef2 — Approval has no hint line: its field says what it does.
+    expect(Object.keys(en.admin.leaveConfigTypes.tabHint).sort()).toEqual(keys.filter((key) => key !== 'approvers').sort());
   });
 });
 
@@ -935,7 +942,7 @@ describe('3ac01b97 · one Save per tab', () => {
   });
 
   it('no card form on the screen has a submit button of its own', () => {
-    const cards = [rawTabsSrc, rawFormsSrc].flatMap((src) =>
+    const cards = [rawTabsSrc, rawFormsSrc, read('app/admin/leave-config/types/payroll-impact-items.tsx')].flatMap((src) =>
       src
         .split('<TabCardForm')
         .slice(1)

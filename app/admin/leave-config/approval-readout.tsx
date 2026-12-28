@@ -1,31 +1,25 @@
-import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 
 import { withTenant, type SessionContext } from '@/db/client';
 import { listDepartments, listJobGrades, listLeaveTypes } from '@/core/read';
 import { listBusinessUnits, listPositions } from '@/core/admin';
 import { listGradeGroups } from '@/core/benefit-scheme';
-import {
-  decideApproval,
-  loadApprovalRuleSet,
-  type ApprovalRuleSet,
-  type ApprovalLevel,
-  type LeaveLevelKind,
-} from '@/core/leave-approval-policy';
+import type { ApprovalLevel, LeaveLevelKind } from '@/core/leave-approval-policy';
 import { listLegacyApprovalRules } from '@/core/leave-approval-consolidation';
 import {
-  listApprovalTemplates,
   listOrgScopedApprovalRules,
   type ApprovalTemplate,
   type OrgScopedApprovalRule,
 } from '@/core/leave-approval-template';
 import { Card, SectionHeader } from '@/components/ui';
-import { leaveConfigScreenHref } from '@/components/leave-config-map';
 import { levelWords } from './approval-chains/labels';
 import { levelInWords, type LevelWords } from './approval-chains/level-words';
 
 /**
- * a6fe37fc ROUND 4 — THE TWO READ-ONLY APPROVAL READ-OUTS, and the one place they are implemented.
+ * a6fe37fc ROUND 4 — THE READ-ONLY LIST OF APPROVAL RULES NO OTHER LIST SHOWS, on Settings > Approval Workflow.
+ *
+ * ba72bef2 — a second read-out stood here, for each leave type's tab 5: the steps of every company. The leave type's
+ * Approval section now has one field that chooses its workflow, so that read-out and its reads are gone.
  *
  * ═══ WHY THIS FILE EXISTS AT ALL: A COLUMN THAT ROUTES LIVE REQUESTS AND HAS NO SCREEN ═══
  *
@@ -40,20 +34,13 @@ import { levelInWords, type LevelWords } from './approval-chains/level-words';
  * ⚠️ SO READ THIS BEFORE DELETING ANYTHING BELOW: **a read-only read-out of a column that routes live
  * requests is not the editor `706d34e8` removed.** There is no form, no action, no popup and no way to
  * change a rule anywhere in this file — every control that WRITES a chain stays on Approval chains, and
- * both read-outs link there. Making these rows editable again WOULD re-create the duplication; showing
+ * the list is shown there. Making these rows editable again WOULD re-create the duplication; showing
  * them is what makes "why did this request go to that approver?" answerable at all.
  * `test/leave-approval-page-restructure.test.ts` carries that reasoning as an executable case.
  *
- * ═══ ⚠️ IT COMPUTES NO ROUTING OF ITS OWN (IA §2.3 — one matcher, mounted twice) ═══
+ * ═══ ⚠️ IT COMPUTES NO ROUTING OF ITS OWN ═══
  *
- * `decideApproval` is THE ranking (core/leave-approval-policy.ts) — `resolveApprovalDecision` is that
- * function plus its two reads, and the approval replay calls it directly over a rule set read once. The
- * tab-5 read-out below does exactly the same: `loadApprovalRuleSet` ONCE for the page, then
- * `decideApproval` per (company × leave type), in memory, with no I/O. A second ranking of these rows
- * that drifts from that one is the defect this item exists to remove, and a read-out that answered
- * differently from the engine would be worse than no read-out.
- *
- * The rule list is the same story one level down. It enumerates through TWO pack services and builds no
+ * `decideApproval` is THE ranking (core/leave-approval-policy.ts); this lists rows and ranks none. It enumerates through TWO pack services and builds no
  * query of its own: `listLegacyApprovalRules` (core/leave-approval-consolidation.ts) for the rows that
  * carry no template — the ONE enumeration `scripts/convert-approval-rules.ts` counts, never re-derived
  * here with a second `template_id is null` query that could drift from it — and
@@ -62,7 +49,7 @@ import { levelInWords, type LevelWords } from './approval-chains/level-words';
  * second read is not a duplicate of the first: it answers a different question about a different
  * population, and `loadApprovalRuleScopes` below says why the round needed both.
  *
- * SERVER COMPONENTS, deliberately, like every other node in this module: `getTranslations` and plain
+ * A SERVER COMPONENT, deliberately, like every other node in this module: `getTranslations` and plain
  * markup, nothing crossing a boundary (r123 took a production tab down by handing a closure across one;
  * test/server-client-boundary.test.ts pins the class).
  */
@@ -369,7 +356,7 @@ export async function ApprovalRuleScopes({ rows, assignmentsShown }: {
                           <ChainSteps levels={r.levels} chain={r.chain} labels={labels} words={words} />
                         )}
                         {/* WHERE THE CHAIN COMES FROM — the one fact that separates the two kinds of row
-                            in this table, reusing tab 5's vocabulary rather than a second copy of it. */}
+                            in this table. */}
                         <span className="block text-xs text-muted-foreground">
                           {r.templateName === null ? tr('sourceRule') : tr('sourceTemplate', { name: r.templateName })}
                         </span>
@@ -383,150 +370,5 @@ export async function ApprovalRuleScopes({ rows, assignmentsShown }: {
         )}
       </div>
     </Card>
-  );
-}
-
-// ────────────────────────────────────────────────────────────────────────────────────────────────────
-// 2. Tab 5's read-out — which chain reaches THIS leave type, and why
-// ────────────────────────────────────────────────────────────────────────────────────────────────────
-
-/**
- * Everything tab 5 needs for every leave type, READ ONCE for the whole page.
- *
- * `loadApprovalRuleSet(tx)` with no company id reads the tenant's active rules and templates in two
- * queries — the shape the approval replay uses precisely so the round-trip count is CONSTANT in the size
- * of the grid it resolves. A read per (leave type × company) here would be one page render costing
- * `types × companies × 2` queries.
- */
-export type LeaveTypeApprovalReadoutData = {
-  companies: { id: string; name: string }[];
-  set: ApprovalRuleSet;
-  templateNameById: Map<string, string>;
-  /** d8f83691 — the tenant has at least one active template assignment, so Approval Workflow still shows Assignment
-   *  Template. The same tenant-wide condition the page applies, read from the rule set already in memory. */
-  assignmentsExist: boolean;
-};
-
-export async function loadLeaveTypeApprovalReadout(
-  s: SessionContext,
-  companies: { id: string; name: string }[],
-): Promise<LeaveTypeApprovalReadoutData> {
-  const [set, templates] = await Promise.all([
-    withTenant(s, (tx) => loadApprovalRuleSet(tx)),
-    listApprovalTemplates(s),
-  ]);
-  return {
-    companies,
-    set,
-    templateNameById: new Map(templates.map((x) => [x.id, x.name])),
-    assignmentsExist: [...set.rulesByCompany.values()].some((rules) => rules.some((r) => r.templateId !== null)),
-  };
-}
-
-/**
- * TAB 5 — the read-out Round 2 deferred (IA §2.2). It answers "which chain reaches this leave type, and
- * why", per company: the flow that wins today, where that flow came from, its ordered steps, and how many
- * other rules can send a particular employee somewhere else. d8f83691 removed the escalation line.
- *
- * ⚠️ READ-ONLY, AND THAT IS THE DESIGN, NOT A SHORTFALL. `e4238594` removed a per-leave-type Approval
- * Workflow sub-step from this exact panel because it was a second editor over the same
- * `leave_approval_policy` rows the Approval screen creates. This is not that sub-step coming back: every
- * control that would CHANGE a chain lives on Approval chains, and the link below goes there. The
- * reporter also rejected replacing that sub-step with a bare link or a placeholder — so this is an
- * ANSWER, not a signpost. d8f83691 — with no assignment left in the tenant Approval chains cannot change it
- * either, so the hint names the conversion card below instead and the link only opens the templates.
- *
- * ⚠️ THE `{}` ATTRS ARE MEANINGFUL. `decideApproval` with no attributes resolves the chain for a
- * requester whose business unit / department / position / grade / grade group / employment type match no
- * scoped rule and whose request carries no day count — i.e. the chain this leave type reaches BEFORE any
- * narrower rule bites. The narrower ones are counted rather than silently averaged into one answer,
- * because a per-employee answer needs an employee and this tab has none.
- */
-export async function LeaveTypeApprovalReadout({
-  data,
-  leaveTypeId,
-}: {
-  data: LeaveTypeApprovalReadoutData;
-  leaveTypeId: string;
-}) {
-  const t = await getTranslations('leaveApproval');
-  const tr = await getTranslations('admin.leaveConfigApprovalChains');
-  const labels = Object.fromEntries(
-    (Object.keys(LEVEL_LABEL_KEY) as LeaveLevelKind[]).map((k) => [k, t(LEVEL_LABEL_KEY[k])]),
-  ) as Record<LeaveLevelKind, string>;
-  const words = await levelWords();
-
-  const rows = data.companies.map((c) => {
-    // THE one matcher, over a rule set read once. Nothing here ranks, filters or scores a rule.
-    const decision = decideApproval(data.set, c.id, leaveTypeId);
-    const rules = data.set.rulesByCompany.get(c.id) ?? [];
-    const winner = decision.ruleId === null ? null : (rules.find((r) => r.id === decision.ruleId) ?? null);
-    const templateName =
-      winner?.templateId == null ? null : (data.templateNameById.get(winner.templateId) ?? null);
-    // Every active rule in this company that is scoped to this leave type (its own type, or the
-    // company-wide wildcard), MINUS the one that won — if one won.
-    //
-    // ⚠️ "OTHER" IS ONLY TRUE WHEN THERE IS A WINNER. `decision.ruleId` is null on BOTH fallback paths:
-    // no rule matched, and — less obviously — a rule matched but its effective chain resolved empty (a
-    // deactivated template), which `decideApproval` reports without naming the rule. Calling every
-    // candidate an "other rule" there implies a primary rule that does not exist, and in the second case
-    // counts the rule that DID match as one of the others. So the two situations get two sentences:
-    // `otherRules` when a rule won, `candidateRules` — which claims only that the rules are scoped to
-    // this leave type — when none did.
-    const scoped = rules.filter((r) => r.leaveTypeId === null || r.leaveTypeId === leaveTypeId);
-    const wonByRule = decision.ruleId !== null;
-    const others = wonByRule ? scoped.filter((r) => r.id !== decision.ruleId).length : scoped.length;
-    return {
-      company: c,
-      decision,
-      templateName,
-      others,
-      wonByRule,
-    };
-  });
-
-  return (
-    /* The tab-5 half of the same render probe — see the note on the list above. Tab 5's markup is not in
-       the first paint (the panel opens on tab 1), so the probe is what a browser check asserts AFTER
-       clicking through to the tab. */
-    <div className="space-y-1.5" data-readout="leave-type-approval-chain">
-      <span className="text-xs font-medium text-muted-foreground">{tr('readoutTitle')}</span>
-      <div className="space-y-2 rounded-lg bg-background p-3">
-        <p className="text-xs text-muted-foreground">{data.assignmentsExist ? tr('readoutHint') : tr('readoutHintConvert')}</p>
-        {rows.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t('emptyScope')}</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {rows.map(({ company, decision, templateName, others, wonByRule }) => (
-              <li key={company.id} className="space-y-1.5 py-2 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span className="text-sm font-medium">{company.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {decision.source === 'rule'
-                      ? templateName
-                        ? tr('sourceTemplate', { name: templateName })
-                        : tr('sourceRule')
-                      : decision.source === 'tenant-default'
-                        ? tr('sourceTenantDefault')
-                        : tr('sourceFallback')}
-                  </span>
-                </div>
-                <ChainSteps levels={decision.levels} chain={decision.resolvedLevels} labels={labels} words={words} />
-                {others > 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    {wonByRule ? tr('otherRules', { n: others }) : tr('candidateRules', { n: others })}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {/* The ONE navigation direction the preview module has, resolved through the map so the link and
-            the menu cannot give two answers about where Approval chains lives (r259 finding 3). */}
-        <Link href={leaveConfigScreenHref('approvalChain')} className="inline-block text-xs underline">
-          {data.assignmentsExist ? tr('readoutManageLink') : tr('readoutTemplatesLink')}
-        </Link>
-      </div>
-    </div>
   );
 }

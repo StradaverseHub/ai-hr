@@ -16,14 +16,14 @@
  *   · a rename and another card in one save keep the new name, and a card's carried copy of the name never renames
  *     the type back;
  *   · a rules card (setLeaveTypeRules) and a leave type card share the one transaction;
- *   · tab 5's priority rules and its per-date approval card are saved, or refused, together;
+ *   · the Approval section's chosen workflow (ba72bef2) and its per-date approval card are saved, or refused, together;
  *   · read budget (ADR 0181): one transaction per save; statements recorded as `TAB_SAVE_BUDGET {json}`.
  *
- * Module mocks mirror test/leave-approval-rules-read-budget-d2736b4c.test.ts: redirect() throws, as in real
+ * Module mocks mirror test/leave-type-workflow-read-budget-ba72bef2.test.ts: redirect() throws, as in real
  * Next.js. All names are invented.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({ session: undefined as unknown }));
@@ -62,9 +62,8 @@ vi.mock('../lib/session', async (importOriginal) => ({
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { createLeaveType } from '../core/admin';
-import { convertLeaveApprovalRules } from '../core/leave-approval-rules';
 import { createEntitlementTemplate } from '../core/entitlement-template';
-import { createApprovalTemplate } from '../core/leave-approval-template';
+import { createApprovalTemplate, setApprovalTemplateActive } from '../core/leave-approval-template';
 import { saveLeaveTypeTabAction, type LeaveTypeTabCard } from '../app/admin/actions';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { observeStatements } from './helpers/statement-observer';
@@ -75,6 +74,8 @@ import { observeStatements } from './helpers/statement-observer';
 const BUDGETS = {
   '2 cards': { transactions: 1, statements: 13 },
   '5 cards': { transactions: 1, statements: 28 },
+  /** d5444f97 — Payroll Impact on Annual Leave: "Unpaid leave" with its pay item, and the three for a resignation. */
+  'pay items': { transactions: 1, statements: 22 },
 } as const;
 
 let b: Base;
@@ -239,7 +240,7 @@ describe('3ac01b97 · one name per save', () => {
 });
 
 describe('a32e894e · Basic Information: three sections, one save, no section wipes its neighbour', () => {
-  it('the identity and Who approves it cards save together; each leaves the other section, Paid and Description alone', async () => {
+  it('the identity and Approval cards save together; each leaves the other section, Paid and Description alone', async () => {
     const c = code();
     const { id } = await createLeaveType(ctx(), { category: 'operational', code: c, name: 'Volunteer Leave (fictional)', paid: false });
     await owner.db.update(schema.leaveType).set({ description: 'Kept (fictional).', backdatingLimitDays: 5 }).where(eq(schema.leaveType.id, id));
@@ -320,37 +321,30 @@ describe('3ac01b97 · cards of different services share the one transaction', ()
     expect(Number(r.maxNegativeBalance)).toBe(1.5);
   });
 
-  it('tab 5: the priority rules and the per-date approval card are refused together, then saved together', async () => {
+  // ba72bef2 — this section held the priority rules editor; the field that chooses the leave type's workflow replaced it.
+  it('Approval: the chosen workflow and the per-date approval card are refused together, then saved together', async () => {
     const id = b.annualLeaveTypeId;
-    const templateId = (await createApprovalTemplate(ctx(), {
-      name: 'Fictional HR only', description: null, levels: [{ kind: 'hr_admin', employmentId: null, alternates: [] }],
-    })).id;
+    const levels = [{ kind: 'hr_admin' as const, employmentId: null, alternates: [] }];
+    const usable = (await createApprovalTemplate(ctx(), { name: 'Fictional HR only', description: null, levels })).id;
+    const inactive = (await createApprovalTemplate(ctx(), { name: 'Fictional retired', description: null, levels })).id;
+    await setApprovalTemplateActive(ctx(), inactive, false);
     const name = (await row(id)).name;
-    const rules: LeaveTypeTabCard = {
-      kind: 'approvalRules',
-      rules: [{ lineageId: null, priority: 1, companyIds: [b.companyId], criteria: {}, minDays: null, maxDays: null, templateId }],
-      basis: [],
-    };
+    const workflow = (templateId: string) =>
+      typeCard([['id', id], ['name', name], ['approvalWorkflow', '1'], ['approvalTemplateId', templateId]]);
     const partial = typeCard([['id', id], ['name', name], ['partialApproval', '1'], ['perDateApproval', 'on']]);
-    const currentRules = () =>
-      owner.db.select({ id: schema.leaveApprovalRule.id }).from(schema.leaveApprovalRule)
-        .where(and(eq(schema.leaveApprovalRule.leaveTypeId, id), isNull(schema.leaveApprovalRule.supersededAt)));
 
-    // Before the one-off conversion the rules card is refused, so the per-date approval change is not saved either.
-    const refused = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [rules, partial] });
+    // An inactive workflow is refused, so the per-date approval change is not saved either.
+    const refused = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [workflow(inactive), partial] });
     expect(refused.ok).toBe(false);
     const errors = refused.ok ? [] : refused.errors;
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ index: 0, code: 'notConverted' });
-    expect(errors[0].error).toContain('leaveApprovalRules.errors.notConverted');
-    expect((await row(id)).perDateApproval).toBe(false);
-    expect(await currentRules()).toHaveLength(0);
+    expect(errors[0]).toMatchObject({ index: 0 });
+    expect(errors[0].error).toContain('leaveTypeWorkflow.refused.unavailable');
+    expect(await row(id)).toMatchObject({ perDateApproval: false, approvalTemplateId: null });
 
-    await convertLeaveApprovalRules(ctx(), { apply: true });
-    const saved = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [rules, partial] });
+    const saved = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [workflow(usable), partial] });
     expect(saved).toEqual({ ok: true, saved: 2 });
-    expect((await row(id)).perDateApproval).toBe(true);
-    expect(await currentRules()).toHaveLength(1);
+    expect(await row(id)).toMatchObject({ perDateApproval: true, approvalTemplateId: usable });
   });
 });
 
@@ -358,8 +352,8 @@ describe('3ac01b97 · read budget (ADR 0181)', () => {
   it('saves a tab in one transaction, and its statements grow only with the cards that changed', async () => {
     const name = 'Community Leave (fictional)';
     const id = await newType(name);
-    const measure = async (label: keyof typeof BUDGETS, cards: LeaveTypeTabCard[]) => {
-      const observed = await observeStatements(() => saveLeaveTypeTabAction({ leaveTypeId: id, cards }));
+    const measure = async (label: keyof typeof BUDGETS, cards: LeaveTypeTabCard[], leaveTypeId = id, tab?: string) => {
+      const observed = await observeStatements(() => saveLeaveTypeTabAction({ leaveTypeId, cards, tab }));
       expect(observed.result).toEqual({ ok: true, saved: cards.length });
       const measured = { label, transactions: observed.transactions, statements: observed.statements.length, ms: Math.round(observed.ms) };
       console.log('TAB_SAVE_BUDGET ' + JSON.stringify(measured));
@@ -378,5 +372,15 @@ describe('3ac01b97 · read budget (ADR 0181)', () => {
     // Per card, not per anything else: three more cards cost no more than three times what one card costs.
     const perCard = (five.statements - two.statements) / 3;
     expect(perCard, 'statements per extra card').toBeLessThanOrEqual(Math.ceil(two.statements / 2) + 2);
+
+    const payItem = async (itemCode: string, kind: 'deduction' | 'allowance') =>
+      (await owner.db.insert(schema.payComponent).values({ tenantId: b.tenantId, code: itemCode, name: `Fictional ${itemCode}`, kind } as typeof schema.payComponent.$inferInsert)
+        .returning({ id: schema.payComponent.id }))[0].id;
+    const [earning, deduction] = [await payItem('FENC', 'allowance'), await payItem('FDED', 'deduction')];
+    const annual = b.annualLeaveTypeId;
+    await measure('pay items', [
+      { kind: 'unpaidLeave', entries: [['id', annual], ['name', 'Annual Leave'], ['paidSetting', '1'], ['unpaid', 'on'], ['unpaidPayItemId', deduction]] },
+      { kind: 'resignationPayItems', entries: [['encashmentPayItemId', earning], ['overtakenPayItemId', deduction], ['negativePayItemId', deduction]] },
+    ], annual, 'payroll');
   });
 });

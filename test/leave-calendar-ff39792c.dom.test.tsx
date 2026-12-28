@@ -240,6 +240,9 @@ describe('the filters', () => {
     const { rerender } = render(filters());
     await open(/^Leave type/);
     expect(options()).toEqual([expect.stringContaining('All leave types'), 'Annual Leave', 'Medical Leave (inactive)']);
+    // The words are searched, never the id behind them.
+    const typed = (value: string) => { fireEvent.change(screen.getByPlaceholderText('Search…'), { target: { value } }); return screen.queryAllByRole('option').map((o) => o.textContent); };
+    expect([typed('8000'), typed('medic'), typed('annual')]).toEqual([[], ['Medical Leave (inactive)'], ['Annual Leave']]);
     await choose(/^Annual/);
     expect(push).toHaveBeenLastCalledWith(`${PATH}?type=${ANNUAL}`, { scroll: false });
     rerender(filters({ query: query({ type: id(5) }) }));

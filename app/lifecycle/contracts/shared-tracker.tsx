@@ -110,7 +110,7 @@ export function SharedContractTracker({
         <p className="v9-muted">
           {page.total} {copy(' matching ')}
           {page.total === 1 ? 'period' : 'periods'}{' '}
-          {copy(' · Contract dates and number come from Personnel Management. Current salary is not displayed here.')}
+          {copy(' · Contract dates and number come from Employee Management. Current salary is not displayed here.')}
         </p>
         <div className="v9-table-scroll">
           <table className="v9-table contract-table">

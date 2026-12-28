@@ -67,7 +67,7 @@ describe('962077a8 → 5ca446db: the PageHeader carries no tool, and the way in 
     // place. The row's own shape is pinned in test/leave-flyout-nav.test.ts and test/r269-*.
     // r281 (a73d1e14) — UPDATED, NOT LOOSENED. The row was resolved as `children.at(-1)`, which was a
     // spelling of "the way in exists" that happened to work while it was the last child; an unrelated
-    // item appended Special Setting below it, where the reporter drew it. The row is resolved BY NAME
+    // item appended a row below it (Special Setting, gone since a708233b). The row is resolved BY NAME
     // here and its POSITION is pinned where positions belong — test/leave-flyout-nav.test.ts, which owns
     // the fly-out's exact order. What this case is about is that the link's replacement exists at all.
     const children = leavePack.navNodes!.find((n) => n.group === 'admin')!.children;
