@@ -220,7 +220,9 @@ describe('9e2b2778 r2 · the committed run writes what it always wrote', () => {
     const csv = await leaveGenerationRunCsv(adminCtx(b), { runId: run.runId! });
     const [header, ...body] = csv.content.trim().split('\n');
     expect(header).toBe(
-      ['Employee', 'Employment ID', 'Leave Type', 'Outcome', 'Days Granted', 'Carried Forward', 'Forfeited', 'Below Statutory Floor']
+      ['Employee', 'Employment ID', 'Leave Type', 'Outcome', 'Days Granted', 'Carried Forward', 'Forfeited', 'Below Statutory Floor',
+        // 790f6fbc: new columns, at the end.
+        'Earning Method', 'Generated Until', 'Earned Days Added']
         .map((h) => `"${h}"`)
         .join(','),
     );

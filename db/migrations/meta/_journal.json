@@ -9318,6 +9318,13 @@
       "when": 1795495010850,
       "tag": "10850_leave_half_shift_full_deduction",
       "breakpoints": true
+    },
+    {
+      "idx": 14260,
+      "version": "7",
+      "when": 1795495010860,
+      "tag": "10860_leave_generation_until_month",
+      "breakpoints": true
     }
   ]
 }

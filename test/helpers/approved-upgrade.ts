@@ -893,6 +893,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14240,when:1795495010840,tag:'10840_leave_approver_names'},
  // 28 Dec 2026 (board c3d7050f, 10850, PROVISIONAL) — a full day on a half-day shift may cost a full day, per leave type: leave_type.half_shift_full_deduction (not null, default false) and leave_request.half_shift_full_deduction (null allowed, the rule an application was charged under). No row, policy, grant, function or index changes.
  {idx:14250,when:1795495010850,tag:'10850_leave_half_shift_full_deduction'},
+ // 28 Dec 2026 (board 790f6fbc, 10860, PROVISIONAL) — Generate Entitlement Until Month: leave_generation_run.until_month (1 to 12), leave_generation_run_item.earning_method and earned_days, all NULL on every row that predates it, and two optional keys in the leave_generation job's input shape.
+ {idx:14260,when:1795495010860,tag:'10860_leave_generation_until_month'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1070,6 +1072,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10830_leave_superior_levels':'ee1c9a03b9031701cdadb3db0bad57a02dcaf39f21e03301713e815c8c6df7fe',
  '10840_leave_approver_names':'0b7a548cdb473f1b3d76a8a5e52f85e6a4acddbc77278443ace9314464c87a42',
  '10850_leave_half_shift_full_deduction':'d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8',
+ '10860_leave_generation_until_month':'7912e5c80b5c0141335de2e5982ea6f1403206a22c0deaeef7b9b24755a8f5c3',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1648,6 +1651,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'10640_overtime_application',table:'attendance_correction_attachment',columns:['overtime_application_id']},
  // d5444f97 (10820): no leave type that predates it names a pay item for leave when an employee resigns.
  {tag:'10820_leave_resignation_pay_items',table:'leave_type',columns:['encashment_pay_item_id','overtaken_pay_item_id','negative_pay_item_id']},
+ // 790f6fbc (10860): no run that predates it was generated until a month, and none recorded the earning method or the earned days.
+ {tag:'10860_leave_generation_until_month',table:'leave_generation_run',columns:['until_month']},
+ {tag:'10860_leave_generation_until_month',table:'leave_generation_run_item',columns:['earning_method','earned_days']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.

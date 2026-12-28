@@ -1,3 +1,18 @@
+# Generate Entitlement Until Month (board 790f6fbc, revision 1), 28 December 2026
+
+Reserve `10860_leave_generation_until_month`, journal index `14260`, timestamp `1795495010860`, SQL SHA-256
+`7912e5c80b5c0141335de2e5982ea6f1403206a22c0deaeef7b9b24755a8f5c3`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 46 (`6fb6c7dbac`), whose journal ends at `10810_leave_benefit_date_any_date`
+(index `14210`). `10820` to `10850` are held for other items of the same day. A lower number arriving after a higher one is applied
+would be silently skipped, so nothing below 10860 may be installed after it. It needs none of its neighbours. Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Three nullable columns with no default and no backfill: `leave_generation_run.until_month` (CHECK 1 to 12) and
+`leave_generation_run_item.earning_method` and `earned_days`. One row of `bulk_job_kind` (`leave_generation`) gains the optional
+input keys `untilMonth` and `untilYear`. No grant, policy, function, trigger or index changes, so no timing evidence is needed.
+Records only: no calculation reads them, no existing row changes, and the previous web and worker versions keep working after the
+migration. Populated-table evidence: `test/leave-generation-10860-upgrade.test.ts`. This record carries no deployment authority.
+
 # Full-day deduction for half-day shifts, per leave type (board c3d7050f, revision 1), 28 December 2026
 
 Reserve `10850_leave_half_shift_full_deduction`, journal index `14250`, timestamp `1795495010850`, SQL SHA-256

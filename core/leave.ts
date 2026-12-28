@@ -10117,6 +10117,11 @@ export type LeaveYearGrantRow = {
    * the background job's staged rows never carry it (a real run never builds it).
    */
   figures?: LeaveYearGrantFigures;
+  /**
+   * 790f6fbc — the entitlement this pair already holds for the leave year, before this run: its accruals and automatic
+   * recalculations dated inside the year (`entitlementGrantedRowCond`). DRY RUN ONLY, display only, NOT stored.
+   */
+  heldForYear?: number;
 };
 
 /**
@@ -10506,6 +10511,32 @@ export async function openLeaveYear(
       .groupBy(leaveLedger.employmentId, leaveLedger.leaveTypeId);
     const balanceBy = new Map(balances.map((b) => [`${b.employmentId}|${b.leaveTypeId}`, Number(b.balance)]));
 
+    // 790f6fbc — the preview's "Existing Entitlement": what each pair already holds for this leave year. One statement, on a
+    // dry run only; a real run neither reads nor returns it.
+    const heldForYearBy = new Map(
+      dryRun
+        ? (
+            await tx
+              .select({
+                employmentId: leaveLedger.employmentId,
+                leaveTypeId: leaveLedger.leaveTypeId,
+                days: sql<string>`sum(${leaveLedger.days})`,
+              })
+              .from(leaveLedger)
+              .where(
+                and(
+                  inArray(leaveLedger.employmentId, empIds),
+                  inArray(leaveLedger.leaveTypeId, typeIds),
+                  entitlementGrantedRowCond(),
+                  gte(leaveLedger.effectiveOn, yearStart),
+                  lte(leaveLedger.effectiveOn, yearEnd),
+                ),
+              )
+              .groupBy(leaveLedger.employmentId, leaveLedger.leaveTypeId)
+          ).map((r) => [`${r.employmentId}|${r.leaveTypeId}`, Number(r.days)] as const)
+        : [],
+    );
+
     let granted = 0;
     let skipped = rows.length;
     let forfeits = 0;
@@ -10826,6 +10857,7 @@ export async function openLeaveYear(
         payload,
       });
     }
+    if (dryRun) for (const r of rows) r.heldForYear = heldForYearBy.get(`${r.employmentId}|${r.leaveTypeId}`) ?? 0;
     return { granted, skipped, forfeits, packBlocked, rows };
   }, snapshot);
 }
@@ -12078,6 +12110,26 @@ export type EarnedAccrualPair = {
   /** a4c7243d stage 3 — the earned-to-date figure this sweep compared the ledger with (after rounding and the
    *  maximum balance room). DRY RUN ONLY, display only: a real run never sets it, so nothing staged changes. */
   earnedToDate?: number;
+  /** 790f6fbc — what `earnedToDate` was compared with: the entitlement already on the ledger for the whole leave cycle that
+   *  holds the as-at date, later days included. `days` is the shortfall, never negative. DRY RUN ONLY, display only. */
+  already?: number;
+  /** 790f6fbc — how the figure came about, for the sentence under the preview's table. DRY RUN ONLY, display only. */
+  working?: EarnedAccrualWorking;
+};
+
+/** 790f6fbc — the numbers behind one pair's earned-to-date figure. */
+export type EarnedAccrualWorking = {
+  /** The earning method the engine used. */
+  method: string;
+  /** The first part year of an Anniversary to Calendar type is given at once (`a2cFirstYearGrantApplies`), so no month reduces it. */
+  firstYearAtOnce: boolean;
+  /** The full-year entitlement. */
+  annualDays: number;
+  /** Monthly and quarterly methods: the parts the year divides into, and how many are earned. Null for the others. */
+  totalPeriods: number | null;
+  periods: number | null;
+  /** The figure before rounding and the maximum balance. */
+  beforeLimits: number;
 };
 
 /**
@@ -12134,6 +12186,53 @@ export async function pairsWithLedgerRowsAfter(
         ),
       );
     return new Set(rows.map((r) => `${r.employmentId}|${r.leaveTypeId}`));
+  });
+}
+
+/**
+ * 790f6fbc — which pairs' NEXT LEAVE YEAR HAS STARTED, for a run that works leave out for the day `asOf` in the past.
+ *
+ * Each pair has its own leave year (the type's own cycle, else the company's), so "the next year" is a different day for each
+ * of them: a pair is returned when the leave year that holds `asOf` ended before `today` AND the ledger already has a row after
+ * it. Days added to the ended year then would land after the carry into the next one was fixed, and get round its limit.
+ * Two bounded statements for any number of employees; none on the ledger while no leave year has ended.
+ * Keys are `${employmentId}|${leaveTypeId}`, as `pairsWithLedgerRowsAfter`.
+ */
+export async function pairsWithNextCycleStarted(
+  ctx: SessionContext,
+  p: { employmentIds: string[]; leaveTypeIds: string[]; asOf: string; today: string },
+): Promise<Set<string>> {
+  if (p.employmentIds.length === 0 || p.leaveTypeIds.length === 0 || p.asOf >= p.today) return new Set();
+  return withTenant(ctx, async (tx) => {
+    const types = await tx
+      .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride })
+      .from(leaveType)
+      .where(inArray(leaveType.id, p.leaveTypeIds));
+    const emps = await tx
+      .select({ id: employment.id, hiredOn: employment.hiredOn, leaveCycle: company.leaveCycle })
+      .from(employment)
+      .innerJoin(company, eq(company.id, employment.companyId))
+      .where(and(inArray(employment.id, p.employmentIds), lte(employment.hiredOn, p.asOf)));
+    const endOf = new Map<string, string>();
+    for (const e of emps) {
+      for (const t of types) {
+        const end = leaveCycleEnd(earnedCycleStart(e.hiredOn, p.asOf, resolveLeaveYearCycle(t.yearCycleOverride, e.leaveCycle)));
+        if (end < p.today) endOf.set(`${e.id}|${t.id}`, end);
+      }
+    }
+    if (endOf.size === 0) return new Set<string>();
+    const last = await tx
+      .select({ employmentId: leaveLedger.employmentId, leaveTypeId: leaveLedger.leaveTypeId, on: sql<string>`max(${leaveLedger.effectiveOn})::text` })
+      .from(leaveLedger)
+      .where(
+        and(
+          inArray(leaveLedger.employmentId, [...new Set([...endOf.keys()].map((k) => k.slice(0, 36)))]),
+          inArray(leaveLedger.leaveTypeId, p.leaveTypeIds),
+          gt(leaveLedger.effectiveOn, p.asOf),
+        ),
+      )
+      .groupBy(leaveLedger.employmentId, leaveLedger.leaveTypeId);
+    return new Set(last.map((r) => ({ key: `${r.employmentId}|${r.leaveTypeId}`, on: r.on })).filter((r) => r.on > (endOf.get(r.key) ?? '9999-12-31')).map((r) => r.key));
   });
 }
 
@@ -12722,7 +12821,8 @@ export async function accrueEarnedLeave(
         const a2cType = earnedTypes.find((t) => t.id === typeId);
         // 2e1666ba: Yearly Accrual declines the a2c up-front first year (`a2cFirstYearGrantApplies`) — the same
         // predicate the projection kernel asks, so the engine and the kernel still agree to the day.
-        let earnedToDate = a2cFirstYearGrantApplies(a2cType?.yearCycleOverride, a2cType?.code ?? '', e.hiredOn, p.asOf, pol!.method)
+        const firstYearAtOnce = a2cFirstYearGrantApplies(a2cType?.yearCycleOverride, a2cType?.code ?? '', e.hiredOn, p.asOf, pol!.method);
+        let earnedToDate = firstYearAtOnce
           ? a2cFirstYearEntitledToDate(e.hiredOn, p.asOf, entitlement, e.terminatedOn ?? null)
           : earnedToDateFor({
               method: pol!.method,
@@ -12737,6 +12837,7 @@ export async function accrueEarnedLeave(
               yearCycleOverride: a2cType?.yearCycleOverride ?? null,
               serviceEnd: e.terminatedOn ?? null,
             });
+        const beforeLimits = earnedToDate;
         // Feedback b81d3c52 — Rounding Method (the Accrual Process surface). The CUMULATIVE-to-date figure
         // is tidied every period, before the room-cap, so the running balance the Accrual Process credits
         // is itself a whole day: 'up' shows whole days as they build, 'down' floors a small early
@@ -12788,6 +12889,20 @@ export async function accrueEarnedLeave(
           0,
         );
         const toGrant = Math.round((earnedToDate - already) * 100) / 100;
+        if (dryRun) {
+          const byPeriod = !firstYearAtOnce && (pol!.method === 'earned_monthly' || pol!.method === 'earned_quarterly')
+            ? earnedPeriodWorking({ method: pol!.method, accrualDay: pol!.accrualDay ?? null, cycleStart, hiredOn: e.hiredOn, leaveCycle: cyc, asOf: p.asOf })
+            : null;
+          pair.already = Math.round(already * 100) / 100;
+          pair.working = {
+            method: pol!.method!,
+            firstYearAtOnce,
+            annualDays: entitlement,
+            totalPeriods: byPeriod?.totalPeriods ?? null,
+            periods: byPeriod?.periods ?? null,
+            beforeLimits,
+          };
+        }
         if (toGrant > 0) {
           // dryRun (feedback 2c7c6385): compute the same top-up but write NOTHING — preview == commit.
           if (!dryRun) {

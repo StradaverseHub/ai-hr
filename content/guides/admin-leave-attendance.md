@@ -62,12 +62,12 @@ The Entitlement Table step of a leave type says how many days employees get and 
 
 [Generate Entitlement](/admin/leave-config/generate) gives employees their leave for a leave year in four steps. You can go to any step at any time, and nothing is written until you press Generate Entitlement on the last one.
 
-1. Leave Selection. Choose the leave year, then the leave types. With no leave type chosen, the run covers every leave type that has entitlement set up.
+1. Leave Selection. Choose the leave year, then the leave types. With no leave type chosen, the run covers every leave type that has entitlement set up. When a leave type in the run uses Monthly Accrual, choose Generate Entitlement Until Month: the run then gives the days earned up to the end of that month, or up to today for the current month. A month that has not started cannot be chosen, and other leave types are not affected by the month.
 2. Employee Selection. By Criteria covers everyone who matches the filters on 1 January or on the later date shown, and with no filter it covers every employee. Pick Individually takes the people you search for or paste by Employee ID; correct or remove any Employee ID that is not recognised before you go on. Employee count shows how many will get new entitlement, already have it, or need a review.
-3. Validation & Preview. This is a rehearsal of the same calculation. Click a card to see only those employees, and Show details for the full calculation of one employee. Each reason says what to fix and links to it.
-4. Process. Read the summary, then press Generate Entitlement. The run continues in the background. An employee already granted for the year is skipped, so running it again is safe.
+3. Validation & Preview. This is a rehearsal of the same calculation. Click a card to see only those employees, and Show details for one employee. The first table there shows, for each leave type, what is earned to date, what the employee already has and what this run adds; the full calculation is below it. Each reason says what to fix and links to it.
+4. Process. Read the summary, then press Generate Entitlement. The run continues in the background. An employee already granted for the year is skipped, so running it again is safe. With Monthly Accrual, a later month adds only the months in between, and an earlier month adds nothing and takes nothing away. When the employee already has leave for the next leave year, no more days are added to the old one.
 
-Recent Generation Records, below the steps, keeps every run with who made it and its figures. View Results lists the employees that run did not grant, and Download Log saves the full log.
+Recent Generation Records, below the steps, keeps every run with who made it, its figures and, when one was chosen, the month. View Results lists the employees that run did not grant, and Download Log saves the full log, with the earning method, the month and the earned days added at the end of each line.
 
 ## Requests, corrections and replacement credit
 

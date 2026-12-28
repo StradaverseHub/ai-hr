@@ -610,6 +610,12 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'Where an old address that names an eligibility rule opens now (board 4a310717): the leave type and the entitlement table of the '
   +'rule, so the page can redirect to it. It answers no question a person asks. Classified by the 4a310717 build (28 December 2026).',
   names:['entitlementTableForRuleLineage']},
+ {reason:'Parts of Generate Entitlement until a chosen month (board 790f6fbc): which pairs of employee and leave type already have a '
+  +'later leave cycle, read for a run that is being planned, and what the accrual calls of that run start from. The generation, its '
+  +'preview and the worker compose them; neither answers a question by itself. Classified by the 790f6fbc build (28 December 2026).',
+  names:['pairsWithNextCycleStarted','startGenerationAccrual']},
+ {reason:'Pure rule over a leave type its caller already holds (board 790f6fbc): whether it is earned by Monthly Accrual, so the '
+  +'month of Generate Entitlement applies to it. It reads nothing by itself.',names:['usesMonthlyAccrual']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});
