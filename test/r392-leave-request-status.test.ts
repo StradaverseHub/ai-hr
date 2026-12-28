@@ -33,7 +33,7 @@ describe('c507f512 · the application list on Leave Request', () => {
 
   it('the menu has one row for leave requests and one for their approval status, and the import screen keeps its name', () => {
     const self = leavePack.navNodes!.find((n) => n.group === 'main')!;
-    expect(self.children.map((c) => c.href)).toEqual(['/leave', '/leave/approval-status', '/leave/credit', '/leave/details']);
+    expect(self.children.map((c) => c.href)).toEqual(['/leave', '/leave/approval-status', '/leave/credit', '/leave/details', '/leave/calendar']);
     const en = cat('en');
     expect(en.nav.leaveOverview).toBe('Leave Request');
     // c7655244 (D3) — the name My Attendance gives its own approval status row, in every locale.

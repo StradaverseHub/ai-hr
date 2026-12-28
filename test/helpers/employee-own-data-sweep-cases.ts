@@ -59,6 +59,7 @@ export const SCREEN_SWEEP_CASES:Readonly<Record<string,string>>={
  orgChart:'orgChartCompanies + orgChartSnapshot (core/org-chart)',
  leave:'myOwnEmploymentSubjects + myEmployment for own and colleague employment + listEligibleLeaveTypesFor (core/read)',
  leaveTracker:'plannedAbsences + reportingLinesFor for the colleague (core/read)',
+ leaveCalendar:'leaveCalendar: Month, List, a day and the colleague\'s typed leave (core/leave-calendar)',
  leaveRequestOnBehalf:'leaveOnBehalfPurposesHeld + leaveOnBehalfPerson for the colleague (core/leave-on-behalf)',
  leaveApproveOnBehalf:'leaveOnBehalfQueue naming the colleague as approver (core/leave-on-behalf)',
  attendance:'attendanceMonthSummaryKeysetPage (core/attendance)',

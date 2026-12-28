@@ -17,6 +17,7 @@ import {importedTaxReviewPeriod,summarize,type CompanyOutcome,type RunGroupReaso
 import {PAYROLL_PROCESS_JOB_KIND} from '../lib/payroll-processing-job';
 import {isOvertimeHeld} from '../lib/overtime-held';
 import {isOvertimeLimitRefusal} from '../lib/overtime-monthly-limit';
+import {isAttendanceDeductionRefusal} from '../lib/attendance-deduction';
 import type {BulkJobProgress,BulkJobWorkerStatus} from '../lib/bulk-job';
 import {lockAccessConfigurationReadTx} from './access-configuration-lock';
 
@@ -56,11 +57,12 @@ function finishedOutcome(o:PendingCompanyOutcome,job:Pick<JobOutcomeRow,'state'|
  const transactionFailure=(job.plan as {transactionFailure?:PayrollTransactionFailure}|null)?.transactionFailure;
  const overtimeHeld=(job.plan as {overtimeHeld?:unknown}|null)?.overtimeHeld;
  const overtimeLimit=(job.plan as {overtimeLimit?:unknown}|null)?.overtimeLimit;
+ const attendanceDeduction=(job.plan as {attendanceDeduction?:unknown}|null)?.attendanceDeduction;
  const storedReason=(job.plan as {failureReason?:RunGroupReasonCode}|null)?.failureReason;
  const historicalTaxPeriod=job.historicalTaxPeriod??importedTaxReviewPeriod(job.error);
  const reason=historicalTaxPeriod?'IMPORTED_TAX_HISTORY_REVIEW_REQUIRED':storedReason??'SYSTEM_VALIDATION_ERROR';
  return{companyId:o.companyId,companyName:o.companyName,status:'failed',...(o.failed.batchId?{batchId:o.failed.batchId}:{}),
-  employeesSelected:o.failed.employeesSelected,employeesSucceeded:0,reason,...(transactionFailure?{transactionFailure}:{}),...(isOvertimeHeld(overtimeHeld)?{overtimeHeld}:{}),...(isOvertimeLimitRefusal(overtimeLimit)?{overtimeLimit}:{}),...(historicalTaxPeriod?{historicalTaxPeriod}:{})};
+  employeesSelected:o.failed.employeesSelected,employeesSucceeded:0,reason,...(transactionFailure?{transactionFailure}:{}),...(isOvertimeHeld(overtimeHeld)?{overtimeHeld}:{}),...(isOvertimeLimitRefusal(overtimeLimit)?{overtimeLimit}:{}),...(isAttendanceDeductionRefusal(attendanceDeduction)?{attendanceDeduction}:{}),...(historicalTaxPeriod?{historicalTaxPeriod}:{})};
 }
 async function jobsTx(tx:Tx,ids:string[]){
  if(!ids.length)return new Map<string,BulkJobRow>();
@@ -102,6 +104,7 @@ function runGroupEventPayload(p:RunGroupEventInput){
     ...(c.transactionFailure?{transactionFailure:c.transactionFailure}:{}),
     ...(c.overtimeHeld?{overtimeHeld:c.overtimeHeld}:{}),
     ...(c.overtimeLimit?{overtimeLimit:c.overtimeLimit}:{}),
+    ...(c.attendanceDeduction?{attendanceDeduction:c.attendanceDeduction}:{}),
     employeesSelected:c.employeesSelected,
     employeesSucceeded:c.employeesSucceeded,
     // r226 — the run-group event is the DURABLE record, so the skip has to be inspectable here too. A COUNT

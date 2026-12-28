@@ -110,6 +110,7 @@
 import {
   CalendarClock,
   CalendarDays,
+  CalendarCheck2,
   CalendarPlus,
   CalendarRange,
   ClipboardList,
@@ -558,9 +559,12 @@ export const LEAVE_SELF_NAV: NavNodeGroupDescriptor = {
     {href:'/leave/approval-status', labelKey:'leaveApprovalStatus', icon:ListChecks, exactHref:true},
     {href:'/leave/credit', labelKey:'leaveCreditHistory', icon:CalendarClock, exactHref:true},
     // r404 (42e55e2b) — My Leave › Leave Details: the employee's own balance for every leave type, laid out
-    // like HR's Employee Balances. Last, as the plan says. NOT module-gated:
+    // like HR's Employee Balances. NOT module-gated:
     // leave is core, and the page reads only the signed-in person's own employment (app/leave/details).
     {href:'/leave/details', labelKey:'leaveDetails', icon:ClipboardList, exactHref:true},
+    // ff39792c — Leave › Leave Calendar: approved leave by month, week or list. NOT module-gated, no role flag: everybody
+    // opens it and sees their own; who else is on it is decided by the page's reader (core/leave-calendar.ts), not here.
+    {href:'/leave/calendar', labelKey:'leaveCalendar', icon:CalendarCheck2, exactHref:true},
   ],
 };
 

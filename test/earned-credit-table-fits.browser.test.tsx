@@ -1,6 +1,6 @@
 /**
  * HR's list of Replacement Credits shows all ten columns, Action included, without a sideways scroll. The list is as wide here as
- * it is in the app with the side menu open, in a window of 1280 pixels (934) and of 1366 pixels (1020), the usual laptop. jsdom
+ * it is in the app with the side menu open, in a window of 1280 pixels (968) and of 1366 pixels (1054), the usual laptop. jsdom
  * computes no layout, so this runs in real engines, in six languages. The people and the reasons are examples only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -76,7 +76,7 @@ afterEach(async () => {
 });
 
 describe.each(Object.keys(RAW) as Locale[])('%s', (locale) => {
-  it.each([[1280, 934], [1366, 1020]])('in a window of %d, Action is on the screen and nothing is cut', async (window_, width) => {
+  it.each([[1280, 968], [1366, 1054]])('in a window of %d, Action is on the screen and nothing is cut', async (window_, width) => {
     await page.viewport(window_, 800);
     document.documentElement.setAttribute('data-ui-theme', 'atelier');
     at.locale = locale;

@@ -86,7 +86,8 @@ const IDENTITY_CARD = 'components/personnel-identity.tsx';
 const PERSONNEL_PAGE = 'app/admin/personnel/[employmentId]/page.tsx';
 const PAY_STRUCTURE = 'components/pay-structure-fields.tsx';
 const SALARY_HISTORY = 'components/salary-history-table.tsx';
-const LEAVE_PANEL = 'app/admin/leave-config/types/leave-type-tabs.tsx';
+/** ea12f4c1 removed the rule form of a leave type; the conditions it saved are read here, in words. */
+const LEAVE_CONDITIONS = 'app/admin/leave/entitlements/templates/leave-type-conditions.ts';
 
 let b: Base;
 
@@ -181,10 +182,10 @@ describe('§2 neither screen keeps its own copy of the group', () => {
     }
   });
 
-  it('the leave-eligibility rule form draws the marital list from the shared module, not a copy', () => {
-    const src = read(LEAVE_PANEL);
+  it('the saved conditions of a leave type draw the marital list from the shared module, not a copy', () => {
+    const src = read(LEAVE_CONDITIONS);
     expect(src).toContain("from '@/lib/person-vocabulary'");
-    expect(src).toContain('const ELIGIBILITY_MARITAL_OPTIONS = MARITAL_STATUSES;');
+    expect(src).toContain('asEligList(e.maritalStatus, MARITAL_STATUSES)');
     // The old hand-synced literal is gone.
     expect(src).not.toContain("['single', 'married', 'divorced', 'widowed', 'separated', 'other'] as const");
   });

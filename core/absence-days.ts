@@ -247,14 +247,14 @@ export function deductAbsentDaysFrom(emps: readonly DeductEmployment[], cfgs: re
  * only the first and reads it through `absentDaysByEmployment` below.
  *
  * `rules` picks the definition — see `AbsenceRules`. `until` clamps the last date counted (default: today
- * in Kuala Lumpur) — see the header.
+ * in Kuala Lumpur) — see the header. `onAbsentDay` is told each date as it is counted, in date order.
  */
 export async function absenceBreakdownByEmployment(
   tx: Tx,
   periodStart: string,
   periodEnd: string,
   employmentIds: string[],
-  opts: { rules: AbsenceRules; until?: string | null; measurement?:'raw' },
+  opts: { rules: AbsenceRules; until?: string | null; measurement?:'raw'; onAbsentDay?: (employmentId: string, date: string) => void },
 ): Promise<Map<string, AbsenceBreakdown>> {
   const out = new Map<string, AbsenceBreakdown>();
   const ids = [...new Set(employmentIds)].filter(Boolean);
@@ -562,7 +562,7 @@ export async function absenceBreakdownByEmployment(
         if (!working) continue;
         if (recorded.has(d)) continue;
         if (onLeave.has(d)) leaveDays += 1;
-        else if(!absenceExempt) absentDays += 1;
+        else if(!absenceExempt) { absentDays += 1; opts.onAbsentDay?.(e.employmentId, d); }
         continue;
       }
 
@@ -594,7 +594,7 @@ export async function absenceBreakdownByEmployment(
       // days for half a day off. Not counted as a leave DAY either — see the header.
       if (onPartialLeave.has(d)) continue;
       // Counted when the day was explicitly marked Absent, or when nothing was recorded at all.
-      if (!absenceExempt && (markedAbsent.has(d) || !recorded.has(d))) absentDays += 1;
+      if (!absenceExempt && (markedAbsent.has(d) || !recorded.has(d))) { absentDays += 1; opts.onAbsentDay?.(e.employmentId, d); }
     }
     out.set(e.employmentId, { absentDays, leaveDays });
   }
@@ -622,4 +622,25 @@ export async function absentDaysByEmployment(
     until: opts?.until ?? null,
   });
   return new Map([...breakdown].map(([k, v]) => [k, v.absentDays]));
+}
+
+/**
+ * 9f9e4adb — the DATES `absentDaysByEmployment` counts, for a line that shows them (packs/attendance/deduction-days.ts). The same
+ * count, the same `scheduled` rules and the same statements: only the date of each counted day is kept. An employment without an
+ * absent day is absent from the map.
+ */
+export async function absentDatesByEmployment(
+  tx: Tx,
+  periodStart: string,
+  periodEnd: string,
+  employmentIds: string[],
+  opts?: { until?: string | null },
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  await absenceBreakdownByEmployment(tx, periodStart, periodEnd, employmentIds, {
+    rules: 'scheduled',
+    until: opts?.until ?? null,
+    onAbsentDay: (employmentId, date) => out.set(employmentId, [...(out.get(employmentId) ?? []), date]),
+  });
+  return out;
 }

@@ -685,7 +685,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // `toil` module gates it in the sidebar, which test/r299-leave-credit-screens.test.ts pins.
     // r404 adds core Leave Details. c507f512 takes out Leave Request Status and Replacement Credit Details, whose
     // screens are part of the first two rows now. c7655244 adds Approval Status directly below Leave Request.
-    expect(main[0].children.map((l) => l.href)).toEqual(['/leave', '/leave/approval-status', '/leave/credit', '/leave/details']);
+    // ff39792c adds Leave Calendar at the end.
+    expect(main[0].children.map((l) => l.href)).toEqual(['/leave', '/leave/approval-status', '/leave/credit', '/leave/details', '/leave/calendar']);
     expect(main[0].children.every((l) => l.exactHref)).toBe(true);
     expect(leavePack.navLinks!.some((l) => l.group === 'admin'), 'the flat admin row is replaced by the node').toBe(false);
   });

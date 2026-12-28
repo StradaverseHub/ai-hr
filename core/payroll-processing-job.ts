@@ -40,6 +40,7 @@ import {nextGroupSize,rememberGroupPass,splitChunkTime,type GroupPass} from './b
 import {publicErrorMessage} from '../lib/public-error';
 import {overtimeHeldOf} from '../lib/overtime-held';
 import {overtimeLimitRefusalOf} from '../lib/overtime-monthly-limit';
+import {ATTENDANCE_LINE_REF,attendanceDeductionRefusalOf} from '../lib/attendance-deduction';
 import {PayrollTaxBasisError} from '../lib/payroll-tax-basis';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {lockNativePayrollBatchPeriodTx} from './payroll-period-lock';
@@ -150,9 +151,10 @@ export async function payrollProcessingStatus(ctx:SessionContext,batchId:string)
  });
 }
 
-/** cd72cebb — the overtime days a refusal is about (e51a0471: or the monthly overtime limit's pay item), kept on the plan for the
- * run's result screen. */
-const heldPlan=(error:unknown)=>{const overtimeHeld=overtimeHeldOf(error),overtimeLimit=overtimeLimitRefusalOf(error);return {...(overtimeHeld?{overtimeHeld}:{}),...(overtimeLimit?{overtimeLimit}:{})};};
+/** cd72cebb — the overtime days a refusal is about (e51a0471: or the monthly overtime limit's pay item; 9f9e4adb: or the employee
+ * and the pay item or date of an attendance deduction), kept on the plan for the run's result screen. */
+const heldPlan=(error:unknown)=>{const overtimeHeld=overtimeHeldOf(error),overtimeLimit=overtimeLimitRefusalOf(error),attendanceDeduction=attendanceDeductionRefusalOf(error);
+ return {...(overtimeHeld?{overtimeHeld}:{}),...(overtimeLimit?{overtimeLimit}:{}),...(attendanceDeduction?{attendanceDeduction}:{})};};
 
 async function batchOf(tx:Tx,batchId:string){
  const [batch]=await tx.select({id:payrollBatch.id,status:payrollBatch.status,companyId:payrollBatch.companyId,processingJobId:payrollBatch.processingJobId,processingStartedAt:payrollBatch.processingStartedAt})
@@ -359,6 +361,14 @@ async function discardRun(job:BulkJobRow,unit:BulkJobDiscardUnit):Promise<'more'
    if(!batch||batch.status!=='processing'||batch.processing_job_id!==job.id)return'done' as const;
    const deleted=await owner`delete from payslip where id in (select id from payslip where batch_id=${batchId}::uuid limit ${DISCARD_BATCH})`;
    if(deleted.count===DISCARD_BATCH)return'more' as const;
+   // 9f9e4adb — the lines the run's employees got from attendance go with their payslips (and the dates behind them, by cascade):
+   // some employees were done and some were not. The next processing writes them all again. Nothing HR entered is touched.
+   const lines=await owner`with gone as (delete from payroll_individual_txn where id in (select id from payroll_individual_txn where batch_id=${batchId}::uuid and source='attendance'
+      and source_ref=any(${Object.values(ATTENDANCE_LINE_REF)}::text[]) limit ${DISCARD_BATCH}) returning id,tenant_id,employment_id,pay_period,kind,source_ref)
+     insert into domain_event(tenant_id,aggregate_type,aggregate_id,event_type,actor_type,actor_id,subject_employment_id,payload)
+     select tenant_id,'payroll-individual-txn',id,'payroll.individual-txn.deleted','system',null,employment_id,jsonb_build_object('batchId',${batchId}::text,'payPeriod',pay_period,'employmentId',employment_id,'kind',kind,
+      'source','attendance','sourceRef',source_ref,'reason','payroll-processing-discarded') from gone`;
+   if(lines.count===DISCARD_BATCH)return'more' as const;
    // The overtime prefill's rewrites, put back as they were before each chunk (one chunk per employee).
    const snapshots=await owner<{snapshots:PayrollProcessingInputSnapshot[]|null}[]>`select result->'inputSnapshots' as snapshots from bulk_job_step where job_id=${job.id}::uuid and kind='employees' and state='applied'`;
    let restored=0;
