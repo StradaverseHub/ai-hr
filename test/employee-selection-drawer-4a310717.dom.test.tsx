@@ -7,6 +7,7 @@
  * ids React and Radix hand out are renumbered. Names are fictional.
  */
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -17,7 +18,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 
 import { EmployeeListDrawer, EmployeeSelectionDrawer, type EmployeeSelectionOwner } from '../components/employee-selection-drawer';
 
-const FIXTURE = new URL('./fixtures/employee-selection-drawer-4a310717.json', import.meta.url);
+const FIXTURE = join(process.cwd(), 'test/fixtures/employee-selection-drawer-4a310717.json');
 const words = en.admin.entitlementSelection;
 const FIELDS = [
   { name: 'departmentIds', label: 'Department', options: [{ value: 'd1', label: 'Operations' }, { value: 'd2', label: 'Stores' }] },

@@ -46,6 +46,8 @@ division or a grade without saying so.
 7. **One selection engine and one panel.** `core/employee-selection.ts` and `components/employee-selection-drawer.tsx` were
    taken out of the entitlement tables' code; each owner supplies its title, filters, search and save. Entitlement tables keep
    their ten filters and their columns. Section and Employee Category are offered to the replacement owner only.
+   Since 28 December 2026 (board 4a310717) entitlement tables have a panel of their own on the same engine, because they alone
+   have other tables to compare with; this panel is unchanged ([amendment](2026-12-17-entitlement-tables-own-selection.md)).
 
 8. **Automatic credits on approval lose their switch.** The stored value stays and keeps working. The function, "Lapse" and
    the First Schedule setting are not removed here: board 75bdb706, stage 2, owns that and is on hold with the owner. Before a

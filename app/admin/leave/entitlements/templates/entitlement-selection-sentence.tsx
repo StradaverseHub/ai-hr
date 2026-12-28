@@ -45,15 +45,15 @@ export function SelectionSentence({
   fields: SelectionFilterField[];
   leftWords: (axis: string, count: number) => string;
 }) {
-  const t = useTranslations('admin.entitlementSelection.panel.sentence');
+  const t = useTranslations('admin.entitlementSelection.panel');
   const words = useLimitWords(fields, leftWords);
-  if (choice.mode === 'named') return choice.count === null ? null : <>{t.rich('named', { count: choice.count, table: tableName, b: bold })}</>;
+  if (choice.mode === 'named') return choice.count === null ? null : <>{t.rich('sentence.named', { count: choice.count, table: tableName, b: bold })}</>;
   const limits = words(choice.criteria);
-  if (limits.length === 0) return <>{choice.everyone ? t('everyone') : choice.limited ? t('limitedOnly') : t('nobody')}</>;
+  if (limits.length === 0) return <>{choice.everyone ? t('sentence.everyone') : choice.limited ? t('sentence.limitedOnly') : t('sentence.nobody')}</>;
   const joined = limits
-    .map((l): ReactNode => <Fragment key={l.axis}>{t.rich('field', { field: l.label, values: l.values, b: bold })}</Fragment>)
-    .reduce((before, next) => t.rich('and', { b: bold, before: () => before, next: () => next }));
-  return <>{t.rich('group', { limits: () => joined })}</>;
+    .map((l): ReactNode => <Fragment key={l.axis}>{t.rich('sentence.field', { field: l.label, values: l.values, b: bold })}</Fragment>)
+    .reduce((before, next) => t.rich('sentence.and', { b: bold, before: () => before, next: () => next }));
+  return <>{t.rich('sentence.group', { limits: () => joined })}</>;
 }
 
 /** "Also limited by …": what a saved or copied group is limited by that is no filter of the panel. Only Remove takes one off. */

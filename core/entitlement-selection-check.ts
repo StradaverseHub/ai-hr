@@ -236,10 +236,15 @@ export function namesOutsideScope(templateLineageIds: readonly string[]): SQL<bo
 
 export const copiedTables = (ops: readonly SelectionOp[]): string[] => ops.flatMap((op) => (op.kind === 'addFromTable' ? [op.templateLineageId] : []));
 
-/** A company of these that this administrator does not manage: the rule table's own write policy (0409) would refuse it. */
-export function outsideCompanies(companyIds: readonly string[]): SQL<boolean> {
+/**
+ * A company of these, or of `chosen` (a query giving company ids), that this administrator does not manage: the rule table's own
+ * write policy (0409) would refuse it. The companies of the administrator's role are read once (7760), whatever the number asked.
+ */
+export function outsideCompanies(companyIds: readonly string[], chosen?: SQL): SQL<boolean> {
   if (companyIds.some((id) => !SELECTION_UUID.test(id))) throw new EmployeeSelectionError('invalid', 'Choose valid companies.');
-  return sql<boolean>`exists (select 1 from unnest(${uuidArrayParam(companyIds)}) as c(id) where not app.is_admin_for(c.id))`;
+  return sql<boolean>`exists (with managed as materialized (select app.employment_admin_maps(true) -> 'a' as companies)
+    select 1 from managed, (select unnest(${uuidArrayParam(companyIds)}) as id${chosen ? sql` union ${chosen}` : sql``}) c
+     where managed.companies -> 'all' is null and managed.companies -> 'ids' -> c.id::text is null)`;
 }
 
 /**
@@ -460,8 +465,7 @@ export async function selectionCheckTx(
   const refused =
     proposal.mode === 'criteria'
       ? outsideCompanies(written)
-      : sql`(${outsideCompanies(written)} or ${namesOutsideScope([templateLineageId])} or exists (select 1 from (select distinct e.company_id from judged j join emp e on e.id = j.id where j.chosen) c
-          where not app.is_admin_for(c.company_id)))`;
+      : sql`(${namesOutsideScope([templateLineageId])} or ${outsideCompanies(written, sql`select e.company_id from judged j join emp e on e.id = j.id where j.chosen`)})`;
   const copies = copiedTables(ops);
 
   const [read] = Array.from(

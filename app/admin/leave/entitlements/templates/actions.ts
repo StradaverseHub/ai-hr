@@ -119,25 +119,22 @@ function leaveTabReturnFor(fd: FormData, message: { toast?: string; error?: stri
   return tables ? leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, message) : null;
 }
 
-/** Success: back to the step the form was typed on, otherwise the standalone screen. */
-function saved(fd: FormData, msg: string): never {
+/**
+ * Success: back to the step the form was typed on, otherwise the standalone screen.
+ *
+ * 4a310717 — `newTable`: a table saved for the first time on its leave type's Entitlement Table step has nobody in it yet. The
+ * save returns to that table's form with its selection panel open (`#select-<table>`, entitlement-selection-panel.tsx), so
+ * choosing its employees is the next thing HR does and not something to remember. Closing the panel leaves the table saved.
+ */
+function saved(fd: FormData, msg: string, newTable?: string): never {
+  const tables = newTable && !returnFor(fd) ? idIn(fd, 'tablesLeaveTypeId') : '';
+  if (tables) redirect(`${leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, { editTemplate: newTable, toast: msg })}#select-${newTable}`);
   // No revalidatePath (the frame-redraw ratchet): these tabs are dynamic, so the redirect draws them fresh.
   const tab = leaveTabReturnFor(fd, { toast: msg });
   if (tab) redirect(tab);
   const embedded = returnFor(fd);
   if (embedded) okEntitlements(msg, embedded);
   okToast(ENTITLEMENT_TEMPLATES, msg);
-}
-
-/**
- * 4a310717 — a NEW table saved on its leave type's Entitlement Table step has nobody in it yet. The save returns to that table's
- * form with its selection panel open (`#select-<table>`, entitlement-selection-panel.tsx), so choosing its employees is the next
- * thing HR does and not something to remember. Closing the panel leaves the table saved. From anywhere else, as `saved`.
- */
-function createdTable(fd: FormData, lineageId: string, msg: string): never {
-  const tables = returnFor(fd) ? '' : idIn(fd, 'tablesLeaveTypeId');
-  if (tables) redirect(`${leaveConfigTabHref(ENTITLEMENT_TEMPLATES, tables, { editTemplate: lineageId, toast: msg })}#select-${lineageId}`);
-  saved(fd, msg);
 }
 
 /** Failure: the same rule. A message about a form the operator can no longer see is not a message. */
@@ -257,7 +254,7 @@ export async function createEntitlementTemplateAction(formData: FormData) {
     refused(formData, e);
   }
   await recomputeAfterSave(s, String(formData.get('leaveTypeId') ?? ''), 'entitlement_template_created');
-  createdTable(formData, created.lineageId, `Saved ${String(formData.get('name') ?? '')}`);
+  saved(formData, `Saved ${String(formData.get('name') ?? '')}`, created.lineageId);
 }
 
 /**

@@ -502,21 +502,23 @@ export function EntitlementSelectionDrawer({
               >
                 {t('panel.moreFilters', { count: others.length })}
               </button>
-              <SameSpace
-                show={mode}
-                options={[
-                  {
-                    key: 'criteria',
-                    text: (
-                      <label className="flex items-center gap-2">
-                        <input type="checkbox" checked={choice.mode === 'criteria' && choice.everyone} disabled={mode !== 'criteria' || narrows(kept)} onChange={(e) => tickEveryone(e.target.checked)} />
-                        {t('panel.allActive')}
-                      </label>
-                    ),
-                  },
-                  { key: 'named', text: <span className="text-muted-foreground">{t('panel.filtersNarrow')}</span> },
-                ]}
-              />
+              <span className="contents sm:[&>span]:justify-items-end">
+                <SameSpace
+                  show={mode}
+                  options={[
+                    {
+                      key: 'criteria',
+                      text: (
+                        <label className="flex items-center gap-2">
+                          <input type="checkbox" checked={choice.mode === 'criteria' && choice.everyone} disabled={mode !== 'criteria' || narrows(kept)} onChange={(e) => tickEveryone(e.target.checked)} />
+                          {t('panel.allActive')}
+                        </label>
+                      ),
+                    },
+                    { key: 'named', text: <span className="text-muted-foreground">{t('panel.filtersNarrow')}</span> },
+                  ]}
+                />
+              </span>
             </div>
             <div id={`selection-more-${templateLineageId}`} hidden={!moreOpen} className={cn('gap-3 sm:grid-cols-3', moreOpen && 'grid')} data-block="more-filters">
               {moreOpen ? others.map((f, i) => picker(f, i % 3 === 2 ? 'end' : 'start')) : null}
@@ -539,7 +541,7 @@ export function EntitlementSelectionDrawer({
           <div className="space-y-2" data-block="figures">
             <div className="flex min-h-5 flex-wrap items-baseline justify-between gap-x-4">
               <h3 className="text-sm font-semibold">{t('panel.check')}</h3>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground sm:[&>span]:justify-items-end">
                 <SameSpace
                   show={view === everyView || view === 'losing' ? 'pick' : 'again'}
                   options={[

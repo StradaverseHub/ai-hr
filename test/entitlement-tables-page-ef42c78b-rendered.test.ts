@@ -390,7 +390,13 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await save.click();
   await page.getByTestId('entitlement-table-list').getByText('Fictional New Table').waitFor();
   expect(await card('tables').innerText()).toMatch(/\b5\b/);
+  // 4a310717: choosing them is the next step, so the save comes back to the table with its panel open. Closing it asks nothing.
+  await page.getByTestId('entitlement-selection-panel').waitFor();
+  expect(await page.getByRole('dialog').innerText()).toContain('Select Eligible Employees: Fictional New Table');
   await shot('07-new-table');
+  await page.getByRole('dialog').getByRole('button', { name: en.admin.entitlementSelection.cancel, exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  expect(new URL(page.url()).hash).toBe('');
 
   // ── A phone. ──
   await page.setViewportSize({ width: 390, height: 844 });

@@ -89,3 +89,40 @@ tables of the same leave type to be shown and refused, never decided quietly.
   To remove such a table, stop it from a date instead.
 - A company-scoped administrator's Review counts only the employees of their companies, like the panel: a table that
   holds only other companies' employees reads as holding nobody for them, and Complete is refused.
+
+## Amendment 2026-12-28: the panel shows what saving would do (board 4a310717, part A)
+
+Owner-approved plan, revision 2. Decisions 1 to 6 stand: one owner, one version chain, one overlap check. No migration, and no
+stored row changes until HR saves.
+
+- **The check read.** `searchEntitlementSelection` answers the choice HR has made but not saved: who is chosen, who is in
+  another table, who joins, leaves or is left without a table, and each listed employee's table today and after
+  (`core/entitlement-selection-check.ts`). It uses the rules, the order and the fallback of `core/entitlement-coverage.ts`;
+  there is no second ranking. `test/entitlement-selection-check-4a310717.test.ts` compares it with the resolver before and after
+  the real save, employee by employee. One transaction and five statements at 71 companies and 5,000 employments; the ceiling
+  stays 8, and the save's stays 45 (`test/entitlement-selection-read-budget-16282297.test.ts`).
+- **The figures are advice.** `assertNoEntitlementTableOverlapTx` inside the save still decides. The save sends the `basis` of
+  the check HR saw, a digest of the configuration it was read from, and is refused as stale when that has changed under its lock;
+  the panel then reads again and keeps what HR chose.
+- **What a group is limited by never disappears by itself.** The panel offers ten filters, and a stored group can have others (hire
+  date, years of service, gender and so on). They were dropped by a save, and more employees joined the table. They are now
+  shown, sent and stored until HR removes them.
+- **Everybody, and nobody, are said and not implied.** A group without a filter is refused unless "All active employees" is
+  ticked. A group nobody matches on the day it would start, and a table that has stopped, are refused.
+- **Who may save.** An administrator of some companies names the company, and cannot replace a selection that reaches a company
+  or an employee they do not manage: their figures could not show whom they would remove. Names and numbers are of their own
+  companies, and the panel says so.
+- **An employee of another table** cannot be ticked, and "Tick all matching" passes over them, in the check and in the save. A
+  member who already is in two tables stays ticked and counts as the conflict. The default table is never in the way.
+- **A table that starts later** and would then share employees is a note with its date, not a refusal.
+- **Copy from another table** fills the panel from any running table of any leave type in use. A table named by employees is
+  copied on the server (`addFromTable`); the browser is given a number, never the names, and a table with employees the
+  administrator does not manage cannot be copied.
+- **A screen of its own.** The panel is `entitlement-selection-drawer.tsx` beside the table cards. The shared drawer
+  (`components/employee-selection-drawer.tsx`) keeps its other owners, Replacement Credit and OT Claimable, which choose inside
+  one company and have no other table to compare with; what it draws for them is unchanged to the byte
+  (`test/employee-selection-drawer-4a310717.dom.test.tsx`). Both keep their pending ticks in `lib/selection-ops.ts`, where
+  neighbouring ticks are one change, so forty single ticks no longer reach the limit.
+- **The panel holds still.** Every block has its height before the first answer
+  (`test/entitlement-selection-panel-4a310717.browser.test.tsx`, six languages, 1280 and 390 wide).
+- **A new table's first save** returns to that table with the panel open.

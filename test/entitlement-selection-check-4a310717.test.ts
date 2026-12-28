@@ -247,7 +247,7 @@ describe('4a310717 A: the check is the resolver before the save, and after it', 
       const views: Record<string, string[]> = {};
       for (const view of ['chosen', 'inOther', 'joining', 'leaving', 'noTable', 'losing'] as const) views[view] = ids((await read(ctxOf(persona), { ...ask, view, size: 500 })).rows);
       seen[persona] = { persons, before: await resolved(persona, persons.map((e) => e.id), type.id, asOf), rows, check, views };
-      expect(check, persona).toMatchObject({ asOf, startsLater: asOf > today });
+      expect(check, persona).toMatchObject({ asOf, startsLater: asOf > today, someCompaniesOnly: persona !== 'group' });
       expect(check.basis, 'every administrator reads one configuration').toBe(seen.group.check.basis);
     }
 

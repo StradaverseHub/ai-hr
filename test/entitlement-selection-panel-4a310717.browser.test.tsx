@@ -117,6 +117,8 @@ afterEach(async () => {
 
 const dialog = () => screen.getByRole('dialog');
 const block = (name: string) => dialog().querySelector<HTMLElement>(`[data-block="${name}"]`)!;
+/** The buttons of the three filters, not those inside a list that is open. */
+const triggers = () => block('filters').querySelectorAll('button[aria-labelledby]');
 const byId = (id: string) => screen.getByTestId(id);
 const press = (element: Element) => act(async () => { (element as HTMLElement).click(); });
 const closeLists = () => act(async () => { fireEvent.mouseDown(document.body); });
@@ -131,7 +133,7 @@ function places(): Places {
   };
   dialog().querySelectorAll('[data-block]').forEach((b) => add(b.getAttribute('data-block')!, b));
   block('mode').querySelectorAll('label, [data-testid]').forEach((e, i) => add(`mode control ${i + 1}`, e));
-  block('filters').querySelectorAll(':scope > * > button').forEach((e, i) => add(`filter ${i + 1}`, e));
+  triggers().forEach((e, i) => add(`filter ${i + 1}`, e));
   block('everyone').querySelectorAll('button, input').forEach((e, i) => add(`everyone control ${i + 1}`, e));
   block('figures').querySelectorAll('button').forEach((e, i) => add(`figure ${i + 1}`, e));
   block('list-heading').querySelectorAll('p, button, input').forEach((e, i) => add(`list control ${i + 1}`, e));
@@ -152,7 +154,7 @@ const moved = (before: Places) => {
 const tooWide = () => {
   const panel = dialog().getBoundingClientRect();
   return [...dialog().querySelectorAll<HTMLElement>('[data-block], [data-block] *, [data-testid]')]
-    .filter((e) => !e.closest('[hidden]') && (e.getBoundingClientRect().right > panel.right + 0.5 || e.getBoundingClientRect().left < panel.left - 0.5))
+    .filter((e) => e.getClientRects().length > 0 && (e.getBoundingClientRect().right > panel.right + 0.5 || e.getBoundingClientRect().left < panel.left - 0.5))
     .map((e) => e.outerHTML.slice(0, 120))
     .concat(panel.right > window.innerWidth + 0.5 || panel.left < -0.5 ? ['the panel itself'] : []);
 };
@@ -175,7 +177,7 @@ describe('the panel holds still', () => {
     await answer('nobody');
     step('nobody matches');
 
-    const filters = [...block('filters').querySelectorAll(':scope > * > button')];
+    const filters = [...triggers()];
     for (const i of [0, 1]) {
       await press(filters[i]);
       step(`filter ${i + 1} open`);

@@ -141,8 +141,8 @@ describe('4a310717 A: refused, with nothing written', () => {
     const unused = fixture.companyIds.find((id) => !active.some((e) => e.company_id === id))!;
     expect(await post({ mode: 'criteria', criteria: { companyIds: [unused] } })).toEqual({ ok: false, error: `${T}errorNoMatch` });
     expect(await post({ mode: 'criteria', criteria: { hiredFrom: addDays(TODAY, 1) } }), 'only people who have not joined yet').toEqual({ ok: false, error: `${T}errorNoMatch` });
-    expect(await post({ mode: 'named', ops: [] })).toEqual({ ok: false, error: `${T}errorEmptyNamed` });
-    expect(await post({ mode: 'named', ops: [{ kind: 'add', employmentIds: [active[40].id] }, { kind: 'clear' }] })).toEqual({ ok: false, error: `${T}errorEmptyNamed` });
+    expect(await post({ mode: 'named', ops: [] })).toEqual({ ok: false, error: `${T}errorNobodyTicked` });
+    expect(await post({ mode: 'named', ops: [{ kind: 'add', employmentIds: [active[40].id] }, { kind: 'clear' }] })).toEqual({ ok: false, error: `${T}errorNobodyTicked` });
     expect(await post(everyone, { templateLineageId: type.tables.Stopped })).toEqual({ ok: false, error: `${T}errorTableStopped` });
     expect(await searchEntitlementSelectionAction({ templateLineageId: type.tables.Stopped, selection: everyone })).toEqual({ ok: false, error: `${T}errorTableStopped` });
     expect(await post(everyone, { templateLineageId: b.tenantId })).toEqual({ ok: false, error: `${T}errorTableMissing` });
@@ -180,7 +180,7 @@ describe('4a310717 A: refused, with nothing written', () => {
         ['another company', 'New table', { mode: 'criteria', criteria: { companyIds: [mine, other.company_id] } }, 'errorOutOfScope', 'out_of_scope'],
         ['a group of all companies', 'Everybody', { mode: 'criteria', criteria: { companyIds: [mine] } }, 'errorOutOfScope', 'out_of_scope'],
         ['a group of two companies, changed on its first day', 'Today', { mode: 'criteria', criteria: { companyIds: [mine] } }, 'errorOutOfScope', 'out_of_scope'],
-        ['an employee of another company', 'New table', { mode: 'named', ops: [{ kind: 'add', employmentIds: [other.id] }] }, 'errorEmptyNamed', null],
+        ['an employee of another company', 'New table', { mode: 'named', ops: [{ kind: 'add', employmentIds: [other.id] }] }, 'errorNobodyTicked', null],
       ];
       for (const [what, table, choice, error, refusal] of refusals) {
         expect((await check(type.tables[table], choice)).refusal, what).toBe(refusal);
