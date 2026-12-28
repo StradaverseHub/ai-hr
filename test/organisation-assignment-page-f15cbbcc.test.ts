@@ -245,8 +245,8 @@ describe('the Business Group on the tab', () => {
     const unit = await createBusinessUnit(ctx, { companyId: b.companyId, code: 'STORED', name: 'Fictional Stored Group' });
     await owner.db.update(schema.assignment).set({ businessUnitId: unit.id }).where(eq(schema.assignment.employmentId, id));
     const stored = cell((await employmentTab(id)).panel);
-    expect(stored).not.toBe('Not set');
-    expect(stored).not.toContain('|');
+    // By its name, as the list it is chosen from says it; not by its code.
+    expect(stored).toBe('Fictional Stored Group');
     group.fails = true;
     expect(cell((await employmentTab(id)).panel)).toBe(`${stored} | Group structure is unavailable. Reload before saving organisation details.`);
   }, 180_000);

@@ -4389,7 +4389,7 @@ export default async function EmployeePage({
           department, position, grade, type and the eight labels, and a Transfer for the company. f15cbbcc — a wrong
           first entry, the company included, is corrected in Movement > First Hired > Edit. */}
       <OrganisationAssignment
-        values={{ company: emp.company, businessUnit: current?.businessUnit, department: current?.department, position: current?.position, grade: gradeName, employmentType: employmentTypeLabel }}
+        values={{ company: emp.company, businessUnit: current?.businessUnitName, department: current?.department, position: current?.position, grade: gradeName, employmentType: employmentTypeLabel }}
         labels={{ orgDivision: emp.orgDivision, orgBranch: emp.orgBranch, orgRegion: emp.orgRegion, employmentCategory: emp.employmentCategory, orgSection: emp.orgSection, orgTeam: emp.orgTeam, orgLine: emp.orgLine, orgBase: emp.orgBase }}
         lists={readMovementEditorChoices ? profileOptions : null}
         businessGroup={businessGroup}

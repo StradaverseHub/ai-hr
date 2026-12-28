@@ -4179,6 +4179,8 @@ export function assignmentHistory(ctx: SessionContext, employmentId: string) {
         // 570e3311 — BU display name (additive), so the detail page can label a pinned-current BU that is
         // no longer in the company-scoped option list (legacy / later-unshared data).
         businessUnit: sql<string|null>`coalesce(nullif(trim(${businessUnit.label}), ''), ${businessUnit.code})`,
+        // f15cbbcc — the group in words, by the employee list's rule: HR chose it by its name, so the record does not say its code.
+        businessUnitName: sql<string|null>`coalesce(nullif(trim(${businessUnit.label}), ''), nullif(trim(${businessUnit.name}), ''), ${businessUnit.code})`,
         // R81 (9cbf5e0d): no `status` here any more — the column is dropped (migration 0331). This read
         // powers the dated org history (department / position / BU / type), which is what actually varies
         // per version; the Movement tab replaced the old status column in this table back at 78853b97, so

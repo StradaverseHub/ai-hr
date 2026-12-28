@@ -106,6 +106,8 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
   const server = preview;
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const context = await browser.newContext({ viewport: VIEWPORTS[0] });
+  // The approved pictures are light; the app opens dark until a person chooses.
+  await context.addInitScript(() => localStorage.setItem('theme', 'light'));
   const signInAs = (userId: string) => context.addCookies([{ name: 'dev_user', value: userId, url: origin }]);
   await signInAs(b.adminUserId);
   await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
