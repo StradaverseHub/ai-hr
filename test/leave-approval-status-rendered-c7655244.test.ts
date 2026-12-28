@@ -63,6 +63,8 @@ it('shows both screens inside the page at every width and in the longest languag
     await page.getByTestId(testId).first().waitFor();
     await page.waitForLoadState('load');
     await page.evaluate(() => document.fonts.ready);
+    // The page answers a click only once React has taken it over; a picture or a click before that proves nothing.
+    await page.waitForFunction((id) => Object.keys(document.querySelector(`[data-testid="${id}"]`) ?? {}).some((key) => key.startsWith('__reactFiber')), testId);
     expect(await page.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
     const wide = await page.evaluate(() => { const main = document.querySelector('main')!; return { page: document.documentElement.scrollWidth - innerWidth, main: main.scrollWidth - main.clientWidth }; });
     checks[name] = wide;
@@ -89,6 +91,7 @@ it('shows both screens inside the page at every width and in the longest languag
     expect(await button.getAttribute('class'), `${at}: a finger gets 44 px`).toContain('pointer-coarse:min-h-11');
     if (finger) expect(Math.round(box.height), `${at}: a finger gets 44 px`).toBeGreaterThanOrEqual(44);
     expect(await page.getByTestId('leave-history-filter').count(), `${at}: the list is not here any more`).toBe(0);
+    await page.waitForFunction((words) => [...document.querySelectorAll('[data-testid="leave-balance-heading"] button')].some((el) => el.textContent?.trim() === words && Object.keys(el).some((key) => key.startsWith('__reactProps'))), words.leave.applyLeaveButton);
     await button.click();
     await page.getByRole('dialog').waitFor();
     await page.waitForTimeout(600); // the form's own arrival
