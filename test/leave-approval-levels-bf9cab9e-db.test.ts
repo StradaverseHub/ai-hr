@@ -247,19 +247,19 @@ describe('one request at each level', () => {
     expect(await f.status(id)).toBe('approved');
   });
 
-  it('applied for by HR, approved on behalf of, and applied again after a rejection: the same person each time', async () => {
-    const line = await ladder(), hana = await f.hire('Hana Resources', 'hr_admin');
-    await f.levels(['fourth_level_manager', 'hr_admin']);
+  it.each(LEVELS)('level %i (%s): applied for by HR, decided on behalf of, and applied again after a rejection, it is the same person each time', async (depth, kind) => {
+    const line = await ladder(), holder = line[depth - 1]!, others = line.filter((who) => who !== holder), hana = await f.hire('Hana Resources', 'hr_admin');
+    await f.levels([kind, 'hr_admin']);
     const filed = (await requestLeave(hana.ctx, { employmentId: f.nurul.employmentId, leaveTypeId: f.b.annualLeaveTypeId, startDate: addDays(MON, 7), endDate: addDays(MON, 9), reason: 'Filed by HR', today: APPLY_ON })).leaveRequestId;
-    expect(await inbox(line[3]!)).toEqual([filed]);
+    expect(await inbox(holder)).toEqual([filed]);
     const original = await f.apply(f.nurul);
     const behalf = (approver: Person) => decideLeaveOnBehalf(hana.ctx, { leaveRequestId: original, onBehalfOfEmploymentId: approver.employmentId, decision: 'rejected', rejectReason: 'Stock count', note: 'On leave this week', expectedStepIndex: 0 });
-    await expect(behalf(line[2]!)).rejects.toMatchObject({ code: 'notApprover' });
-    expect(await behalf(line[3]!)).toMatchObject({ status: 'rejected' });
+    for (const who of others) await expect(behalf(who), who.name).rejects.toMatchObject({ code: 'notApprover' });
+    expect(await behalf(holder)).toMatchObject({ status: 'rejected' });
     const again = (await resubmitLeave(f.nurul.ctx, { originalId: original, leaveTypeId: f.b.annualLeaveTypeId, startDate: MON, endDate: addDays(MON, 2), reason: 'Once more', attachment: 'none', today: APPLY_ON })).leaveRequestId;
-    expect(await stepsOf(again)).toEqual([{ kind: 'fourth_level_manager', status: 'pending' }, { kind: 'hr_admin', status: 'pending' }]);
-    expect((await inbox(line[3]!)).sort()).toEqual([filed, again].sort());
-    expect(await approve(line[3]!, again)).toMatchObject({ advancedTo: 'hr_admin' });
+    expect(await stepsOf(again)).toEqual([{ kind, status: 'pending' }, { kind: 'hr_admin', status: 'pending' }]);
+    expect((await inbox(holder)).sort()).toEqual([filed, again].sort());
+    expect(await approve(holder, again)).toMatchObject({ advancedTo: 'hr_admin' });
   });
 
   it('a level nobody holds is skipped, and a submitted request keeps the levels it was given', async () => {
