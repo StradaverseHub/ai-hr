@@ -164,6 +164,8 @@ it('fits, holds still, reads only, and shows each person their own calendar', as
   const settled = async (page: Page) => { await page.waitForLoadState('networkidle'); await soon(() => page.getByTestId('leave-calendar-region').getAttribute('aria-busy')).toBeNull(); };
   const open = async (page: Page, query: string) => {
     expect((await page.goto(`${origin}${PATH}?${query}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    // The page arrives in parts: it is complete when none is waiting to be put in its place.
+    await soon(() => page.locator('div[hidden][id^="S:"]').count()).toBe(0);
     await page.getByTestId('leave-calendar-controls').waitFor();
     await settled(page);
     expect(await page.locator('body').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|leaveCalendar\.|\[\[/);
