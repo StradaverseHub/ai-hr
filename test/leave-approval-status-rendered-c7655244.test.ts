@@ -80,6 +80,11 @@ it('shows both screens inside the page at every width and in the longest languag
     const row = page.getByTestId('leave-balance-heading'), heading = (await row.locator('h2').boundingBox())!;
     const button = row.getByRole('button', { name: words.leave.applyLeaveButton, exact: true }), box = (await button.boundingBox())!;
     checks[`${at} heading row`] = { heading, button: box };
+    const outside = await page.locator('main article').evaluateAll((cards) => cards.flatMap((card) => {
+      const edge = card.getBoundingClientRect().right;
+      return [...card.querySelectorAll('dt, dd, p, span, a')].filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > edge + 1).map((el) => el.textContent);
+    }));
+    expect(outside, `${at}: every figure stays inside its leave card`).toEqual([]);
     const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
     const beside = Math.abs(middle(heading) - middle(box)) < box.height / 2 && box.x >= heading.x + heading.width;
     // Long words on a phone may take the button to the next line; it must then stand clear of the heading.

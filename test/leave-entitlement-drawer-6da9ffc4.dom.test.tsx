@@ -138,7 +138,7 @@ describe('6da9ffc4 Leave Entitlement Overview', () => {
     render(await EntitlementOverview({ overview, action: ROUTE, hidden }));
     const table = screen.getByTestId('leave-entitlement-overview-table');
     for (const th of table.querySelectorAll('thead th')) expect(th.className).toContain('sticky top-0');
-    expect(table.parentElement!.className).toBe('overflow-x-auto @min-[56rem]:overflow-visible');
+    expect(table.parentElement!.className).toBe('overflow-x-auto @min-[57.5rem]:[&:not(:lang(ta))]:overflow-visible');
     expect(table.parentElement!.parentElement!.className).toBe('@container');
     expect(table.hasAttribute('data-wrap-headings')).toBe(true);
     expect(table.querySelectorAll('thead th')).toHaveLength(9);

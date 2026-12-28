@@ -322,7 +322,7 @@ it('keeps the page still behind View Details, at three widths and in every theme
 
     // ── Every column of the entitlement table can be reached. At 1280 it once ran past its card, with Available Balance cut off
     // and nothing to scroll: the page hides what is outside it.
-    for (const [theme, width, locale] of [['atelier', 1280, 'en'], ['atelier', 1440, 'en'], ['atelier', 1024, 'en'], ['atelier', 1280, 'ta'], ['atelier', 1440, 'ta'], ['classic', 1280, 'en'], ['monolith', 1280, 'en']] as const) {
+    for (const [theme, width, locale] of [['atelier', 1280, 'en'], ['atelier', 1440, 'en'], ['atelier', 1024, 'en'], ['atelier', 1280, 'ms'], ['atelier', 1280, 'ta'], ['atelier', 1440, 'ta'], ['classic', 1280, 'en'], ['monolith', 1280, 'en']] as const) {
       const where = `the entitlement table, ${theme}, ${width}, ${locale}`, page = await open(b.adminUserId, theme, { width, height: 900 }, hrAddress(first), locale);
       const seen = await page.getByTestId('leave-entitlement-overview-table').evaluate((table) => {
         const box = table.parentElement!, end = Math.max(...[...table.querySelectorAll('th, td')].map((el) => el.getBoundingClientRect().right));

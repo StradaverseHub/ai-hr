@@ -136,7 +136,7 @@ export async function EntitlementOverview({
   // The headings stay in view while the page scrolls (sticky top); the name column stays in view while a narrow
   // table scrolls sideways (sticky left, only while its box is too narrow to hold it).
   const stickyHead = 'sticky top-0 z-10 bg-muted';
-  const stickyName = 'sticky left-0 z-[5] bg-card @min-[56rem]:static';
+  const stickyName = 'sticky left-0 z-[5] bg-card @min-[57.5rem]:[&:not(:lang(ta))]:static';
   const availableCls = 'bg-muted/60 font-semibold';
   const viewKeyFor = Object.fromEntries(years.map((y) => [String(y), `entitlement|${y}`]));
   /** e69ea031 — a row's Details address: this employee, tab, year and panel search, plus the leave type. */
@@ -255,10 +255,11 @@ export async function EntitlementOverview({
             tableId={tableId}
             rows={groups.flatMap((g) => g.rows.map((r) => ({ id: r.leaveTypeId, group: g.pool?.sourceLeaveTypeId ?? null, facts: overviewFilterFacts(r) })))}
           />
-          {/* The room the table really has decides, not the screen: the menu and the employee list take some of it. From 56rem
-              up the table fits, because its headings wrap, and they stick to the page; below that it scrolls sideways. */}
+          {/* The room the table really has decides, not the screen: the menu and the employee list take some of it. From 57.5rem
+              up the table fits, because its headings wrap, and they stick to the page; below that it scrolls sideways. Tamil
+              words are longer and only just fit there, so in Tamil it can always scroll. */}
           <div className="@container">
-          <div className="overflow-x-auto @min-[56rem]:overflow-visible" role="region" aria-label={t('overviewTitle')} tabIndex={0}>
+          <div className="overflow-x-auto @min-[57.5rem]:[&:not(:lang(ta))]:overflow-visible" role="region" aria-label={t('overviewTitle')} tabIndex={0}>
             <table id={tableId} className="w-full text-sm" data-wrap-headings data-testid="leave-entitlement-overview-table">
               <thead className="text-left text-xs uppercase text-muted-foreground">
                 <tr>

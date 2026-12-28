@@ -270,7 +270,7 @@ export function MyLeaveDashboard({
 
   const row = (label: string, value: number | null | undefined) => (
     <div className="flex items-center gap-2 py-0.5 text-xs">
-      <dt className="text-muted-foreground">{label}</dt>
+      <dt className="min-w-0 break-words text-muted-foreground">{label}</dt>
       <dd className="ml-auto pl-3 tabular-nums text-foreground">{fmt(value)}</dd>
     </div>
   );
@@ -321,7 +321,7 @@ export function MyLeaveDashboard({
   const canApplyLine = (c: MyLeaveDashboardCard) =>
     c.canApplyFor != null ? (
       <div className="mt-1.5 flex items-center gap-2 border-t border-border pt-1.5 text-xs font-semibold" data-testid="can-apply-for">
-        <span>{labelAvailable()}</span>
+        <span className="min-w-0 break-words">{labelAvailable()}</span>
         <span className={`ml-auto tabular-nums ${c.canApplyFor < 0 ? 'text-destructive' : ''}`}>{fmt(c.canApplyFor)}</span>
       </div>
     ) : null;
@@ -330,7 +330,7 @@ export function MyLeaveDashboard({
     <>
       {c.expiringSoon != null && (
         <div className="flex items-center gap-2 py-0.5 text-xs">
-          <span className="text-muted-foreground">{tBreakdown('field.expiringSoon')}</span>
+          <span className="min-w-0 break-words text-muted-foreground">{tBreakdown('field.expiringSoon')}</span>
           <span className="ml-auto tabular-nums">{fmt(c.expiringSoon)}</span>
         </div>
       )}
@@ -412,7 +412,7 @@ export function MyLeaveDashboard({
                 className={`flex items-center gap-2 py-0.5 text-xs ${s.key === 'available' ? 'mt-1 border-t border-border pt-1.5 font-semibold' : ''}`}
               >
                 <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: RING_COLORS[s.key] }} />
-                <dt className={s.key === 'available' ? 'text-foreground' : 'text-muted-foreground'}>{s.label}</dt>
+                <dt className={`min-w-0 break-words ${s.key === 'available' ? 'text-foreground' : 'text-muted-foreground'}`}>{s.label}</dt>
                 <dd className="ml-auto pl-3 tabular-nums text-foreground">{s.display}</dd>
               </div>
             ))}
