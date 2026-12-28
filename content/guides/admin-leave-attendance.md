@@ -31,6 +31,16 @@ The Application Rules step says what an employee's application must meet, in eig
 
 A minimum number of days for one application that is higher than the maximum consecutive days must be corrected here before the leave type can be made active.
 
+### Full-day leave on a half-day shift
+
+A full day of leave on a half-day shift deducts 0.5 day. To deduct 1 day for one leave type, open Allowed Durations, tick "Allow Full-Day Deduction for Half-Day Shifts" and save. The full day is then deducted automatically. First Half, Second Half and Hourly leave deduct what they did before.
+
+[Half-day deduction](/admin/leave-config/special-setting) under Special Setting does the same for every leave type in the companies you choose. Either setting is enough: while a company has it on, unticking the box on a leave type changes nothing there. The section says how many of your companies have it on.
+
+The box is greyed out for a leave type that counts every calendar day, because each date already deducts 1 day. Emergency Leave follows the box of the leave type its days are taken from, such as Annual Leave.
+
+The choice applies to new applications and to waiting applications that are edited afterwards. Leave already submitted keeps the days shown when it was submitted, and a cancellation gives back the days that were deducted. Applications made before this setting was added have no stored rule: their cancellation follows the company's setting, as before.
+
 ## Leave cycle and earning method
 
 Each leave type on [Leave Configuration](/admin/leave-config/types) states its own Leave Cycle: Calendar Year, Anniversary Year, Anniversary to Calendar or Event / Lifetime Quota. Where a group's companies use different cycles, an older type may show "Choose a leave cycle"; until you choose, it keeps following each company's cycle.

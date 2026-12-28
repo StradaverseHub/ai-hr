@@ -185,6 +185,9 @@ const MARKERS = [
   'allowUpl',
   // TAB 4 — how it is applied for
   'durations',
+  // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" shares the Allowed durations form under a marker of its own,
+  // drawn only while the box can be used (test/half-shift-deduction-card-c3d7050f.dom.test.tsx).
+  'halfShift',
   'document',
   'applicationLimits',
   'maxConsecutive',
@@ -205,7 +208,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity)', () => {
+  it('renders the listed markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered, 5dce39eb removed leaveUnit, bcf3c0ce removed visibility/placement/essView/formula, 0a9934e0 added minDays/counting/applicationFields, a32e894e added paidSetting, e0a606e2 removed aiSensitivity, c3d7050f added halfShift)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -337,6 +340,7 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   balanceSource: [posted('balanceSourceMode'), posted('balanceSourceTypeId')],
   allowUpl: [posted('allowUnpaidLeaveValue')],
   durations: [posted('duration')],
+  halfShift: [posted('halfShiftFullDeduction')],
   // 0a9934e0 stage 1 — the attachment and reason Required / Optional switches LEFT this card for Step 1's
   // Application Fields (below); the card keeps the attachment details and the HR remark.
   document: [

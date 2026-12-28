@@ -528,6 +528,8 @@ export function reconcileLeaveTaken(
 
 type TakenRow = {
   requestId: string; leaveTypeId: string; leaveType: string; leaveCode: string; unit: string; counting: string | null; dayTypeInclusion: unknown;
+  /** c3d7050f — the half-day-shift rule the application was charged under; null before migration 10850. */
+  halfShiftFullDeduction: boolean | null;
   startDate: string; endDate: string; days: string; unpaidDays: string | null; durationType: string; hours: string | null;
   fromTime: string | null; toTime: string | null; importedHistory: boolean; parentGroupId: string | null; externalReference: string | null;
   appliedOn: string; decidedAt: string | null; approver: string | null;
@@ -564,7 +566,7 @@ export async function leaveManagementTakenTx(
   const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
   const rows = await tx.execute<TakenRow>(sql`
     select r.id as "requestId", r.leave_type_id as "leaveTypeId", lt.name as "leaveType", lt.code as "leaveCode", lt.leave_unit as unit,
-      lt.counting, lt.day_type_inclusion as "dayTypeInclusion",
+      lt.counting, lt.day_type_inclusion as "dayTypeInclusion", r.half_shift_full_deduction as "halfShiftFullDeduction",
       r.start_date::text as "startDate", r.end_date::text as "endDate", r.days::text as days, r.unpaid_days::text as "unpaidDays",
       r.duration_type as "durationType", r.hours::text as hours, r.from_time::text as "fromTime", r.to_time::text as "toTime",
       r.imported_history as "importedHistory", r.parent_group_id as "parentGroupId", r.external_reference as "externalReference",
@@ -598,7 +600,8 @@ export async function leaveManagementTakenTx(
   const approverOf = (r: TakenRow) => r.approver ?? r.deciderName;
   const spans = kept
     .filter((r) => !r.hasPerDate && r.startDate !== r.endDate)
-    .map((r) => ({ key: r.requestId, start: r.startDate, end: r.endDate, counting: r.counting, dayTypeInclusion: r.dayTypeInclusion }));
+    .map((r) => ({ key: r.requestId, start: r.startDate, end: r.endDate, counting: r.counting, dayTypeInclusion: r.dayTypeInclusion,
+      halfShiftFullDeduction: r.halfShiftFullDeduction }));
   const weighed = spans.length > 0 ? await countedDateWeightsForSpans(tx, selection.employmentId, spans) : new Map<string, { date: string; weight: number }[]>();
   const sources = kept.map((r): LeaveTakenSource => {
     const days = Number(r.days);

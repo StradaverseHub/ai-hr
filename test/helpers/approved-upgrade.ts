@@ -891,6 +891,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14230,when:1795495010830,tag:'10830_leave_superior_levels'},
  // 28 Dec 2026 (board 40efe4ea, 10840, PROVISIONAL) — Application Status: app.leave_request_approver_names(uuid[]), the name and Employee ID of the people a leave request waits for or was decided by, for HR of the employee's company. Superiors above the first level come from 10830's app.leave_superiors, which it checks for. One definer function and its grant. No table, column, policy or data change.
  {idx:14240,when:1795495010840,tag:'10840_leave_approver_names'},
+ // 28 Dec 2026 (board c3d7050f, 10850, PROVISIONAL) — a full day on a half-day shift may cost a full day, per leave type: leave_type.half_shift_full_deduction (not null, default false) and leave_request.half_shift_full_deduction (null allowed, the rule an application was charged under). No row, policy, grant, function or index changes.
+ {idx:14250,when:1795495010850,tag:'10850_leave_half_shift_full_deduction'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1067,6 +1069,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10820_leave_resignation_pay_items':'c3886726ab3821a7f4fa7af83c320922be4a34e5838e473a743e16ee7aef9b1e',
  '10830_leave_superior_levels':'ee1c9a03b9031701cdadb3db0bad57a02dcaf39f21e03301713e815c8c6df7fe',
  '10840_leave_approver_names':'0b7a548cdb473f1b3d76a8a5e52f85e6a4acddbc77278443ace9314464c87a42',
+ '10850_leave_half_shift_full_deduction':'d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -2003,6 +2003,11 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   const durations = touchDurations
     ? (fd.getAll('duration').map(String) as LeaveDurationType[])
     : undefined;
+  // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts" shares the Allowed durations card but has a marker of its own,
+  // `halfShift=1`, because the box is greyed out for a leave type that counts calendar days: the marker is then not sent, and
+  // saving the card's other boxes keeps the stored choice. A page opened before the box existed sends neither.
+  const halfShiftFields: { halfShiftFullDeduction?: boolean } =
+    fd.get('halfShift') === '1' ? { halfShiftFullDeduction: fd.get('halfShiftFullDeduction') === 'on' } : {};
   // Supporting-document config: the document sub-form posts `document=1` (marker) so a rename / eligibility
   // / durations edit that omits it leaves the doc columns untouched (same tri-state guard).
   const touchDocument = fd.get('document') === '1';
@@ -2340,6 +2345,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       eligibility,
       probationEligibility,
       durations,
+      ...halfShiftFields,
       ...docFields,
       ...payrollFields,
       ...requestRuleFields,

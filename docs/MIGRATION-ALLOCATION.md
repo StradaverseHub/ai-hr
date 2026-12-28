@@ -1,3 +1,20 @@
+# Full-day deduction for half-day shifts, per leave type (board c3d7050f, revision 1), 28 December 2026
+
+Reserve `10850_leave_half_shift_full_deduction`, journal index `14250`, timestamp `1795495010850`, SQL SHA-256
+`d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 46, whose journal ends at `10810_leave_benefit_date_any_date`
+(index `14210`). 10820 to 10840 ARE NOT IN THIS BRANCH: 10850 must never be installed before them if they ship, because a lower
+number arriving after a higher one is applied would be silently skipped. It needs none of its neighbours. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Two columns: `leave_type.half_shift_full_deduction` (boolean, not null, default false), the checkbox "Allow Full-Day Deduction for
+Half-Day Shifts", and `leave_request.half_shift_full_deduction` (boolean, null allowed), the rule an application was charged
+under. Neither table is rewritten (a constant default, and a nullable column); each is locked briefly while the catalog changes,
+with a 5 second `lock_timeout`. Grants: none, both tables are granted as tables. Row security, policies, functions, triggers and
+indexes are unchanged; the leave type version trigger (10030) compares whole rows and covers the new column. No backfill and no
+data script: with every box unticked and no stored rule, every figure is what it was. The previous build never names the columns;
+an application it takes after the migration has no stored rule and is read as before. This record carries no deployment authority.
+
 # Application Status, approver names (board 40efe4ea, revision 1), 28 December 2026
 
 Reserve `10840_leave_approver_names`, journal index `14240`, timestamp `1795495010840`, SQL SHA-256

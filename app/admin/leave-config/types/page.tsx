@@ -388,6 +388,9 @@ export default async function LeaveConfigTypesPage({
     // 0a9934e0 stage 1 — the minimum, and the lock on the counting choice once applications exist.
     minDaysPerApplication: applicationRule?.minDaysPerApplication == null ? null : Number(applicationRule.minDaysPerApplication),
     hasApplications: applicationRule?.hasApplications === true,
+    // c3d7050f: the half-day shift rule, and the company-wide setting that deducts the full day for every leave type.
+    halfShiftFullDeduction: applicationRule?.halfShiftFullDeduction === true,
+    halfShiftCompanies: { count: applicationRule?.halfShiftFullCompanies ?? 0, href: leaveConfigScreenHref('specialSetting') },
     perDateApproval: lt.perDateApproval ?? false,
     duplicateApplicationPolicy: lt.duplicateApplicationPolicy ?? null,
     // A plain array of plain objects — serialisable, so it may cross the boundary.

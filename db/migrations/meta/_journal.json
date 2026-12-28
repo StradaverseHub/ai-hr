@@ -9311,6 +9311,13 @@
       "when": 1795495010840,
       "tag": "10840_leave_approver_names",
       "breakpoints": true
+    },
+    {
+      "idx": 14250,
+      "version": "7",
+      "when": 1795495010850,
+      "tag": "10850_leave_half_shift_full_deduction",
+      "breakpoints": true
     }
   ]
 }
