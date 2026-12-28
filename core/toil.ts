@@ -1041,7 +1041,7 @@ export function extendedMinutesAfterShiftEnd(p: { otMinutes: number | null; calc
 // half a day, rounded down, capped at one" agree only until a company changes a threshold. See that file.
 import { attendanceClaimWindow, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
 import { actorDisplayNameSql } from './actor-display-names';
-import { inCreditScope, theirRows, whoCte } from './replacement-credit-scope';
+import { inCreditScope, ofWho, whoCte } from './replacement-credit-scope';
 // r406 — `leaveCreditWindowCredit` joins the re-export: the one Leave Credit row window → days step.
 export { eligibleExtendedMinutes, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
 
@@ -3646,9 +3646,10 @@ async function earnedCreditRegisterTx(tx:Tx,ctx:SessionContext,p:CreditRegisterR
     const whose=audience==='own'?sql`e.person_id=${ctx.personId}::uuid`:inCreditScope(p);
     const page=Array.from(await tx.execute<RegisterPageRow>(sql`
       with ${whoCte(whose)},lot as (
-        select a.id,a.employment_id,who.name,a.worked_date,a.created_at,a.expires_on,a.status::text as state,
+        select a.id,a.employment_id,a.worked_date,a.created_at,a.expires_on,a.status::text as state,
             a.days_credited as earned,a.days_taken as used,greatest(a.days_credited-a.days_taken,0) as remaining
-          from ${theirRows('toil_accrual')} a
+          from toil_accrual a
+         where ${ofWho(sql`a.employment_id`)}
       ),credit as (select lot.*,${creditStatusSql(today)} as status from lot
       ),matched as materialized (
         select c.*,row_number() over (order by c.worked_date desc,c.created_at desc,c.id desc)::int as position,
@@ -3663,11 +3664,12 @@ async function earnedCreditRegisterTx(tx:Tx,ctx:SessionContext,p:CreditRegisterR
             coalesce(sum(available),0) as available,coalesce(sum(paid_out),0) as paid_out,min(expires_on) filter (where available>0) as next_on
           from matched
       ),soonest as (
-        select sum(m.available) as days,count(distinct m.employment_id)::int as employees,min(m.name) as name
+        select sum(m.available) as days,count(distinct m.employment_id)::int as employees,min(m.employment_id::text)::uuid as first_employee
           from matched m join total t on m.expires_on=t.next_on where m.available>0
       )
       select t.matched,t.earned::text,t.used::text,t.expired::text,t.available::text,t.paid_out::text,t.next_on::text,
-          s.days::text as next_days,s.employees as next_employees,s.name as next_name,m.position,m.id
+          s.days::text as next_days,s.employees as next_employees,
+          (select who.name from who where who.id=s.first_employee) as next_name,m.position,m.id
         from total t cross join soonest s left join matched m on
           m.position>${askedPage===null?sql`${skip}::bigint`:sql`${limit}::bigint*least(${askedPage}::bigint,greatest(t.matched-1,0)/${limit}::bigint)`}
           and m.position<=${limit}::bigint+${askedPage===null?sql`${skip}::bigint`:sql`${limit}::bigint*least(${askedPage}::bigint,greatest(t.matched-1,0)/${limit}::bigint)`}

@@ -264,8 +264,8 @@ it('the figures first, the history in a panel, and nothing moves', async ({ sign
     judged(locale, `${name} panel filtered`, await fits(page, `${PANEL} table`), 11, size);
     await shot(page, `${name}-4-panel-filter`);
     if (!isWide(size)) {
-      // One movement as a card, from its name to who wrote it.
-      await panel.locator('tbody tr').first().scrollIntoViewIfNeeded();
+      // One movement as a card, from its name to who wrote it, clear of the page numbers at the foot.
+      await panel.locator('tbody tr').first().evaluate((card) => card.scrollIntoView({ block: 'start' }));
       await panel.locator('tbody tr').first().screenshot({ path: join(evidence, `939767d3-${name}-7-panel-card.png`) });
       await panel.locator('[data-drawer-body]').evaluate((body) => body.scrollTo({ top: 0 }));
     }

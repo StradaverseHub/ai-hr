@@ -153,8 +153,8 @@ describe('HR > Replacement Credit at 3 and at 5,000 employees',()=>{
    expect(large.who.result.rows).toHaveLength(20);expect(large.who.result.more).toBe(true);
    // What the page asked the ledger for is about the credits of one page, by their own id.
    for(const {sql:text} of large.whole.statements.filter(s=>/\bleave_ledger\b/i.test(s.sql)))expect(text,'the page does not read the ledger as a whole').not.toMatch(/from\s+"?leave_ledger|join\s+leave_ledger\s+l\s/i);
-   for(const [what,statements] of [['page',large.whole.statements],['history',large.first.statements],['search',large.who.statements]] as const){
-    const plans=(await explainStatements(statements,60)).filter(p=>p.executionMs!==null||p.error).sort((x,y)=>(y.executionMs??0)-(x.executionMs??0)).slice(0,what==='page'?3:1);
+   for(const [what,statements] of [['page',large.whole.statements],['page, status and dates',large.filtered.statements],['history',large.first.statements],['search',large.who.statements]] as const){
+    const plans=(await explainStatements(statements,60)).filter(p=>p.executionMs!==null||p.error).sort((x,y)=>(y.executionMs??0)-(x.executionMs??0)).slice(0,what.startsWith('page')?3:1);
     for(const {hotspots,sql:text,...plan} of plans)console.log('RC939_PLAN '+JSON.stringify({persona,what,...plan,sql:text.slice(0,60),
       nodes:hotspots.filter(h=>h.relation||h.totalMs>5).slice(0,30).map(h=>`${h.node}${h.relation?` ${h.relation}`:''}: ${h.totalMs} ms, ${h.rows} x ${h.loops}${h.removed?`, ${h.removed} left out`:''}`)}));
    }
