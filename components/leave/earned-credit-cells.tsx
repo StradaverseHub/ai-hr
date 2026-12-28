@@ -18,7 +18,7 @@ export async function EarnedCreditTable({rows,action}:{rows:readonly EarnedLeave
   const cells=await Promise.all(rows.map(row=>EarnedCreditCells({row,includeEmployee:true})));
   const day='min-w-[5rem]',figure=['000.00'];
   const headings:[heading:string,share:string,least:string,words?:readonly string[]][]=[
-    [t('col.dateWorked'),'w-[10.5%]',`${day} text-xs`,Object.values(KIND_KEY).map(key=>t(key))],[t('col.employee'),'w-[13%]','min-w-[6.4rem]'],
+    [t('col.dateWorked'),'w-[10.5%]',`${day} text-xs`,Object.values(KIND_KEY).map(key=>t(key))],[t('col.employee'),'w-[13%]','min-w-[5.6rem]'],
     [tr('earned'),'w-[7%]','text-sm',figure],[tr('used'),'w-[9%]','min-w-[4.5rem] text-sm',figure],[tr('availableBalance'),'w-[8.5%]','text-sm',figure],[t('col.expires'),'w-[10.5%]',day],
     [t('col.reason'),'w-[11%]','min-w-[4.3rem]'],[tr('addedBy'),'w-[10%]','min-w-[5.1rem] text-sm',[t('bySystem')]],
     [t('col.status'),'w-[13.5%]','max-w-[9.6rem] px-2 text-xs font-medium',Object.values(STATUS_KEY).map(key=>tr(key))],

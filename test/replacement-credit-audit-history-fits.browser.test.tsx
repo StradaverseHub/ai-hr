@@ -1,12 +1,12 @@
 /**
  * 939767d3 — the Audit History panel in the real browser engines, in six languages, in a window of 1280 and of 1366 pixels: all 11
  * columns are on the screen without a sideways scroll, every date is in one piece, nothing hangs out of its column, and the panel
- * leaves a part of the page in sight. In a window of 768 it fills the screen and shows each movement as a card. The people and
+ * leaves a part of the page in sight; a filter that leaves one short line moves no heading. In a window of 768 it fills the screen and shows each movement as a card. The people and
  * the reasons are examples only. What HR does in it is in replacement-credit-audit-history-939767d3.dom.test.tsx.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/admin/leave-config/leave-credit', useSearchParams: () => new URLSearchParams() }));
@@ -37,6 +37,9 @@ const ROWS: LeaveCreditHistoryLine[] = LEAVE_CREDIT_MOVEMENTS.map((movement, i) 
   status: STATUSES[i % STATUSES.length]!,
 }));
 
+/** A line with the shortest things a line holds. */
+const SHORT: LeaveCreditHistoryLine = { ...ROWS[0]!, ledgerEntryId: 'short', movement: 'other', employeeName: 'Aina', employeeCode: null, workedDate: null, workedDayKind: null, balanceBefore: 0, days: 1, balanceAfter: 1, expiresOn: null, reason: null, actorName: null, actorIsSystem: false, status: null };
+
 const DATES = /\d{2}-[A-Za-z]{3}-\d{4}/g;
 /** Dates that stand on more than one line. */
 const broken = (root: HTMLElement) => {
@@ -62,7 +65,7 @@ async function openAt(locale: Locale, width: number, height: number) {
   document.documentElement.setAttribute('data-ui-theme', 'atelier');
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
-      <AuditHistoryButton employee={null} read={async () => ({ ok: true, value: { rows: ROWS, matched: 312, page: 1 } })} search={async () => ({ ok: true, value: { rows: [], more: false } })} />
+      <AuditHistoryButton employee={null} read={async (asked) => ({ ok: true, value: asked.movement ? { rows: [SHORT], matched: 1, page: 1 } : { rows: ROWS, matched: 312, page: 1 } })} search={async () => ({ ok: true, value: { rows: [], more: false } })} />
     </NextIntlClientProvider>,
   );
   screen.getByTestId('replacement-credit-audit-history').click();
@@ -90,6 +93,15 @@ describe.each(Object.keys(RAW) as Locale[])('%s', (locale) => {
     expect(table.textContent!.match(DATES)!.length, 'every line has its dates').toBeGreaterThan(ROWS.length * 3);
     expect(broken(table), 'a date is in one piece').toEqual([]);
     expect(hanging(table), widths).toEqual([]);
+  });
+  it('the headings stand still whatever the lines say', async () => {
+    const { table, panel } = await openAt(locale, 1366, 800);
+    const places = () => [...panel.querySelectorAll('thead th')].map((h) => { const r = h.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(' '); });
+    const before = places();
+    expect(within(table).getAllByRole('row')).toHaveLength(1 + ROWS.length);
+    fireEvent.change(panel.querySelector('select')!, { target: { value: 'other' } });
+    await expect.poll(() => within(panel).getAllByRole('row').length).toBe(2);
+    expect(places()).toEqual(before);
   });
   it('in a window of 768 the panel fills the screen', async () => {
     const { table, panel, body } = await openAt(locale, 768, 1024), at = panel.getBoundingClientRect();

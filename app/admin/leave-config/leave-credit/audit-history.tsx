@@ -60,7 +60,7 @@ export function AuditHistoryButton({ employee, ...reads }: Reads & { /** Chosen 
         description={t('audit.description')}
         width="wide"
         // Wide enough for all 11 columns; full screen on a phone and a tablet, as every drawer.
-        className="lg:w-[max(70vw,66rem)]"
+        className="lg:w-[max(70vw,67rem)]"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           button.current?.focus({ preventScroll: true });
@@ -193,16 +193,16 @@ const STATUS = {
  */
 const COLUMNS = [
   { column: 'date', share: 'w-[9.5%]', least: 'min-w-[4.9rem]' },
-  { column: 'employee', share: 'w-[13%]', least: 'min-w-[6.4rem]' },
-  { column: 'movement', share: 'w-[11.5%]', least: 'max-w-[8.6rem] text-[13px]', words: Object.values(MOVEMENT_KEY) },
+  { column: 'employee', share: 'w-[13%]', least: 'min-w-[5.6rem]' },
+  { column: 'movement', share: 'w-[11.5%]', least: 'max-w-[9rem] text-[13px]', words: Object.values(MOVEMENT_KEY) },
   { column: 'dateWorked', share: 'w-[9.5%]', least: 'min-w-[4.9rem] text-xs', words: Object.values(KIND_KEY) },
   { column: 'before', share: 'w-[6.5%] text-right', least: 'text-[13px]', figure: '000.00' },
   { column: 'amount', share: 'w-[7%] text-right', least: 'text-[13px]', figure: '+000.00' },
   { column: 'after', share: 'w-[6%] text-right', least: 'text-[13px]', figure: '000.00' },
   { column: 'expires', share: 'w-[9.5%]', least: 'min-w-[4.9rem]' },
   { column: 'reason', share: 'w-[9%]', least: 'min-w-[4.3rem]' },
-  { column: 'by', share: 'w-[9.5%]', least: 'min-w-[5.1rem]' },
-  { column: 'status', share: 'w-[9%]', least: 'max-w-[8.4rem] px-2 text-xs', words: Object.values(STATUS).map((status) => status.key) },
+  { column: 'by', share: 'w-[9.5%]', least: 'min-w-[4.9rem]' },
+  { column: 'status', share: 'w-[9%]', least: 'max-w-[9.6rem] px-2 text-xs font-medium', words: Object.values(STATUS).map((status) => status.key) },
 ] as const satisfies readonly { column: string; share: string; least: string; words?: readonly string[]; figure?: string }[];
 
 function Movements({ rows }: { rows: readonly LeaveCreditHistoryLine[] }) {
