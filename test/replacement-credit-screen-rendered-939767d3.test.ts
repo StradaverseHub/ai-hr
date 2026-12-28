@@ -5,6 +5,7 @@
  *    column of the list and all 11 of the history are on the screen; on a tablet and a phone the panel fills it.
  *  - NOTHING MOVES. The browser notes on every frame where each part stands while HR filters, turns the page and types dates the
  *    wrong way round, on the page and in the panel, and while the panel opens and closes over the page.
+ *  - A total of five figures stands on one line, whole, in every language: on a phone, and where it is longest beside the menu too.
  *  - The panel: every movement, a filter, nothing found, not loaded with Try again; the address never changes; the keyboard is
  *    back on the button and the page where it was.
  *  - Six languages, light and dark. Tamil, Thai and Chinese are judged where the machine can draw them (test/helpers/script-fonts.ts):
@@ -20,6 +21,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import * as s from '../db/schema';
 import { LOCALE_COOKIE, locales } from '../i18n/config';
+import { formatDmy } from '../lib/date-display';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
@@ -52,8 +54,10 @@ const isWide = (size: Size) => SIZES[size].width >= 1280;
 const ADDRESS = '/admin/leave-config/leave-credit';
 const BUTTON = '[data-testid="replacement-credit-audit-history"]', LIST = '[data-testid="earned-leave-credits"]', FORM = '[data-testid="credit-list-filter"]', PANEL = '[role="dialog"]';
 const FIELDS = ':is(label, input:not([type="hidden"]), select, [data-date-field], button[type="submit"])';
+/** What stands over the list: the buttons, the figures and the filters. */
+const OVER_THE_LIST = `main h1, ${BUTTON}, [data-testid="leave-credit-add"], [data-figure], [data-testid="credit-summary-whose"], ${FORM} ${FIELDS}`;
 /** Everything of the page that is there whatever the list holds. The rows, and what stands under them, are as long as the list. */
-const PAGE_PARTS = `main h1, ${BUTTON}, [data-testid="leave-credit-add"], [data-figure], [data-testid="credit-summary-whose"], ${FORM} ${FIELDS}, ${LIST} thead th`;
+const PAGE_PARTS = `${OVER_THE_LIST}, ${LIST} thead th`;
 /** The same of the panel, whose numbered pages stand at its foot. */
 const PANEL_PARTS = `${PANEL} h2, ${PANEL} [data-testid="audit-history"] ${FIELDS}, ${PANEL} thead th, ${PANEL} [data-testid="numbered-pager"]`;
 
@@ -103,6 +107,14 @@ const fits = (page: Page, table: string) => page.evaluate((selector) => {
   }
   return { page: Math.max(0, doc.scrollWidth - innerWidth), main: wide(main), panel: wide(body), table: wide(box), columns, broken: [...new Set(broken)] };
 }, table);
+/** Each figure as it is drawn: on how many lines, and how much of its card's width is left beside it. */
+const figuresDrawn = (page: Page) => page.locator('[data-figure]').evaluateAll((cards) => cards.map((card) => {
+  const dd = card.querySelector('dd')!, words = document.createRange();
+  words.selectNodeContents(dd);
+  let lines = 0, foot = -Infinity;
+  for (const r of [...words.getClientRects()].filter((r) => r.width > 0).sort((x, y) => x.top - y.top)) { if (r.top >= foot - 2) lines += 1; foot = Math.max(foot, r.bottom); }
+  return { figure: (card as HTMLElement).dataset.figure, says: dd.textContent!, lines, left: Math.floor(dd.getBoundingClientRect().right - words.getBoundingClientRect().right + 0.5) };
+}));
 
 it('the figures first, the history in a panel, and nothing moves', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
@@ -143,14 +155,14 @@ it('the figures first, the history in a panel, and nothing moves', async ({ sign
   const checks: Record<string, unknown> = {}, errors: string[] = [];
   const save = () => writeFileSync(join(evidence, '939767d3-checks.json'), JSON.stringify(checks, null, 1));
   const shot = (page: Page, name: string) => page.screenshot({ path: join(evidence, `939767d3-${name}.png`) });
-  const open = async (locale: Locale, size: Size, theme: 'light' | 'dark' = 'light') => {
+  const open = async (locale: Locale, size: Size, theme: 'light' | 'dark' = 'light', address = ADDRESS) => {
     const context = await browser!.newContext({ viewport: SIZES[size] });
     await context.addCookies([{ name: 'dev_user', value: b.adminUserId, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }]);
     await context.addInitScript((wanted) => { try { localStorage.setItem('theme', wanted); } catch { /* blank page */ } }, theme);
     const page = await context.newPage();
     page.setDefaultTimeout(60_000);
     page.on('pageerror', (error) => errors.push(`${locale} ${size}: ${error.message}`));
-    expect((await preview!.goto(page, ADDRESS, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    expect((await preview!.goto(page, address, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
     // A hidden copy can stand beside the list for a moment while the page streams in: wait for the one that is seen, then for exactly one.
     await page.locator(LIST).filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
@@ -317,6 +329,34 @@ it('the figures first, the history in a panel, and nothing moves', async ({ sign
     await openPanel(page);
     judged('en', `dark-${size} panel`, await fits(page, `${PANEL} table`), 11, size);
     await shot(page, `dark-${size}-3-panel`);
+    await page.context().close();
+  }
+
+  // Totals of five figures, up to 99999.50 days. Written last: everything above counts the lines of the history.
+  const many = await historyPerson(b, b.companyId, 'Fictional Total', 'RC-0900');
+  for (const [i, state] of (['active', 'taken', 'lapsed', 'converted_to_pay'] as const).entries()) for (let n = 0; n < 10; n++)
+    await w.lot(many, { worked: addDays(today, -400 - 10 * i - n), expires: addDays(today, 200), source: 'hr_manual_grant', kind: 'rest_day', note: 'Fictional total', days: 9999.95, taken: state === 'taken' ? 9999.95 : 0, state });
+  const LONGEST = [...locales.map((locale) => [locale as Locale, 'small'] as const), ['ta', 'tablet'], ['ta', 'narrow'], ['en', 'narrow']] as const;
+  for (const [locale, size] of LONGEST) {
+    const name = `${locale}-${size}`, page = await open(locale, size, 'light', `${ADDRESS}?employee=${many.employmentId}`);
+    const whole = async (what: string, days: RegExp, expiry: RegExp | string) => {
+      const drawn = await figuresDrawn(page);
+      checks[`${name}: ${what}`] = drawn;
+      save();
+      expect(drawn.map((figure) => figure.figure), `${name}: ${what}`).toEqual(['available', 'used', 'expired', 'paidOut', 'nextExpiry']);
+      for (const figure of drawn) expect.soft(figure.says, `${name}: ${what}, ${figure.figure}`).toMatch(figure.figure === 'nextExpiry' ? expiry : days);
+      if (!canDraw(locale)) return;
+      expect.soft(drawn.filter((figure) => figure.lines !== 1 || figure.left < 0), `${name}: ${what}, each on one line and whole`).toEqual([]);
+    };
+    await whole('a total of five figures', /^99999\.50 \S+$/, formatDmy(addDays(today, 200)));
+    await shot(page, `${name}-8-long-total`);
+    await still(page, `${name}: a long total becomes a short one`, OVER_THE_LIST, 17, async () => {
+      await choose(page, FORM, h.aina.code, h.aina.name);
+      await page.locator(`${FORM} button[type="submit"]`).click();
+      await page.waitForURL((url) => url.searchParams.get('employee') === h.aina.employmentId);
+      await page.locator('[data-testid="credit-summary-whose"]').filter({ hasText: h.aina.name }).waitFor();
+    });
+    await whole('a short total', /^\d\.\d\d \S+$/, /^(\d\d-\S{3}-\d{4}|—)$/);
     await page.context().close();
   }
   checks['languages with a font here'] = locales.filter(canDraw);
