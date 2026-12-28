@@ -134,9 +134,9 @@ export async function EntitlementOverview({
   const thNum = `${th} text-right`;
   const tdNum = 'whitespace-nowrap px-2 py-2 text-right align-top tabular-nums';
   // The headings stay in view while the page scrolls (sticky top); the name column stays in view while a narrow
-  // screen scrolls sideways (sticky left, below `lg` only, where the table may scroll).
+  // table scrolls sideways (sticky left, only while its box is too narrow to hold it).
   const stickyHead = 'sticky top-0 z-10 bg-muted';
-  const stickyName = 'sticky left-0 z-[5] bg-card lg:static';
+  const stickyName = 'sticky left-0 z-[5] bg-card @min-[56rem]:static';
   const availableCls = 'bg-muted/60 font-semibold';
   const viewKeyFor = Object.fromEntries(years.map((y) => [String(y), `entitlement|${y}`]));
   /** e69ea031 — a row's Details address: this employee, tab, year and panel search, plus the leave type. */
@@ -255,9 +255,11 @@ export async function EntitlementOverview({
             tableId={tableId}
             rows={groups.flatMap((g) => g.rows.map((r) => ({ id: r.leaveTypeId, group: g.pool?.sourceLeaveTypeId ?? null, facts: overviewFilterFacts(r) })))}
           />
-          {/* Sideways scrolling only below `lg`; from `lg` up the table fits and its headings stick to the page. */}
-          <div className="overflow-x-auto lg:overflow-visible" role="region" aria-label={t('overviewTitle')} tabIndex={0}>
-            <table id={tableId} className="w-full text-sm" data-testid="leave-entitlement-overview-table">
+          {/* The room the table really has decides, not the screen: the menu and the employee list take some of it. From 56rem
+              up the table fits, because its headings wrap, and they stick to the page; below that it scrolls sideways. */}
+          <div className="@container">
+          <div className="overflow-x-auto @min-[56rem]:overflow-visible" role="region" aria-label={t('overviewTitle')} tabIndex={0}>
+            <table id={tableId} className="w-full text-sm" data-wrap-headings data-testid="leave-entitlement-overview-table">
               <thead className="text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th scope="col" className={`${th} ${stickyHead} left-0 z-20 min-w-[11rem]`}>{t('colLeaveType')}</th>
@@ -286,6 +288,7 @@ export async function EntitlementOverview({
                 })}
               </tbody>
             </table>
+          </div>
           </div>
         </>
       )}

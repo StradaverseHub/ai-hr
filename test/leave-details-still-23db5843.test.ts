@@ -104,9 +104,9 @@ it('keeps the page still behind View Details, at three widths and in every theme
     // 180 ms is how long the list waits before it asks; twice that with nothing asked is quiet.
     await expect.poll(() => a.open === 0 && performance.now() - a.last > 450, { timeout: 60_000, interval: 50 }).toBe(true);
   };
-  const open = async (userId: string, theme: string, viewport: { width: number; height: number }, address: string) => {
+  const open = async (userId: string, theme: string, viewport: { width: number; height: number }, address: string, locale = 'en') => {
     const context = await browser!.newContext({ viewport });
-    await context.addCookies([{ name: 'dev_user', value: userId, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }, { name: UI_THEME_COOKIE, value: theme, url: origin }]);
+    await context.addCookies([{ name: 'dev_user', value: userId, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }, { name: UI_THEME_COOKIE, value: theme, url: origin }]);
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
     const a = { open: 0, last: performance.now() }, mine = (url: string) => /[?&]_rsc=|\/api\/leave\/inquiry\/employees/.test(url);
@@ -318,6 +318,21 @@ it('keeps the page still behind View Details, at three widths and in every theme
       await own.waitForTimeout(100);
       await check(mine('the button half hidden at the bottom of the box'), own, half!, { by: 'keyboard', close: 'Escape' });
       await own.context().close();
+    }
+
+    // ── Every column of the entitlement table can be reached. At 1280 it once ran past its card, with Available Balance cut off
+    // and nothing to scroll: the page hides what is outside it.
+    for (const [theme, width, locale] of [['atelier', 1280, 'en'], ['atelier', 1440, 'en'], ['atelier', 1024, 'en'], ['atelier', 1280, 'ta'], ['atelier', 1440, 'ta'], ['classic', 1280, 'en'], ['monolith', 1280, 'en']] as const) {
+      const where = `the entitlement table, ${theme}, ${width}, ${locale}`, page = await open(b.adminUserId, theme, { width, height: 900 }, hrAddress(first), locale);
+      const seen = await page.getByTestId('leave-entitlement-overview-table').evaluate((table) => {
+        const box = table.parentElement!, end = Math.max(...[...table.querySelectorAll('th, td')].map((el) => el.getBoundingClientRect().right));
+        return { end: Math.round(end), box: Math.round(box.getBoundingClientRect().right), room: box.clientWidth, scrolls: getComputedStyle(box).overflowX === 'auto' };
+      });
+      checks[where] = seen;
+      await page.screenshot({ path: join(evidence, `23db5843-table-${theme}-${width}-${locale}.png`) });
+      if (locale === 'en' && width >= 1280) expect.soft(seen.end, `${where}: it fits`).toBeLessThanOrEqual(seen.box + 1);
+      expect.soft(seen.end <= seen.box + 1 || seen.scrolls, `${where}: it fits, or it can be scrolled`).toBe(true);
+      await page.context().close();
     }
 
     // ── Without the rule the same measurement sees the page move, so the stillness above means something.
