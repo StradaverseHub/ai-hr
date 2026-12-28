@@ -8,7 +8,8 @@
  *   · an employee and a manager who post the form themselves are sent away, and nothing changes;
  *   · the stored value is the one boolean it always was, one audit entry for each company that moved, and none ticked turns it
  *     off in every company of the administrator;
- *   · the save answers with a value: it opens no other page and draws nothing again by itself.
+ *   · the save answers with a value: it opens no other page and draws nothing again by itself;
+ *   · the two addresses that used to hold these settings open their new page without one read.
  * What the setting does to a deduction is unchanged: test/half-day-schedule-leave.test.ts, test/leave-half-day-edge.test.ts and
  * test/half-shift-full-deduction-c3d7050f.test.ts. Module mocks as in test/half-shift-setting-c3d7050f.test.ts. All names are
  * invented.
@@ -48,9 +49,12 @@ import { redirect } from 'next/navigation';
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { setLeaveHalfDayFullDeductionCompaniesAction } from '../app/admin/actions';
+import CompanyRulesPage from '../app/admin/leave-config/company-rules/page';
+import SpecialSettingPage from '../app/admin/leave-config/special-setting/page';
 import type { HalfDayCompany } from '../app/admin/leave-config/types/half-day-companies';
 import LeaveConfigTypesPage from '../app/admin/leave-config/types/page';
 import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { observeStatements } from './helpers/statement-observer';
 
 let b: Base;
 let north: string, south: string, closed: string, elsewhere: Base;
@@ -130,6 +134,18 @@ describe('a708233b · which companies the page offers', () => {
   it('the other steps of the leave type are offered no company', async () => {
     expect(await offered(adminCtx(b))).toBeUndefined();
     expect(await offered(adminCtx(b), 'payroll')).toBeUndefined();
+  });
+});
+
+describe('a708233b · the two old addresses', () => {
+  it.each([
+    ['Company Rules', CompanyRulesPage, '/admin/leave-config/settings'],
+    ['Special Setting', SpecialSettingPage, '/admin/leave-config/types'],
+  ] as const)('%s is sent on without one read: the page it opens checks who asks', async (_name, page, to) => {
+    state.session = undefined;
+    const sentOn = await observeStatements(() => page({ searchParams: Promise.resolve({}) }).then(() => 'drawn', (error: unknown) => String(error)));
+    expect(sentOn.result).toBe(`Error: NEXT_REDIRECT ${to}`);
+    expect([sentOn.transactions, sentOn.statements.length]).toEqual([0, 0]);
   });
 });
 
