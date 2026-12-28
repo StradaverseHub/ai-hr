@@ -29,7 +29,7 @@ export async function CreditSummary({ summary, employee }: { summary: CreditRegi
           <div key={figure.key} data-figure={figure.key} className={cn('min-w-0 rounded-xl border border-border bg-card px-4 py-3', figure.note && 'col-span-2 @4xl:col-span-1')}>
             <dt className="text-xs text-muted-foreground">{figure.label}</dt>
             <dd className="mt-1 text-lg font-semibold tabular-nums text-foreground">{figure.value}</dd>
-            {figure.note && <dd title={figure.note} className="mt-0.5 line-clamp-2 h-8 text-xs leading-4 text-muted-foreground [overflow-wrap:anywhere]">{figure.note}</dd>}
+            {figure.note && <dd title={figure.note} className="mt-0.5 line-clamp-2 h-8 text-xs leading-4 @sm:line-clamp-1 @sm:h-4 @4xl:line-clamp-2 @4xl:h-8 text-muted-foreground [overflow-wrap:anywhere]">{figure.note}</dd>}
           </div>
         ))}
       </dl>

@@ -4,6 +4,7 @@ import { useCallback, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { EmployeeName, btnGhost, inputCls, tableDateCls } from '@/components/ui';
 import { DateField } from '@/components/ui/date-field';
+import { ColumnMinimum, employeeInColumnCls } from '@/components/ui/column-minimum';
 import { Drawer } from '@/components/ui/drawer';
 import { StackedBody, StackedHead, StackedRow, StackedTable, StackedTd, StackedTh } from '@/components/ui/stacked-table';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
@@ -22,7 +23,7 @@ import { askableDate, datesReversed } from '@/lib/replacement-credit-list';
 import { cn } from '@/lib/utils';
 import { useAnswer } from '../entitlement-tables/use-answer';
 import { EmployeeSearch } from './employee-search';
-import { DatesMessage, FilterField } from './list-filter';
+import { DatesMessage, FilterField, filterGridCls } from './list-filter';
 import { NumberedPager } from './numbered-pager';
 
 type Reads = { read: ReadCreditHistory; search: SearchCreditEmployees };
@@ -99,11 +100,11 @@ function AuditHistory({ employee, read, search }: Reads & { employee: CreditEmpl
   return (
     <div ref={top} className="flex min-h-full flex-col text-sm" data-testid="audit-history">
       <div className="@container">
-        <div className="grid grid-cols-1 items-end gap-3 @md:grid-cols-2 @4xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_9.5rem_9.5rem_auto]">
-          <FilterField id={`${id}-employee`} label={t('filterEmployee')}>
+        <div className={filterGridCls}>
+          <FilterField id={`${id}-employee`} label={t('filterEmployee')} wide>
             <EmployeeSearch id={`${id}-employee`} value={filters.employee} onChange={(next) => change({ ...filters, employee: next })} search={search} />
           </FilterField>
-          <FilterField id={`${id}-movement`} label={t('filterMovement')}>
+          <FilterField id={`${id}-movement`} label={t('filterMovement')} wide>
             <select id={`${id}-movement`} value={filters.movement} onChange={(event) => change({ ...filters, movement: event.target.value as Filters['movement'] })} className={inputCls}>
               <option value="">{t('filterAllMovements')}</option>
               {LEAVE_CREDIT_MOVEMENTS.map((movement) => <option key={movement} value={movement}>{t(MOVEMENT_KEY[movement])}</option>)}
@@ -120,7 +121,9 @@ function AuditHistory({ employee, read, search }: Reads & { employee: CreditEmpl
           </div>
         </div>
       </div>
-      <DatesMessage id={`${id}-dates`} shown={reversed} text={t('audit.datesReversed')} />
+      <div className="mt-2">
+        <DatesMessage id={`${id}-dates`} shown={reversed} text={t('audit.datesReversed')} />
+      </div>
 
       <div className="mt-2" aria-busy={answer.busy}>
         {answer.error !== null ? (
@@ -140,7 +143,7 @@ function AuditHistory({ employee, read, search }: Reads & { employee: CreditEmpl
       <p className="mt-4 text-xs text-muted-foreground">{t('orderFootnote')}</p>
       {/* At the foot of the panel whatever the number of lines, so it stands still when a filter or a page changes them. */}
       <div className="sticky bottom-0 mt-auto pt-4">
-        <div className="-mx-5 -mb-4 min-h-14 border-t border-border bg-popover px-5 py-3">
+        <div className="-mx-5 -mb-4 min-h-14 border-t border-border bg-popover px-5 py-3 max-sm:min-h-23 sm:pointer-coarse:min-h-17">
           {shown && (
             <NumberedPager
               page={shown.page}
@@ -183,29 +186,37 @@ const STATUS = {
   paid_out: { key: 'status.paidOut', cls: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400' },
 } as const satisfies Record<LeaveCreditStatus, { key: string; cls: string }>;
 
-/** The columns ask for a share of the panel, whatever is in them, so a filter or a page does not move a heading. */
+/**
+ * Each column's share of the panel, how narrow it may become, and the words that decide that. Whatever the lines say, a filter or
+ * another page moves no heading (ColumnMinimum).
+ */
 const COLUMNS = [
-  ['date', 'w-[9.5%]'],
-  ['employee', 'w-[13%]'],
-  ['movement', 'w-[11.5%]'],
-  ['dateWorked', 'w-[9.5%]'],
-  ['before', 'w-[6.5%] text-right'],
-  ['amount', 'w-[7%] text-right'],
-  ['after', 'w-[6%] text-right'],
-  ['expires', 'w-[9.5%]'],
-  ['reason', 'w-[9%]'],
-  ['by', 'w-[9.5%]'],
-  ['status', 'w-[9%]'],
-] as const;
+  { column: 'date', share: 'w-[9.5%]', least: 'min-w-[4.9rem]' },
+  { column: 'employee', share: 'w-[13%]', least: 'min-w-[6.4rem]' },
+  { column: 'movement', share: 'w-[11.5%]', least: 'max-w-[8.6rem] text-[13px]', words: Object.values(MOVEMENT_KEY) },
+  { column: 'dateWorked', share: 'w-[9.5%]', least: 'min-w-[4.9rem] text-xs', words: Object.values(KIND_KEY) },
+  { column: 'before', share: 'w-[6.5%] text-right', least: 'text-[13px]', figure: '000.00' },
+  { column: 'amount', share: 'w-[7%] text-right', least: 'text-[13px]', figure: '+000.00' },
+  { column: 'after', share: 'w-[6%] text-right', least: 'text-[13px]', figure: '000.00' },
+  { column: 'expires', share: 'w-[9.5%]', least: 'min-w-[4.9rem]' },
+  { column: 'reason', share: 'w-[9%]', least: 'min-w-[4.3rem]' },
+  { column: 'by', share: 'w-[9.5%]', least: 'min-w-[4.7rem]' },
+  { column: 'status', share: 'w-[9%]', least: 'max-w-[8.4rem] px-2 text-xs', words: Object.values(STATUS).map((status) => status.key) },
+] as const satisfies readonly { column: string; share: string; least: string; words?: readonly string[]; figure?: string }[];
 
 function Movements({ rows }: { rows: readonly LeaveCreditHistoryLine[] }) {
   const t = useTranslations('admin.leaveCredit');
   if (rows.length === 0) return <p role="status" className="px-3 py-10 text-center text-muted-foreground" data-testid="audit-history-empty">{t('empty')}</p>;
   const figure = cn(tableDateCls, '@3xl:text-right');
   return (
-    <StackedTable label={t('audit.title')} tableClassName="@3xl:[&_td]:px-1.5 @3xl:[&_th]:px-1.5 [&_[data-ui-employee-name]]:flex-wrap [&_[data-ui-employee-name]]:gap-y-0 [&_[data-ui-employee-name]>:last-child]:whitespace-normal!">
+    <StackedTable label={t('audit.title')} tableClassName={cn('@3xl:text-[13px] @3xl:[&_td]:px-1.5 @3xl:[&_td]:[overflow-wrap:anywhere] @3xl:[&_th]:px-1.5', employeeInColumnCls)}>
       <StackedHead>
-        {COLUMNS.map(([column, cls]) => <StackedTh key={column} className={cn('normal-case tracking-normal', cls)}>{t(`col.${column}`)}</StackedTh>)}
+        {COLUMNS.map((c) => (
+          <StackedTh key={c.column} className={cn('normal-case tracking-normal', c.share)}>
+            {t(`col.${c.column}`)}
+            <ColumnMinimum words={'figure' in c ? [c.figure] : 'words' in c ? c.words.map((key) => t(key)) : []} className={c.least} />
+          </StackedTh>
+        ))}
       </StackedHead>
       <StackedBody>
         {rows.map((row) => (

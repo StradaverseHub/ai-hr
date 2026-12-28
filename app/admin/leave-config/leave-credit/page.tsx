@@ -250,7 +250,7 @@ export default async function LeaveConfigLeaveCreditPage({
             />
           </Card>
 
-          <Card className="p-4">
+          <section>
             <EarnedCreditTable
               rows={register!.rows}
               action={(row) => (
@@ -265,7 +265,7 @@ export default async function LeaveConfigLeaveCreditPage({
             </div>
             <p className="mt-3 text-xs text-muted-foreground">{tr('usageHint')}</p>
             <p className="mt-1 text-xs text-muted-foreground">{t('reverseFootnote')}</p>
-          </Card>
+          </section>
 
           {/* The two settlement sweeps, moved from /admin/toil (a redirect stub now). NOT behind the module — see this file's header. */}
           {visibleIds.length > 0 && (
