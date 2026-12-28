@@ -6,8 +6,8 @@
  *      MOUNTING the same shared components the old approval screen mounts, **plus** a read-only list of
  *      the approval rules that are not built from a template, showing their business unit / department /
  *      position scope and their effective chain (IA §4.1).
- *   2. Tab 5 on the new leave type screen — which chain reaches this leave type, its ordered steps and
- *      the escalation, read-only, linking to Approval chains (IA §2.2).
+ *   2. Tab 5 on the new leave type screen. It was a read-out of the chain that reaches the leave type;
+ *      since ba72bef2 it is the leave type's own choice of workflow (section 4 below).
  *
  * ⚠️ WHY A STATIC SOURCE GUARD, AGAIN: every way this round can go wrong passes `tsc`, `next build`, a
  * 200 and the rest of the suite. Same shape as test/leave-config-round3.test.ts and
@@ -24,15 +24,14 @@
  *   2. **THE READ-OUT IS READ-ONLY, STRUCTURALLY.** `706d34e8` removed a second EDITOR over these rows.
  *      What comes back is a read-out, and the difference has to be enforceable rather than promised: no
  *      form, no action, no write path anywhere in the file that draws it.
- *   3. **IT COMPUTES NO ROUTING OF ITS OWN** (IA §2.3 — one matcher, mounted twice). The read-out
- *      resolves through `decideApproval` over a rule set read once, and enumerates template-less rules
- *      through `listLegacyApprovalRules` — the same enumeration `scripts/convert-approval-rules.ts`
+ *   3. **IT COMPUTES NO ROUTING OF ITS OWN** (IA §2.3 — one matcher). The read-out ranks no rule, and
+ *      enumerates template-less rules through `listLegacyApprovalRules` — the same enumeration `scripts/convert-approval-rules.ts`
  *      counts. A second ranking, or a second `template_id is null` query, is the drift this whole item
  *      exists to remove.
  *   4. **THIS ROUND ADDS AND REMOVES NOTHING.** The old approval screen keeps every section, the menu
  *      still points at it, and the new route is deliberately off the map until Round 5.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -427,77 +426,45 @@ describe('a6fe37fc R4 · the rules whose scope or chain nothing shows get a surf
 });
 
 // ────────────────────────────────────────────────────────────────────────────────────────────────────
-// 4. Tab 5 — the read-out Round 2 deferred
+// 4. The leave type's Approval section — a choice, never a second editor
 // ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-describe('a6fe37fc R4 · tab 5 answers its own title, read-only (IA §2.2)', () => {
-  it('the tab renders the read-out, and the page supplies it', () => {
+describe('ba72bef2 · the leave type chooses a workflow; workflows are made and edited on Approval Workflow only', () => {
+  it('the section renders the one field, fed by the page, and the tab 5 read-out is gone with its reads', () => {
+    // Round 4 put a read-out here and d2736b4c an editor of priority rules. The approved plan replaces both with one field
+    // that can only choose, so the page reads no approval rule set for this screen any more.
     const tab5 = tabs.slice(tabs.indexOf("{drawn('approvers') && ("));
-    expect(tab5).toContain('{approvalReadoutSection}');
-    // a32e894e Stage 1 — Basic Information draws Who approves it on first paint, so the page resolves the leave type's
-    // read-out itself (from the ONE read) and hands the finished node down, never an async element inside a prop.
-    expect(typesPage).toContain('await LeaveTypeApprovalReadout({ data: approvalReadout, leaveTypeId: lt.id })');
-    expect(typesPage).toContain('readout={approvalReadoutNode}');
+    expect(tab5).toContain('<ApprovalWorkflowField');
+    expect(typesPage).toContain('approvalWorkflow={');
+    for (const gone of ['LeaveTypeApprovalReadout', 'loadLeaveTypeApprovalReadout', 'approvalReadoutSection', 'LeaveTypeApprovalRules', 'loadLeaveTypeRulesView']) {
+      expect(typesPage.includes(gone), `${gone} is still on the leave type's page`).toBe(false);
+      expect(readoutCode.includes(gone), `${gone} is still in the read-out file`).toBe(false);
+    }
+    expect(existsSync(resolve(here, '..', 'app/admin/leave-config/types/approval-rules-editor.tsx'))).toBe(false);
+    expect(existsSync(resolve(here, '..', 'app/admin/leave-config/types/approval-rules-actions.ts'))).toBe(false);
   });
 
   it('the per-date approval setting is STILL there, with its marker and its field', () => {
-    // Round 2's F7. The read-out is added BESIDE it, not in place of it — and the marker is what stops
+    // Round 2's F7. The field is added ABOVE it, not in place of it — and the marker is what stops
     // this form wiping the columns a neighbouring form owns.
     const tab5 = tabs.slice(tabs.indexOf("{drawn('approvers') && ("));
+    expect(tab5.indexOf('<ApprovalWorkflowField')).toBeLessThan(tab5.indexOf('name="partialApproval" value="1"'));
     expect(tab5).toContain('name="partialApproval" value="1"');
     expect(tab5).toContain('name="perDateApproval"');
   });
 
-  it('resolves through THE matcher, over a rule set read ONCE for the page', () => {
-    // `decideApproval` is the ranking; `resolveApprovalDecision` is that function plus its two reads.
-    // A read-out with a ranking of its own would answer differently from the engine that routes the
-    // request — worse than no read-out (IA §2.3, and core/leave-approval-policy.ts's own note).
-    expect(readoutCode).toContain('decideApproval(data.set, c.id, leaveTypeId)');
-    expect(readoutCode).toContain('loadApprovalRuleSet(tx)');
+  it('both fallback paths name no rule, through the one constructor of a decision', () => {
     expect(policySrc).toContain('export function decideApproval(');
     expect(policySrc).toContain('export async function loadApprovalRuleSet(');
-    // Prepared once at page level, not per leave type: a per-type read is `types × companies × 2`
-    // queries on one render.
-    // d2736b4c part 2: only until the conversion; afterwards tab 5 is the priority-rule editor and reads nothing here.
-    expect(typesPage).toContain('const approvalReadout = rulesView.active ? null : await loadLeaveTypeApprovalReadout(s, companyOptions);');
-    expect((typesPage.match(/loadLeaveTypeApprovalReadout\(/g) ?? []).length).toBe(1);
-  });
-
-  it('reports the chain and where it came from, and says nothing about escalation', () => {
-    expect(readoutCode).toContain('<ChainSteps levels={decision.levels}');
-    for (const key of ['sourceRule', 'sourceTemplate', 'sourceTenantDefault', 'sourceFallback']) {
-      expect(readoutCode, `tab 5 no longer says where the chain came from (${key})`).toContain(`tr('${key}'`);
-    }
-    // d8f83691 — the escalation line and its read per company are gone.
-    expect(readoutCode).not.toMatch(/escalat/i);
-    // The narrower rules are COUNTED rather than averaged into one answer — a per-employee answer needs
-    // an employee, and this tab has none.
-    expect(readoutCode).toContain("tr('otherRules', { n: others })");
-  });
-
-  it('only says "other rule" when a rule actually WON', () => {
-    // `decision.ruleId` is null on BOTH fallback paths — no rule matched, and (less obviously) a rule
-    // matched but its effective chain resolved empty, which `decideApproval` reports without naming the
-    // rule (core/leave-approval-policy.ts). Calling every candidate an "other rule" there implies a
-    // primary rule that does not exist, and in the second case counts the rule that DID match among the
-    // others. Two situations, two sentences.
-    expect(readoutCode).toContain(
-      "wonByRule ? tr('otherRules', { n: others }) : tr('candidateRules', { n: others })",
-    );
-    expect(readoutCode).toContain('const wonByRule = decision.ruleId !== null;');
-    // r293 phase 3 — the SAME decision, through the one constructor that now builds every ApprovalDecision
-    // (`decision(levels, ruleId, source)`), because a level can carry a named approver and `levels` became
-    // a projection of `resolvedLevels`. What this pins is unchanged and is the point: BOTH fallback paths
-    // report `ruleId: null`, so tab 5 never calls a candidate an "other rule" when no rule won.
     expect(policySrc).toContain("return decision(set.tenantDefaultLevels, null, 'tenant-default');");
     expect(policySrc).toContain("return decision(FALLBACK_CHAIN, null, 'fallback');");
   });
 
-  it('links to Approval chains through the MAP, so the link and the menu cannot disagree', () => {
+  it('links to Approval Workflow through the MAP, so the link and the menu cannot disagree', () => {
     // r259 finding 3: the preview module had two navigation directions at once. One direction now, and
     // it is OUT, resolved through the map (test/leave-config-round3.test.ts walks the whole module for
     // hard-coded inward hrefs).
-    expect(readoutCode).toContain("leaveConfigScreenHref('approvalChain')");
+    expect(read('app/admin/leave-config/types/approval-workflow-data.ts')).toContain("leaveConfigScreenHref('approvalChain')");
     expect(readoutCode).not.toContain("href=\"/admin/leave/approval\"");
   });
 });
@@ -584,17 +551,8 @@ describe('a6fe37fc R4 · every new label ships in all six locales with real tran
     'scopeAllEmployees',
     'scopeUnknown',
     'chainEmptyFallback',
-    'readoutTitle',
-    'readoutHint',
-    'readoutHintConvert',
     'sourceRule',
     'sourceTemplate',
-    'sourceTenantDefault',
-    'sourceFallback',
-    'otherRules',
-    'candidateRules',
-    'readoutManageLink',
-    'readoutTemplatesLink',
   ] as const;
 
   it.each(LOCALES)('%s carries every new admin.leaveConfigApprovalChains key with real text', async (loc) => {

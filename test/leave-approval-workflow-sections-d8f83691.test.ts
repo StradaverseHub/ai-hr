@@ -2,16 +2,17 @@
  * Board d8f83691 — Leave > Settings > Approval Workflow without Approval Escalation Settings, and with Assignment
  * Template only while assignments still decide who approves (ADR 2026-12-14, addendum of 23 Dec 2026).
  *
- * The real page and the real leave type read-out are rendered with the real English catalogue, so what is asserted is
- * the words an administrator reads, not message keys. On a populated tenant of three companies:
+ * The real page is rendered with the real English catalogue, so what is asserted is the words an administrator reads,
+ * not message keys. On a populated tenant of three companies:
  *  1. Assignment Template shows while the tenant is not converted and has an active template assignment ANYWHERE in the
  *     tenant. A company-scoped administrator with none of their own still sees it (and sees nobody else's rows); it goes
  *     when the last assignment goes, and after the conversion. It stays when the conversion check finds a difference.
  *  2. No escalation text or control in any state, although two of the companies still have escalation switched on.
  *  3. The conversion moves nobody: for every employee of every company, every leave type and every length probed, the
  *     resolved approvers and copies are identical before and after, and so are the steps and copies real requests store.
- *  4. The leave type's own read-out has no escalation line, names a place that can change the answer, and costs the same
- *     number of statements for one company as for three.
+ *  4. ba72bef2: an assignment of a leave type that chose its own workflow says "Not used", and the chosen workflow says
+ *     which leave types chose it. (The leave type's own read-out left with that item; its field is tested in
+ *     test/leave-type-workflow-ba72bef2.dom.test.tsx.)
  * All names are invented.
  */
 import { randomUUID } from 'node:crypto';
@@ -55,23 +56,21 @@ vi.mock('../lib/session', async (importOriginal) => ({
 import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import LeaveConfigApprovalChainsPage from '../app/admin/leave-config/approval-chains/page';
-import LeaveConfigTypesPage from '../app/admin/leave-config/types/page';
-import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../app/admin/leave-config/approval-readout';
+import { updateLeaveType } from '../core/admin';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { previewLeaveTypeApproval, requestLeave } from '../core/leave';
 import { createLeaveApprovalRule } from '../core/leave-approval-policy';
 import { convertLeaveApprovalRules } from '../core/leave-approval-rules';
-import { assignApprovalTemplate, createApprovalTemplate, listTemplateAssignments, setTenantDefaultTemplate, unassignApprovalTemplate } from '../core/leave-approval-template';
+import { assignApprovalTemplate, createApprovalTemplate, listTemplateAssignments, setApprovalTemplateActive, setTenantDefaultTemplate, unassignApprovalTemplate } from '../core/leave-approval-template';
 import type { LeaveCcSource } from '../lib/leave-approval-cc';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
-import { observeStatements } from './helpers/statement-observer';
 import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 
 const SECTION = 'Assignment Template';
 const SCOPES = 'Rules with their own scope or chain';
 const READ_ONLY_ABOVE = 'in the section above';
-const READ_ONLY_CONVERT = 'open the leave type and use Who approves it';
+const READ_ONLY_CONVERT = 'open the leave type and choose its workflow under Approval';
 
 let b: Base;
 let admin: SessionContext;
@@ -159,7 +158,7 @@ function islands(tree: unknown, type: string): Record<string, unknown>[] {
   walk(tree);
   return out;
 }
-type AssignmentIsland = { assignments: { ruleId: string; companyId: string }[]; companies: { id: string }[] };
+type AssignmentIsland = { assignments: { ruleId: string; companyId: string; leaveTypeId: string | null; notUsed: boolean }[]; companies: { id: string }[] };
 const assignmentIsland = (page: Awaited<ReturnType<typeof renderPage>>) => page.islands('ApprovalAssignmentManager') as unknown as AssignmentIsland[];
 
 async function expectEscalationStillStored() {
@@ -188,7 +187,7 @@ describe('d8f83691 — what the Approval Workflow page shows', () => {
     expect(some.text).not.toContain(READ_ONLY_CONVERT);
 
     for (const page of [none, some]) {
-      expect(page.text, 'the sentence above the templates points to the leave type').toContain('Who approves it');
+      expect(page.text, 'the sentence above the templates points to the leave type').toContain('Choose the workflow of a leave type on the leave type');
       expect(page.text).toContain('"href":"/admin/leave-config/types"');
       expect(page.text, 'no escalation text or control').not.toMatch(/escalat/i);
     }
@@ -415,60 +414,34 @@ describe('d8f83691 — moving to priority rules changes nobody\'s approver', () 
   }, 480_000);
 });
 
-// ─────────────────────────────── the leave type's own read-out ───────────────────────────────
+// ─────────────────────────────── a leave type with its own workflow ───────────────────────────────
 
-describe('d8f83691 — Who approves it on the leave type', () => {
-  it('has no escalation line before or after the conversion, and says where the answer can be changed', async () => {
+describe('ba72bef2 — the page says which assignments a leave type\'s own workflow replaces', () => {
+  it('marks those assignments Not used, names the leave types on the workflow, and offers it no Make inactive or Delete', async () => {
     const standard = await template('Fictional Superior then HR', [level('direct_manager'), level('hr_admin')]);
-    const companies = [{ id: b.companyId, name: 'Fictional First' }, { id: companyB, name: 'Fictional Second' }, { id: companyC, name: 'Fictional Third' }];
-    const readout = async () => {
-      state.messageErrors = [];
-      const data = await loadLeaveTypeApprovalReadout(admin, companies);
-      const text = JSON.stringify(await serverTreeSnapshot(await LeaveTypeApprovalReadout({ data, leaveTypeId: b.annualLeaveTypeId })));
-      expect(state.messageErrors).toEqual([]);
-      for (const c of companies) expect(text, 'non-vacuous: each company is listed').toContain(c.name);
-      expect(text).not.toMatch(/escalat/i);
-      return text;
+    const own = await template('Fictional Own Workflow', [level('hr_manager')]);
+    await assignApprovalTemplate(admin, { templateId: standard, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId, sick] });
+    // An assignment for every leave type still decides for the others, so it is never marked.
+    await createLeaveApprovalRule(admin, { companyId: companyB, templateId: standard, levels: [] });
+    const marked = async () => {
+      const page = await renderPage(admin);
+      const [island] = assignmentIsland(page);
+      return { page, marked: island.assignments.filter((a) => a.notUsed).map((a) => a.leaveTypeId), all: island.assignments.length };
     };
-    // Without a leave type the address is the list (a32e894e); the read-out is on the leave type's own screen.
-    const typePage = async () => {
-      state.session = admin;
-      return JSON.stringify(await serverTreeSnapshot(createElement(LeaveConfigTypesPage, { searchParams: Promise.resolve({ leaveType: b.annualLeaveTypeId }) })));
-    };
+    const before = await marked();
+    expect(before, 'nothing chosen: every assignment decides').toMatchObject({ marked: [], all: 3 });
+    expect(before.page.text).not.toContain('Chosen by');
 
-    const nothingAssigned = await readout();
-    expect(nothingAssigned).toContain('to change it, move to priority rules below');
-    expect(nothingAssigned).toContain('Open the approval templates');
-    expect(nothingAssigned).not.toContain('Change this on Approval chain');
+    await updateLeaveType(admin, { id: b.annualLeaveTypeId, name: 'Annual Leave', approvalTemplateId: own });
+    await updateLeaveType(admin, { id: study, name: 'Fictional Study Leave', approvalTemplateId: own });
+    await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(eq(schema.leaveType.id, study));
+    const after = await marked();
+    expect(after, 'the assignment stays listed and stored, marked').toMatchObject({ marked: [b.annualLeaveTypeId], all: 3 });
+    expect(after.page.text).toContain('Chosen by Annual Leave, Fictional Study Leave (inactive). Choose another workflow for them before making this one inactive or deleting it.');
+    await expect(setApprovalTemplateActive(admin, own, false)).rejects.toThrow();
 
-    await assignApprovalTemplate(admin, { templateId: standard, companyIds: [b.companyId], leaveTypeIds: [b.annualLeaveTypeId] });
-    const assigned = await readout();
-    expect(assigned).toContain('Flow: Fictional Superior then HR');
-    expect(assigned).toContain('change it on Approval chain');
-    expect(assigned).toContain('Change this on Approval chain');
-    expect(assigned).not.toContain('Open the approval templates');
-
-    const before = await typePage();
-    expect(before, 'non-vacuous: the leave type page draws the read-out').toContain('leave-type-approval-chain');
-    expect(before, 'the priority rules are not there yet').not.toContain('"type":"RulesEditor"');
-    expect(before).not.toMatch(/escalat/i);
-    expect(await convertLeaveApprovalRules(admin, { apply: true })).toMatchObject({ applied: true });
-    const after = await typePage();
-    expect(after, 'non-vacuous: the same screen, now with the priority rules').toContain('"type":"RulesEditor"');
-    expect(after, 'after the conversion the priority rules replace it').not.toContain('leave-type-approval-chain');
-    expect(after).not.toMatch(/escalat/i);
-    await expectEscalationStillStored();
-  }, 240_000);
-
-  it('reads the same number of statements for one company as for three, and never the escalation settings', async () => {
-    const one = [{ id: b.companyId, name: 'Fictional First' }];
-    const three = [...one, { id: companyB, name: 'Fictional Second' }, { id: companyC, name: 'Fictional Third' }];
-    await loadLeaveTypeApprovalReadout(admin, one); // the pool's first connections send a type lookup of their own
-    const narrow = await observeStatements(() => loadLeaveTypeApprovalReadout(admin, one));
-    const wide = await observeStatements(() => loadLeaveTypeApprovalReadout(admin, three));
-    expect(narrow.transactions).toBeGreaterThan(0);
-    expect(wide.transactions).toBe(narrow.transactions);
-    expect(wide.statements.length).toBe(narrow.statements.length);
-    expect(wide.statements.filter((s) => /escalat/i.test(s.sql))).toEqual([]);
-  }, 120_000);
+    // A workflow that is unavailable all the same (made so by another path) is not followed, so the assignment decides again.
+    await owner.db.update(schema.leaveApprovalTemplate).set({ active: false }).where(eq(schema.leaveApprovalTemplate.id, own));
+    expect((await marked()).marked).toEqual([]);
+  }, 180_000);
 });

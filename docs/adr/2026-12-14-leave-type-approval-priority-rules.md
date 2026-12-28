@@ -101,8 +101,8 @@ same criteria picker Attendance approval workflows use, plus Grade Group. The fi
 
 - `test/leave-approval-rules-d2736b4c.test.ts` covers: conversion and replay, first match, the default and built-in
   chains, request steps, the list checks, scope, the template and company retention.
-- `test/leave-approval-rules-read-budget-d2736b4c.test.ts` measures the four actions at group scale.
-- `test/d2736b4c-leave-approval-rules.dom.test.tsx` covers the rendered tab 5 editor and the conversion card.
+- The read budget of the four actions and the test of the rendered tab 5 editor and conversion card left with that screen
+  (board ba72bef2).
 - `test/leave-approval-rules-8990-policy-timing.test.ts` times the 8990 policies.
 
 ## Addendum, 23 December 2026 (board d8f83691): escalation leaves the screen, Assignment Template goes when it decides nothing

@@ -18,12 +18,6 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/leave-config/policy',
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
-  saveLeaveTypeApprovalRulesAction: vi.fn(),
-  convertLeaveApprovalAssignmentsAction: vi.fn(),
-  previewLeaveTypeApprovalAction: vi.fn(),
-  searchLeaveRuleEmployeesAction: vi.fn(),
-}));
 
 import '../app/globals.css';
 import '../app/atelier.css';

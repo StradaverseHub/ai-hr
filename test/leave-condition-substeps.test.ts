@@ -242,7 +242,7 @@ describe('165baee5 · Criteria — the configurable fields shown directly, no "E
     // Explicit save retained — the tab's one Save in its bar (3ac01b97), never an auto-save; the Cancel that only
     // existed to leave edit mode is gone.
     expect(criteria).not.toContain('type="submit"');
-    // 69d66f90 — the Leave Type page's one bar follows its last section (Who approves it), not each section.
+    // 69d66f90 — the Leave Type page's one bar follows its last section (Approval), not each section.
     expect(tabsSrc.slice(tabsSrc.indexOf("{drawn('approvers') && ("), tabsSrc.indexOf("{drawn('entitlement') && ("))).toContain('<TabSaveBar />');
     expect(criteria.includes("t('cancel')")).toBe(false);
   });
