@@ -57,10 +57,10 @@ const reasons = (ticked: string[] = [], off: string[] = [], names = NAMES): Leav
 
 const LEAVE_TYPE = '0aaaaaaa-0000-4000-8000-0000000003ac';
 const typeData = (over: Partial<LeaveTypeTabsData>): LeaveTypeTabsData => ({
-  id: LEAVE_TYPE, name: 'Compassionate Leave', code: 'COMPASSION_FIC', description: null, paid: true, durations: null, requiresDocument: false, mandatoryAfterDays: null, allowedMimeTypes: null,
+  id: LEAVE_TYPE, name: 'Compassionate Leave', code: 'COMPASSION_FIC', description: null, paid: true, requiresDocument: false, mandatoryAfterDays: null, allowedMimeTypes: null,
   maxDocBytes: 10 * 1024 * 1024, employeeRemarkRequired: false, hrRemarkRequired: false, backdatingLimitDays: null, maxDaysPerLeaveYear: null, maxDaysPeriod: null, maxConsecutiveDays: null,
   maxConsecutiveUnit: null, minAdvanceDays: null, minAdvanceDayType: null, customMessages: null, dayTypeInclusion: null, color: null, icon: null, leaveUnit: 'day', yearCycleOverride: null, role: null,
-  counting: 'working_days', perDateApproval: false, duplicateApplicationPolicy: 'allow', overrideRules: null, allowNegativeBalance: false, maxNegativeBalance: null, balanceSourceTypeId: null,
+  counting: 'working_days', perDateApproval: false, allowNegativeBalance: false, maxNegativeBalance: null,
   allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false, cancelNotify: false, sendToPayroll: false, rules: {}, ...over,
 });
 type Setting = 'required' | 'optional' | 'hidden';
@@ -70,7 +70,7 @@ function mountCard(setting: Setting, options = reasons(), over: { locale?: Local
   const { container } = render(said(over.locale ?? 'en',
     <LeaveTypeTabs type={typeData({ employeeRemarkRequired: setting === 'required', reasonShown: setting !== 'hidden', reasonOptions: options, ...over.data })}
       sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }} checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-      balanceSourceOptions={[]} approvalWorkflow={workflowField()} checkWorkflowAction={nothingChanges} openTab="application" view="application" leaveReasonsHref="/admin/leave-config/reasons"
+      approvalWorkflow={workflowField()} checkWorkflowAction={nothingChanges} openTab="application" view="application" leaveReasonsHref="/admin/leave-config/reasons"
       updateTypeAction={() => {}} setTypeRulesAction={() => {}} saveTabAction={save} />));
   return { save, container };
 }

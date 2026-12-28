@@ -60,7 +60,6 @@ async function mount(width: Width, locale: Locale, over: Partial<ApprovalWorkflo
           type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-0000ba72bef2', name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null })}
           sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-          balanceSourceOptions={[]}
           approvalWorkflow={workflowField(over)}
           checkWorkflowAction={check}
           openTab="approvers"

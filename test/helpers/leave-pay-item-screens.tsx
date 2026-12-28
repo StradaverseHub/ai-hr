@@ -32,7 +32,6 @@ export function PayrollImpactTab({ annual, paid = true, items = payItems(), save
       type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-0000d5444f97', name, code: annual ? 'AL' : 'STUDY', role: annual ? 'annual' : null, paid })}
       sweep={{ leaveTypeName: name, annualSwitch: annual ? 'on' : 'off', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
       checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-      balanceSourceOptions={[]}
       view="payroll"
       payItems={items}
       isAnnualLeave={annual}

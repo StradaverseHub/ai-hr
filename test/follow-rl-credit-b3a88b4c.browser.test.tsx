@@ -54,7 +54,7 @@ afterEach(async () => {
 });
 
 const data = (over: Partial<ReplacementLeaveCardData> = {}): ReplacementLeaveCardData => ({
-  follows: true, inUse: 2, companies: 3, tables: [], configurationHref: '/rules', shows: { tables: false, earning: false, negativeBalance: false, balanceSource: false }, ...over,
+  follows: true, inUse: 2, companies: 3, tables: [], configurationHref: '/rules', shows: { tables: false, earning: false, negativeBalance: false }, ...over,
 });
 const card = (over: Partial<ReplacementLeaveCardData> = {}) => (
   <FollowReplacementCreditCard id="rl" name="Replacement Leave" data={data(over)} action={() => {}} check={vi.fn()} />

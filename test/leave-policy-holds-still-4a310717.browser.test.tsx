@@ -5,6 +5,7 @@
  *   · every control of the page is used once, in screen order (each list picked, each box ticked, each figure typed), and
  *     after each one every box, heading, field and button is where it was, to half a pixel;
  *   · opening a rule moves only what stands below it: not its own heading, the one beside it, nor anything above;
+ *   · 54667f1a: typing a minimum marks another row of the table under it, and only the mark moves: no row, column or word;
  *   · one Save: the same while it saves and once it has saved;
  *   · nothing runs over the edge of the screen.
  *
@@ -54,14 +55,13 @@ async function mount(width: (typeof WIDTHS)[number], locale: Locale, tab: Tab, s
         <LeaveTypeTabs
           type={replacementLeaveType({
             id: '0aaaaaaa-0000-4000-8000-00004a310717', name: 'Annual Leave', code: 'ANNUAL_FIC', role: 'annual', yearCycleOverride: 'c2c',
-            counting: 'calendar_days', durations: ['full_day'], rules: { accrualMethod: 'grant_on_hire_prorated' },
+            counting: 'calendar_days', offersEmergencyLeave: false, rules: { accrualMethod: 'grant_on_hire_prorated' },
           })}
           sweep={{
             leaveTypeName: 'Annual Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [],
             earnedMethods: ['earned_monthly', 'earned_daily', 'earned_quarterly', 'earned_yearly', 'earned_yearly_end'],
           }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-          balanceSourceOptions={[{ id: '0bbbbbbb-0000-4000-8000-00004a310717', name: 'Fictional Shared Leave' }]}
           view={tab}
           updateTypeAction={noop}
           setTypeRulesAction={noop}
@@ -91,7 +91,7 @@ const nameOf = (el: Element) =>
 function places(main: HTMLElement): Place[] {
   window.scrollTo(0, 0);
   const from = main.getBoundingClientRect();
-  return [...main.querySelectorAll('section,details,summary,h3,h4,label,input:not([type="hidden"]),select,textarea,[role="combobox"],[role="switch"],button')].map((el) => {
+  return [...main.querySelectorAll('section,details,summary,h3,h4,th,td,label,input:not([type="hidden"]),select,textarea,[role="combobox"],[role="switch"],button')].map((el) => {
     const r = el.getBoundingClientRect();
     return { what: nameOf(el), at: [r.left - from.left, r.top - from.top, r.width, r.height].map((n) => Math.round(n * 2) / 2) };
   });
@@ -136,7 +136,7 @@ describe('Leave Policy and Application Rules hold still', () => {
 
     // Closed: opening a rule moves only what stands below it.
     const folds = [...main.querySelectorAll('details')];
-    expect(folds).toHaveLength(tab === 'application' ? 8 : 0);
+    expect(folds).toHaveLength(tab === 'application' ? 4 : 0);
     const headings = () => folds.map((fold) => {
       const r = fold.querySelector('summary')!.getBoundingClientRect();
       const top = main.getBoundingClientRect().top;
@@ -174,6 +174,18 @@ describe('Leave Policy and Application Rules hold still', () => {
         await act(async () => { option.click(); await new Promise((done) => setTimeout(done, 5)); });
         check(`${testId} → ${words?.slice(0, 30)}`);
       }
+    }
+    // 54667f1a — every row of the table, and figures that are on none of them.
+    if (tab === 'application') {
+      const minimum = main.querySelector<HTMLInputElement>('input[name="minDaysPerApplication"]')!;
+      const rows: (string | undefined)[] = [];
+      for (const typed of ['1', '0.5', '0.3', '', '1.5', '']) {
+        act(() => { minimum.focus(); fireEvent.change(minimum, { target: { value: typed } }); minimum.blur(); });
+        await act(async () => { await new Promise((done) => setTimeout(done, 5)); });
+        rows.push(main.querySelector<HTMLElement>('[data-minimum-row][aria-current="true"]')?.dataset.minimumRow);
+        check(`minimum ${typed === '' ? 'blank' : typed}`);
+      }
+      expect(rows).toEqual(['full', 'half', undefined, 'hours', 'full', 'hours']);
     }
     // Everything else, in screen order. The list is read once: nothing is added or taken away by using it.
     let used = 0;

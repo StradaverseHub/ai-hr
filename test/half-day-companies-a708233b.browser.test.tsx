@@ -1,6 +1,6 @@
 /**
- * Board a708233b: the company line of Allowed Durations, its Change dialog and Leave Settings, MEASURED in a real engine (jsdom
- * computes no layout) at 1360 and 375 pixels:
+ * Board a708233b: the company line of Leave Duration Calculation (54667f1a: it stood in Allowed Durations), its Change dialog
+ * and Leave Settings, MEASURED in a real engine (jsdom computes no layout) at 1360 and 375 pixels:
  *   · the line stands under the box of the leave type, inside the card, in every language;
  *   · with many companies the dialog fits the screen and its list scrolls by itself; on a desktop Save and Cancel are in view;
  *   · nothing in the dialog moves while companies are ticked, searched for or cleared, and nothing runs over an edge;
@@ -87,11 +87,10 @@ async function mountCard(width: Width, locale: Locale, on: number, save: SaveHal
       <LeaveTypeTabs
         type={replacementLeaveType({
           id: '0aaaaaaa-0000-4000-8000-0000a708233b', name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c',
-          counting: 'working_days', durations: ['full_day', 'half_day_am', 'half_day_pm'],
+          counting: 'working_days',
         })}
         sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-        balanceSourceOptions={[]}
         view="application"
         updateTypeAction={noop}
         setTypeRulesAction={noop}
@@ -102,11 +101,9 @@ async function mountCard(width: Width, locale: Locale, on: number, save: SaveHal
     </Shell>,
   );
   await document.fonts.ready;
-  const card = screen.getByTestId('step1-allowed-durations');
-  const fold = (card.matches('details') ? card : card.querySelector('details') ?? card.closest('details')) as HTMLDetailsElement;
-  await act(async () => { fold.querySelector('summary')!.click(); });
+  const card = screen.getByTestId('step1-duration-calculation');
+  expect(card.closest('details'), 'open, not a fold').toBeNull();
   await settle(5);
-  expect(fold.open).toBe(true);
   await still(card);
   return { main: screen.getByTestId('main'), card };
 }
@@ -141,7 +138,7 @@ const FRAME = 'h2,input[type="search"],[data-testid="half-day-companies-list"],f
 
 const cases = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
 
-describe('a708233b · the line in Allowed Durations', () => {
+describe('a708233b · the line in Leave Duration Calculation', () => {
   it.each(cases)('%s at %i pixels: under the box, inside the card, with none on and with some on', async (locale, width) => {
     for (const on of [0, 12]) {
       const { main, card } = await mountCard(width, locale, on);
@@ -167,7 +164,7 @@ describe('a708233b · the line in Allowed Durations', () => {
 describe('a708233b · the Change dialog with sixty companies', () => {
   it.each(cases)('%s at %i pixels: fits, scrolls inside its list, and holds still', async (locale, width) => {
     const { main, card } = await mountCard(width, locale, 12);
-    const cardBefore = places(main, '[data-testid="step1-allowed-durations"] *');
+    const cardBefore = places(main, '[data-testid="step1-duration-calculation"] *');
     expect(cardBefore.length).toBeGreaterThan(20);
     const dialog = await openDialog();
     const at = (el: Element) => el.getBoundingClientRect();
@@ -212,7 +209,7 @@ describe('a708233b · the Change dialog with sixty companies', () => {
     await waitFor(() => expect(screen.queryByTestId('half-day-companies-dialog')).toBeNull());
     await settle();
     await still(card);
-    expect(places(main, '[data-testid="step1-allowed-durations"] *'), 'the card').toEqual(cardBefore);
+    expect(places(main, '[data-testid="step1-duration-calculation"] *'), 'the card').toEqual(cardBefore);
     expect(overruns(card)).toEqual([]);
   });
 });

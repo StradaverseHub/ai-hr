@@ -4,8 +4,9 @@
  *   · 69d66f90 Stage 1 moved them from Step 1 of the Leave Type tab to the Leave Policy page: Carry Forward (with the
  *     earning rules), then Application Limits, Leave Duration Calculation, Application Timing, Application Fields. Each
  *     setting has ONE form, on Leave Policy; the read-only copies and "Edit in Step 1" are gone.
- *   · Minimum days per application (new): its own marker and message; a warning when half day is allowed and the
- *     minimum is above 0.5; no field for Emergency Leave.
+ *   · Minimum days per application: its own marker and message. 54667f1a: it decides the durations, so the warning that half
+ *     days would be refused is gone, and Emergency Leave has the field too, without a message (the table beside it has its own
+ *     cases in test/leave-minimum-table-54667f1a.dom.test.tsx).
  *   · Leave Duration Calculation: calendar days or working days, the ticks only for working days, a note when stored
  *     ticks are not applied, read-only once the type has applications, the statutory note for Annual and Sick.
  *   · Application Fields: Required / Optional for the attachment, and the Reason setting (df384f3d: Required, Optional or
@@ -64,7 +65,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'COMPASSION_FIC',
     description: 'For a death in the family (fictional).',
     paid: true,
-    durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
     allowedMimeTypes: null,
@@ -87,11 +87,8 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     role: null,
     counting: 'working_days',
     perDateApproval: false,
-    duplicateApplicationPolicy: 'allow',
-    overrideRules: null,
     allowNegativeBalance: false,
     maxNegativeBalance: null,
-    balanceSourceTypeId: null,
     allowUnpaidLeave: false,
     employeeCancelApproved: false,
     cancelNoticeDays: 0,
@@ -126,7 +123,6 @@ function mount(
         type={extra.data ?? typeData()}
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-        balanceSourceOptions={[]}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}
         openTab={openTab}
@@ -166,16 +162,18 @@ const R = en.admin.leaveConfigTypes.step1Rules;
  *  is `application`. */
 const rulesPanel = (c: HTMLElement) => c.querySelector('[data-tab-save-panel="application"]') as HTMLElement;
 const RULES_TAB = 'application' as const;
-/** 4a310717 — in the order an application meets them; carry forward is on each entitlement table. */
+/** 54667f1a — the three open cards first, as the approved picture has them, then the folds; carry forward is on each
+ *  entitlement table (4a310717). */
 const SECTIONS = [
-  'step1-application-timing',
-  'step1-duration-calculation',
-  'step1-application-fields',
   'step1-application-limits',
+  'step1-minimum-notice',
+  'step1-duration-calculation',
+  'step1-backdated-leave',
+  'step1-application-fields',
 ] as const;
 
 describe('0a9934e0 · 69d66f90 · the application rules are on Application Rules, in the plan\'s order', () => {
-  it.each(LOCALES)('%s — the four sections are on Application Rules, in order, with no missing message', (loc) => {
+  it.each(LOCALES)('%s — the sections are on Application Rules, in order, with no missing message', (loc) => {
     const { view, errors } = mount(loc, RULES_TAB, saveSpy(), { view: 'application' });
     const rules = rulesPanel(view.container);
     const found = SECTIONS.map((id) => rules.querySelector(`[data-testid="${id}"]`));
@@ -240,32 +238,25 @@ describe('0a9934e0 stage 1 · Minimum days per application', () => {
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards } = saveTab.mock.calls[0][0];
     expect(cards).toHaveLength(1);
-    expect(fieldsOf(cards[0])).toMatchObject({ minDays: '1', minDaysPerApplication: '1.5', customMessageMinDays: 'Fictional wording' });
+    // 54667f1a: `minDaysDurations` says the page showed what the minimum allows; the maximums stand in the same card.
+    expect(fieldsOf(cards[0])).toMatchObject({ minDays: '1', minDaysDurations: '1', minDaysPerApplication: '1.50', customMessageMinDays: 'Fictional wording' });
   });
 
-  it('warns that half days will be refused when half day is allowed and the minimum is above 0.5', async () => {
-    const user = userEvent.setup();
-    const { view } = mount('en', RULES_TAB, saveSpy(), { data: typeData({ durations: ['half_day_am'] }) });
-    const input = cardWith(view.container, 'minDays').querySelector('input[name="minDaysPerApplication"]') as HTMLInputElement;
-    expect(view.container.querySelector('[data-testid="min-days-half-day-warning"]')).toBeNull();
-    await user.type(input, '0.5');
-    expect(view.container.querySelector('[data-testid="min-days-half-day-warning"]'), 'exactly half a day is allowed').toBeNull();
-    await user.clear(input);
-    await user.type(input, '1');
-    const warning = view.container.querySelector('[data-testid="min-days-half-day-warning"]') as HTMLElement;
-    expect(warning.textContent).toBe(R.halfDayWarning.replace('{min}', '1'));
+  it('shows the stored minimum, and a blank field where there is none', () => {
+    const { view } = mount('en', RULES_TAB, saveSpy(), { data: typeData({ minDaysPerApplication: 2 }) });
+    expect((cardWith(view.container, 'minDays').querySelector('input[name="minDaysPerApplication"]') as HTMLInputElement).value).toBe('2.00');
+    cleanup();
+    const none = mount('en', RULES_TAB);
+    const input = cardWith(none.view.container, 'minDays').querySelector('input[name="minDaysPerApplication"]') as HTMLInputElement;
+    expect([input.value, input.placeholder]).toEqual(['', R.minDaysPlaceholder]);
   });
 
-  it('no warning when half day is not allowed, and none for a stored minimum without half days', () => {
-    const { view } = mount('en', RULES_TAB, saveSpy(), { data: typeData({ durations: [], minDaysPerApplication: 2 }) });
-    expect((cardWith(view.container, 'minDays').querySelector('input[name="minDaysPerApplication"]') as HTMLInputElement).value).toBe('2');
-    expect(view.container.querySelector('[data-testid="min-days-half-day-warning"]')).toBeNull();
-  });
-
-  it('Emergency Leave has no minimum field, only the reason', () => {
-    const { view } = mount('en', RULES_TAB, saveSpy(), { data: typeData({ code: 'EMERGENCY' }) });
-    expect(view.container.querySelector('input[name="minDays"]')).toBeNull();
-    expect(screen.getByText(R.minDaysEmergency)).toBeTruthy();
+  it('Emergency Leave has the field, which decides what is offered, and says that it never refuses; it has no message to write', () => {
+    const { view } = mount('en', RULES_TAB, saveSpy(), { data: typeData({ code: 'EMERGENCY', minDaysPerApplication: 1 }) });
+    const card = cardWith(view.container, 'minDays');
+    expect((card.querySelector('input[name="minDaysPerApplication"]') as HTMLInputElement).value).toBe('1.00');
+    expect(card.querySelector('[name="customMessageMinDays"]')).toBeNull();
+    expect(within(card).getByText(R.minDaysEmergency)).toBeTruthy();
   });
 });
 
@@ -278,7 +269,7 @@ describe('0a9934e0 stage 1 · Leave Duration Calculation', () => {
     const ticks = view.container.querySelector('[data-testid="inclusion-ticks"]') as HTMLElement;
     expect(ticks.hasAttribute('inert')).toBe(true);
     expect(ticks.hidden, 'greyed out in its place').toBe(false);
-    await user.click(screen.getByRole('radio', { name: R.durationWorking }));
+    await user.selectOptions(screen.getByLabelText(R.durationCount), 'working_days');
     expect(ticks.hasAttribute('inert')).toBe(false);
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));

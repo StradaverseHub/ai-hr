@@ -296,7 +296,7 @@ describe('immutable non-payable policy part storage',()=>{
   expect(forgedCreditCause?.code).toBe('23514');expect(String(forgedCreditCause?.message)).toContain('Dated TOIL credit provenance is immutable');
   expect((await owner.db.select().from(s.toilAccrual).where(eq(s.toilAccrual.id,credit.accrualId)))[0].datedCredit).toEqual(stored.datedCredit);
   const [type]=await owner.db.select().from(s.leaveType).where(and(eq(s.leaveType.tenantId,b.tenantId),eq(s.leaveType.code,'REPLACEMENT')));
-  await updateLeaveType(ctx,{id:type.id,name:type.name,durations:['full_day','half_day_am','half_day_pm']});
+  await updateLeaveType(ctx,{id:type.id,name:type.name,minDaysPerApplication:0.5});
   let leaveDate=new Date(Date.parse(f.sourceDate+'T00:00:00Z')+3*86400000).toISOString().slice(0,10);
   // This replacement-leave fixture uses Monday–Friday. Retain its real half-day consumption
   // assertions without accidentally selecting a non-working day as the calendar advances.

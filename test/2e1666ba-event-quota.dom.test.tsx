@@ -44,7 +44,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'MARRIAGE',
     description: null,
     paid: true,
-    durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
     allowedMimeTypes: null,
@@ -67,11 +66,8 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     role: null,
     counting: 'working_days',
     perDateApproval: false,
-    duplicateApplicationPolicy: 'allow',
-    overrideRules: null,
     allowNegativeBalance: false,
     maxNegativeBalance: null,
-    balanceSourceTypeId: null,
     allowUnpaidLeave: false,
     employeeCancelApproved: false,
     cancelNoticeDays: 0,
@@ -91,7 +87,6 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
         type={data}
         sweep={{ leaveTypeName: data.name, annualSwitch: 'off', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-        balanceSourceOptions={[]}
         // 69d66f90 — the Leave Cycle is edited on the Leave Policy page.
         openTab="entitlement"
         updateTypeAction={noop}

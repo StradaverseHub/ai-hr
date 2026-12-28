@@ -2,13 +2,16 @@
  * Board 0a9934e0 stage 1 (owner-approved plan) — Minimum days per application and the Leave Duration Calculation
  * choice, against a real database (migration 10170).
  *
- *   §1  The column: NULL on a new type (no minimum, nothing refused); the CHECK refuses anything that is not a positive
+ *   §1  The column: NULL on a row nobody described (no minimum, nothing refused); the CHECK refuses anything that is not a positive
  *       multiple of 0.5, even from the owner role that skips the service.
  *   §2  The writer: updateLeaveType stores the minimum on its own marker, refuses a figure off the half-day grid, and
  *       refuses a maximum below the minimum whichever of the two the save changes. The audit diff names the minimum.
  *   §3  Submission and edit: an application counting fewer days than the minimum is refused by class AND payload, with
  *       HR's own wording when set; at the minimum it passes; an edit is held to the same rule.
  *   §4  The counting choice: HR may change it while the type has no application, and is refused once one exists.
+ *
+ * 54667f1a — the minimum also decides which durations the type allows, so saving it writes them (§2), and a half day under a
+ * minimum above 0.5 is refused as a duration the type does not allow, before its days are counted (§3).
  *
  * Harness notes follow test/leave-max-consecutive.test.ts: requests run as adminCtx (the minimum is a data rule with no
  * admin bypass) and the types allow a negative balance, so the balance gate never stands in for the rule under test.
@@ -21,12 +24,13 @@ import { hireEmployee } from '../core/org';
 import {
   requestLeave,
   editLeaveRequest,
+  LeaveDurationNotAllowedError,
   LeaveMinDaysPerApplicationError,
   LeaveTypeApplicationTooLongError,
 } from '../core/leave';
 import { updateLeaveType } from '../core/admin';
 import { listLeaveTypeApplicationRules } from '../core/read';
-import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { adminCtx, closeAll, createAppUser, latestEventPayload, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import type { SessionContext } from '../db/client';
 
 let b: Base;
@@ -65,6 +69,7 @@ async function stored(leaveTypeId: string) {
       min: schema.leaveType.minDaysPerApplication,
       max: schema.leaveType.maxConsecutiveDays,
       counting: schema.leaveType.counting,
+      durations: schema.leaveType.durations,
       customMessages: schema.leaveType.customMessages,
     })
     .from(schema.leaveType)
@@ -101,7 +106,7 @@ beforeEach(async () => {
 });
 
 describe('§1 the column', () => {
-  it('a new leave type has no minimum, and a one-day application passes', async () => {
+  it('a row inserted without one has no minimum, and a one-day application passes', async () => {
     const { ctx, type, employmentId } = await fixture();
     expect((await stored(type.id)).min).toBeNull();
     await expect(
@@ -139,6 +144,17 @@ describe('§2 the writer', () => {
       .from(schema.domainEvent)
       .where(and(eq(schema.domainEvent.aggregateId, type.id), eq(schema.domainEvent.aggregateType, 'leave-type')));
     expect(events.some((e) => JSON.stringify(e.payload).includes('minDaysPerApplication'))).toBe(true);
+  });
+
+  it('54667f1a · each save writes the durations the minimum stands for, and records them; a save of something else does not', async () => {
+    const { ctx, type } = await fixture();
+    for (const [minimum, durations] of [[1, null], [0.5, ['half_day_am', 'half_day_pm']], [null, ['half_day_am', 'half_day_pm', 'hourly']], [2.5, null]] as const) {
+      await updateLeaveType(ctx, { id: type.id, name: type.name, minDaysPerApplication: minimum });
+      expect((await stored(type.id)).durations, String(minimum)).toEqual(durations);
+      expect((await latestEventPayload(b.tenantId, type.id, 'leave-type.updated'))?.after, String(minimum)).toMatchObject({ minDaysPerApplication: minimum, durations });
+    }
+    await updateLeaveType(ctx, { id: type.id, name: type.name, backdatingLimitDays: 3 });
+    expect((await stored(type.id)).durations).toBeNull();
   });
 
   it('refuses a figure off the half-day grid, below 0.5 or not a number', async () => {
@@ -185,28 +201,36 @@ describe('§3 submission and edit', () => {
     ).resolves.toBeTruthy();
   });
 
-  it('a half day is refused when the minimum is above 0.5, and HR wording is used verbatim', async () => {
+  it('a half day is refused when the minimum is above 0.5: the leave type does not allow one', async () => {
+    const { ctx, type, employmentId } = await fixture();
+    const halfDay = { employmentId, leaveTypeId: type.id, startDate: '2026-06-04', endDate: '2026-06-04', durationType: 'half_day_am' as const, today: TODAY };
+    await updateLeaveType(ctx, { id: type.id, name: type.name, minDaysPerApplication: 1 });
+    await expect(requestLeave(ctx, halfDay)).rejects.toBeInstanceOf(LeaveDurationNotAllowedError);
+    await updateLeaveType(ctx, { id: type.id, name: type.name, minDaysPerApplication: 0.5 });
+    await expect(requestLeave(ctx, halfDay)).resolves.toBeTruthy();
+  });
+
+  it('HR wording is used verbatim', async () => {
     const { ctx, type, employmentId } = await fixture();
     await updateLeaveType(ctx, {
       id: type.id,
       name: type.name,
-      minDaysPerApplication: 1,
-      customMessages: { minDaysPerApplication: 'Fictional: apply for one full day at least.' },
+      minDaysPerApplication: 2,
+      customMessages: { minDaysPerApplication: 'Fictional: apply for two full days at least.' },
     });
     expect((await stored(type.id)).customMessages).toMatchObject({
-      minDaysPerApplication: 'Fictional: apply for one full day at least.',
+      minDaysPerApplication: 'Fictional: apply for two full days at least.',
     });
     const refusal = await requestLeave(ctx, {
       employmentId,
       leaveTypeId: type.id,
       startDate: '2026-06-04',
       endDate: '2026-06-04',
-      durationType: 'half_day_am',
       today: TODAY,
     }).catch((e: unknown) => e);
     expect(refusal).toBeInstanceOf(LeaveMinDaysPerApplicationError);
-    expect((refusal as LeaveMinDaysPerApplicationError).message).toBe('Fictional: apply for one full day at least.');
-    expect(refusal).toMatchObject({ minDays: 1, requestedDays: 0.5 });
+    expect((refusal as LeaveMinDaysPerApplicationError).message).toBe('Fictional: apply for two full days at least.');
+    expect(refusal).toMatchObject({ minDays: 2, requestedDays: 1 });
   });
 
   it('an edit is held to the same minimum', async () => {

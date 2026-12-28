@@ -85,9 +85,9 @@ async function openCard(locale: Locale, width: Width, options = reasons([]), set
   render(wrap(locale,
     <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 1360 ? 1112 : width, padding: width === 375 ? '0 16px' : '0 32px' }}>
       <LeaveTypeTabs
-        type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-0000df384f3d', name: 'Compassionate Leave', code: 'COMPASSION_FIC', role: null, durations: ['full_day'], employeeRemarkRequired: setting === 'required', reasonShown: true, reasonOptions: options })}
+        type={replacementLeaveType({ id: '0aaaaaaa-0000-4000-8000-0000df384f3d', name: 'Compassionate Leave', code: 'COMPASSION_FIC', role: null, employeeRemarkRequired: setting === 'required', reasonShown: true, reasonOptions: options })}
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })} balanceSourceOptions={[]} view="application" leaveReasonsHref="/admin/leave-config/reasons"
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })} view="application" leaveReasonsHref="/admin/leave-config/reasons"
         updateTypeAction={noop} setTypeRulesAction={noop} saveTabAction={save} />
     </main>));
   await document.fonts.ready;

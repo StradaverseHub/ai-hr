@@ -69,7 +69,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'COMPASSION_FIC',
     description: 'For a death in the family (fictional).',
     paid: true,
-    durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
     allowedMimeTypes: null,
@@ -92,11 +91,8 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     role: null,
     counting: 'working_days',
     perDateApproval: false,
-    duplicateApplicationPolicy: 'allow',
-    overrideRules: null,
     allowNegativeBalance: false,
     maxNegativeBalance: null,
-    balanceSourceTypeId: null,
     allowUnpaidLeave: false,
     employeeCancelApproved: false,
     cancelNoticeDays: 0,
@@ -126,7 +122,6 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
         type={extra.data ?? typeData()}
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
-        balanceSourceOptions={[]}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}
         openTab={openTab}
@@ -271,16 +266,16 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'application', saveTab);
-    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
-    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_same"]') as HTMLInputElement);
+    await user.type(cardWith(view.container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '3');
+    await user.click(cardWith(view.container, 'dayTypeInclusion').querySelector('input[name="dayType_restDay"]') as HTMLInputElement);
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     const { cards } = saveTab.mock.calls[0][0];
     expect(cards).toHaveLength(2);
-    expect(fieldsOf(cards[0])).toMatchObject({ durations: '1', duration: 'half_day_am' });
-    expect(fieldsOf(cards[1])).toMatchObject({ duplicatePolicy: '1', duplicatePolicyValue: 'restrict_same' });
+    expect(fieldsOf(cards[0])).toMatchObject({ minAdvance: '1', minAdvanceDays: '3', minAdvanceDayType: 'calendar_days' });
+    expect(fieldsOf(cards[1])).toMatchObject({ dayTypeInclusion: '1', dayType_restDay: 'on' });
     await waitFor(() => expect(within(visibleBar()).getByText(BAR.saved)).toBeTruthy());
   });
 
@@ -308,7 +303,7 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     const saveTab = saveSpy();
     const { view } = mount('en', 'application', saveTab);
     // 69d66f90 — a second, valid change on the same page (backdating is on Leave Policy now).
-    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
+    await user.type(cardWith(view.container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '3');
     const backdating = cardWith(view.container, 'backdating');
     const days = backdating.querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
     await user.click(days);
@@ -321,20 +316,20 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
     expect(backdating.getAttribute('data-card-problem')).toBe('true');
     // The valid card carries no problem.
-    expect(cardWith(view.container, 'durations').getAttribute('data-card-problem')).toBeNull();
+    expect(cardWith(view.container, 'minAdvance').getAttribute('data-card-problem')).toBeNull();
   });
 
   it('the server refuses one card: its message shows on that card, and the changes stay to fix and save again', async () => {
     const user = userEvent.setup();
     const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: false, errors: [{ index: 1, error: 'Refused for the test (fictional).' }] }));
     const { view } = mount('en', 'application', saveTab);
-    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
-    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_any"]') as HTMLInputElement);
+    await user.type(cardWith(view.container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '3');
+    await user.click(cardWith(view.container, 'dayTypeInclusion').querySelector('input[name="dayType_restDay"]') as HTMLInputElement);
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
-    const refused = cardWith(view.container, 'duplicatePolicy');
+    const refused = cardWith(view.container, 'dayTypeInclusion');
     await waitFor(() => expect(within(refused).getByRole('alert').textContent).toBe('Refused for the test (fictional).'));
-    expect(within(cardWith(view.container, 'durations')).queryByRole('alert')).toBeNull();
+    expect(within(cardWith(view.container, 'minAdvance')).queryByRole('alert')).toBeNull();
     expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
     expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
     expect(replace).not.toHaveBeenCalled();
@@ -345,7 +340,7 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     const user = userEvent.setup();
     const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: false, errors: [{ index: -1, error: 'Two tables (fictional).', code: 'overlap' }] }));
     const { view } = mount('en', 'application', saveTab);
-    await user.click(cardWith(view.container, 'durations').querySelector('input[name="duration"][value="half_day_am"]') as HTMLInputElement);
+    await user.type(cardWith(view.container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '3');
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const alert = await waitFor(() => within(visibleBar()).getByRole('alert'));
@@ -364,7 +359,7 @@ describe('3ac01b97 · changes are kept until the administrator leaves the leave 
     const user = userEvent.setup();
     const { view } = mount('en', 'application');
     await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
-    await user.click(cardWith(view.container, 'duplicatePolicy').querySelector('input[name="duplicatePolicyValue"][value="restrict_any"]') as HTMLInputElement);
+    await user.click(cardWith(view.container, 'dayTypeInclusion').querySelector('input[name="dayType_restDay"]') as HTMLInputElement);
     await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
     expect(within(visibleBar()).queryByTestId('tab-save-reminder')).toBeNull();
     expect(screen.queryByRole('list', { name: en.admin.leaveConfigTypes.tabsLabel })).toBeNull();

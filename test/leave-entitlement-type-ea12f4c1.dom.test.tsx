@@ -45,12 +45,12 @@ const W = en.admin.leaveConfigTypes, T = W.entitlementType, LEAVE = en.admin.lea
 type Check = ComponentProps<typeof LeaveTypeTabs>['checkNoBalanceAction'];
 
 const typeData = (over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData => ({
-  id: ID, name: NAME, code: 'FIC_STUDY', description: null, paid: true, durations: null, requiresDocument: false, mandatoryAfterDays: null,
+  id: ID, name: NAME, code: 'FIC_STUDY', description: null, paid: true, requiresDocument: false, mandatoryAfterDays: null,
   allowedMimeTypes: null, maxDocBytes: 10 * 1024 * 1024, employeeRemarkRequired: false, hrRemarkRequired: false, backdatingLimitDays: null,
   maxDaysPerLeaveYear: null, maxDaysPeriod: null, maxConsecutiveDays: null, maxConsecutiveUnit: null, minAdvanceDays: null, minAdvanceDayType: null,
   customMessages: null, dayTypeInclusion: null, color: null, icon: null, leaveUnit: 'day', yearCycleOverride: 'c2c', role: null, counting: 'working_days',
-  perDateApproval: false, duplicateApplicationPolicy: 'allow', overrideRules: null, allowNegativeBalance: false, maxNegativeBalance: null,
-  balanceSourceTypeId: null, allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false, cancelNotify: false,
+  perDateApproval: false, allowNegativeBalance: false, maxNegativeBalance: null,
+  allowUnpaidLeave: false, employeeCancelApproved: false, cancelNoticeDays: 0, cancelAutoApprove: false, cancelNotify: false,
   sendToPayroll: false, rules: {}, ...over,
 });
 
@@ -63,7 +63,6 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, extra: Partial<ComponentPr
       <LeaveTypeTabs
         type={typeData(over)}
         sweep={{ leaveTypeName: NAME, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        balanceSourceOptions={[]}
         updateTypeAction={() => {}}
         setTypeRulesAction={() => {}}
         saveTabAction={save}

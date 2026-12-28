@@ -96,7 +96,7 @@ describe('the Application Fields card', () => {
     entries: [['id', type()], ['name', 'Annual Leave'], ['applicationFields', '1'], ['requiresDocumentValue', 'optional'],
       ...(setting === undefined ? [] : [['leaveReasonSetting', setting] as [string, string]]), ...(ids === undefined ? [] : [['leaveTypeReasonIds', ids.join(',')] as [string, string]]), ...more],
   });
-  const maxDays = (): LeaveTypeTabCard => ({ kind: 'type', entries: [['id', type()], ['name', 'Annual Leave'], ['maxConsecutive', '1'], ['maxConsecutiveMode', 'limited'], ['maxConsecutiveDays', '6'], ['maxConsecutiveUnit', 'working_days']] });
+  const maxDays = (): LeaveTypeTabCard => ({ kind: 'type', entries: [['id', type()], ['name', 'Annual Leave'], ['maxConsecutive', '1'], ['maxConsecutiveDays', '6'], ['maxConsecutiveUnit', 'working_days']] });
   const save = (...cards: LeaveTypeTabCard[]) => saveLeaveTypeTabAction({ leaveTypeId: type(), cards, tab: 'application' });
 
   it('saves Required with the ticked reasons, Optional and Not shown', async () => {

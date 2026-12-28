@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEAVE_CONFIG_MAP } from '../components/leave-config-map';
+import { storedDurationsFor } from '../lib/leave-durations';
 import { SCREENS } from '../lib/permissions';
 import {
   LEAVE_APPLICATION_RULES_HREF,
@@ -414,7 +415,9 @@ describe('9fc1a7ab follow-up · the checks and the Minimum days per application 
     expect(leavePolicyFindings(facts({ role: 'emergency', code: 'FICT_EL', minDaysPerApplication: 3, maxDaysPerLeaveYear: 2 }), tables)).toEqual([]);
   });
 
-  it('warns when half days are allowed and the minimum is above half a day (Step 1\'s own warning)', () => {
+  // 54667f1a — the minimum decides the durations, so this warning and the next stand only on a leave type that kept durations
+  // its minimum does not stand for (lib/leave-durations.ts): the fixtures below are such rows.
+  it('warns when half days are allowed and the minimum is above half a day', () => {
     for (const d of ['half_day_am', 'half_day_pm']) {
       const f = leavePolicyFindings(facts({ minDaysPerApplication: 1, durations: ['full_day', d] }), tables);
       expect(codes(f), d).toEqual([['minDaysRefusesHalfDay', 'warning', 'applicationLimits']]);
@@ -476,13 +479,24 @@ describe('9fc1a7ab follow-up · the checks and the Minimum days per application 
     expect(leavePolicyFindings(facts({ code: 'EMERGENCY', minDaysPerApplication: 5 }), { ...tables, highestTableDays: 4 })).toEqual([]);
   });
 
+  it('54667f1a · and says neither once the minimum decides: no saved minimum refuses a duration it offers', () => {
+    for (const minimum of [null, 0.5, 1, 1.5, 3]) {
+      const f = leavePolicyFindings(facts({ minDaysPerApplication: minimum, durations: storedDurationsFor(minimum) }), tables);
+      expect(codes(f), String(minimum)).toEqual([]);
+    }
+  });
+
   it('Application Rules edits the minimum, in Application Limits, before the maximum consecutive leave', () => {
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
     const application = tabs.slice(tabs.indexOf("{drawn('application') && ("), tabs.indexOf('<TabSaveBar />', tabs.indexOf("{drawn('application') && (")));
     expect(application.length).toBeGreaterThan(1000);
-    const minDays = application.indexOf('name="minDaysPerApplication"');
+    expect(application.match(/<ApplicationLimitsForm\b/g)).toHaveLength(1);
+    // 54667f1a — the three limits are one form, in a file of its own.
+    const limits = read('app/admin/leave-config/types/application-limits.tsx');
+    const minDays = limits.indexOf('name="minDaysPerApplication"');
     expect(minDays).toBeGreaterThan(0);
-    expect(application.indexOf('<MaxConsecutiveForm')).toBeGreaterThan(minDays);
+    expect(limits.indexOf('name="maxConsecutiveDays"')).toBeGreaterThan(minDays);
+    expect(limits.indexOf('name="maxDaysPerLeaveYear"')).toBeGreaterThan(limits.indexOf('name="maxConsecutiveDays"'));
     expect(tabs).not.toContain('moved-min-days');
   });
 
