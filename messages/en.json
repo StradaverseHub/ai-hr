@@ -2505,6 +2505,10 @@
         "gradeSince": "Since {date}. Changes through Profile › Movement.",
         "gradeChanges": "Changes through Profile › Movement.",
         "dateLabel": "Benefit effective date",
+        "dateHint": {
+          "tick": "Tick the box to enter a date.",
+          "any": "Any date can be entered, also before the Group Join Date."
+        },
         "follow": "Leave follows this benefit effective date",
         "viewOnly": "Only an administrator who may maintain this employee can change this.",
         "bothWays": "Leave days, both ways",
@@ -2513,6 +2517,13 @@
         "notTicked": "Not ticked",
         "ticked": "Ticked",
         "tickedFrom": "Ticked, from {date}",
+        "reference": {
+          "noGrade": "Follows the Group Join Date, {date}. No Job Grade.",
+          "oneGrade": "Follows the Group Join Date, {date}. One Job Grade since joining.",
+          "latestGrade": "Follows the latest Job Grade, {grade} since {date}, for the whole leave year.",
+          "latestGradeUndated": "Follows the latest Job Grade, {grade}, for the whole leave year. Its start date is not recorded.",
+          "entered": "Follows the date entered, {date}."
+        },
         "toCome": "Today the {kept} table applies. The {grade} table applies from {date}.",
         "inUseNow": "In use now",
         "afterSave": "After Save",
@@ -2536,9 +2547,16 @@
         "sameToday": "Same either way today: {list}.",
         "changeTables": "Change entitlement tables",
         "noDifference": "No difference: both ways give the same days.",
+        "why": {
+          "noGrade": "This employee has no Job Grade, so the same table applies whatever is entered.",
+          "oneGrade": "This employee has had one Job Grade, so the same table applies whatever is entered.",
+          "beforeLeaveYear": "No difference: the date is on or before the first day of this leave year, so the {grade} table already counts for the whole year. No days are given for earlier years. Years of service still count from the Group Join Date, {joined}.",
+          "beforeJoining": "No difference: the date is on or before the Group Join Date, {joined}, so the {grade} table already counts from the first day. Years of service still count from the Group Join Date.",
+          "earlierGradeNotRecorded": "The Job Grade before this date was not recorded, so its table is not known and nothing changes."
+        },
         "noComparison": "No comparison: see the message below.",
         "working": "Working out the leave days…",
-        "notUsed": "The box is not ticked, so this date is not used and nothing changes.",
+        "notUsed": "The box is not ticked, so the default is used.",
         "inUse": "Leave follows this date now. There is nothing to save.",
         "inUseToCome": "Saved. The {kept} table applies until {until}. From {date} the {grade} table applies automatically.",
         "leaveTypeYear": "{leaveType} ({year})",
@@ -2553,6 +2571,11 @@
         "notSplit": "The earlier grade has no table for {list}, so it stays as today.",
         "frozen": "Frozen for leave encashment, so not changed: {list}.",
         "belowZeroConfirm": "I confirm that the balance goes below zero. Nothing is deducted from pay.",
+        "scroll": {
+          "days": "{way}: leave days",
+          "notes": "Notes on the leave days",
+          "message": "What saving does"
+        },
         "reasonLabel": "Reason (required)",
         "save": "Save",
         "savedSet": "Saved. Leave follows the benefit effective date {date}.",
@@ -2563,13 +2586,8 @@
         "failed": "The leave days could not be worked out.",
         "tryAgain": "Try again",
         "refusal": {
-          "noCurrentGrade": "This employee has no Job Grade, so leave cannot follow a benefit effective date.",
-          "noEarlierGrade": "This employee has had one Job Grade only, so there is no earlier table to keep.",
-          "earlierGradeNotRecorded": "The earlier Job Grade was not recorded, so its table is not known.",
           "employeeLeft": "This employee has left, so their leave no longer changes here.",
           "dateMissing": "Enter a benefit effective date.",
-          "dateBeforeGrade": "The date cannot be before the current Job Grade started ({date}).",
-          "dateTooLate": "The date cannot be after {date}, the end of the next leave year.",
           "reasonRequired": "Enter a reason.",
           "nothingChanged": "Nothing has changed, so there is nothing to save.",
           "previewChanged": "Nothing was saved: the figures changed while this page was open. The new figures are shown. Check them, then save again.",

@@ -1,7 +1,7 @@
 /**
  * 7ee0135e revision 3, stage 1 — "The card holds still", measured in a real engine (jsdom computes no layout), on a desktop and on
- * a 375 px phone, in six languages: ticking, unticking, changing the date, a comparison that is slow or fails, a date that is
- * refused, a refused save, a balance below zero and a saved date move no field, no box and no button by half a pixel. On the phone
+ * a 375 px phone, in six languages: ticking, unticking, changing the date, a comparison that is slow or fails, no date at all,
+ * a refused save, a balance below zero and a saved date move no field, no box and no button by half a pixel. On the phone
  * nothing runs over the edge of the card, and the line HR must tick before a balance goes below zero is always whole and in sight.
  * What the card says and sends is test/leave-benefit-date-card-7ee0135e.dom.test.tsx.
  */
@@ -29,7 +29,7 @@ import { ActionFeedbackProvider } from '../components/action-feedback';
 import { LeaveBenefitDateCard } from '../app/admin/personnel/[employmentId]/leave-benefit-date-card';
 import type { LeaveBenefitDatePreviewAnswer, LeaveBenefitDateSaveAnswer } from '../app/admin/personnel/[employmentId]/leave-benefit-date-actions';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
-import { comparison, history, inUseNow, nextYearDate, toCome, toComeInUse, wrongDate } from './helpers/leave-benefit-date-preview';
+import { comparison, history, inUseNow, nextYearDate, noChange, noDate, toCome, toComeInUse } from './helpers/leave-benefit-date-preview';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
@@ -128,9 +128,9 @@ describe('the card holds still', () => {
     still('a comparison that is slow');
     await run.answer({ status: 'refused', message: 'Fictional reference: the figures could not be read this time.' });
     still('a comparison that failed');
-    await change('2026-06-30');
+    await change('');
     await run.waitAsked(3);
-    await run.answer({ status: 'ok', preview: wrongDate('dateBeforeGrade', '2026-06-30') });
+    await run.answer({ status: 'ok', preview: noDate() });
     still('a date that is refused');
     await change('2026-10-01');
     await run.waitAsked(4);
@@ -184,8 +184,8 @@ describe('the card holds still', () => {
     still('a date in the next leave year');
     await change('2028-01-01');
     await run.waitAsked(4);
-    await run.answer({ status: 'ok', preview: wrongDate('dateTooLate', '2028-01-01') });
-    still('a date that is too late');
+    await run.answer({ status: 'ok', preview: noChange('earlierGradeNotRecorded', { asOf: '2026-08-15', benefitOn: '2028-01-01' }) });
+    still('a date years away');
     await change('2026-10-01');
     await run.waitAsked(5);
     await run.answer({ status: 'ok', preview: toCome() });

@@ -2505,6 +2505,10 @@
         "gradeSince": "Sejak {date}. Berubah melalui Profil › Pergerakan.",
         "gradeChanges": "Berubah melalui Profil › Pergerakan.",
         "dateLabel": "Tarikh kuat kuasa faedah",
+        "dateHint": {
+          "tick": "Tandakan kotak untuk memasukkan tarikh.",
+          "any": "Sebarang tarikh boleh dimasukkan, termasuk sebelum Tarikh Menyertai Kumpulan."
+        },
         "follow": "Cuti mengikut tarikh kuat kuasa faedah ini",
         "viewOnly": "Hanya pentadbir yang boleh menyelenggara pekerja ini boleh mengubahnya.",
         "bothWays": "Hari cuti, kedua-dua cara",
@@ -2513,6 +2517,13 @@
         "notTicked": "Tidak ditanda",
         "ticked": "Ditanda",
         "tickedFrom": "Ditanda, dari {date}",
+        "reference": {
+          "noGrade": "Mengikut Tarikh Menyertai Kumpulan, {date}. Tiada Gred Jawatan.",
+          "oneGrade": "Mengikut Tarikh Menyertai Kumpulan, {date}. Satu Gred Jawatan sejak menyertai.",
+          "latestGrade": "Mengikut Gred Jawatan terkini, {grade} sejak {date}, untuk sepanjang tahun cuti.",
+          "latestGradeUndated": "Mengikut Gred Jawatan terkini, {grade}, untuk sepanjang tahun cuti. Tarikh mulanya tidak direkodkan.",
+          "entered": "Mengikut tarikh yang dimasukkan, {date}."
+        },
         "toCome": "Hari ini jadual {kept} digunakan. Jadual {grade} digunakan dari {date}.",
         "inUseNow": "Digunakan kini",
         "afterSave": "Selepas Simpan",
@@ -2536,9 +2547,16 @@
         "sameToday": "Sama bagi kedua-dua cara hari ini: {list}.",
         "changeTables": "Tukar jadual kelayakan",
         "noDifference": "Tiada perbezaan: kedua-dua cara memberi hari yang sama.",
+        "why": {
+          "noGrade": "Pekerja ini tiada Gred Jawatan, jadi jadual yang sama digunakan walau apa pun tarikh yang dimasukkan.",
+          "oneGrade": "Pekerja ini hanya pernah mempunyai satu Gred Jawatan, jadi jadual yang sama digunakan walau apa pun tarikh yang dimasukkan.",
+          "beforeLeaveYear": "Tiada perbezaan: tarikh ini pada atau sebelum hari pertama tahun cuti ini, jadi jadual {grade} sudah digunakan untuk sepanjang tahun. Tiada hari diberi untuk tahun terdahulu. Tahun perkhidmatan masih dikira dari Tarikh Menyertai Kumpulan, {joined}.",
+          "beforeJoining": "Tiada perbezaan: tarikh ini pada atau sebelum Tarikh Menyertai Kumpulan, {joined}, jadi jadual {grade} sudah digunakan dari hari pertama. Tahun perkhidmatan masih dikira dari Tarikh Menyertai Kumpulan.",
+          "earlierGradeNotRecorded": "Gred Jawatan sebelum tarikh ini tidak direkodkan, jadi jadualnya tidak diketahui dan tiada apa berubah."
+        },
         "noComparison": "Tiada perbandingan: lihat mesej di bawah.",
         "working": "Mengira hari cuti…",
-        "notUsed": "Kotak tidak ditanda, jadi tarikh ini tidak digunakan dan tiada apa berubah.",
+        "notUsed": "Kotak tidak ditanda, jadi tetapan lalai digunakan.",
         "inUse": "Cuti mengikut tarikh ini sekarang. Tiada apa untuk disimpan.",
         "inUseToCome": "Disimpan. Jadual {kept} digunakan hingga {until}. Mulai {date}, jadual {grade} digunakan secara automatik.",
         "leaveTypeYear": "{leaveType} ({year})",
@@ -2553,6 +2571,11 @@
         "notSplit": "Gred terdahulu tiada jadual bagi {list}, jadi ia kekal seperti hari ini.",
         "frozen": "Dibekukan untuk penunaian cuti, jadi tidak berubah: {list}.",
         "belowZeroConfirm": "Saya sahkan bahawa baki menjadi kurang daripada sifar. Tiada potongan daripada gaji.",
+        "scroll": {
+          "days": "{way}: hari cuti",
+          "notes": "Nota tentang hari cuti",
+          "message": "Kesan menyimpan"
+        },
         "reasonLabel": "Sebab (wajib)",
         "save": "Simpan",
         "savedSet": "Disimpan. Cuti mengikut tarikh kuat kuasa faedah {date}.",
@@ -2563,13 +2586,8 @@
         "failed": "Hari cuti tidak dapat dikira.",
         "tryAgain": "Cuba lagi",
         "refusal": {
-          "noCurrentGrade": "Pekerja ini tiada Gred Jawatan, jadi cuti tidak boleh mengikut tarikh kuat kuasa faedah.",
-          "noEarlierGrade": "Pekerja ini hanya mempunyai satu Gred Jawatan, jadi tiada jadual terdahulu untuk dikekalkan.",
-          "earlierGradeNotRecorded": "Gred Jawatan terdahulu tidak direkodkan, jadi jadualnya tidak diketahui.",
           "employeeLeft": "Pekerja ini telah berhenti, jadi cuti mereka tidak lagi berubah di sini.",
           "dateMissing": "Masukkan tarikh kuat kuasa faedah.",
-          "dateBeforeGrade": "Tarikh tidak boleh sebelum Gred Jawatan semasa bermula ({date}).",
-          "dateTooLate": "Tarikh tidak boleh selepas {date}, iaitu akhir tahun cuti berikutnya.",
           "reasonRequired": "Masukkan sebab.",
           "nothingChanged": "Tiada perubahan, jadi tiada apa untuk disimpan.",
           "previewChanged": "Tiada apa disimpan: angka berubah semasa halaman ini dibuka. Angka baharu dipaparkan. Semak, kemudian simpan semula.",

@@ -2505,6 +2505,10 @@
         "gradeSince": "Từ {date}. Thay đổi qua Hồ sơ › Biến động.",
         "gradeChanges": "Thay đổi qua Hồ sơ › Biến động.",
         "dateLabel": "Ngày hiệu lực phúc lợi",
+        "dateHint": {
+          "tick": "Đánh dấu vào ô để nhập ngày.",
+          "any": "Có thể nhập bất kỳ ngày nào, kể cả trước Ngày gia nhập tập đoàn."
+        },
         "follow": "Nghỉ phép theo ngày hiệu lực phúc lợi này",
         "viewOnly": "Chỉ quản trị viên được phép quản lý nhân viên này mới có thể thay đổi.",
         "bothWays": "Số ngày nghỉ phép theo cả hai cách",
@@ -2513,6 +2517,13 @@
         "notTicked": "Không đánh dấu",
         "ticked": "Đánh dấu",
         "tickedFrom": "Đánh dấu, từ {date}",
+        "reference": {
+          "noGrade": "Theo Ngày gia nhập tập đoàn, {date}. Không có Cấp bậc.",
+          "oneGrade": "Theo Ngày gia nhập tập đoàn, {date}. Một Cấp bậc từ khi gia nhập.",
+          "latestGrade": "Theo Cấp bậc mới nhất, {grade} từ {date}, cho cả năm nghỉ phép.",
+          "latestGradeUndated": "Theo Cấp bậc mới nhất, {grade}, cho cả năm nghỉ phép. Ngày bắt đầu của cấp bậc này chưa được ghi nhận.",
+          "entered": "Theo ngày đã nhập, {date}."
+        },
         "toCome": "Hôm nay áp dụng bảng {kept}. Từ {date} áp dụng bảng {grade}.",
         "inUseNow": "Đang áp dụng",
         "afterSave": "Sau khi Lưu",
@@ -2536,9 +2547,16 @@
         "sameToday": "Hôm nay như nhau theo cả hai cách: {list}.",
         "changeTables": "Đổi bảng định mức",
         "noDifference": "Không khác biệt: cả hai cách cho số ngày như nhau.",
+        "why": {
+          "noGrade": "Nhân viên này không có Cấp bậc nên bảng được áp dụng vẫn như nhau dù nhập ngày nào.",
+          "oneGrade": "Nhân viên này chỉ có một Cấp bậc nên bảng được áp dụng vẫn như nhau dù nhập ngày nào.",
+          "beforeLeaveYear": "Không khác biệt: ngày này trùng hoặc trước ngày đầu tiên của năm nghỉ phép này nên bảng {grade} đã áp dụng cho cả năm. Không cấp ngày nghỉ cho các năm trước. Số năm công tác vẫn tính từ Ngày gia nhập tập đoàn, {joined}.",
+          "beforeJoining": "Không khác biệt: ngày này trùng hoặc trước Ngày gia nhập tập đoàn, {joined}, nên bảng {grade} đã áp dụng từ ngày đầu tiên. Số năm công tác vẫn tính từ Ngày gia nhập tập đoàn.",
+          "earlierGradeNotRecorded": "Cấp bậc trước ngày này chưa được ghi nhận nên không biết bảng của nó và không có gì thay đổi."
+        },
         "noComparison": "Không có so sánh: xem thông báo bên dưới.",
         "working": "Đang tính số ngày nghỉ phép…",
-        "notUsed": "Ô không được đánh dấu nên ngày này không được dùng và không có gì thay đổi.",
+        "notUsed": "Ô không được đánh dấu nên dùng cách mặc định.",
         "inUse": "Nghỉ phép hiện theo ngày này. Không có gì cần lưu.",
         "inUseToCome": "Đã lưu. Bảng {kept} áp dụng đến hết {until}. Từ {date}, bảng {grade} tự động áp dụng.",
         "leaveTypeYear": "{leaveType} ({year})",
@@ -2553,6 +2571,11 @@
         "notSplit": "Cấp bậc trước không có bảng cho {list} nên giữ nguyên như hôm nay.",
         "frozen": "Đã khóa để quy đổi ngày nghỉ thành tiền nên không thay đổi: {list}.",
         "belowZeroConfirm": "Tôi xác nhận số dư sẽ âm. Không trừ vào lương.",
+        "scroll": {
+          "days": "{way}: số ngày nghỉ phép",
+          "notes": "Ghi chú về số ngày nghỉ phép",
+          "message": "Kết quả khi lưu"
+        },
         "reasonLabel": "Lý do (bắt buộc)",
         "save": "Lưu",
         "savedSet": "Đã lưu. Nghỉ phép theo ngày hiệu lực phúc lợi {date}.",
@@ -2563,13 +2586,8 @@
         "failed": "Không thể tính số ngày nghỉ phép.",
         "tryAgain": "Thử lại",
         "refusal": {
-          "noCurrentGrade": "Nhân viên này không có Cấp bậc nên nghỉ phép không thể theo ngày hiệu lực phúc lợi.",
-          "noEarlierGrade": "Nhân viên này chỉ có một Cấp bậc nên không có bảng trước để giữ.",
-          "earlierGradeNotRecorded": "Cấp bậc trước chưa được ghi nhận nên không biết bảng của nó.",
           "employeeLeft": "Nhân viên này đã nghỉ việc nên ngày nghỉ phép không còn thay đổi ở đây.",
           "dateMissing": "Nhập ngày hiệu lực phúc lợi.",
-          "dateBeforeGrade": "Ngày không được trước khi Cấp bậc hiện tại bắt đầu ({date}).",
-          "dateTooLate": "Ngày không được sau {date}, ngày cuối của năm nghỉ phép tiếp theo.",
           "reasonRequired": "Nhập lý do.",
           "nothingChanged": "Không có gì thay đổi nên không có gì cần lưu.",
           "previewChanged": "Chưa lưu: số liệu đã thay đổi khi trang này đang mở. Số liệu mới đang hiển thị. Hãy kiểm tra rồi lưu lại.",
