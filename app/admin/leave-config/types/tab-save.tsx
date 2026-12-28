@@ -51,12 +51,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
+import { buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-submit';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { employeeCoverageHref } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
 import type { LeaveTypeTabCard, SaveLeaveTypeTabResult } from '@/app/admin/actions';
-import { OneOf } from './policy-box';
 
 // 16282297 — `tab` names which tab's Save this is, so the Entitlement tab's Save also runs the entitlement table
 // overlap check on the server.
@@ -442,10 +442,20 @@ export function TabSaveBar() {
         <Button type="button" size="sm" variant="outline" disabled={changed === 0 || saving} onClick={() => setConfirmDiscard(true)}>
           {tLeave('discardChanges')}
         </Button>
-        <Button type="button" size="sm" disabled={changed === 0 || saving} aria-busy={saving} onClick={requestSave}>
-          {/* One width for both words: while it saves, Discard changes stays where it is. */}
-          <OneOf lines={[tLeave('save'), tBar('saving')]} shown={saving ? tBar('saving') : tLeave('save')} />
-        </Button>
+        {/* 4a310717 — the button is as wide as "Saving…" with its spinner from the start (an unseen copy holds the room), so
+            Discard changes stays where it is while the page saves. */}
+        <span className="inline-grid">
+          <span
+            aria-hidden
+            data-label={tBar('saving')}
+            className={cn(buttonVariants({ size: 'sm' }), 'invisible col-start-1 row-start-1 after:content-[attr(data-label)]')}
+          >
+            <span className="action-spinner" />
+          </span>
+          <Button type="button" size="sm" className="col-start-1 row-start-1" disabled={changed === 0 || saving} aria-busy={saving} onClick={requestSave}>
+            {saving ? tBar('saving') : tLeave('save')}
+          </Button>
+        </span>
       </div>
       {confirmDiscard ? (
         <ConfirmDialog
