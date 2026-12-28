@@ -90,7 +90,7 @@ const CATALOG_BLOCKS=`select c.oid::regclass::text as rel,pg_stat_get_xact_block
  * MAX_ATTEMPTS times in all (the rule of test/helpers/voided-policy-timing.ts); a run that fetches the same catalog blocks as
  * the one before is the statement's steady work and is kept; if every run was disturbed the least disturbed one is kept. No run
  * is chosen or repeated because of its own count or time, every run is printed, and the ceilings are unchanged. */
-async function explainWarm(identity:Captured,statement:Captured):Promise<Explained>{
+async function explainWarm(identity:Captured,statement:Captured,disturb?:()=>Promise<unknown>):Promise<Explained>{
  let out:Explained|undefined;
  await client.begin(async tx=>{
   await tx.unsafe(identity.sql,identity.params as never[]);
@@ -102,6 +102,7 @@ async function explainWarm(identity:Captured,statement:Captured):Promise<Explain
    return measured!;
   };
   await once();
+  if(disturb)await disturb();
   const attempts:{explained:Explained;catalog:string;total:number}[]=[];
   for(let kept=false;!kept&&attempts.length<MAX_ATTEMPTS;){
    const before=await catalogBlocks();
@@ -216,16 +217,13 @@ describe('8300 payroll_closed_run_change rules at group scale (71 companies, 1,0
     }
    };
    const TABLES='app.payroll_closed_run_change,public.payroll_batch,public.employment,public.company,public.app_user,public.pay_period';
+   // Unrelated work on the server: enough invalidation messages (over 4,096) that every other session drops all its caches.
+   const flood=()=>owner.client.unsafe(`do $$ begin for i in 1..1500 loop execute 'create table public.fixture_flood(a int primary key)'; execute 'drop table public.fixture_flood'; end loop; end $$`);
    for(let round=0;round<3;round++){
     await seedChanges();await old('plain '+round);
-    const holder=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{}});
-    try{await holder.begin('isolation level repeatable read',async tx=>{await tx`select count(*) from company`;await seedChanges();await old('snapshot held during cleanup '+round);});}
-    finally{await holder.end();}
-    await seedChanges();await old('one table analysed before measuring '+round,()=>owner.client.unsafe('analyze app.payroll_closed_run_change'));
-    await old('all tables analysed before measuring '+round,()=>owner.client.unsafe('analyze '+TABLES));
-    await old('catalogue change before measuring '+round,()=>owner.client.unsafe("alter table app.payroll_closed_run_change set (fillfactor=100)"));
-    await old('function changed before measuring '+round,()=>owner.client.unsafe('alter function app.current_tenant_id() cost 100'));
-    await old('caches dropped before measuring '+round,()=>client.unsafe('discard plans'));
+    await old('server-wide cache reset before measuring '+round,flood);
+    const kept=await explainWarm(update.identity,update.statement,flood);
+    console.log('DIAG3_NEW '+JSON.stringify({label,round,buffers:buffersOf(kept)}));
    }
    await seedChanges();
    expect(explained.plan['Actual Rows'],label).toBe(ownStaff);
