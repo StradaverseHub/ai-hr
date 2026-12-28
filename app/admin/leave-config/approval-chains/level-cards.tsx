@@ -3,39 +3,45 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Badge, Button, inputCls } from '@/components/ui';
-import { EmployeeSearchField, type EmployeeSearchFieldLabels, type EmployeeSearchOption } from '@/components/employee-search-field';
-import { LEVEL_KINDS, isDroppableLevelKind, isFixedLevelKind, type LeaveLevelKind } from '@/lib/leave-approval-kinds';
+import { SameSpace } from '@/components/ui/same-space';
+import { LEVEL_KINDS, SUPERIOR_LEVEL_KINDS, isFixedLevelKind, superiorDepthOf, type LeaveLevelKind } from '@/lib/leave-approval-kinds';
 import {
-  isSequential, levelIssue, moveItem, nextSourceKind, offersSequential, tooManySteps,
+  isSequential, levelIssue, moveItem, nextSourceKind, nextSuperiorKind, offersSequential, tooManySteps, usedSuperiorKinds,
   type LevelDraft, type LevelMode, type SourceDraft,
 } from './level-draft';
 import type { ApprovalLevelLabels } from './labels';
+import { ChosenPeople, EmployeeTable, personLabel, type People, type SearchPeople } from './people';
 
 /**
  * fda51b37 — THE APPROVAL LEVELS OF A LEAVE TEMPLATE, one card per level, laid out like the Attendance workflow's
  * (app/admin/attendance/approval-workflow/stage-editor-v4.tsx is the visual reference; nothing is shared with it,
- * because Leave has nine approver kinds and no "all, in any order").
+ * because Leave has more kinds of approver and still asks one person after another).
  *
- * Each card owns its Approval mode, its Sequential Approval tick box (offered at two or more sources) and its numbered
- * approver sources. The cards edit a draft (level-draft.ts); lib/leave-approval-kinds.ts decides what is stored.
+ * Each card owns its Approval Mode, its numbered approver sources and, under them, its Sequential Approval tick box. The box
+ * always has its place: greyed while there is no order to choose, ticked and locked with Everyone Needs to Approve. The cards
+ * edit a draft (level-draft.ts); lib/leave-approval-kinds.ts decides what is stored.
  *
- * Moving by dragging is for the pointer; Move up / Move down are the keyboard path, and every move, add and remove is
+ * bf9cab9e — Direct Superior is one source with a superior level, first to fifth. Employees are found by the server
+ * (./people), so no list of employees reaches the browser.
+ *
+ * Moving by dragging is for the pointer; Move Up / Move Down are the keyboard path, and every move, add and remove is
  * said in one polite live region and leaves the focus on something that still exists.
  */
-const iconButton = 'size-11 shrink-0 px-0';
+const wordButton = 'min-h-11 px-3';
 const MODES: LevelMode[] = ['any_one', 'all_required'];
 /** How many chosen people a closed Selected Employees card names before it counts the rest. */
 const NAMES_SHOWN = 3;
+/** What the Approver source list offers: Direct Superior stands for its five levels. */
+const SOURCE_TYPES = LEVEL_KINDS.filter((kind) => (superiorDepthOf(kind) ?? 1) === 1);
 
 export function ApprovalLevelCards({
-  drafts, onChange, employees, endedEmploymentIds, labels, searchLabels,
+  drafts, onChange, people, search, labels,
 }: {
   drafts: LevelDraft[];
   onChange: (next: LevelDraft[]) => void;
-  employees: EmployeeSearchOption[];
-  endedEmploymentIds: string[];
+  people: People;
+  search: SearchPeople;
   labels: ApprovalLevelLabels;
-  searchLabels: EmployeeSearchFieldLabels;
 }) {
   const t = useTranslations('leaveApprovalTemplates.level');
   const root = useId();
@@ -63,7 +69,6 @@ export function ApprovalLevelCards({
     onChange(next);
   };
   const newId = (prefix: string) => `${prefix}-new-${++added.current}`;
-  const kinds = LEVEL_KINDS.filter((kind) => !isFixedLevelKind(kind) || employees.length > 0);
 
   const addLevel = () => {
     const id = newId('level');
@@ -90,11 +95,9 @@ export function ApprovalLevelCards({
           level={level}
           index={index}
           total={drafts.length}
-          kinds={kinds}
-          employees={employees}
-          endedEmploymentIds={endedEmploymentIds}
+          people={people}
+          search={search}
           labels={labels}
-          searchLabels={searchLabels}
           dom={dom}
           editing={editing}
           onEditing={(id, focus) => { focusNext.current = [dom(focus)]; setEditing(id); }}
@@ -102,7 +105,7 @@ export function ApprovalLevelCards({
           onRemove={() => removeLevel(index)}
           onMove={(to) => moveLevel(index, to, to > index ? [`${level.id}-down`, `${level.id}-up`] : [`${level.id}-up`, `${level.id}-down`])}
           onAddSource={() => {
-            const source: SourceDraft = { id: newId(`${level.id}-source`), kind: nextSourceKind(level, kinds), employmentIds: [] };
+            const source: SourceDraft = { id: newId(`${level.id}-source`), kind: nextSourceKind(level), employmentIds: [] };
             setEditing(source.id);
             setSources(index, [...level.sources, source], t('sourceAdded', { position: level.sources.length + 1 }), [source.id]);
           }}
@@ -159,11 +162,11 @@ function DragHandle({ onStart, onEnd }: { onStart: () => void; onEnd: () => void
 }
 
 function LevelCard({
-  level, index, total, kinds, employees, endedEmploymentIds, labels, searchLabels, dom, editing, onEditing, onChange, onRemove, onMove,
+  level, index, total, people, search, labels, dom, editing, onEditing, onChange, onRemove, onMove,
   onAddSource, onRemoveSource, onMoveSource, drag,
 }: {
-  level: LevelDraft; index: number; total: number; kinds: readonly LeaveLevelKind[]; employees: EmployeeSearchOption[]; endedEmploymentIds: string[];
-  labels: ApprovalLevelLabels; searchLabels: EmployeeSearchFieldLabels; dom: (id: string) => string;
+  level: LevelDraft; index: number; total: number; people: People; search: SearchPeople;
+  labels: ApprovalLevelLabels; dom: (id: string) => string;
   editing: string | null; onEditing: (id: string | null, focus: string) => void;
   onChange: (next: LevelDraft, focus?: string[]) => void; onRemove: () => void; onMove: (to: number) => void;
   onAddSource: () => void; onRemoveSource: (position: number) => void; onMoveSource: (from: number, to: number) => void; drag: DragHandlers;
@@ -171,73 +174,67 @@ function LevelCard({
   const t = useTranslations('leaveApprovalTemplates.level');
   const n = index + 1;
   const issue = levelIssue(level);
-  const locked = level.mode === 'all_required' && offersSequential(level);
-  const ids = { title: dom(`${level.id}-title`), sequential: dom(`${level.id}-sequential`), locked: dom(`${level.id}-locked`), issue: dom(`${level.id}-issue`) };
-  const summary = [
-    level.mode === 'all_required' ? t('modeAll') : t('modeAnyOne'),
-    ...(isSequential(level) ? [t('inOrder')] : []),
-    t('sourceCount', { count: level.sources.length }),
-  ].join(' · ');
-  const issueText = issue && (issue.code === 'no_source' ? t('issueNoSource') : issue.code === 'incomplete' ? t('issueIncomplete') : t('issueAllNeedsSources'));
+  const locked = level.mode === 'all_required', offered = offersSequential(level);
+  const ids = { title: dom(`${level.id}-title`), sequential: dom(`${level.id}-sequential`), why: dom(`${level.id}-sequential-why`), issue: dom(`${level.id}-issue`) };
+  const sources = t('sourceCount', { count: level.sources.length });
+  const summaries = [
+    { key: 'any', text: `${t('modeAnyOne')} · ${sources}` },
+    { key: 'any_in_order', text: `${t('modeAnyOne')} · ${t('inOrder')} · ${sources}` },
+    { key: 'all', text: `${t('modeAll')} · ${sources}` },
+    { key: 'all_in_order', text: `${t('modeAll')} · ${t('inOrder')} · ${sources}` },
+  ] as const;
+  const issueText = issue && (issue.code === 'no_source' ? t('issueNoSource') : t('issueIncomplete'));
   return (
     <section id={dom(level.id)} tabIndex={-1} aria-labelledby={ids.title} {...dropTarget(drag.overLevel, drag.dropLevel)}
       className="overflow-hidden rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/60 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/60 px-2 py-2 sm:px-3">
         <DragHandle onStart={drag.level} onEnd={drag.end} />
-        <h3 id={ids.title} className="text-base font-semibold">{labels.levelTemplate.replace('{n}', String(n))}</h3>
-        <span className="text-sm text-muted-foreground">{summary}</span>
-        {issue && <Badge variant="warning">{t('needsAttention')}</Badge>}
-        <span className="ml-auto flex gap-2">
-          <Button type="button" variant="secondary" className={iconButton} id={dom(`${level.id}-up`)} disabled={index === 0} aria-label={t('moveLevelUp', { level: n })} onClick={() => onMove(index - 1)}><span aria-hidden="true">↑</span></Button>
-          <Button type="button" variant="secondary" className={iconButton} id={dom(`${level.id}-down`)} disabled={index === total - 1} aria-label={t('moveLevelDown', { level: n })} onClick={() => onMove(index + 1)}><span aria-hidden="true">↓</span></Button>
-          <Button type="button" variant="secondary" className={iconButton} aria-label={t('removeLevel', { level: n })} onClick={onRemove}><span aria-hidden="true">×</span></Button>
+        {/* The summary keeps the space of its longest words, and the badge its place, so a tick or a new mode moves nothing. */}
+        <div className="min-w-0 flex-1 basis-48 sm:basis-64">
+          <div className="flex flex-wrap items-center gap-x-2">
+            <h3 id={ids.title} className="text-base font-semibold">{labels.levelTemplate.replace('{n}', String(n))}</h3>
+            <span aria-hidden={issue ? undefined : true} className={issue ? '' : 'invisible'}><Badge variant="warning">{t('needsAttention')}</Badge></span>
+          </div>
+          <p className="text-xs text-muted-foreground"><SameSpace show={`${locked ? 'all' : 'any'}${isSequential(level) ? '_in_order' : ''}` as const} options={summaries} /></p>
+        </div>
+        <span className="ml-auto flex flex-wrap gap-2">
+          <Button type="button" variant="outline" className={wordButton} id={dom(`${level.id}-up`)} disabled={index === 0} aria-label={t('moveLevelUp', { level: n })} onClick={() => onMove(index - 1)}>{t('moveUp')}</Button>
+          <Button type="button" variant="outline" className={wordButton} id={dom(`${level.id}-down`)} disabled={index === total - 1} aria-label={t('moveLevelDown', { level: n })} onClick={() => onMove(index + 1)}>{t('moveDown')}</Button>
+          <Button type="button" variant="outline" className={wordButton} aria-label={t('removeLevel', { level: n })} onClick={onRemove}>{t('removeThisLevel')}</Button>
         </span>
       </div>
-      <div className="space-y-4 p-4">
-        <fieldset className="rounded-lg border border-border px-3 pb-2">
-          <legend className="px-1 text-sm font-semibold">{t('modeLegend')}</legend>
-          {MODES.map((mode) => {
-            const help = dom(`${level.id}-${mode}-help`);
-            return (
-              <label key={mode} className="flex min-h-11 cursor-pointer items-start gap-3 py-2 text-sm">
-                <input type="radio" className="mt-0.5 size-4 shrink-0" name={dom(`${level.id}-mode`)} checked={level.mode === mode} aria-describedby={help}
-                  aria-label={mode === 'any_one' ? t('modeAnyOne') : t('modeAll')} onChange={() => onChange({ ...level, mode })} />
-                <span>
-                  <span className="block font-medium">{mode === 'any_one' ? t('modeAnyOne') : t('modeAll')}</span>
-                  <span id={help} className="block text-xs text-muted-foreground">{mode === 'any_one' ? t('modeAnyOneHint') : t('modeAllHint')}</span>
-                </span>
-              </label>
-            );
-          })}
-        </fieldset>
-        {offersSequential(level) && (
-          <div className="rounded-lg border border-border px-3">
-            <label className={`flex min-h-11 items-start gap-3 py-2 text-sm ${locked ? '' : 'cursor-pointer'}`}>
-              <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={isSequential(level)} disabled={locked} aria-label={t('sequential')}
-                aria-describedby={locked ? `${ids.sequential} ${ids.locked}` : ids.sequential} onChange={(e) => onChange({ ...level, sequential: e.target.checked })} />
-              <span>
-                <span className="block font-medium">{t('sequential')}</span>
-                <span id={ids.sequential} className="block text-xs text-muted-foreground">{t('sequentialHint')}</span>
-                {locked && <span id={ids.locked} className="block text-xs text-amber-800 dark:text-amber-300">{t('sequentialLocked')}</span>}
-              </span>
-            </label>
+      <div className="space-y-5 px-2 py-3 sm:p-4">
+        <fieldset className="min-w-0">
+          <legend className="mb-2 text-sm font-semibold">{t('modeLegend')}</legend>
+          <div className="grid gap-3 md:grid-cols-2">
+            {MODES.map((mode) => {
+              const help = dom(`${level.id}-${mode}-help`), on = level.mode === mode;
+              return (
+                <label key={mode} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${on ? 'border-primary bg-primary/5' : 'border-border'}`}>
+                  <input type="radio" className="mt-0.5 size-4 shrink-0" name={dom(`${level.id}-mode`)} checked={on} aria-describedby={help}
+                    aria-label={mode === 'any_one' ? t('modeAnyOne') : t('modeAll')} onChange={() => onChange({ ...level, mode })} />
+                  <span>
+                    <span className="block font-medium">{mode === 'any_one' ? t('modeAnyOne') : t('modeAll')}</span>
+                    <span id={help} className="block text-xs text-muted-foreground">{mode === 'any_one' ? t('modeAnyOneHint') : t('modeAllHint')}</span>
+                  </span>
+                </label>
+              );
+            })}
           </div>
-        )}
+        </fieldset>
         <div className="space-y-3">
           <h4 className="text-sm font-semibold">{t('sources')}</h4>
           {level.sources.length > 0 && (
-            <ol className="divide-y divide-border border-y border-border" aria-label={t('sourcesOf', { level: n })}>
+            <ol className="space-y-3" aria-label={t('sourcesOf', { level: n })}>
               {level.sources.map((source, position) => (
                 <SourceCard
                   key={source.id}
                   source={source}
                   position={position}
                   level={level}
-                  kinds={kinds}
-                  employees={employees}
-                  endedEmploymentIds={endedEmploymentIds}
+                  people={people}
+                  search={search}
                   labels={labels}
-                  searchLabels={searchLabels}
                   dom={dom}
                   open={editing === source.id}
                   onOpen={(open) => onEditing(open ? source.id : null, open ? `${source.id}-type` : `${source.id}-edit`)}
@@ -256,112 +253,145 @@ function LevelCard({
             <span aria-hidden="true">+</span>{t('addSource')}
           </Button>
         </div>
+        <label className={`flex min-h-11 items-start gap-3 rounded-lg border border-border p-3 text-sm ${offered ? 'cursor-pointer' : ''}`}>
+          <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={locked || isSequential(level)} disabled={!offered} aria-label={t('sequential')}
+            aria-describedby={offered ? ids.sequential : `${ids.sequential} ${ids.why}`} onChange={(e) => onChange({ ...level, sequential: e.target.checked })} />
+          <span className={offered || locked ? '' : 'text-muted-foreground'}>
+            <span className="block font-medium">{t('sequential')}</span>
+            <span id={ids.sequential} className="block text-xs text-muted-foreground">{t('sequentialHint')}</span>
+            {/* The line keeps its place, so choosing a mode or adding a source moves nothing below it. */}
+            <span id={ids.why} className="mt-0.5 block text-xs">
+              <SameSpace show={locked ? 'locked' : offered ? 'none' : 'one'} options={[
+                { key: 'locked', text: <span className="font-medium text-amber-800 dark:text-amber-300">{t('sequentialLocked')}</span> },
+                { key: 'one', text: t('sequentialNeedsTwo') },
+                { key: 'none', text: '' },
+              ]} />
+            </span>
+          </span>
+        </label>
       </div>
     </section>
   );
 }
 
 function SourceCard({
-  source, position, level, kinds, employees, endedEmploymentIds, labels, searchLabels, dom, open, onOpen, onChange, onRemove, onMove, issue, drag,
+  source, position, level, people, search, labels, dom, open, onOpen, onChange, onRemove, onMove, issue, drag,
 }: {
-  source: SourceDraft; position: number; level: LevelDraft; kinds: readonly LeaveLevelKind[]; employees: EmployeeSearchOption[]; endedEmploymentIds: string[];
-  labels: ApprovalLevelLabels; searchLabels: EmployeeSearchFieldLabels; dom: (id: string) => string; open: boolean; onOpen: (open: boolean) => void;
+  source: SourceDraft; position: number; level: LevelDraft; people: People; search: SearchPeople;
+  labels: ApprovalLevelLabels; dom: (id: string) => string; open: boolean; onOpen: (open: boolean) => void;
   onChange: (next: SourceDraft, focus?: string[]) => void; onRemove: () => void; onMove: (to: number) => void; issue: ReactNode; drag: DragHandlers;
 }) {
   const t = useTranslations('leaveApprovalTemplates.level');
+  const tPeople = useTranslations('leaveApprovalTemplates.people');
   const n = position + 1;
   const fixed = isFixedLevelKind(source.kind);
-  const name = labels.kindLabels[source.kind];
-  const named = { position: n, source: name };
-  const employeeOf = (id: string) => employees.find((e) => e.value === id);
-  const nameOf = (id: string) => {
-    const employee = employeeOf(id);
-    if (!employee) return t('employeeUnavailable');
-    return employee.employeeCode ? `${employee.name} (${employee.employeeCode})` : employee.name;
-  };
-  const shown = source.employmentIds.slice(0, NAMES_SHOWN).map(nameOf).join(', ');
-  const people = source.employmentIds.length > NAMES_SHOWN ? t('namesAndMore', { names: shown, count: source.employmentIds.length - NAMES_SHOWN }) : shown;
-  const ended = source.employmentIds.filter((id) => endedEmploymentIds.includes(id));
+  const superior = superiorDepthOf(source.kind) !== null;
+  const title = superior ? labels.kindLabels.direct_manager : labels.kindLabels[source.kind];
+  const levelName = (kind: LeaveLevelKind) => labels.superiorLevels[kind as keyof typeof labels.superiorLevels];
+  // Said by a screen reader for the card and its buttons, so two Direct Superior cards can be told apart.
+  const named = { position: n, source: superior ? levelName(source.kind) : title };
+  const nameOf = (id: string) => { const person = people.byId.get(id); return person ? personLabel(person) : t('employeeUnavailable'); };
+  const isLeft = (id: string) => people.byId.get(id)?.left === true;
+  const count = source.employmentIds.length;
+  const shown = source.employmentIds.slice(0, NAMES_SHOWN).map((id) => people.byId.get(id)?.name ?? t('employeeUnavailable')).join(', ');
+  const names = count > NAMES_SHOWN ? t('namesAndMore', { names: shown, count: count - NAMES_SHOWN }) : shown;
+  const ended = source.employmentIds.filter(isLeft);
+  const usedLevels = usedSuperiorKinds(level, source.id), freeLevel = nextSuperiorKind(level, source.id);
   const usedKinds = new Set(level.sources.filter((s) => s.id !== source.id).map((s) => s.kind));
-  const usedPeople = new Set(level.sources.flatMap((s) => s.employmentIds));
-  const [picker, setPicker] = useState(0);
+  const inSource = new Map(level.sources.flatMap((s, i) => (s.id === source.id ? [] : s.employmentIds.map((id) => [id, i + 1] as const))));
   const issueId = issue ? dom(`${source.id}-issue`) : undefined;
-  const badge = fixed ? labels.badgeFixed : isDroppableLevelKind(source.kind) ? labels.badgeDynamic : t('badgeRole');
-  const setPeople = (employmentIds: string[], focus: string[]) => onChange({ ...source, employmentIds }, focus);
-  const search = `${source.id}-search`;
+  const searchId = `${source.id}-search`;
   const personId = (id: string, part: 'up' | 'down' | 'remove') => `${source.id}-${id}-${part}`;
-  const removePerson = (i: number) => {
-    const next = source.employmentIds.filter((_, x) => x !== i);
-    setPeople(next, next[i] ? [personId(next[i], 'remove')] : [search]);
+  const setPeople = (employmentIds: string[], focus?: string[]) => onChange({ ...source, employmentIds }, focus);
+  const setType = (kind: LeaveLevelKind) => {
+    const next = superiorDepthOf(kind) === null ? kind : freeLevel;
+    // The list moves to another place in the card when it opens or closes the employee table, so it is focused again.
+    if (next) onChange({ ...source, kind: next, employmentIds: isFixedLevelKind(next) ? source.employmentIds : [] }, [`${source.id}-type`]);
   };
+  const type = (
+    <div className="space-y-1 text-sm">
+      <label className="block font-medium" htmlFor={dom(`${source.id}-type`)}>{t('sourceType')}</label>
+      <select id={dom(`${source.id}-type`)} className={`${inputCls} min-h-11 max-sm:px-2`} value={superior ? 'direct_manager' : source.kind} onChange={(e) => setType(e.target.value as LeaveLevelKind)}>
+        {SOURCE_TYPES.map((kind) => (
+          <option key={kind} value={kind} disabled={superiorDepthOf(kind) !== null ? freeLevel === null : !isFixedLevelKind(kind) && usedKinds.has(kind)}>{labels.kindLabels[kind]}</option>
+        ))}
+      </select>
+    </div>
+  );
   return (
-    <li id={dom(source.id)} tabIndex={-1} aria-label={t('sourceName', { position: n, total: level.sources.length, source: name })}
+    <li id={dom(source.id)} tabIndex={-1} aria-label={t('sourceName', { ...named, total: level.sources.length })}
       {...dropTarget(drag.overSource, () => drag.dropSource(position))}
-      className="space-y-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <div className="flex flex-wrap items-center gap-3">
+      className="space-y-3 rounded-lg border border-border px-2 py-3 focus-visible:outline-none sm:p-3 focus-visible:ring-2 focus-visible:ring-ring">
+      {/* Everything keeps to the first line, so the buttons stay where they are when the words beside them take more lines. */}
+      <div className="flex flex-wrap items-start gap-x-2 gap-y-3">
         <DragHandle onStart={() => drag.source(source.id)} onEnd={drag.end} />
-        <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{n}</span>
-        <div className="min-w-0 flex-1 basis-48">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{name}<Badge variant={fixed ? 'warning' : 'info'}>{badge}</Badge></p>
-          {fixed ? (
-            <p className="break-words text-xs text-muted-foreground">
-              {source.employmentIds.length === 0 ? t('noEmployees') : t('employeeCount', { count: source.employmentIds.length, names: people })}
-              {source.employmentIds.length > 0 && !open && (
-                <button type="button" className="ml-2 inline-flex min-h-11 items-center text-primary underline underline-offset-4" aria-label={t('reviewEmployees', named)} onClick={() => onOpen(true)}>{t('review')}</button>
+        <span aria-hidden="true" className="my-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{n}</span>
+        <div className="min-w-0 flex-1 basis-40 py-0.5">
+          <p className="text-sm font-semibold">{title}</p>
+          {fixed && !open ? (
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              <span className="min-w-0 break-words">{count === 0 ? t('noEmployees') : t('employeeCount', { count, names })}</span>
+              {count > 0 && (
+                <button type="button" className="-my-3 inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4" aria-label={t('reviewEmployees', named)} onClick={() => onOpen(true)}>{t('review')}</button>
               )}
             </p>
           ) : (
-            <p className="text-xs text-muted-foreground">{labels.hints[source.kind]}</p>
+            <p className="text-sm text-muted-foreground">{fixed ? tPeople('selected', { count }) : superior ? levelName(source.kind) : labels.hints[source.kind]}</p>
           )}
         </div>
-        <span className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" className="min-h-11" id={dom(`${source.id}-edit`)} aria-expanded={open} aria-describedby={issueId}
-            aria-label={open ? t('doneSource', named) : t('editSource', named)} onClick={() => onOpen(!open)}>{open ? t('done') : t('edit')}</Button>
-          <Button type="button" variant="secondary" className={iconButton} id={dom(`${source.id}-up`)} disabled={position === 0} aria-label={t('moveSourceUp', named)} onClick={() => onMove(position - 1)}><span aria-hidden="true">↑</span></Button>
-          <Button type="button" variant="secondary" className={iconButton} id={dom(`${source.id}-down`)} disabled={position === level.sources.length - 1} aria-label={t('moveSourceDown', named)} onClick={() => onMove(position + 1)}><span aria-hidden="true">↓</span></Button>
-          <Button type="button" variant="secondary" className="min-h-11" aria-label={t('removeSource', named)} onClick={onRemove}>{t('remove')}</Button>
+        <span className="ml-auto flex flex-wrap gap-2">
+          <Button type="button" variant="outline" className={wordButton} id={dom(`${source.id}-up`)} disabled={position === 0} aria-label={t('moveSourceUp', named)} onClick={() => onMove(position - 1)}>{t('moveUp')}</Button>
+          <Button type="button" variant="outline" className={wordButton} id={dom(`${source.id}-down`)} disabled={position === level.sources.length - 1} aria-label={t('moveSourceDown', named)} onClick={() => onMove(position + 1)}>{t('moveDown')}</Button>
+          {/* The two words share one width, so Remove stays where it is. */}
+          <Button type="button" variant="outline" className={wordButton} id={dom(`${source.id}-edit`)} aria-expanded={open} aria-describedby={issueId}
+            aria-label={open ? t('doneSource', named) : t('editSource', named)} onClick={() => onOpen(!open)}><SameSpace center show={open ? 'done' : 'edit'} options={[{ key: 'edit', text: t('edit') }, { key: 'done', text: t('done') }]} /></Button>
+          <Button type="button" variant="outline" className={wordButton} aria-label={t('removeSource', named)} onClick={onRemove}>{t('remove')}</Button>
         </span>
       </div>
       {open && (
-        <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
-          <div className="max-w-md space-y-1 text-sm">
-            <label className="font-medium" htmlFor={dom(`${source.id}-type`)}>{t('sourceType')}</label>
-            <select id={dom(`${source.id}-type`)} className={`${inputCls} min-h-11`} value={source.kind}
-              onChange={(e) => onChange({ ...source, kind: e.target.value as LeaveLevelKind, employmentIds: isFixedLevelKind(e.target.value) ? source.employmentIds : [] })}>
-              {kinds.map((kind) => (
-                <option key={kind} value={kind} disabled={!isFixedLevelKind(kind) && usedKinds.has(kind)}>{labels.kindLabels[kind]}</option>
-              ))}
-            </select>
-          </div>
-          {fixed && (
-            <div role="group" aria-label={t('employees')} aria-describedby={issueId} className="space-y-3">
-              {source.employmentIds.length > 0 && (
-                <ol className="space-y-2" aria-label={t('employees')}>
-                  {source.employmentIds.map((id, i) => (
-                    <li key={id} className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card px-3 py-1 text-sm">
-                      <span className="min-w-0 flex-1 break-words">
-                        {i + 1}. {nameOf(id)}
-                        {endedEmploymentIds.includes(id) && <Badge variant="danger" className="ml-2">{t('employeeLeft')}</Badge>}
-                      </span>
-                      <Button type="button" variant="secondary" className={iconButton} id={dom(personId(id, 'up'))} disabled={i === 0} aria-label={t('moveEmployeeUp', { name: nameOf(id) })} onClick={() => setPeople(moveItem(source.employmentIds, i, i - 1), [personId(id, 'up'), personId(id, 'down')])}><span aria-hidden="true">↑</span></Button>
-                      <Button type="button" variant="secondary" className={iconButton} id={dom(personId(id, 'down'))} disabled={i === source.employmentIds.length - 1} aria-label={t('moveEmployeeDown', { name: nameOf(id) })} onClick={() => setPeople(moveItem(source.employmentIds, i, i + 1), [personId(id, 'down'), personId(id, 'up')])}><span aria-hidden="true">↓</span></Button>
-                      <Button type="button" variant="secondary" className="min-h-11" id={dom(personId(id, 'remove'))} aria-label={t('removeEmployee', { name: nameOf(id) })} onClick={() => removePerson(i)}>{t('remove')}</Button>
-                    </li>
-                  ))}
-                </ol>
+        // On a phone the fields take the card's whole width: a frame of their own would cut the words in the lists.
+        <div className="space-y-3 border-t border-border pt-3 sm:rounded-lg sm:border sm:bg-muted/30 sm:p-3">
+          {fixed ? (
+            <>
+              <EmployeeTable search={search} searchId={dom(searchId)} lead={type} describedBy={issueId} chosen={new Set(source.employmentIds)}
+                blocked={(id) => (inSource.has(id) ? t('inOtherSource', { position: inSource.get(id)! }) : null)}
+                onToggle={(person, on) => {
+                  people.remember([person]);
+                  setPeople(on ? [...source.employmentIds.filter((id) => id !== person.id), person.id] : source.employmentIds.filter((id) => id !== person.id));
+                }} />
+              <ChosenPeople ids={source.employmentIds} nameOf={nameOf} isLeft={isLeft} domId={(id, part) => dom(personId(id, part))}
+                onRemove={(i) => {
+                  const next = source.employmentIds.filter((_, x) => x !== i);
+                  setPeople(next, next[i] ? [personId(next[i], 'remove')] : [searchId]);
+                }}
+                // Asked one after another in this order. With Any One Approver the order says nothing.
+                onMove={level.mode === 'all_required' ? (from, to) => {
+                  const id = source.employmentIds[from];
+                  setPeople(moveItem(source.employmentIds, from, to), to > from ? [personId(id, 'down'), personId(id, 'up')] : [personId(id, 'up'), personId(id, 'down')]);
+                } : undefined} />
+              <p className="text-xs text-muted-foreground">{labels.hints[source.kind]}</p>
+            </>
+          ) : (
+            <div className="grid items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
+              {type}
+              {superior && (
+                <>
+                  <div className="space-y-1 text-sm">
+                    <label className="block font-medium" htmlFor={dom(`${source.id}-superior`)}>{t('superiorLevel')}</label>
+                    <select id={dom(`${source.id}-superior`)} className={`${inputCls} min-h-11 max-sm:px-2`} value={source.kind} aria-describedby={dom(`${source.id}-superior-help`)}
+                      onChange={(e) => onChange({ ...source, kind: e.target.value as LeaveLevelKind })}>
+                      {SUPERIOR_LEVEL_KINDS.map((kind) => <option key={kind} value={kind} disabled={usedLevels.has(kind)}>{levelName(kind)}</option>)}
+                    </select>
+                  </div>
+                  <p id={dom(`${source.id}-superior-help`)} className="text-sm text-muted-foreground md:col-span-2 2xl:col-span-1 2xl:pt-6">{t('superiorHelp')}</p>
+                </>
               )}
-              <div className="max-w-md space-y-1">
-                <label className="text-sm font-medium" htmlFor={dom(search)}>{t('addEmployee')}</label>
-                {/* Remounted after each choice, so the box is empty for the next person. */}
-                <EmployeeSearchField key={picker} id={dom(search)} employees={employees.filter((e) => !usedPeople.has(e.value))} labels={searchLabels}
-                  onValueChange={(id) => { if (!id || usedPeople.has(id)) return; setPicker((k) => k + 1); setPeople([...source.employmentIds, id], [search]); }} />
-              </div>
-              <p className="text-xs text-muted-foreground">{labels.fixedWarning}</p>
             </div>
           )}
         </div>
       )}
-      {issue}
+      {/* While employees are ticked the line keeps its place, so the first tick moves nothing. */}
+      {issue ?? (fixed && open ? <p aria-hidden="true" data-keep={t('issueIncomplete')} className="invisible text-sm font-medium before:content-[attr(data-keep)]" /> : null)}
       {ended.length > 0 && (
         <p className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
           {t('leftWarning', { names: ended.map(nameOf).join(', ') })}

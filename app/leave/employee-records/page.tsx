@@ -24,6 +24,7 @@ import { durationLabel } from '@/lib/leave-duration';
 import { formatDays } from '@/lib/day-format';
 import { LeaveResubmissionLine } from '@/components/leave/resubmission-line';
 import { requestRefOf } from '@/lib/leave-credit-history';
+import { approverKindLabelKey } from '@/lib/my-leave-history';
 // fef49b9a — the shared paid/unpaid derivation (see lib/leave-split.ts on why it is not four subtractions).
 import { leaveDisplaySplit } from '@/lib/leave-split';
 import { canAdminCancelLeave, LEAVE_STATUS_PILL, LEAVE_STATUS_PILL_DEFAULT } from '@/lib/leave-status';
@@ -100,6 +101,13 @@ export default async function EmployeeLeaveRecordPage({
   const t = await getTranslations('leave');
   const tInq = await getTranslations('leave.inquiry');
   const tPeople = await getTranslations('people.list');
+  const tChain = await getTranslations('leaveApproval');
+  /** bf9cab9e — who a waiting request is with, in words. A kind this build does not know prints nothing, never its raw name. */
+  const stageName = (kind: string) => {
+    if (kind === 'direct_manager' || kind === 'hr_admin') return t(`filters.stage.${kind}`);
+    const key = approverKindLabelKey(kind);
+    return key ? tChain(key) : null;
+  };
   const locale = await getLocale();
   const sp = await searchParams;
 
@@ -550,14 +558,9 @@ export default async function EmployeeLeaveRecordPage({
                             {t('filters.decidedByLine', { name: r.decidedByName })}
                           </span>
                         )}
-                        {r.status === 'pending' && r.currentStepKind && (
+                        {r.status === 'pending' && r.currentStepKind && stageName(r.currentStepKind) && (
                           <span className="mt-0.5 block text-[10px] text-muted-foreground">
-                            {t('filters.pendingWithLine', {
-                              stage:
-                                r.currentStepKind === 'direct_manager' || r.currentStepKind === 'hr_admin'
-                                  ? t(`filters.stage.${r.currentStepKind}`)
-                                  : r.currentStepKind,
-                            })}
+                            {t('filters.pendingWithLine', { stage: stageName(r.currentStepKind)! })}
                           </span>
                         )}
                       </td>

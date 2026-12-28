@@ -81,6 +81,9 @@ const LEVEL_LABEL_KEY: Record<LeaveLevelKind, string> = {
   // r293 phase 2. This map is a FULL Record on purpose: adding a kind to LEVEL_KINDS without labelling it
   // here is a tsc failure, not a rule listed with a raw `manager_manager` in it.
   manager_manager: 'managerManager',
+  third_level_manager: 'thirdLevelManager',
+  fourth_level_manager: 'fourthLevelManager',
+  fifth_level_manager: 'fifthLevelManager',
   department_head: 'departmentHead',
   business_unit_head: 'businessUnitHead',
   hr_admin: 'hr',

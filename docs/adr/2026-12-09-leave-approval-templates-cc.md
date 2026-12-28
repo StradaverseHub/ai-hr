@@ -139,3 +139,52 @@ sources one after another.
   this change.
 - Rules, database behaviour and the rendered form: `test/leave-approval-level-modes-fda51b37.test.ts`,
   `test/leave-approval-level-modes-db-fda51b37.test.ts` and `test/leave-approval-level-cards-fda51b37.dom.test.tsx`.
+
+## Addendum: superiors up to the fifth level (28 December 2026)
+
+Board bf9cab9e, stage 1. Leave Approval Workflow follows the attendance one: Direct Superior is one approver source with a
+level, first to fifth. This replaces D3 of the addendum of 22 December ("superiors stop at Manager's Manager"). It also
+replaces its decision 3 ("no any order") as a direction: the owner approved asking everyone at the same time as **stage 2**.
+Until stage 2 is built, decision 3 still describes what the program does, and the screen says so.
+
+### Decisions
+
+1. **One source type, five stored kinds.** Levels 1 and 2 stay stored as `direct_manager` and `manager_manager`, so no saved
+   workflow and no submitted request is rewritten. Levels 3 to 5 are `third_level_manager`, `fourth_level_manager` and
+   `fifth_level_manager`. `SUPERIOR_LEVEL_KINDS` (lib/leave-approval-kinds.ts) is the only list of the order;
+   `app.leave_superior_kinds()` holds the same list for the database, and a test compares the two. A saved Manager's Manager
+   reads as Second-Level Direct Superior everywhere.
+2. **One walk up the reporting line, in the database.** `app.leave_superiors(uuid[])` (migration 10830) answers for a set of
+   employees in one statement: at most five steps, each person once, never the applicant. It follows one current
+   administrative line per person: valid today, not superseded, the newest first. Submission, the on-behalf queue,
+   notification, CC and the decision all read it, and so do the three security functions, so they cannot disagree.
+3. **The step belongs to whoever holds that level today.** A level 2 to 5 step is decided by the person at exactly that
+   level, by HR, or by a stand-in whose one cover reaches the employee and every superior in between. A superior of another
+   level, and a former superior, are refused by the service and see nothing through row security.
+4. **Turn access is unchanged in kind.** A superior who has no other access sees the one request while the step waits for them,
+   as ADR 2026-12-22-leave-approver-turn-access says for the approvers it covers.
+5. **A level can hold several superior levels, each once.** The same level twice would ask one person twice; the form does
+   not offer it and the service refuses it.
+6. **Everyone Needs to Approve (was All Approvers) accepts one Selected Employees source.** Each person is stored as a
+   source of their own, in the order shown. The service accepted that shape already. The consequence recorded on 22 December
+   ("cannot be saved") no longer applies.
+7. **Employees are searched on the server.** The form, the CC list and the previews ask for a page at a time, within the
+   administrator's companies. Only people a template already holds are read with the page, whoever of them has left.
+
+### Consequences
+
+- A level nobody holds is skipped, as before, and Preview names it. A superior who has left keeps their place in the line:
+  the step waits for HR rather than moving to somebody else.
+- An employee with several current administrative lines has one second superior now, from the newest line. Superseded lines
+  no longer give a new request an approver or a CC person; ADR 2026-12-22-leave-stand-in-final-decision (decision 11) said
+  the same for stand-ins only.
+- Going back to a release before this one while a template or a waiting request uses levels 3 to 5 would leave those steps
+  to HR, because that release does not know the kinds. The database functions keep answering that release for levels 1 and 2.
+
+### Verification
+
+- Stored templates unchanged: `test/leave-approval-levels-baseline-fda51b37.test.ts`, untouched.
+- The walk, the service and the security functions on the same cases: `test/leave-approval-levels-bf9cab9e-db.test.ts`.
+- Time and pages read at scale: `test/leave-approval-levels-10830-timing.test.ts`.
+- The form: `test/leave-approval-level-cards-fda51b37.dom.test.tsx`, `test/leave-approval-levels-bf9cab9e.dom.test.tsx` and
+  `test/leave-approval-levels-bf9cab9e.browser.test.tsx` (1280 and 375 pixels wide, by keyboard).

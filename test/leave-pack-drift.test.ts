@@ -167,6 +167,10 @@ const BOUNDARIES = [
   // runs inside). In BOTH lists for the reason every note above gives. No allowlist entry: outside callers reach it through
   // packs/leave/service.
   'core/leave-outside-approver',
+  // bf9cab9e — the people above an employee for a Direct Superior level (one read of app.leave_superiors, 10830). In BOTH
+  // lists for the reason every note above gives. No new allowlist entry: its one outside reader, core/notifications.ts, was
+  // on the list already.
+  'core/leave-superiors',
   // c507f512 — Edit & Resubmit: whether an own application may be resubmitted, the form's read and the submission, which
   // calls core/leave.ts requestLeave. In BOTH lists for the reason every note above gives. No allowlist entry: outside
   // callers reach it through packs/leave/service.
@@ -226,6 +230,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-on-behalf.ts', // 60c7dca0 — see the BOUNDARIES note above
   'core/leave-reason.ts', // f03e1456 — see the BOUNDARIES note above
   'core/leave-outside-approver.ts', // 10420 — see the BOUNDARIES note above
+  'core/leave-superiors.ts', // bf9cab9e — see the BOUNDARIES note above
   'core/leave-resubmission.ts', // c507f512 — see the BOUNDARIES note above
   'core/leave-table-carry.ts', // a32e894e — see the BOUNDARIES note above
   'core/table-carry.ts', // a32e894e — see the BOUNDARIES note above

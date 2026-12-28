@@ -1,3 +1,19 @@
+# Leave approval by a superior up to the fifth level (board bf9cab9e, stage 1), 28 December 2026
+
+Reserve `10830_leave_superior_levels`, journal index `14230`, timestamp `1795495010830`, SQL SHA-256
+`ee1c9a03b9031701cdadb3db0bad57a02dcaf39f21e03301713e815c8c6df7fe`. PROVISIONAL: allocated by the release coordinator on 28
+December 2026. Built on release batch 45 at `44938bbc91`, whose journal ends at `10800_api_builder_administrator_access` (index
+`14200`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10830 may be installed
+after it. It needs the 0472, 10420 and 10430 bodies (md5 checked) and `online_migration.index_or_defer` (2103). Admission must
+recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+No table, column, rule, stored value or grant on a table. Three new functions (`app.leave_superiors`, which the application asks;
+`app.leave_superior_kinds` and `app.leave_superior_reach`, owner only), three replaced with the same signatures and grants
+(`app.own_leave_request_approvals`, `app.leave_turn_caller`, `app.leave_stand_in_targets`), and two partial indexes on the waiting
+steps (`leave_approval_step_pending_kind_idx`, `leave_cancellation_step_pending_kind_idx`), deferred to the post-migration step on
+a large table. The previous build keeps working on it. Timing evidence: `test/leave-approval-levels-10830-timing.test.ts`. No data
+script. This record carries no deployment authority.
+
 # Leave benefit date, any date (board 52307561, revision 1), 28 December 2026
 
 Reserve `10810_leave_benefit_date_any_date`, journal index `14210`, timestamp `1795495010810`, SQL SHA-256

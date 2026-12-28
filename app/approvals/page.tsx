@@ -399,6 +399,9 @@ export default async function ApprovalsPage({
   const stepNames: Partial<Record<string, string>> = {
     direct_manager: t('stageManager'),
     manager_manager: tChain('managerManager'),
+    third_level_manager: tChain('thirdLevelManager'),
+    fourth_level_manager: tChain('fourthLevelManager'),
+    fifth_level_manager: tChain('fifthLevelManager'),
     department_head: tChain('departmentHead'),
     business_unit_head: tChain('businessUnitHead'),
     hr_admin: t('stageHr'),

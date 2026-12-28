@@ -195,8 +195,8 @@ describe('fda51b37 — the level cards\' working copy', () => {
     expect(levelIssue(card())).toBeNull();
     expect(levelIssue(card({ sources: [] }))).toEqual({ code: 'no_source', source: null });
     expect(levelIssue(card({ sources: [source('a', 'hr_admin'), source('b', 'specific_employee')] }))).toEqual({ code: 'incomplete', source: 1 });
-    // One source of several people would let any one of them approve alone, whatever the mode says.
-    expect(levelIssue(card({ mode: 'all_required', sources: [source('b', 'specific_employee', [A, B])] }))).toEqual({ code: 'all_needs_sources', source: 0 });
+    // bf9cab9e: one source of several people is stored as one source each, so every one of them approves.
+    expect(levelIssue(card({ mode: 'all_required', sources: [source('b', 'specific_employee', [A, B])] }))).toBeNull();
     expect(levelIssue(card({ mode: 'all_required', sources: [source('b', 'specific_employee', [A])] }))).toBeNull();
     expect(levelFromDraft(card({ sources: [source('b', 'specific_employee')] }))).toBeNull();
   });
@@ -218,7 +218,8 @@ describe('fda51b37 — the level cards\' working copy', () => {
 describe('fda51b37 — a level in one line', () => {
   const words = { or: 'or', then: 'then', anyOne: 'Any One Approver', all: 'All Approvers', sequential: 'Sequential Approval' };
   const kinds = {
-    direct_manager: 'Direct Superior', manager_manager: "Manager's Manager", department_head: 'Department Head', business_unit_head: 'Business Unit Head',
+    direct_manager: 'Direct Superior', manager_manager: 'Second-Level Direct Superior', third_level_manager: 'Third-Level Direct Superior',
+    fourth_level_manager: 'Fourth-Level Direct Superior', fifth_level_manager: 'Fifth-Level Direct Superior', department_head: 'Department Head', business_unit_head: 'Business Unit Head',
     hr_admin: 'HR', hr_manager: 'HR Manager', payroll: 'Payroll', custom_role: 'Custom Role', specific_employee: 'Selected Employees',
   };
   const names: Record<string, string> = { [A]: 'Aina', [B]: 'Daniel' };
