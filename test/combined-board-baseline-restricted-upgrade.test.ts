@@ -403,6 +403,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14260,version:'7',when:1795495010860,tag:'10860_leave_generation_until_month',breakpoints:true},
  // 28 Dec 2026 (board 4ba2e127, 10870, PROVISIONAL) — the approvers shown on the leave form: app.leave_submission_approvers(uuid,uuid[]), the name, Employee ID and position title of an employee's own approvers, for the employee and for somebody who may apply on their behalf. One definer function and its grant. No table, column, policy or data change.
  {idx:14270,version:'7',when:1795495010870,tag:'10870_leave_submission_approvers',breakpoints:true},
+ // 28 Dec 2026 (board ea12f4c1, 10910, PROVISIONAL) — Entitlement Type: leave_type.entitlement_type (not null, default 'balance', 'balance' or 'none'), and 'none' on a leave type whose every day is already unpaid leave for everybody (unpaid, unpaid leave allowed, no table, no balance, no source or borrower). No policy, grant, function or index changes.
+ {idx:14310,version:'7',when:1795495010910,tag:'10910_leave_entitlement_type',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

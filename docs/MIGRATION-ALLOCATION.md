@@ -1,3 +1,21 @@
+# Entitlement Type of a leave type (board ea12f4c1, revision 1), 28 December 2026
+
+Reserve `10910_leave_entitlement_type`, journal index `14310`, timestamp `1795495010910`, SQL SHA-256
+`c91fa38608cf57592d1b5a9fdede6c9df479636e74a2d1b27b6e301d2000993b`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on release batch 47, whose journal ends at `10870_leave_submission_approvers`
+(index `14270`), and on the removal of Company Rules (board a708233b). `10880`, `10890` and `10900` are held for other items, so
+gaps below it are expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10910
+may be installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation. Applies as the restricted owner.
+
+One column, `leave_type.entitlement_type`: text, NOT NULL, default `balance`, CHECK `balance` or `none`. One backfill statement marks
+`none` only on a leave type whose every day is already unpaid leave for everybody: unpaid, Allow Unpaid Leave on, no entitlement
+table, no override rule switched on, no balance source, no type that takes its days from it, not on the Event / Lifetime Quota
+cycle, not following Replacement Credit, not one of the seven kinds of leave No Balance is refused for, and no employee with a
+balance. Everything else stays `balance`. No grant, policy, function, trigger or index changes. The preflight stops when row security
+is forced on a table the backfill reads. The previous build ignores the column and gives a marked type the same results. Populated-table
+evidence, each condition on its own: `test/leave-entitlement-type-10910-upgrade.test.ts`. This record carries no deployment authority.
+
 # Approvers shown on the leave form (board 4ba2e127, revision 1), 28 December 2026
 
 Reserve `10870_leave_submission_approvers`, journal index `14270`, timestamp `1795495010870`, SQL SHA-256

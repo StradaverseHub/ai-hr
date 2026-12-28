@@ -897,6 +897,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14260,when:1795495010860,tag:'10860_leave_generation_until_month'},
  // 28 Dec 2026 (board 4ba2e127, 10870, PROVISIONAL) — the approvers shown on the leave form: app.leave_submission_approvers(uuid,uuid[]), the name, Employee ID and position title of an employee's own approvers, for the employee and for somebody who may apply on their behalf. One definer function and its grant. No table, column, policy or data change.
  {idx:14270,when:1795495010870,tag:'10870_leave_submission_approvers'},
+ // 28 Dec 2026 (board ea12f4c1, 10910, PROVISIONAL) — Entitlement Type: leave_type.entitlement_type (not null, default 'balance', 'balance' or 'none'), and 'none' on a leave type whose every day is already unpaid leave for everybody (unpaid, unpaid leave allowed, no table, no balance, no source or borrower). No policy, grant, function or index changes.
+ {idx:14310,when:1795495010910,tag:'10910_leave_entitlement_type'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1076,6 +1078,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10850_leave_half_shift_full_deduction':'d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8',
  '10860_leave_generation_until_month':'7912e5c80b5c0141335de2e5982ea6f1403206a22c0deaeef7b9b24755a8f5c3',
  '10870_leave_submission_approvers':'ad683db90c3d065ab190c2cf9848d385c2f6487e219097efdeae10991e859b4c',
+ '10910_leave_entitlement_type':'c91fa38608cf57592d1b5a9fdede6c9df479636e74a2d1b27b6e301d2000993b',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1663,7 +1666,10 @@ export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_a
  {tag:'10040_entitlement_selection_members',table:'entitlement_eligibility_rule',column:'selection_mode',value:'criteria'},
  {tag:'10310_toil_expiry_basis',table:'toil_policy',column:'expiry_basis',value:'approval_date'},
  // 10670 (b3a88b4c): no leave type that predates it follows Replacement Credit.
- {tag:'10670_leave_type_follow_replacement_credit',table:'leave_type',column:'follow_replacement_credit',value:false}] as const);
+ {tag:'10670_leave_type_follow_replacement_credit',table:'leave_type',column:'follow_replacement_credit',value:false},
+ // 10910 (ea12f4c1): no leave type of these fixtures is one whose every day is already unpaid, so each stays Balance-Based.
+ // The types the migration does mark are proved in test/leave-entitlement-type-10910-upgrade.test.ts.
+ {tag:'10910_leave_entitlement_type',table:'leave_type',column:'entitlement_type',value:'balance'}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
  * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
  * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same
