@@ -10,9 +10,12 @@ import type {ImportAttemptDetail,ImportHistoryRow} from '@/core/import-history';
 import type {InformationLogRow} from '@/lib/information-correction';
 import {Badge} from '@/components/ui';
 import {personnelColumnLabel} from '@/lib/personnel-import-contract';
-import {movementImportFieldLabel} from '@/lib/movement-import-issues';
+import {movementImportFieldLabel,movementIssueDate} from '@/lib/movement-import-issues';
 import {formatImportActor,formatImportBatch} from '@/lib/import-reference';
 import {hasImportErrorLog} from '@/lib/import-error-log-kinds';
+import {movementKindLabel} from '@/lib/movement-kind-label';
+import {movementRecordDetail,type MovementRecordDetail} from '@/lib/movement-overwrite-view';
+import type {MovementOverwrittenEmployee} from '@/core/movement-import-previous';
 export const IMPORT_HISTORY_PATH='/admin/personnel/import/history';
 const dateTime={dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kuala_Lumpur'} as const;
 /** ccd3a65c — one look for all three pages: bordered card, muted header row, the same cell padding. */
@@ -132,6 +135,32 @@ export async function ImportAttemptItems({item}:{item:ImportAttemptDetail}){
    <td className="p-3">{row.status==='applied'?t('itemApplied'):<span className="text-destructive">{t('itemFailed')}</span>}{row.errors.length>0&&<ul className="mt-1 text-xs text-destructive">{row.errors.map((e,i)=><li key={i}>{e}</li>)}</ul>}</td>
    <td className="p-3"><ItemValue kind={item.kind} value={row.before}/></td><td className="p-3"><ItemValue kind={item.kind} value={row.after}/></td>
   </tr>)}</tbody></table></div>}</section>;
+}
+
+/** Board af21d85f — what an "Overwrite All Existing Movement Records" import replaced and what it saved, employee by
+ * employee. The reader (core/movement-import-previous.ts) leaves pay out for a viewer without access to that pay. */
+export async function ImportOverwriteRecords({item,employees}:{item:ImportAttemptDetail;employees:readonly MovementOverwrittenEmployee[]}){
+ if(!employees.length)return null;
+ const t=await getTranslations('people.importHistory.overwrite'),words=await getTranslations('people.import.movement.replace'),d=await getTranslations('people.detail'),labels=await getTranslations('importLog'),root=await getTranslations();
+ const resolve=(key:string,fallback:string)=>root.has(key)?root(key):fallback;
+ const at=item.events.find(event=>event.kind==='confirmed')?.createdAt??item.createdAt;
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(at).map(part=>[part.type,part.value]));
+ const saved=`${movementIssueDate(`${parts.year}-${parts.month}-${parts.day}`)} ${parts.hour}:${parts.minute}`;
+ const line=(record:MovementRecordDetail&{label?:string|null;effectiveDate:string},index:number)=>{
+  const name=record.kind==='informationCorrected'?d('movement.informationCorrected'):movementKindLabel(record.kind,record.label??undefined,d as never),detail=movementRecordDetail(record,resolve,company=>words('toCompany',{company}));
+  return <li key={index}><span className="whitespace-nowrap tabular-nums">{movementIssueDate(record.effectiveDate)}</span> · {name}{detail?`, ${detail}`:''}</li>;
+ };
+ return <section className="space-y-3 rounded-xl border bg-card p-5" data-testid="import-overwrite-records">
+  <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="break-words font-semibold">{item.sourceName}</h2>
+    <p className="text-sm text-muted-foreground">{words('option')} · {t('by',{name:formatImportActor(labels,item.createdByActor)})} · <time dateTime={at.toISOString()} className="whitespace-nowrap">{saved}</time></p></div>
+   {item.canDownloadSource&&employees.some(employee=>employee.previous)&&<ExportDownloadLink className="inline-flex rounded-lg border px-4 py-2 text-sm font-medium" href={`${IMPORT_HISTORY_PATH}/${item.id}/previous-records`}>{t('download')}</ExportDownloadLink>}</div>
+  <div className="overflow-x-auto rounded-xl border"><table className={historyTableCls}><thead className={historyHeadCls}><tr>{[t('colEmployee'),t('colPrevious'),t('colImported'),t('colResult')].map(label=><th key={label} scope="col" className={historyCellCls}>{label}</th>)}</tr></thead>
+   <tbody>{employees.map(employee=><tr key={employee.employmentId} className="border-t align-top">
+    <td className={historyCellCls}><span className="font-medium">{employee.employeeCode}</span>{employee.name&&<span className="block">{employee.name}</span>}</td>
+    <td className={historyCellCls+' text-muted-foreground'}>{employee.previous?<ul className="min-w-56 space-y-1">{employee.previous.map(line)}</ul>:<p className="min-w-56">{t('notKept')}</p>}</td>
+    <td className={historyCellCls}><ul className="min-w-56 space-y-1">{employee.imported.map(line)}</ul>{employee.payHidden&&<p className="mt-2 text-xs text-muted-foreground">{words('payHidden')}</p>}</td>
+    <td className={historyCellCls}><Badge variant="success" className="normal-case">{t('replaced')}</Badge></td></tr>)}</tbody></table></div>
+ </section>;
 }
 
 /** ccd3a65c — the Import Log of an Information-Only Correction file: every row, saved or not, with what

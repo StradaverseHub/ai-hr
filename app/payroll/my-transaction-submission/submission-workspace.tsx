@@ -6,10 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDmy } from '@/lib/date-display';
-import { periodAcceptsTransactions } from '@/lib/payroll-collecting-run';
 import { TXN_UNITS } from '@/lib/payroll-transaction-units';
-import { ATTACHMENT_ACCEPT, PAY_PERIOD_RE, REGULAR_PAYROLL, SUBMISSION_EMPLOYEES_PAGE, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES, SUBMISSION_REMARKS_MAX, currencyMark, cycleOptions,
-  cycleShown, cycleState } from '@/lib/payroll-txn-submission-model';
+import { ATTACHMENT_ACCEPT, PAY_PERIOD_RE, SUBMISSION_EMPLOYEES_PAGE, SUBMISSION_IMPORT_JOB_MAX_CSV_BYTES, SUBMISSION_REMARKS_MAX, currencyMark } from '@/lib/payroll-txn-submission-model';
 import type { EntryHeader, EntryLine, EntryState, ListedEmployee, OfferedPayItem, SubmissionEntry } from '@/packs/payroll/service';
 import { Card, inputCls, tableWrapCls, tbodyCls, theadCls } from '@/components/ui';
 import { Button } from '@/components/ui/button';
@@ -313,10 +311,11 @@ export function SubmissionWorkspace({ scope, target, employees: firstEmployees, 
     if (!r.ok) { setBelow({ text: refusal(r) ?? '', bad: true }); return; }
     if (r.state) { if (now && now.id !== r.state.id) forget(); show(r.state); }
     const result = `${t('imported', { added: r.added ?? 0, refused: r.errors?.length ?? 0 })}${r.duplicates ? ` ${t('duplicatesFound', { count: r.duplicates })}` : ''}`;
+    const unused = r.cycleIgnored ? ` ${t('cycleIgnored')}` : '';
     // More than 2,000 rows are added in the background; the submission's own page follows it.
     const follow = r.jobId && !bound && r.state ? r.state : null;
     if (follow) setQueued(true);
-    setBelow({ text: !r.jobId ? result : t(follow ? 'importQueuedOpen' : 'importQueued'), bad: false,
+    setBelow({ text: `${!r.jobId ? result : t(follow ? 'importQueuedOpen' : 'importQueued')}${unused}`, bad: false,
       ...(follow ? { link: { href: `${BASE}/${follow.id}`, text: t('openSubmission', { reference: follow.reference }) } } : {}) });
     redraw();
     void readEmployees(wanted(term), passed);
@@ -485,19 +484,20 @@ export function SubmissionWorkspace({ scope, target, employees: firstEmployees, 
   );
 }
 
-type Choice = { configId: string; companyId: string; payPeriod: string; cycle: string };
+type Choice = { configId: string; companyId: string; payPeriod: string };
 /** Everything read for one choice, kept with it: while another one is being read, this stays on the screen, greyed out. */
 type Shown = { choice: Choice; entry: SubmissionEntry; turn: number };
 
 /**
- * Enter Transactions: the four choices at the top and the workspace for them. A choice is not saved: it says which draft the next
- * row goes into. The open draft for the same choices is continued; after it was sent, the next saved row starts a new one.
+ * Enter Transactions: the three choices at the top and the workspace for them. A choice is not saved: it says which draft the next
+ * row goes into. The open draft for the same choices is continued; after it was sent, the next saved row starts a new one. Which
+ * payroll cycle takes the rows is HR's to choose, later.
  */
 export function EnterTransactions({ configs, companies, today, choice: firstChoice, entry: firstEntry }: {
   configs: (ConfigChoice & { companyIds: string[] })[]; companies: { id: string; name: string; currency: string }[]; today: string; choice: Choice; entry: SubmissionEntry | null;
 }) {
   const t = useTranslations('payroll.transactionSubmission');
-  const [choice, setChoice] = useState<Choice>({ ...firstChoice, cycle: firstEntry?.cycle ?? '' });
+  const [choice, setChoice] = useState<Choice>(firstChoice);
   const [shown, setShown] = useState<Shown | null>(firstEntry && { choice, entry: firstEntry, turn: 0 });
   const [draft, setDraft] = useState<{ id: string; reference: string } | null>(firstEntry?.draft ?? null);
   /** Another choice is being read. */
@@ -518,32 +518,29 @@ export function EnterTransactions({ configs, companies, today, choice: firstChoi
     const turn = ++asked.current;
     if (!whole(next)) { setReading(false); return; }
     setReading(true);
-    const r = await submissionLookupAction({ kind: 'entry', configId: next.configId, companyId: next.companyId, payPeriod: next.payPeriod, cycle: next.cycle }).catch(() => ({ ok: false as const, code: 'unexpected' }));
+    const r = await submissionLookupAction({ kind: 'entry', configId: next.configId, companyId: next.companyId, payPeriod: next.payPeriod }).catch(() => ({ ok: false as const, code: 'unexpected' }));
     if (turn !== asked.current) return;
     setReading(false);
     if (!r.ok || !r.entry) { setError(t(`error.${r.ok ? 'unexpected' : r.code}` as never)); return; }
-    const settled = { ...next, cycle: r.entry.cycle ?? '' };
     dirty.current = false;
-    setChoice(settled);
-    setShown({ choice: settled, entry: r.entry, turn });
+    setShown({ choice: next, entry: r.entry, turn });
     setDraft(r.entry.draft);
     // The address follows, so that the page opens on the same choices again.
-    window.history.replaceState(null, '', `${BASE}?${new URLSearchParams({ config: settled.configId, company: settled.companyId, month: settled.payPeriod, ...(settled.cycle ? { cycle: settled.cycle } : {}) })}`);
+    window.history.replaceState(null, '', `${BASE}?${new URLSearchParams({ config: next.configId, company: next.companyId, month: next.payPeriod })}`);
   };
 
   const entry = shown?.entry ?? null, at = shown?.choice ?? null;
-  const current = !!at && !reading && !error && at.configId === choice.configId && at.companyId === choice.companyId && at.payPeriod === choice.payPeriod && at.cycle === choice.cycle;
-  const choices = entry?.choices ?? null, cycles = cycleOptions(choices, t('regularPayroll')), cycle = cycleShown(choices, choice.cycle);
-  const state = current ? cycleState(choices, cycle) : undefined, closed = state !== undefined && !periodAcceptsTransactions(state);
+  const current = !!at && !reading && !error && at.configId === choice.configId && at.companyId === choice.companyId && at.payPeriod === choice.payPeriod;
+  const closed = current && entry?.monthOpen === false;
   const late = takesNoMore(config, choice.payPeriod, today);
   const company = companies.find((c) => c.id === at?.companyId);
-  // A draft that is there can still be changed; a new one is not started for a payroll or a month that takes no more.
-  const canAdd = current && !!at.cycle && (!!draft || (!closed && !late));
+  // A draft that is there can still be changed; a new one is not started for a month that takes no more.
+  const canAdd = current && (!!draft || (!closed && !late));
   const place = 'space-y-1 text-sm';
   return (
     <div className="space-y-4" data-enter-transactions>
       <Card className="space-y-2 p-4" data-entry-header>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className={place}><span>{t('configuration')}</span>
             <select className={inputCls} value={choice.configId} disabled={configs.length === 1} onChange={(e) => void choose({ configId: e.target.value })} data-entry-config>
               {!choice.configId && <option value="">{t('choose')}</option>}
@@ -556,31 +553,24 @@ export function EnterTransactions({ configs, companies, today, choice: firstChoi
             </select></label>
           <label className={place}><span>{t('payMonthYear')}</span>
             <input type="month" className={inputCls} required value={choice.payPeriod} onChange={(e) => void choose({ payPeriod: e.target.value })} data-entry-month /></label>
-          <label className={place}><span>{t('payCycle')}</span>
-            <select className={inputCls} value={cycles.length ? cycle : REGULAR_PAYROLL} disabled={cycles.length < 2} onChange={(e) => void choose({ cycle: e.target.value })} data-entry-cycle>
-              {!cycles.length && <option value={REGULAR_PAYROLL}>{choices ? t('regularPayroll') : t('choose')}</option>}
-              {cycles.length > 0 && !cycle && <option value="">{t('choose')}</option>}
-              {cycles.map((c) => <option key={c.id} value={c.id}>{periodAcceptsTransactions(c.state) ? c.name : `${c.name} (${t(`period.${c.state}` as never)})`}</option>)}
-            </select></label>
         </div>
         {/* Until when, and which draft: a place that is kept, whatever stands in it. */}
         <div className="flex h-[4.5rem] flex-wrap content-start gap-x-2 overflow-y-auto text-xs sm:h-12 lg:h-9" data-entry-status>
           {error ? <p role="alert" className="text-destructive">{error}</p>
-            : closed ? <p role="alert" className="text-destructive" data-period-state={state}>{t('error.periodClosed')}</p>
-              : <SubmitBy config={config} payPeriod={choice.payPeriod} today={today} className="" />}
+            : closed ? <p role="alert" className="text-destructive" data-month-closed>{t('error.periodClosed')}</p>
+              : <SubmitBy config={config} payPeriod={choice.payPeriod} today={today} />}
           {!current ? <p className="text-muted-foreground">{whole(choice) ? reading ? t('loadingRows') : '' : t('chooseFirst')}</p>
             : draft ? <p className="text-muted-foreground" data-open-draft={draft.id}>{t.rich('draftOpen', { reference: draft.reference, link: (text) => <Link className="text-primary hover:underline" href={`${BASE}/${draft.id}`}>{text}</Link> })}
               {entry?.draft?.importing && entry.draft.id === draft.id ? ` ${t('error.importRunning')}` : ''}</p>
-              : !at.cycle ? <p className="text-muted-foreground">{t('error.cycleRequired')}</p>
-                : entry?.returned ? <p className="text-muted-foreground" data-returned={entry.returned.id}>{t.rich('returnedOpen', { reference: entry.returned.reference, link: (text) => <Link className="text-primary hover:underline" href={`${BASE}/${entry.returned?.id}`}>{text}</Link> })}</p>
-                  : <p className="text-muted-foreground">{t('draftNone')}</p>}
+              : entry?.returned ? <p className="text-muted-foreground" data-returned={entry.returned.id}>{t.rich('returnedOpen', { reference: entry.returned.reference, link: (text) => <Link className="text-primary hover:underline" href={`${BASE}/${entry.returned?.id}`}>{text}</Link> })}</p>
+                : <p className="text-muted-foreground">{t('draftNone')}</p>}
         </div>
       </Card>
       <div className={current ? undefined : 'pointer-events-none opacity-60'} aria-busy={reading} inert={!current && !!shown}>
         <SubmissionWorkspace key={shown?.turn ?? 'none'}
           scope={at && entry ? { configId: at.configId, companyId: at.companyId, company: company?.name ?? '', currency: company?.currency ?? 'MYR', payPeriod: at.payPeriod, payItems: entry.payItems }
             : { configId: '', companyId: '', company: '', currency: companies[0]?.currency ?? 'MYR', payPeriod: choice.payPeriod, payItems: [] }}
-          target={current && at.cycle ? { header: { configId: at.configId, companyId: at.companyId, payPeriod: at.payPeriod, payrollCycleId: at.cycle } } : null}
+          target={current ? { header: { configId: at.configId, companyId: at.companyId, payPeriod: at.payPeriod } } : null}
           employees={entry?.employees ?? []} state={entry?.draft ?? null} attachments={entry?.draft?.attachments ?? []} canAdd={canAdd} canSubmit={!closed && !late} canRemoveFiles
           importing={!!entry?.draft?.importing && entry.draft.id === draft?.id}
           onState={setDraft} dirtyRef={dirty} />

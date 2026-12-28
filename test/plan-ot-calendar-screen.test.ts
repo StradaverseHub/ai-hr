@@ -287,7 +287,7 @@ describe('E · the two right-hand panels, and what happened to their keys', () =
     expect(code(ACTIONS)).toContain("t('otAlreadyCountedForDate', { date: e.date })");
     // And the localizer runs BEFORE the one refusal redirect rather than adding a second one — the
     // redirect count and the date-carrying rule are pinned by §F below.
-    expect(code(ACTIONS)).toContain('const msg = await localizeOvertimeRequestError(e);');
+    expect(code(ACTIONS)).toContain('const msg = await localizeOvertimeRequestError(e, onBehalfOf !== null);');
   });
 
   it('the footer no longer promises the superior is told "the moment" it arrives', () => {

@@ -22,13 +22,13 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'lockAttendanceClockDependenciesTx','lockAttendanceClockPolicyConfigurationTx','lockAttendanceDayScheduleIntervalTx',
   'lockAttendanceDayScheduleReviewTx','lockAttendanceLeaveDependenciesTx','lockAttendancePolicyImportTx','lockAutoPreplannedSubjectTx',
   'lockOvertimeDatesTx','lockOvertimeDayForAttendanceWriteTx','lockOvertimePayrollBatchContextTx','lockOvertimeSourceTx','lockOvertimeSubjectForAttendanceWriteTx','markClockingImportRecalcTx',
-  'offDayOvertimeSourcesTx','offlineClockingColumnsPresentTx','openClockSessionDateTx','otPlanCalendarRangeTx','overtimeDateStandingsTx','overtimeDayEmployersTx','overtimeMonthlyLimitRulesTx','overtimeSourceRevisionTx','ownClockTodayHomeTx','ownClockTodaySummaryTx',
+  'offDayOvertimeSourcesTx','offlineClockingColumnsPresentTx','openClockSessionDateTx','otPlanCalendarRangeTx','overtimeClaimSchedulesSql','overtimeClaimsForDatesTx','overtimeDateStandingsTx','overtimeDayEmployersTx','overtimeMonthlyLimitRulesTx','overtimeSourceRevisionTx','ownClockTodayHomeTx','ownClockTodaySummaryTx',
   'ownOvertimeBackdateLimitTx','planOfflineClockTx','planWithdrawalEffectTx','postedWorkingDayOvertimeTx','prepareAttendanceCorrectionRequestTx','prepareAttendanceWorkflowSnapshotTx',
   'previewAttendanceDayScheduleTx','proposedOvertimeInputTx','rawScheduleDayFactsTx','rawScheduleDaysTx','readAttendanceDayScheduleEvidenceTx','readAttendanceFormulaResultTx',
   'readClockingEmploymentsTx','readOfflineClockSnapshotTx','readOfflineClockingPolicyTx','readOfflineClockingSettingsTx','readOvertimeCalculationTx',
   'readOvertimeCashDefinitionTx','readOvertimeCashSettlementsTx','readOvertimeDurationDefinitionTx','readOvertimeDurationsTx',
   'readOvertimePatternCalculationTx','readOvertimeSettlementForDayTx','readOvertimeToilSettlementDatesTx','readOwnClockDayInputsTx',
-  'reconcileOvertimePatternDayTx','recordedIndependentClockPolicyAgreesTx','recordedPolicyClockSourceTx','refreshOvertimePatternDayTx',
+  'reconcileOvertimePatternDayTx','recordOvertimeClaimsTx','recordedIndependentClockPolicyAgreesTx','recordedPolicyClockSourceTx','refreshOvertimePatternDayTx',
   'refreshOvertimePatternDaysTx','releaseOvertimeSettlementTx','releaseOvertimeSettlementsForDraftTeardownTx','requestAttendanceCorrectionTx',
   'requireRegisteredDeviceTx','reserveOvertimeSettlementTx','resolveOvertimePolicyDatedToilQualificationTx','resolveOvertimeToilDurationTx',
   'resolveRuleTx','resolvedScheduleForTx','retainedAttendancePolicyPlanCancellationTx','retainedAttestedPolicyCancellationTx','rotationLookupTx',
@@ -68,4 +68,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'acceptOvertimeRulesDifferences','acceptOvertimeRulesGroups','overtimeRulesSwitchView','startOvertimeRulesComparison','switchOvertimeRules']},
  {reason:'Self Overtime’s application for several dates (9f7e15ef): a person reads the table, ticks the dates and submits or withdraws on that page. The assistant prepares one date at a time through its own reviewed request.',names:[
   'overtimeApplicationPreview','submitOvertimeApplication','withOvertimeDatesWrite','withdrawOvertimeApplication']},
+ {reason:'OT Claimable Condition (b0cdd1da): HR writes the templates, their order and the legal check on the settings page, and reads there what decided each request. The AI may neither change who can claim overtime nor say why somebody may not; its own overtime request is judged by the same check as every other.',names:[
+  'checkOvertimeClaimMatches','deleteOvertimeClaimTemplate','listOvertimeClaimApplications','listOvertimeClaimTemplates','moveOvertimeClaimTemplate',
+  'overtimeClaimForm','saveOvertimeClaimTemplate','searchOvertimeClaimEmployees','setOvertimeClaimTemplateActive']},
 ]);

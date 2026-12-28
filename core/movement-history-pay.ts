@@ -6,16 +6,23 @@ import {
 import { HISTORICAL_PAY_COLUMNS, type HistoricalPay, type HistoricalPayColumn } from '../lib/movement-historical-record';
 
 export async function canWriteMovementHistoryPayTx(tx: Tx, employmentId: string, companyIds: string[] = []) {
-  const [scope] = await tx.execute<{ allowed: boolean }>(sql`
-    select exists (
-      select from public.employment e where e.id=${employmentId}::uuid and app.can_admin_employment(e.id)
-        and app.can_admin_payroll_for(e.company_id)
-    ) and not exists(
-      select from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb) c(id)
-      where not coalesce(app.can_admin_payroll_for(c.id::uuid), false)
-    ) as allowed
+  return (await movementHistoryPayEmploymentsTx(tx, [{ employmentId, companyIds }])).has(employmentId);
+}
+
+/** The same question for several employees in one statement: whose pay this person may see and write, given the companies
+ * each one's records name (board af21d85f, Import History of an overwrite). */
+export async function movementHistoryPayEmploymentsTx(tx: Tx, rows: readonly { employmentId: string; companyIds: readonly string[] }[]): Promise<Set<string>> {
+  if (!rows.length) return new Set();
+  const allowed = await tx.execute<{ id: string }>(sql`
+    select e.id from jsonb_to_recordset(${JSON.stringify(rows.map((row) => ({ id: row.employmentId, companies: row.companyIds })))}::jsonb) as w(id uuid, companies jsonb)
+    join public.employment e on e.id=w.id
+    where app.can_admin_employment(e.id) and app.can_admin_payroll_for(e.company_id)
+      and not exists(
+        select from jsonb_array_elements_text(w.companies) c(id)
+        where not coalesce(app.can_admin_payroll_for(c.id::uuid), false)
+      )
   `);
-  return scope?.allowed === true;
+  return new Set([...allowed].map((row) => row.id));
 }
 
 export function canWriteMovementHistoryPay(ctx: SessionContext, employmentId: string) {

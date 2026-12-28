@@ -96,6 +96,11 @@ viewed, deleted and reverted, not edited. Not the "History" mark on a past-dated
 for a past period.
 _Avoid_: History movement, archived movement
 
+**Overwrite (Movement import)**:
+An import whose rows become an employee's whole Employment History, First Hired included. The replaced records are taken out of
+use and kept, never erased, and closed payroll stays as issued. Not a restore: going back means importing the previous records.
+_Avoid_: Delete history, reset movements
+
 ## Employee submissions
 
 **Reported clock attempt**:
@@ -176,6 +181,11 @@ _Avoid_: Exception, issue, recommendation
 A missing field on an active employment's record that stops or weakens payroll, payment or statutory filing, as the
 one readiness rule defines it. Gaps are listed on Operations › Record readiness only.
 _Avoid_: Error, exception, incomplete employee
+
+**OT Claimable Condition**:
+The ordered list of templates that says which employees may ask for Overtime Pay, Replacement Leave, both or neither.
+The first active template that matches on the overtime date decides; when none matches, both may be asked for.
+_Avoid_: Overtime Pattern (how overtime is counted and paid), overtime eligibility, Replacement Credit rule
 
 **Loop card**:
 A card a loop prepared for one person to act on (for example, confirm a missed clock-out or fill in a missing detail).

@@ -875,6 +875,12 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14100,when:1795495010700,tag:'10700_leave_benefit_date'},
  // 27 Dec 2026 (PR 718, 10710, PROVISIONAL) — Performance Core: four new tables (onehr_kpi_line, onehr_kpi_plan, onehr_kpi_correction, onehr_result_history), two functions, their policies and grants (no DELETE). Additive.
  {idx:14110,when:1795495010710,tag:'10710_performance_core_record'},
+ // 28 Dec 2026 (board c464e05a, 10760, PROVISIONAL) — Transaction Submission: HR chooses the payroll cycle. payroll_txn_submission.cycle_pending (NOT NULL DEFAULT false, so every existing submission keeps its cycle), payroll_txn_submission_action.cycle_name and the action cycle_chosen, which a submitter neither reads nor writes (two ALTER POLICY), and the restated submission guard. No table, key, index, grant, backfill or data script.
+ {idx:14160,when:1795495010760,tag:'10760_payroll_txn_submission_cycle_by_hr'},
+ // 28 Dec 2026 (board af21d85f stage 1, 10770, PROVISIONAL) — app.movement_replace_postings(uuid): the waiting and applied Personnel Postings of one employment (source, type, status, movement id) for HR who holds workforce.maintain for it. One definer function and its grant. No table, column, policy or data change.
+ {idx:14170,when:1795495010770,tag:'10770_movement_replace_postings'},
+ // 28 Dec 2026 (board b0cdd1da stage 1, 10780, PROVISIONAL) — OT Claimable Condition: overtime_claim_template, its versions and their salary range, and overtime_claim_decision, with their rules, guards and readers. Additive.
+ {idx:14180,when:1795495010780,tag:'10780_overtime_claim_condition'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1043,6 +1049,9 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10690_payroll_txn_submission_one_config':'8891b58a9e7a4f767edeaf67d544a4303b7ce1719a38d195088a17148d801032',
  '10700_leave_benefit_date':'907616dea1d764dd4b14223b940121d8749928e4aa637ac8414a91c0f65dbb8b',
  '10710_performance_core_record':'57c8473bca71f0ea95d41a4443948081883b1fb5315d45f65f3c7215599c3009',
+ '10760_payroll_txn_submission_cycle_by_hr':'6ebd9de911c003b78c94e52889a7fe5765042b0fe688bf33f9f63babed8e9089',
+ '10770_movement_replace_postings':'f0fd2f6db4d8005ab5b8176693b7b0d497b99819326e4e30790056a8bf932d5d',
+ '10780_overtime_claim_condition':'819ab1e6ce0b7bb5b985347f568e232180450e13491415508afa1c69eb58c03c',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

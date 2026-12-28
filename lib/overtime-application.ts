@@ -1,4 +1,5 @@
 import { isCalendarDate } from './calendar-date';
+import type { OvertimeClaimRefusal } from './overtime-claim';
 import { plannedOvertimeMinutes } from './overtime-duration';
 
 /**
@@ -25,6 +26,9 @@ export type OvertimeDateBlock =
   | 'creditGiven'
   /** Past the Schedule Group's backdate limit. */
   | 'tooLate'
+  /** OT Claimable Condition: neither may be claimed for the date, or only Replacement Leave, which is asked for in My Leave. */
+  | 'notClaimable'
+  | 'leaveOnly'
   /** No employer is recorded for the employee on this date. */
   | 'notEmployed';
 /** Why a date is shown but not ticked: the employee ticks it only if they will work it. */
@@ -75,6 +79,8 @@ export type OvertimeDateFacts = {
   creditRequested: boolean;
   creditGiven: boolean;
   tooLate: boolean;
+  /** What OT Claimable Condition refuses for the date (lib/overtime-claim.ts). */
+  claim: OvertimeClaimRefusal | null;
 };
 
 const REASON_OF_KIND = { rest_day: 'restDay', off_day: 'offDay', holiday: 'holiday' } as const;
@@ -88,6 +94,7 @@ export function overtimeDateCheck(f: OvertimeDateFacts): OvertimeDateCheck {
   if (f.creditGiven) return { state: 'blocked', reason: 'creditGiven' };
   if (f.waiting) return { state: 'blocked', reason: f.waiting === 'overtime' ? 'overtimeWaiting' : 'requestWaiting' };
   if (f.tooLate) return { state: 'blocked', reason: 'tooLate' };
+  if (f.claim) return { state: 'blocked', reason: f.claim === 'none' ? 'notClaimable' : 'leaveOnly' };
   if (f.onLeave) return { state: 'optional', reason: 'leave' };
   if (f.kind !== 'workday') return { state: 'optional', reason: REASON_OF_KIND[f.kind] };
   return { state: 'available' };

@@ -64,9 +64,13 @@ describe('6e7d2d2f: row checks', () => {
 describe('6e7d2d2f: template and attachments', () => {
   it('reads the template by header and keeps spreadsheet row numbers', () => {
     const heads = [...SUBMISSION_TEMPLATE_HEADERS];
-    const r = importedRows([{ cells: heads, line: 1 }, { cells: ['E1', '', '11/2026', '', 'OT', '5/11/2026', 'Hours', '3', '', 'Night'], line: 2 }, { cells: heads.map(() => ''), line: 3 }]);
+    const r = importedRows([{ cells: heads, line: 1 }, { cells: ['E1', '', '11/2026', 'OT', '5/11/2026', 'Hours', '3', '', 'Night'], line: 2 }, { cells: heads.map(() => ''), line: 3 }]);
     expect(r).toEqual({ rows: [{ rowNumber: 2, employeeCode: 'E1', employeeName: '', month: '11/2026', payCycle: '', payItem: 'OT', txnDate: '5/11/2026',
       inputType: 'Hours', quantity: '3', amount: '', remarks: 'Night' }] });
+    // The template has no Pay Cycle (c464e05a: HR chooses it); a file made from an older one still says what stood there.
+    expect(heads).not.toContain('Pay Cycle');
+    expect(importedRows([{ cells: ['Employee ID', 'Pay Cycle', 'Pay Item', 'Effective Date'], line: 1 }, { cells: ['E1', 'Monthly', 'OT', '5/11/2026'], line: 2 }]))
+      .toMatchObject({ rows: [{ employeeCode: 'E1', payCycle: 'Monthly', payItem: 'OT' }] });
     expect(importedRows([{ cells: ['Name'], line: 1 }])).toEqual({ problem: 'missingColumns', columns: ['employee id', 'pay item', 'effective date'] });
     expect(importedMonth('11/2026')).toBe('2026-11');
     expect(importedDate('5/11/2026')).toBe('2026-11-05');

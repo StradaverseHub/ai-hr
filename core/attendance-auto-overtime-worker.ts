@@ -34,6 +34,7 @@ import { AUTO_PREPLANNED_TRIGGERS, autoOvertimeOn, autoPlanAction, autoPreplanne
   type AutoPlanAction, type AutoPlanDay, type AutoPlanRow, type AutoPreplannedRunResult } from '../lib/auto-preplanned-overtime';
 import { pgErrorDetail } from '../lib/db-error';
 import { instantFromKualaLumpurLocal } from '../lib/hr-date';
+import { OvertimeClaimNotAllowedError } from '../lib/overtime-claim';
 import { publicErrorMessage } from '../lib/public-error';
 import { datesBetween } from '../lib/roster-month';
 import { AttendanceCorrectionPendingError, OvertimeAlreadyCountedError, OvertimePlanAlreadyApprovedError, autoPreplannedPlanOutdatedTx, fileAutoPreplannedOvertimeTx,
@@ -175,6 +176,9 @@ type Filing = { startTime: string; endTime: string; shiftId: string };
 /** Undoes the withdrawal of a replacement that was refused, so the old plan stays. */
 class KeepOldPlan extends Error { constructor(readonly refusal: string) { super(refusal); this.name = 'KeepOldPlan'; } }
 
+/** b0cdd1da — the run result is read by HR, who may open the page; it names the setting and never the template or the reason. */
+const AUTO_PLAN_NOT_CLAIMABLE = 'OT Claimable Condition does not allow Overtime Pay for this employee on this date.';
+
 /** One employee and date, decided under their own writer locks from facts read after the locks were granted. */
 async function reconcileTx(tx: Tx, ctx: SessionContext, step: Step, reasons: Map<string, string>): Promise<{ counters: Counters; result: StepResult }> {
   const counters: Counters = {}, result: StepResult = {}, { employmentId, date } = step;
@@ -193,7 +197,7 @@ async function reconcileTx(tx: Tx, ctx: SessionContext, step: Step, reasons: Map
       return 'created';
     } catch (error) {
       if (isTransient(error)) throw error;
-      return isTaken(error) ? 'skipped' : { refusal: publicErrorMessage(error).slice(0, 300), claimed: error instanceof ClaimOverlapError };
+      return isTaken(error) ? 'skipped' : { refusal: (error instanceof OvertimeClaimNotAllowedError ? AUTO_PLAN_NOT_CLAIMABLE : publicErrorMessage(error)).slice(0, 300), claimed: error instanceof ClaimOverlapError };
     }
   };
   const refused = (refusal: string) => { add('refused'); result.refusal = refusal; };

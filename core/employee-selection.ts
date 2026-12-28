@@ -273,6 +273,26 @@ export async function searchEmployeeSelectionTx(
   };
 }
 
+/**
+ * b0cdd1da — the panel for an owner that keeps the filters themselves and no named employees: everyone the filters match is ticked,
+ * whatever the search shows. The people come from the companies given, inside the administrator's directory scope.
+ */
+export function searchEmployeesByCriteriaTx(
+  tx: Tx,
+  p: { companyIds: readonly string[]; criteria: OrgCriteria; search?: unknown; after?: unknown; asOf: string },
+): Promise<SelectionSearchResult> {
+  const { search } = cleanSelectionFilter({ search: p.search });
+  return searchEmployeeSelectionTx(tx, {
+    population: sql`(employment.company_id = any(${uuidArrayParam(p.companyIds)}) and ${IN_WORKFORCE_SCOPE})`,
+    saved: sql`false`,
+    filter: { search, criteria: p.criteria },
+    ops: [{ kind: 'addFiltered', filter: { criteria: p.criteria } }],
+    after: cleanSelectionCursor(p.after),
+    asOf: p.asOf,
+    withOrganisation: true,
+  });
+}
+
 export type TableEmployee = {
   employmentId: string;
   name: string;

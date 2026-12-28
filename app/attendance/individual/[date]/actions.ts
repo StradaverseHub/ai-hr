@@ -22,12 +22,14 @@ import {
   AttendancePayrollClosedError,
 } from '@/packs/attendance/service';
 import { OvertimeBackdateNotAllowedError } from '@/lib/overtime-backdate';
+import { overtimeClaimRefusalMessage } from '@/lib/overtime-claim-message';
 
-/** 87bd9656 — HR follows the same Overtime Backdate Control; its refusal is shown in HR's own language. */
+/** 87bd9656 and b0cdd1da — HR follows the same Overtime Backdate Control and OT Claimable Condition; a refusal is shown in HR's
+ *  own language. */
 async function overtimeRequestErrorMessage(error:unknown){
  if(error instanceof OvertimeBackdateNotAllowedError)
   return (await getTranslations('scheduleOvertimeSetting'))('backdateRefused',{days:error.limitDays,date:error.earliestDate});
- return publicErrorMessage(error);
+ return (await overtimeClaimRefusalMessage(error,true))??publicErrorMessage(error);
 }
 
 /** Decide an existing request; its original requester and proposal stay intact. */

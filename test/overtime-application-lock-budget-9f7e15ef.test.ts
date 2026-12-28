@@ -5,29 +5,35 @@
  * shares the Access lock with every other writer. It is exclusive in one case only, a company with Replacement Leave switched
  * on that has no replacement leave type yet, and that case is measured too. The hold is timed from the moment the Access lock
  * is asked for until the submission has returned, commit included, with a file of 1 MB, at a company group of 1,000
- * employments. Every figure is printed as one `OVERTIME_APPLICATION_LOCK_HOLD {json}` line. All names are invented. */
+ * employments. Every figure is printed as one `OVERTIME_APPLICATION_LOCK_HOLD {json}` line. All names are invented.
+ *
+ * b0cdd1da — every case runs behind 100 active OT Claimable Condition templates, the most there can be. Each asks for a shift, an
+ * employee filter and a salary, and only the last one matches: Replacement Leave Only, for an employee whose pay is kept. */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
-import {eq} from 'drizzle-orm';
+import {eq,sql} from 'drizzle-orm';
 import {client} from '../db/client';
 import * as s from '../db/schema';
 import {isModuleEnabled} from '../core/entitlements';
-import {submitOvertimeApplication} from '../packs/attendance/service';
+import {setOvertimeClaimTemplateActive,submitOvertimeApplication} from '../packs/attendance/service';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,setModule,type Base} from './harness';
 import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
 import {buildScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {REASON,actor,corrections,applications,day,shifts,ticked,worker,type Actor} from './helpers/overtime-application-fixture';
+import {decisions,template} from './helpers/overtime-claim-fixture';
 
 /** The rule says about one second, for an exclusive hold. The same bound is kept for the shared one. */
 const HOLD_MS=1000,RUNS=5;
 const FILE={fileName:'fictional.pdf',mimeType:'application/pdf',content:Buffer.concat([Buffer.from('%PDF-1.4 '),Buffer.alloc(1_000_000,1)])};
 const LOCK=/advisory_xact_lock|lock_attendance_policy_import_context/i;
 
-let b:Base,shiftId:string,hr:Actor,serial=0;
+let b:Base,shiftId:string,hr:Actor,last:Awaited<ReturnType<typeof template>>,serial=0;
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedAttendanceSubmissionBase();await setModule(b.tenantId,'attendance','active');
  await buildScaleFixture(b,{employments:1000,events:200});
  shiftId=(await shifts(b)).day.id;
  hr=await actor(b,'Fictional lock HR',{role:'hr_admin'});
+ for(let i=0;i<99;i++)await template(adminCtx(b),{entitlement:'none',criteria:{departmentIds:[b.deptA],employmentTypes:['full_time']},shiftIds:[shiftId],salaryFrom:'1000'});
+ last=await template(adminCtx(b),{entitlement:'leave'});
 },300_000);
 afterAll(closeAll);
 
@@ -91,6 +97,33 @@ describe('an application for 14 dates against the lock-hold budget',()=>{
   const all=await series('own, 14 dates, exclusive',async()=>{const who=await person();return held(who,who,14);});
   for(const run of all.runs)expect(new Set(run.access)).toEqual(new Set(['exclusive']));
   expect(all.max,'14 dates, exclusive').toBeLessThan(HOLD_MS);
+ },240_000);
+
+ it('b0cdd1da: what 100 templates add to a submission does not grow with its dates',async()=>{
+  type Held=Awaited<ReturnType<typeof held>>;
+  const median=(runs:readonly Held[])=>runs.map(run=>run.ms).sort((x,y)=>x-y)[Math.floor(RUNS/2)];
+  const sent=(label:string,dates:number,answer:string|null)=>series(`${label}, ${dates} dates`,async()=>{
+   const who=await person(),run=await held(who,who,dates);
+   expect(new Set((await decisions(who.employmentId)).map(row=>`${row.versionId===null?'default':'template'} ${row.entitlement} ${row.result}`))).toEqual(new Set([answer]));
+   return run;
+  });
+  const measure=async(label:string,answer:string)=>({two:await sent(label,2,answer),all:await sent(label,14,answer)});
+  const leave=await measure('100 templates, the last one Replacement Leave Only','template leave pay_kept');
+  await setOvertimeClaimTemplateActive(adminCtx(b),{...last,active:false});
+  const none=await measure('99 templates, none matches','default both allowed');
+  await owner.db.execute(sql`update overtime_claim_template set active=false where active`);
+  const free=await measure('no template on','default both allowed');
+  const added=(with_:typeof leave)=>({dates2:with_.two.runs[0].statements-free.two.runs[0].statements,dates14:with_.all.runs[0].statements-free.all.runs[0].statements,
+   medianMs2:Math.round((median(with_.two.runs)-median(free.two.runs))*10)/10,medianMs14:Math.round((median(with_.all.runs)-median(free.all.runs))*10)/10});
+  const cost={leave:added(leave),none:added(none)},texts=new Map<string,number>();
+  for(const [run,sign] of [[leave.all.runs[0],1],[free.all.runs[0],-1]] as const)for(const text of run.texts)texts.set(text,(texts.get(text)??0)+sign);
+  console.log('OVERTIME_CLAIM_ADDED '+JSON.stringify(cost));
+  console.log('OVERTIME_CLAIM_ADDED_STATEMENTS '+JSON.stringify([...texts].filter(([,n])=>n!==0).map(([text,n])=>[n,text.slice(0,140)])));
+  // The match is one statement for all dates. Replacement Leave Only also asks the overtime law: the country pack's four reads of
+  // its rulesets and the one function that answers who keeps the pay.
+  expect([cost.none.dates2,cost.none.dates14]).toEqual([1,1]);
+  expect([cost.leave.dates2,cost.leave.dates14]).toEqual([6,6]);
+  expect(Math.max(leave.all.max,none.all.max)).toBeLessThan(HOLD_MS);
  },240_000);
 
  it('a refused submission lets go of everything and leaves nothing',async()=>{

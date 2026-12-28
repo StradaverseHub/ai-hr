@@ -59,6 +59,8 @@ import { isDatabaseError } from '../lib/db-error';
 import { HR_LOCAL_TZ, todayInKualaLumpur } from '../lib/hr-date';
 import { publicErrorMessage } from '../lib/public-error';
 import { OvertimeBackdateNotAllowedError } from '../lib/overtime-backdate';
+import { OvertimeClaimNotAllowedError, OvertimeClaimUnavailableError } from '../lib/overtime-claim';
+import { formatDmy } from '../lib/date-display';
 import { mobileTranslator } from '../lib/mobile-api/server-text';
 import type { Locale } from '../i18n/config';
 import { encodeCursor } from '../lib/mobile-api/v2/common';
@@ -298,6 +300,8 @@ export function attendanceCommandRefusal(e: unknown): AttendanceCommandRefusal {
   // 87bd9656 — Overtime Backdate Control. The overtime plan command replaces this English sentence with the
   // translated one (requestOwnOvertimePlanV2); any other caller still gets a refusal, never a 500.
   if (e instanceof OvertimeBackdateNotAllowedError) return refuse('invalid');
+  // b0cdd1da — OT Claimable Condition, the same way: installed apps read the codes strictly, so no new one is sent.
+  if (e instanceof OvertimeClaimNotAllowedError || e instanceof OvertimeClaimUnavailableError) return refuse('invalid');
   if (e instanceof att.ClockDataChangedError || plainRefusal(e)) return refuse('invalid');
   throw e;
 }
@@ -371,6 +375,12 @@ export async function requestOwnOvertimePlanV2(ctx: SessionContext, employmentId
     return { outcome: 'submitted' as const, id: out.correctionId, date: p.date, minutes };
   }), async (e) => {
     const refusal = attendanceCommandRefusal(e);
+    if (e instanceof OvertimeClaimNotAllowedError || e instanceof OvertimeClaimUnavailableError) {
+      // b0cdd1da — the web's own sentence (overtimeClaim.apply) in the app's language.
+      const t = await mobileTranslator(locale, 'overtimeClaim.apply');
+      const text = e instanceof OvertimeClaimUnavailableError ? t('unavailable') : e.kind === 'none' ? t('none') : t('leaveOnly', { date: formatDmy(e.date) });
+      return { ...refusal, message: text ?? refusal.message };
+    }
     if (!(e instanceof OvertimeBackdateNotAllowedError)) return refusal;
     // 87bd9656 — the web's own sentence (scheduleOvertimeSetting.backdateRefused) in the app's language.
     const t = await mobileTranslator(locale, 'scheduleOvertimeSetting');
@@ -387,8 +397,8 @@ export async function replacementLeaveOfferV2(ctx: SessionContext, employmentId:
   if (!employmentId) return { ...base, allowed: false, reason: 'no_employment' };
   const availability = await leave.replacementRequestAvailability(ctx, employmentId, today);
   // cc6006e7 — installed apps read this list strictly and would reject a word they do not know, so a credit held for HR
-  // to check is sent as `not_eligible`, which the app already says without giving a reason.
-  if (!availability.allowed) return { ...base, allowed: false, reason: !availability.reason || availability.reason === 'hr_check_needed' ? 'not_eligible' : availability.reason };
+  // to check is sent as `not_eligible`, which the app already says without giving a reason. b0cdd1da — so is `not_claimable`.
+  if (!availability.allowed) return { ...base, allowed: false, reason: !availability.reason || availability.reason === 'hr_check_needed' || availability.reason === 'not_claimable' ? 'not_eligible' : availability.reason };
   const [types, offer] = await Promise.all([listLeaveTypes(ctx, { locale, includeArchived: false }), leave.leaveCreditOfferForEmployment(ctx, employmentId)]);
   const type = pickReplacementLeaveType(types);
   if (!type) return { ...base, allowed: false, reason: 'no_leave_type' };
@@ -447,7 +457,7 @@ export function replacementLeaveRefusal(e: unknown): ReplacementLeaveRefusal {
   if (e instanceof leave.ReplacementRequestNotEligibleError || e instanceof leave.ToilNotEligibleError) return refuse('not_eligible');
   if (e instanceof leave.ToilAlreadyAccruedError) return refuse('already_credited');
   if (e instanceof ClaimOverlapError) return refuse('overtime_claimed');
-  if (isLeaveCreditDomainError(e)) return refuse('invalid');
+  if (isLeaveCreditDomainError(e) || e instanceof OvertimeClaimUnavailableError) return refuse('invalid');
   throw e;
 }
 
