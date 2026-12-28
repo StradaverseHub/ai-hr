@@ -89,7 +89,7 @@ const settled = () => act(async () => { await new Promise((done) => requestAnima
 function places() {
   const found = new Map<string, string>(), round = (n: number) => Math.round(n * 2) / 2;
   [...document.querySelectorAll('main *')].filter((el) => shown(el) && el.matches('[data-profile-field], dt, dd, h2, h3, section, [role="tab"], [role="tabpanel"], [role="tabpanel"] > div > *, button, [data-held-text]')).forEach((el, index) => {
-    const at = el.getBoundingClientRect(), key = el.closest('[data-profile-field]')?.getAttribute('data-profile-field') ?? el.textContent?.slice(0, 40);
+    const at = el.getBoundingClientRect(), key = el.closest('[data-profile-field]')?.getAttribute('data-profile-field') ?? el.closest('[data-held-text]')?.getAttribute('data-held-text')?.slice(0, 40) ?? el.textContent?.slice(0, 40);
     found.set(`${index} ${el.tagName} ${key}`, [at.left + window.scrollX, at.top + window.scrollY, at.width, at.height].map(round).join(' '));
   });
   found.set('the page', `${document.documentElement.scrollWidth} ${document.documentElement.scrollHeight}`);
@@ -164,7 +164,10 @@ describe('viewing and editing', () => {
         const value = getComputedStyle(box(key).querySelector('dd')!);
         expect([value.borderTopWidth, value.paddingLeft, brightness([value.backgroundColor])], `${key} is drawn as a box in View`).toEqual(['0px', '0px', brightness([])]);
       }
+      const right = (name: string) => Math.round(screen.getByRole('button', { name }).getBoundingClientRect().right), from = right(word().requestEdit);
       await edit(); await settled();
+      // Beside the text there is room for the buttons: Save changes stands where Edit stood.
+      if (look.width > 640) expect(Math.abs(right(word().save) - from), `${named(look)}: Save changes`).toBeLessThanOrEqual(1);
       const uneven = keys.filter((key) => { const [a, b] = [before.get(key)!, measure(key)]; return Math.abs(a.name - b.name) > 0.5 || Math.abs(a.value - b.value) > 0.5; });
       // The accepted exception: a value longer than one line is read whole in View, and is one line in its box.
       expect(uneven.filter((key) => before.get(key)!.value <= least + 0.5), `${named(look)}, ${tab}`).toEqual([]);
@@ -272,6 +275,13 @@ describe('the pictures', () => {
   it.each([['desktop', 1366], ['phone', 375]] as const)('%s: a hidden number typed over, and a holder name that no longer applies', async (name, width) => {
     const main = await open({ width }, 'bankStatutory'); await edit(); await set(ACCOUNT, '512233445521'); await set(HOLDER, 'Somebody Else'); await set(HOLDER_ON, 'false'); await settled();
     await printPicture('MY_PROFILE_VIEW_EDIT_PREVIEW', `bank-${name}`, main);
+  });
+  it('the camera on the photo, while the pointer is on it', async () => {
+    const main = await open({ width: 1366 }); await edit(); await page.viewport(1366, 768); await settled();
+    const button = screen.getByRole('button', { name: word().changePhoto });
+    await userEvent.hover(button); await waitFor(() => expect(getComputedStyle(button.querySelector('[data-photo-camera]')!).opacity).toBe('1'));
+    await printPicture('MY_PROFILE_VIEW_EDIT_PREVIEW', 'camera-desktop', main, 1);
+    await userEvent.unhover(button);
   });
   it.each([['desktop', 1366, 'en'], ['phone-tamil', 375, 'ta']] as const)('%s: the photo window', async (name, width, locale) => {
     await open({ width, locale }); await choose(new File([PNG], 'me.png', { type: 'image/png' })); await settled();
