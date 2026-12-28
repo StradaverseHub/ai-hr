@@ -68,9 +68,9 @@ async function calculationCycleTx(tx:Tx,ctx:SessionContext,p:{companyId:string;p
 }
 /** The one Formula Builder evaluation of a Pay Item's saved formula with `{#Input}` = `input`, shared by entry pricing and
  * overtime posting. Loading refuses an unavailable formula with PayFormulaError; each caller judges the result. */
-async function savedFormulaEvaluationTx(tx:Tx,ctx:SessionContext,p:{code:string;formulaId:string;companyId:string;employmentId:string;payPeriod:string;asOf:string;workDate:string;cycleId:string;batchId:string|null;input:string;formula?:Awaited<ReturnType<typeof loadSavedFormulaProgramTx>>}){
+async function savedFormulaEvaluationTx(tx:Tx,ctx:SessionContext,p:{code:string;formulaId:string;companyId:string;employmentId:string;payPeriod:string;asOf:string;workDate:string;cycleId:string;batchId:string|null;input:string;formula?:Awaited<ReturnType<typeof loadSavedFormulaProgramTx>>;withoutAttendanceLines?:boolean}){
  const formula=p.formula??await loadSavedFormulaProgramTx(tx,ctx,p.formulaId,p.companyId);
- const result=await simulatePayFormulaTx(tx,ctx,formula,{companyId:p.companyId,employmentId:p.employmentId,period:p.payPeriod,asOf:p.asOf,cycleId:p.cycleId,currentCode:p.code,input:p.input,...(p.batchId?{batchId:p.batchId}:{})},{workDate:p.workDate});
+ const result=await simulatePayFormulaTx(tx,ctx,formula,{companyId:p.companyId,employmentId:p.employmentId,period:p.payPeriod,asOf:p.asOf,cycleId:p.cycleId,currentCode:p.code,input:p.input,...(p.batchId?{batchId:p.batchId}:{})},{workDate:p.workDate,withoutAttendanceLines:p.withoutAttendanceLines});
  return {result,formula};
 }
 
@@ -107,7 +107,9 @@ export type AttendanceDeductionPrice={amount:string;calculationMethod:'formula'|
  * 9f9e4adb — price the attendance deduction lines of a run, each ONCE on its total, through the two owners that price a keyed
  * transaction: a Formula ID item takes the minutes or days as `{#Input}`, exactly as priceOvertimeFormulaQuantityTx does; any
  * other item takes the days through deriveIndividualTxnAmountTx. The pay items, the cycle and each saved formula are read once
- * for all lines. An item that cannot price a line answers `failed` or `negative`; the caller stops the run and names it.
+ * for all lines. A formula that names another pay item reads the lines HR entered and no line from attendance, so a second
+ * processing asks exactly what the first one asked. An item that cannot price a line answers `failed` or `negative`; the caller
+ * stops the run and names it.
  */
 export async function priceAttendanceDeductionLinesTx(tx:Tx,ctx:SessionContext,p:{batch:{id:string;companyId:string;payPeriod:string};lines:readonly AttendanceDeductionLineInput[]}):Promise<AttendanceDeductionPrice[]>{
  if(!p.lines.length)return [];
@@ -123,7 +125,7 @@ export async function priceAttendanceDeductionLinesTx(tx:Tx,ctx:SessionContext,p
    if(rule.kind==='formula_builder'){
     cycleId??=await calculationCycleTx(tx,ctx,{companyId:p.batch.companyId,payPeriod:p.batch.payPeriod,cycleId:null,batchId:p.batch.id});
     const {result,formula}=await savedFormulaEvaluationTx(tx,ctx,{code:item.code,formulaId:rule.formulaId,companyId:p.batch.companyId,employmentId:line.employmentId,payPeriod:p.batch.payPeriod,
-     asOf:line.asOf,workDate:line.workDate,cycleId,batchId:p.batch.id,input:String(line.quantity),formula:formulas.get(rule.formulaId)});
+     asOf:line.asOf,workDate:line.workDate,cycleId,batchId:p.batch.id,input:String(line.quantity),formula:formulas.get(rule.formulaId),withoutAttendanceLines:true});
     formulas.set(rule.formulaId,formula);
     out.push(!result.passed||result.amount==null?{failed:result.error??'The formula could not calculate.'}
      :priced(Number(result.amount),{calculationMethod:'formula',pricingSource:'saved_formula',pricingRef:formula.revisionId}));

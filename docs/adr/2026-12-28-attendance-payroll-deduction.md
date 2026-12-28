@@ -23,7 +23,9 @@ HR added up late minutes by hand and entered one-off transactions. The "minutes 
    calculation of the day, exemption from Exception Setting, and the amount from the Pay Item, once on the total of the month.
 3. **The line is a payroll transaction with source `attendance`.** A regular run writes it for the employees it calculates, inside its own
    transaction, before anything reads the ledger. It makes the lines equal to what attendance says now, so processing again gives the same
-   line; it deletes a line whose minutes are gone or whose Pay Item changed, and never reads a line HR entered.
+   line; it deletes a line whose minutes are gone or whose Pay Item changed, and never changes a line HR entered. A Pay Item's formula may name
+   another item: it reads what HR entered, at the amount this run pays, and no other line from attendance, so the first processing and
+   the tenth price the same.
 4. **Nobody is charged twice.** Minutes that approved leave covers are left out: a first half moves the time the employee was due, a second
    half moves the time they could leave, hourly leave covers Late In first and then Early Out, and the group's grace applies there too.
    Late minutes already taken from overtime are left out, counted from what leave did not cover. While a request for that overtime waits,

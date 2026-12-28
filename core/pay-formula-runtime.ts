@@ -24,6 +24,7 @@ import {lockAccessConfigurationTx} from './access-configuration-lock';
 import {holidayDatesFor} from './holidays';
 import {eligibleWorkingDays,payrollBasicSplit,payrollRateBasic,payrollRoundAmount} from '../lib/payroll-basic';
 import {isModuleEnabled,settingEnabled} from './entitlements';
+import {attendanceLineKind} from '../lib/attendance-deduction';
 import {payrollProrationRatio,payrollRowProrationRatio} from '../lib/payroll-proration';
 
 const uuid=/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
@@ -253,8 +254,11 @@ export async function preparePayFormulaRuntimeTx(tx:Tx,ctx:SessionContext,contex
  * month, evaluated on the work date) and against the compensation at departure, the same record
  * payrollCompensationEffectiveOn gives the run. The run, cycle and ledger are still the selected month's. An active
  * employee (no last day, or a last day on or after the evaluation date) takes none of these branches.
+ *
+ * 9f9e4adb — `options.withoutAttendanceLines`: payroll prices a line it writes from attendance. The ledger may hold such lines
+ * from an earlier processing and none the first time, so the formula reads none: the same price however often it is asked.
  */
-export async function simulatePayFormulaTx(tx:Tx,ctx:SessionContext,formula:ActiveFormula,context:PayFormulaContext,options?:{workDate?:string|null}){
+export async function simulatePayFormulaTx(tx:Tx,ctx:SessionContext,formula:ActiveFormula,context:PayFormulaContext,options?:{workDate?:string|null;withoutAttendanceLines?:boolean}){
  await financialSubjectTx(tx,ctx,context.companyId,context.employmentId);
  if(!isCalendarDate(context.asOf)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(context.period)||!uuid.test(context.cycleId))throw unavailable('test context');
  if(!isModuleEnabled(ctx,'typed_pay_components'))throw unavailable('Typed Pay Items module');
@@ -290,7 +294,7 @@ export async function simulatePayFormulaTx(tx:Tx,ctx:SessionContext,formula:Acti
  // The test's source evidence keeps its previous shape (and fingerprint) unless a row's own window prorates it.
  const recurringEvidence=recurring.map(({validFrom:_from,validTo:_to,beforeMonth:_before,...r})=>r),rowProration=components.flatMap(c=>c.prorationRatio&&'sourceId' in c?[{sourceId:(c as {sourceId:string}).sourceId,...c.prorationRatio}]:[]);
  const ledger=settingEnabled(ctx,'payroll.individual_txn_pay_enabled')?await readPayrollIndividualLedgerTx(tx,{employmentIds:[context.employmentId],batchId:batch?.id,unattached:{companyId:context.companyId,payPeriod:context.period,payrollCycleId:batch?batch.payrollCycleId:context.cycleId,runType:batch?.runType??cycle.runType}}):[];
- for(const row of ledger)if(['earning','deduction'].includes(row.kind)&&row.compCode){const builder=row.compRule?.kind==='formula_builder'&&(row.calculationMethod==null);components.push({code:row.compCode,kind:row.compKind,amount:payrollRoundAmount(Number(row.amount)),...payFormulaRowInputs(row),rule:builder?row.compRule:null,prorates:row.calculationMethod!=null?false:row.compProrates??false,prorateOverride:null,rounding:row.calculationMethod!=null?'none':row.compRounding,oneOff:true,orpOvertime:false,orpUnpaidLeave:false,nonPayable:row.compNonPayable??false,resolutionOrder:builder?row.compResolutionOrder:0});}
+ for(const row of ledger)if(['earning','deduction'].includes(row.kind)&&row.compCode&&!(options?.withoutAttendanceLines&&attendanceLineKind(row)!==null)){const builder=row.compRule?.kind==='formula_builder'&&(row.calculationMethod==null);components.push({code:row.compCode,kind:row.compKind,amount:payrollRoundAmount(Number(row.amount)),...payFormulaRowInputs(row),rule:builder?row.compRule:null,prorates:row.calculationMethod!=null?false:row.compProrates??false,prorateOverride:null,rounding:row.calculationMethod!=null?'none':row.compRounding,oneOff:true,orpOvertime:false,orpUnpaidLeave:false,nonPayable:row.compNonPayable??false,resolutionOrder:builder?row.compResolutionOrder:0});}
  let paidBasic=payrollRateBasic(Number(salary.basic),legacyFactor),basicEvidence:unknown={salary,salaryDate},splitBasic:number|undefined;
  if(salary.payMode==='daily'){if(salary.rateAmount===null)throw unavailable('daily rate');const holidays=await holidayDatesFor(tx,{employmentId:context.employmentId,startDate:start,endDate:end}),days=eligibleWorkingDays(pricingPeriod,hired,terminated,holidays);paidBasic=payrollRateBasic(Number(salary.rateAmount),days);basicEvidence={salary,salaryDate,days,holidays:[...holidays].sort()};}
  else if(salary.payMode==='hourly'){if(salary.rateAmount===null)throw unavailable('hourly rate');paidBasic=payrollRateBasic(Number(salary.rateAmount),hours);basicEvidence={salary,salaryDate,hours};}

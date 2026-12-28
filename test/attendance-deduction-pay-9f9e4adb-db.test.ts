@@ -8,6 +8,7 @@ import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import * as s from '../db/schema';
 import {createMovementEvent} from '../core/movement';
+import {savePayFormula} from '../core/pay-formula';
 import {createIndividualTxnsBulk} from '../core/payroll-individual-txn';
 import {setPayrollConfig} from '../core/payroll-config';
 import {setEmploymentScheduleGroup} from '../core/roster';
@@ -170,6 +171,29 @@ describe('9f9e4adb · processing again',()=>{
   expect(JSON.stringify(said)).not.toMatch(/17\.5|100\.00|"quantity"|"amount"|minutes"/i);
   for(let time=0;time<3;time++)await again(f,run,[id]);
   expect(await stamp(id)).toEqual(first);expect(await lines(id)).toEqual(facts);expect((await slip(run,id)).netPay).toBe(net);expect(await events()).toHaveLength(2);
+ },120_000);
+
+ it('an item whose formula names the item of the other deduction costs the same the first time and every time after',async()=>{
+  // The first processing finds no line of the Late item and the second one does. Neither may count it.
+  const absent=await deductionItem(f,{code:'ABSX',source:'Return {#Input} * 100 + {#PayItem}("LATE")'}),ruleId=await withSetting('Fictional formula of another',{minutes:late,absent});
+  const id=(await worker(f,{ruleId,name:'Fictional formula of another'})).employmentId;await clocked(f,id,may(4),'09:15','18:00');await present(f,id,{except:[may(4),may(5)]});
+  const run=await processed(f),facts=await lines(id),net=(await slip(run,id)).netPay;
+  expect(facts.map(line=>[line.item,line.amount])).toEqual([['ABSX','100.00'],['LATE','7.50']]);
+  for(let time=0;time<2;time++)await again(f,run,[id]);
+  expect(await lines(id)).toEqual(facts);expect((await slip(run,id)).netPay).toBe(net);
+ },120_000);
+
+ it('an item whose formula names a transaction HR entered uses the amount that transaction is paid with, at once',async()=>{
+  const formula=(source:string,saved?:{id:string;revisionId:string})=>savePayFormula(f.ctx,{formulaId:'EXTRA_F',description:'Fictional extra '+source,method:'write',source,...(saved?{id:saved.id,expectedRevisionId:saved.revisionId}:{})});
+  const first=await formula('Return {#Input} * 2'),extra=await deductionItem(f,{code:'EXTRA',rule:{kind:'formula_builder',formulaId:'EXTRA_F',dependencies:[]}});
+  const minutes=await deductionItem(f,{code:'LATEX',source:'Return {#Input} * 0.5 + {#PayItem}("EXTRA")'}),ruleId=await withSetting('Fictional formula of HR',{minutes}),id=(await worker(f,{ruleId,name:'Fictional formula of HR'})).employmentId;
+  await clocked(f,id,may(4),'09:15','18:00');const run=await openRun(f);
+  await createIndividualTxnsBulk(f.ctx,{batchId:run,employmentIds:[id],rows:[{kind:'deduction',componentId:extra,txnDate:may(4),amount:0,quantity:10,unit:'units',calculationMethod:'formula'}]});
+  // HR's 10 units cost 20.00 when they were entered and 30.00 when payroll is processed: 15 x 0.50 + 30.00.
+  await formula('Return {#Input} * 3',first);await generatePayslips(f.ctx,{batchId:run});
+  const facts=await lines(id),net=(await slip(run,id)).netPay;expect(facts.map(line=>[line.item,line.amount])).toEqual([['LATEX','37.50']]);
+  for(let time=0;time<2;time++)await again(f,run,[id]);
+  expect(await lines(id)).toEqual(facts);expect((await slip(run,id)).netPay).toBe(net);
  },120_000);
 
  it('two at the same time give one line',async()=>{

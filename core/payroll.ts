@@ -5185,10 +5185,12 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     // transaction (packs/payroll/attendance-deduction.ts). While one-off transactions are record only
     // (`payroll.individual_txn_pay_enabled` off), or Typed Pay Items is off, nothing would reach a payslip, so nothing is
     // written and the setting's screen says so.
-    if (batch.runType === 'regular' && emps[0]?.attendanceDeductions && attendanceDeductionPayable(ctx)) {
-      await writeAttendanceDeductionLinesTx(tx, ctx, { batch: { id: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod }, employees: emps,
-        windows: await employmentTypeWindowsTx(tx, { companyId: batch.companyId, employmentIds: emps.map((e) => e.employmentId), payPeriod: batch.payPeriod, type: 'attendance' }) });
-    }
+    const deductFromAttendance = async (employees: typeof emps) => {
+      if (batch.runType !== 'regular' || !employees[0]?.attendanceDeductions || !attendanceDeductionPayable(ctx)) return;
+      await writeAttendanceDeductionLinesTx(tx, ctx, { batch: { id: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod }, employees,
+        windows: await employmentTypeWindowsTx(tx, { companyId: batch.companyId, employmentIds: employees.map((e) => e.employmentId), payPeriod: batch.payPeriod, type: 'attendance' }) });
+    };
+    await deductFromAttendance(emps);
 
     // ── 792053e5 — RE-PRICE FORMULA-PRICED ONE-OFF ROWS WITH THE LATEST SAVED FORMULA, BEFORE ANY READER SEES THEM ──
     // A one-off row whose amount a Pay Item formula produced was priced once, when it was keyed or imported, and every
@@ -5202,6 +5204,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const repricedByEmp = settingEnabled(ctx, 'payroll.individual_txn_pay_enabled')
       ? await repriceIndividualLedgerTx(tx, ctx, { batch: { id: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod, payrollCycleId: batch.payrollCycleId ?? null }, employmentIds: emps.map((e) => e.employmentId) })
       : new Map<string, RepricedPayItem[]>();
+    // 9f9e4adb — a deduction's formula may name a pay item whose one-off row has just got another amount. Those employees are
+    // written again now; otherwise only the next processing would use it, and the same month would give two results.
+    if (repricedByEmp.size) await deductFromAttendance(emps.filter((e) => repricedByEmp.has(e.employmentId)));
 
     const outstandingRows=emps.length?await tx.select({id:employment.id}).from(employment).where(and(inArray(employment.id,emps.map(e=>e.employmentId)),outstandingPaymentPredicate(batch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled')))):[];
     const postEmploymentIds=new Set(outstandingRows.map(row=>row.id));
