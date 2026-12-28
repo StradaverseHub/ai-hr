@@ -24,6 +24,7 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import type { LeaveTypeOption } from '../components/leave-duration-fields';
+import { ApprovalFlow } from '../components/leave/approval-flow';
 import { RequestLeaveDialog } from '../components/leave/request-leave-dialog';
 import type { LeaveApprovalFlow, LeaveApprovalFlowQuestion } from '../lib/leave-approval-flow';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
@@ -182,7 +183,7 @@ describe('the pictures', () => {
     console.info('LEAVE_APPROVAL_FLOW_PICTURE ' + JSON.stringify({ name: `4ba2e127-${name}`, png: image.base64 }));
   };
   // Whole: a window tall enough for all of the form, which the engine draws smaller. In use: a window as people have it, at
-  // its real size, scrolled so that the leave type is at the top.
+  // its real size, scrolled so that the leave type is at the top, or on a phone the dates, to have the section on it.
   it.each([[1280, 'en'], [375, 'en'], [375, 'ta'], [1280, 'ta']] as const)('both forms, at %i px in %s', async (width, locale) => {
     for (const [form, answer, banner] of [['request', EXAMPLES.usual, false], ['on-behalf', EXAMPLES.onBehalf, true]] as const) {
       const dialog = await openForm({ width, height: 1300, locale, banner, action: answering({ annual: answer }) });
@@ -191,12 +192,18 @@ describe('the pictures', () => {
       await page.viewport(width, 700);
       (document.activeElement as HTMLElement | null)?.blur();
       const scroller = [dialog, ...dialog.querySelectorAll<HTMLElement>('*')].find((el) => el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY));
-      scroller?.scrollBy(0, document.querySelector('[data-testid="leave-type-field"]')!.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12);
+      scroller?.scrollBy(0, document.querySelector(width < 768 ? 'input[name="startDate"]' : '[data-testid="leave-type-field"]')!.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12);
       await frames();
       await print(`${form}-in-use-${width}-${locale}`);
       cleanup();
     }
   }, 30_000);
+  it('no leave type chosen yet', async () => {
+    await page.viewport(420, 200);
+    document.documentElement.setAttribute('data-ui-theme', 'atelier');
+    render(<NextIntlClientProvider locale="en" messages={en as never}><ApprovalFlow action={async () => null} question={null} waiting={false} /></NextIntlClientProvider>);
+    await print('no-type', section());
+  });
   it.each([1280, 375])('the other cases at %i px', async (width) => {
     for (const [name, answer] of [['hr-decides', EXAMPLES.hrDecides], ['skipped', EXAMPLES.skipped], ['any-one', EXAMPLES.anyOne], ['not-available', EXAMPLES.unavailable],
       ['split-before-dates', EXAMPLES.datesNeeded], ['split', EXAMPLES.split], ['failed', null]] as const) {
