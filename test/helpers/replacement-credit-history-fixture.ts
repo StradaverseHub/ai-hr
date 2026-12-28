@@ -26,7 +26,7 @@ export async function replacementTypes(b:Base){
  const rows=await owner.db.insert(schema.leaveType).values([
   {tenantId:b.tenantId,code:'RL',name:'Replacement Leave',role:'replacement'},
   // The type a tenant had before leave types were given a role: found by its code.
-  {tenantId:b.tenantId,code:'Replacement',name:'Replacement Leave (old)',role:null},
+  {tenantId:b.tenantId,code:'REPLACEMENT',name:'Replacement Leave (old)',role:null},
  ]).returning({id:schema.leaveType.id});
  return {replacement:rows[0].id,older:rows[1].id};
 }
