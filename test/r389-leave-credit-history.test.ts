@@ -712,10 +712,12 @@ describe('r389 · every credit status, read as the system stored it', () => {
 // (5) THE MENU AND THE MESSAGES
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('r389 · the My Leave menu, the renamed row, the retired link and the single plus sign', () => {
-  it('the menu reads Leave Request, Replacement Credit Request, Leave Details, and only the second is toil-gated', () => {
+  it('the menu reads Leave Request, Approval Status, Replacement Credit Request, Leave Details, and only the credit row is toil-gated', () => {
     const self = leavePack.navNodes!.find((n) => n.group === 'main')!;
     expect(self.children.map((c) => [c.href, c.labelKey])).toEqual([
       ['/leave', 'leaveOverview'],
+      // c7655244 — the application list has its own row again, directly below Leave Request.
+      ['/leave/approval-status', 'leaveApprovalStatus'],
       ['/leave/credit', 'leaveCreditHistory'],
       // r404 (42e55e2b) — Leave Details is core leave and not toil-gated, which the sidebar assertions below still
       // prove (only leaveCreditHistory is named there).
@@ -838,10 +840,10 @@ describe('c507f512 · a request sent from the form returns to Replacement Credit
     await setRestDay(adminCtx(b), { employmentId: emp.employmentId, shiftDate: worked });
     await recordWorkedHours(adminCtx(b), emp.employmentId, [{ workedDate: worked, days: 1 }]);
     sessionHolder.s = empCtx;
-    const form = () => {
+    const form = (dayType = 'rest_day') => {
       const f = new FormData();
       f.append('workedDate', worked);
-      f.append('dayType', 'rest_day');
+      f.append('dayType', dayType);
       f.append('claimStart', '09:00');
       f.append('claimEnd', '17:00');
       f.set('reason', 'Covered the stocktake');
@@ -864,10 +866,11 @@ describe('c507f512 · a request sent from the form returns to Replacement Credit
     await chosen({ requestEligibility: null });
     expect(new URL(await redirectOf(() => submitLeaveCreditRequestAction(form())), 'http://x').searchParams.has('toast')).toBe(true);
     expect(await requests()).toHaveLength(1);
-    // A refusal about the date itself is still the service's own answer: this employee may ask.
-    const again = new URL(await redirectOf(() => submitLeaveCreditRequestAction(form())), 'http://x');
-    expect(again.searchParams.has('refused')).toBe(false);
-    expect(again.searchParams.get('error')).toBeTruthy();
+    // A refusal about the date itself is still the service's own answer: this employee may ask, but that day was no holiday.
+    const wrongDay = new URL(await redirectOf(() => submitLeaveCreditRequestAction(form('holiday'))), 'http://x');
+    expect(wrongDay.searchParams.has('refused')).toBe(false);
+    expect(wrongDay.searchParams.get('error')).toBeTruthy();
+    expect(await requests()).toHaveLength(1);
   });
 });
 

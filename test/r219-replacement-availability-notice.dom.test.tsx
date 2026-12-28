@@ -21,6 +21,7 @@
  *     a renamed switch renames itself inside every sentence that points at it.
  */
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -168,7 +169,7 @@ describe('r219: every reason says something, in every locale, to both audiences'
 
   it('module_off does not send the employee anywhere either', () => {
     const { unmount } = renderNotice('en', { allowed: false, reason: 'module_off' }, 'self');
-    expect(screen.getByRole('status').textContent).toBe('You cannot apply for credit yet.This system does not include Replacement Credit for your [[legalEntity.oneLower]]. Please ask HR.');
+    expect(screen.getByRole('status').textContent).toBe('You cannot apply for credit yet.This system does not include Replacement Credit for your company. Please ask HR.');
     unmount();
   });
 
@@ -220,7 +221,7 @@ describe('2af612d5: an employee who may not apply reads one plain sentence', () 
   it('in English, word for word', () => {
     const said = Object.fromEntries(ALL_REASONS.filter((r) => r !== 'first_schedule_protected').map((reason) => {
       const { unmount } = renderNotice('en', { allowed: false, reason }, 'self');
-      const lines = Array.from(screen.getByRole('status').querySelectorAll('p'), (line) => line.textContent!.replace('[[legalEntity.oneLower]]', 'company'));
+      const lines = Array.from(screen.getByRole('status').querySelectorAll('p'), (line) => line.textContent);
       unmount();
       return [reason, lines];
     }));
@@ -261,7 +262,8 @@ describe('2af612d5: an employee who may not apply reads one plain sentence', () 
     ['zh', 'df9081f17e9e84d2129da11e436ea0bb5c3df609dbb9664b895022019258fdfc'],
   ] as const)('[%s] the First Schedule notice and the agreement notice are the reviewed wording, unchanged', (locale, digest) => {
     // They state a legal position. Whoever changes one has it reviewed, and then changes this line.
-    const { unavailable, consentNotice } = noticeCopy(locale);
+    // Read from the file: an import has the group's own words for company and the like already filled in.
+    const { unavailable, consentNotice } = (JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8')) as Words).replacementRequest;
     const words = [...LEGAL.map((k) => unavailable[k]), consentNotice.title, consentNotice.body, consentNotice.bodyAdmin];
     expect(createHash('sha256').update(JSON.stringify(words)).digest('hex')).toBe(digest);
   });
@@ -305,5 +307,5 @@ describe('2af612d5: somebody who can change the setting reads which one, with a 
 
 it('2af612d5: when it is why a request was just refused, a screen reader says it at once', () => {
   renderNotice('en', { allowed: false, reason: 'employee_requests_off' }, 'self', { refused: true });
-  expect(screen.getByRole('alert').textContent).toContain('Your [[legalEntity.oneLower]] has not switched this on for employees. Please ask HR.');
+  expect(screen.getByRole('alert').textContent).toContain('Your company has not switched this on for employees. Please ask HR.');
 });

@@ -50,13 +50,13 @@ const SIZES = {
 } as const;
 type Size = keyof typeof SIZES;
 const isPhone = (size: Size) => SIZES[size].width < 640;
-const APPLY = '[data-tour="replacement-leave-request"]', LINK = '[data-testid="replacement-open-setting"]';
+const APPLY = '[data-tour="replacement-leave-request"]', NOTICE = '[data-testid="replacement-availability-notice"]', LINK = '[data-testid="replacement-open-setting"]';
 const NO_PERMISSION = 'You cannot apply for credit yet.\nYour company has not switched this on for employees. Please ask HR.';
 
 /** Where every part of the page stands. The list is as long as its rows, so only where it starts and how wide it is counts. */
 const standing = (page: Page) => page.evaluate((apply) => {
   const parts: [string, string][] = [
-    ['title', 'main h1'], ['name', '[data-testid="lch-employee"]'], ['export', '[data-testid^="lch-export"]'], ['apply', apply], ['notice', 'main [role="status"], main [role="alert"]'],
+    ['title', 'main h1'], ['name', '[data-testid="lch-employee"]'], ['export', '[data-testid^="lch-export"]'], ['apply', apply], ['notice', '[data-testid="replacement-availability-notice"]'],
     ['tab', '[data-testid^="lch-tab-"]'], ['filters button', '[data-testid="lch-filters-toggle"]'], ['filter', '[data-testid="lch-filter-form"] :is(label, button, a)'],
   ];
   // The app scrolls inside <main>, and the browser scrolls to a control before it is used: that is not the page moving.
@@ -167,10 +167,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     if (isPhone(size)) return;
     await visit(page, `/leave/credit?from=${day(-1)}&to=${day(-9)}`, `${name}, dates reversed`);
     await page.getByTestId('lch-dates-reversed').waitFor();
-    const { 'notice 0': notice, 'notice 1': _moreAlerts, ...rest } = await standing(page);
-    const { 'notice 0': noticeBefore, ...restBefore } = before;
-    expect(rest, `${name}: dates the wrong way round`).toEqual(restBefore);
-    if (noticeBefore) expect(notice, `${name}: the notice stays`).toBe(noticeBefore);
+    await same('dates the wrong way round');
   };
 
   // ── 1. Somebody who may apply, at every width and in both themes.
@@ -178,7 +175,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
     const page = await as(nurul, size, { theme }), apply = page.locator(APPLY);
     await shot(page, `${size}-1-allowed`);
     expect(await filled(page), `${size}: one filled button`).toEqual(['Apply Credit']);
-    expect(await page.locator('main [role="status"], main [role="alert"]').count(), `${size}: nothing to explain`).toBe(0);
+    expect(await page.locator(NOTICE).count(), `${size}: nothing to explain`).toBe(0);
     const [button, list, exportButton] = [(await apply.boundingBox())!, (await page.getByTestId('lch-list').boundingBox())!, (await page.getByTestId('lch-export').boundingBox())!];
     checks[`${size}: Apply Credit, the list, Export`] = { button, list, exportButton };
     if (isPhone(size)) {
@@ -224,7 +221,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
   await policy(false);
   await dialog.getByTestId('leave-credit-submit').click();
   await page.waitForURL((url) => url.searchParams.get('refused') === '1');
-  const alert = page.locator('main [role="alert"]');
+  const alert = page.locator(`${NOTICE}[role="alert"]`);
   await alert.waitFor();
   expect(await alert.innerText()).toBe(NO_PERMISSION);
   expect(await page.locator(APPLY).count(), 'the button is gone').toBe(0);
@@ -236,8 +233,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
   const settings = [en.admin.replacementCreditConfig.requestsSwitch, en.admin.replacementCreditConfig.requestsTitle, 'leave-credit/rules', en.nav.leaveSettings + ' ›'];
   const saysOnly = async (who: Person, size: Size, sentence: string, name: string, more: Parameters<typeof as>[2] = {}) => {
     const p = await as(who, size, { ...more, name });
-    const notice = p.locator('main [role="status"]');
-    expect(await notice.innerText(), name).toBe(sentence);
+    expect(await p.locator(`${NOTICE}[role="status"]`).innerText(), name).toBe(sentence);
     expect(await p.locator(APPLY).count(), `${name}: no button`).toBe(0);
     expect(await p.locator(LINK).count(), `${name}: no link`).toBe(0);
     expect(await filled(p), `${name}: nothing filled`).toEqual([]);
@@ -265,7 +261,7 @@ it('offers Apply Credit, or says in one plain sentence why not, and holds still'
   for (const size of ['laptop', 'small'] as const) {
     const hr = await as(hana, size, { name: `${size}, HR` });
     await shot(hr, `${size}-8-hr-no-permission`);
-    expect(await hr.locator('main [role="status"] p').allInnerTexts()).toEqual(['You cannot apply for credit yet.', 'Employees of Contoh Retail Sdn Bhd may not ask for a credit. Switch on “Employees may ask for a credit” under Employee Request Permission.']);
+    expect(await hr.locator(`${NOTICE} p`).allInnerTexts()).toEqual(['You cannot apply for credit yet.', 'Employees of Contoh Retail Sdn Bhd may not ask for a credit. Switch on “Employees may ask for a credit” under Employee Request Permission.']);
     expect(await filled(hr), 'the link is outlined').toEqual([]);
     await hr.locator(LINK).focus();
     await hr.keyboard.press('Enter');

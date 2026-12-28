@@ -372,11 +372,11 @@ describe('2af612d5 · the link to the setting that keeps the button away', () =>
     createElement(NextIntlClientProvider, { locale: 'en', messages: en as never, timeZone: 'Asia/Kuala_Lumpur', children: createElement(ReplacementCreditConfiguration, { ...props, map: null } as never) })));
 
   it.each([
-    ['employees may not ask', { employeeRequestEnabled: false }, 'employee_requests_off', SECTION],
-    ['the company does not use it', { enabled: false }, 'not_enabled', ''],
-    ['this person is not chosen', { requestEligibility: { departmentIds: [b.deptB] } }, 'not_eligible', SECTION],
+    ['employees may not ask', () => ({ employeeRequestEnabled: false }), 'employee_requests_off', SECTION],
+    ['the company does not use it', () => ({ enabled: false }), 'not_enabled', ''],
+    ['this person is not chosen', () => ({ requestEligibility: { departmentIds: [b.deptB] } }), 'not_eligible', SECTION],
   ] as const)('%s: only for HR of the company the record is in', async (_why, over, reason, section) => {
-    await setToilPolicy(admin, policy(b.companyId, over));
+    await setToilPolicy(admin, policy(b.companyId, over()));
     const [mine] = await owner.db.select({ name: schema.company.legalName }).from(schema.company).where(eq(schema.company.id, b.companyId));
     for (const who of [hr, hrOfBoth]) {
       const { form, notice, setting } = await offered(who);

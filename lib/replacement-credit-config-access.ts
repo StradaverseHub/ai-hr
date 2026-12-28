@@ -7,7 +7,6 @@
  */
 import type { SessionContext } from '@/db/client';
 import { adminCompanies } from '@/core/read';
-import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import { isAdmin } from './authz-model';
 import { getScopeIds } from './scope';
 import { companiesQuery } from './company-filter';
@@ -15,9 +14,10 @@ import { REPLACEMENT_REQUEST_SECTION_ID, type ReplacementNoticeReason } from './
 
 export const REPLACEMENT_CREDIT_CONFIG_PATH = '/admin/leave-config/leave-credit/rules';
 
-/** The companies this administrator manages, inside the company scope of the top bar. Nobody else has any. */
+/** The companies this administrator manages, inside the company scope of the top bar. Nobody else has any. Both callers ask
+ *  first whether Replacement Credit is part of the group's system: without it the page shows a notice and no company. */
 export async function replacementCreditConfigCompanies(session: SessionContext): Promise<{ id: string; name: string }[]> {
-  if (!isAdmin(session) || !isModuleEnabledOrFalse(session, 'toil')) return [];
+  if (!isAdmin(session)) return [];
   const managed = await adminCompanies(session);
   const scopeIds = await getScopeIds(managed.map((c) => c.id));
   return managed.filter((c) => scopeIds.includes(c.id));

@@ -92,6 +92,7 @@ export function ReplacementAvailabilityNotice({
     return (
       <div
         role="status"
+        data-testid="replacement-availability-notice"
         className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
       >
         <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
@@ -120,6 +121,7 @@ export function ReplacementAvailabilityNotice({
   return (
     <div
       role={refused ? 'alert' : 'status'}
+      data-testid="replacement-availability-notice"
       className="flex flex-col items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
     >
       <div className="min-w-0">
