@@ -65,7 +65,7 @@ const places = (page: Page) => page.evaluate(() => {
 /** How far anything slides sideways, and which of the parts this item adds has words wider than itself. */
 const cutOff = (page: Page) => page.evaluate(() => {
   const main = document.querySelector('main')!, doc = document.documentElement;
-  const parts = [...main.querySelectorAll<HTMLElement>('[data-testid="entitlement-type"] label, [data-testid="entitlement-type-refused"], [data-testid="saved-conditions"], [data-testid="saved-conditions-line"], [data-testid="unpaid-always"], [data-testid="employee-access-note"], [data-testid="step-progress"] li')];
+  const parts = [...main.querySelectorAll<HTMLElement>('[data-testid="entitlement-type"] label, [data-testid="entitlement-type"] label > span, [data-testid="entitlement-type-refused"], [data-testid="saved-conditions"], [data-testid="saved-conditions-line"], [data-testid="unpaid-always"], [data-testid="employee-access-note"], [data-testid="step-progress"] li')];
   return { page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), parts: parts.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.dataset.testid ?? el.dataset.step ?? (el.textContent ?? '').trim().slice(0, 40)) };
 });
 
@@ -143,9 +143,10 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
     return now;
   }, soon).toBe(which);
   /** The page to its end: it scrolls inside, so the window is made tall for the picture. */
-  const picture = async (name: string, height = 1500) => {
+  const picture = async (name: string, height = 1500, steps = false) => {
     const size = page.viewportSize()!;
     await page.setViewportSize({ width: size.width, height });
+    if (steps) await page.getByTestId('step-progress').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(evidence, `ea12f4c1-${name}.png`) });
     await page.setViewportSize(size);
@@ -196,7 +197,7 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       await dialog.waitFor();
       await press(words.entitlementType.confirmButton);
       // After the last measurement: a picture is taken at another height, which scrolls the page back to its top.
-      await picture(`before-save-${width}-${locale}`);
+      await picture(`before-save-${width}-${locale}`, 1500, true);
       await saveButton(locale).click();
       await dialog.waitFor();
       await press(leave.saveConfirmConfirm);
@@ -206,7 +207,7 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
       expect(await next(), `${where}: Next follows`).toContain(steps5.leaveApplicationRules);
       expect(address(), `${where}: the page stays`).toBe(`${TYPES}?leaveType=${study}`);
       expect(await radio('none').isChecked(), where).toBe(true);
-      await picture(`after-save-${width}-${locale}`);
+      await picture(`after-save-${width}-${locale}`, 1500, true);
       checks[`choose ${where}`] = { parts: before.length };
     }
   }
