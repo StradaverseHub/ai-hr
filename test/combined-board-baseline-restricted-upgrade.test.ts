@@ -389,6 +389,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14180,version:'7',when:1795495010780,tag:'10780_overtime_claim_condition',breakpoints:true},
  // 28 Dec 2026 (board 55958aa0, 10800, PROVISIONAL) — API Builder for administrators: the three API Builder permissions for every customer's System and HR Administrators roles (all companies), one system event and a new revision per customer, and app.access_install_defaults restated to give them to both roles. No table change.
  {idx:14200,version:'7',when:1795495010800,tag:'10800_api_builder_administrator_access',breakpoints:true},
+ // 28 Dec 2026 (board bf9cab9e stage 1, 10830, PROVISIONAL) — leave approval by a superior up to the fifth level: app.leave_superior_kinds, app.leave_superiors and app.leave_superior_reach, the three functions that named the second level (0472, 10420, 10430) replaced with the same signatures and grants, and two partial indexes on the waiting steps. No table or rule change.
+ {idx:14230,version:'7',when:1795495010830,tag:'10830_leave_superior_levels',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

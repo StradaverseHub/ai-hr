@@ -600,6 +600,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14180,version:'7',when:1795495010780,tag:'10780_overtime_claim_condition',breakpoints:true},
  // 28 Dec 2026 (board 55958aa0, 10800, PROVISIONAL) — API Builder for administrators: the three API Builder permissions for every customer's System and HR Administrators roles (all companies), one system event and a new revision per customer, and app.access_install_defaults restated to give them to both roles. No table change.
  {idx:14200,version:'7',when:1795495010800,tag:'10800_api_builder_administrator_access',breakpoints:true},
+ // 28 Dec 2026 (board bf9cab9e stage 1, 10830, PROVISIONAL) — leave approval by a superior up to the fifth level: app.leave_superior_kinds, app.leave_superiors and app.leave_superior_reach, the three functions that named the second level (0472, 10420, 10430) replaced with the same signatures and grants, and two partial indexes on the waiting steps. No table or rule change.
+ {idx:14230,version:'7',when:1795495010830,tag:'10830_leave_superior_levels',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2245,6 +2247,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.leave_request_turn_targets(uuid)',app:false},
    {fn:'app.leave_cancellation_turn_targets(uuid)',app:false},
    {fn:'app.open_leave_stand_in_decision(text,uuid)',app:true},
+   // 10830 (board bf9cab9e): the walk up the reporting line is asked by the application; its list of kinds and the same
+   // question from the superior's end stay owner only.
+   {fn:'app.leave_superior_kinds()',app:false},
+   {fn:'app.leave_superiors(uuid[])',app:true},
+   {fn:'app.leave_superior_reach(uuid[],uuid)',app:false},
    // 10580 (board c507f512 stage 2): the trigger that keeps a resubmission's link as it was written. Nobody calls it.
    {fn:'app.leave_request_resubmission_fixed()',app:false},
    // 10360 (board 0bf0b3f9 D3): the persons of the tenant that have an employment, read once per statement by person_rls and
