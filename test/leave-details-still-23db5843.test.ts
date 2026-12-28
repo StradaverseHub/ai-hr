@@ -268,8 +268,9 @@ it('keeps the page still behind View Details, at three widths and in every theme
       await show(page, detailsButtonId(AL));
       await check(at('the list searched, by keyboard'), page, detailsButtonId(AL), { by: 'keyboard', close: 'Escape' });
 
-      if (theme === 'classic') {
-        // ── A server that needs 600 ms more for every answer, so that the wait itself is seen.
+      if (theme !== 'monolith') {
+        // ── A server that needs 600 ms more for every answer, so that the wait itself is seen. Atelier says it with a line
+        // of its own, inside the page.
         await page.getByPlaceholder(en.employeePanel.searchPlaceholder).fill('');
         await expect.poll(() => names(page).count()).toBe(25);
         await nextPage(page);
