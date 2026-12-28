@@ -34,6 +34,7 @@ export class OwnedVisualPreview{
  private startTicks:string|undefined;
  private readonly log:WriteStream;
  private logFailed=false;
+ private restartsExcused=0;
  private lockToken:string|undefined;
  /** Takes this checkout's preview lock: an exclusive file naming this process and a token. A lock whose process has
   *  ended is stale and is removed; a live one is waited for. */
@@ -95,8 +96,9 @@ export class OwnedVisualPreview{
   throw Error('Visual preview readiness deadline exceeded');
  }
  /** Opens a page of this preview. `next dev` replaces its own server when its heap fills (the process start() spawned stays),
-  * and refuses connections for a moment. Only such a refusal is tried again, inside the one timeout and only while that
-  * process runs. Any failure says how the process stands and how its log ends: a gate keeps no other copy of it. */
+  * and refuses connections for a moment. A page asked for just as it goes is cut off instead (ERR_CONNECTION_RESET, gate
+  * 52258173249). Only such a refusal is tried again, inside the one timeout and only while that process runs; a cut-off
+  * page only when the log announces a restart that has not excused one before, so any other cut-off still fails. Any failure says how the process stands and how its log ends: a gate keeps no other copy of it. */
  async goto(page:Page,path:string,options:{waitUntil?:'domcontentloaded'|'load';timeout?:number}={}):Promise<Response|null>{
   const deadline=performance.now()+(options.timeout??180000);
   while(true){
@@ -105,10 +107,20 @@ export class OwnedVisualPreview{
    catch(error){
     const child=this.child,running=!!child&&!this.closed&&!this.failed&&child.exitCode===null&&child.signalCode===null;
     if(running&&/ERR_CONNECTION_REFUSED/.test(String(error))&&performance.now()+750<deadline){await delay(750);continue;}
+    if(running&&/ERR_CONNECTION_RESET/.test(String(error))&&performance.now()+3000<deadline&&await this.restartAnnounced())continue;
     let tail='';try{tail=readFileSync(this.logPath,'utf8').slice(-4000);}catch{}
     throw new Error(`${path} did not open. The preview process ${running?'is running':`has ended (code ${child?.exitCode}, signal ${child?.signalCode})`}. Its log ends:\n${tail}`,{cause:error});
    }
   }
+ }
+ /** One announced restart answers for one cut-off page. The announcement can reach the log a moment after the cut-off. */
+ private async restartAnnounced(){
+  for(let look=0;look<4;look++){
+   let log='';try{log=readFileSync(this.logPath,'utf8');}catch{}
+   if(log.split('Server is approaching the used memory threshold, restarting').length-1>this.restartsExcused){this.restartsExcused++;return true;}
+   await delay(500);
+  }
+  return false;
  }
  async stop(){
   const child=this.child;if(!child){this.release();return;}
