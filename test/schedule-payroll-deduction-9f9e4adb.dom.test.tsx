@@ -29,6 +29,7 @@ vi.mock('../app/payroll/transactions/individual/actions',()=>({fetchEmployeeTxnP
 
 import {ScheduleGroupSections} from '../app/admin/attendance/schedule/group-sections';
 import {TxnWorkspace} from '../app/payroll/transactions/individual/txn-workspace';
+import {AttendanceSettingsNavigation} from '../components/attendance-settings-navigation';
 import {__resetUnsavedGuards,hasUnsavedChanges} from '../lib/unsaved-changes';
 
 const rule={id:'group',tenantId:'tenant',companyId:null,label:null,dutyRosterControl:false,description:null,createdAt:new Date('2026-01-01'),updatedAt:new Date('2026-01-01'),name:'Fictional group',isDefault:false,status:'active',
@@ -40,7 +41,7 @@ afterEach(()=>{cleanup();__resetUnsavedGuards();vi.clearAllMocks();});
 async function show(mode:'view'|'edit',deduction:AttendanceDeductionSettings,p:{isDefault?:boolean;locale?:string;messages?:unknown}={}){
  h.deduction=deduction;h.catalog={locale:p.locale??'en',messages:p.messages??en};window.history.replaceState({},'','/admin/attendance/schedule/group#section-attendance');
  const tree=await ScheduleGroupSections({s:{} as SessionContext,rule:{...rule,isDefault:p.isDefault??false},rules:[rule],mode,savedSection:'attendance'});
- return render(<NextIntlClientProvider locale={h.catalog.locale} messages={h.catalog.messages as never} onError={error=>{throw error;}}>{tree}</NextIntlClientProvider>);
+ return render(<NextIntlClientProvider locale={h.catalog.locale} messages={h.catalog.messages as never} onError={error=>{throw error;}}>{!p.isDefault&&<AttendanceSettingsNavigation/>}{tree}</NextIntlClientProvider>);
 }
 const cards=()=>document.querySelector<HTMLElement>('[data-payroll-deduction]')!,card=(name:string)=>cards().querySelector<HTMLElement>(`[data-payroll-deduction-card="${name}"]`)!;
 const field=<T extends HTMLElement=HTMLInputElement>(name:string)=>cards().querySelector<T>(`[name="${name}"]`)!;
