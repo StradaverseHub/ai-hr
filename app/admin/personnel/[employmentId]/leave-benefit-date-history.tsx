@@ -76,11 +76,11 @@ function HistoryBody({ employmentId, load }: { employmentId: string; load: (empl
   );
 }
 
-/** Wider than a phone: `label` names the part that scrolls sideways there. */
+/** Wider than a phone: `label` names the part that scrolls sideways there. The room below the last row is the bar's. */
 function Table({ label, heads, children }: { label: string; heads: readonly string[]; children: ReactNode }) {
   return (
     <div className="relative mt-2">
-      <ScrollRegion label={label} className="overflow-x-auto">
+      <ScrollRegion label={label} className="overflow-x-auto pb-2">
         <table className="w-full min-w-xl text-sm">
           <thead>
             <tr className="text-left text-xs text-muted-foreground">{heads.map((head) => <th key={head} scope="col" className="py-1 pr-3 font-medium">{head}</th>)}</tr>

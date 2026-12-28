@@ -235,6 +235,11 @@ describe('the parts that scroll', () => {
     await waitFor(() => expect(panel.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom + 0.5));
     expect(panel.scrollTop).toBeGreaterThanOrEqual(panel.scrollHeight - panel.clientHeight - 1);
     if (width === 375) {
+      // The bar across is below the last row, not on it.
+      for (const list of boxes.filter((el) => el !== panel)) {
+        const bar = [...list.parentElement!.children].find((el) => el.getAttribute('data-scroll-bar') === 'across') as HTMLElement;
+        if (!bar.hidden) expect(bar.getBoundingClientRect().top).toBeGreaterThanOrEqual(list.querySelector('tbody')!.getBoundingClientRect().bottom - 0.5);
+      }
       const table = boxes.find((el) => el !== panel)!;
       act(() => table.focus());
       await userEvent.keyboard('{ArrowRight}{ArrowRight}');
