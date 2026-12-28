@@ -8,7 +8,7 @@ import { superiorDepthOf } from '@/lib/leave-approval-kinds';
 /** A choice made while clicking through the list is not asked about. */
 const ASK_AFTER_MS = 150;
 /** The height of two levels, which is what most workflows have, held while the first answer is on its way. */
-const FIRST_HEIGHT = 188;
+const FIRST_HEIGHT = 176;
 
 type Answer = { key: string; subject: string; flow: LeaveApprovalFlow | null };
 

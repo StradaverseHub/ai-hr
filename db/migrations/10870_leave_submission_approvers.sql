@@ -19,16 +19,18 @@
 --           Employee box on their leave form.
 --      The permission is decided as lib/payroll-permissions.ts decides it: a company's own setting wins over the tenant's,
 --      which wins over the default (HR Admin and Super Admin), and a refusal wins over a grant. A role counts for the
---      company its grant names and the companies under it.
+--      company its grant names and the companies under it, and only while the login still holds it: a session opened before
+--      the role was taken away (app.principal_snapshot_current) gets nothing here.
 --   2. THE EMPLOYEE belongs to this tenant and is not voided.
 --   3. THE APPROVER can really be asked about that employee: one of the five superiors app.leave_superiors returns, their
 --      department or business unit head, or a person named in a workflow in use for them: the organisation default, one a
 --      current rule or assignment gives to their company, or one a leave type names itself.
 --
---   Everything else returns no row and never an error, so a caller cannot learn that an id exists.
+--   Everything else returns no row, so a caller cannot learn that an id exists. More than 500 ids is refused before anything
+--   is read, for every caller alike; an application asks for a few dozen at most.
 --
---   An approver who is right for the employee but cannot act (they left, the employment was voided, or they are the
---   employee) is a row with no name. The form then says that the approver is not available, and does not say why.
+--   An approver who is right for the employee but cannot act (they left, the person or the employment was voided, or they
+--   are the employee) is a row with no name and no Employee ID. The form then says that the approver is not available, and does not say why.
 --
 -- THE FUNCTION DECIDES NO ROUTE. Which levels an application has, in what order and which are skipped is core/leave.ts,
 -- the same functions that write the steps on submission. Point 3 is only an outer limit, so it is a little wider than any
@@ -37,6 +39,9 @@
 -- THE LEAVE TYPE'S OWN WORKFLOW. Board ba72bef2 (approved, not built) adds leave_type.approval_template_id. It is read
 -- through to_jsonb, which answers NULL while there is no such column, so this migration does not depend on that one and a
 -- workflow chosen there is named here from its first day.
+--
+-- NOT THE SAME AS app.leave_request_approver_names (10840, board 40efe4ea), which names the approvers of applications that
+-- exist, for HR. That one and this one are called by different people, so each keeps its own limits. Neither needs the other.
 --
 -- COST. One employment by key, the caller's own login, one walk of the reporting line, two head look-ups and the active
 -- workflows of the tenant (tens of rows). It does not grow with the number of employees or of applications, and it takes no
@@ -54,6 +59,9 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_te
 #variable_conflict use_column
 DECLARE v_tenant uuid:=app.current_tenant_id();v_person uuid;v_subject public.employment;v_allowed boolean;
 BEGIN
+ IF coalesce(cardinality(p_approvers),0)>500 THEN
+  RAISE EXCEPTION 'Too many approvers to name at once' USING ERRCODE='54000';
+ END IF;
  IF v_tenant IS NULL OR coalesce(cardinality(p_approvers),0)=0 OR app.ai_agent_acting_present() THEN RETURN; END IF;
  SELECT u.person_id INTO v_person FROM public.app_user u
   WHERE u.id=app.current_user_id() AND u.tenant_id=v_tenant AND u.archived_at IS NULL AND NOT app.login_blocked(u.id);
@@ -63,6 +71,7 @@ BEGIN
  IF NOT FOUND THEN RETURN; END IF;
 
  IF v_person IS DISTINCT FROM v_subject.person_id THEN
+  IF app.principal_snapshot_current() IS NOT TRUE THEN RETURN; END IF;
   -- Row security on employment, asked once: the caller's relationships (7240) or an administrator role (7760).
   IF NOT coalesce(v_subject.id=ANY(app.access_visible_employment_ids())
     OR app.employment_admin_arm(v_subject.company_id,app.employment_admin_maps(true)),false) THEN RETURN; END IF;
@@ -105,18 +114,17 @@ BEGIN
  ), asked(id) AS (
   SELECT DISTINCT x.id FROM unnest(p_approvers) AS x(id) WHERE x.id IS NOT NULL
  )
- SELECT asked.id,p.full_name,able.employee_code,p.title
+ SELECT asked.id,able.full_name,able.employee_code,able.title
  FROM asked
- LEFT JOIN LATERAL (SELECT e.id,e.person_id,e.employee_code FROM public.employment e
+ LEFT JOIN LATERAL (SELECT n.full_name,e.employee_code,(SELECT z.title FROM public.assignment a JOIN public.position z ON z.id=a.position_id
+    WHERE a.employment_id=e.id AND a.tenant_id=v_tenant AND a.valid_to IS NULL AND a.superseded_at IS NULL
+    ORDER BY a.valid_from DESC,a.id LIMIT 1) AS title
+  FROM public.employment e JOIN public.person n ON n.id=e.person_id AND n.tenant_id=v_tenant AND n.voided_at IS NULL
   WHERE e.id=asked.id AND e.tenant_id=v_tenant AND e.voided_at IS NULL AND e.blacklisted_at IS NULL
    AND e.person_id<>v_subject.person_id
    AND (e.import_pending_attempt_id IS NULL OR e.import_pending_attempt_id=ANY(app.import_released_attempt_ids()))
    AND (LEAST(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL
     OR current_date<=LEAST(e.resignation_date,e.last_working_date,e.terminated_on))) able ON true
- LEFT JOIN LATERAL (SELECT n.full_name,(SELECT z.title FROM public.assignment a JOIN public.position z ON z.id=a.position_id
-    WHERE a.employment_id=able.id AND a.tenant_id=v_tenant AND a.valid_to IS NULL AND a.superseded_at IS NULL
-    ORDER BY a.valid_from DESC,a.id LIMIT 1) AS title
-  FROM public.person n WHERE n.id=able.person_id AND n.tenant_id=v_tenant) p ON true
  WHERE EXISTS(SELECT 1 FROM related r WHERE r.id=asked.id)
   OR EXISTS(SELECT 1 FROM workflow w WHERE jsonb_path_exists(w.levels,'$.**.employmentId ? (@ == $id)',jsonb_build_object('id',asked.id::text)));
 END;

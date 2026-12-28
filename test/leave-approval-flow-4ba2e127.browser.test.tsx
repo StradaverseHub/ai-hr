@@ -43,8 +43,9 @@ type Action = (question: LeaveApprovalFlowQuestion) => Promise<LeaveApprovalFlow
 
 /** The blue line Request on Behalf shows above the form (app/leave/on-behalf/picker.tsx, a server component), drawn by hand. */
 const Banner = () => (
-  <div className="m-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-accent p-3 text-sm text-accent-foreground">
+  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-accent p-3 text-sm text-accent-foreground">
     <p className="font-medium">Applying for Aina Sofea · CHCE0131 <span className="text-muted-foreground">· Contoh Retail Sdn Bhd</span></p>
+    <a href="#change" className="inline-flex min-h-11 items-center text-primary underline">Change employee</a>
   </div>
 );
 
@@ -180,11 +181,19 @@ describe('the pictures', () => {
     const image = await page.screenshot({ ...(element ? { element } : {}), path: `../.vitest-attachments/4ba2e127-${name}.png`, animations: 'disabled', scale: 'css', base64: true });
     console.info('LEAVE_APPROVAL_FLOW_PICTURE ' + JSON.stringify({ name: `4ba2e127-${name}`, png: image.base64 }));
   };
-  it.each([[1280, 'en'], [375, 'en'], [375, 'ta'], [1280, 'ta']] as const)('both forms whole, at %i px in %s', async (width, locale) => {
+  // Whole: a window tall enough for all of the form, which the engine draws smaller. In use: a window as people have it, at
+  // its real size, scrolled so that the leave type is at the top.
+  it.each([[1280, 'en'], [375, 'en'], [375, 'ta'], [1280, 'ta']] as const)('both forms, at %i px in %s', async (width, locale) => {
     for (const [form, answer, banner] of [['request', EXAMPLES.usual, false], ['on-behalf', EXAMPLES.onBehalf, true]] as const) {
-      await openForm({ width, height: 1300, locale, banner, action: answering({ annual: answer }) });
+      const dialog = await openForm({ width, height: 1300, locale, banner, action: answering({ annual: answer }) });
       await settled();
       await print(`${form}-${width}-${locale}`);
+      await page.viewport(width, 700);
+      (document.activeElement as HTMLElement | null)?.blur();
+      const scroller = [dialog, ...dialog.querySelectorAll<HTMLElement>('*')].find((el) => el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY));
+      scroller?.scrollBy(0, document.querySelector('[data-testid="leave-type-field"]')!.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12);
+      await frames();
+      await print(`${form}-in-use-${width}-${locale}`);
       cleanup();
     }
   }, 30_000);
@@ -192,7 +201,7 @@ describe('the pictures', () => {
     for (const [name, answer] of [['hr-decides', EXAMPLES.hrDecides], ['skipped', EXAMPLES.skipped], ['any-one', EXAMPLES.anyOne], ['not-available', EXAMPLES.unavailable],
       ['split-before-dates', EXAMPLES.datesNeeded], ['split', EXAMPLES.split], ['failed', null]] as const) {
       const emergency = name.startsWith('split');
-      await openForm({ width, height: 1300, type: emergency ? 'emergency' : 'annual', action: answering({ annual: answer, emergency: answer }) });
+      await openForm({ width, height: 700, type: emergency ? 'emergency' : 'annual', action: answering({ annual: answer, emergency: answer }) });
       await settled();
       await print(`${name}-${width}`, section());
       cleanup();

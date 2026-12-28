@@ -1066,7 +1066,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10810_leave_benefit_date_any_date':'39ad53f0c30021545b95156212700d741c306b119ba84317296e889df82750c8',
  '10830_leave_superior_levels':'ee1c9a03b9031701cdadb3db0bad57a02dcaf39f21e03301713e815c8c6df7fe',
  '10850_leave_half_shift_full_deduction':'d20fe76cd7fa1e8dd01665e041354d5b4a0f1eefd64cd357696a3b28048987e8',
- '10870_leave_submission_approvers':'427137ca6784fcab5503a51175e11b8190959d2343c2f130a868df30c817c951',
+ '10870_leave_submission_approvers':'ad683db90c3d065ab190c2cf9848d385c2f6487e219097efdeae10991e859b4c',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

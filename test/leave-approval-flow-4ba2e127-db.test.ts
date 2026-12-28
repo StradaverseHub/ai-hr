@@ -412,7 +412,8 @@ describe('what the names give away', () => {
     await f.levels([f.named(f.daniel), f.named(f.nurul)]);
     await leave(f.daniel);
     await leave(f.manager);
-    for (const id of [f.daniel.employmentId, f.manager.employmentId, f.nurul.employmentId]) {
+    await owner.db.update(schema.person).set({ voidedAt: new Date() }).where(eq(schema.person.id, head.personId));
+    for (const id of [f.daniel.employmentId, f.manager.employmentId, head.employmentId, f.nurul.employmentId]) {
       expect(await names(f.nurul.ctx, f.nurul.employmentId, [id])).toEqual([{ employment_id: id, full_name: null, employee_code: null, position_title: null }]);
     }
   });
@@ -452,6 +453,23 @@ describe('what the names give away', () => {
     expect(await names(f.hr, f.nurul.employmentId, approvers), 'a setting for managers alone leaves HR out').toEqual([]);
     await setting('manager', false, f.b.companyId);
     expect(await shownNames(f.manager.ctx, f.nurul.employmentId, approvers), 'switched off for this company').toEqual([]);
+  });
+
+  it('a role taken away while the page was open no longer counts', async () => {
+    const hana = await f.hire('Hana Resources', 'hr_admin'), approvers = [f.manager.employmentId];
+    expect(await shownNames(hana.ctx, f.nurul.employmentId, approvers)).toEqual(['Marcus Manager']);
+    await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId, hana.ctx.userId!));
+    expect(await names(hana.ctx, f.nurul.employmentId, approvers)).toEqual([]);
+  });
+
+  it('answers for at most 500 ids, and refuses more in the same words whoever asks', async () => {
+    const many = (n: number) => [f.manager.employmentId, ...Array.from({ length: n - 1 }, () => randomUUID())];
+    expect(await shownNames(f.nurul.ctx, f.nurul.employmentId, many(500))).toEqual(['Marcus Manager']);
+    for (const ctx of [f.nurul.ctx, f.daniel.ctx]) {
+      const refused = await names(ctx, f.nurul.employmentId, many(501)).catch((error: unknown) => error);
+      expect(refused).toBeInstanceOf(Error);
+      expect(`${(refused as Error).message} ${((refused as Error).cause as Error | undefined)?.message ?? ''}`).toContain('Too many approvers to name at once');
+    }
   });
 
   it('opens no door: the employee still reads nobody’s record, and only the application role may call the function', async () => {

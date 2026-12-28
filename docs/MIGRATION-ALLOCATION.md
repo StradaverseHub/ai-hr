@@ -1,7 +1,7 @@
 # Approvers shown on the leave form (board 4ba2e127, revision 1), 28 December 2026
 
 Reserve `10870_leave_submission_approvers`, journal index `14270`, timestamp `1795495010870`, SQL SHA-256
-`427137ca6784fcab5503a51175e11b8190959d2343c2f130a868df30c817c951`. PROVISIONAL: allocated by the release
+`ad683db90c3d065ab190c2cf9848d385c2f6487e219097efdeae10991e859b4c`. PROVISIONAL: allocated by the release
 coordinator on 28 December 2026. Built on `10830_leave_superior_levels` (index `14230`) with release batch 46 at `6fb6c7dbac`.
 `10850_leave_half_shift_full_deduction` (index `14250`) is in this branch too; `10820`, `10840` and `10860` belong to other items,
 so gaps below it are expected. A lower number arriving after a higher one is applied would be silently skipped, so nothing below
