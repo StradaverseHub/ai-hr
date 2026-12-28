@@ -19618,7 +19618,7 @@
       "help": "Replacement Leave days come only from approved Replacement Credits. Who is eligible follows Replacement Credit Configuration.",
       "usedBy": "Used by {used, number} of {total, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}.",
       "openConfiguration": "Open Replacement Credit Configuration",
-      "policyHint": "Where the days come from, the leave cycle, and how employees apply.",
+      "policyHint": "Where the days come from, the leave cycle, and unpaid leave.",
       "conditionsNotUsed": "“Follow RL Credit” is ticked, so these conditions are kept but not used. Who sees Replacement Leave follows Replacement Credit Configuration, and an employee who already holds days keeps it.",
       "checkFailed": "The employees could not be counted. Try again.",
       "refusedTitle": "“Follow RL Credit” cannot be ticked now",

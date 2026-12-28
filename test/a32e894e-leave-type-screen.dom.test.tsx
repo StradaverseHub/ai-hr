@@ -1,9 +1,9 @@
 /**
- * Board a32e894e revision 4 — ONE LEAVE TYPE'S SCREEN: the header that stands on all four steps (ef42c78b), and the guard that asks
+ * Board a32e894e revision 4 — ONE LEAVE TYPE'S SCREEN: the header that stands on all five steps (565e61c4), and the guard that asks
  * before unsaved changes would be lost. Real components, shipping catalogues; the server actions are stand-ins.
  *
- *  §A the header is the same on all four steps: the way back, icon, name as the heading, code, Review & Activate, switch,
- *     Duplicate, Delete, and the numbered steps, which carry this leave type and say their state in words;
+ *  §A the header is the same on all five steps: the way back, icon, name as the heading, code, switch, Duplicate, Delete,
+ *     and the numbered steps, which carry this leave type and say their state in words;
  *  §B after Delete it goes to the list; an older `?duplicate=` link opens the prompt on arrival;
  *  §C the unsaved-changes question (5bd47b9c stage 1's, moved from the workspace): links, the browser's Back button, the
  *     Duplicate prompt, closing the tab; Stay keeps the edits, Leave goes on;
@@ -62,10 +62,11 @@ const LIST = en.admin.leaveTypeList;
 const TABS = en.admin.leaveConfigMap;
 const ID = '00000000-0000-4000-8000-000000000003';
 const HREF = `/admin/leave-config/types?leaveType=${ID}`;
-const TYPE = { id: ID, name: 'Medical Leave', code: 'MEDICAL', icon: null, color: null, archivedAt: null, balanceSourceName: null, accrualMethod: 'lump_sum', completedSteps: { basic: true, policy: true, tables: false, payroll: true } } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
+const TYPE = { id: ID, name: 'Medical Leave', code: 'MEDICAL', icon: null, color: null, archivedAt: null, balanceSourceName: null, accrualMethod: 'lump_sum', completedSteps: { basic: true, policy: true, application: true, tables: false, payroll: true } } as unknown as Parameters<typeof LeaveTypeScreenHeader>[0]['type'];
 const CURRENT = [
   ['leaveTypes', 'leaveTypes'],
   ['leavePolicy', 'leavePolicy'],
+  ['leaveApplicationRules', 'leaveApplicationRules'],
   ['entitlementTables', 'entitlementTables'],
   ['leavePayrollImpact', 'leavePayrollImpact'],
 ] as const;
@@ -85,7 +86,7 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe('§A one header on all four steps', () => {
+describe('§A one header on all five steps', () => {
   it('reads the same on every step; only the marked step differs', async () => {
     const drawn: string[] = [];
     for (const [current, label] of CURRENT) {
@@ -110,49 +111,54 @@ describe('§A one header on all four steps', () => {
       );
       expect(nav.querySelector('[aria-current="step"]')).toHaveTextContent(TABS.item[label]);
       const links = within(nav).getAllByRole('link');
-      expect(links).toHaveLength(3);
+      expect(links).toHaveLength(4);
       for (const link of links) expect(new URL(link.getAttribute('href')!, 'http://app.test').searchParams.get('leaveType')).toBe(ID);
       unmount();
     }
     expect(new Set(drawn).size).toBe(1);
   });
 
-  it('Review & Activate opens its own page (4a310717), from every step', async () => {
-    const { unmount } = wrap(await header('entitlementTables'));
-    expect(screen.getByRole('link', { name: 'Review & Activate' })).toHaveAttribute('href', `/admin/leave-config/types?view=review&leaveType=${ID}`);
-    unmount();
-    // The links at the foot: the step before, the step after, and after the last one Review & Activate.
+  it('565e61c4 · Back and Next follow the five steps, and the last one has only Back', async () => {
     const foot = async (current: (typeof CURRENT)[number][0]) => {
       const drawn = wrap(await LeaveTypeStepLinks({ type: TYPE, current }));
       const links = within(screen.getByTestId('leave-type-step-links')).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
       drawn.unmount();
       return links;
     };
-    expect(await foot('leaveTypes')).toEqual([['Next: Leave Policy →', `/admin/leave-config/policy?leaveType=${ID}`]]);
-    expect(await foot('entitlementTables')).toEqual([
-      ['← Back: Leave Policy', `/admin/leave-config/policy?leaveType=${ID}`],
-      ['Next: Payroll Impact →', `/admin/leave-config/types?view=payroll&leaveType=${ID}`],
-    ]);
-    expect((await foot('leavePayrollImpact'))[1]).toEqual(['Next: Review & Activate →', `/admin/leave-config/types?view=review&leaveType=${ID}`]);
+    const policy = `/admin/leave-config/policy?leaveType=${ID}`;
+    const application = `/admin/leave-config/types?view=application&leaveType=${ID}`;
+    const tables = `/admin/leave-config/entitlement-tables?leaveType=${ID}`;
+    const payroll = `/admin/leave-config/types?view=payroll&leaveType=${ID}`;
+    expect(await foot('leaveTypes')).toEqual([['Next: Leave Policy →', policy]]);
+    expect(await foot('leavePolicy')).toEqual([['← Back: Basic Information', HREF], ['Next: Application Rules →', application]]);
+    expect(await foot('leaveApplicationRules')).toEqual([['← Back: Leave Policy', policy], ['Next: Entitlement Table →', tables]]);
+    expect(await foot('entitlementTables')).toEqual([['← Back: Application Rules', application], ['Next: Payroll Impact →', payroll]]);
+    expect(await foot('leavePayrollImpact')).toEqual([['← Back: Entitlement Table', tables]]);
   });
 
-  it('on Review & Activate the same header stands: it is where the reader is, no step is the current one, and only the way back is at the foot', async () => {
-    const { unmount } = wrap(await LeaveTypeScreenHeader({ type: TYPE, current: 'review' }));
-    const top = screen.getByTestId('leave-type-header');
-    expect(within(top).getByText('Review & Activate')).toHaveAttribute('aria-current', 'page');
-    expect(within(top).queryByRole('link', { name: 'Review & Activate' })).toBeNull();
+  it('565e61c4 · each step says what it holds, and a rule that blocks on Application Rules leaves Leave Policy Completed', async () => {
+    const type = { ...TYPE, completedSteps: { basic: true, policy: true, application: false, tables: true, payroll: true } } as unknown as typeof TYPE;
+    wrap(await LeaveTypeScreenHeader({ type, current: 'entitlementTables' }));
     const nav = screen.getByRole('navigation', { name: TABS.stepsLabel });
-    expect(nav.querySelector('[aria-current="step"]')).toBeNull();
-    // Every step is behind the reader: done, or not completed. None is still to come.
-    expect(within(nav).getAllByRole('listitem').map((li) => li.firstElementChild!.querySelector('.sr-only')!.textContent)).toEqual(
-      CURRENT.map(([id]) => `${TABS.item[id]}: ${id === 'entitlementTables' ? 'Not completed' : 'Completed'}`),
-    );
-    expect(within(nav).getAllByRole('link')).toHaveLength(4);
-    unmount();
-    wrap(await LeaveTypeStepLinks({ type: TYPE, current: 'review' }));
-    expect(within(screen.getByTestId('leave-type-step-links')).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['← Back: Payroll Impact', `/admin/leave-config/types?view=payroll&leaveType=${ID}`],
+    const items = within(nav).getAllByRole('listitem');
+    expect(items.map((li) => li.firstElementChild!.querySelector('.sr-only')!.textContent)).toEqual([
+      'Basic Information: Completed', 'Leave Policy: Completed', 'Application Rules: Not completed', 'Entitlement Table: Current', 'Payroll Impact: Completed',
     ]);
+    for (const [i, words] of [
+      'Leave details and eligibility', 'Policy rules and settings', 'Application requirements and restrictions',
+      'Entitlement and eligibility configurations', 'Payroll treatment',
+    ].entries()) expect(items[i], words).toHaveTextContent(words);
+  });
+
+  it.each(LOCALES)('565e61c4 · %s: nothing in the header or at the foot leads to the removed Review & Activate page', async (loc) => {
+    edge.locale = loc;
+    for (const [current] of CURRENT) {
+      const { unmount } = wrap(<>{await header(current)}{await LeaveTypeStepLinks({ type: TYPE, current })}</>, loc);
+      const links = screen.getAllByRole('link').map((a) => a.getAttribute('href')!);
+      expect(links.length).toBeGreaterThan(4);
+      expect(links.filter((href) => /review/.test(href))).toEqual([]);
+      unmount();
+    }
   });
 
   it('Replacement Leave keeps the Entitlement Table step while it follows RL Credit, and has none with nothing to show there', async () => {
@@ -165,7 +171,12 @@ describe('§A one header on all four steps', () => {
     };
     expect(await steps({ follows: true, tables: [] })).toEqual(CURRENT.map(([id]) => id));
     expect(await steps({ follows: false, tables: [{}] })).toEqual(CURRENT.map(([id]) => id));
-    expect(await steps({ follows: false, tables: [] })).toEqual(['leaveTypes', 'leavePolicy', 'leavePayrollImpact']);
+    expect(await steps({ follows: false, tables: [] })).toEqual(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'leavePayrollImpact']);
+    // Four tabs, numbered 1 to 4 (one is where the reader is, two are done: a tick stands for the number).
+    edge.replacement = { follows: false, tables: [] };
+    wrap(await LeaveTypeScreenHeader({ type: { ...TYPE, completedSteps: { basic: false, policy: false, application: false, tables: false, payroll: false } } as unknown as typeof TYPE, current: 'leaveTypes' }));
+    const numbers = within(screen.getByRole('navigation', { name: TABS.stepsLabel })).getAllByRole('listitem').map((li) => li.querySelector('.tabular-nums')!.textContent);
+    expect(numbers).toEqual(['1', '2', '3', '4']);
   });
 
   it.each(LOCALES)('%s draws it without a missing message', async (loc) => {

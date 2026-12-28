@@ -174,10 +174,10 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
 }
 
 /** 69d66f90 Stage 1 — each workspace tab is ONE save panel: the Leave Type sections save in `identity`, the Leave Policy
- *  sections in `policy`, Payroll Impact in `payroll`. */
+ *  section in `policy`, Application Rules in `application` (565e61c4), Payroll Impact in `payroll`. */
 const PANEL_OF: Record<string, string> = {
   identity: 'identity', eligibility: 'identity', approvers: 'identity',
-  entitlement: 'policy', application: 'policy', review: 'policy', payroll: 'payroll',
+  entitlement: 'policy', application: 'application', payroll: 'payroll',
 };
 const panel = (container: HTMLElement, tab: TabKey) =>
   container.querySelector(`[data-tab-save-panel="${PANEL_OF[tab]}"]`) as HTMLElement;
@@ -216,7 +216,7 @@ describe('3ac01b97 · each tab has one Save, in the bar, greyed out until someth
   });
 
   it.each(LOCALES)('%s — the bar and the page\'s one line are translated, none missing', (loc) => {
-    const { errors } = mount(loc, 'application');
+    const { errors } = mount(loc, 'entitlement');
     const m = CATALOGUES[loc].admin.leaveConfigTypes as unknown as { saveBar: Record<string, string>; policyTabHint: { entitlement: string } };
     expect(visibleBar().getAttribute('aria-label')).toBe(m.saveBar.label);
     // 4a310717 — the reporter's own sentence, once, under the page's name.
@@ -288,7 +288,7 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
 
   // a32e894e Stage 2 — the leave type's Carry Forward form LEFT Step 1 (carry forward is set on each entitlement table
   // now), so Step 1 has no rules card any more; a moved leave type card still saves on its own, in one call.
-  it('a32e894e / 69d66f90 — Leave Policy carries no carry forward rules card; a moved leave type card saves in one call', async () => {
+  it('a32e894e / 565e61c4 — Application Rules carries no carry forward rules card; a moved leave type card saves in one call', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { view } = mount('en', 'application', saveTab);
@@ -300,7 +300,7 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards, tab } = saveTab.mock.calls[0][0];
-    expect(tab).toBe('policy');
+    expect(tab).toBe('application');
     expect(cards.map((c) => c.kind)).toEqual(['type']);
     expect(fieldsOf(cards[0])).toMatchObject({ backdating: '1', backdatingLimitDays: '5' });
     // a32e894e — the backdating custom message input is gone, so the card posts none (the stored text is kept).

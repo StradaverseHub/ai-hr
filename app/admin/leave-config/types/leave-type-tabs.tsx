@@ -1300,7 +1300,7 @@ export function LeaveTypeTabs({
                   <input type="hidden" name="document" value="1" />
                   {/* 0a9934e0 stage 1 — Required / Optional for the attachment and the reason are set in Application Fields (69d66f90:
                       the read-only copies that stood here are gone). These details apply when the attachment is Required there. */}
-                  <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                  <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-1">
                     <Field label={t('mandatoryAfterDaysLabel')}>
                       <input
                         name="mandatoryAfterDays"

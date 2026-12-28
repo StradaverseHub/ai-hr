@@ -270,6 +270,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       '/admin/leave-config/types',
       // 9fc1a7ab — Leave Configuration's tabs. ef42c78b — Employee Assignment left them: it is part of Entitlement Table.
       '/admin/leave-config/policy',
+      // 565e61c4 — Application Rules, a view of the Leave Type page (no route of its own).
+      '/admin/leave-config/types?view=application',
       '/admin/leave-config/entitlement-tables',
       // a32e894e Stage 1 — Payroll Impact, a view of the Leave Type page (no route of its own).
       '/admin/leave-config/types?view=payroll',
@@ -401,8 +403,10 @@ describe('§B · no Leave Config page renders the nine-screen pill row', () => {
     expect(stripComments(read('app/admin/leave-config/types/leave-type-steps.tsx'))).toContain("LEAVE_CONFIG_MAP.find((g) => g.id === 'entitlements')!.items");
     expect(header).not.toContain('<nav ');
     const types = stripComments(read(OF_ONE_LEAVE_TYPE[0]));
-    expect(types.match(/<LeaveTypeScreenHeader/g) ?? [], 'one header for the three tabs the page draws').toHaveLength(1);
-    expect(types).toContain("current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}");
+    expect(types.match(/<LeaveTypeScreenHeader/g) ?? [], 'one header for the four tabs the page draws').toHaveLength(1);
+    // 565e61c4 — each view's tab, written once.
+    expect(types).toContain('current={STEP_OF_VIEW[view]}');
+    expect(types).toMatch(/STEP_OF_VIEW[^=]*= \{\s*type: 'leaveTypes',\s*policy: 'leavePolicy',\s*application: 'leaveApplicationRules',\s*payroll: 'leavePayrollImpact',?\s*\}/);
     expect(stripComments(read(OF_ONE_LEAVE_TYPE[1])), 'Leave Policy is that page, on its own tab').toContain('return LeaveTypesPage({');
     for (const rel of [...OF_ONE_LEAVE_TYPE, LEAVE_TYPE_LIST]) {
       expect(stripComments(read(rel)), `${rel} draws no row of its own`).not.toMatch(/<LeaveConfigMap|<nav /);
@@ -467,7 +471,8 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       // a32e894e Stage 1 — TWENTY, with Leave Configuration's `leavePayrollImpact` tab (batch25 carries both).
       // 864b2f2d — NINETEEN: `importLeaveData` left the map (its page is a sub-screen with its own heading).
       // ef42c78b — EIGHTEEN: `employeeAssignment` left the map, folded into `entitlementTables`.
-      expect(ids).toHaveLength(18);
+      // 565e61c4 — NINETEEN, with Leave Configuration's `leaveApplicationRules` tab.
+      expect(ids).toHaveLength(19);
     for (const id of ids) {
       const group = leaveConfigGroupOf(id);
       const header = await leaveConfigPageHeader(id);
@@ -477,9 +482,9 @@ describe('§C · every page\'s heading is its submenu row, and its description i
         expect(header.title, id).not.toBe(getPath(en, `admin.leaveConfigMap.item.${id}`));
       expect(header.description.length, id).toBeGreaterThan(0);
     }
-    // The two tabs of a row share one heading and one description.
+    // The tabs of a row share one heading and one description.
     const ent = await Promise.all(
-      (['leaveTypes', 'leavePolicy', 'entitlementTables', 'leavePayrollImpact'] as const).map(leaveConfigPageHeader),
+      (['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact'] as const).map(leaveConfigPageHeader),
     );
     expect(new Set(ent.map((h) => `${h.title}|${h.description}`)).size).toBe(1);
     // 9fc1a7ab — the row is renamed Leave Configuration.
@@ -824,6 +829,8 @@ describe('§E · the strings, six locales', () => {
     expect(en.admin.leaveConfigMap.item.leaveTypes).toBe('Basic Information');
     expect(en.admin.leaveConfigMap.item.leavePayrollImpact).toBe('Payroll Impact');
     expect(en.admin.leaveConfigMap.item.leavePolicy).toBe('Leave Policy');
+    // 565e61c4 — a tab of its own.
+    expect(en.admin.leaveConfigMap.item.leaveApplicationRules).toBe('Application Rules');
     expect(en.admin.leaveConfigMap.item.entitlementTables).toBe('Entitlement Table');
     // ef42c78b — Employee Assignment is part of Entitlement Table, and no screen carries its name.
     expect(en.admin.leaveConfigMap.item).not.toHaveProperty('employeeAssignment');

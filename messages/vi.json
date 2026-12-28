@@ -19618,7 +19618,7 @@
       "help": "Ngày nghỉ bù chỉ đến từ Tín dụng nghỉ bù đã được duyệt. Ai đủ điều kiện sẽ theo Cấu hình tín dụng nghỉ bù.",
       "usedBy": "{used, number} trong {total, plural, other {# [[legalEntity.otherLower]]}} đang dùng.",
       "openConfiguration": "Mở Cấu hình tín dụng nghỉ bù",
-      "policyHint": "Ngày phép đến từ đâu, chu kỳ nghỉ phép và cách nhân viên xin nghỉ.",
+      "policyHint": "Ngày phép đến từ đâu, chu kỳ nghỉ phép và nghỉ không lương.",
       "conditionsNotUsed": "“Follow RL Credit” đang được chọn, nên các điều kiện này được giữ lại nhưng không dùng. Ai thấy Nghỉ bù sẽ theo Cấu hình tín dụng nghỉ bù, và nhân viên đã có ngày vẫn tiếp tục thấy.",
       "checkFailed": "Không đếm được số nhân viên. Hãy thử lại.",
       "refusedTitle": "Hiện không thể chọn “Follow RL Credit”",

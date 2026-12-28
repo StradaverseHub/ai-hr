@@ -100,7 +100,7 @@ function tabSegment(key: (typeof TABS)[number]): string {
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
   // 69d66f90 — the section that follows in the source, whichever it is (the Leave Type sections come first now).
   const next = Math.min(
-    ...['identity', 'eligibility', 'approvers', 'entitlement', 'application', 'review', 'payroll']
+    ...['identity', 'eligibility', 'approvers', 'entitlement', 'application', 'payroll']
       .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
       .filter((i) => i > start),
     tabsSrc.length,

@@ -1,5 +1,5 @@
 /** Board 9fc1a7ab (Stage 1) — Leave > Settings > Leave Configuration: the Leave Policy and Entitlement Table steps,
- * Review & Activate, the archive pre-check and "Duplicate as new leave type", at group scale (ADR 0181 read budgets;
+ * the checks behind activation, the archive pre-check and "Duplicate as new leave type", at group scale (ADR 0181 read budgets;
  * FUTURE-BUILD-CONTRACT "Database read cost"; docs/SCALE-AND-RELEASE-RULES.md).
  *
  * On the fictional 71-company group fixture (test/helpers/ai-centre-scale-fixture.ts), for the group administrator,
@@ -11,7 +11,7 @@
  *    independent read of the fixture;
  *  - an employee outside a one-company administrator's companies is not looked up (non-vacuous: the group
  *    administrator sees them), and a signed-in employee is refused both pages;
- *  - Review & Activate's blocking check refuses activation through the existing archive/restore service, and the
+ *  - a blocking check refuses activation through the existing archive/restore service, and the
  *    activation goes through once it is fixed;
  *  - a duplicate copies the settings and the running tables, starts inactive, and copies no balance, no assignment
  *    rule and no application; an inactive type is not in the apply menu;
@@ -159,16 +159,17 @@ const redirectOf=async(run:()=>Promise<unknown>)=>{
 };
 
 describe('9fc1a7ab: Leave Configuration at group scale',()=>{
- it('the Leave Policy tab renders within budget for every persona; Review & Activate is a page of its own',async()=>{
+ it('the Leave Policy tab renders within budget for every persona, and shows no review',async()=>{
   // a32e894e revision 4 — the tab belongs to one leave type; without one the address is the list, which has no steps.
   state.session=personaCtx('group');await renderPolicy({leaveType:typeId});
   const runs=[] as Awaited<ReturnType<typeof measure>>[];
   for(const persona of ['group','multi','single'] as const)runs.push(await measure('policy',persona,()=>renderPolicy({leaveType:typeId}),'policy'));
   noWider(runs[0],runs[2]);noWider(runs[1],runs[2]);
   await databaseMs('policy group',runs[0].statements);
+  expect(byTestId(runs[0].result,'leave-type-header'),'the leave type is drawn').toHaveLength(1);
   expect(byTestId(runs[0].result,'leave-policy-review'),'4a310717: not on Leave Policy').toHaveLength(0);
-  const review=await serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve({view:'review',leaveType:typeId})}));
-  expect(byTestId(review,'leave-policy-review'),'the leave type has its Review & Activate page').toHaveLength(1);
+  // 565e61c4 — nor anywhere else: a saved address of that page opens Basic Information.
+  expect(await redirectOf(()=>serverTreeSnapshot(createElement(LeaveTypesPage,{searchParams:Promise.resolve({view:'review',leaveType:typeId})})))).toBe(`/admin/leave-config/types?leaveType=${typeId}`);
  },600_000);
 
  it('the Entitlement Table step renders within budget, and the look-up equals the engine for a matched and an unmatched employee',async()=>{
@@ -230,7 +231,7 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   await owner.db.delete(schema.leaveRequest).where(eq(schema.leaveRequest.id,request.id));
  },300_000);
 
- it('Review & Activate refuses activation while a blocking check is open, and allows it once fixed',async()=>{
+ it('activation is refused while a blocking check is open, and goes through once fixed',async()=>{
   const ctx=personaCtx('group');
   const created=await createLeaveType(ctx,{code:'FICT_ROUND_9FC',name:'Fictional Rounding Leave 9fc',category:'operational',active:false}) as {id:string};
   // A custom entitlement rounding table the editor's own validator rejects (an event cycle with no days per event is
@@ -245,7 +246,7 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
   expect(now.archivedAt).toBeNull();
  },300_000);
 
- it('Review & Activate refuses activation while Maximum consecutive leave is below the Minimum days per application (0a9934e0)',async()=>{
+ it('activation is refused while Maximum consecutive leave is below the Minimum days per application (0a9934e0)',async()=>{
   const ctx=personaCtx('group');
   const created=await createLeaveType(ctx,{code:'FICT_MIN_9FC',name:'Fictional Minimum Leave 9fc',category:'operational',active:false}) as {id:string};
   // updateLeaveType refuses to save this pair; written directly, as a row could have reached it before the rule.
@@ -348,7 +349,7 @@ describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',(
    expect(row.accrualMethod,'no earned method on a type that is not the Annual Leave').toBeNull();
    expect(row.accrualUnconfigured,'"not configured": grants and earns nothing until chosen').not.toBeNull();
    expect(row.archivedAt).not.toBeNull();
-   // Should an earned method reach a non-Annual inactive type any other way, Review & Activate refuses it.
+   // Should an earned method reach a non-Annual inactive type any other way, activation refuses it.
    await owner.db.update(schema.leaveType).set({accrualMethod:'earned_monthly',accrualUnconfigured:null}).where(eq(schema.leaveType.id,copy.id));
    await expect(archiveLeaveType(ctx,{id:copy.id,archived:false})).rejects.toThrow(/Earned Accrual applies only to Annual Leave/);
    await owner.db.update(schema.leaveType).set({accrualMethod:'grant_on_hire_prorated'}).where(eq(schema.leaveType.id,copy.id));

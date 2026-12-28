@@ -19618,7 +19618,7 @@
       "help": "Hari Cuti Ganti hanya datang daripada Kredit Ganti yang diluluskan. Siapa yang layak mengikut Konfigurasi Kredit Ganti.",
       "usedBy": "Digunakan oleh {used, number} daripada {total, plural, other {# [[legalEntity.otherLower]]}}.",
       "openConfiguration": "Buka Konfigurasi Kredit Ganti",
-      "policyHint": "Dari mana hari cuti datang, kitaran cuti, dan cara pekerja memohon.",
+      "policyHint": "Dari mana hari cuti datang, kitaran cuti, dan cuti tanpa gaji.",
       "conditionsNotUsed": "“Follow RL Credit” ditandakan, jadi syarat ini disimpan tetapi tidak digunakan. Siapa yang melihat Cuti Ganti mengikut Konfigurasi Kredit Ganti, dan pekerja yang sudah mempunyai hari cuti tetap melihatnya.",
       "checkFailed": "Pekerja tidak dapat dikira. Cuba lagi.",
       "refusedTitle": "“Follow RL Credit” tidak boleh ditandakan sekarang",

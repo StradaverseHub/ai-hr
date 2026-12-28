@@ -3,16 +3,18 @@
  * fictional HR administrator). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR (uploaded as the focused evidence artifact).
  *
  *   · Leave Type: one page, no step buttons inside it (ef42c78b: the bar of four steps is above it), sections Basic Information → Who is eligible → Who approves it, one Save.
- *   · Leave Policy (4a310717): six boxes, then the folded application rules; no table, count, default or carry forward; one
- *     Save. An `openStep=applicationLimits` address unfolds Application Limits, and it fits a phone.
- *   · An old address that opened the application step on the Leave Type tab now lands on Leave Policy; one that opened the
- *     tables, carry forward or a table lands on Entitlement Table; one that opened the review, on Review & Activate.
- *   · Changing Minimum days per application and pressing the one Save stores it, and the page stays where it was.
- *   · Review & Activate (4a310717): a page of its own, reached from the header and from Next on the last step, in six
- *     languages; its link opens the place that fixes the check; "Make active" makes the leave type active and stays there.
- *   · The warnings Leave Policy showed above its tables (an ended or ending selection, a table nobody is selected for, a job
- *     grade without a table, a maximum balance of 0) are on that page, by name, in six languages and on a phone, and the
- *     leave type can still be made active with all of them.
+ *   · Leave Policy (4a310717): six boxes and one Save; no table, count, default, carry forward or application rule.
+ *   · Application Rules (565e61c4): a tab of its own with eight folded sections and one Save. An
+ *     `openStep=applicationLimits` address unfolds Application Limits. Both tabs fit a phone, in six languages.
+ *   · Changing Minimum days per application and pressing the one Save stores it, and the page stays where it was. A change
+ *     that is not saved is asked about before Leave Policy opens.
+ *   · The step bar: five steps at the same place and of the same height on every tab, at 1280, 768 and 390 pixels, in six
+ *     languages.
+ *   · An old address that opened the application step on the Leave Type tab or on Leave Policy lands on Application Rules; one
+ *     that opened the tables, carry forward or a table lands on Entitlement Table; one that opened Review & Activate, which is
+ *     gone, on Basic Information.
+ *   · The switch at the top refuses a leave type whose rule cannot work, with the reason, and switches on one that gives
+ *     nobody any days.
  */
 import { afterAll, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
@@ -25,14 +27,6 @@ import { hireEmployee } from '../core/org';
 import * as s from '../db/schema';
 import { LOCALE_COOKIE, locales } from '../i18n/config';
 import en from '../messages/en.json';
-import ms from '../messages/ms.json';
-import ta from '../messages/ta.json';
-import th from '../messages/th.json';
-import vi from '../messages/vi.json';
-import zh from '../messages/zh.json';
-import { formatDmy } from '../lib/date-display';
-import { todayInKualaLumpur } from '../lib/hr-date';
-import { addDaysIso } from '../lib/leave-config-health';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
@@ -60,7 +54,7 @@ const inOrder = (page: Page, ids: string[]) =>
     return 'ok';
   }, ids);
 
-it('draws Leave Type and Leave Policy as one page each, and the one Save stores a moved setting', async ({ signal }) => {
+it('draws Leave Type, Leave Policy and Application Rules as one page each, and the one Save stores a moved setting', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
   expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
   expect(database.pathname).toMatch(/test/);
@@ -109,33 +103,40 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
   await page.screenshot({ path: join(evidence, '69d66f90-leave-type.png'), fullPage: true });
   checks.leaveType = await sectionsOf(page);
 
-  // Leave Policy tab, opened at Application Limits.
-  const policyUrl = `${origin}/admin/leave-config/policy?openType=${id}&openStep=applicationLimits#type-${id}`;
-  expect((await page.goto(policyUrl, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status()).toBe(200);
+  // Leave Policy tab.
+  const RULES = [
+    'step1-application-timing', 'step1-duration-calculation', 'step1-application-fields', 'step1-allowed-durations', 'step1-supporting-document',
+    'step1-application-limits', 'step1-duplicate-applications', 'step1-cancellation',
+  ];
+  const POLICY = ['step1-leave-cycle', 'earning-method-box', 'entitlement-rounding-box', 'policy-balance-source', 'policy-negative-balance', 'policy-unpaid-leave'];
+  expect((await page.goto(`${origin}/admin/leave-config/policy?openType=${id}#type-${id}`, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status()).toBe(200);
   await page.locator('[data-tab-save-panel="policy"]').waitFor();
   await page.waitForLoadState('load');
   expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   expect(await stepsOf(page, 'policy'), 'no step buttons inside Leave Policy').toEqual({ inside: 0, bar: ['leavePolicy'] });
-  expect(await sectionsOf(page)).toEqual(['entitlement', 'application']);
-  expect(
-    await inOrder(page, [
-      'step1-leave-cycle', 'earning-method-box', 'entitlement-rounding-box', 'policy-balance-source', 'policy-negative-balance', 'policy-unpaid-leave',
-      'step1-application-timing', 'step1-duration-calculation', 'step1-application-fields', 'step1-allowed-durations', 'step1-supporting-document',
-      'step1-application-limits', 'step1-duplicate-applications', 'step1-cancellation', 'tab-save-bar',
-    ]),
-  ).toBe('ok');
-  for (const gone of ['policy-tables', 'step1-carry-forward', 'default-table-card', 'leave-policy-review']) {
+  expect(await sectionsOf(page)).toEqual(['entitlement']);
+  expect(await inOrder(page, [...POLICY, 'tab-save-bar'])).toBe('ok');
+  for (const gone of ['policy-tables', 'step1-carry-forward', 'default-table-card', ...RULES]) {
     expect(await page.getByTestId(gone).count(), `${gone} is not on Leave Policy`).toBe(0);
   }
   expect(await page.getByTestId('tab-save-bar').count()).toBe(1);
-  await page.waitForFunction(() => (document.querySelector('[data-testid="step1-application-limits"]') as HTMLDetailsElement | null)?.open === true);
   await page.screenshot({ path: join(evidence, '69d66f90-leave-policy.png'), fullPage: true });
-  const scroller = page.getByTestId('leave-type-scroll-body');
-  if (await scroller.count()) {
-    await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-    await page.screenshot({ path: join(evidence, '69d66f90-leave-policy-bottom.png'), fullPage: true });
-  }
   checks.leavePolicy = await sectionsOf(page);
+
+  // Application Rules tab (565e61c4), opened at Application Limits.
+  const rulesUrl = `${origin}/admin/leave-config/types?view=application&leaveType=${id}`;
+  expect((await page.goto(`${rulesUrl}&openStep=applicationLimits`, { waitUntil: 'domcontentloaded', timeout: 180000 }))?.status()).toBe(200);
+  await page.locator('[data-tab-save-panel="application"]').waitFor();
+  await page.waitForLoadState('load');
+  expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
+  expect(await stepsOf(page, 'application'), 'no step buttons inside Application Rules').toEqual({ inside: 0, bar: ['leaveApplicationRules'] });
+  expect(await sectionsOf(page)).toEqual(['application']);
+  expect(await inOrder(page, [...RULES, 'tab-save-bar'])).toBe('ok');
+  for (const gone of POLICY) expect(await page.getByTestId(gone).count(), `${gone} is not on Application Rules`).toBe(0);
+  expect(await page.getByTestId('tab-save-bar').count()).toBe(1);
+  await page.waitForFunction(() => (document.querySelector('[data-testid="step1-application-limits"]') as HTMLDetailsElement | null)?.open === true);
+  await page.screenshot({ path: join(evidence, '565e61c4-application-rules-limits.png'), fullPage: true });
+  checks.applicationRules = await sectionsOf(page);
 
   // The one Save stores a moved setting (Minimum days per application, Application Limits).
   const minDays = page.locator('[data-testid="step1-application-limits"] input[name="minDaysPerApplication"]');
@@ -143,18 +144,32 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
   const bar = page.getByTestId('tab-save-bar');
   await bar.getByRole('button', { name: en.admin.leave.save, exact: true }).click();
   await bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
-  expect(new URL(page.url()).pathname, 'the save stays on the page').toBe('/admin/leave-config/policy');
-  const [stored] = await owner.db.select({ v: s.leaveType.minDaysPerApplication }).from(s.leaveType).where(eq(s.leaveType.id, id));
-  expect(Number(stored.v)).toBe(1);
-  await page.screenshot({ path: join(evidence, '69d66f90-leave-policy-saved.png'), fullPage: true });
+  expect(new URL(page.url()).search, 'the save stays on the page').toContain('view=application');
+  const minimum = async () => Number((await owner.db.select({ v: s.leaveType.minDaysPerApplication }).from(s.leaveType).where(eq(s.leaveType.id, id)))[0].v);
+  expect(await minimum()).toBe(1);
+  await page.screenshot({ path: join(evidence, '565e61c4-application-rules-saved.png'), fullPage: true });
 
-  // An old address for the application step on the Leave Type tab lands on Leave Policy.
-  await page.goto(`${origin}/admin/leave-config/types?openType=${id}&openStep=application#type-${id}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
+  // A change that is not saved: Leave Policy asks before it opens. Stay keeps the change; Leave drops it.
+  const answer = (name: string) => page.getByRole('button', { name, exact: true });
+  await minDays.fill('2');
+  await page.getByTestId('step-progress').locator('li[data-step="leavePolicy"] a').click();
+  await answer(en.admin.leave.workspaceLeaveUnsavedStay).click();
+  expect(new URL(page.url()).search).toContain('view=application');
+  expect(await minDays.inputValue(), 'Stay keeps the change').toBe('2');
+  await page.getByTestId('step-progress').locator('li[data-step="leavePolicy"] a').click();
+  await answer(en.admin.leave.workspaceLeaveUnsavedLeave).click();
+  await page.waitForURL((url) => url.pathname === '/admin/leave-config/policy');
   await page.locator('[data-tab-save-panel="policy"]').waitFor();
-  const landed = new URL(page.url());
-  expect(landed.pathname).toBe('/admin/leave-config/policy');
-  expect(landed.searchParams.get('openStep')).toBe('application');
-  checks.redirect = landed.pathname + landed.search;
+  expect(await minimum(), 'and nothing was saved').toBe(1);
+
+  // Old addresses for the application step, on the Leave Type tab and on Leave Policy, land on Application Rules.
+  for (const old of [`types?openType=${id}&openStep=application#type-${id}`, `policy?openType=${id}&openStep=applicationLimits#type-${id}`]) {
+    await page.goto(`${origin}/admin/leave-config/${old}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
+    await page.locator('[data-tab-save-panel="application"]').waitFor();
+    const landed = new URL(page.url());
+    expect([landed.pathname, landed.searchParams.get('view'), landed.searchParams.get('leaveType')], old).toEqual(['/admin/leave-config/types', 'application', id]);
+    checks[`redirect ${old.split('?')[0]}`] = landed.pathname + landed.search;
+  }
 
   // 4a310717 — Leave Policy on a phone: one column, no sideways scrolling, and the explanation opens beside its setting.
   const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -172,10 +187,10 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
   await page.screenshot({ path: join(evidence, '4a310717-leave-policy-phone.png'), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1600 });
 
-  // The mock-up's state: tables in force and one employee nobody's table reaches.
+  // Another leave type: two tables nobody is selected for, so it gives nobody any days, and a rule that cannot work.
   const study = (await owner.db.insert(s.leaveType).values({
     tenantId: b.tenantId, code: 'FICT_STUDY', name: 'Fictional Study Leave', paid: true, counting: 'calendar_days', yearCycleOverride: 'c2c',
-    accrualMethod: 'grant_on_hire_prorated', archivedAt: new Date('2026-01-01T00:00:00Z'),
+    accrualMethod: 'grant_on_hire_prorated', archivedAt: new Date('2026-01-01T00:00:00Z'), minDaysPerApplication: '3.00', maxConsecutiveDays: '2.00', maxConsecutiveUnit: 'calendar_days',
   }).returning({ id: s.leaveType.id }))[0].id;
   const lineages: string[] = [];
   for (const [n, days] of [['Fictional Table A', 8], ['Fictional Table B', 12]] as const) {
@@ -189,96 +204,69 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
   await owner.db.insert(s.entitlementEligibilityRule).values({
     id: scheme, lineageId: scheme, tenantId: b.tenantId, name: 'Fictional scheme', templateLineageId: lineages[0], criteria: { companyIds: [randomUUID()] }, validFrom: '2026-01-01',
   });
-  const review = `/admin/leave-config/types?view=review&leaveType=${study}`;
-  const CATALOGUES = { en, ms, ta, th, vi, zh };
+
+  // The step bar, and both tabs, in six languages. Every step of the bar stands at the same place on every tab.
+  const TABS_OF_STUDY = [
+    ['type', `/admin/leave-config/types?leaveType=${study}`], ['policy', `/admin/leave-config/policy?leaveType=${study}`],
+    ['application', `/admin/leave-config/types?view=application&leaveType=${study}`], ['tables', `/admin/leave-config/entitlement-tables?leaveType=${study}`],
+    ['payroll', `/admin/leave-config/types?view=payroll&leaveType=${study}`],
+  ] as const;
+  const barBoxes = () => page.evaluate(() => {
+    const nav = document.querySelector('[data-testid="step-progress"]')!;
+    return [nav, ...nav.querySelectorAll('li')].map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(' '); });
+  });
   for (const locale of locales) {
     await context.addCookies([{ name: LOCALE_COOKIE, value: locale, url: origin }]);
-    const words = CATALOGUES[locale].admin.leaveConfigTypes.review;
-    await page.setViewportSize({ width: 1280, height: 1100 });
-    await open(review);
-    const groups = page.locator('[data-testid^="review-group-"]');
-    expect(await groups.evaluateAll((els) => els.map((el) => el.getAttribute('data-testid'))), locale).toEqual(
-      ['basic', 'policy', 'tables', 'payroll'].map((g) => `review-group-${g}`),
-    );
-    expect(await stepsOf(page, 'policy'), `${locale}: the page is no step of its own`).toEqual({ inside: 0, bar: [] });
-    expect(await page.getByTestId('review-check-employeesUncovered').innerText(), locale).toContain(words.checkTitle.employeesUncovered);
-    expect(await page.getByTestId('review-to-check').count(), locale).toBe(1);
-    await page.screenshot({ path: join(evidence, `4a310717-review-${locale}.png`), fullPage: true });
-    await page.setViewportSize({ width: 390, height: 844 });
-    expect(await sideways(), `${locale}: phone`).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: join(evidence, `4a310717-review-phone-${locale}.png`), fullPage: true });
-    await open(`/admin/leave-config/policy?leaveType=${study}`);
-    await page.locator('[data-tab-save-panel="policy"]').waitFor();
-    expect(await sideways(), `${locale}: phone, Leave Policy`).toBeLessThanOrEqual(0);
-    await page.setViewportSize({ width: 1280, height: 1100 });
-    await page.screenshot({ path: join(evidence, `4a310717-leave-policy-${locale}.png`), fullPage: true });
+    for (const [width, height] of [[1280, 1100], [768, 1100], [390, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      let first: string[] | null = null;
+      for (const [name, path] of TABS_OF_STUDY) {
+        await open(path);
+        await page.getByTestId('step-progress').waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const boxes = await barBoxes();
+        expect(boxes, `${locale} ${width}`).toHaveLength(6);
+        first ??= boxes;
+        expect(boxes, `${locale} ${width}: the step bar on ${name}`).toEqual(first);
+        expect(await sideways(), `${locale} ${width}: ${name}`).toBeLessThanOrEqual(0);
+        if (name === 'policy' || name === 'application') await page.screenshot({ path: join(evidence, `565e61c4-${name}-${width}-${locale}.png`), fullPage: true });
+      }
+    }
   }
+  await page.setViewportSize({ width: 1280, height: 1100 });
   await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
 
-  // A leave type with every warning Leave Policy showed above its tables. It has no rule of its own, so its tables' maximum
-  // balance is the one in use.
-  const field = (await owner.db.insert(s.leaveType).values({
-    tenantId: b.tenantId, code: 'FICT_FIELD', name: 'Fictional Field Leave', paid: true, counting: 'calendar_days', yearCycleOverride: 'c2c',
-    archivedAt: new Date('2026-01-01T00:00:00Z'),
-  }).returning({ id: s.leaveType.id }))[0].id;
-  const [grade] = await owner.db.insert(s.jobGrade).values(['Fictional Grade 1', 'Fictional Grade 2'].map((name, n) => ({ tenantId: b.tenantId, code: `FG${n}`, name, rank: 90 + n }))).returning({ id: s.jobGrade.id });
-  const [zeroTable, unselected] = [randomUUID(), randomUUID()];
-  const [ended, ending] = [addDaysIso(todayInKualaLumpur(), -6), addDaysIso(todayInKualaLumpur(), 30)];
-  await owner.db.insert(s.entitlementTemplate).values([
-    { id: zeroTable, lineageId: zeroTable, tenantId: b.tenantId, leaveTypeId: field, name: 'Fictional Field Table A', serviceBands: [{ fromYears: 0, toYears: null, days: 10, maxBalanceDays: 0 }], validFrom: '2026-01-01' },
-    { id: unselected, lineageId: unselected, tenantId: b.tenantId, leaveTypeId: field, name: 'Fictional Field Table B', serviceBands: [{ fromYears: 0, toYears: null, days: 7 }], validFrom: '2026-01-01' },
-  ]);
-  for (const over of [{ name: 'Fictional Contract Staff', criteria: {}, validTo: ended }, { name: 'Fictional Executives', criteria: { gradeIds: [grade.id] }, validTo: ending }]) {
-    const lineageId = randomUUID();
-    await owner.db.insert(s.entitlementEligibilityRule).values({ id: lineageId, lineageId, tenantId: b.tenantId, templateLineageId: zeroTable, validFrom: '2026-01-01', ...over });
-  }
-  const WARNINGS = [
-    ['table_without_rule', 'Fictional Field Table B'],
-    ['rule_expired', `Fictional Contract Staff (${formatDmy(ended)})`],
-    ['rule_expiring', `Fictional Executives (${formatDmy(ending)})`],
-    ['grades_without_table', 'Fictional Grade 2'],
-    ['max_balance_zero', 'Fictional Field Table A'],
-  ] as const;
-  const fieldReview = `/admin/leave-config/types?view=review&leaveType=${field}`;
-  const warningsShown = async (locale: (typeof locales)[number]) => {
-    const words = CATALOGUES[locale].admin.leaveConfigTypes.review;
-    const tablesGroup = page.getByTestId('review-group-tables');
-    for (const [code, names] of WARNINGS) {
-      const text = await tablesGroup.getByTestId(`review-check-${code}`).innerText();
-      expect(text, `${locale} ${code}`).toContain(words.healthTitle[code]);
-      expect(text, `${locale} ${code}`).toContain(names);
-    }
-  };
-  // The page scrolls inside its frame, so a picture of every warning and of "Make active" needs a window as tall as the page.
-  for (const locale of locales) {
-    await context.addCookies([{ name: LOCALE_COOKIE, value: locale, url: origin }]);
-    await page.setViewportSize({ width: 1280, height: 1700 });
-    await open(fieldReview);
-    await warningsShown(locale);
-    await page.screenshot({ path: join(evidence, `4a310717-review-warnings-${locale}.png`), fullPage: true });
-    await page.setViewportSize({ width: 390, height: 844 });
-    expect(await sideways(), `${locale}: phone, with the warnings`).toBeLessThanOrEqual(0);
-    await page.setViewportSize({ width: 390, height: 2900 });
-    await page.screenshot({ path: join(evidence, `4a310717-review-warnings-phone-${locale}.png`), fullPage: true });
-  }
-  await page.setViewportSize({ width: 1280, height: 1700 });
-  await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
-  await open(fieldReview);
-  await page.getByTestId('review-activate').click();
-  await page.getByTestId('review-activation').waitFor({ state: 'detached' });
-  expect((await owner.db.select({ v: s.leaveType.archivedAt }).from(s.leaveType).where(eq(s.leaveType.id, field)))[0].v, 'the warnings do not stop it').toBeNull();
-  await warningsShown('en');
-  await page.screenshot({ path: join(evidence, '4a310717-review-warnings-active.png'), fullPage: true });
-  await page.getByTestId('review-check-rule_expired').getByRole('link').click();
-  await expect.poll(at, { timeout: 60000 }).toBe(`/admin/leave-config/entitlement-tables?leaveType=${field}`);
-  await page.setViewportSize({ width: 1280, height: 1100 });
+  // The switch at the top: the rule that cannot work is said, on the tab it is set on as "Not completed"; put right, the
+  // leave type is switched on, although it gives nobody any days.
+  const inactive = async () => (await owner.db.select({ v: s.leaveType.archivedAt }).from(s.leaveType).where(eq(s.leaveType.id, study)))[0].v != null;
+  const step = (key: string) => page.getByTestId('step-progress').locator(`li[data-step="${key}"]`);
+  await open(TABS_OF_STUDY[4][1]);
+  expect(await step('leaveApplicationRules').innerText()).toContain(en.components.stepProgress.stateNotCompleted);
+  expect(await step('leavePolicy').innerText()).toContain(en.components.stepProgress.stateCompleted);
+  const control = page.getByTestId('leave-type-header-controls').getByRole('switch');
+  const press = () => page.locator('[data-testid="leave-type-header-controls"] label[data-switch="status"]').click();
+  await press();
+  const notice = page.getByRole('alertdialog');
+  await notice.waitFor();
+  expect(await notice.innerText()).toContain(en.admin.leaveConfigTypes.review.checkText.minDaysAboveMaxConsecutive);
+  await page.screenshot({ path: join(evidence, '565e61c4-switch-refused.png') });
+  await notice.getByRole('button', { name: en.admin.leaveTypeList.close, exact: true }).click();
+  await notice.waitFor({ state: 'detached' });
+  expect([await control.isChecked(), await inactive()]).toEqual([false, true]);
+  await owner.db.update(s.leaveType).set({ maxConsecutiveDays: '3.00' }).where(eq(s.leaveType.id, study));
+  await open(TABS_OF_STUDY[4][1]);
+  expect(await step('leaveApplicationRules').innerText()).toContain(en.components.stepProgress.stateCompleted);
+  await press();
+  await expect.poll(inactive, { timeout: 30000 }).toBe(false);
+  await page.screenshot({ path: join(evidence, '565e61c4-switched-on.png'), fullPage: true });
 
   // Old addresses of what left Leave Policy.
   const tables = '/admin/leave-config/entitlement-tables';
   for (const [old, now] of [
     [`/admin/leave-config/policy?leaveType=${study}&openStep=tables`, `${tables}?leaveType=${study}`],
     [`/admin/leave-config/policy?leaveType=${study}&openStep=carry`, `${tables}?leaveType=${study}#table-carry-compare`],
-    [`/admin/leave-config/policy?leaveType=${study}&openStep=review`, review],
+    [`/admin/leave-config/policy?leaveType=${study}&openStep=review`, `/admin/leave-config/types?leaveType=${study}`],
+    [`/admin/leave-config/types?view=review&leaveType=${study}`, `/admin/leave-config/types?leaveType=${study}`],
     [`/admin/leave-config/policy?leaveType=${study}&editTemplate=${lineages[0]}`, `${tables}?leaveType=${study}&table=${lineages[0]}#table-${lineages[0]}`],
   ] as const) {
     await open(old);
@@ -290,19 +278,6 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
   await expect.poll(at, { timeout: 60000 }).toBe(`${tables}?leaveType=${study}&table=${lineages[0]}&editTemplate=${lineages[0]}#select-${lineages[0]}`);
   await page.getByRole('dialog').waitFor();
   await page.screenshot({ path: join(evidence, '4a310717-old-scheme-address.png') });
-
-  // Review & Activate from the header, to the check's own place, and back; then Make active.
-  await open(`/admin/leave-config/types?view=payroll&leaveType=${study}`);
-  await page.locator(`main a[href="${review}"]`).last().click();
-  await page.getByTestId('leave-policy-review').waitFor();
-  await page.getByTestId('review-check-employeesUncovered').getByRole('link').click();
-  await expect.poll(at, { timeout: 60000 }).toBe(`${tables}?leaveType=${study}&coverage=1&status=uncovered#employee-coverage`);
-  await open(review);
-  await page.getByTestId('review-activate').click();
-  await expect.poll(async () => (await owner.db.select({ v: s.leaveType.archivedAt }).from(s.leaveType).where(eq(s.leaveType.id, study)))[0].v, { timeout: 30000 }).toBeNull();
-  await page.getByTestId('review-activation').waitFor({ state: 'detached' });
-  expect(at(), 'it stays on Review & Activate').toBe(review);
-  await page.screenshot({ path: join(evidence, '4a310717-review-active.png'), fullPage: true });
 
   await page.close();
   await context.close();

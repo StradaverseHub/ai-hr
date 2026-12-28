@@ -63,6 +63,18 @@ describe('step bar', () => {
   });
 });
 
+// 565e61c4 — the steps of a leave type carry a description, and their words wrap. Every other flow's bar is as it was.
+it('a step without a description keeps its one line, cut with the whole name on hover, and none of the wrapping', () => {
+  bar();
+  for (const li of screen.getAllByRole('listitem')) {
+    expect(li).not.toHaveAttribute('class');
+    expect(li.innerHTML).not.toMatch(/subgrid|data-label|break-words/);
+    const name = li.querySelector('[title]')!;
+    expect(name).toHaveClass('hidden', 'truncate', 'sm:block');
+  }
+  expect(screen.getByRole('list')).toHaveClass('gap-2', 'sm:gap-4');
+});
+
 it('a wide drawer is two thirds of the window from lg up and full width below', () => {
   render(
     <NextIntlClientProvider locale="en" messages={messages}>

@@ -33,6 +33,7 @@ import zh from '../messages/zh.json';
 import { foldForSearch, matchesLeaveTypeSearch } from '../lib/leave-type-search';
 import { LEAVE_CATEGORIES, LEAVE_CATEGORY_LABEL_KEYS } from '../lib/leave-category';
 import { AddLeaveTypeCancel } from '../components/leave-type-add-dialog';
+import { LeaveTypeHeaderControls } from '../app/admin/leave-config/types/leave-type-header-controls';
 import { LeaveTypeAddButton, LeaveTypeList, type LeaveTypeListRow } from '../app/admin/leave-config/types/leave-type-list';
 
 const edge = vi.hoisted(() => ({
@@ -237,6 +238,25 @@ describe('§C the Active / Inactive switch', () => {
     await user.click(notice.getByRole('button', { name: LIST.close }));
     expect(switchOf('Sick Leave').checked).toBe(true);
     expect(edge.router.replace).not.toHaveBeenCalled();
+  });
+
+  // 565e61c4 — nothing else says it since the Review & Activate page is gone.
+  it('switching on what cannot work is refused with the reason, on the list and at the top of the leave type\'s own page', async () => {
+    const user = userEvent.setup();
+    const error = fill(LIST.reason.notReady, { checks: en.admin.leaveConfigTypes.review.checkText.minDaysAboveMaxConsecutive });
+    edge.archive.mockResolvedValue({ ok: false, error });
+    const inactive = ROWS()[4]!;
+    for (const draw of [view(ROWS()), <NextIntlClientProvider key="header" locale="en" messages={en}><LeaveTypeHeaderControls type={inactive} /></NextIntlClientProvider>]) {
+      render(draw);
+      const control = screen.getAllByRole('switch').find((el) => !(el as HTMLInputElement).checked) as HTMLInputElement;
+      await user.click(control);
+      const notice = within(await screen.findByRole('alertdialog', { name: fill(LIST.switchRefusedTitle, { name: inactive.name }) }));
+      expect(notice.getByText(error)).toBeVisible();
+      await user.click(notice.getByRole('button', { name: LIST.close }));
+      expect(control.checked, 'still inactive').toBe(false);
+      cleanup();
+    }
+    expect(edge.archive.mock.calls.map(([fd]) => [(fd as FormData).get('id'), (fd as FormData).get('archived')])).toEqual([[inactive.id, 'false'], [inactive.id, 'false']]);
   });
 
   it('a lost connection is a message, not silence, and the switch can be tried again', async () => {
