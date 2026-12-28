@@ -15,7 +15,6 @@ import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {configureAttendanceSubmissionFixtures} from './helpers/attendance-submission-fixture';
 import {participantApprover} from './helpers/auto-preplanned-fixture';
 import {approveBy,payEveryoneElse,requestOvertime} from './helpers/auto-preplanned-journey';
-import {overtimeHeldOf} from '../lib/overtime-held';
 
 let f:Deductions,late:string,days:string,plain:string,ruleId:string;
 beforeAll(migrateTestDb);afterAll(closeAll);
@@ -185,9 +184,10 @@ describe('9f9e4adb · late minutes already taken from overtime',()=>{
   const who=await worker(f,{ruleId,name:'Fictional approved overtime',shift:{weeklyPattern:[1,2,3,4,5,6,7]}});await assignPattern(scope,versionId,[who.employmentId]);
   const correctionId=await requestOvertime(f.b,who,at);
   await clock(scope,who.employmentId,at,'in','09:23:00');await clock(scope,who.employmentId,at,'out','18:40:00');await payEveryoneElse(f.b,f.ctx);await after();
-  // The day was counted while the request waited, so the overtime owner holds the payroll before any line is written.
-  const run=await openRun(f,{period:at.slice(0,7)}),held=await generatePayslips(f.ctx,{batchId:run}).then(()=>null,overtimeHeldOf);
-  expect(held?.days.map(row=>[row.employeeName,row.date])).toEqual([['Fictional approved overtime',at]]);expect(await facts(who.employmentId)).toEqual([]);
+  // The day was counted while the request waited, so its overtime calculation is refused, and so is the payroll.
+  const run=await openRun(f,{period:at.slice(0,7)});
+  await expect(generatePayslips(f.ctx,{batchId:run})).rejects.toMatchObject({refusal:{reason:'overtimeUnsettled',date:at,employee:expect.stringContaining('Fictional approved overtime') as string}});
+  expect(await facts(who.employmentId)).toEqual([]);
   await approveBy(approver,correctionId);expect((await storedDay(scope,who.employmentId,at,day(9))).result.minutes).toBe('17');
   await generatePayslips(f.ctx,{batchId:run});expect(await facts(who.employmentId)).toEqual([]);
  },240_000);
