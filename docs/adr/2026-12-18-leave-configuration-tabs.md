@@ -210,3 +210,32 @@ Owner-approved plan. Screens only: no figure, rule, stored row or migration chan
 - The Entitlement Table page for one leave type stays within the ceiling Employee Assignment had (19 transactions, 51
   statements: `test/leave-configuration-9fc1a7ab.test.ts`). The list, the panel and the look-up are read when they are
   opened (`test/entitlement-coverage-read-budget-ef42c78b.test.ts`).
+
+## Amendment 2026-12-28 — Leave Policy says how the leave type works; Review & Activate is a page (board 4a310717, B to D)
+
+Owner-approved plan, revision 2. Screens, addresses and wording only: no calculation, rule, stored row, posted field name or
+migration changes.
+
+- **Leave Policy holds no entitlement.** The tables, the employees they reach, the default table and carry forward were drawn
+  there as well as on Entitlement Table. They are on the Entitlement Table step alone now. Leave Policy is one card: six
+  boxes (Leave Cycle, Earning Method, Entitlement Rounding, Balance Deduction Source, Negative Balance, UPL Rules), then the
+  folded Application Rules, each with one line that says what is set. It no longer reads the tables.
+- **One Save is unchanged.** The page draws 19 cards where it drew 20 (the default table's card left; the server still accepts
+  it from a page that was open before). A card that is not drawn posts nothing, and an absent marker leaves its columns alone,
+  so a save keeps carry forward, the default table and the tables as stored (`test/69d66f90-leave-policy-tab-save.test.ts`).
+  The guard against overlapping tables stays in `core/leave-type-tab-save.ts`, and its refusal links to the step that fixes it.
+- **Review & Activate is `/admin/leave-config/types?view=review&leaveType=<id>`** (`LEAVE_REVIEW_HREF`), a view of the leave
+  types page like Payroll Impact: the same `requireAdmin()` and the same permission, no route added. It is no fifth step: the
+  bar shows the four steps with none of them current. It draws one summary per step with one Edit link, and each open check
+  under the step that fixes it. The checks, their severities and `leavePolicyMayActivate` are unchanged; employees without a
+  table are a warning.
+- **One owner of the employee figures.** The page asks `entitlementCoverageSummary`, which Employee Coverage draws. The summary
+  also says how many employees several tables select (`severalTables`) and which table is the default, in the statement it
+  already ran.
+- **Older addresses keep working.** `?openStep=tables`, `?openStep=carry` and `?editTemplate=` open the Entitlement Table step;
+  `?editRule=` opens the employee selection of the table that benefit scheme gives; `?openStep=review` opens the new page.
+- **Long help is behind an "i".** A setting shows one sentence; the rest is in `components/leave/inquiry-note.tsx`. Statutory
+  notes and the notes that a leave type earns nothing stay on the page. The switch "This is our Annual Leave" is called
+  "Annual Leave" and does what it did (owner decision D4).
+- Read budget of the Leave Policy view: lower (`test/a32e894e-leave-type-screens-read-budget.test.ts`), which also holds the new
+  page's own.
