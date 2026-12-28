@@ -49,7 +49,7 @@
  */
 import Link from '@/components/intent-link';
 import { LeaveConfigTabLink } from '@/components/leave-config-tab-link';
-import { LEAVE_PAYROLL_IMPACT_HREF } from '@/lib/leave-configuration-tabs';
+import { LEAVE_APPLICATION_RULES_HREF, LEAVE_PAYROLL_IMPACT_HREF } from '@/lib/leave-configuration-tabs';
 import { LEAVE_SETTINGS_DESTINATIONS, LEAVE_SETTINGS_HREF } from '@/packs/leave';
 import { getTranslations } from 'next-intl/server';
 
@@ -87,15 +87,19 @@ export type LeaveConfigScreenId =
   | 'companyRules'
   | 'leaveTypes'
   /**
-   * 9fc1a7ab (Stage 1) / ef42c78b — LEAVE CONFIGURATION'S FOUR STEPS, in the reporter's order: Basic Information ·
-   * Leave Policy · Entitlement Table · Payroll Impact.
+   * 9fc1a7ab (Stage 1) / ef42c78b / 565e61c4 — LEAVE CONFIGURATION'S FIVE STEPS, in the reporter's order: Basic
+   * Information · Leave Policy · Application Rules · Entitlement Table · Payroll Impact.
    *   · `leavePolicy` (`/admin/leave-config/policy`) — the same leave type workspace as `leaveTypes`, showing the
-   *     leave type's RULE cards (cycle and earning, rounding, carry forward and balance, application rules) and a
-   *     Review & Activate step. Same writers (`saveLeaveTypeTabAction` cards, `setLeaveTypeRules`).
+   *     leave type's RULE cards (cycle and earning, rounding, balance). Same writers (`saveLeaveTypeTabAction` cards,
+   *     `setLeaveTypeRules`).
+   *   · `leaveApplicationRules` (`/admin/leave-config/types?view=application`, LEAVE_APPLICATION_RULES_HREF) — what an
+   *     application must meet. It stood below the policy rules; the same cards, on a view of the leave types page like
+   *     `leavePayrollImpact` below (no new route).
    *   · `entitlementTables` — the leave type's tables, who receives each, and the employee coverage. ef42c78b folded
    *     `employeeAssignment` (`/admin/leave-config/assignment`) into it; that address is a redirect to this one.
    */
   | 'leavePolicy'
+  | 'leaveApplicationRules'
   | 'entitlementTables'
   /**
    * a32e894e Stage 1 — `leavePayrollImpact`, the last step (Payroll Impact). Not a new
@@ -321,8 +325,10 @@ export const LEAVE_CONFIG_MAP: Group[] = [
       { id: 'leaveTypes', href: '/admin/leave-config/types' },
       // 9fc1a7ab — Leave Policy. ef42c78b — Employee Assignment stood after Entitlement Table and is part of it now.
       { id: 'leavePolicy', href: '/admin/leave-config/policy' },
+      // 565e61c4 — Application Rules: the types page's application view (no new route).
+      { id: 'leaveApplicationRules', href: LEAVE_APPLICATION_RULES_HREF },
       { id: 'entitlementTables', href: '/admin/leave-config/entitlement-tables' },
-      // a32e894e Stage 1 — Payroll Impact, the fourth step: the types page's payroll view (no new route).
+      // a32e894e Stage 1 — Payroll Impact, the last step: the types page's payroll view (no new route).
       { id: 'leavePayrollImpact', href: LEAVE_PAYROLL_IMPACT_HREF },
       // 7f69bd71 — `{ id: 'entitlementArchive', href: '/admin/leave-config/records/entitlement' }` STOOD
       // HERE (10b59703's third tab) and is DELIBERATELY GONE: the reporter's complaint was that a
