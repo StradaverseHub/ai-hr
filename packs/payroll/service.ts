@@ -113,6 +113,7 @@ export {previewIndividualTxnInput,priceIndividualTxnInputTx} from './individual-
 export {overtimeExcessPayItemsTx,type OvertimeExcessPayItem} from './overtime-excess-pay-items';
 // Board 9f9e4adb — the one owner of which Pay Items may take the Late In / Early Out and the Absent deduction.
 export {attendanceDeductionItemsTx,type AttendanceDeductionItem} from './attendance-deduction-items';
+export {attendanceDeductionLines} from './attendance-deduction-evidence';
 export { payComponentCompanyChoices, PayComponentCompanyError } from '../../core/pay-component-company';
 
 export {payrollHistoryMaintenanceRecords,payrollHistoryMaintenanceRecord} from '../../core/payroll-history-maintenance-read';

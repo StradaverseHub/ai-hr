@@ -54,6 +54,7 @@
 // that feeds the Transaction View grid and its CSV (core/payroll-view.ts). Pure and db-free, so importing
 // it here does not drag anything across the RSC boundary into the client workspace.
 import { individualTxnReprocessRequired } from '@/core/individual-txn-status';
+import type { AttendanceDeductionLine } from '@/lib/attendance-deduction';
 
 /**
  * The three statuses the ledger actually supports. See the module doc for why there are not four, and not
@@ -140,6 +141,8 @@ export type TxnPanelRow = Omit<TxnPanelInputRow, 'source'> & {
   recalcOnEdit: boolean;
   /** 6e7d2d2f — the Transaction Submission this row was transferred from (source 'submission'), for its link. */
   submission?: { id: string; reference: string } | null;
+  /** 9f9e4adb — set for a line that payroll wrote from attendance: the dates behind it. Such a line is read-only here. */
+  attendanceDeduction?: AttendanceDeductionLine;
 };
 
 /**

@@ -39,6 +39,17 @@ export type DeductionLeaveSession='AM'|'PM'|'hourly'|'full_day'|'several';
 /** One date behind a line, as Payroll Transaction Entry shows it. No amount. */
 export type AttendanceDeductionDay={date:string;lateIn:number|null;earlyOut:number|null;leaveMinutes:number;leaveSession:DeductionLeaveSession|null;
  overtimeOffset:number;exempted:boolean;counted:number;method:AttendanceDeductionMethod|null};
+/** A line of Payroll Transaction Entry that payroll wrote from attendance, with its dates in order. */
+export type AttendanceDeductionLine={kind:AttendanceDeductionKind;days:AttendanceDeductionDay[]};
+export type AttendanceDeductionNotCounted={reason:'exempted'|'lateIn'|'earlyOut'|'overtime'|`leave_${DeductionLeaveSession}`;minutes:number};
+/** Why the late and early minutes of a date are more than what was counted. What it lists and the counted minutes add up to them. */
+export function attendanceDeductionNotCounted(day:AttendanceDeductionDay):AttendanceDeductionNotCounted[]{
+ const late=day.lateIn??0,early=day.earlyOut??0;
+ const rows:AttendanceDeductionNotCounted[]=day.exempted?[{reason:'exempted',minutes:late+early}]:[
+  {reason:'lateIn',minutes:day.method==='early_out'?late:0},{reason:'earlyOut',minutes:day.method==='late_in'?early:0},
+  {reason:`leave_${day.leaveSession??'several'}`,minutes:day.leaveMinutes},{reason:'overtime',minutes:day.overtimeOffset}];
+ return rows.filter(row=>row.minutes>0);
+}
 
 /** Why payroll stops because of these deductions, with what HR needs to correct it. `item` is the Pay Item as "code · name";
  * `employee` is somebody the reader of the run may already see. */
