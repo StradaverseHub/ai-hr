@@ -248,6 +248,9 @@ const PERIOD_FIELDS_SRC = fs.readFileSync(
   'utf8',
 );
 
+/** 14ea8ebd — what the dates form draws, in its own file. */
+const SECTIONS_SRC = fs.readFileSync(path.join(REPO, 'app/admin/personnel/[employmentId]/employment-dates-sections.tsx'), 'utf8');
+
 describe('(D) the Employment tab has no writer for the fields it displays', () => {
   it('the only forms left on the Employment Information card are the dates save and the company correction', () => {
     // Slice the card, then enumerate its <form action={...}> handlers. A new writer appearing here is the
@@ -260,6 +263,8 @@ describe('(D) the Employment tab has no writer for the fields it displays', () =
 
     const handlers = [...card.matchAll(/<form action=\{(\w+)\}/g)].map((m) => m[1]).sort();
     expect(handlers).toEqual(['changeEmploymentCompanyAction', 'setEmploymentInfoAction']);
+    expect(card).toContain('<EmploymentDatesSections');
+    expect(SECTIONS_SRC).not.toContain('<form');
   });
 
   it('keeps the pre-transaction Company correction, which Movement does not replace', () => {
@@ -278,13 +283,14 @@ describe('(D) the Employment tab has no writer for the fields it displays', () =
     const end = pageSrc.indexOf('const directSuperiorCard', from);
     expect(from).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(from);
-    const card = pageSrc.slice(from, end);
+    const card = pageSrc.slice(from, end) + SECTIONS_SRC;
     for (const [field, name] of [['tenderresignationdate', 'tenderResignationDate'], ['lastworkingdate', 'lastWorkingDate']]) {
       expect(hasPersonnelPostedBinding(card, `employment.employment_dates_and_service.${field}`, name), `${name} belongs to Movement`).toBe(false);
-      expect(card).toContain(`readOnlyValue("employment.employment_dates_and_service.${field}"`);
-      // 7da649d3 — the provenance (applied Movement, scheduled Movement, legacy, empty) renders through one component.
-      expect(card).toContain(`<ResignationSourceNote source={resignationInfo?.${name}.source}`);
+      expect(card).toContain(`<DateFact fieldId="employment.employment_dates_and_service.${field}" value={info.${name}.value}>`);
+      // 7da649d3 — when the dates differ in origin, the provenance of each renders through one component.
+      expect(card).toContain(`{under(info.${name}.source)}`);
     }
+    expect(card).toContain('<ResignationSourceNote source={source} href={viewHref} />');
     expect(card).toContain('<ConfirmationDateField mode="form" value={emp.confirmationDate} dmyDisplay />');
     const confirmationAt = PERIOD_FIELDS_SRC.indexOf('export function ConfirmationDateField');
     expect(confirmationAt).toBeGreaterThan(-1);

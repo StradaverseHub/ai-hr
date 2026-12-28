@@ -154,13 +154,19 @@ const pickerSrc = fs.readFileSync(
   'utf8',
 );
 
-/** The Employment Dates <form action={setEmploymentInfoAction}> … </form> block. */
+// 14ea8ebd — what is INSIDE that form moved to its own file, so the tests can render the real thing.
+const sectionsSrc = fs.readFileSync(path.join(REPO, 'app/admin/personnel/[employmentId]/employment-dates-sections.tsx'), 'utf8');
+
+/** The Employment Dates <form action={setEmploymentInfoAction}> … </form> block, with the sections it draws. */
 function datesFormBlock(): string {
   const start = pageSrc.indexOf('<form action={setEmploymentInfoAction}');
   expect(start).toBeGreaterThan(-1);
   const end = pageSrc.indexOf('</form>', start);
   expect(end).toBeGreaterThan(start);
-  return pageSrc.slice(start, end);
+  const form = pageSrc.slice(start, end);
+  expect(form).toContain('<EmploymentDatesSections');
+  expect(sectionsSrc.length).toBeGreaterThan(1000);
+  return form + sectionsSrc;
 }
 
 
@@ -221,10 +227,12 @@ function postsFieldNamed(src: string, name: string): boolean {
 
 describe('drift guard — slimmed Employment Dates card (d27961e3)', () => {
   it('no longer renders the Extended or Final Confirmation Date fields', () => {
-    expect(pageSrc).not.toContain('name="extendedConfirmationDate"');
-    expect(pageSrc).not.toContain("t('employmentInfo.extendedConfirmationDate')");
-    expect(pageSrc).not.toContain("t('employmentInfo.finalConfirmationDate')");
-    expect(pageSrc).not.toContain("t('employmentInfo.finalConfirmationNote')");
+    for (const src of [pageSrc, sectionsSrc]) {
+      expect(src).not.toContain('name="extendedConfirmationDate"');
+      expect(src).not.toContain("t('employmentInfo.extendedConfirmationDate')");
+      expect(src).not.toContain("t('employmentInfo.finalConfirmationDate')");
+      expect(src).not.toContain("t('employmentInfo.finalConfirmationNote')");
+    }
   });
 
   // 89ea527b — hiredOn (Group Join Date) and joinDate LEFT this list: both are movement-only now, rendered
@@ -237,7 +245,7 @@ describe('drift guard — slimmed Employment Dates card (d27961e3)', () => {
     // The labels stay — the fields are still displayed, just not editable.
     for (const [id, name, value] of [['hiredon', 'hiredOn', 'emp.hiredOn'], ['joindate', 'joinDate', 'emp.joinDate']]) {
       const fieldId = `employment.employment_dates_and_service.${id}`;
-      expect(block).toContain(`readOnlyValue("${fieldId}", ${value} ? formatDmy(${value}) : null)`);
+      expect(block).toContain(`<DateFact fieldId="${fieldId}" value={${value}}>`);
       expect(hasPersonnelPostedBinding(block, fieldId, name), `${name} is displayed without a submitted control`).toBe(false);
     }
   });
@@ -253,6 +261,18 @@ describe('drift guard — slimmed Employment Dates card (d27961e3)', () => {
       expect(postsFieldNamed(block, name), `${name} must remain on the Employment Dates card`).toBe(true);
     }
     for(const name of ['tenderResignationDate','resignationDate','lastWorkingDate'])expect(postsFieldNamed(block,name),name+' is Movement-owned').toBe(false);
+  });
+
+  it('14ea8ebd: no longer renders or reads the Extended Probation Period, which only Movement and the imports write', () => {
+    const block = datesFormBlock();
+    for (const name of ['extendedProbationValue', 'extendedProbationUnit']) {
+      expect(postsFieldNamed(block, name), name).toBe(false);
+      expect(block).not.toContain(name);
+      expect(pageSrc).not.toContain(name);
+      expect(actionsSrc).not.toContain(`str('${name}')`);
+    }
+    // The control itself stays: the Create New Employee draft and the hiring templates still draw it.
+    expect(PERIOD_FIELDS_SRC).toContain("extendedProbationPeriod: ['employment.employment_dates_and_service.extendedprobationvalue'");
   });
 
   it('setEmploymentInfoAction no longer reads the extended date from the form', () => {

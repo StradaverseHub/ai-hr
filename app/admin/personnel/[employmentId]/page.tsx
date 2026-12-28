@@ -1,5 +1,6 @@
 import type { MovementHistoryRow } from '@/core/movement';
-import { PendingExitNotice, ResignationSourceNote, type PendingExit } from './pending-exit-notice';
+import { PendingExitNotice, type PendingExit } from './pending-exit-notice';
+import { EMPLOYMENT_SECTION_HEADING, EmploymentDatesSections, MovementPointerLine } from './employment-dates-sections';
 import {isContractPostingMovementKind} from '@/core/movement-kinds';
 import { MovementComparisonTable } from './movement-comparison-table';
 import {HIRE_SCALAR_INFORMATION_FIELDS} from '@/core/hire-employment-information';
@@ -17,7 +18,7 @@ import {DerivedOrganisationControl} from '@/components/derived-organisation-fiel
 import { ActionButton } from '@/components/ui/action-button';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import {latestPersonnelHistory} from '@/lib/personnel-history';
-import {movementHistoryHref,movementPageHref} from '@/lib/personnel-movement-navigation';
+import {movementHistoryHref,movementPageHref,movementPointer} from '@/lib/personnel-movement-navigation';
 import { employeeEntitlementHref } from '@/lib/leave-configuration-tabs';
 import {MovementActionShell} from './movement-action-shell';
 import {MovementHistoryActions,type MovementActionLabels} from './movement-history-actions';
@@ -93,7 +94,6 @@ import { SocsoEisFields } from '@/components/socso-eis-fields';
 // a72610af — the field groups this screen now SHARES with the Create New Employee draft, so a draft and
 // the record it becomes ask the same questions in the same words. Each has a `mode`; this screen is 'form'.
 import { PersonNameFields, PersonContactExtraFields } from '@/components/person-name-fields';
-import { ConfirmationDateField, EmploymentPeriodField } from '@/components/employment-period-fields';
 import { EmployerBearsSwitch } from '@/components/employer-bears-fields';
 import { HrdfSubjectField } from '@/components/tax-relief-fields';
 import { SameAsPermanentAddress } from '@/components/same-as-permanent-address';
@@ -4317,9 +4317,9 @@ export default async function EmployeePage({
       className={inputCls}
     />
   );
-  // Movement → New Event, pre-opened. Every "change this through Movement" pointer on the tab links here so
-  // the administrator lands directly on the dedicated form.
-  const newMovementHref = movementPageHref(emp.employmentId, 'new');
+  // Every "Changed through Movement" line on the tab: the New Movement form, pre-opened, for HR who may use it, and the
+  // movement history for HR who may only view (14ea8ebd).
+  const changeInMovement = movementPointer(emp.employmentId, { canCorrectMovement, canRehire });
   const currentGrade=emp.gradeId?grades.find(g=>g.id===emp.gradeId):undefined;
   const gradeName=currentGrade?.name?.trim() || currentGrade?.code || null;
   const employmentTypeLabel =
@@ -4457,7 +4457,7 @@ export default async function EmployeePage({
           Company is the one exception and keeps its own pre-transaction correction block ABOVE — see the
           note there. */}
       <div className="space-y-3 border-b border-border p-4">
-        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('employmentInfo.assignmentGroup')}</div>
+        <h3 className={EMPLOYMENT_SECTION_HEADING}>{t('employmentInfo.assignmentGroup')}</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <PersonnelField fieldId="employment.organisation_assignment.companyname" mode="record">
             {/* 9464bd56 — read-only here; the correction (pre-transaction only) lives in the block above. When
@@ -4541,12 +4541,7 @@ export default async function EmployeePage({
 
         {/* The pointer that replaces the Save button: where a field used to be editable, the tab says which
             screen changes it now. Without this the section reads as broken rather than as deliberate. */}
-        <p className="text-xs text-muted-foreground">
-          {t('employmentInfo.assignmentViewOnlyNote')}{' '}
-          <Link href={newMovementHref} className="text-primary underline">
-            {t('employmentInfo.assignmentViewOnlyLink')}
-          </Link>
-        </p>
+        <MovementPointerLine note={t('employmentInfo.assignmentViewOnlyNote')} pointer={changeInMovement} recordLabel={t('employmentInfo.assignmentViewOnlyLink')} />
       </div>
 
       {/* c5ac75fa — Employment Dates is now its own sibling form. It previously shared a form with the
@@ -4562,217 +4557,18 @@ export default async function EmployeePage({
           The two company-change forms ABOVE, inside this same card, are bucket (b) and (c): they keep
           their own controls, and submitting either while the tab is dirty raises the Save / Discard /
           Cancel prompt rather than throwing the pending edits away in a redirect. */}
-      <form action={setEmploymentInfoAction} data-save-section="employment" className="space-y-6 p-4">
+      <form action={setEmploymentInfoAction} data-save-section="employment">
         <input type="hidden" name="employmentId" value={emp.employmentId} />
-
-        {/* ── Employment Dates (redesigned 955c7de4) ── explicit period UNITS + full lifecycle dates, grouped
-            into Joining / Probation / Notice / Resignation sub-sections. Each period is a value + unit dropdown
-            (Month/Week/Day); the bare unlabelled month+day pairs are gone. Legacy month values are shown as a
-            fallback default so existing data stays visible and migrates to value+unit on the next save. */}
-        <fieldset className="space-y-5">
-          <legend className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {t('employmentInfo.datesGroup')}
-          </legend>
-
-          {/* Joining (24c4d02e): Group Join Date (hiredOn, relabelled) + current-company Join Date, each with
-              a read-only Length of Service figure.
-
-              89ea527b — BOTH are now VIEW-ONLY. They are set together at hire (hireEmployee seeds
-              joinDate = hiredOn, the one-time synchronisation) and afterwards move only through a movement
-              event: Join Date Change for a transfer/rehire/restructure, Group Join Date Correction for an
-              authorized historical-data fix. The Group Join Date is the one that matters most: it is the
-              master service date every leave service band, minimum-service gate and years-of-service figure
-              reads (core/leave.ts serviceYearsAt / servedFor), so a free edit here silently re-priced
-              somebody's leave entitlement with nothing in the record to say it had happened. Neither input
-              carries a `name` any more, and setEmploymentInfo ignores both fields without the matching
-              movement tag, so a forged submit cannot set them either. */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <PersonnelField fieldId="employment.employment_dates_and_service.hiredon" mode="edit">
-              {readOnlyValue("employment.employment_dates_and_service.hiredon", emp.hiredOn ? formatDmy(emp.hiredOn) : null)}
-              <p className="text-xs text-muted-foreground">
-                {t('employmentInfo.groupService')}: {groupServiceLabel ?? '—'}
-              </p>
-            </PersonnelField>
-            <PersonnelField fieldId="employment.employment_dates_and_service.joindate" mode="edit">
-              {readOnlyValue("employment.employment_dates_and_service.joindate", emp.joinDate ? formatDmy(emp.joinDate) : null)}
-              <p className="text-xs text-muted-foreground">
-                {t('employmentInfo.currentCompanyService')}: {currentServiceLabel ?? '—'}
-              </p>
-            </PersonnelField>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t('employmentInfo.joinDatesViewOnlyNote')}{' '}
-            <Link href={newMovementHref} className="text-primary underline">
-              {t('employmentInfo.assignmentViewOnlyLink')}
-            </Link>
-          </p>
-
-          {/* b75b2a23 — the cc681bd5 Year of Service ROW moved from here onto the top summary card so the
-              figure is visible the moment a profile opens. The label + tooltip are still computed above
-              (beside the other service figures) — only the render moved.
-
-              4ea70bb7 — b75b2a23 also said the figure "lives in exactly one place". That stopped being
-              true HERE, on this very card: the Group Service caption in the Joining pair at the top of
-              this fieldset now prints the SAME string — fmtServiceYmd(emp.hiredOn), character for
-              character what the summary card shows as Year of Service. Deliberate, and the same reading as the twin note on the summary
-              card: one figure, two captions, ONE calculation. What must stay unique is the calculation,
-              not the display — if this page ever needs another service figure, call fmtServiceYmd; never
-              add a second piece of date arithmetic. */}
-
-          {/* Probation Information */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-foreground">{t('employmentInfo.probationGroup')}</h4>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {/* a72610af — the four value+unit periods on this card are now ONE shared component
-                  (components/employment-period-fields.tsx), which the Create New Employee draft renders
-                  too. `probationMonths` stays as the legacy fallback: 955c7de4 replaced the bare month
-                  count with value+unit and a row written before that still has only the old column. */}
-              <EmploymentPeriodField
-                mode="form"
-                labelKey="probationPeriod"
-                valueName="probationValue"
-                unitName="probationUnit"
-                value={emp.probationValue ?? emp.probationMonths}
-                unit={emp.probationUnit}
-              />
-              <EmploymentPeriodField
-                mode="form"
-                labelKey="extendedProbationPeriod"
-                valueName="extendedProbationValue"
-                unitName="extendedProbationUnit"
-                value={emp.extendedProbationValue}
-                unit={emp.extendedProbationUnit}
-              />
-            </div>
-            {/* d27961e3 — Extended Confirmation Date and Final Confirmation Date were REMOVED from this card.
-                Probation extensions are managed exclusively through the Movement tab (New Event → Probation
-                Extension), which records the effective date + remarks in the movement history and remains the
-                single mutator of the underlying extended/final columns (kept — they still drive the derived
-                probation status). Only the standard Confirmation Date stays editable here. */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <ConfirmationDateField mode="form" value={emp.confirmationDate} dmyDisplay />
-            </div>
-          </div>
-
-          {/* Contract Information (8590615a) — rendered ONLY for a contract employee, hidden for every other
-              type, exactly as the reporter asked. The gate reads the CURRENT open assignment (`current`,
-              resolved from the assignment history at the top of this render) because employment_type lives on
-              `assignment`, NOT on `employment` — the Employee Type shown read-only above comes from the same
-              place. When an employee's type later moves away from Contract the block simply disappears and the
-              stored dates and remark are left alone, never erased.
-
-              THE END DATE IS THE PRE-EXISTING employment-review column, not a new one. It was already
-              editable, but only as a bare "End Date" row inside Employment Review on the Others tab, which is
-              why the reporter could not find it. Both places now write `employment.contract_end_date`, so
-              contract-expiry review keeps working on whatever HR types here.
-
-              Contract Start Date pre-fills with the Group Join Date when nothing is recorded yet — a DISPLAY
-              default only; nothing is written until HR saves. The end date falls back to provisional_end_on so
-              a contract employee hired before this shipped still shows the expiry date the wizard captured. */}
-          {current?.employmentType === 'contract' && (
-            <div className="space-y-3">
-              <h4 className="text-xs font-semibold text-foreground">{t('employmentInfo.contractGroup')}</h4>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <PersonnelField fieldId="employment.employment_dates_and_service.contractnumber" mode="record"><label className="block space-y-1"><span className="text-xs font-medium">{personnelLabel('employment.employment_dates_and_service.contractnumber')}</span><input {...personnelInput('employment.employment_dates_and_service.contractnumber','record')} defaultValue={emp.contractNumber??''} className={inputCls}/></label></PersonnelField>
-                <PersonnelField fieldId="employment.employment_dates_and_service.contractstartdate" mode="record">
-                  <DateField {...personnelControl('employment.employment_dates_and_service.contractstartdate','record')}
-
-
-                    defaultValue={emp.contractStartDate ?? emp.hiredOn}
-                    className={inputCls}
-                    label={personnelLabel('employment.employment_dates_and_service.contractstartdate')}
-                  />
-                </PersonnelField>
-                <PersonnelField fieldId="employment.employment_dates_and_service.contractenddate" mode="record">
-                  <DateField {...personnelControl('employment.employment_dates_and_service.contractenddate','record')}
-
-
-                    defaultValue={emp.contractEndDate ?? emp.provisionalEndOn ?? ''}
-                    className={inputCls}
-                    label={personnelLabel('employment.employment_dates_and_service.contractenddate')}
-                  />
-                </PersonnelField>
-              </div>
-              <PersonnelField fieldId="employment.employment_dates_and_service.contractremark" mode="edit">
-                {/* taCls, not inputCls — inputCls fixes h-9, which collapses a multi-line box to one row.
-                    Same constant every other textarea on this page uses. */}
-                <textarea {...personnelControl('employment.employment_dates_and_service.contractremark','edit')}
-
-                  rows={3}
-                  defaultValue={emp.contractRemark ?? ''}
-                  className={taCls}
-                  placeholder={t('employmentInfo.contractRemarkPlaceholder')}
-                />
-              </PersonnelField>
-              <p className="text-xs text-muted-foreground">{t('employmentInfo.contractNote')}</p>
-            </div>
-          )}
-
-          {/* 2260a06b — Internship Information: the Intern twin of the Contract block above, rendered ONLY while the
-              current open assignment is 'intern'. It writes employment.internship_end_date (the internship review
-              column hireEmployee now seeds from the Draft). An intern activated before that falls back to the
-              provisional end date the Draft captured, so the date is shown and re-saved rather than lost. */}
-          {current?.employmentType === 'intern' && (
-            <div className="space-y-3">
-              <h4 className="text-xs font-semibold text-foreground">{t('employmentInfo.internshipGroup')}</h4>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <PersonnelField fieldId="employment.draft_only_employment_fields.internshipenddate" mode="record">
-                  <DateField {...personnelControl('employment.draft_only_employment_fields.internshipenddate','record')}
-                    defaultValue={emp.internshipEndDate ?? emp.provisionalEndOn ?? ''}
-                    className={inputCls}
-                    label={personnelLabel('employment.draft_only_employment_fields.internshipenddate')}
-                  />
-                </PersonnelField>
-              </div>
-            </div>
-          )}
-
-          {/* Notice Period Information */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-foreground">{t('employmentInfo.noticeGroup')}</h4>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <EmploymentPeriodField
-                mode="form"
-                labelKey="noticeBeforeConfirmation"
-                valueName="noticeBeforeConfirmationValue"
-                unitName="noticeBeforeConfirmationUnit"
-                value={emp.noticeBeforeConfirmationValue ?? emp.resignationNoticeMonths}
-                unit={emp.noticeBeforeConfirmationUnit}
-              />
-              <EmploymentPeriodField
-                mode="form"
-                labelKey="noticeAfterConfirmation"
-                valueName="noticeAfterConfirmationValue"
-                unitName="noticeAfterConfirmationUnit"
-                value={emp.noticeAfterConfirmationValue ?? emp.shortNoticeMonths}
-                unit={emp.noticeAfterConfirmationUnit}
-              />
-            </div>
-          </div>
-
-          {/* Resignation Information */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-foreground">{t('employmentInfo.resignationGroup')}</h4>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <PersonnelField fieldId="employment.employment_dates_and_service.tenderresignationdate" mode="record">
-                {readOnlyValue("employment.employment_dates_and_service.tenderresignationdate", resignationInfo?.tenderResignationDate.value ? formatDmy(resignationInfo.tenderResignationDate.value) : null)}
-                <ResignationSourceNote source={resignationInfo?.tenderResignationDate.source} href={(movementId) => movementPageHref(emp.employmentId, 'view', movementId)} />
-              </PersonnelField>
-              <PersonnelField fieldId="employment.employment_dates_and_service.resignationdate" mode="record">
-                {readOnlyValue("employment.employment_dates_and_service.resignationdate", resignationInfo?.resignationDate.value ? formatDmy(resignationInfo.resignationDate.value) : null)}
-                <ResignationSourceNote source={resignationInfo?.resignationDate.source} href={(movementId) => movementPageHref(emp.employmentId, 'view', movementId)} />
-              </PersonnelField>
-              <PersonnelField fieldId="employment.employment_dates_and_service.lastworkingdate" mode="record">
-                {readOnlyValue("employment.employment_dates_and_service.lastworkingdate", resignationInfo?.lastWorkingDate.value ? formatDmy(resignationInfo.lastWorkingDate.value) : null)}
-                <ResignationSourceNote source={resignationInfo?.lastWorkingDate.source} href={(movementId) => movementPageHref(emp.employmentId, 'view', movementId)} />
-              </PersonnelField>
-            </div>
-            <p className="text-xs text-muted-foreground">{t('employmentInfo.resignationMovementNote')}</p>
-            <Link href={newMovementHref} className="text-sm font-medium text-primary underline">{t('employmentInfo.resignationMovementLink')}</Link>
-          </div>
-        </fieldset>
-
-        <p className="text-xs text-muted-foreground">{t('employmentInfo.superiorNote')}</p>
+        <EmploymentDatesSections
+          emp={emp}
+          employmentType={current?.employmentType ?? null}
+          groupServiceLabel={groupServiceLabel}
+          currentServiceLabel={currentServiceLabel}
+          resignation={resignationInfo}
+          pointer={changeInMovement}
+          historyHref={movementHistoryHref(emp.employmentId)}
+          viewHref={(movementId) => movementPageHref(emp.employmentId, 'view', movementId)}
+        />
       </form>
     </Card>
   ) : null;
@@ -4783,7 +4579,7 @@ export default async function EmployeePage({
 
   const directSuperiorCard = (
     <Card id="section-direct-superior">
-      <SectionHeader title={t('directSuperiorTitle')} />
+      <SectionHeader title={t('directSuperiorTitle')} subtitle={t('directSuperiorCaption')} />
       <div className="space-y-4 p-4">
         <div className="text-sm">
           <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('directSuperiorCurrent')}</div>
@@ -4850,7 +4646,7 @@ export default async function EmployeePage({
   // approver-routing only — the delegate gains NO visibility of the delegator's reports.
   const delegationsCard = (
     <Card id="section-delegations">
-      <SectionHeader title={t('delegationsTitle')} />
+      <SectionHeader title={t('delegationsTitle')} subtitle={t('delegationsCaption')} />
         <div className="p-4">
           {delegations.length === 0 ? (
             <div className="text-sm text-muted-foreground">{t('delegationsEmpty')}</div>

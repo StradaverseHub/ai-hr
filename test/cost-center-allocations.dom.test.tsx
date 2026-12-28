@@ -18,6 +18,11 @@ async function confirmPreview(){
 }
 
 beforeEach(()=>{vi.clearAllMocks();ports.preview.mockImplementation(async input=>({ok:true,value:{...input,total:5000,digest:'d'.repeat(64)}}));ports.save.mockResolvedValue({ok:true});ports.read.mockResolvedValue({...value,revision:4});});afterEach(cleanup);
+it('says in one line what the card is for, under its title (14ea8ebd)',()=>{
+ show();const caption=screen.getByText('How this employee’s cost is shared');
+ expect(caption.closest('[data-ui-section-header]')).toHaveTextContent('Cost Center Allocation');
+ expect(document.getElementById('section-cost-center-allocations')).toContainElement(caption);
+});
 it('shows an unset split and unallocated remainder, validates totals and previews the complete replacement',async()=>{
  show();expect(screen.getByText('Unallocated: 100.00%')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Add cost center'}));fireEvent.change(screen.getByLabelText('Cost Center 1'),{target:{value:'a'}});fireEvent.change(screen.getByLabelText('Allocation (%) 1'),{target:{value:'100.01'}});expect(screen.getByRole('alert').textContent).toContain('100');expect(screen.getByRole('button',{name:'Preview changes'}).hasAttribute('disabled')).toBe(true);
  fireEvent.change(screen.getByLabelText('Allocation (%) 1'),{target:{value:'50.00'}});fireEvent.click(screen.getByRole('button',{name:'Preview changes'}));await screen.findByRole('heading',{name:'Review the complete replacement set'});expect(ports.save).not.toHaveBeenCalled();await confirmPreview();await waitFor(()=>expect(ports.save).toHaveBeenCalledWith({employmentId:'employment',effectiveDate:'2026-01-01',expectedRevision:3,operation:'replace',rows:[{costCenterId:'a',percentage:'50.00'}]},'d'.repeat(64)));expect(ports.refresh).toHaveBeenCalledOnce();

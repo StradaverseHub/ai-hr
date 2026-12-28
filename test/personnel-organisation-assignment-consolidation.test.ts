@@ -278,6 +278,8 @@ describe('consolidated Organisation Assignment save — both legs in one submit'
 });
 
 const REPO = path.resolve(__dirname, '..');
+/** 14ea8ebd — what the Employment Dates form draws, in its own file. */
+const sectionsSrc = fs.readFileSync(path.join(REPO, 'app/admin/personnel/[employmentId]/employment-dates-sections.tsx'), 'utf8');
 const pageSrc = fs.readFileSync(
   path.join(REPO, 'app/admin/personnel/[employmentId]/page.tsx'),
   'utf8',
@@ -328,7 +330,8 @@ describe('8ebabbf2 — the Employment tab has no organisation-assignment writer 
       const infoForm = pageSrc.slice(
         pageSrc.indexOf('<form action={setEmploymentInfoAction}'),
         pageSrc.indexOf('</form>', pageSrc.indexOf('<form action={setEmploymentInfoAction}')),
-      );
+      ) + sectionsSrc;
+      expect(infoForm).toContain('<EmploymentDatesSections');
       expect(infoForm, `${f} must not ride along on the Employment Dates save`).not.toContain(`name="${f}"`);
     }
   });
@@ -344,8 +347,10 @@ describe('8ebabbf2 — the Employment tab has no organisation-assignment writer 
   it('points the administrator at Movement where the editing used to be', () => {
     expect(pageSrc).toContain("t('employmentInfo.assignmentViewOnlyNote')");
     expect(pageSrc).toContain("t('employmentInfo.assignmentViewOnlyLink')");
-    // The link must open the New Event form itself, not merely the Movement tab.
-    expect(pageSrc).toContain("const newMovementHref = movementPageHref(emp.employmentId, 'new')");
+    // The link opens the New Event form itself for HR who may use it. HR who may only view get the history instead,
+    // because that form answers "page not found" to them (14ea8ebd; opened for real in employment-tab-14ea8ebd.test.ts).
+    expect(pageSrc).toContain('const changeInMovement = movementPointer(emp.employmentId, { canCorrectMovement, canRehire });');
+    expect(pageSrc.match(/pointer=\{changeInMovement\}/g)).toHaveLength(2);
   });
 
   it('still adds no migration — this item changes presentation and permissions only', () => {
@@ -382,7 +387,7 @@ describe('i18n', () => {
   it('carries the view-only pointer text in all six locales', () => {
     for (const loc of LOCALES) {
       const ei = load(loc).people.detail.employmentInfo;
-      for (const k of ['assignmentViewOnlyNote', 'assignmentViewOnlyLink', 'joinDatesViewOnlyNote']) {
+      for (const k of ['assignmentViewOnlyNote', 'assignmentViewOnlyLink', 'joinDatesViewOnlyNote', 'resignationMovementNote', 'movementHistoryLink', 'viewInMovement']) {
         expect(typeof ei[k], `${loc} must define ${k}`).toBe('string');
         expect(ei[k].trim().length, `${loc}: ${k} must not be blank`).toBeGreaterThan(0);
       }

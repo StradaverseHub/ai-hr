@@ -115,6 +115,7 @@ describe('Direct Superior — UI drift guards (dce55aff)', () => {
   it('has every directSuperior* label in all six locales, old reporting-line keys removed', () => {
     const KEYS = [
       'directSuperiorTitle',
+      'directSuperiorCaption',
       'directSuperiorCurrent',
       'directSuperiorLabel',
       'directSuperiorNone',

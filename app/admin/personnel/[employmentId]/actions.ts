@@ -1545,8 +1545,8 @@ async function applyEmploymentInfoSection(
     // by that name is ignored here AND by setEmploymentInfo (movement-tag gated).
     probationValue: str('probationValue'),
     probationUnit: str('probationUnit'),
-    extendedProbationValue: str('extendedProbationValue'),
-    extendedProbationUnit: str('extendedProbationUnit'),
+    // 14ea8ebd — extendedProbationValue / Unit are deliberately NOT read: the field left the Employment tab, so a
+    // forged post cannot write it. The stored value stays; Movement and the imports are its writers.
     noticeBeforeConfirmationValue: str('noticeBeforeConfirmationValue'),
     noticeBeforeConfirmationUnit: str('noticeBeforeConfirmationUnit'),
     noticeAfterConfirmationValue: str('noticeAfterConfirmationValue'),

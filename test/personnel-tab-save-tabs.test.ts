@@ -540,6 +540,28 @@ describe('420ebab5 r255 — one Save per tab on Bank & Statutory, Attendance and
       // The one that would have been silently wiped by a client-side form posting every field it knows.
       expect(emp.resignationDate, 'an absent field means leave as-is, not clear to NULL').toBe('2026-06-30');
     });
+
+    // 14ea8ebd — the Extended Probation Period left this tab. What was saved before stays, whatever is posted.
+    it.each([
+      ['what the tab posts now', {}],
+      ['a forged value and unit', { extendedProbationValue: '9', extendedProbationUnit: 'week' }],
+      ['a forged clear', { extendedProbationValue: '', extendedProbationUnit: '' }],
+    ])('keeps the stored extended probation period and its unit: %s', async (_name, forged: Record<string, string>) => {
+      await owner.db.update(schema.employment).set({ extendedProbationValue: 2, extendedProbationUnit: 'month', extendedConfirmationDate: '2026-09-30' }).where(eq(schema.employment.id, employmentId));
+      const result = await saveJobTabAction(payload(['employment'], {
+        [key('employment', 'employmentId')]: employmentId,
+        [key('employment', 'probationValue')]: '4',
+        [key('employment', 'probationUnit')]: 'month',
+        [key('employment', 'noticeAfterConfirmationValue')]: '2',
+        [key('employment', 'noticeAfterConfirmationUnit')]: 'month',
+        ...Object.fromEntries(Object.entries(forged).map(([name, value]) => [key('employment', name), value])),
+      }, employmentId, 'job'));
+      expect(result).toMatchObject({ ok: true, saved: ['employment'] });
+      expect(await readEmployment(employmentId)).toMatchObject({
+        probationValue: 4, noticeAfterConfirmationValue: 2,
+        extendedProbationValue: 2, extendedProbationUnit: 'month', extendedConfirmationDate: '2026-09-30',
+      });
+    });
   });
 
   // ── §5 the fence, on the server, per tab ──────────────────────────────────────────────────────────
