@@ -183,7 +183,7 @@ describe('the pictures', () => {
     console.info('LEAVE_APPROVAL_FLOW_PICTURE ' + JSON.stringify({ name: `4ba2e127-${name}`, png: image.base64 }));
   };
   // Whole: a window tall enough for all of the form, which the engine draws smaller. In use: a window as people have it, at
-  // its real size, scrolled so that the leave type is at the top.
+  // its real size, scrolled so that the leave type is at the top, or on a phone the dates, to have the section on it.
   it.each([[1280, 'en'], [375, 'en'], [375, 'ta'], [1280, 'ta']] as const)('both forms, at %i px in %s', async (width, locale) => {
     for (const [form, answer, banner] of [['request', EXAMPLES.usual, false], ['on-behalf', EXAMPLES.onBehalf, true]] as const) {
       const dialog = await openForm({ width, height: 1300, locale, banner, action: answering({ annual: answer }) });
@@ -192,7 +192,7 @@ describe('the pictures', () => {
       await page.viewport(width, 700);
       (document.activeElement as HTMLElement | null)?.blur();
       const scroller = [dialog, ...dialog.querySelectorAll<HTMLElement>('*')].find((el) => el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY));
-      scroller?.scrollBy(0, document.querySelector('[data-testid="leave-type-field"]')!.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12);
+      scroller?.scrollBy(0, document.querySelector(width < 768 ? 'input[name="startDate"]' : '[data-testid="leave-type-field"]')!.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12);
       await frames();
       await print(`${form}-in-use-${width}-${locale}`);
       cleanup();
