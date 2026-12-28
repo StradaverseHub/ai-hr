@@ -70,7 +70,7 @@ export function leaveGenerationRequestOf(input: unknown): LeaveGenerationRequest
   const {untilYear, ...request} = input as ReturnType<typeof leaveGenerationJobInput>;
   return untilYear === undefined ? request : {...request, year: untilYear};
 }
-/** Generate Entitlement (year-open plus its earned Annual Leave top-up) in the background. A month nobody can choose is
+/** Generate Entitlement (year-open plus its earned leave top-up) in the background. A month nobody can choose is
  * refused here, before anything is queued, and again when the worker plans the run. */
 export async function createLeaveGenerationJob(ctx: SessionContext, request: LeaveGenerationRequest) {
   assertGenerationMonth(request);

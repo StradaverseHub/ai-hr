@@ -1,7 +1,7 @@
 /**
  * r301 (e5018593) — THE ONE MESSAGE A GENERATE ENTITLEMENT RUN ENDS WITH.
  *
- * The run now does two things — the year-open grant and, for earned Annual Leave, the accrual — and the
+ * The run now does two things — the year-open grant and, for earned leave, the accrual — and the
  * reporter was promised one message covering both. This composes it from the RESULT alone: every figure is
  * one the engines returned (core/leave-generation.ts), nothing is re-derived, and the wording picks between
  * sentences only on facts the result states outright.

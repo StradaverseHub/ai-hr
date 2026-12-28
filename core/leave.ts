@@ -12654,7 +12654,6 @@ export async function accrueEarnedLeave(
       const archived = await tx
         .select({
           id: leaveType.id,
-          code: leaveType.code,
           name: leaveType.name,
           accrualMethod: leaveType.accrualMethod,
           ...leaveEarningColumns,
@@ -14265,18 +14264,20 @@ export async function readEntitlementPlanTx(
     if (!inWindow.some((r) => r.entryType === 'accrual')) return { ...none, projected, state: 'not_given' };
     const posted = round2(inWindow.reduce((sum, r) => sum + r.days, 0));
     if (!earnsAsOther(type)) return { type, projected, state: 'given', alreadyPosted: posted, delta: round2(projected.expected - posted), reversal: 0 };
-    // 54667f1a — days given before the type started to earn count (`daysGivenBeforeEarning`), and a recalculation does not take
-    // them back because less is earned by now: only what is above one year's entitlement is corrected, as it was before.
+    // 54667f1a — days given before the type started to earn count (`daysGivenBeforeEarning`). A recalculation takes back nothing
+    // because the method, or the table, has earned less by now: only what is above one year's entitlement is corrected, as for
+    // leave given up front. What is still to come this year is counted against it.
     const policy = applyLeaveTypeRules(policyFromTemplateBand({ fromYears: 0, toYears: null, days: projected.annualDays }), type)!;
     const { ahead } = daysGivenBeforeEarningOf({
       type, rows: ledgerByType.get(type.id) ?? [], policy, annualDays: projected.annualDays, cycleStart: projected.windowStart,
       hiredOn: emp.hiredOn, leaveCycle: resolveLeaveYearCycle(type.yearCycleOverride, emp.leaveCycle), serviceEnd: emp.terminatedOn,
     });
     const alreadyPosted = round2(posted + ahead);
-    const givenBefore = ahead > 0 || inWindow.some((r) => r.days > 0 && type.earningChangedAt !== null && r.createdAt < type.earningChangedAt);
     const upFront = creditRoundingFor({ ...policy, method: undefined });
     const wholeYear = Math.max(projected.annualDays, applyRounding(projected.annualDays, upFront.method, upFront.threshold, upFront.bands));
-    const expected = givenBefore ? Math.max(projected.expected, Math.min(alreadyPosted, wholeYear)) : projected.expected;
+    // Days credited after a last day of service that was recorded late were never earned.
+    const afterService = inWindow.reduce((sum, r) => (emp.terminatedOn != null && r.effectiveOn > emp.terminatedOn ? sum + r.days : sum), 0);
+    const expected = Math.max(projected.expected, Math.min(round2(alreadyPosted - afterService), wholeYear));
     return { type, projected: { ...projected, expected }, state: 'given', alreadyPosted, delta: round2(expected - alreadyPosted), reversal: 0 };
   };
 

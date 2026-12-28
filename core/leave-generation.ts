@@ -45,7 +45,7 @@
  * writes. So a run is: resolve the target set · run the engine · write the log.
  *
  * r301 (e5018593) MADE IT FOUR: resolve · year-open · EARNED ACCRUAL · log. The accrual is a second engine
- * (`accrueEarnedLeave`) aimed at the earned Annual Leave pairs the year-open skipped, in its own transaction
+ * (`accrueEarnedLeave`) aimed at the earned leave pairs the year-open skipped, in its own transaction
  * after the year-open has committed, and a failure there is returned on the result rather than thrown — the
  * same "the ledger is the truth" ordering stated below, one step further along. See the block in `generate`.
  *
@@ -304,7 +304,7 @@ export type LeaveGenerationResult = {
    * this column becomes the explanation of the days beside it with no further change here.
    */
   decidedBy: { employmentId: string; ruleName: string | null; templateName: string; alsoMatched: number }[];
-  /** r301 (e5018593) — the earned Annual Leave this generation added, or would add. See the type. */
+  /** r301 (e5018593) — the earned leave this generation added, or would add. See the type. */
   accrual: LeaveGenerationAccrual | null;
   /**
    * 9e2b2778 (revision 2) — every chosen employee with this run's result for them: the selection's matches
@@ -351,7 +351,7 @@ export async function runLeaveGeneration(
 
 /**
  * What one Generate Entitlement run is aimed at, read once before anything is written: the year, the selected
- * people (③), and the two facts the earned Annual Leave hand-over needs. Shared by the synchronous run and the
+ * people (③), and the two facts the earned leave hand-over needs. Shared by the synchronous run and the
  * background job (core/leave-cohort-worker.ts), so both select exactly the same people.
  */
 export type LeaveGenerationPlan = {
@@ -637,7 +637,7 @@ async function generate(
   const engineRows = res.rows;
   const counts = { granted: res.granted, skipped: res.skipped, forfeits: res.forfeits };
 
-  // r301 (e5018593) — the earned Annual Leave lines, handed to the accrual in its OWN transaction after the year-open
+  // r301 (e5018593) — the earned leave lines, handed to the accrual in its OWN transaction after the year-open
   // committed (see `leaveGenerationHandover`), the SAME `dryRun`, and a failure RECORDED, never thrown: the
   // entitlement above is written and stays written, and so are the days of the run's other accrual call.
   const handover = leaveGenerationHandover(plan, engineRows);
@@ -730,7 +730,7 @@ export async function completeLeaveGeneration(
   // entitlement sits correctly in the ledger. "Failed" here means the employee ended the run with no
   // entitlement for any selected type, which is the only reading an operator can act on.
   //
-  // r301 — …and so does an earned Annual Leave line the accrual REACHED, topped up or already up to date:
+  // r301 — …and so does an earned leave line the accrual REACHED, topped up or already up to date:
   // that employee's entitlement for the type is on the ledger. A line it did not reach stays exactly as it
   // was, including a future year's, whose days have not been earned yet.
   //
@@ -1222,8 +1222,9 @@ export type LeaveGenerationRunResults = LeaveGenerationRunRecord & {
     name: string;
     employeeCode: string | null;
     /**
-     * `earnedMethodNotAnnualLeave` is the SERVER's decision (`creditRunCovers`, lib/leave-earning.ts), made here because the stored item keeps only the outcome. It reads the type as it is now, which is what
-     * the r299 notice is about (nothing will add this type's days); the screen never restates the predicate.
+     * `earnedMethodNotAnnualLeave` is the SERVER's decision (`creditRunCovers`, lib/leave-earning.ts), made here because
+     * the stored item keeps only the outcome. It reads the type as it is now, which is what the r299 notice is about
+     * (nothing will add this type's days); the screen never restates the predicate.
      */
     lines: { leaveTypeId: string; leaveTypeName: string; outcome: LeaveYearGrantOutcome; earnedMethodNotAnnualLeave: boolean }[];
   }[];

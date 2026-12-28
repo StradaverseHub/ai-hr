@@ -35,7 +35,8 @@ Duration, Override, notice, Application Limits, D3 to D8) is a second pull reque
      its start counts there, so nothing is earned on top of it before 31 December, and it is not cut as last year's.
    - Earned to given up front: the next Generate Entitlement adds the rest of the year.
    - Between two earned methods: the run adds only what the new method has earned beyond what was given.
-   - Nothing is taken back, except above one year's entitlement (a lowered table).
+   - Nothing is taken back because a method, a table or a corrected join date has earned less by now. The run waits until the year
+     has caught up, and a recalculation corrects only what is above one year's entitlement or dated after the last day of service.
    - Annual Leave keeps the rules it had: a year that is open stays open when it moves to Full Entitlement, and a recalculation after
      a profile change can take back days given ahead.
 6. **Saving starts no run.** The next Generate Entitlement, Run Earned Accrual or recalculation uses the method.
@@ -59,6 +60,8 @@ These follow Annual Leave unless a line says otherwise.
   Annual Leave (code `ANNUAL`) and other types earn their part of that year.
 - Carry forward and Maximum Balance: the type's own settings, as for days given up front. A type with no carry forward and Yearly
   Accrual on the last day is credited on the last day and cut on the next one, as Annual Leave is.
+- Days HR adds by hand, by Leave Adjustments or as brought forward are extra, as they are when the leave is given up front: they are
+  not counted as this year's entitlement. The opening days an employee import gives are entitlement and count.
 - Legal minimum: not worked out for more types. D2's warning tells HR to check it.
 
 ## Consequences
