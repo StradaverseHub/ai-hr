@@ -127,20 +127,23 @@ export async function leaveManagementYearInputsTx(
 ): Promise<{ hiredOn: string | null; cycleByType: Map<string, string | null | undefined>; perEventTypeIds: ReadonlySet<string> }> {
   const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
   const ids = [...new Set(leaveTypeIds)];
-  const [row] = await tx.execute<{ hiredOn: string | null; companyCycle: string | null; overrides: Record<string, string | null> | null }>(sql`
+  const [row] = await tx.execute<{ hiredOn: string | null; companyCycle: string | null; overrides: Record<string, string | null> | null; noBalance: string[] | null }>(sql`
     select ${employment.hiredOn}::text as "hiredOn", ${company.leaveCycle} as "companyCycle",
       (select coalesce(jsonb_object_agg(lt.id, lt.year_cycle_override), '{}'::jsonb)
-         from ${leaveType} lt where ${anyUuid(sql`lt.id`, ids)}) as overrides
+         from ${leaveType} lt where ${anyUuid(sql`lt.id`, ids)}) as overrides,
+      (select jsonb_agg(lt.id) from ${leaveType} lt where ${anyUuid(sql`lt.id`, ids)} and lt.entitlement_type = 'none') as "noBalance"
     from ${employment}
     inner join ${company} on ${company.id} = ${employment.companyId}
     where ${employment.id} = ${selection.employmentId}::uuid and ${anyUuid(employment.companyId, selection.companyIds)}
   `);
   if (!row) throw new InquiryQueryError('Employee is unavailable in the selected companies');
   const overrides = row.overrides ?? {};
+  // ea12f4c1 — a No Balance type is given no days, so none per event: a cycle stored from before is kept and not read.
+  const noBalance = new Set(row.noBalance ?? []);
   return {
     hiredOn: row.hiredOn,
     cycleByType: new Map(ids.map((id) => [id, resolveLeaveYearCycle(overrides[id], row.companyCycle)])),
-    perEventTypeIds: new Set(ids.filter((id) => overrides[id] === EVENT_CYCLE_OVERRIDE)),
+    perEventTypeIds: new Set(ids.filter((id) => overrides[id] === EVENT_CYCLE_OVERRIDE && !noBalance.has(id))),
   };
 }
 

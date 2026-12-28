@@ -9332,6 +9332,13 @@
       "when": 1795495010870,
       "tag": "10870_leave_submission_approvers",
       "breakpoints": true
+    },
+    {
+      "idx": 14310,
+      "version": "7",
+      "when": 1795495010910,
+      "tag": "10910_leave_entitlement_type",
+      "breakpoints": true
     }
   ]
 }

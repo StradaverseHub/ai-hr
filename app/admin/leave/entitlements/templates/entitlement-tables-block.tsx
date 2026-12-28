@@ -70,6 +70,7 @@ import { TableCarryFields } from '@/components/leave/table-carry-fields';
 import { tableCarryFromRules, type TableCarry } from '@/core/leave-table-carry';
 import { EligibilityRuleForm } from '@/components/leave/eligibility-rule-form';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
 // 3a4efe9f — the ONE address that edits entitlement tables, named where every save already returns to it.
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
 import { BELOW_LEAVE_TYPE_HEADER, LEAVE_TYPE_PARAM } from '@/lib/leave-configuration-tabs';
@@ -346,6 +347,8 @@ export async function loadEntitlementTablesData(s: SessionContext, opts?: { sele
     leaveTypes: leaveTypes.map((x) => ({
       ...healthLeaveType(x, leaveCreditLive),
       noCompanyUsesReplacementCredit,
+      // ea12f4c1 — a No Balance type is given no days: Balance Health leaves it out, and no table is offered for it.
+      noBalance: leaveTypeHasNoBalance(x),
       // 16282297 — measured for the listed (not archived) types only; an archived type is not measured.
       employeesInSeveralTables: x.archivedAt || !overlap ? undefined : (overlap.conflictCountByType.get(x.id) ?? 0),
       eligibility: (x.eligibility ?? null) as LeaveTypeEligibility | null,
@@ -1625,9 +1628,10 @@ export async function EntitlementTablesBlock({
                         ) : (
                           <select className={inputCls} name="leaveTypeId" required defaultValue="">
                             <option value="">{t('pickLeaveType')}</option>
-                            {/* b3a88b4c — a type that follows Replacement Credit takes no table (the service refuses it). */}
+                            {/* b3a88b4c — a type that follows Replacement Credit takes no table (the service refuses it).
+                                ea12f4c1 — a No Balance type gives no days, so a table for it would reach nobody. */}
                             {leaveTypes
-                              .filter((x) => !x.archived && !x.followsReplacementCredit)
+                              .filter((x) => !x.archived && !x.followsReplacementCredit && !x.noBalance)
                               .map((x) => (
                                 <option key={x.id} value={x.id}>
                                   {x.name}

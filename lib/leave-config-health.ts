@@ -130,6 +130,11 @@ export type HealthLeaveType = {
    * following type can give nobody a day. Omitted ⇒ not measured ⇒ no finding.
    */
   noCompanyUsesReplacementCredit?: boolean;
+  /**
+   * ea12f4c1 — Entitlement Type is No Balance: employees are given no days, so no table, scheme or earning method is missing
+   * and `leaveConfigHealthAll` leaves the type out. Set by the screens that list leave types; omitted ⇒ Balance-Based.
+   */
+  noBalance?: boolean;
 };
 
 /**
@@ -500,7 +505,7 @@ export function newTableReachesNobody(h: LeaveConfigHealth): boolean {
  *
  * ARCHIVED TYPES ARE EXCLUDED, deliberately: an archived type configures nothing and grants nothing, so
  * listing it as "blocked" would be a permanent red row nobody can clear — the class of furniture that stops
- * a health card being read at all.
+ * a health card being read at all. NO BALANCE TYPES (ea12f4c1) ARE EXCLUDED for the same reason: they are given no days.
  */
 export function leaveConfigHealthAll(p: {
   leaveTypes: readonly HealthLeaveType[];
@@ -518,7 +523,7 @@ export function leaveConfigHealthAll(p: {
   }
   const rank = { blocked: 0, warning: 1, ready: 2 } as const;
   return p.leaveTypes
-    .filter((lt) => !lt.archived)
+    .filter((lt) => !lt.archived && !lt.noBalance)
     .map((lt) => {
       const templates = byType.get(lt.id) ?? [];
       const lineages = new Set(templates.map((t) => t.lineageId));
