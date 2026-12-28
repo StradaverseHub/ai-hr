@@ -28,6 +28,7 @@ import { addDays, outsideApproverFixture, TODAY } from './helpers/outside-approv
 import { bothInView, moved, placesSeen, watchPlaces } from './helpers/holds-still';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 import { recordWorkedHours } from './helpers/replacement-credit-claims';
+import { canDraw } from './helpers/script-fonts';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
 afterAll(async () => {
@@ -99,8 +100,10 @@ it('lists, filters and explains every record at four widths and in both themes, 
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
     expect((await page.goto(origin + address, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
-    await page.getByTestId('lch-tabs').waitFor();
+    // A hidden copy can stand beside the page for a moment while it streams in: wait for what is seen, then for exactly one.
+    await page.getByTestId('lch-tabs').filter({ visible: true }).first().waitFor();
     await page.waitForLoadState('networkidle');
+    await expect.poll(() => page.getByTestId('lch-tabs').count(), { timeout: 30_000 }).toBe(1);
     await page.waitForTimeout(600);
     return page;
   };
@@ -233,10 +236,12 @@ it('lists, filters and explains every record at four widths and in both themes, 
     const other = await context.newPage();
     other.setDefaultTimeout(90_000);
     expect((await other.goto(`${origin}/leave/credit`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
-    await other.getByTestId('lch-table').waitFor();
+    await other.getByTestId('lch-table').filter({ visible: true }).first().waitFor();
     await other.waitForLoadState('networkidle');
+    await expect.poll(() => other.getByTestId('lch-table').count(), { timeout: 30_000 }).toBe(1);
     expect(await other.evaluate(() => document.documentElement.classList.contains('dark')), name).toBe(!light);
-    expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth), name).toBe(true);
+    // Without a font for the language its letters are wide empty boxes, and the width says nothing (test/helpers/script-fonts.ts).
+    if (canDraw(locale)) expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('main')!.scrollWidth <= document.querySelector('main')!.clientWidth), name).toBe(true);
     expect(await other.locator('main').innerText(), name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|leaveCreditHistory\./);
     await shot(other, `laptop-7-${name}`);
     await other.getByTestId('lch-table').getByTestId('lch-view').first().click();
