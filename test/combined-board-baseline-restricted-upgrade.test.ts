@@ -389,6 +389,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14180,version:'7',when:1795495010780,tag:'10780_overtime_claim_condition',breakpoints:true},
  // 28 Dec 2026 (board 55958aa0, 10800, PROVISIONAL) — API Builder for administrators: the three API Builder permissions for every customer's System and HR Administrators roles (all companies), one system event and a new revision per customer, and app.access_install_defaults restated to give them to both roles. No table change.
  {idx:14200,version:'7',when:1795495010800,tag:'10800_api_builder_administrator_access',breakpoints:true},
+ // 28 Dec 2026 (board 40efe4ea, 10840, PROVISIONAL) — Application Status: app.leave_request_approver_names(uuid[]), the name and Employee ID of the people a leave request waits for or was decided by, for HR of the employee's company. One definer function and its grant. No table, column, policy or data change.
+ {idx:14240,version:'7',when:1795495010840,tag:'10840_leave_approver_names',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

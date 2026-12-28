@@ -600,6 +600,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14180,version:'7',when:1795495010780,tag:'10780_overtime_claim_condition',breakpoints:true},
  // 28 Dec 2026 (board 55958aa0, 10800, PROVISIONAL) — API Builder for administrators: the three API Builder permissions for every customer's System and HR Administrators roles (all companies), one system event and a new revision per customer, and app.access_install_defaults restated to give them to both roles. No table change.
  {idx:14200,version:'7',when:1795495010800,tag:'10800_api_builder_administrator_access',breakpoints:true},
+ // 28 Dec 2026 (board 40efe4ea, 10840, PROVISIONAL) — Application Status: app.leave_request_approver_names(uuid[]), the name and Employee ID of the people a leave request waits for or was decided by, for HR of the employee's company. One definer function and its grant. No table, column, policy or data change.
+ {idx:14240,version:'7',when:1795495010840,tag:'10840_leave_approver_names',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2517,6 +2519,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.overtime_claim_company_in_use(uuid)',app:true},
    {fn:'app.overtime_claim_company_delete_guard()',app:false},
    // 10780 end.
+   // 10840 (board 40efe4ea): the people a leave request waits for or was decided by, for HR of the employee's company (PUBLIC
+   // revoked, ai_hr_app executes; it checks the tenant, the caller's companies and the signed-in principal itself).
+   {fn:'app.leave_request_approver_names(uuid[])',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

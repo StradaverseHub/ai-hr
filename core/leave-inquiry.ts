@@ -35,6 +35,13 @@ export async function leaveInquiryContext(ctx: SessionContext, selectedCompanyId
   const session=captureSession(ctx),companyIds=selectedCompanyIds.slice(),captured=structuredClone(query);
   return withTenant(session, tx => leaveInquiryContextTx(tx,session,companyIds,captured,ctx),{readOnlySnapshot:true});
 }
+/** 40efe4ea — the same admission as leaveInquiryContextTx below, for HR's Application Status, which selects no employee:
+ * the principal first (its statements are bounded from here on), then the companies this administrator may read among the
+ * chosen ones. An empty answer is an empty screen, never "no restriction". */
+export async function admittedInquiryCompaniesTx(tx: Tx, ctx: SessionContext, selectedCompanyIds: readonly string[]) {
+  await assertInquiryPrincipalTx(tx,ctx);
+  return (await adminCompaniesTx(tx)).filter(c => selectedCompanyIds.includes(c.id));
+}
 async function leaveInquiryContextTx(tx: Tx, ctx: SessionContext, selectedCompanyIds: string[], query: InquiryQuery,actor:SessionContext,selectionOnly=false): Promise<LeaveInquiryContext> {
   await assertInquiryPrincipalTx(tx,ctx);
   const companies = (await adminCompaniesTx(tx)).filter(c => selectedCompanyIds.includes(c.id));
