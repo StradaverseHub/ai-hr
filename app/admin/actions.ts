@@ -1500,8 +1500,12 @@ export async function openLeaveYearAction(formData: FormData) {
     const pickPopulation = targetMode === 'individual' ? await listEmployeePickOptions(s) : [];
     // The run itself happens in the background (core/leave-cohort-worker.ts runs `runLeaveGeneration`'s phases in
     // batches of employees); this request only checks authority and enqueues. The page follows the job.
+    // 790f6fbc — the form posts a month only while a leave type in the run uses Monthly Accrual. Anything that is posted is
+    // checked by the service, whatever the screen offered.
+    const untilMonth = String(formData.get('untilMonth') ?? '').trim();
     const request: LeaveGenerationRequest = {
       year,
+      ...(untilMonth ? { untilMonth: Number(untilMonth) } : {}),
       // Empty ⇒ every type this sweep grants, exactly as the bare button did.
       leaveTypeIds: formData.getAll('leaveTypeIds').map(String).filter(Boolean),
       targetMode,

@@ -11,13 +11,14 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import { GenerateResultsList } from '@/components/leave/generate-results-list';
 import type { SearchAnswer } from '@/components/paged-search';
 import { Card, SectionHeader, pagerStepCls, pagerStepMutedCls, tableAmountCls, tableDateCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import { Drawer } from '@/components/ui/drawer';
 import { formatDmyTime } from '@/lib/date-display';
+import { generationMonthName } from '@/lib/leave-generation-month';
 import { GENERATION_RUN_PARAM, runResultRows } from '@/lib/leave-generation-results';
 import type { ListTotal } from '@/lib/pagination';
 import { cn } from '@/lib/utils';
@@ -34,8 +35,14 @@ const linkCls = 'whitespace-nowrap font-medium text-primary underline underline-
 /** The words of a run, the same in the table and in its panel. */
 function useRunWords() {
   const t = useTranslations('admin.leave');
+  const tMonth = useTranslations('admin.leaveGenerate.month');
+  const locale = useLocale();
+  /** "until September", or null for a run without a month. */
+  const until = (run: LeaveGenerationRunRecord) => (run.untilMonth == null ? null : tMonth('until', { month: generationMonthName(run.untilMonth, locale) }));
   return {
-    title: (run: LeaveGenerationRunRecord) => `${t('generateRunsHeading', { year: run.leaveYear })} · ${formatDmyTime(run.createdAt)}`,
+    until,
+    title: (run: LeaveGenerationRunRecord) =>
+      `${[t('generateRunsHeading', { year: run.leaveYear }), until(run)].filter(Boolean).join(', ')} · ${formatDmyTime(run.createdAt)}`,
     types: (run: LeaveGenerationRunRecord) => (run.leaveTypes === null ? t('generateReviewAllTypes') : run.leaveTypes.join(', ') || '—'),
     method: (run: LeaveGenerationRunRecord) => (run.targetMode === 'individual' ? t('adjustmentsByIndividual') : t('adjustmentsByCriteria')),
   };
@@ -122,7 +129,7 @@ export function GenerateRecords({
             <tr>
               <th scope="col" className={cn(thCls, 'w-31 min-w-31')}>{tRecords('madeAt')}</th>
               <th scope="col" className={cn(thCls, 'w-26 min-w-26')}>{tRecords('runBy')}</th>
-              <th scope="col" className={cn(thCls, 'w-16 min-w-16')}>{tGenerate('year')}</th>
+              <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{tGenerate('year')}</th>
               <th scope="col" className={cn(thCls, 'min-w-32')}>{tGenerate('types.label')}</th>
               <th scope="col" className={cn(thCls, 'w-24 min-w-24')}>{t('adjustmentsSelectionMethod')}</th>
               <th scope="col" className={amountHead}>{tRecords('selected')}</th>
@@ -142,7 +149,10 @@ export function GenerateRecords({
                   {formatDmyTime(run.createdAt).split(' ').map((part) => <Fragment key={part}><span className={tableDateCls}>{part}</span>{' '}</Fragment>)}
                 </td>
                 <td><span className="line-clamp-2" title={run.runBy ?? undefined}>{run.runBy ?? '—'}</span></td>
-                <td className="tabular-nums">{run.leaveYear}</td>
+                <td className="tabular-nums">
+                  {run.leaveYear}
+                  {words.until(run) ? <span className="line-clamp-2 text-xs leading-4 text-muted-foreground" title={words.until(run) ?? undefined}>{words.until(run)}</span> : null}
+                </td>
                 <td><span className="line-clamp-2" title={words.types(run)}>{words.types(run)}</span></td>
                 <td><span className="line-clamp-2" title={words.method(run)}>{words.method(run)}</span></td>
                 <td className={tableAmountCls}>{run.employeesSelected}</td>

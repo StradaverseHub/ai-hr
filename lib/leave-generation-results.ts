@@ -20,6 +20,7 @@
 import type {
   LeaveGenerationEmployee,
   LeaveGenerationLine,
+  LeaveGenerationLineSummary,
   LeaveGenerationResult,
   LeaveGenerationRunResults,
   LeaveYearGrantFigures,
@@ -42,15 +43,16 @@ export const GENERATION_FIX_LINKS = {
 } as const;
 export type GenerationFixLink = keyof typeof GENERATION_FIX_LINKS;
 
-/** One reason, as the screen prints it: an `admin.leave` key and, where there is one, the page to fix it on. */
-export type GenerationReason = { key: string; fix: GenerationFixLink | null };
+/** One reason, as the screen prints it: an `admin.leave` key, the day the sentence names (`{date}`), if any, and, where there is
+ *  one, the page to fix it on. */
+export type GenerationReason = { key: string; date?: string; fix: GenerationFixLink | null };
 
 /**
  * The engine's verdict on ONE (employee, leave type) line, in words. Display only: every branch below reads a
  * value the engine set; none re-asks the question. Lines that pass return null (nothing to explain).
  */
 export function generationLineReason(
-  l: Pick<LeaveGenerationLine, 'outcome' | 'earnedAccrual' | 'earnedMethodNotAnnualLeave'> & {
+  l: Pick<LeaveGenerationLine, 'outcome' | 'earnedAccrual' | 'earnedMethodNotAnnualLeave' | 'joinedAfterMonth'> & {
     noEntitlementDetail?: LeaveGenerationLine['noEntitlementDetail'];
   },
 ): GenerationReason | null {
@@ -68,6 +70,7 @@ export function generationLineReason(
     case 'unconfigured_method':
       return { key: 'generateOutcome_unconfigured_method', fix: 'leaveTypes' };
     case 'earned_method':
+      if (l.joinedAfterMonth) return { key: 'generateReason_joined_after_month', date: l.joinedAfterMonth, fix: null };
       return l.earnedMethodNotAnnualLeave
         ? { key: 'generateOutcomeEarnedMethodNotAnnualLeave', fix: 'leaveTypes' }
         : { key: 'generateOutcome_earned_method', fix: 'earnedAccrual' };
@@ -174,7 +177,12 @@ export type GenerationResultRow = {
    * pass, the same reason as `reasons`. Absent or empty ⇒ the list shows the reasons alone.
    */
   lines?: GenerationFigureLine[];
+  /** 790f6fbc — what the run gives for each leave type it works days out for, in leave-type order (the preview only). */
+  summary?: GenerationSummaryLine[];
 };
+
+/** 790f6fbc — one leave type's row of the table at the top of an employee's details. */
+export type GenerationSummaryLine = { leaveTypeId: string; leaveTypeName: string; summary: LeaveGenerationLineSummary };
 
 /** a4c7243d stage 3 — one leave type's figures as the results list prints them. */
 export type GenerationFigureLine = {
@@ -193,12 +201,18 @@ const byTypeName = (a: { leaveTypeName: string }, b: { leaveTypeName: string }) 
 export function previewResultRows(res: Pick<LeaveGenerationResult, 'employees' | 'lines'>): GenerationResultRow[] {
   const reasonsBy = new Map<string, GenerationResultRow['reasons']>();
   const figuresBy = new Map<string, GenerationFigureLine[]>();
+  const summaryBy = new Map<string, GenerationSummaryLine[]>();
   for (const l of res.lines) {
     const reason = generationLineReason(l);
     if (l.figures) {
       const list = figuresBy.get(l.employmentId) ?? [];
       list.push({ leaveTypeId: l.leaveTypeId, leaveTypeName: l.leaveTypeName, reason, figures: l.figures });
       figuresBy.set(l.employmentId, list);
+    }
+    if (l.summary) {
+      const list = summaryBy.get(l.employmentId) ?? [];
+      list.push({ leaveTypeId: l.leaveTypeId, leaveTypeName: l.leaveTypeName, summary: l.summary });
+      summaryBy.set(l.employmentId, list);
     }
     if (!reason) continue;
     const list = reasonsBy.get(l.employmentId) ?? [];
@@ -215,6 +229,7 @@ export function previewResultRows(res: Pick<LeaveGenerationResult, 'employees' |
     notIncluded: e.notIncluded,
     reasons: (reasonsBy.get(e.employmentId) ?? []).sort(byTypeName),
     lines: (figuresBy.get(e.employmentId) ?? []).sort(byTypeName),
+    summary: (summaryBy.get(e.employmentId) ?? []).sort(byTypeName),
   }));
 }
 

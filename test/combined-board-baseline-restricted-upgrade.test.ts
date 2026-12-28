@@ -389,6 +389,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14180,version:'7',when:1795495010780,tag:'10780_overtime_claim_condition',breakpoints:true},
  // 28 Dec 2026 (board 55958aa0, 10800, PROVISIONAL) — API Builder for administrators: the three API Builder permissions for every customer's System and HR Administrators roles (all companies), one system event and a new revision per customer, and app.access_install_defaults restated to give them to both roles. No table change.
  {idx:14200,version:'7',when:1795495010800,tag:'10800_api_builder_administrator_access',breakpoints:true},
+ // 28 Dec 2026 (board 790f6fbc, 10860, PROVISIONAL) — Generate Entitlement Until Month: leave_generation_run.until_month (1 to 12), leave_generation_run_item.earning_method and earned_days, all NULL on every row that predates it, and two optional keys in the leave_generation job's input shape.
+ {idx:14260,version:'7',when:1795495010860,tag:'10860_leave_generation_until_month',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -810,13 +812,15 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // the move field by field. Here every original setup row must still exist (none deleted, none added).
     if(table==='public.reward_setup_grant'){expect(retained[table].rows,table+' keeps every setup grant row').toHaveLength(original.rows.length);continue;}
     // 10000 (0fa3eb53 step 1) and 10680 (8753bcbc) are one-row UPDATEs: the movement_check kind's input_shape gains the
-    // optional keys replaceHistory and historicalRecords. Every original kind row is still there, and nothing else in any of them changes.
+    // optional keys replaceHistory and historicalRecords. 10860 (790f6fbc) does the same for leave_generation: untilMonth and
+    // untilYear. Every original kind row is still there, and nothing else in any of them changes.
     if(table==='public.bulk_job_kind'){
      type KindRow={kind:string;input_shape:Record<string,string>|null};
      const byKind=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as KindRow;return [value.kind,value] as const;}));
      const before=byKind(original.rows),after=byKind(retained[table].rows);
-     expect(before.size,table+' has one row per kind').toBe(original.rows.length);expect(before.has('movement_check'),table+' has the movement_check kind').toBe(true);
-     for(const [kind,row]of before)expect(after.get(kind),table+' keeps '+kind).toEqual(kind==='movement_check'?{...row,input_shape:{...row.input_shape,replaceHistory:'boolean?',historicalRecords:'boolean?'}}:row);
+     expect(before.size,table+' has one row per kind').toBe(original.rows.length);const added:Record<string,Record<string,string>>={movement_check:{replaceHistory:'boolean?',historicalRecords:'boolean?'},leave_generation:{untilMonth:'number?',untilYear:'number?'}};
+     for(const kind of Object.keys(added))expect(before.has(kind),table+' has the '+kind+' kind').toBe(true);
+     for(const [kind,row]of before)expect(after.get(kind),table+' keeps '+kind).toEqual(added[kind]?{...row,input_shape:{...row.input_shape,...added[kind]}}:row);
      continue;
     }
     // 10020 (2e1666ba rev 4) is a set-based UPDATE: a leave type with no cycle of its own (year_cycle_override NULL) gets

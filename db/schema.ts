@@ -9976,6 +9976,9 @@ export const leaveGenerationRun = pgTable(
     /** The entitlement year granted. Deliberately NOT a FK to leave_year_config: 4b0e76ae cleared that
      *  table and removed its screen, and the year list is computed by `entitlementYearOptions`. */
     leaveYear: integer('leave_year').notNull(),
+    /** 790f6fbc (10860): the month of `leave_year` that Monthly Accrual types were generated until, 1 to 12. NULL = no month
+     *  was used: every run before 10860, and a run with no Monthly Accrual type in it. */
+    untilMonth: integer('until_month'),
     /** The selected leave types, as posted. EMPTY = "every type this sweep grants" — a real, different
      *  value, and what the unscoped run has always done. */
     leaveTypeIds: jsonb('leave_type_ids').notNull().default(sql`'[]'::jsonb`),
@@ -10030,6 +10033,12 @@ export const leaveGenerationRunItem = pgTable(
     /** fa3f4ccb: ADVISORY. The floor stopped clamping at the reporter's written request, so this records a
      *  warning the engine computed and deliberately did not act on. */
     belowStatutoryFloor: boolean('below_statutory_floor').notNull().default(false),
+    /** 790f6fbc (10860): how the leave type gave its leave when the run was made: an `accrual_method` that earns, or
+     *  'grant_on_hire_prorated' for leave given up front. NULL = a run before 10860, or no method chosen. */
+    earningMethod: text('earning_method'),
+    /** 790f6fbc (10860): the earned days this run added, 0 when the accrual reached the line and had nothing to add. NULL = the
+     *  accrual did not reach it, or a run before 10860. `days` stays what the year opening granted. */
+    earnedDays: numeric('earned_days', { precision: 6, scale: 2 }),
     createdAt: createdAt(),
   },
   (t) => [

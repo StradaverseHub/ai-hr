@@ -56,18 +56,24 @@
  * would make the log a gate on the grant — which is precisely the confusion 4b0e76ae had to clear up about
  * `leave_year_config`.
  *
+ * ── GENERATE ENTITLEMENT UNTIL MONTH (790f6fbc) ───────────────────────────────────────────────────────
+ * A chosen month is NOT a new calculation. For Annual Leave with Monthly Accrual it only changes the as-at
+ * date the earned accrual is asked for: the last day of that month, or today when the month is not over
+ * (lib/leave-generation-month.ts, the one rule for months). `accrueEarnedLeave` then answers what it answers
+ * for that date, the preview through the same call. Every other earning method, the employee selection and the
+ * year opening keep `asOfLate`, exactly as without a month; a lump-sum type is never cut to a month, because
+ * the hire grant and the recalculation do not know one and would undo it.
+ *
+ * So a run makes at most TWO accrual calls (`leaveGenerationHandover`), each in its own transaction: a failure
+ * of one is reported and the other's days stay. The accrual counts every day already given in the leave cycle,
+ * later ones included, and posts only a shortfall: an earlier month chosen later adds nothing and removes
+ * nothing. Without a month (`plan.month` absent) the plan, the calls and the stored rows are what they were.
+ *
  * ── WHAT IS DELIBERATELY NOT IN THIS RELEASE ──────────────────────────────────────────────────────────
  * RECALCULATE PREVIOUS YEAR. The approved plan calls it "the most sensitive thing in this request" and
  * puts it in release two, behind an explicit per-employee delta preview, its own separate confirmation,
  * compensating ADJUSTMENT rows (never an UPDATE of a ledger row) and a `sys:` reason prefix. Nothing in
  * this file rewrites a closed year, and `runLeaveGeneration` has no parameter that could be made to.
- *
- * GENERATE LEAVE UNTIL <MONTH>. Also release two, and for a sharper reason than sequencing: it CHANGES
- * WHAT THE CALCULATION DOES. `openLeaveYear` posts a whole year's entitlement at 1 January; capping it at
- * a month is a new proration rule that the hire grant, `accrueEarnedLeave` and `projectExpectedEntitlement`
- * would all have to learn in the same breath, or the next profile save would re-project against the full
- * year and post a compensating adjustment clawing the difference back. That is the one-composition
- * invariant, and it is why this release adds a scope and a preview but not a single new formula.
  *
  * PRORATE FOR NEW EMPLOYEES is not a toggle here because it is not a decision this sweep makes.
  * r193 CORRECTED THE REASON WITHOUT CHANGING THE ANSWER: `openLeaveYear` used to skip everyone hired
@@ -100,9 +106,12 @@ import {
   informationLeaveReviewEmploymentIdsTx,
   isEarnedAccrualType,
   pairsWithLedgerRowsAfter,
+  pairsWithNextCycleStarted,
+  isAccrualUnconfigured,
   isEarnedMethod,
   openLeaveYear,
   type EarnedAccrualResult,
+  type EarnedAccrualWorking,
   type LeaveYearGrantFigures,
   type LeaveYearGrantOutcome,
   type LeaveYearGrantRow,
@@ -112,8 +121,9 @@ export type { LeaveYearGrantFigures, LeaveYearGrantWarning } from './leave';
 import { actorDisplayNameSql } from './actor-display-names';
 import { resolveOrgCriteriaTargets, type OrgCriteria } from './org-criteria';
 import { isAdmin } from '../lib/authz-model';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { formatPayPeriodMonth, todayInKualaLumpur } from '../lib/hr-date';
 import { csvSafeCell } from '../lib/csv';
+import { assertGenerationMonth, generationMonthKey, untilMonthAsOf } from '../lib/leave-generation-month';
 import { generationLinePasses, notIncludedReason } from '../lib/leave-generation-results';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
 
@@ -126,7 +136,17 @@ export type LeaveGenerationRequest = {
   /** `{}` is legal and means EVERYONE — core/org-criteria.ts's own semantics. The screen must show the count. */
   criteria?: OrgCriteria;
   employmentIds?: string[];
+  /**
+   * 790f6fbc — the month of `year` (1 to 12) that Annual Leave with Monthly Accrual is generated until. ABSENT = the run as it
+   * was before this field, which is also what a job queued before it asks for. Ignored, and not recorded, when no leave type
+   * in the run uses Monthly Accrual.
+   */
+  untilMonth?: number;
 };
+
+/** 790f6fbc — the month a run applied: its as-at date, and the leave types it applies to. */
+export type LeaveGenerationMonth = { untilMonth: number; asOf: string; leaveTypeIds: string[] };
+
 
 /** One line of the preview / the stored log, with the names a human needs to act on it. */
 export type LeaveGenerationLine = {
@@ -161,6 +181,29 @@ export type LeaveGenerationLine = {
    * from the earned accrual's own pair where that accrual reached the line. Display only, NOT stored.
    */
   figures?: LeaveYearGrantFigures;
+  /** 790f6fbc — this line's row of the table at the top of the employee's details. The preview only, NOT stored. */
+  summary?: LeaveGenerationLineSummary;
+  /** 790f6fbc — the joining date of an employee who joined after the chosen month, on a line that month left without days. */
+  joinedAfterMonth?: string;
+};
+
+/**
+ * 790f6fbc — WHAT ONE LEAVE TYPE GIVES ONE EMPLOYEE IN THIS RUN, each figure as the engines gave it. The screen prints them and
+ * works nothing out. Null = the run did not work the figure out for this line; the reason on the line says why.
+ */
+export type LeaveGenerationLineSummary = {
+  /** The leave type's `accrual_method`, or `UP_FRONT_METHOD` for one that gives its leave up front. Null when HR has not chosen one. */
+  earningMethod: string | null;
+  /** The chosen month, on a line it applies to. Null = "Not used". */
+  untilMonth: number | null;
+  /** The entitlement up to the month, or for the year when leave is given up front. */
+  earnedToDate: number | null;
+  /** What the employee holds for the leave year before this run. */
+  existing: number | null;
+  /** What this run adds: 0 when they hold as much, or more. */
+  additional: number;
+  /** An earned line the accrual reached: how `earnedToDate` came about. */
+  working: EarnedAccrualWorking | null;
 };
 
 /**
@@ -226,6 +269,14 @@ export type LeaveGenerationAccrual = {
   byLeaveType: { leaveTypeId: string; leaveTypeName: string; posted: number; upToDate: number; days: number }[];
   /** The accrual threw. The generation before it is ALREADY COMMITTED and stays so; this is the reason. */
   error: string | null;
+  /**
+   * 790f6fbc — only in a run until a month. `asOf` above is then the date of the types the month does not apply to, or the
+   * month's own date when there are none.
+   */
+  month?: LeaveGenerationMonth;
+  /** 790f6fbc — only in a run until a month, beside `error`: the leave types no earned days were added for. The figures above
+   *  are those of the other earned types, whose days are kept. */
+  failedLeaveTypes?: string[];
 };
 
 export type LeaveGenerationResult = {
@@ -261,6 +312,8 @@ export type LeaveGenerationResult = {
   employees: LeaveGenerationEmployee[];
   /** Chosen employees the run never reached. `employees.length` = passed + failed + this. */
   employeesNotIncluded: number;
+  /** 790f6fbc — the month this run applied. Absent when none was sent, or no leave type in the run uses Monthly Accrual. */
+  untilMonth?: number;
   /** Set only by `runLeaveGeneration` — the processing-log row this run wrote. */
   runId?: string;
 };
@@ -319,6 +372,8 @@ export type LeaveGenerationPlan = {
    * selection. A real run never sets this: the engine still refuses a selection that includes them.
    */
   needsReview?: string[];
+  /** 790f6fbc — the month this run applies, when one was sent and a leave type in the run uses Monthly Accrual. */
+  month?: LeaveGenerationMonth;
 };
 
 export async function planLeaveGeneration(
@@ -331,6 +386,10 @@ export async function planLeaveGeneration(
     // run refuse it identically rather than the preview quietly returning an empty, encouraging result.
     throw new Error('Choose an entitlement year between 2020 and 2100.');
   }
+  // r301: read ONCE and shared by the month check, the selection's late edge and the earned accrual below, so no two of them
+  // can straddle a midnight.
+  const today = todayInKualaLumpur();
+  assertGenerationMonth({ year, untilMonth: p.untilMonth }, today);
   const leaveTypeIds = dedupe(p.leaveTypeIds);
   const targetMode = p.targetMode === 'individual' ? 'individual' : 'criteria';
   const criteria = targetMode === 'criteria' ? (p.criteria ?? {}) : {};
@@ -365,10 +424,6 @@ export async function planLeaveGeneration(
   // year-boundary conditions, so this widens WHO IS CONSIDERED and never what is granted. It is honest
   // about one gap rather than hiding it: someone who joined AND left inside the year, both before the late
   // edge, is in neither pass. Their entitlement was granted at hire and is theirs already.
-  //
-  // r301: `today` is read ONCE and shared with the earned-accrual step below, so the late edge the
-  // selection used and the as-at date the accrual runs at cannot straddle a midnight.
-  const today = todayInKualaLumpur();
   const asOfLate = asOfForLeaveYear(year, today);
   const targets = await withTenant(ctx, async (tx) => {
     const at = (on: string) =>
@@ -431,31 +486,55 @@ export async function planLeaveGeneration(
   // r301 (parent hand-fix) — which leave types in scope are EARNED ANNUAL LEAVE, read BEFORE the year-open so the
   // two engines stay strictly sequenced with no transaction of this module's between them (§5's guard). Used below
   // to hand `already_open` pairs on those types to the accrual too.
-  const earnedAnnualTypeIds = new Set<string>(
-    (
-      await withTenant(ctx, (tx) =>
-        tx
-          .select({ id: leaveType.id, code: leaveType.code, role: leaveType.role, accrualMethod: leaveType.accrualMethod })
-          .from(leaveType)
-          .where(leaveTypeIds.length ? inArray(leaveType.id, leaveTypeIds) : undefined),
-      )
+  const earnedAnnualTypes = (
+    await withTenant(ctx, (tx) =>
+      tx
+        .select({
+          id: leaveType.id,
+          code: leaveType.code,
+          role: leaveType.role,
+          accrualMethod: leaveType.accrualMethod,
+          accrualUnconfigured: leaveType.accrualUnconfigured,
+          archivedAt: leaveType.archivedAt,
+        })
+        .from(leaveType)
+        .where(leaveTypeIds.length ? inArray(leaveType.id, leaveTypeIds) : undefined),
     )
-      .filter((t) => isEarnedAccrualType(t) && isEarnedMethod(t.accrualMethod))
-      .map((t) => t.id),
-  );
+  ).filter((t) => isEarnedAccrualType(t) && isEarnedMethod(t.accrualMethod));
+  const earnedAnnualTypeIds = new Set<string>(earnedAnnualTypes.map((t) => t.id));
+
+  // 790f6fbc — a month means something to Annual Leave with Monthly Accrual only. With none in the run it is dropped here, so
+  // it changes nothing and is not recorded.
+  const monthlyTypeIds = p.untilMonth === undefined ? [] : earnedAnnualTypes.filter((t) => t.archivedAt === null && usesMonthlyAccrual(t)).map((t) => t.id);
+  const month: LeaveGenerationMonth | undefined =
+    p.untilMonth !== undefined && monthlyTypeIds.length > 0
+      ? { untilMonth: p.untilMonth, asOf: untilMonthAsOf(year, p.untilMonth, today), leaveTypeIds: monthlyTypeIds }
+      : undefined;
 
   // r301 (parent hand-fix) — for a PAST year, which (employee, earned Annual Leave type) pairs already have ANY ledger
   // row dated after that year: their following year has started, so its carry has been (or is being) worked out on a
   // balance that did not include the old year's missing days. Read before the year-open, like the lookup above.
+  const toYearEnd = [...earnedAnnualTypeIds].filter((id) => !month?.leaveTypeIds.includes(id));
   const nextYearStarted =
-    today > `${year}-12-31` && earnedAnnualTypeIds.size > 0 && targets.length > 0
-      ? await pairsWithLedgerRowsAfter(ctx, { employmentIds: targets, leaveTypeIds: [...earnedAnnualTypeIds], after: `${year}-12-31` })
+    today > `${year}-12-31` && toYearEnd.length > 0 && targets.length > 0
+      ? await pairsWithLedgerRowsAfter(ctx, { employmentIds: targets, leaveTypeIds: toYearEnd, after: `${year}-12-31` })
       : new Set<string>();
-  return { plan: { year, leaveTypeIds, targetMode, criteria, givenIds, today, asOf, asOfLate, targets, earnedAnnualTypeIds: [...earnedAnnualTypeIds], nextYearStarted: [...nextYearStarted] } };
+  // 790f6fbc — the types a month applies to are held back by the employee's OWN leave year, which may end before December.
+  if (month) for (const key of await pairsWithNextCycleStarted(ctx, { employmentIds: targets, leaveTypeIds: month.leaveTypeIds, asOf: month.asOf, today })) nextYearStarted.add(key);
+  return { plan: { year, leaveTypeIds, targetMode, criteria, givenIds, today, asOf, asOfLate, targets, earnedAnnualTypeIds: [...earnedAnnualTypeIds], nextYearStarted: [...nextYearStarted], ...(month ? { month } : {}) } };
 }
 
+/** 790f6fbc — does "Generate Entitlement Until Month" apply to this leave type? Annual Leave that earns by the month, with its
+ *  earning method chosen. The screen's options carry this answer. */
+export function usesMonthlyAccrual(t: { role?: string | null; code?: string | null; accrualMethod?: string | null; accrualUnconfigured?: Date | string | null }): boolean {
+  return isEarnedAccrualType(t) && t.accrualMethod === 'earned_monthly' && !isAccrualUnconfigured(t);
+}
+
+/** 790f6fbc — one accrual call of a run. 'rest' is the only one without a month. */
+export type LeaveGenerationAccrualCall = { part: 'rest' | 'monthly'; asOf: string; leaveTypeIds: string[]; employmentIds: string[] };
+
 /** r301 — which year-open lines the SAME generation hands to the earned accrual (see the notes in `generate`). */
-export function leaveGenerationHandover(plan: Pick<LeaveGenerationPlan, 'year' | 'today' | 'asOfLate' | 'earnedAnnualTypeIds' | 'nextYearStarted'>, engineRows: readonly LeaveYearGrantRow[]) {
+export function leaveGenerationHandover(plan: Pick<LeaveGenerationPlan, 'year' | 'today' | 'asOfLate' | 'earnedAnnualTypeIds' | 'nextYearStarted' | 'month'>, engineRows: readonly LeaveYearGrantRow[]) {
   const { year, today } = plan;
   const earnedAnnualTypeIds = new Set(plan.earnedAnnualTypeIds);
   const nextYearStarted = new Set(plan.nextYearStarted);
@@ -479,14 +558,28 @@ export function leaveGenerationHandover(plan: Pick<LeaveGenerationPlan, 'year' |
       byLeaveType: [],
       error: null,
     } : null;
-  /** The one accrual call the hand-over makes, or null when there is nothing to hand over (or a future year). */
-  const call = earnedLines.length + openAnnualLeaveLines.length > 0 && handedLines.length > 0 && !skippedFutureYear
-    ? { asOf: plan.asOfLate, leaveTypeIds: [...new Set(handedLines.map((r) => r.leaveTypeId))], employmentIds: [...new Set(handedLines.map((r) => r.employmentId))] }
-    : null;
-  return { earnedLines, openAnnualLeaveLines, annualLeaveLines, handedLines, accrualStart, call };
+  /** The accrual calls the hand-over makes: none when there is nothing to hand over (or a future year), and one otherwise. A
+   *  run until a month has a second one, for the leave types the month applies to, as at that month (790f6fbc). */
+  const { month } = plan;
+  const callFor = (part: LeaveGenerationAccrualCall['part'], asOf: string, rows: readonly LeaveYearGrantRow[]): LeaveGenerationAccrualCall[] =>
+    rows.length > 0 && !skippedFutureYear
+      ? [{ part, asOf, leaveTypeIds: [...new Set(rows.map((r) => r.leaveTypeId))], employmentIds: [...new Set(rows.map((r) => r.employmentId))] }]
+      : [];
+  const byMonth = (r: LeaveYearGrantRow) => month !== undefined && month.leaveTypeIds.includes(r.leaveTypeId);
+  const calls = [
+    ...callFor('rest', plan.asOfLate, handedLines.filter((r) => !byMonth(r))),
+    ...(month ? callFor('monthly', month.asOf, handedLines.filter(byMonth)) : []),
+  ];
+  return { earnedLines, openAnnualLeaveLines, annualLeaveLines, handedLines, accrualStart, calls };
 }
 
-/** Fills the accrual half of the result from what the accrual engine returned for the handed-over pairs, and
+/** 790f6fbc — before a run's accrual calls are made: the date they work leave out for, and the month. */
+export function startGenerationAccrual(accrual: LeaveGenerationAccrual, plan: Pick<LeaveGenerationPlan, 'month'>, calls: readonly LeaveGenerationAccrualCall[]): void {
+  accrual.asOf = calls[0]?.asOf ?? null;
+  if (plan.month) accrual.month = plan.month;
+}
+
+/** Adds to the accrual half of the result what the accrual engine returned for one call's handed-over pairs, and
  * returns the pairs it reached. The caller decides when the engine ran and records its error if it failed. */
 export function applyGenerationAccrual(
   accrual: LeaveGenerationAccrual,
@@ -500,14 +593,14 @@ export function applyGenerationAccrual(
   const accrued = acc.pairs.filter((p) => handed.has(`${p.employmentId}|${p.leaveTypeId}`));
   // r301 (parent hand-fix) — counted from the PAIRS, not breakdown.employeeCount, which also counted pairs with
   // no entitlement to earn.
-  accrual.posted = accrued.filter((p) => p.days > 0).length;
-  accrual.upToDate = accrued.filter((p) => p.days <= 0).length;
-  accrual.days = round2(accrued.reduce((n, p) => n + p.days, 0));
-  accrual.byLeaveType = summariseByLeaveType({ ...acc, pairs: accrued });
-  accrual.forfeits = acc.forfeits;
+  accrual.posted += accrued.filter((p) => p.days > 0).length;
+  accrual.upToDate += accrued.filter((p) => p.days <= 0).length;
+  accrual.days = round2(accrued.reduce((n, p) => n + p.days, accrual.days));
+  // The calls of one run have different leave types, so their rows never meet.
+  accrual.byLeaveType = [...accrual.byLeaveType, ...summariseByLeaveType({ ...acc, pairs: accrued })].sort((a, b) => a.leaveTypeName.localeCompare(b.leaveTypeName));
+  accrual.forfeits += acc.forfeits;
   return accrued;
 }
-
 
 async function generate(
   ctx: SessionContext,
@@ -542,22 +635,29 @@ async function generate(
 
   // r301 (e5018593) — the earned Annual Leave lines, handed to the accrual in its OWN transaction after the year-open
   // committed (see `leaveGenerationHandover`), the SAME `dryRun`, and a failure RECORDED, never thrown: the
-  // entitlement above is written and stays written.
+  // entitlement above is written and stays written, and so are the days of the run's other accrual call.
   const handover = leaveGenerationHandover(plan, engineRows);
   const accrual = handover.accrualStart();
   let accrued: EarnedAccrualResult['pairs'] = [];
-  if (accrual && handover.call) {
-    accrual.asOf = handover.call.asOf;
-    try {
-      const acc = await accrueEarnedLeave(ctx, { asOf: handover.call.asOf, leaveTypeIds: handover.call.leaveTypeIds, employmentIds: handover.call.employmentIds, dryRun });
-      accrued = applyGenerationAccrual(accrual, handover, acc);
-      counts.forfeits += acc.forfeits;
-    } catch (e) {
-      accrual.error = (e as Error).message || 'Earned accrual failed.';
+  const failed: LeaveGenerationAccrualCall[] = [];
+  if (accrual) {
+    startGenerationAccrual(accrual, plan, handover.calls);
+    for (const call of handover.calls) {
+      try {
+        const acc = await accrueEarnedLeave(ctx, { asOf: call.asOf, leaveTypeIds: call.leaveTypeIds, employmentIds: call.employmentIds, dryRun });
+        accrued = [...accrued, ...applyGenerationAccrual(accrual, handover, acc)];
+        counts.forfeits += acc.forfeits;
+      } catch (e) {
+        accrual.error = accrual.error ?? ((e as Error).message || 'Earned accrual failed.');
+        failed.push(call);
+      }
     }
   }
-  return completeLeaveGeneration(ctx, plan, engineRows, counts, accrual, accrued, dryRun);
+  return completeLeaveGeneration(ctx, plan, engineRows, counts, { accrual, accrued, failed }, dryRun);
 }
+
+/** What a run's accrual calls came to: the figures, the pairs they reached, and the calls that failed. */
+export type LeaveGenerationAccrualOutcome = { accrual: LeaveGenerationAccrual | null; accrued: EarnedAccrualResult['pairs']; failed: readonly LeaveGenerationAccrualCall[] };
 
 /** ③–⑤'s ending: name the lines, count passed and failed, and — on a real run — write the processing log. The
  * year-open and accrual engines have already committed their own ledger rows and summary events. `logTx` runs
@@ -567,12 +667,11 @@ export async function completeLeaveGeneration(
   plan: LeaveGenerationPlan,
   engineRows: LeaveYearGrantRow[],
   counts: { granted: number; skipped: number; forfeits: number },
-  accrual: LeaveGenerationAccrual | null,
-  accrued: EarnedAccrualResult['pairs'],
+  { accrual, accrued, failed }: LeaveGenerationAccrualOutcome,
   dryRun: boolean,
   logTx?: (tx: Tx, runId: string, result: LeaveGenerationResult) => Promise<void>,
 ): Promise<LeaveGenerationResult> {
-  const { year, leaveTypeIds, targetMode, criteria, givenIds, targets, asOf, today } = plan;
+  const { year, leaveTypeIds, targetMode, criteria, givenIds, targets, asOf, today, month } = plan;
   const earnedAnnualTypeIds = new Set(plan.earnedAnnualTypeIds);
   // Which engine lines the accrual reached. Only an Annual Leave `earned_method` line can be — the accrual was
   // scoped to exactly those pairs — and the guard says so rather than trusting the scope to have held.
@@ -590,14 +689,35 @@ export async function completeLeaveGeneration(
   // employee's reason needs. Bounded by the selection; no per-employee query.
   const chosen = await withTenant(ctx, (tx) => readChosenEmployments(tx, [...new Set([...targets, ...givenIds])]));
   const chosenById = new Map(chosen.map((e) => [e.employmentId, e]));
-  // a4c7243d stage 3 — the earned accrual's own earned-to-date figure (preview only) onto the line it reached.
-  const earnedToDateBy = new Map(
-    accrued.filter((a) => a.earnedToDate != null).map((a) => [`${a.employmentId}|${a.leaveTypeId}`, a.earnedToDate!]),
-  );
-  const lines = (await withTenant(ctx, (tx) => nameLines(tx, engineRows, earnedAccrualOf, chosenById))).map((l) => {
-    const earnedToDate = earnedToDateBy.get(`${l.employmentId}|${l.leaveTypeId}`);
-    return l.figures && earnedToDate !== undefined ? { ...l, figures: { ...l.figures, earnedToDate } } : l;
+  // a4c7243d stage 3 — the earned accrual's own figures (preview only) onto the line it reached.
+  const pairBy = new Map(accrued.map((a) => [`${a.employmentId}|${a.leaveTypeId}`, a]));
+  const named = await withTenant(ctx, (tx) => nameLines(tx, engineRows, earnedAccrualOf, chosenById));
+  const lines = named.lines.map(({ heldForYear, ...l }): LeaveGenerationLine => {
+    const pair = pairBy.get(`${l.employmentId}|${l.leaveTypeId}`);
+    const earnedToDate = pair?.earnedToDate;
+    const byMonth = month !== undefined && month.leaveTypeIds.includes(l.leaveTypeId);
+    const hiredOn = chosenById.get(l.employmentId)?.hiredOn;
+    return {
+      ...l,
+      ...(l.figures && earnedToDate !== undefined ? { figures: { ...l.figures, earnedToDate } } : {}),
+      ...(dryRun && !NO_SUMMARY.has(l.outcome)
+        ? {
+            summary: lineSummary(l, {
+              pair,
+              heldForYear,
+              earnedAnnual: earnedAnnualTypeIds.has(l.leaveTypeId),
+              earningMethod: named.earningMethodOf.get(l.leaveTypeId) ?? null,
+              untilMonth: byMonth ? month.untilMonth : null,
+            }),
+          }
+        : {}),
+      ...(byMonth && !pair && l.outcome === 'earned_method' && hiredOn !== undefined && hiredOn > month.asOf ? { joinedAfterMonth: hiredOn } : {}),
+    };
   });
+  if (accrual?.month && failed.length > 0) {
+    const names = new Map(lines.map((l) => [l.leaveTypeId, l.leaveTypeName]));
+    accrual.failedLeaveTypes = [...new Set(failed.flatMap((call) => call.leaveTypeIds))].map((id) => names.get(id) ?? id).sort((a, b) => a.localeCompare(b));
+  }
   const reached = new Set(engineRows.map((r) => r.employmentId));
   // ⚠️ `already_open` COUNTS AS PASSED, and getting this wrong makes the summary actively misleading.
   // The reporter's figures are "235 Successful / 3 Failed", per EMPLOYEE. On a re-run — which is the
@@ -618,8 +738,9 @@ export async function completeLeaveGeneration(
   const employees = generationEmployees({ plan, lines, chosen, reached, passed, accruedBy });
   const employeesNotIncluded = employees.filter((e) => e.status === 'not_included').length;
 
+  const workedOutOn = month?.leaveTypeIds.includes(leaveTypeIds[0]) ? month.asOf : plan.asOfLate;
   const decidedBy = await withTenant(ctx, (tx) =>
-    resolveDecidedBy(tx, { employmentIds: [...reached].sort(), leaveTypeId: leaveTypeIds[0], asOf, on: today < asOf ? asOf : plan.asOfLate }),
+    resolveDecidedBy(tx, { employmentIds: [...reached].sort(), leaveTypeId: leaveTypeIds[0], asOf, on: today < asOf ? asOf : workedOutOn }),
   );
 
   const result: LeaveGenerationResult = {
@@ -634,6 +755,7 @@ export async function completeLeaveGeneration(
     accrual,
     employees,
     employeesNotIncluded,
+    ...(month ? { untilMonth: month.untilMonth } : {}),
   };
   if (dryRun) return result;
 
@@ -645,6 +767,7 @@ export async function completeLeaveGeneration(
         tenantId: ctx.tenantId,
         actorUserId: ctx.userId ?? null,
         leaveYear: year,
+        untilMonth: month?.untilMonth ?? null,
         leaveTypeIds,
         targetMode,
         criteria,
@@ -672,6 +795,8 @@ export async function completeLeaveGeneration(
           carry: r.carry.toFixed(2),
           forfeit: r.forfeit.toFixed(2),
           belowStatutoryFloor: r.belowStatutoryFloor,
+          earningMethod: named.earningMethodOf.get(r.leaveTypeId) ?? null,
+          earnedDays: accruedBy.get(`${r.employmentId}|${r.leaveTypeId}`)?.toFixed(2) ?? null,
         })),
       );
     }
@@ -689,7 +814,7 @@ export async function completeLeaveGeneration(
       // r301 — the earned half rides the same event as COUNTS and a failed flag: the accrual engine appends
       // its own `leave.earned-accrual.run` with the scope, and an error message is free text that has no
       // business in an immutable log.
-      payload: { year, leaveTypeIds, targetMode, criteriaAxes: Object.keys(criteria), employeesSelected: targets.length, granted: counts.granted, skipped: counts.skipped, forfeits: counts.forfeits, employeesPassed, employeesFailed, earnedAccrual: accrual ? { posted: accrual.posted, upToDate: accrual.upToDate, days: accrual.days, skippedFutureYear: accrual.skippedFutureYear, failed: accrual.error !== null } : null },
+      payload: { year, ...(month ? { untilMonth: month.untilMonth } : {}), leaveTypeIds, targetMode, criteriaAxes: Object.keys(criteria), employeesSelected: targets.length, granted: counts.granted, skipped: counts.skipped, forfeits: counts.forfeits, employeesPassed, employeesFailed, earnedAccrual: accrual ? { posted: accrual.posted, upToDate: accrual.upToDate, days: accrual.days, skippedFutureYear: accrual.skippedFutureYear, failed: accrual.error !== null } : null },
     });
     await logTx?.(tx, run.id, result);
     return run.id;
@@ -754,21 +879,51 @@ function summariseByLeaveType(acc: { breakdown: readonly { leaveTypeId: string; 
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
-/** Attach the employee and leave-type names the error table and the CSV need. IDs stay, names are added. */
+/** 790f6fbc — what a run records as the earning method of a leave type that gives its leave up front. */
+export const UP_FRONT_METHOD = 'grant_on_hire_prorated';
+
+/** 790f6fbc — lines the run could not have given days on, whatever the employee's service: their reason is the whole answer. */
+const NO_SUMMARY: ReadonlySet<LeaveYearGrantOutcome> = new Set(['not_eligible', 'pack_blocked', 'follows_replacement_credit']);
+
+/**
+ * 790f6fbc — one line's row of the preview's table, from the engine that decided the line: the earned accrual's own pair, or the
+ * year opening's own days beside what the employee already holds for the year. An earned line the accrual did not reach has no
+ * figure to show.
+ */
+function lineSummary(
+  l: Pick<LeaveGenerationLine, 'outcome' | 'days'>,
+  p: { pair: EarnedAccrualResult['pairs'][number] | undefined; heldForYear: number | undefined; earnedAnnual: boolean; earningMethod: string | null; untilMonth: number | null },
+): LeaveGenerationLineSummary {
+  const { pair, earningMethod, untilMonth } = p;
+  if (pair) return { earningMethod, untilMonth, earnedToDate: pair.earnedToDate ?? null, existing: pair.already ?? null, additional: pair.days, working: pair.working ?? null };
+  if (l.outcome === 'earned_method' || (l.outcome === 'already_open' && p.earnedAnnual)) {
+    return { earningMethod, untilMonth, earnedToDate: null, existing: null, additional: 0, working: null };
+  }
+  const existing = round2(p.heldForYear ?? 0);
+  const additional = l.outcome === 'granted' ? l.days : 0;
+  const known = l.outcome !== 'frozen' && l.outcome !== 'unconfigured_method';
+  return { earningMethod, untilMonth, earnedToDate: known ? round2(existing + additional) : null, existing, additional, working: null };
+}
+
+/** Attach the employee and leave-type names the error table and the CSV need. IDs stay, names are added. 790f6fbc: and each
+ *  leave type's earning method as it is now, for the log and the preview's table. */
 async function nameLines(
   tx: Tx,
   rows: LeaveYearGrantRow[],
   earnedAccrualOf: (r: LeaveYearGrantRow) => LeaveGenerationLine['earnedAccrual'],
   chosenById: ReadonlyMap<string, ChosenEmployment>,
-): Promise<LeaveGenerationLine[]> {
-  if (rows.length === 0) return [];
+): Promise<{ lines: (LeaveGenerationLine & Pick<LeaveYearGrantRow, 'heldForYear'>)[]; earningMethodOf: ReadonlyMap<string, string | null> }> {
+  if (rows.length === 0) return { lines: [], earningMethodOf: new Map() };
   const typeIds = [...new Set(rows.map((r) => r.leaveTypeId))];
   // 9e2b2778 — the employee names come from the one chosen-employment read (`readChosenEmployments`), which
   // covers every engine row: the engine only visits the selected targets.
-  const types = await tx.select({ id: leaveType.id, name: leaveType.name }).from(leaveType).where(inArray(leaveType.id, typeIds));
+  const types = await tx
+    .select({ id: leaveType.id, name: leaveType.name, accrualMethod: leaveType.accrualMethod, accrualUnconfigured: leaveType.accrualUnconfigured })
+    .from(leaveType)
+    .where(inArray(leaveType.id, typeIds));
   const empName = new Map([...chosenById.values()].map((e) => [e.employmentId, e.name]));
   const typeName = new Map(types.map((t) => [t.id, t.name]));
-  return rows.map((r) => ({
+  const lines = rows.map((r) => ({
     ...r,
     // An id rather than a blank when a name is unreadable: RLS can legitimately hide a row from an admin
     // scoped to one company, and a nameless line in an error table is a line nobody can act on.
@@ -776,6 +931,9 @@ async function nameLines(
     leaveTypeName: typeName.get(r.leaveTypeId) ?? r.leaveTypeId,
     earnedAccrual: earnedAccrualOf(r),
   }));
+  // Leave given up front is stored several ways (nothing, 'none', the hire grant); a record says the one that names it.
+  const earningMethodOf = new Map(types.map((t) => [t.id, isAccrualUnconfigured(t) ? null : isEarnedMethod(t.accrualMethod) ? t.accrualMethod : UP_FRONT_METHOD]));
+  return { lines, earningMethodOf };
 }
 
 /** 9e2b2778 — one chosen employment, as the results need it. */
@@ -947,6 +1105,8 @@ export type LeaveGenerationRunRecord = {
   /** Null when the login names nobody any more. */
   runBy: string | null;
   leaveYear: number;
+  /** 790f6fbc — the month Monthly Accrual was generated until. Null for a run without one, and for every run before it. */
+  untilMonth: number | null;
   /** An archived type keeps its name. Null when none was chosen, which covers every leave type. */
   leaveTypes: string[] | null;
   targetMode: 'criteria' | 'individual';
@@ -971,11 +1131,11 @@ function readRunsAsHr<T>(ctx: SessionContext, read: (tx: Tx) => Promise<T>): Pro
 }
 
 type RunRow = {
-  id: string; made_at: string; run_by: string | null; leave_year: number; every_type: boolean; types: string[]; target_mode: string;
+  id: string; made_at: string; run_by: string | null; leave_year: number; until_month: number | null; every_type: boolean; types: string[]; target_mode: string;
   selected: number; passed: number; failed: number; granted: number; forfeits: number;
 };
 /** `page` picks rows of leave_generation_run; who ran each, and the names of its leave types, are read for those rows alone. */
-const runRows = (page: SQL, order: SQL) => sql`select r.id, r.leave_year, r.target_mode, r.granted, r.forfeits,
+const runRows = (page: SQL, order: SQL) => sql`select r.id, r.leave_year, r.until_month, r.target_mode, r.granted, r.forfeits,
     to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as made_at,
     r.employees_selected as selected, r.employees_passed as passed, r.employees_failed as failed,
     ${actorDisplayNameSql(sql`r.actor_user_id`)} as run_by, jsonb_array_length(r.leave_type_ids) = 0 as every_type,
@@ -987,6 +1147,7 @@ const runRecordOf = (r: RunRow): LeaveGenerationRunRecord => ({
   createdAt: r.made_at,
   runBy: r.run_by,
   leaveYear: r.leave_year,
+  untilMonth: r.until_month,
   leaveTypes: r.every_type ? null : r.types,
   targetMode: r.target_mode === 'individual' ? 'individual' : 'criteria',
   employeesSelected: r.selected,
@@ -1140,6 +1301,16 @@ export async function leaveGenerationRunResults(
 // export, which uses lib/csv toCsv.
 const csvCell = (v: unknown): string => `"${csvSafeCell(String(v ?? '')).replace(/"/g, '""')}"`;
 
+/** 790f6fbc — the earning methods in the log's own language, English like the rest of it. An unknown value stays as stored. */
+const EARNING_METHOD_IN_LOG: Readonly<Record<string, string>> = {
+  [UP_FRONT_METHOD]: 'Full Entitlement (Upfront)',
+  earned_monthly: 'Monthly Accrual',
+  earned_quarterly: 'Quarterly Accrual',
+  earned_daily: 'Daily Accrual',
+  earned_yearly: 'Yearly Accrual (on each joining anniversary)',
+  earned_yearly_end: 'Yearly Accrual on the last day of the year',
+};
+
 /**
  * THE DOWNLOADABLE PROCESSING LOG.
  *
@@ -1170,8 +1341,12 @@ export async function leaveGenerationRunCsv(
         carry: leaveGenerationRunItem.carry,
         forfeit: leaveGenerationRunItem.forfeit,
         belowStatutoryFloor: leaveGenerationRunItem.belowStatutoryFloor,
+        earningMethod: leaveGenerationRunItem.earningMethod,
+        earnedDays: leaveGenerationRunItem.earnedDays,
         employeeName: person.fullName,
         leaveTypeName: leaveType.name,
+        leaveTypeRole: leaveType.role,
+        leaveTypeCode: leaveType.code,
       })
       .from(leaveGenerationRunItem)
       .innerJoin(employment, eq(employment.id, leaveGenerationRunItem.employmentId))
@@ -1188,7 +1363,12 @@ export async function leaveGenerationRunCsv(
       'Carried Forward',
       'Forfeited',
       'Below Statutory Floor',
+      // 790f6fbc — new columns go at the end. Empty for a run made before they were recorded.
+      'Earning Method',
+      'Generated Until',
+      'Earned Days Added',
     ];
+    const until = run.untilMonth === null ? '' : formatPayPeriodMonth(generationMonthKey(run.leaveYear, run.untilMonth), 'en');
     const body = items.map((i) =>
       [
         i.employeeName,
@@ -1199,6 +1379,10 @@ export async function leaveGenerationRunCsv(
         i.carry,
         i.forfeit,
         i.belowStatutoryFloor ? 'yes' : 'no',
+        i.earningMethod === null ? '' : (EARNING_METHOD_IN_LOG[i.earningMethod] ?? i.earningMethod),
+        // The month applies to Annual Leave with Monthly Accrual only, so only those lines name it.
+        i.earningMethod === 'earned_monthly' && isEarnedAccrualType({ role: i.leaveTypeRole, code: i.leaveTypeCode }) ? until : '',
+        i.earnedDays ?? '',
       ]
         .map(csvCell)
         .join(','),

@@ -8,7 +8,8 @@
  * Results of a past run (from its stored log, which holds no figures).
  *
  * IT DECIDES NOTHING. The status is the generation service's own, the reasons are `generationLineReason` over the engine's own
- * verdicts (lib/leave-generation-results.ts), and the 14 columns of the calculation (a4c7243d) print the engine's own values.
+ * verdicts (lib/leave-generation-results.ts), and the six columns of what the run gives (790f6fbc) and the 14 of the calculation
+ * (a4c7243d) print the engine's own values.
  *
  * IT HOLDS STILL. Every line has one height, and the table keeps the height of its first page while HR searches or turns the
  * pages, so nothing around it moves.
@@ -18,6 +19,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { codeAndPosition } from '@/components/leave/generate-employee-panes';
 import { usePagedRows } from '@/components/leave/generate-rows';
+import { GenerateSummaryTable } from '@/components/leave/generate-summary-table';
 import { PagedSearchBox, PagedSearchPager } from '@/components/paged-search';
 import { Badge, tableAmountCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
 import type { LeaveGenerationEmployee, LeaveYearGrantWarning } from '@/core/leave-generation';
@@ -58,6 +60,13 @@ const WARNING_KEY: Record<LeaveYearGrantWarning, string> = {
   leave_benefit_date: 'generateFigureWarn_leave_benefit_date',
 };
 
+/** The key is the engine verdict's own label; test/9e2b2778-generate-reasons.test.ts checks every value it can take, in every
+ *  language. */
+function useReasonText() {
+  const t = useTranslations('admin.leave');
+  return (reason: GenerationReason) => t(reason.key as Parameters<typeof t>[0], reason.date === undefined ? undefined : { date: formatDmy(reason.date) });
+}
+
 export function GenerateResultsList({
   rows,
   year,
@@ -92,9 +101,7 @@ export function GenerateResultsList({
       return next;
     });
 
-  // The key is the engine verdict's own label; test/9e2b2778-generate-reasons.test.ts checks every value it can take, in every
-  // language.
-  const reasonText = (reason: GenerationReason) => t(reason.key as Parameters<typeof t>[0]);
+  const reasonText = useReasonText();
   const statusLabel = (status: GenerationResultRow['status']) => {
     switch (status) {
       case 'granted':
@@ -170,7 +177,8 @@ export function GenerateResultsList({
                   : warnings.length
                     ? t(WARNING_KEY[warnings[0]] as Parameters<typeof t>[0])
                     : null;
-              const hasDetails = lines.length > 0 || r.reasons.length > 0;
+              const summary = r.summary ?? [];
+              const hasDetails = summary.length > 0 || lines.length > 0 || r.reasons.length > 0;
               const isOpen = hasDetails && open.has(r.employmentId);
               const panel = `${id}-${r.employmentId}`;
               const who = [r.name, r.employeeCode].filter(Boolean).join(' · ');
@@ -215,6 +223,7 @@ export function GenerateResultsList({
                             <span className="font-semibold">{lines.length ? tResults('calculationFor', { name: who }) : who}</span>
                             {lines.length ? <span className="text-xs text-muted-foreground">{tResults('scrollHint')}</span> : null}
                           </p>
+                          {summary.length ? <GenerateSummaryTable lines={summary} year={year} employeeName={r.name} /> : null}
                           {lines.length ? <FigureTable lines={lines} employeeName={r.name} /> : null}
                           <OtherReasons row={r} />
                         </div>
@@ -246,7 +255,7 @@ export function GenerateResultsList({
 
 /** The leave types the engine worked no figures out for (not eligible, already granted), one line each. */
 function OtherReasons({ row }: { row: GenerationResultRow }) {
-  const t = useTranslations('admin.leave');
+  const reasonText = useReasonText();
   const withFigures = new Set((row.lines ?? []).map((l) => l.leaveTypeId));
   const rest = row.reasons.filter((x) => !withFigures.has(x.leaveTypeId));
   if (rest.length === 0) return null;
@@ -256,7 +265,7 @@ function OtherReasons({ row }: { row: GenerationResultRow }) {
         <li key={x.leaveTypeId}>
           <span className="font-medium">{x.leaveTypeName}</span>
           {': '}
-          {t(x.reason.key as Parameters<typeof t>[0])} {x.reason.fix ? <FixLink to={x.reason.fix} /> : null}
+          {reasonText(x.reason)} {x.reason.fix ? <FixLink to={x.reason.fix} /> : null}
         </li>
       ))}
     </ul>
@@ -275,6 +284,7 @@ function FixLink({ to, className }: { to: keyof typeof GENERATION_FIX_LINKS; cla
 /** a4c7243d stage 3 — one employee's leave types with the engine's figures, one row each. The leave type stays in view. */
 function FigureTable({ lines, employeeName }: { lines: readonly GenerationFigureLine[]; employeeName: string }) {
   const t = useTranslations('admin.leave');
+  const reasonText = useReasonText();
   const words = 'px-3 py-2 whitespace-nowrap';
   const cell = cn(words, 'text-right tabular-nums');
   const head = cn(words, 'font-medium');
@@ -338,7 +348,7 @@ function FigureTable({ lines, employeeName }: { lines: readonly GenerationFigure
                 <td className="min-w-64 px-3 py-2">
                   {reason && (
                     <span className="block">
-                      {t(reason.key as Parameters<typeof t>[0])} {reason.fix ? <FixLink to={reason.fix} /> : null}
+                      {reasonText(reason)} {reason.fix ? <FixLink to={reason.fix} /> : null}
                     </span>
                   )}
                   {f.warnings.map((w) => (
