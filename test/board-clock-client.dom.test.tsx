@@ -241,10 +241,10 @@ describe('Web Clocking optional camera and uncertain commands',()=>{
     view.unmount();expect(stop).toHaveBeenCalledTimes(1);
   });
   it('closes a camera nobody has used for two minutes',async()=>{
-    const pass=letTimePass(),{stop}=allowCamera();mount('required');await waitFor(()=>expect(document.querySelector('video')).not.toBeNull());
+    const pass=letTimePass(),{stop}=allowCamera();getUserMedia.mockImplementation(async()=>{pass(110_000);return {getTracks:()=>[{stop}]} as unknown as MediaStream;});mount('required');await waitFor(()=>expect(document.querySelector('video')).not.toBeNull());
     // The picture is drawn before React runs the effect that starts the two minutes. Time that passed in between would not count.
     await act(async()=>{});
-    pass(110_000);await clockInDisabledFor(1100);expect(stop).not.toHaveBeenCalled();
+    await clockInDisabledFor(1100);expect(stop).not.toHaveBeenCalled();
     pass(11_000);await screen.findByText(cameraText.pausedIdle,{},{timeout:3000});expect(stop).toHaveBeenCalledTimes(1);expect(document.querySelector('video')).toBeNull();
   });
   it('never sends a photo older than two minutes',async()=>{
