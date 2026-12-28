@@ -83,7 +83,6 @@ export async function approvalTemplateLabels() {
     kindLabels,
     superiorLevels,
     hints,
-    fixedWarning: t('fixedWarning'),
   };
   const words = await levelWords();
   const preview = {

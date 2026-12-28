@@ -55,7 +55,9 @@ type FormState = { name: string; description: string; drafts: LevelDraft[]; cc: 
 
 function FormSection({ id, number, title, help, children }: { id: string; number: number; title: string; help?: ReactNode; children: ReactNode }) {
   return (
-    <Card id={id} aria-labelledby={`${id}-title`} role="region" className="scroll-mt-4 space-y-4 p-4 sm:p-5">
+    // Not a list page's card: the theme takes the border off a `data-ui-card` that holds a table and turns its main button
+    // black, and here a table comes and goes with what is open.
+    <Card data-ui-card={undefined} id={id} aria-labelledby={`${id}-title`} role="region" className="scroll-mt-4 space-y-4 p-3 atelier:rounded-xl sm:p-5">
       <div className="space-y-1">
         <h2 id={`${id}-title`} className="flex items-center gap-3 text-base font-semibold">
           <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">{number}</span>

@@ -124,9 +124,17 @@ describe('the approval levels on a phone and a desktop', () => {
     await press(sequential());
     expect(steps).toEqual({ 'Everyone Needs to Approve': [], 'Any One Approver': [], 'Sequential Approval': [] });
 
+    // Edit becomes Done, and the buttons beside it stay under the finger.
+    const buttons = (card: HTMLElement) => [edit(card), edit(card).nextElementSibling!].map((button) => {
+      const { left, top, width } = button.getBoundingClientRect(), row = size === 'desktop' && locale === 'en' ? top - card.getBoundingClientRect().top : 0;
+      return [left, width, row].map(Math.round);
+    });
+    const beforeEdit = [cards()[0]!, cards()[2]!].map(buttons), main = levels().querySelector('button[class~="bg-primary"]')!, colour = getComputedStyle(main).backgroundColor;
+
     // A superior level.
     await press(edit(cards()[1]!));
     expect(outside(), 'Direct Superior open').toEqual([]);
+    expect(buttons(cards()[0]!)).toEqual(beforeEdit[0]);
     expect(cutLists(), 'no list cuts its words').toEqual([]);
     const open = places(), chosen: Record<string, string[]> = {};
     for (const kind of ['manager_manager', 'fourth_level_manager', 'fifth_level_manager', 'third_level_manager']) {
@@ -140,6 +148,9 @@ describe('the approval levels on a phone and a desktop', () => {
     await press(edit(cards()[2]!));
     await waitFor(() => expect(ticks()).toHaveLength(20));
     expect(outside(), 'Selected Employees open').toEqual([]);
+    expect(buttons(cards()[2]!)).toEqual(beforeEdit[1]);
+    expect(cutLists(), 'no list cuts its words').toEqual([]);
+    expect(getComputedStyle(main).backgroundColor, 'a table on the screen changes no button').toBe(colour);
     const before = places(table()), box = table().getBoundingClientRect(), top = box.top + window.scrollY;
     for (const place of [2, 0, 1, 2, 4, 5, 6]) {
       await press(ticks()[place]!);
@@ -198,7 +209,7 @@ describe('with the keyboard alone', () => {
     for (const [place, count] of [[0, '1 employee selected'], [1, '2 employees selected']] as const) {
       await tabTo(() => ticks()[place]);
       await userEvent.keyboard(' ');
-      await waitFor(() => expect(within(levels()).getByText(count)).toBeTruthy());
+      await waitFor(() => expect(within(levels()).getAllByText(count), 'under the title and under the list').toHaveLength(2));
       expect(focused(), 'a tick keeps the focus').toBe(ticks()[place]);
     }
     await tabTo(() => radio(0), true);
@@ -275,6 +286,10 @@ describe('the pictures', () => {
     if (size === 'desktop') await shot('everyone-closed-1280-en');
     await press(edit(cards()[0]!));
     await waitFor(() => expect(ticks().filter((tick) => tick.checked)).toHaveLength(3));
+    if (size === 'desktop') {
+      const seen = table().querySelector('table')!.parentElement!.getBoundingClientRect().bottom;
+      expect([...table().querySelectorAll('tbody tr')].filter((row) => row.getBoundingClientRect().bottom <= seen).length, 'five people show at once, as on the mock-up').toBeGreaterThanOrEqual(5);
+    }
     await shot(`everyone-open-${SCREENS[size].width}-en`);
   });
 });

@@ -187,7 +187,7 @@ function LevelCard({
   return (
     <section id={dom(level.id)} tabIndex={-1} aria-labelledby={ids.title} {...dropTarget(drag.overLevel, drag.dropLevel)}
       className="overflow-hidden rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/60 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/60 px-2 py-2 sm:px-3">
         <DragHandle onStart={drag.level} onEnd={drag.end} />
         {/* The summary keeps the space of its longest words, and the badge its place, so a tick or a new mode moves nothing. */}
         <div className="min-w-0 flex-1 basis-48 sm:basis-64">
@@ -195,7 +195,7 @@ function LevelCard({
             <h3 id={ids.title} className="text-base font-semibold">{labels.levelTemplate.replace('{n}', String(n))}</h3>
             <span aria-hidden={issue ? undefined : true} className={issue ? '' : 'invisible'}><Badge variant="warning">{t('needsAttention')}</Badge></span>
           </div>
-          <p className="text-sm text-muted-foreground"><SameSpace show={`${locked ? 'all' : 'any'}${isSequential(level) ? '_in_order' : ''}` as const} options={summaries} /></p>
+          <p className="text-xs text-muted-foreground"><SameSpace show={`${locked ? 'all' : 'any'}${isSequential(level) ? '_in_order' : ''}` as const} options={summaries} /></p>
         </div>
         <span className="ml-auto flex flex-wrap gap-2">
           <Button type="button" variant="outline" className={wordButton} id={dom(`${level.id}-up`)} disabled={index === 0} aria-label={t('moveLevelUp', { level: n })} onClick={() => onMove(index - 1)}>{t('moveUp')}</Button>
@@ -203,7 +203,7 @@ function LevelCard({
           <Button type="button" variant="outline" className={wordButton} aria-label={t('removeLevel', { level: n })} onClick={onRemove}>{t('removeThisLevel')}</Button>
         </span>
       </div>
-      <div className="space-y-5 p-3 sm:p-4">
+      <div className="space-y-5 px-2 py-3 sm:p-4">
         <fieldset className="min-w-0">
           <legend className="mb-2 text-sm font-semibold">{t('modeLegend')}</legend>
           <div className="grid gap-3 md:grid-cols-2">
@@ -282,6 +282,7 @@ function SourceCard({
   onChange: (next: SourceDraft, focus?: string[]) => void; onRemove: () => void; onMove: (to: number) => void; issue: ReactNode; drag: DragHandlers;
 }) {
   const t = useTranslations('leaveApprovalTemplates.level');
+  const tPeople = useTranslations('leaveApprovalTemplates.people');
   const n = position + 1;
   const fixed = isFixedLevelKind(source.kind);
   const superior = superiorDepthOf(source.kind) !== null;
@@ -309,8 +310,8 @@ function SourceCard({
   };
   const type = (
     <div className="space-y-1 text-sm">
-      <label className="font-medium" htmlFor={dom(`${source.id}-type`)}>{t('sourceType')}</label>
-      <select id={dom(`${source.id}-type`)} className={`${inputCls} min-h-11`} value={superior ? 'direct_manager' : source.kind} onChange={(e) => setType(e.target.value as LeaveLevelKind)}>
+      <label className="block font-medium" htmlFor={dom(`${source.id}-type`)}>{t('sourceType')}</label>
+      <select id={dom(`${source.id}-type`)} className={`${inputCls} min-h-11 max-sm:px-2`} value={superior ? 'direct_manager' : source.kind} onChange={(e) => setType(e.target.value as LeaveLevelKind)}>
         {SOURCE_TYPES.map((kind) => (
           <option key={kind} value={kind} disabled={superiorDepthOf(kind) !== null ? freeLevel === null : !isFixedLevelKind(kind) && usedKinds.has(kind)}>{labels.kindLabels[kind]}</option>
         ))}
@@ -320,29 +321,30 @@ function SourceCard({
   return (
     <li id={dom(source.id)} tabIndex={-1} aria-label={t('sourceName', { ...named, total: level.sources.length })}
       {...dropTarget(drag.overSource, () => drag.dropSource(position))}
-      className="space-y-3 rounded-lg border border-border p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+      className="space-y-3 rounded-lg border border-border px-2 py-3 focus-visible:outline-none sm:p-3 focus-visible:ring-2 focus-visible:ring-ring">
+      {/* Everything keeps to the first line, so the buttons stay where they are when the words beside them take more lines. */}
+      <div className="flex flex-wrap items-start gap-x-2 gap-y-3">
         <DragHandle onStart={() => drag.source(source.id)} onEnd={drag.end} />
-        <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{n}</span>
-        <div className="min-w-0 flex-1 basis-40 sm:basis-56">
+        <span aria-hidden="true" className="my-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{n}</span>
+        <div className="min-w-0 flex-1 basis-40 py-0.5">
           <p className="text-sm font-semibold">{title}</p>
           {fixed && !open ? (
-            <p className="flex min-h-5 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
               <span className="min-w-0 break-words">{count === 0 ? t('noEmployees') : t('employeeCount', { count, names })}</span>
               {count > 0 && (
-                <button type="button" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4" aria-label={t('reviewEmployees', named)} onClick={() => onOpen(true)}>{t('review')}</button>
+                <button type="button" className="-my-3 inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4" aria-label={t('reviewEmployees', named)} onClick={() => onOpen(true)}>{t('review')}</button>
               )}
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">{superior ? levelName(source.kind) : labels.hints[source.kind]}</p>
+            <p className="text-sm text-muted-foreground">{fixed ? tPeople('selected', { count }) : superior ? levelName(source.kind) : labels.hints[source.kind]}</p>
           )}
         </div>
         <span className="ml-auto flex flex-wrap gap-2">
           <Button type="button" variant="outline" className={wordButton} id={dom(`${source.id}-up`)} disabled={position === 0} aria-label={t('moveSourceUp', named)} onClick={() => onMove(position - 1)}>{t('moveUp')}</Button>
           <Button type="button" variant="outline" className={wordButton} id={dom(`${source.id}-down`)} disabled={position === level.sources.length - 1} aria-label={t('moveSourceDown', named)} onClick={() => onMove(position + 1)}>{t('moveDown')}</Button>
-          {/* One width for both words, so Remove stays where it is. */}
-          <Button type="button" variant="outline" className={`${wordButton} min-w-20`} id={dom(`${source.id}-edit`)} aria-expanded={open} aria-describedby={issueId}
-            aria-label={open ? t('doneSource', named) : t('editSource', named)} onClick={() => onOpen(!open)}>{open ? t('done') : t('edit')}</Button>
+          {/* The two words share one width, so Remove stays where it is. */}
+          <Button type="button" variant="outline" className={wordButton} id={dom(`${source.id}-edit`)} aria-expanded={open} aria-describedby={issueId}
+            aria-label={open ? t('doneSource', named) : t('editSource', named)} onClick={() => onOpen(!open)}><SameSpace center show={open ? 'done' : 'edit'} options={[{ key: 'edit', text: t('edit') }, { key: 'done', text: t('done') }]} /></Button>
           <Button type="button" variant="outline" className={wordButton} aria-label={t('removeSource', named)} onClick={onRemove}>{t('remove')}</Button>
         </span>
       </div>
@@ -367,7 +369,7 @@ function SourceCard({
                   const id = source.employmentIds[from];
                   setPeople(moveItem(source.employmentIds, from, to), to > from ? [personId(id, 'down'), personId(id, 'up')] : [personId(id, 'up'), personId(id, 'down')]);
                 } : undefined} />
-              <p className="text-xs text-muted-foreground">{labels.fixedWarning}</p>
+              <p className="text-xs text-muted-foreground">{labels.hints[source.kind]}</p>
             </>
           ) : (
             <div className="grid items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
@@ -375,8 +377,8 @@ function SourceCard({
               {superior && (
                 <>
                   <div className="space-y-1 text-sm">
-                    <label className="font-medium" htmlFor={dom(`${source.id}-superior`)}>{t('superiorLevel')}</label>
-                    <select id={dom(`${source.id}-superior`)} className={`${inputCls} min-h-11`} value={source.kind} aria-describedby={dom(`${source.id}-superior-help`)}
+                    <label className="block font-medium" htmlFor={dom(`${source.id}-superior`)}>{t('superiorLevel')}</label>
+                    <select id={dom(`${source.id}-superior`)} className={`${inputCls} min-h-11 max-sm:px-2`} value={source.kind} aria-describedby={dom(`${source.id}-superior-help`)}
                       onChange={(e) => onChange({ ...source, kind: e.target.value as LeaveLevelKind })}>
                       {SUPERIOR_LEVEL_KINDS.map((kind) => <option key={kind} value={kind} disabled={usedLevels.has(kind)}>{levelName(kind)}</option>)}
                     </select>

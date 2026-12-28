@@ -45,7 +45,7 @@ function labelsOf(catalogue: Catalogue) {
   } as const;
   const noSuperior = (kind: keyof typeof superiorLevels) => fill(LA.previewSkippedNoSuperiorLevel, { superior: superiorLevels[kind] });
   const level: ApprovalLevelLabels = {
-    levelTemplate: P.level.title, kindLabels, superiorLevels, fixedWarning: LA.fixedWarning,
+    levelTemplate: P.level.title, kindLabels, superiorLevels,
     hints: {
       direct_manager: LA.hintDirectManager, manager_manager: LA.hintManagerManager, third_level_manager: LA.hintManagerManager,
       fourth_level_manager: LA.hintManagerManager, fifth_level_manager: LA.hintManagerManager, department_head: LA.hintDepartmentHead,
