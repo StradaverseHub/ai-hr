@@ -98,6 +98,11 @@ describe('54667f1a · nothing is offered', () => {
     await refused(f.nurul);
   });
 
+  it('by a stored rule that leads to the leave type itself: the form offers nothing either', async () => {
+    await owner.db.update(schema.leaveType).set({ overrideRules: [{ trigger: 'advance_notice_not_met', action: 'convert_to_emergency', enabled: true, targetLeaveTypeId: type }] }).where(eq(schema.leaveType.id, type));
+    await refused(f.nurul);
+  });
+
   it('while the Emergency Leave type is inactive; the box stays saved and offers again once it is active', async () => {
     const stored = async () => (await owner.db.select({ rules: schema.leaveType.overrideRules }).from(schema.leaveType).where(eq(schema.leaveType.id, type)))[0]!.rules;
     const saved = await stored();

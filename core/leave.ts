@@ -5165,7 +5165,7 @@ export async function previewLeaveDeduction(
       const rules = normalizeLeaveOverrideRules(lt.overrideRules);
       const today = p.today ?? todayInKualaLumpur();
       const noticeMin = lt.minAdvanceDays ?? null;
-      if (noticeMin != null && !isAdmin(ctx) && noticeConversionRule(lt, lt.id)) {
+      if (noticeMin != null && !isAdmin(ctx) && noticeConversionRule(lt, p.leaveTypeId)) {
         // 7daac043 — the SAME unit-aware measurement requestLeave makes, from the SAME two sources, behind
         // the SAME guards: no extra query on the calendar reading (every type until an administrator
         // changes one), and none for a backdated start whose notice window is empty either way. `hols` /
@@ -5182,7 +5182,7 @@ export async function previewLeaveDeduction(
           noticeHolidays = await resolveHolidaySet(tx, p.employmentId, today, p.startDate);
         }
         const noticeGiven = noticeDaysGiven(today, p.startDate, noticeDayType, noticeRoster, noticeHolidays, noticeRotation);
-        const target = noticeGiven < noticeMin ? await noticeOfferTx(tx, lt, lt.id) : null;
+        const target = noticeGiven < noticeMin ? await noticeOfferTx(tx, lt, p.leaveTypeId) : null;
         if (target) {
           overrides.push({
             toTypeName: target.name,
