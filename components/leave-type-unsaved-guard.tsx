@@ -19,8 +19,8 @@ export const UNSAVED_GUARD_MARK = '__aihrLeaveTypeUnsaved';
  * It wraps the whole screen: the back link, the header, the step bar and the panel. While the panel reports unsaved
  * changes, everything that would throw them away asks "Leave without saving?" first, and Stay keeps them:
  *   · a link inside the app (the back link, a step, the side menu): caught at the click, because a client navigation never
- *     fires beforeunload. A link to a place on this same page (`data-leave-section`, Review & Activate's Fix links) is let
- *     through: it scrolls there and loses nothing;
+ *     fires beforeunload. A link to a place on this same page (`data-leave-section`) is let through: it scrolls there and
+ *     loses nothing;
  *   · the browser's Back button (`useBackGuard`);
  *   · a control in the header that opens another leave type (`useAskBeforeLeavingLeaveType`);
  *   · closing or reloading the tab: the browser's own warning.

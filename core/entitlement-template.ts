@@ -1411,10 +1411,19 @@ export async function leaveTypeIdForRuleLineage(
   ctx: SessionContext,
   ruleLineageId: string,
 ): Promise<string | null> {
+  return (await entitlementTableForRuleLineage(ctx, ruleLineageId))?.leaveTypeId ?? null;
+}
+
+/** The entitlement table an eligibility rule gives, and that table's leave type: where an older address naming the rule
+ *  opens (4a310717). */
+export async function entitlementTableForRuleLineage(
+  ctx: SessionContext,
+  ruleLineageId: string,
+): Promise<{ leaveTypeId: string; lineageId: string } | null> {
   if (!ruleLineageId) return null;
   return withTenant(ctx, async (tx) => {
     const [row] = await tx
-      .select({ leaveTypeId: entitlementTemplate.leaveTypeId })
+      .select({ leaveTypeId: entitlementTemplate.leaveTypeId, lineageId: entitlementTemplate.lineageId })
       .from(entitlementEligibilityRule)
       .innerJoin(
         entitlementTemplate,
@@ -1422,7 +1431,7 @@ export async function leaveTypeIdForRuleLineage(
       )
       .where(eq(entitlementEligibilityRule.lineageId, ruleLineageId))
       .limit(1);
-    return row?.leaveTypeId ?? null;
+    return row ?? null;
   });
 }
 

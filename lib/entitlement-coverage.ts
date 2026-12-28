@@ -26,9 +26,13 @@ export type EntitlementCoverageSummary = {
   covered: number;
   uncovered: number;
   review: number;
+  /** Of those requiring review: the employees more than one table selects (the others lack a detail a table asks for). */
+  severalTables: number;
   /** Tables with a version in force on `asOf`. */
   tables: number;
   defaultTable: CoverageDefaultTable;
+  /** The default table as it is stored, in force or not. */
+  defaultTableLineageId: string | null;
   /** The leave type has its own "Who is eligible" rule. The counts are about tables only, and the page says so. */
   hasOwnEligibility: boolean;
   /** Everyone who receives the table, those requiring review included. `bands` follows the table's service ranges in order. */

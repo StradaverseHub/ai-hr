@@ -18,35 +18,28 @@ import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { ErrorBanner } from '@/components/ui';
 import { LeaveTypeUnsavedGuard } from '@/components/leave-type-unsaved-guard';
-import {
-  EntitlementTablesBlock,
-  loadEntitlementTablesData,
-} from '../../leave/entitlements/templates/entitlement-tables-block';
 import { leaveConfigScreenHref } from '@/components/leave-config-map';
-// 9fc1a7ab (Stage 1) — Leave Configuration: this page draws BOTH workspace tabs. `/admin/leave-config/policy` renders
-// it with the LEAVE_POLICY_VIEW mark (a symbol key no URL can carry), and everything below follows `view`.
+// 9fc1a7ab (Stage 1) — Leave Configuration: this page draws every workspace step but the Entitlement Table, and (4a310717)
+// Review & Activate. `/admin/leave-config/policy` renders it with the LEAVE_POLICY_VIEW mark (a symbol key no URL can
+// carry), and everything below follows `view`.
 import { LEAVE_POLICY_VIEW } from './leave-configuration-view';
 import {
   LEAVE_PAYROLL_VIEW_PARAM,
   LEAVE_PAYROLL_VIEW_VALUE,
-  LEAVE_POLICY_HREF,
-  employeeCoverageHref,
+  LEAVE_REVIEW_VIEW_VALUE,
+  entitlementSelectionHref,
   leaveConfigTabHref,
-  leavePolicyPlaceFor,
-  leavePolicySectionHref,
   leaveTypeIdFrom,
-  leaveTypeScreenHref,
   leaveTypeSetupMovedHref,
   leaveWorkspaceMovedHref,
   leaveWorkspaceSectionsFor,
   type LeaveWorkspaceSection,
+  type LeaveWorkspaceView,
 } from '@/lib/leave-configuration-tabs';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
-import { leavePolicyFindings, type LeavePolicyStep } from '@/core/leave-policy-review';
-import { leaveTypeConfigHealth } from '@/lib/leave-config-health';
 import { followsReplacementCredit } from '@/packs/leave/service';
-import { leaveTypeIdForRuleLineage } from '@/core/entitlement-template';
-import { LeavePolicyReview } from '../policy/policy-review';
+import { entitlementTableForRuleLineage } from '@/core/entitlement-template';
+import { LeaveTypeReviewScreen } from '../policy/review-screen';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
@@ -66,7 +59,6 @@ import { leaveRuleGroups } from '@/lib/leave-approval-rules';
 import { approvalTemplateLabels } from '../approval-chains/labels';
 import { levelsSummary } from '../approval-chains/page-data';
 import {
-  archiveLeaveTypeAction,
   saveLeaveTypeTabAction,
   setLeaveTypeRulesAction,
   updateLeaveTypeAction,
@@ -93,7 +85,7 @@ import {
  *
  * a32e894e revision 4 — TWO SCREENS, ONE ADDRESS. Without a leave type in the address this page is the LIST
  * (leave-type-list-screen.tsx), and nothing of the tabs is read. `?leaveType=<id>` is that leave type's own screen, on
- * each of the three views this page draws; one header stands on all five tabs (leave-type-screen-header.tsx). The rail
+ * each view this page draws; one header stands on all of them (leave-type-screen-header.tsx). The rail
  * that listed every leave type beside the tabs, and loaded all their panels, is gone.
  *
  * ⚠️ A SAVE MADE HERE LANDS HERE. The actions return to this leave type by its id in the address
@@ -126,8 +118,8 @@ export const generateMetadata = ({ searchParams }: { searchParams: Promise<{ lea
 export default async function LeaveConfigTypesPage({
   searchParams,
 }: {
-  /** `editTemplate` / `editRule` are the embedded Entitlement Tables' edit state — the same two params
-   *  the standalone screen uses, so the one shared block reads one contract on every mount. */
+  /** `editTemplate` / `editRule` opened a table or a benefit scheme here. Both are on the Entitlement Table step, and so
+   *  is where they open now (4a310717). */
   searchParams: Promise<{
     error?: string;
     editTemplate?: string;
@@ -139,47 +131,50 @@ export default async function LeaveConfigTypesPage({
     leaveType?: string;
     /** 9fc1a7ab — an older link that opens the Duplicate prompt of this leave type. */
     duplicate?: string;
-    /** 9fc1a7ab — open this step of this leave type: Review & Activate's "Fix" links (Leave Policy tab) and a moved
-     *  setting's "Edit in Step 1" (Step 1 of the Leave Type tab). */
+    /** 9fc1a7ab — open this section of this leave type: Review & Activate's links, and older saved addresses. */
     openStep?: string;
     openType?: string;
-    /** a32e894e Stage 1 — `?view=payroll` draws the Payroll Impact tab (the fifth), from the same page. */
+    /** a32e894e Stage 1 — `?view=payroll` draws Payroll Impact from the same page; 4a310717 — `?view=review` draws Review &
+     *  Activate. */
     view?: string;
     [LEAVE_POLICY_VIEW]?: true;
   }>;
 }) {
   const s = await requireAdmin();
   const sp = await searchParams;
-  // a32e894e Stage 1 — Payroll Impact is this page's third view, picked by `?view=payroll` (no new route: the same
-  // requireAdmin above, the same reads, the same writers). It only chooses which section is drawn; it grants nothing.
-  const view: 'type' | 'policy' | 'payroll' = sp[LEAVE_POLICY_VIEW]
+  // a32e894e Stage 1 / 4a310717 — Payroll Impact and Review & Activate are views of this page, picked by `?view=` (no new
+  // route: the same requireAdmin above, the same leaveConfig permission). It only chooses what is drawn; it grants nothing.
+  const view: LeaveWorkspaceView = sp[LEAVE_POLICY_VIEW]
     ? 'policy'
     : sp[LEAVE_PAYROLL_VIEW_PARAM] === LEAVE_PAYROLL_VIEW_VALUE
       ? 'payroll'
-      : 'type';
+      : sp[LEAVE_PAYROLL_VIEW_PARAM] === LEAVE_REVIEW_VIEW_VALUE
+        ? 'review'
+        : 'type';
   /*
-   * 9fc1a7ab — OLD ADDRESSES KEPT AS REDIRECTS. `?editTemplate=` / `?editRule=` opened the tables block on the leave
-   * type's "What they are entitled to" step. Tables are edited on the Entitlement Table tab, so `?editTemplate=` lands
-   * there on the same table; that step itself is a step of the Leave Policy tab now, so `?editRule=` (a benefit
-   * scheme, whose editor is still on that step) lands there with the same parameter and opens the step.
+   * 9fc1a7ab — OLD ADDRESSES KEPT AS REDIRECTS. `?editTemplate=` / `?editRule=` opened a table, and a benefit scheme, where
+   * the tables were drawn on the leave type (its "What they are entitled to" step, then Leave Policy). 4a310717: the tables
+   * are on the Entitlement Table step only, so both open there: the table's own row, and for a scheme the employee
+   * selection of the table it gives. A scheme that is gone opens the step, or every leave type's tables.
    */
-  if (view === 'type' && sp.editTemplate) {
-    redirect(`${ENTITLEMENT_TEMPLATES}?table=${encodeURIComponent(sp.editTemplate)}#table-${encodeURIComponent(sp.editTemplate)}`);
+  if (sp.editTemplate) {
+    const row = encodeURIComponent(sp.editTemplate);
+    redirect(
+      leaveTypeIdFrom(sp.leaveType)
+        ? `${leaveConfigTabHref(ENTITLEMENT_TEMPLATES, sp.leaveType, { table: sp.editTemplate })}#table-${row}`
+        : `${ENTITLEMENT_TEMPLATES}?table=${row}#table-${row}`,
+    );
   }
-  if (view === 'type' && sp.editRule) {
-    redirect(`${LEAVE_POLICY_HREF}?editRule=${encodeURIComponent(sp.editRule)}`);
+  if (sp.editRule) {
+    const table = leaveTypeIdFrom(sp.editRule) ? await entitlementTableForRuleLineage(s, sp.editRule) : null;
+    redirect(table ? entitlementSelectionHref(table.leaveTypeId, table.lineageId) : leaveConfigTabHref(ENTITLEMENT_TEMPLATES, sp.leaveType));
   }
-  // The scheme says which leave type it belongs to, so its editor opens on that leave type's own screen. One that no
-  // longer exists names none, and the page is the list.
-  if (view === 'policy' && sp.editRule && !sp.leaveType) {
-    const ruleTypeId = leaveTypeIdFrom(sp.editRule) ? await leaveTypeIdForRuleLineage(s, sp.editRule) : null;
-    if (ruleTypeId) redirect(leaveTypeScreenHref(ruleTypeId, 'policy', { editRule: sp.editRule }));
-  }
-  // 69d66f90 Stage 1 — AN OLD STEP ADDRESS OPENS THE TAB THAT DRAWS THAT SECTION NOW. Before this item the Leave Type
-  // tab drew every step (`?openStep=application`), and Leave Policy's "Edit in Step 1" opened Step 1 there; a saved or
-  // bookmarked address of either kind lands on the tab that holds the section today, same leave type, and scrolls to it.
+  // 69d66f90 Stage 1 — AN OLD STEP ADDRESS OPENS THE PAGE THAT DRAWS THAT SECTION NOW, same leave type, and scrolls to it:
+  // a section that moved to Leave Policy, and (4a310717) the tables, carry forward and Review & Activate that left it.
   // Nothing is read before this, and the destination is guarded by the same requireAdmin.
-  const moved = leaveWorkspaceMovedHref(view, sp.openType ?? sp.leaveType, sp.openStep);
+  const placeType = leaveTypeIdFrom(sp.openType ?? sp.leaveType);
+  if (placeType && sp.openStep === 'carry') redirect(tableCarryCardHref(placeType));
+  const moved = leaveWorkspaceMovedHref(view, placeType, sp.openStep);
   if (moved) redirect(moved);
   // ef42c78b — the three-step set-up of a new leave type (16282297 phase B) is retired: a new leave type opens on these
   // same screens. An address of the old set-up opens the screen that holds its step now.
@@ -191,9 +186,11 @@ export default async function LeaveConfigTypesPage({
   const type = await leaveTypeOfAddress(asked);
   if (!type) return <LeaveTypeListScreen s={s} error={sp.error} notFound={!!(sp.leaveType || asked)} />;
 
-  // On the Leave Type tab both edit parameters redirected away above; on the Leave Policy tab `editRule` opens the
-  // benefit scheme editor of the entitlement step, as it always did.
-  const { error, editTemplate, editRule } = sp;
+  // 4a310717 — Review & Activate shows a summary and what is left to do. It draws no field, so it makes its own few reads
+  // and none of the workspace's.
+  if (view === 'review') return <LeaveTypeReviewScreen s={s} type={type} error={sp.error} />;
+
+  const { error } = sp;
   const t = await getTranslations('admin.leave');
 
   // 10b59703 — the job-grade list LEFT this read with Run earned accrual, whose scope selector was its
@@ -273,37 +270,6 @@ export default async function LeaveConfigTypesPage({
     },
   };
 
-  // The Leave Policy tab's tables block and Review & Activate read this; the other two tabs draw no table.
-  const entitlementTablesData = view === 'policy' ? await loadEntitlementTablesData(s) : null;
-  /** The leave type's Entitlement Tables (Leave Policy tab): the same block the Entitlement Table tab draws, scoped. */
-  const entitlementTablesSection = entitlementTablesData && (
-    <div className="space-y-1.5">
-      {/* 3a4efe9f — THE HELPER LINE IS THE SAME KEY, REWORDED, NOT A NEW ONE. `entitlementStep.tablesHint`
-          used to promise "Set this leave type's days, service ranges and who receives them below", which
-          stopped being true the moment the editor below it became read-only. It now says where tables are
-          managed and that changes made there appear here with no second save — the sentence the approved plan
-          asked for, in the place the old promise stood. Retired in place; the key is not deleted. */}
-      <p className="text-xs text-muted-foreground">{t('entitlementStep.tablesHint')}</p>
-      <EntitlementTablesBlock
-        data={entitlementTablesData}
-        leaveTypeId={lt.id}
-        editTemplate={editTemplate}
-        editRule={editRule}
-        /* 3a4efe9f — THIS TAB SHOWS THE TABLES AND NO LONGER EDITS THEM. The approved responsibility matrix:
-           creating, editing, stopping and deleting a table happen on the Entitlement tables tab alone; this
-           tab keeps the leave type's OWN rules — earning method, proration, rounding, the default table, the
-           benefit schemes and the job-grade coverage warning — every one of which stays editable here.
-           `leaveTypeId` above is UNCHANGED and must stay: read-only is a second property, not the removal of
-           the filter. */
-        tablesReadOnly
-        embeddedReturnView="policy"
-        /* …and `editTemplate` keeps doing what two guards require it to do here — choosing which leave type's
-           tab 3 opens — while now also highlighting the row it names, since it can no longer open an editor
-           for it. Arriving from a bookmark that pointed at a table is still an answer about that table. */
-        highlightTable={editTemplate}
-      />
-    </div>
-  );
   /**
    * a6fe37fc ROUND 4 — TAB 5's READ-OUT. `loadLeaveTypeApprovalReadout` (../approval-readout.tsx owns what it reads)
    * takes the tenant's active approval rules in ONE `loadApprovalRuleSet` call; the leave type's answer is then
@@ -375,111 +341,11 @@ export default async function LeaveConfigTypesPage({
     </p>
   );
 
-  // 69d66f90 Stage 1 — the Leave Cycle, carry forward and the application rules are edited on the Leave Policy page
-  // itself now, so each Fix / Edit link opens its place on that page (in place, without reloading, when the reader is
-  // already on it: policy-review.tsx marks the link with the place). The tables are fixed on the Entitlement Table step,
-  // and ef42c78b: a check about employees opens its Employee Coverage on the employees it counted.
-  const policyStepHref = (step: LeavePolicyStep, finding?: string) => {
-    const place = leavePolicyPlaceFor(step);
-    return place
-      ? leavePolicySectionHref(lt.id, place)
-      : step === 'assignment'
-        ? employeeCoverageHref(lt.id, { status: finding === 'employeesUncovered' ? 'uncovered' : finding === 'employeesInTwoTables' ? 'review' : null })
-        : leaveConfigTabHref(ENTITLEMENT_TEMPLATES, lt.id);
-  };
-  // 69d66f90 — a link names a section of this tab, or a place inside one (`?openStep=`); the page scrolls to it. The
-  // benefit scheme editor (`?editRule=`) is among the tables, so an address that opens it scrolls there.
+  // 69d66f90 — a link names a section of this tab, or a place inside one (`?openStep=`); the page scrolls to it.
   const openStep: LeaveWorkspaceSection | undefined =
     sp.openStep && (leaveWorkspaceSectionsFor(view) as readonly string[]).includes(sp.openStep)
       ? (sp.openStep as LeaveWorkspaceSection)
-      : view === 'policy' && (editRule || editTemplate)
-        ? 'tables'
-        : undefined;
-  // REVIEW & ACTIVATE (Leave Policy tab only): computed in memory from the row and the tables data read above.
-  const reviewSectionOf = (tables: NonNullable<typeof entitlementTablesData>) => {
-    const inForce = tables.templates.filter(
-      (x) => x.leaveTypeId === lt.id && x.validFrom <= tables.today && (x.validTo == null || x.validTo > tables.today),
-    );
-    /** PR 575 — the most days a year any band of a table in force gives, from the tables already read (no read). */
-    const bandDays = inForce.flatMap((x) => x.serviceBands.map((b) => Number(b.days))).filter((d) => Number.isFinite(d));
-    // ef42c78b — WHO IS LEFT WITHOUT A TABLE, AS THE RESOLVER HAS IT: a table a rule selects them for, else the only table
-    // when nothing selects, else the default table while a version of it is in force. A default whose table has stopped
-    // reaches nobody, so naming one is not enough.
-    const health = tables.leaveTypes.find((x) => x.id === lt.id);
-    const reach = health && leaveTypeConfigHealth({ leaveType: health, templates: tables.templates.filter((x) => x.leaveTypeId === lt.id), rules: tables.rules, grades: tables.activeGrades, today: tables.today });
-    const everyoneReached = reach?.soleTableApplies === true || reach?.defaultTableApplies === true;
-    // 0a9934e0 stage 1 — the minimum comes from the application-rules read above (not a listLeaveTypes column).
-    const minDaysPerApplication = applicationRule?.minDaysPerApplication == null ? null : Number(applicationRule.minDaysPerApplication);
-    const maxConsecutiveDays = lt.maxConsecutiveDays == null ? null : Number(lt.maxConsecutiveDays);
-    const findings = leavePolicyFindings(
-      {
-        role: lt.role ?? null,
-        code: lt.code,
-        accrualMethod: lt.accrualMethod ?? null,
-        yearCycleOverride: lt.yearCycleOverride ?? null,
-        eventDaysPerEvent: lt.eventDaysPerEvent == null ? null : Number(lt.eventDaysPerEvent),
-        accrualUnconfigured: lt.accrualUnconfigured ?? null,
-        roundingMethod: lt.roundingMethod ?? null,
-        roundingBands: lt.roundingBands ?? null,
-        entitlementRoundingMethod: lt.entitlementRoundingMethod ?? null,
-        entitlementRoundingBands: lt.entitlementRoundingBands ?? null,
-        allowNegativeBalance: lt.allowNegativeBalance ?? null,
-        maxNegativeBalance: lt.maxNegativeBalance == null ? null : Number(lt.maxNegativeBalance),
-        minDaysPerApplication,
-        maxConsecutiveDays,
-        maxDaysPerLeaveYear: lt.maxDaysPerLeaveYear == null ? null : Number(lt.maxDaysPerLeaveYear),
-        durations: (lt.durations as string[] | null) ?? null,
-        allowUnpaidLeave: lt.allowUnpaidLeave ?? null,
-        balanceSourceTypeId: lt.balanceSourceTypeId ?? null,
-        overrideRules: lt.overrideRules ?? null,
-        followsReplacementCredit: setup?.follows === true,
-      },
-      {
-        daysFromCredits: setup != null,
-        tablesInForce: inForce.length,
-        // Measured for active leave types only (the overlap report's own scope).
-        uncoveredEmployees: everyoneReached ? 0 : Number(tables.selection.uncoveredByType[lt.id] ?? 0),
-        employeesInTwoTables: Number(tables.selection.conflictCountByType[lt.id] ?? 0),
-        highestTableDays: bandDays.length ? Math.max(...bandDays) : null,
-      },
-    );
-    return (
-      <LeavePolicyReview
-        data={{
-          id: lt.id,
-          name: lt.name,
-          archived: !!lt.archivedAt,
-          yearCycleOverride: lt.yearCycleOverride ?? null,
-          accrualMethod: lt.accrualMethod ?? null,
-          accrualUnconfigured: lt.accrualUnconfigured != null,
-          accrualDay: lt.accrualDay ?? null,
-          roundingMethod: lt.roundingMethod ?? null,
-          entitlementRoundingMethod: lt.entitlementRoundingMethod ?? null,
-          carryForwardEnabled: lt.carryForwardEnabled ?? null,
-          carryForwardMax: lt.carryForwardMax == null ? null : Number(lt.carryForwardMax),
-          carryForwardPercent: lt.carryForwardPercent == null ? null : Number(lt.carryForwardPercent),
-          carryForwardExpiryMode: lt.carryForwardExpiryMode ?? null,
-          carryForwardExpiryMonths: lt.carryForwardExpiryMonths ?? null,
-          maxBalanceDays: lt.maxBalanceDays == null ? null : Number(lt.maxBalanceDays),
-          allowNegativeBalance: lt.allowNegativeBalance ?? false,
-          maxNegativeBalance: lt.maxNegativeBalance == null ? null : Number(lt.maxNegativeBalance),
-          durations: (lt.durations as string[] | null) ?? null,
-          backdatingLimitDays: lt.backdatingLimitDays ?? null,
-          minAdvanceDays: lt.minAdvanceDays ?? null,
-          minDaysPerApplication,
-          maxConsecutiveDays,
-          requiresDocument: lt.requiresDocument,
-          employeeRemarkRequired: lt.employeeRemarkRequired,
-          tablesInForce: inForce.length,
-          replacement: replacement && { follows: replacement.follows, shows: replacement.shows },
-        }}
-        findings={findings}
-        stepHref={policyStepHref}
-        stepPlace={leavePolicyPlaceFor}
-        activateAction={archiveLeaveTypeAction}
-      />
-    );
-  };
+      : undefined;
 
   const data: LeaveTypeTabsData = {
     id: lt.id,
@@ -612,19 +478,13 @@ export default async function LeaveConfigTypesPage({
               .map((x) => ({ id: x.id, name: x.name }))}
             /* 9fc1a7ab — each tab draws (and so renders on the server) only its own steps' nodes. */
             view={view}
-            entitlementTablesSection={entitlementTablesSection}
-            /* r270 (995387c6) — the schemes editor is only here now, so a link carrying either edit
-               parameter means "open tab 3", whatever tab this reader last left open. 9fc1a7ab: those
-               parameters redirect to the Entitlement Table step now; Review &
-               Activate's "Fix" links open a Leave Policy step the same way. */
+            /* The section a link named: Review & Activate's Edit and "Go to" links, or an older saved address. */
             openTab={openStep}
             accrualPointer={accrualPointer}
-            reviewSection={entitlementTablesData ? reviewSectionOf(entitlementTablesData) : null}
             payrollItemsSection={payrollItemsNode}
-            carryTablesHref={tableCarryCardHref(lt.id)}
             /* a6fe37fc Round 4 — tab 5's read-out, sliced per type from the ONE rule set read
-               above. Server-composed and handed across the boundary as a rendered node, exactly
-               like `entitlementTablesSection`: no closure crosses it (r123). */
+               above. Server-composed and handed across the boundary as a rendered node: no closure
+               crosses it (r123). */
             approvalReadoutSection={view === 'type' &&
               /* d2736b4c part 2 — before the conversion: the read-out plus the conversion card; after it: the
                  leave type's editable priority rules (approval-rules-editor.tsx). */
@@ -646,6 +506,7 @@ export default async function LeaveConfigTypesPage({
         <LeaveTypeStepLinks
           type={type}
           current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}
+          hint={view === 'policy'}
           className="lg:shrink-0"
         />
       </div>

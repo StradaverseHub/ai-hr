@@ -14,20 +14,22 @@
  *   · which of the leave type's steps each workspace tab shows.
  */
 
-/** The leave type workspace's step keys (app/admin/leave-config/types/leave-type-tabs.tsx `TAB_KEYS`) plus the Leave
- *  Policy tab's read-only Review & Activate step. The keys are storage keys, so the existing five keep their names.
- *  a32e894e Stage 1 adds `payroll`, the Payroll Impact tab's one section. */
+/** The leave type workspace's step keys (app/admin/leave-config/types/leave-type-tabs.tsx `TAB_KEYS`) plus `review`, the
+ *  Review & Activate page. The keys are storage keys, so the existing five keep their names. a32e894e Stage 1 adds
+ *  `payroll`, the Payroll Impact tab's one section. */
 export type LeaveWorkspaceStep = 'identity' | 'eligibility' | 'entitlement' | 'application' | 'approvers' | 'review' | 'payroll';
 
 /** Which workspace a leave type page draws. `type` is the Basic Information tab (was Leave Type), `policy` the Leave
- *  Policy tab, `payroll` the Payroll Impact tab (a32e894e Stage 1). */
-export type LeaveWorkspaceView = 'type' | 'policy' | 'payroll';
+ *  Policy tab, `payroll` the Payroll Impact tab (a32e894e Stage 1), `review` the Review & Activate page (4a310717), which
+ *  belongs to the leave type and is no step of its own. */
+export type LeaveWorkspaceView = 'type' | 'policy' | 'payroll' | 'review';
 
 /**
  * The sections of each workspace tab, in page order.
  *  · Leave Type — what the leave is: Basic Information and Visual Appearance (identity), Who is eligible, Who approves it.
- *  · Leave Policy — how it works: the Leave Cycle, earning and rounding, carry forward, the tables and the balance rules
- *    (the `entitlement` section), the application rules, then Review & Activate.
+ *  · Leave Policy — how it works: the Leave Cycle, earning, rounding and the balance rules (the `entitlement` section),
+ *    then the application rules. 4a310717: how much leave employees receive (the tables, the default table, carry forward)
+ *    is the Entitlement Table step's alone, and Review & Activate is a page of its own (`review`).
  *
  * a32e894e Stage 1 made the Leave Type tab one page. 69d66f90 Stage 1 (owner-approved plan, revision 2) does the same
  * for Leave Policy: NO tab has step buttons any more. Every section of a tab is drawn one below the other under its
@@ -35,16 +37,18 @@ export type LeaveWorkspaceView = 'type' | 'policy' | 'payroll';
  */
 export const LEAVE_WORKSPACE_STEPS: Record<LeaveWorkspaceView, readonly LeaveWorkspaceStep[]> = {
   type: ['identity', 'eligibility', 'approvers'],
-  policy: ['entitlement', 'application', 'review'],
+  policy: ['entitlement', 'application'],
   payroll: ['payroll'],
+  review: ['review'],
 };
 
 /**
- * 69d66f90 — the places inside a Leave Policy section a link may open: Review & Activate's Fix and Edit links, and an
- * old or saved `?openStep=` address. Each is an anchor on the page (`section-<key>-<leaveTypeId>`), drawn inside one of
- * the policy sections above; a folded one is opened before it is scrolled to.
+ * 69d66f90 — the places inside a Leave Policy section a link may open: Review & Activate's Fix links, and an old or saved
+ * `?openStep=` address. Each is an anchor on the page (`section-<key>-<leaveTypeId>`), drawn inside one of the policy
+ * sections above; a folded one is opened before it is scrolled to. 4a310717: `carry` and `tables` were two more. Those
+ * settings are on the Entitlement Table step, and so is where their addresses open (`leaveWorkspaceMovedHref`).
  */
-export const LEAVE_POLICY_PLACES = ['cycle', 'earning', 'carry', 'tables', 'balance', 'applicationLimits'] as const;
+export const LEAVE_POLICY_PLACES = ['cycle', 'earning', 'balance', 'applicationLimits'] as const;
 export type LeavePolicyPlace = (typeof LEAVE_POLICY_PLACES)[number];
 
 /** A section key, or a place inside one, that a link may ask a workspace tab to open. */
@@ -57,7 +61,7 @@ export function leaveWorkspaceSectionsFor(view: LeaveWorkspaceView): readonly Le
 
 /** Which tab draws a section (or a place inside one); null for a name no tab draws. */
 export function leaveWorkspaceViewOf(section: string | null | undefined): LeaveWorkspaceView | null {
-  for (const view of ['type', 'policy', 'payroll'] as const) {
+  for (const view of ['type', 'policy', 'payroll', 'review'] as const) {
     if ((leaveWorkspaceSectionsFor(view) as readonly string[]).includes(section ?? '')) return view;
   }
   return null;
@@ -68,9 +72,10 @@ export function leaveWorkspaceSectionId(section: LeaveWorkspaceSection, leaveTyp
   return `section-${section}-${leaveTypeId}`;
 }
 
-/** a32e894e / 69d66f90 — every workspace tab is one page: its sections one below the other, no step buttons, one Save. */
+/** a32e894e / 69d66f90 — every workspace tab is one page: its sections one below the other, no step buttons, one Save.
+ *  Review & Activate is for reading: it has no section to edit. */
 export function leaveWorkspaceStacked(view: LeaveWorkspaceView): boolean {
-  return view === 'type' || view === 'policy' || view === 'payroll';
+  return view !== 'review';
 }
 
 export function leaveWorkspaceStepsFor(view: LeaveWorkspaceView): readonly LeaveWorkspaceStep[] {
@@ -95,6 +100,9 @@ export const LEAVE_ASSIGNMENT_HREF = '/admin/leave-config/assignment';
 export const LEAVE_PAYROLL_VIEW_PARAM = 'view';
 export const LEAVE_PAYROLL_VIEW_VALUE = 'payroll';
 export const LEAVE_PAYROLL_IMPACT_HREF = `/admin/leave-config/types?${LEAVE_PAYROLL_VIEW_PARAM}=${LEAVE_PAYROLL_VIEW_VALUE}`;
+/** 4a310717 — Review & Activate is the same page's review view, picked by the same parameter (no new route either). */
+export const LEAVE_REVIEW_VIEW_VALUE = 'review';
+export const LEAVE_REVIEW_HREF = `/admin/leave-config/types?${LEAVE_PAYROLL_VIEW_PARAM}=${LEAVE_REVIEW_VIEW_VALUE}`;
 export const LEAVE_POLICY_HREF = '/admin/leave-config/policy';
 /** The Leave Type tab's address (the leave types page). */
 export const LEAVE_TYPE_HREF = '/admin/leave-config/types';
@@ -117,9 +125,14 @@ export function leaveTypeScreenHref(
   view: LeaveWorkspaceView = 'type',
   extra?: Readonly<Record<string, string | null | undefined>>,
 ): string {
-  const href = view === 'policy' ? LEAVE_POLICY_HREF : view === 'payroll' ? LEAVE_PAYROLL_IMPACT_HREF : LEAVE_TYPE_HREF;
-  return withLeaveType(href, leaveTypeId, extra);
+  return withLeaveType(VIEW_HREF[view], leaveTypeId, extra);
 }
+const VIEW_HREF: Record<LeaveWorkspaceView, string> = {
+  type: LEAVE_TYPE_HREF,
+  policy: LEAVE_POLICY_HREF,
+  payroll: LEAVE_PAYROLL_IMPACT_HREF,
+  review: LEAVE_REVIEW_HREF,
+};
 
 /**
  * The address that opens one section of one leave type on the Leave Type tab (the page opens and scrolls to it).
@@ -130,40 +143,44 @@ export function leaveTypeStepHref(leaveTypeId: string, step: 'identity' | 'eligi
 
 /**
  * 69d66f90 — the address that opens one section (or a place inside one) of one leave type on the Leave Policy tab.
- * Review & Activate's links use it: on the same page the workspace scrolls to the place without reloading (and opens it
- * if folded); from anywhere else it opens the tab and scrolls there.
+ * Review & Activate's links use it: it opens the tab and scrolls to the place, opening it if it is folded.
  */
-export function leavePolicySectionHref(leaveTypeId: string, section: 'entitlement' | 'application' | 'review' | LeavePolicyPlace): string {
+export function leavePolicySectionHref(leaveTypeId: string, section: 'entitlement' | 'application' | LeavePolicyPlace): string {
   return leaveTypeScreenHref(leaveTypeId, 'policy', { openStep: section });
 }
 
 /**
  * 69d66f90 — the place on the Leave Policy page that fixes a Review & Activate finding (core/leave-policy-review.ts
- * `LeavePolicyStep`), or null for the two that are fixed on the Entitlement Table step (`tables`, and `assignment`, which
- * opens its Employee Coverage), which keep links to it.
+ * `LeavePolicyStep`), or null for those that are fixed on the Entitlement Table step: `tables`, `carry`, and `assignment`,
+ * which opens its Employee Coverage.
  */
 export function leavePolicyPlaceFor(step: string): 'application' | LeavePolicyPlace | null {
   if (step === 'application') return 'application';
-  if (step === 'tables' || step === 'assignment') return null;
   return (LEAVE_POLICY_PLACES as readonly string[]).includes(step) ? (step as LeavePolicyPlace) : null;
 }
 
 /**
- * 69d66f90 — where an old or saved `?openStep=` address belongs. Before this item the Leave Type tab drew every step
+ * 69d66f90 — where an old or saved `?openStep=` address belongs. Before that item the Leave Type tab drew every step
  * (`/admin/leave-config/types?openStep=application`) and the Leave Policy tab linked to Step 1 of the Leave Type tab
- * for the rules that were edited there. A step this tab does not draw is moved to the tab that draws it now, with the
- * same leave type; null when this tab draws it (or nothing does).
+ * for the rules that were edited there. 4a310717 moved more: Review & Activate (`review`) is a page of its own, and the
+ * tables (`tables`) are on the Entitlement Table step only; so is carry forward (`carry`), whose place there
+ * `tableCarryCardHref` owns, so the page asks that first. The address is moved to the page that draws the section now,
+ * with the same leave type; null when this page draws it (or nothing does).
  */
 export function leaveWorkspaceMovedHref(
   view: LeaveWorkspaceView,
   openType: string | null | undefined,
   openStep: string | null | undefined,
 ): string | null {
+  const id = leaveTypeIdFrom(openType);
+  if (!id) return null;
+  if (openStep === 'tables') return withLeaveType(LEAVE_TABLES_HREF, id);
   const owner = leaveWorkspaceViewOf(openStep);
-  if (!owner || owner === view || owner === 'payroll' || !openType || !UUID.test(openType)) return null;
+  if (!owner || owner === view || owner === 'payroll') return null;
+  if (owner === 'review') return leaveTypeScreenHref(id, 'review');
   return owner === 'policy'
-    ? leavePolicySectionHref(openType, openStep as 'entitlement')
-    : leaveTypeStepHref(openType, openStep as 'identity');
+    ? leavePolicySectionHref(id, openStep as 'entitlement')
+    : leaveTypeStepHref(id, openStep as 'identity');
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -208,6 +225,15 @@ export function entitlementTableHref(leaveTypeId: string, tableLineageId: string
   return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { table: tableLineageId })}#table-${tableLineageId}`;
 }
 
+/**
+ * 4a310717 — WHERE AN ADDRESS THAT OPENED A TABLE OR A BENEFIT SCHEME ON LEAVE POLICY OPENS NOW: the Entitlement Table step.
+ * Both edited what a table gives and to whom, and both are on the table's own row there. A scheme (`?editRule=`) is the
+ * table's employee selection, so that panel opens with it (`#select-<table>`, entitlement-tables/link-targets.tsx).
+ */
+export function entitlementSelectionHref(leaveTypeId: string, tableLineageId: string): string {
+  return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { table: tableLineageId })}#select-${tableLineageId}`;
+}
+
 /** Where a link to a part of a leave type's page stops: below the header, which is pinned from 640 px on and stands in two rows
  *  until 1024 px (app/admin/leave-config/types/leave-type-screen-header.tsx). A phone's header scrolls away with the page. */
 export const BELOW_LEAVE_TYPE_HEADER = 'scroll-mt-4 sm:scroll-mt-64 lg:scroll-mt-44';
@@ -239,7 +265,7 @@ export function employeeEntitlementHref(employmentId: string, at?: { leaveTypeId
 export function leaveTypeSetupMovedHref(p: Readonly<{ setup?: string; step?: string; edit?: string; error?: string }>): string | null {
   const id = leaveTypeIdFrom(p.setup);
   if (!id) return null;
-  if (p.step === 'review') return leavePolicySectionHref(id, 'review');
+  if (p.step === 'review') return leaveTypeScreenHref(id, 'review');
   if (p.step === 'tables') {
     return `${withLeaveType(LEAVE_TABLES_HREF, id, { editTemplate: p.edit, error: p.error })}${p.edit ? '#new-entitlement-table' : ''}`;
   }
