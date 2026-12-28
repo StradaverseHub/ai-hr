@@ -38,7 +38,7 @@ import { observeStatements } from './helpers/statement-observer';
 
 /** One read of the comparison (at most seven statements inside it) and one of the names of the people its steps name. Budgets
  *  only go down; raising one needs an ADR note (ADR 0181 or ADR-0057). */
-const BUDGET = { transactions: 2, statements: 16 };
+const BUDGET = { transactions: 2, statements: 9 };
 let b: Base, fixture: ScaleFixture, chosen: string, assigned: string[], named: string;
 const group = (): SessionContext => ({ ...fixture.personas.group });
 const driverSetUp = (text: string) => /^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
