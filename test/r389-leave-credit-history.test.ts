@@ -712,10 +712,12 @@ describe('r389 · every credit status, read as the system stored it', () => {
 // (5) THE MENU AND THE MESSAGES
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('r389 · the My Leave menu, the renamed row, the retired link and the single plus sign', () => {
-  it('the menu reads Leave Request, Replacement Credit Request, Leave Details, and only the second is toil-gated', () => {
+  it('the menu reads Leave Request, Approval Status, Replacement Credit Request, Leave Details, and only the credit row is toil-gated', () => {
     const self = leavePack.navNodes!.find((n) => n.group === 'main')!;
     expect(self.children.map((c) => [c.href, c.labelKey])).toEqual([
       ['/leave', 'leaveOverview'],
+      // c7655244 — the application list has its own row again, directly below Leave Request.
+      ['/leave/approval-status', 'leaveApprovalStatus'],
       ['/leave/credit', 'leaveCreditHistory'],
       // r404 (42e55e2b) — Leave Details is core leave and not toil-gated, which the sidebar assertions below still
       // prove (only leaveCreditHistory is named there).
