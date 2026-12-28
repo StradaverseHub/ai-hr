@@ -11,7 +11,7 @@
  *
  * Fictional fixtures only; every date is counted from the HR day.
  */
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, afterEach, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
@@ -35,6 +35,9 @@ const T = en.people.detail.employmentInfo;
 const ACME = 'Fictional Acme Trading Sdn Bhd', HARBOUR = 'Fictional Harbour Logistics Sdn Bhd';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
+/** What was on screen when an expectation failed. */
+let onFailure: (() => Promise<unknown>) | undefined;
+afterEach(async ({ task }) => { if (task.result?.state === 'fail') await onFailure?.().catch(() => undefined); });
 afterAll(async () => {
   const results = await Promise.allSettled([browser?.close(), preview?.close()]);
   await closeAll();
@@ -109,14 +112,20 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
   await server.start();
   const page = await context.newPage();
   page.setDefaultTimeout(90000);
+  onFailure = async () => {
+    await page.screenshot({ path: join(evidence, 'f15cbbcc-failure.png') });
+    writeFileSync(join(evidence, 'f15cbbcc-failure.html'), await page.content());
+  };
   const pictures: string[] = [];
   /** A streamed part first lies in a hidden box at the end of the page: read before it is moved, the page still says Loading. */
   const arrived = async (where: string) => {
     await expect.poll(() => page.locator('div[hidden][id^="S:"]').count(), { ...soon, message: `${where} has arrived` }).toBe(0);
     expect(await page.locator('main').innerText(), where).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   };
-  const open = async (href: string) => {
+  /** Opens a page and waits for the part of it that is read next: the frame answers before that part is there. */
+  const open = async (href: string, part: string) => {
     expect((await server.goto(page, href, { waitUntil: 'load', timeout: 180000 }))?.status(), href).toBe(200);
+    await page.locator(part).first().waitFor();
     await arrived(href);
   };
   /** The app scrolls inside <main>: the whole page is pictured in a window tall enough to hold it, then the card alone. */
@@ -134,13 +143,13 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
     // A page that is too wide shows in <main>, never on the document.
     expect(await page.evaluate(() => Math.max(...[document.documentElement, document.querySelector('main')!].map((el) => el.scrollWidth - el.clientWidth))), `${name} ${size.width}: no sideways scrolling`).toBeLessThanOrEqual(0);
   };
-  const CARD = '#section-employment-info';
+  const CARD = '#section-employment-info', SECTION = '[data-organisation-group]', HISTORY = '#section-assignment-history';
   const tab = (employmentId: string) => `/admin/personnel/${employmentId}?tab=job`;
   /** The words of one part of the card, by its heading. */
   const section = (name: string) => page.locator(CARD).evaluate((card, heading) =>
     ([...card.querySelectorAll('h3')].find((h) => h.textContent?.trim() === heading)?.closest('section')?.textContent ?? '').replace(/\s+/g, ' ').trim(), name);
   /** Every field of Organisation Assignment that can be seen: its caption and what it says. */
-  const assignment = () => page.locator('[data-organisation-group]').evaluateAll((groups) => groups.map((group) => [
+  const assignment = () => page.locator(SECTION).evaluateAll((groups) => groups.map((group) => [
     group.querySelector('h4')!.textContent, [...group.querySelectorAll('dl > div')].filter((cell) => cell.getClientRects().length > 0).map((cell) => [...cell.querySelectorAll('dt, dd')].map((node) => node.textContent!.trim())),
   ]));
   const links = () => page.locator(CARD).locator('a[href]').evaluateAll((all) => all.map((link) => link.getAttribute('href')!));
@@ -155,7 +164,7 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
   const EXTENDED = `Extended to ${formatDmy(day(60))}. View in Movement`;
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
-    await open(tab(nadia));
+    await open(tab(nadia), SECTION);
     expect(await assignment(), `${viewport.width}`).toEqual(FULL);
     expect(await section(T.assignmentGroup)).toContain(`Current assignment from ${formatDmy(day(-80))}`);
     expect(await section(T.assignmentGroup)).toMatch(/Changed through Movement\. Record a movement · Correct hire details$/);
@@ -175,7 +184,7 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
     await signInAs(viewedAs);
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
-      await open(tab(nadia));
+      await open(tab(nadia), SECTION);
       expect(await assignment(), `view only ${viewport.width}`).toEqual(FULL);
       expect(await section(T.assignmentGroup)).toMatch(/Changed through Movement\. View movement history$/);
       expect(await section(T.probationNoticeGroup)).toContain(EXTENDED);
@@ -184,7 +193,7 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
       expect(await page.locator(CARD).locator('[name="probationValue"]').isDisabled(), 'the fields are off').toBe(true);
       await picture('tab-view-only', CARD);
       // Follow the link: Employment History opens for this person, with the hire in it and nothing to record.
-      const history = page.locator('#section-assignment-history');
+      const history = page.locator(HISTORY);
       expect(await history.isVisible()).toBe(false);
       await page.locator('[data-organisation-assignment]').getByRole('link', { name: T.movementHistoryLink, exact: true }).click();
       await expect.poll(() => history.isVisible(), { ...soon, message: 'the movement history opens' }).toBe(true);
@@ -192,7 +201,7 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
       await arrived('the movement history');
       expect(await history.innerText()).toContain('First Hired');
       expect(await history.locator('a[href*="/movement/new"]').count()).toBe(0);
-      await picture('history-view-only', '#section-assignment-history');
+      await picture('history-view-only', HISTORY);
     }
   });
   await signInAs(b.adminUserId);
@@ -200,7 +209,7 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
   // ── 3. A resignation scheduled in one movement ────────────────────────────────────────────────────────────────────
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
-    await open(tab(rizal));
+    await open(tab(rizal), SECTION);
     expect(await section(T.resignationGroup)).toBe(`ResignationTender Resignation Date${formatDmy(day(-2))}Resignation Date${formatDmy(day(20))}Last Working Date${formatDmy(day(20))}`
       + `Scheduled in Movement, takes effect ${formatDmy(day(20))}. View in Movement`);
     expect((await links()).filter((href) => href.includes('/movement/view/')), 'one movement, one link').toHaveLength(1);
@@ -211,8 +220,8 @@ it('the Employment tab for both kinds of HR, a scheduled resignation, and the co
   const correction = page.locator('#section-company-correction');
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
-    await open(movementHistoryHref(hana));
-    await page.locator(`#section-assignment-history a[href="${movementPageHref(hana, 'correct-hire')}"]`).click();
+    await open(movementHistoryHref(hana), HISTORY);
+    await page.locator(`${HISTORY} a[href="${movementPageHref(hana, 'correct-hire')}"]`).click();
     await correction.waitFor();
     await arrived('Correct hire details');
     const company = correction.locator('select[name="companyChange"]');
