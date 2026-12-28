@@ -233,12 +233,15 @@ describe('each tab carries the record\'s own section names and the draft\'s own 
     expect(text).not.toContain(messages.people.detail.identityTaxCardTitle);
   });
 
-  it('Employment splits into Organisation and Employment Dates, as the record does', async () => {
+  it('Employment splits into Organisation Assignment, in its three groups, and Employment Dates, as the record does', async () => {
     wrap();
     await openTab(messages.people.detail.tabs.job);
     const text = shownPanel().textContent ?? '';
-    expect(text).toContain(messages.people.detail.employmentInfo.orgGroup);
-    expect(text).toContain(messages.people.detail.employmentInfo.datesGroup);
+    const record = messages.people.detail.employmentInfo;
+    expect(text).toContain(record.assignmentGroup);
+    expect(text).toContain(record.datesGroup);
+    const groups = [...shownPanel().querySelectorAll('[data-organisation-group]')];
+    expect(groups.map((group) => group.querySelector('h3')?.textContent)).toEqual([record.orgGroup, record.assignmentGroupJob, record.assignmentGroupOther]);
   });
 
   it('Family is the register it is on the record — its own card, its own Add', async () => {

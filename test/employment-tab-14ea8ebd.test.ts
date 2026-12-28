@@ -118,7 +118,7 @@ async function employmentTab() {
   const doc = await draw(await EmployeePage({ params: Promise.resolve({ employmentId: id }), searchParams: Promise.resolve({ tab: 'job' }) } as never));
   const panel = doc.querySelector('[data-tabpanel="job"]');
   if (!panel) throw new Error('The Employment tab was not drawn');
-  const section = (name: string) => words([...panel.querySelectorAll('#section-employment-info h3')].find((heading) => words(heading) === name)?.parentElement);
+  const section = (name: string) => words([...panel.querySelectorAll('#section-employment-info h3')].find((heading) => words(heading) === name)?.closest('section'));
   return { panel, section, links: [...new Set([...panel.querySelectorAll('a[href]')].map((link) => link.getAttribute('href')!))] };
 }
 /** Opens a link of the tab the way the router would, as the same person. "Page not found" throws. */

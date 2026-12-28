@@ -1,0 +1,52 @@
+'use client';
+import { useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
+import { cn } from '@/lib/utils';
+import { businessGroupState, type BusinessGroupAnswer, type BusinessGroupState } from '@/lib/business-group-state';
+
+/**
+ * The Business Group answer for a form. While a new date is read the last answer for the SAME company stays on screen,
+ * so the cell does not blink on every change of the join date. Another company starts from "loading" again.
+ */
+export function useBusinessGroupState(read: { data?: BusinessGroupAnswer | null; failed?: boolean }, companyId: string): BusinessGroupState {
+  const state = businessGroupState(read);
+  const [last, setLast] = useState<{ companyId: string; state: BusinessGroupState } | null>(null);
+  if (state.kind !== 'waiting' && (last?.companyId !== companyId || JSON.stringify(last.state) !== JSON.stringify(state))) setLast({ companyId, state });
+  return state.kind === 'waiting' && last?.companyId === companyId ? last.state : state;
+}
+
+/**
+ * Board f15cbbcc — ONE BOX, ONE CAPTION, WHATEVER THE ANSWER. The list (`children`), the value from Group structure and
+ * the waiting state are the same height in the same place, and every caption that can appear is laid over the others, so
+ * the row keeps its height when the answer arrives. Goes inside the Business Group field, which owns the label.
+ */
+export function BusinessGroupBox({ state, children, chooseCaption }: { state: BusinessGroupState; children: ReactNode; chooseCaption?: ReactNode }) {
+  const t = useTranslations('derivedOrganisation');
+  const captions: { key: string; on: boolean; content: ReactNode; alert?: boolean }[] = [
+    ...(chooseCaption ? [{ key: 'choose', on: state.kind === 'choose', content: chooseCaption }] : []),
+    { key: 'derived', on: state.kind === 'set' || state.kind === 'open' || state.kind === 'kept', content: t('derived') },
+    { key: 'unavailable', on: state.kind === 'unavailable', content: t('unavailable'), alert: true },
+  ];
+  const text = state.kind === 'set' ? state.value
+    : state.kind === 'open' ? t(state.reason)
+    : state.kind === 'kept' ? t('missingBusinessUnit')
+    : state.kind === 'waiting' ? t('loading') : '—';
+  return (
+    <>
+      {state.kind === 'choose' ? children : (
+        <span data-business-group={state.kind} role={state.kind === 'waiting' ? 'status' : undefined}
+          className={cn('flex h-9 min-w-0 items-center text-sm', state.kind === 'set' ? 'text-foreground' : 'text-muted-foreground')}>
+          <span className="line-clamp-2 break-words leading-tight">{text}</span>
+        </span>
+      )}
+      <span className="grid text-xs text-muted-foreground">
+        {captions.map((caption) => (
+          <span key={caption.key} role={caption.on && caption.alert ? 'alert' : undefined}
+            className={cn('col-start-1 row-start-1', caption.alert && 'text-destructive', !caption.on && 'invisible')}>
+            {caption.content}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}

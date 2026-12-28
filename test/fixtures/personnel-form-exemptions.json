@@ -316,17 +316,9 @@
       "tag": "input",
       "context": "employmentInfoCard",
       "hidden": true,
-      "occurrences": 2,
+      "occurrences": 1,
       "name": "employmentId",
       "reason": "Guarded action record/subject pointer (employmentId) used by employmentInfoCard; the server owner checks subject/record scope. This does not edit a Personnel fact."
-    },
-    {
-      "tag": "input",
-      "context": "employmentInfoCard",
-      "hidden": true,
-      "occurrences": 2,
-      "name": "tab",
-      "reason": "Personnel tab return-state transport across dialog portals; no employee value or owner mutation."
     },
     {
       "tag": "input",
@@ -595,6 +587,56 @@
       "occurrences": 1,
       "name": "employmentId",
       "reason": "Guarded action record/subject pointer (employmentId) used by HireCorrectionForm; the server owner checks subject/record scope. This does not edit a Personnel fact."
+    }
+  ],
+  "app/admin/personnel/[employmentId]/company-correction.tsx": [
+    {
+      "tag": "input",
+      "context": "ChooseCompany",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "showCorrected",
+      "reason": "Hidden history display preference carried through the server action so the user returns to the same corrected-events view. It carries no Personnel fact."
+    },
+    {
+      "tag": "input",
+      "context": "ChooseCompany",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "from",
+      "reason": "Hidden return-context hint carried through the server action and normalized by the Movement navigation owner. It carries no Personnel fact."
+    },
+    {
+      "tag": "input",
+      "context": "MoveCompany",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "movementPage",
+      "reason": "Hidden standalone Movement page mode used to choose the return route and error presentation after the server action. It carries no Personnel fact."
+    },
+    {
+      "tag": "input",
+      "context": "MoveCompany",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "showCorrected",
+      "reason": "Hidden history display preference carried through the server action so the user returns to the same corrected-events view. It carries no Personnel fact."
+    },
+    {
+      "tag": "input",
+      "context": "MoveCompany",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "from",
+      "reason": "Hidden return-context hint carried through the server action and normalized by the Movement navigation owner. It carries no Personnel fact."
+    },
+    {
+      "tag": "input",
+      "context": "MoveCompany",
+      "hidden": true,
+      "occurrences": 1,
+      "name": "employmentId",
+      "reason": "Guarded action record/subject pointer (employmentId) used by MoveCompany; the server owner checks subject/record scope. This does not edit a Personnel fact."
     }
   ],
   "components/salary-history-table.tsx": [

@@ -251,8 +251,11 @@ const PERIOD_FIELDS_SRC = fs.readFileSync(
 /** 14ea8ebd — what the dates form draws, in its own file. */
 const SECTIONS_SRC = fs.readFileSync(path.join(REPO, 'app/admin/personnel/[employmentId]/employment-dates-sections.tsx'), 'utf8');
 
+/** f15cbbcc — Organisation Assignment, as text, in its own file. */
+const ORGANISATION_SRC = fs.readFileSync(path.join(REPO, 'app/admin/personnel/[employmentId]/organisation-assignment.tsx'), 'utf8');
+
 describe('(D) the Employment tab has no writer for the fields it displays', () => {
-  it('the only forms left on the Employment Information card are the dates save and the company correction', () => {
+  it('the only form left on the Employment Information card is the dates save', () => {
     // Slice the card, then enumerate its <form action={...}> handlers. A new writer appearing here is the
     // regression this item exists to prevent, and it would not show up as a failing behaviour test.
     const start = pageSrc.indexOf('const employmentInfoCard = admin ? (');
@@ -262,18 +265,25 @@ describe('(D) the Employment tab has no writer for the fields it displays', () =
     const card = pageSrc.slice(start, end);
 
     const handlers = [...card.matchAll(/<form action=\{(\w+)\}/g)].map((m) => m[1]).sort();
-    expect(handlers).toEqual(['changeEmploymentCompanyAction', 'setEmploymentInfoAction']);
+    // f15cbbcc — the company correction was the other one; it stands on Movement > First Hired > Edit now.
+    expect(handlers).toEqual(['setEmploymentInfoAction']);
+    expect(card.match(/<form\b/g)).toHaveLength(1);
     expect(card).toContain('<EmploymentDatesSections');
+    expect(card).toContain('<OrganisationAssignment');
     expect(SECTIONS_SRC).not.toContain('<form');
+    expect(ORGANISATION_SRC).not.toMatch(/<(?:form|input|select|textarea|button|ChoiceSelect)\b/);
   });
 
-  it('keeps the pre-transaction Company correction, which Movement does not replace', () => {
-    // Deliberately NOT removed: changeEmploymentCompany is gated to employments with no recorded activity
-    // (an initial data-entry fix), and there is no company-change movement kind. Removing it would leave no
-    // way to correct a mis-keyed company at all. Once the employee has activity the field is already locked
-    // and the card points at Movement.
+  it('keeps the pre-transaction Company correction, which Movement does not replace, on the correct-hire page', () => {
+    // Deliberately NOT removed: changeEmploymentCompany is gated to employments with no recorded activity (an initial
+    // data-entry fix). Correct hire details refuses another country, and a Transfer would record a move that never
+    // happened. Removing it would leave no way to correct a wrongly chosen country at all.
     expect(actionsSrc).toContain('export async function changeEmploymentCompanyAction');
-    expect(pageSrc).toContain("t('employmentInfo.companyLockedNote')");
+    expect(actionsSrc).toContain("else if(mode==='company-correction')await changeEmploymentCompanyAction(data);");
+    expect(pageSrc).toContain("const companyEditable = movementPage === 'correct-hire' && !!hireHeaderOptions && await employmentCompanyEditable(s, employmentId);");
+    expect(pageSrc.match(/<CompanyCorrection\b/g)).toHaveLength(1);
+    // Locked since the page was drawn: the service refuses and the page says where to go instead.
+    expect(actionsSrc).toContain("if (e instanceof CompanyLockedError) refuse(t('employmentInfo.companyLockedNote'));");
   });
 
   it('keeps probation and confirmation editable while resignation dates have their Movement owner', () => {

@@ -4174,6 +4174,8 @@ export function assignmentHistory(ctx: SessionContext, employmentId: string) {
         positionId: assignment.positionId,
         // 1001ff61 — Business Unit on the assignment (nullable). Drives the Form A BU dropdown's default.
         businessUnitId: assignment.businessUnitId,
+        // f15cbbcc — which company each version is in, for "Current assignment from". Null on a version older than the column.
+        companyId: assignment.companyId,
         // 570e3311 — BU display name (additive), so the detail page can label a pinned-current BU that is
         // no longer in the company-scoped option list (legacy / later-unshared data).
         businessUnit: sql<string|null>`coalesce(nullif(trim(${businessUnit.label}), ''), ${businessUnit.code})`,

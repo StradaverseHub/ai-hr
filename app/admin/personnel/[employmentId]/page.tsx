@@ -1,6 +1,6 @@
 import type { MovementHistoryRow } from '@/core/movement';
 import { PendingExitNotice, type PendingExit } from './pending-exit-notice';
-import { EMPLOYMENT_SECTION_HEADING, EmploymentDatesSections, MovementPointerLine } from './employment-dates-sections';
+import { EmploymentDatesSections } from './employment-dates-sections';
 import {isContractPostingMovementKind} from '@/core/movement-kinds';
 import { MovementComparisonTable } from './movement-comparison-table';
 import {HIRE_SCALAR_INFORMATION_FIELDS} from '@/core/hire-employment-information';
@@ -14,7 +14,11 @@ import {employmentPaymentMethodHistory} from '@/core/employment-payment-method';
 import {movementDeleteAccess} from '@/core/movement-delete-access';
 import { MOVEMENT_EMPLOYMENT_PERIOD_FIELDS } from '@/lib/movement-employment-periods';
 import { MOVEMENT_FORM_IDS } from '@/lib/movement-form-contract';
-import {DerivedOrganisationControl} from '@/components/derived-organisation-fields';
+import {derivedOrganisationForForm} from '@/core/derived-organisation-display';
+import {businessGroupState,type BusinessGroupState} from '@/lib/business-group-state';
+import {assignmentInForce,assignmentSince} from '@/lib/organisation-assignment-layout';
+import {OrganisationAssignment} from './organisation-assignment';
+import {CompanyCorrection,type CompanyCorrectionStep} from './company-correction';
 import { ActionButton } from '@/components/ui/action-button';
 import { ExportDownloadLink } from '@/components/export-download-link';
 import {latestPersonnelHistory} from '@/lib/personnel-history';
@@ -29,7 +33,7 @@ import {movementRecordAnchor,movementRowAnchor} from '@/lib/assignment-blocked-m
 import {movementScreenAccess} from '../../../../lib/movement-screen-access';
 import {informationCorrectionHistory,previewInformationCorrectionWithdrawal,InformationCorrectionError,InformationWithdrawalDependentError} from '@/core/information-correction';
 import {InformationCorrectionDeleteCard} from './information-correction-delete';
-import {publicErrorMessage} from '@/lib/public-error';
+import {publicErrorMessage,unexpectedErrorReference} from '@/lib/public-error';
 import {InformationCorrectionAudit,InformationCorrectionDrawer} from '../information-correction-form';
 import {INFORMATION_SCREEN_FIELDS} from '@/lib/information-correction';
 import {correctionActionsNote,correctionActionsUnavailable,type CorrectionActionsNote} from '@/lib/information-correction-withdrawal';
@@ -107,7 +111,6 @@ import {
   correctDirectSuperiorPeriodAction,
   setComplianceFieldsAction,
   setContactAddressAction,
-  changeEmploymentCompanyAction,
   setPaymentMethodAction,
   setEmploymentComponentAction,
   setEmploymentInfoAction,
@@ -288,9 +291,8 @@ export default async function EmployeePage({
     childReliefSynced?: string;
     childReliefAlert?: string;
     childReliefTo?: string;
-    // Company change before any transaction (9464bd56): `companyChange=<companyId>` is phase 1's PENDING
-    // destination — it re-scopes the Organisation Assignment dropdowns to that company and shows a banner.
-    // Nothing is committed until phase 2's Save (changeEmploymentCompanyAction).
+    // Company correction before any activity (9464bd56), on the correct-hire page only (f15cbbcc): the company HR
+    // chose in step 1. The page then reads that company's lists; nothing is written until step 2's Save.
     companyChange?: string;
     incentiveError?: string;
     workforceCode?:string;
@@ -420,35 +422,31 @@ export default async function EmployeePage({
   // b4682879 — does this employee have a profile photo the viewer may see? (existence only; never the blob).
   const photoExists = readProfileCards && await hasPersonPhoto(s, emp.personId);
 
-  // Company change before any transaction (9464bd56) — admin-only inline correction of a mis-picked Company
-  // while the employee has NO operational activity. `companyEditable` is the pre-transaction gate; when it is
-  // false the Company field stays locked and points HR to Movement / Transfer. Phase 1 lets HR pick a
-  // destination (companyChange param) which re-scopes the org dropdowns + shows a banner (nothing committed);
-  // phase 2 Saves via changeEmploymentCompanyAction.
-  const companyEditable = readProfileCards ? await employmentCompanyEditable(s, employmentId) : false;
-  // Destinations HR may pick = companies they administer (the writer requires is_admin_for(destination), so
-  // offering only these keeps offered == acceptable). Only fetched when the field is actually editable.
-  const managedCompanies = companyEditable ? await adminCompanies(s) : [];
-  // The PENDING destination: editable, admin-managed, and different from the current company. Null otherwise.
-  const pendingCompany =
-    companyEditable && companyChange && companyChange !== emp.companyId
-      ? (managedCompanies.find((c) => c.id === companyChange) ?? null)
-      : null;
-  // The org-assignment dropdowns scope to the PENDING company when one is chosen, else the current company.
-  const orgScopeCompanyId = pendingCompany?.id ?? emp.companyId;
+  /** What Group structure says about a company's Business Group. A failed read never costs the page: the cell says so. */
+  const businessGroupOf = async (companyId: string, asOf: string): Promise<BusinessGroupState> => {
+    try {
+      return businessGroupState({ data: await derivedOrganisationForForm(s, { companyId, asOf }) });
+    } catch (e) {
+      unexpectedErrorReference(e, 'Business Group of a company');
+      return { kind: 'unavailable' };
+    }
+  };
 
   // The assignment and Movement forms share the same company-scoped label readers (core/organisation-options.ts).
   const emptyOrganisationOptions: OrganisationOptions = [[], [], [], []];
-  const [history, currentOrganisationOptions, reporting, employees, grades, delegations, leaveBenefitDate] = await Promise.all([
+  const [history, currentOrganisationOptions, reporting, employees, grades, delegations, leaveBenefitDate, businessGroup] = await Promise.all([
     readProfileCards ? assignmentHistory(s, employmentId) : [],
     readMovementEditorChoices ? readOrganisationOptions(s, emp.companyId) : emptyOrganisationOptions,
     readProfileCards ? reportingLinesFor(s, employmentId, undefined, { administrativeAsOf: today }) : {managers:[],reports:[]},
     readMovementEditorChoices || movementPage === 'correct-hire' ? listWorkforcePickOptions(s) : [],
-    readMovementEditorChoices ? listJobGrades(s, { companyId: orgScopeCompanyId }) : [],
+    readMovementEditorChoices ? listJobGrades(s, { companyId: emp.companyId }) : [],
     readProfileCards ? delegationsFor(s, employmentId) : [],
     // 7ee0135e — the benefit effective date leave follows now, for the Leave tab's Benefit Effective card. One indexed read;
     // its comparison and its history are read when the card and the panel are opened.
     readProfileCards ? leaveBenefitDateInUse(s, employmentId) : null,
+    // f15cbbcc — the Employment tab's Business Group, read with the page (it used to load after it and move the card).
+    // The reader needs maintenance access, so HR who may only view see the stored value.
+    readProfileCards && canMaintainWorkforce ? businessGroupOf(emp.companyId, today) : null,
   ]);
   const [departments, positions, businessUnits, locations] = currentOrganisationOptions;
   // Pay + statutory (salary, IC, bank, tax) are HR-admin-only on this directory page — never load or
@@ -535,10 +533,6 @@ export default async function EmployeePage({
   const scheduleGroupOptions = attendanceRules.filter(
     (r) => r.status === 'active' || r.id === scheduleGroupCurrentId,
   );
-  // A pending company changes only the Organisation Assignment picker scope.
-  const [orgDepartments, orgPositions, orgBusinessUnits, orgLocations] = pendingCompany
-    ? await readOrganisationOptions(s, orgScopeCompanyId)
-    : currentOrganisationOptions;
   // Typed pay components (Wave 3 #9) — recurring components for this employee + the catalog to add from.
   // r298 — Payroll-owned: not read at all for a tenant without Payroll (see `payrollOn`).
   const payComps = readProfileCards && payrollOn ? await listEmploymentPayComponents(s, employmentId) : [];
@@ -615,7 +609,7 @@ export default async function EmployeePage({
    *  clocking sites only, and a location with no site is not a thing an employee can be assigned to; the
    *  admin screen's own per-location empty state is where that gap belongs. */
   const thisMonthStart = `${today.slice(0, 7)}-01`;
-  const current = history.find((h) => !h.validTo) ?? history[0];
+  const current = assignmentInForce(history);
   const others = employees.filter((e) => e.employmentId !== employmentId && !e.terminatedOn);
   // Direct Superior (dce55aff): the CURRENT superior is the active administrative reporting line (the
   // one relationship every downstream consumer — approvals, visibility, calendars — actually follows).
@@ -719,11 +713,34 @@ export default async function EmployeePage({
       : null;
   const hireHeaderOptions=hireCorrection?await (async()=>{
     const [managed,permitted,grades,labels]=await Promise.all([adminCompanies(s),personnelMaintenanceCompanyIds(s),listJobGrades(s),listAllProfileOptions(s,{activeOnly:true,companyId:hireCorrection.companyId})]);
-    const allowed=new Set(permitted);return {companies:managed.filter(company=>allowed.has(company.id)),grades,labels};
+    const allowed=new Set(permitted);return {managed,companies:managed.filter(company=>allowed.has(company.id)),grades,labels};
   })():null;
+  // f15cbbcc — the company correction (9464bd56), moved from the Employment tab to stand above Correct hire details.
+  // Shown only while the employee has no activity; the service runs the same check again on save.
+  const companyEditable = movementPage === 'correct-hire' && !!hireHeaderOptions && await employmentCompanyEditable(s, employmentId);
+  // Only companies this HR administers, which is what the service accepts.
+  const correctionCompany = companyEditable && companyChange !== emp.companyId
+    ? hireHeaderOptions?.managed.find((company) => company.id === companyChange) : undefined;
+  const companyCorrection: CompanyCorrectionStep | null = !companyEditable ? null
+    : !correctionCompany
+      ? { step: 'choose', companyId: emp.companyId, companies: (hireHeaderOptions?.managed ?? []).map((company) => ({ value: company.id, label: company.name })) }
+      : await (async (): Promise<CompanyCorrectionStep> => {
+          const [[deps, poss, bus, locs], group] = await Promise.all([
+            readOrganisationOptions(s, correctionCompany.id),
+            businessGroupOf(correctionCompany.id, emp.hiredOn ?? today),
+          ]);
+          return {
+            step: 'move', company: { id: correctionCompany.id, name: correctionCompany.name }, businessGroup: group,
+            departments: organisationChoiceLabels(deps).map((d) => ({ value: d.id, label: d.displayLabel })),
+            positions: organisationChoiceLabels(poss).map((pos) => ({ value: pos.id, label: pos.displayLabel })),
+            businessUnits: organisationChoiceLabels(bus).map((bu) => ({ value: bu.id, label: bu.displayLabel })),
+            locations: locs.map((location) => ({ value: location.id, label: `${location.name} (${location.code})` })),
+          };
+        })();
   const hireCorrectionOptions = hireCorrection
     ? await (async () => {
-        const scope = [...new Set([hireCorrection.companyId,...(hireHeaderOptions?.companies.map(company=>company.id)??[])])];
+        // While the company correction is shown the form below has no Company, so it needs the hire company's lists only.
+        const scope = [...new Set([hireCorrection.companyId,...(companyEditable?[]:hireHeaderOptions?.companies.map(company=>company.id)??[])])];
         const [deps, poss, bus, ccs, locs] = await Promise.all([
           listDepartments(s, { companyIds: scope }),
           listPositions(s, { companyIds: scope }),
@@ -784,7 +801,7 @@ export default async function EmployeePage({
     // have one option and silently re-affirm the move it is meant to be able to fix.
     movementCurrent
       ? await (async () => {
-          const managed = companyEditable ? managedCompanies : await adminCompanies(s);
+          const managed = await adminCompanies(s);
           // The current company leads and is always present, even for an actor who does not administer it:
           // it is the select's initial value, and a control whose value matches no option is a broken one.
           return [
@@ -818,7 +835,7 @@ export default async function EmployeePage({
   // country / relationship). Active options only for the pickers; the ProfileOptionSelect renders any
   // out-of-catalog stored value as a pre-selected extra so a Save never blanks legacy data.
   const profileOptions = readMovementEditorChoices
-    ? await listAllProfileOptions(s, { activeOnly: true, companyId: orgScopeCompanyId })
+    ? await listAllProfileOptions(s, { activeOnly: true, companyId: emp.companyId })
     : ({
         religion: [],
         race: [],
@@ -4136,7 +4153,8 @@ export default async function EmployeePage({
                 heading={`${movementKindLabel(movementDisplayKind(movements.find(m => m.kind === 'hired') ?? { kind: 'hired' }))} · ${formatDmy(hireCorrection.hiredOn)}`}
                 fields={fields}
                 information={[
-                  {field:'companyId',label:t('movement.field.company'),value:hireCorrection.companyId,display:hireCorrection.companyName??'—',type:'select',required:true,options:hireHeaderOptions?.companies},
+                  // One way to change it: the company correction above, while it is offered.
+                  ...(companyEditable?[]:[{field:'companyId',label:t('movement.field.company'),value:hireCorrection.companyId,display:hireCorrection.companyName??'—',type:'select',required:true,options:hireHeaderOptions?.companies} satisfies HireInformationControl]),
                   {field:'hiredOn',label:t('employmentInfo.groupJoinDate'),value:hireCorrection.groupJoinDate,display:formatDmy(hireCorrection.groupJoinDate),type:'date',required:true},
                   {field:'joinDate',label:t('employmentInfo.joinDate'),value:hireCorrection.joinDate,display:formatDmy(hireCorrection.joinDate),type:'date'},
                   {field:'gradeId',label:t('movement.field.grade'),value:hireCorrection.gradeId??null,display:hireCorrection.gradeName??'—',type:'select',options:hireHeaderOptions?.grades.map(grade=>({id:grade.id,name:grade.name}))},
@@ -4214,7 +4232,10 @@ export default async function EmployeePage({
     const actionCard=movementPage==='new'?newEventCard:movementPage==='edit'?editEventCard:movementPage==='correct-hire'?hireCorrectionCard:movementPage==='view'?movementDetailCard:movementPage==='delete-correction'?deleteCorrectionCard:null;
     if(!actionCard)notFound();
     const title=movementPage==='new'?t('movement.newEvent'):movementPage==='edit'?t('movement.editTitle'):movementPage==='correct-hire'?t('movement.hireCorrection.title'):movementPage==='delete-correction'?t('movement.recordChange.deleteReview.title'):t('movement.detail.eventInformation');
-    return <div className="mx-auto max-w-[100rem] space-y-6"><PageHeader back={{href:historyHref,label:t('movement.detail.backToHistory')}} title={title} description={`${emp.name} · ${emp.employeeCode??'—'} · ${emp.company}`}/><ErrorBanner message={error}/><MovementActionShell readOnly={movementPage==='view'}>{actionCard}{costAllocationView&&<CostCenterAllocations key={employmentId+':'+costAllocationView.effectiveDate} value={{...costAllocationView,canEdit:movementPage==='view'?false:costAllocationView.canEdit}}/>}</MovementActionShell></div>;
+    return <div className="mx-auto max-w-[100rem] space-y-6"><PageHeader back={{href:historyHref,label:t('movement.detail.backToHistory')}} title={title} description={`${emp.name} · ${emp.employeeCode??'—'} · ${emp.company}`}/><ErrorBanner message={error}/>
+      {/* Outside the shell below: choosing a company is a change of address, not an unsaved edit of Correct hire details. */}
+      {companyCorrection&&<Card id="section-company-correction"><SectionHeader title={t('employmentInfo.companyCorrectionTitle')} subtitle={t('employmentInfo.companyCorrectionNote')}/><CompanyCorrection employmentId={employmentId} context={movementContext} state={companyCorrection}/></Card>}
+      <MovementActionShell readOnly={movementPage==='view'}>{actionCard}{costAllocationView&&<CostCenterAllocations key={employmentId+':'+costAllocationView.effectiveDate} value={{...costAllocationView,canEdit:movementPage==='view'?false:costAllocationView.canEdit}}/>}</MovementActionShell></div>;
   }
 
   const dataPrivacyCard = admin ? (
@@ -4299,24 +4320,6 @@ export default async function EmployeePage({
   const yearOfServiceTooltip = emp.hiredOn
     ? t('employmentInfo.yearOfServiceTooltip', { groupJoinDate: formatDmy(emp.hiredOn), asOf: formatDmy(today) })
     : null;
-  // 8ebabbf2 / 89ea527b — the view-only renderer for every field that left the Employment tab's forms. A
-  // DISABLED <input> rather than plain text on purpose: it keeps the card's existing look and the field's
-  // shape (an empty value still reads as a field, not as missing markup), and it carries no `name`, so the
-  // value is never submitted by any sibling form. Matches the Company field, which has been read-only here
-  // since 9464bd56. aria-readonly (not just `disabled`) keeps it announced to screen readers.
-  // A lowercase helper, not a component: defining a component inside render creates a new component type on
-  // every render (react-hooks/static-components), and this needs the request-scoped `t` anyway. Same shape as
-  // the `row` helper in movement-new-event.tsx.
-  const readOnlyValue = (fieldId:string, value: string | null | undefined, title?: string) => (
-    <input {...personnelDisplay(fieldId)}
-      value={value ?? t('optionNotSet')}
-      disabled
-      readOnly
-      aria-readonly="true"
-      title={title}
-      className={inputCls}
-    />
-  );
   // Every "Changed through Movement" line on the tab: the New Movement form, pre-opened, for HR who may use it, and the
   // movement history for HR who may only view (14ea8ebd).
   const changeInMovement = movementPointer(emp.employmentId, { canCorrectMovement, canRehire });
@@ -4380,169 +4383,20 @@ export default async function EmployeePage({
           )}
         </div>
       )}
-      {/* 9464bd56 — Company change before any transaction. A SELF-CONTAINED block ABOVE the consolidated
-          assignment form (which stays untouched — one form, one Save). Phase 1 (GET) picks a destination the
-          admin manages → ?companyChange=; phase 2 (POST) commits the move via changeEmploymentCompanyAction
-          with the destination-scoped Department. When neither applies it is a short note: editable → hint;
-          locked → the read-only Company field below carries the Movement / Transfer guidance. */}
-      {pendingCompany ? (
-        <form action={changeEmploymentCompanyAction} className="space-y-3 border-b border-border p-4">
-          <input type="hidden" name="employmentId" value={emp.employmentId} />
-          <input {...personnelWorkflowCarry('employment.organisation_assignment.companyname','companyCorrection')} value={pendingCompany.id} />
-          <input type="hidden" name="tab" value={tab ?? ''} />
-          <div className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm text-foreground">
-            {t('employmentInfo.companyPendingBanner', { company: pendingCompany.name })}
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <PersonnelField fieldId="employment.organisation_assignment.departmentname" mode="record">
-              <ChoiceSelect {...personnelControl('employment.organisation_assignment.departmentname','record')} defaultValue="" className={inputCls}
-                blank={t('employmentInfo.positionNone')}
-                options={organisationChoiceLabels(orgDepartments).map((d) => ({ value: d.id, label: d.displayLabel }))} />
-            </PersonnelField>
-            <DerivedOrganisationControl companyId={pendingCompany.id} asOf={emp.hiredOn??today}>
-            <PersonnelField fieldId="employment.organisation_assignment.businessunitname" mode="edit">
-              <ChoiceSelect {...personnelControl('employment.organisation_assignment.businessunitname','edit')} defaultValue="" className={inputCls}
-                blank={t('employmentInfo.positionNone')}
-                options={organisationChoiceLabels(orgBusinessUnits).map((bu) => ({ value: bu.id, label: bu.displayLabel }))} />
-            </PersonnelField>
-            </DerivedOrganisationControl>
-            <PersonnelField fieldId="employment.organisation_assignment.positionname" mode="edit">
-              <ChoiceSelect {...personnelControl('employment.organisation_assignment.positionname','edit')} defaultValue="" className={inputCls}
-                blank={t('employmentInfo.positionNone')}
-                options={organisationChoiceLabels(orgPositions).map((pos) => ({ value: pos.id, label: pos.displayLabel }))} />
-            </PersonnelField>
-            <PersonnelField fieldId="attendance.work_location_and_shift_arrangement.locationid" mode="record">
-              <ChoiceSelect {...personnelControl("attendance.work_location_and_shift_arrangement.locationid", 'record')} defaultValue="" className={inputCls}
-                blank={t('locationNone')}
-                options={orgLocations.map((l) => ({ value: l.id, label: `${l.name} (${l.code})` }))} />
-            </PersonnelField>
-          </div>
-          <div className="flex items-center gap-3">
-            <ActionButton actionKind="saving" className={btnPrimary}>{t('employmentInfo.companyChangeSave')}</ActionButton>
-            <Link
-              href={`/admin/personnel/${emp.employmentId}${tab ? `?tab=${encodeURIComponent(tab)}` : ''}`}
-              className="text-xs text-primary underline"
-            >
-              {t('employmentInfo.companyChangeCancel')}
-            </Link>
-          </div>
-        </form>
-      ) : companyEditable ? (
-        <form method="get" className="space-y-2 border-b border-border p-4">
-          <input type="hidden" name="tab" value={tab ?? ''} />
-          <PersonnelField fieldId="employment.organisation_assignment.companyname" mode="record">
-            <ChoiceSelect {...personnelControl("employment.organisation_assignment.companyname", 'record')} defaultValue={emp.companyId} className={inputCls}
-              options={managedCompanies.map((c) => ({ value: c.id, label: c.name }))} />
-          </PersonnelField>
-          <div className="flex items-center gap-3">
-            <button className={btnGhost}>{t('employmentInfo.companyChangeContinue')}</button>
-          </div>
-          <p className="text-xs text-muted-foreground">{t('employmentInfo.companyChangeableHint')}</p>
-        </form>
-      ) : null}
-      {/* 8ebabbf2 — the Organisation Assignment section is VIEW-ONLY. It was a full editing form (its server
-          action is deleted; see the note in actions.ts where it stood) that wrote the same facts the Movement
-          module records as dated events: two writers for one truth, so the employment history and the employee
-          record could disagree and neither said which was right. Every dimension below now changes ONLY through
-          Movement → New Event, which attaches an effective date, a reason and a history row to the change.
-
-          The Assignment Effective Date input is GONE with the form: the effective date now exists once, on
-          the movement event, instead of on a screen that could date a change nobody recorded.
-
-          What Movement covers, so nothing below lost its writer: Business Unit / Department / Position /
-          Work Location / Employment Type (setEmploymentAssignment), Job Grade (setEmploymentGrade), and
-          Division / Branch / Region / Line / Section / Team / Base / Category (setEmploymentInfo's flat
-          columns) — all reachable from the Transfer / Promotion / Demotion / Organisation Assignment Change /
-          Employment Type Change kinds, which submit them as ONE grouped movement (one history row).
-          Company is the one exception and keeps its own pre-transaction correction block ABOVE — see the
-          note there. */}
-      <div className="space-y-3 border-b border-border p-4">
-        <h3 className={EMPLOYMENT_SECTION_HEADING}>{t('employmentInfo.assignmentGroup')}</h3>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <PersonnelField fieldId="employment.organisation_assignment.companyname" mode="record">
-            {/* 9464bd56 — read-only here; the correction (pre-transaction only) lives in the block above. When
-                the employee has activity the field is locked and points HR to Movement / Transfer. */}
-            <input {...personnelDisplay("employment.organisation_assignment.companyname")}
-              value={emp.company}
-              disabled
-              className={inputCls}
-              aria-readonly="true"
-              title={!companyEditable ? t('employmentInfo.companyLockedTooltip') : undefined}
-            />
-            {!companyEditable && (
-              <p className="text-xs text-muted-foreground">{t('employmentInfo.companyLockedNote')}</p>
-            )}
-          </PersonnelField>
-          {/* 8ebabbf2 — Business Unit / Department / Position / Job Grade / Employment Type are shown as
-              STORED, resolved through the same `current` assignment projection the editable selects used, so
-              a value that is no longer in its company-scoped option list still displays (the 570e3311
-              pinned-current problem disappears entirely once nothing is a <select>). */}
-          {canMaintainWorkforce?<DerivedOrganisationControl companyId={emp.companyId} asOf={today}>
-          <PersonnelField fieldId="employment.organisation_assignment.businessunitname" mode="edit">
-            {readOnlyValue("employment.organisation_assignment.businessunitname", current?.businessUnit)}
-          </PersonnelField>
-          </DerivedOrganisationControl>:<>
-          <PersonnelField fieldId="employment.organisation_assignment.businessunitname" mode="edit">
-            {readOnlyValue("employment.organisation_assignment.businessunitname", current?.businessUnit)}
-          </PersonnelField>
-          </>}
-          <PersonnelField fieldId="employment.organisation_assignment.departmentname" mode="edit">
-            {readOnlyValue("employment.organisation_assignment.departmentname", current?.department)}
-          </PersonnelField>
-          <PersonnelField fieldId="employment.organisation_assignment.positionname" mode="edit">
-            {readOnlyValue("employment.organisation_assignment.positionname", current?.position)}
-          </PersonnelField>
-          <PersonnelField fieldId="employment.organisation_assignment.gradename" mode="edit">
-            {readOnlyValue("employment.organisation_assignment.gradename", gradeName)}
-          </PersonnelField>
-          <PersonnelField fieldId="employment.organisation_assignment.employmenttype" mode="edit">
-            {readOnlyValue("employment.organisation_assignment.employmenttype", employmentTypeLabel)}
-          </PersonnelField>
-          {/* R46 b272ab6b — the duplicate read-only Employee Status badge that used to sit here was removed.
-              The same derived value already renders TWICE above the fold: on the PageHeader actions slot and
-              on the employee summary Card. A third copy inside the form added noise without adding
-              information. Blacklisting (the one manual override) now has its own Card on the Movement tab. */}
-          {/* 8ebabbf2 — the Assignment Effective Date field was REMOVED here (expected behaviour #1). It only
-              ever governed the four effective-dated fields above and had to explain that in helper text; the
-              effective date now lives once, on the movement event that makes the change. */}
-        </div>
-
-        {/* 8ebabbf2 — the eight flat organisation columns, likewise view-only. They were catalog-backed
-            ProfileOptionSelect dropdowns (1001ff61); the current owner label is displayed with the canonical code as fallback,
-            including legacy free-text values that have no matching catalogue row. Movement's
-            comparison form owns them now (core/movement.ts MOVEMENT_FLAT_FIELDS) and keeps the same
-            catalog validation, because it writes through the same setEmploymentInfo. */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-          <PersonnelField fieldId="employment.additional_organisation_labels.orgdivision" mode="edit">
-            {readOnlyValue("employment.additional_organisation_labels.orgdivision", profileOptions.division.find(option=>option.value===emp.orgDivision)?.label?.trim() || emp.orgDivision)}
-          </PersonnelField>
-          <PersonnelField fieldId="employment.additional_organisation_labels.orgbranch" mode="edit">
-            {readOnlyValue("employment.additional_organisation_labels.orgbranch", profileOptions.branch.find(option=>option.value===emp.orgBranch)?.label?.trim() || emp.orgBranch)}
-          </PersonnelField>
-          <PersonnelField fieldId="employment.additional_organisation_labels.orgregion" mode="edit">
-            {readOnlyValue("employment.additional_organisation_labels.orgregion", profileOptions.region.find(option=>option.value===emp.orgRegion)?.label?.trim() || emp.orgRegion)}
-          </PersonnelField>
-          <PersonnelField fieldId="employment.additional_organisation_labels.orgline" mode="edit">
-            {readOnlyValue("employment.additional_organisation_labels.orgline", profileOptions.line.find(option=>option.value===emp.orgLine)?.label?.trim() || emp.orgLine)}
-          </PersonnelField>
-          <PersonnelField fieldId="employment.additional_organisation_labels.orgsection" mode="edit">
-            {readOnlyValue("employment.additional_organisation_labels.orgsection", profileOptions.section.find(option=>option.value===emp.orgSection)?.label?.trim() || emp.orgSection)}
-          </PersonnelField>
-          <PersonnelField fieldId="employment.additional_organisation_labels.orgteam" mode="edit">
-            {readOnlyValue("employment.additional_organisation_labels.orgteam", profileOptions.team.find(option=>option.value===emp.orgTeam)?.label?.trim() || emp.orgTeam)}
-          </PersonnelField>
-          <PersonnelField fieldId="employment.additional_organisation_labels.orgbase" mode="edit">
-            {readOnlyValue("employment.additional_organisation_labels.orgbase", profileOptions.base.find(option=>option.value===emp.orgBase)?.label?.trim() || emp.orgBase)}
-          </PersonnelField>
-          <PersonnelField fieldId="employment.additional_organisation_labels.employmentcategory" mode="edit">
-            {readOnlyValue("employment.additional_organisation_labels.employmentcategory", profileOptions.category.find(option=>option.value===emp.employmentCategory)?.label?.trim() || emp.employmentCategory)}
-          </PersonnelField>
-        </div>
-
-        {/* The pointer that replaces the Save button: where a field used to be editable, the tab says which
-            screen changes it now. Without this the section reads as broken rather than as deliberate. */}
-        <MovementPointerLine note={t('employmentInfo.assignmentViewOnlyNote')} pointer={changeInMovement} recordLabel={t('employmentInfo.assignmentViewOnlyLink')} />
-      </div>
+      {/* 8ebabbf2 — VIEW ONLY, for everyone. Its editing form and server action are gone: they wrote the same facts the
+          Movement module records as dated events, two writers for one truth. Every field here changes through Movement,
+          which gives the change its effective date, a reason and a history row: any comparison movement for the group,
+          department, position, grade, type and the eight labels, and a Transfer for the company. f15cbbcc — a wrong
+          first entry, the company included, is corrected in Movement > First Hired > Edit. */}
+      <OrganisationAssignment
+        values={{ company: emp.company, businessUnit: current?.businessUnit, department: current?.department, position: current?.position, grade: gradeName, employmentType: employmentTypeLabel }}
+        labels={{ orgDivision: emp.orgDivision, orgBranch: emp.orgBranch, orgRegion: emp.orgRegion, employmentCategory: emp.employmentCategory, orgSection: emp.orgSection, orgTeam: emp.orgTeam, orgLine: emp.orgLine, orgBase: emp.orgBase }}
+        lists={readMovementEditorChoices ? profileOptions : null}
+        businessGroup={businessGroup}
+        since={assignmentSince(history, emp.companyId)}
+        pointer={changeInMovement}
+        correctHireHref={canCorrectMovement && history.some((version) => version.validTo === null || version.validTo > version.validFrom) ? movementPageHref(emp.employmentId, 'correct-hire') : null}
+      />
 
       {/* c5ac75fa — Employment Dates is now its own sibling form. It previously shared a form with the
           Organisation fieldset above; that fieldset moved into the assignment form, leaving the dates as the
@@ -4553,10 +4407,7 @@ export default async function EmployeePage({
           "Save Changes" covers it. ABSENT IS NOT BLANK here more sharply than anywhere else on the screen:
           `setEmploymentInfo` reads a field this form does not carry as "leave as-is". The consolidated
           payload is namespaced per section, so this form is unpacked back into exactly the fields it
-          posted and the eight flat org columns / two service dates it deliberately dropped stay dropped.
-          The two company-change forms ABOVE, inside this same card, are bucket (b) and (c): they keep
-          their own controls, and submitting either while the tab is dirty raises the Save / Discard /
-          Cancel prompt rather than throwing the pending edits away in a redirect. */}
+          posted and the eight flat org columns / two service dates it deliberately dropped stay dropped. */}
       <form action={setEmploymentInfoAction} data-save-section="employment">
         <input type="hidden" name="employmentId" value={emp.employmentId} />
         <EmploymentDatesSections

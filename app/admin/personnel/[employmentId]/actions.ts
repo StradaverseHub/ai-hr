@@ -1627,9 +1627,13 @@ export async function changeEmploymentCompanyAction(formData: FormData) {
     const trimmed = v == null ? '' : String(v).trim();
     return trimmed === '' ? null : trimmed;
   };
-  if (!newCompanyId || !departmentId) {
-    redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(t('employmentInfo.invalidValue'))}`));
-  }
+  // f15cbbcc — the correct-hire page keeps the form and what HR chose: a refusal goes back to it as text
+  // (`saveMovementPageAction`). A post without that page still lands on the record with the message, as before.
+  const refuse = (message: string): never => {
+    if (formData.get('movementPage')) throw new Error(message);
+    redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(message)}`));
+  };
+  if (!newCompanyId || !departmentId) refuse(t('employmentInfo.invalidValue'));
   try {
     await changeEmploymentCompany(s, {
       employmentId,
@@ -1643,13 +1647,9 @@ export async function changeEmploymentCompanyAction(formData: FormData) {
     // Company-scoped country pack / leave floor may move the employee's entitlement — best-effort reproject.
     await recomputeEntitlement(s, employmentId, 'company_changed');
   } catch (e) {
-    if (e instanceof DestinationCompanyNotAdministered) {
-      redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(t('employmentInfo.destinationNotAdministered'))}`));
-    }
-    if (e instanceof CompanyLockedError) {
-      redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(t('employmentInfo.companyLockedNote'))}`));
-    }
-    redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(publicErrorMessage(e))}`));
+    if (e instanceof DestinationCompanyNotAdministered) refuse(t('employmentInfo.destinationNotAdministered'));
+    if (e instanceof CompanyLockedError) refuse(t('employmentInfo.companyLockedNote'));
+    refuse(publicErrorMessage(e));
   }
   revalidatePath(`/admin/personnel/${employmentId}`);
   redirect(withTab(formData, `/admin/personnel/${employmentId}?toast=Saved`));
@@ -2531,6 +2531,7 @@ export async function saveMovementPageAction(_state:string|null,data:FormData):P
    if(mode==='new')await createMovementEventAction(data);
    else if(mode==='edit')await editMovementEventAction(data);
    else if(mode==='correct-hire')await correctHireDetailsAction(data);
+   else if(mode==='company-correction')await changeEmploymentCompanyAction(data);
    else throw new Error('Invalid movement action.');
    return null;
  }catch(error){unstable_rethrow(error);return publicErrorMessage(error);}

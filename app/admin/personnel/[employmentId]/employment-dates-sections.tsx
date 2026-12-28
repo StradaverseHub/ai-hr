@@ -35,8 +35,9 @@ export type EmploymentDatesValues = {
   internshipEndDate: Text; provisionalEndOn: Text;
 };
 
-/** One short line and the link that opens for this viewer: a new event, or the history for HR who may only view. */
-export function MovementPointerLine({ note, pointer, recordLabel }: { note: string; pointer: MovementPointer; recordLabel: string }) {
+/** One short line and the link that opens for this viewer: a new event, or the history for HR who may only view.
+ *  `children` follows the link, for a section with a second one. */
+export function MovementPointerLine({ note, pointer, recordLabel, children }: { note: string; pointer: MovementPointer; recordLabel: string; children?: ReactNode }) {
   const t = useTranslations('people.detail');
   return (
     <p className={NOTE}>
@@ -44,6 +45,7 @@ export function MovementPointerLine({ note, pointer, recordLabel }: { note: stri
       <Link href={pointer.href} className={LINK}>
         {pointer.kind === 'record' ? recordLabel : t('employmentInfo.movementHistoryLink')}
       </Link>
+      {children}
     </p>
   );
 }

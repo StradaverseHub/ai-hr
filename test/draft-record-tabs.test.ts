@@ -147,7 +147,8 @@ describe('§2 the draft borrows the record\'s OWN words, in all six locales', ()
     const SECTIONS: Record<string, string> = {
       personalDetails: 'personalDetails',
       contactAddress: 'contactAddressTitle',
-      organisation: 'employmentInfo.orgGroup',
+      // f15cbbcc — the section's own heading on the record. `orgGroup` is the first of the three groups inside it, on both screens.
+      organisation: 'employmentInfo.assignmentGroup',
       employmentDates: 'employmentInfo.datesGroup',
       bank: 'bankCardTitle',
       statutoryMalaysia: 'statutoryMalaysia',

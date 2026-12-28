@@ -635,10 +635,11 @@ describe('race — the server-side gate is the source of truth', () => {
 
 describe('i18n parity — new company-change keys present in all locales', () => {
   const KEYS = [
-    'companyChangeableHint',
-    'companyPendingBanner',
+    'companyCorrectionTitle',
+    'companyCorrectionNote',
+    'companyCorrectionMovingTo',
     'companyLockedNote',
-    'companyLockedTooltip',
+    'companyChangeContinue',
     'companyChangeSave',
     'destinationNotAdministered',
   ];

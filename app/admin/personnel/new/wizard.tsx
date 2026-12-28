@@ -1,5 +1,7 @@
 'use client';
-import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/derived-organisation-fields';
+import {useDerivedOrganisation} from '@/components/derived-organisation-fields';
+import {BusinessGroupBox,useBusinessGroupState} from '@/components/business-group-field';
+import {ORGANISATION_ASSIGNMENT_FIELD_IDS,ORGANISATION_ASSIGNMENT_GRID,ORGANISATION_ASSIGNMENT_GROUPS,ORGANISATION_GROUP_HEADING,ORGANISATION_LABEL_CATEGORY,type OrganisationAssignmentField,type OrganisationLabelField} from '@/lib/organisation-assignment-layout';
 
 /**
  * A DRAFT EMPLOYEE RECORD — the same tabs an activated employee opens (item 6d671f44, reshaped by
@@ -56,7 +58,7 @@ import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/der
  * `CrossCompanyError` guard in `core/org.ts` remains the last line of defence, exactly as before.
  */
 
-import { useEffect, useMemo, useRef, useState, useTransition, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
 import { useRouter } from 'next/navigation';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import type {DraftActivateActionResult,DraftDeleteActionResult} from '@/lib/draft-action-result';
@@ -155,7 +157,6 @@ import { ProfileOptionSelectControlled } from '@/components/profile-option-selec
 import {
   DEFAULT_EMPLOYMENT_TYPE,
   DRAFT_CHILD_RELIEF_CATEGORIES,
-  DRAFT_ORG_LABEL_FIELDS,
   DRAFT_TABS,
   draftChildReliefKey,
   draftCostAllocations,
@@ -165,7 +166,6 @@ import {
   draftQualifications,
   nextDraftTab,
   type DraftChildReliefCategory,
-  type DraftOrgLabelField,
   draftProvisionalEndOn,
   draftShowsEndDateBox,
   draftTaxResidency,
@@ -193,22 +193,6 @@ type Option = { id: string; label: string; companies?: string; businessUnitId?: 
 type CatalogOption = { value: string; label: string };
 /** Board 2c1b2fba — the eight organisation label catalogs, keyed by their `profile_option` category. */
 export type OrgLabelCatalogs = Record<'division' | 'branch' | 'region' | 'line' | 'section' | 'team' | 'base' | 'category', CatalogOption[]>;
-/** Draft key → the record's field id (a literal map, so the Personnel form audit can resolve every one). */
-const ORG_LABEL_FIELD_IDS: Record<DraftOrgLabelField, string> = {
-  orgDivision: 'employment.additional_organisation_labels.orgdivision',
-  orgBranch: 'employment.additional_organisation_labels.orgbranch',
-  orgRegion: 'employment.additional_organisation_labels.orgregion',
-  orgLine: 'employment.additional_organisation_labels.orgline',
-  orgSection: 'employment.additional_organisation_labels.orgsection',
-  orgTeam: 'employment.additional_organisation_labels.orgteam',
-  orgBase: 'employment.additional_organisation_labels.orgbase',
-  employmentCategory: 'employment.additional_organisation_labels.employmentcategory',
-};
-/** Draft key → the `profile_option` category its choices come from (the record's catalogs). */
-const ORG_LABEL_CATEGORY: Record<DraftOrgLabelField, keyof OrgLabelCatalogs> = {
-  orgDivision: 'division', orgBranch: 'branch', orgRegion: 'region', orgLine: 'line',
-  orgSection: 'section', orgTeam: 'team', orgBase: 'base', employmentCategory: 'category',
-};
 /** The declared child-relief grid's field ids, category × share — the record's own descriptors
  *  (components/identity-tax-card.tsx carries the same literal map). */
 const CHILD_RELIEF_GRID_FIELDS: Record<DraftChildReliefCategory, Record<'full' | 'half', string>> = {
@@ -478,6 +462,7 @@ export function EmployeeWizard({
       <fieldset disabled={busy} className="min-w-0 border-0 p-0">
       <DraftFormTabs
         mode="draft"
+        companyName={companies.find((c) => c.id === companyId)?.label ?? ''}
         today={today}
         data={data}
         setData={setData}
@@ -687,7 +672,7 @@ export type DraftFormCatalogs = {
 export function DraftFormTabs({
   mode,
   templateScope = 'all',
-  templateCompany = '',
+  companyName = '',
   readOnly = false,
   today,
   data,
@@ -717,8 +702,8 @@ export function DraftFormTabs({
   mode: DraftFormMode;
   /** Template mode only. For all companies, the fields whose choices differ by company are grey. */
   templateScope?: HiringTemplateScope;
-  /** Template mode only: what the Company box says. */
-  templateCompany?: string;
+  /** The Company as text: the draft's own, or what a template's "For" says. */
+  companyName?: string;
   /** A template's View page: every tab opens and nothing can be changed. */
   readOnly?: boolean;
   today: string;
@@ -749,6 +734,9 @@ export function DraftFormTabs({
   /** What the two date boxes show: a draft's day falls back to today, a template's empty date is shown empty. */
   const shownJoinDate = template ? (data.employment?.hiredOn ?? '') : joinDate;
   const derivedOrganisation=useDerivedOrganisation({companyId,asOf:joinDate});
+  const businessGroupAnswer=useBusinessGroupState(derivedOrganisation,companyId);
+  // A template for every company has no company to ask about: the field is grey there, as every list that differs by company.
+  const businessGroup=allCompanies?{kind:'choose'} as const:businessGroupAnswer;
   useEffect(()=>{if(derivedOrganisation.data&&(derivedOrganisation.data.managed||derivedOrganisation.data.status!=='legacy'))setBusinessUnitId(derivedOrganisation.data.businessUnitId??'');},[derivedOrganisation.data]);
   // 8590615a — the single provisional/lifecycle end date the wizard captures MEANS the contract end date
   // when the hire is a contract hire, so it is labelled that way (the field itself is unchanged).
@@ -825,6 +813,131 @@ export function DraftFormTabs({
     study_tertiary: tRoot('people.detail.family.childReliefCat_study_tertiary'),
     disabled: tRoot('people.detail.family.childReliefCat_disabled'),
     disabled_study: tRoot('people.detail.family.childReliefCat_disabled_study'),
+  };
+
+  /** Board 2c1b2fba — one of the organisation labels, captioned by its own field descriptor and offered from the catalogs
+   *  active for the draft's company. Activate lands it as the employment's STARTING value
+   *  (`assertEmploymentInformationLabelsTx` judges it first). A catalog with no options gives a plain text box. */
+  const organisationLabelCell = (key: OrganisationLabelField) => {
+    const fieldId = ORGANISATION_ASSIGNMENT_FIELD_IDS[key];
+    const options = orgLabelOptions[ORGANISATION_LABEL_CATEGORY[key]];
+    const value = data.employment?.[key] ?? '';
+    return (
+      <PersonnelField fieldId={fieldId} mode="draft">
+        {options.length > 0 ? (
+          <ProfileOptionSelectControlled
+            personnelFieldId={fieldId}
+            value={value}
+            options={options}
+            placeholder={template ? notSet : t('selectPrompt')}
+            legacySuffix={tRoot('people.detail.optionLegacySuffix')}
+            onChange={(v) => set('employment', { [key]: v } as EmploymentPatch)}
+          />
+        ) : (
+          <input {...personnelControl(fieldId, 'draft')} className={inputCls}
+            value={value} onChange={(e) => set('employment', { [key]: e.target.value } as EmploymentPatch)} />
+        )}
+      </PersonnelField>
+    );
+  };
+  const organisationGroupLabel: Record<(typeof ORGANISATION_ASSIGNMENT_GROUPS)[number]['key'], string> = {
+    organisation: tRoot('people.detail.employmentInfo.orgGroup'),
+    job: tRoot('people.detail.employmentInfo.assignmentGroupJob'),
+    other: tRoot('people.detail.employmentInfo.assignmentGroupOther'),
+  };
+  const noListForCompany = <p className="mt-1 text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>;
+  /** Board f15cbbcc — every Organisation Assignment field, once; `ORGANISATION_ASSIGNMENT_GROUPS` says where it goes. */
+  const organisationCells: Record<OrganisationAssignmentField, ReactNode> = {
+    // The company is text, never a control (bd271009, 06f0cb8f): it is FIXED once the draft exists, because the held
+    // Employee ID came from this company's numbering rule. A template takes it from "For".
+    company: (
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className="text-xs font-medium text-muted-foreground">
+          {personnelFormLabel('employment.organisation_assignment.companyname', (key, fallback) => (tRoot.has(key) ? tRoot(key) : fallback))}
+        </span>
+        <span {...personnelDisplay('employment.organisation_assignment.companyname')} className="flex min-h-9 min-w-0 items-center text-sm">
+          <span className="min-w-0 break-words">{companyName || '—'}</span>
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {template ? tRoot('hiringDefaults.templateForm.companyFromAbove') : t('companyFixedForDraft')}
+        </span>
+      </div>
+    ),
+    businessUnit: (
+      <PersonnelField fieldId={"employment.organisation_assignment.businessunitname"} mode="draft">
+        <BusinessGroupBox state={businessGroup} chooseCaption={<>
+          {orgEmpty(businessUnits) && <span className="mb-1 block">{t('orgLabelsEmptyForCompany')}</span>}
+          {t('hints.businessUnit')}
+        </>}>
+          {/* 9d152a92 — every list on these steps follows the 5-choice rule: fewer than 5 choices is a plain
+              select, 5 or more opens with a search box (decided when the step opens). */}
+          <ChoiceSelect {...personnelControl("employment.organisation_assignment.businessunitname", 'draft')}
+            className={inputCls}
+            value={businessUnitId}
+            onChange={setBusinessUnitId}
+            blank={template ? notSet : t('none')}
+            options={businessUnits.filter((b) => visible(b, false)).map((b) => ({ value: b.id, label: b.label }))}
+          />
+        </BusinessGroupBox>
+      </PersonnelField>
+    ),
+    orgDivision: organisationLabelCell('orgDivision'),
+    department: (
+      <PersonnelField fieldId={"employment.organisation_assignment.departmentname"} mode="draft">
+        <ChoiceSelect {...personnelControl("employment.organisation_assignment.departmentname", 'draft')}
+          className={inputCls}
+          value={data.employment?.departmentId ?? ''}
+          onChange={(next) => set('employment', { departmentId: next })}
+          blank={template ? notSet : t('selectPrompt')}
+          options={departments.filter((d) => visible(d, true)).map((d) => ({ value: d.id, label: d.label }))}
+        />
+        {orgEmpty(departments) && noListForCompany}
+      </PersonnelField>
+    ),
+    orgBranch: organisationLabelCell('orgBranch'),
+    orgRegion: organisationLabelCell('orgRegion'),
+    position: (
+      <PersonnelField fieldId={"employment.organisation_assignment.positionname"} mode="draft">
+        <ChoiceSelect {...personnelControl("employment.organisation_assignment.positionname", 'draft')}
+          className={inputCls}
+          value={data.employment?.positionId ?? ''}
+          onChange={(next) => set('employment', { positionId: next })}
+          blank={template ? notSet : t('none')}
+          options={positions.filter((p) => visible(p, false)).map((p) => ({ value: p.id, label: p.label }))}
+        />
+        {orgEmpty(positions) && noListForCompany}
+      </PersonnelField>
+    ),
+    grade: (
+      <PersonnelField fieldId={"employment.organisation_assignment.gradename"} mode="draft">
+        <ChoiceSelect {...personnelControl("employment.organisation_assignment.gradename", 'draft')}
+          className={inputCls}
+          value={data.employment?.gradeId ?? ''}
+          onChange={(next) => set('employment', { gradeId: next })}
+          blank={template ? notSet : t('none')}
+          options={grades.map((g) => ({ value: g.id, label: g.label }))}
+        />
+      </PersonnelField>
+    ),
+    // a72610af — THE `??` in `employmentType` IS A GUARD, NOT A DEFAULT. The value is SEEDED INTO the draft server-side
+    // (`withEmploymentDefaults`, applied by page.tsx), so what is shown is what is stored; the expression only falls back
+    // if that seed is somehow skipped, and it reads the SHARED constant so the two can never disagree.
+    employmentType: (
+      <PersonnelField fieldId={"employment.organisation_assignment.employmenttype"} mode="draft">
+        <ChoiceSelect {...personnelControl("employment.organisation_assignment.employmenttype", 'draft')}
+          className={inputCls}
+          value={employmentType}
+          onChange={(next) => set('employment', { employmentType: next })}
+          {...(template ? { blank: notSet } : {})}
+          options={personnelFormChoices('employment.organisation_assignment.employmenttype').map(choice=>({value:choice.value,label:tRoot(choice.labelKey)}))}
+        />
+      </PersonnelField>
+    ),
+    employmentCategory: organisationLabelCell('employmentCategory'),
+    orgSection: organisationLabelCell('orgSection'),
+    orgTeam: organisationLabelCell('orgTeam'),
+    orgLine: organisationLabelCell('orgLine'),
+    orgBase: organisationLabelCell('orgBase'),
   };
 
   /**
@@ -1114,113 +1227,17 @@ export function DraftFormTabs({
       <>
         <Card>
           <SectionHeader title={t('sections.organisation')} />
-          <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
-            {/* The company USED to be a second, editable copy here (bd271009 made it read-only). It is
-                gone entirely now: it is in the header card above, on every step, because since 06f0cb8f it
-                is not merely "chosen elsewhere" but FIXED — the held Employee ID came from this company's
-                numbering rule, so changing it would orphan the number. */}
-            {template && (
-              <PersonnelField fieldId="employment.organisation_assignment.companyname" mode="draft">
-                <input {...personnelDisplay('employment.organisation_assignment.companyname')} readOnly disabled
-                  className={`${inputCls} bg-muted/50`} value={templateCompany} />
-                <p className="mt-1 text-xs text-muted-foreground">{tRoot('hiringDefaults.templateForm.companyFromAbove')}</p>
-              </PersonnelField>
-            )}
-            {!allCompanies && <DerivedOrganisationFields state={derivedOrganisation}/>}
-            {(allCompanies || derivedOrganisation.data?.status==='legacy'&&!derivedOrganisation.data.managed)&&<PersonnelField fieldId={"employment.organisation_assignment.businessunitname"} mode="draft">
-              {/* 9d152a92 — every list on these steps follows the 5-choice rule: fewer than 5 choices is a plain
-                  select, 5 or more opens with a search box (decided when the step opens). */}
-              <ChoiceSelect {...personnelControl("employment.organisation_assignment.businessunitname", 'draft')}
-                className={inputCls}
-                value={businessUnitId}
-                onChange={setBusinessUnitId}
-                blank={template ? notSet : t('none')}
-                options={businessUnits.filter((b) => visible(b, false)).map((b) => ({ value: b.id, label: b.label }))}
-              />
-              {orgEmpty(businessUnits) && (
-                <p className="mt-1 text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>
-              )}
-              <p className="mt-1 text-xs text-muted-foreground">{t('hints.businessUnit')}</p>
-            </PersonnelField>}
-            <PersonnelField fieldId={"employment.organisation_assignment.departmentname"} mode="draft">
-              <ChoiceSelect {...personnelControl("employment.organisation_assignment.departmentname", 'draft')}
-                className={inputCls}
-                value={data.employment?.departmentId ?? ''}
-                onChange={(next) => set('employment', { departmentId: next })}
-                blank={template ? notSet : t('selectPrompt')}
-                options={departments.filter((d) => visible(d, true)).map((d) => ({ value: d.id, label: d.label }))}
-              />
-              {orgEmpty(departments) && (
-                <p className="mt-1 text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>
-              )}
-            </PersonnelField>
-            <PersonnelField fieldId={"employment.organisation_assignment.positionname"} mode="draft">
-              <ChoiceSelect {...personnelControl("employment.organisation_assignment.positionname", 'draft')}
-                className={inputCls}
-                value={data.employment?.positionId ?? ''}
-                onChange={(next) => set('employment', { positionId: next })}
-                blank={template ? notSet : t('none')}
-                options={positions.filter((p) => visible(p, false)).map((p) => ({ value: p.id, label: p.label }))}
-              />
-              {orgEmpty(positions) && (
-                <p className="mt-1 text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>
-              )}
-            </PersonnelField>
-            <PersonnelField fieldId={"employment.organisation_assignment.gradename"} mode="draft">
-              <ChoiceSelect {...personnelControl("employment.organisation_assignment.gradename", 'draft')}
-                className={inputCls}
-                value={data.employment?.gradeId ?? ''}
-                onChange={(next) => set('employment', { gradeId: next })}
-                blank={template ? notSet : t('none')}
-                options={grades.map((g) => ({ value: g.id, label: g.label }))}
-              />
-            </PersonnelField>
-            {/* a72610af — THE `??` BELOW IS NO LONGER A DEFAULT, IT IS A GUARD, and the difference is the
-                whole of the defect this item fixed. It used to be the only statement of "Full Time" on
-                this screen: nobody chose it, nothing wrote it, `missingByTab` correctly reported the
-                employment type outstanding, and Activate stayed switched off with the box reading Full
-                Time. The value is now SEEDED INTO the draft server-side (`withEmploymentDefaults`, applied
-                by page.tsx), so what is shown is what is stored and this expression only ever falls back
-                if that seed is somehow skipped. It reads the SHARED constant rather than a second literal
-                so the two can never disagree again. */}
-            <PersonnelField fieldId={"employment.organisation_assignment.employmenttype"} mode="draft">
-              <ChoiceSelect {...personnelControl("employment.organisation_assignment.employmenttype", 'draft')}
-                className={inputCls}
-                value={employmentType}
-                onChange={(next) => set('employment', { employmentType: next })}
-                {...(template ? { blank: notSet } : {})}
-                options={personnelFormChoices('employment.organisation_assignment.employmenttype').map(choice=>({value:choice.value,label:tRoot(choice.labelKey)}))}
-              />
-            </PersonnelField>
-          </div>
-          {/* Board 2c1b2fba — THE EIGHT ORGANISATION LABELS the record's Organisation card carries (Division,
-              Branch, Region, Line, Section, Team, Base, Category), in its order, captioned by its own field
-              descriptors and offered from the SAME catalogs, active for the draft's company. Activate lands
-              them as the employment's STARTING values (`assertEmploymentInformationLabelsTx` judges them
-              first). A catalog with no options gives a plain text box instead of an empty dropdown. */}
-          <div className="grid grid-cols-1 gap-4 border-t border-border p-4 sm:grid-cols-2 lg:grid-cols-4" data-org-labels>
-            {DRAFT_ORG_LABEL_FIELDS.map((key) => {
-              const fieldId = ORG_LABEL_FIELD_IDS[key];
-              const options = orgLabelOptions[ORG_LABEL_CATEGORY[key]];
-              const value = data.employment?.[key] ?? '';
-              return (
-                <PersonnelField key={key} fieldId={fieldId} mode="draft">
-                  {options.length > 0 ? (
-                    <ProfileOptionSelectControlled
-                      personnelFieldId={fieldId}
-                      value={value}
-                      options={options}
-                      placeholder={template ? notSet : t('selectPrompt')}
-                      legacySuffix={tRoot('people.detail.optionLegacySuffix')}
-                      onChange={(v) => set('employment', { [key]: v } as EmploymentPatch)}
-                    />
-                  ) : (
-                    <input {...personnelControl(fieldId, 'draft')} className={inputCls}
-                      value={value} onChange={(e) => set('employment', { [key]: e.target.value } as EmploymentPatch)} />
-                  )}
-                </PersonnelField>
-              );
-            })}
+          {/* Board f15cbbcc — the three groups of the Employment tab, from the one shared list, so a field sits in the
+              same place before and after hiring. */}
+          <div className="space-y-4 p-4">
+            {ORGANISATION_ASSIGNMENT_GROUPS.map((group, index) => (
+              <section key={group.key} data-organisation-group={group.key} aria-label={organisationGroupLabel[group.key]} className={`space-y-3 ${index ? 'border-t border-border pt-4' : ''}`}>
+                <h3 className={ORGANISATION_GROUP_HEADING}>{organisationGroupLabel[group.key]}</h3>
+                <div className={ORGANISATION_ASSIGNMENT_GRID}>
+                  {group.fields.map((field) => <Fragment key={field}>{organisationCells[field]}</Fragment>)}
+                </div>
+              </section>
+            ))}
           </div>
         </Card>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

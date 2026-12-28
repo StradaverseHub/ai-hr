@@ -389,7 +389,13 @@ describe('420ebab5 part two — one Save per tab on Personnel → Profile', () =
       // 8f959c7a — the card's own form dispatches the action and shows its outcome in place (no redirect).
       expect(superior.filter(tag => /onSubmit=\{submit\}/.test(tag))).toHaveLength(1);
       for (const tag of superior) expect(tag).not.toContain('data-save-section');
-      const bound = [...formTags(PAGE()).map((tag) => /action=\{([\s\S]*?)\}/.exec(tag)?.[1] ?? ''), 'reverseMovementEventAction', 'setDirectSuperiorAction']
+      // f15cbbcc moved the company correction to the correct-hire page, which saves through saveMovementPageAction.
+      const correction = stripComments(read('app/admin/personnel/[employmentId]/company-correction.tsx'));
+      expect(correction).toContain('useActionState(saveMovementPageAction, null)');
+      expect(correction).toContain('value="company-correction"');
+      expect(correction).not.toContain('data-save-section');
+      expect(read('app/admin/personnel/[employmentId]/actions.ts')).toContain("mode==='company-correction')await changeEmploymentCompanyAction(data)");
+      const bound = [...formTags(PAGE()).map((tag) => /action=\{([\s\S]*?)\}/.exec(tag)?.[1] ?? ''), 'reverseMovementEventAction', 'setDirectSuperiorAction', 'changeEmploymentCompanyAction']
         .join(' | ');
       for (const action of BUCKET_B) {
         expect(bound, `${action} must still be bound to a <form action={…}>`).toContain(action);
