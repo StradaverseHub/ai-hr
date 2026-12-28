@@ -111,6 +111,9 @@ export {payFormulaPermittedDraftFieldsTx} from '../../core/pay-formula-personnel
 export {previewIndividualTxnInput,priceIndividualTxnInputTx} from './individual-calculation';
 // Board e51a0471 — the one owner of which Pay Items may take the overtime above a Schedule Group's monthly maximum.
 export {overtimeExcessPayItemsTx,type OvertimeExcessPayItem} from './overtime-excess-pay-items';
+// Board 9f9e4adb — the one owner of which Pay Items may take the Late In / Early Out and the Absent deduction.
+export {attendanceDeductionItemsTx,type AttendanceDeductionItem} from './attendance-deduction-items';
+export {attendanceDeductionLines} from './attendance-deduction-evidence';
 export { payComponentCompanyChoices, PayComponentCompanyError } from '../../core/pay-component-company';
 
 export {payrollHistoryMaintenanceRecords,payrollHistoryMaintenanceRecord} from '../../core/payroll-history-maintenance-read';

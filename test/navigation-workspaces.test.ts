@@ -24,7 +24,7 @@ describe('Ops and Strata placement never grants authority',()=>{
   ['/me/letters','ops','eLetter','mine'],['/letters/templates','ops','eLetter','hr'],['/letters/register/abc','ops','eLetter','hr'],['/letters/settings/policy','ops','eLetter','config'],
   ['/admin/settings/system-labels','ops','people','config'],['/admin/settings/system-labels/profile-options','ops','people','config'],
   ['/admin/settings/movement','ops','people','config'],['/admin/organization','ops','people','config'],
-  ['/leave/tracker','ops','leave','team'],['/admin/leave-config/generate','ops','leave','hr'],
+  ['/leave/tracker','ops','leave','team'],['/leave/calendar','ops','leave','mine'],['/admin/leave-config/generate','ops','leave','hr'],
   ['/admin/leave-config/types','ops','leave','config'],['/admin/work-locations','ops','attendance','config'],
   ['/attendance/requests','ops','attendance','mine'],['/roster','ops','attendance','hr'],
   ['/payroll','ops','payroll','hr'],['/payroll/setup','ops','payroll','config'],

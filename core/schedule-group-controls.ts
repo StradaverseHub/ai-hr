@@ -47,15 +47,18 @@ export async function scheduleGroupLookupTx(tx:Tx,ids:readonly string[],from:str
 }
 /** scheduleGroupLookupTx over its rows. `shifts` may hold any superset of the shifts it names (each is found by id). */
 export function scheduleGroupLookupFrom({employees,roster,arrangements}:ScheduleGroupInputs,shifts:readonly {id:string;ruleId:string|null}[],standard:{id:string}|undefined){
+ // Asked once per employee and day of a run: by key, the first row of each as before.
+ const first=<T>(rows:readonly T[],key:(row:T)=>string)=>{const out=new Map<string,T>();for(const row of rows)if(!out.has(key(row)))out.set(key(row),row);return out;};
+ const employeeOf=first(employees,e=>e.id),rosterOf=first(roster,r=>r.employmentId+'|'+r.date),shiftOf=first(shifts,sh=>sh.id);
  return (employmentId:string,date:string)=>{
-  const e=employees.find(e=>e.id===employmentId);if(!e)return null;
+  const e=employeeOf.get(employmentId);if(!e)return null;
   if(e.groupId)return e.groupId;
-  const assigned=roster.find(r=>r.employmentId===employmentId&&r.date===date);
+  const assigned=rosterOf.get(employmentId+'|'+date);
   // An explicit rest day has no shift rule and resolves Standard (matching the policy branch).
-  if(assigned)return assigned.shiftId?shifts.find(sh=>sh.id===assigned.shiftId)?.ruleId??standard?.id??null:standard?.id??null;
+  if(assigned)return assigned.shiftId?shiftOf.get(assigned.shiftId)?.ruleId??standard?.id??null:standard?.id??null;
   const periods=arrangements.get(employmentId)??[];const dated=pickArrangementOn(periods,date);
   const shiftId=dated?.shiftId??(periods.length?null:e.defaultShiftId);
-  return shifts.find(sh=>sh.id===shiftId)?.ruleId??standard?.id??null;
+  return (shiftId?shiftOf.get(shiftId)?.ruleId:null)??standard?.id??null;
  };
 }
 export async function exceptionDecisionsTx(tx:Tx,ids:readonly string[],from:string,to:string){

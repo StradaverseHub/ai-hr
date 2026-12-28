@@ -899,6 +899,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14270,when:1795495010870,tag:'10870_leave_submission_approvers'},
  // 28 Dec 2026 (board ba72bef2, 10880, PROVISIONAL) — a leave type may choose its own approval workflow: leave_type.approval_template_id (null allowed), a foreign key that names the tenant with the workflow, and the unique key (tenant_id, id) it needs on leave_approval_template. No row, policy, grant, function or trigger change.
  {idx:14280,when:1795495010880,tag:'10880_leave_type_approval_workflow'},
+ // 28 Dec 2026 (board 9f9e4adb, 10890, PROVISIONAL) — Late In, Early Out and Absent payroll deductions from attendance: attendance_deduction_revision (dated, append only) and payroll_attendance_deduction_day (the dates behind a payroll line), one unique index on payroll_individual_txn (deferred on a large table), and the dates a leave decision reads. Nothing is switched on. Additive.
+ {idx:14290,when:1795495010890,tag:'10890_attendance_payroll_deduction'},
  // 28 Dec 2026 (board ea12f4c1, 10910, PROVISIONAL) — Entitlement Type: leave_type.entitlement_type (not null, default 'balance', 'balance' or 'none'), and 'none' on a leave type whose every day is already unpaid leave for everybody (unpaid, unpaid leave allowed, no table, no balance, no source or borrower). No policy, grant, function or index changes.
  {idx:14310,when:1795495010910,tag:'10910_leave_entitlement_type'},
  // 28 Dec 2026 (board df384f3d, 10930, PROVISIONAL) — which leave reasons employees can choose for a leave type: leave_type.reason_shown (not null, default true), the unique key (id, tenant_id) on leave_type, and the new leave_type_reason table (tenant read, admin add and remove, no update), whose two keys name the tenant; a deleted leave type takes its ticks with it (ON DELETE CASCADE). No company key, no row changed.
@@ -1085,6 +1087,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10860_leave_generation_until_month':'7912e5c80b5c0141335de2e5982ea6f1403206a22c0deaeef7b9b24755a8f5c3',
  '10870_leave_submission_approvers':'ad683db90c3d065ab190c2cf9848d385c2f6487e219097efdeae10991e859b4c',
  '10880_leave_type_approval_workflow':'991917cbc59c0b414f11ba88da4c14158bda5db9dc74d9c9209d02785379a7a7',
+ '10890_attendance_payroll_deduction':'edb5218fb9d950274b4bf6d1a20b9b22be4e7fd90036ad47cf6b82ebe97b7e42',
  '10910_leave_entitlement_type':'c91fa38608cf57592d1b5a9fdede6c9df479636e74a2d1b27b6e301d2000993b',
  '10930_leave_type_reason':'d772375b174ff8783cca8e3da920a6847aff0deaab63efd75d8be820a3937a7f',
  '10940_leave_earning_changed_at':'760ff80dd9287ba3f57e9cec7aab47b48a0f15670348732a64ae88c47b0c6a1b',

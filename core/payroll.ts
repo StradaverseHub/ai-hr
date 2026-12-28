@@ -38,7 +38,10 @@ import {
 import { lockPayrollOvertimeBatchContextTx, readPayrollOvertimePatternCashTx, assertNoExcludedOvertimeCashTx, assertOvertimeCashInsideTenureTx, readPayrollOvertimeCoverageTx, assertNoHeldOvertimeDaysTx, composePayrollOvertime, OvertimePayrollError } from './payroll-overtime-pattern';
 import { overtimePostedQuantityDisplay } from './overtime-pattern-pay-item';
 import { assertOvertimeLimitSplitUnchangedTx, overtimeLimitPayslipHours } from '../packs/payroll/overtime-limit';
-import { releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
+import { attendanceDeductionPayable, releaseOvertimeSettlementsForDraftTeardownTx } from '../packs/attendance/service';
+import { writeAttendanceDeductionLinesTx } from '../packs/payroll/attendance-deduction';
+import { attendanceDeductionLineSql } from './attendance-deduction-line';
+import { attendanceDeductionRefusalOf, attendanceLineKind, isAttendanceDeductionRefusal, type AttendanceDeductionRefusal } from '../lib/attendance-deduction';
 import {readPcbExemptions, type PcbExemptionRow} from './pcb-exemptions';
 import { classifyNonCashBenefit, nonCashBenefitStream, NonCashBenefitConfigurationError, readPcbNonCash, totalNonCash, taxableNonCash, taxableNonCashByStream, versionedPcbNonCash, withNonCashStream, type NonCashEntry, type NonCashEaEntry } from '../localization/noncash-benefits';
 import { businessUnit, payslipInformationSetting } from '../db/schema';
@@ -606,6 +609,8 @@ export type ReprocessEmployeeOutcome = {
    *  import, so this calculation used the imported amounts. Read back from the recalculated payslip's own stamp
    *  (`statutory.taxBasisSupersededCorrections`); absent on every other outcome and on outcomes saved before it. */
   taxCorrectionsReplaced?: { period: string; replacedAt: string | null }[];
+  /** 9f9e4adb — why the deduction for Late In, Early Out or Absent could not be worked out (validationCode 'attendance_deduction'). */
+  attendanceDeduction?: AttendanceDeductionRefusal;
   /** 792053e5 — the Pay Item whose updated formula could not price this employee's transactions (PAY_ITEM_FORMULA_FAILED). */
   formulaFailure?: { componentId: string; code: string; name: string; dates: string[]; reason: string; detail: string | null;
     /** ad6ed930 — reason 'after_leaving_date': the employee's last day (ISO). Absent on outcomes written before it. */
@@ -650,7 +655,10 @@ function taxSchemeOutcomeDetails(error:Error): Pick<ReprocessEmployeeOutcome,'co
 }
 
 function employeeReprocessValidation(error: unknown): Pick<ReprocessEmployeeOutcome,
-  'status' | 'reasonCode' | 'validationCode' | 'validationDetails' | 'configuredTaxScheme' | 'effectiveTaxScheme' | 'formulaFailure'> | null {
+  'status' | 'reasonCode' | 'validationCode' | 'validationDetails' | 'configuredTaxScheme' | 'effectiveTaxScheme' | 'formulaFailure' | 'attendanceDeduction'> | null {
+  // 9f9e4adb — an outcome that says what to correct; the savepoint rolled back this employee and the previous result stays.
+  const attendanceDeduction=attendanceDeductionRefusalOf(error);
+  if (attendanceDeduction) return {status:'validation_failed',reasonCode:'PAYROLL_CONFIGURATION_INCOMPLETE',validationCode:'attendance_deduction',attendanceDeduction};
   if (error instanceof PayrollTaxBasisError) return {
     status:'validation_failed',reasonCode:'PAYROLL_CONFIGURATION_INCOMPLETE',
     validationCode:'payroll_tax_evidence',validationDetails:[{gap:error.message}],
@@ -1767,21 +1775,35 @@ async function markIndividualTxnsConsumed(
  */
 async function releaseIndividualTxnsConsumed(
   tx: Tx,
+  ctx: SessionContext,
   batchId: string,
+  reason: 'draft-batch-teardown' | 'payroll-reset' | 'payroll-employee-removed',
   employmentIds: string[] | null = null,
 ): Promise<void> {
   if (employmentIds != null && employmentIds.length === 0) return;
-  await tx
-    .update(payrollIndividualTxn)
-    .set({ consumedBatchId: null, consumedAt: null })
-    .where(
-      employmentIds == null
-        ? eq(payrollIndividualTxn.consumedBatchId, batchId)
-        : and(
-            eq(payrollIndividualTxn.consumedBatchId, batchId),
-            inArray(payrollIndividualTxn.employmentId, employmentIds),
-          ),
-    );
+  // 9f9e4adb — a line that payroll itself wrote from attendance is no keyed-in business record: it goes with the payslip it was
+  // made for, with the dates behind it, and the next processing writes it again. Left behind, it could be neither edited nor
+  // deleted by anybody, and its dates would stay charged for somebody who is no longer on the run. The same statement as the
+  // release, over other rows, so a run without such lines costs what it did.
+  const people = employmentIds == null ? sql`` : sql` and ${inArray(payrollIndividualTxn.employmentId, employmentIds)}`;
+  const fromAttendance = attendanceDeductionLineSql(payrollIndividualTxn);
+  const gone = await tx.execute<{ id: string; employmentId: string; payPeriod: string; kind: string; sourceRef: string }>(sql`with released as (
+      update payroll_individual_txn set consumed_batch_id = null, consumed_at = null
+      where ${payrollIndividualTxn.consumedBatchId} = ${batchId}::uuid and not ${fromAttendance}${people}
+    ), gone as (
+      delete from payroll_individual_txn where ${fromAttendance}
+        and (${payrollIndividualTxn.consumedBatchId} = ${batchId}::uuid or (${payrollIndividualTxn.batchId} = ${batchId}::uuid and ${payrollIndividualTxn.consumedBatchId} is null))${people}
+      returning id, employment_id, pay_period, kind, source_ref
+    ) select id, employment_id as "employmentId", pay_period as "payPeriod", kind, source_ref as "sourceRef" from gone order by id`);
+  await appendEvents(tx, gone.map((row) => ({
+    tenantId: ctx.tenantId,
+    aggregateType: 'payroll-individual-txn',
+    aggregateId: row.id,
+    eventType: 'payroll.individual-txn.deleted',
+    actor: actorOf(ctx),
+    subjectEmploymentId: row.employmentId,
+    payload: { batchId, payPeriod: row.payPeriod, employmentId: row.employmentId, kind: row.kind, source: 'attendance', sourceRef: row.sourceRef, reason },
+  })));
 }
 
 /**
@@ -1994,9 +2016,13 @@ export async function resolveEmploymentOvertimeWindowTx(tx: Tx, p: { companyId: 
 /** The same window for many employments (board cd72cebb): the company schedule once and every assigned policy in one bulk
  *  read, instead of both per held day. */
 export async function resolveEmploymentOvertimeWindowsTx(tx: Tx, p: { companyId: string; employmentIds: readonly string[]; payPeriod: string }) {
+  return employmentTypeWindowsTx(tx, { ...p, type: 'overtime' });
+}
+/** One transaction type's window for many employments (9f9e4adb: attendance). */
+async function employmentTypeWindowsTx(tx: Tx, p: { companyId: string; employmentIds: readonly string[]; payPeriod: string; type: CutOffType }) {
   const sched = await loadBatchCutOffSchedule(tx, p.companyId);
   const policies = await resolveAssignedPoliciesTx(tx, p.employmentIds);
-  return new Map([...policies].map(([id, policy]) => [id, cutOffWindowFor('overtime', policy?.config ?? null, sched.companyCfg, p.payPeriod)] as const));
+  return new Map([...policies].map(([id, policy]) => [id, cutOffWindowFor(p.type, policy?.config ?? null, sched.companyCfg, p.payPeriod)] as const));
 }
 
 /**
@@ -3139,7 +3165,7 @@ export async function teardownDraftChildren(tx: Tx, ctx: SessionContext, batchId
   // line whose payslip no longer exists has not been paid, and leaving it marked would silently drop it
   // out of every future run's fold. (The FK's ON DELETE SET NULL is the backstop, not the mechanism —
   // relying on it would leave the release invisible in the code that causes it.)
-  await releaseIndividualTxnsConsumed(tx, batchId);
+  await releaseIndividualTxnsConsumed(tx, ctx, batchId, 'draft-batch-teardown');
   const detachedIndividualTxns = await tx
     .update(payrollIndividualTxn)
     .set({ batchId: null, companyId: teardownBatch?.companyId, payPeriod: teardownBatch?.payPeriod })
@@ -4979,6 +5005,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // branches below (the rate source moved here from policy.payRule in migration 0290).
         payMode: compensation.payMode,
         rateAmount: compensation.rateAmount,
+        // 9f9e4adb — did any Schedule Group ever save a payroll deduction for Late In, Early Out or Absent? Asked in this
+        // statement, once and not per row, so a run of an account without one takes no statement more than before.
+        attendanceDeductions: sql<boolean>`exists(select 1 from attendance_deduction_revision)`,
         taxCategory: employeeStatutoryMy.taxCategory,
         numChildren: employeeStatutoryMy.numChildren,
         // Item d64d0df4 — registered disabled individual (OKU). Drives the FURTHER annual deduction in the
@@ -5151,6 +5180,18 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       return { processingPlan: plan };
     }
 
+    // ── 9f9e4adb — LATE IN, EARLY OUT AND ABSENT, BEFORE ANY READER OF THE LEDGER ──
+    // Regular payroll only. The lines of the employees generated now are made equal to what attendance says now, in this
+    // transaction (packs/payroll/attendance-deduction.ts). While one-off transactions are record only
+    // (`payroll.individual_txn_pay_enabled` off), or Typed Pay Items is off, nothing would reach a payslip, so nothing is
+    // written and the setting's screen says so.
+    const deductFromAttendance = async (employees: typeof emps) => {
+      if (batch.runType !== 'regular' || !employees[0]?.attendanceDeductions || !attendanceDeductionPayable(ctx)) return;
+      await writeAttendanceDeductionLinesTx(tx, ctx, { batch: { id: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod }, employees,
+        windows: await employmentTypeWindowsTx(tx, { companyId: batch.companyId, employmentIds: employees.map((e) => e.employmentId), payPeriod: batch.payPeriod, type: 'attendance' }) });
+    };
+    await deductFromAttendance(emps);
+
     // ── 792053e5 — RE-PRICE FORMULA-PRICED ONE-OFF ROWS WITH THE LATEST SAVED FORMULA, BEFORE ANY READER SEES THEM ──
     // A one-off row whose amount a Pay Item formula produced was priced once, when it was keyed or imported, and every
     // later generation paid that stored figure, so a corrected formula marked the run but reprocessing returned the old
@@ -5163,6 +5204,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     const repricedByEmp = settingEnabled(ctx, 'payroll.individual_txn_pay_enabled')
       ? await repriceIndividualLedgerTx(tx, ctx, { batch: { id: batch.id, companyId: batch.companyId, payPeriod: batch.payPeriod, payrollCycleId: batch.payrollCycleId ?? null }, employmentIds: emps.map((e) => e.employmentId) })
       : new Map<string, RepricedPayItem[]>();
+    // 9f9e4adb — a deduction's formula may name a pay item whose one-off row has just got another amount. Those employees are
+    // written again now; otherwise only the next processing would use it, and the same month would give two results.
+    if (repricedByEmp.size) await deductFromAttendance(emps.filter((e) => repricedByEmp.has(e.employmentId)));
 
     const outstandingRows=emps.length?await tx.select({id:employment.id}).from(employment).where(and(inArray(employment.id,emps.map(e=>e.employmentId)),outstandingPaymentPredicate(batch,settingEnabled(ctx,'payroll.individual_txn_pay_enabled')))):[];
     const postEmploymentIds=new Set(outstandingRows.map(row=>row.id));
@@ -6496,7 +6540,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
                 // ORP must not thereby have a single keyed one-off raise a daily rate for one month.
                 orpOvertime: false,
                 orpUnpaidLeave: false,
-                prorates: t.calculationMethod!=null||postEmploymentIds.has(t.employmentId)?false:(t.compProrates ?? false),
+                // 9f9e4adb — an attendance line is the price of minutes and days already counted, never a part of a month.
+                prorates: t.calculationMethod!=null||postEmploymentIds.has(t.employmentId)||attendanceLineKind(t)!==null?false:(t.compProrates ?? false),
                 prorateOverride: null,
                 rule: t.compRule?.kind==='formula_builder'&&(t.calculationMethod==null)?t.compRule:null, // keyed amount is authoritative — never re-derive via a catalog rule
                 // r168 verification — a BATCH row. Forcing rule:null here is what let it satisfy the
@@ -11061,7 +11106,7 @@ export async function resetProcessedBatchTx(tx:Tx,ctx:SessionContext,p:{batchId:
     // the re-run would still pay them (the fold's `OR consumed_batch_id = this batch` half), but the row
     // would read "paid by a run that no longer has a payslip for it" to everything else, and a row
     // re-pointed to another run afterwards would be refused money nobody ever received.
-    await releaseIndividualTxnsConsumed(tx, p.batchId);
+    await releaseIndividualTxnsConsumed(tx, ctx, p.batchId, 'payroll-reset');
     // 49e7e0a2 — clear the recalculation mark BEFORE the status goes back to draft. Every payslip on the
     // run has just been deleted, so there is no longer a stale figure for it to describe; leaving it set
     // would block the Close of the run that eventually replaces these payslips for a staleness that no
@@ -11685,7 +11730,7 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
     .where(and(eq(nativePayrollPayslip.batchId,run.batchId),eq(nativePayrollPayslip.employmentId,employmentId))).limit(1);
   let classification: ReprocessEmployeeOutcome['classification'];
   let historyId: string | null = null;
-  let outcomeState: Pick<ReprocessEmployeeOutcome,'status'|'reasonCode'|'validationCode'|'validationDetails'|'configuredTaxScheme'|'effectiveTaxScheme'|'formulaFailure'>;
+  let outcomeState: Pick<ReprocessEmployeeOutcome,'status'|'reasonCode'|'validationCode'|'validationDetails'|'configuredTaxScheme'|'effectiveTaxScheme'|'formulaFailure'|'attendanceDeduction'>;
   let repricedItems: RepricedPayItem[] | undefined;
   let taxBasisRecalculated = false;
   // a1a80747 — TAX READINESS, AT THE MOMENT THIS EMPLOYEE IS PROCESSED. The rules are `reviewReprocessTaxReadiness`'s,
@@ -11718,7 +11763,8 @@ export async function reprocessEmployeeTx(tx:Tx,ctx:SessionContext,run:Selective
   }
   // 792053e5 — an employee whose updated formula could not be priced still owes a recalculation, whatever marked (or
   // did not mark) the run: the mark is what makes closeBatch refuse until the formula is fixed and they are reprocessed.
-  if (outcomeState.reasonCode === 'PAY_ITEM_FORMULA_FAILED' && before) {
+  // 9f9e4adb — and so does one whose attendance deduction could not be worked out.
+  if ((outcomeState.reasonCode === 'PAY_ITEM_FORMULA_FAILED' || outcomeState.attendanceDeduction) && before) {
     await markBatchNeedsRecalc(tx, ctx, { batchId: run.batchId, employmentIds: [employmentId] });
   }
   // 3244584c — AN EXCLUDED EMPLOYEE'S OLD RESULT LEAVES THE RUN, through the removal owner itself
@@ -12270,6 +12316,7 @@ export function decodeReprocessEmployeeOutcomes(result: unknown, selection: read
       || typeof r.formulaFailure.code !== 'string' || typeof r.formulaFailure.name !== 'string' || typeof r.formulaFailure.reason !== 'string'
       || !Array.isArray(r.formulaFailure.dates) || r.formulaFailure.dates.some(d => typeof d !== 'string')
       || (r.formulaFailure.leftOn !== undefined && typeof r.formulaFailure.leftOn !== 'string'))) return null;
+    if (r.attendanceDeduction !== undefined && (r.validationCode !== 'attendance_deduction' || !isAttendanceDeductionRefusal(r.attendanceDeduction))) return null;
     if (r.repricedItems !== undefined && (r.status !== 'reprocessed' || !Array.isArray(r.repricedItems)
       || r.repricedItems.some(i => !i || typeof i.code !== 'string' || typeof i.name !== 'string'
         || ![i.count,i.quantity,i.before,i.after].every(n => typeof n === 'number' && Number.isFinite(n))))) return null;
@@ -13145,7 +13192,7 @@ export async function removeEmployeePayrollTx(
 
   // The one-off lines this run paid these people. Their payslips are about to be deleted, so the money
   // has NOT been paid and the corrected re-run must pay it; leaving the marker would strand it.
-  await releaseIndividualTxnsConsumed(tx, p.batchId, removedIds);
+  await releaseIndividualTxnsConsumed(tx, ctx, p.batchId, 'payroll-employee-removed', removedIds);
 
   // The statutory adjustment describes a payslip that will not exist, so it goes with it — and into
   // the snapshot, because it is not recoverable from anywhere else afterwards. Deliberately NOT via
