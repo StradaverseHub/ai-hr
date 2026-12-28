@@ -9346,6 +9346,13 @@
       "when": 1795495010890,
       "tag": "10890_attendance_payroll_deduction",
       "breakpoints": true
+    },
+    {
+      "idx": 14310,
+      "version": "7",
+      "when": 1795495010910,
+      "tag": "10910_leave_entitlement_type",
+      "breakpoints": true
     }
   ]
 }

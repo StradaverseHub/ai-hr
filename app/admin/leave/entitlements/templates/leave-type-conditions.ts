@@ -33,6 +33,7 @@ import { ORG_ASSIGNMENT_CRITERIA } from '@/core/leave-org-criteria';
 // apply the universal-list rule without pulling the kernel into a client bundle.
 import { ELIGIBILITY_GENDERS, MARITAL_STATUSES } from '@/lib/person-vocabulary';
 import type { CriteriaSection } from '@/core/org-criteria-form';
+import type { ProfileOptionCategory, ProfileOptionRow } from '@/core/profile-options';
 
 /**
  * The leave type's own eligibility, structurally.
@@ -48,6 +49,34 @@ export type LeaveTypeEligibility = {
   minServiceUnit?: 'months' | 'days';
   probation?: 'confirmed_only' | 'probation_only';
 } & Partial<Record<(typeof ORG_ASSIGNMENT_CRITERIA)[number]['key'], string | string[]>>;
+
+/** The organisation choices by category, as `listAllProfileOptions` returns them. */
+export type ProfileOptionCatalogue = Partial<Record<ProfileOptionCategory, ProfileOptionRow[]>>;
+
+/** ea12f4c1 — the labels `inheritedConditions` cannot derive, from the two catalogues that already hold them. One place, so the
+ *  tables' block and the read-only conditions of a leave type (types/eligibility-conditions.tsx) use the same words.
+ *  `t`: `admin.entitlementTemplates`; `tLeave`: `admin.leave`. */
+export function conditionLabels(
+  t: (key: ConditionLabelKey, values?: { count: number }) => string,
+  tLeave: (key: (typeof MARITAL_LABEL)[keyof typeof MARITAL_LABEL]) => string,
+): Parameters<typeof inheritedConditions>[2] {
+  return {
+    maritalStatus: t('inheritedMarital'),
+    minService: t('inheritedMinService'),
+    // The unit is the leave type's own (`minServiceUnit`, absent ⇒ months), not the criteria vocabulary's years of service.
+    minServiceValue: (n, unit) => t(unit === 'days' ? 'inheritedMinServiceDays' : 'inheritedMinServiceMonths', { count: n }),
+    maritalValue: (value) => (value in MARITAL_LABEL ? tLeave(MARITAL_LABEL[value as keyof typeof MARITAL_LABEL]) : value),
+  };
+}
+type ConditionLabelKey = 'inheritedMarital' | 'inheritedMinService' | 'inheritedMinServiceDays' | 'inheritedMinServiceMonths';
+const MARITAL_LABEL = {
+  single: 'eligibilityMaritalSingle',
+  married: 'eligibilityMaritalMarried',
+  divorced: 'eligibilityMaritalDivorced',
+  widowed: 'eligibilityMaritalWidowed',
+  separated: 'eligibilityMaritalSeparated',
+  other: 'eligibilityMaritalOther',
+} as const;
 
 /** One inherited condition, ready to render: an axis name and the values it allows, both already labelled. */
 export type InheritedCondition = { key: string; label: string; values: string[] };

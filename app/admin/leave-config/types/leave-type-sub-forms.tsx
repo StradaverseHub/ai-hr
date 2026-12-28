@@ -60,24 +60,6 @@ import { TabCardForm } from './tab-save';
  * and remains the working screen until Round 5 says otherwise; this is the rewrite that replaces it.
  */
 
-/** #25 visibility: who may see + apply for this type. null = open to all. gender / maritalStatus are
- *  multi-select: a scalar (legacy single-select rows) OR an array (match ANY selected value).
- *  Declared here rather than imported from the panel for the deletion reason in the header. */
-export type LeaveEligibilityRule = {
-  gender?: string | string[];
-  maritalStatus?: string | string[];
-  minServiceMonths?: number;
-  minServiceUnit?: 'months' | 'days';
-  orgDivision?: string | string[];
-  orgBranch?: string | string[];
-  orgRegion?: string | string[];
-  orgLine?: string | string[];
-  orgSection?: string | string[];
-  orgTeam?: string | string[];
-  orgBase?: string | string[];
-  employmentCategory?: string | string[];
-};
-
 /** The five consolidated settings, read from the leave TYPE (9816a5ad step 2, migration 0325 columns). */
 export type LeaveTypeRules = {
   accrualMethod?: string | null;
@@ -105,12 +87,6 @@ export type LeaveTypeRules = {
 };
 
 export type Action = (fd: FormData) => void | Promise<void>;
-
-/** Normalize a scalar-or-array eligibility field to a list (mirrors core asList — kept local so this
- *  client component has no server import). */
-export function asEligList(v: string | string[] | undefined): string[] {
-  return v == null ? [] : (Array.isArray(v) ? v : [v]).filter((x) => x != null && x !== '');
-}
 
 /* ── Rounding ──────────────────────────────────────────────────────────────────────────────────── */
 

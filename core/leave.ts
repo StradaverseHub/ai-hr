@@ -30,6 +30,7 @@ import { isAdmin, isGroupAdmin, hasGrantFor, withEffectiveGrants } from '../lib/
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import {calendarWindowDates} from '../lib/calendar-window';
 import { LEAVE_TYPE_ROLES, leaveTypeIs, type LeaveTypeRole } from '../lib/leave-type-role';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import {
   approversOf,
   FIXED_LEVEL_KINDS,
@@ -2052,6 +2053,9 @@ async function readLeaveBalancePositionTx(tx:Tx,employmentId:string,leaveTypeId:
   return {balance:Number(row.balance),taken:Number(row.taken),pending:Number(row.pending)};
 }
 
+/** ea12f4c1 — what a No Balance type shows where a balance position is asked for. */
+const NO_BALANCE_POSITION = Object.freeze({ balance: 0, taken: 0, pending: 0 });
+
 /** The submission and edit guard uses the same source ledger and reservations as the Apply form.
  * An edit excludes its own pending request so only the new amount is tested. */
 export async function availableLeaveBalance(
@@ -2219,10 +2223,10 @@ export async function leaveTypeApplySummary(
     // Balance Deduction Source (cdf9ca48): report the balance the employee will actually spend. A borrowing
     // type has no ledger of its own, so reading its own would show a flat 0.0 Available directly above a real
     // day count — the same "0.0 / 0.0 / 0.0" nonsense the panel already suppresses for Emergency Leave.
-    const {balance,taken,pending}=await readLeaveBalancePositionTx(tx,p.employmentId,p.leaveTypeId);
     const [lt] = await tx
       .select({
         essViewConfig: leaveType.essViewConfig, role: leaveType.role, code: leaveType.code,
+        entitlementType: leaveType.entitlementType,
         // 2e1666ba Part 3 — the Event / Lifetime Quota (NULL on every other type, so no further read for them).
         yearCycleOverride: leaveType.yearCycleOverride, eventDaysPerEvent: leaveType.eventDaysPerEvent,
         eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
@@ -2230,7 +2234,10 @@ export async function leaveTypeApplySummary(
       .from(leaveType)
       .where(eq(leaveType.id, p.leaveTypeId))
       .limit(1);
-    const eventConfig = eventQuotaConfig(lt);
+    // ea12f4c1 — a No Balance type keeps none: no ledger is read, and days left from an earlier setting are not shown.
+    const noBalance = leaveTypeHasNoBalance(lt);
+    const {balance,taken,pending}=noBalance?NO_BALANCE_POSITION:await readLeaveBalancePositionTx(tx,p.employmentId,p.leaveTypeId);
+    const eventConfig = noBalance ? null : eventQuotaConfig(lt);
     const eventDate = p.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(p.eventDate) ? p.eventDate : null;
     const eventQuota = eventConfig
       ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate }, eventConfig)
@@ -2298,6 +2305,7 @@ export async function leaveTypeApplySummaries(
     const own = inputs?.answers(tx, employmentId) ? inputs : undefined;
     const typeColumns = {
       id: leaveType.id, src: leaveType.balanceSourceTypeId, essViewConfig: leaveType.essViewConfig, role: leaveType.role, code: leaveType.code,
+      entitlementType: leaveType.entitlementType,
       // 2e1666ba Part 3 — the Event / Lifetime Quota (NULL on every other type).
       yearCycleOverride: leaveType.yearCycleOverride, eventDaysPerEvent: leaveType.eventDaysPerEvent,
       eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
@@ -2308,8 +2316,10 @@ export async function leaveTypeApplySummaries(
       : await typeQuery;
     const typeById = new Map(typeRows.map((r) => [r.id, r]));
     const sourceOf = new Map(ids.map((id) => [id, typeById.get(id)?.src ?? id]));
-    const sources = [...new Set(sourceOf.values())];
-    const [balanceRows, takenRows, borrowerRows] = own
+    // ea12f4c1 — a No Balance type names no ledger, as in the single read: its figures are 0 and none is read for it.
+    const measuredIds = ids.filter((id) => !leaveTypeHasNoBalance(typeById.get(id)));
+    const sources = [...new Set(measuredIds.map((id) => sourceOf.get(id)!))];
+    const [balanceRows, takenRows, borrowerRows] = sources.length === 0 ? ([[], [], []] as const) : own
       ? ([own.ledgerBalanceBySourceType(sources), own.ledgerTakenBySourceType(sources),
           own.typeRows<{ id: string; src: (typeof leaveType.$inferSelect)['balanceSourceTypeId'] }>({ id: leaveType.id, src: leaveType.balanceSourceTypeId },
             (type) => type.balanceSourceTypeId !== null && sources.includes(type.balanceSourceTypeId))] as const)
@@ -2343,7 +2353,7 @@ export async function leaveTypeApplySummaries(
         pairType.push(t);
       }
     }
-    const pendingRows = own ? own.pendingBySource(pairSrc, pairType) : (await tx.execute(
+    const pendingRows = pairSrc.length === 0 ? [] : own ? own.pendingBySource(pairSrc, pairType) : (await tx.execute(
       sql`select m.src::text as src, coalesce(sum(${leaveRequest.days} - coalesce(${leaveRequest.unpaidDays}, 0)), 0) as pending
           from unnest(${`{${pairSrc.join(',')}}`}::uuid[], ${`{${pairType.join(',')}}`}::uuid[]) as m(src, type_id)
           join ${leaveRequest} on ${leaveRequest.leaveTypeId} = m.type_id
@@ -2356,14 +2366,16 @@ export async function leaveTypeApplySummaries(
     let expiring: Promise<number> | null = null;
     // 2e1666ba Part 3 — an Event / Lifetime Quota type reads the quota a NEW event would have, as the Apply form does
     // before a date is entered: one more statement, and only when one of the asked types is on the event cycle.
-    const eventConfigs = new Map(ids.flatMap((id) => { const c = eventQuotaConfig(typeById.get(id)); return c ? [[id, c] as const] : []; }));
+    const eventConfigs = new Map(measuredIds.flatMap((id) => { const c = eventQuotaConfig(typeById.get(id)); return c ? [[id, c] as const] : []; }));
     const eventUses = await readEventQuotaUsesTx(tx, employmentId, [...eventConfigs.keys()]);
     const out = new Map<string, LeaveTypeApplySummary>();
     for (const id of ids) {
       const sourceTypeId = sourceOf.get(id)!;
-      const balance = balanceBy.get(sourceTypeId) ?? 0;
-      const pending = pendingBy.get(sourceTypeId) ?? 0;
       const lt = typeById.get(id);
+      const position = leaveTypeHasNoBalance(lt) ? NO_BALANCE_POSITION : {
+        balance: balanceBy.get(sourceTypeId) ?? 0, taken: Number(takenBy.get(sourceTypeId) ?? 0), pending: pendingBy.get(sourceTypeId) ?? 0,
+      };
+      const { balance, pending } = position;
       const eventConfig = eventConfigs.get(id);
       const eventQuota = eventConfig ? eventQuotaStatus(eventConfig, eventUses.get(id) ?? [], null) : undefined;
       const expiringSoon =
@@ -2372,7 +2384,7 @@ export async function leaveTypeApplySummaries(
           : null;
       out.set(id, {
         pending: round2(pending),
-        taken: round2(Number(takenBy.get(sourceTypeId) ?? 0)),
+        taken: round2(position.taken),
         balance: round2(balance),
         available: round2(balance - pending),
         expiringSoon,
@@ -3744,6 +3756,8 @@ const leaveTypeRequestColumns = {
   // Both are read here and used together below — see the balance guard.
   balanceSourceTypeId: leaveType.balanceSourceTypeId,
   allowUnpaidLeave: leaveType.allowUnpaidLeave,
+  // ea12f4c1 — No Balance: no balance is asked and every day charged is unpaid (leaveTypeHasNoBalance).
+  entitlementType: leaveType.entitlementType,
   // Override Leave Application (56910869): what HR has configured to happen when one of the rules above is
   // not met. NULL / empty ⇒ nothing at all changes — the refusals below stand exactly as they do today.
   overrideRules: leaveType.overrideRules,
@@ -4511,11 +4525,15 @@ export async function requestLeave(
     // Math.max(0, available) rather than `available` itself so an already-negative balance (permitted earlier
     // under allow_negative_balance) makes the whole request unpaid rather than manufacturing extra paid days.
     let unpaidDays = 0;
+    // ea12f4c1 — NO BALANCE. The type gives no days, so there is nothing to measure the application against: every day it
+    // charges is unpaid leave, and no ledger, event quota, balance rule or consent question is read for it. Its other
+    // rules (length, yearly limit, shared group, documents, approval) all run below as for any type.
+    const noBalance = leaveTypeHasNoBalance(lt);
     // 2e1666ba Part 3 — EVENT / LIFETIME QUOTA. A type on the 'event' cycle has no ledger grant to measure: its
     // availability is the quota left for THIS event date (eventQuotaStatus), and that figure stands in for the
     // ledger figure in every branch below, so an Override rule or Allow Unpaid Leave splits against the quota
     // exactly as they split against a balance. With neither configured the quota refuses here, naming the rule.
-    const eventConfig = eventQuotaConfig(lt);
+    const eventConfig = noBalance ? null : eventQuotaConfig(lt);
     const eventQuota = eventConfig
       ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate: requireEventDate(lt?.name ?? 'This leave', p.eventDate) }, eventConfig)
       : null;
@@ -4532,11 +4550,13 @@ export async function requestLeave(
     // days), so there is exactly one splitter and the preview and the outcome cannot drift. What the rule
     // adds is (a) it works without `allow_unpaid_leave` being on, because HR configured the exception here
     // instead, and (b) it requires the employee's explicit confirmation first.
-    const balanceRule = resolveLeaveOverrideRule(
+    const balanceRule = noBalance ? null : resolveLeaveOverrideRule(
       normalizeLeaveOverrideRules(lt?.overrideRules),
       'insufficient_balance',
     );
-    if (balanceRule) {
+    if (noBalance) {
+      unpaidDays = days;
+    } else if (balanceRule) {
       const available = await submitAvailable();
       const shortfall = round2(Math.max(0, days - Math.max(0, available)));
       if (shortfall > 0) {
@@ -5013,6 +5033,8 @@ export async function previewLeaveDeduction(
         // application will not touch.
         balanceSourceTypeId: leaveType.balanceSourceTypeId,
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        // ea12f4c1 — No Balance, exactly as the submission reads it.
+        entitlementType: leaveType.entitlementType,
         // Override Leave Application (56910869): the configured exceptions + the notice rule trigger 1 fires
         // on + the name the pop-out says. Read here so the preview evaluates the SAME rules the submission
         // will, rather than the form guessing from what it happens to know.
@@ -5036,13 +5058,16 @@ export async function previewLeaveDeduction(
     // condition requestLeave branches on, so the preview never promises a split the submission will not make.
     const isEmergencySplit = leaveTypeIs(lt, 'emergency') && lt.balanceSourceTypeId == null;
     // 2e1666ba Part 3 — an event-cycle type has no ledger grant; the quota left for the event is its balance.
-    const previewEventConfig = eventQuotaConfig(lt);
+    // ea12f4c1 — a No Balance type is measured against nothing: its figures are 0 and every day below is unpaid.
+    const noBalance = leaveTypeHasNoBalance(lt);
+    const previewEventConfig = noBalance ? null : eventQuotaConfig(lt);
     const previewEventDate = p.eventDate && /^\d{4}-\d{2}-\d{2}$/.test(p.eventDate) ? p.eventDate : null;
     const eventQuota = previewEventConfig
       ? await readEventQuotaTx(tx, { employmentId: p.employmentId, leaveTypeId: p.leaveTypeId, eventDate: previewEventDate }, previewEventConfig)
       : undefined;
-    const previewAvailable = (): Promise<number> => eventQuota ? Promise.resolve(eventQuota.available) : availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
-    const balanceAvailable = eventQuota ? eventQuota.available : await leaveBalance(tx, p.employmentId, lt?.balanceSourceTypeId ?? p.leaveTypeId);
+    const previewAvailable = (): Promise<number> => noBalance ? Promise.resolve(0)
+      : eventQuota ? Promise.resolve(eventQuota.available) : availableLeaveBalance(tx, p.employmentId, p.leaveTypeId);
+    const balanceAvailable = noBalance ? 0 : eventQuota ? eventQuota.available : await leaveBalance(tx, p.employmentId, lt?.balanceSourceTypeId ?? p.leaveTypeId);
 
     let days = 0;
     let hasHalfScheduleDate = false;
@@ -5107,8 +5132,8 @@ export async function previewLeaveDeduction(
     // (ledger minus everything already reserved), not the raw ledger balance above, because a pending
     // application the employee already filed is a day they no longer have. Only computed for an opted-in
     // type, so no extra query on any other type.
-    const unpaidDays =
-      lt?.allowUnpaidLeave === true
+    const unpaidDays = noBalance ? days
+      : lt?.allowUnpaidLeave === true
         ? round2(Math.max(0, days - Math.max(0, await previewAvailable())))
         : 0;
 
@@ -5163,7 +5188,7 @@ export async function previewLeaveDeduction(
           });
         }
       }
-      const balanceRule = resolveLeaveOverrideRule(rules, 'insufficient_balance');
+      const balanceRule = noBalance ? null : resolveLeaveOverrideRule(rules, 'insufficient_balance');
       if (balanceRule) {
         const available = await previewAvailable();
         const shortfall = round2(Math.max(0, days - Math.max(0, available)));
@@ -6743,6 +6768,8 @@ async function finalizeLeaveApproval(
       paid: leaveType.paid,
       sendToPayroll: leaveType.sendToPayroll,
       balanceSourceTypeId: leaveType.balanceSourceTypeId,
+      // ea12f4c1 — No Balance: nothing is measured or taken below, and every approved day is unpaid.
+      entitlementType: leaveType.entitlementType,
       // 9861b8a4 — the approval gate below now consults these. See its comment for why the pair, and not
       // the switch alone, is what unlocks it.
       allowNegativeBalance: leaveType.allowNegativeBalance,
@@ -6760,7 +6787,9 @@ async function finalizeLeaveApproval(
   // Balance Deduction Source (cdf9ca48): the ledger this approval actually moves. Resolved from the SAME
   // column availableLeaveBalance read at submission, so the gate below and the guard the employee already
   // passed are talking about one balance. NULL ⇒ the request's own type (every type until one is switched).
-  const balanceTypeId = lt?.balanceSourceTypeId ?? req.leaveTypeId;
+  // ea12f4c1 — a No Balance type asks nobody's balance, a stored source included: its 0-day row goes to its own ledger.
+  const noBalance = leaveTypeHasNoBalance(lt);
+  const balanceTypeId = (noBalance ? null : lt?.balanceSourceTypeId) ?? req.leaveTypeId;
   // Security (assessment 2026-09, finding M3). Serialise every balance-affecting approval for one
   // (employee, balance ledger) so two concurrent approvals cannot each read the same pre-debit balance,
   // both pass the check below, and jointly overshoot the (allow-negative) floor. Same transaction-scoped
@@ -6768,7 +6797,7 @@ async function finalizeLeaveApproval(
   // COMMIT. Whole-request double-processing is separately prevented by the FOR UPDATE row lock the decide
   // entry points take on the leave_request row.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`leave-balance:${ctx.tenantId}:${req.employmentId}:${balanceTypeId}`}, 0))`);
-  const balance = await leaveBalance(tx, req.employmentId, balanceTypeId);
+  const balance = noBalance ? 0 : await leaveBalance(tx, req.employmentId, balanceTypeId);
   // Allow Unpaid Leave (a7fab30b): only the covered part is a balance movement. The unpaid excess was
   // measured against the balance at submission and is settled through payroll, so debiting it here would
   // charge the employee twice — once in days, once in pay. NULL/absent ⇒ the full span, as before.
@@ -6778,7 +6807,9 @@ async function finalizeLeaveApproval(
   // separate matters because the combined-pool limit and the payroll advisory below count leave TAKEN, which
   // includes the unpaid days, while the ledger counts only what was paid for out of the balance.
   const approvedDays = daysOverride ?? Number(req.days);
-  const need = round2(Math.max(0, approvedDays - unpaid));
+  // ea12f4c1 — a No Balance type covers none of them, whatever the request recorded: one filed before HR chose No Balance,
+  // or Emergency Leave's unpaid part (which records no split), is unpaid in full like every other.
+  const need = noBalance ? 0 : round2(Math.max(0, approvedDays - unpaid));
   // 9861b8a4 — THE APPROVAL GATE FINALLY CONSULTS allow_negative_balance, and it is OPT-IN PER TYPE.
   //
   // Until now this refused ANY below-zero result without ever reading the flag, so a type set to "Yes"
@@ -6803,7 +6834,7 @@ async function finalizeLeaveApproval(
   // the days it is about to debit (EVENT_QUOTA_REASON, keyed to the event date so a cancellation of any request for
   // that event, a part-cancelled segment included, releases that event's credit and no other): the ledger records the leave as taken and never shows the type below zero. A request
   // filed before its type moved to the event cycle names no event and is decided on its ledger as before.
-  const eventConfig = eventQuotaConfig(lt);
+  const eventConfig = noBalance ? null : eventQuotaConfig(lt);
   const eventDate = eventConfig
     ? (req.eventDate !== undefined ? req.eventDate
       : (await tx.select({ eventDate: leaveRequest.eventDate }).from(leaveRequest).where(eq(leaveRequest.id, req.id)).limit(1))[0]?.eventDate ?? null)
@@ -6827,7 +6858,9 @@ async function finalizeLeaveApproval(
   }
   const negativeFloor = lt?.allowNegativeBalance === true ? Number(lt.maxNegativeBalance ?? Number.NaN) : Number.NaN;
   const negativeAllowed = Number.isFinite(negativeFloor) && negativeFloor > 0;
-  if (negativeAllowed) {
+  if (noBalance) {
+    // Nothing is taken from a balance, so there is no balance to fall below zero.
+  } else if (negativeAllowed) {
     if (round2(balance + eventCredit - need) < -negativeFloor) {
       throw new NegativeLeaveBalanceLimitExceededError({
         leaveTypeName: lt?.code ?? 'leave',
@@ -6892,7 +6925,9 @@ async function finalizeLeaveApproval(
   });
   await tx
     .update(leaveRequest)
-    .set({ status: 'approved', decidedByEmploymentId: deciderEmploymentId ?? null, decidedAt: sql`now()`, ...actingColumnsOfRequest(acting) })
+    .set({ status: 'approved', decidedByEmploymentId: deciderEmploymentId ?? null, decidedAt: sql`now()`, ...actingColumnsOfRequest(acting),
+      // ea12f4c1 — the record of an approved No Balance leave says every approved day is unpaid, however it was filed.
+      ...(noBalance && unpaid < approvedDays ? { unpaidDays: approvedDays.toFixed(2) } : {}) })
     .where(eq(leaveRequest.id, req.id));
   await markPayrollAfterLeaveApprovalTx(tx, req.id, 'approval', { changedDates:payrollChangedDates });
   // Marriage Leave (72fca31d rule 3) — the approval that grants the leave also records the fact it is
@@ -9456,6 +9491,8 @@ async function editLeaveRequestInTransaction(
         // type, the dates, or the duration, any of which moves the boundary — carrying the old split forward
         // would leave the request claiming unpaid days it no longer has (or paying for days it cannot cover).
         allowUnpaidLeave: leaveType.allowUnpaidLeave,
+        // ea12f4c1 — No Balance: an edit measures nothing either, and every edited day is unpaid.
+        entitlementType: leaveType.entitlementType,
         // 2e1666ba Part 3 — an edit is measured against the Event / Lifetime Quota exactly as a submission is.
         yearCycleOverride: leaveType.yearCycleOverride,
         eventDaysPerEvent: leaveType.eventDaysPerEvent,
@@ -9674,11 +9711,14 @@ async function editLeaveRequestInTransaction(
     // reservation. Recomputed rather than carried, since the edit may have changed the days or the type.
     let unpaidDays = 0;
     // 2e1666ba Part 3 — an Event / Lifetime Quota type: the quota left for this event, this request excluded.
-    const editEventConfig = eventQuotaConfig(lt);
+    const noBalance = leaveTypeHasNoBalance(lt);
+    const editEventConfig = noBalance ? null : eventQuotaConfig(lt);
     const editEventQuota = editEventConfig
       ? await readEventQuotaTx(tx, { employmentId: req.employmentId, leaveTypeId: p.leaveTypeId, eventDate: requireEventDate(lt.name, p.eventDate ?? req.eventDate), excludeRequestId: req.id }, editEventConfig)
       : null;
-    if (lt.allowUnpaidLeave === true) {
+    if (noBalance) {
+      unpaidDays = days;
+    } else if (lt.allowUnpaidLeave === true) {
       const available = editEventQuota ? editEventQuota.available : await availableLeaveBalance(tx, req.employmentId, p.leaveTypeId, req.id);
       unpaidDays = round2(Math.max(0, days - Math.max(0, available)));
     } else if (editEventQuota) {
@@ -10305,7 +10345,9 @@ export type LeaveYearGrantOutcome =
    */
   | 'not_eligible'
   /** b3a88b4c: the type follows Replacement Credit, so only an approved credit gives its days. Counted in `skipped`. */
-  | 'follows_replacement_credit';
+  | 'follows_replacement_credit'
+  /** ea12f4c1: the type is No Balance, so it gives no days to anybody. Counted in `skipped`. */
+  | 'no_balance';
 
 /** One line of the per-employee generation log — the same row the preview shows and the CSV downloads. */
 export type LeaveYearGrantRow = {
@@ -10561,6 +10603,7 @@ export async function openLeaveYear(
         // everywhere else — the submit guard, the apply menu and the balance read all consult them.
         eligibility: leaveType.eligibility,
         followReplacementCredit: leaveType.followReplacementCredit,
+        entitlementType: leaveType.entitlementType,
         ...leaveTypeRuleColumns,
       })
       .from(leaveType)
@@ -10600,13 +10643,15 @@ export async function openLeaveYear(
     // b3a88b4c — a Replacement Leave type that follows Replacement Credit has no leave year to open either: its days come
     // per credit. A table HR ended this year is still inside the window above, so the type is taken out by name, and the
     // preview says why wherever the type would have been visited or was picked on the form.
+    // ea12f4c1 — nor has a No Balance type, whatever tables it kept from before: it is taken out and named the same way.
     const following = await followingLeaveTypeIdsTx(tx, ctx, allTypes);
-    const followingTypes = allTypes.filter(
-      (t) => following.has(t.id) && (scopeTypeIds.length === 0 ? configuredIds.has(t.id) : scopeTypeIds.includes(t.id)),
+    const givesNoDays = (t: (typeof allTypes)[number]) => following.has(t.id) || leaveTypeHasNoBalance(t);
+    const skippedTypes = allTypes.filter(
+      (t) => givesNoDays(t) && (scopeTypeIds.length === 0 ? configuredIds.has(t.id) : scopeTypeIds.includes(t.id)),
     );
     const types = allTypes.filter(
       (t) =>
-        !following.has(t.id) &&
+        !givesNoDays(t) &&
         // 2e1666ba Part 3 — an Event / Lifetime Quota type has no leave year to open: its days come per event.
         t.yearCycleOverride !== EVENT_CYCLE_OVERRIDE &&
         (standing.has(t.code) || configuredIds.has(t.id)) &&
@@ -10658,8 +10703,8 @@ export async function openLeaveYear(
           scopeEmpIds.length ? inArray(employment.id, scopeEmpIds) : undefined,
         ),
       );
-    const rows: LeaveYearGrantRow[] = followingTypes.flatMap((t) =>
-      emps.map((e) => logRow(e.employmentId, t.id, 'follows_replacement_credit')),
+    const rows: LeaveYearGrantRow[] = skippedTypes.flatMap((t) =>
+      emps.map((e) => logRow(e.employmentId, t.id, following.has(t.id) ? 'follows_replacement_credit' : 'no_balance')),
     );
     if (types.length === 0 || emps.length === 0) {
       return { granted: 0, skipped: rows.length, forfeits: 0, packBlocked: [], rows };
@@ -13924,7 +13969,7 @@ export async function readEntitlementPlanTx(
   const types = await tx
     // 9816a5ad step 2: the type's own rules ride along and are handed to the projection kernel below.
     // r299 (3de1453a): `role` rides along for the Earned Accrual boundary below.
-    .select({ id: leaveType.id, name: leaveType.name, i18n: leaveType.i18n, code: leaveType.code, role: leaveType.role, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, ...leaveTypeRuleColumns })
+    .select({ id: leaveType.id, name: leaveType.name, i18n: leaveType.i18n, code: leaveType.code, role: leaveType.role, yearCycleOverride: leaveType.yearCycleOverride, followReplacementCredit: leaveType.followReplacementCredit, entitlementType: leaveType.entitlementType, ...leaveTypeRuleColumns })
     .from(leaveType)
     .where(and(eq(leaveType.tenantId, ctx.tenantId), isNull(leaveType.archivedAt), opts.leaveTypeIds ? inArray(leaveType.id, [...opts.leaveTypeIds]) : undefined))
     // One order, whatever the database returns first: the Benefit Effective card shows the types in it, and Save compares the
@@ -13994,6 +14039,8 @@ export async function readEntitlementPlanTx(
 
   const considered = types.filter((type) => {
     if (following.has(type.id)) return false;
+    // ea12f4c1 — a No Balance type gives no days, so days it granted before stay exactly as they are.
+    if (leaveTypeHasNoBalance(type)) return false;
     // r299 (3de1453a) — THE SAME BOUNDARY AS accrueEarnedLeave, OR THE PROMISE IS FALSE. Earned Accrual
     // is Annual Leave only now, and the reporter was told that for every other leave type "nothing is
     // calculated, added or changed". This kernel corrects any type with an accrual row this cycle, so a

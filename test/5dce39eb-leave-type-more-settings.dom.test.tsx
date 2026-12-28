@@ -59,7 +59,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'STUDY_HRS_FIC',
     description: 'Hourly release for evening classes (fictional).',
     paid: true,
-    eligibility: null,
     durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
@@ -80,7 +79,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     icon: null,
     leaveUnit: 'hour',
     yearCycleOverride: null,
-    probationEligibility: null,
     role: null,
     counting: 'working_days',
     perDateApproval: false,
@@ -114,7 +112,7 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
       <LeaveTypeTabs
         type={data}
         sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        orgAssignmentOptions={{}}
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         balanceSourceOptions={[]}
         openTab="identity"
         updateTypeAction={noop}
@@ -166,7 +164,9 @@ describe('e0a606e2 (was 5dce39eb + bcf3c0ce + 808b50ea) · no More settings and 
     expect(m.leave.aiSensitiveLabel, 'the leave label key is removed').toBeUndefined();
     expect(m.leave.aiSensitiveHelp, 'the leave help key is removed').toBeUndefined();
     const basic = view.container.querySelector('[data-testid="step1-basic-info"]') as HTMLElement;
-    expect([...basic.querySelectorAll('input[name]')].map((i) => i.getAttribute('name')).sort()).toEqual(['code', 'name']);
+    // ea12f4c1 — with the code and the name, Entitlement Type: its two choices, the value and the confirmed number.
+    const choice = 'entitlement-type-lt-study-hours';
+    expect([...basic.querySelectorAll('input[name]')].map((i) => i.getAttribute('name')).sort()).toEqual(['code', choice, choice, 'entitlementType', 'name', 'noBalanceEmployees']);
     if (loc === 'en') {
       expect(view.container.textContent).not.toContain(RETIRED_AI_LABEL);
       expect(view.container.textContent).not.toContain(RETIRED_AI_HELP);
@@ -198,9 +198,9 @@ describe('e0a606e2 (was 5dce39eb + bcf3c0ce + 808b50ea) · no More settings and 
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  it('the English help line names eligibility as the one rule, word for word from the approved plan', () => {
+  it('the English help line names eligibility as the one rule, and where it is read (ea12f4c1: Who is eligible is gone)', () => {
     expect(M('en').leaveConfigTypes.employeeAccessNote).toBe(
-      'Employees see and can apply for this leave type when they are eligible for it. Set this on Who is eligible.',
+      'Employees see and can apply for this leave type when they are eligible for it. The Entitlement Table step shows who receives it, and any conditions already set.',
     );
   });
 });
@@ -230,7 +230,8 @@ describe('5dce39eb · Reason for change and Leave Unit are gone', () => {
     const [fd] = sentForms(action);
     expect([...fd.keys()].sort()).toEqual(
       // a32e894e Stage 1 — Description and Paid are no longer posted by this card.
-      ['code', 'color', 'icon', 'id', 'identity', 'name', 'visual'].sort(),
+      // ea12f4c1 — Entitlement Type is in it: the value, the number of employees HR confirmed, and the two choices' own group.
+      ['code', 'color', 'entitlementType', `entitlement-type-${fd.get('id')}`, 'icon', 'id', 'identity', 'name', 'noBalanceEmployees', 'visual'].sort(),
     );
     expect(fd.get('name')).toBe('Exam Release');
     expect(fd.has('leaveUnit')).toBe(false);

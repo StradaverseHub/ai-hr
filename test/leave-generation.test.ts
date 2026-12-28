@@ -498,6 +498,8 @@ describe('93249794 · E. every computed message key resolves in all six locales'
       'not_eligible',
       // b3a88b4c — the leave type follows Replacement Credit, so a year opening gives it nothing.
       'follows_replacement_credit',
+      // ea12f4c1 — a No Balance leave type gives no days to anybody.
+      'no_balance',
     ]);
   });
 

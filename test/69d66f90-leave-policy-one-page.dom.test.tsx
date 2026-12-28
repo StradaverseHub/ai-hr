@@ -73,7 +73,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'STUDY_FIC',
     description: null,
     paid: true,
-    eligibility: null,
     durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
@@ -94,7 +93,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     icon: null,
     leaveUnit: 'day',
     yearCycleOverride: 'c2c',
-    probationEligibility: null,
     role: null,
     counting: 'working_days',
     perDateApproval: false,
@@ -145,7 +143,7 @@ function mount(
       <LeaveTypeTabs
         type={opts.data ?? typeData()}
         sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        orgAssignmentOptions={{}}
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         balanceSourceOptions={[]}
         approvalWorkflow={view === 'type' ? workflowField() : null}
         checkWorkflowAction={nothingChanges}
@@ -204,12 +202,13 @@ const APPLICATION_CARDS = [
 ] as const;
 
 describe('69d66f90 · no step buttons; every section on the page, in the plan\'s order', () => {
-  it.each(LOCALES)('%s — Leave Type: Basic Information, Visual Appearance, Who is eligible, Approval; no rule sections', (loc) => {
+  it.each(LOCALES)('%s — Leave Type: Basic Information, Visual Appearance, Approval; no rule sections, no Who is eligible (ea12f4c1)', (loc) => {
     const { container, errors } = mount('type', { loc });
     expect(container.querySelector('[aria-current="step"]'), 'no step buttons').toBeNull();
     expect(screen.queryByRole('list', { name: CATALOGUES[loc].admin.leaveConfigTypes.tabsLabel })).toBeNull();
     const sections = [...container.querySelectorAll('[data-step-section]')].map((el) => el.getAttribute('data-step-section'));
-    expect(sections).toEqual(['identity', 'eligibility', 'approvers']);
+    expect(sections).toEqual(['identity', 'approvers']);
+    expect(container.querySelector('input[name="eligibility"]')).toBeNull();
     inOrder(
       ['step1-basic-info', 'step1-visual'].map((id) => container.querySelector(`[data-testid="${id}"]`)),
       ['basic', 'visual'],
@@ -433,7 +432,7 @@ describe('69d66f90 · one Save for the whole tab', () => {
     await waitFor(() => expect(marker(container, 'unsaved', 'application')).toBeNull());
   });
 
-  it('Leave Type: Name still asks "Save changes?", and the eligibility and approver sections save in the same call', async () => {
+  it('Leave Type: Name still asks "Save changes?", and the approver section saves in the same call', async () => {
     const user = userEvent.setup();
     const saveTab = saveSpy();
     const { container } = mount('type', { saveTab });
@@ -507,7 +506,7 @@ describe('69d66f90 · links open their section on the page', () => {
     expect((container.querySelector('[data-testid="step1-application-limits"]') as HTMLDetailsElement).open).toBe(true);
   });
 
-  it.each(['identity', 'eligibility', 'approvers'] as const)('?openStep=%s scrolls to its section on Leave Type', (openTab) => {
+  it.each(['identity', 'approvers'] as const)('?openStep=%s scrolls to its section on Leave Type', (openTab) => {
     mount('type', { openTab });
     expect(scrolled.at(-1)?.id).toBe(`section-${openTab}-${LEAVE_TYPE}`);
   });

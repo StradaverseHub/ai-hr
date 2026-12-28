@@ -14462,15 +14462,9 @@
       "remove": "Gỡ",
       "add": "Thêm",
       "eligibilityTitle": "Quy tắc đủ điều kiện",
-      "eligibilityHelp": "Các quy tắc này kiểm soát cả ai có thể xem và ai có thể đăng ký loại nghỉ phép này. Quyền lợi theo luật định không bao giờ bị chặn.",
-      "eligibilityUndisclosedNote": "Nhân viên chưa khai báo thuộc tính liên quan sẽ không thấy loại này — hãy đề nghị họ hoàn thiện hồ sơ.",
       "eligibilityOpenToAll": "Mở cho tất cả nhân viên",
       "eligibilityEdit": "Chỉnh sửa quy tắc",
-      "eligibilityGenderLabel": "Giới tính",
       "eligibilityGenderAny": "Bất kỳ",
-      "eligibilityGenderMale": "Nam",
-      "eligibilityGenderFemale": "Nữ",
-      "eligibilityMaritalLabel": "Tình trạng hôn nhân",
       "eligibilityMaritalAny": "Bất kỳ",
       "eligibilityMaritalSingle": "Độc thân",
       "eligibilityMaritalMarried": "Đã kết hôn",
@@ -14478,16 +14472,9 @@
       "eligibilityMaritalDivorced": "Đã ly hôn",
       "eligibilityMaritalWidowed": "Góa",
       "eligibilityMaritalSeparated": "Ly thân",
-      "eligibilityMinServiceLabel": "Thâm niên tối thiểu",
-      "eligibilityMinServiceUnitLabel": "Đơn vị",
       "eligibilityMinServiceSuffix": "tháng",
       "eligibilitySummaryOnly": "Chỉ {who}",
       "eligibilitySummaryService": "≥ {n} {unit} thâm niên",
-      "eligibilityMultiHint": "Chọn một hoặc nhiều; để trống để cho phép tất cả mọi người.",
-      "eligibilityProbationLabel": "Trạng thái thử việc",
-      "eligibilityProbationNone": "Không giới hạn",
-      "eligibilityProbationConfirmedOnly": "Chỉ nhân viên đã chính thức",
-      "eligibilityProbationProbationOnly": "Chỉ nhân viên đang thử việc",
       "eligibilitySummaryConfirmedOnly": "Chỉ đã chính thức",
       "eligibilitySummaryProbationOnly": "Chỉ đang thử việc",
       "allowedDurationsLabel": "Thời lượng được phép",
@@ -14745,8 +14732,6 @@
       "allowUplHelp": "Đặt cách xử lý những ngày mà số dư không đủ.",
       "allowUplMore": "Không: số dư và thiết lập Số dư âm quyết định. Có: đơn được chấp nhận như một đơn duy nhất. Những ngày số dư đủ được trừ từ loại nghỉ phép này hoặc từ nguồn khấu trừ của nó. Chỉ phần vượt là nghỉ không lương và được chuyển sang bảng lương.",
       "eligibilityChipAddPlaceholder": "Thêm…",
-      "eligibilitySearchPlaceholder": "Tìm kiếm…",
-      "eligibilityNoResults": "Không tìm thấy kết quả",
       "eligibilityInactiveChoice": "{label} (ngừng hoạt động)",
       "categoryGeneral": "Chung",
       "categoryEntitlement": "Định mức",
@@ -15086,6 +15071,7 @@
       "cancelApprovedNotifyHelp": "Người nhận thấy thông báo trong chuông của ứng dụng. Email còn cần danh mục được cho phép, sự đồng ý của người nhận và SMTP đang hoạt động.",
       "generateOutcome_not_eligible": "Không đủ điều kiện — điều kiện của loại nghỉ phép này loại trừ nhân viên",
       "generateOutcome_follows_replacement_credit": "Theo Tín dụng nghỉ bù — ngày phép chỉ đến từ tín dụng đã duyệt, nên không tạo gì",
+      "generateOutcome_no_balance": "Không có số dư: nhân viên không được cấp ngày phép, nên không tạo gì",
       "processingJob": {
         "title": {
           "leave_generation": "Đang tạo quyền lợi nghỉ phép",
@@ -17271,8 +17257,9 @@
       "ruleExpiredBadge": "Đã hết hạn — không áp dụng cho ai",
       "ruleTargetStopped": "{table} — đã dừng, nên chế độ này không đến được với ai",
       "ruleExpiringBadge": "Sắp hết hạn",
-      "inheritedTitle": "Đã đặt trên loại nghỉ phép (thẻ Ai đủ điều kiện)",
+      "inheritedTitle": "Đã đặt trên loại nghỉ phép này",
       "inheritedNote": "Những điều kiện này quyết định nhân viên có được nghỉ loại phép này hay không, và chúng đã áp dụng cho mọi chế độ bên dưới. Đừng lặp lại ở đây — những gì bạn đặt bên dưới chỉ quyết định nhân viên đủ điều kiện sẽ nhận BẢNG định mức nào.",
+      "inheritedReadOnly": "Các điều kiện này vẫn quyết định ai được nghỉ loại phép này. Chúng không còn sửa được trên màn hình.",
       "inheritedNone": "Loại nghỉ phép này không đặt điều kiện riêng nào, nên mở cho mọi nhân viên. Mọi thứ bên dưới chỉ quyết định họ nhận bảng định mức nào.",
       "rulesNamingTip": "Mẹo: dùng cùng một tên chế độ trên mọi loại nghỉ phép mà chế độ đó áp dụng, hồ sơ nhân viên sẽ hiển thị đúng một tên đó.",
       "inheritedMarital": "Tình trạng hôn nhân",
@@ -17687,7 +17674,7 @@
       "tryAgain": "Thử lại",
       "title": "Nhân viên và bảng định mức",
       "intro": "Xem mỗi nhân viên nhận bảng định mức nào.",
-      "ownEligibility": "Loại nghỉ phép này có quy tắc “Ai đủ điều kiện” riêng. Số liệu và danh sách này chỉ nói về bảng định mức. Nhân viên nằm ngoài quy tắc đó được ghi “Không đủ điều kiện cho loại nghỉ phép này”.",
+      "ownEligibility": "Loại nghỉ phép này có điều kiện riêng, hiển thị ở trên. Số liệu và danh sách này chỉ nói về bảng định mức. Nhân viên không đáp ứng các điều kiện đó được ghi “Không đủ điều kiện cho loại nghỉ phép này”.",
       "search": "Tìm kiếm",
       "searchPlaceholder": "Tên hoặc mã nhân viên",
       "filter": {
@@ -17722,7 +17709,7 @@
       "notRecorded": "Chưa ghi nhận",
       "noTable": "Không có",
       "notEligible": "Không đủ điều kiện cho loại nghỉ phép này",
-      "notEligibleLong": "Theo quy tắc “Ai đủ điều kiện” của chính loại nghỉ phép này, nhân viên này không đủ điều kiện. Bảng ở trên không cấp ngày nào cho họ.",
+      "notEligibleLong": "Theo các điều kiện đã đặt trên loại nghỉ phép này, nhân viên này không đủ điều kiện. Bảng ở trên không cấp ngày nào cho họ.",
       "years": "{years, plural, =0 {Dưới 1 năm} other {# năm}}",
       "days": "{v} ngày",
       "reason": {
@@ -17831,7 +17818,7 @@
       },
       "stepsLabel": "Các bước của loại nghỉ phép này",
       "stepDescription": {
-        "leaveTypes": "Chi tiết nghỉ phép và điều kiện",
+        "leaveTypes": "Chi tiết nghỉ phép và loại định mức",
         "leavePolicy": "Quy tắc và thiết lập chính sách",
         "leaveApplicationRules": "Yêu cầu và giới hạn khi đăng ký",
         "entitlementTables": "Cấu hình định mức và điều kiện",
@@ -17854,7 +17841,6 @@
       "moreAbout": "Thêm về {title}",
       "tab": {
         "identity": "Loại nghỉ phép",
-        "eligibility": "Ai đủ điều kiện",
         "entitlement": "Được hưởng bao nhiêu",
         "application": "Cách nộp đơn",
         "approvers": "Phê duyệt",
@@ -17862,17 +17848,38 @@
       },
       "tabHint": {
         "identity": "Loại nghỉ phép này tên là gì và hoạt động ra sao.",
-        "eligibility": "Ai được nghỉ loại này. Để trống một trường nghĩa là không giới hạn.",
         "entitlement": "Bao nhiêu ngày, và ai áp dụng bảng định mức nào.",
         "application": "Những điều kiện đơn xin nghỉ loại này phải đáp ứng. Nút Lưu sẽ lưu mọi thẻ đã thay đổi trong tab này.",
         "payroll": "Bảng lương xử lý loại nghỉ phép này thế nào. Lưu sẽ lưu mọi thẻ đã thay đổi trên tab này."
+      },
+      "entitlementType": {
+        "title": "Loại định mức",
+        "balance": "Theo số dư",
+        "balanceHelp": "Nhân viên được cấp ngày phép và mỗi đơn sẽ dùng số ngày đó.",
+        "none": "Không có số dư",
+        "noneHelp": "Không cấp ngày phép. Mỗi ngày nghỉ là nghỉ không lương.",
+        "checkFailed": "Không đếm được số nhân viên. Hãy thử lại.",
+        "refusedTitle": "Không thể chọn “Không có số dư”",
+        "close": "Đóng",
+        "confirmTitle": "Chọn “Không có số dư”?",
+        "confirmBody": "{count, plural, other {# nhân viên vẫn còn}} số dư {name}. Số ngày đó vẫn được lưu, nhưng đơn nghỉ không còn dùng nữa: mỗi ngày nghỉ sẽ là nghỉ không lương.",
+        "confirmButton": "Chọn “Không có số dư”",
+        "alwaysUnpaid": "Loại nghỉ phép này luôn không lương, vì loại định mức là “Không có số dư”.",
+        "refused": {
+          "statutory": "Loại nghỉ phép này cấp ngày phép cho nhân viên, nên vẫn phải theo số dư.",
+          "balance_used": "Loại nghỉ phép khác lấy ngày phép từ loại này: {names}. Hãy thay đổi điều đó trước.",
+          "follows_credit": "Loại nghỉ phép này theo Tín dụng nghỉ bù. Hãy bỏ chọn “Follow RL Credit” ở Chính sách nghỉ phép trước.",
+          "always_unpaid": "Loại định mức của loại nghỉ phép này là “Không có số dư”, nên luôn không lương. Hãy chọn “Theo số dư” ở Thông tin cơ bản trước.",
+          "source_has_no_balance": "{names} không có số dư để dùng chung. Hãy chọn loại nghỉ phép khác.",
+          "balance_held": "{count, plural, other {# nhân viên có}} số dư của loại nghỉ phép này. Hãy chọn “Theo số dư”, rồi chọn lại “Không có số dư” để xác nhận."
+        }
       },
       "moreSettings": {
         "title": "Cài đặt khác",
         "hint": "AI có được biết tên của loại này hay không."
       },
       "entitlementStep": {
-        "schemeExplainer": "Điều kiện (thẻ Ai đủ điều kiện) quyết định nhân viên có được nghỉ loại phép này hay không. Chế độ phúc lợi quyết định nhân viên nhận BẢNG định mức nào khi có nhiều hơn một bảng; người không được chế độ nào áp dụng sẽ nhận bảng định mức mặc định chỉ định ở đây."
+        "schemeExplainer": "Các điều kiện đã đặt trên loại nghỉ phép quyết định nhân viên có được nghỉ hay không. Chế độ phúc lợi quyết định nhân viên nhận BẢNG định mức nào khi có nhiều hơn một bảng; người không được chế độ nào áp dụng sẽ nhận bảng định mức mặc định chỉ định ở đây."
       },
       "saveBar": {
         "label": "Lưu tab này",
@@ -17884,13 +17891,16 @@
         "otherTabs": "Hãy lưu trước — các tab này có thay đổi chưa lưu:",
         "otherTabsHelp": "Thay đổi được giữ cho đến khi bạn rời loại nghỉ phép này.",
         "invalid": "Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
+        "eligibilityRemoved": "“Ai đủ điều kiện” không còn được đặt trên trang này. Các điều kiện đã lưu giữ nguyên và chưa có gì được lưu. Hãy tải lại trang và thử lại.",
         "notFound": "Loại nghỉ phép này không còn tồn tại. Chưa có gì được lưu.",
         "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại.",
         "discardConfirmTitle": "Hủy các thay đổi trên tab này?",
         "discardConfirmDescription": "Các thay đổi bạn đã thực hiện trên tab này sẽ bị mất và cài đặt đã lưu sẽ được hiển thị lại.",
         "discardConfirmKeep": "Tiếp tục chỉnh sửa"
       },
-      "employeeAccessNote": "Nhân viên thấy và có thể nộp đơn loại nghỉ phép này khi họ đủ điều kiện. Thiết lập tại Ai đủ điều kiện.",
+      "employeeAccessNote": "Nhân viên thấy và có thể nộp đơn loại nghỉ phép này khi họ đủ điều kiện. Bước Bảng định mức cho biết ai được nhận và những điều kiện đã đặt.",
+      "employeeAccessNoteNone": "Mọi nhân viên đều thấy và có thể nộp đơn loại nghỉ phép này.",
+      "employeeAccessNoteConditions": "Nhân viên đáp ứng các điều kiện bên dưới thấy và có thể nộp đơn loại nghỉ phép này. Các điều kiện này không còn sửa được trên màn hình.",
       "stepUnsaved": "Phần này có thay đổi chưa lưu",
       "stepFailed": "Lần lưu gần nhất ở phần này không thành công",
       "step1Rules": {
@@ -18847,6 +18857,7 @@
       "impactTitle": "Việc này sẽ làm gì với từng số dư",
       "impactHint": "Được tính từ các bản ghi sẽ nhập và từng số dư ở thời điểm hiện tại. Không ghi gì cho đến khi bạn xác nhận.",
       "impactNoneHint": "Không gì cả. Bạn đã cho chúng tôi biết số dư bạn bắt đầu đã trừ số ngày nghỉ này, nên không số dư nào thay đổi.",
+      "impactNoBalanceHint": "Không dòng nào trong tệp này làm thay đổi một số dư.",
       "impactNegativeWarning": "{count} dòng sẽ đưa số dư xuống dưới không. Điều đó xảy ra khi nhân viên chưa tích luỹ đủ số ngày đó — hãy xem các dòng được đánh dấu trước khi xác nhận.",
       "impactColCode": "Số dư",
       "impactColRecords": "Bản ghi",
@@ -19732,7 +19743,7 @@
       "countKeeping": "<b>{count, number}</b> người nữa đang có ngày hoặc có đơn, và vẫn giữ Nghỉ bù.",
       "countLeaving": "<b>{count, number}</b> nhân viên sẽ không còn thấy Nghỉ bù. Họ không có ngày nào.",
       "countOtherDays": "<b>{count, number}</b> nhân viên có những ngày không đến từ tín dụng. Những ngày đó vẫn được giữ.",
-      "confirmConditions": "Các điều kiện “Ai đủ điều kiện” riêng của Nghỉ bù được giữ lại nhưng không dùng khi ô này được chọn.",
+      "confirmConditions": "Các điều kiện đã đặt trên Nghỉ bù được giữ lại nhưng không dùng khi ô này được chọn.",
       "refused": {
         "not_replacement_leave": "Chỉ loại Nghỉ bù nhận tín dụng đã duyệt mới có thể theo Tín dụng nghỉ bù, và phải giữ nguyên là loại Nghỉ bù trong thời gian đó.",
         "module_off": "Tài khoản này chưa bật Tín dụng nghỉ bù.",

@@ -124,6 +124,9 @@ const BOUNDARIES = [
   // 9fc1a7ab — the checks of a leave type's rules (the step bar and the activation guard in archiveLeaveType). BOTH
   // lists, same reasoning as its siblings; it reads the rounding validator of core/leave-compute.
   'core/leave-policy-review',
+  // ea12f4c1 — the rules of a No Balance leave type (who may be one, who still has a balance). BOTH lists, no allowlist
+  // entry, same reasoning as its siblings; its outside importers are core/admin and app/admin/, which import the pack already.
+  'core/leave-no-balance',
   'core/leave-split-review',
   'core/benefit-scheme',
   // 6e9a126e — the entitlement redesign's new layer + its archive reader. In BOTH lists, same reasoning as
@@ -228,6 +231,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-inquiry.ts',
   'core/leave-management.ts', // 73772a36 — see the BOUNDARIES note above
   'core/leave-policy-review.ts', // 9fc1a7ab — see the BOUNDARIES note above
+  'core/leave-no-balance.ts', // ea12f4c1 — see the BOUNDARIES note above
   'core/leave-split-review.ts',
   'core/leave-credit-history.ts', // r389 bc3e203d — see the BOUNDARIES note above
   'core/benefit-scheme.ts',

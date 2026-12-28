@@ -57,7 +57,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'STUDY_LEAVE',
     description: 'For approved professional exams (fictional).',
     paid: true,
-    eligibility: null,
     durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
@@ -78,7 +77,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     icon: 'graduationcap',
     leaveUnit: 'day',
     yearCycleOverride: null,
-    probationEligibility: null,
     role: null,
     counting: 'working_days',
     perDateApproval: false,
@@ -112,7 +110,7 @@ function mount(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab =
       <LeaveTypeTabs
         type={data}
         sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        orgAssignmentOptions={{}}
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         balanceSourceOptions={[]}
         openTab={openTab}
         updateTypeAction={noop}

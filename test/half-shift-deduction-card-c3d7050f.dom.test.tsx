@@ -46,7 +46,7 @@ function mount(over: Partial<LeaveTypeTabsData> = {}, locale: Locale = 'en') {
       <LeaveTypeTabs
         type={replacementLeaveType({ name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c', durations: ['full_day', 'half_day_am'], ...over })}
         sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        orgAssignmentOptions={{}}
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         balanceSourceOptions={[]}
         view="application"
         updateTypeAction={() => {}}

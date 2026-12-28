@@ -39,11 +39,13 @@ import { waitingCreditDays } from './own-leave-offers';
 // 46afcc48 — the shared-group context lines interpolate day figures, and a day figure is printed one way
 // in this repo (4a1abc4a). Interpolating a raw Number would print "10" beside the card's "9.00".
 import { formatDays } from '@/lib/day-format';
+import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
 import { requestLeaveAction, previewLeaveApprovalFlowAction, previewLeaveDeductionAction, leaveApplySummaryAction } from './actions';
 
 /** 2e1666ba Part 3 — the Apply form's view of a type's Event / Lifetime Quota, or null for any other type. */
-function eventQuotaOptionFor(type: { yearCycleOverride?: string | null; eventDaysPerEvent?: string | null; eventMaxEvents?: number | null; eventMaxTotalDays?: string | null } | undefined) {
-  if (type?.yearCycleOverride !== 'event' || type.eventDaysPerEvent == null) return null;
+function eventQuotaOptionFor(type: { entitlementType?: string | null; yearCycleOverride?: string | null; eventDaysPerEvent?: string | null; eventMaxEvents?: number | null; eventMaxTotalDays?: string | null } | undefined) {
+  // ea12f4c1 — a No Balance type is given no days, so none per event: nothing is asked about the event.
+  if (type?.yearCycleOverride !== 'event' || type.eventDaysPerEvent == null || leaveTypeHasNoBalance(type)) return null;
   return {
     daysPerEvent: Number(type.eventDaysPerEvent),
     maxEvents: type.eventMaxEvents ?? null,

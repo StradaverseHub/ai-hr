@@ -63,7 +63,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'COMPASSION_FIC',
     description: 'For a death in the family (fictional).',
     paid: true,
-    eligibility: null,
     durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
@@ -84,7 +83,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     icon: null,
     leaveUnit: 'day',
     yearCycleOverride: null,
-    probationEligibility: null,
     role: null,
     counting: 'working_days',
     perDateApproval: false,
@@ -126,7 +124,7 @@ function mount(
       <LeaveTypeTabs
         type={extra.data ?? typeData()}
         sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        orgAssignmentOptions={{}}
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         balanceSourceOptions={[]}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}

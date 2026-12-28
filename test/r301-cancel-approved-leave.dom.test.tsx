@@ -53,7 +53,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     code: 'ANNUAL',
     description: null,
     paid: true,
-    eligibility: null,
     durations: null,
     requiresDocument: false,
     mandatoryAfterDays: null,
@@ -74,7 +73,6 @@ function typeData(over: Partial<LeaveTypeTabsData> = {}): LeaveTypeTabsData {
     icon: null,
     leaveUnit: 'day',
     yearCycleOverride: null,
-    probationEligibility: null,
     role: 'annual',
     counting: 'working_days',
     perDateApproval: false,
@@ -107,7 +105,7 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
       <LeaveTypeTabs
         type={data}
         sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        orgAssignmentOptions={{}}
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         balanceSourceOptions={[]}
         openTab="application"
         updateTypeAction={noop}

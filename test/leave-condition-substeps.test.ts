@@ -81,7 +81,7 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
  * ⚠️ a6fe37fc ROUND 5 — WHERE THE CONDITION STEP'S TWO SUB-STEPS WENT, and why this file did not shrink.
  *
  * The migration order's Round 2 table names this guard by name and says where each half of its case goes:
- * **Criteria becomes Tab 2** (`eligibility` — who may take this leave type at all), and the application
+ * **Criteria became Tab 2** (`eligibility` — who may take this leave type at all; ea12f4c1 removed it), and the application
  * rule cards SPLIT — the balance card to Tab 3 (it is not an application rule, it is what an application
  * is measured against), the company half-day slot to Company rules (it is a COMPANY decision that was
  * being drawn once per leave type; a708233b — the tab carries it again, below), and the rest to **Tab 4**
@@ -91,7 +91,7 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
  * lookup. Every assertion below is unchanged in substance: the same fields, the same tri-state markers,
  * the same EMERGENCY gates, the same layout promises, the same expiry TRIPWIRE.
  */
-const TABS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
+const TABS = ['identity', 'entitlement', 'application', 'approvers'] as const;
 const tabsSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-tabs.tsx'), 'utf8');
 /** Slice ONE tab's rendered block: from its own gate to the next tab's (3ac01b97: a tab is drawn while active or
  * once left, hidden unless active — `drawn(key)` is the gate now). */
@@ -100,7 +100,7 @@ function tabSegment(key: (typeof TABS)[number]): string {
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
   // 69d66f90 — the section that follows in the source, whichever it is (the Leave Type sections come first now).
   const next = Math.min(
-    ...['identity', 'eligibility', 'approvers', 'entitlement', 'application', 'payroll']
+    ...['identity', 'approvers', 'entitlement', 'application', 'payroll']
       .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
       .filter((i) => i > start),
     tabsSrc.length,
@@ -108,9 +108,9 @@ function tabSegment(key: (typeof TABS)[number]): string {
   return tabsSrc.slice(start, next);
 }
 
-/** The two tabs that inherited the Condition step — the successor of the old `essSegment()`. */
+/** The tab that inherited the Condition step (ea12f4c1 removed the other one) — the successor of the old `essSegment()`. */
 function essSegment(): string {
-  return `${tabSegment('eligibility')}\n${tabSegment('application')}`;
+  return tabSegment('application');
 }
 
 /** The tab that inherited the Entitlement step. */
@@ -118,25 +118,22 @@ function entitlementSegment(): string {
   return tabSegment('entitlement');
 }
 
-/** Criteria → tab 2, Leave Application Rules → tab 4. The successor of the old sub-step slice. */
-function subStepSlice(_seg: string, key: 'criteria' | 'rules'): string {
-  return key === 'criteria' ? tabSegment('eligibility') : tabSegment('application');
+/** Leave Application Rules → tab 4. The successor of the old sub-step slice. */
+function subStepSlice(seg: string, _key: 'rules'): string {
+  return seg;
 }
 
-describe('08bc6841 · the Condition step REUSES the SubStepBar (two sub-steps in walk order, c459bff9)', () => {
-  it('the two sub-steps are TABS now, each gating its own block — no nested bar was reinvented', () => {
+describe('08bc6841 · the Condition step has no bar of its own', () => {
+  it('Leave Application Rules is a TAB now, gating its own block — no nested bar was reinvented', () => {
     // 08bc6841's reuse contract was "secondary flows REUSE the SubStepBar, never reinvent a nested bar".
     // a6fe37fc removed the nesting entirely: Criteria and Leave Application Rules are two of five tabs on
     // ONE bar, which is the strongest possible form of "no second bar". The component itself survives and
     // is still mounted by Generate entitlement and Adjustments — see leave-type-general-substeps.test.ts.
     expect(tabsSrc).toContain(
-      "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
+      "export const TAB_KEYS = ['identity', 'entitlement', 'application', 'approvers'] as const",
     );
-    for (const key of ['eligibility', 'application'] as const) {
-      expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
-    }
-    // 69d66f90 Stage 1 — no step buttons on any tab: Who is eligible is a section of the Leave Type page, Leave Application
-    // Rules a section of the Leave Policy page; neither is hidden.
+    expect(tabsSrc.includes("{drawn('application') && ("), 'the application tab is gated').toBe(true);
+    // 69d66f90 Stage 1 — no step buttons on any tab: Leave Application Rules is one page, and nothing on it is hidden.
     expect(tabsSrc).not.toContain('hiddenStep');
     expect(tabsSrc).not.toContain('<SubStepBar');
     expect(tabsSrc).not.toContain('ESS_SUB_STEP_KEYS');
@@ -148,238 +145,53 @@ describe('08bc6841 · the Condition step REUSES the SubStepBar (two sub-steps in
   });
 });
 
-describe('08bc6841 · Criteria — the eligibility rules moved from the Eligibility step, untouched', () => {
-  it('the whole eligibility sub-form (marker, pickers, min-service, probation) lives in the criteria sub-step', () => {
-    const criteria = subStepSlice(essSegment(), 'criteria');
-    for (const needle of [
-      '<input type="hidden" name="eligibility" value="1" />',
-      'name="gender"',
-      'name="maritalStatus"',
-      'name="minServiceMonths"',
-      'name="minServiceUnit"',
-      'name="probation"',
-      // 165baee5: every control renders unconditionally — there is no non-edit view left to fall back to.
-      'grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3',
-    ]) {
-      expect(criteria.includes(needle), `${needle} inside criteria`).toBe(true);
-    }
-    // Same save path — the form still posts updateTypeAction (no fork, no new storage).
-    expect(criteria).toContain('action={updateTypeAction}');
-  });
-
-  it('the Eligibility card is gone; its policy timeline survives inside the Entitlement card', () => {
-    // b8fcae73 removed the card entirely — 08bc6841 had already emptied it of eligibility rules + expiry.
-    expect(panelSrc.includes("<CardTitle>{t('categoryEligibilityEntitlement')}</CardTitle>")).toBe(false);
-    const ent = entitlementSegment();
-    // The rules and the expiry form live in Condition, NOT with the relocated policies.
-    expect(ent.includes('name="eligibility"')).toBe(false);
-    expect(ent.includes('name="expiry"')).toBe(false);
-    // 6e9a126e RELEASE THREE — the "policy timeline + add form came across intact" assertion is gone with
-    // the timeline. It rendered leave_policy rows per company; 0410 drops that table, so there is nothing
-    // left to have come across. The rest of this case — that eligibility and expiry stayed in Condition
-    // rather than following the policies — is the part that was ever about THIS item, and it is untouched.
-    // 6e9a126e RELEASE THREE — the 'add entitlement' form was the leave_policy timeline's own writer.
-    // 0410 drops the table; the form went with it, and entitlement is written on the Entitlement
-    // Tables screen now. The half of this case that still holds — the Eligibility card being gone,
-    // and eligibility/expiry staying in Condition rather than following the policies — is above.
-  });
-});
-
 /**
- * 165baee5 · Enhance Leave Condition Configuration Display Layout — supersedes 0c15db78.
+ * ea12f4c1 (owner-approved plan) — CRITERIA IS GONE FROM THE SCREEN. "Who is eligible" (gender, marital status, minimum
+ * service, probation and the organisation choices) left Basic Information for every leave type and nothing replaces it:
+ * who receives a leave type is set on its Entitlement Table. What was saved stays in force and is read, not edited.
  *
- * 0c15db78 made the criteria READABLE without a click by rendering a read-only two-column table over a
- * criteriaRows() helper, with "Edit rules" still swapping in the form to CHANGE anything. 165baee5 removes
- * that last hop: the configurable controls themselves render the moment the Criteria sub-step opens, laid
- * out as one labelled control per criterion on a responsive grid (marital status, gender, minimum service,
- * probation, then the eight Organisation Assignment fields). The read-only table and its helper are gone —
- * they described exactly the values the live controls now show.
- *
- * Presentation only: same single <form>, same eligibility=1 tri-state marker, same updateTypeAction, no
- * schema and no change to how eligibility is evaluated. Saving stays an EXPLICIT Save — auto-saving each
- * dropdown would let a mis-click silently change who may take leave. No new translation keys.
+ * This supersedes 165baee5's "configurable fields shown directly", 08bc6841's Criteria sub-step and the eight organisation
+ * pickers. How the saved conditions are drawn is rendered in test/leave-entitlement-type-ea12f4c1.dom.test.tsx; that they are
+ * kept byte for byte and refuse the same people is in test/leave-entitlement-type-ea12f4c1-db.test.ts.
  */
-describe('165baee5 · Criteria — the configurable fields shown directly, no "Edit rules" hop', () => {
-  it('renders ONE always-live form: no edit-mode toggle, no read-only summary to fall back to', () => {
-    const criteria = subStepSlice(essSegment(), 'criteria');
-    // The toggle, its button and the branch it drove are gone from the whole panel…
-    for (const dead of [
-      'editingEligibility',
-      'setEditingEligibility',
-      'const criteriaRows =',
-      'criteriaRows()',
-    ]) {
-      expect(panelSrc.includes(dead), `${dead} removed`).toBe(false);
-    }
-    // …and Criteria no longer offers "Edit rules". a6fe37fc Round 5 — the key's LAST consumer (the Day
-    // Type Inclusion card's own edit toggle) went with the panel rewrite, so the assertion that it
-    // survives elsewhere is dropped rather than inverted: what 165baee5 cared about is that this screen
-    // has no edit-mode hop, and it now has none anywhere.
-    expect(criteria.includes("t('eligibilityEdit')")).toBe(false);
-    expect(panelSrc.includes("t('eligibilityEdit')")).toBe(false);
-    // One form, unconditional, on the unchanged save path with the unchanged tri-state marker. 3ac01b97 — the form is
-    // a card of its tab's one Save (TabCardForm renders the same <form action>).
-    expect(criteria).toContain('<TabCardForm kind="type" action={updateTypeAction}');
-    expect(criteria).toContain('<input type="hidden" name="eligibility" value="1" />');
-    // Explicit save retained — the tab's one Save in its bar (3ac01b97), never an auto-save; the Cancel that only
-    // existed to leave edit mode is gone.
-    expect(criteria).not.toContain('type="submit"');
-    // 69d66f90 — the Leave Type page's one bar follows its last section (Approval), not each section.
-    expect(tabsSrc.slice(tabsSrc.indexOf("{drawn('approvers') && ("), tabsSrc.indexOf("{drawn('entitlement') && ("))).toContain('<TabSaveBar />');
-    expect(criteria.includes("t('cancel')")).toBe(false);
+describe('ea12f4c1 · Criteria — no form on the leave type screen sets who is eligible', () => {
+  it('the section, its marker, its fields and its words are gone from the whole screen', () => {
+    for (const gone of [
+      'name="eligibility"', 'name="gender"', 'name="maritalStatus"', 'name="minServiceMonths"', 'name="minServiceUnit"', 'name="probation"',
+      'name={c.key}', 'ORG_ASSIGNMENT_CRITERIA', 'orgAssignmentOptions', 'orgInactiveLabels', 'withStored(',
+      "drawn('eligibility')", "t('eligibilityGenderLabel')", "t('eligibilityMaritalLabel')", "t('eligibilityMinServiceLabel')", "t('eligibilityProbationLabel')",
+    ])
+      expect(panelSrc.includes(gone), `${gone} removed`).toBe(false);
   });
 
-  it('lays every criterion out as a labelled control on a grid that collapses to one column on a phone', () => {
-    const criteria = subStepSlice(essSegment(), 'criteria');
-    // grid-cols-1 is the phone promise; the wider breakpoints are what stops the controls stranding the
-    // panel's width (the flex-wrap row they replaced wrapped raggedly instead).
-    expect(criteria).toContain('grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3');
-    expect(criteria.includes('flex flex-wrap items-end gap-2')).toBe(false);
-    // No fixed-width control left to strand space inside its cell.
-    expect(criteria.includes('${inputCls} w-20')).toBe(false);
-    expect(criteria.includes('${inputCls} w-56')).toBe(false);
+  it('the Entitlement Table step reads the saved conditions, and Basic Information reads them for a No Balance leave type', () => {
+    const tablesPage = readFileSync(resolve(here, '../app/admin/leave-config/entitlement-tables/page.tsx'), 'utf8');
+    expect(tablesPage).toContain('<SavedConditionsBox');
+    expect(pageSrc).toContain('await SavedConditionsLine({ conditions })');
+    // Read only: the component that names them draws no field and no button.
+    const readOnly = readFileSync(resolve(here, '../app/admin/leave-config/types/eligibility-conditions.tsx'), 'utf8');
+    for (const control of ['<input', '<select', '<button', '<form', '<textarea']) expect(readOnly, control).not.toContain(control);
   });
 
-  it('orders the criteria as the reporter tabulated them, each labelled by an existing key', () => {
-    const criteria = subStepSlice(essSegment(), 'criteria');
-    const order = [
-      'eligibilityMaritalLabel',
-      'eligibilityGenderLabel',
-      'eligibilityMinServiceLabel',
-      'eligibilityProbationLabel',
-    ];
-    let cursor = -1;
-    for (const key of order) {
-      const at = criteria.indexOf(`t('${key}')`);
-      expect(at, `${key} labels a criterion, in order`).toBeGreaterThan(cursor);
-      cursor = at;
-    }
-    // The eight Organisation Assignment pickers come last, from the single descriptor.
-    expect(criteria.indexOf('ORG_ASSIGNMENT_CRITERIA.map((c) => (')).toBeGreaterThan(cursor);
-  });
-
-  it('keeps "No restriction" a spelled-out state on the two fields that can hold only one value', () => {
-    const criteria = subStepSlice(essSegment(), 'criteria');
-    // Probation offers it as a real option; an empty minimum service says it rather than reading blank.
-    expect(criteria).toContain('<option value="">{t(\'eligibilityProbationNone\')}</option>');
-    expect(criteria).toContain("placeholder={t('eligibilityProbationNone')}");
-    // The multi-value pickers keep saying so in the hint that sits under them (leave empty ⇒ everyone).
-    expect(criteria).toContain("t('eligibilityMultiHint')");
-  });
-
-  it('never drops a stored value from a live picker — an always-on form must not erase a rule on Save', () => {
-    // ChipMultiSelect discards any defaultSelected absent from its options. With the form always live, a
-    // plain Save would then silently clear a rule whose stored value is no longer offered, so every picker
-    // unions the stored values onto its option list (the guard org fields already had, now shared).
-    expect(panelSrc).toContain('const withStored = <O extends { value: string; label: string }>(');
-    expect(panelSrc).toContain('...stored.filter((v) => !options.some((o) => o.value === v)).map((v) => ({ value: v, label: labelFor(v) })),');
-    const criteria = subStepSlice(essSegment(), 'criteria');
-    expect(criteria).toContain('options={withStored(');
-    expect(criteria).toContain('ELIGIBILITY_MARITAL_OPTIONS.map((m) => ({ value: m, label: maritalLabel(m) ?? m })),');
-    expect(criteria).toContain('ELIGIBILITY_GENDER_OPTIONS.map((g) => ({ value: g, label: genderLabel(g) ?? g })),');
-    // The org fields keep their catalogue-backed variant, expressed through the same helper.
-    // b3170ce6: a stored org value no longer offered is named from the catalogue and marked inactive.
-    expect(panelSrc).toContain('withStored(orgAssignmentOptions[category] ?? [], asEligList(eligibility?.[key]), (v) =>');
-  });
-
-  it('adds no new translation keys, and retires the one the deleted summary was the sole consumer of', () => {
-    const used = [
-      'eligibilityMaritalLabel',
-      'eligibilityGenderLabel',
-      'eligibilityMinServiceLabel',
-      'eligibilityProbationLabel',
-      'eligibilityProbationNone',
-      'eligibilityProbationConfirmedOnly',
-      'eligibilityProbationProbationOnly',
-      'eligibilityMultiHint',
-      'expiryUnitMonths',
-      'expiryUnitDays',
-    ];
+  it('the words only the removed section used are retired in every language', () => {
     for (const locale of LOCALES) {
       const leave = JSON.parse(readFileSync(resolve(here, `../messages/${locale}.json`), 'utf8')).admin.leave;
-      for (const key of used) {
-        expect(typeof leave[key], `${key} in ${locale}`).toBe('string');
-      }
-      // criteriaRows()'s "or" joiner had no other caller — it goes with it rather than lingering as an orphan.
-      expect(leave.eligibilitySummaryOr, `${locale}.admin.leave.eligibilitySummaryOr retired`).toBeUndefined();
-    }
-    expect(panelSrc.includes("t('eligibilitySummaryOr')")).toBe(false);
-  });
-});
-
-/**
- * Enhance Leave Criteria Configuration — the eight catalogue-backed Organisation Assignment fields join the
- * Criteria selector ALONGSIDE gender / marital / min-service / probation. ONE descriptor
- * (core/leave-org-criteria.ts ORG_ASSIGNMENT_CRITERIA) drives the picker, the read-only summary row and the
- * gates, so this suite asserts the panel iterates that descriptor (not eight hand-wired blocks) and that every
- * reused label key already ships in all six locales — zero new translation strings.
- */
-describe('org-criteria · the eight Organisation Assignment fields join the Criteria selector', () => {
-  const EXPECTED_KEYS = [
-    'orgDivision',
-    'orgBranch',
-    'orgRegion',
-    'orgLine',
-    'orgSection',
-    'orgTeam',
-    'orgBase',
-    'employmentCategory',
-  ];
-
-  it('the descriptor carries exactly the eight catalogue-backed org fields (no typed-field creep)', () => {
-    expect(ORG_ASSIGNMENT_CRITERIA.map((c) => c.key)).toEqual(EXPECTED_KEYS);
-    // The five DEFERRED typed fields must NOT appear in this tranche's descriptor.
-    for (const deferred of ['businessUnitId', 'departmentId', 'positionId', 'employmentType', 'gradeId']) {
-      expect(ORG_ASSIGNMENT_CRITERIA.some((c) => (c.key as string) === deferred)).toBe(false);
+      for (const key of [
+        'eligibilityGenderLabel', 'eligibilityMaritalLabel', 'eligibilityMinServiceLabel', 'eligibilityMinServiceUnitLabel', 'eligibilityProbationLabel',
+        'eligibilityProbationNone', 'eligibilityProbationConfirmedOnly', 'eligibilityProbationProbationOnly', 'eligibilityMultiHint', 'eligibilityHelp', 'eligibilitySummaryOr',
+      ])
+        expect(leave[key], `${locale}.admin.leave.${key} retired`).toBeUndefined();
     }
   });
 
-  it('renders one ChipMultiSelect per org field from the single descriptor (eight names), inside Criteria', () => {
-    const criteria = subStepSlice(essSegment(), 'criteria');
-    // Driven by the descriptor map — one <ChipMultiSelect> emitting name={c.key} per entry (the same
-    // one-hidden-input-per-value FORM contract gender/marital use, so the action's getAll(key) reads them).
-    expect(criteria).toContain('ORG_ASSIGNMENT_CRITERIA.map((c) => (');
-    expect(criteria).toContain('name={c.key}');
-    expect(criteria).toContain('defaultSelected={asEligList(eligibility?.[c.key])}');
-    // Picker values are the ACTIVE catalogue unioned with any already-stored value (survive re-save).
-    expect(criteria).toContain('options={orgCriterionOptions(c.category, c.key)}');
-    expect(panelSrc).toContain("import { ORG_ASSIGNMENT_CRITERIA, type OrgAssignmentCriterionKey } from '@/core/leave-org-criteria'");
-  });
-
-  it('renders each org criterion EXACTLY once, labelled from the same descriptor (165baee5)', () => {
-    // Before 165baee5 each org field appeared twice — once as a picker, once as a read-only summary row
-    // built by criteriaRows(). Now the live picker IS the display, so a second rendering would be a
-    // duplicated (and immediately stale) copy of the same rule.
-    const criteria = subStepSlice(essSegment(), 'criteria');
-    expect(criteria.split('ORG_ASSIGNMENT_CRITERIA.map(').length - 1).toBe(1);
-    expect(criteria).toContain('label={tOrg(c.labelKey)}');
-  });
-
-  it('reuses the existing profile-option category labels — every label key resolves in all six locales', () => {
+  it('the descriptor still carries exactly the eight organisation fields: the checks and the read-only words use it', () => {
+    expect(ORG_ASSIGNMENT_CRITERIA.map((c) => c.key)).toEqual([
+      'orgDivision', 'orgBranch', 'orgRegion', 'orgLine', 'orgSection', 'orgTeam', 'orgBase', 'employmentCategory',
+    ]);
     for (const locale of LOCALES) {
-      const msgs = JSON.parse(readFileSync(resolve(here, `../messages/${locale}.json`), 'utf8'));
-      const cat = msgs?.admin?.profileOptions?.category ?? {};
-      for (const c of ORG_ASSIGNMENT_CRITERIA) {
-        expect(typeof cat[c.labelKey], `${locale}.admin.profileOptions.category.${c.labelKey}`).toBe('string');
-        expect((cat[c.labelKey] as string).length, `${locale} ${c.labelKey} non-empty`).toBeGreaterThan(0);
-      }
+      const cat = JSON.parse(readFileSync(resolve(here, `../messages/${locale}.json`), 'utf8'))?.admin?.profileOptions?.category ?? {};
+      for (const c of ORG_ASSIGNMENT_CRITERIA) expect((cat[c.labelKey] ?? '').length, `${locale} ${c.labelKey} non-empty`).toBeGreaterThan(0);
     }
-    // The scoped translator the panel uses to resolve them (no new admin.leave keys minted).
-    expect(panelSrc).toContain("const tOrg = useTranslations('admin.profileOptions.category');");
-  });
-
-  it('the entitlements page feeds active-only catalogue values, keyed by category, to every panel', () => {
-    // b3170ce6 — one read of every row (every company scope, inactive included); only ACTIVE rows are offered,
-    // inactive ones only name a value a rule already holds.
-    expect(pageSrc).toContain('listAllProfileOptions(s),');
-    expect(pageSrc).toContain('buildOrgEligibilityOptions(');
-    expect(pageSrc).toContain('orgInactiveLabels={orgInactiveLabels}');
-    expect(pageSrc).toContain('orgAssignmentOptions={orgAssignmentOptions}');
-  });
-
-  it('the save action reads one getAll() array per org field, from the same descriptor', () => {
-    expect(actionsSrc).toContain('for (const c of ORG_ASSIGNMENT_CRITERIA) {');
-    expect(actionsSrc).toContain("eligibility[c.key] = fd.getAll(c.key).map(String);");
   });
 });
 
@@ -516,7 +328,7 @@ describe('08bc6841 · Half-Day Deduction relocation — single home, same write'
     expect(halfDaySrc).toContain('useState<ReadonlySet<string>>(() => new Set(companies.filter((c) => c.on).map((c) => c.id)))');
     // The list is scoped to companies the caller can actually WRITE, so the screen and the set-write agree. Offering the
     // page's tenant-wide list here would let a company-scoped admin untick a company whose row the write can never reach.
-    expect(pageSrc).toContain("listCompanies(s, { adminOnly: view === 'application' })");
+    expect(pageSrc).toContain("view === 'application' ? listCompanies(s, { adminOnly: true }) : []");
     expect(halfDaySrc).toContain("t('halfDayDeductionTitle')");
     expect(halfDaySrc).toContain("t('halfDayDeductionDialogHelp')");
     expect(halfDaySrc).toContain("t('halfDayDeductionFrozenNote')");

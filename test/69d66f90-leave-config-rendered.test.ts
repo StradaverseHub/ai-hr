@@ -2,7 +2,7 @@
  * Board 69d66f90 Stage 1 — RENDERED in a real browser against the real pages (Turbopack preview, test database,
  * fictional HR administrator). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR (uploaded as the focused evidence artifact).
  *
- *   · Leave Type: one page, no step buttons inside it (ef42c78b: the bar of four steps is above it), sections Basic Information → Who is eligible → Approval, one Save.
+ *   · Leave Type: one page, no step buttons inside it (ef42c78b: the bar of four steps is above it), sections Basic Information → Approval (ea12f4c1 removed Who is eligible), one Save.
  *   · Leave Policy (4a310717): six boxes and one Save; no table, count, default, carry forward or application rule.
  *   · Application Rules (565e61c4): a tab of its own with eight folded sections and one Save. An
  *     `openStep=applicationLimits` address unfolds Application Limits. Both tabs fit a phone, in six languages.
@@ -94,7 +94,7 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   await page.waitForLoadState('load');
   expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   expect(await stepsOf(page, 'identity'), 'no step buttons inside Leave Type').toEqual({ inside: 0, bar: ['leaveTypes'] });
-  expect(await sectionsOf(page)).toEqual(['identity', 'eligibility', 'approvers']);
+  expect(await sectionsOf(page)).toEqual(['identity', 'approvers']);
   expect(await inOrder(page, ['step1-basic-info', 'step1-visual'])).toBe('ok');
   // e0a606e2 — "Keep this type's name from the AI" is no longer on the screen.
   expect(await page.locator('[data-testid="ai-sensitive-line"], input[name="aiSensitive"]').count(), 'no AI box').toBe(0);

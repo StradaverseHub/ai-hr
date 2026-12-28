@@ -68,12 +68,12 @@ import {
   type DayTypeInclusion,
   type EarnedAccrualGroup,
   type LeaveDurationType,
-  type LeaveEligibility,
   // 8fec719e — one row of the custom rounding table, parsed out of the editor's single JSON field.
   type RoundingBand,
   type ServiceBand,
 } from '@/core/leave';
-import { ORG_ASSIGNMENT_CRITERIA } from '@/core/leave-org-criteria';
+import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
+import { isLeaveEntitlementType } from '@/lib/leave-entitlement-type';
 // 93249794 — the Generate Entitlement run. `openLeaveYear` is no longer imported here: this file reaches
 // the grant sweep THROUGH core/leave-generation.ts, which calls it and writes the processing log, so the
 // engine has one entry point from the app layer instead of two.
@@ -182,7 +182,7 @@ import {
 import { LEAVE_TYPE_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
-import { followRefusalText, leaveTypeRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
+import { followRefusalText, leaveTypeRefusalText, noBalanceRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
 
 // One path, one owner. `ORGANIZATION` is the constant okCompany/failCompany build on; the short local
 // alias is what the ~40 org-catalog actions below have always read, so nothing else in this file moves.
@@ -1959,43 +1959,8 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // choice and any other card leaves the column untouched (tri-state). Ticked ⇒ paid = false ⇒ payroll counts the days
   // as unpaid exactly as before (core/payroll.ts unpaidDaysByEmployment); the service's payroll lock checks still run.
   const paidFields = fd.get('paidSetting') === '1' ? { paid: fd.get('unpaid') !== 'on' } : {};
-  // #25 visibility: the eligibility form posts `eligibility=1` (a marker hidden input) so a name-only
-  // rename — which doesn't carry that marker — leaves the rule untouched (tri-state in updateLeaveType).
-  const touchEligibility = fd.get('eligibility') === '1';
-  const minRaw = String(fd.get('minServiceMonths') ?? '').trim();
-  // Min-service unit (#f88f0a63): the eligibility form posts minServiceUnit ('months' | 'days') beside the
-  // duration. Absent/blank ⇒ undefined so cleanEligibility defaults it to 'months' (legacy compat). The unit
-  // is only persisted alongside a surviving positive minServiceMonths.
-  const unitRaw = String(fd.get('minServiceUnit') ?? '').trim();
-  // Multi-select (#badc5966): the gender / marital checkbox groups post repeated inputs → getAll yields the
-  // selected values as arrays. cleanEligibility de-dupes, validates, and collapses an empty array to "no
-  // restriction".
-  let eligibility: LeaveEligibility | undefined;
-  if (touchEligibility) {
-    eligibility = {
-      gender: fd.getAll('gender').map(String),
-      maritalStatus: fd.getAll('maritalStatus').map(String),
-      minServiceMonths: minRaw === '' ? undefined : Number(minRaw),
-      minServiceUnit: unitRaw === '' ? undefined : (unitRaw as 'months' | 'days'),
-    };
-    // Organisation Assignment criteria (Enhance Leave Criteria Configuration): each org field's ChipMultiSelect
-    // posts one repeated input per selected value → getAll yields the list. cleanEligibility de-dupes, drops
-    // blanks and collapses an empty array to "no restriction" (no catalogue hard-validation, so a value later
-    // deactivated still re-saves cleanly). Iterating the single descriptor keeps the action in lock-step.
-    for (const c of ORG_ASSIGNMENT_CRITERIA) {
-      eligibility[c.key] = fd.getAll(c.key).map(String);
-    }
-  }
-  // Probation eligibility (d6bdbd55): the eligibility sub-form also posts a `probation` select ('' | confirmed_only
-  // | probation_only). It rides the SAME `eligibility=1` marker, so an unrelated save leaves the column untouched
-  // (undefined). Blank ⇒ null (clears the restriction); a concrete value sets it. The service re-validates against
-  // the closed set. Stored in leave_type.probation_eligibility (its own column), not the eligibility jsonb.
-  const probationRaw = String(fd.get('probation') ?? '').trim();
-  const probationEligibility = touchEligibility
-    ? probationRaw === ''
-      ? null
-      : (probationRaw as 'confirmed_only' | 'probation_only')
-    : undefined;
+  // ea12f4c1 — "Who is eligible" is no longer set on a leave type, so its conditions are never read here: what is saved stays
+  // as it is and stays in force. A page opened before that still posts them; the actions refuse it (`postsRemovedEligibility`).
   // ADR-0048: the durations form posts `durations=1` (marker) plus a `duration` checkbox per allowed slot,
   // so a name/eligibility edit that doesn't carry that marker leaves the allow-list untouched (same tri-state).
   const touchDurations = fd.get('durations') === '1';
@@ -2336,6 +2301,17 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   // touches nothing: an absent value is never read as an untick.
   const followValue = fd.get('followRlCredit') === '1' ? fd.get('followRlCreditValue') : null;
   const followFields = followValue === '1' || followValue === '0' ? { followReplacementCredit: followValue === '1' } : {};
+  // ea12f4c1 — Entitlement Type travels with the name and code, in a field that is its own marker: a form without it (or with
+  // a value that is not one of the two) leaves the setting as stored. `noBalanceEmployees` is the number of employees with a
+  // balance HR confirmed; the service counts again and asks when there are more.
+  const entitlementTypeValue = fd.get('entitlementType');
+  const confirmedEmployees = String(fd.get('noBalanceEmployees') ?? '').trim();
+  const entitlementTypeFields = isLeaveEntitlementType(entitlementTypeValue)
+    ? {
+        entitlementType: entitlementTypeValue,
+        ...(/^\d{1,9}$/.test(confirmedEmployees) ? { noBalanceEmployees: Number(confirmedEmployees) } : {}),
+      }
+    : {};
   return {
     touchIdentity,
     params: {
@@ -2345,8 +2321,7 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
       ...identityFields,
       ...paidFields,
       ...followFields,
-      eligibility,
-      probationEligibility,
+      ...entitlementTypeFields,
       durations,
       ...halfShiftFields,
       ...approvalWorkflowFields,
@@ -2382,13 +2357,22 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
   };
 }
 
+/** ea12f4c1 — a page opened before "Who is eligible" was removed posts its card with this marker. Nothing of it is read, so the
+ *  saved conditions stay as they are; the save is refused and says that the page changed. */
+const postsRemovedEligibility = (fd: FormData) => fd.get('eligibility') === '1';
+
 export async function updateLeaveTypeAction(fd: FormData) {
   const s = await getSession();
   const { touchIdentity, params } = leaveTypeUpdateFromForm(fd);
   const leaveTypeId = params.id;
+  if (postsRemovedEligibility(fd)) {
+    const tSave = await getTranslations('admin.leaveConfigTypes.saveBar');
+    failEntitlements(new Error(tSave('eligibilityRemoved')), leaveTypeId);
+  }
   try {
     await updateLeaveType(s, params);
   } catch (e) {
+    if (e instanceof LeaveTypeNoBalanceError) failEntitlements(new Error(await noBalanceRefusalText(e)), leaveTypeId);
     // Stay-on-page keystone (a7194511, b9dac2d1): a refused save returns to the leave type's own screen with the
     // error, so HR reads it where the form is. a32e894e revision 4 — the leave type is named in the address.
     //
@@ -2440,6 +2424,10 @@ export type SaveLeaveTypeTabResult = { ok: true; saved: number } | { ok: false; 
 
 /** The most fields one card posts is the view configuration's; the bound only refuses a hand-made request. */
 const LEAVE_TYPE_TAB_MAX_FIELDS = 400;
+
+/** ea12f4c1 — the same card in a tab's save. */
+const cardPostsRemovedEligibility = (card: LeaveTypeTabCard) =>
+  card?.kind === 'type' && Array.isArray(card.entries) && card.entries.some((entry) => Array.isArray(entry) && entry[0] === 'eligibility' && entry[1] === '1');
 
 /** One card as the service command it asks for; null when the request is not something a card can post. */
 function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): LeaveTypeTabCommand | null {
@@ -2496,6 +2484,8 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
   const t = await getTranslations('admin.leaveConfigTypes.saveBar');
   const leaveTypeId = String(input?.leaveTypeId ?? '');
   const cards = Array.isArray(input?.cards) ? input.cards : [];
+  const removed = cards.flatMap((card, index) => (cardPostsRemovedEligibility(card) ? [index] : []));
+  if (removed.length > 0) return { ok: false, errors: removed.map((index) => ({ index, error: t('eligibilityRemoved'), code: 'eligibilityRemoved' })) };
   const commands = cards.map((card) => leaveTypeTabCommandFrom(card, leaveTypeId));
   if (commands.length === 0 || commands.some((c) => c === null)) return { ok: false, errors: [{ index: -1, error: t('invalid') }] };
   let outcome: LeaveTypeTabOutcome;
@@ -2528,6 +2518,8 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
     const errors = await Promise.all(outcome.failures.map(async ({ index, error: e }): Promise<LeaveTypeTabCardError> => {
       // b3a88b4c — "Follow RL Credit", or a card that would contradict it, refused with the reason and the tables named.
       if (e instanceof ReplacementLeaveLinkError) return { index, error: await followRefusalText(e), code: e.reason };
+      // ea12f4c1 — a leave type that cannot be No Balance, or what a No Balance type refuses.
+      if (e instanceof LeaveTypeNoBalanceError) return { index, error: await noBalanceRefusalText(e), code: e.reason };
       // 16282297 — the Entitlement tab's overlap guard: named employees and tables, worded for the tab.
       if (e instanceof OverlappingEntitlementSelectionError) {
         return { index, error: overlapMessage(e), code: 'overlap' };

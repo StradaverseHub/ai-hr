@@ -568,7 +568,8 @@ function BalanceImpactSection({ preview }: { preview: LeaveHistoryImportPreview 
       <div className="px-4 py-3">
         <h3 className="text-sm font-semibold">{t('impactTitle')}</h3>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          {preview.deducts ? t('impactHint') : t('impactNoneHint')}
+          {/* ea12f4c1 — records that will be imported and no balance they change: every one is of a No Balance leave type. */}
+          {!preview.deducts ? t('impactNoneHint') : preview.validCount > 0 && rows.length === 0 ? t('impactNoBalanceHint') : t('impactHint')}
         </p>
       </div>
       {preview.deducts && rows.length > 0 && (

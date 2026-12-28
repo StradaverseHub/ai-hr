@@ -90,7 +90,7 @@ async function mountCard(width: Width, locale: Locale, on: number, save: SaveHal
           counting: 'working_days', durations: ['full_day', 'half_day_am', 'half_day_pm'],
         })}
         sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
-        orgAssignmentOptions={{}}
+        checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         balanceSourceOptions={[]}
         view="application"
         updateTypeAction={noop}

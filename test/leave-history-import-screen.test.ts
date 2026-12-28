@@ -292,6 +292,7 @@ describe('r367 — the decision the reporter must not be surprised by is ON the 
       'impactTitle',
       'impactHint',
       'impactNoneHint',
+      'impactNoBalanceHint',
       'impactNegativeWarning',
       'impactColCode',
       'impactColRecords',

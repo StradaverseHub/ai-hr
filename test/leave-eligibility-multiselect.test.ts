@@ -51,7 +51,7 @@ const REMOVED_KEYS = [
   'eligibilityAllSelected',
   'eligibilityNSelected',
 ] as const;
-// Still consumed by the leave pickers — must stay in every locale.
+// Still consumed by the approval rules and attendance pickers — must stay in every locale.
 const KEPT_LEAVE_KEYS = ['eligibilityChipAddPlaceholder', 'chipRemoveAria'] as const;
 // The /performance chip family stays intact (that screen keeps its bulk/summary affordances).
 const KEPT_PERF_KEYS = [
@@ -109,23 +109,9 @@ describe('0af0729d · eligibility gender/marital become a checkbox popover', () 
     }
   });
 
-  it('the panel renders ChipMultiSelect for gender AND marital, not raw checkboxes', () => {
-    // a6fe37fc Round 5 — the leave TYPE screen lives under app/ now, so the import is the aliased path
-    // rather than the components-relative one the deleted panel used. Same component, same contract.
-    expect(panel).toMatch(/import \{ ChipMultiSelect \} from '@\/components\/ui\/chip-multi-select'/);
-    expect(panel).toMatch(/<ChipMultiSelect\s+name="gender"/);
-    expect(panel).toMatch(/<ChipMultiSelect\s+name="maritalStatus"/);
-    // The old per-option checkbox inputs for these two fields are gone.
-    expect(panel).not.toMatch(/type="checkbox"\s+name="gender"/);
-    expect(panel).not.toMatch(/type="checkbox"\s+name="maritalStatus"/);
-  });
-
-  it('the pickers seed their selection from the stored eligibility (existing configs preselect)', () => {
-    expect(panel).toMatch(/defaultSelected=\{asEligList\(eligibility\?\.gender\)\}/);
-    expect(panel).toMatch(/defaultSelected=\{asEligList\(eligibility\?\.maritalStatus\)\}/);
-    // Options still come from the local master-data constants, with i18n labels.
-    expect(panel).toMatch(/ELIGIBILITY_GENDER_OPTIONS\.map/);
-    expect(panel).toMatch(/ELIGIBILITY_MARITAL_OPTIONS\.map/);
+  it('ea12f4c1 — the leave type screen draws neither picker any more: who is eligible is read there, not set', () => {
+    expect(panel).not.toMatch(/ChipMultiSelect/);
+    expect(panel).not.toMatch(/name="(?:gender|maritalStatus)"/);
   });
 
   it('the leave pickers pass NONE of the bulk/summary props (no Select-all / Clear-all / All-selected)', () => {
@@ -143,9 +129,9 @@ describe('0af0729d · eligibility gender/marital become a checkbox popover', () 
     }
   });
 
-  it('the save action still reads getAll() arrays — no storage/rule-eval change', () => {
-    expect(actions).toMatch(/gender: fd\.getAll\('gender'\)\.map\(String\)/);
-    expect(actions).toMatch(/maritalStatus: fd\.getAll\('maritalStatus'\)\.map\(String\)/);
+  it('ea12f4c1 — the leave type save reads neither field: a saved condition is never written from a screen', () => {
+    expect(actions).not.toMatch(/fd\.getAll\('gender'\)/);
+    expect(actions).not.toMatch(/fd\.getAll\('maritalStatus'\)/);
   });
 
   it('the four retired admin.leave keys are absent from ALL 6 locales; kept keys stay present', () => {

@@ -72,16 +72,16 @@ describe('9fc1a7ab · the Leave Configuration tab row', () => {
 });
 
 describe('9fc1a7ab · which workspace tab draws which step', () => {
-  it('Leave Type keeps the type, who is eligible and who approves it; Leave Policy the rules; Application Rules what an application must meet (565e61c4)', () => {
-    expect(LEAVE_WORKSPACE_STEPS.type).toEqual(['identity', 'eligibility', 'approvers']);
+  it('Leave Type keeps the type and who approves it (ea12f4c1 removed who is eligible); Leave Policy the rules; Application Rules what an application must meet (565e61c4)', () => {
+    expect(LEAVE_WORKSPACE_STEPS.type).toEqual(['identity', 'approvers']);
     expect(LEAVE_WORKSPACE_STEPS.policy).toEqual(['entitlement']);
     expect(LEAVE_WORKSPACE_STEPS.application).toEqual(['application']);
     // a32e894e — Payroll Impact draws its one section.
     expect(LEAVE_WORKSPACE_STEPS.payroll).toEqual(['payroll']);
     // Every section is on exactly one tab.
     const all = Object.values(LEAVE_WORKSPACE_STEPS).flat();
-    expect(all).toHaveLength(6);
-    expect(new Set(all).size).toBe(6);
+    expect(all).toHaveLength(5);
+    expect(new Set(all).size).toBe(5);
   });
 
   it('a step of the other tab opens that tab\'s first step instead', () => {
@@ -98,7 +98,7 @@ describe('9fc1a7ab · which workspace tab draws which step', () => {
   it('the Leave Cycle has one home, Leave Policy\'s first section, and nothing links to Step 1 any more', () => {
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
     const tab3 = tabs.slice(tabs.indexOf("{drawn('entitlement') && ("), tabs.indexOf("{drawn('application') && ("));
-    const tab1 = tabs.slice(tabs.indexOf("{drawn('identity') && ("), tabs.indexOf("{drawn('eligibility') && ("));
+    const tab1 = tabs.slice(tabs.indexOf("{drawn('identity') && ("), tabs.indexOf("{drawn('approvers') && ("));
     expect(tab1.length).toBeGreaterThan(1000);
     expect(tab3.length).toBeGreaterThan(1000);
     expect(tab3).toContain('name="yearCycleValue"');
@@ -187,10 +187,12 @@ describe('ef42c78b · an Employee Assignment address opens Entitlement Table wit
       expect(to.pathname).toBe(TABLES);
       expect([...to.searchParams.keys()].filter((k) => k.startsWith('explain'))).toEqual([]);
     }
-    // The Entitlement Table page sends an address on only for an `explain…` name, and to the same place.
+    // The Entitlement Table page sends an address on for an `explain…` name, to the same place, and for a No Balance leave
+    // type (ea12f4c1), which has no such step, to Basic Information. Nothing else.
     const page = read('app/admin/leave-config/entitlement-tables/page.tsx');
-    expect(page.match(/redirect\(/g)).toHaveLength(1);
+    expect(page.match(/redirect\(/g)).toHaveLength(2);
     expect(page).toContain('redirect(leaveAssignmentForwardHref(sp0));');
+    expect(page).toContain("if (screenType?.noBalance) redirect(leaveTypeScreenHref(screenType.id, 'type', { error: sp.error }));");
     expect(page).not.toContain('LEAVE_ASSIGNMENT_HREF');
   });
 });

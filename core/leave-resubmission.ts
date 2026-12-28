@@ -23,6 +23,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { employment, leaveRequest, leaveRequestAttachment, leaveType } from '../db/schema';
 import { uuidArrayParam } from '../db/sql-arrays';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { lockAccessConfigurationTx } from './access-configuration-lock';
 import { actorDisplayNameSql } from './actor-display-names';
 import { isEmploymentEnded } from './employment-status';
@@ -229,7 +230,7 @@ export async function resubmitLeave(ctx: SessionContext, p: ResubmitLeaveInput):
 export type LeaveResubmissionTypeState = 'offered' | 'archived' | 'not_offered' | 'split';
 
 export type LeaveResubmissionTypeSettings = Pick<typeof leaveType.$inferSelect,
-  'id' | 'code' | 'role' | 'paid' | 'allowNegativeBalance' | 'maxNegativeBalance' | 'allowUnpaidLeave' | 'overrideRules' | 'balanceSourceTypeId'>;
+  'id' | 'code' | 'role' | 'paid' | 'allowNegativeBalance' | 'maxNegativeBalance' | 'allowUnpaidLeave' | 'overrideRules' | 'balanceSourceTypeId' | 'entitlementType'>;
 
 /** What the form opens with. No consent, no approver and no decision of the earlier application is in it. */
 export type LeaveResubmissionForm = {
@@ -282,7 +283,7 @@ export function leaveResubmissionForm(ctx: SessionContext, originalId: string, p
         id: leaveType.id, name: leaveType.name, i18n: leaveType.i18n, code: leaveType.code, role: leaveType.role, archivedAt: leaveType.archivedAt,
         balanceSourceTypeId: leaveType.balanceSourceTypeId, allowedMimeTypes: leaveType.allowedMimeTypes, maxDocBytes: leaveType.maxDocBytes,
         paid: leaveType.paid, allowNegativeBalance: leaveType.allowNegativeBalance, maxNegativeBalance: leaveType.maxNegativeBalance,
-        allowUnpaidLeave: leaveType.allowUnpaidLeave, overrideRules: leaveType.overrideRules,
+        allowUnpaidLeave: leaveType.allowUnpaidLeave, overrideRules: leaveType.overrideRules, entitlementType: leaveType.entitlementType,
         yearCycleOverride: leaveType.yearCycleOverride, eventDaysPerEvent: leaveType.eventDaysPerEvent,
         eventMaxEvents: leaveType.eventMaxEvents, eventMaxTotalDays: leaveType.eventMaxTotalDays,
       })
@@ -296,13 +297,15 @@ export function leaveResubmissionForm(ctx: SessionContext, originalId: string, p
     const types = offered.flatMap((t) => {
       const c = catalogue.get(t.id);
       if (!c) return [];
-      const event = c.yearCycleOverride === 'event' && c.eventDaysPerEvent != null;
+      // ea12f4c1 — a No Balance type asks for no event date: no quota is measured for it.
+      const event = c.yearCycleOverride === 'event' && c.eventDaysPerEvent != null && !leaveTypeHasNoBalance(c);
       return [{
         ...t,
         splits: splits(t.id),
         settings: {
           id: c.id, code: c.code, role: c.role, paid: c.paid, allowNegativeBalance: c.allowNegativeBalance, maxNegativeBalance: c.maxNegativeBalance,
           allowUnpaidLeave: c.allowUnpaidLeave, overrideRules: c.overrideRules, balanceSourceTypeId: c.balanceSourceTypeId,
+          entitlementType: c.entitlementType,
         },
         eventQuota: event
           ? { daysPerEvent: Number(c.eventDaysPerEvent), maxEvents: c.eventMaxEvents ?? null, maxTotalDays: c.eventMaxTotalDays == null ? null : Number(c.eventMaxTotalDays) }

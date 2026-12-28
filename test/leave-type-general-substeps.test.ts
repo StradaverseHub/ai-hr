@@ -84,9 +84,9 @@ const approvalPageSrc = readFileSync(
 
 const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 
-/** The five tabs, in the order the decisions are made (IA §2). Kept here as a literal rather than
+/** The tabs, in the order the decisions are made (IA §2; ea12f4c1 removed `eligibility`). Kept here as a literal rather than
  *  imported, so a rename of a tab key is visible in the diff of a guard rather than absorbed silently. */
-const TABS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
+const TABS = ['identity', 'entitlement', 'application', 'approvers'] as const;
 
 /**
  * Slice ONE tab's rendered block out of leave-type-tabs.tsx: from its own `{drawn('x') && (` gate (3ac01b97: a tab is
@@ -100,7 +100,7 @@ function tabSegment(key: (typeof TABS)[number]): string {
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
   // 69d66f90 — the section that follows in the source, whichever it is (the Leave Type sections come first now).
   const next = Math.min(
-    ...['identity', 'eligibility', 'approvers', 'entitlement', 'application', 'payroll']
+    ...['identity', 'approvers', 'entitlement', 'application', 'payroll']
       .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
       .filter((i) => i > start),
     tabsSrc.length,
@@ -133,7 +133,7 @@ describe('e1a51aea · reusable sub-step control', () => {
     // 69d66f90 Stage 1 removed the step buttons inside the Leave Type and Leave Policy tabs too. Every destination is
     // still gated on its own key, and no bar is nested anywhere.
     expect(tabsSrc).toContain(
-      "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
+      "export const TAB_KEYS = ['identity', 'entitlement', 'application', 'approvers'] as const",
     );
     for (const key of TABS) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `section '${key}' gated`).toBe(true);

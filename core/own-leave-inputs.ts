@@ -157,7 +157,7 @@ export class OwnLeaveInputs implements TemplateResolverInputs{
  /** The resolver's default-table select: `select id, default_entitlement_template_lineage_id from leave_type where id in (…)`. */
  defaultLineages(leaveTypeIds:readonly string[]){
   const ids=new Set(leaveTypeIds);
-  return this.types.filter(type=>ids.has(type.id)).map(type=>({id:type.id,lineageId:type.defaultEntitlementTemplateLineageId}));
+  return this.types.filter(type=>ids.has(type.id)).map(type=>({id:type.id,lineageId:type.defaultEntitlementTemplateLineageId,entitlementType:type.entitlementType}));
  }
  /** The rules in force on `asOf`, `order by created_at, id`: the statement's order is the rows' order here. */
  rulesAt(asOf:string):RuleSelect[]{
