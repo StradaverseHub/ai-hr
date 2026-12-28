@@ -614,5 +614,10 @@ describe('what exists stays as it is', () => {
     await approve(f.manager, id);
     expect(await waitsFor(id, [f.manager, evan])).toEqual(['Evan Later']);
     expect(await approve(evan, id)).toMatchObject({ status: 'approved' });
+    // The same for an approver outside the reporting line, whose card is read another way.
+    await f.levels([everyone(['department_head', f.daniel]), f.named(evan)]);
+    const outside = await outsideLeaveRequest(f.daniel.ctx, await f.apply(f.nurul, 1));
+    expect(outside).toMatchObject({ currentStepIndex: 0, stepCount: 2 });
+    expect(outside).not.toHaveProperty('openLevel');
   });
 });

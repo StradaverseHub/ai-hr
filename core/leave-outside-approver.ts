@@ -60,8 +60,8 @@ type CancellationRow = Omit<OutsideLeaveCancellation, 'leaveType' | 'cancelDates
 export const outsideLeaveWaitingJsonSql = (only?: { task: OutsideLeaveTask; id: string }): SQL => sql`(select jsonb_build_object('requests',${
   only?.task === 'leave.cancellation' ? sql`'[]'::jsonb` : requestsJsonSql(only?.id ?? null, OUTSIDE_LEAVE_LIMIT)},'cancellations',${
   only?.task === 'leave.application' ? sql`'[]'::jsonb` : cancellationsJsonSql(only?.id ?? null, OUTSIDE_LEAVE_LIMIT)}))`;
-/** The columns 10920 added to both waiting functions, as one more value of a level that asks everybody at once, and nothing otherwise. */
-const openLevelJsonSql = sql`case when w.level_total is null then '{}'::jsonb else jsonb_build_object('openLevel',jsonb_build_object('approved',w.level_approved,'total',w.level_total)) end`;
+/** The columns 10920 added to both waiting functions, as one more value of a level that asks two or more people at once, and nothing otherwise. */
+const openLevelJsonSql = sql`case when w.level_total>1 then jsonb_build_object('openLevel',jsonb_build_object('approved',w.level_approved,'total',w.level_total)) else '{}'::jsonb end`;
 const requestsJsonSql = (requestId: string | null, limit: number): SQL => sql`(select coalesce(jsonb_agg(jsonb_build_object(
   'id',w.id,'employmentId',w.employment_id,'personId',w.person_id,'employee',w.employee,'employeeCode',w.employee_code,'companyId',w.company_id,
   'company',w.company,'createdAt',w.created_at,'leaveType',w.leave_type,'leaveTypeI18n',w.leave_type_i18n,'typeCode',w.type_code,
