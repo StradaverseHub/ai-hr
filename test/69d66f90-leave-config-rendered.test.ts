@@ -220,7 +220,8 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
   }
   // A benefit scheme is the table's employee selection now: that panel opens by itself.
   await open(`/admin/leave-config/types?leaveType=${study}&editRule=${scheme}`);
-  await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).search, { timeout: 30000 }).toBe(`${tables}?leaveType=${study}&table=${lineages[0]}`);
+  // The panel stands in the table's form, so the step opens that form and says so in its address (ef42c78b).
+  await expect.poll(at, { timeout: 60000 }).toBe(`${tables}?leaveType=${study}&table=${lineages[0]}&editTemplate=${lineages[0]}#select-${lineages[0]}`);
   await page.getByRole('dialog').waitFor();
   await page.screenshot({ path: join(evidence, '4a310717-old-scheme-address.png') });
 

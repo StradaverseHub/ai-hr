@@ -780,10 +780,10 @@ describe('the Day Type select lives INSIDE the advance-notice sub-form', () => {
       .map((f) => readSrc(f))
       .join('\n'),
   );
-  /** The Advance notice card: from its section title down to the help line that closes it. */
+  /** The Advance notice box: from its section title down to the end of its form. */
   const subForm = (): string => {
     const from = panel.indexOf("{t('advanceNoticeSectionTitle')}");
-    const to = panel.indexOf("{t('advanceNoticeSectionHelp')}", from);
+    const to = panel.indexOf('</TabCardForm>', from);
     expect(from, 'the Advance notice sub-form still exists').toBeGreaterThan(-1);
     expect(to).toBeGreaterThan(from);
     return panel.slice(from, to);
@@ -812,11 +812,13 @@ describe('the Day Type select lives INSIDE the advance-notice sub-form', () => {
   // difference has to be stated in product. Without this line the administrator is given a two-option
   // select and no in-product statement of what Working Days counts, nor of the fact that saved types are
   // untouched. A missing help key is invisible to tsc, to i18n-check and to every service test here.
-  it('states IN PRODUCT what the two options mean, right under the select', () => {
+  it('states IN PRODUCT what the two options mean, behind the "i" of this box', () => {
     const block = subForm();
-    expect(block).toContain("t('minAdvanceDayTypeHelp')");
-    // Under the select, not appended to the card's closing help line — it explains THIS control.
-    expect(block.indexOf("t('minAdvanceDayTypeHelp')")).toBeGreaterThan(block.indexOf('name="minAdvanceDayType"'));
+    // 4a310717 — the box keeps its one sentence; the longer explanation opens beside its name. It is a sentence of its own
+    // there, about THIS control, and it stands before the form (in the box's heading), not at another box.
+    const heading = block.slice(0, block.indexOf('<TabCardForm'));
+    expect(heading).toContain("more={[t('advanceNoticeSectionMore'), t('minAdvanceDayTypeHelp')]}");
+    expect(panel.match(/t\('minAdvanceDayTypeHelp'\)/g)).toHaveLength(1);
   });
 
   it('the whole card is still hidden for Emergency Leave (EL is deliberately never notice-guarded)', () => {

@@ -8,8 +8,8 @@
  *
  *   §A  THE WORDS. The renamed namespaces no longer say "eligibility rule"; the approved sentences exist in
  *       every locale (the explainer, the profile note, the refusal messages) and are not left in English.
- *   §B  THE MOUNTS. The explainer is rendered on BOTH mounts of the tables block from ONE key; the profile
- *       card renders the note in both of its states and the empty-state link.
+ *   §B  THE MOUNTS. The explainer stood on both mounts of the tables block and left with them (r270, 4a310717);
+ *       the profile card renders the note in both of its states and the empty-state link.
  *   §C  THE REFUSAL — behavioural, against the engine. An employee two tables and no scheme reach applies
  *       for leave, is refused by the service exactly as before (`InsufficientLeaveBalanceOnSubmitError`),
  *       and the action layer turns that refusal into the scheme sentence rather than "Insufficient leave
@@ -243,32 +243,24 @@ describe('§A · one vocabulary: the renamed strings say "benefit scheme", in si
   });
 });
 
-describe('§B · the mounts: one explainer key on both tables-block mounts, the note in both card states', () => {
-  it('tab 3 of the leave type renders the explainer; the Entitlement tables tab deliberately no longer does', () => {
+describe('§B · the mounts: the explainer went with the tables, the note in both card states', () => {
+  it('neither the leave type page nor the Entitlement Table step explains benefit schemes any more', () => {
     const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
     const page = read('app/admin/leave-config/entitlement-tables/page.tsx');
-    expect(tabs).toContain("tTabs('entitlementStep.schemeExplainer')");
     /**
-     * r270 (995387c6) — THE PAGE HALF OF THIS GUARD IS REVERSED, NOT DROPPED, and the reversal is the
-     * point. 6aee1d91 pinned the explainer on BOTH screens because both screens carried a Benefit schemes
-     * section and each had to say how eligibility differs from entitlement. The Entitlement tables tab has
-     * no schemes section any more, so the note explained a section that is not on the page — and a note
-     * describing an absent surface is the drift this guard exists to catch, pointing the other way.
-     * Asserted as an ABSENCE so the note cannot be restored without this decision being re-read.
-     *
-     * The leave-type half above is untouched: that screen still carries the schemes, so it still explains
-     * them, and the key stays live in all six catalogues for it (pinned in §A, line 86).
+     * 6aee1d91 pinned the explainer on BOTH screens because both carried a Benefit schemes section and each had to say how
+     * eligibility differs from entitlement. r270 (995387c6) took it off the Entitlement tables tab with that tab's section.
+     * 4a310717 takes the tables off Leave Policy, so its explainer would describe a surface that is not on the page either:
+     * the drift this guard exists to catch. Asserted as an ABSENCE so the note cannot come back without the surface.
      */
-    expect(page).not.toContain('entitlementStep.schemeExplainer');
+    for (const [where, src] of [['the leave type page', tabs], ['the Entitlement Table step', page]] as const) {
+      expect(src, where).not.toContain('schemeExplainer');
+      expect(src, where).not.toContain('data-testid="scheme-explainer"');
+    }
     expect(page).not.toContain("getTranslations('admin.leaveConfigTypes')");
-    expect(page).not.toContain('data-testid="scheme-explainer"');
-    // …and the screen that kept the schemes is the screen that still asks for the key, so it is not dead.
-    expect(en.admin.leaveConfigTypes.entitlementStep.schemeExplainer).toBeTruthy();
-    // At the top of the tab: before the earning method (F9), which is the first control of tab 3.
-    const explainerAt = tabs.indexOf("tTabs('entitlementStep.schemeExplainer')");
-    const earningAt = tabs.indexOf("t('subStep.earning')");
-    expect(explainerAt).toBeGreaterThan(-1);
-    expect(explainerAt).toBeLessThan(earningAt);
+    // What it had to say is said where the employees of a table are chosen and counted: "Who is eligible" is another question.
+    expect(read('app/admin/leave-config/entitlement-tables/coverage-section.tsx')).toContain("t('ownEligibility')");
+    expect(en.admin.entitlementCoverage.ownEligibility).toContain('The figures and this list are about tables only.');
   });
 
   it('39306a9e r2 removes the Personnel scheme readout while retaining its canonical owner', () => {

@@ -112,7 +112,8 @@ it('HR ties Replacement Leave to Replacement Credit while the page holds still, 
   await open(page, policy);
   expect(await box.isDisabled()).toBe(true);
   expect(await page.getByTestId('follow-rl-credit-blocked').innerText()).toContain('Fictional RL Table');
-  expect(await page.getByTestId('policy-tables').count(), 'the table stays in view until HR ends it').toBe(1);
+  // 4a310717 — the table is on the Entitlement Table step, where the link below leads; Leave Policy draws none.
+  expect(await page.getByTestId('policy-tables').count()).toBe(0);
   await shot('01-table-in-the-way');
   await page.getByTestId('follow-rl-credit-blocked').getByRole('link').click();
   await page.waitForURL(/\/admin\/leave-config\/entitlement-tables\?/);

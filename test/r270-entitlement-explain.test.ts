@@ -48,7 +48,7 @@ import {
   type EligibilityRuleRow,
 } from '../core/entitlement-template';
 import { entitlementExplainFactsFor } from '../core/entitlement-scheme-view';
-import { entitlementTableHref } from '../lib/leave-configuration-tabs';
+import { entitlementSelectionHref, entitlementTableHref } from '../lib/leave-configuration-tabs';
 import { eligibilityExplainSentence, type EligibilityNotice } from '../lib/entitlement-status';
 import type { ServiceBand } from '../core/leave-compute';
 import { withTenant } from '../db/client';
@@ -84,11 +84,14 @@ describe('§A · 995387c6 — neither link points at a parameter nobody reads an
     // read; tsc, `next build` and a 200 all pass either way.
     const dest = read('app/admin/leave-config/types/page.tsx');
     expect(dest, 'Leave types must declare editRule in its searchParams').toMatch(/editRule\?: string/);
-    expect(dest, 'and hand it to the block that renders the rule editor').toContain('editRule={editRule}');
-    const block = read('app/admin/leave/entitlements/templates/entitlement-tables-block.tsx');
-    expect(block, 'the block resolves the lineage against its RUNNING rules').toContain(
-      '.find((x) => x.lineageId === editRule)',
+    // 4a310717 — the leave type draws no tables, so it sends the reader on: to the employee selection of the table the rule
+    // gives. The address names the panel, and the panel answers to that name when the page opens with it.
+    expect(dest, 'and send it to the selection of the table that rule gives').toContain(
+      'entitlementSelectionHref(table.leaveTypeId, table.lineageId)',
     );
+    expect(entitlementSelectionHref('type-1', 'table-1')).toBe('/admin/leave-config/entitlement-tables?leaveType=type-1&table=table-1#select-table-1');
+    expect(read('app/admin/leave-config/entitlement-tables/open-selection-from-hash.tsx')).toContain('/^#select-(.+)$/');
+    expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('<OpenSelectionFromHash');
   });
 
   it('Company rules points at Leave types, where the schemes are, and still hosts no editor', () => {

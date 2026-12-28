@@ -297,12 +297,18 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     const list = read('app/admin/leave-config/types/leave-type-list-screen.tsx');
     expect(list).toContain('leaveConfigHealthAll(');
     expect(list).toContain('filter(tablesReachNobody)');
-    // The leave type's own screen: the header with its tab row, the tabs, the tables block.
-    for (const kept of ['<LeaveTypeScreenHeader', '<EntitlementTablesBlock', '<LeaveTypeTabs'])
+    // The leave type's own screen: the header with its step bar, and the tabs. 4a310717 — the tables block left it.
+    for (const kept of ['<LeaveTypeScreenHeader', '<LeaveTypeTabs'])
       expect(types, kept).toContain(kept);
   });
 
-  it('THE PER-TYPE NOTICE STAYS: the scoped arm of the ternary is untouched, flag order and all', () => {
+  /**
+   * 4a310717 — THE NOTICE HAS NO PAGE NOW. It stood above the tables on Leave Policy, and the tables are on the Entitlement
+   * Table step only, which has been without it since 5527ce8f. What is wrong with one leave type is said on Review &
+   * Activate, check by check, under the step that fixes it; every active leave type's findings stay on Leave Balance Health.
+   * The scoped arm is still the block's own, so what follows holds for whoever mounts it with one leave type.
+   */
+  it('the scoped arm of the ternary is untouched, flag order and all; a leave type\'s own checks are on Review & Activate', () => {
     // The half of r209 that deliberately did not move. A warning on a different screen from the thing it
     // is about gets ignored — which is the whole reason the scoped arm exists, and the reason moving the
     // unscoped LIST is safe at all.
@@ -312,11 +318,8 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     expect(block).toContain('<LeaveConfigHealthCard rows={allHealth} />');
     // Order is still load-bearing: a caller that said "do not draw this" must not fall through.
     expect(block.indexOf('!showConfigHealth ? null')).toBeLessThan(block.indexOf('<LeaveConfigHealthNotice'));
-    // The leave type tab still mounts the block SCOPED, so the notice it draws is that type's own.
-    const types = read(TYPES_PAGE);
-    // a32e894e revision 4 — the page draws one leave type, so the scope is that row's own id.
-    expect(types).toContain('leaveTypeId={lt.id}');
-    expect(types).not.toContain('showConfigHealth={false}');
+    expect(read(TYPES_PAGE)).not.toContain('<EntitlementTablesBlock');
+    expect(read('app/admin/leave-config/policy/review-screen.tsx')).toContain('leavePolicyFindings(');
     // …and the derivation the reporter was promised would not change is not touched by this round.
     expect(read('lib/leave-config-health.ts')).toContain('export function leaveConfigHealthAll(');
   });
