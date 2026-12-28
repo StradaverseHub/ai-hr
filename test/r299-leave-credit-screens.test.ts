@@ -158,7 +158,8 @@ describe('The pages gate on the module — with the wind-down exception on Credi
     // Employee picker. This read `<LeaveCreditAddDialog`; the
     // property — offered only with the module — is the same.
     // 3f49a779 — UPDATED, NOT LOOSENED: that pop-up is a page now, so the button is a link to it, still only with the module.
-    expect(src).toMatch(/actions=\{\s*moduleOn \? \(\s*<Link href=\{ADD_REPLACEMENT_CREDIT_HREF\}/);
+    // 939767d3 — UPDATED, NOT LOOSENED: Audit History stands beside it, for as long as there are credits to look at.
+    expect(src).toMatch(/actions=\{\s*showCredits \? \(\s*<>\s*<AuditHistoryButton [^>]*\/>\s*\{moduleOn && \(\s*<Link href=\{ADD_REPLACEMENT_CREDIT_HREF\}/);
     expect(src.match(/ADD_REPLACEMENT_CREDIT_HREF\}/g), 'one way in').toHaveLength(1);
     expect(src).not.toContain('LeaveCreditAddDialog');
     // The sweeps are on this tab, NOT behind the module.

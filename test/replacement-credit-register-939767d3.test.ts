@@ -9,10 +9,11 @@ import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {sql} from 'drizzle-orm';
 import * as schema from '../db/schema';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
-import {listEarnedLeaveCredits,listLeaveCreditMovements as listPreviously} from '../core/toil';
+import {listEarnedLeaveCredits} from '../core/toil';
 import {creditEmployee,searchCreditEmployees} from '../core/replacement-credit-scope';
 import {CREDIT_REGISTER_STATUSES,creditRegisterFigures} from '../lib/leave-credit-register';
 import type {SessionContext} from '../db/client';
+import {listLeaveCreditMovements as listPreviously} from './helpers/previous-leave-credit-movements';
 import {companyAdmin,HISTORY_TODAY as today,historyPerson,mixedHistory,type HistoryPerson,type MixedHistory} from './helpers/replacement-credit-history-fixture';
 
 let b:Base,h:MixedHistory,admin:SessionContext;

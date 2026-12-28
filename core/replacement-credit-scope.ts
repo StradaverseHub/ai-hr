@@ -12,6 +12,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import { anyUuid } from '../db/sql-arrays';
 import { isAdmin } from '../lib/authz-model';
+import type { CreditEmployee } from '../lib/leave-credit-movements';
 import { employeeSearchSql } from './employee-selection';
 
 export class ReplacementCreditAccessError extends Error {
@@ -36,7 +37,6 @@ export function inCreditScope(p: CreditScope): SQL {
 
 /** Employees the search box lists at once. */
 export const CREDIT_EMPLOYEE_MATCHES = 20;
-export type CreditEmployee = { id: string; name: string; employeeCode: string | null };
 
 async function readAsHr(ctx: SessionContext, statement: SQL): Promise<CreditEmployee[]> {
   if (!isAdmin(ctx)) throw new ReplacementCreditAccessError();

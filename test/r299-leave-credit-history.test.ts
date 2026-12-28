@@ -28,13 +28,13 @@ import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
 import {
   EXPIRING_SOON_DAYS,
   grantLeaveCredit,
-  listLeaveCreditMovements,
   listEarnedLeaveCredits,
   listOwnEarnedLeaveCredits,
   reverseLeaveCredit,
   runToilExpiry,
   setToilPolicy,
 } from '../core/toil';
+import { listLeaveCreditMovements } from '../core/leave-credit-movements';
 import { decideReplacementLeaveRequest, submitReplacementLeaveRequest } from '../core/replacement-request';
 
 let b: Base;
@@ -181,8 +181,7 @@ describe('Leave Credit history — derived, classified, and the running total is
     expect(afterReturn.rows.find(row=>row.accrualId===toExpire.accrualId)).toMatchObject({status:'expired',available:0,expired:.5});
     expect((await listEarnedLeaveCredits(admin,{employmentId:emp.employmentId,status:'available',today:TODAY})).summary.available).toBe(3);
 
-    const { rows, matched, truncated } = await listLeaveCreditMovements(admin, { companyIds: [b.companyId], today: TODAY });
-    expect(truncated).toBe(false);
+    const { rows, matched } = await listLeaveCreditMovements(admin, { companyIds: [b.companyId], today: TODAY });
     expect(matched).toBe(rows.length);
     const movements = rows.map((r) => r.movement).sort();
     expect(movements).toEqual(
@@ -192,9 +191,12 @@ describe('Leave Credit history — derived, classified, and the running total is
     const one = (m: string) => rows.filter((r) => r.movement === m);
     expect(one('earned_request')[0]).toMatchObject({ reason: 'Project deployment', actorName: 'Mahmud Manager', workedDayKind: 'rest_day', days: 1, status: 'available' });
     expect(one('reversed')[0]).toMatchObject({ reason: 'Entered twice', workedDate: worked(3), days: -1, status: 'reversed', expiresOn: null });
-    expect(one('added_hr').find((r) => r.workedDate === worked(3))).toMatchObject({ status: 'reversed', reversible: false });
-    expect(one('added_hr').find((r) => r.workedDate === worked(4))).toMatchObject({ status: 'expired', reversible: false });
-    expect(one('added_hr').find((r) => r.workedDate === worked(5))).toMatchObject({ status: 'available', reversible: true, reason: 'Special approval' });
+    expect(one('added_hr').find((r) => r.workedDate === worked(3))).toMatchObject({ status: 'reversed' });
+    expect(one('added_hr').find((r) => r.workedDate === worked(4))).toMatchObject({ status: 'expired' });
+    expect(one('added_hr').find((r) => r.workedDate === worked(5))).toMatchObject({ status: 'available', reason: 'Special approval' });
+    // 939767d3: Reverse is offered on the credit in the list, never on its movements.
+    expect(rows.some((r) => 'reversible' in r)).toBe(false);
+    expect(afterReturn.rows.filter((r) => r.reversible).map((r) => r.workedDate)).toContain(worked(5));
     expect(one('expired')[0]).toMatchObject({ accrualId: toExpire.accrualId, days: -0.5, status: 'expired' });
     expect(one('used')[0]).toMatchObject({ reason: 'Personal', actorName: 'Mahmud Manager', days: -1, status: 'used' });
     expect(one('returned')[0]).toMatchObject({ days: 1 });

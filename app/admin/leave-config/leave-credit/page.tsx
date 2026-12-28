@@ -3,24 +3,19 @@ import { EarnedCreditTable } from '@/components/leave/earned-credit-cells';
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { ADD_REPLACEMENT_CREDIT_HREF } from '@/lib/leave-credit-grant';
+import { REPLACEMENT_CREDIT_PAGE_SIZE } from '@/lib/leave-credit-movements';
 import { CREDIT_REGISTER_STATUSES, type CreditRegisterStatus } from '@/lib/leave-credit-register';
+import { creditListFilters, creditListHref } from '@/lib/replacement-credit-list';
 
 import { requireAdmin } from '@/lib/authz';
-import { getScopeIds } from '@/lib/scope';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { DAY_DASH, formatDays } from '@/lib/day-format';
 import { hoursText } from '@/lib/replacement-credit-settings';
-import { listCompanies, listEmployees, replacementLeaveSummary } from '@/core/read';
+import { employeeLabel } from '@/lib/employee-code';
+import { replacementLeaveSummary } from '@/core/read';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
-import {
-  LEAVE_CREDIT_MOVEMENTS,
-  hasCreditsEndingAtYearClose,
-  listLeaveCreditMovements,
-  listEarnedLeaveCredits,
-  type LeaveCreditMovement,
-  type LeaveCreditStatus,
-} from '@/packs/leave/service';
-import { Card, EmployeeName, ErrorBanner, PageHeader, btnGhost, btnPrimary, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+import { creditEmployee, hasCreditsEndingAtYearClose, listEarnedLeaveCredits } from '@/packs/leave/service';
+import { Card, ErrorBanner, PageHeader, btnPrimary } from '@/components/ui';
 import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
 import { LeaveCreditReverseDialog } from '@/components/leave/leave-credit-reverse-dialog';
 import { ReplacementCreditDetailsButton } from '@/components/leave/replacement-credit-details';
@@ -28,15 +23,18 @@ import { closeReplacementLeaveYearAction, runToilExpiryAction } from '../../acti
 import { ToilSweepJobPanel } from '@/components/leave/toil-sweep-job-panel';
 import { activeToilSweepJob, readToilSweepJob } from '@/core/toil-sweep-job';
 import { TOIL_SWEEP_JOB_KINDS, type ToilSweepJobProgress } from '@/lib/toil-sweep-job';
-import { readReplacementCreditDetailsAction, reverseLeaveCreditAction } from './actions';
-
-/** Not exported: Next refuses unknown exports from a page module. */
-const PAGE = '/admin/leave-config/leave-credit';
+import { readReplacementCreditDetailsAction, readReplacementCreditHistoryAction, reverseLeaveCreditAction, searchReplacementCreditEmployeesAction } from './actions';
+import { AuditHistoryButton } from './audit-history';
+import { CreditSummary } from './credit-summary';
+import { CreditListFilter } from './list-filter';
+import { NumberedPager } from './numbered-pager';
+import { replacementCreditCompanies } from './scope';
 
 /**
- * The Credits tab lists one row per earned lot, its actual consumed amounts and remaining balance.
- * Worked-date/status filters and employee totals apply before pagination. The full movement ledger stays
- * in a separate audit disclosure; neither settlement nor restoration is presented as another earning.
+ * The Credits tab lists one row per earned lot, its actual consumed amounts and remaining balance, 50 at a time.
+ * 939767d3 — above it, one set of figures: the list's own columns added up over every credit the filters leave, so the two
+ * always agree. Every movement is in Audit History, a panel opened by its button: THIS PAGE NEVER READS THE LEDGER, nor
+ * every employee. The filters and the page number are in the address; the panel's own are not, for they can name an employee.
  *
  * Module wind-down remains available while credits are outstanding, including expiry/year-end settlement
  * and reversals. Add remains entitlement-gated. All data comes from the existing scoped credit, allocation
@@ -49,7 +47,7 @@ const PAGE = '/admin/leave-config/leave-credit';
  * still owes the credits already banked, and for a First-Schedule employee that debt is statutory — unused
  * credit must convert to pay, never lapse (core/toil.ts `runToilExpiry`). This page is the sweeps' only
  * caller (there is no cron), so hiding them would strand the obligation. So when the module is off AND credits
- * are still outstanding, the page opens a WIND-DOWN view: the movements, the summary, the sweeps and Reverse —
+ * are still outstanding, the page opens a WIND-DOWN view: the credits, their figures, Audit History, the sweeps and Reverse —
  * no Add (and Replacement Credit Configuration shows only the notice). Those services are admin-only by design; adding a credit
  * and saving the rules refuse in the service without the module regardless of what this page renders.
  */
@@ -58,10 +56,10 @@ export default async function LeaveConfigLeaveCreditPage({
 }: {
   searchParams: Promise<{
     employee?: string;
-    movement?: string;
     status?: string;
     from?: string;
     to?: string;
+    page?: string;
     error?: string;
     granted?: string;
     otDate?: string;
@@ -93,27 +91,36 @@ export default async function LeaveConfigLeaveCreditPage({
   const today = todayInKualaLumpur();
 
   const moduleOn = isModuleEnabledOrFalse(s, 'toil');
-  const companies = await listCompanies(s);
-  const scopeIds = await getScopeIds(companies.map((c) => c.id));
-  const visible = companies.filter((c) => scopeIds.includes(c.id)).map((c) => ({ id: c.id, name: c.name }));
-  const visibleIds = visible.map((c) => c.id);
+  const visibleIds = await replacementCreditCompanies(s);
   // READ UNCONDITIONALLY (ADR-0077 slice 3, carried over from /admin/toil): the outstanding count is what
   // decides whether a tenant without the module still gets the wind-down view.
   const summary = await replacementLeaveSummary(s, visibleIds);
   const windDown = !moduleOn && summary.activeAccruals > 0;
   const showCredits = moduleOn || windDown;
   // 29246f3d: only a credit granted while carry forward was off is ended by the year-end close; without one there is no button.
-  const yearEnd = showCredits && visible.length > 0 && (await hasCreditsEndingAtYearClose(s));
+  const yearEnd = showCredits && visibleIds.length > 0 && (await hasCreditsEndingAtYearClose(s));
   // The two sweeps run in the background (the buttons enqueue them): the one just started, or the person's own
   // running one of each kind, rejoined after a reload. A finished one hands over to the banner below.
   const named = sp.job ? await readToilSweepJob(s, sp.job) : null;
   const sweepJobs = (await Promise.all(TOIL_SWEEP_JOB_KINDS.map((kind) => (named?.kind === kind ? named : activeToilSweepJob(s, kind)))))
     .filter((job): job is ToilSweepJobProgress => job !== null);
 
-  const employees = showCredits ? await listEmployees(s, visibleIds) : [];
-  const employeeOptions = employees
-    .map((e) => ({ id: e.employmentId, label: e.employeeCode ? `${e.employeeCode} — ${e.name}` : e.name }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+  // An employee this administrator may not see is no filter, exactly as one who does not exist.
+  const asked = creditListFilters(sp);
+  const employee = showCredits && asked.employee ? await creditEmployee(s, { companyIds: visibleIds, employmentId: asked.employee }) : null;
+  const filters = { ...asked, employee: employee?.id };
+  const register = showCredits
+    ? await listEarnedLeaveCredits(s, {
+        companyIds: visibleIds,
+        employmentId: filters.employee,
+        status: filters.status,
+        from: filters.from,
+        to: filters.to,
+        page: Number(sp.page),
+        limit: REPLACEMENT_CREDIT_PAGE_SIZE,
+        today,
+      })
+    : null;
 
   const fmtDate = (iso: string | null) => {
     if (!iso) return DAY_DASH;
@@ -125,64 +132,16 @@ export default async function LeaveConfigLeaveCreditPage({
       return iso;
     }
   };
-  const fmtInstant = (iso: string) => {
-    try {
-      return new Intl.DateTimeFormat(locale, {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'Asia/Kuala_Lumpur',
-      }).format(new Date(iso));
-    } catch {
-      return iso;
-    }
-  };
   const hoursOf = (minutes: string | undefined) => hoursText(Number(minutes ?? 0));
 
-  // Labels resolved statically, one call each, so the i18n coverage scan can see every key.
-  const MOVEMENT_LABEL: Record<LeaveCreditMovement, string> = {
-    earned_request: t('movement.earnedRequest'),
-    earned_roster: t('movement.earnedRoster'),
-    earned_attendance: t('movement.earnedAttendance'),
-    earned_other: t('movement.earnedOther'),
-    added_hr: t('movement.addedHr'),
-    used: t('movement.used'),
-    returned: t('movement.returned'),
-    reversed: t('movement.reversed'),
-    expired: t('movement.expired'),
-    paid_out: t('movement.paidOut'),
-    other: t('movement.other'),
+  const statuses: Record<CreditRegisterStatus, string> = {
+    available: tr('available'),
+    partially_used: tr('partiallyUsed'),
+    fully_used: tr('fullyUsed'),
+    expired: tr('expired'),
+    reversed: tr('reversed'),
+    paid_out: tr('paidOut'),
   };
-  const KIND_LABEL = {
-    workday: t('dayKind.workday'),
-    rest_day: t('dayKind.restDay'),
-    off_day: t('dayKind.offDay'),
-    holiday: t('dayKind.holiday'),
-  } as const;
-  const STATUS: Record<LeaveCreditStatus, { label: string; cls: string }> = {
-    available: { label: t('status.available'), cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' },
-    used: { label: t('status.used'), cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300' },
-    reversed: { label: t('status.reversed'), cls: 'bg-muted text-muted-foreground' },
-    expired: { label: t('status.expired'), cls: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400' },
-    paid_out: { label: t('status.paidOut'), cls: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400' },
-  };
-
-  const registerStatus:CreditRegisterStatus|undefined=(CREDIT_REGISTER_STATUSES as readonly string[]).includes(sp.status??'')?sp.status as CreditRegisterStatus:undefined;
-  const registerLabels:Record<CreditRegisterStatus,string>={available:tr('available'),partially_used:tr('partiallyUsed'),fully_used:tr('fullyUsed'),expired:tr('expired'),reversed:tr('reversed'),paid_out:tr('paidOut')};
-  const isoOrUndefined = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
-  const employeeFilter = employees.some((e) => e.employmentId === sp.employee) ? sp.employee : undefined;
-  const movements = showCredits
-    ? await listLeaveCreditMovements(s, {
-          companyIds: visibleIds,
-          employmentId: employeeFilter,
-
-          today,
-        })
-    : null;
-
-  const register = showCredits ? await listEarnedLeaveCredits(s,{companyIds:visibleIds,employmentId:employeeFilter,status:registerStatus,from:isoOrUndefined(sp.from),to:isoOrUndefined(sp.to),today}) : null;
 
   const banner = (text: string, ...extras: (string | undefined)[]) => (
     <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
@@ -197,10 +156,15 @@ export default async function LeaveConfigLeaveCreditPage({
         title={header.title}
         description={header.description}
         actions={
-          moduleOn ? (
-            <Link href={ADD_REPLACEMENT_CREDIT_HREF} className={btnPrimary} data-testid="leave-credit-add">
-              {t('addButton')}
-            </Link>
+          showCredits ? (
+            <>
+              <AuditHistoryButton employee={employee} read={readReplacementCreditHistoryAction} search={searchReplacementCreditEmployeesAction} />
+              {moduleOn && (
+                <Link href={ADD_REPLACEMENT_CREDIT_HREF} className={btnPrimary} data-testid="leave-credit-add">
+                  {t('addButton')}
+                </Link>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -275,46 +239,18 @@ export default async function LeaveConfigLeaveCreditPage({
                   }),
             )}
 
-          <Card className="p-4">
-            {/* GET, so the filters ride in the address bar and a copied link opens the same list. */}
-            <form method="get" action={PAGE} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1fr_1fr_auto]">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('filterEmployee')}</span>
-                <select name="employee" defaultValue={employeeFilter ?? ''} className={inputCls}>
-                  <option value="">{t('filterAllEmployees')}</option>
-                  {employeeOptions.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{tr('filterStatus')}</span>
-                <select name="status" defaultValue={registerStatus??''} className={inputCls}>
-                  <option value="">{tr('allStatuses')}</option>
-                  {CREDIT_REGISTER_STATUSES.map(status=><option key={status} value={status}>{registerLabels[status]}</option>)}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{tr('workedFrom')}</span>
-                <input type="date" name="from" defaultValue={isoOrUndefined(sp.from) ?? ''} className={inputCls} />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{tr('workedTo')}</span>
-                <input type="date" name="to" defaultValue={isoOrUndefined(sp.to) ?? ''} className={inputCls} />
-              </label>
-              <div className="flex gap-2">
-                <button className={btnGhost}>{t('filterApply')}</button>
-                <Link href={PAGE} className={btnGhost}>
-                  {t('filterClear')}
-                </Link>
-              </div>
-            </form>
+          <CreditSummary summary={register!.summary} employee={employee && employeeLabel(employee.employeeCode, employee.name)} />
 
-            {employeeFilter&&register&&<div className="my-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="earned-credit-summary">
-              <Stat label={tr('earned')} value={formatDays(register.summary.earned)}/><Stat label={tr('used')} value={formatDays(register.summary.used)}/><Stat label={tr('expired')} value={formatDays(register.summary.expired)}/><Stat label={tr('availableBalance')} value={formatDays(register.summary.available)}/>
-            </div>}
+          <Card className="p-4">
+            <CreditListFilter
+              filters={filters}
+              employee={employee}
+              statuses={CREDIT_REGISTER_STATUSES.map((value) => ({ value, label: statuses[value] }))}
+              search={searchReplacementCreditEmployeesAction}
+            />
+          </Card>
+
+          <Card className="p-4">
             <EarnedCreditTable
               rows={register!.rows}
               action={(row) => (
@@ -324,105 +260,15 @@ export default async function LeaveConfigLeaveCreditPage({
                 </div>
               )}
             />
-            {register!.truncated&&<p className="mt-2 text-xs text-muted-foreground">{t('truncated',{shown:register!.rows.length,matched:register!.matched})}</p>}
+            <div className="mt-3">
+              <NumberedPager page={register!.page} matched={register!.matched} go={{ href: (page) => creditListHref(filters, page) }} />
+            </div>
             <p className="mt-3 text-xs text-muted-foreground">{tr('usageHint')}</p>
-            <details className="mt-5"><summary className="cursor-pointer text-sm font-medium">{tr('auditLedger')}</summary>
-            <div className={`${tableWrapCls} mt-4`}>
-              <table className="w-full min-w-[72rem] text-sm" data-testid="leave-credit-movements">
-                <thead className={theadCls}>
-                  <tr>
-                    <th scope="col" className={thCls}>{t('col.date')}</th>
-                    <th scope="col" className={thCls}>{t('col.employee')}</th>
-                    <th scope="col" className={thCls}>{t('col.movement')}</th>
-                    <th scope="col" className={thCls}>{t('col.dateWorked')}</th>
-                    <th scope="col" className={`${thCls} text-right`}>{t('col.before')}</th>
-                    <th scope="col" className={`${thCls} text-right`}>{t('col.amount')}</th>
-                    <th scope="col" className={`${thCls} text-right`}>{t('col.after')}</th>
-                    <th scope="col" className={thCls}>{t('col.expires')}</th>
-                    <th scope="col" className={thCls}>{t('col.reason')}</th>
-                    <th scope="col" className={thCls}>{t('col.by')}</th>
-                    <th scope="col" className={thCls}>{t('col.status')}</th>
-                    <th scope="col" className={thCls}>
-                      <span className="sr-only">{t('col.action')}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className={tbodyCls}>
-                  {movements!.rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={12} className="px-3 py-6 text-center text-sm text-muted-foreground">
-                        {t('empty')}
-                      </td>
-                    </tr>
-                  ) : (
-                    movements!.rows.map((r) => (
-                      <tr key={r.ledgerEntryId} className="align-top">
-                        <td className="whitespace-nowrap px-3 py-2">{fmtDate(r.effectiveOn)}</td>
-                        <td className="px-3 py-2">
-                          <EmployeeName code={r.employeeCode} name={r.employeeName} />
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2">{MOVEMENT_LABEL[r.movement]}</td>
-                        <td className="whitespace-nowrap px-3 py-2">
-                          {r.workedDate ? fmtDate(r.workedDate) : DAY_DASH}
-                          {r.workedDayKind && (
-                            <span className="block text-xs text-muted-foreground">{KIND_LABEL[r.workedDayKind]}</span>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatDays(r.balanceBefore)}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">
-                          {r.days > 0 ? `+${formatDays(r.days)}` : formatDays(r.days)}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatDays(r.balanceAfter)}</td>
-                        <td className="whitespace-nowrap px-3 py-2">{fmtDate(r.expiresOn)}</td>
-                        <td className="px-3 py-2 text-muted-foreground">{r.reason ?? DAY_DASH}</td>
-                        <td className="px-3 py-2">
-                          {r.actorName ?? (r.actorIsSystem ? t('bySystem') : DAY_DASH)}
-                          <span className="block whitespace-nowrap text-xs text-muted-foreground">{fmtInstant(r.recordedAt)}</span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2">
-                          {r.status && (
-                            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[r.status].cls}`}>
-                              {STATUS[r.status].label}
-                            </span>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right">
-                          {r.reversible && r.accrualId && <LeaveCreditReverseDialog accrualId={r.accrualId} action={reverseLeaveCreditAction} />}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">{t('orderFootnote')}</p>
-            </details>
-            {movements!.truncated && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t('truncated', { shown: movements!.rows.length, matched: movements!.matched })}
-              </p>
-            )}
-            <p className="mt-3 text-xs text-muted-foreground">{t('reverseFootnote')}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{t('orderFootnote')}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('reverseFootnote')}</p>
           </Card>
 
-          {/* Moved from /admin/toil (a redirect stub now): the ledger summary across everyone in scope and the
-              two settlement sweeps. NOT behind the module — see this file's header. */}
-          <Card className="p-4">
-            <h2 className="text-sm font-semibold text-foreground">{tToil('ledgerTitle')}</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">{tToil('ledgerHint')}</p>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Stat label={tToil('ledgerActive')} value={formatDays(summary.active)} />
-              <Stat label={tToil('ledgerTaken')} value={formatDays(summary.taken)} />
-              <Stat label={tToil('ledgerExpired')} value={formatDays(summary.expired)} />
-              <Stat label={tToil('ledgerConverted')} value={formatDays(summary.convertedToPay)} />
-            </div>
-            <p className="mt-3 text-xs text-muted-foreground">
-              {summary.soonestExpiry ? tToil('ledgerSoonest', { date: fmtDate(summary.soonestExpiry) }) : tToil('ledgerNoneActive')}
-            </p>
-          </Card>
-
-          {visible.length > 0 && (
+          {/* The two settlement sweeps, moved from /admin/toil (a redirect stub now). NOT behind the module — see this file's header. */}
+          {visibleIds.length > 0 && (
             <Card className="p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -445,15 +291,6 @@ export default async function LeaveConfigLeaveCreditPage({
           )}
         </>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-muted/30 px-3 py-2">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{value}</div>
     </div>
   );
 }

@@ -8,17 +8,18 @@ import { EmployeeName, tableDateCls, tableWrapCls, tbodyCls, thCls, theadCls } f
 /**
  * HR's list of Replacement Credits, ten columns with the actions last. ALL TEN ARE ON THE SCREEN from a 1280 pixel window with
  * the side menu open (934 pixels here), in six languages: the cells stand closer than in other tables, and a heading, a name and
- * a status may take a second line, between words only. The status column asks for the width its longest English status needs.
- * A smaller window scrolls the table sideways. Measured in test/earned-credit-table-fits.browser.test.tsx.
+ * a status may take a second line, between words only. Every column asks for a share of the table, whatever is in it, so a filter
+ * or another page does not move a heading (939767d3); the status column's is what its longest English status needs. A smaller
+ * window scrolls the table sideways. Measured in test/earned-credit-table-fits.browser.test.tsx.
  */
 export async function EarnedCreditTable({rows,action}:{rows:readonly EarnedLeaveCreditRow[];action:(row:EarnedLeaveCreditRow)=>ReactNode}) {
   const [t,tr]=await Promise.all([getTranslations('admin.leaveCredit'),getTranslations('admin.leaveCreditRegister')]);
   const cells=await Promise.all(rows.map(row=>EarnedCreditCells({row,includeEmployee:true})));
-  const status=t('col.status');
-  const headings=[t('col.dateWorked'),t('col.employee'),tr('earned'),tr('used'),tr('availableBalance'),t('col.expires'),t('col.reason'),tr('addedBy'),status,t('col.action')];
+  const headings=[[t('col.dateWorked'),'w-[10.5%]'],[t('col.employee'),'w-[12%]'],[tr('earned'),'w-[7.5%]'],[tr('used'),'w-[9%]'],[tr('availableBalance'),'w-[9%]'],[t('col.expires'),'w-[10.5%]'],
+    [t('col.reason'),'w-[11%]'],[tr('addedBy'),'w-[9.5%]'],[t('col.status'),'w-[14%]'],[t('col.action'),'w-[7%]']];
   return <div className={`${tableWrapCls} mt-4`}>
     <table className="w-full min-w-[56rem] text-sm [&_[data-ui-employee-name]>:last-child]:whitespace-normal! [&_td]:px-1.5! [&_th]:px-1.5!" data-testid="earned-leave-credits" data-wrap-headings="">
-      <thead className={theadCls}><tr>{headings.map(heading=><th key={heading} scope="col" className={heading===status?`${thCls} w-32`:thCls}>{heading}</th>)}</tr></thead>
+      <thead className={theadCls}><tr>{headings.map(([heading,width])=><th key={heading} scope="col" className={`${thCls} ${width}`}>{heading}</th>)}</tr></thead>
       <tbody className={tbodyCls}>
         {rows.length===0?<tr><td colSpan={headings.length} className="px-3 py-6 text-center text-muted-foreground">{t('empty')}</td></tr>
           :rows.map((row,i)=><tr key={row.accrualId} className="align-top">{cells[i]}<td className="px-3 py-2">{action(row)}</td></tr>)}

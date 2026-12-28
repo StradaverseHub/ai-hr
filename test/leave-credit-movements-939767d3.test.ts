@@ -10,7 +10,7 @@ import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {sql} from 'drizzle-orm';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {setReportingLine} from '../core/org';
-import {listLeaveCreditMovements as listPreviously} from '../core/toil';
+import {listLeaveCreditMovements as listPreviously} from './helpers/previous-leave-credit-movements';
 import {listLeaveCreditMovements,type LeaveCreditMovementFilters} from '../core/leave-credit-movements';
 import type {CreditScope} from '../core/replacement-credit-scope';
 import {LEAVE_CREDIT_MOVEMENTS,type LeaveCreditMovementRow} from '../lib/leave-credit-movements';

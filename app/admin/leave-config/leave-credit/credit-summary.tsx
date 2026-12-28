@@ -1,0 +1,42 @@
+import { getLocale, getTranslations } from 'next-intl/server';
+import type { CreditRegisterSummary } from '@/packs/leave/service';
+import { formatDmy } from '@/lib/date-display';
+import { DAY_DASH, dayPluralCategory, formatDays } from '@/lib/day-format';
+import { cn } from '@/lib/utils';
+
+/**
+ * 939767d3 D1 — the figures over the list, one set by one rule: they are the list's own columns added up over every credit the
+ * filters leave, not over the page. Under them stands whose figures they are. Each figure and each line has its place whatever it
+ * says, so applying a filter moves nothing below.
+ */
+export async function CreditSummary({ summary, employee }: { summary: CreditRegisterSummary; employee: string | null }) {
+  const [t, tDays, locale] = await Promise.all([getTranslations('admin.leaveCreditRegister'), getTranslations('leaveDetails'), getLocale()]);
+  const days = (value: number) => tDays('days', { v: formatDays(value), cat: dayPluralCategory(value, locale) });
+  const next = summary.nextExpiry;
+  const whose = employee ?? t('summaryEveryone');
+  const nextNote = next ? `${next.employeeName ?? t('nextExpiryEmployees', { count: next.employees })}, ${days(next.days)}` : t('nextExpiryNone');
+  const figures = [
+    { key: 'available', label: t('availableBalance'), value: days(summary.available) },
+    { key: 'used', label: t('used'), value: days(summary.used) },
+    { key: 'expired', label: t('expired'), value: days(summary.expired) },
+    { key: 'paidOut', label: t('paidOut'), value: days(summary.paidOut) },
+    { key: 'nextExpiry', label: t('nextExpiry'), value: next ? formatDmy(next.on) : DAY_DASH, note: nextNote },
+  ];
+  return (
+    <section className="@container" data-testid="earned-credit-summary">
+      <dl className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @4xl:grid-cols-5">
+        {figures.map((figure) => (
+          <div key={figure.key} data-figure={figure.key} className={cn('min-w-0 rounded-xl border border-border bg-card px-4 py-3', figure.note && 'col-span-2 @4xl:col-span-1')}>
+            <dt className="text-xs text-muted-foreground">{figure.label}</dt>
+            <dd className="mt-1 text-lg font-semibold tabular-nums text-foreground">{figure.value}</dd>
+            {figure.note && <dd title={figure.note} className="mt-0.5 line-clamp-2 h-8 text-xs leading-4 text-muted-foreground [overflow-wrap:anywhere]">{figure.note}</dd>}
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 flex flex-col gap-x-1 text-xs text-muted-foreground @2xl:flex-row" data-testid="credit-summary-whose">
+        <span title={whose} className="min-w-0 truncate">{whose}</span>
+        <span className="shrink-0">{t('summaryFollows')}</span>
+      </p>
+    </section>
+  );
+}
