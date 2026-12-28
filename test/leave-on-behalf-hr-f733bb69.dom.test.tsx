@@ -39,7 +39,7 @@ describe('§1 placement', () => {
       expect(navigationPlacement(href)).toEqual({ area: 'ops', module: 'leave', section: 'hr' });
     });
 
-  it.each(['/leave', '/leave/history', '/leave/credit', '/leave/credit-details', '/leave/details'])('%s stays Leave › Mine', (href) => {
+  it.each(['/leave', '/leave/history', '/leave/credit', '/leave/credit-details', '/leave/details', '/leave/calendar'])('%s stays Leave › Mine', (href) => {
     expect(navigationPlacement(href)).toEqual({ area: 'ops', module: 'leave', section: 'mine' });
   });
 
@@ -84,6 +84,7 @@ describe('§2 HR administrator', () => {
       '/admin/leave-config/leave-credit',
       '/leave/employee-balances',
       '/admin/leave-config/leave-management',
+      '/leave/application-status',
       REQUEST,
       APPROVE,
     ]);

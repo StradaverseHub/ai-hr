@@ -288,7 +288,7 @@ describe('5ca446db — the sidebar lights the new row on both inquiry screens, a
     // one lights" trivially true.
     expect(ALL_ROWS.length).toBeGreaterThan(10);
     // r389 — `leave:leaveCreditHistory` joined the names: the My Leave node's third row, at /leave/credit.
-    for (const key of ['leave:employeeLeaveInquiry', 'leave:teamLeaveTracker', 'leave:leaveOverview', 'leave:leaveCreditHistory', 'leave:leaveDetails', 'leave:leaveSettings'])
+    for (const key of ['leave:employeeLeaveInquiry', 'leave:teamLeaveTracker', 'leave:leaveOverview', 'leave:leaveCreditHistory', 'leave:leaveDetails', 'leave:leaveCalendar', 'leave:leaveSettings'])
       expect(ALL_ROWS.map((r) => r.key), key).toContain(key);
   });
 
@@ -307,6 +307,8 @@ describe('5ca446db — the sidebar lights the new row on both inquiry screens, a
     ['/leave/credit', 'leave:leaveCreditHistory'],
     // r404 (42e55e2b) — Leave Details lights alone on its own address (exactHref, like its siblings).
     ['/leave/details', 'leave:leaveDetails'],
+    // ff39792c — Leave Calendar lights alone on its own address, and does not light Team Leave Tracker.
+    ['/leave/calendar', 'leave:leaveCalendar'],
     // …and Entitlements is NOT lit by the new row: the row the reporter opened Leave Config on still wins
     // its own screen.
     ['/admin/leave-config/types', 'leave:leaveSettings'],

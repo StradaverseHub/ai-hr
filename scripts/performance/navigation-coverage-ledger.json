@@ -130,6 +130,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.leaveCalendar",
+      "sourceOwner": "packs/leave/index.ts",
+      "sourceKey": "shell-slot:leaveCalendar",
+      "declaredHref": "/leave/calendar",
+      "status": "uncovered",
+      "owner": "packs/leave/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.attendanceClock",
       "sourceOwner": "packs/attendance/index.ts",
       "sourceKey": "shell-slot:attendanceClock",

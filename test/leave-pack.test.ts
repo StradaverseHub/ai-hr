@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CalendarClock, CalendarDays, ClipboardList, CalendarRange, ListChecks, SlidersHorizontal, UserSearch } from 'lucide-react';
+import { CalendarCheck2, CalendarClock, CalendarDays, ClipboardList, CalendarRange, ListChecks, SlidersHorizontal, UserSearch } from 'lucide-react';
 import { leavePack } from '../packs/leave';
 import { listPacks, modulePackById, packById } from '../packs/registry';
 import * as facade from '../packs/leave/service';
@@ -150,7 +150,8 @@ describe('ADR-0080 rung 6: nav parity with the pre-retrofit sidebar', () => {
   // gate, not a role flag — so the "no adminOnly / managerUp" loop still holds for all self-service rows.
   // c7655244 — UPDATED, NOT LOOSENED: the Leave Application History has its own row again, Approval Status, directly below
   // Leave Request, so the exact set is four. Core, like Leave Request: no module gate, no role flag.
-  it('declares the exact approved four self-service destinations under the ungated My Leave flyout', () => {
+  // ff39792c — UPDATED, NOT LOOSENED: Leave Calendar is the fifth and last row, core and open to everybody like Leave Details.
+  it('declares the exact approved five self-service destinations under the ungated My Leave flyout', () => {
     const self = leavePack.navNodes!.filter(n => n.group === 'main');
     expect(self).toHaveLength(1);
     expect(self[0].labelKey).toBe('myLeave');
@@ -163,6 +164,7 @@ describe('ADR-0080 rung 6: nav parity with the pre-retrofit sidebar', () => {
       ['/leave/credit','leaveCreditHistory',true,CalendarClock],
       // r404 (42e55e2b) — core Leave Details stays last, after the credit destination.
       ['/leave/details','leaveDetails',true,ClipboardList],
+      ['/leave/calendar','leaveCalendar',true,CalendarCheck2],
     ]);
     expect(self[0]).not.toHaveProperty('adminOnly');
     expect(self[0]).not.toHaveProperty('managerUp');
