@@ -168,8 +168,8 @@ const BOUNDARIES = [
   // packs/leave/service.
   'core/leave-outside-approver',
   // bf9cab9e — the people above an employee for a Direct Superior level (one read of app.leave_superiors, 10830). In BOTH
-  // lists for the reason every note above gives. No allowlist entry: the notification owner reads it through core/leave,
-  // which it imported already.
+  // lists for the reason every note above gives. No new allowlist entry: its one outside reader, core/notifications.ts, was
+  // on the list already.
   'core/leave-superiors',
   // c507f512 — Edit & Resubmit: whether an own application may be resubmitted, the form's read and the submission, which
   // calls core/leave.ts requestLeave. In BOTH lists for the reason every note above gives. No allowlist entry: outside

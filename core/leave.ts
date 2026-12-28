@@ -43,8 +43,6 @@ import {
 import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps, superiorDepthOf } from '../lib/leave-approval-kinds';
 // bf9cab9e — the people above an employee: the one walk every Direct Superior level reads.
 import { assertHigherSuperiorTx, HIGHER_SUPERIOR_REFUSALS, higherSuperiorDecisionSql, isHigherSuperiorSql, leaveSuperiorsTx } from './leave-superiors';
-/** For the notification owner, which reaches the leave pack through this file. */
-export { leaveSuperiorsTx };
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 // 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
@@ -5917,7 +5915,7 @@ export async function previewApprovalChain(
 }
 
 /** d2736b4c — one person the template preview names. */
-export type ApprovalPreviewPerson = { employmentId: string; name: string; ended: boolean };
+export type ApprovalPreviewPerson = { employmentId: string; name: string; employeeCode?: string | null; ended: boolean };
 /** fda51b37 — one approver of a previewed level: the person it resolves to for this employee (null for a role, or for
  *  somebody the reader cannot see), or why it resolves to nobody. */
 export type ApprovalPreviewApprover = { kind: ApprovalApprover['kind']; person: ApprovalPreviewPerson | null; droppedBecause: DropReason | null };
@@ -5977,14 +5975,14 @@ async function previewApprovalTemplateTx(
     const rows = ids.length
       ? await tx
           .select({
-            id: employment.id, name: person.fullName, terminatedOn: employment.terminatedOn,
+            id: employment.id, name: person.fullName, employeeCode: employment.employeeCode, terminatedOn: employment.terminatedOn,
             resignationDate: employment.resignationDate, lastWorkingDate: employment.lastWorkingDate, blacklistedAt: employment.blacklistedAt,
           })
           .from(employment)
           .innerJoin(person, eq(person.id, employment.personId))
           .where(inArray(employment.id, ids))
       : [];
-    const people = new Map(rows.map((r) => [r.id, { employmentId: r.id, name: r.name, ended: isEmploymentEnded(r) }]));
+    const people = new Map(rows.map((r) => [r.id, { employmentId: r.id, name: r.name, employeeCode: r.employeeCode, ended: isEmploymentEnded(r) }]));
     // An id this admin cannot read is shown as unavailable rather than guessed at.
     const named = (id: string | null) => (id ? people.get(id) ?? null : null);
     const previewed = (a: ApprovalApprover): ApprovalPreviewApprover => ({ kind: a.kind, person: named(personFor(a)), droppedBecause: approverResolves(a, facts) });

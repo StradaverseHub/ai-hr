@@ -1,11 +1,8 @@
 import { Badge, Button, Card, inputCls } from '@/components/ui';
-import {
-  EmployeeSearchField,
-  type EmployeeSearchFieldLabels,
-  type EmployeeSearchOption,
-} from '@/components/employee-search-field';
+import type { EmployeeSearchFieldLabels } from '@/components/employee-search-field';
 import { isFixedLevelKind } from '@/lib/leave-approval-kinds';
-import type { ApprovalChainPreview } from '@/core/leave';
+import type { ApprovalChainPreview, DropReason } from '@/core/leave';
+import { EmployeePickBox, type ChosenPerson, type SearchPeople } from '../leave-config/approval-chains/people';
 
 /**
  * r293 — "PREVIEW HOW A LEAVE REQUEST WILL MOVE THROUGH THE APPROVAL CHAIN", the reporter's own words.
@@ -27,7 +24,7 @@ import type { ApprovalChainPreview } from '@/core/leave';
  * SERVER COMPONENT, and a GET form rather than a server action. The chosen employee and leave type live in
  * the query string, so the preview survives a reload, is linkable, and is readable by curl against a dev
  * server — which is how it was verified (CLAUDE.md §8: a 200 is not a render check). The only client island
- * is the shared `EmployeeSearchField`, which takes plain data and posts a hidden input.
+ * is the shared `EmployeePickBox`, which asks the server for a page of employees and posts a hidden input.
  */
 export type ChainPreviewLabels = {
   title: string;
@@ -46,10 +43,7 @@ export type ChainPreviewLabels = {
   flowStart: string;
   flowEnd: string;
   skipped: string;
-  skippedNoManager: string;
-  skippedNoManagerManager: string;
-  skippedNoDepartmentHead: string;
-  skippedNoBusinessUnitHead: string;
+  skippedReasons: Record<DropReason, string>;
   sourceRule: string;
   sourceTenantDefault: string;
   sourceFallback: string;
@@ -70,18 +64,21 @@ export type ChainPreviewLabels = {
 };
 
 export function ApprovalChainPreview({
-  employees,
+  people,
+  search,
   leaveTypes,
-  employmentId,
+  employee,
   leaveTypeId,
   result,
   labels,
   searchLabels,
 }: {
-  /** Already scope-fenced by the page. */
-  employees: EmployeeSearchOption[];
+  /** The people the result can name, as this administrator may read them. */
+  people: ChosenPerson[];
+  search: SearchPeople;
   leaveTypes: { id: string; label: string }[];
-  employmentId: string | null;
+  /** Whose request is previewed; null when nobody was chosen, or somebody this administrator cannot see. */
+  employee: ChosenPerson | null;
   leaveTypeId: string | null;
   /** Null when nothing was chosen, or when the chosen employment is not visible. */
   result: ApprovalChainPreview | null;
@@ -95,20 +92,9 @@ export function ApprovalChainPreview({
       : result?.source === 'tenant-default'
         ? labels.sourceTenantDefault
         : labels.sourceFallback;
-  const dropReason = (r: string | null) =>
-    r === 'no_manager'
-      ? labels.skippedNoManager
-      : r === 'no_manager_manager'
-        ? labels.skippedNoManagerManager
-        : r === 'no_department_head'
-        ? labels.skippedNoDepartmentHead
-        : r === 'no_business_unit_head'
-          ? labels.skippedNoBusinessUnitHead
-          : labels.skipped;
-
   const kept = result ? result.levels.filter((l) => l.kept) : [];
   const employeeName = (id: string) => {
-    const hit = employees.find((e) => e.value === id);
+    const hit = people.find((e) => e.id === id);
     return hit ? (hit.employeeCode ? `${hit.employeeCode} · ${hit.name}` : hit.name) : id;
   };
 
@@ -123,10 +109,10 @@ export function ApprovalChainPreview({
       <form method="get" className="flex flex-wrap items-end gap-3 px-4 py-3">
         <label className="block space-y-1 text-sm">
           <span className="block text-xs font-medium text-muted-foreground">{labels.employee}</span>
-          <EmployeeSearchField
+          <EmployeePickBox
             name="previewEmployment"
-            employees={employees}
-            value={employmentId}
+            search={search}
+            value={employee}
             labels={searchLabels}
             className="w-72"
           />
@@ -147,7 +133,7 @@ export function ApprovalChainPreview({
       </form>
 
       <div className="border-t border-border px-4 py-3">
-        {!employmentId ? (
+        {!employee ? (
           <p className="text-sm text-muted-foreground">{labels.idle}</p>
         ) : !result ? (
           <p className="text-sm text-muted-foreground">{labels.noResult}</p>
@@ -200,7 +186,7 @@ export function ApprovalChainPreview({
                     {isFixedLevelKind(lv.kind) && (
                       <span className="text-xs text-muted-foreground">{labels.notSkippable}</span>
                     )}
-                    {!lv.kept && <span className="text-xs text-amber-700 dark:text-amber-400">{dropReason(lv.droppedBecause)}</span>}
+                    {!lv.kept && <span className="text-xs text-amber-700 dark:text-amber-400">{lv.droppedBecause ? labels.skippedReasons[lv.droppedBecause] : labels.skipped}</span>}
                     {/* KEPT and broken at the same time — the state only a fixed level can be in. */}
                     {lv.fixedApproverEnded && (
                       <span className="w-full text-xs font-medium text-red-700 dark:text-red-400">

@@ -24,6 +24,9 @@ export function isLeaveHistoryTab(v: unknown): v is LeaveHistoryTab {
 export const APPROVER_KIND_LABEL_KEY: Record<LeaveLevelKind, string> = {
   direct_manager: 'manager',
   manager_manager: 'managerManager',
+  third_level_manager: 'thirdLevelManager',
+  fourth_level_manager: 'fourthLevelManager',
+  fifth_level_manager: 'fifthLevelManager',
   department_head: 'departmentHead',
   business_unit_head: 'businessUnitHead',
   hr_admin: 'hr',

@@ -51,7 +51,8 @@ import {
   roleAssignment,
   type NotificationSeverity,
 } from '../db/schema';
-import { leaveSuperiorsTx, resolveSubjectHead } from './leave';
+import { resolveSubjectHead } from './leave';
+import { leaveSuperiorsTx } from './leave-superiors';
 import { superiorDepthOf } from '../lib/leave-approval-kinds';
 import { sanitizeApprovalLevels } from './leave-approval-policy';
 import { isModuleEnabled } from './entitlements';

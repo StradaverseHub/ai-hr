@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from 'reac
 import { useRouter } from 'next/navigation';
 import { Button, Card, inputCls } from '@/components/ui';
 import { typeHelpCls, typeLabelCls } from '@/components/ui/section-card';
-import type { EmployeeSearchFieldLabels, EmployeeSearchOption } from '@/components/employee-search-field';
+import type { EmployeeSearchFieldLabels } from '@/components/employee-search-field';
 import type { ApprovalLevel } from '@/lib/leave-approval-kinds';
 import type { LeaveCcSource } from '@/lib/leave-approval-cc';
 import type { SaveTemplateResult } from '../../leave-approval/template-manager';
@@ -12,6 +12,7 @@ import { TemplateCcEditor } from './cc-editor';
 import { ApprovalLevelCards } from './level-cards';
 import { draftsFromLevels, levelIssue, levelsFromDrafts, tooManySteps, type LevelDraft } from './level-draft';
 import { TemplatePreviewPanel, previewChecks, type PreviewAction } from './template-preview';
+import { usePeople, type ChosenPerson, type SearchPeople } from './people';
 import type { ApprovalCcLabels, ApprovalLevelLabels, ApprovalPreviewLabels } from './labels';
 import { approvalTemplatesRoot } from './navigation';
 
@@ -100,8 +101,7 @@ const key = (f: FormState) => JSON.stringify(f);
 export function ApprovalTemplateForm({
   templateId,
   initial,
-  employees,
-  endedEmploymentIds,
+  people: chosenPeople,
   labels,
   levelLabels,
   searchLabels,
@@ -109,11 +109,12 @@ export function ApprovalTemplateForm({
   previewLabels,
   saveAction,
   previewAction,
+  searchAction,
 }: {
   templateId: string | null;
   initial: InitialTemplate;
-  employees: EmployeeSearchOption[];
-  endedEmploymentIds: string[];
+  /** The people the template names already. Everybody else is found by `searchAction`, a page at a time. */
+  people: ChosenPerson[];
   labels: TemplateFormLabels;
   levelLabels: ApprovalLevelLabels;
   searchLabels: EmployeeSearchFieldLabels;
@@ -121,8 +122,10 @@ export function ApprovalTemplateForm({
   previewLabels: ApprovalPreviewLabels;
   saveAction: (fd: FormData) => Promise<SaveTemplateResult>;
   previewAction: PreviewAction;
+  searchAction: SearchPeople;
 }) {
   const router = useRouter();
+  const people = usePeople(chosenPeople);
   const [opened] = useState<FormState>(() => ({ name: initial.name, description: initial.description, drafts: draftsFromLevels(initial.levels), cc: initial.cc }));
   const [form, setForm] = useState<FormState>(opened);
   const [error, setError] = useState('');
@@ -187,14 +190,13 @@ export function ApprovalTemplateForm({
             </FormSection>
             <FormSection id="template-levels" number={number('template-levels')} title={labels.levels} help={labels.levelsHelp}>
               <ApprovalLevelCards drafts={form.drafts} onChange={(drafts) => setForm((f) => ({ ...f, drafts }))} labels={levelLabels}
-                searchLabels={searchLabels} employees={employees} endedEmploymentIds={endedEmploymentIds} />
+                people={people} search={searchAction} />
             </FormSection>
             <FormSection id="template-cc" number={number('template-cc')} title={labels.cc} help={labels.ccHelp}>
-              <TemplateCcEditor value={form.cc} onChange={(cc) => setForm((f) => ({ ...f, cc }))} employees={employees} labels={ccLabels}
-                searchLabels={searchLabels} />
+              <TemplateCcEditor value={form.cc} onChange={(cc) => setForm((f) => ({ ...f, cc }))} people={people} search={searchAction} labels={ccLabels} />
             </FormSection>
             <FormSection id="template-preview" number={number('template-preview')} title={labels.preview} help={previewLabels.help}>
-              <TemplatePreviewPanel levels={levels} checks={previewChecks(form.drafts)} cc={form.cc} employees={employees} labels={previewLabels}
+              <TemplatePreviewPanel levels={levels} checks={previewChecks(form.drafts)} cc={form.cc} search={searchAction} labels={previewLabels}
                 searchLabels={searchLabels} action={previewAction} />
             </FormSection>
             <FormSection id="template-save" number={number('template-save')} title={labels.save} help={labels.saveHelp}>
