@@ -282,7 +282,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/attendance/schedule','admin',null],['/admin/attendance/schedule-assignment','admin',null],
  ['/admin/attendance/schedule-assignment/bulk','admin',null],['/admin/attendance/schedule/new','admin',null],
  ['/admin/attendance/settings','admin',null],['/admin/attendance/settings/company-policy','admin',null],
- ['/admin/attendance/settings/overtime-patterns','admin',null],['/admin/attendance/settings/registered-devices','admin',null],
+ ['/admin/attendance/settings/ot-claimable','admin',null],['/admin/attendance/settings/overtime-patterns','admin',null],['/admin/attendance/settings/registered-devices','admin',null],
  ['/admin/audit','admin',null],['/admin/card-assignment','admin','attendance'],
  ['/admin/claims','admin',null],['/admin/claims/limits','admin',null],['/admin/claims/mileage','admin',null],
  ['/admin/claims/reimbursements','admin',null],['/admin/holidays','admin',null],['/admin/holidays/groups','admin',null],

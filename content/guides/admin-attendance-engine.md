@@ -56,6 +56,21 @@ Leave the end of the last range empty. If a day's minutes lie in no range, they 
 
 A Schedule Group that still holds its own overtime rules does not pay a pattern with ranges; switch the company over in [Schedule](/admin/attendance/schedule) first.
 
+## Decide who may claim overtime pay or replacement leave
+
+Open [OT Claimable Condition](/admin/attendance/settings/ot-claimable) from Attendance settings. Each template names companies, employee filters, Schedule Groups or shifts and a Basic Salary range, and says what the matched employees may claim: **Overtime Pay Only**, **Replacement Leave Only**, **Overtime Pay and Replacement Leave**, or **Not Entitled**. The first active template that matches an employee on the overtime date decides. When no template matches, the employee may apply for both, as before.
+
+1. Choose **Add Template** and fill in the code, the name and the companies you manage. Leave a condition empty when it does not matter; every chosen condition must match.
+2. Choose **Check matches**. It counts the employees who match today, those who may have a legal right to overtime pay, those with no salary on record, and the companies where employees cannot request Replacement Credit.
+3. For **Replacement Leave Only** and **Not Entitled**, read the legal note, check it with your legal adviser and tick the box. You can save without the tick; the list then says **Legal check not confirmed**.
+4. Choose **Save**. A new template starts inactive and last. Use the arrows on the list to set its place, then **Enable** it.
+
+Under **Replacement Leave Only**, Overtime Pay stays open for employees whose recorded wages are at or below the overtime limit or in another currency, and for those with no salary on record. Under **Not Entitled** neither can be requested.
+
+A change adds a version and applies to new applications only; approval and payroll do not judge an application again. The check covers applications from the web, the mobile app, the assistant, a superior or HR on behalf, automatic overtime plans and Replacement Credit requests. It does not cover [Add Replacement Credit](/admin/leave-config/leave-credit/new), and overtime counted from clock times without an application is still paid. It does not switch Replacement Leave on where it is not used.
+
+**Applications** shows which template and version decided each request. **Not recorded** means that it was filed before this check existed. Employees and managers never see the template, its conditions or the salary range. Only an administrator of every company of a template can change it; a template for all companies needs a group-wide HR administrator. Up to 100 templates can be active.
+
 ## Payroll handoff
 
 Review planned overtime, actual attendance and approval results before consolidating attendance into payroll. Corrected attendance and approved overtime are inputs; payroll processing and review remain explicit actions.

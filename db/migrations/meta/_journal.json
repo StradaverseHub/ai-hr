@@ -9255,6 +9255,27 @@
       "when": 1795495010710,
       "tag": "10710_performance_core_record",
       "breakpoints": true
+    },
+    {
+      "idx": 14160,
+      "version": "7",
+      "when": 1795495010760,
+      "tag": "10760_payroll_txn_submission_cycle_by_hr",
+      "breakpoints": true
+    },
+    {
+      "idx": 14170,
+      "version": "7",
+      "when": 1795495010770,
+      "tag": "10770_movement_replace_postings",
+      "breakpoints": true
+    },
+    {
+      "idx": 14180,
+      "version": "7",
+      "when": 1795495010780,
+      "tag": "10780_overtime_claim_condition",
+      "breakpoints": true
     }
   ]
 }

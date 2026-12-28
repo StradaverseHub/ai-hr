@@ -74,6 +74,8 @@ import {
 import { creditHeldReasonTx, firstScheduleStandingTx } from './first-schedule-protection';
 import { assertModuleEnabled, isModuleEnabled } from './entitlements';
 import { mayAskForReplacementCreditTx } from './replacement-eligibility';
+import { overtimeClaimsForDatesTx, recordOvertimeClaimsTx } from '../packs/attendance/service';
+import { OvertimeClaimUnavailableError, replacementLeaveRefused } from '../lib/overtime-claim';
 import {
   leaveCreditClaimReview,
   accrueExtendedWorkdayToilTx,
@@ -214,6 +216,10 @@ export async function replacementRequestAvailability(
     if (!policy.employeeRequestEnabled) return { allowed: false, reason: 'employee_requests_off' as const };
     const eligible = await mayAskForReplacementCreditTx(tx, { employmentId, asOf, choice: policy });
     if (!eligible) return { allowed: false, reason: 'not_eligible' as const };
+    // b0cdd1da — OT Claimable Condition, asked as at today. Each worked date is judged again at submission. An answer that
+    // cannot be read is not a yes. Its own reason: the notice for `not_eligible` sends HR to the replacement leave criteria.
+    const claim = (await overtimeClaimsForDatesTx(tx, { employmentId, dates: [asOf] })).get(asOf);
+    if (!claim || replacementLeaveRefused(claim)) return { allowed: false, reason: 'not_claimable' as const };
     // The statutory floor decides whether the form shows a consent box — and, when the company has not
     // switched the override on, whether the button appears at all. Asking here rather than letting the
     // employee fill in a form that submit would refuse.
@@ -228,7 +234,12 @@ export async function replacementRequestAvailability(
       return { allowed: false, reason: 'first_schedule_protected' as const };
     return { allowed: true, requiresFirstScheduleConsent: firstSchedule };
   };
-  return existingTx?read(existingTx):withTenant(ctx,read);
+  if(existingTx)return read(existingTx);
+  // b0cdd1da — a viewer who may not ask on the employee's behalf gets no answer about the templates; the read is over by then.
+  return withTenant(ctx,read).catch((error:unknown)=>{
+    if(error instanceof OvertimeClaimUnavailableError)return {allowed:false,reason:'not_claimable' as const};
+    throw error;
+  });
 }
 
 /** The employee's company policy, or null when the employment cannot be resolved. */
@@ -621,6 +632,10 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
     // it is re-checked at approval — a manager could bank one of these dates off the roster in between —
     // but refusing at submit is a much better experience than an approval that half-fails.
     const dates = p.lines.map((l) => l.workedDate);
+    // b0cdd1da — OT Claimable Condition, judged for each worked date: Overtime Pay Only and Not Entitled refuse a credit.
+    const claims = await overtimeClaimsForDatesTx(tx, { employmentId: p.employmentId, dates });
+    if (dates.some((date) => !claims.has(date))) throw new OvertimeClaimUnavailableError();
+    if (dates.some((date) => replacementLeaveRefused(claims.get(date)!))) throw new ReplacementRequestNotEligibleError();
     const already = await tx
       .select({ workedDate: toilAccrual.workedDate })
       .from(toilAccrual)
@@ -668,10 +683,10 @@ export async function prepareReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,
     const totalHours = round2(storedLines.reduce((sum, l) => sum + l.eligibleMinutes, 0) / 60);
     if (totalDays <= 0) throw new ReplacementRequestInvalidError('The total must be greater than zero.');
 
- return {ctx,p,resolved,totalDays,totalHours,dates,storedLines};
+ return {ctx,p,resolved,totalDays,totalHours,dates,storedLines,claims:dates.map(date=>({date,claim:claims.get(date)!}))};
 }
 async function writePreparedReplacementLeaveRequestTx(tx:Tx,prepared:Awaited<ReturnType<typeof prepareReplacementLeaveRequestTx>>,returnEvent=false){
- const {ctx,p,totalDays,totalHours,dates,storedLines}=prepared;
+ const {ctx,p,totalDays,totalHours,dates,storedLines,claims}=prepared;
  // AI v2 W2: a preparation awaiting the person's own First Schedule agreement is never written as a request.
  if(p.firstScheduleConsentPending!==undefined)throw new ReplacementRequestInvalidError('Your agreement is needed before this request can be submitted.');
     const [header] = await tx
@@ -691,6 +706,7 @@ async function writePreparedReplacementLeaveRequestTx(tx:Tx,prepared:Awaited<Ret
       .returning({ id: replacementLeaveRequest.id });
 
     await tx.insert(replacementLeaveRequestDate).values(storedLines.map(line=>({...line,requestId:header.id})));
+    await recordOvertimeClaimsTx(tx, ctx.tenantId, p.employmentId, claims.map(({ date, claim }) => ({ date, claim, request: { replacementRequestId: header.id } })));
 
     const submittedEventId=await appendEvent(tx, {
       tenantId: ctx.tenantId,
@@ -762,7 +778,7 @@ async function reviewedReplacementPreparationTx(tx:Tx,ctx:SessionContext,input:S
  ) evidence order by kind,id limit 4097`);if(versions.length>4096)throw new ReplacementRequestInvalidError('The reviewed source is unavailable.');
  const dateEvidence=[];for(const line of prepared.storedLines){dateEvidence.push({date:line.workedDate,day:await extendedHoursDayForEmploymentTx(tx,prepared.p.employmentId,line.workedDate,ctx),credit:await leaveCreditClaimReviewTx(tx,ctx,{employmentId:prepared.p.employmentId,workedDate:line.workedDate,claimStart:line.fromTime,claimEnd:line.toTime,timesFrom:'attendance'})});}
  const review={employmentId:prepared.p.employmentId,leaveTypeId:prepared.p.leaveTypeId??null,unit:prepared.p.unit,totalDays:prepared.totalDays,totalHours:prepared.totalHours,reason:prepared.p.reason?.trim()||null,submittedOn:prepared.p.today,firstScheduleConsent:prepared.p.firstScheduleConsent===true,lines:prepared.storedLines.map(({tenantId,subjectEmploymentId,...line})=>{void tenantId;void subjectEmploymentId;return line;})};
- const reviewedDigest=createHash('sha256').update(JSON.stringify(['replacement-request-review:v1',{tenantId:ctx.tenantId,userId:ctx.userId,personId:ctx.personId},prepared.p,prepared.resolved,review,versions,dateEvidence])).digest('hex');return {prepared,review,reviewedDigest};
+ const reviewedDigest=createHash('sha256').update(JSON.stringify(['replacement-request-review:v1',{tenantId:ctx.tenantId,userId:ctx.userId,personId:ctx.personId},prepared.p,prepared.resolved,review,versions,dateEvidence,prepared.claims])).digest('hex');return {prepared,review,reviewedDigest};
 }
 export async function prepareReviewedReplacementLeaveRequestTx(tx:Tx,ctx:SessionContext,input:SubmitReplacementRequestInput){const {review,reviewedDigest}=await reviewedReplacementPreparationTx(tx,ctx,input);return {review,reviewedDigest};}
 /** Fresh canonical source/digest before the private effect; never accepts caller-built preparation. */

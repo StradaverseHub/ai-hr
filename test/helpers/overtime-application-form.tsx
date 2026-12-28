@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { NextIntlClientProvider, useTranslations } from 'next-intl';
 import { ApplyDatesProvider, ApplySubmitButton, type ApplyMonth } from '../../app/attendance/plan-ot/apply/apply-dates';
 import { ApplyDateField, ApplyDateScope, ApplyDateToField, OvertimeApplyForm } from '../../app/attendance/plan-ot/apply/apply-form';
+import { ApplyClaimMessage } from '../../app/attendance/plan-ot/apply/claim-message';
 import { OvertimeDatesTable } from '../../app/attendance/plan-ot/apply/dates-table';
 import { PlanOtFields } from '../../app/attendance/plan-ot/apply/plan-ot-fields';
 import { AttendanceSubmissionError, type AttendanceSubmissionAction } from '../../components/attendance-submission-form';
@@ -16,7 +17,7 @@ import { overtimeApplicationDates, overtimeDateCheck, overtimeDateSeen, type Ove
 export const PREFIX = '/attendance/plan-ot?apply=1&date=';
 /** 19 January 2027 is a Tuesday. Two shifts, one of each day a person can be asked about, and one of each refusal. */
 export const FROM = '2027-01-19', TO = '2027-02-01';
-const FREE: OvertimeDateFacts = { kind: 'workday', onLeave: false, waiting: null, approved: false, counted: false, creditRequested: false, creditGiven: false, tooLate: false };
+const FREE: OvertimeDateFacts = { kind: 'workday', onLeave: false, waiting: null, approved: false, counted: false, creditRequested: false, creditGiven: false, tooLate: false, claim: null };
 const DAY = { shiftCode: 'DAY-HQ-0830', shiftName: 'Fictional day shift', shiftStart: '08:30', shiftEnd: '17:30' };
 const LATE = { shiftCode: 'LATE-WAREHOUSE', shiftName: 'Fictional late shift', shiftStart: '10:30', shiftEnd: '19:30' };
 const NONE = { shiftCode: null, shiftName: null, shiftStart: null, shiftEnd: null };
@@ -52,8 +53,8 @@ export type Server = {
 };
 export const createServer = (over: Partial<Server> = {}): Server => ({ rows: rowsOf, recorded: 0, asked: [], open: () => {}, ...over });
 
-export function OvertimeApplicationFormPage({ server, action, messages, locale = 'en', from = FROM, to = TO }: {
-  server: Server; action: AttendanceSubmissionAction; messages: Record<string, unknown>; locale?: string; from?: string; to?: string;
+export function OvertimeApplicationFormPage({ server, action, messages, locale = 'en', from = FROM, to = TO, onBehalf = false }: {
+  server: Server; action: AttendanceSubmissionAction; messages: Record<string, unknown>; locale?: string; from?: string; to?: string; onBehalf?: boolean;
 }) {
   const [range, setRange] = useState({ from, to });
   useEffect(() => {
@@ -65,12 +66,12 @@ export function OvertimeApplicationFormPage({ server, action, messages, locale =
   }, [server]);
   return (
     <NextIntlClientProvider locale={locale} messages={messages as never} timeZone="Asia/Kuala_Lumpur">
-      <Panel server={server} action={action} from={range.from} to={range.to} locale={locale} />
+      <Panel server={server} action={action} from={range.from} to={range.to} locale={locale} onBehalf={onBehalf} />
     </NextIntlClientProvider>
   );
 }
 
-function Panel({ server, action, from, to, locale }: { server: Server; action: AttendanceSubmissionAction; from: string; to: string; locale: string }) {
+function Panel({ server, action, from, to, locale, onBehalf }: { server: Server; action: AttendanceSubmissionAction; from: string; to: string; locale: string; onBehalf: boolean }) {
   const t = useTranslations('me');
   const rows = useMemo(() => server.rows(from, to), [server, from, to]);
   const months = useMemo((): ApplyMonth[] => [...new Set(rows.map((row) => row.date.slice(0, 7)))].map((month) => ({
@@ -87,7 +88,7 @@ function Panel({ server, action, from, to, locale }: { server: Server; action: A
         <ApplyDatesProvider rows={rows} months={months}>
           <ApplyDateScope date={from} dateTo={to} hrefBeforeDate={PREFIX}>
             <PlanOtFields dateField={<ApplyDateField />} dateToField={<ApplyDateToField />} />
-            <OvertimeDatesTable />
+            <OvertimeDatesTable onBehalf={onBehalf} />
           </ApplyDateScope>
           <div className="grid items-start gap-3 lg:grid-cols-2">
             <Field label={t('reasonRequired')} required requiredAriaLabel={t('reasonRequired')}>
@@ -98,9 +99,11 @@ function Panel({ server, action, from, to, locale }: { server: Server; action: A
             </Field>
           </div>
           <div className="contents lg:flex lg:items-center lg:justify-between lg:gap-3 lg:pt-3">
-            <div className="min-h-20 pb-3 text-[11px] text-muted-foreground sm:min-h-14 lg:min-h-12 lg:pb-0" data-apply-message>
+            <div className="min-h-20 pb-3 text-[11px] text-muted-foreground sm:min-h-14 lg:min-h-[3.25rem] lg:flex-1 lg:pb-0" data-apply-message>
               <AttendanceSubmissionError>
-                <p>{oneDate ? t('otApplySubmitHelp') : t('otRangeSubmitHelp')}{` ${t('otApplyThenList')}`}</p>
+                <ApplyClaimMessage onBehalf={onBehalf}>
+                  <p>{oneDate ? t('otApplySubmitHelp') : t('otRangeSubmitHelp')}{onBehalf ? '' : ` ${t('otApplyThenList')}`}</p>
+                </ApplyClaimMessage>
               </AttendanceSubmissionError>
             </div>
             <div className="sticky bottom-0 -mx-4 -mb-4 flex shrink-0 items-center justify-end gap-2 rounded-b-[1.25rem] border-t border-border bg-card px-4 py-3 lg:static lg:m-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0" data-apply-bar>

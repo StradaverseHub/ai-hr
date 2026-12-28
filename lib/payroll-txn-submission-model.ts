@@ -2,13 +2,14 @@
  * Board 6e7d2d2f (stage 1) — Payroll > Transaction Submission: the dependency-free rules shared by the screens, the
  * Excel template and the service (core/payroll-txn-submission.ts). No database, no React.
  *
- * A submission is one company, one payroll month and one payroll cycle under one configuration, keyed by a Master Employee of
+ * A submission is one company and one payroll month under one configuration, keyed by a Master Employee of
  * it (core/payroll-txn-submission-config.ts). The company's payroll administrators review it; none acts on
  * their own submission or on one with their own pay, and only confirmed rows are transferred into Individual Transaction
- * (source 'submission', one row per line).
+ * (source 'submission', one row per line). Which payroll cycle takes them is chosen there, by whoever checks them before the
+ * transfer (board c464e05a); its submitter neither chooses nor sees one.
  */
 import { TXN_UNITS, isTxnUnit, type TxnUnit } from './payroll-transaction-units';
-import type { PayrollPeriodState } from './payroll-collecting-run';
+import { periodAcceptsTransactions, type PayrollPeriodState } from './payroll-collecting-run';
 
 export const SUBMISSION_STATUSES = [
   'draft', 'submitted', 'in_review', 'returned', 'resubmitted', 'confirmed', 'transfer_failed', 'partly_transferred', 'transferred', 'rejected', 'withdrawn',
@@ -17,7 +18,7 @@ export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 export const isSubmissionStatus = (v: unknown): v is SubmissionStatus => SUBMISSION_STATUSES.includes(v as SubmissionStatus);
 
 /** Who may move a submission from one status to another. Mirrored by the database guard (app.payroll_txn_submission_guard,
- *  migrations 10180 to 10690), which refuses any other change whatever the screen sent. Back to the submitter after
+ *  migrations 10180 to 10760), which refuses any other change whatever the screen sent. Back to the submitter after
  *  confirming only while no row has been transferred and no transfer runs (the guard asks both). A returned one can be
  *  rejected by HR: when its submitter has left, it is keyed again by someone else. */
 export type SubmissionActor = 'submitter' | 'reviewer';
@@ -112,27 +113,23 @@ export const SUBMISSION_RETENTION_YEARS = 7;
 export const SUBMISSION_DESCRIPTION_MAX = 500;
 export const SUBMISSION_REMARKS_MAX = 500;
 export const SUBMISSION_REASON_MAX = 1000;
-/** What a submitter chooses for the regular payroll when the company has cycles but none for it. Stored as no cycle. */
+/** The regular payroll as a choice, where the company has no active cycle for it. Stored as no cycle. */
 export const REGULAR_PAYROLL = 'regular';
-/** The payroll cycles of a company and month as its submitters choose from them, each with whether it still takes transactions. */
+/** The payroll cycles of a company and month as HR chooses from them, each with whether it still takes transactions. */
 export type SubmissionPeriodChoices = { cycles: { id: string; name: string; state: PayrollPeriodState }[];
   /** The regular payroll, and whether it is a choice: the company has no active cycle for it. */
   regular: PayrollPeriodState; offersRegular: boolean };
-/** What can be chosen: the company's cycles, led by its regular payroll when it has cycles but none for that. Empty without any
- *  cycle: then there is only the regular payroll. */
-export const cycleOptions = (choices: SubmissionPeriodChoices | null, regular = ''): SubmissionPeriodChoices['cycles'] => (!choices?.cycles.length ? []
-  : [...(choices.offersRegular ? [{ id: REGULAR_PAYROLL, name: regular, state: choices.regular }] : []), ...choices.cycles]);
-/** The state of the cycle a form shows. */
-export const cycleState = (choices: SubmissionPeriodChoices | null, cycleId: string): PayrollPeriodState | undefined =>
-  (choices && !choices.cycles.length ? choices.regular : cycleOptions(choices).find((c) => c.id === cycleId)?.state);
-/** The cycle a form shows: the one picked while it can be chosen, else the only one there is, else none. */
-export const cycleShown = (choices: SubmissionPeriodChoices | null, picked: string): string => {
+/** What HR chooses from: the company's cycles, led by its regular payroll when none of them is for it. */
+export const cycleOptions = (choices: SubmissionPeriodChoices, regular = ''): SubmissionPeriodChoices['cycles'] =>
+  [...(choices.offersRegular ? [{ id: REGULAR_PAYROLL, name: regular, state: choices.regular }] : []), ...choices.cycles];
+/** Whether any payroll of the month still takes transactions. */
+export const monthTakesTransactions = (choices: SubmissionPeriodChoices): boolean => cycleOptions(choices).some((c) => periodAcceptsTransactions(c.state));
+/** The cycle a form shows: the one picked while it is offered, else the only one there is, else none (nothing is filled in when
+ *  there are several, so no row goes into a payroll by accident). */
+export const cycleShown = (choices: SubmissionPeriodChoices, picked: string): string => {
   const options = cycleOptions(choices);
   return options.some((c) => c.id === picked) ? picked : options.length === 1 ? options[0].id : '';
 };
-/** …as it is stored: the regular payroll where there are no cycles; null while one must still be chosen. */
-export const cycleChosen = (choices: SubmissionPeriodChoices, picked: string): string | null =>
-  (choices.cycles.length ? cycleShown(choices, picked) || null : REGULAR_PAYROLL);
 /** The badge of a status. Its submitter sees what needs them (returned) and what is finished (transferred) in a colour. */
 export const submissionTone = (status: SubmissionStatus, own: boolean): 'danger' | 'warning' | 'success' | undefined =>
   (status === 'transfer_failed' ? 'danger' : !own ? undefined : status === 'returned' ? 'warning' : status === 'transferred' ? 'success' : undefined);
@@ -217,8 +214,9 @@ export function lineSignature(l: Pick<SubmissionLineInput, 'employmentId' | 'com
 }
 
 // ── Excel template ──────────────────────────────────────────────────────────────────────────────────────────────────
-/** The Individual Transaction monthly layout (lib/payroll-txn-import-schema.ts INDIVIDUAL_IMPORT_HEADERS.monthly). */
-export const SUBMISSION_TEMPLATE_HEADERS = ['Employee ID', 'Employee Name (Optional)', 'Month with Year', 'Pay Cycle', 'Pay Item', 'Effective Date', 'Input Type', 'Quantity', 'Amount', 'Remark'] as const;
+/** The Individual Transaction monthly layout (lib/payroll-txn-import-schema.ts INDIVIDUAL_IMPORT_HEADERS.monthly) without its Pay
+ *  Cycle, which HR chooses. A file that still has that column is read; what stands in it is not used. */
+export const SUBMISSION_TEMPLATE_HEADERS = ['Employee ID', 'Employee Name (Optional)', 'Month with Year', 'Pay Item', 'Effective Date', 'Input Type', 'Quantity', 'Amount', 'Remark'] as const;
 export const SUBMISSION_TEMPLATE_SHEET = 'Monthly Transactions';
 const header = (h: string) => h.trim().toLowerCase().replace(/\s+/g, ' ');
 const COLUMN_OF: Record<string, keyof ImportedRow> = {

@@ -1,5 +1,5 @@
 /**
- * Board 0fa3eb53 step 1 (ADR 2026-12-16 movement import replace) — "Remove all existing Movement events before import".
+ * Board 0fa3eb53 step 1 (ADR 2026-12-16 movement import replace) — "Overwrite All Existing Movement Records".
  * Per employee, in that employee's savepoint: the live Information Corrected records are withdrawn and every live
  * Movement event rolled back (never deleted), the hire corrected from the file's Hired row through Correct hire
  * details, the file's other rows applied in Effective Date order, leave recalculated, and one marker lets Employment
@@ -180,16 +180,24 @@ describe('Movement import: remove all existing Movement events before import (0f
   expect(chain.checked).toBeGreaterThan(0);
  },180_000);
 
- it('keeps the hire when the file has no Hired row; without the tick a Hired row corrects the hire and removes nothing',async()=>{
+ it('refuses an employee whose rows have no First Hired row or start before it; without the tick a Hired row corrects the hire and removes nothing',async()=>{
+  // Board af21d85f — the file must hold the complete history: it was "keep the hire" before.
   await createMovementEvent(a,{employmentId:ac2,kind:'transfer',effectiveDate:day(-300),departmentId:b.deptB});
-  const checked=await upload([create('AC002',day(-30),'Transfer','departmentId','Finance')]);
-  expect(employeeOf(checked.preview,'AC002').replace).toMatchObject({removed:1,withdrawn:0,hire:null});
-  await confirm(checked,{confirmReplace:'REPLACE'});
+  const checked=await upload([
+   create('AC002',day(-30),'Transfer','departmentId','Finance'),
+   create('AC003',day(-400),'Hired','departmentId','Finance'),
+   create('AC003',day(-410),'Transfer','departmentId','Operations'),
+   create('AC003',day(-30),'Transfer','departmentId','Operations'),
+  ]);
+  const missing=employeeOf(checked.preview,'AC002'),early=employeeOf(checked.preview,'AC003');
+  expect(missing.fingerprint).toBeNull();
+  expect(missing.replace).toMatchObject({removed:0,hire:null,blocked:{reason:'refused',detail:'movement_replace_hire_required'}});
+  expect(missing.rows.flatMap(row=>row.errors)).toEqual(['movement_replace_hire_required']);
+  expect(early.fingerprint).toBeNull();
+  expect(early.rows.map(row=>[row.effectiveDate,row.errors])).toEqual(expect.arrayContaining([[day(-410),['movement_replace_before_hire:'+day(-400)]],[day(-30),['employee_sequence_invalid']]]));
+  expect(keysOf(checked.preview)).toEqual([]);
   expect(await eventsOf(ac2,HIRE_CORRECTED_EVENT)).toEqual([]);
-  expect((await hireCorrectionView(a,ac2)).groupJoinDate).toBe(day(-400));
-  expect(await liveDates(ac2)).toEqual([['transfer',day(-30)]]);
-  expect(await state(ac2)).toMatchObject({departmentId:b.deptA});
-  expect((await movementHistory(a,ac2)).find(row=>row.kind==='hired')?.correctedByImport).toBeUndefined();
+  expect(await liveDates(ac2)).toEqual([['transfer',day(-300)]]);
 
   // Board 3d0e6c77 — without the tick a Hired row now corrects the first hire, removing nothing (no replace summary).
   const plain=await upload([create('AC001',day(-400),'Hired','departmentId','Operations'),create('AC001',day(-30),'Transfer','departmentId','Finance')],false);
@@ -207,6 +215,7 @@ describe('Movement import: remove all existing Movement events before import (0f
    create('AC001',day(-400),'Hired','companyId','SGCO'),
    create('AC002',day(-400),'Hired','departmentId','Operations'),
    create('AC002',day(-399),'Hired','departmentId','Finance'),
+   create('AC003',day(-400),'Hired','departmentId','Finance'),
    create('AC003',day(-30),'Transfer','departmentId','Finance'),
   ]);
   const [one,two,three]=['AC001','AC002','AC003'].map(code=>employeeOf(checked.preview,code));
@@ -230,7 +239,7 @@ describe('Movement import: remove all existing Movement events before import (0f
   await createMovementEvent(a,{employmentId:ac1,kind:'transfer',effectiveDate:day(-300),departmentId:b.deptB});
   const rows=async(id:string)=>(await movementHistory(a,id)).map(row=>[row.id,!!row.reversed]);
   const rehiredBefore=await rows(back.employmentId),oldBefore=await rows(old);
-  const checked=await upload([create('RH002',day(-1),'Transfer','departmentId','Finance'),create('AC001',day(-30),'Transfer','departmentId','Finance')]);
+  const checked=await upload([create('RH002',day(-1),'Transfer','departmentId','Finance'),create('AC001',day(-400),'Hired','departmentId','Finance'),create('AC001',day(-30),'Transfer','departmentId','Finance')]);
   const rehired=employeeOf(checked.preview,'RH002');
   expect(rehired.fingerprint).toBeNull();
   expect(rehired.replace?.blocked).toMatchObject({reason:'rehired',kind:'rehire',effectiveDate:day(-5)});
@@ -243,7 +252,7 @@ describe('Movement import: remove all existing Movement events before import (0f
 
  it('a payroll month closed after the check refuses that employee at save without the confirmation, its removal and hire correction rolled back',async()=>{
   for(const id of [ac1,ac2])await createMovementEvent(a,{employmentId:id,kind:'transfer',effectiveDate:day(-300),departmentId:b.deptB});
-  const checked=await upload([create('AC001',day(-400),'Hired','basicSalary','3300'),create('AC002',day(-30),'Transfer','departmentId','Finance')]);
+  const checked=await upload([create('AC001',day(-400),'Hired','basicSalary','3300'),create('AC002',day(-400),'Hired','departmentId','Finance'),create('AC002',day(-30),'Transfer','departmentId','Finance')]);
   expect(keysOf(checked.preview)).toHaveLength(2);
   expect(employeeOf(checked.preview,'AC001').replace?.closedPayrollPeriods).toEqual([]);
   // After the check, payroll closes a month that AC001's rolled-back transfer and corrected hire salary both reach.
@@ -266,7 +275,7 @@ describe('Movement import: remove all existing Movement events before import (0f
   const period=day(-200).slice(0,7);await closedPayrollFor(ac1,period);
   const slips=()=>owner.db.select().from(s.payslip).where(eq(s.payslip.employmentId,ac1));
   const issued=await slips();expect(issued).toHaveLength(1);
-  const checked=await upload([create('AC001',day(-30),'Transfer','departmentId','Finance')]);
+  const checked=await upload([create('AC001',day(-400),'Hired','departmentId','Finance'),create('AC001',day(-30),'Transfer','departmentId','Finance')]);
   expect(employeeOf(checked.preview,'AC001').replace?.closedPayrollPeriods).toEqual([period]);
   await expect(confirm(checked,{confirmReplace:'REPLACE'})).rejects.toThrow(/closed payroll stays as issued/);
   expect(await liveDates(ac1)).toEqual([['transfer',day(-300)]]);
@@ -333,7 +342,7 @@ describe('Movement import: remove all existing Movement events before import (0f
 
  it('the background check binds the option (migration 10000); its save needs REPLACE and replaces as the synchronous one does',async()=>{
   await createMovementEvent(a,{employmentId:ac1,kind:'transfer',effectiveDate:day(-300),departmentId:b.deptB});
-  const content=file([create('AC001',day(-30),'Transfer','departmentId','Finance')]);
+  const content=file([create('AC001',day(-400),'Hired','departmentId','Finance'),create('AC001',day(-30),'Transfer','departmentId','Finance')]);
   const started=await startMovementCheckJob(a,{name:'replace.csv',content,locale:'en',operationKey:randomUUID(),replaceHistory:true});
   const [admitted]=await owner.client<{shape:Record<string,string>;input:Record<string,unknown>;forged:boolean}[]>`
    select k.input_shape as shape,j.input,app.bulk_job_input_conforms(k.input_shape,k.input_max_bytes,j.input||'{"replaceHistory":"true"}'::jsonb) as forged
@@ -344,7 +353,7 @@ describe('Movement import: remove all existing Movement events before import (0f
   expect(await finished(started.job.id)).toBe('completed');
   const checked=(await getMovementCheckJob(a,started.job.id)).result!;
   expect(checked.preview.replaceHistory).toBe(true);
-  expect(employeeOf(checked.preview,'AC001').replace).toMatchObject({removed:1,withdrawn:0,hire:null});
+  expect(employeeOf(checked.preview,'AC001').replace).toMatchObject({removed:1,withdrawn:0,hire:{changed:false}});
   const input={attemptId:checked.attemptId,previewHash:checked.previewHash,employees:keysOf(checked.preview),acknowledgeExcluded:true,locale:'en'};
   await expect(startMovementImportJob(a,input)).rejects.toThrow(/Type REPLACE/);
   const saving=await startMovementImportJob(a,{...input,confirmReplace:'REPLACE'});

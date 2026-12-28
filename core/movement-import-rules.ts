@@ -8,11 +8,25 @@ import {workforceEmploymentSetPredicate} from './workforce-access';
 import {deriveEmploymentStatus} from './employment-status';
 import {EMPLOYMENT_TEST_RECORD_EVENT} from './movement-import-admission';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {addEmploymentPeriod} from '../lib/employment-period';
 import type {MovementImportRecord} from '../lib/movement-import-contract';
 import type {CreateMovementInput,MovementCurrentState} from './movement';
 export type MovementManagerEvidence={row:number;manager:string;marked:boolean;revision:string|null};
 function cents(raw:string){if(!/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(raw))throw new Error('invalid_number:incrementAmount');const [n,d='']=raw.split('.');return BigInt(n)*BigInt(100)+BigInt(d.padEnd(2,'0'));}
-export async function movementImportRulesTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,input:CreateMovementInput,before:MovementCurrentState,behaviour:string,salaryAdapted=false){
+/** Board af21d85f — what one employee's rebuilt history has said so far, kept by the check and the commit while they apply
+ * the file's rows in order. It exists only for an employee whose existing movements were just removed (never taken from a
+ * request): each row is then judged on its own date against the rows before it, not against the employee's status today.
+ * `confirmed`: a Confirmation row was applied. `hireMoved`: the file moved the hire, so a probation end written for the
+ * previous hire date says nothing about this one. */
+export type MovementRebuild={confirmed:boolean;hireMoved:boolean};
+/** The probation end the rebuilt rows give: the date an extension or First Hired set, else the probation period from the
+ * hire date, else (the hire did not move) the dates kept from the hire. Null: the file and the record give none. */
+export function rebuiltProbationEnd(emp:{hiredOn:string;confirmationDate:string|null;extendedConfirmationDate:string|null;probationEndDate:string|null;provisionalEndOn:string|null;probationValue:string|number|null;probationUnit:string|null;probationMonths:string|number|null},rebuild:Pick<MovementRebuild,'hireMoved'>):string|null{
+ return emp.extendedConfirmationDate??emp.confirmationDate??addEmploymentPeriod(emp.hiredOn,emp.probationValue??emp.probationMonths,emp.probationValue!=null?emp.probationUnit:'month')??(rebuild.hireMoved?null:emp.probationEndDate??emp.provisionalEndOn);
+}
+/** The Check file warning on a Confirmation dated before the probation end of the rebuilt history. */
+export const MOVEMENT_CONFIRMATION_EARLY='movement_confirmation_early';
+export async function movementImportRulesTx(tx:Tx,ctx:SessionContext,record:MovementImportRecord,input:CreateMovementInput,before:MovementCurrentState,behaviour:string,salaryAdapted=false,rebuild?:MovementRebuild){
  const warnings:string[]=[],references:MovementManagerEvidence[]=[];let baselineDate:string|undefined;
  // Apply this only to a genuinely different resolved manager, not an unchanged legacy reference.
  if(input.managerEmploymentId&&input.managerEmploymentId!==before.managerEmploymentId){
@@ -31,7 +45,13 @@ export async function movementImportRulesTx(tx:Tx,ctx:SessionContext,record:Move
  if(behaviour==='salaryAdjustment'&&input.basicSalary===undefined)throw new Error('required:basicSalary');
  const [emp]=await tx.select().from(employment).where(eq(employment.id,input.employmentId)).limit(1);
  if(!emp)throw new Error('employee_not_available');
- if(['confirmation','probationExtension'].includes(behaviour)){
+ if(rebuild&&['confirmation','probationExtension'].includes(behaviour)){
+  // Board af21d85f — a complete past history: only an earlier Confirmation row of the file ends the probation.
+  if(rebuild.confirmed)throw new Error('probation_required');
+  const end=rebuiltProbationEnd(emp,rebuild);
+  if(behaviour==='probationExtension'&&(!input.endDate||input.endDate<=(end??input.effectiveDate)))throw new Error('probation_end_must_be_later:endDate');
+  if(behaviour==='confirmation'&&end&&input.effectiveDate<end)warnings.push(MOVEMENT_CONFIRMATION_EARLY+':'+end);
+ }else if(['confirmation','probationExtension'].includes(behaviour)){
   const status=deriveEmploymentStatus({...emp,finalConfirmationDate:emp.extendedConfirmationDate??emp.confirmationDate},todayInKualaLumpur());
   if(status!=='probation')throw new Error('probation_required');
   const end=emp.extendedConfirmationDate??emp.confirmationDate??emp.probationEndDate??emp.provisionalEndOn;

@@ -1,3 +1,59 @@
+# OT Claimable Condition (board b0cdd1da, stage 1), 28 December 2026
+
+Reserve `10780_overtime_claim_condition`, journal index `14180`, timestamp `1795495010780`, SQL SHA-256
+`819ab1e6ce0b7bb5b985347f568e232180450e13491415508afa1c69eb58c03c`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on main `265bd2eeb8`, whose journal ends at `10700_leave_benefit_date`
+(index `14100`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10780 may be
+installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner. `10790` was held for the same item and is not used.
+
+Four new tables: `overtime_claim_template` (the ordered list), `overtime_claim_template_version` (append only),
+`overtime_claim_version_salary` (the Basic Salary range, in a table of its own because fewer people read it) and
+`overtime_claim_decision` (append only: which template decided each overtime request and each date of a Replacement Credit request).
+Row security: templates are read by HR of one of their companies and written by HR of all of them, as they were and as they become;
+the salary range is read by those who may write it; a decision is inserted with the request it belongs to and read by HR of the
+employee's company. Grants: SELECT and INSERT, UPDATE of nine columns of the template, no DELETE. Functions: three readers for a
+submission, the move, the in-use answer of a company, and owner-only guards. Timing evidence:
+`test/overtime-claim-10780-timing.test.ts`. No existing row, rule or function changes, no backfill and no data script: with no
+template every request is decided as before, and the previous web version keeps working after the migration (its requests have no
+decision and read "Not recorded"). This record carries no deployment authority.
+
+# Waiting decisions for a movement overwrite (board af21d85f, stage 1), 28 December 2026
+
+Reserve `10770_movement_replace_postings`, journal index `14170`, timestamp `1795495010770`, SQL SHA-256
+`f0fd2f6db4d8005ab5b8176693b7b0d497b99819326e4e30790056a8bf932d5d`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on main `265bd2eeb8`, whose journal ends at `10700_leave_benefit_date` (index `14100`).
+10710 to 10760 ARE NOT IN THIS BRANCH: 10770 must never be installed before them if they ship, because a lower number arriving
+after a higher one is applied would be silently skipped. It needs none of them. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One definer function, `app.movement_replace_postings(uuid)`, executable by the application role only. For one employment it
+returns the source, event type and status of every waiting Personnel Posting and of every approved one that created a movement,
+with that movement's id; no value, reason or approver. The caller must hold `workforce.maintain` for the employment, otherwise it
+is refused (42501), never answered with an empty list. The movement import's "Overwrite All Existing Movement Records" asks it so
+that it leaves out an employee whose Probation, Offboarding or Contract Personnel decision is waiting for approval. No table,
+column, policy, index or data change, no backfill and no data script; the previous build never calls it. This record carries no
+
+# Transaction Submission: HR chooses the payroll cycle (board c464e05a, revision 1), 28 December 2026
+
+Reserve `10760_payroll_txn_submission_cycle_by_hr`, journal index `14160`, timestamp `1795495010760`, SQL SHA-256
+`6ebd9de911c003b78c94e52889a7fe5765042b0fe688bf33f9f63babed8e9089`. PROVISIONAL: allocated by the release
+coordinator on 28 December 2026. Built on main `265bd2eeb8`, whose journal ends at `10700_leave_benefit_date`
+(index `14100`). A lower number arriving after a higher one is applied would be silently skipped, so nothing below 10760 may be
+installed after it: the numbers between 10700 and 10760 belong to other work and go first or are given up. It needs none of them.
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+`payroll_txn_submission.cycle_pending` (NOT NULL DEFAULT false, a constant, so no row is rewritten) with a CHECK that a pending
+submission names no cycle; `payroll_txn_submission_action.cycle_name` with a CHECK, and the action `cycle_chosen` in the list of
+actions. Two existing row rules of the action table are narrowed: a submitter neither reads nor writes a `cycle_chosen` entry.
+`app.payroll_txn_submission_guard` is restated from 10690's text; what differs is listed in the migration's header. No table, key,
+index, grant or data script.
+
+DATA: none changed. Every existing submission keeps its payroll cycle and reads as chosen. The previous web version keeps working
+against this schema: what it inserts is chosen by its submitter as before, and it cannot send a submission whose cycle is not
+chosen. This entry gives no deployment authority.
+
 # Performance Core: the KPI record (PR 718), 27 December 2026
 
 Reserve `10710_performance_core_record`, journal index `14110`, timestamp `1795495010710`, SQL SHA-256

@@ -870,6 +870,9 @@ export type CorrectHireDetailsInput = {
   /** 2260a06b — the current type's end date. A date for the other type is refused. */
   endDates?: Partial<Record<HireCorrectionEndDateField, string | null>>;
   reason?: string | null;
+  /** Board af21d85f — an overwriting Movement import only: records that take a corrected hire company also take that
+   * company's Business Group and organisation tags, as every other company move does. No form sets it. */
+  organisationFollowsCompany?: boolean;
 };
 
 export type CorrectHireDetailsResult = {
@@ -996,6 +999,13 @@ export async function correctHireDetails(
       const fields = HIRE_CORRECTION_ASSIGNMENT_FIELDS.filter((f) => changed.has(f) && i < plan.span[f]);
       if (fields.length) perVersion.push({ v, fields });
     });
+    if (input.organisationFollowsCompany && informationChange?.fields.includes('companyId')) {
+      const moved = new Set<string>(informationChange.assignment.filter((row) => row.fields.includes('companyId')).map((row) => row.insertedId));
+      for (const v of plan.chain) {
+        if (!moved.has(v.row.id) || perVersion.some((entry) => entry.v === v)) continue;
+        if ((await deriveCompanyOrganisationTx(tx, ctx, { companyId: v.companyId, asOf: v.row.validFrom })).status !== 'legacy') perVersion.push({ v, fields: [] });
+      }
+    }
 
     // ── validate every new label against the company of EVERY version it lands on ──
     for (const { v, fields } of perVersion) {

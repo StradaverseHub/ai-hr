@@ -26,6 +26,7 @@ import {withAgentActionGuard} from '../../core/assistant-actions/agent-action-gu
 import {isApprovalDecisionRefusal} from '../../core/approvals';
 import {pgSqlState} from '../../lib/db-error';
 import {AttendanceWorkflowError} from '../../lib/attendance-workflow';
+import {OvertimeClaimNotAllowedError,OvertimeClaimUnavailableError} from '../../lib/overtime-claim';
 import {plannedOvertimeMinutes} from '../../lib/overtime-duration';
 import {ASSIGNED_ATTENDANCE_DECISION_ACTION} from '../../lib/assistant-actions/assigned-decision-contract';
 import {ToolChangeInputError,ToolChangeRefusedError,type ToolChangePreview,type ToolChangeReceipt,type ToolChangeSteps,type ToolChangeSubject} from '../../core/tool-contract';
@@ -88,6 +89,9 @@ function requestRefusal(error:unknown):string|null{
  if(error instanceof AttendanceCorrectionPendingError)return 'already_waiting';
  if(error instanceof AttendanceCorrectionFutureDateError)return 'future_date';
  if(error instanceof AttendanceWorkflowError)return 'no_approval_route';
+ // OT Claimable Condition: only that it may not be claimed. The template and its reason are never given to the assistant.
+ if(error instanceof OvertimeClaimNotAllowedError)return error.kind==='none'?'overtime_not_claimable':'overtime_pay_not_claimable';
+ if(error instanceof OvertimeClaimUnavailableError)return REQUEST_PAGE;
  return error instanceof Error&&error.constructor===Error&&!pgSqlState(error)?REQUEST_PAGE:null;
 }
 export const REQUEST_CORRECTION_STEPS:ToolChangeSteps<RequestCorrectionInput>=Object.freeze({

@@ -89,7 +89,7 @@ export function movementImportJobHttpError(error:unknown){
  * the browser's operation key (one attempt per upload, as the synchronous check recorded it). The bytes are the job's
  * source content, removed when the job ends. */
 export type MovementCheckJobInput={name:string;locale:string;operationKey?:string;
- /** Board 0fa3eb53 step 1 — "Remove all existing Movement events before import". Present only when ticked (the key is
+ /** Board 0fa3eb53 step 1 — "Overwrite All Existing Movement Records". Present only when ticked (the key is
   *  left out otherwise, so the stored input of an ordinary check is unchanged); the worker validates it strictly. */
  replaceHistory?:boolean;
  /** Board 8753bcbc — "Historical records only". Present only when chosen, exactly as replaceHistory; never both. `name`

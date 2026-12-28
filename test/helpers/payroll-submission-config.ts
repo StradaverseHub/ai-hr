@@ -102,8 +102,8 @@ export async function submissionWorld() {
     order by created_at, payroll_individual_txn.amount, id`;
 
   /** A submission of one company with these rows, sent by `by`, under the configuration named when there are several. */
-  const send = async (by: SessionContext, p: { configId?: string; companyId?: string; payrollCycleId?: string | null; period?: string; lines: ReturnType<typeof lineOf>[] }): Promise<{ id: string; reference: string }> => {
-    const made = await createSubmission(by, { configId: p.configId, companyId: p.companyId ?? companyA, payPeriod: p.period ?? PERIOD, payrollCycleId: p.payrollCycleId, today: TODAY });
+  const send = async (by: SessionContext, p: { configId?: string; companyId?: string; period?: string; lines: ReturnType<typeof lineOf>[] }): Promise<{ id: string; reference: string }> => {
+    const made = await createSubmission(by, { configId: p.configId, companyId: p.companyId ?? companyA, payPeriod: p.period ?? PERIOD, today: TODAY });
     for (const line of p.lines) await addSubmissionLine(by, { id: made.id, expectedVersion: await versionOf(made.id), line });
     await submitSubmission(by, { id: made.id, expectedVersion: await versionOf(made.id), today: TODAY });
     return made;
@@ -125,17 +125,18 @@ export async function runTransfer(jobId: string, max = 400): Promise<{ state: st
   }
   throw new Error('the transfer did not finish');
 }
-/** Check before transfer (stage 2), run to its end. */
-export async function check(by: SessionContext, id: string): Promise<{ jobId: string; state: string; error: string | null }> {
-  const { jobId } = await startSubmissionCheck(by, { id, expectedVersion: await versionOf(id) });
+/** Check before transfer (stage 2) in the payroll cycle HR chooses (c464e05a), run to its end. Without one the choice on the
+ *  submission stays, or it is the regular payroll of a company that has no cycles. */
+export async function check(by: SessionContext, id: string, payrollCycleId?: string): Promise<{ jobId: string; state: string; error: string | null }> {
+  const { jobId } = await startSubmissionCheck(by, { id, expectedVersion: await versionOf(id), payrollCycleId });
   return { jobId, ...await runTransfer(jobId) };
 }
 /** The check HR's page shows, which a transfer names. */
 export const checkIdOf = async (id: string): Promise<string | undefined> =>
   (await owner.client<{ job_id: string }[]>`select job_id from payroll_txn_submission_check where submission_id = ${id}::uuid`)[0]?.job_id;
 /** Check, then transfer what the check found valid. */
-export async function transfer(by: SessionContext, id: string): Promise<{ jobId: string; state: string; error: string | null }> {
-  const checked = await check(by, id);
+export async function transfer(by: SessionContext, id: string, payrollCycleId?: string): Promise<{ jobId: string; state: string; error: string | null }> {
+  const checked = await check(by, id, payrollCycleId);
   const { jobId } = await startSubmissionTransfer(by, { id, expectedVersion: await versionOf(id), checkId: checked.jobId, validOnly: true });
   return { jobId, ...await runTransfer(jobId) };
 }
