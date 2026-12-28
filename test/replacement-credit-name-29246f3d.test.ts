@@ -45,9 +45,9 @@ const RENAMED: Record<string, readonly string[]> = {
     'admin.leaveManagement.details.deduction_credit_paid_out', 'admin.leaveManagement.details.deduction_credit_reversed',
     'admin.leaveManagement.details.src_leave_credit',
     'replacementRequest.formulaReview.subjectToApproval', 'replacementRequest.formulaReview.errors.fractional',
-    'replacementRequest.formulaReview.errors.ordinaryDisabled', 'replacementRequest.title', 'replacementRequest.submittedToast',
+    'replacementRequest.formulaReview.errors.ordinaryDisabled', 'replacementRequest.submittedToast',
     'leaveCreditHistory.title', 'leaveCreditHistory.description', 'leaveCreditHistory.viewAria', 'leaveCreditHistory.cancelTitle',
-    'leaveCreditHistory.cancelledToast', 'leaveCreditHistory.cancelNotPending', 'leaveCreditHistory.empty', 'leaveCreditHistory.emptyFiltered',
+    'leaveCreditHistory.cancelledToast', 'leaveCreditHistory.cancelNotPending', 'leaveCreditHistory.emptyFiltered',
     'assistant.workspace.specialistFindings.credit_recorded_not_new_eligibility', 'assistant.workspace.jobs.module_toil',
     'assistant.workspace.decisionActions.toil.consequence', 'assistant.workspace.nativeOutcomes.action_toil_credit_grant',
     'assistant.workspace.hrActions.creditFlow', 'assistant.workspace.hrActions.credit.title', 'assistant.workspace.hrActions.credit.description',
@@ -120,10 +120,12 @@ describe('29246f3d — Replacement Credit in every catalogue', () => {
     expect(en['leaveCreditHistory.title']).toBe('Replacement Credit Request');
     expect(en['nav.leaveCreditDetails']).toBeUndefined();
     expect(en['admin.leaveCredit.addButton']).toBe('+ Add Replacement Credit');
-    expect(en['replacementRequest.trigger']).toBe('Request Credit'); // c507f512 revision 5, decision D2
-    expect(en['replacementRequest.title']).toBe('Replacement Credit request');
+    // 2af612d5, decision D2 — the button and the form it opens are named by what the employee does; the empty list says so too.
+    expect(en['replacementRequest.trigger']).toBe('Apply Credit');
+    expect(en['replacementRequest.title']).toBe('Apply Credit');
+    expect(en['leaveCreditHistory.empty']).toBe('No records yet.');
+    expect(en['leaveCreditHistory.emptyHint']).toBe('Select {button} to ask for credit for a day you worked.');
     // Mid-sentence lower case stays lower case.
-    expect(en['leaveCreditHistory.empty']).toBe('You have no replacement credit records yet.');
     expect(en['admin.replacementLeave.footnote']).toMatch(/^Replacement credits are granted /);
   });
 

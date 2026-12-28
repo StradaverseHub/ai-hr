@@ -257,7 +257,7 @@ export default async function ReplacementCreditRequestPage({
         </CreditFilterPanel>
       </Card>
 
-      <Card className="overflow-hidden p-0">
+      <Card className="overflow-hidden p-0" data-testid="lch-list">
         {datesReversed ? (
           <p role="alert" className="p-6 text-sm text-red-700 dark:text-red-400" data-testid="lch-dates-reversed">
             {t('filters.datesReversed')}

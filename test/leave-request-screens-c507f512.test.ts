@@ -1,20 +1,24 @@
 /**
  * c507f512 — the two screens themselves, rendered by their own pages for real people in the database: where the
- * Request Credit button is and is not, what the browser is handed, whose application `?request=` opens, and that every
+ * Apply Credit button is and is not, what the browser is handed, whose application `?request=` opens, and that every
  * retired address still arrives without a loop. All names are invented.
  * 12fbab87 — the Apply Leave button is on the My Leave Balance heading, once, whatever the balances read answers.
+ * 2af612d5 — the notice where the Apply Credit button is not: who also gets a link to the setting, and what it opens.
  * c7655244 — the list is on Leave › Approval Status (/leave/approval-status): own rows only, its empty states, and the
  * addresses that asked Leave Request for the list.
  */
 import { randomUUID } from 'node:crypto';
-import { isValidElement } from 'react';
+import { createElement, isValidElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { NextIntlClientProvider } from 'next-intl';
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { and, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ session: undefined as unknown, dashboard: 'real' as 'real' | 'fail' | 'empty', noEligible: false }));
+const state = vi.hoisted(() => ({ session: undefined as unknown, scope: undefined as string | undefined, dashboard: 'real' as 'real' | 'fail' | 'empty', noEligible: false }));
 vi.mock('next/headers', () => ({
   headers: async () => new Headers({ 'x-pathname': '/leave' }),
-  cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false, set: () => undefined, delete: () => undefined }),
+  cookies: async () => ({ get: (name: string) => (name === 'company_scope' && state.scope ? { name, value: state.scope } : undefined), getAll: () => [], has: () => false, set: () => undefined, delete: () => undefined }),
 }));
 vi.mock('next-intl/server', () => {
   const translator = (namespace?: string) => {
@@ -74,6 +78,9 @@ import ApprovalStatusPage from '../app/leave/approval-status/page';
 import CreditPage from '../app/leave/credit/page';
 import HistoryPage from '../app/leave/history/page';
 import CreditDetailsPage from '../app/leave/credit-details/page';
+import RulesPage from '../app/admin/leave-config/leave-credit/rules/page';
+import { ReplacementCreditConfiguration } from '../app/admin/leave-config/leave-credit/rules/configuration';
+import en from '../messages/en.json';
 import { addDays } from './helpers/leave-booking-frame';
 import { serverTreeSnapshot } from './helpers/server-tree-snapshot';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
@@ -129,7 +136,13 @@ const FORM = 'ReplacementLeaveRequestDialog', NOTICE = 'ReplacementAvailabilityN
 const offered = async (who: SessionContext, sp: Search = {}) => {
   const all = await parts('/leave/credit', who, sp);
   const one = (name: string) => all.find((p) => p.name === name)?.props ?? null;
-  return { form: one(FORM), notice: (one(NOTICE)?.availability ?? null) as { allowed: boolean; reason?: string; requiresFirstScheduleConsent?: boolean } | null, table: one('CreditRequestTable') };
+  return {
+    form: one(FORM),
+    notice: (one(NOTICE)?.availability ?? null) as { allowed: boolean; reason?: string; requiresFirstScheduleConsent?: boolean } | null,
+    setting: one(NOTICE)?.setting as { href: string; company: string } | null,
+    refused: one(NOTICE)?.refused,
+    table: one('CreditRequestTable'),
+  };
 };
 
 let b: Base, admin: SessionContext;
@@ -335,6 +348,119 @@ describe('Replacement Credit Request offers the form exactly where Leave Request
     } finally {
       await owner.db.update(schema.leaveType).set({ archivedAt: null }).where(isReplacement);
     }
+  });
+});
+
+describe('2af612d5 · the link to the setting that keeps the button away', () => {
+  let fern: { id: string; name: string }, hrOfFern: SessionContext, hrOfBoth: SessionContext;
+  const only = async (who: SessionContext, companyId: string) => {
+    await owner.db.update(schema.roleAssignment).set({ companyId }).where(eq(schema.roleAssignment.appUserId, who.userId!));
+    return who;
+  };
+  const RULES = '/admin/leave-config/leave-credit/rules', SECTION = '#employee-request-permission';
+  beforeAll(async () => {
+    [fern] = await owner.db.select({ id: schema.company.id, name: schema.company.legalName }).from(schema.company).where(eq(schema.company.legalName, 'Fictional Fern Sdn Bhd'));
+    // Both work in the main company. One is HR of the other company only; the other is HR of both.
+    hrOfFern = await only((await hire('Farah Fern', 'hr_admin', 9000)).ctx, fern.id);
+    hrOfBoth = await only((await hire('Bo Both', 'hr_admin', 9000)).ctx, fern.id);
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: hrOfBoth.userId!, companyId: b.companyId, role: 'hr_admin' });
+  });
+  afterEach(async () => { state.scope = undefined; await setToilPolicy(admin, policy(b.companyId, { requestEligibility: null })); });
+
+  /** The settings page as it is drawn, without the map of the other settings beside it. */
+  const settingsPage = (props: Record<string, unknown>) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: {} as never },
+    createElement(NextIntlClientProvider, { locale: 'en', messages: en as never, timeZone: 'Asia/Kuala_Lumpur', children: createElement(ReplacementCreditConfiguration, { ...props, map: null } as never) })));
+
+  it.each([
+    ['employees may not ask', { employeeRequestEnabled: false }, 'employee_requests_off', SECTION],
+    ['the company does not use it', { enabled: false }, 'not_enabled', ''],
+    ['this person is not chosen', { requestEligibility: { departmentIds: [b.deptB] } }, 'not_eligible', SECTION],
+  ] as const)('%s: only for HR of the company the record is in', async (_why, over, reason, section) => {
+    await setToilPolicy(admin, policy(b.companyId, over));
+    const [mine] = await owner.db.select({ name: schema.company.legalName }).from(schema.company).where(eq(schema.company.id, b.companyId));
+    for (const who of [hr, hrOfBoth]) {
+      const { form, notice, setting } = await offered(who);
+      expect(form).toBeNull();
+      expect(notice).toMatchObject({ allowed: false, reason });
+      expect(setting).toEqual({ company: mine.name, href: `${RULES}?company=${b.companyId}${section}` });
+    }
+    for (const who of [emp, manager, hrOfFern]) expect(await offered(who)).toMatchObject({ form: null, notice: { allowed: false, reason }, setting: null });
+    // The top bar has another company chosen, so the settings page would open that one: no link rather than the wrong company.
+    state.scope = fern.id;
+    expect((await offered(hrOfBoth)).setting).toBeNull();
+  });
+
+  it('opens the settings of that company, with the switch the sentence names in the section it goes to', async () => {
+    await setToilPolicy(admin, policy(b.companyId, { employeeRequestEnabled: false }));
+    // Named first by the list of the page is the other company, so an address the page did not take would show here.
+    const { setting } = await offered(hrOfBoth);
+    const [address, anchor] = setting!.href.split('#');
+    const { company } = searchOf(address!);
+    state.session = hrOfBoth;
+    const opened = await partsOf(await RulesPage({ searchParams: Promise.resolve({ company: company as string }) }));
+    const shown = opened.find((p) => p.name === 'ReplacementCreditConfiguration')!;
+    expect(shown.props.company).toMatchObject({ id: b.companyId });
+    expect(shown.props.inUse).toBe(true);
+    const html = settingsPage(shown.props);
+    const section = html.slice(html.indexOf(`id="${anchor}"`));
+    expect(html).toContain(`id="${anchor}"`);
+    for (const name of [en.admin.replacementCreditConfig.requestsTitle, en.admin.replacementCreditConfig.requestsSwitch, en.admin.replacementCreditConfig.selectButton]) expect(section, name).toContain(name);
+  });
+
+  it('a company that does not use it opens on the button the sentence names', async () => {
+    await setToilPolicy(admin, policy(b.companyId, { enabled: false }));
+    const { setting } = await offered(hr);
+    state.session = hr;
+    const opened = await partsOf(await RulesPage({ searchParams: Promise.resolve({ company: searchOf(setting!.href).company as string }) }));
+    const shown = opened.find((p) => p.name === 'ReplacementCreditConfiguration')!;
+    expect(shown.props).toMatchObject({ company: { id: b.companyId }, inUse: false });
+    const html = settingsPage(shown.props);
+    expect(html).toContain(en.admin.replacementCreditConfig.start);
+  });
+
+  it('a cause no setting there decides has no link, for HR either', async () => {
+    expect(await offered(hrWithoutAddOn)).toMatchObject({ notice: { reason: 'module_off' }, setting: null });
+    const [dept] = await owner.db.select({ id: schema.department.id }).from(schema.department).where(eq(schema.department.companyId, fern.id));
+    const hrProtected = (await hire('Hana Protected', 'hr_admin', 2000, fern.id, dept.id)).ctx;
+    expect(await offered(hrProtected)).toMatchObject({ notice: { reason: 'first_schedule_protected' }, setting: null });
+  });
+
+  it('a request refused a moment ago is said at once, and an ordinary visit is not', async () => {
+    await setToilPolicy(admin, policy(b.companyId, { employeeRequestEnabled: false }));
+    expect((await offered(emp, { refused: '1' })).refused).toBe(true);
+    expect((await offered(emp)).refused).toBe(false);
+  });
+});
+
+describe('2af612d5 · an empty list, the pages and Export', () => {
+  it('no records: the hint only for somebody who has the button, and no pages', async () => {
+    const may = await render('/leave/credit', manager);
+    expect(may).toContain('leaveCreditHistory.empty leaveCreditHistory.emptyHint');
+    expect(may).not.toContain('lch-pager');
+    await setToilPolicy(admin, policy(b.companyId, { employeeRequestEnabled: false }));
+    try {
+      const mayNot = await render('/leave/credit', manager);
+      expect(mayNot).toContain('leaveCreditHistory.empty');
+      expect(mayNot).not.toContain('emptyHint');
+    } finally {
+      await setToilPolicy(admin, policy(b.companyId));
+    }
+  });
+
+  it('the pages stand under the list, and Export keeps its place when a filter matches nothing', async () => {
+    const all = await render('/leave/credit', emp);
+    expect(all.indexOf('CreditRequestTable')).toBeGreaterThan(0);
+    expect(all.indexOf('lch-pager')).toBeGreaterThan(all.indexOf('CreditRequestTable'));
+    expect(all).toContain('"lch-export"');
+    const none = await render('/leave/credit', emp, { status: 'rejected' });
+    expect(none).toContain('leaveCreditHistory.emptyFiltered');
+    expect(none).toContain('"lch-export-none"');
+    expect(none).toContain('lch-pager');
+    expect((await render('/leave/credit', manager))).not.toContain('lch-export');
+    // Dates the wrong way round are said where the list would be, not above it.
+    const reversed = await render('/leave/credit', emp, { from: TODAY, to: addDays(TODAY, -5) });
+    expect(reversed.indexOf('lch-dates-reversed')).toBeGreaterThan(reversed.indexOf('lch-filter-form'));
+    expect(reversed).not.toContain('leaveCreditHistory.emptyFiltered');
   });
 });
 

@@ -24011,7 +24011,7 @@
       "firstScheduleBody": "您的工资等于或低于法定加班工资上限，因此您有权获得加班工资，而不是把时间折算为假期。贵[[legalEntity.oneLower]]可在{config} › {screen}下打开“{allowSwitch}”以允许折算；届时您需要在每一次申请中记录本人的同意。",
       "firstScheduleBodyAdmin": "该员工的工资等于或低于法定加班工资上限，因此其有权获得加班工资，而不是把时间折算为假期。在{config} › {screen}下打开“{allowSwitch}”即可允许折算，并在每一次申请中记录该员工本人的同意。",
       "hrCheckTitle": "替假额度不可用。",
-      "hrCheckBody": "请联系人力资源部。",
+      "hrCheckBody": "请联系人力资源部了解详情。",
       "hrCheckBodyAdmin": "没有当前薪资记录。请先添加，然后重试。",
       "notClaimableTitle": "不能申请替假。",
       "notClaimableBody": "您今天不能申请替假额度。请咨询人力资源部。",
