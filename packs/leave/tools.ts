@@ -472,6 +472,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'person keeps, no Leave tool reads it, and the agent capability inventory keeps the screen\'s actions on the backlog; a '
   +'contract for these is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',
   names:['checkEntitlementTableOverlap','listEntitlementTableEmployees','searchEntitlementSelection']},
+ {reason:'The tables the Select Eligible Employees panel can copy a selection from (board 4a310717): configuration behind the same '
+  +'screen as the reads above, and the agent capability inventory keeps its action on the backlog with theirs. Classified by the '
+  +'4a310717 build (28 December 2026).',names:['listEntitlementSelectionSources']},
  {reason:'The write behind Save Selection (board 16282297): it changes which employees an entitlement table holds, configuration a '
   +'person keeps through the screen (its server action is backlog:approve in lib/ai/agent-capability-inventory.ts). A contract '
   +'is the owner\'s decision, not the build\'s. Classified by the 16282297 build (17 December 2026).',

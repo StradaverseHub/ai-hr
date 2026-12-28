@@ -299,18 +299,18 @@ describe('10040 entitlement_eligibility_member rules at group scale (71 companie
  },600_000);
 
  it('the selection panel reads a page with its ticks from the member table, bounded, for every administrator',async()=>{
-  const PAGE=/order by rp\.full_name/i;
+  const PAGE=/^with emp as materialized/i;
   await expectStagingAccess();
   const [{single}]=Array.from(await owner.db.execute<{single:number}>(sql`select count(*)::int as single from employment
    where id = any(${`{${namedMembers.join(',')}}`}::uuid[]) and company_id = ${fixture.singleCompanyId}::uuid
      and hired_on <= ${TODAY}::date and (terminated_on is null or terminated_on >= ${TODAY}::date)`));
   for(const [label,ctx] of personas()){
-   const observed=await observeStatements(()=>searchEntitlementSelection(ctx,{templateLineageId:lineage.named,filter:{},ops:[],today:TODAY}));
+   const observed=await observeStatements(()=>searchEntitlementSelection(ctx,{templateLineageId:lineage.named,selection:{mode:'named',ops:[]},today:TODAY}));
    const page=observed.result;
    const expectedMatching=wholeGroup(label)?await activeIn(null):await activeIn([fixture.singleCompanyId]);
    expect(expectedMatching,`${label}: non-vacuous`).toBeGreaterThan(0);
    expect(page.matching,`${label}: matching`).toBe(expectedMatching);
-   expect(page.selected,`${label}: the saved ticks the administrator may see`).toBe(wholeGroup(label)?namedMembers.length:single);
+   expect(page.check?.chosen,`${label}: the saved ticks the administrator may see`).toBe(wholeGroup(label)?namedMembers.length:single);
    expect(page.rows.length).toBe(Math.min(50,expectedMatching));
    const {identity,statement}=statementOf(observed,PAGE);
    const explained=await explainWarm(identity,statement);

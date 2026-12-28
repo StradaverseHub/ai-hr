@@ -1,8 +1,8 @@
 'use server';
 
 /**
- * 16282297 — the server actions of an entitlement table's selection: the Select Eligible Employees panel (search, Save
- * Selection) and the table's View list.
+ * 16282297 — the server actions of an entitlement table's selection: the Select Eligible Employees panel (search with the
+ * check of what saving would do, the tables to copy from, Save Selection; 4a310717) and the table's View list.
  *
  * Every one asks `requireAdmin()` — the leave configuration administrator, as every other entitlement table action —
  * and reaches the services through packs/leave/service. Each is measured with `observeStatements` on the 5,000
@@ -21,17 +21,20 @@ import {
   EntitlementSelectionError,
   OverlappingEntitlementSelectionError,
   cleanSelectionCriteria,
+  listEntitlementSelectionSources,
   listEntitlementTableEmployees,
   reprojectEntitlementForLeaveTypeCohort,
   saveEntitlementTableSelection,
   searchEntitlementSelection,
+  type EntitlementSelectionPage,
   type OverlapConflict,
   type SelectionCursor,
-  type SelectionSearchResult,
+  type SelectionSource,
   type TableEmployee,
 } from '@/packs/leave/service';
 
-type Failure = { ok: false; error: string; conflicts?: OverlapConflict[]; conflictCount?: number };
+/** `stale`: the tables changed after the panel read them; it reads them again and keeps HR's choice. */
+type Failure = { ok: false; error: string; stale?: boolean; conflicts?: OverlapConflict[]; conflictCount?: number };
 
 async function failure(e: unknown): Promise<Failure> {
   const t = await getTranslations('admin.entitlementSelection');
@@ -57,6 +60,18 @@ async function failure(e: unknown): Promise<Failure> {
         return { ok: false, error: t('errorOutOfScope') };
       case 'table_missing':
         return { ok: false, error: t('errorTableMissing') };
+      case 'stale':
+        return { ok: false, error: t('errorStale'), stale: true };
+      case 'table_stopped':
+        return { ok: false, error: t('errorTableStopped') };
+      case 'empty_criteria':
+        return { ok: false, error: t('errorEmptyCriteria') };
+      case 'no_match':
+        return { ok: false, error: t('errorNoMatch') };
+      case 'company_needed':
+        return { ok: false, error: t('errorCompanyNeeded') };
+      case 'too_many_changes':
+        return { ok: false, error: t('errorTooManyChanges') };
       default:
         return { ok: false, error: t('errorInvalid') };
     }
@@ -65,21 +80,23 @@ async function failure(e: unknown): Promise<Failure> {
   return { ok: false, error: publicErrorMessage(e) };
 }
 
-/** One page of the panel: the matching employees with their ticks after the pending changes, and the two counts. */
+/** One page of the panel for the choice as it stands (nothing is stored), and on the first page what saving it would do. */
 export async function searchEntitlementSelectionAction(input: {
   templateLineageId: string;
+  selection: unknown;
   filter?: unknown;
-  ops?: unknown;
+  view?: unknown;
   after?: SelectionCursor | null;
-}): Promise<{ ok: true; value: SelectionSearchResult } | Failure> {
+}): Promise<{ ok: true; value: EntitlementSelectionPage } | Failure> {
   const s = await requireAdmin();
   try {
     return {
       ok: true,
       value: await searchEntitlementSelection(s, {
         templateLineageId: String(input?.templateLineageId ?? ''),
+        selection: input?.selection,
         filter: input?.filter,
-        ops: input?.ops,
+        view: input?.view,
         after: input?.after ?? null,
       }),
     };
@@ -88,9 +105,22 @@ export async function searchEntitlementSelectionAction(input: {
   }
 }
 
+/** "Copy from another table": the tables of every leave type whose selection can be copied into the panel. */
+export async function listEntitlementSelectionSourcesAction(input: {
+  templateLineageId: string;
+}): Promise<{ ok: true; value: SelectionSource[] } | Failure> {
+  const s = await requireAdmin();
+  try {
+    return { ok: true, value: await listEntitlementSelectionSources(s, { templateLineageId: String(input?.templateLineageId ?? '') }) };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
 /**
  * Save Selection. Refused, with nothing written, when the result would put an employee in two tables of the leave
- * type (the conflicts come back for the panel to list). After the commit, the leave type's balances are recalculated
+ * type (the conflicts come back for the panel to list), when nobody is chosen, or when the leave type's tables are no longer
+ * the ones the panel showed (`basis`, from its last check; a call without one is refused the same way). After the commit, the leave type's balances are recalculated
  * exactly as after any eligibility rule save (`recomputeAfterSave` in ./actions.ts): a background job per employee
  * when there is a signed-in user, best effort.
  */
@@ -98,7 +128,9 @@ export async function saveEntitlementSelectionAction(input: {
   templateLineageId: string;
   mode: 'criteria' | 'named';
   criteria?: unknown;
+  everyone?: boolean;
   ops?: unknown;
+  basis: string;
 }): Promise<{ ok: true; value: { memberCount: number | null; retiredRules: number } } | Failure> {
   const s = await requireAdmin();
   let saved;
@@ -108,7 +140,8 @@ export async function saveEntitlementSelectionAction(input: {
       selection:
         input?.mode === 'named'
           ? { mode: 'named', ops: Array.isArray(input?.ops) ? (input.ops as never) : [] }
-          : { mode: 'criteria', criteria: cleanSelectionCriteria(input?.criteria) },
+          : { mode: 'criteria', criteria: cleanSelectionCriteria(input?.criteria), everyone: input?.everyone === true },
+      basis: typeof input?.basis === 'string' ? input.basis : '',
     });
   } catch (e) {
     return failure(e);

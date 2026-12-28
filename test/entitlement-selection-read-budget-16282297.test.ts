@@ -1,7 +1,9 @@
 /** ADR 0181 read budgets for board 16282297 phase A (docs/architecture/FUTURE-BUILD-CONTRACT.md "Database read cost";
- * docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3): the three server actions of
+ * docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3): the four server actions of
  * app/admin/leave/entitlements/templates/selection-actions.ts —
- *  - searchEntitlementSelectionAction (one page of the Select Eligible Employees panel, with its counts);
+ *  - searchEntitlementSelectionAction (one page of the Select Eligible Employees panel, with the check of what a save would
+ *    do on its first page, 4a310717);
+ *  - listEntitlementSelectionSourcesAction (the tables a selection can be copied from, 4a310717);
  *  - saveEntitlementSelectionAction (Save Selection, and the recalculation job it queues);
  *  - listEntitlementTableEmployeesAction (View list).
  * (The set-up's code check went with the set-up, ef42c78b.)
@@ -44,23 +46,26 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {
+ listEntitlementSelectionSourcesAction,
  listEntitlementTableEmployeesAction,
  saveEntitlementSelectionAction,
  searchEntitlementSelectionAction,
 } from '../app/admin/leave/entitlements/templates/selection-actions';
 import {createEntitlementTemplate} from '../core/entitlement-template';
+import type {SelectionOp} from '../packs/leave/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {observeStatements} from './helpers/statement-observer';
 
-type Key='searchEntitlementSelectionAction'|'saveEntitlementSelectionAction'|'listEntitlementTableEmployeesAction';
+type Key='searchEntitlementSelectionAction'|'listEntitlementSelectionSourcesAction'|'saveEntitlementSelectionAction'|'listEntitlementTableEmployeesAction';
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising
  * one needs an ADR note. First values are the ceilings this change was built to; the measured values from the CI runner
  * are printed (SEL16282297_BUDGET) and recorded here once measured. Save is two transactions: the save, and the
  * recalculation job it queues afterwards. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  searchEntitlementSelectionAction:{transactions:1,statements:8},
+ listEntitlementSelectionSourcesAction:{transactions:1,statements:8},
  saveEntitlementSelectionAction:{transactions:2,statements:45},
  listEntitlementTableEmployeesAction:{transactions:1,statements:8},
 };
@@ -70,6 +75,8 @@ const TODAY=todayInKualaLumpur();
 let b:Base,fixture:ScaleFixture;
 const tables={byCriteria:'',byName:''};
 let restCompanies:string[]=[];
+/** The panel as it opens on the table chosen by name: nothing changed yet. */
+const SAVED={mode:'named',ops:[]};
 const measured:Record<string,{transactions:number;statements:number}>={};
 
 beforeAll(async()=>{
@@ -106,6 +113,13 @@ async function activeIn(companyIds:readonly string[]|null):Promise<number>{
   ${companyIds?sql`and company_id = any(${`{${companyIds.join(',')}}`}::uuid[])`:sql``}`));
  return n;
 }
+/** Save Selection as the panel sends it: with the basis of the check it last showed. */
+const saveNamed=(basis:string,ops:SelectionOp[])=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',ops,basis});
+/** That basis now. Read as the group administrator: it is the same for everyone, and not part of the save's own cost. */
+async function basisNow():Promise<string>{
+ state.session=personaCtx('group');
+ return ok(await searchEntitlementSelectionAction({templateLineageId:tables.byName,selection:{mode:'named',ops:[]}})).check!.basis;
+}
 const ok=<T,>(r:{ok:true;value:T}|{ok:false;error:string}):T=>{
  if(!r.ok)throw new Error(`expected ok, got ${r.error}`);
  return r.value;
@@ -119,29 +133,34 @@ describe('16282297 selection actions at group scale (71 companies, 5,000 employm
   const tenRest=fixture.activeEmploymentIds.filter(id=>restIds.has(id)).slice(0,10);
   expect(tenRest).toHaveLength(10);
   expect(ten.length).toBe(10);
-  const small=await measure('saveEntitlementSelectionAction','ten named','group',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
-   ops:[{kind:'clear'},{kind:'add',employmentIds:tenRest}]}));
+  const smallBasis=await basisNow();
+  const small=await measure('saveEntitlementSelectionAction','ten named','group',()=>saveNamed(smallBasis,
+   [{kind:'clear'},{kind:'add',employmentIds:tenRest}]));
   expect(ok(small.result).memberCount).toBe(10);
   const expectedLarge=await activeIn(restCompanies);
   expect(expectedLarge,'non-vacuous: far more than ten').toBeGreaterThan(500);
-  const large=await measure('saveEntitlementSelectionAction','every active employee of 41 companies','group',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
-   ops:[{kind:'clear'},{kind:'addFiltered',filter:{criteria:{companyIds:restCompanies}}}]}));
+  const largeBasis=await basisNow();
+  const large=await measure('saveEntitlementSelectionAction','every active employee of 41 companies','group',()=>saveNamed(largeBasis,
+   [{kind:'clear'},{kind:'addFiltered',filter:{criteria:{companyIds:restCompanies}}}]));
   expect(ok(large.result).memberCount).toBe(expectedLarge);
   expect(large.row.statements,'a larger selection costs no more statements').toBeLessThanOrEqual(small.row.statements);
-  const multi=await measure('saveEntitlementSelectionAction','the same, granted every company','multi',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
-   ops:[{kind:'clear'},{kind:'addFiltered',filter:{criteria:{companyIds:restCompanies}}}]}));
+  const multiBasis=await basisNow();
+  const multi=await measure('saveEntitlementSelectionAction','the same, granted every company','multi',()=>saveNamed(multiBasis,
+   [{kind:'clear'},{kind:'addFiltered',filter:{criteria:{companyIds:restCompanies}}}]));
   expect(ok(multi.result).memberCount).toBe(expectedLarge);
   // A company-scoped administrator sees only their company; the table names employees of 41 others.
-  const single=await measure('saveEntitlementSelectionAction','a table naming other companies','single',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
-   ops:[{kind:'clear'},{kind:'addFiltered',filter:{criteria:{companyIds:[fixture.singleCompanyId]}}}]}));
+  const singleBasis=await basisNow();
+  const single=await measure('saveEntitlementSelectionAction','a table naming other companies','single',()=>saveNamed(singleBasis,
+   [{kind:'clear'},{kind:'addFiltered',filter:{criteria:{companyIds:[fixture.singleCompanyId]}}}]));
   expect(single.result).toMatchObject({ok:false,error:'admin.entitlementSelection.errorOutOfScope'});
   const [rule]=await owner.db.select({id:schema.entitlementEligibilityRule.id}).from(schema.entitlementEligibilityRule)
    .where(and(eq(schema.entitlementEligibilityRule.templateLineageId,tables.byName),isNull(schema.entitlementEligibilityRule.validTo)));
   const [{n}]=Array.from(await owner.db.execute<{n:number}>(sql`select count(*)::int as n from entitlement_eligibility_member where rule_id = ${rule.id}::uuid`));
   expect(n,'the refused save changed nothing').toBe(expectedLarge);
   // Overlapping the criteria table is refused, naming the conflict, and nothing is written.
-  const overlap=await measure('saveEntitlementSelectionAction','overlapping another table','group',()=>saveEntitlementSelectionAction({templateLineageId:tables.byName,mode:'named',
-   ops:[{kind:'add',employmentIds:ten}]}));
+  const overlapBasis=await basisNow();
+  const overlap=await measure('saveEntitlementSelectionAction','overlapping another table','group',()=>saveNamed(overlapBasis,
+   [{kind:'add',employmentIds:ten}]));
   expect(overlap.result.ok).toBe(false);
   expect(overlap.result.ok?0:overlap.result.conflictCount??0,'the employees in two tables are counted').toBe(10);
   expect(overlap.result.ok?'':overlap.result.error).toMatch(/^admin\.entitlementSelection\.overlapRefused/);
@@ -153,28 +172,38 @@ describe('16282297 selection actions at group scale (71 companies, 5,000 employm
  it('one panel page costs the same over 71 companies as over one, and counts the administrator\'s own employees',async()=>{
   const pages:Record<Persona,{row:{statements:number;transactions:number}}>={} as never;
   for(const persona of PERSONAS){
-   const observed=await measure('searchEntitlementSelectionAction','first page',persona,()=>searchEntitlementSelectionAction({templateLineageId:tables.byName,filter:{},ops:[]}));
+   const observed=await measure('searchEntitlementSelectionAction','first page',persona,()=>searchEntitlementSelectionAction({templateLineageId:tables.byName,selection:SAVED}));
    const value=ok(observed.result);
    const expected=persona==='single'?await activeIn([fixture.singleCompanyId]):await activeIn(null);
    expect(expected,'non-vacuous').toBeGreaterThan(0);
-   expect(value.matching,persona).toBe(Math.min(expected,10_000));
+   expect(value.matching,persona).toBe(expected);
    expect(value.rows.length).toBe(Math.min(50,expected));
-   if(persona!=='single')expect(value.selected).toBe(await activeIn(restCompanies));
+   if(persona!=='single')expect(value.check?.chosen).toBe(await activeIn(restCompanies));
    pages[persona]=observed;
    const filtered=await measure('searchEntitlementSelectionAction','select all filtered, searched',persona,()=>searchEntitlementSelectionAction({templateLineageId:tables.byName,
-    filter:{search:'Tan'},ops:[{kind:'addFiltered',filter:{search:'Tan'}}]}));
+    filter:{search:'Tan'},selection:{mode:'named',ops:[{kind:'addFiltered',filter:{search:'Tan'}}]}}));
    const f=ok(filtered.result);
-   expect(f.matching,'every page row matches the search').toBeGreaterThan(0);
+   expect(f.matching??0,'every page row matches the search').toBeGreaterThan(0);
    for(const r of f.rows)expect(r.name).toMatch(/Tan/);
-   for(const r of f.rows)expect(r.selected,'ticked by select all filtered').toBe(true);
-   const more=await measure('searchEntitlementSelectionAction','second page',persona,()=>searchEntitlementSelectionAction({templateLineageId:tables.byName,filter:{},ops:[],
+   // 4a310717: "Tick all matching" passes over the employees the other table has (the first thirty companies).
+   for(const r of f.rows)expect(r.selected,'ticked by tick all matching, unless another table has them').toBe(r.other===null);
+   const more=await measure('searchEntitlementSelectionAction','second page',persona,()=>searchEntitlementSelectionAction({templateLineageId:tables.byName,selection:SAVED,
     after:{name:value.rows[value.rows.length-1].name,id:value.rows[value.rows.length-1].employmentId}}));
    const second=ok(more.result);
+   expect(second,'only the first page carries the figures').toMatchObject({matching:null,check:null});
    if(value.more)expect(second.rows[0].employmentId).not.toBe(value.rows[0].employmentId);
   }
   expect(pages.group.row.statements,'71 companies, statements').toBeLessThanOrEqual(pages.single.row.statements);
   expect(pages.group.row.transactions,'71 companies, transactions').toBeLessThanOrEqual(pages.single.row.transactions);
  },600_000);
+
+ it('the tables to copy a selection from come in one statement, whoever asks',async()=>{
+  for(const persona of PERSONAS){
+   const observed=await measure('listEntitlementSelectionSourcesAction','opened',persona,()=>listEntitlementSelectionSourcesAction({templateLineageId:tables.byName}));
+   expect(ok(observed.result)).toEqual([{lineageId:tables.byCriteria,name:'First thirty companies',leaveType:'Fictional Budget Leave',sameLeaveType:true,
+    mode:'criteria',criteria:{companyIds:fixture.companyIds.slice(0,30)},employees:null,outsideScope:false}]);
+  }
+ },300_000);
 
  it('View list pages the table\'s employees in one transaction',async()=>{
   for(const persona of PERSONAS){

@@ -52,6 +52,8 @@ async function failure(e: unknown): Promise<Failure> {
         return { ok: false, error: t('errorStaleSelection') };
       case 'empty_named':
         return { ok: false, error: t('errorEmptyNamed') };
+      case 'too_many_changes':
+        return { ok: false, error: (await getTranslations('admin.entitlementSelection'))('errorTooManyChanges') };
       default:
         return { ok: false, error: e.message };
     }
