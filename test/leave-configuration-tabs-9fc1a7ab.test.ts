@@ -187,10 +187,12 @@ describe('ef42c78b · an Employee Assignment address opens Entitlement Table wit
       expect(to.pathname).toBe(TABLES);
       expect([...to.searchParams.keys()].filter((k) => k.startsWith('explain'))).toEqual([]);
     }
-    // The Entitlement Table page sends an address on only for an `explain…` name, and to the same place.
+    // The Entitlement Table page sends an address on for an `explain…` name, to the same place, and for a No Balance leave
+    // type (ea12f4c1), which has no such step, to Basic Information. Nothing else.
     const page = read('app/admin/leave-config/entitlement-tables/page.tsx');
-    expect(page.match(/redirect\(/g)).toHaveLength(1);
+    expect(page.match(/redirect\(/g)).toHaveLength(2);
     expect(page).toContain('redirect(leaveAssignmentForwardHref(sp0));');
+    expect(page).toContain("if (screenType?.noBalance) redirect(leaveTypeScreenHref(screenType.id, 'type', { error: sp.error }));");
     expect(page).not.toContain('LEAVE_ASSIGNMENT_HREF');
   });
 });

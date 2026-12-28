@@ -167,7 +167,7 @@ describe('ea12f4c1 · Criteria — no form on the leave type screen sets who is 
   it('the Entitlement Table step reads the saved conditions, and Basic Information reads them for a No Balance leave type', () => {
     const tablesPage = readFileSync(resolve(here, '../app/admin/leave-config/entitlement-tables/page.tsx'), 'utf8');
     expect(tablesPage).toContain('<SavedConditionsBox');
-    expect(pageSrc).toContain('<SavedConditionsLine');
+    expect(pageSrc).toContain('await SavedConditionsLine({ conditions })');
     // Read only: the component that names them draws no field and no button.
     const readOnly = readFileSync(resolve(here, '../app/admin/leave-config/types/eligibility-conditions.tsx'), 'utf8');
     for (const control of ['<input', '<select', '<button', '<form', '<textarea']) expect(readOnly, control).not.toContain(control);

@@ -741,7 +741,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     expect(rawTabsSrc).toContain(
       '<TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction}',
     );
-    expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name'];");
+    expect(rawTabsSrc).toContain("const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'entitlementType'];");
     expect(rawTabsSrc).toContain("const UNPAID_CONFIRM_FIELDS = ['unpaid'];");
     // a32e894e revision 4 — the Status switch, Duplicate and Delete are in the screen's header, on every tab; no form of
     // this tab carries them.
