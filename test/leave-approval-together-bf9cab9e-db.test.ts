@@ -252,7 +252,7 @@ describe('deciding', () => {
     const id = await f.apply(f.nurul);
     expect(await waitsFor(id, [f.manager, f.daniel, aina, sara])).toEqual(['Marcus Manager', 'Daniel Lim', 'Aina Approver', 'Sara Standin']);
     expect(await approve(sara, id)).toMatchObject({ status: 'pending' });
-    expect((await stepsOf(id)).map((s) => [s.status, s.acting, s.behalf, s.by])).toEqual([['approved', 'delegate', 'Marcus Manager', 'Sara Standin'], ['pending', null, null, null], ['pending', null, null, null]]);
+    expect((await stepsOf(id)).map((s) => [s.status, s.acting, s.by])).toEqual([['approved', 'delegate', 'Sara Standin'], ['pending', null, null], ['pending', null, null]]);
     expect(await waitsFor(id, [f.manager, f.daniel, aina, sara]), 'the person covered is not asked again').toEqual(['Daniel Lim', 'Aina Approver']);
     for (const who of [sara, f.manager]) await expect(approve(who, id), who.name).rejects.toThrow(REFUSED);
   });
@@ -266,7 +266,7 @@ describe('deciding', () => {
     expect((await stepsOf(id)).map((s) => [s.asks, s.status, s.acting]), 'their own first').toEqual([['direct_manager', 'pending', null], ['Daniel Lim', 'pending', null], ['Sara Standin', 'approved', 'assigned']]);
     expect(await waitsFor(id, [f.manager, sara]), 'and still asked for the person they cover').toEqual(['Marcus Manager', 'Sara Standin']);
     expect(await approve(sara, id)).toMatchObject({ status: 'pending' });
-    expect((await stepsOf(id)).map((s) => [s.status, s.acting, s.behalf])).toEqual([['approved', 'delegate', 'Marcus Manager'], ['pending', null, null], ['approved', 'assigned', null]]);
+    expect((await stepsOf(id)).map((s) => [s.status, s.acting])).toEqual([['approved', 'delegate'], ['pending', null], ['approved', 'assigned']]);
     expect(await waitsFor(id, [f.manager, sara])).toEqual([]);
     expect(await approve(f.daniel, id)).toMatchObject({ status: 'approved' });
   });
@@ -281,7 +281,7 @@ describe('deciding', () => {
     expect(await approve(sara, id)).toMatchObject({ status: 'pending' });
     expect(await answers(id)).toEqual(['direct_manager: approved', 'department_head: pending']);
     expect(await approve(sara, id)).toMatchObject({ status: 'approved' });
-    expect((await stepsOf(id)).map((s) => s.behalf)).toEqual(['Marcus Manager', 'Devi Head']);
+    expect((await stepsOf(id)).map((s) => [s.asks, s.acting, s.by])).toEqual([['direct_manager', 'delegate', 'Sara Standin'], ['department_head', 'delegate', 'Sara Standin']]);
   });
 
   it('HR can answer for an approver who is away, one at a time, and one decision never clears the level', async () => {
@@ -332,7 +332,9 @@ describe('who sees the request', () => {
     await approve(dewi, id);
     await approve(f.manager, id);
     for (const who of [f.daniel, dewi, stranger, foreign]) await getsNothing(who, id);
-    expect(await outsideLeaveRequest(evan.ctx, id)).toMatchObject({ currentStepIndex: 3, stepCount: 4, openLevel: null });
+    const alone = await outsideLeaveRequest(evan.ctx, id);
+    expect(alone).toMatchObject({ currentStepIndex: 3, stepCount: 4 });
+    expect(alone, 'asked alone: nothing about a level').not.toHaveProperty('openLevel');
     await approve(evan, id);
     for (const who of [f.daniel, dewi, evan]) await getsNothing(who, id);
   });
@@ -481,7 +483,7 @@ describe('every reader', () => {
     expect([await found(f.manager.employmentId), await found('role:hr_admin'), await found(f.daniel.employmentId), await found(evan.employmentId)]).toEqual([[id], [id], [], []]);
 
     const trail = (await ownLeaveApprovalTrails(f.nurul.ctx, [id])).get(id)!;
-    expect(trail.steps.map((s) => [s.approverName ?? s.kind, s.status, s.levelIndex, s.openTogether])).toEqual([
+    expect(trail.steps.map((s) => [s.decidedByName ?? s.approverName ?? s.kind, s.status, s.levelIndex, s.openTogether])).toEqual([
       ['Daniel Lim', 'approved', 0, true], ['Marcus Manager', 'pending', 0, true], ['hr_admin', 'pending', 0, true], ['Evan Later', 'pending', undefined, undefined]]);
     const phone = await ownLeaveRequestDetail(f.nurul.ctx, f.nurul.employmentId, id, (key: string) => key);
     expect(phone).toMatchObject({ outcome: 'found', request: { approvals: [{ level: 1, status: 'waiting' }, { level: 2, status: 'not_reached', names: ['Evan Later'] }] } });

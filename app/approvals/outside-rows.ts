@@ -28,7 +28,7 @@ export const outsideLeaveRow = (r: OutsideLeaveRequest): LeaveApprovalRow => ({
   id: r.id, personId: r.personId, employmentId: r.employmentId, employee: r.employee, employeeCode: r.employeeCode, leaveType: r.leaveType,
   typeCode: r.typeCode, appliedOn: new Date(r.createdAt), startDate: r.startDate, endDate: r.endDate, days: r.days, durationType: r.durationType ?? 'full_day',
   halfDayEdge: r.halfDayEdge, hours: r.hours, fromTime: r.fromTime, toTime: r.toTime, hasDocument: r.hasDocument, currentStepKind: r.currentStepKind,
-  currentStepIndex: r.currentStepIndex, stepCount: r.stepCount, openStepKinds: kindsOf(r), openLevel: r.openLevel, reason: r.reason, employeeRemark: r.employeeRemark, outsideCompany: r.company,
+  currentStepIndex: r.currentStepIndex, stepCount: r.stepCount, openStepKinds: kindsOf(r), openLevel: r.openLevel ?? null, reason: r.reason, employeeRemark: r.employeeRemark, outsideCompany: r.company,
   resubmittedFrom: r.resubmittedFrom,
   // Not read for this approver.
   unpaidDays: null, isEmergencyGroup: false, allowanceEligible: null, maternityReason: null, submittedByName: null,
@@ -37,5 +37,5 @@ export const outsideCancellationRow = (r: OutsideLeaveCancellation): LeaveCancel
   id: r.id, leaveRequestId: r.leaveRequestId, employmentId: r.employmentId, personId: r.personId, employee: r.employee, employeeCode: r.employeeCode,
   leaveType: r.leaveType, typeCode: r.typeCode, originalStart: r.originalStart, originalEnd: r.originalEnd, cancelDates: r.cancelDates,
   remainingDates: r.remainingDates, requestedDays: r.requestedDays, reason: r.reason, createdAt: new Date(r.createdAt),
-  currentStepKind: r.currentStepKind, currentStepIndex: r.currentStepIndex, stepCount: r.stepCount, openStepKinds: kindsOf(r), openLevel: r.openLevel, outsideCompany: r.company,
+  currentStepKind: r.currentStepKind, currentStepIndex: r.currentStepIndex, stepCount: r.stepCount, openStepKinds: kindsOf(r), openLevel: r.openLevel ?? null, outsideCompany: r.company,
 });

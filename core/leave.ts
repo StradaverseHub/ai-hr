@@ -7634,7 +7634,9 @@ export async function lockReviewedLeaveDecisionSourceTx(tx: Tx, supplied: Sessio
  return {ctx,req,steps:after.steps,closes:after.closes,subject};
 }
 async function reviewedLeaveDecisionPreflightTx(tx: Tx, supplied: SessionContext, selection: ReviewedLeaveDecisionSelection) {
- const p=structuredClone(selection),owned=await lockReviewedLeaveDecisionSourceTx(tx,supplied,p,'pending'),{ctx,req,closes}=owned,after={steps:owned.steps};
+ const asked=structuredClone(selection),owned=await lockReviewedLeaveDecisionSourceTx(tx,supplied,asked,'pending'),{ctx,req,closes}=owned,after={steps:owned.steps};
+ // The step is named here when the caller left it out, and the digest reads the same either way.
+ const p={leaveRequestId:asked.leaveRequestId,currentStepId:closes[0]??null,decision:asked.decision,rejectReason:asked.rejectReason};
  if (p.decision === 'rejected' && !p.rejectReason?.trim() || p.decision === 'approved' && p.rejectReason !== null) throw new MissingRejectReasonError();
  const [type] = await tx.select({ id: leaveType.id, name: leaveType.name, balanceSourceTypeId: leaveType.balanceSourceTypeId }).from(leaveType).where(eq(leaveType.id, req.leaveTypeId)).limit(1);
  if (!type) throw new Error('Leave decision type unavailable');
@@ -7642,8 +7644,7 @@ async function reviewedLeaveDecisionPreflightTx(tx: Tx, supplied: SessionContext
  const versions = await tx.execute(sql`select q.xmin::text as request_version, t.xmin::text as type_version,
   (select jsonb_agg(jsonb_build_array(s.id,s.xmin::text) order by s.step_index,s.id) from public.leave_approval_step s where s.leave_request_id=q.id) as step_versions
   from public.leave_request q join public.leave_type t on t.id=q.leave_type_id where q.id=${req.id}::uuid`);
- const current = after.steps.find(step => step.id === closes[0]);
- p.currentStepId = current?.id ?? null;
+ const current = after.steps.find(step => step.id === p.currentStepId);
  const review = { leaveRequestId: req.id, employmentId: req.employmentId, leaveTypeId: req.leaveTypeId,
   leaveTypeName: type.name, startDate: req.startDate, endDate: req.endDate, days: req.days,
   durationType: req.durationType, hours: req.hours, fromTime: req.fromTime, toTime: req.toTime,
