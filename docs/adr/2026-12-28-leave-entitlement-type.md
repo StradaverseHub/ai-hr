@@ -22,7 +22,8 @@ leave" and no entitlement table. HR also asked for the conditions of "Who is eli
 4. **Seven kinds of leave are always Balance-Based (D5):** Annual, Medical, Hospitalization, Maternity, Paternity,
    Emergency and Replacement Leave, by their role (`lib/leave-type-role.ts`; the seeded code only where no role is
    recorded). So is a type whose days another type uses, and a type that follows Replacement Credit. If employees hold
-   days, HR is told how many and confirms; the ledger is not changed.
+   days, HR is told how many and confirms; the ledger is not changed. A copy keeps its source's Entitlement Type, except a
+   copy given the seeded code of one of the seven, which starts Balance-Based.
 5. **The steps follow the saved value.** A No Balance type has Basic Information, Application Rules and Payroll Impact.
    The addresses of its two hidden steps open Basic Information. The step bar changes after Save, not while choosing.
 6. **"Who is eligible" is not on screen any more (D3, D4).** The columns `eligibility` and `probation_eligibility` stay
