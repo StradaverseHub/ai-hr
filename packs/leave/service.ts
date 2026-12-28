@@ -91,6 +91,10 @@ export {
   setLeaveBenefitDate,
 } from '../../core/leave-benefit-date';
 export * from '../../core/toil';
+// 939767d3 — HR's Replacement Credit screen: whose credits it may show, its employee search, and its Audit History. In BOTH drift
+// lists, no allowlist entry.
+export { ReplacementCreditAccessError, creditEmployee, searchCreditEmployees } from '../../core/replacement-credit-scope';
+export { listLeaveCreditMovements } from '../../core/leave-credit-movements';
 // 296fc027 — the replacement-leave request eligibility resolver (the as-of `assignment` join that
 // core/leave-org-criteria.ts documents as DEFERRED). In BOTH BOUNDARIES and ALWAYS_ALLOWED in
 // test/leave-pack-drift.test.ts for the reason the 241817ef note above gives: a new leave-pack module that

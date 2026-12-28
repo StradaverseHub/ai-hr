@@ -112,6 +112,10 @@ Use [Leave Adjustments](/admin/leave-config/adjustments) for an authorized balan
 
 [Replacement credit](/admin/leave-config/leave-credit) and employees' replacement-leave requests follow their own eligibility and approval rules; working extra hours is not automatically a credited balance.
 
+[Replacement credit](/admin/leave-config/leave-credit) starts with the balances of everyone you look after: Available Balance, Used, Expired, Paid Out and Next Expiry. Below them is the list of credits, 50 at a time. Find an employee by name or Employee ID, or narrow the list by status or date worked, then choose Apply; the balances follow the same filters. A credit past its expiry date counts as Expired from that day, also before you process expirations.
+
+Audit History, beside Add Replacement Credit, opens a panel with every movement: when credit was earned, added, used, returned, reversed, expired or paid out, by whom, and the balance before and after. Filter it by employee, movement or date. It is for looking only; Reverse is on the list of credits.
+
 [OT Claimable Condition](/admin/attendance/settings/ot-claimable) can close Replacement Credit requests for some employees; the request is then refused for that date. HR's own Add Replacement Credit is not affected.
 
 [Add Replacement Credit](/admin/leave-config/leave-credit/new) credits days an employee worked, without a request. Choose the employee, enter each date with its start and end time, and give a reason. The day type comes from the roster or the public holiday calendar, and the credit from the times and the company's rule. View Attendance Records shows that day's clock-ins and clock-outs without leaving the page. If attendance cannot be loaded you can still add the credit; its Details then say that attendance could not be checked. It is refused when that day's overtime cannot be checked and payroll for the month has already been started. A refusal keeps everything you typed.
