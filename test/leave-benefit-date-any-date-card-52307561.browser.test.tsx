@@ -231,8 +231,9 @@ describe('the parts that scroll', () => {
     act(() => panel.focus());
     expect(document.activeElement).toBe(panel);
     await userEvent.keyboard('{End}');
-    await waitFor(() => expect(panel.scrollTop).toBeGreaterThanOrEqual(panel.scrollHeight - panel.clientHeight - 1));
-    expect(panel.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom + 0.5);
+    // Where the scroll comes to rest, not a frame before it: an engine may glide the last pixel.
+    await waitFor(() => expect(panel.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom + 0.5));
+    expect(panel.scrollTop).toBeGreaterThanOrEqual(panel.scrollHeight - panel.clientHeight - 1);
     if (width === 375) {
       const table = boxes.find((el) => el !== panel)!;
       act(() => table.focus());
