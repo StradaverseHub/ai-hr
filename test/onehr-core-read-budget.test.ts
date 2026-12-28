@@ -38,7 +38,7 @@ import { observeStatements } from './helpers/statement-observer';
 type Key = 'my-kpis' | 'team' | 'leader' | 'kpi-list' | 'correctKpiRecordAction';
 const BUDGETS: Record<Key, { transactions: number; statements: number }> = {
   'my-kpis': { transactions: 2, statements: 14 }, team: { transactions: 2, statements: 14 }, leader: { transactions: 2, statements: 14 },
-  'kpi-list': { transactions: 2, statements: 14 }, correctKpiRecordAction: { transactions: 1, statements: 15 },
+  'kpi-list': { transactions: 2, statements: 12 }, correctKpiRecordAction: { transactions: 1, statements: 15 },
 };
 const TABLES = ['onehr_kpi_line', 'onehr_kpi_plan', 'onehr_kpi_correction', 'onehr_result_history'];
 const HIRED = '2020-01-01';
