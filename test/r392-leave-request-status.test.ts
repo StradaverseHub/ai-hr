@@ -1,7 +1,8 @@
 /**
- * c507f512 — "Leave Request Status" (r392 · e6712304) is not a screen of its own any more: the list is on Leave ›
+ * c507f512 — "Leave Request Status" (r392 · e6712304) is not a screen of its own any more: the list went to Leave ›
  * Mine › Leave Request under the heading Leave Application History, its menu row is gone, and the phone keeps its own
- * screen and name for the list.
+ * screen and name for the list. c7655244 — the list has its own row again, under a new name, Approval Status
+ * (/leave/approval-status); the Leave Request Status name and its menu key stay gone.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,11 +31,13 @@ describe('c507f512 · the application list on Leave Request', () => {
     }
   });
 
-  it('the menu has one row for leave requests, and the import screen keeps its name', () => {
+  it('the menu has one row for leave requests and one for their approval status, and the import screen keeps its name', () => {
     const self = leavePack.navNodes!.find((n) => n.group === 'main')!;
-    expect(self.children.map((c) => c.href)).toEqual(['/leave', '/leave/credit', '/leave/details']);
+    expect(self.children.map((c) => c.href)).toEqual(['/leave', '/leave/approval-status', '/leave/credit', '/leave/details']);
     const en = cat('en');
     expect(en.nav.leaveOverview).toBe('Leave Request');
+    // c7655244 (D3) — the name My Attendance gives its own approval status row, in every locale.
+    for (const l of LOCALES) expect(cat(l).nav.leaveApprovalStatus, l).toBe(cat(l).nav.myAttendanceRequestStatus);
     expect(en.nav.leaveCreditHistory).toBe('Replacement Credit Request');
     // 91a2a986 — the admin import screen is "Import Leave History"; it stays distinct from the employee's list.
     expect(en.nav.leaveHistoryImport).toBe('Import Leave History');

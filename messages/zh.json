@@ -486,6 +486,7 @@
     "leaveDataImport": "导入休假历史",
     "myLeave": "我的休假",
     "leaveOverview": "休假申请",
+    "leaveApprovalStatus": "审批状态",
     "leaveCreditHistory": "替假额度申请",
     "leaveDetails": "假期明细",
     "myTeam": "我的团队",
@@ -4525,6 +4526,7 @@
     "ownLeaveOnly": "这是您自己的假期。其他员工的假期在<link>{tracker}</link>中。",
     "title": "休假",
     "description": "您的休假申请、其状态及审批进度。",
+    "requestDescription": "查看您的假期余额、申请休假并查看即将到来的休假。",
     "chipRequested": "已申请",
     "chipApproved": "已批准",
     "chipPending": "待审",
@@ -4559,6 +4561,7 @@
     "requestsEmptyFiltered": "无{status}申请。",
     "requestLeaveToggle": "+ 申请休假",
     "requestLeave": "申请休假",
+    "applyLeaveButton": "申请休假",
     "submittedToast": "请假申请已成功提交。",
     "updatedToast": "请假申请已更新。",
     "withdrawnToast": "请假申请已取消。",
@@ -5242,7 +5245,8 @@
       "progressSubmittedOnBehalf": "由 {name} 代为提交",
       "actingOnBehalf": "{name}，代表 {approver}（代为审批）",
       "actingAdministrator": "{name}（HR，代 {approver}）",
-      "actingDelegate": "{name}（代理 {approver}）"
+      "actingDelegate": "{name}（代理 {approver}）",
+      "dashboardUnavailable": "暂时无法加载您的假期余额。您仍可申请休假；请刷新页面重试。"
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -5277,6 +5281,13 @@
       "showAll": "显示全部",
       "datesReversed": "“日期至”不得早于“日期从”。",
       "separatedOn": "于 {date} 因退回部分天数而拆分"
+    },
+    "approvalStatus": {
+      "title": "审批状态",
+      "empty": "未找到休假申请。",
+      "toBalance": "前往我的假期余额",
+      "clearFilters": "清除筛选",
+      "leaveRequestLine": "要查看您的休假申请进度，请打开<link>{screen}</link>。"
     }
   },
   "leaveTracker": {

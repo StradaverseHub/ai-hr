@@ -268,6 +268,8 @@ export async function myRequestLeave(formData: FormData) {
 // a7cbd895: the Leave tab moved from /me to /leave ("My Absence"), so these actions now land back on
 // /leave — the services they call are unchanged. (The old /me leave-tab address also redirects there.)
 
+// c7655244 — myEditLeave, myCancelLeave and myRequestLeaveCancellation act on an application of one's own, so each lands
+// on Leave › Approval Status (/leave/approval-status), where those applications are listed, with its message.
 /** Edit a PENDING own leave in place (stays pending). Mirrors myRequestLeave's field parsing; the service
  *  re-runs every validation gate against the new details. */
 export async function myEditLeave(formData: FormData) {
@@ -301,13 +303,13 @@ export async function myEditLeave(formData: FormData) {
     const types = await listEligibleLeaveTypesFor(s, employmentId, locale);
     const selected = types.find((t) => t.id === leaveTypeId);
     redirect(
-      `/leave?error=${encodeURIComponent(
+      `/leave/approval-status?error=${encodeURIComponent(
         await localizeLeaveError(e, selected?.name, { ctx: s, employmentId, leaveTypeId, subject: 'self' }),
       )}`,
     );
   }
   revalidatePath('/leave');
-  redirect(`/leave?toast=${encodeURIComponent((await getTranslations('leave'))('updatedToast'))}`);
+  redirect(`/leave/approval-status?toast=${encodeURIComponent((await getTranslations('leave'))('updatedToast'))}`);
 }
 
 /** Withdraw a PENDING own leave immediately (→ cancelled). */
@@ -317,10 +319,10 @@ export async function myCancelLeave(formData: FormData) {
   try {
     await cancelOwnLeave(s, { leaveRequestId });
   } catch (e) {
-    redirect(`/leave?error=${encodeURIComponent(await localizeLeaveError(e))}`);
+    redirect(`/leave/approval-status?error=${encodeURIComponent(await localizeLeaveError(e))}`);
   }
   revalidatePath('/leave');
-  redirect(`/leave?toast=${encodeURIComponent((await getTranslations('leave'))('withdrawnToast'))}`);
+  redirect(`/leave/approval-status?toast=${encodeURIComponent((await getTranslations('leave'))('withdrawnToast'))}`);
 }
 
 /** Request cancellation (give-back) of an APPROVED own leave — the manager-approved flow (Option A / ADR-0065).
@@ -334,14 +336,14 @@ export async function myRequestLeaveCancellation(formData: FormData) {
   try {
     result = await requestLeaveCancellation(s, { leaveRequestId, cancelDates, reason, today: todayInKualaLumpur() });
   } catch (e) {
-    redirect(`/leave?error=${encodeURIComponent(await localizeLeaveError(e))}`);
+    redirect(`/leave/approval-status?error=${encodeURIComponent(await localizeLeaveError(e))}`);
   }
   revalidatePath('/leave');
   revalidatePath('/approvals');
   // r301 (83511d3b) — a leave type set to approve cancellations automatically has ALREADY cancelled the days;
   // "waiting for approval" would be untrue, so it gets its own toast.
-  if (result?.status === 'approved') redirect('/leave?toast=cancellationApproved');
-  redirect('/leave?toast=cancellationRequested');
+  if (result?.status === 'approved') redirect('/leave/approval-status?toast=cancellationApproved');
+  redirect('/leave/approval-status?toast=cancellationRequested');
 }
 
 /** Supporting-document config: re-localize the structured service/validation errors into the viewer's

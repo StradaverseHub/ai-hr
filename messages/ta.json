@@ -486,6 +486,7 @@
     "leaveDataImport": "விடுப்பு வரலாறு இறக்குமதி",
     "myLeave": "எனது விடுப்பு",
     "leaveOverview": "விடுப்பு கோரிக்கை",
+    "leaveApprovalStatus": "ஒப்புதல் நிலை",
     "leaveCreditHistory": "மாற்று வரவுக் கோரிக்கை",
     "leaveDetails": "விடுப்பு விவரங்கள்",
     "myTeam": "எனது குழு",
@@ -4525,6 +4526,7 @@
     "ownLeaveOnly": "உங்கள் சொந்த விடுப்பு. மற்ற ஊழியர்களின் விடுப்பு <link>{tracker}</link> இல் உள்ளது.",
     "title": "விடுப்பு",
     "description": "உங்கள் விடுப்பு விண்ணப்பங்கள், அவற்றின் நிலை மற்றும் ஒப்புதல் முன்னேற்றம்.",
+    "requestDescription": "உங்கள் விடுப்பு இருப்பைச் சரிபார்க்கவும், விடுப்புக்கு விண்ணப்பிக்கவும், வரவிருக்கும் விடுப்பைப் பார்க்கவும்.",
     "chipRequested": "கோரப்பட்டது",
     "chipApproved": "ஒப்புதலளிக்கப்பட்டது",
     "chipPending": "நிலுவையில்",
@@ -4559,6 +4561,7 @@
     "requestsEmptyFiltered": "{status} கோரிக்கைகள் இல்லை.",
     "requestLeaveToggle": "+ விடுப்பு கோரு",
     "requestLeave": "விடுப்பு கோரு",
+    "applyLeaveButton": "விடுப்பு விண்ணப்பி",
     "submittedToast": "விடுப்பு விண்ணப்பம் வெற்றிகரமாக சமர்ப்பிக்கப்பட்டது.",
     "updatedToast": "விடுப்பு விண்ணப்பம் புதுப்பிக்கப்பட்டது.",
     "withdrawnToast": "விடுப்பு விண்ணப்பம் ரத்துசெய்யப்பட்டது.",
@@ -5242,7 +5245,8 @@
       "progressSubmittedOnBehalf": "{name} சார்பாகச் சமர்ப்பித்தார்",
       "actingOnBehalf": "{name}, {approver} சார்பாக (சார்பாக அங்கீகரி)",
       "actingAdministrator": "{name} (HR, {approver} க்காக)",
-      "actingDelegate": "{name} ({approver} க்கான மாற்று நபர்)"
+      "actingDelegate": "{name} ({approver} க்கான மாற்று நபர்)",
+      "dashboardUnavailable": "உங்கள் விடுப்பு இருப்பை இப்போது ஏற்ற முடியவில்லை. நீங்கள் இன்னும் விடுப்புக்கு விண்ணப்பிக்கலாம்; மீண்டும் முயல பக்கத்தைப் புதுப்பிக்கவும்."
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -5277,6 +5281,13 @@
       "showAll": "அனைத்தையும் காட்டு",
       "datesReversed": "“தேதி வரை” என்பது “தேதி முதல்” என்பதற்கு முன் இருக்கக்கூடாது.",
       "separatedOn": "சில நாட்கள் திருப்பித் தரப்பட்டபோது {date} அன்று பிரிக்கப்பட்டது"
+    },
+    "approvalStatus": {
+      "title": "ஒப்புதல் நிலை",
+      "empty": "விடுப்பு விண்ணப்பங்கள் எதுவும் இல்லை.",
+      "toBalance": "என் விடுப்பு இருப்புக்குச் செல்",
+      "clearFilters": "வடிப்பான்களை அழி",
+      "leaveRequestLine": "உங்கள் விடுப்பு விண்ணப்பங்களின் நிலையைப் பார்க்க <link>{screen}</link> திறக்கவும்."
     }
   },
   "leaveTracker": {

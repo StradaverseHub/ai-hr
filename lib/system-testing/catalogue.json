@@ -557,7 +557,7 @@
           },
           {
             "id": "step3",
-            "action": "If submitted, reopen Leave history and the exact request.",
+            "action": "If submitted, open Leave > Approval Status and the exact request.",
             "expected": "The dates, reason and pending/decided status belong to the same employee request."
           }
         ],
@@ -575,6 +575,7 @@
       "sources": [
         "app/leave/actions.ts",
         "app/leave/history/page.tsx",
+        "app/leave/approval-status/page.tsx",
         "core/leave.ts",
         "lib/permissions.ts",
         "app/leave/page.tsx",

@@ -2,13 +2,16 @@
  * c507f512 — the two screens themselves, rendered by their own pages for real people in the database: where the
  * Request Credit button is and is not, what the browser is handed, whose application `?request=` opens, and that every
  * retired address still arrives without a loop. All names are invented.
+ * 12fbab87 — the Apply Leave button is on the My Leave Balance heading, once, whatever the balances read answers.
+ * c7655244 — the list is on Leave › Approval Status (/leave/approval-status): own rows only, its empty states, and the
+ * addresses that asked Leave Request for the list.
  */
 import { randomUUID } from 'node:crypto';
 import { isValidElement } from 'react';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ session: undefined as unknown }));
+const state = vi.hoisted(() => ({ session: undefined as unknown, dashboard: 'real' as 'real' | 'fail' | 'empty', noEligible: false }));
 vi.mock('next/headers', () => ({
   headers: async () => new Headers({ 'x-pathname': '/leave' }),
   cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false, set: () => undefined, delete: () => undefined }),
@@ -32,6 +35,27 @@ vi.mock('next/navigation', async (importOriginal) => {
     notFound: vi.fn(() => { throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }); }),
   };
 });
+// 12fbab87 — the balances read, failing or with no cards, and a person who qualifies for no leave type: each switched on
+// by one case and off again; otherwise the real reads answer.
+vi.mock('../core/my-leave', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../core/my-leave')>();
+  return {
+    ...real,
+    myLeaveDashboard: async (...args: Parameters<typeof real.myLeaveDashboard>) => {
+      if (state.dashboard === 'fail') throw new Error('fictional balances outage');
+      const got = await real.myLeaveDashboard(...args);
+      return state.dashboard === 'empty' ? { ...got, cards: [] } : got;
+    },
+  };
+});
+vi.mock('../core/read', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../core/read')>();
+  return {
+    ...real,
+    listEligibleLeaveTypesFor: async (...args: Parameters<typeof real.listEligibleLeaveTypesFor>) =>
+      state.noEligible ? [] : real.listEligibleLeaveTypesFor(...args),
+  };
+});
 vi.mock('../lib/session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/session')>()),
   getSession: async () => state.session,
@@ -46,6 +70,7 @@ import { setRestDay } from '../core/roster';
 import { grantLeaveCredit, setToilPolicy } from '../core/toil';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import LeavePage from '../app/leave/page';
+import ApprovalStatusPage from '../app/leave/approval-status/page';
 import CreditPage from '../app/leave/credit/page';
 import HistoryPage from '../app/leave/history/page';
 import CreditDetailsPage from '../app/leave/credit-details/page';
@@ -57,7 +82,7 @@ type Search = Record<string, string | string[] | undefined>;
 type Page = (p: { searchParams: Promise<never> }) => Promise<unknown>;
 const TODAY = todayInKualaLumpur();
 const PAGES: Record<string, Page> = {
-  '/leave': LeavePage as unknown as Page, '/leave/credit': CreditPage as unknown as Page,
+  '/leave': LeavePage as unknown as Page, '/leave/approval-status': ApprovalStatusPage as unknown as Page, '/leave/credit': CreditPage as unknown as Page,
   '/leave/history': HistoryPage as unknown as Page, '/leave/credit-details': CreditDetailsPage as unknown as Page,
 };
 /** Render a page as its server render does, as data. */
@@ -109,7 +134,7 @@ const offered = async (who: SessionContext, sp: Search = {}) => {
 
 let b: Base, admin: SessionContext;
 let emp: SessionContext, consent: SessionContext, protectedByLaw: SessionContext, manager: SessionContext, hr: SessionContext, elsewhere: SessionContext, hrWithoutAddOn: SessionContext;
-let empEmployment: string, reportRequest: string;
+let empEmployment: string, managerEmployment: string, hrEmployment: string, reportRequest: string;
 
 const policy = (companyId: string, over: Record<string, unknown> = {}) => ({
   companyId, enabled: true, accrualBasis: 'hours_worked' as const, expiryDays: 90, onExpiry: 'lapse' as const, allowFirstScheduleEligible: true,
@@ -133,9 +158,9 @@ beforeAll(async () => {
   const e = await hire('Ena Employee', 'employee', 8000); emp = e.ctx; empEmployment = e.employmentId;
   consent = (await hire('Cik Consent', 'employee', 2000)).ctx;
   protectedByLaw = (await hire('Pia Protected', 'employee', 2000, other.id, dept.id)).ctx;
-  const m = await hire('Mo Manager', 'manager', 9000); manager = m.ctx;
+  const m = await hire('Mo Manager', 'manager', 9000); manager = m.ctx; managerEmployment = m.employmentId;
   await setReportingLine(admin, { subordinateEmploymentId: empEmployment, managerEmploymentId: m.employmentId, lineType: 'administrative', validFrom: '2024-01-01' });
-  hr = (await hire('Hawa HR', 'hr_admin', 9000)).ctx;
+  const h = await hire('Hawa HR', 'hr_admin', 9000); hr = h.ctx; hrEmployment = h.employmentId;
   await setModule(b.tenantId, 'toil', 'disabled');
   elsewhere = { ...emp, entitlements: (await entitledCtx(b)).entitlements };
   hrWithoutAddOn = { ...hr, entitlements: elsewhere.entitlements };
@@ -163,13 +188,104 @@ describe('Leave Request has no replacement credit button, for anyone', () => {
     }
   });
 
-  it('has Apply for Leave, the filters, the list, the balances and Upcoming Leave in that order', async () => {
-    const wanted = ['RequestLeaveDialog', 'OwnListFilter', 'LeaveHistoryCards', 'MyLeaveDashboard', 'UpcomingLeave'];
+  it('has Apply Leave, the balances and Upcoming Leave in that order, and not the list (12fbab87, c7655244)', async () => {
+    const wanted = ['RequestLeaveDialog', 'MyLeaveDashboard', 'UpcomingLeave'];
     const all = await parts('/leave', emp);
     expect(all.map((p) => p.name).filter((n) => wanted.includes(n))).toEqual(wanted);
+    expect(all.filter((p) => p.name === 'RequestLeaveDialog'), 'exactly one apply button').toHaveLength(1);
+    expect(all.find((p) => p.name === 'RequestLeaveDialog')!.props.triggerLabel).toBe('leave.applyLeaveButton');
+    expect(all.map((p) => p.name)).not.toContain('OwnListFilter');
+    expect(all.map((p) => p.name)).not.toContain('LeaveHistoryCards');
     // The days left on each credit are still in the Replacement Leave balance card, and nowhere else.
     const cards = all.find((p) => p.name === 'MyLeaveDashboard')!.props.cards as { replacement?: { rows: unknown[] } }[];
     expect(cards.flatMap((c) => c.replacement?.rows ?? [])).toEqual([expect.objectContaining({ workedDate: addDays(TODAY, -20), remaining: 1 })]);
+  });
+});
+
+describe('12fbab87 · the Apply Leave button does not wait for the balances', () => {
+  const names = async () => (await parts('/leave', emp)).map((p) => p.name);
+  it('is on the heading when the balances read fails, with a line where the cards would be', async () => {
+    state.dashboard = 'fail';
+    try {
+      expect((await names()).filter((n) => n === 'RequestLeaveDialog')).toHaveLength(1);
+      expect(await names()).not.toContain('MyLeaveDashboard');
+      const html = await render('/leave', emp);
+      expect(html).toContain('leave-balance-heading');
+      expect(html).toContain('leave.myLeave.dashboardUnavailable');
+      expect(html).toContain('leave-approval-status-line');
+    } finally { state.dashboard = 'real'; }
+  });
+
+  it('is on the heading when there are no balance cards', async () => {
+    state.dashboard = 'empty';
+    try {
+      const all = await parts('/leave', emp);
+      expect(all.filter((p) => p.name === 'RequestLeaveDialog')).toHaveLength(1);
+      expect(all.find((p) => p.name === 'MyLeaveDashboard')!.props.cards).toEqual([]);
+    } finally { state.dashboard = 'real'; }
+  });
+
+  it('is absent for a person who qualifies for no leave type; the heading stays', async () => {
+    state.noEligible = true;
+    try {
+      expect(await names()).not.toContain('RequestLeaveDialog');
+      expect(await render('/leave', emp)).toContain('leave-balance-heading');
+    } finally { state.noEligible = false; }
+  });
+
+  it('?apply=1 stays on Leave Request, which draws the one button, even beside a list parameter', async () => {
+    state.session = emp;
+    expect(await redirectOf('/leave', { apply: '1' })).toBeNull();
+    expect(await redirectOf('/leave', { apply: '1', hStatus: 'approved' })).toBeNull();
+    expect((await parts('/leave', emp, { apply: '1' })).filter((p) => p.name === 'RequestLeaveDialog')).toHaveLength(1);
+  });
+});
+
+describe('c7655244 · Approval Status lists the signed-in person’s own applications', () => {
+  beforeAll(async () => {
+    await owner.db.insert(schema.leaveRequest).values([
+      { tenantId: b.tenantId, employmentId: managerEmployment, leaveTypeId: b.annualLeaveTypeId, startDate: addDays(TODAY, 40), endDate: addDays(TODAY, 40), days: '1.00', reason: 'Fictional manager errand' },
+      { tenantId: b.tenantId, employmentId: hrEmployment, leaveTypeId: b.annualLeaveTypeId, startDate: addDays(TODAY, 41), endDate: addDays(TODAY, 41), days: '1.00', reason: 'Fictional HR conference' },
+    ]);
+  });
+
+  it('draws the filters and the list, and neither the apply form nor the balances', async () => {
+    const names = (await parts('/leave/approval-status', emp)).map((p) => p.name);
+    expect(names.filter((n) => ['OwnListFilter', 'LeaveHistoryCards'].includes(n))).toEqual(['OwnListFilter', 'LeaveHistoryCards']);
+    expect(names).not.toContain('RequestLeaveDialog');
+    expect(names).not.toContain('MyLeaveDashboard');
+  });
+
+  it('opens on every status: the pending application is listed with no status chosen', async () => {
+    const cards = (await parts('/leave/approval-status', emp)).find((p) => p.name === 'LeaveHistoryCards')!.props.entries as Record<string, unknown>[];
+    expect(cards.length).toBeGreaterThan(0);
+    expect(JSON.stringify(cards)).toContain('Fictional family matter');
+  });
+
+  it.each([
+    ['an employee', () => emp, 'Fictional family matter', ['Fictional manager errand', 'Fictional HR conference']],
+    ['a manager', () => manager, 'Fictional manager errand', ['Fictional family matter', 'Fictional HR conference']],
+    ['an HR administrator with their own employment', () => hr, 'Fictional HR conference', ['Fictional family matter', 'Fictional manager errand']],
+  ] as const)('%s sees their own application and nobody else’s', async (_who, ctx, own, others) => {
+    const html = await render('/leave/approval-status', ctx());
+    expect(html).toContain(own);
+    for (const other of others) expect(html).not.toContain(other);
+  });
+
+  it('with no applications at all: "No leave applications found." and the way to My Leave Balance', async () => {
+    const html = await render('/leave/approval-status', consent);
+    expect(html).toContain('leave.approvalStatus.empty');
+    expect(html).toContain('leave-history-empty-balance');
+    expect(html).not.toContain('leave-history-empty-clear');
+  });
+
+  it('when the filters hide every application: Clear filters, back to the opening view', async () => {
+    for (const sp of [{ hStatus: 'rejected' }, { hFrom: addDays(TODAY, 400) }] as Search[]) {
+      const html = await render('/leave/approval-status', emp, sp);
+      expect(html, JSON.stringify(sp)).toContain('leave-history-empty-clear');
+      expect(html, JSON.stringify(sp)).not.toContain('leave-history-empty-balance');
+      expect(html, JSON.stringify(sp)).not.toContain('Fictional family matter');
+    }
   });
 });
 
@@ -266,33 +382,51 @@ describe('what the credit screen hands the browser', () => {
 
 describe('an application named in the address', () => {
   it('opens for the person who made it, and shows a manager nothing of their report’s', async () => {
-    const own = await render('/leave', emp, { request: reportRequest });
+    const own = await render('/leave/approval-status', emp, { request: reportRequest });
     expect(own).toContain('Fictional family matter');
-    const managers = await render('/leave', manager, { request: reportRequest, hStatus: 'all' });
+    const managers = await render('/leave/approval-status', manager, { request: reportRequest, hStatus: 'all' });
     expect(managers).not.toContain('Fictional family matter');
     expect(managers).not.toContain(reportRequest);
   });
 
   it('a value no link could have written is no filter, never an error', async () => {
-    const html = await render('/leave', emp, { hFrom: '2026-02-30', hTo: "x'--", hType: 'x', hStatus: 'gone', hAfter: '1', request: 'x' });
+    const html = await render('/leave/approval-status', emp, { hFrom: '2026-02-30', hTo: "x'--", hType: 'x', hStatus: 'gone', hAfter: '1', request: 'x' });
     expect(html).toContain('Fictional family matter');
+  });
+
+  it('a link to Leave Request with the application (a notification, a saved address) opens it on Approval Status', async () => {
+    state.session = emp;
+    const url = await redirectOf('/leave', { request: reportRequest });
+    expect(url).toBe(`/leave/approval-status?request=${reportRequest}`);
+    const parts_ = await parts('/leave/approval-status', emp, searchOf(url!));
+    expect(parts_.find((p) => p.name === 'LeaveHistoryCards')!.props.openEntry, 'the panel opens').toBeTruthy();
+    expect(JSON.stringify(parts_.find((p) => p.name === 'LeaveHistoryCards')!.props.openEntry)).toContain('Fictional family matter');
   });
 });
 
 describe('retired addresses', () => {
   const type = 'b1b2c3d4-0000-4000-8000-000000000001';
   it.each([
-    ['/leave/history', {}, '/leave'],
-    ['/leave/history', { hTab: 'approved', hFrom: '2026-01-01', hTo: '2026-01-31', hType: type }, `/leave?hFrom=2026-01-01&hTo=2026-01-31&hStatus=approved&hType=${type}`],
-    ['/leave/history', { hTab: 'pending' }, '/leave'],
-    ['/leave/history', { hType: [type, 'x'] }, `/leave?hType=${type}`],
-    ['/leave/history', { toast: 'cancellationRequested', leaveYear: '2025' }, '/leave?toast=cancellationRequested&leaveYear=2025'],
-    ['/leave/history', { from: '2026-01-01', to: '2026-01-31', status: 'approved', type: 'x' }, '/leave'],
+    // c7655244 — the list is on Approval Status; every address that asked for it goes there, its view kept.
+    ['/leave/history', {}, '/leave/approval-status'],
+    ['/leave/history', { hTab: 'approved', hFrom: '2026-01-01', hTo: '2026-01-31', hType: type }, `/leave/approval-status?hFrom=2026-01-01&hTo=2026-01-31&hStatus=approved&hType=${type}`],
+    ['/leave/history', { hTab: 'pending' }, '/leave/approval-status?hStatus=pending'],
+    ['/leave/history', { hType: [type, 'x'] }, `/leave/approval-status?hType=${type}`],
+    ['/leave/history', { toast: 'cancellationRequested', leaveYear: '2025' }, '/leave/approval-status?toast=cancellationRequested'],
+    ['/leave/history', { from: '2026-01-01', to: '2026-01-31', status: 'approved', type: 'x' }, '/leave/approval-status'],
+    ['/leave', { hStatus: 'approved', hSort: 'oldest', leaveYear: '2025' }, '/leave/approval-status?hStatus=approved&hSort=oldest'],
+    ['/leave', { hTab: 'cancelled', hFrom: '2026-01-01', hTo: '2026-01-31', hType: type }, `/leave/approval-status?hFrom=2026-01-01&hTo=2026-01-31&hStatus=cancelled&hType=${type}`],
+    ['/leave', { hStatus: 'all', toast: 'x' }, '/leave/approval-status?toast=x'],
+    ['/leave', { hAfter: type }, `/leave/approval-status?hAfter=${type}`],
+    ['/leave', { leaveYear: '2025' }, null],
+    ['/leave', { from: '2026-01-01', status: 'approved', type }, null],
     ['/leave/credit-details', {}, '/leave/credit'],
     ['/leave/credit-details', { status: 'used', from: '2026-01-01', page: '3' }, '/leave/credit?from=2026-01-01'],
     ['/leave/credit-details', { status: 'expired', year: '2025' }, '/leave/credit?year=2025'],
-  ] as [string, Search, string][])('%s %j opens %s', async (page, sp, target) => {
+  ] as [string, Search, string | null][])('%s %j opens %s', async (page, sp, target) => {
+    state.session = emp;
     expect(await redirectOf(page, sp)).toBe(target);
+    if (target == null) return; // the page itself renders
     // One hop: the page it opens renders.
     state.session = emp;
     const to = new URL(target, 'https://x.test');

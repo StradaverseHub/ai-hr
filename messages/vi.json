@@ -486,6 +486,7 @@
     "leaveDataImport": "Nhập lịch sử nghỉ phép",
     "myLeave": "Nghỉ phép của tôi",
     "leaveOverview": "Đơn xin nghỉ phép",
+    "leaveApprovalStatus": "Trạng thái phê duyệt",
     "leaveCreditHistory": "Yêu cầu tín dụng nghỉ bù",
     "leaveDetails": "Chi tiết nghỉ phép",
     "myTeam": "Nhóm của tôi",
@@ -4525,6 +4526,7 @@
     "ownLeaveOnly": "Phép của riêng bạn. Phép của nhân viên khác nằm trong <link>{tracker}</link>.",
     "title": "Nghỉ phép",
     "description": "Các đơn xin nghỉ phép của bạn, trạng thái và tiến trình phê duyệt.",
+    "requestDescription": "Xem số dư phép, xin nghỉ phép và xem các ngày nghỉ sắp tới của bạn.",
     "chipRequested": "Đã yêu cầu",
     "chipApproved": "Đã duyệt",
     "chipPending": "Chờ duyệt",
@@ -4559,6 +4561,7 @@
     "requestsEmptyFiltered": "Không có yêu cầu {status}.",
     "requestLeaveToggle": "+ Yêu cầu nghỉ phép",
     "requestLeave": "Yêu cầu nghỉ phép",
+    "applyLeaveButton": "Xin nghỉ phép",
     "submittedToast": "Đã gửi đơn xin nghỉ thành công.",
     "updatedToast": "Đã cập nhật đơn xin nghỉ.",
     "withdrawnToast": "Đã hủy đơn xin nghỉ.",
@@ -5242,7 +5245,8 @@
       "progressSubmittedOnBehalf": "Được {name} gửi thay",
       "actingOnBehalf": "{name}, thay mặt {approver} (Duyệt thay)",
       "actingAdministrator": "{name} (HR, thay {approver})",
-      "actingDelegate": "{name} (người thay thế cho {approver})"
+      "actingDelegate": "{name} (người thay thế cho {approver})",
+      "dashboardUnavailable": "Hiện không thể tải số dư phép của bạn. Bạn vẫn có thể xin nghỉ phép; hãy tải lại trang để thử lại."
     },
     "replacementRequest": {
       "viewMyRequests": "[retired r389 — the 'View my leave credit requests' link beside the Leave Credit request button on My Leave. Item ba039150 removed it: the list it opened is now the Leave Credit History page, reached from the My Leave menu]"
@@ -5277,6 +5281,13 @@
       "showAll": "Hiển thị tất cả",
       "datesReversed": "“Đến ngày” phải bằng hoặc sau “Từ ngày”.",
       "separatedOn": "Được tách vào {date}, khi một số ngày được trả lại"
+    },
+    "approvalStatus": {
+      "title": "Trạng thái phê duyệt",
+      "empty": "Không tìm thấy đơn xin nghỉ phép nào.",
+      "toBalance": "Đến Số dư phép của tôi",
+      "clearFilters": "Xóa bộ lọc",
+      "leaveRequestLine": "Để xem tình trạng các đơn xin nghỉ phép của bạn, hãy mở <link>{screen}</link>."
     }
   },
   "leaveTracker": {

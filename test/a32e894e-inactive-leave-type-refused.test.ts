@@ -61,6 +61,7 @@ import { leaveRequestsFor, listLeaveTypes } from '../core/read';
 import { requestLeaveAction } from '../app/leave/actions';
 import { myRequestLeave } from '../app/me/actions';
 import LeavePage from '../app/leave/page';
+import ApprovalStatusPage from '../app/leave/approval-status/page';
 import { EditLeaveDialog, type EditLeaveTypeOption } from '../components/leave/edit-leave-dialog';
 import { MyLeaveDashboard } from '../components/leave/my-leave-dashboard';
 import { OwnLeaveHistory } from '../components/leave/own-leave-history';
@@ -317,11 +318,14 @@ describe('§4 the lists around it', () => {
     return [...own, ...inside.flatMap((v) => propsOf(v, type, seen))];
   }
 
-  /** The Leave Request page as the signed-in employee gets it, and the history it draws with what it hands it. */
+  /** The Leave Request page as the signed-in employee gets it, and the history Approval Status draws (c7655244 moved it
+   *  there) with what it hands it. */
   async function leavePage() {
     const page = await LeavePage({ searchParams: Promise.resolve({}) });
-    const [history, ...rest] = propsOf(page, OwnLeaveHistory);
-    expect(rest, 'the page draws one history').toEqual([]);
+    expect(propsOf(page, OwnLeaveHistory), 'Leave Request draws no history').toEqual([]);
+    const status = await ApprovalStatusPage({ searchParams: Promise.resolve({}) });
+    const [history, ...rest] = propsOf(status, OwnLeaveHistory);
+    expect(rest, 'Approval Status draws one history').toEqual([]);
     return { page, history: await OwnLeaveHistory(history as Parameters<typeof OwnLeaveHistory>[0]) };
   }
   const only = (found: Record<string, unknown>[]) => {
@@ -350,7 +354,7 @@ describe('§4 the lists around it', () => {
     return f;
   };
 
-  it('the Edit form on /leave offers the application’s own inactive type and no other, and saving it unchanged keeps it', async () => {
+  it('the Edit form on Approval Status offers the application’s own inactive type and no other, and saving it unchanged keeps it', async () => {
     const own = await leaveType({ name: 'Fictional Own' });
     const other = await leaveType({ name: 'Fictional Other' });
     const active = await leaveType({ name: 'Aaa Fictional Active' });
@@ -385,7 +389,7 @@ describe('§4 the lists around it', () => {
       () => { throw new Error('the action did not redirect'); },
       (e: unknown) => { if (e instanceof RedirectError) return new URL(e.path, 'https://hr.example.com'); throw e; },
     );
-    expect([saved.pathname, saved.searchParams.get('error'), saved.searchParams.get('toast')]).toEqual(['/leave', null, 'Leave request updated.']);
+    expect([saved.pathname, saved.searchParams.get('error'), saved.searchParams.get('toast')]).toEqual(['/leave/approval-status', null, 'Leave request updated.']);
     expect(await requests()).toMatchObject([{ id: leaveRequestId, leaveTypeId: own, status: 'pending', startDate: DAY, endDate: DAY }]);
   });
 

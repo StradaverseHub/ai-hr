@@ -66,7 +66,9 @@ export const readOwnRequests=cache((s:SessionContext,employmentId:string,modules
   const out:TrackedRequest[]=[];
   if(leave?.ok)for(const row of leave.value.rows)out.push(Object.freeze({key:`leave:${row.id}`,kind:'leave' as const,label:row.leaveType,
    stage:row.status==='approved'?'approved' as const:row.status==='rejected'?'declined' as const:'waiting' as const,
-   sent:dayOf(row.appliedOn as Date|string),startDate:row.startDate,endDate:row.endDate,href:'/leave'}));
+   sent:dayOf(row.appliedOn as Date|string),startDate:row.startDate,endDate:row.endDate,
+   // c7655244 — a leave application opens where it is listed, Leave › Approval Status, with its details panel open.
+   href:`/leave/approval-status?request=${encodeURIComponent(row.id)}`}));
   if(claims?.ok)for(const row of claims.value.filter(claim=>claim.status==='pending').slice(0,REQUEST_READ_LIMIT))
    out.push(Object.freeze({key:`claim:${row.id}`,kind:'claim' as const,label:row.typeName,stage:'waiting' as const,sent:dayOf(row.createdAt),href:'/claims'}));
   if(letters.ok)for(const row of letters.value)out.push(Object.freeze({key:`letter:${row.id}`,kind:'letter' as const,label:row.letterTypeName,
