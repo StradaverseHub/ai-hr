@@ -17,12 +17,12 @@ import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DateField } from '@/components/ui/date-field';
 import { Drawer } from '@/components/ui/drawer';
 import { useFitToView } from '@/components/ui/fit-to-view';
-import { LEAVE_CALENDAR_MAX_PEOPLE, LEAVE_CALENDAR_PATH, LEAVE_CALENDAR_SEARCH_MAX, leaveCalendarHref, parseLeaveCalendarQuery, type AddressOver, type LeaveCalendarQuery } from '@/lib/leave-calendar';
+import { LEAVE_CALENDAR_MAX_PEOPLE, LEAVE_CALENDAR_PATH, LEAVE_CALENDAR_SEARCH_MAX, calendarMove, leaveCalendarHref, parseLeaveCalendarQuery, type AddressOver, type CalendarMove, type LeaveCalendarQuery } from '@/lib/leave-calendar';
 import { cn } from '@/lib/utils';
 import type { LeaveCalendarOrganisation, LeaveCalendarPerson } from '@/packs/leave/service';
 import { useAddressDrawer } from './address-drawer';
 
-type Shell = { go: (href: string) => void; /** This view with a filter changed, from the view that is on its way when there is one. */ change: (query: LeaveCalendarQuery, over: (from: LeaveCalendarQuery) => AddressOver) => void; pending: boolean; /** The button the open panel was opened from. */ openerRef: RefObject<string | null> };
+type Shell = { go: (href: string) => void; /** This view with something changed, from the view that is on its way when there is one. */ change: (query: LeaveCalendarQuery, over: (from: LeaveCalendarQuery) => AddressOver) => void; pending: boolean; /** The button the open panel was opened from. */ openerRef: RefObject<string | null> };
 const ShellContext = createContext<Shell | null>(null);
 const useShell = () => {
   const shell = useContext(ShellContext);
@@ -35,7 +35,7 @@ export function LeaveCalendarShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const openerRef = useRef<string | null>(null);
-  // The address that is on its way. A filter changed before it arrives is added to it, so the first choice is not lost.
+  // The address that is on its way. What is pressed or chosen before it arrives is added to it: two presses of Next are two months, and no choice is lost.
   const asked = useRef<string | null>(null);
   useEffect(() => { if (!pending) asked.current = null; }, [pending]);
   const go = (href: string) => { asked.current = href; start(() => router.push(href, { scroll: false })); };
@@ -54,11 +54,11 @@ export function CalendarRegion({ children }: { children: ReactNode }) {
 }
 
 /** Previous, Today, Next and the views. */
-export function CalendarLink({ href, label, current, className, testId, children }: { href: string; label?: string; current?: boolean; className: string; testId: string; children: ReactNode }) {
-  const { go } = useShell();
+export function CalendarLink({ query, move, label, current, className, testId, children }: { query: LeaveCalendarQuery; move: CalendarMove; label?: string; current?: boolean; className: string; testId: string; children: ReactNode }) {
+  const { change } = useShell();
   return (
-    <Link href={href} scroll={false} prefetch={false} aria-label={label} aria-current={current ? 'true' : undefined} data-testid={testId} className={className}
-      onNavigate={(e) => { e.preventDefault(); go(href); }}>
+    <Link href={leaveCalendarHref(query, calendarMove(query, move))} scroll={false} prefetch={false} aria-label={label} aria-current={current ? 'true' : undefined} data-testid={testId} className={className}
+      onNavigate={(e) => { e.preventDefault(); change(query, (from) => calendarMove(from, move)); }}>
       {children}
     </Link>
   );
@@ -244,7 +244,7 @@ const usable = (iso: string) => iso >= '1900-01-01' && iso <= '2999-12-31';
 /** From and To. They always show the period on the screen; choosing one opens the List for the two dates. */
 export function CalendarDates({ query, from, to }: { query: LeaveCalendarQuery; from: string; to: string }) {
   const t = useTranslations('leaveCalendar.filter');
-  const { go } = useShell();
+  const { change: ask } = useShell();
   const shown = `${from} ${to}`;
   const [dates, setDates] = useState({ from, to, shown });
   // Another period came from the server: the fields follow it.
@@ -254,7 +254,7 @@ export function CalendarDates({ query, from, to }: { query: LeaveCalendarQuery; 
   const open = (next: { from: string; to: string }) => {
     clearTimeout(timer.current);
     if (!usable(next.from) || !usable(next.to) || (next.from === from && next.to === to)) return;
-    go(leaveCalendarHref(query, { view: 'list', period: { date: next.from, range: next } }));
+    ask(query, () => ({ view: 'list', period: { date: next.from, range: next } }));
   };
   const change = (end: 'from' | 'to', value: string) => {
     let next = { from: dates.from, to: dates.to, [end]: value };

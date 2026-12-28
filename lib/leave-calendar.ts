@@ -153,6 +153,10 @@ export type AddressOver = {
   dayPage?: Partial<KeysetHrefOver> | null;
   leaveId?: string | null;
 };
+/** Previous, Next, Today or a view, as a change of the view it is pressed in. */
+export type CalendarMove = 'previous' | 'next' | 'today' | LeaveCalendarView;
+export const calendarMove = (from: LeaveCalendarQuery, move: CalendarMove): AddressOver =>
+  move === 'previous' || move === 'next' ? { period: steppedPeriod(from, move === 'next' ? 1 : -1) } : move === 'today' ? { period: { date: from.today, range: null } } : { view: move };
 const FILTERS = ['people', 'companyId', 'departmentId', 'team', 'leaveTypeId'] as const;
 /** Everybody and every leave type again. */
 export const NO_LEAVE_CALENDAR_FILTERS = { people: [], companyId: null, departmentId: null, team: null, leaveTypeId: null } as const satisfies AddressOver;

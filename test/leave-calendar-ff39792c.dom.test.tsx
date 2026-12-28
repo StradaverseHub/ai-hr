@@ -7,12 +7,15 @@ import { NextIntlClientProvider, createTranslator } from 'next-intl';
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+// What the router's link does with a plain press: it asks onNavigate, which here always takes the navigation over.
+vi.mock('next/link', () => ({ default: ({ href, onNavigate, children, scroll: _scroll, prefetch: _prefetch, ...rest }: { href: string; onNavigate?: (e: { preventDefault: () => void }) => void; children?: React.ReactNode; scroll?: boolean; prefetch?: boolean }) =>
+  <a href={href} {...rest} onClick={(e) => { e.preventDefault(); onNavigate?.({ preventDefault: () => {} }); }}>{children}</a> }));
 import en from '../messages/en.json';
 import { CalendarList } from '../app/leave/calendar/list';
 import { CalendarMonth } from '../app/leave/calendar/month';
 import { DayPanel, LeaveDetails } from '../app/leave/calendar/panels';
 import type { CalendarWords, TypeById } from '../app/leave/calendar/text';
-import { CalendarDates, CalendarFilters, CalendarRegion, LEAVE_CALENDAR_PEOPLE_ENDPOINT, LeaveCalendarDrawer, LeaveCalendarShell, type CalendarFiltersProps } from '../components/leave/leave-calendar-client';
+import { CalendarDates, CalendarFilters, CalendarLink, CalendarRegion, LEAVE_CALENDAR_PEOPLE_ENDPOINT, LeaveCalendarDrawer, LeaveCalendarShell, type CalendarFiltersProps } from '../components/leave/leave-calendar-client';
 import { LEAVE_CALENDAR_MAX_PEOPLE, addIsoDays, parseLeaveCalendarQuery, type CalendarDay, type DayLeave } from '../lib/leave-calendar';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import type { LeaveCalendarDetails, LeaveCalendarListRow, LeaveCalendarOrganisation, LeaveCalendarPerson } from '../packs/leave/service';
@@ -160,6 +163,41 @@ describe('the panels', () => {
     expect(screen.getByRole('dialog', { name: 'Leave details' }).textContent).toContain('Inside');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(push).toHaveBeenLastCalledWith(PATH, { scroll: false });
+  });
+});
+
+describe('what is pressed before the last one has arrived', () => {
+  const controls = (q = query()) => shell(<>
+    <CalendarFilters query={q} types={[{ id: ANNUAL, name: 'Annual Leave', active: true }]} people={null} organisation={null} />
+    <CalendarDates query={q} from="2027-01-01" to="2027-01-31" />
+    {(['previous', 'today', 'next', 'week', 'list'] as const).map((move) => <CalendarLink key={move} query={q} move={move} className="" testId={move}>{move}</CalendarLink>)}
+  </>);
+  const press = async (...moves: string[]) => { for (const move of moves) await act(async () => void fireEvent.click(screen.getByTestId(move))); };
+  /** The server has not answered yet: the page on the screen is still the first one. */
+  const onItsWay = () => push.mockImplementation(() => new Promise<void>(() => {}));
+  afterEach(() => push.mockReset());
+
+  it('is added to it: three presses of Next are three months, and a leave type and the dates stay together', async () => {
+    onItsWay();
+    render(controls());
+    expect(screen.getByTestId('next').getAttribute('href')).toBe(`${PATH}?date=2027-02-01`);
+    await press('next', 'next', 'next');
+    expect(push.mock.calls.map(([href]) => href)).toEqual([`${PATH}?date=2027-02-01`, `${PATH}?date=2027-03-01`, `${PATH}?date=2027-04-01`]);
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Leave type/ })));
+    await act(async () => void fireEvent.mouseDown(screen.getByRole('option', { name: /^Annual/ })));
+    expect(push).toHaveBeenLastCalledWith(`${PATH}?date=2027-04-01&type=${ANNUAL}`, { scroll: false });
+    await press('list', 'previous');
+    expect(push).toHaveBeenLastCalledWith(`${PATH}?view=list&date=2027-03-01&type=${ANNUAL}`, { scroll: false });
+    fireEvent.change(screen.getByLabelText(/^From\b/), { target: { value: '2027-01-11' } });
+    await act(async () => void fireEvent.blur(screen.getByLabelText(/^From\b/)));
+    expect(push).toHaveBeenLastCalledWith(`${PATH}?view=list&from=2027-01-11&to=2027-01-31&type=${ANNUAL}`, { scroll: false });
+    await press('today');
+    expect(push).toHaveBeenLastCalledWith(`${PATH}?view=list&type=${ANNUAL}`, { scroll: false });
+  });
+  it('once it has arrived, the next press starts from the page on the screen', async () => {
+    render(controls());
+    await press('next', 'week');
+    expect(push.mock.calls.map(([href]) => href)).toEqual([`${PATH}?date=2027-02-01`, `${PATH}?view=week`]);
   });
 });
 

@@ -5,7 +5,7 @@ import { CalendarDates, CalendarFilters, CalendarLink, CalendarRegion, LeaveCale
 import { Pager } from '@/components/pager';
 import { Card, PageHeader, btnGhost } from '@/components/ui';
 import { todayInKualaLumpur } from '@/lib/hr-date';
-import { LEAVE_CALENDAR_MAX_PAGE, LEAVE_CALENDAR_PATH, LEAVE_CALENDAR_VIEWS, NO_LEAVE_CALENDAR_FILTERS, calendarPeriod, leaveCalendarHref, parseLeaveCalendarQuery, rangeProblem, steppedPeriod } from '@/lib/leave-calendar';
+import { LEAVE_CALENDAR_MAX_PAGE, LEAVE_CALENDAR_PATH, LEAVE_CALENDAR_VIEWS, NO_LEAVE_CALENDAR_FILTERS, calendarPeriod, leaveCalendarHref, parseLeaveCalendarQuery, rangeProblem } from '@/lib/leave-calendar';
 import { InquiryQueryError } from '@/lib/leave-inquiry-query';
 import { isPhoneRequest } from '@/lib/phone-request';
 import { keysetPageState, type KeysetHrefOver } from '@/lib/pagination';
@@ -57,7 +57,6 @@ export default async function LeaveCalendarPage({ searchParams }: { searchParams
   const { view, range } = query, period = calendarPeriod(query), problem = rangeProblem(query);
   const heading = problem ? t('range', { from: dayText(words, period.from), to: dayText(words, period.to) }) : periodText(words, period.from, period.to);
   const label = t('gridLabel', { period: heading });
-  const step = (by: -1 | 1) => leaveCalendarHref(query, { period: steppedPeriod(query, by) });
   const stepCls = cn(btnGhost, 'size-9 shrink-0 px-0 text-base');
   const list = screen.list, pageState = list ? keysetPageState(query.page, list.read, list.rows.map((r) => r.id)) : null;
   const { dayPanel, details } = screen;
@@ -77,15 +76,15 @@ export default async function LeaveCalendarPage({ searchParams }: { searchParams
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="leave-calendar-controls">
           <nav aria-label={t('nav.label')} className="flex shrink-0 items-center gap-2">
-            <CalendarLink href={step(-1)} label={t(range ? 'nav.previousPeriod' : view === 'week' ? 'nav.previousWeek' : 'nav.previousMonth')} className={stepCls} testId="leave-calendar-previous"><span aria-hidden>‹</span></CalendarLink>
-            <CalendarLink href={leaveCalendarHref(query, { period: { date: query.today, range: null } })} className={btnGhost} testId="leave-calendar-today">{t('nav.today')}</CalendarLink>
-            <CalendarLink href={step(1)} label={t(range ? 'nav.nextPeriod' : view === 'week' ? 'nav.nextWeek' : 'nav.nextMonth')} className={stepCls} testId="leave-calendar-next"><span aria-hidden>›</span></CalendarLink>
+            <CalendarLink query={query} move="previous" label={t(range ? 'nav.previousPeriod' : view === 'week' ? 'nav.previousWeek' : 'nav.previousMonth')} className={stepCls} testId="leave-calendar-previous"><span aria-hidden>‹</span></CalendarLink>
+            <CalendarLink query={query} move="today" className={btnGhost} testId="leave-calendar-today">{t('nav.today')}</CalendarLink>
+            <CalendarLink query={query} move="next" label={t(range ? 'nav.nextPeriod' : view === 'week' ? 'nav.nextWeek' : 'nav.nextMonth')} className={stepCls} testId="leave-calendar-next"><span aria-hidden>›</span></CalendarLink>
           </nav>
           {/* Always two lines tall, so a longer period moves nothing below it. It has a row of its own until there is room beside the buttons. */}
           <h2 id="leave-calendar-period" tabIndex={-1} aria-live="polite" className="order-last flex min-h-12 w-full min-w-0 items-center text-lg font-semibold leading-6 outline-none lg:order-none lg:w-auto lg:flex-1">{heading}</h2>
           <nav aria-label={t('view.label')} className="ml-auto flex shrink-0 divide-x divide-input overflow-hidden rounded-md border border-input">
             {LEAVE_CALENDAR_VIEWS.map((choice) => (
-              <CalendarLink key={choice} href={leaveCalendarHref(query, { view: choice })} current={view === choice} testId={`leave-calendar-view-${choice}`}
+              <CalendarLink key={choice} query={query} move={choice} current={view === choice} testId={`leave-calendar-view-${choice}`}
                 className={cn('inline-flex h-11 items-center px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:h-9 sm:px-4',
                   view === choice ? 'bg-foreground text-background' : 'bg-card hover:bg-accent')}>
                 {t(`view.${choice}`)}
