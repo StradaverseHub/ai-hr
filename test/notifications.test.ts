@@ -230,8 +230,9 @@ describe('notification dispatch + reads (ADR-0034 34-2)', () => {
     });
 
     expect((await dispatchNotifications(adminCtx(b), {})).created).toBe(2); // one per employee in the batch
-    expect((await listNotifications(A.ctx, A.employmentId))[0].kind).toBe('payslip.ready');
-    expect((await listNotifications(B.ctx, B.employmentId))[0].kind).toBe('payslip.ready');
+    // 07c1e459: the notice opens My Payslip, where payslips are read; My Profile no longer lists them.
+    expect((await listNotifications(A.ctx, A.employmentId))[0]).toMatchObject({ kind: 'payslip.ready', linkPath: '/me/payslip' });
+    expect((await listNotifications(B.ctx, B.employmentId))[0]).toMatchObject({ kind: 'payslip.ready', linkPath: '/me/payslip' });
   });
 });
 

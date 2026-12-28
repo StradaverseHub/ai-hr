@@ -90,10 +90,6 @@ vi.mock('../app/me/actions', () => ({
 vi.mock('../app/me/request-change-card', () => ({ RequestChangeCard: () => null, pendingProposedByKey: () => new Map() }));
 // This layout fixture replaces async server slots; correction behavior is tested separately.
 vi.mock('../app/me/readiness-work', () => ({ MyReadinessWork: () => null }));
-// AI v2 W11: the private-case entry card is an async server component (its own getTranslations), which jsdom cannot
-// render; its markup and link have their own DOM test (test/private-cases-screens.dom.test.tsx). A marker stands in
-// so this layout still proves My Profile places it.
-vi.mock('@/components/private-cases/entry-cards', () => ({ PrivateCaseEntryCard: () => <div data-private-case-entry /> }));
 vi.mock('@/components/attendance-clock-button', () => ({
   AttendanceClockButton: ({ label }: { label: string }) => <button type="button">{label}</button>,
   LocationNotice: () => null,
@@ -128,7 +124,7 @@ const setTheme = (theme: 'monolith' | 'classic') => {
   fx.theme = theme;
   document.documentElement.setAttribute('data-ui-theme', theme);
 };
-const renderMe = async () => wrap(await MePage({ searchParams: Promise.resolve({}) }));
+const renderMe = async (searchParams: Record<string, string> = {}) => wrap(await MePage({ searchParams: Promise.resolve(searchParams) }));
 
 const t = createTranslator({ locale: 'en', messages });
 
@@ -140,7 +136,20 @@ describe('My Profile approved Personnel alignment in both themes',()=>{
   expect(screen.getAllByText('EMP0042').length).toBeGreaterThan(0);expect(screen.getByText('Finance · Analyst')).toBeInTheDocument();
   const tabs=screen.getAllByRole('tab');expect(tabs).toHaveLength(11);expect(tabs[0].closest('nav')).toHaveClass('monolith:border-b');expect(tabs[0]).toHaveClass('monolith:border-ink');
   expect(screen.queryByRole('region',{name:t('me.todayHeading')})).toBeNull();expect(screen.queryByRole('button',{name:t('me.checkIn')})).toBeNull();expect(screen.queryByRole('button',{name:t('me.checkOut')})).toBeNull();
-  expect(container.querySelector('input[name="employeeCode"]')).toBeNull();expect(screen.getByRole('link',{name:t('me.viewAttendanceHistory'),hidden:true})).toHaveAttribute('href','/attendance');
-  expect(container.querySelectorAll('[data-private-case-entry]')).toHaveLength(1);
+  expect(container.querySelector('input[name="employeeCode"]')).toBeNull();
+ });
+ // 07c1e459: every panel is in the page whichever tab is open, so each address is opened and the whole page read.
+ it.each(['profile','family','job','careerMovement','attendance','bankStatutory','payroll','leave','documents','qualification','others','pay','overview'])
+  ('?tab=%s shows no payslip list, attendance link, AI data card or private cases card',async tab=>{
+  setTheme('classic');const {container}=await renderMe({tab,month:'2026-08',cycle:'regular#1'});
+  const hrefs=[...container.querySelectorAll('a[href]')].map(link=>link.getAttribute('href')!);
+  expect(hrefs.filter(href=>/^\/(me\/payslip|attendance|assistant|me\/cases|cases)/.test(href))).toEqual([]);
+  // The fixture has two released payslips; none of their figures or periods is on the page.
+  for(const gone of ['2026-08','2026-09','6673.05','6,673.05','Assistant data','rivate cases'])expect(container.textContent).not.toContain(gone);
+  expect(container.querySelector('select[name="month"],select[name="cycle"],[data-tour="me-payslips"]')).toBeNull();
+  // Discriminating, not blank: what stays is still there.
+  expect(hrefs).toContain('/me/tax-relief');expect(hrefs).toContain('/leave');expect(hrefs).toContain('/me/performance');
+  expect(hrefs.some(href=>href.startsWith('/me/ea/e1/pdf'))).toBe(true);
+  expect(container.querySelectorAll('[data-tour="me-attendance"]')).toHaveLength(1);
  });
 });

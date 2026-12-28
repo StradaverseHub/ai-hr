@@ -167,6 +167,14 @@ describe('fbf6abd0 — the corner says who is signed in', () => {
     expect(blankElements(container)).toEqual([]);
   });
 
+  it('has the same rows as before 07c1e459 took private cases out of the left menu', async () => {
+    const { container } = wrap(<UserMenu name="Nurul Aisyah binti Karim" employeeCode="EMP-2201" employed />);
+    await userEvent.click(trigger(container));
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((row) => [row.textContent, row.getAttribute('href')])).toEqual([
+      ['View my profile', PROFILE_HREF], ['Home preferences', '/me/home'], ['Take a tour', null], ['Log out', null],
+    ]);
+  });
+
   it('an employed person with NO Employee ID says so, and never shows a blank line', async () => {
     // employment.employee_code is nullable, so this is reachable in real data — not a hypothetical.
     const { container } = wrap(<UserMenu name="Wong Mei Ling" employeeCode={null} employed />);
