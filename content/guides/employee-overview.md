@@ -30,7 +30,7 @@ Payslips and annual tax statements are available through your personal workspace
 
 If a payroll administrator gave you access, **Payroll > Management Transaction Submission** is in your menu.
 
-1. On **Enter Transactions**, choose the configuration, company, payroll month and payroll cycle. A choice with only one answer is already made. The page shows until when you can submit; after that day a new submission may no longer be accepted.
+1. On **Enter Transactions**, choose the configuration, company and payroll month. A choice with only one answer is already made. HR chooses the payroll cycle later. The page shows until when you can submit; after that day a new submission may no longer be accepted.
 2. Choose an employee on the left, or search by name or Employee ID. You see only the employees of the configuration, and you cannot enter a transaction for yourself.
 3. Select **Add new transaction**, fill in the Pay Item, effective date and amount or quantity, and save. The first saved row starts a draft, and later rows for the same choices are added to it. You can also select **Import from Excel** with the template, or **Attach a file**.
 4. Select **Submit to HR** to send everything in the submission together. After that, the next saved row starts a new submission.

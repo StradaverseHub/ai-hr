@@ -5,7 +5,7 @@
  *  - IT NEVER WRITES PAYROLL: the page's own code reaches nothing of the Individual Transaction screens, and everything it can do
  *    leaves Individual Transaction as it was. Only the transfer that HR starts adds to it;
  *  - ONE OPEN DRAFT: the first saved row starts it, two rows saved at the same moment end up in one, the open one is continued
- *    for the same configuration, company, month and cycle, and after it was sent the next row starts a new submission. A row or
+ *    for the same configuration, company and month, and after it was sent the next row starts a new submission. A row or
  *    a file that is refused starts nothing;
  *  - ONLY THE CONFIGURATION'S EMPLOYEES, 50 at a time, with what the caller entered for each and nothing of anyone else's;
  *  - FORGED POSTS are refused: another person's submission or configuration, another company, an employee or a Pay Item outside
@@ -53,7 +53,7 @@ beforeEach(async () => {
   ({ id: configId } = await giveSubmissionAccess(w.admin, { name: 'Fictional entry', appUserIds: [clerk.userId, other.userId], companyIds: [w.companyA], componentIds: [comm] }));
 });
 
-const header = (over: Partial<EntryHeader> = {}): EntryHeader => ({ configId, companyId: w.companyA, payPeriod: PERIOD, payrollCycleId: null, ...over });
+const header = (over: Partial<EntryHeader> = {}): EntryHeader => ({ configId, companyId: w.companyA, payPeriod: PERIOD, ...over });
 const acting = async <T>(who: SessionContext, work: () => Promise<T>): Promise<T> => { state.session = who; return work(); };
 /** A row typed on the page and saved for what was chosen at its top. */
 const first = (line: ReturnType<typeof lineOf>, over: Partial<EntryHeader> = {}, who: SessionContext = clerk) => acting(who, () => submissionEditAction({ op: 'addLine', header: header(over), line }));
@@ -115,11 +115,11 @@ describe('aa66fa72: the entry page never writes an Individual Transaction', () =
     expect(lines).toHaveLength(5);
     await step('change', async () => submissionEditAction({ op: 'updateLine', id, expectedVersion: await v(), lineId: lines[0].id, line: lineOf(worker.id, comm, '11.00') }));
     await step('remove', async () => submissionEditAction({ op: 'removeLines', id, expectedVersion: await v(), lineIds: [lines[1].id] }));
-    await step('details', async () => submissionEditAction({ op: 'header', id, expectedVersion: await v(), payPeriod: PERIOD, payrollCycleId: null, description: 'Fictional' }));
+    await step('details', async () => submissionEditAction({ op: 'header', id, expectedVersion: await v(), payPeriod: PERIOD, description: 'Fictional' }));
     await step('attach', () => attach(id));
     const [file] = (await getSubmission(clerk, id))!.attachments;
     await step('remove the file', () => submissionEditAction({ op: 'removeAttachment', id, attachmentId: file.id }));
-    for (const kind of ['entry', 'employees', 'rows', 'periods'] as const) await step(kind, () => submissionLookupAction(kind === 'rows' ? { kind, id, employmentId: worker.id } : kind === 'entry' ? { kind, ...header(), cycle: '' } : { kind, ...header() }));
+    for (const kind of ['entry', 'employees', 'rows', 'month'] as const) await step(kind, () => submissionLookupAction(kind === 'rows' ? { kind, id, employmentId: worker.id } : { kind, ...header() }));
     await step('submit', async () => submissionEditAction({ op: 'submit', id, expectedVersion: await v() }));
     const gone = (await saved(first(lineOf(worker.id, comm, '1.00')))).state!.id;
     await step('withdraw', async () => submissionEditAction({ op: 'withdraw', id: gone, expectedVersion: await versionOf(gone) }));
@@ -134,7 +134,7 @@ describe('aa66fa72: the entry page never writes an Individual Transaction', () =
   });
 });
 
-describe('aa66fa72: one open draft for a configuration, company, month and cycle', () => {
+describe('aa66fa72: one open draft for a configuration, company and month', () => {
   it('puts rows saved at the same moment into one draft', async () => {
     // Someone else holds the place, so both saves have begun, and wait, before either can make the draft.
     const place = `payroll-txn-submission-draft:${w.base.tenantId}:${clerk.userId}:${configId}:${w.companyA}:${PERIOD}`;
@@ -167,26 +167,26 @@ describe('aa66fa72: one open draft for a configuration, company, month and cycle
   });
 
   it('continues the open one for the same choices, and starts another for any other choice', async () => {
+    // The company's payroll cycles make no difference: HR chooses one of them later (c464e05a).
     await w.cycle('Fictional Commission', 'bonus');
-    const [{ id: bonusCycle }] = await owner.client<{ id: string }[]>`select id from payroll_cycle where name = 'Fictional Commission'`;
     const { id: two } = await giveSubmissionAccess(w.admin, { name: 'Fictional entry two', appUserId: clerk.userId, companyIds: [w.companyA, companyB], componentIds: [comm] });
     const elsewhere = await w.employee('Fictional Worker Elsewhere', companyB);
-    const line = lineOf(worker.id, comm, '5.00'), regular = { payrollCycleId: 'regular' };
-    const a = await saved(first(line, regular));
+    const line = lineOf(worker.id, comm, '5.00');
+    const a = await saved(first(line));
     expect(a).toMatchObject({ started: true, state: { rows: 1, employees: 1, total: '5.00', pricedRows: 0, employmentId: worker.id, lineCount: 1, lines: [{ lineNo: 1, payItemCode: 'EN_COMM', txnDate: `${PERIOD}-10`, amount: '5.00' }] } });
-    const again = await saved(first(lineOf(second.id, comm, '7.50'), regular));
+    const again = await saved(first(lineOf(second.id, comm, '7.50')));
     expect(again).toMatchObject({ started: false, state: { id: a.state!.id, rows: 2, employees: 2, total: '12.50', employmentId: second.id, lineCount: 1, lines: [{ lineNo: 2, amount: '7.50' }] } });
-    // Another cycle, month, configuration and company each have their own.
-    const others = [await saved(first(line, { payrollCycleId: bonusCycle })), await saved(first({ ...line, txnDate: '2026-12-10' }, { ...regular, payPeriod: '2026-12' })), await saved(first(line, { ...regular, configId: two })),
+    // Another month, configuration and company each have their own.
+    const others = [await saved(first({ ...line, txnDate: '2026-12-10' }, { payPeriod: '2026-12' })), await saved(first(line, { configId: two })),
       await saved(first(lineOf(elsewhere.id, comm, '5.00'), { configId: two, companyId: companyB }))];
-    expect(others.map((r) => r.started)).toEqual([true, true, true, true]);
-    expect(new Set([a, ...others].map((r) => r.state!.id)).size).toBe(5);
-    // Which one is open is said when the page opens for the same choices, with its files; a cycle must be chosen first.
+    expect(others.map((r) => r.started)).toEqual([true, true, true]);
+    expect(new Set([a, ...others].map((r) => r.state!.id)).size).toBe(4);
+    // Which one is open is said when the page opens for the same choices, with its files, and nothing of the cycles.
     await acting(clerk, () => attach(a.state!.id));
-    expect(await submissionEntry(clerk, { ...header(), cycle: 'regular' })).toMatchObject({ cycle: 'regular', returned: null, draft: { id: a.state!.id, reference: a.state!.reference, rows: 2, total: '12.50', attachments: [{ fileName: 'fictional.pdf' }], importing: false } });
-    expect((await submissionEntry(clerk, { ...header(), cycle: bonusCycle }))?.draft?.id).toBe(others[0].state!.id);
-    expect(await submissionEntry(clerk, { ...header(), cycle: '' })).toMatchObject({ cycle: null, draft: null, choices: { offersRegular: true, cycles: [{ name: 'Fictional Commission' }] } });
-    expect(await first(line)).toMatchObject({ ok: false, code: 'cycleRequired' });
+    const entry = await submissionEntry(clerk, header());
+    expect(entry).toMatchObject({ monthOpen: true, returned: null, draft: { id: a.state!.id, reference: a.state!.reference, rows: 2, total: '12.50', attachments: [{ fileName: 'fictional.pdf' }], importing: false } });
+    expect(JSON.stringify(entry)).not.toMatch(/cycle|Commission/i);
+    expect((await submissionEntry(clerk, header({ payPeriod: '2026-12' })))?.draft?.id).toBe(others[0].state!.id);
   });
 
   it('starts a new submission once the open one was sent, and leaves one that HR returned alone', async () => {
@@ -280,19 +280,19 @@ describe('aa66fa72: forged posts', () => {
       ['no configuration', () => submissionEditAction({ op: 'addLine', header: header({ configId: '' }), line: good }), ['invalid']],
       ['no header at all', () => submissionEditAction({ op: 'addLine', header: null as never, line: good }), ['invalid']],
       ['a month that is none', () => submissionEditAction({ op: 'addLine', header: header({ payPeriod: '2026-13' }), line: good }), ['invalid']],
-      ['a cycle that is none', () => submissionEditAction({ op: 'addLine', header: header({ payrollCycleId: theirs }), line: good }), ['cycle']],
+      ['a payroll cycle, which is not theirs to choose', () => submissionEditAction({ op: 'addLine', header: { ...header(), payrollCycleId: 'regular' } as never, line: good }), ['stale']],
       ['an employee of another company', () => submissionEditAction({ op: 'addLine', header: header(), line: lineOf(elsewhere.id, comm, '1.00') }), ['lines']],
       ['a Pay Item outside the configuration', () => submissionEditAction({ op: 'addLine', header: header(), line: lineOf(worker.id, bonus, '1.00') }), ['lines']],
       ['a row into their submission', () => submissionEditAction({ op: 'addLine', ...at, line: good }), ['notFound', 'forbidden']],
       ['a file into it', () => submissionEditAction({ op: 'import', ...at, csvText: file }), ['notFound', 'forbidden']],
       ['a change of it', () => submissionEditAction({ op: 'updateLine', ...at, lineId: x.lines[0].id, line: good }), ['notFound', 'forbidden']],
       ['a removal from it', () => submissionEditAction({ op: 'removeLines', ...at, lineIds: [x.lines[0].id] }), ['notFound', 'forbidden']],
-      ['its details', () => submissionEditAction({ op: 'header', ...at, payPeriod: PERIOD, payrollCycleId: null, description: 'Forged' }), ['notFound', 'forbidden']],
+      ['its details', () => submissionEditAction({ op: 'header', ...at, payPeriod: PERIOD, description: 'Forged' }), ['notFound', 'forbidden']],
       ['sending it', () => submissionEditAction({ op: 'submit', ...at }), ['notFound', 'forbidden']],
       ['withdrawing it', () => submissionEditAction({ op: 'withdraw', ...at }), ['notFound', 'forbidden']],
       ['a supporting file for it', () => attach(x.id), ['notFound', 'forbidden']],
       ['its rows', () => submissionLookupAction({ kind: 'rows', id: x.id, employmentId: worker.id }), ['notFound']],
-      ['the entry page of their configuration', () => submissionLookupAction({ kind: 'entry', ...header({ configId: theirs }), cycle: '' }), ['forbidden']],
+      ['the entry page of their configuration', () => submissionLookupAction({ kind: 'entry', ...header({ configId: theirs }) }), ['forbidden']],
     ];
     for (const [what, call, codes] of cases) expect(codes, what).toContain((await acting(clerk, call) as { code?: string }).code);
     expect(await acting(clerk, () => submissionLookupAction({ kind: 'employees', ...header({ configId: theirs }) }))).toEqual({ ok: true, employees: [] });
@@ -332,7 +332,7 @@ describe('aa66fa72: view-only once HR has it', () => {
       ['import', (at) => submissionEditAction({ op: 'import', ...at, csvText: csv(`${second.code},EN_COMM,${PERIOD}-10,1.00`) })],
       ['change', (at) => submissionEditAction({ op: 'updateLine', ...at, lineId, line: lineOf(worker.id, comm, '9.00') })],
       ['remove', (at) => submissionEditAction({ op: 'removeLines', ...at, lineIds: [lineId] })],
-      ['details', (at) => submissionEditAction({ op: 'header', ...at, payPeriod: PERIOD, payrollCycleId: null, description: 'Later' })],
+      ['details', (at) => submissionEditAction({ op: 'header', ...at, payPeriod: PERIOD, description: 'Later' })],
       ['send again', (at) => submissionEditAction({ op: 'submit', ...at })],
       ['attach', (at) => attach(at.id)],
       ['remove the file', (at) => submissionEditAction({ op: 'removeAttachment', id: at.id, attachmentId: attached.attachment!.id })],

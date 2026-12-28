@@ -8,7 +8,7 @@ import {
  type OvertimeApplicationRow,type OvertimeDateFacts,
 } from '../lib/overtime-application';
 
-const FREE:OvertimeDateFacts={kind:'workday',onLeave:false,waiting:null,approved:false,counted:false,creditRequested:false,creditGiven:false,tooLate:false};
+const FREE:OvertimeDateFacts={kind:'workday',onLeave:false,waiting:null,approved:false,counted:false,creditRequested:false,creditGiven:false,tooLate:false,claim:null};
 const row=(date:string,over:Partial<OvertimeApplicationRow>={}):OvertimeApplicationRow=>({date,kind:'workday',shiftCode:'DAY',shiftName:'Day',shiftStart:'08:30',shiftEnd:'17:30',
  onLeave:false,check:{state:'available'},existing:null,backdate:null,payrollClosed:false,nextShiftStart:1440+510,nextPlanStart:null,seen:'',...over});
 
@@ -24,7 +24,9 @@ describe('the answer for one date',()=>{
  });
  it('every refusal of the single request closes the date, before the day type is looked at',()=>{
   const closed:[Partial<OvertimeDateFacts>,string][]=[[{kind:null},'notEmployed'],[{approved:true},'overtimeApproved'],[{counted:true},'overtimeCounted'],
-   [{creditRequested:true},'creditRequested'],[{creditGiven:true},'creditGiven'],[{waiting:'overtime'},'overtimeWaiting'],[{waiting:'other'},'requestWaiting'],[{tooLate:true},'tooLate']];
+   [{creditRequested:true},'creditRequested'],[{creditGiven:true},'creditGiven'],[{waiting:'overtime'},'overtimeWaiting'],[{waiting:'other'},'requestWaiting'],[{tooLate:true},'tooLate'],
+   // b0cdd1da: what OT Claimable Condition says of the date, after today's own checks.
+   [{claim:'none'},'notClaimable'],[{claim:'leaveOnly'},'leaveOnly'],[{claim:'none',tooLate:true},'tooLate']];
   for(const [facts,reason] of closed){
    expect(overtimeDateCheck({...FREE,...facts}),reason).toEqual({state:'blocked',reason});
    if(facts.kind!==null)expect(overtimeDateCheck({...FREE,...facts,kind:'rest_day',onLeave:true}),`${reason} on leave`).toEqual({state:'blocked',reason});

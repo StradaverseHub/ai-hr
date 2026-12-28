@@ -340,11 +340,12 @@ describe('access',()=>{
 });
 
 describe('a normal import and the tab',()=>{
- it('counts and removes historical records with "Remove all existing", shows them folded, and never edits one',async()=>{
+ it('counts and removes historical records with "Overwrite All Existing Movement Records", shows them folded, and never edits one',async()=>{
   const id=await hire(a,b,'HR001');
   await save(a,await checkHistorical(a,[line('HR001',day(-500),'Termination'),line('HR001',day(-450),'Blacklist'),line('HR001',day(-400),'Entity Transfer',{'Company':'Some Old Company'})]));
   expect(await recorded(a,id)).toHaveLength(3);
-  const checked=await checkOrdinary(a,[line('HR001',day(-30),'Transfer',{'Department':'Operations'})],true);
+  // Board af21d85f — the file holds the complete history, First Hired included.
+  const checked=await checkOrdinary(a,[line('HR001',day(-900),'First Hired'),line('HR001',day(-30),'Transfer',{'Department':'Operations'})],true);
   expect(checked.preview.employees[0].replace).toMatchObject({removed:3,withdrawn:0});
   expect(await save(a,checked,{confirmReplace:'REPLACE'})).toMatchObject({failed:0});
   expect(await recorded(a,id)).toEqual([]);

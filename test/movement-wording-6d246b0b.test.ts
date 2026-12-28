@@ -34,14 +34,23 @@ const OLD:Record<Locale,Words>={
  th:{eventType:'ประเภทเหตุการณ์',movementId:'รหัสเหตุการณ์การเคลื่อนไหว',hired:'การจ้างงาน (เฉพาะเมื่อนำเหตุการณ์ความเคลื่อนไหวที่มีอยู่ทั้งหมดออก)'},
  vi:{eventType:'Loại sự kiện',movementId:'Mã sự kiện biến động',hired:'Tuyển dụng (chỉ khi Gỡ bỏ tất cả sự kiện Biến động hiện có)'},
 };
+/** Board af21d85f — the version 5 entry for Hired between the two changes: a file made then keeps importing. */
+const HIRED_BEFORE_OVERWRITE:Record<Locale,string>={
+ en:'Hired (only with Remove all existing movements)',
+ ms:'Diambil Bekerja (hanya dengan Alih keluar semua pergerakan sedia ada)',
+ zh:'入职（仅在移除所有现有变动时）',
+ ta:'பணியமர்த்தல் (ஏற்கனவே உள்ள அனைத்து நகர்வுகளையும் அகற்றும்போது மட்டும்)',
+ th:'การจ้างงาน (เฉพาะเมื่อนำความเคลื่อนไหวที่มีอยู่ทั้งหมดออก)',
+ vi:'Tuyển dụng (chỉ khi Gỡ bỏ tất cả biến động hiện có)',
+};
 /** The words the templates print now. */
 const NEW:Record<Locale,Words>={
- en:{eventType:'Movement Type',movementId:'Movement ID',hired:'Hired (only with Remove all existing movements)'},
- ms:{eventType:'Jenis Pergerakan',movementId:'ID Pergerakan',hired:'Diambil Bekerja (hanya dengan Alih keluar semua pergerakan sedia ada)'},
- zh:{eventType:'变动类型',movementId:'变动编号',hired:'入职（仅在移除所有现有变动时）'},
- ta:{eventType:'நகர்வு வகை',movementId:'நகர்வு ID',hired:'பணியமர்த்தல் (ஏற்கனவே உள்ள அனைத்து நகர்வுகளையும் அகற்றும்போது மட்டும்)'},
- th:{eventType:'ประเภทความเคลื่อนไหว',movementId:'รหัสความเคลื่อนไหว',hired:'การจ้างงาน (เฉพาะเมื่อนำความเคลื่อนไหวที่มีอยู่ทั้งหมดออก)'},
- vi:{eventType:'Loại biến động',movementId:'Mã biến động',hired:'Tuyển dụng (chỉ khi Gỡ bỏ tất cả biến động hiện có)'},
+ en:{eventType:'Movement Type',movementId:'Movement ID',hired:'Hired (only with Overwrite All Existing Movement Records)'},
+ ms:{eventType:'Jenis Pergerakan',movementId:'ID Pergerakan',hired:'Diambil Bekerja (hanya dengan Ganti Semua Rekod Pergerakan Sedia Ada)'},
+ zh:{eventType:'变动类型',movementId:'变动编号',hired:'入职（仅限“覆盖所有现有变动记录”）'},
+ ta:{eventType:'நகர்வு வகை',movementId:'நகர்வு ID',hired:'பணியமர்த்தல் (“ஏற்கனவே உள்ள அனைத்து நகர்வுப் பதிவுகளையும் மாற்றியெழுது” உடன் மட்டும்)'},
+ th:{eventType:'ประเภทความเคลื่อนไหว',movementId:'รหัสความเคลื่อนไหว',hired:'การจ้างงาน (เฉพาะเมื่อใช้ เขียนทับบันทึกความเคลื่อนไหวที่มีอยู่ทั้งหมด)'},
+ vi:{eventType:'Loại biến động',movementId:'Mã biến động',hired:'Tuyển dụng (chỉ với Ghi đè toàn bộ hồ sơ biến động hiện có)'},
 };
 /** Whole header rows as printed before the change, in three of the languages. Version 3 is the first eight of version 4. */
 const OLD_HEADERS={
@@ -166,12 +175,13 @@ describe('Movement import files made before the wording change',()=>{
    const read=await csv(OLD_HEADERS.en.v5,[['E1043','','15-Feb-2024',OLD[locale].hired,'basicSalary','3000','']]);
    expect(read.fileErrors,locale).toEqual([]);expect(read.records,locale).toMatchObject([{hired:true,errors:[],cells:{kind:'hired',basicSalary:'3000'}}]);
    expect(await csv(OLD_HEADERS.en.v5,[['E1043','','15-Feb-2024',NEW[locale].hired,'basicSalary','3000','']]),locale).toEqual(read);
+   expect(await csv(OLD_HEADERS.en.v5,[['E1043','','15-Feb-2024',HIRED_BEFORE_OVERWRITE[locale],'basicSalary','3000','']]),locale).toEqual(read);
   }
  });
  it('keeps the list of earlier texts complete, and the signed catalogue as it was',()=>{
   expect([...EARLIER_MOVEMENT_CAPTIONS.eventType]).toEqual(LOCALES.map(locale=>OLD[locale].eventType));
   expect([...EARLIER_MOVEMENT_CAPTIONS.movementId]).toEqual(LOCALES.map(locale=>OLD[locale].movementId));
-  expect([...EARLIER_MOVEMENT_HIRED_ENTRIES]).toEqual(LOCALES.map(locale=>OLD[locale].hired));
+  expect([...EARLIER_MOVEMENT_HIRED_ENTRIES]).toEqual([...LOCALES.map(locale=>OLD[locale].hired),...LOCALES.map(locale=>HIRED_BEFORE_OVERWRITE[locale])]);
   expect(movementWorkbookCatalogue({types})).toBe(CATALOGUE);
  });
 });

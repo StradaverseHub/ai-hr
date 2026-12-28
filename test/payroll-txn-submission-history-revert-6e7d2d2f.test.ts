@@ -63,9 +63,9 @@ const owed = async () => (await reprocessRequiredPage(ctx, { batchId, page: pars
 const processAgain = (code: Code) => reprocessSelectedEmployees(ctx, { batchId, employmentIds: [ids[code]], reason: 'Fictional processing', idempotencyKey: randomUUID() });
 /** One confirmed submission row of 100.00 for the employee in this month's Monthly payroll, transferred by HR. */
 async function transferred(code: Code): Promise<{ id: string; txnId: string }> {
-  const { id } = await w.send(clerk, { period: month, payrollCycleId: monthly, lines: [lineOf(ids[code], comm, '100.00', { txnDate: `${month}-10` })] });
+  const { id } = await w.send(clerk, { period: month, lines: [lineOf(ids[code], comm, '100.00', { txnDate: `${month}-10` })] });
   await w.confirm(hr, id);
-  expect(await transfer(hr, id)).toMatchObject({ state: 'completed' });
+  expect(await transfer(hr, id, monthly)).toMatchObject({ state: 'completed' });
   expect(await statusOf(id)).toBe('transferred');
   const [line] = (await getSubmission(hr, id))!.lines;
   expect(line.transferError).toBeNull();

@@ -45,6 +45,11 @@ export type ReplacementUnavailableReason =
   /** This employee is outside the eligibility criteria the company's policy lists. */
   | 'not_eligible'
   /**
+   * b0cdd1da — OT Claimable Condition does not let this employee claim Replacement Leave today, or could not be read for them.
+   * Separate from `not_eligible` because the remedy is another page. The employee is only told whom to ask.
+   */
+  | 'not_claimable'
+  /**
    * The statutory overtime floor. At or below the wage ceiling the employee is entitled to overtime PAY
    * rather than banked time, and the company has not switched its own override on. SEPARATE from
    * `not_eligible` since r219: collapsing them sent administrators to edit a criteria list that was never
@@ -86,6 +91,11 @@ export const REPLACEMENT_UNAVAILABLE_COPY: Record<
     title: 'unavailable.notEligibleTitle',
     body: 'unavailable.notEligibleBody',
     bodyAdmin: 'unavailable.notEligibleBodyAdmin',
+  },
+  not_claimable: {
+    title: 'unavailable.notClaimableTitle',
+    body: 'unavailable.notClaimableBody',
+    bodyAdmin: 'unavailable.notClaimableBodyAdmin',
   },
   first_schedule_protected: {
     title: 'unavailable.firstScheduleTitle',

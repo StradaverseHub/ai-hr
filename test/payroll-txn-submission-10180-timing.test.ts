@@ -36,6 +36,10 @@
  *    form's "N employees match", the submitter's employee lookup and the check of a 500-row submission when it is opened.
  *  - aa66fa72, stage 2 (no migration): Enter Transactions and what its choices, its employee list and a first saved row read, also
  *    in one company of 1,200 employees, which it lists 50 at a time.
+ *  - 10760 (c464e05a, db/migrations/10760_payroll_txn_submission_cycle_by_hr.sql): the read and insert rules of the history table are
+ *    restated so that a submitter neither reads nor writes the entry that names the payroll cycle HR chose; timed on the detail
+ *    pages' real statements of the submitter and of the payroll administrators. A check that also saves the choice
+ *    (reviewCheckChoose) is measured beside one that leaves it as it is.
  * Every measurement is printed as one `TXN_SUBMISSION_BUDGET {json}` line and every plan as `POLICY_TIMING_10180 {json}`.
  * All names are invented. */
 import {randomUUID} from 'node:crypto';
@@ -82,7 +86,7 @@ import {explainStatements,observeStatements,type Captured} from './helpers/state
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
 type Key='landing'|'enter'|'review'|'detail'|'settings'|'oldAddress'|'submissionLookupAction'|'entryLookup'|'submissionEditAction'|'firstRow'|'submissionAttachmentAction'
- |'submissionReviewAction'|'submissionSettingsAction'|'reviewCheck'|'reviewTransfer'|'reviewCloseRest';
+ |'submissionReviewAction'|'submissionSettingsAction'|'reviewCheck'|'reviewCheckChoose'|'reviewTransfer'|'reviewCloseRest';
 /** Recorded budgets: the largest (transactions, statements) measured over every persona below. Budgets only go down;
  * raising one needs an ADR note. First recorded from alpha-focused-checks run 50256686134 on this branch (the maxima
  * measured there). Plan revision 2 keeps every one of them on the page that took the work over (landing: the submitter's own
@@ -93,7 +97,8 @@ type Key='landing'|'enter'|'review'|'detail'|'settings'|'oldAddress'|'submission
  * submissionReviewAction never measured before (a transfer already existed; it now also reads its check); the action's own
  * budget keeps covering Start review, Return, Reject and Confirm. aa66fa72, stage 2: Enter Transactions (enter) takes the place of
  * the create form, and its first saved row (firstRow) that of createSubmissionAction, which is gone: it finds the open draft or
- * starts it and saves the row in one transaction. What its choices open (entryLookup) is measured for the first time. */
+ * starts it and saves the row in one transaction. What its choices open (entryLookup) is measured for the first time. c464e05a: a check for which HR chose another payroll
+ * cycle (reviewCheckChoose) also saves the choice and its history entry; one that leaves it keeps its budget. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  landing:{transactions:3,statements:7},
  enter:{transactions:3,statements:7},
@@ -109,6 +114,7 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  submissionAttachmentAction:{transactions:1,statements:6},
  submissionReviewAction:{transactions:1,statements:5},
  reviewCheck:{transactions:1,statements:7},
+ reviewCheckChoose:{transactions:1,statements:10},
  reviewTransfer:{transactions:1,statements:10},
  reviewCloseRest:{transactions:1,statements:7},
  submissionSettingsAction:{transactions:1,statements:8},
@@ -121,7 +127,7 @@ const PERIOD='2026-11',NEXT='2026-12';
 let b:Base,fixture:ScaleFixture;
 let submitter:SessionContext,second:SessionContext,componentId:string,bigId:string,smallId:string,returnedId:string,configId:string;
 const pending:string[]=[];
-let checkedId:string,toCheckId:string,toCloseId:string;
+let checkedId:string,toCheckId:string,toCloseId:string,toChooseId:string;
 const measured:Record<string,{transactions:number;statements:number}>={};
 
 beforeAll(async()=>{
@@ -213,9 +219,12 @@ beforeAll(async()=>{
  // 10490: a confirmed 500-row submission whose check is finished with every row valid, a confirmed one still to check, and a
  // partly transferred one with rows left.
  checkedId=await make(500,9003);toCheckId=await make(3,9200);toCloseId=await make(3,9201);
+ // 10760: a confirmed one whose payroll cycle is not chosen yet.
+ toChooseId=await make(3,9202);
  await owner.client.begin(async tx=>{
   await tx`set local session_replication_role = replica`;
-  await tx`update payroll_txn_submission set status = case when id = ${toCloseId}::uuid then 'partly_transferred' else 'confirmed' end where id = any (${[checkedId,toCheckId,toCloseId]}::uuid[])`;
+  await tx`update payroll_txn_submission set status = case when id = ${toCloseId}::uuid then 'partly_transferred' else 'confirmed' end where id = any (${[checkedId,toCheckId,toCloseId,toChooseId]}::uuid[])`;
+  await tx`update payroll_txn_submission set cycle_pending = true where id = ${toChooseId}::uuid`;
   // Opened by its submitter, a returned one has its rows checked against the configuration again.
   await tx`update payroll_txn_submission set status = 'returned' where id = ${returnedId}::uuid`;
   await tx`update payroll_txn_submission_line set txn_id = gen_random_uuid(), transferred_at = now() where submission_id = ${toCloseId}::uuid and line_no = 1`;
@@ -296,6 +305,8 @@ describe('6e7d2d2f: the Transaction Submission pages at group scale',()=>{
   const reviewAll=await measure('review','all','group',()=>list());
   const reviewOne=await measure('review','one','single',()=>list());
   await measure('review','filtered','group',()=>list({company:fixture.singleCompanyId,month:PERIOD,by:'Fictional Site',status:'all'}));
+  const undecided=await measure('review','cycle not chosen yet','group',()=>list({cycle:'none',status:'all'}));
+  expect(linksTo(undecided.result,'/payroll/transaction-submission/')).toEqual([toChooseId]);
   expect(reviewAll.row.statements,'71 companies cost no more statements than one').toBeLessThanOrEqual(reviewOne.row.statements);
   // The review list's first page: the review queue's statuses in every company, newest first.
   const expected=Array.from(await owner.db.execute<{id:string}>(sql`select x.id from payroll_txn_submission x where x.tenant_id = ${b.tenantId}::uuid
@@ -340,22 +351,22 @@ describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
  it('enters, looks up, edits, attaches, reviews and grants in a bounded number of reads',async()=>{
   const form=(values:Record<string,string|File>)=>{const f=new FormData();for(const [k,v] of Object.entries(values))f.set(k,v);return f;};
   const place={configId,companyId:fixture.singleCompanyId,payPeriod:NEXT};
-  const periods=await measure('submissionLookupAction','periods','submitter',()=>submissionLookupAction({kind:'periods',companyId:fixture.singleCompanyId,payPeriod:PERIOD}));
-  expect(periods.result).toMatchObject({ok:true,periods:{regular:expect.any(String)}});
+  const month=await measure('submissionLookupAction','month','submitter',()=>submissionLookupAction({kind:'month',companyId:fixture.singleCompanyId,payPeriod:PERIOD}));
+  expect(month.result).toEqual({ok:true,monthOpen:true});
   const lookup=await measure('submissionLookupAction','employees','submitter',()=>submissionLookupAction({kind:'employees',...place,term:'Fictional'}));
   const employees=(lookup.result as {ok:true;employees:{employmentId:string}[]}).employees;
   expect(employees.length).toBeGreaterThan(0);
   await timed('employee lookup',lookup.statements);
-  const opened=await measure('entryLookup','nothing entered yet','submitter',()=>submissionLookupAction({kind:'entry',...place,cycle:''}));
-  expect(opened.result).toMatchObject({ok:true,entry:{cycle:'regular',draft:null,returned:null,payItems:[{id:componentId}]}});
+  const opened=await measure('entryLookup','nothing entered yet','submitter',()=>submissionLookupAction({kind:'entry',...place}));
+  expect(opened.result).toMatchObject({ok:true,entry:{monthOpen:true,draft:null,returned:null,payItems:[{id:componentId}]}});
   await timed('entry',opened.statements);
   const rowOf=(amount:string)=>({employmentId:employees[0].employmentId,componentId,txnDate:`${NEXT}-10`,unit:null,quantity:null,amount,remarks:null});
-  const first=await measure('firstRow','starts a draft','submitter',()=>submissionEditAction({op:'addLine',header:{...place,payrollCycleId:null},line:rowOf('24.00')}));
+  const first=await measure('firstRow','starts a draft','submitter',()=>submissionEditAction({op:'addLine',header:{...place},line:rowOf('24.00')}));
   expect(first.result).toMatchObject({ok:true,started:true,state:{rows:1,employees:1,total:'24.00'}});
   const draftId=(first.result as {state:{id:string}}).state.id;
-  const again=await measure('firstRow','continues the draft','submitter',()=>submissionEditAction({op:'addLine',header:{...place,payrollCycleId:null},line:rowOf('24.50')}));
+  const again=await measure('firstRow','continues the draft','submitter',()=>submissionEditAction({op:'addLine',header:{...place},line:rowOf('24.50')}));
   expect(again.result).toMatchObject({ok:true,started:false,state:{id:draftId,rows:2,total:'48.50'}});
-  await measure('entryLookup','an open draft','submitter',()=>submissionLookupAction({kind:'entry',...place,cycle:''}));
+  await measure('entryLookup','an open draft','submitter',()=>submissionLookupAction({kind:'entry',...place}));
   const rows=await measure('submissionLookupAction','rows of one employee','submitter',()=>submissionLookupAction({kind:'rows',id:draftId,employmentId:employees[0].employmentId}));
   expect(rows.result).toMatchObject({ok:true,state:{id:draftId,lineCount:2,lines:[{amount:'24.00'},{amount:'24.50'}]}});
   await timed('rows of one employee',rows.statements);
@@ -370,7 +381,7 @@ describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
   const changed=await measure('submissionEditAction','updateLine','submitter',async()=>submissionEditAction({op:'updateLine',id:draftId,expectedVersion:await version(),lineId:keyed.id,
    line:rowOf('26.00')}));
   expect(changed.result).toMatchObject({ok:true});
-  const header=await measure('submissionEditAction','header','submitter',async()=>submissionEditAction({op:'header',id:draftId,expectedVersion:await version(),configId,payPeriod:NEXT,payrollCycleId:null,description:'Fictional again'}));
+  const header=await measure('submissionEditAction','header','submitter',async()=>submissionEditAction({op:'header',id:draftId,expectedVersion:await version(),configId,payPeriod:NEXT,description:'Fictional again'}));
   expect(header.result).toMatchObject({ok:true});
   const attached=await measure('submissionAttachmentAction','pdf','submitter',()=>submissionAttachmentAction(form({id:draftId,
    file:new File([new TextEncoder().encode('%PDF-1.4\n% fictional\n')],'timesheet.pdf',{type:'application/pdf'})})));
@@ -384,10 +395,10 @@ describe('6e7d2d2f: the Transaction Submission actions at group scale',()=>{
    expect(r.result,persona).toMatchObject({ok:true});
   }
   // 10490 (stage 2): a check and a transfer are admitted as background jobs, and the rows left over are closed at once.
-  for(const [key,op,id] of [['reviewCheck','check',toCheckId],['reviewTransfer','transfer',checkedId],['reviewCloseRest','closeRest',toCloseId]] as const){
+  for(const [key,op,id] of [['reviewCheck','check',toCheckId],['reviewCheckChoose','check',toChooseId],['reviewTransfer','transfer',checkedId],['reviewCloseRest','closeRest',toCloseId]] as const){
    const [{version:expectedVersion}]=await owner.client<{version:number}[]>`select version from payroll_txn_submission where id = ${id}::uuid`;
    const [found]=await owner.client<{job_id:string}[]>`select job_id from payroll_txn_submission_check where submission_id = ${id}::uuid`;
-   const r=await measure(key,op,'group',()=>submissionReviewAction({op,id,expectedVersion,checkId:found?.job_id,reason:'Fictional reason'}));
+   const r=await measure(key,op,'group',()=>submissionReviewAction({op,id,expectedVersion,checkId:found?.job_id,reason:'Fictional reason',...(op==='check'?{payrollCycleId:'regular'}:{})}));
    expect(r.result,op).toMatchObject({ok:true});
   }
   for(const persona of ['group','single'] as const){

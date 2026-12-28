@@ -26,6 +26,8 @@ import { fullFlexiIntervals, fullFlexiBreakMinutes, type ClosedClockInterval } f
 import { exceptionRevisionOn } from '../lib/schedule-exception';
 import { lockPayrollForOwnAttendanceRemoval } from '../packs/payroll/service';
 import { OvertimeOwnerError, overtimeDayEmployersTx, attendancePolicyPatternBindingTx, retainedAttendancePolicyPlanCancellationTx,attendancePolicyCompleteApprovedPlanSetTx,attendancePolicyPlanProtectionDatesTx, readOvertimeSettlementForDayTx, retainedAttestedPolicyCancellationTx, lockOvertimeDayForAttendanceWriteTx, attendancePolicyUnclockedWorkComparison, attendancePolicySystemEligibleMinutes, attendancePolicyTraceBinding, lockAttendancePolicyImportTx, attendancePolicyImportRoutesTx, clockPolicyTrace, recordedPolicyClockSourceTx, type AttendanceClockSourcePunch, attendancePolicyUncapturedRawDay, attendancePolicyRawInputTx, attendancePolicyRawDay, captureCanonicalOvertimePersonnelContextTx, refreshOvertimePatternDayTx, refreshOvertimePatternDaysTx, endedRequestRecountsDayTx, formulaOvertimeForRowsTx, hasRecordedAttendanceGroupPolicyTx } from '../packs/attendance/service';
+import { overtimeClaimTx, recordOvertimeClaimsTx, type OvertimeClaimSchedule } from '../packs/attendance/overtime-claim';
+import { OvertimeClaimNotAllowedError, OvertimeClaimUnavailableError, overtimePayRefusal, type OvertimeClaim } from '../lib/overtime-claim';
 import { clockCommandContext } from '../lib/clock-command-context';
 import {resolveOwnClockEmployment} from './attendance-clock-subject';
 import { removalPreservesSequence } from '../lib/attendance-removal';
@@ -56,7 +58,7 @@ import { alias } from 'drizzle-orm/pg-core';
 // stopped at 200 under a pager whose PageState says a 250-row list is complete is a silent partial list.
 // core/read.ts takes the same import for the same reason.
 import { ALL_ROW_CEILING, cappedTotal, keysetReadLimit, keysetSlice, listCountCap, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
-import { anyUuid } from '../db/sql-arrays';
+import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { type SessionContext, type Tx } from '../db/client';
 // ADR-0077 D3 SERVICE GATE (r292). `withTenant` here is `withAttendanceTenant` — every exported entry
 // point refuses a tenant without the Attendance module. The pure day-math helpers this file exports to
@@ -4604,6 +4606,8 @@ export async function lockOvertimeDatesTx(tx: Tx, ctx: SessionContext, p: { empl
 export async function submitOvertimeDatesTx(tx: Tx, ctx: SessionContext, p: {
   employmentId: string; from: string; to: string; dates: readonly { date: string; start: string; end: string }[];
   reason: string; remark?: string | null; workflowFingerprint?: string; onBehalf: boolean; schedules: ScheduleMemo;
+  /** What each date may be claimed as, from the check just made under the locks (overtimeDateStandingsTx). */
+  claims: ReadonlyMap<string, OvertimeClaim>;
   attachment?: { fileName: string; mimeType: string; content: Buffer } | null;
 }): Promise<{ applicationId: string; correctionIds: string[] }> {
   const current = captureAttendanceContext(ctx);
@@ -4626,7 +4630,7 @@ export async function submitOvertimeDatesTx(tx: Tx, ctx: SessionContext, p: {
     id: applicationId, tenantId: current.tenantId, employmentId: p.employmentId, fromDate: p.from, toDate: p.to,
     reason: data[0].reason, remark: data[0].remark, submittedByUserId: current.userId, onBehalf: p.onBehalf,
   });
-  const shared: SharedSubmissionFacts = { schedules: p.schedules, workflow: await prepareAttendanceWorkflowSnapshotTx(tx, current, p.employmentId, 'self_overtime') };
+  const shared: SharedSubmissionFacts = { schedules: p.schedules, claims: p.claims, workflow: await prepareAttendanceWorkflowSnapshotTx(tx, current, p.employmentId, 'self_overtime') };
   const mark = { id: applicationId, dates: data.length, from: data[0].date, to: data[data.length - 1].date,
     totalMinutes: data.reduce((sum, row) => sum + (row.requestedOtMinutes ?? 0), 0) };
   const events: AppendEventArgs[][] = data.map(() => []), correctionIds: string[] = [];
@@ -4634,6 +4638,7 @@ export async function submitOvertimeDatesTx(tx: Tx, ctx: SessionContext, p: {
     const saved = await insertAttendanceCorrectionRequestTx(tx, current, { ...data[index], overtimeApplication: { ...mark, index } }, { workflowFingerprint: p.workflowFingerprint, shared });
     correctionIds.push(saved.correctionId);
   });
+  await recordOvertimeClaimsTx(tx, current.tenantId, p.employmentId, data.map(({ date }, index) => ({ date, claim: p.claims.get(date)!, request: { correctionId: correctionIds[index] } })));
   if (p.attachment) {
     const { fileName, mimeType, content } = p.attachment, sizeBytes = content.byteLength;
     await tx.insert(attendanceCorrectionAttachment).values({
@@ -6966,6 +6971,8 @@ export type OvertimeDateStanding = {
   tooLate: { limitDays: number; earliestDate: string } | null;
   /** The windows waiting or approved for the date and not counted yet, earliest first. */
   plans: { start: string | null; end: string | null }[];
+  /** What OT Claimable Condition lets the employee claim; null for a date that was not asked for or has no employer. */
+  claim: OvertimeClaim | null;
 };
 /**
  * The guards of prepareAttendanceCorrectionInputTx and the backdate check, answered for many dates of one employee with a
@@ -6973,7 +6980,11 @@ export type OvertimeDateStanding = {
  * the single request: LIVE_OT_PLAN, COUNTED_OT_PLAN, mayWaitSideBySide, core/credit-ot-overlap.ts, and today's Schedule
  * Group revision for the backdate limit. A caller that is about to write holds the employee's keys first.
  */
-export async function overtimeDateStandingsTx(tx: Tx, ctx: SessionContext, p: { employmentId: string; dates: readonly string[]; schedules?: ScheduleMemo }): Promise<Map<string, OvertimeDateStanding>> {
+export async function overtimeDateStandingsTx(tx: Tx, ctx: SessionContext, p: {
+  employmentId: string; dates: readonly string[]; schedules?: ScheduleMemo;
+  /** The dates that may be applied for; the others are read only for what stands on them. */
+  claimDates?: readonly string[];
+}): Promise<Map<string, OvertimeDateStanding>> {
   const dates = [...new Set(p.dates)].sort(), out = new Map<string, OvertimeDateStanding>();
   if (dates.length === 0) return out;
   const from = dates[0], to = dates[dates.length - 1];
@@ -6991,6 +7002,7 @@ export async function overtimeDateStandingsTx(tx: Tx, ctx: SessionContext, p: { 
     provenCompanyDatesTx(tx, dates.map((date) => ({ employmentId: p.employmentId, date }))),
   ]);
   const limits = await overtimeBackdateLimitsTx(tx, ctx, { employmentId: p.employmentId, dates, companies, schedules: p.schedules });
+  const claims = await overtimeClaimsForDatesTx(tx, { employmentId: p.employmentId, dates: p.claimDates ?? [], companies, schedules: p.schedules });
   const hhmm = (time: string | null) => time?.slice(0, 5) ?? null;
   for (const date of dates) {
     const own = rows.filter((row) => row.date === date);
@@ -7007,9 +7019,80 @@ export async function overtimeDateStandingsTx(tx: Tx, ctx: SessionContext, p: { 
       onLeave: leave.get(p.employmentId)?.has(date) ?? false,
       tooLate: limit && date < limit.earliestDate ? limit : null,
       plans: own.filter((row) => row.minutes !== null && !row.counted && row.start && row.end).map((row) => ({ start: hhmm(row.start), end: hhmm(row.end) })),
+      claim: claims.get(date) ?? null,
     });
   }
   return out;
+}
+/**
+ * b0cdd1da — OT CLAIMABLE CONDITION: what the employee may claim on each date, by the one matcher (packs/attendance/overtime-claim.ts).
+ * It is asked with the employer proven for the date, not today's, and with the schedule this file resolves. A date missing from the
+ * answer has no proven employer while a template is on; whoever files refuses it, and it never reads as "both allowed".
+ */
+export async function overtimeClaimsForDatesTx(tx: Tx, p: {
+  employmentId: string; dates: readonly string[]; companies?: Awaited<ReturnType<typeof provenCompanyDatesTx>>; schedules?: ScheduleMemo;
+}): Promise<Map<string, OvertimeClaim>> {
+  const dates = [...new Set(p.dates)].sort();
+  if (dates.length === 0) return new Map();
+  const companies = p.companies ?? await provenCompanyDatesTx(tx, dates.map((date) => ({ employmentId: p.employmentId, date })));
+  const days = dates.map((date) => {
+    const company = companies.get(`${p.employmentId}|${date}`);
+    return { date, companyId: company?.companyId && !company.reason ? company.companyId : null };
+  });
+  return overtimeClaimTx(tx, { employmentId: p.employmentId, days, schedules: (asked) => overtimeClaimSchedulesTx(tx, p.employmentId, asked, p.schedules) });
+}
+/** The shift and the Schedule Group of each date. The group is the employee's own, else the shift's, else Standard. A rest or off day
+ *  has no shift of its own: the usual one answers for both, from the dated arrangement, else the employee's default shift.
+ *  overtimeClaimSchedulesSql below says the same for many employees on one day; test/overtime-claim-schedules.test.ts holds them equal. */
+async function overtimeClaimSchedulesTx(tx: Tx, employmentId: string, dates: readonly string[], schedules?: ScheduleMemo): Promise<Map<string, OvertimeClaimSchedule>> {
+  const memo = schedules ?? await newScheduleMemo(tx, { employmentIds: [employmentId], from: dates[0], to: dates[dates.length - 1] });
+  // The reads and the memo keys are scheduleBaseFor's own, so a rest day it has just resolved costs nothing more.
+  const usualShift = async (date: string) => {
+    const arrangement = pickArrangementOn(await memoized(memo, `arr|${employmentId}`, () => arrangementsForEmploymentTx(tx, employmentId)), date);
+    const [usual] = arrangement
+      ? await memoized(memo, `shift|${arrangement.shiftId}`, () => tx.select(defaultShiftColumns).from(shift).where(eq(shift.id, arrangement.shiftId)).limit(1))
+      : await memoized(memo, `dshift|${employmentId}`, () => tx.select(defaultShiftColumns).from(employment).innerJoin(shift, eq(shift.id, employment.defaultShiftId)).where(eq(employment.id, employmentId)).limit(1));
+    return usual ?? null;
+  };
+  const out = new Map<string, OvertimeClaimSchedule>();
+  for (const date of dates) {
+    const schedule = await scheduleFor(tx, employmentId, date, memo), standing = schedule.rule?.id ?? null;
+    if (schedule.displayShiftId) { out.set(date, { shiftId: schedule.displayShiftId, scheduleGroupId: standing }); continue; }
+    const usual = await usualShift(date);
+    const own = (await memoized(memo, `pol|${employmentId}`, () => policyFor(tx, employmentId, true))).scheduleGroupId;
+    out.set(date, { shiftId: usual?.shiftId ?? null, scheduleGroupId: own ? standing : usual?.ruleId ?? standing });
+  }
+  return out;
+}
+/**
+ * The same answer for many employees on ONE day, as SQL over the unaliased table `employment`: the pieces "Check matches" filters by.
+ * `join` adds one row per employee, `shiftId` and `scheduleGroupId` read it. A rotation is worked out here, once per group that has
+ * one, by its owner (core/attendance-rotation.ts).
+ */
+export async function overtimeClaimSchedulesSql(tx: Tx, date: string): Promise<{ join: SQL; shiftId: SQL; scheduleGroupId: SQL }> {
+  const rotations = await rotationLookupTx(tx);
+  const rotated = [...new Set(rotations.versions.map((version) => version.ruleId))].flatMap((ruleId) => {
+    const shiftId = rotations(ruleId, date)?.shift?.id;
+    return shiftId ? [{ ruleId, shiftId }] : [];
+  });
+  const join = sql`left join lateral (
+      select coalesce(own.dated,
+          case when not own.rostered then (select r.shift_id from unnest(${uuidArrayParam(rotated.map((r) => r.ruleId))},${uuidArrayParam(rotated.map((r) => r.shiftId))}) r(rule_id,shift_id)
+            where r.rule_id=coalesce(employment.attendance_rule_id,usual_shift.rule_id,standard.id)) end,
+          own.usual) as shift_id,
+        coalesce(employment.attendance_rule_id,
+          case when own.dated is null then usual_shift.rule_id else (select ds.rule_id from shift ds where ds.id=own.dated) end,standard.id) as schedule_group_id
+      from (select
+          coalesce((select a.shift_id from attendance_day_adjustment a where a.employment_id=employment.id and a.attendance_date=${date}::date),
+            (select r.shift_id from roster_assignment r where r.employment_id=employment.id and r.shift_date=${date}::date and not r.is_rest_day limit 1)) as dated,
+          exists(select 1 from roster_assignment r where r.employment_id=employment.id and r.shift_date=${date}::date) as rostered,
+          coalesce((select x.shift_id from employment_shift_arrangement x where x.employment_id=employment.id and x.superseded_at is null
+              order by x.valid_from<=${date}::date desc,case when x.valid_from<=${date}::date then x.valid_from end desc,x.valid_from limit 1),
+            employment.default_shift_id) as usual) own
+      left join shift usual_shift on usual_shift.id=own.usual
+      left join (select id from attendance_rule where is_default limit 1) standard on true
+    ) claim_day on true`;
+  return { join, shiftId: sql`claim_day.shift_id`, scheduleGroupId: sql`claim_day.schedule_group_id` };
 }
 /** overtimeBackdateLimitTx for many dates: the group and employer that own each past date, and one limit per such pair. */
 async function overtimeBackdateLimitsTx(tx: Tx, ctx: SessionContext, p: {
@@ -8743,7 +8826,19 @@ type AttendanceCorrectionInsertInput={
 export type OvertimeApplicationMark={id:string;index:number;dates:number;from:string;to:string;totalMinutes:number};
 /** 9f7e15ef — what several dates of one submission share: the caller already holds the policy import lock for every date, and
  *  has the schedules of the range and the approval route the submission froze. Omitted: each is taken for the one date. */
-type SharedSubmissionFacts={schedules:ScheduleMemo;workflow:Awaited<ReturnType<typeof prepareAttendanceWorkflowSnapshotTx>>};
+type SharedSubmissionFacts={schedules:ScheduleMemo;workflow:Awaited<ReturnType<typeof prepareAttendanceWorkflowSnapshotTx>>;
+  /** b0cdd1da: what each date may be claimed as, read under the caller's locks. The caller records the decisions together. */
+  claims:ReadonlyMap<string,OvertimeClaim>};
+/** b0cdd1da — OT Claimable Condition, checked beside the backdate limit in the ONE submission owner, so every way of asking for
+ * overtime meets it: web, mobile, the AI assistant, Request On Behalf, HR's day screens and the automatic plans. There is no
+ * actor exemption. The answer is kept with the request (overtime_claim_decision) and nothing judges it again later. */
+async function assertOvertimeClaimAllowedTx(tx:Tx,p:{employmentId:string;date:string},shared?:SharedSubmissionFacts):Promise<OvertimeClaim>{
+  const claim=(shared?.claims??await overtimeClaimsForDatesTx(tx,{employmentId:p.employmentId,dates:[p.date]})).get(p.date);
+  if(!claim)throw new OvertimeClaimUnavailableError();
+  const refusal=overtimePayRefusal(claim);
+  if(refusal)throw new OvertimeClaimNotAllowedError(refusal,p.date);
+  return claim;
+}
 /** 87bd9656 — Overtime Backdate Control, checked in the ONE submission owner below, so the employee's own web and
  * mobile requests, the AI assistant's reviewed requests, Request On Behalf and HR's day screens all meet the same
  * rule. There is no actor exemption. Today and later dates (planned overtime) always pass and read nothing more.
@@ -8788,12 +8883,13 @@ async function prepareAttendanceCorrectionInsertSourceTx(tx:Tx,ctx:SessionContex
   // Freeze the server resolver's selected identity, never a form-supplied rule/revision. Use the
   // existing configuration barrier BEFORE selection and the DB submission owner records/checks
   // the immutable revision under the same transaction. This binding proves neither work nor pay.
-  let executionPolicy:ReturnType<typeof attendancePolicyTraceBinding>=null;
+  let executionPolicy:ReturnType<typeof attendancePolicyTraceBinding>=null,claim:OvertimeClaim|null=null;
   if(requestedOtMinutes!==null){
     if(!shared)await lockAttendancePolicyImportTx(tx,ctx,[{employmentId:p.employmentId,date:p.date}]);
     const context=await attendancePolicyExecutionContextTx(tx,ctx,{employmentId:p.employmentId,date:p.date,schedules:shared?.schedules});
     if(context.state==='unavailable')throw Error('The submitted Attendance policy is unavailable.');
     await assertOvertimeBackdateAllowedTx(tx,ctx,p,context);
+    claim=await assertOvertimeClaimAllowedTx(tx,p,shared);
     if(p.unclockedWork&&(context.state!=='policy'||!context.selected.policy.overtime.enabled
       ||!context.selected.policy.overtime.allowBackdatedWithoutClock||context.selected.activation.epoch<1))
       throw Error('The dated Schedule Group policy does not permit unclocked overtime.');
@@ -8806,13 +8902,13 @@ async function prepareAttendanceCorrectionInsertSourceTx(tx:Tx,ctx:SessionContex
     const [original] = clockChanges || checkIn || checkOut ? await tx.select({
       id: attendance.id, checkIn: attendance.checkInAt, checkOut: attendance.checkOutAt, version:sql<string>`${attendance}.xmin::text`,
     }).from(attendance).where(and(eq(attendance.employmentId, p.employmentId), eq(attendance.attendanceDate, p.date))).limit(1) : [];
- return {executionPolicy,original:original??null};
+ return {executionPolicy,original:original??null,claim};
 }
 async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput,options:{returnEventId:true;workflowFingerprint?:string;shared?:SharedSubmissionFacts}):Promise<{correctionId:string;eventId:string}>;
 async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput,options?:{returnEventId?:false;workflowFingerprint?:string;shared?:SharedSubmissionFacts}):Promise<{correctionId:string}>;
 async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput,options?:{returnEventId?:boolean;workflowFingerprint?:string;shared?:SharedSubmissionFacts}){
  const {clockChanges,checkIn,checkOut,requestedOtMinutes,reason,plannedStartTime,plannedEndTime,otReasonCategory,remark,requestKind}=p;
- const {executionPolicy,original}=await prepareAttendanceCorrectionInsertSourceTx(tx,ctx,p,options?.shared);
+ const {executionPolicy,original,claim}=await prepareAttendanceCorrectionInsertSourceTx(tx,ctx,p,options?.shared);
     const originalClockSnapshot = clockChanges || checkIn || checkOut || executionPolicy ? {
       version: 1 as const, attendanceId: original?.id ?? null,
       originalCheckIn: original?.checkIn ?? null, originalCheckOut: original?.checkOut ?? null,
@@ -8843,6 +8939,7 @@ async function insertAttendanceCorrectionRequestTx(tx:Tx,ctx:SessionContext,p:At
         ...(p.overtimeApplication?{overtimeApplicationId:p.overtimeApplication.id}:{}),
       })
       .returning({ id: attendanceCorrection.id });
+    if(claim&&!options?.shared)await recordOvertimeClaimsTx(tx,ctx.tenantId,p.employmentId,[{date:p.date,claim,request:{correctionId:row.id}}]);
     await snapshotAttendanceWorkflowTx(tx, ctx, row.id, p.employmentId, attendanceApplicationType({ requestKind, proposedCheckIn: checkIn, proposedCheckOut: checkOut, clockChanges, requestedOtMinutes }), options?.workflowFingerprint, options?.shared?.workflow);
     const eventId=await appendEvent(tx, {
       tenantId: ctx.tenantId,

@@ -97,6 +97,11 @@ const CODES:Record<string,{column?:MovementColumn;correction?:MovementCorrection
  movement_correction_boundary:{column:'effectiveDate'},
  movement_correction_company_record:{column:'effectiveDate'},
  movement_correction_boundary_label:{correction:'chooseReference'},
+ // Board af21d85f — an overwrite needs the employee's complete history, starting with First Hired.
+ movement_replace_hire_required:{column:'eventType'},
+ movement_replace_before_hire:{column:'effectiveDate'},
+ movement_replace_blocked_finalCompany:{column:'companyId'},
+ movement_replace_hire_detail:{correction:'chooseReference'},
  system_field_required:{column:'systemField',correction:'systemField'},
  unknown_system_field:{column:'systemField',correction:'systemField'},
  not_applicable:{correction:'systemField'},

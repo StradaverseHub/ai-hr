@@ -567,6 +567,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'employees an administrator can choose, and who a pasted list of Employee IDs names. They serve a screen a person fills in, and '
   +'the people tools already find an employee. Classified by the 864b2f2d build (23 December 2026).',
   names:['resolvePastedEmployees','searchEmployeePicks']},
+ {reason:'Composition variant of the Select Eligible Employees panel for an owner outside this pack (board b0cdd1da): it runs inside the '
+  +'transaction its caller already holds, after the caller has checked the companies.',
+  names:['searchEmployeesByCriteriaTx']},
  {reason:'Reads behind the Leave Adjustments list, its details drawer and the Add Adjustment page (board 864b2f2d): the adjustments an '
   +'HR administrator may see, one adjustment with each employee\'s balance before and after, and the same for one not yet applied. '
   +'They answer a page at a time for a screen a person works in. A contract for any of them is the owner\'s decision, not the '

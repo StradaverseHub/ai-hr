@@ -216,6 +216,7 @@
  "saveReplacementRequestSelection",
  "savedRequestMembersCondition",
  "searchEmployeePicks",
+ "searchEmployeesByCriteriaTx",
  "searchEntitlementSelection",
  "searchLeaveOnBehalfPeople",
  "searchReplacementRequestSelection",

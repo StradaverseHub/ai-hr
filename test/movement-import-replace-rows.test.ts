@@ -1,5 +1,5 @@
 /**
- * Board 0fa3eb53 step 1 — the file side of "Remove all existing Movement events before import", and the Employment
+ * Board 0fa3eb53 step 1 — the file side of "Overwrite All Existing Movement Records", and the Employment
  * History fold. No database: the Hired row as the parser reads it (its System Fields are hire facts, one refused by
  * name, Join Date kept apart from the movement fields), the New events Reference and drop-down listing Hired with the
  * tick-box condition, and partitionMovementRows folding exactly one import's rolled-back rows into one line.
@@ -51,7 +51,7 @@ describe('Hired rows in the New events file',()=>{
  it('accepts the drop-down label that names the tick-box condition',()=>{
   const {records}=movementRowsToRecords([v5(2,['E2003','','15-Feb-2024',movementHiredListLabel(resolve),'','',''])],types,[resolve]);
   expect(records.map(r=>({hired:r.hired,errors:r.errors}))).toEqual([{hired:true,errors:[]}]);
-  expect(movementHiredListLabel(resolve)).toBe('Hired (only with Remove all existing movements)');
+  expect(movementHiredListLabel(resolve)).toBe('Hired (only with Overwrite All Existing Movement Records)');
  });
 
  it('lists Hired first on the New events Reference, with the hire facts, and not on the Correct existing events one (Join Date without a value list)',()=>{

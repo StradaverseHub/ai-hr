@@ -33,6 +33,7 @@ import { AttendanceOnBehalfError, attendanceOnBehalfSubjectTx } from '../../core
 import { ClaimOverlapError } from '../../core/credit-ot-overlap';
 import { withAttendanceTenant } from '../../core/module-gate';
 import { OvertimeBackdateNotAllowedError } from '../../lib/overtime-backdate';
+import { OvertimeClaimNotAllowedError, overtimePayRefusal, type OvertimeClaim } from '../../lib/overtime-claim';
 import { plannedOvertimeMinutes } from '../../lib/overtime-duration';
 import {
   overtimeApplicationDates,
@@ -73,7 +74,7 @@ export type OvertimeApplicationResult =
 export function overtimeApplicationPreview(ctx: SessionContext, p: OvertimeApplicationSubject & { from: string; to: string }): Promise<OvertimeApplicationRow[] | null> {
   const dates = overtimeApplicationDates(p.from, p.to);
   if (!dates) return Promise.resolve(null);
-  return withAttendanceTenant(ctx, async (tx) => (await mayApplyTx(tx, ctx, p)) ? applicationRowsTx(tx, ctx, p.employmentId, dates) : null, { readOnlySnapshot: true });
+  return withAttendanceTenant(ctx, async (tx) => (await mayApplyTx(tx, ctx, p)) ? (await applicationRowsTx(tx, ctx, p.employmentId, dates)).rows : null, { readOnlySnapshot: true });
 }
 
 /** Saves every sent date, or none of them. */
@@ -87,12 +88,12 @@ export async function submitOvertimeApplication(ctx: SessionContext, input: Over
       if (!await mayApplyTx(tx, ctx, p)) throw new AttendanceOnBehalfError('notAllowed');
       await lockOvertimeDatesTx(tx, ctx, { employmentId: p.employmentId, dates: p.dates.map((row) => row.date) });
       const schedules = await newScheduleMemo(tx, { employmentIds: [p.employmentId], from: p.from, to: addDaysIso(p.to, 1) });
-      const rows = await applicationRowsTx(tx, ctx, p.employmentId, range, schedules);
+      const { rows, claims } = await applicationRowsTx(tx, ctx, p.employmentId, range, schedules);
       const changed = changedDates(rows, p.dates);
       if (changed.length > 0) return { state: 'refused', changed, rows };
       // The database stamps who sent it on every row of this transaction (trigger attendance_correction_submitter_guard).
       if (p.onBehalf) await onBehalfSubmissionTx(tx, `${p.employmentId}:${ctx.userId}`);
-      const saved = await submitOvertimeDatesTx(tx, ctx, { ...p, schedules });
+      const saved = await submitOvertimeDatesTx(tx, ctx, { ...p, schedules, claims });
       if (p.onBehalf) await onBehalfSubmissionTx(tx, '');
       return { state: 'submitted', ...saved };
     });
@@ -145,7 +146,8 @@ async function mayApplyTx(tx: Tx, ctx: SessionContext, p: OvertimeApplicationSub
 const onBehalfSubmissionTx = (tx: Tx, value: string) => tx.execute(sql`select set_config('app.attendance_on_behalf_submission',${value},true)`);
 
 const isDateRefusal = (error: unknown) => error instanceof AttendanceCorrectionPendingError || error instanceof OvertimePlanAlreadyApprovedError
-  || error instanceof OvertimeAlreadyCountedError || error instanceof OvertimeBackdateNotAllowedError || error instanceof ClaimOverlapError;
+  || error instanceof OvertimeAlreadyCountedError || error instanceof OvertimeBackdateNotAllowedError || error instanceof ClaimOverlapError
+  || error instanceof OvertimeClaimNotAllowedError;
 
 /** The sent dates that may not be applied for any more, or whose day is another one than the person saw. */
 function changedDates(rows: readonly OvertimeApplicationRow[], sent: readonly OvertimeApplicationDateInput[]): string[] {
@@ -157,16 +159,21 @@ function changedDates(rows: readonly OvertimeApplicationRow[], sent: readonly Ov
 }
 
 /** The evaluator. A fixed number of statements for 1 to 14 dates; the day after the range is read for the overlap warning. */
-async function applicationRowsTx(tx: Tx, ctx: SessionContext, employmentId: string, dates: readonly string[], schedules?: ScheduleMemo): Promise<OvertimeApplicationRow[]> {
+async function applicationRowsTx(tx: Tx, ctx: SessionContext, employmentId: string, dates: readonly string[], schedules?: ScheduleMemo): Promise<{
+  rows: OvertimeApplicationRow[];
+  /** What each date may be claimed as (OT Claimable Condition). Recorded on Submit and never shown: the rows say only yes or no. */
+  claims: ReadonlyMap<string, OvertimeClaim>;
+}> {
   const from = dates[0], after = addDaysIso(dates[dates.length - 1], 1), all = [...dates, after];
   const [calendar, standings, closed] = await Promise.all([
     otPlanCalendarRangeTx(tx, employmentId, from, after),
-    overtimeDateStandingsTx(tx, ctx, { employmentId, dates: all, schedules }),
+    overtimeDateStandingsTx(tx, ctx, { employmentId, dates: all, claimDates: dates, schedules }),
     closedOvertimeDatesTx(tx, employmentId, dates),
   ]);
   const days = new Map(calendar.map((day) => [day.date, day]));
   const shiftOf = (date: string) => ({ start: days.get(date)?.scheduleStart ?? null, end: days.get(date)?.scheduleEnd ?? null });
-  return dates.map((date, i) => {
+  const claims = new Map(dates.flatMap((date) => { const claim = standings.get(date)?.claim; return claim ? [[date, claim] as const] : []; }));
+  const rows = dates.map((date, i) => {
     const next = all[i + 1], day = days.get(date), standing = standings.get(date)!;
     const following = days.get(next), followingStanding = standings.get(next)!;
     const kind = standing.employed ? (day?.kind ?? null) : null;
@@ -178,7 +185,7 @@ async function applicationRowsTx(tx: Tx, ctx: SessionContext, employmentId: stri
       date, kind,
       shiftCode: day?.shiftCode ?? null, shiftName: day?.shiftName ?? null, shiftStart: day?.scheduleStart ?? null, shiftEnd: day?.scheduleEnd ?? null,
       onLeave: standing.onLeave,
-      check: overtimeDateCheck({ ...standing, kind, tooLate: standing.tooLate !== null }),
+      check: overtimeDateCheck({ ...standing, kind, tooLate: standing.tooLate !== null, claim: standing.claim && overtimePayRefusal(standing.claim) }),
       existing: standing.plans[0] ?? null,
       backdate: standing.tooLate,
       payrollClosed: closed.has(date),
@@ -187,4 +194,5 @@ async function applicationRowsTx(tx: Tx, ctx: SessionContext, employmentId: stri
     };
     return { ...row, seen: overtimeDateSeen(row) };
   });
+  return { rows, claims };
 }

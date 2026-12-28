@@ -39,6 +39,8 @@ To apply, choose Apply overtime, choose Apply on a row whose last application wa
 
 To apply for several dates at once, set Apply From Date and Apply To Date; one application covers up to 14 dates. A table then shows every date with its shift, the day type, the planned time and a check, before anything is sent. Working days you can apply for are ticked. Rest days, off days, public holidays and days of full-day leave are shown but not ticked; tick one only if you will work that day. A date that already has an overtime application, an open Replacement Credit request or a credit, or that is past the limit, cannot be ticked, and the table says why. Start Time follows the end of each date's own shift; choose Edit on a date to change its times. An end time earlier than the start time means the next day.
 
+A date marked Not claimable cannot be ticked: overtime cannot be claimed for it. If Overtime Pay is closed to you but Replacement Leave is open, the form sends you to My Leave. Contact your HR Administrator if you think that this is wrong.
+
 Submit sends only the ticked dates, all of them or none: if one of them changed in the meantime, nothing is saved and the table shows which date changed. Each date becomes its own overtime record, so your approver can approve some dates and reject others. On Applications you can withdraw one date, or choose Withdraw all dates for the dates of the application that can still be withdrawn.
 
 A plan is not a clock event or a guarantee of payroll payment. Use [Travel](/attendance/travel) for the available travel workflow.

@@ -289,6 +289,11 @@ export async function getActiveStatutoryManyMY(tx: Tx, asOfs: readonly string[])
   return out;
 }
 
+/** getActiveStatutoryMY for several dates, from ONE set of reads. */
+export async function getActiveStatutoryRulesetsMY(tx: Tx, asOfs: readonly string[]): Promise<Map<string, StatutoryRuleset>> {
+  return new Map([...await getActiveStatutoryManyMY(tx, asOfs)].map(([asOf, resolution]) => [asOf, resolution.ruleset]));
+}
+
 /**
  * The ruleset in effect at `asOf` for the kernel: the merged resolution above, reduced to the ruleset.
  * `core/payroll.ts` calls this once per run and threads the result into the calculators.

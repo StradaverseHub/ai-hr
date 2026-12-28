@@ -2,7 +2,7 @@
  * Board 6e7d2d2f — the check before transfer, and the transfer of a confirmed Payroll Transaction Submission into Individual Transaction, as
  * the bulk-job kind 'payroll_txn_submission_transfer' (migration 10180, default lane). Admission is
  * core/payroll-txn-submission.ts startSubmissionTransfer: a payroll administrator of the company who did not send the
- * submission and has no pay of their own in it, while its payroll month and cycle still takes transactions, from a finished
+ * submission and has no pay of their own in it, while the payroll cycle HR chose for it still takes transactions, from a finished
  * check of the submission as it stands (payrollTxnSubmissionCheckJobHandler below) that names this job. The rows that check
  * refused are left out, and stamped with its reason at the end.
  *
@@ -16,7 +16,7 @@
  *     recorded, or whose Pay Item could not be submitted any more (payItemEntry: archived, or paid by Pay Formula Builder);
  *  3. writes it through core/payroll-individual-txn.ts createIndividualTxnsBulkTx, the save Individual Transaction
  *     uses, so every existing check applies (Pay Item, company, payroll month and cycle, closed run, exclusion, last day),
- *     into the cycle chosen on the submission, with source 'submission' and the row's id as its source reference. payroll_individual_txn_source_ref_uq makes a
+ *     into the cycle HR chose on the submission, never without one (cycle_pending), with source 'submission' and the row's id as its source reference. payroll_individual_txn_source_ref_uq makes a
  *     second write of the same row impossible; a conflict finds the existing transaction and stamps it.
  * Writes run in a savepoint, so a refusal rolls back only that row's attempt and is recorded on the row.
  *
@@ -77,13 +77,13 @@ export function transferErrorCode(e: unknown): TransferProblem {
 }
 
 type LineRow = { id: string; submission_id: string; company_id: string; employment_id: string; component_id: string; txn_date: string; unit: string | null;
-  quantity: string | null; amount: string | null; remarks: string | null; txn_id: string | null; closed_at: Date | string | null; status: SubmissionStatus; pay_period: string; payroll_cycle_id: string | null;
+  quantity: string | null; amount: string | null; remarks: string | null; txn_id: string | null; closed_at: Date | string | null; status: SubmissionStatus; pay_period: string; cycle_pending: boolean; payroll_cycle_id: string | null;
   reference: string; is_reviewer: boolean; checked_amount: string | null } & PayItemFacts;
 type PayItemFacts = Parameters<typeof payItemEntry>[0];
 
 async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId: string): Promise<BulkJobStepOutcome> {
   const [line] = await tx.execute<LineRow>(sql`select l.id, l.submission_id, l.company_id, l.employment_id, l.component_id, l.txn_date::text as txn_date, l.unit,
-      l.quantity::text as quantity, l.amount::text as amount, l.remarks, l.txn_id, l.closed_at, x.status, x.pay_period, x.payroll_cycle_id, x.reference, p.kind::text as kind, p.rule, p.archived_at is not null as archived,
+      l.quantity::text as quantity, l.amount::text as amount, l.remarks, l.txn_id, l.closed_at, x.status, x.pay_period, x.cycle_pending, x.payroll_cycle_id, x.reference, p.kind::text as kind, p.rule, p.archived_at is not null as archived,
       (select c.amount::text from payroll_txn_submission_check k join payroll_txn_submission_check_line c on c.submission_id = k.submission_id and c.job_id = k.job_id
         where k.submission_id = l.submission_id and k.transfer_job_id = ${job.id}::uuid and c.line_id = l.id and c.problem is null) as checked_amount,
       x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) as is_reviewer
@@ -91,7 +91,8 @@ async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId:
     where l.id = ${lineId}::uuid and l.tenant_id = ${ctx.tenantId}::uuid for update of l`);
   if (!line) return { result: { o: 'skipped', r: 'gone' }, counters: { skipped: 1 } };
   if (line.txn_id) return { result: { o: 'skipped', r: 'alreadyTransferred' }, counters: { skipped: 1 } };
-  if (!line.is_reviewer || !isTransferable(line.status) || line.closed_at) {
+  // Not chosen yet is asked first: no cycle on the submission would otherwise read as the regular payroll.
+  if (line.cycle_pending || !line.is_reviewer || !isTransferable(line.status) || line.closed_at) {
     return { result: { o: 'skipped', r: 'notTransferable' }, counters: { skipped: 1 } };
   }
   const stamp = async (fields: { txnId?: string; error?: string }) => {
@@ -111,7 +112,7 @@ async function applyLineTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, lineId:
       if (problem) throw new RowRefusedError(problem);
       const written = await createIndividualTxnsBulkTx(sp, ctx, {
         companyId: line.company_id, payPeriod: line.pay_period, employmentIds: [line.employment_id], refuseAfterLeavingDate: true, entry: 'lump',
-        // The cycle chosen on the submission: the writer puts the row in that cycle's run and refuses a cycle that is not the company's.
+        // The cycle HR chose on the submission (null: the regular payroll): the writer puts the row in that cycle's run and refuses a cycle that is not the company's.
         intendedCycleId: line.payroll_cycle_id,
         rows: [{ kind, txnDate: line.txn_date, amount, quantity, unit: line.unit, componentId: line.component_id,
           notes: [line.reference, line.remarks].filter(Boolean).join(' · ').slice(0, 500) || null, source: 'submission', sourceRef: line.id }],
@@ -157,7 +158,7 @@ export const payrollTxnSubmissionTransferJobHandler: BulkJobHandler<Step> = {
       join payroll_txn_submission_line l on l.submission_id = x.id
       join payroll_txn_submission_check_line c on c.line_id = l.id and c.job_id = k.job_id and c.problem is null
       where k.submission_id = ${submissionId}::uuid and k.transfer_job_id = ${job.id}::uuid and l.tenant_id = ${ctx.tenantId}::uuid and l.txn_id is null and l.closed_at is null
-        and x.status in ('confirmed', 'transfer_failed', 'partly_transferred') and x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[])
+        and not x.cycle_pending and x.status in ('confirmed', 'transfer_failed', 'partly_transferred') and x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[])
       order by l.line_no limit ${SUBMISSION_MAX_LINES}`));
     if (!lines.length) return { refused: 'This submission has no rows left to transfer.' };
     return { steps: lines.map((l) => ({ kind: 'line', rowNum: Number(l.line_no), payload: { lineId: l.id } })), plan: { submissionId }, counters: { total: lines.length } };
@@ -234,7 +235,7 @@ export const payrollTxnSubmissionCheckJobHandler: BulkJobHandler<CheckStep> = {
       join payroll_txn_submission x on x.id = k.submission_id and x.version = k.submission_version
       join payroll_txn_submission_line l on l.submission_id = x.id
       where k.submission_id = ${submissionId}::uuid and k.job_id = ${job.id}::uuid and k.tenant_id = ${ctx.tenantId}::uuid and l.txn_id is null and l.closed_at is null
-        and x.status in ('confirmed', 'transfer_failed', 'partly_transferred') and x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[])
+        and not x.cycle_pending and x.status in ('confirmed', 'transfer_failed', 'partly_transferred') and x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[])
       order by l.line_no limit ${SUBMISSION_MAX_LINES}`), { readOnlySnapshot: true });
     if (!lines.length) return { refused: 'This submission has no rows left to transfer.' };
     const steps = [];
@@ -254,7 +255,7 @@ export const payrollTxnSubmissionCheckJobHandler: BulkJobHandler<CheckStep> = {
         x.payroll_cycle_id, p.kind::text as kind, p.rule, p.archived_at is not null as archived
       from payroll_txn_submission_check k join payroll_txn_submission x on x.id = k.submission_id and x.version = k.submission_version
       join payroll_txn_submission_line l on l.submission_id = x.id join pay_component p on p.id = l.component_id
-      where k.submission_id = ${submissionId}::uuid and k.job_id = ${job.id}::uuid and k.tenant_id = ${ctx.tenantId}::uuid
+      where k.submission_id = ${submissionId}::uuid and k.job_id = ${job.id}::uuid and k.tenant_id = ${ctx.tenantId}::uuid and not x.cycle_pending
         and x.company_id = any ((select app.payroll_txn_review_company_ids())::uuid[]) and l.txn_id is null and l.closed_at is null
         and l.line_no between ${from} and ${to} order by l.line_no`);
     if (!lines.length) return { result: { o: 'skipped', r: 'superseded' }, counters: {} };

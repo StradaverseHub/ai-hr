@@ -16,5 +16,6 @@ export const ATTENDANCE_SETTINGS_CARDS = [
   { key: 'registeredDevices', href: '/admin/attendance/settings/registered-devices' },
   { key: 'approvalWorkflow', href: '/admin/attendance/approval-workflow' },
   { key: 'overtimePatterns', href: '/admin/attendance/settings/overtime-patterns' },
+  { key: 'overtimeClaim', href: '/admin/attendance/settings/ot-claimable' },
   { key: 'offlineClocking', href: '/admin/attendance/settings/offline-clocking' },
 ] as const;

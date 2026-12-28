@@ -108,6 +108,13 @@ export function hireEmploymentInformationBaseline(master:{companyId:string;hired
 }
 const effectiveDay=(event:Event)=>typeof tag(event).effectiveDate==='string'?String(tag(event).effectiveDate):typeof object(event.payload).effectiveOn==='string'?String(object(event.payload).effectiveOn):typeof object(event.payload).effectiveDate==='string'?String(object(event.payload).effectiveDate):todayInKualaLumpur(event.occurredAt);
 
+/** Whether the caller maintains EVERY one of these companies, with what a hire correction reads of each. One read, and the
+ * one rule the hire correction and an import that replaces a movement history (board af21d85f) share. */
+export async function companyMaintenanceTx(tx:Tx,ctx:SessionContext,ids:readonly string[]){
+ const scopes=[...new Set(ids)];
+ const rows=scopes.length?await tx.select({id:company.id,name:company.legalName,country:company.country,archivedAt:company.archivedAt,allowed:sql<boolean>`app.is_admin_for(${company.id}) and app.access_workforce_company(${company.id},'workforce.maintain')`}).from(company).where(and(eq(company.tenantId,ctx.tenantId),inArray(company.id,scopes))):[];
+ return{rows,maintained:rows.length===scopes.length&&rows.every(row=>row.allowed)};
+}
 /** This is the hire correction's private information leg. It reuses the same assignment lineage and
  * supersedes/reinserts in one batch, carrying corrected values only through proven inherited versions.
  * The existing Hired event and every finalized payroll row remain untouched. */
@@ -150,8 +157,8 @@ export async function correctHireEmploymentInformationTx(tx:Tx,ctx:SessionContex
  assertEmploymentInformationDateOrder({hire:after.hiredOn,join:after.joinDate,confirmation:after.confirmationDate,extendedConfirmation:after.extendedConfirmationDate,tender:after.tenderResignationDate,resignation:after.resignationDate,lastWorking:after.lastWorkingDate,exitOrder:fields.includes('resignationDate')||fields.includes('lastWorkingDate')});
  await assertEmploymentInformationLabelsTx(tx,Object.fromEntries(fields.filter(field=>HIRE_SCALAR_INFORMATION_FIELDS.includes(field as typeof HIRE_SCALAR_INFORMATION_FIELDS[number])).map(field=>[field,after[field]])),before,after.companyId);
  const scopes=[...new Set([master.companyId,first.companyId,after.companyId,...plan.chain.slice(0,affectedLength).map(version=>version.companyId)])];
- const companies=await tx.select({id:company.id,country:company.country,archivedAt:company.archivedAt,allowed:sql<boolean>`app.is_admin_for(${company.id}) and app.access_workforce_company(${company.id},'workforce.maintain')`}).from(company).where(and(eq(company.tenantId,ctx.tenantId),inArray(company.id,scopes)));
- if(companies.length!==scopes.length||companies.some(row=>!row.allowed))throw new Error('You must maintain every company whose hire history this correction affects.');
+ const {rows:companies,maintained}=await companyMaintenanceTx(tx,ctx,scopes);
+ if(!maintained)throw new Error('You must maintain every company whose hire history this correction affects.');
  if(fields.includes('companyId')&&companies.find(row=>row.id===after.companyId)?.archivedAt)throw new Error('Choose an active corrected hire company.');
  if(fields.includes('companyId')&&companies.find(row=>row.id===first.companyId)?.country!==companies.find(row=>row.id===after.companyId)?.country)throw new Error('A hire correction cannot change the statutory country. Use the relevant employment lifecycle workflow.');
  if(fields.includes('gradeId')&&after.gradeId){
