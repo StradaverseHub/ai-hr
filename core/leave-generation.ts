@@ -147,7 +147,6 @@ export type LeaveGenerationRequest = {
 /** 790f6fbc — the month a run applied: its as-at date, and the leave types it applies to. */
 export type LeaveGenerationMonth = { untilMonth: number; asOf: string; leaveTypeIds: string[] };
 
-
 /** One line of the preview / the stored log, with the names a human needs to act on it. */
 export type LeaveGenerationLine = {
   employmentId: string;
