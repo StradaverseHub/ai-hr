@@ -42,8 +42,8 @@ export const attendanceDeductionPayable=(ctx:SessionContext)=>settingEnabled(ctx
 
 export type AttendanceDeductionSettingProblem=
  |{field:'minutes'|'absent';reason:'required'|'notFound'|AttendanceDeductionItemProblem;item?:string}
- |{field:'method'|'effectiveFrom';reason:'invalid'}
- |{field:'effectiveFrom';reason:'past'}
+ |{field:'method';reason:'invalid'}
+ |{field:'effectiveFrom';reason:'invalid'|'past'}
  |{field:'form';reason:'changed'|'notPayable'};
 export class AttendanceDeductionSettingError extends Error{
  constructor(readonly problem:AttendanceDeductionSettingProblem){super(`Attendance deduction refused: ${problem.field} ${problem.reason}.`);this.name='AttendanceDeductionSettingError';}

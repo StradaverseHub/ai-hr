@@ -29,7 +29,7 @@ export type Deductions={b:Base;ctx:SessionContext};
 
 export async function deductionBase():Promise<Deductions>{
  await resetDb();const b=await seedBase();
- for(const code of ['attendance','payroll','typed_pay_components','leave'])await setModule(b.tenantId,code,'active');
+ for(const code of ['attendance','payroll','typed_pay_components'])await setModule(b.tenantId,code,'active');
  await setSetting(b.tenantId,'payroll.individual_txn_pay_enabled',true);
  // A Formula ID is worked out in the company's one regular payroll cycle.
  await regularCycle(b.tenantId,b.companyId);

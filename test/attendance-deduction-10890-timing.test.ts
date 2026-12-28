@@ -31,7 +31,7 @@ const visible={} as Record<(typeof PERSONAS)[number],number>;
 const count=async(query:ReturnType<typeof sql>)=>Number(Array.from(await owner.db.execute<{n:number}>(query))[0].n);
 
 beforeAll(async()=>{
- await migrateTestDb();await resetDb();b=await seedBase();for(const code of ['attendance','payroll','leave','typed_pay_components'])await setModule(b.tenantId,code,'active');fixture=await buildScaleFixture(b,{employments:1000,events:200});
+ await migrateTestDb();await resetDb();b=await seedBase();for(const code of ['attendance','payroll','typed_pay_components'])await setModule(b.tenantId,code,'active');fixture=await buildScaleFixture(b,{employments:1000,events:200});
  const {group}=fixture.personas,tenant=sql`${b.tenantId}::uuid`;
  ruleId=(await createAttendanceRule(group,{name:'Fictional group 0',description:null,status:'active',lateGracePeriodMinutes:0,lateAfterMinutes:0,lateDeductMinutes:0,includeGraceInLateness:false,earlyGracePeriodMinutes:0,earlyAfterMinutes:0,earlyDeductMinutes:0,
   includeGraceInEarlyOut:false,applyToEarlyOt:false,applyDeductions:false,otRows:[]})).id;

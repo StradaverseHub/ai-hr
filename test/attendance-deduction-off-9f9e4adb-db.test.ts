@@ -25,6 +25,7 @@ import {setLeaveApprovalPolicy} from '../core/leave-approval-policy';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {createIndividualTxnsBulk} from '../core/payroll-individual-txn';
 import {listIndividualTxnsAcross} from '../core/payroll-view';
+import {todayInKualaLumpur} from '../lib/hr-date';
 import {assignPolicy,closeBatch,createPolicy,generatePayslips} from '../packs/payroll/service';
 import {closeAll,createAppUser,harnessSnapshot,migrateTestDb,owner} from './harness';
 import {PERIOD,again,approvedLeave,clocked,daysItem,deductionBase,group,may,minutesItem,openRun,present,slip,worker,type Deductions} from './helpers/attendance-deduction-fixture';
@@ -80,7 +81,7 @@ describe('9f9e4adb · without a saved deduction nothing changes',()=>{
   const everything:Record<string,string|string[]>={list:plain(list,names),panel:plain(panel,names),events:await rowsOf('domain_event',"where t.aggregate_type like 'payroll%' or t.aggregate_type like 'payslip%'")};
   for(const table of tables)everything[table]=await rowsOf(table);
   const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-  console.log('DEDUCTION_OFF '+JSON.stringify({day:new Date().toISOString().slice(0,10),digest:digest(everything),digests:Object.fromEntries(Object.entries(everything).map(([key,value])=>[key,`${Array.isArray(value)?value.length:1}:${digest(value).slice(0,16)}`]))}));
+  console.log('DEDUCTION_OFF '+JSON.stringify({day:todayInKualaLumpur(),digest:digest(everything),digests:Object.fromEntries(Object.entries(everything).map(([key,value])=>[key,`${Array.isArray(value)?value.length:1}:${digest(value).slice(0,16)}`]))}));
   console.log('DEDUCTION_OFF_SUMMARY '+JSON.stringify(summary));
   expect(everything.payslip).toHaveLength(7);expect(everything.payroll_individual_txn).toHaveLength(2);
   expect(await owner.db.select({id:s.payrollIndividualTxn.id}).from(s.payrollIndividualTxn).where(eq(s.payrollIndividualTxn.source,'attendance'))).toEqual([]);
