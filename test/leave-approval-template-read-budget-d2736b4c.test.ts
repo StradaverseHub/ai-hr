@@ -50,6 +50,7 @@ import EditLeaveApprovalTemplatePage from '../app/admin/leave-config/approval-ch
 import LeaveApprovalTemplatePage from '../app/admin/leave-config/approval-chains/[id]/page';
 import {previewApprovalTemplateAction} from '../app/admin/leave-approval/actions';
 import {hireEmployee} from '../core/org';
+import {readEmployeePicks} from '../core/employee-selection';
 import {createApprovalTemplate} from '../core/leave-approval-template';
 import {listEmployeePickOptions} from '../core/read';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
@@ -155,7 +156,9 @@ describe('d2736b4c: Add, Copy, Edit and View approval template at group scale',(
   const everybody=await readable('group');
   expect(everybody.length,'the group is non-vacuous').toBeGreaterThan(1000);
   expect(everybody).toContain(namedApprover);
-  expect(groupForm.people).toEqual([expect.objectContaining({id:namedApprover,name:'Fictional Approver Dahlia',left:false})]);
+  expect(groupForm.people).toEqual([expect.objectContaining({id:namedApprover,name:'Fictional Approver Dahlia'})]);
+  // The snapshot writes every true and false as null, so whether they have left is asked of the read itself.
+  expect(await readEmployeePicks(personaCtx('group'),[namedApprover])).toEqual([expect.objectContaining({id:namedApprover,left:false})]);
   expect(formOf(single.result).people.map(e=>e.id)).toEqual((await readable('single')).filter(id=>id===namedApprover));
   await databaseMs('editPage group',group.statements);
 
