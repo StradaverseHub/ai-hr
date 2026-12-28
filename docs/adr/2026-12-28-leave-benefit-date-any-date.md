@@ -27,7 +27,7 @@ any of these. The card then had no way to hold what was agreed, and no clear way
    tick, the date and the history. It never *counts*. Without that rule it would not be harmless: the kept side of the rules, asked with
    no grade, answers with a leave type's default table. So `kept_grade_id is not null` is part of what counting means in all four places
    that read the live rows for days (`countsForEmployment`, `core/own-leave-inputs.ts`, `core/entitlement-coverage.ts`,
-   `core/leave-benefit-date-reached.ts`), and `test/leave-benefit-date-any-date-52307561.test.ts` compares every reader of the table with
+   `core/leave-benefit-date-reached.ts`), and `test/leave-benefit-date-no-effect-52307561.test.ts` compares every reader of the table with
    an employee who has no row. A database rule refuses a kept grade without a current one.
 4. **Such a save posts nothing.** It neither gives nor corrects a day, and it does not repair a balance that differs for another reason.
    Replacing a date that did count, or taking it away, puts the balance back to the ordinary rule as before.

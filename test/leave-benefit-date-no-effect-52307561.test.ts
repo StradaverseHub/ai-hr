@@ -33,7 +33,7 @@ import { employeeBalanceRows } from '../app/leave/employee-balances/rows';
 import { carryForwardReport } from '../core/analytics';
 import { benefitSchemeView } from '../core/entitlement-scheme-view';
 import { resolveEntitlementForEmployment } from '../core/entitlement-template';
-import { accrueEarnedLeave, openLeaveYear, reprojectEntitlementForEmployment } from '../core/leave';
+import { accrueEarnedLeave, legalMinimumFor, openLeaveYear, reprojectEntitlementForEmployment } from '../core/leave';
 import { leaveBenefitDateHistoryFor, previewLeaveBenefitDate } from '../core/leave-benefit-date';
 import { sweepReachedLeaveBenefitDates } from '../core/leave-benefit-date-reached';
 import { previewLeaveGeneration } from '../core/leave-generation';
@@ -166,8 +166,9 @@ describe('a twin without a row gets the same from every reader and every engine'
       // Nobody here has a date that arrives.
       expect(await sweepReachedLeaveBenefitDates(night, { today: day }, owner.withTenant)).toEqual({ reached: 0, corrected: 0, failed: 0 });
       const answer = await same(day);
-      // Both the same, and right: the table of today's Job Grade, or the default for whoever has none.
-      expect([answer[0].resolver, answer[0].assignment], day).toEqual([tableName, [tableName, via]]);
+      // Both the same, and right: the table of today's Job Grade, or the default for whoever has none, as a joiner has before the first day.
+      const joined = kind !== 'notStarted' || day >= '2026-11-01';
+      expect([answer[0].resolver, answer[0].assignment], day).toEqual(joined ? [tableName, [tableName, via]] : ['Fictional Default Annual', ['Fictional Default Annual', 'default']]);
     }
     expect(await reachedEvents(id)).toEqual([]);
     const carried = (await carryForwardReport(w.ctx, undefined, { year: 2027 })).filter((line) => [id, twin].includes(line.employmentId));
@@ -227,8 +228,10 @@ describe('a date years ahead that does keep a Job Grade', () => {
     const sweep = (day: string) => { on(day); return sweepReachedLeaveBenefitDates(night, { today: day }, owner.withTenant); };
     const given = async (id: string, year: number) => Promise.all([annual, study.id].map(async (type) =>
       (await entries(id, type)).filter(([kind, , day]) => kind === 'accrual' && day === `${year}-01-01`).map(([, days]) => days)[0]));
-    // JG1 gives 14. Aina has five years of service on 01-Mar-2027, and from the leave year 2028 the law asks for 16.
-    for (const [year, days] of [[2027, [14, 5]], [2028, [16, 5]], [2029, [16, 5]]] as const) {
+    // JG1 gives 14. The country pack asks for 16 after more than five years: Aina has six on 01-Mar-2028, so from the leave year 2029.
+    // At exactly five years (the leave year 2028) the pack's own figure is asked, because that year is the pack's to decide.
+    const atFive = Math.max(14, legalMinimumFor('MY')('ANNUAL', 5));
+    for (const [year, days] of [[2027, [14, 5]], [2028, [atFive, 5]], [2029, [16, 5]]] as const) {
       expect(await sweep(`${year}-01-01`)).toEqual({ reached: 0, corrected: 0, failed: 0 });
       await openLeaveYear(w.ctx, { year, employmentIds: [newYear, july] });
       expect([await given(newYear, year), await given(july, year)], String(year)).toEqual([days, days]);

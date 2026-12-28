@@ -370,6 +370,9 @@ describe('Employment History after the date was saved', () => {
       expect(await dates(id)).toEqual([[benefitOn, 'grade_changed']]);
       expect([await leaveBenefitDateInUse(w.ctx, id), (await show(id)).inUse]).toEqual([null, null]);
       await recalculate(id);
+      // The employee without a Job Grade had no table to be given 2026 on. A recalculation gives no first entry; opening the year does.
+      expect(await total(id)).toBe(id === early ? 16 : id === only ? 22 : 0);
+      await openLeaveYear(w.ctx, { year: 2026, employmentIds: [id] });
       expect(await total(id)).toBe(id === early ? 16 : 22);
     }
   });

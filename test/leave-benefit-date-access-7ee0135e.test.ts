@@ -179,7 +179,7 @@ describe('the server actions, whatever is posted', () => {
 
   it('a refusal in the service\'s words, with the figures as they are now; and an unticked save', async () => {
     const id = await aina(w);
-    expect(await saveLeaveBenefitDateAction({ ...input(id, 'old'), benefitOn: '2026-06-30' })).toMatchObject({ status: 'refused', message: 'The date cannot be before the current Job Grade started (01-Jul-2026).' });
+    expect(await saveLeaveBenefitDateAction({ ...input(id, 'old'), benefitOn: '2026-02-30' })).toMatchObject({ status: 'refused', message: 'Enter a benefit effective date.' });
     const answer = await saveLeaveBenefitDateAction(input(id, 'old'));
     expect(answer).toMatchObject({ status: 'refused', message: 'Nothing was saved: the figures changed while this page was open. The new figures are shown. Check them, then save again.', preview: { benefitOn: BENEFIT_ON } });
     if (answer.status !== 'refused') throw new Error('not refused');
