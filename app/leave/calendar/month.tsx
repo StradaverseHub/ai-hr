@@ -6,6 +6,9 @@ import { barLabel, dayText, dmySpanText, weekdayName, type CalendarWords, type T
 
 /** The calendar is this tall whatever the month: four to six weeks share it. Six weeks of three people and "+X more" fit. */
 const GRID = 'h-[46.5rem]';
+/** The app gives every button on a phone 2.75rem, and links and cells of a table a look of their own; a month has neither the room nor that meaning.
+ * Entries stay 1.5rem apart, so that each still has the 24px that a finger needs, and the List has all of them at full size. */
+const DENSE = 'min-h-0! min-w-0!';
 const HEAD_REM = 2.25, DATE_REM = 1.5, ROW_REM = 1.5;
 
 /** The code in a box, as the key below the calendar shows it. Cut off, never wrapped, when HR's code is a long one. */
@@ -28,20 +31,20 @@ export function CalendarMonth({ days, query, month, words, typeOf, named, label 
         <colgroup><col style={{ width: 1 }} />{weeks[0]!.days.map((d) => <col key={d.day} />)}</colgroup>
         <thead>
           <tr style={{ height: `${HEAD_REM}rem` }}>
-            <td className="border-b border-border bg-muted/50 p-0" />
+            <td className="border-b border-border bg-muted/50 p-0!" />
             {weeks[0]!.days.map((d) => (
-              <th key={d.day} scope="col" className="truncate border-b border-border bg-muted/50 px-2 text-left text-xs font-medium text-muted-foreground">{weekdayName(d.day, locale)}</th>
+              <th key={d.day} scope="col" className="truncate border-b border-border bg-muted/50 px-1! text-left text-xs font-medium text-muted-foreground">{weekdayName(d.day, locale)}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {weeks.map((week, w) => (
             <tr key={week.days[0]!.day} style={{ height: `calc((46.5rem - ${HEAD_REM}rem) / ${weeks.length})` }}>
-              <th scope="row" className="relative p-0"><span className="sr-only">{t('weekOf', { date: dmySpanText(t, week.days[0]!.day, week.days[6]!.day) })}</span></th>
+              <th scope="row" className="relative p-0!"><span className="sr-only">{t('weekOf', { date: dmySpanText(t, week.days[0]!.day, week.days[6]!.day) })}</span></th>
               {week.days.map((d, column) => {
                 const today = d.day === query.today, first = d.day.endsWith('-01');
                 return (
-                  <td key={d.day} data-day={d.day} data-total={d.total} className={cn('relative border-border p-0 align-top', column < 6 && 'border-r', w < weeks.length - 1 && 'border-b')}>
+                  <td key={d.day} data-day={d.day} data-total={d.total} className={cn('relative border-border p-0! align-top', column < 6 && 'border-r', w < weeks.length - 1 && 'border-b')}>
                     <span aria-hidden className={cn('absolute left-1 top-0.5 inline-flex h-5 min-w-5 items-center justify-center whitespace-nowrap rounded-full px-1 text-xs font-medium tabular-nums',
                       today ? 'bg-primary text-primary-foreground' : d.day.slice(0, 7) === month ? 'text-foreground' : 'text-muted-foreground')}>
                       {first ? shortDay(d.day) : Number(d.day.slice(8))}
@@ -52,7 +55,7 @@ export function CalendarMonth({ days, query, month, words, typeOf, named, label 
                     ))}
                     {d.more > 0 && (
                       <CalendarButton id={`leave-more-${d.day}`} href={leaveCalendarHref(query, { day: d.day })} label={t('moreOn', { count: d.more, date: dayText(words, d.day) })} data-more-day={d.day}
-                        className="absolute left-1 z-10 h-[1.375rem] max-w-[calc(100%-0.5rem)] truncate rounded px-1 text-left text-xs font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring @max-2xl:px-0"
+                        className={cn(DENSE, 'absolute left-1 z-10 h-[1.375rem] max-w-[calc(100%-0.5rem)] truncate rounded px-1 text-left text-xs font-medium text-primary underline-offset-4 outline-none [text-decoration-line:underline] focus-visible:ring-2 focus-visible:ring-ring')}
                         style={{ top: `${DATE_REM + 3 * ROW_REM}rem` }}>
                         <span className="@max-2xl:hidden">{t('more', { count: d.more })}</span><span className="@2xl:hidden">+{d.more}</span>
                       </CalendarButton>
@@ -74,7 +77,7 @@ function Bar({ bar, href, typeOf, named, label }: { bar: WeekBar; href: string; 
   const goesOn = bar.leaves.some((l) => l.to > bar.to), wentOn = bar.leaves.some((l) => l.from < bar.from);
   return (
     <CalendarButton id={`leave-${bar.key}`} href={href} label={label} data-leave-request={bar.leaves[0]!.requestId} data-person={bar.personId} data-span={bar.span}
-      className={cn('absolute left-0.5 z-10 flex h-[1.375rem] items-center gap-1 overflow-hidden rounded border-l-4 px-1 text-left text-xs outline-none hover:brightness-95 focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring @max-2xl:border-l-2 @max-2xl:px-0.5 dark:hover:brightness-110',
+      className={cn(DENSE, 'absolute left-0.5 z-10 flex h-[1.375rem] items-center gap-1 overflow-hidden rounded border-l-4 px-1 text-left text-xs outline-none hover:brightness-95 focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring @max-2xl:border-l-2 @max-2xl:px-0.5 dark:hover:brightness-110',
         color.entry, color.edge, goesOn && 'rounded-r-none', wentOn && 'rounded-l-none')}
       style={{ top: `${DATE_REM + bar.lane * ROW_REM}rem`, width: `calc(${bar.span * 100}% + ${bar.span - 5}px)` }}>
       {bar.leaves.map((l, i) => <CodeChip key={i} className="max-w-full @max-2xl:border-0 @max-2xl:px-0">{dayCode(types[i]!.code, l)}</CodeChip>)}

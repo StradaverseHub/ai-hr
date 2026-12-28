@@ -65,9 +65,16 @@ const cutOff = (page: Page) => page.evaluate(() => {
   // Two entries of one day never lie over each other.
   const boxes = [...main.querySelectorAll<HTMLElement>('[data-testid="leave-calendar-month"] button')].map((b) => b.getBoundingClientRect());
   const over = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((c) => a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1)).length;
-  return { page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), beyond: beyond.length, over };
+  // The name of each day of the week is there in full.
+  const heads = [...main.querySelectorAll<HTMLElement>('[data-testid="leave-calendar-month"] th[scope="col"]')].filter((th) => th.scrollWidth > th.clientWidth).length;
+  return { page: Math.max(0, doc.scrollWidth - doc.clientWidth), main: Math.max(0, main.scrollWidth - main.clientWidth), beyond: beyond.length, over, heads };
 });
-const FITS = { page: 0, main: 0, beyond: 0, over: 0 };
+const FITS = { page: 0, main: 0, beyond: 0, over: 0, heads: 0 };
+/** The view on the screen is marked by its ground, the others are not, and all are as tall as each other. The app has looks of its own for links, so this is measured. */
+const viewSwitch = (page: Page) => page.locator('[data-testid^="leave-calendar-view-"]').evaluateAll((els) => {
+  const ground = (el: Element) => getComputedStyle(el).backgroundColor, chosen = els.filter((el) => el.getAttribute('aria-current') === 'true'), others = els.filter((el) => !chosen.includes(el));
+  return { chosen: chosen.map((el) => (el as HTMLElement).dataset.testid!.replace('leave-calendar-view-', '')), marked: others.every((el) => ground(el) !== ground(chosen[0]!)), alike: new Set(others.map(ground)).size === 1, heights: new Set(els.map((el) => Math.round(el.getBoundingClientRect().height))).size };
+});
 /** How far the panel reaches out of the window, and how far it slides sideways. */
 const panelCutOff = (page: Page) => page.getByRole('dialog').evaluate((el) => {
   const box = el.getBoundingClientRect();
@@ -114,6 +121,8 @@ it('fits, holds still, reads only, and shows each person their own calendar', as
   // Nurul reports to Marcus (the fixture); Aisyah and Muhammad do too, and Priya reports to Aisyah.
   const aisyah = await f.hire('Aisyah Contoh', 'manager'), long = await f.hire('Muhammad Hafizuddin bin Abdul Rahman'), priya = await f.hire('Priya Contoh');
   await f.line(aisyah, f.manager); await f.line(long, f.manager); await f.line(priya, aisyah);
+  const [storekeeper] = await owner.db.insert(s.position).values({ tenantId: b.tenantId, companyId: b.companyId, title: 'Storekeeper' }).returning({ id: s.position.id });
+  await owner.db.update(s.assignment).set({ positionId: storekeeper!.id }).where(eq(s.assignment.employmentId, long.employmentId));
   const crowd: Person[] = [];
   for (const name of ['Badrul', 'Chong Wei', 'Devi', 'Farid', 'Gomathi', 'Hafiz', 'Irene', 'Jamal']) crowd.push(await f.hire(`${name} Contoh`));
   for (const [n, who] of [f.nurul, f.manager, aisyah, long, priya, ...crowd].entries()) await owner.db.update(s.employment).set({ employeeCode: `CH-0${100 + n}` }).where(eq(s.employment.id, who.employmentId));
@@ -182,12 +191,15 @@ it('fits, holds still, reads only, and shows each person their own calendar', as
     await open(page, JANUARY);
     await whole(page, `${name}-1-month`);
     checks[`${name} month`] = await cutOff(page);
+    expect(await viewSwitch(page), `${name}: Month is marked`).toEqual({ chosen: ['month'], marked: true, alike: true, heights: 1 });
     const more = page.locator('[data-more-day="2027-01-11"]');
     expect(await more.count(), `${name}: "+X more" on the crowded day`).toBe(role === 'employee' ? 0 : 1);
+    if (role !== 'employee') expect(await more.evaluate((el) => getComputedStyle(el).textDecorationLine), `${name}: "+X more" looks like something to press`).toBe('underline');
     await open(page, LIST);
     expect(await names(page), `${name}: whose leave is listed`).toBe(people);
     await whole(page, `${name}-2-list`);
     checks[`${name} list`] = await cutOff(page);
+    expect(await viewSwitch(page), `${name}: List is marked`).toEqual({ chosen: ['list'], marked: true, alike: true, heights: 1 });
     await open(page, `${JANUARY}&day=${jan(11)}`);
     await dialog(page).waitFor();
     await page.waitForTimeout(500); // its own slide-in
@@ -199,7 +211,7 @@ it('fits, holds still, reads only, and shows each person their own calendar', as
     await shot(page, `${name}-4-details`);
     const words = await dialog(page).innerText();
     if (role !== 'employee') {
-      for (const want of ['Muhammad Hafizuddin bin Abdul Rahman', 'CH-0103', '11-Jan-2027', '22-Jan-2027']) expect(words, name).toContain(want);
+      for (const want of ['Muhammad Hafizuddin bin Abdul Rahman', 'CH-0103', 'Storekeeper', '11-Jan-2027', '22-Jan-2027']) expect(words, name).toContain(want);
       expect(await page.getByTestId('leave-calendar-cancelling').count(), `${name}: a request to cancel waits`).toBe(1);
     }
     expect(words).not.toMatch(/private/i);

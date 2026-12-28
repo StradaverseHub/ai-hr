@@ -95,7 +95,7 @@ describe('the List', () => {
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Mon, 11-Jan-2027', 'Thu, 14-Jan-2027']);
     const text = screen.getAllByRole('button').map((b) => b.textContent);
     expect(text[0]).toMatch(/Aina Contoh.*FIC-1.*Stores.*Annual Leave.*11 to 12 Jan.*Full day/);
-    expect(text[1]).toMatch(/Ben Contoh.*—.*11 Jan/);
+    expect(text[1]).toMatch(/Ben Contoh.*—.*11 JanHalf day \(AM\)$/);
     expect(text[2]).toMatch(/Annual Leave.*Medical Leave.*14 Jan/);
     fireEvent.click(screen.getByRole('button', { name: /Cik/ }));
     expect(push).toHaveBeenLastCalledWith(`${PATH}?view=list&leave=${id(9)}`, { scroll: false });
