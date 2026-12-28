@@ -312,6 +312,8 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   // r299 — and the Annual Leave switch rides a third, on the same form: its value is a hidden '1'/'0'.
   annualLeaveRendered: [posted('isAnnualLeave')],
   earningRendered: [posted('method'), posted('accrualDay')],
+  // 54667f1a — that HR chose a method which earns over the year, and the method HR confirmed the legal minimum warning for.
+  earningChosen: [posted('earningConfirmed')],
   // 845903a3 (r313) — the Entitlement rule's own branch. `entitlementRoundingBands` posts through the
   // SHARED RoundingBandsEditor under a parameterised name, so the literal is asserted here rather than
   // as a hardcoded attribute in the component.
