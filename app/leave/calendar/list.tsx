@@ -16,7 +16,8 @@ const cell = 'min-w-0 [overflow-wrap:anywhere]';
 
 /** Board ff39792c — the List: each leave once, under the day it starts. Pressing one opens its details. */
 export function CalendarList({ rows, query, words, typeOf, label }: { rows: LeaveCalendarListRow[]; query: LeaveCalendarQuery; words: CalendarWords; typeOf: TypeById; label: string }) {
-  const { t, tLeave } = words, days = Map.groupBy(rows, (r) => r.from);
+  const { t, tLeave } = words, days = new Map<string, LeaveCalendarListRow[]>();
+  for (const r of rows) days.set(r.from, [...(days.get(r.from) ?? []), r]);
   return (
     <div className="@container" role="group" aria-label={label} data-testid="leave-calendar-list">
       {[...days].map(([day, leaves]) => (
