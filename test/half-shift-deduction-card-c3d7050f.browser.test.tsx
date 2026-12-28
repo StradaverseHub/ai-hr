@@ -1,0 +1,158 @@
+/**
+ * Board c3d7050f: the checkbox inside Allowed Durations, MEASURED in a real engine (jsdom computes no layout), at 1280 and 390
+ * pixels, in six languages:
+ *   · it stands under the four durations and a thin line, its box in line with theirs, its help line and the company note below;
+ *   · ticking it, unticking it, saving and having saved move nothing on the page;
+ *   · nothing runs over the edge of the screen or out of the card, however long the words are;
+ *   · a leave type that counts calendar days shows the box greyed out in the same place, with the reason.
+ * The rest of the tab is held still by test/leave-policy-holds-still-4a310717.browser.test.tsx. Fictional values only.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/admin/leave-config/policy',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
+  saveLeaveTypeApprovalRulesAction: vi.fn(),
+  convertLeaveApprovalAssignmentsAction: vi.fn(),
+  previewLeaveTypeApprovalAction: vi.fn(),
+  searchLeaveRuleEmployeesAction: vi.fn(),
+}));
+
+import '../app/globals.css';
+import '../app/atelier.css';
+import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi_ from '../messages/vi.json';
+import zh from '../messages/zh.json';
+import { LeaveTypeTabs } from '../app/admin/leave-config/types/leave-type-tabs';
+import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
+import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
+import { replacementLeaveType } from './helpers/follow-rl-credit-screens';
+
+const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
+type Locale = keyof typeof RAW;
+const LOCALES = Object.keys(RAW) as Locale[];
+const WIDTHS = [1280, 390] as const;
+const noop = () => {};
+
+async function mount(width: (typeof WIDTHS)[number], locale: Locale, counting: 'working_days' | 'calendar_days', saveTab: SaveLeaveTypeTab = async (input) => ({ ok: true, saved: input.cards.length })) {
+  await page.viewport(width, 900);
+  document.documentElement.setAttribute('data-ui-theme', 'atelier');
+  document.body.style.margin = '0';
+  render(
+    <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
+      {/* The room the application's frame leaves: beside the side menu on a desktop, the whole width on a phone. */}
+      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 390 ? 390 : 1016, padding: width === 390 ? '0 16px' : '0 32px' }}>
+        <LeaveTypeTabs
+          type={replacementLeaveType({
+            id: '0aaaaaaa-0000-4000-8000-0000c3d7050f', name: 'Fictional Study Leave', code: 'STUDY_FIC', role: null, yearCycleOverride: 'c2c',
+            counting, durations: ['full_day', 'half_day_am'], halfShiftFullDeduction: false, halfShiftCompanies: { count: 12, href: '/admin/leave-config/special-setting' },
+          })}
+          sweep={{ leaveTypeName: 'Fictional Study Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [] }}
+          orgAssignmentOptions={{}}
+          balanceSourceOptions={[]}
+          view="application"
+          updateTypeAction={noop}
+          setTypeRulesAction={noop}
+          saveTabAction={saveTab}
+        />
+      </main>
+    </NextIntlClientProvider>,
+  );
+  await document.fonts.ready;
+  const card = screen.getByTestId('step1-allowed-durations');
+  const fold = (card.matches('details') ? card : card.querySelector('details') ?? card.closest('details')) as HTMLDetailsElement;
+  await act(async () => { fold.querySelector('summary')!.click(); await new Promise((done) => setTimeout(done, 5)); });
+  expect(fold.open).toBe(true);
+  const block = screen.getByTestId('half-shift-deduction');
+  return { main: screen.getByTestId('main'), card, block, box: block.querySelector<HTMLInputElement>('input[type="checkbox"]')! };
+}
+afterEach(async () => {
+  cleanup();
+  document.documentElement.removeAttribute('data-ui-theme');
+  document.body.style.margin = '';
+  await page.viewport(1280, 720);
+});
+
+const nameOf = (el: Element) => `${el.tagName.toLowerCase()} ${el.getAttribute('name') ?? el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 30) ?? ''}`;
+/** Where everything in the card stands, from the top left corner of the page. */
+function places(main: HTMLElement, card: HTMLElement) {
+  window.scrollTo(0, 0);
+  const from = main.getBoundingClientRect();
+  return [...card.querySelectorAll('label,input:not([type="hidden"]),p,a,form')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return `${nameOf(el)}: ${[r.left - from.left, r.top - from.top, r.width, r.height].map((n) => Math.round(n * 2) / 2).join(' ')}`;
+  });
+}
+const overruns = (inside: HTMLElement) =>
+  [...inside.querySelectorAll('*')].filter((el) => !el.closest('.sr-only') && el.getBoundingClientRect().right > inside.getBoundingClientRect().right + 0.5).map(nameOf);
+
+const cases = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
+
+describe('c3d7050f · the checkbox in Allowed Durations', () => {
+  it.each(cases)('%s at %i pixels: in line with the durations, and nothing moves when it is ticked or saved', async (locale, width) => {
+    let finish = noop;
+    const saveTab = vi.fn<SaveLeaveTypeTab>((input) => new Promise((done) => { finish = () => done({ ok: true, saved: input.cards.length }); }));
+    const { main, card, block, box } = await mount(width, locale, 'working_days', saveTab);
+    const durations = [...card.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].filter((el) => el !== box);
+    expect(durations).toHaveLength(4);
+    const at = (el: Element) => el.getBoundingClientRect();
+    for (const other of durations) {
+      expect(Math.abs(at(other).left - at(box).left), 'the boxes line up').toBeLessThanOrEqual(0.5);
+      expect([at(box).width, at(box).height], 'the same size').toEqual([at(other).width, at(other).height]);
+      expect(at(other).bottom).toBeLessThan(at(block).top);
+    }
+    expect(parseFloat(getComputedStyle(block).borderTopWidth), 'a thin line above it').toBe(1);
+    const note = screen.getByTestId('half-shift-company-note');
+    const help = document.getElementById(box.getAttribute('aria-describedby')!)!;
+    expect(at(help).top).toBeGreaterThanOrEqual(at(box.closest('label')!).bottom);
+    expect(at(note).top).toBeGreaterThanOrEqual(at(help).bottom);
+    expect(overruns(main)).toEqual([]);
+    expect(overruns(card)).toEqual([]);
+
+    const before = places(main, card);
+    const click = async (el: HTMLElement) => act(async () => { el.click(); await new Promise((done) => setTimeout(done, 5)); });
+    await click(box);
+    expect(box.checked).toBe(true);
+    expect(places(main, card), 'ticked').toEqual(before);
+    await click(box);
+    expect(places(main, card), 'unticked').toEqual(before);
+    await click(box);
+    const save = [...screen.getByTestId('tab-save-bar').querySelectorAll('button')].at(-1)!;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    await click(save);
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    expect(places(main, card), 'saving').toEqual(before);
+    await act(async () => { finish(); await new Promise((done) => setTimeout(done, 20)); });
+    await waitFor(() => expect(save.getAttribute('aria-busy')).toBe('false'));
+    expect(places(main, card), 'saved').toEqual(before);
+  });
+
+  it.each(cases)('%s at %i pixels: a calendar-day leave type shows it greyed out in the same place', async (locale, width) => {
+    const working = await mount(width, locale, 'working_days');
+    const from = working.main.getBoundingClientRect();
+    const place = (el: HTMLElement, base: DOMRect) => [el.getBoundingClientRect().left - base.left, el.getBoundingClientRect().top - base.top].map((n) => Math.round(n * 2) / 2);
+    window.scrollTo(0, 0);
+    const left = place(working.box, from)[0];
+    const inCard = working.box.getBoundingClientRect().top - working.card.getBoundingClientRect().top;
+    const live = getComputedStyle(working.box.closest('label')!).color;
+    cleanup();
+    const { main, card, box } = await mount(width, locale, 'calendar_days');
+    expect(box.disabled).toBe(true);
+    expect(place(box, main.getBoundingClientRect())[0]).toBe(left);
+    expect(Math.abs(box.getBoundingClientRect().top - card.getBoundingClientRect().top - inCard)).toBeLessThanOrEqual(0.5);
+    expect(getComputedStyle(box.closest('label')!).color, 'greyed').not.toBe(live);
+    expect(card.textContent).toContain(RAW[locale].admin.leave.halfShiftNotNeeded);
+    expect(screen.queryByTestId('half-shift-company-note')).toBeNull();
+    expect(overruns(main)).toEqual([]);
+    expect(overruns(card)).toEqual([]);
+  });
+});
