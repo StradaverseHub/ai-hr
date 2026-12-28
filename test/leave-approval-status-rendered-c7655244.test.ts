@@ -51,7 +51,7 @@ it('shows both screens inside the page at every width and in the longest languag
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   await preview.start();
   const as = async (userId: string, size: keyof typeof SIZES, locale: keyof typeof WORDS) => {
-    const context = await browser!.newContext({ viewport: SIZES[size], hasTouch: size !== 'desktop', isMobile: size === 'phone' });
+    const context = await browser!.newContext({ viewport: SIZES[size], hasTouch: size !== 'desktop', isMobile: size !== 'desktop' });
     await context.addCookies([{ name: 'dev_user', value: userId, url: origin }, { name: LOCALE_COOKIE, value: locale, url: origin }]);
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);

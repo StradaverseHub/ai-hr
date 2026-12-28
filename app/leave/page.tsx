@@ -546,8 +546,8 @@ export default async function LeavePage({
 
           12fbab87 — THE HEADING ROW IS ALWAYS DRAWN, with the Apply Leave button at its end: with no balance cards,
           and when the balance read failed (the loader answers null, app/leave/my-leave-data.ts), so applying never
-          depends on the balances. Heading and button share one row; the Year choice follows the heading and, on a
-          narrow screen, wraps onto its own line below them. In the reading and tab order: heading, Year, Apply Leave,
+          depends on the balances. Heading and button share one row; the Year choice follows the heading and, below
+          1024 px (a tablet beside the menu included), stands on its own line below them. In the reading and tab order: heading, Year, Apply Leave,
           cards. */}
       <Card className="p-5" data-tour="me-leave">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="leave-balance-heading">
@@ -556,7 +556,7 @@ export default async function LeavePage({
               `leaveYear` and keeps the chosen employment. The options are the current leave year and earlier years
               with records — never a future year. */}
           {dashboard && (
-            <form method="GET" action="/leave" className="order-last flex w-full items-center gap-1.5 sm:order-none sm:w-auto">
+            <form method="GET" action="/leave" className="order-last flex w-full items-center gap-1.5 lg:order-none lg:w-auto">
               {typeof sp.employmentId === 'string' && sp.employmentId && <input type="hidden" name="employmentId" value={sp.employmentId} />}
               <label htmlFor="leave-year" className="text-xs text-muted-foreground">
                 {t('myLeave.yearLabel')}
