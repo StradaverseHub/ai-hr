@@ -52,7 +52,7 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // (25 / 57 from 26 / 63), and Employee Assignment's list is on the Entitlement Table step (20 / 49; the tab had 21 / 52).
  // e0a606e2: the leave type page no longer reads the AI name mark (one transaction of two statements): 24 / 55.
  // ea12f4c1: nor the organisation choices of the removed "Who is eligible" (measured after it, with what earlier items saved:
- // 7 / 18), nor the companies, which only Application Rules reads (one transaction of two statements).
+ // 7 / 18), nor the companies, which only Application Rules reads (one transaction of two statements); measured in CI run 52363613178.
  policyScreen:{transactions:6,statements:16},
  tablesScreen:{transactions:20,statements:49},
  audience:{transactions:1,statements:5},
