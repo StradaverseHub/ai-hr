@@ -18,7 +18,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
-import { chromium, type Browser, type Locator, type Page } from 'playwright';
+import { chromium, type Browser, type Locator, type Page, type Request } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 import * as s from '../db/schema';
 import { hireEmployee } from '../core/org';
@@ -97,7 +97,7 @@ it('keeps the page still behind View Details, at three widths and in every theme
   const quiet = async (page: Page) => {
     const a = asked.get(page)!;
     // 180 ms is how long the list waits before it asks; twice that with nothing asked is quiet.
-    await expect.poll(() => a.open === 0 && performance.now() - a.last > 450, { timeout: 60_000, intervals: [50] }).toBe(true);
+    await expect.poll(() => a.open === 0 && performance.now() - a.last > 450, { timeout: 60_000, interval: 50 }).toBe(true);
   };
   const open = async (userId: string, theme: string, viewport: { width: number; height: number }, address: string) => {
     const context = await browser!.newContext({ viewport });
@@ -107,7 +107,9 @@ it('keeps the page still behind View Details, at three widths and in every theme
     const a = { open: 0, last: performance.now() }, mine = (url: string) => /[?&]_rsc=|\/api\/leave\/inquiry\/employees/.test(url);
     asked.set(page, a);
     page.on('request', (r) => { if (mine(r.url())) { a.open++; a.last = performance.now(); } });
-    for (const done of ['requestfinished', 'requestfailed'] as const) page.on(done, (r) => { if (mine(r.url())) { a.open--; a.last = performance.now(); } });
+    const done = (r: Request) => { if (mine(r.url())) { a.open--; a.last = performance.now(); } };
+    page.on('requestfinished', done);
+    page.on('requestfailed', done);
     expect((await preview!.goto(page, address, { waitUntil: 'domcontentloaded' }))?.status()).toBe(200);
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(1_000); // the shell's own entrance
