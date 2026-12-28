@@ -247,17 +247,19 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
       expect(text, `${locale} ${code}`).toContain(names);
     }
   };
+  // The page scrolls inside its frame, so a picture of every warning and of "Make active" needs a window as tall as the page.
   for (const locale of locales) {
     await context.addCookies([{ name: LOCALE_COOKIE, value: locale, url: origin }]);
-    await page.setViewportSize({ width: 1280, height: 1100 });
+    await page.setViewportSize({ width: 1280, height: 1700 });
     await open(fieldReview);
     await warningsShown(locale);
     await page.screenshot({ path: join(evidence, `4a310717-review-warnings-${locale}.png`), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await sideways(), `${locale}: phone, with the warnings`).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 390, height: 2900 });
     await page.screenshot({ path: join(evidence, `4a310717-review-warnings-phone-${locale}.png`), fullPage: true });
   }
-  await page.setViewportSize({ width: 1280, height: 1100 });
+  await page.setViewportSize({ width: 1280, height: 1700 });
   await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
   await open(fieldReview);
   await page.getByTestId('review-activate').click();
@@ -267,6 +269,7 @@ it('draws Leave Type and Leave Policy as one page each, and the one Save stores 
   await page.screenshot({ path: join(evidence, '4a310717-review-warnings-active.png'), fullPage: true });
   await page.getByTestId('review-check-rule_expired').getByRole('link').click();
   await expect.poll(at, { timeout: 60000 }).toBe(`/admin/leave-config/entitlement-tables?leaveType=${field}`);
+  await page.setViewportSize({ width: 1280, height: 1100 });
 
   // Old addresses of what left Leave Policy.
   const tables = '/admin/leave-config/entitlement-tables';
