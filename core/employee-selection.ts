@@ -429,8 +429,8 @@ const PICK_FROM = sql`from ${READABLE_EMPLOYMENTS} join employment on employment
 
 /** The position in force today, for one page of rows, never for the population; with `left`, also whether each has left, as
  *  every status badge says it. */
-const withPosition = (page: SQL, left = false) => sql`select pg.id, pg.name, pg.code, ps.title${left ? sql`, (select ${employmentStatusSql()} in ('resigned', 'blacklisted')
-    from employment where employment.id = pg.id) as gone` : sql``} from (${page}) pg
+const withPosition = (page: SQL, left = false) => sql`select pg.id, pg.name, pg.code, ps.title${left ? sql`, coalesce((select ${employmentStatusSql()} in ('resigned', 'blacklisted')
+    from employment where employment.id = pg.id), false) as gone` : sql``} from (${page}) pg
   left join lateral (select coalesce(nullif(trim(po.label), ''), nullif(trim(po.description), ''), po.title) as title
     from assignment a join position po on po.id = a.position_id
     where a.employment_id = pg.id and a.superseded_at is null and a.valid_from <= ${todayInKualaLumpur()}::date

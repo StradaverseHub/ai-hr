@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { scopedAdmin } from '@/lib/scope';
 import { listCompanies, listJobGrades, listLeaveTypes } from '@/core/read';
-import { approversOf, type LeaveLevelKind } from '@/lib/leave-approval-kinds';
+import type { LeaveLevelKind } from '@/lib/leave-approval-kinds';
 import { previewApprovalChain } from '@/core/leave';
 import { readEmployeePicks } from '@/packs/leave/service';
 import {
@@ -325,7 +325,7 @@ export default async function LeaveConfigApprovalChainsPage({
       ? await previewApprovalChain(s, { employmentId: previewEmployee.id, leaveTypeId: previewLeaveTypeId })
       : null;
   // A rule from before templates can name somebody no template does.
-  const previewNames = (previewResult?.levels ?? []).flatMap((l) => approversOf(l).flatMap((a) => (a.employmentId ? [a.employmentId] : [])));
+  const previewNames = (previewResult?.levels ?? []).flatMap((l) => [l.employmentId, ...l.alternates.map((a) => a.employmentId)].filter((id): id is string => id !== null));
   const previewPeople = [...people, ...(await readEmployeePicks(s, previewNames.filter((id) => !employeeName.has(id))))];
   const previewLabels: ChainPreviewLabels = {
     title: t('previewTitle'),

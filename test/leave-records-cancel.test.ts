@@ -41,7 +41,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { LEAVE_HISTORY_STATUS_BADGE } from '../components/leave/leave-history-cards';
+import { LEVEL_KINDS } from '../lib/leave-approval-kinds';
 import { canAdminCancelLeave, LEAVE_STATUS_PILL, LEAVE_STATUS_PILL_DEFAULT } from '../lib/leave-status';
+import { approverKindLabelKey } from '../lib/my-leave-history';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -323,9 +325,10 @@ describe('§4 i18n', () => {
   });
 
   it('the two COMPUTED keys resolve — check C of i18n-coverage cannot see them', () => {
-    // `t(`status.${r.status}`)` and `t(`filters.stage.${r.currentStepKind}`)` are computed, so the
+    // `t(`status.${r.status}`)` and `t(`filters.stage.${kind}`)` are computed, so the
     // coverage guard's literal-key regex is blind to them. The value sets are closed and small:
     // the four leave statuses, and the two approver kinds the source narrows to before calling t().
+    // bf9cab9e: every other kind is named by the workflow's own words, and none is printed as it is stored.
     for (const loc of LOCALES) {
       const leave = JSON.parse(read(`messages/${loc}.json`)).leave;
       for (const s of ['pending', 'approved', 'rejected', 'cancelled']) {
@@ -339,6 +342,11 @@ describe('§4 i18n', () => {
       }
     }
     // And the source really does narrow to those two before computing the key.
-    expect(recordsPage).toContain("r.currentStepKind === 'direct_manager' || r.currentStepKind === 'hr_admin'");
+    expect(recordsPage).toContain("if (kind === 'direct_manager' || kind === 'hr_admin') return t(`filters.stage.${kind}`);");
+    expect(recordsPage.match(/currentStepKind/g), 'the stored kind is only ever asked for its name').toHaveLength(3);
+    for (const loc of LOCALES) {
+      const words = JSON.parse(read(`messages/${loc}.json`)).leaveApproval;
+      for (const kind of LEVEL_KINDS) expect(String(words[approverKindLabelKey(kind)!] ?? '').trim(), `${loc} ${kind}`).not.toBe('');
+    }
   });
 });
