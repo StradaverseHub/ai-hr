@@ -160,6 +160,28 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   expect(await texts(), 'kept after a reload').toEqual(['Leave encashment (LV_ENCASH)', 'Overtaken leave (OVR_LV)', 'Negative leave (NEG_LV)']);
   await shot('payroll-impact', section.getByRole('button', { name: T.use.negative, exact: true }));
 
+  // A small laptop, Tab from field to field: none is reached under the save bar, and each list is drawn whole.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(impact);
+  const fieldOf = (use: 'encashment' | 'overtaken' | 'negative') => section.getByRole('button', { name: T.use[use], exact: true });
+  await fieldOf('encashment').focus();
+  for (const use of ['encashment', 'overtaken', 'negative'] as const) {
+    await expect.poll(() => fieldOf(use).evaluate((el) => document.activeElement === el), { message: `Tab reaches ${use}` }).toBe(true);
+    const drawn = () => fieldOf(use).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.top + 4, r.bottom - 4].map((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    });
+    await expect.poll(drawn, { message: `${use} is not under the save bar` }).toEqual([true, true]);
+    await page.keyboard.press('Enter');
+    await page.getByRole('listbox').waitFor();
+    await expect.poll(listDrawn, { message: `the list of ${use} on a small laptop` }).toEqual([true, true, true]);
+    if (use === 'negative') await page.screenshot({ path: join(evidence, 'd5444f97-payroll-impact-laptop.png') });
+    await page.keyboard.press('Escape');
+    await page.getByRole('listbox').waitFor({ state: 'detached' });
+    await page.keyboard.press('Tab');
+  }
+  await page.setViewportSize({ width: 1440, height: 1200 });
+
   // The list again: the names, and every figure as it was.
   await open(payroll);
   const chosen = {

@@ -104,6 +104,9 @@ describe('the pay items hold still', () => {
 
     const choose = async (use: string, code: string) => {
       const field = trigger(use);
+      // As a person does: the field is in view before it is pressed, not under the save bar.
+      field.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await settle();
       act(() => field.click());
       await settle();
       const search = within(screen.getByTestId(`pay-item-${use}`)).getByRole('combobox');

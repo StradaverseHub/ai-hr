@@ -86,7 +86,8 @@ function PayItemField({
         noResultsLabel={tChoice('noResults')}
         legacySuffix=""
         disabled={disabled}
-        className={cn(inputCls, 'w-full', disabled && 'opacity-60', refused && 'border-destructive')}
+        // The scroll margin: reached with the Tab key, the field stops above the save bar that is drawn over the tab's end.
+        className={cn(inputCls, 'w-full scroll-mb-36', disabled && 'opacity-60', refused && 'border-destructive')}
         onValueChange={onChange}
         aria-invalid={refused || undefined}
         aria-describedby={said ? `${id}-problem ${id}-hint` : `${id}-hint`}
