@@ -219,7 +219,7 @@ describe('§3 duplicate, activation, the change record', () => {
     await addType({ accrualMethod: 'earned_monthly', role: 'annual' });
     await addType({ accrualMethod: 'earned_monthly', yearCycleOverride: 'event', eventDaysPerEvent: '3' });
     await addType({ accrualMethod: 'earned_monthly', entitlementType: 'none' });
-    await addType({ accrualMethod: 'earned_monthly', followReplacementCredit: true });
+    await addType({ accrualMethod: 'earned_monthly', role: 'replacement', followReplacementCredit: true });
     await addType({ accrualMethod: 'earned_monthly', balanceSourceTypeId: other });
     expect(await count()).toEqual({ active: 2, archived: 1 });
     const rows = await owner.db.select().from(schema.leaveType);
