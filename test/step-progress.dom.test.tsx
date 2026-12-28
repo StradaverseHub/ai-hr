@@ -75,6 +75,23 @@ it('a step without a description keeps its one line, cut with the whole name on 
   expect(screen.getByRole('list')).toHaveClass('gap-2', 'sm:gap-4');
 });
 
+it('a step with a description says it, its name and its state once each to a screen reader, and has every state\'s room', () => {
+  bar({ steps: steps.map((s) => ({ ...s, href: `/${s.key}`, description: `About ${s.label}` })), finished: ['type'] });
+  const words = messages.components.stepProgress;
+  expect(screen.getAllByRole('link').map((a) => a.querySelector('.sr-only')!.textContent)).toEqual([
+    `Leave type: ${words.stateCompleted}`, `Details: ${words.stateUpcoming}`, `Review: ${words.stateUpcoming}`,
+  ]);
+  for (const li of screen.getAllByRole('listitem')) {
+    const room = [...li.querySelectorAll('[data-label]')];
+    expect(room.map((el) => el.getAttribute('data-label')).slice(1)).toEqual([words.stateCurrent, words.stateCompleted, words.stateNotCompleted, words.stateUpcoming]);
+    for (const el of room) {
+      expect(el, 'no text of its own').toBeEmptyDOMElement();
+      expect(el.closest('[aria-hidden]'), 'and unseen').not.toBeNull();
+    }
+    expect(li.querySelector('.truncate, [title]')).toBeNull();
+  }
+});
+
 it('a wide drawer is two thirds of the window from lg up and full width below', () => {
   render(
     <NextIntlClientProvider locale="en" messages={messages}>

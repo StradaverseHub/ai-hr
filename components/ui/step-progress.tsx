@@ -26,10 +26,11 @@ export type ProgressStep = { key: string; label: string; summary?: string | null
  * a long label or summary is cut short, with the full words in its title. On a phone the columns carry only the number or the
  * tick, and one line below names the step HR is on.
  *
- * 565e61c4 — STEPS WITH A DESCRIPTION ARE READ IN FULL: their names and descriptions wrap instead of being cut. The steps
- * share three rows (name, description, state; a subgrid), each as tall as its longest text, so the states stand in one line
- * across the bar. The room of every name is that of its bold form, which only the current step shows, so the bar is as tall
- * on one step as on another and the page under it does not move.
+ * 565e61c4 — STEPS WITH A DESCRIPTION ARE READ IN FULL: their names, descriptions and states wrap instead of being cut. The
+ * steps share three rows (name, description, state; a subgrid), each as tall as its longest text, so the states stand in one
+ * line across the bar. The room of every name is that of its bold form, which only the current step shows, and the room of
+ * every state is that of the longest one, so the bar is as tall on one step as on another and the page under it does not
+ * move. Below `lg` the number stands over the name, which has the whole width of a narrow step to itself.
  */
 export function StepProgress({
   steps,
@@ -55,10 +56,12 @@ export function StepProgress({
   const t = useTranslations('components.stepProgress');
   const at = steps.findIndex((s) => s.key === current);
   const worded = steps.some((s) => s.description);
+  /** Every state a step with an address can say. */
+  const stateWords = [t('stateCurrent'), t('stateCompleted'), t('stateNotCompleted'), t('stateUpcoming')];
   const threeRows = 'sm:row-span-3 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid';
   return (
     <nav aria-label={ariaLabel} className={className} data-testid="step-progress">
-      <ol className={cn('grid', worded ? 'gap-x-2 sm:gap-x-4' : 'gap-2 sm:gap-4')} style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+      <ol className={cn('grid', worded ? 'gap-x-2 lg:gap-x-4' : 'gap-2 sm:gap-4')} style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
         {steps.map((step, i) => {
           const isCurrent = i === at;
           const done = !isCurrent && finished.includes(step.key);
@@ -83,12 +86,12 @@ export function StepProgress({
                   ? word
                   : isCurrent ? t('current') : done ? [t('finished'), step.summary].filter(Boolean).join(', ') : t('upcoming')}
               </span>
-              <span aria-hidden className={cn('flex min-w-0 gap-1.5', worded ? 'min-h-6 items-center sm:items-start' : 'h-6 items-center')}>
+              <span aria-hidden className={cn('flex min-w-0 gap-1.5', worded ? 'min-h-6 items-center sm:flex-col sm:items-start sm:gap-0 lg:flex-row lg:gap-1.5' : 'h-6 items-center')}>
                 <span className={cn('flex w-4 shrink-0 justify-center tabular-nums', worded && 'sm:h-5 sm:items-center', isCurrent && 'font-semibold')}>
                   {done ? <Check className="size-4" /> : i + 1}
                 </span>
                 {worded ? (
-                  <span className="hidden min-w-0 flex-1 grid-cols-1 break-words *:col-start-1 *:row-start-1 sm:grid">
+                  <span className="hidden w-full min-w-0 grid-cols-1 break-words *:col-start-1 *:row-start-1 sm:grid lg:w-auto lg:flex-1">
                     <span className={cn('min-w-0', isCurrent && 'font-semibold')}>{step.label}</span>
                     {/* Unseen: the room this name takes in bold. */}
                     <span data-label={step.label} className="invisible min-w-0 font-semibold before:content-[attr(data-label)]" />
@@ -104,9 +107,19 @@ export function StepProgress({
                   {step.description}
                 </span>
               ) : null}
-              <span aria-hidden title={note ?? undefined} className={cn('hidden h-5 truncate text-xs sm:block', page && isCurrent && 'font-semibold')}>
-                {note}
-              </span>
+              {worded ? (
+                <span aria-hidden className="hidden min-h-5 grid-cols-1 break-words text-xs *:col-start-1 *:row-start-1 sm:grid">
+                  <span className={cn('min-w-0', isCurrent && 'font-semibold')}>{note}</span>
+                  {/* Unseen: the room of the longest state. */}
+                  {stateWords.map((label) => (
+                    <span key={label} data-label={label} className="invisible min-w-0 font-semibold before:content-[attr(data-label)]" />
+                  ))}
+                </span>
+              ) : (
+                <span aria-hidden title={note ?? undefined} className={cn('hidden h-5 truncate text-xs sm:block', page && isCurrent && 'font-semibold')}>
+                  {note}
+                </span>
+              )}
             </>
           );
           return (

@@ -3,7 +3,8 @@
  * 1280, 768 and 390 pixels, in six languages:
  *
  *   · no name, description or state is cut: a long one goes on to the next line;
- *   · descriptions start on one line across the bar, and so do the states;
+ *   · descriptions start on one line across the bar, and so do the states; at 1280 pixels every English text is at most two
+ *     lines, and at 768 no English word is broken;
  *   · the bar and each of its steps stand at the same place and are as large whichever step is open, although the open one
  *     is in bold, so the page below does not move from tab to tab; with four steps (Replacement Leave) too;
  *   · on a phone: five numbers or ticks, and the open step's name below;
@@ -33,8 +34,9 @@ import { StepProgress } from '../components/ui/step-progress';
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
-/** The window, and the room the application's frame leaves beside the side menu. */
-const WIDTHS = [[1280, 1016], [768, 700], [390, 358]] as const;
+/** The window, and the room the application's frame leaves the bar beside the side menu (as 69d66f90-leave-config-rendered
+ *  draws it). */
+const WIDTHS = [[1280, 968], [768, 456], [390, 358]] as const;
 const FIVE = ['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact'] as const;
 const FOUR = FIVE.filter((key) => key !== 'entitlementTables');
 type Step = (typeof FIVE)[number];
@@ -82,6 +84,12 @@ function cut(li: Element): string[] {
     return over || r.right > step.right + 0.5 || r.left < step.left - 0.5 || r.bottom > step.bottom + 0.5 ? [el.textContent!] : [];
   });
 }
+/** On how many lines the words of an element stand. */
+function lineCount(el: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+}
 const cases = LOCALES.flatMap((locale) => WIDTHS.map((size) => [locale, size[0], size] as const));
 
 describe('the step bar with five steps', () => {
@@ -114,6 +122,13 @@ describe('the step bar with five steps', () => {
               expect(drawn).toContain(words.stepDescription[steps[i]!]);
             }
             const lineOf = (pick: (li: Element) => Element) => new Set(items.map((li) => Math.round(pick(li).getBoundingClientRect().top)));
+            if (locale === 'en') {
+              for (const el of items.flatMap(texts)) {
+                const lines = lineCount(el);
+                if (width === 1280) expect(lines, el.textContent!).toBeLessThanOrEqual(2);
+                expect(lines, `${el.textContent}: no word is broken`).toBeLessThanOrEqual(el.textContent!.trim().split(/\s+/).length);
+              }
+            }
             expect(lineOf((li) => texts(li).at(-2)!).size, `${said}: descriptions on one line`).toBe(1);
             expect(lineOf((li) => texts(li).at(-1)!).size, `${said}: states on one line`).toBe(1);
           }
