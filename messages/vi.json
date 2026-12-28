@@ -17799,7 +17799,7 @@
         "alwaysUnpaid": "Loại nghỉ phép này luôn không lương, vì loại định mức là “Không có số dư”.",
         "refused": {
           "statutory": "Loại nghỉ phép này cấp ngày phép cho nhân viên, nên vẫn phải theo số dư.",
-          "balance_used": "Loại nghỉ phép khác lấy ngày phép từ loại này: {names}. Hãy thay đổi điều đó trước.",
+          "balance_used": "Loại nghỉ phép khác lấy ngày phép từ loại này: {names}. Khi còn như vậy, loại này phải giữ số dư.",
           "follows_credit": "Loại nghỉ phép này theo Tín dụng nghỉ bù. Hãy bỏ chọn “Follow RL Credit” ở Chính sách nghỉ phép trước.",
           "always_unpaid": "Loại định mức của loại nghỉ phép này là “Không có số dư”, nên luôn không lương. Hãy chọn “Theo số dư” ở Thông tin cơ bản trước.",
           "source_has_no_balance": "{names} không có số dư để dùng chung. Hãy chọn loại nghỉ phép khác.",
@@ -18008,7 +18008,7 @@
         "approvalRules": "Quy tắc phê duyệt của loại này áp dụng cho một [[legalEntity.oneLower]] bạn không quản lý. Quản trị viên của mọi [[legalEntity.oneLower]] phải xóa loại này. Bạn có thể ngừng hoạt động loại này thay vì xóa.",
         "approvalRulesInactive": "Quy tắc phê duyệt của loại này áp dụng cho một [[legalEntity.oneLower]] bạn không quản lý. Quản trị viên của mọi [[legalEntity.oneLower]] phải xóa loại này.",
         "replacementInUse": "Loại này nhận Tín dụng nghỉ bù, đang được bật cho một [[legalEntity.oneLower]]. Hãy tắt tính năng đó trước.",
-        "balanceSource": "Loại nghỉ phép khác lấy số dư từ loại này: {names}. Hãy thay đổi điều đó trước.",
+        "balanceSource": "Loại nghỉ phép khác lấy số dư từ loại này: {names}. Hãy xóa loại đó trước.",
         "entitledToday": "Hiện nhân viên đang được hưởng loại nghỉ này. Hãy ngừng hoạt động trước, rồi xóa.",
         "gone": "Loại nghỉ phép này không còn tồn tại.",
         "justUsed": "Loại này vừa được sử dụng nên chưa bị xóa. Bạn có thể ngừng hoạt động loại này thay vì xóa.",

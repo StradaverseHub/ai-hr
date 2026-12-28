@@ -46,7 +46,9 @@ real use: offering Emergency Leave when an application comes too late.
 9. **Three settings leave the screen and stay in force (D3).** Balance Deduction Source, Duplicate Leave Application and the other
    override rules go on deciding for a leave type that has them. Saving either step, duplicating a type and importing keep them,
    and a refusal still names its reason. A new leave type has its own balance and no duplicate check (D4). The services still
-   accept these fields; no screen sends them.
+   accept these fields; no screen sends them. HR cannot clear a stored Balance Deduction Source any more, so no refusal tells HR
+   to change it: what is refused because of it (Event / Lifetime Quota, No Balance, deleting or duplicating) says so and names
+   what HR can still do.
 10. **One stored rule is dropped.** An enabled "refuse when the balance is not enough" changes nothing where negative balance and
     unpaid leave are both off, because the application is refused all the same. Migration 10950 removes it there, so that it
     cannot beat a setting HR can still see if one of the two is switched on later. An enabled "refuse" for too little notice is

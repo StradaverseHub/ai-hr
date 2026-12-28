@@ -17799,7 +17799,7 @@
         "alwaysUnpaid": "This leave type is always unpaid, because its Entitlement Type is No Balance.",
         "refused": {
           "statutory": "This leave type gives employees days, so it stays Balance-Based.",
-          "balance_used": "Other leave types take their days from this one: {names}. Change that first.",
+          "balance_used": "Other leave types take their days from this one: {names}. While they do, it must keep its balance.",
           "follows_credit": "This leave type follows Replacement Credit. Untick “Follow RL Credit” on Leave Policy first.",
           "always_unpaid": "The Entitlement Type of this leave type is No Balance, so it is always unpaid. Choose Balance-Based on Basic Information first.",
           "source_has_no_balance": "{names} has no balance to share. Choose another leave type.",
@@ -18008,7 +18008,7 @@
         "approvalRules": "Its approval rules cover a [[legalEntity.oneLower]] you don't manage. An administrator of every [[legalEntity.oneLower]] has to delete it. You can make it inactive instead.",
         "approvalRulesInactive": "Its approval rules cover a [[legalEntity.oneLower]] you don't manage. An administrator of every [[legalEntity.oneLower]] has to delete it.",
         "replacementInUse": "It receives Replacement Credit, which is switched on for a [[legalEntity.oneLower]]. Switch that off first.",
-        "balanceSource": "Another leave type takes its balance from it: {names}. Change that first.",
+        "balanceSource": "Another leave type takes its balance from it: {names}. Delete that one first.",
         "entitledToday": "Employees can get this leave now. Make it inactive first, then delete it.",
         "gone": "This leave type no longer exists.",
         "justUsed": "It has just been used, so it was not deleted. You can make it inactive instead.",

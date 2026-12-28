@@ -17799,7 +17799,7 @@
         "alwaysUnpaid": "Jenis cuti ini sentiasa tanpa gaji, kerana Jenis Kelayakannya ialah Tiada Baki.",
         "refused": {
           "statutory": "Jenis cuti ini memberi pekerja hari cuti, jadi ia kekal Berasaskan Baki.",
-          "balance_used": "Jenis cuti lain mengambil hari daripada jenis cuti ini: {names}. Ubah itu dahulu.",
+          "balance_used": "Jenis cuti lain mengambil hari daripada jenis cuti ini: {names}. Selagi begitu, ia mesti mengekalkan bakinya.",
           "follows_credit": "Jenis cuti ini mengikut Kredit Ganti. Nyahtanda “Follow RL Credit” di Polisi Cuti dahulu.",
           "always_unpaid": "Jenis Kelayakan jenis cuti ini ialah Tiada Baki, jadi ia sentiasa tanpa gaji. Pilih Berasaskan Baki di Maklumat Asas dahulu.",
           "source_has_no_balance": "{names} tiada baki untuk dikongsi. Pilih jenis cuti lain.",
@@ -18008,7 +18008,7 @@
         "approvalRules": "Peraturan kelulusannya meliputi [[legalEntity.oneLower]] yang tidak anda urus. Pentadbir semua [[legalEntity.oneLower]] perlu memadamnya. Anda boleh menjadikannya tidak aktif.",
         "approvalRulesInactive": "Peraturan kelulusannya meliputi [[legalEntity.oneLower]] yang tidak anda urus. Pentadbir semua [[legalEntity.oneLower]] perlu memadamnya.",
         "replacementInUse": "Ia menerima Kredit Gantian, yang dihidupkan untuk sebuah [[legalEntity.oneLower]]. Matikannya dahulu.",
-        "balanceSource": "Jenis cuti lain mengambil baki daripadanya: {names}. Ubah itu dahulu.",
+        "balanceSource": "Jenis cuti lain mengambil baki daripadanya: {names}. Padamkan jenis cuti itu dahulu.",
         "entitledToday": "Pekerja layak mendapat cuti ini sekarang. Jadikannya tidak aktif dahulu, kemudian padam.",
         "gone": "Jenis cuti ini tidak wujud lagi.",
         "justUsed": "Ia baru sahaja digunakan, jadi ia tidak dipadam. Anda boleh menjadikannya tidak aktif.",

@@ -17799,7 +17799,7 @@
         "alwaysUnpaid": "此假期类型始终为无薪，因为其额度类型是“无余额”。",
         "refused": {
           "statutory": "此假期类型会给予员工天数，因此保持“按余额”。",
-          "balance_used": "其他假期类型从此类型获取天数：{names}。请先更改。",
+          "balance_used": "其他假期类型从此类型获取天数：{names}。在此期间，它必须保留余额。",
           "follows_credit": "此假期类型跟随替假额度。请先在“假期政策”中取消勾选“Follow RL Credit”。",
           "always_unpaid": "此假期类型的额度类型是“无余额”，因此始终为无薪。请先在“基本信息”中选择“按余额”。",
           "source_has_no_balance": "{names}没有可共用的余额。请选择其他假期类型。",
@@ -18008,7 +18008,7 @@
         "approvalRules": "它的审批规则涉及您不管理的[[legalEntity.oneLower]]。需由管理所有[[legalEntity.otherLower]]的管理员删除。您可以改为将其停用。",
         "approvalRulesInactive": "它的审批规则涉及您不管理的[[legalEntity.oneLower]]。需由管理所有[[legalEntity.otherLower]]的管理员删除。",
         "replacementInUse": "它用于接收补休额度，而某家[[legalEntity.oneLower]]已启用补休额度。请先关闭该功能。",
-        "balanceSource": "其他假期类型从它获取余额：{names}。请先更改。",
+        "balanceSource": "其他假期类型从它获取余额：{names}。请先删除该假期类型。",
         "entitledToday": "员工目前可享有此假期。请先将其停用，然后再删除。",
         "gone": "此假期类型已不存在。",
         "justUsed": "它刚刚被使用，因此未删除。您可以改为将其停用。",

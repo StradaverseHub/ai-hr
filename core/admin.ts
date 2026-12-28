@@ -4623,7 +4623,7 @@ export async function updateLeaveType(
         const sourceAfter = touchBalanceSource ? (p.balanceSourceTypeId ?? null) : before.balanceSourceTypeId;
         if (sourceAfter != null) {
           throw new LeaveTypeRuleError(
-            `${before.name}: an Event / Lifetime Quota type keeps its own quota, so it cannot deduct from another leave type. Clear its Balance Deduction Source first.`,
+            `${before.name} takes its balance from another leave type, so it cannot use Event / Lifetime Quota, which counts its own days. Choose another Leave Cycle.`,
           );
         }
         if (touchYearCycle && before.yearCycleOverride !== EVENT_CYCLE_OVERRIDE) {
@@ -5625,15 +5625,16 @@ export async function duplicateLeaveType(
         .from(leaveType)
         .where(eq(leaveType.id, settings.balanceSourceTypeId))
         .limit(1);
-      if (!src) throw new Error('The leave type this one deducts its balance from no longer exists. Change the balance deduction source first.');
+      // 54667f1a — Balance Deduction Source is on no screen, so no message sends HR to it: what HR can do is named instead.
+      if (!src) throw new Error('The leave type this one takes its balance from no longer exists, so it cannot be duplicated. Add a new leave type instead.');
       if (src.yearCycleOverride === EVENT_CYCLE_OVERRIDE) {
-        throw new Error(`${src.name} is given per event (Event / Lifetime Quota) and has no balance to deduct from. Change the balance deduction source first.`);
+        throw new Error(`This leave type takes its balance from ${src.name}, which is given per event (Event / Lifetime Quota) and has none, so it cannot be duplicated. Add a new leave type instead.`);
       }
       if (src.archivedAt) {
-        throw new Error(`${src.name} is archived and cannot be used as a balance deduction source. Change the balance deduction source first.`);
+        throw new Error(`This leave type takes its balance from ${src.name}, which is inactive, so it cannot be duplicated. Make ${src.name} active first, or add a new leave type instead.`);
       }
       if (src.source != null) {
-        throw new Error(`${src.name} already deducts from another leave type. Change the balance deduction source first.`);
+        throw new Error(`This leave type takes its balance from ${src.name}, which takes its own from another leave type, so it cannot be duplicated. Add a new leave type instead.`);
       }
     }
     // The copy is never the Annual Leave (no role, a new code), so an Earned Accrual method is not carried over.
