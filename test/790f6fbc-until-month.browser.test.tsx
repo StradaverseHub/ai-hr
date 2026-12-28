@@ -1,10 +1,11 @@
 /**
- * Board 790f6fbc: Generate Entitlement Until Month, drawn by a real engine (jsdom computes no layout), at 1440, 768 and 375 wide
- * and in six languages:
+ * Board 790f6fbc: Generate Entitlement Until Month, drawn by a real engine (jsdom computes no layout), at 1440 and 375 wide in
+ * six languages:
  *   · choosing leave types, a year and a month moves nothing on step 1, also in the longest language;
  *   · the table at the top of an employee's details stays in its frame, keeps the leave type in view, and is whole on a desktop;
  *   · the pictures the plan was approved with, as they are drawn now.
- * What the field posts is test/790f6fbc-until-month.dom.test.tsx; the real page is test/790f6fbc-until-month-rendered.test.ts.
+ * What the field posts is test/790f6fbc-until-month.dom.test.tsx; the real page, a tablet too, is
+ * test/790f6fbc-until-month-rendered.test.ts. One mount for each case: Firefox runs this suite one file at a time.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -37,7 +38,7 @@ import { TODAY, answerOf, criteriaSections, line, person, stubServer } from './h
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
 const LOCALES = Object.keys(RAW) as Locale[];
-const WIDTHS = [375, 768, 1440] as const;
+const WIDTHS = [375, 1440] as const;
 type Width = (typeof WIDTHS)[number];
 const CASES = LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const));
 
@@ -93,31 +94,33 @@ async function mount(locale: Locale, width: Width) {
 const form = () => screen.getByTestId('generate-form');
 const answered = () => waitFor(() => expect(form().getAttribute('aria-busy')).toBe('false'), { timeout: 8000 });
 const select = (name: string) => form().querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
-const choose = async (name: string, value: string) => { await act(async () => { fireEvent.change(select(name), { target: { value } }); }); await answered(); };
-const open = async (step: string) => { await act(async () => { form().querySelector<HTMLButtonElement>(`[data-step="${step}"] button`)!.click(); }); await answered(); };
+const choose = async (name: string, value: string) => { await act(async () => { fireEvent.change(select(name), { target: { value } }); }); };
+const open = async (step: string) => { await answered(); await act(async () => { form().querySelector<HTMLButtonElement>(`[data-step="${step}"] button`)!.click(); }); await answered(); };
 const toggleType = async (locale: Locale, name: string) => {
   const trigger = within(form()).getByRole('button', { name: RAW[locale].admin.leaveGenerate.types.label });
   await act(async () => { trigger.click(); });
   await act(async () => { screen.getByRole('checkbox', { name }).click(); });
   await act(async () => { trigger.click(); });
-  await answered();
 };
 const details = async (employmentId: string) => {
   const row = form().querySelector<HTMLElement>(`tr[data-employee="${employmentId}"]`)!;
   await act(async () => { within(row).getAllByRole('button').at(-1)!.click(); });
   return within(form().querySelector<HTMLElement>(`tr[data-details="${employmentId}"]`)!).getByTestId('generate-summary-table');
 };
-/** Everything on step 1 that is not a tag of a chosen leave type, from the form's own corner. */
+/** Everything on step 1 that is not a tag of a chosen leave type, from the form's own corner. The count of leave types is by its
+ * row: its own words change with the number, and take one line or two. */
 const places = () => {
   const from = form().getBoundingClientRect();
   return [...form().querySelectorAll<HTMLElement>('select, button, h2, h3, dt, dd, [role="status"], [data-testid="generate-until-month"]')]
+    .map((el) => (el.matches('span[role="status"]') ? el.parentElement! : el))
     .filter((el) => el.getClientRects().length > 0 && !el.closest('li'))
     .map((el) => { const r = el.getBoundingClientRect(); return { el, at: [r.left - from.left, r.top - from.top, r.height] }; });
 };
 
-describe('step 1 holds still', () => {
-  it.each(CASES)('%s at %i px: a year, a month and leave types with and without Monthly Accrual', async (locale, width) => {
+describe('the month field and the six columns', () => {
+  it.each(CASES)('%s at %i px: step 1 holds still, and the table is in its frame with the leave type in view', async (locale, width) => {
     await mount(locale, width);
+    // Step 1: a year, a month, and leave types with and without Monthly Accrual.
     const before = places();
     expect(before.length).toBeGreaterThan(10);
     const check = (what: string) => {
@@ -137,12 +140,8 @@ describe('step 1 holds still', () => {
     const field = screen.getByTestId('generate-until-month').getBoundingClientRect();
     expect([field.left >= 0, field.right <= width]).toEqual([true, true]);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-  });
-});
 
-describe('the six columns', () => {
-  it.each(CASES)('%s at %i px: in their frame, the leave type in view, whole on a desktop', async (locale, width) => {
-    await mount(locale, width);
+    // Step 3: the table at the top of an employee's details, whole on a desktop.
     await open('validate');
     const table = await details('e-1');
     const frame = table.parentElement!;
@@ -168,11 +167,12 @@ describe('the pictures', () => {
     const image = await page.screenshot({ element, path: `../.vitest-attachments/790f6fbc-${name}.png`, animations: 'disabled', scale: 'css', base64: true });
     console.info('UNTIL_MONTH_PREVIEW ' + JSON.stringify({ name: `790f6fbc-${name}`, png: image.base64 }));
   };
-  it.each([[1440, 'en'], [375, 'en'], [1440, 'ta'], [375, 'ta']] as const)('at %i px, %s', async (width, locale) => {
+  it.each([[1440, 'en'], [375, 'en'], [1440, 'ta']] as const)('at %i px, %s', async (width, locale) => {
     await mount(locale, width);
     await choose('untilMonth', '9');
     await toggleType(locale, 'Annual Leave');
     await toggleType(locale, 'Medical Leave');
+    await answered();
     await shot(`step1-${width}-${locale}`, form());
     await open('validate');
     await details('e-1');

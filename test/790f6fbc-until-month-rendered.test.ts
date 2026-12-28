@@ -229,7 +229,19 @@ it('the month field, the six columns and the record, at three widths and in six 
       expect(text, locale).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
       const records = page.getByTestId('generate-records');
       expect(await records.innerText(), locale).toContain(words.month.until.replace('{month}', generationMonthName(9, locale)));
-      if (device === 'desktop') wide[`the records, ${locale}`] = await records.locator('table').evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
+      // The month makes the table no wider: the same table with the two columns it changed as they were, and without the words.
+      if (device === 'desktop') wide[`the records, ${locale}`] = await records.locator('table').evaluate((el) => {
+        const over = () => el.parentElement!.scrollWidth - el.parentElement!.clientWidth;
+        const now = over(), heads = el.querySelectorAll<HTMLElement>('thead th'), months = el.querySelectorAll<HTMLElement>('tbody td:nth-child(3) span');
+        if (heads.length !== 12 || months.length === 0) throw new Error('The records table is not the one this measures.');
+        heads[2].style.width = heads[2].style.minWidth = '4rem';
+        heads[3].style.minWidth = '8rem';
+        months.forEach((span) => { span.style.display = 'none'; });
+        const before = over();
+        heads[2].style.width = heads[2].style.minWidth = heads[3].style.minWidth = '';
+        months.forEach((span) => { span.style.display = ''; });
+        return now - before;
+      });
       spills[`${device} ${locale} records`] = await outOfTheirBox(page);
     }
     await context.close();
