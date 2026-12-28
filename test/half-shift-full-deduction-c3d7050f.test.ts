@@ -10,7 +10,7 @@
  * Fixed dates; "today" is passed in, except in the rotation case, whose cycle must start after the real today. All fictional.
  */
 import { randomUUID } from 'node:crypto';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -163,8 +163,9 @@ describe('c3d7050f · one figure everywhere', () => {
     expect(await projected()).toEqual({ [one.leaveRequestId]: [1, 1], [two.leaveRequestId]: [1, 0.5] });
     // Leave Management, Leave Taken: both applications are split by date, not placed whole on their first date.
     const query = parseInquiryQuery({ emp: emp.employmentId }, 'balances');
-    const taken = await leaveInquirySnapshot(adminCtx(b), [b.companyId], query, (tx, scope) =>
-      leaveManagementTakenTx(tx, adminCtx(b), scope, query, { from: '2026-07-01', to: '2026-08-31' }));
+    const hr = adminCtx(b);
+    const taken = await leaveInquirySnapshot(hr, [b.companyId], query, (tx, scope) =>
+      leaveManagementTakenTx(tx, hr, scope, query, { from: '2026-07-01', to: '2026-08-31' }));
     expect(Object.fromEntries(taken.sources.map((s) => [s.requestId, s.dates.map((d) => d.weight)]))).toEqual({ [one.leaveRequestId]: [1, 1], [two.leaveRequestId]: [1, 0.5] });
     // The order the spans are asked in makes no difference: the shared schedule is never changed by one of them.
     const spans = [true, false, null].map((halfShiftFullDeduction, i) => ({ key: String(i), start: FRI, end: SAT, counting: 'working_days', halfShiftFullDeduction }));
@@ -229,18 +230,20 @@ describe('c3d7050f · only a full day on a half-day shift changes', () => {
     await assignDefaultShift(a, { employmentId: emp.employmentId, shiftId: shift.id });
     await owner.db.update(schema.employment).set({ attendanceRuleId: rule.id }).where(eq(schema.employment.id, emp.employmentId));
     const after = (n: number) => new Date(Date.parse(`${todayInKualaLumpur()}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    // The cycle starts ahead of the real today, on four dates of one calendar year (an application stays within its leave year).
+    const first = after(8).slice(0, 4) === after(11).slice(0, 4) ? 8 : 12;
     const state = await getScheduleRotation(a, rule.id);
     await saveScheduleRotation(a, {
       ruleId: rule.id, expectedRevision: state.revision, allowedShiftIds: [shift.id],
-      cycle: { unit: 'day', length: 4, effectiveFrom: after(8), anchorDate: after(8), days: [{ kind: 'full', shiftId: shift.id }, { kind: 'half', shiftId: shift.id }, { kind: 'off', shiftId: null }, { kind: 'rest', shiftId: null }] },
+      cycle: { unit: 'day', length: 4, effectiveFrom: after(first), anchorDate: after(first), days: [{ kind: 'full', shiftId: shift.id }, { kind: 'half', shiftId: shift.id }, { kind: 'off', shiftId: null }, { kind: 'rest', shiftId: null }] },
     });
     const type = await leaveTypeOf('Fictional Study Leave');
-    const cycle = { startDate: after(8), endDate: after(11) };
+    const cycle = { startDate: after(first), endDate: after(first + 3) };
     const rows = async () => (await preview(type, cycle)).dayRows!.map((r) => [r.status, r.days]);
     expect(await rows()).toEqual([['working_day', 1], ['half_working_day', 0.5], ['rest_day', 0], ['rest_day', 0]]);
     await tick(type);
     expect(await rows()).toEqual([['working_day', 1], ['half_working_day', 1], ['rest_day', 0], ['rest_day', 0]]);
-    expect((await apply(type, cycle, { today: todayInKualaLumpur() })).days).toBe(2);
+    expect((await apply(type, cycle, { today: cycle.startDate })).days).toBe(2);
   });
 });
 
@@ -284,7 +287,10 @@ describe('c3d7050f · an application keeps the rule it was charged under', () =>
     expect(left.map((p) => [p.start, p.end, p.days, p.status, p.rule])).toEqual([[THU, THU, 1, 'approved', true], [FRI, FRI, 1, 'cancelled', true], [SAT, MON, 2, 'approved', true]]);
     expect(await giveBack(left[2].id, type, [SAT])).toEqual({ requestedDays: 1, restored: 1 });
     expect(await balance(type)).toBe(8);
-    expect((await parts(group)).filter((p) => p.status === 'approved').reduce((n, p) => n + p.days, 0)).toBe(2);
+    // What is still approved, whichever part it stands in, is what is still charged: Thursday and Monday.
+    const standing = await owner.db.select().from(schema.leaveRequest).where(and(eq(schema.leaveRequest.employmentId, emp.employmentId), eq(schema.leaveRequest.status, 'approved')));
+    expect(standing.map((r) => r.halfShiftFullDeduction)).toEqual(standing.map(() => true));
+    expect(standing.reduce((n, r) => n + Number(r.days), 0)).toBe(2);
   });
 
   it.each([[false, 0.5], [true, 1]] as const)('an application with no stored rule (made before 10850) follows the company setting, %s: %d', async (companyOn, saturday) => {

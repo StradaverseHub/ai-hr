@@ -89,7 +89,8 @@ describe('c3d7050f · saving the box', () => {
     expect(start.half_shift_full_deduction, 'off by default').toBe(false);
     expect(await save(id, card(id, true, ['half_day_am']))).toEqual({ ok: true, saved: 1 });
     const ticked = await columnsOf(id);
-    expect(ticked).toEqual({ ...start, half_shift_full_deduction: true, durations: ticked.durations });
+    // rule_version counts every save of the type.
+    expect(ticked).toEqual({ ...start, half_shift_full_deduction: true, durations: ticked.durations, rule_version: ticked.rule_version });
     expect(ticked.durations).toContain('half_day_am');
     expect(await latestEventPayload(b.tenantId, id, 'leave-type.updated')).toMatchObject({ before: { halfShiftFullDeduction: false }, after: { halfShiftFullDeduction: true } });
     expect(await save(id, card(id, false, ['half_day_am']))).toEqual({ ok: true, saved: 1 });
