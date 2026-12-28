@@ -67,3 +67,14 @@ export function movementKindLabel(
 export function movementDisplayKind(row: { kind: string; rehiredPeriod?: boolean }): string {
   return row.kind === 'hired' && row.rehiredPeriod ? 'rehire' : row.kind;
 }
+
+/**
+ * Board af21d85f — the name of a movement that an import kept with its row. The import saves the company's own name for
+ * the type, or the bare code when the company never renamed it, and "Hired" for the hire an overwrite corrects. Display
+ * only: the company's own name is shown as saved, a code is shown in words, and what was saved never changes.
+ */
+export function savedMovementLabel(state: { eventType?: string; eventLabel?: string }, t: MovementKindTranslator): string | null {
+  const { eventType: kind, eventLabel: saved } = state;
+  if (!kind) return saved ?? null;
+  return movementKindLabel(kind, saved === kind || (kind === 'hired' && saved === 'Hired') ? null : saved, t);
+}

@@ -115,3 +115,51 @@ describe('Words for what an import keeps with a movement',()=>{
   expect(document.body.textContent).not.toMatch(KEYS);
  });
 });
+
+/** The import saves a type's bare code when the company never renamed it. "Changes by employee" shows the name in words. */
+describe('Names of the movements under Changes by employee',()=>{
+ const line=(eventType:string,eventLabel:string,effectiveDate:string,over:Record<string,unknown>={})=>{
+  const base={employeeCode:'100233',eventType,eventLabel,effectiveDate,sourceRows:[2],movementId:'movement-1'};
+  return{id:eventType+effectiveDate,label:`100233 · Aisyah Kamal · ${eventLabel} · ${effectiveDate}`,companyName:'Cendana Holdings Sdn Bhd',status:'applied',errors:[],before:{...base,values:{}},after:{...base,values:{}},...over};};
+ const list=async(locale:Locale,items:unknown[])=>{
+  state.locale=locale;state.messages=CATALOGUES[locale] as never;
+  render(<NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={CATALOGUES[locale] as never}>{await resolveServerTree(await ImportAttemptItems({item:item({items})}))}</NextIntlClientProvider>);
+  return screen.getAllByRole('row').slice(1).map(row=>{const cells=[...row.children].map(cell=>cell.textContent??'');return{title:cells[0],before:cells[3],after:cells[4]};});};
+
+ it('shows a saved code in words, in the line and on both sides',async()=>{
+  const rows=await list('en',[line('groupJoinDateCorrection','groupJoinDateCorrection','2026-11-01'),line('increment','increment','2026-12-01'),line('salaryAdjustment','salaryAdjustment','2026-12-15')]);
+  expect(rows.map(row=>row.title)).toEqual(['100233 · Aisyah Kamal · Group Join Date Correction · 2026-11-01','100233 · Aisyah Kamal · Increment · 2026-12-01','100233 · Aisyah Kamal · Salary Adjustment · 2026-12-15']);
+  for(const side of['before','after'] as const)expect(rows.map(row=>row[side].slice(0,row[side].indexOf(' · ')))).toEqual(['Group Join Date Correction','Increment','Salary Adjustment']);
+ });
+ it.each(Object.keys(CATALOGUES) as Locale[])('uses the words of the Movement tab, and never a code (%s)',async locale=>{
+  const names=CATALOGUES[locale].people.detail.movement.eventType,codes=['groupJoinDateCorrection','increment','salaryAdjustment','joinDateChange','entityTransfer'] as const;
+  const rows=await list(locale,codes.map((code,index)=>line(code,code,`2026-12-0${index+1}`)));
+  expect(rows.map(row=>row.title)).toEqual(codes.map((code,index)=>`100233 · Aisyah Kamal · ${names[code]} · 2026-12-0${index+1}`));
+  expect(document.body.textContent).not.toMatch(/groupJoinDateCorrection|salaryAdjustment|joinDateChange|entityTransfer/);
+  expect(state.missing).toEqual([]);
+ });
+ it('keeps the name a company gave the type, as it was saved',async()=>{
+  const [row]=await list('en',[line('transfer','Internal Move','2026-12-01')]);
+  expect(row.title).toBe('100233 · Aisyah Kamal · Internal Move · 2026-12-01');
+  expect(row.before.startsWith('Internal Move · 2026-12-01')).toBe(true);expect(row.after.startsWith('Internal Move · 2026-12-01')).toBe(true);
+ });
+ it('names a corrected movement by its earlier type in the line, and by each side below',async()=>{
+  const changed=line('increment','increment','2026-12-01');
+  const [row]=await list('en',[{...changed,after:{...changed.after,eventType:'salaryAdjustment',eventLabel:'salaryAdjustment',effectiveDate:'2026-12-15'}}]);
+  expect(row.title).toBe('100233 · Aisyah Kamal · Increment · 2026-12-01');
+  expect(row.before.startsWith('Increment · 2026-12-01')).toBe(true);expect(row.after.startsWith('Salary Adjustment · 2026-12-15')).toBe(true);
+ });
+ it('calls the hire an overwrite corrected First Hired, lists its Group join date once, and leaves its line as saved',async()=>{
+  const title='100233 · Aisyah Kamal · 3 removed · 0 withdrawn · hire corrected',hire=(date:string)=>({employeeCode:'100233',eventType:'hired',eventLabel:'Hired',effectiveDate:'2026-10-01',movementId:null,values:{hiredOn:date,joinDate:date,groupJoinDate:date}});
+  const [row]=await list('en',[{...line('hired','Hired','2026-10-01'),label:title,before:hire('2026-11-01'),after:hire('2026-10-01')}]);
+  expect(row.title).toBe(title);
+  expect(row.before.startsWith('First Hired · 2026-10-01')).toBe(true);
+  expect(row.before.match(/Group join date: 2026-11-01/g)).toHaveLength(1);expect(row.after.match(/Group join date: 2026-10-01/g)).toHaveLength(1);
+  expect(row.after).toContain('Company join date: 2026-10-01');
+ });
+ it('keeps two details that share a name when their values differ',async()=>{
+  const saved=line('hired','Hired','2026-10-01'),values={hiredOn:'2026-10-01',groupJoinDate:'2026-11-01'};
+  const [row]=await list('en',[{...saved,after:{...saved.after,values}}]);
+  expect(row.after).toContain('Group join date: 2026-10-01');expect(row.after).toContain('Group join date: 2026-11-01');
+ });
+});
