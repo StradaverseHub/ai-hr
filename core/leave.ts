@@ -9951,8 +9951,8 @@ export async function cancelOwnLeaveTx(
 // ───────────────────── Leave-year boundary (STATUTORY-SOURCES §5) ─────────────────────
 
 /** Types granted as standing yearly entitlements; situational types are claimed per event.
- *  r299 (3de1453a): the EARNED ACCRUAL sweep no longer reads this — it covers Annual Leave only, through
- *  `isEarnedAccrualType`. `openLeaveYear` still does, deliberately; see that predicate's header. */
+ *  r299 (3de1453a): the EARNED ACCRUAL sweep no longer reads this — it asks `creditRunCovers` (lib/leave-earning.ts).
+ *  `openLeaveYear` still does, deliberately; see `isEarnedAccrualType`'s header. */
 export const STANDING_LEAVE_CODES = ['ANNUAL', 'SICK', 'HOSPITALIZATION'] as const;
 
 /**
@@ -14267,7 +14267,7 @@ export async function readEntitlementPlanTx(
     if (!earnsAsOther(type)) return { type, projected, state: 'given', alreadyPosted: posted, delta: round2(projected.expected - posted), reversal: 0 };
     // 54667f1a — days given before the type started to earn count (`daysGivenBeforeEarning`), and a recalculation does not take
     // them back because less is earned by now: only what is above one year's entitlement is corrected, as it was before.
-    const policy = applyLeaveTypeRules(policyFromTemplateBand({ minYears: 0, days: projected.annualDays }), type)!;
+    const policy = applyLeaveTypeRules(policyFromTemplateBand({ fromYears: 0, toYears: null, days: projected.annualDays }), type)!;
     const { ahead } = daysGivenBeforeEarningOf({
       type, rows: ledgerByType.get(type.id) ?? [], policy, annualDays: projected.annualDays, cycleStart: projected.windowStart,
       hiredOn: emp.hiredOn, leaveCycle: resolveLeaveYearCycle(type.yearCycleOverride, emp.leaveCycle), serviceEnd: emp.terminatedOn,

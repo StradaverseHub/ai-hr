@@ -50,7 +50,6 @@ import type { ResolverBenefitDate } from './entitlement-template';
 import {
   assertInformationLeavePeriodTx,
   earnedCycleStart,
-  isEarnedAccrualType,
   isEarnedMethod,
   leaveCycleEnd,
   readEntitlementPlanTx,
@@ -267,7 +266,8 @@ async function planTx(
 
   /** What a date still to come will change, in the terms of this leave type: the step on the day, or the next leave year. */
   const toComeOf = (type: EntitlementPlanType, yearEnd: string, on: string, now: number): Pick<LeaveBenefitDateFigure, 'then' | 'nextYear'> => {
-    if (!isEarnedAccrualType(type)) {
+    // Annual Leave and every type that earns over the year are split over it; any other type steps on the day.
+    if (!creditRunCovers(type)) {
       const that = current.plan.onLaterDay(type, on);
       return !that || that.expected === now ? {} : { then: { on, tableDays: that.split?.currentDays ?? that.expected, days: that.expected, thisYear: on <= yearEnd } };
     }

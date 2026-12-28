@@ -73,6 +73,7 @@ import {
   type ServiceBand,
 } from '@/core/leave';
 import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
+import { LeaveTypeEarningError } from '@/lib/leave-earning';
 import { isLeaveEntitlementType } from '@/lib/leave-entitlement-type';
 // 93249794 — the Generate Entitlement run. `openLeaveYear` is no longer imported here: this file reaches
 // the grant sweep THROUGH core/leave-generation.ts, which calls it and writes the processing log, so the
@@ -182,7 +183,7 @@ import {
 import { LEAVE_TYPE_HREF, leaveConfigTabHref, leaveTypeIdFrom, leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
 import { LeaveTypeGoneError } from '@/core/leave-type-delete';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
-import { followRefusalText, leaveTypeRefusalText, noBalanceRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
+import { earningRefusalText, followRefusalText, leaveTypeRefusalText, noBalanceRefusalText, workflowRefusalText } from './leave-config/types/leave-type-refusals';
 
 // One path, one owner. `ORGANIZATION` is the constant okCompany/failCompany build on; the short local
 // alias is what the ~40 org-catalog actions below have always read, so nothing else in this file moves.
@@ -970,6 +971,7 @@ export async function setLeaveTypeRulesAction(formData: FormData) {
     // r303 (05db6aa7) — the ERROR, not its message. `fail()` reads `.message` off what it is given, so passing
     // the string put `?error=undefined` in the URL and every refusal of this form (the rounding table's
     // row-by-row sentences included) reached the operator as the word "undefined".
+    if (e instanceof LeaveTypeEarningError) return failEntitlements(new Error(await earningRefusalText(e)), id);
     if (e instanceof LeaveTypeRuleError) return failEntitlements(e, id);
     throw e;
   }
@@ -1032,6 +1034,10 @@ function leaveTypeRulesFromForm(formData: FormData): Parameters<typeof setLeaveT
     ...(earningRendered
       ? {
           accrualMethod: String(formData.get('method') ?? '') || null,
+          // 54667f1a — HR chose the method on the card, and the earned method HR confirmed the warning for. A page opened
+          // before them posts neither, and then the service starts nothing and asks for the confirmation.
+          startEarning: formData.get('earningChosen') === '1',
+          confirmedEarningMethod: String(formData.get('earningConfirmed') ?? '') || null,
           // bc36c768 — the accrual day rides the earningRendered marker, like the method it belongs to.
           // `num` returns undefined when the FIELD IS ABSENT, and the editor renders it only for Monthly
           // Accrual — so `?? null` deliberately CLEARS the stored day whenever the earning form saves
@@ -2373,6 +2379,7 @@ export async function updateLeaveTypeAction(fd: FormData) {
     await updateLeaveType(s, params);
   } catch (e) {
     if (e instanceof LeaveTypeNoBalanceError) failEntitlements(new Error(await noBalanceRefusalText(e)), leaveTypeId);
+    if (e instanceof LeaveTypeEarningError) failEntitlements(new Error(await earningRefusalText(e)), leaveTypeId);
     // Stay-on-page keystone (a7194511, b9dac2d1): a refused save returns to the leave type's own screen with the
     // error, so HR reads it where the form is. a32e894e revision 4 — the leave type is named in the address.
     //
@@ -2520,6 +2527,8 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       if (e instanceof ReplacementLeaveLinkError) return { index, error: await followRefusalText(e), code: e.reason };
       // ea12f4c1 — a leave type that cannot be No Balance, or what a No Balance type refuses.
       if (e instanceof LeaveTypeNoBalanceError) return { index, error: await noBalanceRefusalText(e), code: e.reason };
+      // 54667f1a — a type that may not earn over the year, or a warning nobody confirmed.
+      if (e instanceof LeaveTypeEarningError) return { index, error: await earningRefusalText(e), code: e.reason };
       // 16282297 — the Entitlement tab's overlap guard: named employees and tables, worded for the tab.
       if (e instanceof OverlappingEntitlementSelectionError) {
         return { index, error: overlapMessage(e), code: 'overlap' };

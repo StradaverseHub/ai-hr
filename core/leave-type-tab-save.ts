@@ -106,6 +106,11 @@ export async function saveLeaveTypeTab(
   const renamedTo = commands.find((c): c is Extract<LeaveTypeTabCommand, { kind: 'type' }> => c.kind === 'type' && c.identity)
     ?.params.name;
 
+  // 54667f1a — the earning method this Save leaves, when its card is among them: Leave Cycle and Balance Deduction Source are
+  // judged against it, so changing the method to Full Entitlement and the cycle to a quota is one Save.
+  const earningMethodAfter = commands.find((c): c is Extract<LeaveTypeTabCommand, { kind: 'rules' }> => c.kind === 'rules' && c.params.accrualMethod !== undefined)
+    ?.params.accrualMethod;
+
   const failures: LeaveTypeTabFailure[] = [];
   let unconfiguredCleared = false;
   let defaultTableSaved = false;
@@ -127,7 +132,7 @@ export async function saveLeaveTypeTab(
               case 'type':
                 await updateLeaveType(
                   ctx,
-                  { ...command.params, id: leaveTypeId, name: command.identity ? command.params.name : nameToWrite },
+                  { ...command.params, id: leaveTypeId, name: command.identity ? command.params.name : nameToWrite, earningMethodAfter },
                   savepoint,
                 );
                 return;

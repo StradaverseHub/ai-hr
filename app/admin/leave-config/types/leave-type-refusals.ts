@@ -20,6 +20,7 @@ import { LeaveDependencyUnavailable } from '@/core/leave-dependency-lock';
 import { LeaveTypeNoBalanceError } from '@/core/leave-no-balance';
 import { LeavePolicyActivationError } from '@/core/leave-policy-review';
 import { LeaveTypeWorkflowError } from '@/core/leave-type-workflow';
+import { LeaveTypeEarningError } from '@/lib/leave-earning';
 import { publicErrorMessage } from '@/lib/public-error';
 import { ReplacementLeaveLinkError } from '@/packs/leave/service';
 
@@ -54,11 +55,20 @@ export async function noBalanceRefusalText(e: LeaveTypeNoBalanceError): Promise<
   return t(e.reason, { names: (e.detail.names ?? []).join(', '), count: e.detail.employees ?? 0 });
 }
 
+/** 54667f1a — why a leave type cannot earn its days over the year, or what one that does refuses. */
+export async function earningRefusalText(e: LeaveTypeEarningError): Promise<string> {
+  const t = await getTranslations('admin.leave.subStep');
+  if (e.reason === 'not_confirmed') return t('earningNotConfirmed');
+  const reason = t(`earningRefused.${e.reason}`);
+  return e.direction === 'method' ? reason : t('earningSettingRefused', { type: e.leaveTypeName, reason });
+}
+
 export async function leaveTypeRefusalText(e: unknown): Promise<string> {
   const t = await getTranslations('admin.leaveTypeList.reason');
   if (e instanceof LeaveTypeWorkflowError) return workflowRefusalText(e);
   if (e instanceof ReplacementLeaveLinkError) return followRefusalText(e);
   if (e instanceof LeaveTypeNoBalanceError) return noBalanceRefusalText(e);
+  if (e instanceof LeaveTypeEarningError) return earningRefusalText(e);
   if (e instanceof LeaveTypeDeleteBlockedError) return (await leaveTypeDeleteReason(e.verdict)) ?? t('busy');
   if (e instanceof LeaveTypeGoneError) return t('gone');
   if (e instanceof LeaveTypeJustUsedError) return t('justUsed');
