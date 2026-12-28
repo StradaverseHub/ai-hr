@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 69d66f90 / ef42c78b: a link to a part of this page goes there. Review & Activate's Fix names Employee Coverage, "Manage in
+ * 69d66f90 / ef42c78b: a link to a part of this page goes there. A saved link names Employee Coverage, "Manage in
  * Entitlement tables" names one table's row, and Leave Policy names the carry forward comparison.
  *
  * The page arrives in pieces, so the browser looks for the named part before it is on the page and stays at the top. This

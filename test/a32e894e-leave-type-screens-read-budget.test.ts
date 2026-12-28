@@ -1,8 +1,7 @@
 /** ADR 0181 read budgets for board a32e894e revision 4 (docs/architecture/FUTURE-BUILD-CONTRACT.md "Database read
  * cost"; docs/SCALE-AND-RELEASE-RULES.md rules 2 and 3):
  *  - app/admin/leave-config/types/page.tsx, as the list of leave types (no leave type in the address) and as one leave
- *    type's screen on its Basic Information, Leave Policy and Payroll Impact tabs, and (4a310717) its Review & Activate
- *    page;
+ *    type's screen on its Basic Information, Leave Policy, Application Rules (565e61c4) and Payroll Impact tabs;
  *  - checkLeaveTypeInactiveAction and checkLeaveTypeDeleteAction (app/admin/leave-config/types/leave-type-check-actions.ts),
  *    what the two prompts ask for one leave type when they open;
  *  - archiveLeaveTypeAction and deleteLeaveTypeAction (app/admin/actions.ts), the switch and Delete.
@@ -58,20 +57,19 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 import {observeStatements} from './helpers/statement-observer';
 
-type Key='list'|'typeScreen'|'policyScreen'|'payrollScreen'|'reviewScreen'|'inactiveCheck'|'deleteCheck'|'archive'|'delete';
+type Key='list'|'typeScreen'|'policyScreen'|'applicationScreen'|'payrollScreen'|'inactiveCheck'|'deleteCheck'|'archive'|'delete';
 /** Recorded budgets: the largest (transactions, statements) over every persona below. Budgets only go down; raising one
  * needs an ADR note (ADR 0181 or ADR-0057). Measured in CI runs 51256660620 and 51268151694 (the two for Delete), the same
- * for all three personas. 4a310717: Leave Policy reads no table and no employee any more (it was 23 / 49), and Review &
- * Activate is a page of its own; both measured in CI run 52217533108. Review & Activate then took over the warnings Leave
- * Policy drew above its tables: two statements more (13 before), the selections and the job grades, in the transaction that
- * reads the tables; 5 / 15 measured in CI run 52228589366. e0a606e2: the page no longer reads the leave type's AI name mark
+ * for all three personas. 4a310717: Leave Policy reads no table and no employee any more (it was 23 / 49), measured in CI
+ * run 52217533108. 565e61c4: the Review & Activate page and its budget (5 / 15) are gone; Application Rules is what was the
+ * lower half of Leave Policy, drawn from the same reads, so it has the same budget. e0a606e2: the page no longer reads the leave type's AI name mark
  * (one tenant transaction of two statements), so typeScreen, policyScreen and payrollScreen each drop by 1 / 2. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  list:{transactions:6,statements:12},
  typeScreen:{transactions:10,statements:22},
  policyScreen:{transactions:7,statements:14},
+ applicationScreen:{transactions:7,statements:14},
  payrollScreen:{transactions:8,statements:16},
- reviewScreen:{transactions:5,statements:15},
  inactiveCheck:{transactions:1,statements:3},
  deleteCheck:{transactions:1,statements:10},
  archive:{transactions:1,statements:5},
@@ -168,13 +166,13 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   expect(cost.group,'71 companies cost no more than one').toBeLessThanOrEqual(cost.single);
  },600_000);
 
- it('one leave type\'s screen, on the three tabs and the review page this address draws; the list makes fewer reads than any of them',async()=>{
+ it('one leave type\'s screen, on the four tabs this page draws; the list makes fewer reads than any of them',async()=>{
   const list=await measure('list','before a leave type is opened','group',()=>draw({}));
   const views:[Key,Search][]=[
    ['typeScreen',{leaveType:b.annualLeaveTypeId}],
    ['policyScreen',{leaveType:b.annualLeaveTypeId,[LEAVE_POLICY_VIEW]:true}],
+   ['applicationScreen',{leaveType:b.annualLeaveTypeId,view:'application'}],
    ['payrollScreen',{leaveType:b.annualLeaveTypeId,view:'payroll'}],
-   ['reviewScreen',{leaveType:b.annualLeaveTypeId,view:'review'}],
   ];
   for(const [key,search] of views){
    const cost:Record<Persona,number>={} as never;
@@ -208,7 +206,7 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
  it('older addresses: a section goes to the tab that draws it, a scheme to its leave type, `openType` and `duplicate` name the leave type',async()=>{
   state.session=personaCtx('group');
   const id=b.annualLeaveTypeId;
-  expect(await landing(()=>draw({openType:id,openStep:'application'}))).toBe(`/admin/leave-config/policy?leaveType=${id}&openStep=application`);
+  expect(await landing(()=>draw({openType:id,openStep:'application'}))).toBe(`/admin/leave-config/types?view=application&leaveType=${id}&openStep=application`);
   expect(await landing(()=>draw({leaveType:id,openStep:'eligibility',[LEAVE_POLICY_VIEW]:true}))).toBe(`/admin/leave-config/types?leaveType=${id}&openStep=eligibility`);
   const lineageId=randomUUID(),scheme=randomUUID();
   await owner.db.insert(schema.entitlementTemplate).values({id:lineageId,tenantId:b.tenantId,lineageId,leaveTypeId:id,name:'Fictional scheme table',serviceBands:[{fromYears:0,toYears:null,days:10}],validFrom:'2026-01-01'});
@@ -223,8 +221,20 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
    expect(await landing(()=>draw({leaveType:id,editRule:'../../x',...policy})),'a malformed one is never read').toBe(`${tables}?leaveType=${id}`);
    expect(await landing(()=>draw({leaveType:id,openStep:'tables',...policy}))).toBe(`${tables}?leaveType=${id}`);
    expect(await landing(()=>draw({leaveType:id,openStep:'carry',...policy}))).toBe(tableCarryCardHref(id));
-   expect(await landing(()=>draw({leaveType:id,openStep:'review',...policy}))).toBe(`/admin/leave-config/types?view=review&leaveType=${id}`);
+   expect(await landing(()=>draw({leaveType:id,openStep:'applicationLimits',...policy}))).toBe(`/admin/leave-config/types?view=application&leaveType=${id}&openStep=applicationLimits`);
   }
+  // 565e61c4: every older address of Review & Activate opens Basic Information, and reads nothing on the way.
+  const basic=`/admin/leave-config/types?leaveType=${id}`;
+  for(const [search,opens] of [
+   [{leaveType:id,view:'review'},basic],[{leaveType:id,view:'review',error:'Fictional'},`${basic}&error=Fictional`],[{setup:id,step:'review'},basic],
+   [{leaveType:id,openStep:'review',[LEAVE_POLICY_VIEW]:true as const},basic],[{leaveType:id,openStep:'review',view:'payroll'},basic],
+  ] as [Search,string][]){
+   const sent=await observeStatements(()=>landing(()=>draw(search)));
+   expect(sent.result,JSON.stringify(search)).toBe(opens);
+   expect(sent.statements,JSON.stringify(search)).toEqual([]);
+  }
+  // Already Basic Information: drawn there, not sent on.
+  expect(JSON.stringify(await draw({leaveType:id,openStep:'review'}))).toContain('"leave-type-header"');
   for(const search of [{openType:id},{duplicate:id}])expect(JSON.stringify(await draw(search))).toContain('"leave-type-header"');
  },300_000);
 
@@ -275,14 +285,14 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
   }
  },300_000);
 
- it('"Make active" on Review & Activate returns to the same leave type there, with a refusal when there is one',async()=>{
+ it('"Make active" posted by a Review & Activate page that was open before 565e61c4 lands on Basic Information, with a refusal when there is one',async()=>{
   state.session=personaCtx('group');
   const id=await newType('Fictional Review Leave',{archivedAt:new Date('2026-01-01T00:00:00Z')});
-  expect(await landing(()=>archiveLeaveTypeAction(fd({id,archived:'false',returnTo:'review'})))).toBe(`/admin/leave-config/types?view=review&leaveType=${id}`);
+  expect(await landing(()=>archiveLeaveTypeAction(fd({id,archived:'false',returnTo:'review'})))).toBe(`/admin/leave-config/types?leaveType=${id}`);
   expect((await stored(id)).archivedAt).toBeNull();
   const missing=randomUUID();
   // A page that was open before 4a310717 posts `policy`: Review & Activate was on Leave Policy then.
-  for(const returnTo of ['review','policy'])expect(await landing(()=>archiveLeaveTypeAction(fd({id:missing,archived:'false',returnTo})))).toBe(`/admin/leave-config/types?view=review&leaveType=${missing}&error=admin.leaveTypeList.reason.gone`);
+  for(const returnTo of ['review','policy'])expect(await landing(()=>archiveLeaveTypeAction(fd({id:missing,archived:'false',returnTo})))).toBe(`/admin/leave-config/types?leaveType=${missing}&error=admin.leaveTypeList.reason.gone`);
  },300_000);
 
  it('a forged call from somebody who is no administrator is turned away before anything is read or written',async()=>{
@@ -291,7 +301,8 @@ describe('a32e894e revision 4 at group scale (71 companies, 2,000 employments)',
    ['the list',()=>draw({})],
    ['one leave type',()=>draw({leaveType:id})],
    ['Leave Policy',()=>draw({leaveType:id,[LEAVE_POLICY_VIEW]:true})],
-   ['Review & Activate',()=>draw({leaveType:id,view:'review'})],
+   ['Application Rules',()=>draw({leaveType:id,view:'application'})],
+   ['an older Review & Activate address',()=>draw({leaveType:id,view:'review'})],
    ['an older scheme address',()=>draw({leaveType:id,editRule:randomUUID()})],
    ['the browser title',()=>generateMetadata({searchParams:Promise.resolve({leaveType:id})})],
    ['checkLeaveTypeInactiveAction',()=>checkLeaveTypeInactiveAction(id)],

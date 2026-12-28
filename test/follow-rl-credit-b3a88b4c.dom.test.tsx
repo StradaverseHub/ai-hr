@@ -67,7 +67,7 @@ const EVERYTHING = { tables: true, earning: true, negativeBalance: true, balance
 const setup = (over: Partial<ReplacementLeaveCardData> = {}): ReplacementLeaveCardData => ({
   follows: false, inUse: 2, companies: 3, tables: [], configurationHref: '/admin/leave-config/leave-credit/rules', shows: NOTHING_STORED, ...over,
 });
-type Tab = { replacement?: ReplacementLeaveCardData | null; check?: CheckFollowReplacementCredit; save?: SaveLeaveTypeTab; view?: 'type' | 'policy' };
+type Tab = { replacement?: ReplacementLeaveCardData | null; check?: CheckFollowReplacementCredit; save?: SaveLeaveTypeTab; view?: 'type' | 'policy' | 'application' };
 const tab = ({ replacement = setup(), check, save, view = 'policy' }: Tab = {}) => (
   <LeaveTypeTabs
     type={replacementLeaveType()}
@@ -179,10 +179,12 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
   // 4a310717 — the tables and carry forward are on the Entitlement Table step for every leave type.
   const HIDDEN = ['policy-earning', 'policy-negative-balance', 'policy-balance-source'];
   const GONE = ['step1-carry-forward', 'policy-tables'];
-  const KEPT = ['step1-leave-cycle', 'step1-application-limits', 'step1-duration-calculation', 'step1-application-timing', 'step1-application-fields'];
+  const KEPT = ['step1-leave-cycle', 'policy-unpaid-leave'];
+  /** 565e61c4 — how employees apply is on Application Rules, the same whether or not the box is ticked. */
+  const APPLY = ['step1-application-limits', 'step1-duration-calculation', 'step1-application-timing', 'step1-application-fields'];
   const drawn = (ids: string[]) => ids.filter((id) => screen.queryByTestId(id) !== null);
 
-  it('nothing stored, ticked or not: the settings of days are gone and post nothing; the cycle and how employees apply stay', () => {
+  it('nothing stored, ticked or not: the settings of days are gone and post nothing; the cycle and unpaid leave stay', () => {
     const before = draw(tab({ replacement: null }));
     const full = markers(before.container);
     before.unmount();
@@ -197,7 +199,7 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
       expect(posted.length).toBeLessThan(full.length);
       for (const name of ['earningRendered', 'negativeBalance', 'balanceSource']) expect([name, full.includes(name), posted.includes(name)]).toEqual([name, true, false]);
       expect(container.querySelector('select[name="defaultTemplateLineageId"]')).toBeNull();
-      expect(container.querySelectorAll('form[data-tab-card]').length).toBeLessThan(19);
+      expect(container.querySelectorAll('form[data-tab-card]')).toHaveLength(3);
       unmount();
     }
   });
@@ -213,7 +215,21 @@ describe('what the tab draws of Replacement Leave\'s own settings', () => {
     expect(screen.queryByTestId('follow-replacement-credit')).toBeNull();
     expect(drawn(HIDDEN)).toEqual(HIDDEN);
     expect(drawn(GONE)).toEqual([]);
-    expect(container.querySelectorAll('form[data-tab-card]')).toHaveLength(19);
+    expect(container.querySelectorAll('form[data-tab-card]')).toHaveLength(5);
+  });
+
+  it('Application Rules draws and posts the same for a leave type that follows Replacement Credit, one that does not, and any other', () => {
+    const seen = [setup({ follows: true }), setup({ follows: false }), null].map((replacement) => {
+      const { container, unmount } = draw(tab({ view: 'application', replacement }));
+      expect(drawn(APPLY)).toEqual(APPLY);
+      expect(screen.queryByTestId('follow-replacement-credit'), 'the box is on Leave Policy').toBeNull();
+      const posted = markers(container);
+      unmount();
+      return posted;
+    });
+    expect(seen[0]!.length, 'non-vacuous').toBeGreaterThanOrEqual(14);
+    expect(seen[1]).toEqual(seen[0]);
+    expect(seen[2]).toEqual(seen[0]);
   });
 
   it('"Who is eligible" says its conditions rest while the box is ticked, and says nothing otherwise', () => {

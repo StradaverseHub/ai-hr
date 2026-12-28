@@ -110,15 +110,15 @@ describe('a6fe37fc R2 · storage-key tripwire — the guard c9e18c7e deleted, re
   });
 
   // 69d66f90 Stage 1 — no step buttons on any tab: every section of a tab is drawn at once, under its heading, gated
-  // only by whether the tab (view) draws that section. Nothing is hidden behind a button. 4a310717 — Review & Activate is a
-  // page of its own (policy/review-screen.tsx), so it is no section here.
+  // only by whether the tab (view) draws that section. Nothing is hidden behind a button. 565e61c4 — there is no review: not
+  // a section, not a page.
   it('draws every section its tab owns, each on its own key, and hides none', () => {
     expect(tabsSrc).toContain('const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);');
     for (const key of [...tabKeysFromSource(), 'payroll']) {
       expect(tabsSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
     }
     expect(tabsSrc).not.toContain("drawn('review')");
-    expect(pageSrc).toContain("if (view === 'review') return <LeaveTypeReviewScreen s={s} type={type} error={sp.error} />;");
+    expect(pageSrc).not.toContain('LeaveTypeReviewScreen');
     expect(tabsSrc).not.toContain('hiddenStep');
     expect(tabsSrc).not.toContain('const [activeTab');
     // `aria-hidden` keeps the place of a note that does not apply; nothing is taken off the page with `hidden`.
@@ -535,7 +535,7 @@ describe('a6fe37fc R2 · the two settings that move onto the leave type', () => 
       tabsSrc.indexOf("{drawn('eligibility') && ("),
     );
     expect(tab1).not.toContain('name="payrollImpact"');
-    // 69d66f90 — Payroll Impact is the last section in the source (after Leave Policy's Review & Activate).
+    // 69d66f90 — Payroll Impact is the last section in the source (after Application Rules).
     const payroll = tabsSrc.slice(tabsSrc.indexOf("{drawn('payroll') && ("));
     expect(payroll.length).toBeGreaterThan(500);
     expect(payroll).toContain('name="payrollImpact" value="1"');
@@ -924,14 +924,15 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
  * this pins the shape: every tab ends in the one bar, and no card form keeps a submit button of its own.
  */
 describe('3ac01b97 · one Save per tab', () => {
-  // 69d66f90 Stage 1 — one save panel per tab: Leave Type (its three sections), Leave Policy (its three sections and
-  // their places), Payroll Impact; each ends in the one bar.
+  // 69d66f90 Stage 1 — one save panel per tab: Leave Type (its three sections), Leave Policy, Application Rules (565e61c4),
+  // Payroll Impact; each ends in the one bar.
   it('each tab is ONE save panel that ends in the one save bar', () => {
     expect(rawTabsSrc).toContain('<TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity">');
     expect(rawTabsSrc).toContain('<TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy">');
+    expect(rawTabsSrc).toContain('<TabSavePanel key={`application-${discards.application ?? 0}`} tab="application">');
     expect(rawTabsSrc).toContain('<TabSavePanel key={`payroll-${discards.payroll ?? 0}`} tab="payroll">');
-    expect(rawTabsSrc.match(/<TabSavePanel /g)).toHaveLength(3);
-    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(3);
+    expect(rawTabsSrc.match(/<TabSavePanel /g)).toHaveLength(4);
+    expect(rawTabsSrc.match(/<TabSaveBar \/>/g)).toHaveLength(4);
     expect(rawTabsSrc).not.toContain('StepPanel');
     expect(rawTabsSrc).not.toContain('StackedPanel');
   });

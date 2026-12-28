@@ -12,9 +12,17 @@
  *     is saved, and the refusal names that card;
  *   · 4a310717: the entitlement tables, the default table and carry forward left the page for the Entitlement Table step,
  *     so a save of EVERY card the page draws leaves them exactly as they were;
- *   · the page's cards fit in one save: LEAVE_TYPE_TAB_MAX_CARDS is 20 (the page draws 19 cards; see
- *     test/69d66f90-leave-policy-one-page.dom.test.tsx), and a 21st is refused before anything runs;
+ *   · the page's cards fit in one save: LEAVE_TYPE_TAB_MAX_CARDS is 20 (the page drew 19 cards), and a 21st is refused before anything runs;
  *   · anyone who is not an HR administrator is sent away before anything runs (unchanged).
+ *
+ * 565e61c4 — THE APPLICATION RULES ARE A TAB OF THEIR OWN, WITH THEIR OWN SAVE (`tab: 'application'`). A page opened before
+ * that update still sends every card with `tab: 'policy'`: the tests above are that page, and stay as they were. Added:
+ *
+ *   · each of the two saves changes only its own columns; every other column is byte-identical;
+ *   · the two saves together store exactly what the one older save stored;
+ *   · one refused application rule: nothing on that tab is saved, and what Leave Policy saved stays;
+ *   · overlapping entitlement tables do not refuse an Application Rules save;
+ *   · a forged post of the new tab by someone who is not an HR administrator writes nothing.
  *
  * Mocks and helpers copied from test/3ac01b97-leave-type-tab-save.test.ts. All names are invented.
  */
@@ -104,12 +112,38 @@ const cards = {
     typeCard(id, n, [['cancelApproved', '1'], ['employeeCancelApproved', 'on'], ['cancelNoticeDays', '2'], ['cancelApproval', 'reapproval'], ['cancelNotify', 'on']]),
 };
 
+/** Every card Leave Policy draws, and every card Application Rules draws, each with a value the new leave type does not have
+ *  (69d66f90-leave-policy-one-page.dom.test.tsx counts them on the screen). */
+const policyCards = (id: string, n: string) => [
+  cards.cycle(id, n), cards.earning(id, 'grant_on_hire_prorated'), cards.balanceSource(id, n), cards.negativeBalance(id, n), cards.allowUpl(id, n),
+];
+const applicationCards = (id: string, n: string) => [
+  cards.minAdvance(id, n), cards.backdating(id, n, '7'), cards.counting(id, n), cards.dayTypeInclusion(id, n), cards.applicationFields(id, n),
+  cards.applyNotice(id, n), cards.durations(id, n), cards.document(id, n), cards.minDays(id, n), cards.maxConsecutive(id, n),
+  cards.yearLimit(id, n), cards.overrideRules(id, n), cards.duplicatePolicy(id, n), cards.cancelApproved(id, n),
+];
+/** The columns each tab owns. Written out, so a card that starts to write a column of the other tab is seen here. */
+const POLICY_COLUMNS = [
+  'year_cycle_override', 'accrual_method', 'accrual_day', 'accrual_unconfigured', 'rounding_method', 'rounding_threshold', 'rounding_bands',
+  'entitlement_rounding_method', 'entitlement_rounding_threshold', 'entitlement_rounding_bands', 'balance_source_type_id',
+  'allow_negative_balance', 'max_negative_balance', 'allow_unpaid_leave',
+];
+const APPLICATION_COLUMNS = [
+  'min_advance_days', 'min_advance_day_type', 'backdating_limit_days', 'counting', 'day_type_inclusion', 'requires_document',
+  'employee_remark_required', 'hr_remark_required', 'custom_messages', 'durations', 'mandatory_after_days', 'allowed_mime_types', 'max_doc_bytes',
+  'min_days_per_application', 'max_consecutive_days', 'max_consecutive_unit', 'max_days_per_leave_year', 'max_days_period', 'override_rules',
+  'duplicate_application_policy', 'employee_cancel_approved', 'cancel_notice_days', 'cancel_auto_approve', 'cancel_notify',
+];
+/** Every save of a rule moves the rule version (a trigger of the table). */
+const VERSION = 'rule_version';
+
 /** Every column of the row as Postgres renders it, so "unchanged" means byte-identical, not merely equal in JS. */
 async function columnsOf(id: string): Promise<Record<string, string>> {
   const [r] = await owner.db.execute<{ j: Record<string, unknown> }>(sql`select to_jsonb(t) as j from public.leave_type t where t.id = ${id}::uuid`);
   expect(r, 'the leave type row exists').toBeTruthy();
   return Object.fromEntries(Object.entries(r.j).map(([k, v]) => [k, JSON.stringify(v)]));
 }
+const changed = (before: Record<string, string>, after: Record<string, string>) => Object.keys(after).filter((k) => after[k] !== before[k]);
 const without = (cols: Record<string, string>, keys: string[]) => Object.fromEntries(Object.entries(cols).filter(([k]) => !keys.includes(k)));
 async function eventsOn(id: string, eventType: string): Promise<number> {
   const rows = await owner.db
@@ -134,7 +168,7 @@ beforeEach(async () => {
   state.session = ctx();
 });
 
-describe('69d66f90 · the Leave Policy page saves every changed card in one call', () => {
+describe('69d66f90 · one save writes every changed card, also those a page opened before 565e61c4 still sends as Leave Policy', () => {
   it('writes cards from every section together, and every column no card sent is byte-identical', async () => {
     const name = 'Fictional Study Leave';
     const id = await newType(name);
@@ -179,7 +213,7 @@ describe('69d66f90 · the Leave Policy page saves every changed card in one call
     expect(Object.keys(before).length, 'non-vacuous: the row has its columns').toBeGreaterThan(20);
   });
 
-  it('every moved setting saves from the Leave Policy page with the value Step 1 used to save', async () => {
+  it('every moved setting saves from an older Leave Policy page with the value Step 1 used to save', async () => {
     const name = 'Fictional Exam Leave';
     const id = await newType(name);
     const result = await saveLeaveTypeTabAction({
@@ -262,14 +296,9 @@ describe('4a310717 · what employees receive is not on the Leave Policy page, an
     expect(before.tables).toHaveLength(2);
     expect(before.schemes).toHaveLength(1);
 
-    const everyCard = [
-      cards.cycle(id, name), cards.earning(id, 'grant_on_hire_prorated'), cards.balanceSource(id, name), cards.negativeBalance(id, name),
-      cards.allowUpl(id, name), cards.minAdvance(id, name), cards.backdating(id, name, '7'), cards.counting(id, name),
-      cards.dayTypeInclusion(id, name), cards.applicationFields(id, name), cards.applyNotice(id, name), cards.durations(id, name),
-      cards.document(id, name), cards.minDays(id, name), cards.maxConsecutive(id, name), cards.yearLimit(id, name),
-      cards.overrideRules(id, name), cards.duplicatePolicy(id, name), cards.cancelApproved(id, name),
-    ];
-    expect(everyCard, 'as many as the page draws (69d66f90-leave-policy-one-page.dom.test.tsx)').toHaveLength(19);
+    // One save with both tabs' cards: what a page opened before 565e61c4 sends.
+    const everyCard = [...policyCards(id, name), ...applicationCards(id, name)];
+    expect(everyCard, 'as many as the older page drew').toHaveLength(19);
     expect(await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'policy', cards: everyCard })).toEqual({ ok: true, saved: 19 });
 
     const r = await row(id);
@@ -315,7 +344,7 @@ describe('69d66f90 · one refused card: nothing on the Leave Policy page is save
 });
 
 describe('69d66f90 · the page fits in one save, and the guard is unchanged', () => {
-  it('LEAVE_TYPE_TAB_MAX_CARDS holds the 19 cards the Leave Policy page draws; a 21st card is refused before anything runs', async () => {
+  it('LEAVE_TYPE_TAB_MAX_CARDS holds the 19 cards an older Leave Policy page draws; a 21st card is refused before anything runs', async () => {
     expect(LEAVE_TYPE_TAB_MAX_CARDS).toBe(20);
     const name = 'Fictional Jury Leave';
     const id = await newType(name);
@@ -336,6 +365,85 @@ describe('69d66f90 · the page fits in one save, and the guard is unchanged', ()
     const before = await columnsOf(id);
     state.session = { tenantId: b.tenantId, userId: b.adminUserId, roles: ['employee'] } satisfies SessionContext;
     await expect(saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'policy', cards: [cards.cycle(id, name)] })).rejects.toThrow('NEXT_REDIRECT /');
+    expect(await columnsOf(id)).toEqual(before);
+  });
+});
+
+describe('565e61c4 · Leave Policy and Application Rules each save their own settings', () => {
+  it.each([
+    ['policy', policyCards, POLICY_COLUMNS, APPLICATION_COLUMNS],
+    ['application', applicationCards, APPLICATION_COLUMNS, POLICY_COLUMNS],
+  ] as const)('a save of every card of the %s tab leaves every other column byte-identical', async (tab, cardsOf, own, others) => {
+    const name = 'Fictional Marriage Leave';
+    const id = await newType(name);
+    // Both tabs filled in first, so "untouched" is about values HR had set.
+    expect(await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'policy', cards: policyCards(id, name) })).toEqual({ ok: true, saved: 5 });
+    expect(await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'application', cards: applicationCards(id, name) })).toEqual({ ok: true, saved: 14 });
+    const filled = await columnsOf(id);
+    // The tab under test goes back to a new leave type's values; the other tab keeps what HR set.
+    const fresh = await columnsOf(await newType('Fictional Untouched Leave'));
+    const reset = own.filter((k) => filled[k] !== fresh[k]);
+    expect(reset.length, 'non-vacuous: the save writes them').toBeGreaterThan(tab === 'policy' ? 3 : 12);
+    // In one statement: some of them are checked together.
+    const back = sql.join(reset.map((k) => sql`${sql.identifier(k)} = f.${sql.identifier(k)}`), sql`, `);
+    await owner.db.execute(sql`update public.leave_type t set ${back} from public.leave_type f where t.id = ${id}::uuid and f.name = 'Fictional Untouched Leave'`);
+    const before = await columnsOf(id);
+    expect(others.filter((k) => before[k] !== fresh[k]).length, 'non-vacuous: the other tab holds values').toBeGreaterThan(tab === 'policy' ? 12 : 3);
+
+    expect(await saveLeaveTypeTabAction({ leaveTypeId: id, tab, cards: cardsOf(id, name) })).toMatchObject({ ok: true });
+    const after = await columnsOf(id);
+    expect(changed(before, after).filter((k) => !own.includes(k as never) && k !== VERSION)).toEqual([]);
+    expect(changed(before, after)).toEqual(expect.arrayContaining(reset));
+    expect(without(after, [VERSION]), 'and it is again what HR had').toEqual(without(filled, [VERSION]));
+  });
+
+  it('the two saves store exactly what the one save of an older page stored', async () => {
+    const older = await newType('Fictional Older Page Leave');
+    const newer = await newType('Fictional Newer Page Leave');
+    const same = (cols: Record<string, string>) => without(cols, ['id', 'code', 'name', 'created_at', 'updated_at', VERSION]);
+    const start = await columnsOf(older);
+    expect(same(await columnsOf(newer)), 'they start the same').toEqual(same(start));
+    expect(
+      await saveLeaveTypeTabAction({ leaveTypeId: older, tab: 'policy', cards: [...policyCards(older, 'Fictional Older Page Leave'), ...applicationCards(older, 'Fictional Older Page Leave')] }),
+    ).toEqual({ ok: true, saved: 19 });
+    expect(await saveLeaveTypeTabAction({ leaveTypeId: newer, tab: 'policy', cards: policyCards(newer, 'Fictional Newer Page Leave') })).toEqual({ ok: true, saved: 5 });
+    expect(await saveLeaveTypeTabAction({ leaveTypeId: newer, tab: 'application', cards: applicationCards(newer, 'Fictional Newer Page Leave') })).toEqual({ ok: true, saved: 14 });
+    const stored = await columnsOf(older);
+    expect(changed(start, stored).length, 'non-vacuous').toBeGreaterThan(15);
+    expect(same(await columnsOf(newer))).toEqual(same(stored));
+  });
+
+  it('one refused application rule: nothing on that tab is saved, and what Leave Policy saved stays', async () => {
+    const name = 'Fictional Pilgrimage Leave';
+    const id = await newType(name);
+    expect(await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'policy', cards: policyCards(id, name) })).toEqual({ ok: true, saved: 5 });
+    const before = await columnsOf(id);
+    const result = await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'application', cards: [cards.minAdvance(id, name), cards.backdating(id, name, '-1'), cards.durations(id, name)] });
+    expect(result.ok ? [] : result.errors.map((e) => e.index)).toEqual([1]);
+    expect(await columnsOf(id)).toEqual(before);
+  });
+
+  it('two tables that both reach an employee do not refuse an Application Rules save', async () => {
+    const name = 'Fictional Overlap Leave';
+    const id = await newType(name);
+    for (const [n, days] of [['Fictional Overlap A', 8], ['Fictional Overlap B', 10]] as const) {
+      const table = await createEntitlementTemplate(ctx(), { leaveTypeId: id, name: n, validFrom: '2026-01-01', serviceBands: [{ fromYears: 0, toYears: null, days }] });
+      const scheme = randomUUID();
+      await owner.db.insert(schema.entitlementEligibilityRule).values({
+        id: scheme, lineageId: scheme, tenantId: b.tenantId, name: `${n} selection`, templateLineageId: table.lineageId, criteria: {}, validFrom: '2026-01-01',
+      });
+    }
+    expect(await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'application', cards: applicationCards(id, name) })).toEqual({ ok: true, saved: 14 });
+  });
+
+  it('a forged post of the new tab by someone who is not an HR administrator is sent away and writes nothing', async () => {
+    const name = 'Fictional Relocation Leave';
+    const id = await newType(name);
+    const before = await columnsOf(id);
+    for (const roles of [['employee'], ['manager']] as SessionContext['roles'][]) {
+      state.session = { tenantId: b.tenantId, userId: b.adminUserId, roles } satisfies SessionContext;
+      await expect(saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'application', cards: applicationCards(id, name) })).rejects.toThrow('NEXT_REDIRECT /');
+    }
     expect(await columnsOf(id)).toEqual(before);
   });
 });

@@ -369,8 +369,9 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     expect(group, 'every Leave Config row is a group; this one must be too').toBeTruthy();
     expect(group.items.map((i) => i.href)).toEqual([BALANCE_HEALTH_ROW.href]);
     // 9fc1a7ab — Leave Configuration has four tabs now; still none of them is Balance Health.
-    // a32e894e Stage 1 — five, with Payroll Impact. ef42c78b — four, without Employee Assignment.
-    expect(LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!.items).toHaveLength(4);
+    // a32e894e Stage 1 — five, with Payroll Impact. ef42c78b — four, without Employee Assignment. 565e61c4 — five, with
+    // Application Rules.
+    expect(LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!.items).toHaveLength(5);
     expect(DESTINATIONS.children.find((c) => c.labelKey === 'leaveEntitlements')!.ownedSubpaths).not.toContain(
       BALANCE_HEALTH_ROW.href,
     );

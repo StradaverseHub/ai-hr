@@ -118,7 +118,7 @@ function tabSegment(key: (typeof TABS)[number]): string {
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
   // 69d66f90 — the section that follows in the source, whichever it is (the Leave Type sections come first now).
   const next = Math.min(
-    ...['identity', 'eligibility', 'approvers', 'entitlement', 'application', 'review', 'payroll']
+    ...['identity', 'eligibility', 'approvers', 'entitlement', 'application', 'payroll']
       .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
       .filter((i) => i > start),
     tabsSrc.length,
@@ -417,11 +417,12 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
   ] as const;
 
   /**
-   * 4a310717 — THE CARD GRID IS GONE: the reporter asked for one simple list. Every rule is a folded section of one column,
-   * with a line saying what is saved, in the order an application meets them. What the grid's rules protected still holds:
-   * one home per rule, one marker per rule, nothing beside anything on a phone, and no box inside a box.
+   * 4a310717 — THE CARD GRID IS GONE: every rule is a folded section with a line saying what is saved, in the order an
+   * application meets them. 565e61c4 — on their own tab two of them stand beside each other on a wide screen. What the old
+   * grid's rules protected still holds: one home per rule, one marker per rule, nothing beside anything on a phone, and no
+   * box inside a box.
    */
-  it('the application rules are eight folded sections in one column, in the approved order', () => {
+  it('the application rules are eight folded sections, one column on a phone, in the approved order', () => {
     const rules = subStepSlice(essSegment(), 'rules');
     expect([...rules.matchAll(/testId="(step1-[a-z-]+)"/g)].map((m) => m[1])).toEqual([
       'step1-application-timing',
@@ -436,12 +437,13 @@ describe('08bc6841 · Leave Application Rules — every rule group, one after th
     // The multi-column flow it replaces is gone, with the opt-outs its cards needed.
     expect(rules).not.toContain('columns-1');
     expect(rules).not.toContain('break-inside-avoid');
-    // Two boxes stand beside each other on a wide screen only: every grid here names its breakpoint.
+    // Two boxes stand beside each other on a wide screen only: every grid here names its breakpoint, and without one it is a
+    // single column.
     const grids = [...rules.matchAll(/className="grid ([^"]+)"/g)].map((m) => m[1]);
     expect(grids.length).toBeGreaterThan(0);
     for (const g of grids) {
       expect(g, g).toMatch(/(?:sm|lg):grid-cols-2/);
-      expect(g, g).not.toMatch(/(?:^| )grid-cols-/);
+      expect(g, g).not.toMatch(/(?:^| )grid-cols-(?!1(?: |$))/);
     }
   });
 

@@ -1,8 +1,8 @@
 /**
  * Board 16282297 (plan revision 2), phase B, as board ef42c78b left it — A NEW LEAVE TYPE HAS THE SAME SCREENS AS ANY OTHER.
  * The three-step set-up (Basic Leave Info → Entitlement Tables → Review, `?setup=<id>&step=…`) is retired: a new type opens
- * on its own screen, its tables are added on the Entitlement Table step, and its checks are Review & Activate on Leave
- * Policy.
+ * on its own screen, its tables are added on the Entitlement Table step, and (565e61c4) the switch at the top of its page
+ * says what it cannot be made active for.
  *
  * Against the migrated test database, through the real server actions (session, translations and Next.js navigation
  * mocked at the edge only), with fictional employees:
@@ -160,7 +160,7 @@ describe('A · a new leave type opens on its own screen', () => {
     expect(`${landed.pathname}${landed.search}`).toBe(`/admin/leave-config/types?leaveType=${id}`);
     const row = (await listLeaveTypes(ctx())).find((x) => x.id === id);
     expect(row).toMatchObject({ id, code, name: 'Fictional Study Leave' });
-    // Leaving straight away keeps the type as saved, with no table (the Entitlement Table step and Review & Activate say so).
+    // Leaving straight away keeps the type as saved, with no table (the step bar says Entitlement Table is not completed).
     expect(await listEntitlementTemplates(ctx(), { leaveTypeId: id })).toEqual([]);
   });
 
@@ -223,7 +223,7 @@ describe('B · a table saved from a set-up page that was still open', () => {
 });
 
 describe('C · every address of the set-up opens the screen that does the same work', () => {
-  it('Basic Leave Info, Entitlement Tables and Review go to Basic Information, Entitlement Table and Review & Activate', async () => {
+  it('Basic Leave Info and Entitlement Tables go to Basic Information and Entitlement Table; Review, which has no page any more, to Basic Information', async () => {
     const { id } = await addNewLeave('Fictional Compassionate Leave');
     const table = randomUUID();
     const TABLES = '/admin/leave-config/entitlement-tables';
@@ -233,7 +233,8 @@ describe('C · every address of the set-up opens the screen that does the same w
     expect(await movedTo({ setup: id, step: 'tables' })).toBe(`${TABLES}?leaveType=${id}`);
     expect(await movedTo({ setup: id, step: 'tables', edit: table })).toBe(`${TABLES}?leaveType=${id}&editTemplate=${table}#new-entitlement-table`);
     expect(await movedTo({ setup: id, step: 'tables', error: 'Refused & why' })).toBe(`${TABLES}?leaveType=${id}&error=Refused+%26+why`);
-    expect(await movedTo({ setup: id, step: 'review' })).toBe(`/admin/leave-config/types?view=review&leaveType=${id}`);
+    expect(await movedTo({ setup: id, step: 'review' })).toBe(`/admin/leave-config/types?leaveType=${id}`);
+    expect(await movedTo({ setup: id, step: 'review', error: 'Refused' }), 'and says what was refused').toBe(`/admin/leave-config/types?leaveType=${id}&error=Refused`);
   });
 
   it('a value that is no leave type id is no set-up address', () => {

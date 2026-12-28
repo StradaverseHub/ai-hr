@@ -18,19 +18,19 @@ import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
 import { ErrorBanner } from '@/components/ui';
 import { LeaveTypeUnsavedGuard } from '@/components/leave-type-unsaved-guard';
-import { leaveConfigScreenHref } from '@/components/leave-config-map';
-// 9fc1a7ab (Stage 1) — Leave Configuration: this page draws every workspace step but the Entitlement Table, and (4a310717)
-// Review & Activate. `/admin/leave-config/policy` renders it with the LEAVE_POLICY_VIEW mark (a symbol key no URL can
-// carry), and everything below follows `view`.
+import { leaveConfigScreenHref, type MappedLeaveConfigScreenId } from '@/components/leave-config-map';
+// 9fc1a7ab (Stage 1) — Leave Configuration: this page draws every workspace step but the Entitlement Table.
+// `/admin/leave-config/policy` renders it with the LEAVE_POLICY_VIEW mark (a symbol key no URL can carry), and everything
+// below follows `view`.
 import { LEAVE_POLICY_VIEW } from './leave-configuration-view';
 import {
   LEAVE_PAYROLL_VIEW_PARAM,
-  LEAVE_PAYROLL_VIEW_VALUE,
-  LEAVE_REVIEW_VIEW_VALUE,
   entitlementSelectionHref,
   leaveConfigTabHref,
+  leaveReviewMovedHref,
   leaveTypeIdFrom,
   leaveTypeSetupMovedHref,
+  leaveTypeViewFrom,
   leaveWorkspaceMovedHref,
   leaveWorkspaceSectionsFor,
   type LeaveWorkspaceSection,
@@ -39,7 +39,6 @@ import {
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
 import { followsReplacementCredit } from '@/packs/leave/service';
 import { entitlementTableForRuleLineage } from '@/core/entitlement-template';
-import { LeaveTypeReviewScreen } from '../policy/review-screen';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
@@ -112,6 +111,14 @@ import {
  * it unchanged and return to this screen.
  *   · tab 5's read-only chain read-out is here, and the chain EDITOR is Approval chains.
  */
+/** Which step of the bar each view of this page is. */
+const STEP_OF_VIEW: Record<LeaveWorkspaceView, MappedLeaveConfigScreenId> = {
+  type: 'leaveTypes',
+  policy: 'leavePolicy',
+  application: 'leaveApplicationRules',
+  payroll: 'leavePayrollImpact',
+};
+
 export const generateMetadata = ({ searchParams }: { searchParams: Promise<{ leaveType?: string }> }) => leaveTypeMetadata(searchParams);
 
 export default async function LeaveConfigTypesPage({
@@ -130,26 +137,20 @@ export default async function LeaveConfigTypesPage({
     leaveType?: string;
     /** 9fc1a7ab — an older link that opens the Duplicate prompt of this leave type. */
     duplicate?: string;
-    /** 9fc1a7ab — open this section of this leave type: Review & Activate's links, and older saved addresses. */
+    /** 9fc1a7ab — open this section of this leave type: older saved addresses. */
     openStep?: string;
     openType?: string;
-    /** a32e894e Stage 1 — `?view=payroll` draws Payroll Impact from the same page; 4a310717 — `?view=review` draws Review &
-     *  Activate. */
+    /** a32e894e Stage 1 — `?view=payroll` draws Payroll Impact from the same page; 565e61c4 — `?view=application` draws
+     *  Application Rules. */
     view?: string;
     [LEAVE_POLICY_VIEW]?: true;
   }>;
 }) {
   const s = await requireAdmin();
   const sp = await searchParams;
-  // a32e894e Stage 1 / 4a310717 — Payroll Impact and Review & Activate are views of this page, picked by `?view=` (no new
+  // a32e894e Stage 1 / 565e61c4 — Payroll Impact and Application Rules are views of this page, picked by `?view=` (no new
   // route: the same requireAdmin above, the same leaveConfig permission). It only chooses what is drawn; it grants nothing.
-  const view: LeaveWorkspaceView = sp[LEAVE_POLICY_VIEW]
-    ? 'policy'
-    : sp[LEAVE_PAYROLL_VIEW_PARAM] === LEAVE_PAYROLL_VIEW_VALUE
-      ? 'payroll'
-      : sp[LEAVE_PAYROLL_VIEW_PARAM] === LEAVE_REVIEW_VIEW_VALUE
-        ? 'review'
-        : 'type';
+  const view: LeaveWorkspaceView = sp[LEAVE_POLICY_VIEW] ? 'policy' : leaveTypeViewFrom(sp[LEAVE_PAYROLL_VIEW_PARAM]);
   /*
    * 9fc1a7ab — OLD ADDRESSES KEPT AS REDIRECTS. `?editTemplate=` / `?editRule=` opened a table, and a benefit scheme, where
    * the tables were drawn on the leave type (its "What they are entitled to" step, then Leave Policy). 4a310717: the tables
@@ -169,12 +170,15 @@ export default async function LeaveConfigTypesPage({
     redirect(table ? entitlementSelectionHref(table.leaveTypeId, table.lineageId) : leaveConfigTabHref(ENTITLEMENT_TEMPLATES, sp.leaveType));
   }
   // 69d66f90 Stage 1 — AN OLD STEP ADDRESS OPENS THE PAGE THAT DRAWS THAT SECTION NOW, same leave type, and scrolls to it:
-  // a section that moved to Leave Policy, and (4a310717) the tables, carry forward and Review & Activate that left it.
-  // Nothing is read before this, and the destination is guarded by the same requireAdmin.
+  // a section that moved to Leave Policy, and those that left it (4a310717: the tables and carry forward; 565e61c4: the
+  // application rules). Nothing is read before this, and the destination is guarded by the same requireAdmin.
   const placeType = leaveTypeIdFrom(sp.openType ?? sp.leaveType);
   if (placeType && sp.openStep === 'carry') redirect(tableCarryCardHref(placeType));
   const moved = leaveWorkspaceMovedHref(view, placeType, sp.openStep);
   if (moved) redirect(moved);
+  // 565e61c4 — Review & Activate is gone: its saved addresses open Basic Information.
+  const reviewMoved = leaveReviewMovedHref({ view: sp[LEAVE_PAYROLL_VIEW_PARAM], leaveType: placeType, error: sp.error });
+  if (reviewMoved) redirect(reviewMoved);
   // ef42c78b — the three-step set-up of a new leave type (16282297 phase B) is retired: a new leave type opens on these
   // same screens. An address of the old set-up opens the screen that holds its step now.
   const setupMoved = view === 'type' ? leaveTypeSetupMovedHref(sp) : null;
@@ -184,10 +188,6 @@ export default async function LeaveConfigTypesPage({
   const asked = [sp.leaveType, sp.openType, sp.duplicate].find((value) => leaveTypeIdFrom(value));
   const type = await leaveTypeOfAddress(asked);
   if (!type) return <LeaveTypeListScreen s={s} error={sp.error} notFound={!!(sp.leaveType || asked)} />;
-
-  // 4a310717 — Review & Activate shows a summary and what is left to do. It draws no field, so it makes its own few reads
-  // and none of the workspace's.
-  if (view === 'review') return <LeaveTypeReviewScreen s={s} type={type} error={sp.error} />;
 
   const { error } = sp;
   const t = await getTranslations('admin.leave');
@@ -243,8 +243,8 @@ export default async function LeaveConfigTypesPage({
   const companyOptions = companies.map((c) => ({ id: c.id, name: c.name }));
 
   // b3a88b4c — "Follow RL Credit", and whether Replacement Leave still has settings of its own to show; null for any other
-  // type. A setting that still acts is shown whatever the box says: a table that gives days, an earning method Review &
-  // Activate refuses, a negative balance or a shared balance the application check still uses.
+  // type. A setting that still acts is shown whatever the box says: a table that gives days, an earning method that keeps
+  // the type from being made active, a negative balance or a shared balance the application check still uses.
   const setup = await replacementSetupOf(type);
   const ownTables = !!setup && setup.tables.length > 0;
   const replacement: ReplacementLeaveCardData | null = setup && {
@@ -441,7 +441,7 @@ export default async function LeaveConfigTypesPage({
       <div className="space-y-6 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:space-y-0 lg:overflow-hidden lg:pb-3">
         <LeaveTypeScreenHeader
           type={type}
-          current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}
+          current={STEP_OF_VIEW[view]}
           duplicateNow={sp.duplicate === lt.id}
           fill
         />
@@ -471,7 +471,7 @@ export default async function LeaveConfigTypesPage({
               .map((x) => ({ id: x.id, name: x.name }))}
             /* 9fc1a7ab — each tab draws (and so renders on the server) only its own steps' nodes. */
             view={view}
-            /* The section a link named: Review & Activate's Edit and "Go to" links, or an older saved address. */
+            /* The section an older saved address named. */
             openTab={openStep}
             accrualPointer={accrualPointer}
             payItems={payItems}
@@ -499,7 +499,7 @@ export default async function LeaveConfigTypesPage({
         {/* ef42c78b — Back and Next, at the foot of every step. */}
         <LeaveTypeStepLinks
           type={type}
-          current={view === 'policy' ? 'leavePolicy' : view === 'payroll' ? 'leavePayrollImpact' : 'leaveTypes'}
+          current={STEP_OF_VIEW[view]}
           hint={view === 'policy'}
           className="lg:shrink-0"
         />

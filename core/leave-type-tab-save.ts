@@ -39,13 +39,14 @@ import { assertUnpaidPayItemTx, setLeaveTypeResignationPayItems, setLeaveTypeUnp
 import { todayInKualaLumpur } from '../lib/hr-date';
 
 /**
- * The most cards one tab holds. 69d66f90 Stage 1: the Leave Policy tab is one page with one Save, and holds 19 card
- * forms — Leave Cycle, Earning Method (with rounding), Negative Balance, Balance Source, Unpaid Leave, Minimum days,
- * Maximum consecutive, Duration Calculation, Day Type Inclusion, Backdating, Advance Notice, Application Fields, Allowed
- * Durations, Supporting Document, Application Limits, Override Rules, Duplicate Policy, Apply Notice and Cancel Approved
- * Leave (test/69d66f90-leave-policy-one-page.dom.test.tsx counts them on the drawn page). 4a310717: the default
- * entitlement table was the twentieth. It is saved on the Entitlement Table step now, and a page that was open before
- * still sends it. The bound refuses a hand-made request; it never trims one.
+ * The most cards one tab holds. 565e61c4: Leave Policy holds 5 card forms (Leave Cycle, Earning Method with rounding,
+ * Negative Balance, Balance Source, Unpaid Leave) and Application Rules 14 (Minimum days, Maximum consecutive, Duration
+ * Calculation, Day Type Inclusion, Backdating, Advance Notice, Application Fields, Allowed Durations, Supporting Document,
+ * Application Limits, Override Rules, Duplicate Policy, Apply Notice and Cancel Approved Leave);
+ * test/69d66f90-leave-policy-one-page.dom.test.tsx counts them on the drawn pages. Until that update all of them were on
+ * Leave Policy (69d66f90 Stage 1), and until 4a310717 the default entitlement table was the twentieth: a page opened
+ * before either still sends them together under `policy`, so the bound stays at 20. It refuses a hand-made request; it
+ * never trims one.
  */
 export const LEAVE_TYPE_TAB_MAX_CARDS = 20;
 
@@ -91,7 +92,9 @@ export async function saveLeaveTypeTab(
     commands: LeaveTypeTabCommand[];
     /** 16282297 — which tab's Save this is. 'entitlement' (the retired Leave Policy step, still accepted from an old
      *  page) and 'policy' (69d66f90: the Leave Policy tab's one Save) add the entitlement table overlap guard below;
-     *  'payroll' (d5444f97) the pay item of a leave type marked as unpaid. */
+     *  'payroll' (d5444f97) checks the pay item of a leave type marked as unpaid.
+     *  565e61c4: 'application' (Application Rules) adds nothing: none of its cards decides who gets which table. A card is
+     *  applied whichever tab names it, so an older page's application cards under 'policy' save as they did. */
     tab?: string;
   },
 ): Promise<LeaveTypeTabOutcome> {

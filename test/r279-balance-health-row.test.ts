@@ -200,7 +200,8 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     const ent = LEAVE_CONFIG_MAP.find((g) => g.navKey === 'leaveEntitlements')!;
     // 9fc1a7ab — Leave Configuration (this group) has four tabs now; Balance Health is still not one of them.
     // a32e894e Stage 1 — five, with Payroll Impact; still not Balance Health.
-    expect(ent.items.map((i) => i.id)).toEqual(['leaveTypes', 'leavePolicy', 'entitlementTables', 'leavePayrollImpact']);
+    // 565e61c4 — and Application Rules.
+    expect(ent.items.map((i) => i.id)).toEqual(['leaveTypes', 'leavePolicy', 'leaveApplicationRules', 'entitlementTables', 'leavePayrollImpact']);
     expect(ent.items.map((i) => i.href), 'Balance Health must not be a tab of Entitlements').not.toContain(HEALTH_HREF);
     //
     // AND NOT MAPLESS. Its own group, of ONE item, at the position its row sits in — which keeps the
@@ -304,12 +305,11 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
 
   /**
    * 4a310717 — THE NOTICE HAS NO PAGE NOW. It stood above the tables on Leave Policy, and the tables are on the Entitlement
-   * Table step only, which has been without it since 5527ce8f. What is wrong with one leave type is said on Review &
-   * Activate, check by check, under the step that fixes it, from this same derivation where the page's own checks do not say
-   * it (test/leave-review-health-4a310717.test.ts); every active leave type's findings stay on Leave Balance Health.
+   * Table step only, which has been without it since 5527ce8f. 565e61c4: Review & Activate, which said it for one leave
+   * type, is gone too (owner decision D3); every active leave type's findings stay on Leave Balance Health.
    * The scoped arm is still the block's own, so what follows holds for whoever mounts it with one leave type.
    */
-  it('the scoped arm of the ternary is untouched, flag order and all; a leave type\'s own checks are on Review & Activate', () => {
+  it('the scoped arm of the ternary is untouched, flag order and all; a leave type\'s own page derives no health of its own', () => {
     // The half of r209 that deliberately did not move. A warning on a different screen from the thing it
     // is about gets ignored — which is the whole reason the scoped arm exists, and the reason moving the
     // unscoped LIST is safe at all.
@@ -320,9 +320,7 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     // Order is still load-bearing: a caller that said "do not draw this" must not fall through.
     expect(block.indexOf('!showConfigHealth ? null')).toBeLessThan(block.indexOf('<LeaveConfigHealthNotice'));
     expect(read(TYPES_PAGE)).not.toContain('<EntitlementTablesBlock');
-    const review = read('app/admin/leave-config/policy/review-screen.tsx');
-    expect(review).toContain('leavePolicyFindings(');
-    expect(review, 'the one derivation, not a second one').toContain('leaveTypeConfigHealth({');
+    expect(read(TYPES_PAGE), 'the one derivation, not a second one').not.toContain('leaveTypeConfigHealth(');
     // …and the derivation the reporter was promised would not change is not touched by this round.
     expect(read('lib/leave-config-health.ts')).toContain('export function leaveConfigHealthAll(');
   });

@@ -84,12 +84,13 @@ import type { LeaveTypePayItems } from '@/core/leave-unpaid-pay-item';
  * one scrolling page: their sections one below the other under plain headings, one Save bar per tab that saves every
  * changed card on the tab in one transaction (all or nothing, the failing card outlined), and the unsaved / failed dots
  * on the section headings. Leave Type: Basic Information (Name, Code, the AI line), Visual Appearance, Who is eligible,
- * Who approves it. Leave Policy: Leave Cycle, Earning Method with Entitlement Rounding, the balance rules, then the
- * application rules, each folded. (4a310717: carry forward, the tables and Review & Activate were here too.) The Leave
- * Cycle and the rule sections MOVED from Leave Type to Leave Policy with their forms, markers and writers unchanged; the read-only copies and "Edit in Step 1" are gone. No setting
- * was added, removed or stored differently. The remembered step (`leaveTypeCards:<id>`'s activeTab / policyTab) is no
+ * Who approves it. Leave Policy: Leave Cycle, Earning Method with Entitlement Rounding, the balance rules (4a310717: carry
+ * forward and the tables were here too). 565e61c4: the application rules, each folded, stood below them and are a tab of
+ * their own now, Application Rules, with its own Save. The Leave Cycle and the rule sections MOVED from Leave Type to
+ * Leave Policy with their forms, markers and writers unchanged; the read-only copies and "Edit in Step 1" are gone. No
+ * setting was added, removed or stored differently. The remembered step (`leaveTypeCards:<id>`'s activeTab / policyTab) is no
  * longer read or written: every section is on the page, so there is nothing to restore, and an old payload is ignored.
- * A link naming a section (`?openStep=`, Review & Activate's links) scrolls to it and unfolds it.
+ * A link naming a section (`?openStep=`) scrolls to it and unfolds it.
  */
 
 /** The five tabs, in walk order. THE KEYS ARE STORAGE KEYS (see the header's storage-key rule). */
@@ -192,6 +193,9 @@ const DUPLICATE_POLICIES = ['allow', 'restrict_same', 'restrict_any'] as const;
  * <details> hides its children without unmounting them, so nothing typed inside is lost. It opens by itself when a field
  * inside changes or a card inside reports a problem (data-card-problem, set by TabCardForm when its own check or the
  * server refuses it).
+ *
+ * 565e61c4 — the setting stands at the right of the heading, in up to two lines whose room is always kept, so a saved
+ * change never makes the row taller; on a phone it stays one line under the heading.
  */
 function Step1Fold({
   testId,
@@ -201,7 +205,7 @@ function Step1Fold({
   children,
 }: {
   testId: string;
-  /** 69d66f90 — the anchor a link opens (from Review & Activate): the fold is opened, then scrolled to. */
+  /** 69d66f90 — the anchor a link opens: the fold is opened, then scrolled to. */
   id?: string;
   title: string;
   summary: string;
@@ -230,10 +234,14 @@ function Step1Fold({
       onChangeCapture={() => setOpen(true)}
       className="group scroll-mt-2 rounded-lg border border-border"
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 sm:py-2.5 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1 sm:grid sm:min-h-10 sm:grid-cols-2 sm:items-center sm:gap-x-4">
           <span className="block text-sm font-medium text-foreground">{title}</span>
-          <span data-testid={`${testId}-summary`} className="block truncate text-xs text-muted-foreground group-open:invisible">
+          <span
+            data-testid={`${testId}-summary`}
+            title={summary}
+            className="block truncate text-xs text-muted-foreground group-open:invisible sm:line-clamp-2 sm:whitespace-normal sm:text-right"
+          >
             {summary}
           </span>
         </span>
@@ -275,7 +283,7 @@ export function LeaveTypeTabs({
   sweep: EarnedSweepFacts;
   /**
    * r270 (995387c6) — THE TAB THE URL ASKED FOR. 69d66f90 Stage 1: every section of the tab is on the page, so this
-   * is the section (or a place inside one: core/leave-policy-review.ts's Fix targets) the page scrolls to and unfolds.
+   * is the section (or a place inside one) the page scrolls to and unfolds.
    *
    * It is deliberately NOT persisted: arriving by such a link is a one-off errand, and writing it to
    * storage would move the tab an administrator chose for every later visit.
@@ -284,9 +292,9 @@ export function LeaveTypeTabs({
   /**
    * 9fc1a7ab (Stage 1) — WHICH LEAVE CONFIGURATION TAB this workspace is drawn on. `type` (the Leave Type tab) shows
    * the leave type, Who is eligible and Who approves it; `policy` (the Leave Policy tab) shows the rules: cycle, earning,
-   * rounding, balance and application rules. Every card keeps its own form, marker and writer; only the tab it is drawn
-   * on changed. Absent ⇒ every tab's sections, each tab in its
-   * own save panel (the component's own tests mount it that way).
+   * rounding and balance; `application` (565e61c4) shows the application rules. Every card keeps its own form, marker and
+   * writer; only the tab it is drawn on changed. Absent ⇒ the tab that draws `openTab`, else Leave Type (the component's
+   * own tests mount it that way).
    */
   view?: LeaveWorkspaceView;
   /** d5444f97 — the Payroll Impact tab's pay items: what is saved on this leave type and what may be chosen
@@ -460,7 +468,6 @@ export function LeaveTypeTabs({
   /** Drawn: a section of this tab. Every section of the tab is on the page (69d66f90: no step buttons, nothing hidden). */
   const drawn = (key: TabKey) => (steps as readonly string[]).includes(key);
   const typeTabDrawn = drawn('identity') || drawn('eligibility') || drawn('approvers');
-  const policyTabDrawn = drawn('entitlement') || drawn('application');
   const sectionId = (section: LeaveWorkspaceSection) => leaveWorkspaceSectionId(section, id);
   const [unsaved, setUnsaved] = useState<Record<string, number>>({});
   // 5bd47b9c — the rail's unsaved dot and "Leave without saving?" read this type's total.
@@ -491,9 +498,9 @@ export function LeaveTypeTabs({
    */
 
   /**
-   * 69d66f90 Stage 1 — OPEN A SECTION. A link names a section of this tab, or a place inside one (Review & Activate's
-   * links, an old `?openStep=` address): every folded section around it (and the place itself, when it is a
-   * fold) is opened, then it is scrolled into view. Returns whether the place is on this page.
+   * 69d66f90 Stage 1 — OPEN A SECTION. A link names a section of this tab, or a place inside one (an old `?openStep=`
+   * address): every folded section around it (and the place itself, when it is a fold) is opened, then it is scrolled into
+   * view. Returns whether the place is on this page.
    */
   const revealSection = useCallback(
     (section: string): boolean => {
@@ -532,24 +539,24 @@ export function LeaveTypeTabs({
   }, []);
   const discardTab = (tab: string) => {
     setDiscards((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
-    // The switches whose state lives up here rather than in a card go back to what is stored too (69d66f90: they are
-    // all on the Leave Policy tab now).
-    if (tab === 'policy') {
-      setCycleChoice(storedCycle);
+    // The choices whose state lives up here rather than in a card go back to what is stored too.
+    if (tab === 'policy') setCycleChoice(storedCycle);
+    if (tab === 'application') {
       setCountingChoice(counting === 'working_days' ? 'working_days' : 'calendar_days');
       setMinDaysDraft(minDaysPerApplication == null ? '' : String(minDaysPerApplication));
       setApplyNoticeEnabled(!!customMessages?.applyNotice);
       setCancelApprovedOn(employeeCancelApproved);
     }
   };
-  /** 9fc1a7ab — a section's name. The two Leave Policy sections are named for what they hold there ("Leave Policy",
-   *  "Application Rules"); the Leave Type sections keep their names. */
+  /** 9fc1a7ab — a section's name. Leave Policy and Application Rules are one section each, named as their tab is; the Leave
+   *  Type sections keep their names. */
   const stepLabel = (key: LeaveWorkspaceStep) =>
     key === 'entitlement' || key === 'application' ? tTabs(`policyTab.${key}`) : tTabs(`tab.${key}`);
   /** 69d66f90 — the Save scope's tabs: one per tab drawn (each is one save panel). */
   const saveTabs = [
     ...(typeTabDrawn ? [{ key: 'identity', label: tMapItem('leaveTypes') }] : []),
-    ...(policyTabDrawn ? [{ key: 'policy', label: tMapItem('leavePolicy') }] : []),
+    ...(drawn('entitlement') ? [{ key: 'policy', label: tMapItem('leavePolicy') }] : []),
+    ...(drawn('application') ? [{ key: 'application', label: tMapItem('leaveApplicationRules') }] : []),
     ...(drawn('payroll') ? [{ key: 'payroll', label: tMapItem('leavePayrollImpact') }] : []),
   ];
   // Rebuilt each render, like the tabs' other props; the panels keep nothing that depends on its identity.
@@ -847,10 +854,10 @@ export function LeaveTypeTabs({
         </TabSavePanel>
         )}
 
-        {/* ── LEAVE POLICY · how it works: Leave Cycle, earning and rounding, the balance rules, then the application rules.
-            One card, one Save (69d66f90 Stage 1). 4a310717: how much leave employees receive (the tables, the default table,
-            carry forward) is set on the Entitlement Table step alone, and Review & Activate is a page of its own. ──────── */}
-        {policyTabDrawn && (
+        {/* ── LEAVE POLICY · how it works: Leave Cycle, earning and rounding, and the balance rules. One card, one Save
+            (69d66f90 Stage 1). 4a310717: how much leave employees receive (the tables, the default table, carry forward) is
+            set on the Entitlement Table step alone. 565e61c4: the application rules are the next tab. ────────────────── */}
+        {drawn('entitlement') && (
         <TabSavePanel key={`policy-${discards.policy ?? 0}`} tab="policy">
         <Card>
           <CardHeader>
@@ -859,9 +866,7 @@ export function LeaveTypeTabs({
               <SectionMarker section="entitlement" />
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-6">
-        {/* ── The leave type's rules ─────────────────────────────────────────────────────────────── */}
-        {drawn('entitlement') && (
+          <CardContent>
           <section data-step-section="entitlement" id={sectionId('entitlement')} className="scroll-mt-2">
             <div id={`tab-entitlement-${id}`} className="space-y-4">
               <p className="text-sm text-muted-foreground">{shows.tables ? tTabs('policyTabHint.entitlement') : tFollow('policyHint')}</p>
@@ -1025,25 +1030,35 @@ export function LeaveTypeTabs({
               {shows.earning && <div>{accrualPointer}</div>}
             </div>
           </section>
+          </CardContent>
+          <TabSaveBar />
+        </Card>
+        </TabSavePanel>
         )}
 
-        {/* ── Application Rules ──────────────────────────────────────────────────────────────────── */}
+        {/* ── APPLICATION RULES · what an application must meet (565e61c4). One card, one Save. It stood below the policy rules
+            on Leave Policy (69d66f90); each rule keeps its own form, marker and service path. A page opened before the update
+            still sends these cards under the tab name `policy`, which core/leave-type-tab-save.ts accepts. ──────────── */}
         {drawn('application') && (
+        <TabSavePanel key={`application-${discards.application ?? 0}`} tab="application">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              {stepLabel('application')}
+              <SectionMarker section="application" />
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
           <section data-step-section="application" id={sectionId('application')} className="scroll-mt-2">
-            <div id={`tab-application-${id}`} className="space-y-3">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
-                {stepLabel('application')}
-                <SectionMarker section="application" />
-              </h3>
-              {/* 69d66f90 Stage 1 (owner-approved plan, revision 2) — THE APPLICATION RULES ARE EDITED HERE, on Leave Policy.
-                  Each card keeps its own form, marker and service path. 4a310717: every rule is a folded section with one line
-                  saying what is saved, in the order an application meets them. A fold opens by itself when a card inside changes
-                  or reports a problem, and when a link names it. */}
+            {/* 4a310717: every rule is a folded section that says what is saved, in the order an application meets them. A fold
+                opens by itself when a card inside changes or reports a problem, and when a link names it. Two stand beside each
+                other on a wide screen, and opening one moves only the rows below it. Each holds everything about its rule. */}
+            <div id={`tab-application-${id}`} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-x-4">
               <Step1Fold testId="step1-application-timing" title={tTabs('step1Rules.timingTitle')} summary={timingSummary}>
                 {code === 'EMERGENCY' && (
                   <p className="text-xs text-muted-foreground">{tTabs('step1Rules.timingEmergency')}</p>
                 )}
-                <div className="grid items-start gap-3 lg:grid-cols-2">
+                <div className="space-y-3">
               {/* F17 — advance notice and its unit. `minAdvance=1`. Hidden for Emergency Leave for the same reason as
                   backdating. a32e894e Stage 1: its custom message box is gone too (see backdating below). */}
               {code !== 'EMERGENCY' && (
@@ -1291,9 +1306,9 @@ export function LeaveTypeTabs({
                   <input type="hidden" name="name" value={name} />
                   {/* marker: tells the action to touch the document columns (tri-state guard) */}
                   <input type="hidden" name="document" value="1" />
-                  {/* 0a9934e0 stage 1 — Required / Optional for the attachment and the reason are set in Fields above (69d66f90:
+                  {/* 0a9934e0 stage 1 — Required / Optional for the attachment and the reason are set in Application Fields (69d66f90:
                       the read-only copies that stood here are gone). These details apply when the attachment is Required there. */}
-                  <div className="grid items-start gap-3 sm:grid-cols-2">
+                  <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-1">
                     <Field label={t('mandatoryAfterDaysLabel')}>
                       <input
                         name="mandatoryAfterDays"
@@ -1347,7 +1362,7 @@ export function LeaveTypeTabs({
 
               <Step1Fold testId="step1-application-limits" id={sectionId('applicationLimits')} title={tTabs('step1Rules.limitsTitle')} summary={limitsSummary}>
                 <p className="text-xs text-muted-foreground">{tTabs('step1Rules.limitsHint')}</p>
-                <div className="grid items-start gap-3 lg:grid-cols-2">
+                <div className="space-y-3">
                 {code !== 'EMERGENCY' ? (
                   <PolicyBox title={tTabs('step1Rules.minDaysLabel')} hint={tTabs('step1Rules.minDaysHelp')} more={[tTabs('step1Rules.minDaysMore'), tTabs('step1Rules.minDaysMessageHelp')]}>
                     <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg">
@@ -1575,7 +1590,6 @@ export function LeaveTypeTabs({
               )}
             </div>
           </section>
-        )}
           </CardContent>
           <TabSaveBar />
         </Card>
