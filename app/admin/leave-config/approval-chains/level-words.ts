@@ -7,7 +7,7 @@ import { approvalSourcesOf, approversOf, type ApprovalApprover, type ApprovalLev
  *   "Direct Superior"
  *   "Direct Superior or HR (Any One Approver)"
  *   "Direct Superior, then HR (Any One Approver, Sequential Approval)"
- *   "HR Manager, then Aina, then Daniel (All Approvers, Sequential Approval)"
+ *   "HR Manager, then Aina, then Daniel (Everyone Needs to Approve, Sequential Approval)"
  */
 export type LevelWords = { or: string; then: string; anyOne: string; all: string; sequential: string };
 

@@ -577,6 +577,9 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   +'employees an administrator can choose, and who a pasted list of Employee IDs names. They serve a screen a person fills in, and '
   +'the people tools already find an employee. Classified by the 864b2f2d build (23 December 2026).',
   names:['resolvePastedEmployees','searchEmployeePicks']},
+ {reason:'Read behind the leave approval template pages (board bf9cab9e): the names of the employees a template already holds as '
+  +'approvers or CC people. It serves a screen a person fills in, and the people tools already find an employee. Classified by the '
+  +'bf9cab9e build (28 December 2026).',names:['readEmployeePicks']},
  {reason:'Composition variant of the Select Eligible Employees panel for an owner outside this pack (board b0cdd1da): it runs inside the '
   +'transaction its caller already holds, after the caller has checked the companies.',
   names:['searchEmployeesByCriteriaTx']},

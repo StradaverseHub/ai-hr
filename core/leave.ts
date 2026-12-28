@@ -18,7 +18,7 @@ import {assertReadCompositionPrincipalTx} from './read-composition-principal';
 import { lockAccessConfigurationTx, lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
 import { appendEvent, actorOf, type Actor } from '../db/events';
-import { NO_ADMIN_STANDING, administersCompanySql, adminStandingTx, adminStandingsTx, assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, decideByRoleForKnownSubject, decideSelfSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql, subjectPersonIdsTx, type AdministersSql, type AdminStanding, type TaskCallerSql } from './approvals';
+import { administersCompanySql, adminStandingTx, adminStandingsTx, assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, decideByRoleForKnownSubject, decideSelfSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql, subjectPersonIdsTx, type AdministersSql, type AdminStanding, type TaskCallerSql } from './approvals';
 import {assertMyTeamSubjectTx} from './my-team-scope';
 import type {MyTeamQuery} from '../lib/my-team-types';
 import { scopeOf } from '../lib/delegation-scope';
@@ -41,7 +41,9 @@ import {
   type ApprovalDecisionSource,
   type ApprovalLevel,
 } from './leave-approval-policy';
-import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps } from '../lib/leave-approval-kinds';
+import { approvalSourcesOf, expandApprovalChain, expandLevelToSteps, superiorDepthOf } from '../lib/leave-approval-kinds';
+// bf9cab9e — the people above an employee: the one walk every Direct Superior level reads.
+import { assertHigherSuperiorTx, HIGHER_SUPERIOR_REFUSALS, higherSuperiorDecisionSql, isHigherSuperiorSql, leaveSuperiorsTx } from './leave-superiors';
 import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 import { resolveLeaveReasonForApplicationTx } from './leave-reason';
 // 10420 — an approver outside the reporting line: what waits for them, and the decision turn the deciders run inside.
@@ -287,7 +289,6 @@ import {
   // for historical reasons only; see the note in lib/payroll-permissions.ts.
   payrollPermissionGrant,
   person,
-  reportingLine,
   rosterAssignment,
   shift,
   leaveSharedGroup,
@@ -5621,6 +5622,9 @@ export type ChainResolutionFacts = {
    *  two-person reporting cycle would otherwise route the request to the person who raised it, and a
    *  level whose only approver is the requester is worse than a level that is skipped. */
   managerManager: string | null;
+  /** bf9cab9e — everybody on that line, nearest first: [0] is `manager`, [1] is `managerManager`, up to the fifth. Optional
+   *  for the same reason as `manager`; without it only the first two levels resolve. */
+  superiors?: readonly string[];
   /** The subject's department's head employment id, or null when the department has no head set. */
   deptHead: string | null;
   /** The subject's business unit's head employment id, or null when the BU has no head set. */
@@ -5635,8 +5639,10 @@ export type ChainResolutionFacts = {
   endedFixedApprovers: readonly string[];
 };
 
+/** The drop reason of each superior level, first to fifth. */
+const SUPERIOR_DROP_REASONS = ['no_manager', 'no_manager_manager', 'no_third_level_manager', 'no_fourth_level_manager', 'no_fifth_level_manager'] as const;
 /** Why a level was dropped: the relationship that resolved to nobody. */
-export type DropReason = 'no_manager' | 'no_manager_manager' | 'no_department_head' | 'no_business_unit_head';
+export type DropReason = (typeof SUPERIOR_DROP_REASONS)[number] | 'no_department_head' | 'no_business_unit_head';
 
 /** r293 — one level of a resolved chain and whether it survives generation. `kept: false` is the DROP:
  *  the step is never written, and the request carries on to the next level rather than stalling. */
@@ -5663,30 +5669,9 @@ async function resolveChainFacts(
   /** The chain being resolved — needed only to check the FIXED approvers it names. */
   levels: readonly ApprovalLevel[] = [],
 ): Promise<ChainResolutionFacts> {
-  // Include a manager step only when the employee has a current administrative reporting line;
-  // otherwise direct_manager levels are dropped (no dead step that nobody can clear).
-  const mgr = await currentAdministrativeManagerTx(tx, employmentId);
-
-  // r293 phase 2 — the SECOND hop, resolved with the SAME predicate as the first so the two levels cannot
-  // disagree about what "current administrative line" means. Null when the first hop is missing, when the
-  // manager has no manager of their own, or when the second hop points back at the subject.
-  let managerManager: string | null = null;
-  if (mgr?.managerEmploymentId) {
-    const [grand] = await tx
-      .select({ managerEmploymentId: reportingLine.managerEmploymentId })
-      .from(reportingLine)
-      .where(
-        and(
-          eq(reportingLine.subordinateEmploymentId, mgr.managerEmploymentId),
-          eq(reportingLine.lineType, 'administrative'),
-          lte(reportingLine.validFrom, sql`current_date`),
-          or(isNull(reportingLine.validTo), sql`${reportingLine.validTo} > current_date`),
-        ),
-      )
-      .limit(1);
-    const candidate = grand?.managerEmploymentId ?? null;
-    managerManager = candidate && candidate !== employmentId ? candidate : null;
-  }
+  // bf9cab9e — everybody a Direct Superior level can ask, in one statement. A level nobody holds is dropped (no dead step
+  // that nobody can clear), and the employee is never on their own line, whatever the org chart says.
+  const superiors = await leaveSuperiorsTx(tx, employmentId);
 
   // 6fadb036 (gap-close): head-kind steps route to an org-chart head. Resolve the subject's department and
   // business-unit heads once; a head step is DROPPED when its head is unset, mirroring the direct_manager
@@ -5741,25 +5726,7 @@ async function resolveChainFacts(
       ...rows.filter((r) => isEmploymentEnded(r)).map((r) => r.id),
     ];
   }
-  return { hasManager: !!mgr, manager: mgr?.managerEmploymentId ?? null, managerManager, deptHead, buHead, endedFixedApprovers };
-}
-
-/** The subject's current ADMINISTRATIVE reporting line: the one predicate the chain facts and the CC
- *  recipients (d2736b4c) both read, so "Direct Superior" means the same person in both. */
-async function currentAdministrativeManagerTx(tx: Tx, employmentId: string) {
-  const [mgr] = await tx
-    .select({ id: reportingLine.id, managerEmploymentId: reportingLine.managerEmploymentId })
-    .from(reportingLine)
-    .where(
-      and(
-        eq(reportingLine.subordinateEmploymentId, employmentId),
-        eq(reportingLine.lineType, 'administrative'),
-        lte(reportingLine.validFrom, sql`current_date`),
-        or(isNull(reportingLine.validTo), sql`${reportingLine.validTo} > current_date`),
-      ),
-    )
-    .limit(1);
-  return mgr;
+  return { hasManager: superiors.length > 0, manager: superiors[0] ?? null, managerManager: superiors[1] ?? null, superiors, deptHead, buHead, endedFixedApprovers };
 }
 
 /** d2736b4c — the CC people of a request's routing: the winning template's CC sources (the rule's
@@ -5812,8 +5779,14 @@ async function readDecisionCcSourcesTx(tx: Tx, decision: ApprovalDecision): Prom
 async function resolveRequestCcTx(tx: Tx, employmentId: string, decision: ApprovalDecision): Promise<LeaveCcRecipient[]> {
   const sources = await readDecisionCcSourcesTx(tx, decision);
   if (!sources.length) return [];
-  const manager = sources.some((x) => x.kind === 'direct_manager') ? await currentAdministrativeManagerTx(tx, employmentId) : undefined;
-  return resolveLeaveCcSources(sources, employmentId, manager?.managerEmploymentId ?? null);
+  // The walk the chain facts read, so "Direct Superior" is the same person in both.
+  const [manager] = sources.some((x) => x.kind === 'direct_manager') ? await leaveSuperiorsTx(tx, employmentId) : [];
+  return resolveLeaveCcSources(sources, employmentId, manager ?? null);
+}
+
+/** Who holds this superior level for the employee the facts were read for, or null. */
+function superiorAt(facts: ChainResolutionFacts, depth: number): string | null {
+  return facts.superiors?.[depth - 1] ?? (depth === 1 ? facts.manager ?? null : depth === 2 ? facts.managerManager : null);
 }
 
 /**
@@ -5830,8 +5803,8 @@ async function resolveRequestCcTx(tx: Tx, employmentId: string, decision: Approv
  */
 /** Does this ONE approver resolve to somebody? The kind-by-kind drop rule, over a single approver. */
 function approverResolves(a: ApprovalApprover, facts: ChainResolutionFacts): DropReason | null {
-  if (a.kind === 'direct_manager' && !facts.hasManager) return 'no_manager';
-  if (a.kind === 'manager_manager' && !facts.managerManager) return 'no_manager_manager';
+  const depth = superiorDepthOf(a.kind);
+  if (depth !== null && !(depth === 1 ? facts.hasManager : superiorAt(facts, depth))) return SUPERIOR_DROP_REASONS[depth - 1];
   if (a.kind === 'department_head' && !facts.deptHead) return 'no_department_head';
   if (a.kind === 'business_unit_head' && !facts.buHead) return 'no_business_unit_head';
   return null;
@@ -5918,7 +5891,7 @@ export async function previewApprovalChain(
 }
 
 /** d2736b4c — one person the template preview names. */
-export type ApprovalPreviewPerson = { employmentId: string; name: string; ended: boolean };
+export type ApprovalPreviewPerson = { employmentId: string; name: string; employeeCode?: string | null; ended: boolean };
 /** fda51b37 — one approver of a previewed level: the person it resolves to for this employee (null for a role, or for
  *  somebody the reader cannot see), or why it resolves to nobody. */
 export type ApprovalPreviewApprover = { kind: ApprovalApprover['kind']; person: ApprovalPreviewPerson | null; droppedBecause: DropReason | null };
@@ -5963,9 +5936,9 @@ async function previewApprovalTemplateTx(
     const resolved = applyChainDropRules(p.levels, facts);
     const personFor = (a: ApprovalApprover): string | null => {
       if (a.employmentId) return a.employmentId;
+      const depth = superiorDepthOf(a.kind);
+      if (depth !== null) return superiorAt(facts, depth);
       switch (a.kind) {
-        case 'direct_manager': return facts.manager ?? null;
-        case 'manager_manager': return facts.managerManager;
         case 'department_head': return facts.deptHead;
         case 'business_unit_head': return facts.buHead;
         default: return null;
@@ -5978,14 +5951,14 @@ async function previewApprovalTemplateTx(
     const rows = ids.length
       ? await tx
           .select({
-            id: employment.id, name: person.fullName, terminatedOn: employment.terminatedOn,
+            id: employment.id, name: person.fullName, employeeCode: employment.employeeCode, terminatedOn: employment.terminatedOn,
             resignationDate: employment.resignationDate, lastWorkingDate: employment.lastWorkingDate, blacklistedAt: employment.blacklistedAt,
           })
           .from(employment)
           .innerJoin(person, eq(person.id, employment.personId))
           .where(inArray(employment.id, ids))
       : [];
-    const people = new Map(rows.map((r) => [r.id, { employmentId: r.id, name: r.name, ended: isEmploymentEnded(r) }]));
+    const people = new Map(rows.map((r) => [r.id, { employmentId: r.id, name: r.name, employeeCode: r.employeeCode, ended: isEmploymentEnded(r) }]));
     // An id this admin cannot read is shown as unavailable rather than guessed at.
     const named = (id: string | null) => (id ? people.get(id) ?? null : null);
     const previewed = (a: ApprovalApprover): ApprovalPreviewApprover => ({ kind: a.kind, person: named(personFor(a)), droppedBecause: approverResolves(a, facts) });
@@ -6063,7 +6036,7 @@ async function prepareApprovalSteps(
 
   const facts = await resolveChainFacts(tx, employmentId, attr, resolved.decision.resolvedLevels);
   // fda51b37 — a sequential level becomes consecutive plain steps FIRST, so the drop rule skips one source (or, for
-  // All Approvers, one approver) that resolves to nobody and keeps the others.
+  // Everyone Needs to Approve, one approver) that resolves to nobody and keeps the others.
   const kept = applyChainDropRules(expandApprovalChain(resolved.decision.resolvedLevels), facts).filter((l) => l.kept);
   // r293 phase 3 — the kind and the named approver are written TOGETHER, from one sanitised level.
   // That pairing is the invariant migration 0467 deliberately does not put in a check constraint, and
@@ -6241,8 +6214,7 @@ function isLeaveDecisionRefusal(error:unknown):boolean {
     'You cannot decide your own leave request',
     'Only an admin or the administrative manager can decide this leave request',
     'Only HR can decide this leave request',
-    "No manager's manager is recorded for this employee — an admin must decide",
-    "Only the manager's manager or HR can decide this leave request",
+    ...HIGHER_SUPERIOR_REFUSALS,
     'Only Payroll or HR can decide this leave request',
     'Only the named approver or HR can decide this leave request',
     'No department head is set for this employee — an admin must decide or assign one',
@@ -6339,59 +6311,19 @@ async function assertCanDecideAsApprover(
     if (subj?.personId === ctx.personId) throw new Error(`You cannot decide your own ${label}`);
   };
 
+  // bf9cab9e — the second to the fifth person above the employee, answered by the one walk (./leave-superiors). Only the
+  // person at exactly this level clears it, or whoever stands in for them for the employee and everybody between: the
+  // direct manager clearing a second-level step would be a silent single approval.
+  if ((superiorDepthOf(kind) ?? 0) > 1) {
+    await banSelf();
+    if (isAdminRole) return; // HR/super clears any step (guaranteed visibility), as everywhere here.
+    return assertHigherSuperiorTx(tx, ctx, subjectEmploymentId, kind, label, taskType);
+  }
+
   switch (kind) {
     case 'direct_manager':
       // The direct-manager chain step is a leave APPLICATION decision — a scoped delegation must cover it.
       return assertCanDecide(tx, ctx, subjectEmploymentId, label, scopeOf(taskType), standing);
-    case 'manager_manager': {
-      // r293 phase 2 — THE SECOND HOP, and it mirrors direct_manager by RE-ASKING THE SAME QUESTION ONE
-      // LEVEL UP rather than by re-implementing the reporting-line walk. `assertCanDecide` answers "may
-      // this caller decide FOR that employment" — so asking it about the subject's MANAGER is exactly
-      // "is this caller the manager's manager", and the delegation branch, the effective-window predicate
-      // and the org-scope gate inside it all come along unchanged. A copy of that walk here would be a
-      // second authorization rule to keep in step with the first.
-      //
-      // TWO SELF-BANS, NOT ONE, because the shifted subject shifts the ban with it:
-      //   · assertCanDecide's own ban stops the DIRECT MANAGER clearing this step — which is the whole
-      //     point of a second hop, and would be a silent single-approval if it were allowed;
-      //   · banSelf() below stops the SUBJECT clearing it, which assertCanDecide can no longer see
-      //     because it is now looking at the manager. A two-person reporting cycle is dropped at
-      //     generation time (resolveChainFacts), so this is the belt to that braces — an org change
-      //     BETWEEN submission and decision can create the cycle the generated step predates.
-      await banSelf();
-      if (isAdminRole) return; // HR/super clears any step (guaranteed visibility), as everywhere here.
-      const [mgr] = await tx
-        .select({ managerEmploymentId: reportingLine.managerEmploymentId })
-        .from(reportingLine)
-        .where(
-          and(
-            eq(reportingLine.subordinateEmploymentId, subjectEmploymentId),
-            eq(reportingLine.lineType, 'administrative'),
-            // A corrected superior's old line keeps its dates: superseded, it names nobody (as in assertCanDecide).
-            isNull(reportingLine.supersededAt),
-            lte(reportingLine.validFrom, sql`current_date`),
-            or(isNull(reportingLine.validTo), sql`${reportingLine.validTo} > current_date`),
-          ),
-        )
-        .limit(1);
-      if (!mgr?.managerEmploymentId) {
-        throw new Error(`No manager's manager is recorded for this employee — an admin must decide`);
-      }
-      // ⚠️ SAY WHAT IS ACTUALLY WRONG. Delegating to assertCanDecide about the MANAGER means its own
-      // self-ban fires when the caller IS that manager — the correct refusal (a second hop the first hop
-      // can clear is not a second hop), but its message reads "You cannot decide your own leave request",
-      // which is not true and which a reader would believe. Found by driving the refusal on a dev server.
-      const [mgrPerson] = await tx
-        .select({ personId: employment.personId })
-        .from(employment)
-        .where(eq(employment.id, mgr.managerEmploymentId))
-        .limit(1);
-      if (ctx.personId != null && mgrPerson?.personId === ctx.personId) {
-        throw new Error(`Only the manager's manager or HR can decide this ${label}`);
-      }
-      // The question is about the manager now, so an HR role for the MANAGER's company answers nothing about this employee.
-      return assertCanDecide(tx, ctx, mgr.managerEmploymentId, label, scopeOf(taskType), NO_ADMIN_STANDING);
-    }
     // HR-tier / generic-admin gates. hr_manager and custom_role are cleared by HR/admins today; a distinct
     // ranked hr_manager role and a per-step bound custom role are documented follow-ups (ADR-0071 §i).
     case 'hr_admin':
@@ -6866,7 +6798,7 @@ async function decideCurrentChainStep<S extends ChainStepRow>(
   const current = p.steps.find((s) => s.status === 'pending');
   if (p.steps.length === 0 || !current) return null;
   // 6fadb036 (gap-close): dispatch to the right decider-authority for the step's kind. r293 added
-  // manager_manager (a second hop up the reporting line) and specific_employee (the one FIXED kind);
+  // manager_manager (a second hop up the reporting line; since bf9cab9e also the third to the fifth) and specific_employee (the one FIXED kind);
   // each kind's resolver lives in assertCanDecideLeaveStep, and the step's OWN `approverEmploymentId`
   // — the snapshot, not the template — is what a fixed step routes on.
   if (!p.authorizedOnBehalf) {
@@ -14733,30 +14665,22 @@ export function leaveSubjectFactsSql(ctx:SessionContext,alias:SQL,subject:SQL,co
 /** assertCanDecideAsApprover for ONE approver of a step, as SQL text, in assertCanDecideLeaveStep's terms: 'allow' where
  * the gate returns, 'refuse' where it throws one of isLeaveDecisionRefusal's refusals, 'error' where it throws anything
  * else (an unknown kind, a named-person step naming nobody), and 'ambiguous' where the gate takes an unordered `limit 1`
- * among several rows (a manager's manager line, or the head of one of several current assignments) and those rows'
+ * among several rows (the head of one of several current assignments) and those rows'
  * decisions disagree. Every candidate row is decided; when all agree the answer is exact whichever row the owner's
  * `limit 1` returns. Same branches, same order, the caller's own session. The subject's self ban and assertCanDecide
  * answer come from leaveSubjectFactsSql, with whether an HR role given for named companies covers the subject; a group-wide
  * role, or none, selects its branches when the text is built. So each table appears once per section. */
 export function leaveApproverDecisionSql(ctx:SessionContext,facts:LeaveSubjectFacts,subject:SQL,kind:SQL,approver:SQL,taskType:SQL,caller?:TaskCallerSql):SQL{
   // Both leave decision task types are the 'leave' module's (lib/delegation-scope.ts scopeOf).
-  const person=ctx.personId??null,scope={module:'leave',taskType},self=facts.self,administers=facts.administers;
+  const person=ctx.personId??null,self=facts.self,administers=facts.administers;
   const personOf=(holder:SQL)=>isCallerOwnEmploymentSql(ctx,holder,caller);
   const grants=ctx.grants??[],payrollCompanies=grants.filter(g=>g.role==='payroll_partner'&&g.companyId!=null).map(g=>g.companyId as string);
   const payroll=grants.some(g=>g.role==='payroll_partner'&&g.companyId==null)?sql`true`:payrollCompanies.length
     ?sql`exists(select 1 from public.employment payroll_subject where payroll_subject.id=${subject} and payroll_subject.company_id::text=any(array[${sql.join(payrollCompanies.map(id=>sql`${id}::text`),sql`,`)}]::text[]))`:sql`false`;
   // assertIsHrAdmin: a non-admin is refused before the self ban.
   const hr=administers===false?sql`'refuse'`:sql`case when ${administers===true?sql``:sql`not ${administers} or `}${self} then 'refuse' else 'allow' end`;
-  // The line the owner's `limit 1` returns, decided for every line it could return: no line refuses; the manager
-  // themself refuses; otherwise assertCanDecide about that manager, for whom an HR role is no authority over the subject.
-  const managerManager=sql`(select case when count(*)=0 then 'refuse'
-     when bool_and(manager_line.outcome='allow') then 'allow' when bool_and(manager_line.outcome='refuse') then 'refuse' else 'ambiguous' end
-    from (select case when line.manager_employment_id is null then 'refuse'
-      when ${personOf(sql`line.manager_employment_id`)} then 'refuse'
-      when ${canDecideSql(ctx,sql`line.manager_employment_id`,false,scope,undefined,caller)} then 'allow' else 'refuse' end as outcome
-     from public.reporting_line line
-     where line.subordinate_employment_id=${subject} and line.line_type='administrative' and line.superseded_at is null and line.valid_from<=current_date
-      and (line.valid_to is null or line.valid_to>current_date)) manager_line)`;
+  // The second to the fifth person above the employee: the gate's own text (./leave-superiors), read only in this branch.
+  const higherSuperior=sql`case when ${higherSuperiorDecisionSql(ctx,subject,kind,taskType,caller)}='allow' then 'allow' else 'refuse' end`;
   // The head the owner's `limit 1` returns: the caller holding it allows; otherwise the head handover delegation, which
   // re-resolves the head inside its definer function and so does not depend on the row; otherwise a refusal.
   const head=(headKind:'department_head'|'business_unit_head')=>{
@@ -14774,7 +14698,7 @@ export function leaveApproverDecisionSql(ctx:SessionContext,facts:LeaveSubjectFa
     :sql`case when ${self} then 'refuse' ${administers===false?sql``:sql`when ${administers} then 'allow' `}else ${rest} end`;
   return sql`case
     when ${kind}='direct_manager' then case when ${facts.canDecide} then 'allow' else 'refuse' end
-    when ${kind}='manager_manager' then ${afterSelf(managerManager)}
+    when ${isHigherSuperiorSql(kind)} then ${afterSelf(higherSuperior)}
     when ${kind} in ('hr_admin','hr_manager','custom_role') then ${hr}
     when ${kind}='payroll' then ${afterSelf(sql`case when ${payroll} then 'allow' else 'refuse' end`)}
     when ${kind}='specific_employee' then case when ${self} then 'refuse' when ${approver} is null then 'error'

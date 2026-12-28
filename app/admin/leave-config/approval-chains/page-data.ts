@@ -1,32 +1,21 @@
 import 'server-only';
 import type { SessionContext } from '@/db/client';
-import { listEmployeePickOptions, listEmployees, listLeaveTypes } from '@/core/read';
-import { deriveEmploymentStatus } from '@/core/employment-status';
+import { listLeaveTypes } from '@/core/read';
 import type { ApprovalTemplate } from '@/core/leave-approval-template';
-import type { LeaveLevelKind } from '@/lib/leave-approval-kinds';
+import { approversOf, type LeaveLevelKind } from '@/lib/leave-approval-kinds';
 import { levelInWords, type LevelWords } from './level-words';
 
 /**
  * d2736b4c — the reads the Approval Workflow pages share.
  *
- * `listEmployeePickOptions` is the scoped population the named-approver cards, the CC picker and the preview
- * draw from (the same read the old drawer used), so none of them can name somebody this admin cannot reach.
- * The ended set is derived through `deriveEmploymentStatus`, like every status badge.
+ * bf9cab9e — the employees these templates name, as approvers of a level or as CC people: what a page asks names for
+ * (`readEmployeePicks`). Nobody else is loaded; a person is found through searchEmployeePicksAction.
  */
-export async function loadTemplateEmployees(s: SessionContext, companyIds: string[], opts: { ended?: boolean } = {}) {
-  const [pick, statusRows] = await Promise.all([
-    listEmployeePickOptions(s),
-    // Only the form needs who has left (to warn on a named level); the list and View pages show names only.
-    opts.ended ? listEmployees(s, companyIds) : Promise.resolve([]),
-  ]);
-  const endedEmploymentIds = statusRows
-    .filter((e) => {
-      const status = deriveEmploymentStatus(e);
-      return status === 'resigned' || status === 'blacklisted';
-    })
-    .map((e) => e.employmentId);
-  const employees = pick.map((e) => ({ value: e.id, name: e.name, employeeCode: e.employeeCode }));
-  return { employees, endedEmploymentIds };
+export function namedInTemplates(templates: readonly Pick<ApprovalTemplate, 'levels' | 'cc'>[]): string[] {
+  return [...new Set(templates.flatMap((template) => [
+    ...template.levels.flatMap((level) => approversOf(level).flatMap((a) => (a.employmentId ? [a.employmentId] : []))),
+    ...template.cc.flatMap((c) => (c.kind === 'specific_employee' ? [c.employmentId] : [])),
+  ]))];
 }
 
 /** "Direct Superior → HR"; a level with several approvers also says how they decide (level-words.ts). */

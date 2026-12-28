@@ -154,6 +154,7 @@ export * from '../../core/entitlement-archive';
 // 864b2f2d / ae9af453 — picking employees one by one, a page at a time: the search and the reading of a pasted list. Named,
 // not `export *`: the module's SQL builders stay inside the pack. All are classified in packs/leave/tools.ts.
 export {
+  readEmployeePicks,
   resolvePastedEmployees,
   searchEmployeePicks,
   searchEmployeesByCriteriaTx,

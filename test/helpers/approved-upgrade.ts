@@ -885,6 +885,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14200,when:1795495010800,tag:'10800_api_builder_administrator_access'},
  // 28 Dec 2026 (board 52307561, 10810, PROVISIONAL) — the leave benefit date may be any date: employment_leave_benefit_date loses the CHECK that the date is not before the grade, grade_id and kept_grade_id may be null, and one CHECK keeps an earlier grade from standing without the current one. No row, policy, grant or index change.
  {idx:14210,when:1795495010810,tag:'10810_leave_benefit_date_any_date'},
+ // 28 Dec 2026 (board bf9cab9e stage 1, 10830, PROVISIONAL) — leave approval by a superior up to the fifth level: app.leave_superior_kinds, app.leave_superiors and app.leave_superior_reach, the three functions that named the second level (0472, 10420, 10430) replaced with the same signatures and grants, and two partial indexes on the waiting steps. No table or rule change.
+ {idx:14230,when:1795495010830,tag:'10830_leave_superior_levels'},
  // 28 Dec 2026 (board 40efe4ea, 10840, PROVISIONAL) — Application Status: app.leave_request_approver_names(uuid[]), the name and Employee ID of the people a leave request waits for or was decided by, for HR of the employee's company. One definer function and its grant. No table, column, policy or data change.
  {idx:14240,when:1795495010840,tag:'10840_leave_approver_names'},
 ] as const;
@@ -1060,6 +1062,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '10780_overtime_claim_condition':'819ab1e6ce0b7bb5b985347f568e232180450e13491415508afa1c69eb58c03c',
  '10800_api_builder_administrator_access':'a9d9aefb6c49f21fb45506cfc30742f8cc2495b9f3c524e1521379e9785f99bf',
  '10810_leave_benefit_date_any_date':'39ad53f0c30021545b95156212700d741c306b119ba84317296e889df82750c8',
+ '10830_leave_superior_levels':'ee1c9a03b9031701cdadb3db0bad57a02dcaf39f21e03301713e815c8c6df7fe',
  '10840_leave_approver_names':'652900cafe3a51e06da9a1709f71c2494e6793060f796dc819f7ff4e817035f1',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',

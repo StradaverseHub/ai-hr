@@ -24,6 +24,7 @@ import { parsePastedEmploymentIds, pastedReferenceKeys, resolveEmploymentSelecti
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { LIST_COUNT_CAP, cappedTotal, type ListTotal } from '../lib/pagination';
 import { SELECTION_IDS_PER_OP_MAX } from '../lib/selection-ops';
+import { employmentStatusSql } from './employment-status-sql';
 import { orgCriteriaFromFields, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 
 // ── Vocabulary ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -379,7 +380,9 @@ export const EMPLOYEE_PICK_ALL_MAX = 1000;
 export const EMPLOYEE_PICK_PASTE_MAX = 5000;
 
 /** `position` is the employee's position today. */
-export type EmployeePick = { id: string; name: string; employeeCode: string | null; position: string | null };
+export type EmployeePick = { id: string; name: string; employeeCode: string | null; position: string | null;
+  /** Whether they have left; only where the screen asked (an approver or CC person who has left stops or misses requests). */
+  left?: boolean };
 /** `next` asks for the page after this one; null on the last. */
 export type EmployeePickPage = { rows: EmployeePick[]; next: SelectionCursor | null; total: ListTotal };
 export type PastedEmployees = {
@@ -413,8 +416,8 @@ export const READABLE_EMPLOYMENTS = sql`(select re.id from employment re
     where re.company_id = any((select app.employment_read_companies())::uuid[])
   union select unnest(app.access_visible_employment_ids())) readable`;
 
-type PickRow = { id: string; name: string; code: string | null; title: string | null };
-const pickOf = (r: PickRow): EmployeePick => ({ id: r.id, name: r.name, employeeCode: r.code, position: r.title });
+type PickRow = { id: string; name: string; code: string | null; title: string | null; gone?: boolean };
+const pickOf = (r: PickRow): EmployeePick => ({ id: r.id, name: r.name, employeeCode: r.code, position: r.title, ...(r.gone === undefined ? {} : { left: r.gone }) });
 
 /**
  * WHO CAN BE PICKED: the population core/read.ts `listEmployeePickOptions` resolves a save against. Row security decides
@@ -424,8 +427,10 @@ const pickOf = (r: PickRow): EmployeePick => ({ id: r.id, name: r.name, employee
 const PICK_FROM = sql`from ${READABLE_EMPLOYMENTS} join employment on employment.id = readable.id join person pp on pp.id = employment.person_id
   join company pc on pc.id = employment.company_id and pc.archived_at is null`;
 
-/** The position in force today, for one page of rows, never for the population. */
-const withPosition = (page: SQL) => sql`select pg.id, pg.name, pg.code, ps.title from (${page}) pg
+/** The position in force today, for one page of rows, never for the population; with `left`, also whether each has left, as
+ *  every status badge says it. */
+const withPosition = (page: SQL, left = false) => sql`select pg.id, pg.name, pg.code, ps.title${left ? sql`, (select ${employmentStatusSql()} in ('resigned', 'blacklisted')
+    from employment where employment.id = pg.id) as gone` : sql``} from (${page}) pg
   left join lateral (select coalesce(nullif(trim(po.label), ''), nullif(trim(po.description), ''), po.title) as title
     from assignment a join position po on po.id = a.position_id
     where a.employment_id = pg.id and a.superseded_at is null and a.valid_from <= ${todayInKualaLumpur()}::date
@@ -434,10 +439,10 @@ const withPosition = (page: SQL) => sql`select pg.id, pg.name, pg.code, ps.title
   order by pg.name, pg.id`;
 
 /** One page of the employees an administrator can pick, by name, with how many match (counted to 1,000). `all` returns
- *  every match up to `EMPLOYEE_PICK_ALL_MAX` for "Select all matching". */
+ *  every match up to `EMPLOYEE_PICK_ALL_MAX` for "Select all matching"; `left` also says who has left. */
 export async function searchEmployeePicks(
   ctx: SessionContext,
-  input: { search?: unknown; after?: unknown; all?: unknown },
+  input: { search?: unknown; after?: unknown; all?: unknown; left?: unknown },
 ): Promise<EmployeePickPage> {
   const search = typeof input?.search === 'string' ? input.search.trim().slice(0, 100) : '';
   const after = cleanSelectionCursor(input?.after);
@@ -450,7 +455,7 @@ export async function searchEmployeePicks(
         await tx.execute<PickRow>(
           withPosition(sql`select employment.id, pp.full_name as name, employment.employee_code as code ${PICK_FROM}
             where ${matching} ${after ? sql`and (pp.full_name, employment.id) > (${after.name}::text, ${after.id}::uuid)` : sql``}
-            order by pp.full_name, employment.id limit ${size + 1}`),
+            order by pp.full_name, employment.id limit ${size + 1}`, input?.left === true),
         ),
       );
       const [count] = Array.from(
@@ -466,6 +471,27 @@ export async function searchEmployeePicks(
         total: cappedTotal(Number(count?.seen ?? 0), LIST_COUNT_CAP),
       };
     },
+    { readOnlySnapshot: true },
+  );
+}
+
+/**
+ * THE EMPLOYEES A SCREEN HAS CHOSEN ALREADY, by id: the names behind a saved approver or CC person, whoever of them has left.
+ * The same company access as the search; an id this administrator may not read has no row. It asks nothing for no ids.
+ */
+export async function readEmployeePicks(ctx: SessionContext, ids: readonly string[]): Promise<EmployeePick[]> {
+  const wanted = [...new Set(ids)].filter((id) => SELECTION_UUID.test(id));
+  if (!wanted.length) return [];
+  return withTenant(
+    ctx,
+    async (tx) =>
+      Array.from(
+        await tx.execute<PickRow>(
+          withPosition(sql`select employment.id, pp.full_name as name, employment.employee_code as code
+            from employment join person pp on pp.id = employment.person_id join company pc on pc.id = employment.company_id and pc.archived_at is null
+            where employment.id = any(${uuidArrayParam(wanted)})`, true),
+        ),
+      ).map(pickOf),
     { readOnlySnapshot: true },
   );
 }

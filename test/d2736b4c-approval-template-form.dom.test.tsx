@@ -26,7 +26,7 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import type { ApprovalTemplatePreview } from '../core/leave';
 import {
-  ALICE, BALA, ONE_LEVEL, P, fill, mountTemplateForm as mount, pickEmployee, section,
+  ALICE, BALA, ONE_LEVEL, P, fill, mountTemplateForm as mount, pickEmployee, section, tickEmployee,
 } from './helpers/leave-approval-template-form';
 
 afterEach(() => cleanup());
@@ -70,7 +70,8 @@ describe('d2736b4c · the template form, rendered', () => {
     const { save } = mount({ templateId: 'tpl-9', initial: { name: 'Existing' } });
     await userEvent.click(section(P.form.cc).getByRole('button', { name: P.cc.add }));
     await userEvent.selectOptions(section(P.form.cc).getByRole('combobox', { name: P.cc.type }), P.cc.employees);
-    await pickEmployee(section(P.form.cc), 'Ali', 'Alice Fictional');
+    await tickEmployee(section(P.form.cc), 'Ali', 'Alice Fictional');
+    await userEvent.click(section(P.form.cc).getByRole('button', { name: P.cc.confirmAdd }));
     const list = screen.getByRole('list', { name: P.cc.list });
     expect(within(list).getByText('Alice Fictional (E-001)')).toBeTruthy();
     expect(screen.getByText(P.form.unsaved)).toBeTruthy();
@@ -100,7 +101,7 @@ describe('d2736b4c · the template form, rendered', () => {
   });
 
   it('Preview sends the DRAFT levels and CC for the chosen employee and shows who it goes to', async () => {
-    const superior = { kind: 'direct_manager' as const, person: { employmentId: BALA, name: 'Bala Invented', ended: false }, droppedBecause: null };
+    const superior = { kind: 'direct_manager' as const, person: { employmentId: BALA, name: 'Bala Invented', employeeCode: 'E-002', ended: false }, droppedBecause: null };
     const result: ApprovalTemplatePreview = {
       levels: [{
         kind: 'direct_manager', employmentId: null, fixedApproverEnded: false, alternates: [], kept: true, droppedBecause: null,

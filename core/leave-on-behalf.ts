@@ -25,6 +25,7 @@ import { actorDisplayNameSql } from './actor-display-names';
 import { administersEveryCompany, adminStandingTx } from './approvals';
 import { decidePayrollPermission } from '../lib/payroll-permissions';
 import { inStandInTurn } from './leave-outside-approver';
+import { isHigherSuperiorSql, superiorDepthSql } from './leave-superiors';
 
 export type LeaveOnBehalfPurpose = 'request' | 'approve';
 export const LEAVE_ON_BEHALF_KEYS = { request: 'leave.apply_on_behalf', approve: 'leave.approve_on_behalf' } as const;
@@ -166,9 +167,10 @@ export function leaveOnBehalfPerson(ctx: SessionContext, purpose: LeaveOnBehalfP
  * resolved. The current step is the lowest-index pending step; a request without one routes to its direct manager
  * (the single-level path). Each approver of the step (the primary, ord 0, and every any-one alternate) is resolved
  * the way the decision gate resolves it: the snapshot employment for a named employee, the subject's current
- * administrative manager(s), the manager's manager, and the department / business unit head through
- * app.subject_head. Role steps (HR, payroll, custom role) name nobody and yield no row. One statement; dates are the
- * decision gate's own `current_date`, so this always agrees with who may decide.
+ * administrative manager(s), the second to the fifth person above them through app.leave_superiors (walked once for every
+ * request in the statement), and the department / business unit head through app.subject_head. Role steps (HR, payroll,
+ * custom role) name nobody and yield no row. One statement; dates are the decision gate's own `current_date`, so this
+ * always agrees with who may decide.
  */
 export function currentLeaveApproversSql(requests: SQL): SQL {
   return leaveStepApproversSql({ of: 'application', requests });
@@ -208,13 +210,16 @@ export function leaveStepApproversSql(p: { of: keyof typeof STEP_TABLES; request
     ), line as (
       select rl.subordinate_employment_id as sub,rl.manager_employment_id as mgr from reporting_line rl
       where rl.line_type='administrative' and rl.superseded_at is null and rl.valid_from<=current_date and (rl.valid_to is null or rl.valid_to>current_date)
-        and rl.subordinate_employment_id in (select subject from req union select l0.manager_employment_id from reporting_line l0 join req on l0.subordinate_employment_id=req.subject)
+        and rl.subordinate_employment_id in (select subject from req)
+    ), higher as materialized (
+      select s.employment_id as sub,s.depth,s.superior_employment_id as mgr
+      from app.leave_superiors(array(select distinct ap.subject from ap where ${isHigherSuperiorSql(sql`ap.kind`)})) s
     )
     select ap.id as leave_request_id,ap.step_index,ap.ord,ap.kind,x.approver as approver_employment_id
     from ap ${p.roles ? sql`left join` : sql`join`} lateral (
       select ap.emp_id as approver where ap.kind='specific_employee' and ap.emp_id is not null
       union select l.mgr from line l where ap.kind='direct_manager' and l.sub=ap.subject
-      union select l2.mgr from line l1 join line l2 on l2.sub=l1.mgr where ap.kind='manager_manager' and l1.sub=ap.subject and l2.mgr<>ap.subject
+      union select h.mgr from higher h where ${isHigherSuperiorSql(sql`ap.kind`)} and h.sub=ap.subject and h.depth=${superiorDepthSql(sql`ap.kind`)}
       union select h.head from (select app.subject_head(ap.subject,ap.kind) as head where ap.kind in ('department_head','business_unit_head')) h where h.head is not null
     ) x on true`;
 }
