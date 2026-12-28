@@ -228,7 +228,7 @@ export function entitlementTableHref(leaveTypeId: string, tableLineageId: string
 /**
  * 4a310717 — WHERE AN ADDRESS THAT OPENED A TABLE OR A BENEFIT SCHEME ON LEAVE POLICY OPENS NOW: the Entitlement Table step.
  * Both edited what a table gives and to whom, and both are on the table's own row there. A scheme (`?editRule=`) is the
- * table's employee selection, so that panel opens with it (`#select-<table>`, entitlement-tables/link-targets.tsx).
+ * table's employee selection, so that panel opens with it (`#select-<table>`, entitlement-tables/open-selection-from-hash.tsx).
  */
 export function entitlementSelectionHref(leaveTypeId: string, tableLineageId: string): string {
   return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { table: tableLineageId })}#select-${tableLineageId}`;

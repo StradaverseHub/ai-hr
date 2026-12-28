@@ -39,6 +39,8 @@ export type LeavePolicyReviewData = {
   /** `otherTypeName`: the leave type whose balance it takes; null, its own. */
   balanceSource: { otherTypeName: string | null } | null;
   minAdvanceDays: number | null;
+  /** Shown when one is set: three of the checks compare other settings with it. */
+  minDaysPerApplication: number | null;
   requiresDocument: boolean;
   durations: string[] | null;
   /** Null: not Replacement Leave on an account with Replacement Credit. */
@@ -188,6 +190,7 @@ export async function LeavePolicyReview({
           : []),
         ...(balanceSource ? [[t('row.balanceSource'), balanceSource.otherTypeName ?? tLeave('balanceSourceOwn')] as Row] : []),
         [t('row.notice'), data.minAdvanceDays == null ? t('none') : days(data.minAdvanceDays)],
+        ...(data.minDaysPerApplication == null ? [] : [[t('row.minDays'), days(data.minDaysPerApplication)] as Row]),
         [tLeave('documentSectionTitle'), data.requiresDocument ? t('required') : t('notRequired')],
         [tLeave('allowedDurationsLabel'), allowedDurations],
       ],

@@ -128,6 +128,7 @@ export async function LeaveTypeReviewScreen({
     balanceSource: ownTables || lt.balanceSourceTypeId != null ? { otherTypeName: type.balanceSourceName } : null,
     // Emergency Leave is applied for after the event: the engine asks no notice of it, whatever is stored.
     minAdvanceDays: leaveTypeIs(type, 'emergency') ? null : (lt.minAdvanceDays ?? null),
+    minDaysPerApplication,
     requiresDocument: lt.requiresDocument,
     durations: (lt.durations as string[] | null) ?? null,
     followsReplacementCredit: setup ? follows : null,

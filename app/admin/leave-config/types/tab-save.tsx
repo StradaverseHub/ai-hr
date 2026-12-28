@@ -56,6 +56,7 @@ import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { employeeCoverageHref } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
 import type { LeaveTypeTabCard, SaveLeaveTypeTabResult } from '@/app/admin/actions';
+import { OneOf } from './policy-box';
 
 // 16282297 — `tab` names which tab's Save this is, so the Entitlement tab's Save also runs the entitlement table
 // overlap check on the server.
@@ -436,7 +437,8 @@ export function TabSaveBar() {
           {tLeave('discardChanges')}
         </Button>
         <Button type="button" size="sm" disabled={changed === 0 || saving} aria-busy={saving} onClick={requestSave}>
-          {saving ? tBar('saving') : tLeave('save')}
+          {/* One width for both words: while it saves, Discard changes stays where it is. */}
+          <OneOf lines={[tLeave('save'), tBar('saving')]} shown={saving ? tBar('saving') : tLeave('save')} />
         </Button>
       </div>
       {confirmDiscard ? (
