@@ -537,8 +537,9 @@ describe('forged posts', () => {
   });
 });
 
-/** Read budgets: ceilings over the first measurement on CI (the LEAVE_APPROVAL_FLOW_BUDGET lines). They only go down. */
-const BUDGETS = { ownForm: { transactions: 2, statements: 20 }, onBehalf: { transactions: 1, statements: 22 }, split: { transactions: 1, statements: 45 } };
+/** Read budgets, as measured on CI (the LEAVE_APPROVAL_FLOW_BUDGET lines). They only go down. An own application names no
+ *  employment, so the first transaction finds it. */
+const BUDGETS = { ownForm: { transactions: 2, statements: 14 }, onBehalf: { transactions: 1, statements: 16 }, split: { transactions: 1, statements: 37 } };
 
 describe('read cost', () => {
   const measure = async (label: keyof typeof BUDGETS, detail: string, work: () => Promise<LeaveApprovalFlow | null>) => {
