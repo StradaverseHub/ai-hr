@@ -37,6 +37,7 @@ import { parseKeysetPageQuery } from '../lib/pagination';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setSetting, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
 import { isIdentityStatement, observeStatements, type Captured } from './helpers/statement-observer';
+import { explainSteady } from './helpers/steady-explain';
 
 const MIGRATION = '10630_hiring_default_template.sql';
 const TABLE = 'hiring_default_template';
@@ -126,28 +127,9 @@ type PlanNode = {
 };
 type Explained = { plan: PlanNode; executionMs: number; planningMs: number; profile: { role: string; bypass: boolean; rowSecurity: string; jit: string } };
 const nodes = (n: PlanNode): PlanNode[] => [n, ...(n.Plans ?? []).flatMap(nodes)];
-const ROLLBACK = new Error('rolled back on purpose');
 
-async function explainRolledBack(identity: Captured, statement: Captured): Promise<Explained> {
-  let out: Explained | undefined;
-  await client
-    .begin(async (tx) => {
-      await tx.unsafe(identity.sql, identity.params as never[]);
-      const [profile] = (await tx.unsafe(`select current_user as role,(select rolbypassrls from pg_roles where rolname=current_user) as bypass,
-        current_setting('row_security') as "rowSecurity",current_setting('jit') as jit`)) as unknown as Explained['profile'][];
-      const rows = await tx.unsafe(`explain (analyze, buffers, format json) ${statement.sql}`, statement.params as never[]);
-      const plan = (rows[0] as Record<string, unknown>)['QUERY PLAN'] as [{ Plan: PlanNode; 'Execution Time': number; 'Planning Time': number }];
-      out = { plan: plan[0].Plan, executionMs: plan[0]['Execution Time'], planningMs: plan[0]['Planning Time'], profile };
-      throw ROLLBACK;
-    })
-    .catch((error) => { if (error !== ROLLBACK) throw error; });
-  return out!;
-}
 /** The second run: the first fills the cache. */
-async function explainWarm(identity: Captured, statement: Captured) {
-  await explainRolledBack(identity, statement);
-  return explainRolledBack(identity, statement);
-}
+const explainWarm = (identity: Captured, statement: Captured) => explainSteady<PlanNode>(identity, statement);
 function statementOf(observed: { statements: Captured[] }, match: RegExp): { identity: Captured; statement: Captured } {
   const index = observed.statements.findIndex((s) => match.test(s.sql));
   expect(index, `a statement matching ${match}`).toBeGreaterThan(0);
