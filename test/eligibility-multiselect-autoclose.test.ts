@@ -84,9 +84,10 @@ describe('b9c30be0 · ChipMultiSelect standardized auto-close', () => {
   it('(d) the leave type screen draws no picker of who is eligible, inside a <Field> or not (ea12f4c1 removed the section)', () => {
     expect(panel).not.toContain("t('eligibilityGenderLabel')");
     expect(panel).not.toContain("t('eligibilityMaritalLabel')");
-    // The screen's own picker of companies (who approves it) keeps the component-owned caption this file is about.
-    const rules = stripComments(read('app/admin/leave-config/types/approval-rules-editor.tsx'));
-    expect(rules).toMatch(/<ChipMultiSelect key=\{`companies-\$\{edited\.key\}`\} name=\{`companies-\$\{edited\.key\}`\} label=\{t\('companies'\)\}/);
+    // The eligibility rule form still draws such pickers, with the component-owned caption this file is about.
+    const rule = stripComments(read('components/leave/eligibility-rule-form.tsx'));
+    expect(rule).toMatch(/<ChipMultiSelect\s+key=\{`gradeGroupIds-[^>]*?name="gradeGroupIds"\s+label=\{t\('ruleGradeGroup'\)\}/);
+    expect(rule).not.toMatch(/<Field[^>]*>\s*<ChipMultiSelect/);
   });
 
   it("(e) the trigger's aria-labelledby is conditional on the label prop — no empty accessible name at /performance", () => {
