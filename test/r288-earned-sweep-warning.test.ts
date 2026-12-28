@@ -1,18 +1,15 @@
 /**
  * feedback 686dc512 (r288) — THE SERVER HALF of the leave type editor's earned-sweep facts.
- * r299 (3de1453a) — UPDATED, NOT DELETED. r288 WARNED and deliberately did not refuse ("a tenant may
- * legitimately keep such a type for a non-accruing purpose"). The reporter's rule — "Only Annual Leave
- * (*Annual Leave) is subject to the Earned Accrual concept. All other leave types are managed based on
- * entitlement and should not be included in the Earned Accrual process." — REVERSES that: the writer now
- * refuses a change to an earned method on anything that is not Annual Leave, and the editor carries the
- * "This is our Annual Leave" switch. Each section below pins the new decision in the place the old one sat.
+ * r299 (3de1453a) made the writer refuse an earned method on anything that is not Annual Leave; 54667f1a (owner decision D1)
+ * opened it again to every leave type whose days are earned over a year. UPDATED, NOT DELETED: each section pins the decision
+ * that stands now in the place the old one sat.
  *
  * The RENDERED half is test/r288-earned-sweep-warning.dom.test.tsx. This file holds what jsdom cannot reach —
  *
  *   §1  the engine's earned-method family, and the pin that the dom file's COPY of it still matches;
  *   §2  that the screen DERIVES the facts from the tenant's own rows and the engine's own predicate;
- *   §3  REFUSE, AND NEVER REWRITE — a real round trip through the real writer, both arms;
- *   §4  the catalogue keys (r288's two warning keys retired; the switch and note keys added).
+ *   §3  ACCEPT A CHOICE, AND NEVER REWRITE OR START A STORED ONE — a real round trip through the real writer;
+ *   §4  the catalogue keys (r288's two warning keys and r299's held note retired).
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -20,7 +17,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
-import { createLeaveType, LeaveTypeRuleError, setLeaveTypeRules } from '../core/admin';
+import { createLeaveType, setLeaveTypeRules } from '../core/admin';
 import { EARNED_METHODS, STANDING_LEAVE_CODES, isEarnedAccrualType, isEarnedMethod } from '../core/leave';
 
 const here = __dirname;
@@ -42,7 +39,7 @@ beforeEach(async () => {
 afterAll(closeAll);
 
 describe('§1 the engine facts the editor is decided on', () => {
-  it('Earned Accrual covers Annual Leave only (the predicate), and the constant is left alone', () => {
+  it('which type is the Annual Leave (the predicate), and the constant is left alone', () => {
     expect(isEarnedAccrualType({ role: null, code: 'ANNUAL' })).toBe(true);
     expect(isEarnedAccrualType({ role: 'annual', code: 'AL' })).toBe(true);
     expect(isEarnedAccrualType({ role: null, code: 'SICK' })).toBe(false);
@@ -56,7 +53,7 @@ describe('§1 the engine facts the editor is decided on', () => {
     expect(isEarnedMethod('earned_yearly')).toBe(true);
     expect(isEarnedMethod('earned_yearly_end')).toBe(true);
     // The dropdown no longer offers quarterly; a row that still stores it renders on the read-only branch,
-    // and on a type that is not Annual Leave it is just as stranded. The dom file pins that it says so.
+    // on another type it is held until HR replaces it. The dom file pins both.
     expect(isEarnedMethod('earned_quarterly')).toBe(true);
     expect(isEarnedMethod('grant_on_hire_prorated')).toBe(false);
   });
@@ -80,6 +77,9 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
   it('reads the engine’s predicate and family instead of spelling either out again', () => {
     expect(page).toContain("import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';");
     expect(page).toContain('const earnedMethods = [...EARNED_METHODS];');
+    // 54667f1a — which types may earn, which ask HR to confirm, and whether a stored method is in use: one owner.
+    expect(page).toContain("import { earningNeedsConfirming, earningNotInUse, earningRefusedFor } from '@/lib/leave-earning';");
+    for (const fact of ['refusal: earningRefusedFor(lt),', 'needsConfirming: earningNeedsConfirming(lt),', 'notInUse: earningNotInUse(lt),']) expect(page).toContain(fact);
     // No second spelling of the rule anywhere on the screen: no code literal, no role literal.
     for (const rel of [PAGE, TABS, FORMS]) {
       for (const code of STANDING_LEAVE_CODES) {
@@ -118,17 +118,19 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
     expect(read(FORMS)).toContain("annualSwitch: 'on' | 'off' | 'by_code' | 'other_role';");
   });
 
-  it('Monthly and Daily are LISTED but disabled unless the switch is on, and the switch posts its own marker', () => {
+  it('the methods that earn are LISTED but disabled where the server refuses them, and the switch posts its own marker', () => {
     const form = read(FORMS).slice(
       read(FORMS).indexOf('function EarningMethodForm'),
       read(FORMS).indexOf('function CarryPolicyForm'),
     );
-    expect(form).toContain("{ value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: !annualOn }");
-    expect(form).toContain("{ value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: !annualOn }");
-    // 2e1666ba rev 4 — Yearly Accrual is what every other leave type is offered (credited on the 1st day of the
-    // year, as None / Upfront was), so it is never disabled; its LAST-day credit is, unless the switch is on.
+    expect(form).toContain("{ value: 'monthly', label: t('subStep.earningByMonth'), description: t('subStep.earningByMonthHelp'), disabled: refusal !== null }");
+    expect(form).toContain("{ value: 'daily', label: t('subStep.earningDaily'), description: t('subStep.earningDailyHelp'), disabled: refusal !== null }");
+    // Yearly Accrual credited on the 1st day of the year is leave given up front, so it is never disabled; its LAST-day
+    // credit earns, and is.
+    expect(form).toContain("{ value: 'full', label: t('subStep.earningFull'), description: t('subStep.earningFullHelp') }");
+    expect(form).toContain('const refusal = annualOn ? null : sweep.refusal;');
     expect(form).toContain("{ value: 'yearly', label: t('subStep.earningYearly'), description: t('subStep.earningYearlyHelp') }");
-    expect(form).toContain("{ value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: !annualOn }");
+    expect(form).toContain("{ value: 'end', label: t('subStep.yearEnd'), description: t('subStep.yearEndHelp'), disabled: refusal !== null }");
     expect(form).toContain('<input type="hidden" name="annualLeaveRendered" value="1" />');
     expect(form).toContain("<input type=\"hidden\" name=\"isAnnualLeave\" value={annualOn ? '1' : '0'} />");
     // The marker is posted only while the switch is editable — a locked switch touches no role.
@@ -137,7 +139,7 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
   });
 });
 
-describe('§3 REFUSE A NEW EARNED METHOD, NEVER REWRITE A STORED ONE — the writer', () => {
+describe('§3 ACCEPT A CHOICE, NEVER REWRITE OR START A STORED ONE — the writer', () => {
   const rulesOf = async (id: string) => {
     const [row] = await owner.db
       .select({
@@ -145,6 +147,7 @@ describe('§3 REFUSE A NEW EARNED METHOD, NEVER REWRITE A STORED ONE — the wri
         role: schema.leaveType.role,
         accrualMethod: schema.leaveType.accrualMethod,
         accrualDay: schema.leaveType.accrualDay,
+        earningChangedAt: schema.leaveType.earningChangedAt,
       })
       .from(schema.leaveType)
       .where(eq(schema.leaveType.id, id))
@@ -152,20 +155,13 @@ describe('§3 REFUSE A NEW EARNED METHOD, NEVER REWRITE A STORED ONE — the wri
     return row!;
   };
 
-  it('an earned method on a type that is not Annual Leave is REFUSED, and the row is untouched', async () => {
-    // r288 pinned the opposite ("accepted and stored unchanged"). The reporter's rule reverses it.
+  it('54667f1a — an earned method chosen for a type that is not Annual Leave is stored, and is in use', async () => {
     const created = await createLeaveType(adminCtx(b), { category: 'statutory', code: 'AL', name: '*Annual Leave' });
-    let refused: unknown = null;
-    try {
-      await setLeaveTypeRules(adminCtx(b), { id: created.id, accrualMethod: 'earned_monthly', accrualDay: 5 });
-    } catch (e) {
-      refused = e;
-    }
-    expect(refused).toBeInstanceOf(LeaveTypeRuleError);
-    expect(await rulesOf(created.id)).toMatchObject({ code: 'AL', role: null, accrualMethod: null, accrualDay: null });
+    await setLeaveTypeRules(adminCtx(b), { id: created.id, accrualMethod: 'earned_monthly', accrualDay: 5 });
+    expect(await rulesOf(created.id)).toMatchObject({ code: 'AL', role: null, accrualMethod: 'earned_monthly', accrualDay: 5, earningChangedAt: expect.any(Date) });
   });
 
-  it('…and the SAME call on Annual Leave stores it — the refusal is about the type, not the method', async () => {
+  it('…and the SAME call on Annual Leave stores it', async () => {
     // The positive arm, on the seeded ANNUAL (unclassified, Annual Leave by its code)…
     await setLeaveTypeRules(adminCtx(b), { id: b.annualLeaveTypeId, accrualMethod: 'earned_monthly', accrualDay: 5 });
     expect(await rulesOf(b.annualLeaveTypeId)).toMatchObject({ accrualMethod: 'earned_monthly', accrualDay: 5 });
@@ -180,7 +176,7 @@ describe('§3 REFUSE A NEW EARNED METHOD, NEVER REWRITE A STORED ONE — the wri
     const created = await createLeaveType(adminCtx(b), { category: 'operational', code: 'MC', name: 'MC' });
     await owner.db.update(schema.leaveType).set({ accrualMethod: 'earned_quarterly' }).where(eq(schema.leaveType.id, created.id));
     await setLeaveTypeRules(adminCtx(b), { id: created.id, accrualMethod: 'earned_quarterly', roundingMethod: null });
-    expect((await rulesOf(created.id)).accrualMethod).toBe('earned_quarterly');
+    expect(await rulesOf(created.id)).toMatchObject({ accrualMethod: 'earned_quarterly', earningChangedAt: null });
   });
 });
 
@@ -195,38 +191,40 @@ describe('§4 the catalogue keys', () => {
     'annualLeaveSwitchOtherHelp',
     'annualLeaveSwitchByCodeHelp',
     'annualLeaveSwitchOtherRoleHelp',
-    'annualLeaveSwitchHeldHelp',
-    // 2e1666ba rev 4 — earningEntitlementBasedNote is no longer shown (options are greyed out with no reason); the
-    // key stays in the catalogues. The two Yearly names are what the held and stranded notes now quote.
-    'earningEntitlementBasedNote',
+    // 54667f1a — the card's own words. Why a type may not earn stands behind the "i" of the heading.
+    'earningFull',
+    'earningFullHelp',
+    'earningNotInUse',
+    'earningWarning',
+    'earningWarningConfirm',
+    'earningNotConfirmed',
+    'earningSettingRefused',
     'earningStrandedNote',
-    'earningYearlyStartName',
     'earningYearlyEndName',
   ];
+
+  const RETIRED = ['earningNotSwept', 'earningNotSweptNoneActive', 'earningEntitlementBasedNote', 'annualLeaveSwitchHeldHelp', 'earningYearlyStartName'];
 
   it('exist, are non-empty, and carry the right placeholders in all six locales', () => {
     for (const loc of LOCALES) {
       const sub = subStepOf(loc);
       for (const k of NEW_KEYS) expect(sub[k], `${loc}: ${k}`).toBeTruthy();
       expect(sub.annualLeaveSwitchOtherHelp, `${loc}: lost {names}`).toContain('{names}');
-      expect(sub.earningEntitlementBasedNote, `${loc}: lost {type}`).toContain('{type}');
       expect(sub.earningStrandedNote, `${loc}: lost {type}`).toContain('{type}');
       // The option is named through its own label, so the note and the dropdown cannot disagree.
-      expect(sub.earningStrandedNote, `${loc}: lost {none}`).toContain('{none}');
-      // 2e1666ba Part 2 — and {yearly}, Yearly Accrual being the third earned choice the switch holds.
-      for (const p of ['{none}', '{monthly}', '{daily}', '{yearly}']) {
-        expect(sub.annualLeaveSwitchHeldHelp, `${loc}: lost ${p}`).toContain(p);
-      }
+      expect(sub.earningStrandedNote, `${loc}: lost {method}`).toContain('{method}');
+      expect(sub.earningNotInUse, `${loc}: lost {method}`).toContain('{method}');
+      for (const p of ['{type}', '{reason}']) expect(sub.earningSettingRefused, `${loc}: lost ${p}`).toContain(p);
+      expect(Object.keys((sub as unknown as { earningRefused: Record<string, string> }).earningRefused).sort(), loc).toEqual(['balance_source', 'event', 'no_balance', 'replacement_credit']);
     }
   });
 
-  it('r288’s two warning keys are retired in every locale, and nothing reads them', () => {
+  it('the retired keys are gone in every locale, and nothing reads them', () => {
     for (const loc of LOCALES) {
       const sub = subStepOf(loc);
-      expect(sub.earningNotSwept, `${loc}.earningNotSwept survived`).toBeUndefined();
-      expect(sub.earningNotSweptNoneActive, `${loc}.earningNotSweptNoneActive survived`).toBeUndefined();
+      for (const k of RETIRED) expect(sub[k], `${loc}.${k} survived`).toBeUndefined();
     }
-    for (const rel of [PAGE, TABS, FORMS]) expect(read(rel)).not.toContain('earningNotSwept');
+    for (const rel of [PAGE, TABS, FORMS]) for (const k of RETIRED) expect(read(rel)).not.toContain(k);
   });
 
   it('are translated — not six copies of the English string', () => {

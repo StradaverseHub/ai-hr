@@ -145,7 +145,7 @@ describe('§1 where days are not earned over a year (D1)', () => {
   it('Annual Leave is asked none of this, and other leave needs no confirmation', async () => {
     await choose(b.annualLeaveTypeId, 'earned_monthly');
     expect((await row(b.annualLeaveTypeId)).accrualMethod).toBe('earned_monthly');
-    for (const role of ['marriage', 'compassionate', null] as const) {
+    for (const role of ['marriage', 'emergency', null] as const) {
       const id = await addType({ role });
       await choose(id, 'earned_daily');
       expect((await row(id)).accrualMethod, String(role)).toBe('earned_daily');

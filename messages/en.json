@@ -14230,7 +14230,6 @@
         "yearStartHelp": "The full year's leave is given at the start of the leave cycle.",
         "yearEnd": "Last day of the year",
         "yearEndHelp": "Credited on the last day of the leave year. Until then there is no new leave to take.",
-        "earningYearlyStartName": "Yearly Accrual on the 1st day of the year",
         "earningYearlyEndName": "Yearly Accrual on the last day of the year",
         "earningYearlyLegacy": "Yearly Accrual (on each joining anniversary)",
         "earningYearlyLegacyHelp": "The earlier Yearly Accrual: the year's entitlement is credited after each full year of service, on the joining anniversary. It is kept as it is until you choose another method.",

@@ -14230,7 +14230,6 @@
         "yearStartHelp": "全年假期在休假周期开始时发放。",
         "yearEnd": "每年最后一天",
         "yearEndHelp": "于休假年度最后一天入账。在此之前没有新的假期可用。",
-        "earningYearlyStartName": "按年累积（每年第一天入账）",
         "earningYearlyEndName": "按年累积（每年最后一天入账）",
         "earningYearlyLegacy": "按年累积（于每个入职周年日）",
         "earningYearlyLegacyHelp": "原有的按年累积：员工每满一整年服务，于入职周年日入账当年的应享假期。在您选择其他方式之前保持不变。",

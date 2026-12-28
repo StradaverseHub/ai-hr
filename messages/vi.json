@@ -14230,7 +14230,6 @@
         "yearStartHelp": "Toàn bộ số ngày nghỉ của năm được cấp vào đầu chu kỳ nghỉ phép.",
         "yearEnd": "Ngày cuối năm",
         "yearEndHelp": "Được ghi có vào ngày cuối năm nghỉ phép. Trước đó không có ngày nghỉ mới để sử dụng.",
-        "earningYearlyStartName": "Tích lũy theo năm vào ngày đầu năm",
         "earningYearlyEndName": "Tích lũy theo năm vào ngày cuối năm",
         "earningYearlyLegacy": "Tích lũy theo năm (vào mỗi ngày kỷ niệm vào làm)",
         "earningYearlyLegacyHelp": "Tích lũy theo năm trước đây: số ngày được hưởng của năm được ghi có sau mỗi năm làm việc đầy đủ, vào ngày kỷ niệm vào làm. Thiết lập được giữ nguyên cho đến khi bạn chọn phương thức khác.",
