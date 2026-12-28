@@ -1204,7 +1204,8 @@ export default async function BatchPage({
             {t('leaversHint')}
           </p>
           <div className="relative overflow-x-auto">
-          <table className="w-full text-sm" data-testid="leavers-table">
+          {/* Long headings wrap, so that the last column stays on the screen in every language. */}
+          <table className="w-full text-sm" data-testid="leavers-table" data-wrap-headings>
             <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-4 py-2 font-medium">{t('colCode')}</th>

@@ -22,7 +22,7 @@ import { decideResignation, submitResignation } from '../core/offboarding';
 import { hireEmployee } from '../core/org';
 import { createBatch } from '../core/payroll';
 import * as s from '../db/schema';
-import { LOCALE_COOKIE } from '../i18n/config';
+import { LOCALE_COOKIE, locales } from '../i18n/config';
 import en from '../messages/en.json';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase } from './harness';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
@@ -190,9 +190,16 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
   };
   expect(await leavers()).toEqual(chosen);
   const table = page.getByTestId('leavers-table');
-  const [last, card] = [await table.locator('th').last().boundingBox(), await table.locator('xpath=..').boundingBox()];
-  expect(last!.x + last!.width, 'the new column is on the screen at 1440').toBeLessThanOrEqual(card!.x + card!.width + 1);
   await shot('leavers', table);
+  // The last column is on the screen at 1440 pixels in every language, some with much longer headings.
+  for (const locale of locales) {
+    await context.addCookies([{ name: LOCALE_COOKIE, value: locale, url: origin }]);
+    await open(payroll);
+    expect(await page.evaluate(() => document.documentElement.lang), 'the language asked for').toBe(locale);
+    expect(await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth), `${locale}: nothing past the edge`).toBeLessThanOrEqual(0);
+    await shot(`leavers-${locale}`, table);
+  }
+  await context.addCookies([{ name: LOCALE_COOKIE, value: 'en', url: origin }]);
 
   // A phone.
   await page.setViewportSize({ width: 390, height: 844 });
